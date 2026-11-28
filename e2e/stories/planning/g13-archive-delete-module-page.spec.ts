@@ -33,7 +33,7 @@ import {
   turnModules,
 } from "../../fixtures/module-pages";
 import { createModule, moduleCalls } from "../../fixtures/modules";
-import { APP, PROJECT, PROJECT_MEMBER, PROJECT_MODULES, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, PROJECT_MODULES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -74,8 +74,8 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   await page.goto(archive);
   await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
-  const expected = [...APP, ...WORKSPACE, `GET /api/v0/projects/{project}/modules?archived=true`].map((request) =>
-    valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
+  const expected = [...APP, ...WORKSPACE, ...FAVORITES, `GET /api/v0/projects/{project}/modules?archived=true`].map(
+    (request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
   );
   await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
@@ -297,6 +297,7 @@ test("G13 (page): the address of Gone, a module of Web deleted, says that the mo
   const expected = [
     ...APP,
     ...WORKSPACE,
+    ...FAVORITES,
     ...PROJECT,
     ...PROJECT_MEMBER,
     ...PROJECT_MODULES,

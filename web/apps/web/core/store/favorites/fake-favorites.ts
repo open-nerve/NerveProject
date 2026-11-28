@@ -9,7 +9,7 @@
 import type { Favorite } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
-import type { TargetKind } from "@/store/favorites/favorite-tree";
+import type { TargetFavorite, TargetKind } from "@/store/favorites/favorite-tree";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -28,8 +28,8 @@ export function favoriteOfTarget(
   kind: TargetKind,
   entityId: string,
   projectId: string | null,
-  fields: Partial<Favorite> = {}
-): Favorite {
+  fields: Partial<Omit<Favorite, "entity_type" | "entity_id">> = {}
+): TargetFavorite {
   return {
     id: `f-${kind}-${entityId}`,
     workspace_id: acme.id,

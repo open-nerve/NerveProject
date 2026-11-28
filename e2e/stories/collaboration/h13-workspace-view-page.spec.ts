@@ -8,7 +8,7 @@ import { dismissToasts, failedLoads, menuEntries, recordApi, seenBy, toast } fro
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
-import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -100,7 +100,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   const others = withoutRowProjects(recorded().requests, [w.web.id, w.ops.id]);
   expect(others.filter((request) => !request.startsWith(`GET ${issues}?`))).toEqual(
     [
-      ...[...APP, ...WORKSPACE].map((request) => valued(request, { [w.slug]: "{slug}" })),
+      ...[...APP, ...WORKSPACE, ...FAVORITES].map((request) => valued(request, { [w.slug]: "{slug}" })),
       catalogRead(w.slug),
       viewRead(hot.id),
     ].toSorted()

@@ -1,16 +1,16 @@
 /**
- * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
- * See the LICENSE file for details.
  */
 
 import { useContext } from "react";
 // mobx store
 import { StoreContext } from "@/lib/store-context";
-import type { IFavoriteStore } from "@/store/favorite.store";
+import type { IFavoriteStore } from "@/store/favorites/favorite.store";
 
-export const useFavorite = (): IFavoriteStore => {
+/** The caller's favorites of the session's stores (RootStore.favorites, M7/P7 spec 2.1). */
+export const useFavorites = (): IFavoriteStore => {
   const context = useContext(StoreContext);
   if (context === undefined) throw new Error("useFavorites must be used within StoreProvider");
-  return context.favorite;
+  return context.favorites;
 };

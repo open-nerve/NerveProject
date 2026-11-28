@@ -8,6 +8,12 @@ import type { Favorite, FavoriteKind } from "@nerve/api-client";
 /** What a favorite of a target is of; a view, a project's or a workspace's alike (the contract's view). */
 export type TargetKind = Exclude<FavoriteKind, "folder">;
 
+/** A favorite of a target, which names it by its kind and its id; a folder's names none. */
+export type TargetFavorite = Favorite & { entity_type: TargetKind; entity_id: string };
+
+/** Whether the favorite is a target's, not a folder. */
+export const isTargetFavorite = (favorite: Favorite): favorite is TargetFavorite => favorite.entity_type !== "folder";
+
 /** A favorite at the top of the tree, with the favorites it holds in their order: a folder's; none for the others. */
 export type FavoriteBranch = { favorite: Favorite; children: Favorite[] };
 

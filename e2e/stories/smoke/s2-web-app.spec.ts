@@ -18,6 +18,7 @@ import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from
 import {
   APP,
   ARCHIVED,
+  FAVORITES,
   GENERAL,
   INVITATIONS,
   PROJECT,
@@ -130,7 +131,7 @@ type Account = (typeof ACCOUNTS)[number];
 const profileVisits = (member: "admin" | "member"): [path: string, requests: string[]][] =>
   ["assigned", "created", "subscribed"].map((relation) => [
     `/{slug}/profile/{${member}}/${relation}`,
-    [...APP, ...WORKSPACE, ...WORKSPACE_LABELS].concat(
+    [...APP, ...WORKSPACE, ...FAVORITES, ...WORKSPACE_LABELS].concat(
       `GET /api/v0/workspaces/{slug}/members/{${member}}/issues?relation=${relation}&order_by=sort_order&sub_issue=false&limit=100`
     ),
   ]);
@@ -140,13 +141,27 @@ const archivedIssuesVisit: [path: string, requests: string[]] = [
   [
     ...APP,
     ...WORKSPACE,
+    ...FAVORITES,
     // core.ts mounts archives outside ProjectLayout; its display filters are local, not project preferences.
     "GET /api/v0/projects/{project}/issues?order_by=sort_order&sub_issue=true&limit=100&archived=true",
   ],
 ];
 const draftsVisit: [path: string, requests: string[]] = [
   "/{slug}/drafts",
-  [...APP, ...WORKSPACE, ...WORKSPACE_LABELS, "GET /api/v0/workspaces/{slug}/drafts"],
+  [...APP, ...WORKSPACE, ...FAVORITES, ...WORKSPACE_LABELS, "GET /api/v0/workspaces/{slug}/drafts"],
+];
+/** The project's work items, to a member of it, and what its account reads besides on a page with the app's sidebar. */
+const projectIssuesVisit = (...extra: string[]): [path: string, requests: string[]] => [
+  "/{slug}/projects/{project}/issues",
+  [
+    ...APP,
+    ...WORKSPACE,
+    ...extra,
+    ...PROJECT,
+    ...PROJECT_MEMBER,
+    "GET /api/v0/me/projects/{project}/preferences",
+    "GET /api/v0/projects/{project}/issues?order_by=-created_at&sub_issue=true&limit=100",
+  ],
 ];
 
 /**
@@ -159,47 +174,27 @@ const draftsVisit: [path: string, requests: string[]] = [
  */
 const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
   admin: [
-    ["/", [...APP, ...WORKSPACE]],
-    ["/{slug}/projects", [...APP, ...WORKSPACE, ...ARCHIVED]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE, ...INVITATIONS]],
     archivedIssuesVisit,
     ...profileVisits("admin"),
     draftsVisit,
-    [
-      "/{slug}/projects/{project}/issues",
-      [
-        ...APP,
-        ...WORKSPACE,
-        ...PROJECT,
-        ...PROJECT_MEMBER,
-        "GET /api/v0/me/projects/{project}/preferences",
-        "GET /api/v0/projects/{project}/issues?order_by=-created_at&sub_issue=true&limit=100",
-      ],
-    ],
+    projectIssuesVisit(...FAVORITES),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
   ],
   member: [
-    ["/", [...APP, ...WORKSPACE]],
-    ["/{slug}/projects", [...APP, ...WORKSPACE, ...ARCHIVED]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE]],
     archivedIssuesVisit,
     ...profileVisits("member"),
     draftsVisit,
-    [
-      "/{slug}/projects/{project}/issues",
-      [
-        ...APP,
-        ...WORKSPACE,
-        ...PROJECT,
-        ...PROJECT_MEMBER,
-        "GET /api/v0/me/projects/{project}/preferences",
-        "GET /api/v0/projects/{project}/issues?order_by=-created_at&sub_issue=true&limit=100",
-      ],
-    ],
+    projectIssuesVisit(...FAVORITES),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
@@ -216,27 +211,17 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     ["/{slug}/profile/{admin}/subscribed", [...APP, ...WORKSPACE]],
     ["/{slug}/profile/{guest}/assigned", [...APP, ...WORKSPACE]],
     ["/{slug}/drafts", [...APP, ...WORKSPACE]],
-    [
-      "/{slug}/projects/{project}/issues",
-      [
-        ...APP,
-        ...WORKSPACE,
-        ...PROJECT,
-        ...PROJECT_MEMBER,
-        "GET /api/v0/me/projects/{project}/preferences",
-        "GET /api/v0/projects/{project}/issues?order_by=-created_at&sub_issue=true&limit=100",
-      ],
-    ],
+    projectIssuesVisit(),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
   ],
   "project non-member": [
-    ["/", [...APP, ...WORKSPACE]],
-    ["/{slug}/projects", [...APP, ...WORKSPACE, ...ARCHIVED]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE]],
-    ["/{slug}/projects/{project}/issues", [...APP, ...WORKSPACE, ...PROJECT]],
+    ["/{slug}/projects/{project}/issues", [...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT]],
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT]],
@@ -508,7 +493,7 @@ test("S2: the admin of a project opens it archived: the archived screen, and the
   const requests = followRequests(page, { [slug]: "{slug}", [project.id]: "{project}" });
   await page.goto(`/${slug}/projects/${project.id}/issues`);
   await expect(page.getByText("This project is archived")).toBeVisible();
-  await expectExactly(page, watch, requests, [...APP, ...WORKSPACE, ...PROJECT]);
+  await expectExactly(page, watch, requests, [...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT]);
 });
 
 test("S2: a newcomer opens /, which sends him to the onboarding: it asks for his workspaces, as the app does, and no more", async ({

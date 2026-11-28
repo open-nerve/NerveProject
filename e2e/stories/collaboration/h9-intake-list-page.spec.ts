@@ -22,7 +22,7 @@ import {
   shownRows,
   submitInOrder,
 } from "../../fixtures/intake-pages";
-import { APP, INTAKE_COUNTS, PROJECT, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, INTAKE_COUNTS, PROJECT, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
 import { moveWithinApp, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -83,7 +83,7 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
   await expect.poll(opened).toEqual({
     pending: 0,
     requests: [
-      ...[...APP, ...WORKSPACE, ...INTAKE_COUNTS, ...PROJECT, ...PROJECT_MEMBER].map((request) =>
+      ...[...APP, ...WORKSPACE, ...FAVORITES, ...INTAKE_COUNTS, ...PROJECT, ...PROJECT_MEMBER].map((request) =>
         valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
       ),
       intakeListRead(web.id, OPEN),

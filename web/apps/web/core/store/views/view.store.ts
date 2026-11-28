@@ -27,6 +27,7 @@ export interface IViewStore extends IViewChanges {
   getProjectViews: (projectId: string | null | undefined) => View[] | undefined;
   getWorkspaceViews: (workspaceSlug: string) => View[] | undefined;
   getViewById: (viewId: string | null | undefined) => View | undefined;
+  answeredAtOf: (viewId: string) => number;
   // fetch actions
   fetchProjectViews: (projectId: string) => Promise<View[] | undefined>;
   fetchWorkspaceViews: (workspace: WorkspaceRef) => Promise<View[] | undefined>;
@@ -98,16 +99,10 @@ export class ViewStore implements IViewStore {
    * @description the view as nerve last answered it, of its own read and its container's views; nothing until one of
    * them has it, once it is deleted here, or once the caller no longer sees it (shown)
    */
-  getViewById = computedFn((viewId: string | null | undefined): View | undefined => {
-    if (!viewId) return undefined;
-    const read = this.details.get(viewId);
-    const copies: Copy[] = [
-      ...this.rowsOf(viewId),
-      ...(read ? [{ view: read, answeredAt: this.details.answeredAt(viewId) }] : []),
-    ];
-    const newest = maxBy(copies, "answeredAt")?.view;
-    return newest && this.shown(newest) ? newest : undefined;
-  });
+  getViewById = computedFn((viewId: string | null | undefined) => this.newest(viewId)?.view);
+
+  /** @description when nerve answered the copy getViewById gives (M7/P7 spec 2.3); 0 when it gives none */
+  answeredAtOf = (viewId: string): number => this.newest(viewId)?.answeredAt ?? 0;
 
   /**
    * @description fetches the project's views and shows them with the changes nerve confirmed meanwhile; gives what it
@@ -132,6 +127,18 @@ export class ViewStore implements IViewStore {
   update: IViewStore["update"] = (viewId, body) => this.changes.update(viewId, body);
   remove: IViewStore["remove"] = (viewId) => this.changes.remove(viewId);
   isUpdating: IViewStore["isUpdating"] = (viewId) => this.changes.isUpdating(viewId);
+
+  /** The copy getViewById gives: the one nerve answered last, if the caller sees it (shown). */
+  private newest = computedFn((viewId: string | null | undefined): Copy | undefined => {
+    if (!viewId) return undefined;
+    const read = this.details.get(viewId);
+    const copies: Copy[] = [
+      ...this.rowsOf(viewId),
+      ...(read ? [{ view: read, answeredAt: this.details.answeredAt(viewId) }] : []),
+    ];
+    const newest = maxBy(copies, "answeredAt");
+    return newest && this.shown(newest.view) ? newest : undefined;
+  });
 
   /**
    * Whether the caller sees the view, by its kind: a project's while the project store gives its project; a

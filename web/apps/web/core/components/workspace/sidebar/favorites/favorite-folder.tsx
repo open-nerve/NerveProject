@@ -4,296 +4,108 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
-import type {
-  DragLocationHistory,
-  ElementDragPayload,
-  DropTargetRecord,
-} from "@atlaskit/pragmatic-drag-and-drop/dist/types/internal-types";
-import { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { pointerOutsideOfPreview } from "@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview";
-import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
-import { attachInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
-
-import { orderBy } from "lodash-es";
-import { useParams } from "react-router";
-import { createRoot } from "react-dom/client";
-import {
-  ChevronRightOutline,
-  DraftsOutline,
-  DragDropOutline,
-  MoreHorizontalOutline,
-  StarFilled,
-} from "@makeplane/propel/icons";
-import { Disclosure, Transition } from "@headlessui/react";
+import { useState } from "react";
+import { observer } from "mobx-react";
+import { ChevronRightOutline, DraftsOutline, MoreHorizontalOutline, StarFilled } from "@makeplane/propel/icons";
+import { Disclosure } from "@headlessui/react";
 // nerve imports
-import { useOutsideClickDetector } from "@nerve/hooks";
+import type { Favorite } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { FavoriteFolderIcon } from "@nerve/propel/icons";
-import { Tooltip } from "@makeplane/propel/components/tooltip";
-import type { IFavorite, InstructionType } from "@nerve/types";
-import { CustomMenu, DropIndicator, DragHandle } from "@nerve/ui";
-// helpers
+import { CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
-// hooks
-import { useFavorite } from "@/hooks/store/use-favorite";
-import { usePlatformOS } from "@/hooks/use-platform-os";
+// store
+import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
+import type { FavoriteBranch } from "@/store/favorites/favorite-tree";
+import { isTargetFavorite } from "@/store/favorites/favorite-tree";
 // local imports
+import { FavoriteFolderForm } from "./favorite-folder-form";
 import { FavoriteRoot } from "./favorite-items";
-import { getCanDrop, getInstructionFromPayload } from "./favorites.helpers";
-import { NewFavoriteFolder } from "./new-fav-folder";
 
 type Props = {
-  isLastChild: boolean;
-  favorite: IFavorite;
-  handleRemoveFromFavorites: (favorite: IFavorite) => void;
-  handleRemoveFromFavoritesFolder: (favoriteId: string) => void;
-  handleDrop: (self: DropTargetRecord, source: ElementDragPayload, location: DragLocationHistory) => void;
+  /** The route's workspace, whose favorites the folder is of. */
+  workspace: WorkspaceRef;
+  /** The folder, and the favorites it holds in their order. */
+  branch: FavoriteBranch;
+  /** Removes a favorite of the sidebar's, the folder with what it holds. */
+  onRemove: (favorite: Favorite) => void;
 };
 
-export function FavoriteFolder(props: Props) {
-  const { favorite, handleRemoveFromFavorites, isLastChild, handleDrop } = props;
-  // store hooks
-  const { fetchGroupedFavorites } = useFavorite();
-  const { isMobile } = usePlatformOS();
-  const { workspaceSlug } = useParams();
+/**
+ * A folder of the sidebar's favorites (M7/P7 spec 2.3, R6): one toggle, named by the folder, that opens and closes the
+ * favorites it holds (Space and Enter too, a native button with no other inside); its menu, named by the folder,
+ * renames it in its line (FavoriteFolderForm, in place of the toggle) and removes it with the favorites it holds,
+ * without asking. A folder holds only favorites of targets (nerve keeps no folder in a folder). Folders are
+ * not dragged here yet (M7/P7 T4).
+ */
+export const FavoriteFolder = observer(function FavoriteFolder({ workspace, branch, onRemove }: Props) {
+  const { favorite, children } = branch;
   // states
+  const [renaming, setRenaming] = useState(false);
   const [isMenuActive, setIsMenuActive] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [folderToRename, setFolderToRename] = useState<string | boolean | null>(null);
-  const [instruction, setInstruction] = useState<InstructionType | undefined>(undefined);
-  // refs
-  const actionSectionRef = useRef<HTMLDivElement | null>(null);
-  const elementRef = useRef<HTMLDivElement | null>(null);
   // translation
   const { t } = useTranslation();
 
-  useEffect(() => {
-    if (favorite.children === undefined && workspaceSlug) {
-      fetchGroupedFavorites(workspaceSlug, favorite.id);
-    }
-  }, [favorite.id, favorite.children, workspaceSlug, fetchGroupedFavorites]);
+  if (renaming)
+    return <FavoriteFolderForm workspace={workspace} folder={favorite} onClose={() => setRenaming(false)} />;
 
-  useEffect(() => {
-    const element = elementRef.current;
-
-    if (!element) return;
-    const initialData = { id: favorite.id, isGroup: true, isChild: false };
-
-    return combine(
-      draggable({
-        element,
-        getInitialData: () => initialData,
-        onDragStart: () => setIsDragging(true),
-        onGenerateDragPreview: ({ nativeSetDragImage }) => {
-          setCustomNativeDragPreview({
-            getOffset: pointerOutsideOfPreview({ x: "0px", y: "0px" }),
-            render: ({ container }) => {
-              const root = createRoot(container);
-              root.render(
-                <div className="flex gap-1 rounded-sm bg-surface-1 p-1 pr-2 text-13">
-                  <div className="grid size-5 flex-shrink-0 place-items-center">
-                    <FavoriteFolderIcon />
-                  </div>
-                  <p className="truncate text-13 font-medium text-secondary">{favorite.name}</p>
-                </div>
-              );
-              return () => root.unmount();
-            },
-            nativeSetDragImage,
-          });
-        },
-        onDrop: () => {
-          setIsDragging(false);
-        }, // canDrag: () => isDraggable,
-      }),
-      dropTargetForElements({
-        element,
-        canDrop: ({ source }) => getCanDrop(source, favorite, false),
-        getData: ({ input, element: targetElement }) => {
-          const blockedStates: InstructionType[] = [];
-          if (!isLastChild) {
-            blockedStates.push("reorder-below");
-          }
-
-          return attachInstruction(initialData, {
-            input,
-            element: targetElement,
-            currentLevel: 0,
-            indentPerLevel: 0,
-            mode: isLastChild ? "last-in-group" : "standard",
-            block: blockedStates,
-          });
-        },
-        onDrag: ({ source, self, location }) => {
-          const dropInstruction = getInstructionFromPayload(self, source, location);
-          setInstruction(dropInstruction);
-        },
-        onDragLeave: () => {
-          setInstruction(undefined);
-        },
-        onDrop: ({ self, source, location }) => {
-          setInstruction(undefined);
-          handleDrop(self, source, location);
-        },
-      })
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDragging, favorite.id, isLastChild, favorite.id]);
-
-  useOutsideClickDetector(actionSectionRef, () => setIsMenuActive(false));
-
-  if (!workspaceSlug) return null;
-
-  return folderToRename ? (
-    <NewFavoriteFolder
-      setCreateNewFolder={setFolderToRename}
-      actionType="rename"
-      defaultName={favorite.name}
-      favoriteId={favorite.id}
-    />
-  ) : (
-    <>
-      <Disclosure key={`${favorite.id}`} ref={elementRef} defaultOpen={false}>
-        {({ open }) => (
+  return (
+    <Disclosure as="div" defaultOpen={false}>
+      {({ open }) => (
+        <>
           <div
-            // id={`sidebar-${projectId}-${projectListType}`}
-            className={cn("relative", {
-              "bg-layer-1 opacity-60": isDragging,
-              "border-[2px] border-accent-strong": instruction === "make-child",
-            })}
-          >
-            {/* draggable drop top indicator */}
-            <DropIndicator isVisible={instruction === "reorder-above"} />
-            <div
-              className={cn(
-                "group/project-item relative flex w-full items-center rounded-md px-2 py-1.5 text-primary hover:bg-layer-1-hover",
-                {
-                  "bg-surface-2": isMenuActive,
-                }
-              )}
-            >
-              {/* draggable indicator */}
-
-              <div className="absolute left-0 hidden h-3 w-3 flex-shrink-0 cursor-pointer items-center justify-center rounded-xs bg-surface-2 text-secondary transition-colors group-hover:flex hover:text-primary">
-                <DragDropOutline className="h-3 w-3" />
-              </div>
-
-              <>
-                <Tooltip label={`${favorite.name}`} layout="stacked" side="right" sideOffset={40} disabled={isMobile}>
-                  <div className="flex flex-grow truncate">
-                    <Tooltip
-                      label={favorite.sort_order === null ? "Join the project to rearrange" : "Drag to rearrange"}
-                      align="end"
-                      disabled={isDragging || isMobile}
-                    >
-                      <span
-                        className={cn(
-                          "absolute top-1/2 -left-3 hidden -translate-y-1/2 cursor-grab items-center justify-center rounded-sm text-placeholder group-hover/project-item:flex",
-                          {
-                            "cursor-not-allowed opacity-60": favorite.sort_order === null,
-                            "cursor-grabbing": isDragging,
-                          }
-                        )}
-                      >
-                        <DragHandle className="bg-transparent" />
-                      </span>
-                    </Tooltip>
-                    <Disclosure.Button
-                      as="button"
-                      type="button"
-                      className="flex w-full flex-grow items-center gap-1.5 text-left select-none"
-                    >
-                      <div className="grid size-5 flex-shrink-0 place-items-center">
-                        <FavoriteFolderIcon />
-                      </div>
-                      <p className="truncate text-13 font-medium text-secondary">{favorite.name}</p>
-                    </Disclosure.Button>
-                  </div>
-                </Tooltip>
-                <CustomMenu
-                  customButton={
-                    <span
-                      ref={actionSectionRef}
-                      className="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1"
-                    >
-                      <MoreHorizontalOutline className="size-3" />
-                    </span>
-                  }
-                  menuButtonOnClick={() => setIsMenuActive(true)}
-                  onMenuClose={() => setIsMenuActive(false)}
-                  className={cn(
-                    "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
-                    {
-                      "pointer-events-auto opacity-100": isMenuActive,
-                    }
-                  )}
-                  customButtonClassName="grid place-items-center"
-                  placement="bottom-start"
-                  ariaLabel={t("aria_labels.projects_sidebar.toggle_quick_actions_menu")}
-                >
-                  <CustomMenu.MenuItem onClick={() => handleRemoveFromFavorites(favorite)}>
-                    <span className="flex items-center justify-start gap-2">
-                      <StarFilled className="text-yellow-500 h-3.5 w-3.5" />
-                      <span>Remove from favorites</span>
-                    </span>
-                  </CustomMenu.MenuItem>
-                  <CustomMenu.MenuItem onClick={() => setFolderToRename(favorite.id)}>
-                    <div className="flex items-center justify-start gap-2">
-                      <DraftsOutline className="h-3.5 w-3.5 stroke-[1.5] text-tertiary" />
-                      <span>Rename Folder</span>
-                    </div>
-                  </CustomMenu.MenuItem>
-                </CustomMenu>
-                <Disclosure.Button
-                  as="button"
-                  type="button"
-                  className={cn("hidden rounded-sm p-0.5 group-hover/project-item:inline-block hover:bg-layer-1", {
-                    "inline-block": isMenuActive,
-                  })}
-                  aria-label={t(
-                    open ? "aria_labels.projects_sidebar.close_folder" : "aria_labels.projects_sidebar.open_folder"
-                  )}
-                >
-                  <ChevronRightOutline
-                    className={cn("size-3 flex-shrink-0 text-placeholder transition-transform", {
-                      "rotate-90": open,
-                    })}
-                  />
-                </Disclosure.Button>
-              </>
-            </div>
-            {favorite.children && favorite.children.length > 0 && (
-              <Transition
-                as="div"
-                enter="transition duration-100 ease-out"
-                enterFrom="transform scale-95 opacity-0"
-                enterTo="transform scale-100 opacity-100"
-                leave="transition duration-75 ease-out"
-                leaveFrom="transform scale-100 opacity-100"
-                leaveTo="transform scale-95 opacity-0"
-              >
-                <Disclosure.Panel as="div" className="mt-1 flex flex-col gap-0.5 px-2">
-                  {orderBy(favorite.children, "sequence", "desc").map((child, index) => (
-                    <FavoriteRoot
-                      key={child.id}
-                      workspaceSlug={workspaceSlug}
-                      favorite={child}
-                      isLastChild={index === favorite.children.length - 1}
-                      parentId={favorite.id}
-                      handleRemoveFromFavorites={handleRemoveFromFavorites}
-                      handleDrop={handleDrop}
-                    />
-                  ))}
-                </Disclosure.Panel>
-              </Transition>
+            className={cn(
+              "group/project-item relative flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-primary hover:bg-layer-1-hover",
+              { "bg-surface-2": isMenuActive }
             )}
-            {/* draggable drop bottom indicator */}
-            {isLastChild && <DropIndicator isVisible={instruction === "reorder-below"} />}
+          >
+            <Disclosure.Button
+              as="button"
+              type="button"
+              className="flex w-full min-w-0 flex-grow items-center gap-1.5 text-left select-none"
+            >
+              <span className="grid size-5 flex-shrink-0 place-items-center" aria-hidden="true">
+                <FavoriteFolderIcon />
+              </span>
+              <span className="truncate text-13 font-medium text-secondary">{favorite.name}</span>
+              <ChevronRightOutline
+                aria-hidden="true"
+                className={cn("size-3 flex-shrink-0 text-placeholder transition-transform", { "rotate-90": open })}
+              />
+            </Disclosure.Button>
+            <CustomMenu
+              customButton={<MoreHorizontalOutline className="size-3" aria-hidden="true" />}
+              customButtonClassName="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1"
+              menuButtonOnClick={() => setIsMenuActive(true)}
+              onMenuClose={() => setIsMenuActive(false)}
+              className={cn(
+                "pointer-events-none flex-shrink-0 opacity-0 group-focus-within/project-item:pointer-events-auto group-focus-within/project-item:opacity-100 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
+                { "pointer-events-auto opacity-100": isMenuActive }
+              )}
+              placement="bottom-start"
+              ariaLabel={t("common.item_options", { name: favorite.name })}
+            >
+              <CustomMenu.MenuItem onClick={() => setRenaming(true)}>
+                <span className="flex items-center justify-start gap-2">
+                  <DraftsOutline className="h-3.5 w-3.5 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                  <span>{t("favorite_folder.rename")}</span>
+                </span>
+              </CustomMenu.MenuItem>
+              <CustomMenu.MenuItem onClick={() => onRemove(favorite)}>
+                <span className="flex items-center justify-start gap-2">
+                  <StarFilled className="text-yellow-500 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                  <span>{t("favorite_folder.remove")}</span>
+                </span>
+              </CustomMenu.MenuItem>
+            </CustomMenu>
           </div>
-        )}
-      </Disclosure>
-    </>
+          <Disclosure.Panel as="div" className="mt-0.5 flex flex-col gap-0.5 pl-4">
+            {children.filter(isTargetFavorite).map((child) => (
+              <FavoriteRoot key={child.id} workspaceSlug={workspace.slug} favorite={child} onRemove={onRemove} />
+            ))}
+          </Disclosure.Panel>
+        </>
+      )}
+    </Disclosure>
   );
-}
+});

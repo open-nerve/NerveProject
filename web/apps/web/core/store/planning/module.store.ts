@@ -22,6 +22,7 @@ type Copy<T extends Module> = { module: T; answeredAt: number };
 export interface IModuleStore extends IModuleChanges {
   // computed actions
   getModuleById: (moduleId: string | null | undefined) => Module | undefined;
+  answeredAtOf: (moduleId: string) => number;
   getModuleRow: (moduleId: string | null | undefined) => ModuleListItem | undefined;
   getProjectModuleIds: (projectId: string | null | undefined) => string[] | undefined;
   getArchivedModuleIds: (projectId: string | null | undefined) => string[] | undefined;
@@ -74,16 +75,10 @@ export class ModuleStore implements IModuleStore {
    * @description the module's fields as nerve last answered them, of its own read and its project's lists' rows;
    * nothing until one of them has it, or once the project store no longer gives its project
    */
-  getModuleById = computedFn((moduleId: string | null | undefined): Module | undefined => {
-    if (!moduleId) return undefined;
-    const read = this.details.get(moduleId);
-    const copies: Copy<Module>[] = [
-      ...this.rowsOf(moduleId),
-      ...(read ? [{ module: read, answeredAt: this.details.answeredAt(moduleId) }] : []),
-    ];
-    const newest = maxBy(copies, "answeredAt")?.module;
-    return newest && this.projectOf(newest.project_id) ? newest : undefined;
-  });
+  getModuleById = computedFn((moduleId: string | null | undefined) => this.newest(moduleId)?.module);
+
+  /** @description when nerve answered the copy getModuleById gives (M7/P7 spec 2.3); 0 when it gives none */
+  answeredAtOf = (moduleId: string): number => this.newest(moduleId)?.answeredAt ?? 0;
 
   /**
    * @description the module's row of its project's list answered last (its six counts), with the module's fields as
@@ -157,6 +152,18 @@ export class ModuleStore implements IModuleStore {
     const project = this.projectOf(projectId);
     return project && lists.get(project.id);
   }
+
+  /** The copy getModuleById gives: the one nerve answered last, of a project the project store gives. */
+  private newest = computedFn((moduleId: string | null | undefined): Copy<Module> | undefined => {
+    if (!moduleId) return undefined;
+    const read = this.details.get(moduleId);
+    const copies: Copy<Module>[] = [
+      ...this.rowsOf(moduleId),
+      ...(read ? [{ module: read, answeredAt: this.details.answeredAt(moduleId) }] : []),
+    ];
+    const newest = maxBy(copies, "answeredAt");
+    return newest && this.projectOf(newest.module.project_id) ? newest : undefined;
+  });
 
   /** The module's rows in the lists the store holds, the archived ones too, each with when nerve answered its list. */
   private rowsOf(moduleId: string): Copy<ModuleListItem>[] {

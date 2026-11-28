@@ -4,52 +4,50 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 import { observer } from "mobx-react";
 import { MoreHorizontalOutline, StarFilled } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import type { IFavorite } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
 // helpers
 import { cn } from "@nerve/utils";
 
 type Props = {
-  ref: React.MutableRefObject<HTMLDivElement | null>;
+  /** The row's name, which names its menu. */
+  name: string;
   isMenuActive: boolean;
-  favorite: IFavorite;
   onChange: (value: boolean) => void;
-  handleRemoveFromFavorites: (favorite: IFavorite) => void;
+  onRemove: () => void;
 };
 
+/**
+ * A favorite's row's menu (M7/P7 spec 2.3): named by the row (M3 closeout's rule), shown as the pointer or the focus is
+ * in the row; it removes the favorite.
+ */
 export const FavoriteItemQuickAction = observer(function FavoriteItemQuickAction(props: Props) {
-  const { ref, isMenuActive, onChange, handleRemoveFromFavorites, favorite } = props;
+  const { name, isMenuActive, onChange, onRemove } = props;
   // translation
   const { t } = useTranslation();
 
   return (
     <CustomMenu
-      customButton={
-        <span ref={ref} className="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1">
-          <MoreHorizontalOutline className="size-4" />
-        </span>
-      }
+      customButton={<MoreHorizontalOutline className="size-4" aria-hidden="true" />}
+      customButtonClassName="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1"
       menuButtonOnClick={() => onChange(true)}
       onMenuClose={() => onChange(false)}
       className={cn(
-        "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
+        "pointer-events-none flex-shrink-0 opacity-0 group-focus-within/project-item:pointer-events-auto group-focus-within/project-item:opacity-100 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
         {
           "pointer-events-auto opacity-100": isMenuActive,
         }
       )}
-      customButtonClassName="grid place-items-center"
       placement="bottom-start"
-      ariaLabel={t("aria_labels.projects_sidebar.toggle_quick_actions_menu")}
+      ariaLabel={t("common.item_options", { name })}
     >
-      <CustomMenu.MenuItem onClick={() => handleRemoveFromFavorites(favorite)}>
+      <CustomMenu.MenuItem onClick={onRemove}>
         <span className="flex items-center justify-start gap-2">
-          <StarFilled className="text-yellow-500 h-3.5 w-3.5 flex-shrink-0" />
-          <span>Remove from favorites</span>
+          <StarFilled className="text-yellow-500 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+          <span>{t("favorite_item.remove")}</span>
         </span>
       </CustomMenu.MenuItem>
     </CustomMenu>

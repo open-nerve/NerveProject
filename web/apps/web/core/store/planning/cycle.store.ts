@@ -22,6 +22,7 @@ type Copy<T extends Cycle> = { cycle: T; answeredAt: number };
 export interface ICycleStore extends ICycleChanges {
   // computed actions
   getCycleById: (cycleId: string | null | undefined) => Cycle | undefined;
+  answeredAtOf: (cycleId: string) => number;
   getCycleRow: (cycleId: string | null | undefined) => CycleListItem | undefined;
   getProjectCycleIds: (projectId: string | null | undefined) => string[] | undefined;
   getActiveCycleId: (projectId: string | null | undefined) => string | null | undefined;
@@ -71,16 +72,10 @@ export class CycleStore implements ICycleStore {
    * @description the cycle's fields as nerve last answered them, of its own read and its project's lists' rows; nothing
    * until one of them has it, or once the project store no longer gives its project
    */
-  getCycleById = computedFn((cycleId: string | null | undefined): Cycle | undefined => {
-    if (!cycleId) return undefined;
-    const read = this.details.get(cycleId);
-    const copies: Copy<Cycle>[] = [
-      ...this.rowsOf(cycleId),
-      ...(read ? [{ cycle: read, answeredAt: this.details.answeredAt(cycleId) }] : []),
-    ];
-    const newest = maxBy(copies, "answeredAt")?.cycle;
-    return newest && this.projectOf(newest.project_id) ? newest : undefined;
-  });
+  getCycleById = computedFn((cycleId: string | null | undefined) => this.newest(cycleId)?.cycle);
+
+  /** @description when nerve answered the copy getCycleById gives (M7/P7 spec 2.3); 0 when it gives none */
+  answeredAtOf = (cycleId: string): number => this.newest(cycleId)?.answeredAt ?? 0;
 
   /**
    * @description the cycle's row of its project's list answered last (its counts, its assignees, the counts it was
@@ -150,6 +145,18 @@ export class CycleStore implements ICycleStore {
     const project = this.projectOf(projectId);
     return project && lists.get(project.id);
   }
+
+  /** The copy getCycleById gives: the one nerve answered last, of a project the project store gives. */
+  private newest = computedFn((cycleId: string | null | undefined): Copy<Cycle> | undefined => {
+    if (!cycleId) return undefined;
+    const read = this.details.get(cycleId);
+    const copies: Copy<Cycle>[] = [
+      ...this.rowsOf(cycleId),
+      ...(read ? [{ cycle: read, answeredAt: this.details.answeredAt(cycleId) }] : []),
+    ];
+    const newest = maxBy(copies, "answeredAt");
+    return newest && this.projectOf(newest.cycle.project_id) ? newest : undefined;
+  });
 
   /** The cycle's rows in the lists the store holds, the archived ones too, each with when nerve answered its list. */
   private rowsOf(cycleId: string): Copy<CycleListItem>[] {

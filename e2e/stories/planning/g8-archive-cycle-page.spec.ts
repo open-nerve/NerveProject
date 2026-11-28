@@ -27,7 +27,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { answerTo, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -86,8 +86,8 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   await page.goto(archive);
   await expect(page.getByText("No archived cycles yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
-  const expected = [...APP, ...WORKSPACE, `GET /api/v0/projects/{project}/cycles?archived=true`].map((request) =>
-    valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
+  const expected = [...APP, ...WORKSPACE, ...FAVORITES, `GET /api/v0/projects/{project}/cycles?archived=true`].map(
+    (request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
   );
   await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

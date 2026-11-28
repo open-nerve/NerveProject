@@ -4,141 +4,44 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
-import type {
-  DropTargetRecord,
-  DragLocationHistory,
-} from "@atlaskit/pragmatic-drag-and-drop/dist/types/internal-types";
-import type { ElementDragPayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { pointerOutsideOfPreview } from "@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview";
-import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
-import { attachInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
+import { useState } from "react";
 import { observer } from "mobx-react";
-import { createRoot } from "react-dom/client";
 // nerve imports
-import { useOutsideClickDetector } from "@nerve/hooks";
-import type { IFavorite, InstructionType } from "@nerve/types";
-import { DropIndicator } from "@nerve/ui";
+import type { Favorite } from "@nerve/api-client";
 // hooks
 import { useFavoriteItemDetails } from "@/hooks/use-favorite-item-details";
+// store
+import type { TargetFavorite } from "@/store/favorites/favorite-tree";
 // local imports
-import { getCanDrop, getInstructionFromPayload } from "../favorites.helpers";
-import { FavoriteItemDragHandle, FavoriteItemQuickAction, FavoriteItemTitle, FavoriteItemWrapper } from "./common";
+import { FavoriteItemQuickAction, FavoriteItemTitle, FavoriteItemWrapper } from "./common";
 
 type Props = {
-  isLastChild: boolean;
-  parentId: string | undefined;
+  /** The route's workspace's slug, under which the row's link is. */
   workspaceSlug: string;
-  favorite: IFavorite;
-  handleRemoveFromFavorites: (favorite: IFavorite) => void;
-  handleDrop: (self: DropTargetRecord, source: ElementDragPayload, location: DragLocationHistory) => void;
+  favorite: TargetFavorite;
+  /** Removes a favorite of the sidebar's. */
+  onRemove: (favorite: Favorite) => void;
 };
 
-export const FavoriteRoot = observer(function FavoriteRoot(props: Props) {
-  // props
-  const { isLastChild, parentId, workspaceSlug, favorite, handleRemoveFromFavorites, handleDrop } = props;
-  // store hooks
+/**
+ * A favorite of a target in the sidebar (M7/P7 spec 2.3, R7): a link to the target's page, named and drawn as nerve
+ * last answered it (useFavoriteItemDetails); its menu, named by the row, removes it. Rows are not dragged here yet (M7/P7
+ * T4).
+ */
+export const FavoriteRoot = observer(function FavoriteRoot({ workspaceSlug, favorite, onRemove }: Props) {
   const { itemLink, itemIcon, itemTitle } = useFavoriteItemDetails(workspaceSlug, favorite);
-  //state
-  const [isDragging, setIsDragging] = useState(false);
+  // states
   const [isMenuActive, setIsMenuActive] = useState(false);
-  const [instruction, setInstruction] = useState<InstructionType | undefined>(undefined);
-
-  //ref
-  const elementRef = useRef<HTMLDivElement>(null);
-  const actionSectionRef = useRef<HTMLDivElement | null>(null);
-
-  const handleQuickAction = (value: boolean) => setIsMenuActive(value);
-
-  // drag and drop
-  useEffect(() => {
-    const element = elementRef.current;
-
-    if (!element) return;
-    const initialData = { id: favorite.id, isGroup: false, isChild: !!parentId, parentId };
-    return combine(
-      draggable({
-        element,
-        dragHandle: element,
-        getInitialData: () => initialData,
-        onDragStart: () => {
-          setIsDragging(true);
-        },
-        onDrop: () => {
-          setIsDragging(false);
-        },
-        onGenerateDragPreview: ({ nativeSetDragImage }) => {
-          setCustomNativeDragPreview({
-            getOffset: pointerOutsideOfPreview({ x: "0px", y: "0px" }),
-            render: ({ container }) => {
-              const root = createRoot(container);
-              root.render(
-                <div className="rounded-sm bg-surface-1 p-1 pr-2 text-13">
-                  <FavoriteItemTitle href={itemLink} icon={itemIcon} title={itemTitle} />
-                </div>
-              );
-              return () => root.unmount();
-            },
-            nativeSetDragImage,
-          });
-        },
-      }),
-      dropTargetForElements({
-        element,
-        canDrop: ({ source }) => getCanDrop(source, favorite, !!parentId),
-        onDragStart: () => {
-          setIsDragging(true);
-        },
-        getData: ({ input, element: targetElement }) => {
-          const blockedStates: InstructionType[] = ["make-child"];
-          if (!isLastChild) {
-            blockedStates.push("reorder-below");
-          }
-
-          return attachInstruction(initialData, {
-            input,
-            element: targetElement,
-            currentLevel: 1,
-            indentPerLevel: 0,
-            mode: isLastChild ? "last-in-group" : "standard",
-            block: blockedStates,
-          });
-        },
-        onDrag: ({ self, source, location }) => {
-          const dropInstruction = getInstructionFromPayload(self, source, location);
-          setInstruction(dropInstruction);
-        },
-        onDragLeave: () => {
-          setInstruction(undefined);
-        },
-        onDrop: ({ self, source, location }) => {
-          setInstruction(undefined);
-          handleDrop(self, source, location);
-        },
-      })
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elementRef?.current, isDragging, isLastChild, favorite.id]);
-
-  useOutsideClickDetector(actionSectionRef, () => setIsMenuActive(false));
 
   return (
-    <>
-      {isDragging && <DropIndicator isVisible={instruction === "reorder-above"} />}
-      <FavoriteItemWrapper elementRef={elementRef} isMenuActive={isMenuActive}>
-        <FavoriteItemDragHandle isDragging={isDragging} sort_order={favorite.sort_order} />
-        <FavoriteItemTitle href={itemLink} icon={itemIcon} title={itemTitle} />
-        <FavoriteItemQuickAction
-          favorite={favorite}
-          ref={actionSectionRef}
-          isMenuActive={isMenuActive}
-          onChange={handleQuickAction}
-          handleRemoveFromFavorites={handleRemoveFromFavorites}
-        />
-      </FavoriteItemWrapper>
-      {isLastChild && <DropIndicator isVisible={instruction === "reorder-below"} />}
-    </>
+    <FavoriteItemWrapper isMenuActive={isMenuActive}>
+      <FavoriteItemTitle href={itemLink} icon={itemIcon} title={itemTitle} />
+      <FavoriteItemQuickAction
+        name={itemTitle}
+        isMenuActive={isMenuActive}
+        onChange={setIsMenuActive}
+        onRemove={() => onRemove(favorite)}
+      />
+    </FavoriteItemWrapper>
   );
 });

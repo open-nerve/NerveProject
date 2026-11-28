@@ -6,7 +6,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
-import { APP, PROJECT, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
@@ -61,7 +61,7 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
   const [listRead] = listReads(opened().requests, w.web.id);
   expect(opened().requests.filter((request) => !request.includes("/issues?"))).toEqual(
     [
-      ...[...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER].map((request) =>
+      ...[...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER].map((request) =>
         valued(request, { [w.slug]: "{slug}", [w.web.id]: "{project}" })
       ),
       viewRead(hot.id),
