@@ -3346,6 +3346,46 @@
       }
     },
     {
+      "id": "old-favorite-urls",
+      "phase": "M7/P7",
+      "why": "M7 的网页收藏与最近访问改调 /api/v0（M7/P7 spec 2.11、2.12、R15；设计 §7“旧地址各加一条 old-…-urls”）：Plane 的个人收藏地址（工作区的收藏列表与新建，单个收藏的改、删，收藏的分组）、项目一级的迭代收藏地址与工作区的最近访问地址（带不带实体筛选）nerve 都不提供；收藏与最近访问都是 navigation 的个人导航，一条规则管这两个旧地址。旧 service（services/favorite/favorite.service.ts）、旧 store（favorite.store.ts）与它的 hook 已删除，web 的源文件（测试也算）不得再出现。user-favorites、user-favorite-cycles、recent-visits 之后不接字母、数字、下划线或连字符，在 /api/workspaces/{slug}/ 之后的一段或几段之后都算（项目一段可有可无）；照 old-view-urls、old-cycle-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/favorites、/api/v0/favorites/{favorite_id}、/api/v0/me/recent-visits、/api/v0/workspaces/{slug}/recent-visits）不碰；项目与模块的旧收藏地址（user-favorite-projects、user-favorite-modules）由 plane-workspace-urls 与 old-module-urls 拦着，不在这里",
+      "files": {
+        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
+        "flags": ""
+      },
+      "content": {
+        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:user-favorites|user-favorite-cycles|recent-visits)(?![\\w-])[^\"'`\\s]*",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "/api/workspaces/${workspaceSlug}/user-favorites/",
+          "/api/workspaces/${workspaceSlug}/user-favorites/${favoriteId}/",
+          "/api/workspaces/${workspaceSlug}/user-favorites/${favoriteId}/group/",
+          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-cycles/",
+          "/api/workspaces/${workspaceSlug}/recent-visits/",
+          "`/api/workspaces/${workspaceSlug}/recent-visits/?entity_name=issue`"
+        ],
+        "miss": [
+          "/api/v0/workspaces/{slug}/favorites",
+          "/api/v0/favorites/{favorite_id}",
+          "/api/v0/me/recent-visits",
+          "/api/v0/workspaces/{slug}/recent-visits",
+          "/api/workspaces/${workspaceSlug}/user-favorite-projects/",
+          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-modules/"
+        ],
+        "files": {
+          "hit": ["web/apps/web/core/services/favorite/favorite.service.ts"],
+          "miss": [
+            "docs/v0/M7-collaboration/specs/P7-web-favorites-recents.md",
+            "tools/keywords.json",
+            "server/main.go",
+            "web/apps/web/app/assets/brand/mark.svg"
+          ]
+        }
+      }
+    },
+    {
       "id": "negation-filters",
       "phase": "M4/P10",
       "why": "M4/P10b 列表只支持正向 AND；删除否定 API、恒等显示别名和占位 hook，防止重新引入。",
