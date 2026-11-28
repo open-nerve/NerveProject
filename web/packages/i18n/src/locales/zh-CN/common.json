@@ -239,6 +239,10 @@
   "folder_name_cannot_be_empty": "文件夹名称不能为空",
   "something_went_wrong": "出现错误",
   "favorite_removed_successfully": "收藏移除成功",
+  "favorite_star": {
+    "add": "将 {name} 加入收藏",
+    "remove": "将 {name} 从收藏中移除"
+  },
   "favorite_item": {
     "remove": "从收藏中移除"
   },

@@ -40,8 +40,8 @@ export interface IFavoriteChanges {
 /** nerve's answer that the favorite is not there: deleted, or of a target the caller no longer sees. */
 const NOT_FOUND = "navigation.favorite_not_found";
 
-/** A target's key in isPending. */
-const targetKey = (kind: FavoriteKind, entityId: string | null) => `${kind}:${entityId}`;
+/** A target's key in isPending, which its star and its command wait on (use-favorite-toggle.ts). */
+export const targetKey = (kind: FavoriteKind, entityId: string | null) => `${kind}:${entityId}`;
 /** The key of a change's count: a key in its workspace. */
 const pendingKey = (workspaceId: string, key: string) => JSON.stringify([workspaceId, key]);
 

@@ -239,6 +239,10 @@
   "folder_name_cannot_be_empty": "Folder name cannot be empty",
   "something_went_wrong": "Something went wrong",
   "favorite_removed_successfully": "Favorite removed successfully",
+  "favorite_star": {
+    "add": "Add {name} to favorites",
+    "remove": "Remove {name} from favorites"
+  },
   "favorite_item": {
     "remove": "Remove from favorites"
   },

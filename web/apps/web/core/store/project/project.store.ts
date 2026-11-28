@@ -342,6 +342,7 @@ export class ProjectStore implements IProjectStore {
         (project) => {
           this.unarchived.confirm(project.workspace_id, this.inDirectory(project, false, dropped(project.id)));
           this.archived.confirm(project.workspace_id, this.inDirectory(project, true, upserted(project)));
+          this.rootStore.favorites.forgetProject(project.workspace_id, project.id);
         }
       )
     );
@@ -608,10 +609,11 @@ export class ProjectStore implements IProjectStore {
     return sortBy(joined, "sort_order");
   }
 
-  /** The project leaves both lists, and its own read is gone. */
+  /** The project leaves both lists, its own read is gone, and the caller's favorites of it too (M7/P7 spec 2.7). */
   private forget(project: ProjectRef) {
     this.unarchived.confirm(project.workspace_id, dropped(project.id));
     this.archived.confirm(project.workspace_id, dropped(project.id));
     this.details.confirm(project.id, () => null);
+    this.rootStore.favorites.forgetProject(project.workspace_id, project.id);
   }
 }
