@@ -22,7 +22,6 @@ type TargetShown = Pick<Favorite, "name"> | Pick<Favorite, "name" | "logo_props"
 
 export interface IFavoriteStore extends IFavoriteChanges {
   // computed actions
-  getFavorites: (workspaceId: string) => Favorite[] | undefined;
   getFavoriteTree: (workspaceId: string) => FavoriteBranch[] | undefined;
   favoriteOf: (workspaceId: string, kind: TargetKind, entityId: string) => Favorite | undefined;
   answeredAt: (workspaceId: string) => number;
@@ -56,9 +55,6 @@ export class FavoriteStore implements IFavoriteStore {
     this.service = new FavoritesService(api);
     this.changes = new FavoriteChanges(this.lists, this.service);
   }
-
-  /** @description the workspace's favorites as nerve last answered them; undefined until read */
-  getFavorites = (workspaceId: string): Favorite[] | undefined => this.lists.get(workspaceId);
 
   /** @description the workspace's favorites as the sidebar shows them (favoriteTree); undefined until read */
   getFavoriteTree = computedFn((workspaceId: string): FavoriteBranch[] | undefined => {

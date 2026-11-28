@@ -88,7 +88,7 @@ describe("FavoriteStore, the changes", () => {
     const adding = await sent(nerve, () => store.add(acme, "project", "p-ops"), ["POST", listOf(acme)], json(201, ops));
     expect(nerve.calls[1]?.body).toEqual({ entity_type: "project", entity_id: "p-ops" });
     expect(adding.value).toEqual(ops);
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, ops]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, ops]);
 
     // another tab had favored the module: nerve answers that one as it is, in Later
     const deploys = favoriteOfTarget("module", "m-deploys", "p-web", { parent_id: later.id, sequence: 30000 });
@@ -100,7 +100,7 @@ describe("FavoriteStore, the changes", () => {
     );
     expect(nerve.calls[2]?.body).toEqual({ entity_type: "module", entity_id: "m-deploys" });
     expect(had.value).toEqual(deploys);
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, ops, deploys]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, ops, deploys]);
     expect(store.favoriteOf(acme.id, "module", "m-deploys")).toEqual(deploys);
   });
 
@@ -114,13 +114,13 @@ describe("FavoriteStore, the changes", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(requests(nerve)).toEqual([`GET ${listOf(acme)}`, `POST ${listOf(acme)}`]);
     expect([first.value, second.value]).toEqual([ops, ops]);
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, ops]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, ops]);
   });
 
   it("unfavors a target; its body reckoned in its turn: added back once removed, nothing once gone", async () => {
     const { nerve, store } = await loaded();
     await sent(nerve, () => store.remove(acme, "cycle", "c-sprint"), ["DELETE", at(sprint)], noContent());
-    expect(store.getFavorites(acme.id)).toEqual([web, later, bugs, auth, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, later, bugs, auth, soon]);
     // none held: nothing sent
     const none = track(store.remove(acme, "cycle", "c-sprint"));
     await until(() => none.settled, "nothing");
@@ -136,7 +136,7 @@ describe("FavoriteStore, the changes", () => {
     expect(nerve.calls[3]).toMatchObject({ method: "POST", body: { entity_type: "project", entity_id: "p-web" } });
     nerve.calls[3]?.answer(json(201, again));
     await until(() => removing.settled && adding.settled, "both");
-    expect(store.getFavorites(acme.id)).toEqual([later, bugs, auth, soon, again]);
+    expect(store.lists.get(acme.id)).toEqual([later, bugs, auth, soon, again]);
 
     // the row's menu removes again while it is out; the star's removal finds none in its turn and sends nothing
     const fromMenu = track(store.removeFavorite(acme, again.id));
@@ -147,39 +147,39 @@ describe("FavoriteStore, the changes", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(nerve.calls).toHaveLength(5);
     expect([fromMenu.error, fromStar.error]).toEqual([undefined, undefined]);
-    expect(store.getFavorites(acme.id)).toEqual([later, bugs, auth, soon]);
+    expect(store.lists.get(acme.id)).toEqual([later, bugs, auth, soon]);
   });
 
   it.each(changes)("$name: nothing written before nerve answers, nor when it refuses", async ({ send, request }) => {
     const { nerve, store } = await loaded();
-    const before = store.getFavorites(acme.id);
+    const before = store.lists.get(acme.id);
     const change = track(send(store));
     await out(nerve, 1);
     expect(nerve.calls[1]).toMatchObject({ method: request[0], path: request[1] });
-    expect(store.getFavorites(acme.id)).toBe(before);
+    expect(store.lists.get(acme.id)).toBe(before);
     nerve.calls[1]?.answer(problem(403, "forbidden"));
     await until(() => change.settled, "the refusal");
     expect(change.error).toBeInstanceOf(ApiError);
-    expect(store.getFavorites(acme.id)).toBe(before);
+    expect(store.lists.get(acme.id)).toBe(before);
   });
 
   it("changes nothing once the session has changed: each change fails before it is sent", async () => {
     const { nerve, api, store } = await loaded();
-    const before = store.getFavorites(acme.id);
+    const before = store.lists.get(acme.id);
     FakeNerve.replaceSession(api);
     const cut = changes.map(({ send }) => track(send(store)));
     await until(() => cut.every((change) => change.settled), "the changes");
     expect(cut.map((change) => change.error)).toEqual(changes.map(() => expect.any(SessionChangedError)));
     expect(nerve.calls).toHaveLength(1);
-    expect(store.getFavorites(acme.id)).toBe(before);
+    expect(store.lists.get(acme.id)).toBe(before);
   });
 
   it("removes a folder with every favorite it holds, and a target's favorite from its row", async () => {
     const { nerve, store } = await loaded();
     await sent(nerve, () => store.removeFavorite(acme, later.id), ["DELETE", at(later)], noContent());
-    expect(store.getFavorites(acme.id)).toEqual([web, sprint, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, sprint, soon]);
     await sent(nerve, () => store.removeFavorite(acme, sprint.id), ["DELETE", at(sprint)], noContent());
-    expect(store.getFavorites(acme.id)).toEqual([web, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, soon]);
     // one not held: nothing sent
     const none = track(store.removeFavorite(acme, later.id));
     await until(() => none.settled, "nothing");
@@ -197,7 +197,7 @@ describe("FavoriteStore, the changes", () => {
     );
     expect(nerve.calls[1]?.body).toEqual({ entity_type: "folder", name: "Someday" });
     expect(making.value).toEqual(someday);
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, someday]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, someday]);
 
     const taken = await sent(
       nerve,
@@ -206,7 +206,7 @@ describe("FavoriteStore, the changes", () => {
       problem(409, "navigation.favorite_folder_name_taken")
     );
     expect(problemCode(taken.error)).toBe("navigation.favorite_folder_name_taken");
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, someday]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, someday]);
   });
 
   it("renames a folder with its name alone; nothing sent for the name it has in its turn, or once it is gone", async () => {
@@ -214,7 +214,7 @@ describe("FavoriteStore, the changes", () => {
     const someday = { ...later, name: "Someday" };
     await sent(nerve, () => store.renameFolder(acme, later.id, "Someday"), ["PATCH", at(later)], json(200, someday));
     expect(nerve.calls[1]?.body).toEqual({ name: "Someday" });
-    expect(store.getFavorites(acme.id)).toEqual([web, sprint, someday, bugs, auth, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, sprint, someday, bugs, auth, soon]);
     const same = track(store.renameFolder(acme, later.id, "Someday"));
     await until(() => same.settled, "nothing");
 
@@ -225,7 +225,7 @@ describe("FavoriteStore, the changes", () => {
     await until(() => removing.settled && renaming.settled, "both");
     await vi.advanceTimersByTimeAsync(1_000);
     expect(requests(nerve)).toEqual([`GET ${listOf(acme)}`, `PATCH ${at(later)}`, `DELETE ${at(soon)}`]);
-    expect(store.getFavorites(acme.id)).toEqual([web, sprint, someday, bugs, auth]);
+    expect(store.lists.get(acme.id)).toEqual([web, sprint, someday, bugs, auth]);
   });
 
   it("moves with one PATCH of what changes, reckoned in its turn; nothing once it would not move", async () => {
@@ -238,7 +238,7 @@ describe("FavoriteStore, the changes", () => {
       json(200, moved)
     );
     expect(nerve.calls[1]?.body).toEqual({ sequence: 75000 });
-    expect(store.getFavorites(acme.id)).toEqual([moved, sprint, later, bugs, auth, soon]);
+    expect(store.lists.get(acme.id)).toEqual([moved, sprint, later, bugs, auth, soon]);
 
     // the cycle into Later while Soon is dropped below it: in Soon's turn the cycle is in a folder, which holds none
     const into = track(store.move(acme, sprint.id, { at: "into", folderId: later.id }));
@@ -262,7 +262,7 @@ describe("FavoriteStore, the changes", () => {
       `DELETE ${at(auth)}`,
     ]);
     expect([folder.error, gone.error]).toEqual([undefined, undefined]);
-    expect(store.getFavorites(acme.id)).toEqual([moved, { ...sprint, parent_id: later.id }, later, bugs, soon]);
+    expect(store.lists.get(acme.id)).toEqual([moved, { ...sprint, parent_id: later.id }, later, bugs, soon]);
   });
 
   it("drops a favorite nerve says is not there: a removal so done, a rename or a move still failed", async () => {
@@ -274,11 +274,11 @@ describe("FavoriteStore, the changes", () => {
       notFound()
     );
     expect(removed.error).toBeUndefined();
-    expect(store.getFavorites(acme.id)).toEqual([web, later, bugs, auth, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, later, bugs, auth, soon]);
     const renamed = await sent(nerve, () => store.renameFolder(acme, later.id, "X"), ["PATCH", at(later)], notFound());
     expect(problemCode(renamed.error)).toBe("navigation.favorite_not_found");
     // the folder goes with what it holds
-    expect(store.getFavorites(acme.id)).toEqual([web, soon]);
+    expect(store.lists.get(acme.id)).toEqual([web, soon]);
     const moving = await sent(
       nerve,
       () => store.move(acme, web.id, { at: "below", rowId: soon.id }),
@@ -286,10 +286,10 @@ describe("FavoriteStore, the changes", () => {
       notFound()
     );
     expect(problemCode(moving.error)).toBe("navigation.favorite_not_found");
-    expect(store.getFavorites(acme.id)).toEqual([soon]);
+    expect(store.lists.get(acme.id)).toEqual([soon]);
     const fromMenu = await sent(nerve, () => store.removeFavorite(acme, soon.id), ["DELETE", at(soon)], notFound());
     expect(fromMenu.error).toBeUndefined();
-    expect(store.getFavorites(acme.id)).toEqual([]);
+    expect(store.lists.get(acme.id)).toEqual([]);
   });
 
   it("holds one copy of a favorite made while a read is out whose answer has it already", async () => {
@@ -297,10 +297,10 @@ describe("FavoriteStore, the changes", () => {
     const reading = track(store.fetchFavorites(acme));
     await out(nerve, 1);
     await sent(nerve, () => store.add(acme, "project", "p-ops"), ["POST", listOf(acme)], json(201, ops));
-    expect(store.getFavorites(acme.id)).toEqual([...acmeFavorites, ops]);
+    expect(store.lists.get(acme.id)).toEqual([...acmeFavorites, ops]);
     nerve.calls[1]?.answer(json(200, { data: [ops, ...acmeFavorites] }));
     await until(() => reading.settled, "the read");
-    expect(store.getFavorites(acme.id)).toEqual([ops, ...acmeFavorites]);
+    expect(store.lists.get(acme.id)).toEqual([ops, ...acmeFavorites]);
   });
 });
 
@@ -317,7 +317,7 @@ describe("FavoriteStore, the queues", () => {
     expect(nerve.calls[3]).toMatchObject({ method: "DELETE", path: at(lab) });
     nerve.calls[3]?.answer(noContent());
     await until(() => betaOwn.settled, "beta's");
-    expect([acmeNext.settled, store.getFavorites(beta.id)]).toEqual([false, []]);
+    expect([acmeNext.settled, store.lists.get(beta.id)]).toEqual([false, []]);
     nerve.calls[2]?.answer(json(201, ops));
     await out(nerve, 4);
     expect(nerve.calls[4]).toMatchObject({ method: "DELETE", path: at(web) });

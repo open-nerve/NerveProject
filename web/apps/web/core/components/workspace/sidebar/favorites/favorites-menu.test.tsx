@@ -177,7 +177,7 @@ it("removes a folder with the favorites it holds, by its menu, in one deletion, 
   await act(async () => sent()[0]!.answer(noContent()));
   await settle();
   expect(shownNames()).toEqual(["Web"]);
-  expect(sidebar.tab.store.getFavorites(acme.id)).toEqual([web]);
+  expect(sidebar.tab.store.lists.get(acme.id)).toEqual([web]);
 });
 
 it("renames a folder in its line, which holds its name, by its menu", async () => {

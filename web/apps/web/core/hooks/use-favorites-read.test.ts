@@ -61,7 +61,7 @@ it.each([
     const web = favoriteOfTarget("project", "p-web", "p-web", { sequence: 75535 });
     nerve.calls[0]!.answer(json(200, { data: [later, web] }));
     await fetched;
-    expect(store.getFavorites(acme.id)).toEqual([later, web]);
+    expect(store.lists.get(acme.id)).toEqual([later, web]);
     expect(useFavoritesRead("acme")?.tree).toEqual(store.getFavoriteTree(acme.id));
   }
 );

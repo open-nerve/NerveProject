@@ -12,7 +12,7 @@ import { Disclosure } from "@headlessui/react";
 import type { Favorite } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { FavoriteFolderIcon } from "@nerve/propel/icons";
-import { CustomMenu } from "@nerve/ui";
+import { CustomMenu, DropIndicator } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // store
 import type { WorkspaceRef } from "@/store/favorites/favorite-changes";
@@ -20,7 +20,9 @@ import type { FavoriteBranch } from "@/store/favorites/favorite-tree";
 import { isTargetFavorite } from "@/store/favorites/favorite-tree";
 // local imports
 import { FavoriteFolderForm } from "./favorite-folder-form";
-import { FavoriteRoot } from "./favorite-items";
+import { FavoriteItemDragHandle, FavoriteRoot } from "./favorite-items";
+import type { FavoriteMoves } from "./favorites.helpers";
+import { useFavoriteDragAndDrop } from "./favorites.helpers";
 
 type Props = {
   /** The route's workspace, whose favorites the folder is of. */
@@ -29,17 +31,21 @@ type Props = {
   branch: FavoriteBranch;
   /** Removes a favorite of the sidebar's, the folder with what it holds. */
   onRemove: (favorite: Favorite) => void;
+  /** Drags the sidebar's favorites and moves those dropped. */
+  moves: FavoriteMoves;
 };
 
 /**
  * A folder of the sidebar's favorites (M7/P7 spec 2.3, R6): one toggle, named by the folder, that opens and closes the
  * favorites it holds (Space and Enter too, a native button with no other inside); its menu, named by the folder,
  * renames it in its line (FavoriteFolderForm, in place of the toggle) and removes it with the favorites it holds,
- * without asking. A folder holds only favorites of targets (nerve keeps no folder in a folder). Folders are
- * not dragged here yet (M7/P7 T4).
+ * without asking. A folder holds only favorites of targets (nerve keeps no folder in a folder). The pointer drags its
+ * line by its grip, with what it holds, and drops favorites on its line: by its top or bottom quarter above or below
+ * it, a line showing where; by its middle into it, a ring round the line (spec 2.4, useFavoriteDragAndDrop).
  */
-export const FavoriteFolder = observer(function FavoriteFolder({ workspace, branch, onRemove }: Props) {
+export const FavoriteFolder = observer(function FavoriteFolder({ workspace, branch, onRemove, moves }: Props) {
   const { favorite, children } = branch;
+  const { rowRef, gripRef, isDragging, instruction } = useFavoriteDragAndDrop(favorite, moves);
   // states
   const [renaming, setRenaming] = useState(false);
   const [isMenuActive, setIsMenuActive] = useState(false);
@@ -50,15 +56,21 @@ export const FavoriteFolder = observer(function FavoriteFolder({ workspace, bran
     return <FavoriteFolderForm workspace={workspace} folder={favorite} onClose={() => setRenaming(false)} />;
 
   return (
-    <Disclosure as="div" defaultOpen={false}>
+    <Disclosure as="div" defaultOpen={false} className={cn({ "opacity-60": isDragging })}>
       {({ open }) => (
         <>
           <div
+            ref={rowRef}
             className={cn(
               "group/project-item relative flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-primary hover:bg-layer-1-hover",
-              { "bg-surface-2": isMenuActive }
+              { "bg-surface-2": isMenuActive, "ring-2 ring-accent-strong": instruction === "make-child" }
             )}
           >
+            <DropIndicator
+              classNames="pointer-events-none absolute top-0 left-0"
+              isVisible={instruction === "reorder-above"}
+            />
+            <FavoriteItemDragHandle ref={gripRef} isDragging={isDragging} />
             <Disclosure.Button
               as="button"
               type="button"
@@ -98,10 +110,20 @@ export const FavoriteFolder = observer(function FavoriteFolder({ workspace, bran
                 </span>
               </CustomMenu.MenuItem>
             </CustomMenu>
+            <DropIndicator
+              classNames="pointer-events-none absolute bottom-0 left-0"
+              isVisible={instruction === "reorder-below"}
+            />
           </div>
           <Disclosure.Panel as="div" className="mt-0.5 flex flex-col gap-0.5 pl-4">
             {children.filter(isTargetFavorite).map((child) => (
-              <FavoriteRoot key={child.id} workspaceSlug={workspace.slug} favorite={child} onRemove={onRemove} />
+              <FavoriteRoot
+                key={child.id}
+                workspaceSlug={workspace.slug}
+                favorite={child}
+                onRemove={onRemove}
+                moves={moves}
+              />
             ))}
           </Disclosure.Panel>
         </>

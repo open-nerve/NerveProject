@@ -33,7 +33,12 @@ it("keeps the pointer's drag grip out of the folder's native disclosure button",
   root = createRoot(host);
   await act(async () =>
     root.render(
-      <FavoriteFolder workspace={{ id: "ws", slug: "ws" }} branch={{ favorite, children: [] }} onRemove={vi.fn()} />
+      <FavoriteFolder
+        workspace={{ id: "ws", slug: "ws" }}
+        branch={{ favorite, children: [] }}
+        onRemove={vi.fn()}
+        moves={{ movable: () => true, move: vi.fn() }}
+      />
     )
   );
   expect(host.querySelector("button button")).toBeNull();

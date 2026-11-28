@@ -122,7 +122,7 @@ it("keeps the field, out of use, while nerve has not answered: Escape and a clic
   await settle();
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(toasts).toEqual([{ type: "success", title: "success", message: "favorite_created_successfully" }]);
-  expect(tab.current.store.getFavorites(acme.id)).toEqual([later, soon]);
+  expect(tab.current.store.lists.get(acme.id)).toEqual([later, soon]);
 });
 
 it("shows nerve's refusal of a name taken under the field, the field kept, in use and focused, no toast", async () => {

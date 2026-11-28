@@ -28,6 +28,8 @@ import { isTargetFavorite } from "@/store/favorites/favorite-tree";
 import { FavoriteFolder } from "./favorite-folder";
 import { FavoriteFolderForm } from "./favorite-folder-form";
 import { FavoriteRoot } from "./favorite-items";
+import type { FavoriteMoves } from "./favorites.helpers";
+import { useFavoritesHeaderDrop } from "./favorites.helpers";
 
 type Props = {
   /** The caller's favorites in the route's workspace, as the sidebar reads them (useFavoritesRead). */
@@ -41,15 +43,17 @@ type Props = {
  * opens the section with the folder's line first. Open, it lists the tree of the list nerve answered last, in its
  * order, each favorite of a target a row, each folder a toggle of what it holds; while no list is held, why the read
  * failed, with a retry. A row's or a folder's removal goes through the store's queue (removeFavorite), said on nerve's
- * answer while the tab is in the session it was sent in, and its refusal too (useRefusalToast). Favorites are not dragged
- * here yet (M7/P7 T4).
+ * answer while the tab is in the session it was sent in, and its refusal too (useRefusalToast). The pointer drags the
+ * rows and folders (spec 2.4): a drop moves the favorite through the same queue (move), one PATCH of what changes
+ * reckoned in its turn, its refusal said likewise; a favorite dropped on the header leaves its folder (a ring round the
+ * header while one is over it); a favorite whose change is queued or out is not dragged.
  */
 export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ favorites }: Props) {
   const { workspace, tree, retry } = favorites;
   // states
   const [creating, setCreating] = useState(false);
   // store hooks
-  const { removeFavorite } = useFavorites();
+  const { removeFavorite, move, isPending } = useFavorites();
   // translation
   const { t } = useTranslation();
   const refusalToast = useRefusalToast();
@@ -64,9 +68,21 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
       failed: refusalToast,
     });
 
+  const moves: FavoriteMoves = {
+    movable: (favoriteId) => !isPending(workspace.id, favoriteId),
+    move: (favoriteId, drop) => void followInSession(() => move(workspace, favoriteId, drop), { failed: refusalToast }),
+  };
+  const { headerRef, isOver } = useFavoritesHeaderDrop(moves);
+
   return (
     <div className="group/favorites flex flex-col">
-      <div className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-placeholder hover:bg-layer-transparent-hover">
+      <div
+        ref={headerRef}
+        className={cn(
+          "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-placeholder hover:bg-layer-transparent-hover",
+          { "ring-2 ring-accent-strong": isOver }
+        )}
+      >
         <button
           type="button"
           aria-expanded={open}
@@ -106,9 +122,16 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
                   workspaceSlug={workspace.slug}
                   favorite={branch.favorite}
                   onRemove={remove}
+                  moves={moves}
                 />
               ) : (
-                <FavoriteFolder key={branch.favorite.id} workspace={workspace} branch={branch} onRemove={remove} />
+                <FavoriteFolder
+                  key={branch.favorite.id}
+                  workspace={workspace}
+                  branch={branch}
+                  onRemove={remove}
+                  moves={moves}
+                />
               )
             )
           ) : (
