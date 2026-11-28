@@ -13,10 +13,10 @@
  * (INTAKE_COUNTS, M7 P5a) are read as every page of a project loads; a project's views and the workspace's own are read
  * only on the pages that use them (PROJECT_VIEWS, M7 P6a; WORKSPACE_VIEWS, M7 P6b), the workspace's label catalog only
  * on the pages that list work items across its projects, each behind its gate (WORKSPACE_LABELS, M7 P6b), the caller's
- * favorites on the pages with the app's sidebar, for the workspace's admins and members (FAVORITES, M7 P7), and none
- * of the others (the intake's triage state, recents; M3 design 3.1), nor one outside /api/v0 (M2 design 3.1). The one
- * write a page sends as it loads is the caller's visit, as he enters a project and as a work item's page shows its work
- * item (VISIT, M7 P7).
+ * favorites on the pages with the app's sidebar, for the workspace's admins and members (FAVORITES, M7 P7), the
+ * caller's recent visits on the workspace's home, for every role (RECENT_VISITS, M7 P7), and none of the others (the
+ * intake's triage state; M3 design 3.1), nor one outside /api/v0 (M2 design 3.1). The one write a page sends as it
+ * loads is the caller's visit, as he enters a project and as a work item's page shows its work item (VISIT, M7 P7).
  * These lists are the record of what the pages load: a phase that adds a fetch to a page adds it here (the P8b spec's
  * appendix A.5 is a copy, as of P8b).
  */
@@ -95,6 +95,12 @@ export const FAVORITES = ["GET /api/v0/workspaces/{slug}/favorites"];
  * loads: a story that checks that a page sends no change leaves it out, or counts it in.
  */
 export const VISIT = ["POST /api/v0/me/recent-visits"];
+/**
+ * The caller's recent visits in the workspace, every role's: the workspace's home reads them at every mount, All of them
+ * with no query (M7/P7 spec 2.9, R13; useRecentsRead, the key ["RECENT_VISITS", workspace, filter], no deduping
+ * interval); a filter chosen reads its kind's (?entity_type=issue, ?entity_type=project). It writes nothing.
+ */
+export const RECENT_VISITS = ["GET /api/v0/workspaces/{slug}/recent-visits"];
 /**
  * A general settings page lists the time zones (M2 design 5.3): the project's, for its members; the workspace's, for
  * its admins and members (the workspace's settings show a guest no general page, M3 design 9.2).

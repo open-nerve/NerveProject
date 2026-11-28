@@ -4,8 +4,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RecentVisit } from "@nerve/api-client";
 import { problemCode } from "@/lib/api-error";
-import { FakeNerve, noContent, problem } from "@/lib/auth/fake-nerve";
+import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { sent } from "@/store/fake-queue";
 import { RecentVisitStore } from "./recent-visit.store";
@@ -13,8 +14,23 @@ import { RecentVisitStore } from "./recent-visit.store";
 // The records of one's visits (M7/P7 spec 2.8, R11), against a fake nerve that answers each request when the test says:
 // each the request the contract names (recordRecentVisit), its body the visit alone; one at a time, in the order the
 // visits were entered, the next sent once the one before has settled, refused or answered; a refusal is the caller's.
+// And the home's read of them (spec 2.8, 2.9; listRecentVisits): a workspace's by its slug, all of them or one kind,
+// each list held by the workspace's id and the filter, an answer writing its own list alone.
 
 const VISITS = "/api/v0/me/recent-visits";
+const ACME = { id: "id-acme", slug: "acme" };
+const BETA = { id: "id-beta", slug: "beta" };
+const listPath = (slug: string) => `/api/v0/workspaces/${slug}/recent-visits`;
+
+/** A visit of the project p-web, as nerve lists it, the id naming it. */
+const visitOf = (id: string): RecentVisit => ({
+  id,
+  entity_type: "project",
+  entity_id: "p-web",
+  visited_at: "2026-11-29T09:55:00Z",
+  project: { id: "p-web", name: "Web", identifier: "WEB", logo_props: {} },
+  issue: null,
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
@@ -80,5 +96,64 @@ describe("RecentVisitStore", () => {
       problem(404, "issue.not_found")
     );
     expect(problemCode(refused.error)).toBe("issue.not_found");
+  });
+});
+
+describe("RecentVisitStore's lists", () => {
+  it.each([
+    { filter: "all", query: {} },
+    { filter: "issue", query: { entity_type: "issue" } },
+    { filter: "project", query: { entity_type: "project" } },
+  ] as const)(
+    "reads the workspace's visits of $filter by its slug ($query), and holds them by its id and the filter",
+    async ({ filter, query }) => {
+      const { nerve, store } = visitsTab();
+      const read = track(store.fetchRecentVisits(ACME, filter));
+      await until(() => nerve.calls.length === 1, "the read");
+      expect(nerve.calls.map(({ method, path, query: asked }) => [method, path, asked])).toEqual([
+        ["GET", listPath("acme"), query],
+      ]);
+      expect(store.getRecentVisits(ACME.id, filter)).toBeUndefined();
+      nerve.calls[0]?.answer(json(200, { data: [visitOf("v-1")] }));
+      await until(() => read.settled, "the answer");
+      expect([read.value, store.getRecentVisits(ACME.id, filter)]).toEqual([[visitOf("v-1")], [visitOf("v-1")]]);
+    }
+  );
+
+  it("holds each workspace's list of each filter apart: an answer, a late one too, writes its own alone", async () => {
+    const { nerve, store } = visitsTab();
+    const all = track(store.fetchRecentVisits(ACME, "all"));
+    const issues = track(store.fetchRecentVisits(ACME, "issue"));
+    const beta = track(store.fetchRecentVisits(BETA, "all"));
+    await until(() => nerve.calls.length === 3, "the three reads");
+    // the later reads answer first; the first, late, writes its own list, never the others'
+    nerve.calls[2]?.answer(json(200, { data: [visitOf("v-beta")] }));
+    nerve.calls[1]?.answer(json(200, { data: [] }));
+    await until(() => issues.settled && beta.settled, "the later two");
+    expect(store.getRecentVisits(ACME.id, "all")).toBeUndefined();
+    nerve.calls[0]?.answer(json(200, { data: [visitOf("v-acme")] }));
+    await until(() => all.settled, "the first");
+    expect([
+      store.getRecentVisits(ACME.id, "all"),
+      store.getRecentVisits(ACME.id, "issue"),
+      store.getRecentVisits(ACME.id, "project"),
+      store.getRecentVisits(BETA.id, "all"),
+    ]).toEqual([[visitOf("v-acme")], [], undefined, [visitOf("v-beta")]]);
+  });
+
+  it("keeps the list it holds when a read again is refused, and gives the refusal to its reader", async () => {
+    const { nerve, store } = visitsTab();
+    const first = track(store.fetchRecentVisits(ACME, "all"));
+    await until(() => nerve.calls.length === 1, "the first read");
+    nerve.calls[0]?.answer(json(200, { data: [visitOf("v-1")] }));
+    await until(() => first.settled, "its answer");
+    const again = track(store.fetchRecentVisits(ACME, "all"));
+    await until(() => nerve.calls.length === 2, "the read again");
+    nerve.calls[1]?.answer(problem(503, "server_busy"));
+    await until(() => again.settled, "its refusal");
+    expect([problemCode(again.error), store.getRecentVisits(ACME.id, "all")]).toEqual([
+      "server_busy",
+      [visitOf("v-1")],
+    ]);
   });
 });

@@ -23,6 +23,7 @@ import {
   INVITATIONS,
   PROJECT,
   PROJECT_MEMBER,
+  RECENT_VISITS,
   VISIT,
   WORKSPACE,
   WORKSPACE_LABELS,
@@ -175,7 +176,7 @@ const projectIssuesVisit = (...extra: string[]): [path: string, requests: string
  */
 const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
   admin: [
-    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES, ...RECENT_VISITS]],
     ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE, ...INVITATIONS]],
@@ -188,7 +189,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
   ],
   member: [
-    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES, ...RECENT_VISITS]],
     ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE]],
@@ -201,7 +202,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
   ],
   guest: [
-    ["/", [...APP, ...WORKSPACE]],
+    ["/", [...APP, ...WORKSPACE, ...RECENT_VISITS]],
     ["/{slug}/projects", [...APP, ...WORKSPACE, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE]],
@@ -218,7 +219,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
   ],
   "project non-member": [
-    ["/", [...APP, ...WORKSPACE, ...FAVORITES]],
+    ["/", [...APP, ...WORKSPACE, ...FAVORITES, ...RECENT_VISITS]],
     ["/{slug}/projects", [...APP, ...WORKSPACE, ...FAVORITES, ...ARCHIVED]],
     ["/{slug}/settings", [...APP, ...WORKSPACE, ...GENERAL]],
     ["/{slug}/settings/members", [...APP, ...WORKSPACE]],
