@@ -68,7 +68,11 @@ export class ModuleStore implements IModuleStore {
   constructor(rootStore: RootStore, api: ApiClient) {
     this.service = new ModulesService(api);
     this.projectOf = rootStore.projectRoot.project.getProjectById;
-    this.changes = new ModuleChanges(this, this.service);
+    // the caller's favorites follow the modules nerve archives, deletes or renames, read then (built after this store)
+    this.changes = new ModuleChanges(this, this.service, {
+      forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "module", id),
+      rename: ({ workspace_id, id, name }) => rootStore.favorites.renameTarget(workspace_id, "module", id, { name }),
+    });
   }
 
   /**

@@ -20,6 +20,8 @@ import type { Change, ReconciledByKey } from "@/lib/reconciled";
 import { dropped, prepended, replaced } from "@/lib/reconciled";
 // services
 import type { ModulesService } from "@/services/planning/modules.service";
+// store
+import type { TargetFavorites } from "@/store/favorites/target-favorites";
 
 /** Whom a change of a module's members adds and whom it removes: one click of a multiple choice, or a command (R6). */
 type MembersChange = { add: string[]; remove: string[] };
@@ -93,9 +95,10 @@ const membersAfter = (members: string[], { add, remove }: MembersChange): string
 /**
  * The changes of the modules and their links (P6a spec 2.2), one at a time (v0 design 7.7). Once nerve confirms a
  * change, its answer is written into every copy the store holds: a module's into its project's lists' rows and its own
- * read, a link's into its module's links; nerve's answers have no counts, so a row keeps its own (R9). A change of the
- * members reckons its whole set in its turn, from the members nerve last answered (R6); a deletion finds its module,
- * and a change or removal of a link its link, in its turn. A refusal fails the change and writes nothing (R11).
+ * read, a link's into its module's links; nerve's answers have no counts, so a row keeps its own (R9); the caller's
+ * favorites follow a module archived, deleted or changed (M7/P7 spec 2.7). A change of the members reckons its whole
+ * set in its turn, from the members nerve last answered (R6); a deletion finds its module, and a change or removal of a
+ * link its link, in its turn. A refusal fails the change and writes nothing (R11).
  */
 export class ModuleChanges implements IModuleChanges {
   /** The changes of the modules and their links, sent one at a time. */
@@ -103,7 +106,8 @@ export class ModuleChanges implements IModuleChanges {
 
   constructor(
     private readonly modules: HeldModules,
-    private readonly service: ModulesService
+    private readonly service: ModulesService,
+    private readonly favorites: TargetFavorites<Module>
   ) {}
 
   /**
@@ -155,6 +159,7 @@ export class ModuleChanges implements IModuleChanges {
         this.modules.unarchived.confirm(module.project_id, dropped(module.id));
         this.modules.archived.confirm(module.project_id, dropped(module.id));
         this.modules.details.confirm(module.id, () => null);
+        this.favorites.forget(module);
       });
     });
 
@@ -212,12 +217,13 @@ export class ModuleChanges implements IModuleChanges {
     });
   }
 
-  /** Writes the module nerve answered into its rows, in both of its project's lists, and its own read. */
+  /** Writes the module nerve answered into its rows, in both of its project's lists, its own read and its favorite. */
   private changed(module: Module): Module {
     runInAction(() => {
       this.modules.unarchived.confirm(module.project_id, written(module));
       this.modules.archived.confirm(module.project_id, written(module));
       this.modules.details.confirm(module.id, reread(module));
+      this.favorites.rename(module);
     });
     return module;
   }
@@ -229,6 +235,7 @@ export class ModuleChanges implements IModuleChanges {
       this.modules[from].confirm(module.project_id, dropped(module.id));
       this.modules[to].confirm(module.project_id, landed(module, row));
       this.modules.details.confirm(module.id, reread(module));
+      if (to === "archived") this.favorites.forget(module);
     });
     return module;
   }

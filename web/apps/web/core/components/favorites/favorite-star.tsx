@@ -57,7 +57,7 @@ const StarButton = observer(function StarButton(props: StarProps & { workspace: 
   const { workspace, kind, entityId, name, className, iconClassName } = props;
   // translation
   const { t } = useTranslation();
-  const { favored, pending, toggle } = useFavoriteToggle(workspace, kind, entityId);
+  const { favored, pending, toggle } = useFavoriteToggle({ workspace, kind, entityId });
   const Icon = favored ? StarFilled : StarOutline;
 
   return (

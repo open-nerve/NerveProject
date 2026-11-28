@@ -19,6 +19,8 @@ import { useCopyLink } from "@/hooks/use-copy-link";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
+// local imports
+import { useFavoriteCommand } from "../use-favorite-command";
 
 /**
  * The commands on a module's page (P6a spec 2.9, R5, R6): its members and its status, changed while nerve takes the
@@ -26,8 +28,8 @@ import { followInSession } from "@/lib/in-session";
  * any change of an archived one). A choice of a member adds him or removes him: the store is given whom, and makes
  * nerve's whole set of members in its turn, so that a change sent before it is not lost. nerve's answer the store
  * shows; its refusal is said, while the tab is in the session the change was sent in (followInSession). The copy of
- * the link of the route's module, through the web app's one copy, is anyone's who sees the page. The modules'
- * favorites are gone until M7 brings them back (M6 design 15 #13).
+ * the link of the route's module, through the web app's one copy, is anyone's who sees the page. First of them, the
+ * command of the module's favorite (useFavoriteCommand, M7/P7 spec 2.5).
  */
 export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => {
   // navigation
@@ -36,6 +38,7 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
   const { getModuleById, update, changeMembers } = useModules();
   const { canWriteModules } = useUserPermissions();
   // hooks
+  const favorite = useFavoriteCommand("module", moduleId);
   const copyLink = useCopyLink();
   const toastRefusal = useRefusalToast();
   const { t } = useTranslation();
@@ -60,6 +63,7 @@ export const usePowerKModuleContextBasedActions = (): TPowerKCommandConfig[] => 
   };
 
   return [
+    favorite,
     {
       id: "add_remove_module_members",
       i18n_title: "power_k.contextual_actions.module.add_remove_members",

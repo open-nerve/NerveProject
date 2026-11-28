@@ -20,10 +20,10 @@ import { useModuleDisplay } from "./use-module-display";
 // A project's modules list (P6a spec 2.4, 2.6, R8, R13, R14): its modules not archived, filtered and searched by the
 // project's own filters and search, as rows or as cards. A row: its name, a link to its page; its progress, the
 // completed of its work items not cancelled (progressPercent), with a tick once all are done and a "!" for a module
-// completed short of that; its preview, its days (calendar days), its status, its lead, its quick actions; no star to
-// favorite it. A card: the same progress, as a count and a bar. Nothing matching, it says which to clear. The modules
-// are a stand-in store's, the filters a session's real store; the days' picker, the avatars, the quick actions and the
-// preview's sidebar stand-ins.
+// completed short of that; its preview, its days (calendar days), its status, its lead, its star (M7/P7 spec 2.5), its
+// quick actions. A card: the same progress, as a count and a bar. Nothing matching, it says which to clear. The modules
+// are a stand-in store's, the filters a session's real store; the days' picker, the avatars, the star, the quick
+// actions and the preview's sidebar stand-ins.
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
@@ -58,6 +58,9 @@ vi.mock("@/components/dropdowns/date-range", () => ({
       }}
     />
   ),
+}));
+vi.mock("@/components/favorites/favorite-star", () => ({
+  FavoriteStar: ({ entityId }: { entityId: string }) => <button aria-label={`star of ${entityId}`} />,
 }));
 vi.mock("./quick-actions", () => ({
   ModuleQuickActions: (props: { moduleId: string }) => (
@@ -203,11 +206,12 @@ it("shows a module's lead by the avatar, one who has left by the former member's
   expect(itemNamed("Docs")?.querySelector('[aria-label="project_module.no_lead"]')).not.toBeNull();
 });
 
-it("gives a row its preview, its days, its status and its quick actions, with no star to favorite it", () => {
+it("gives a row its preview, its days, its status, its star and its quick actions", () => {
   expect(buttonsOf("Auth")).toEqual([
     "project_module.more_details",
     "days",
     "project_modules.status.in_progress",
+    "star of m-WEB-Auth",
     "options of m-WEB-Auth",
   ]);
 });
@@ -255,6 +259,7 @@ it("shows each card's progress as a count and a bar, the completed of those not 
     "project_modules.status.in_progress",
     "project_module.more_details",
     "days",
+    "star of m-WEB-Auth",
     "options of m-WEB-Auth",
   ]);
   expect(itemNamed("Auth")?.querySelector("[data-avatar]")?.getAttribute("title")).toBe("Ann");

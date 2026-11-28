@@ -8,9 +8,9 @@ import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKCycleContextBasedActions } from "./commands";
 
-// The command palette's commands on a cycle's page (P5a spec 2.7, R2): its link's copy alone, through the web app's
-// one copy (use-copy-link.ts), of the route's cycle; the cycles' favorites are gone until M7 brings them back (M6 design
-// 15 #13). The clipboard's write is a stand-in the test lets or refuses.
+// The command palette's commands on a cycle's page (P5a spec 2.7, R2; M7/P7 spec 2.5): its favorite's command first, a
+// stand-in here (its own gate, use-favorite-command.test.tsx), and its link's copy, through the web app's one copy
+// (use-copy-link.ts), of the route's cycle. The clipboard's write is a stand-in the test lets or refuses.
 
 const held = vi.hoisted(() => ({
   params: { workspaceSlug: "acme", projectId: "p-web", cycleId: "c-sprint" },
@@ -20,6 +20,13 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
+vi.mock("../use-favorite-command", () => ({
+  useFavoriteCommand: (kind: string) => ({
+    id: `toggle_${kind}_favorite`,
+    isVisible: () => true,
+    isEnabled: () => true,
+  }),
+}));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
@@ -65,8 +72,9 @@ const run = (id: string) =>
     await command.action(ctx);
   });
 
-it("gives a cycle's page its link's copy alone, to anyone who sees the page: no favorite", () => {
+it("gives a cycle's page its favorite's command first and its link's copy", () => {
   expect(commands.map((command) => [command.id, command.isVisible(ctx), command.isEnabled(ctx)])).toEqual([
+    ["toggle_cycle_favorite", true, true],
     ["copy_cycle_url", true, true],
   ]);
 });

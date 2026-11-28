@@ -46,6 +46,9 @@ vi.mock("@/components/assets/profile-image", () => ({
 vi.mock("@/components/cycles/active-cycle/root", () => ({
   ActiveCycleRoot: (props: { projectId: string }) => <section aria-label={`in progress of ${props.projectId}`} />,
 }));
+vi.mock("@/components/favorites/favorite-star", () => ({
+  FavoriteStar: ({ entityId }: { entityId: string }) => <button aria-label={`star of ${entityId}`} />,
+}));
 vi.mock("@/components/cycles/quick-actions", () => ({
   CycleQuickActions: (props: { cycleId: string }) => (
     <button type="button" aria-label={`options of ${props.cycleId}`} />
@@ -217,7 +220,7 @@ it("shows a cycle's days as days of its project's calendar, not shifted by the b
   expect(rowNamed("Alpha")?.textContent).not.toContain("2026");
 });
 
-it("shows a cycle's creator and its members by their avatars, with no star to favorite it", () => {
+it("shows a cycle's creator and its members by their avatars, and its star", () => {
   const alpha = rowNamed("Alpha");
   expect(alpha?.querySelector('[title="common.created_by"] [data-avatar]')?.getAttribute("title")).toBe("Ann");
   const members = [...(alpha?.querySelectorAll("[data-avatar]") ?? [])].slice(1);
@@ -226,7 +229,7 @@ it("shows a cycle's creator and its members by their avatars, with no star to fa
   const buttons = [...(alpha?.querySelectorAll("button") ?? [])].map(
     (one) => one.getAttribute("aria-label") ?? one.textContent
   );
-  expect(buttons).toEqual(["project_cycles.more_details", "options of c-WEB-Alpha"]);
+  expect(buttons).toEqual(["project_cycles.more_details", "star of c-WEB-Alpha", "options of c-WEB-Alpha"]);
 });
 
 it("gives each row's transfer its row, which says itself whether it is offered (TransferIssuesButton)", async () => {

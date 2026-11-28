@@ -16,6 +16,7 @@ import { cn } from "@nerve/utils";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { AvatarGroupOverflow } from "@/components/common/avatar-group-overflow";
 import { MergedDateDisplay } from "@/components/dropdowns/merged-date";
+import { FavoriteStar } from "@/components/favorites/favorite-star";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -40,7 +41,8 @@ type Props = {
  * a draft or upcoming; the transfer of its unfinished work items, once it has ended (TransferIssuesButton says when);
  * its days, days of its project's calendar ("YYYY-MM-DD", M6 design 3.1, R6), never shifted by the browser's time
  * zone; its creator; its members, the assignees of its work items (but in the card of the cycle in progress, whose
- * members it shows itself); and its quick actions. People show as the project's members, one who has left it as such.
+ * members it shows itself); its star, while it is not archived (FavoriteStar, M7/P7 spec 2.5); and its quick actions.
+ * People show as the project's members, one who has left it as such.
  */
 export const CycleListItemAction = observer(function CycleListItemAction(props: Props) {
   const { workspaceSlug, projectId, row, parentRef, isPeekOpen, onPeek } = props;
@@ -119,6 +121,7 @@ export const CycleListItemAction = observer(function CycleListItemAction(props: 
           </div>
         </Tooltip>
       )}
+      <FavoriteStar kind="cycle" entityId={row.id} name={row.name} offered={row.archived_at === null} />
       <CycleQuickActions parentRef={parentRef} cycleId={row.id} projectId={projectId} workspaceSlug={workspaceSlug} />
     </>
   );

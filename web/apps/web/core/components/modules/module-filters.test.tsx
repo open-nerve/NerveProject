@@ -24,6 +24,7 @@ vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => hel
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => held.members() }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme" }) }));
+vi.mock("@/hooks/use-favorites-offered", () => ({ useFavoritesOffered: () => undefined }));
 vi.mock("@/components/assets/profile-image", () => ({
   ProfileAvatar: (props: { alt?: string }) => <i title={props.alt} />,
 }));

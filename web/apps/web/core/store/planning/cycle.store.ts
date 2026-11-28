@@ -65,7 +65,11 @@ export class CycleStore implements ICycleStore {
   constructor(rootStore: RootStore, api: ApiClient) {
     this.service = new CyclesService(api);
     this.projectOf = rootStore.projectRoot.project.getProjectById;
-    this.changes = new CycleChanges(this, this.service);
+    // the caller's favorites follow the cycles nerve archives, deletes or renames, read then (built after this store)
+    this.changes = new CycleChanges(this, this.service, {
+      forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "cycle", id),
+      rename: ({ workspace_id, id, name }) => rootStore.favorites.renameTarget(workspace_id, "cycle", id, { name }),
+    });
   }
 
   /**

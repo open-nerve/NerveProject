@@ -44,6 +44,7 @@ vi.mock("@/components/dropdowns/date-range", () => ({
     return null;
   },
 }));
+vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("./quick-actions", () => ({ ModuleQuickActions: () => null }));
 vi.mock("./progress-sidebar", () => ({ ModuleDetailsSidebar: () => null }));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));

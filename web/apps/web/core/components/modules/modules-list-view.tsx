@@ -17,8 +17,10 @@ import NameFilterImage from "@/app/assets/empty-state/module/name-filter.svg?url
 // components
 import { ListLayout } from "@/components/core/list";
 // hooks
+import { useFavorites } from "@/hooks/store/use-favorites";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 import { useModules } from "@/hooks/store/use-modules";
+import { useWorkspace } from "@/hooks/store/use-workspace";
 // local imports
 import { ModuleCardItem } from "./module-card-item";
 import { ModuleListItem } from "./module-list-item";
@@ -74,21 +76,32 @@ type Props = {
 
 /**
  * A project's modules list (P6a spec 2.4, 2.6, R4, R14), of its modules not archived as nerve lists them, filtered and
- * searched by the project's own filters and search (the session's, ModuleFilterStore), ordered and laid out as the
- * person chose for the project (the browser's, useModuleDisplay): rows, or cards; and the preview of the module
+ * searched by the project's own filters and search (the session's, ModuleFilterStore), and, while its favorites filter
+ * is on, the caller's favorites alone in the workspace of the page's address (M7/P7 spec 2.6), ordered and laid out as
+ * the person chose for the project (the browser's, useModuleDisplay): rows, or cards; and the preview of the module
  * ?peekModule names. Nothing matching, it says which to clear.
  */
 export const ModulesListView = observer(function ModulesListView(props: Props) {
   const { workspaceSlug, projectId } = props;
   // store hooks
   const { getProjectModuleIds, getModuleRow } = useModules();
-  const { getFilters, getSearchQuery } = useModuleFilters();
+  const { getFilters, getSearchQuery, getFavoritesOnly } = useModuleFilters();
+  const { getWorkspaceBySlug } = useWorkspace();
+  const { favoriteOf } = useFavorites();
   const { layout, orderBy } = useModuleDisplay(projectId);
   const [peekModule] = usePeekModule();
   // derived values
   const query = getSearchQuery(projectId, "default");
+  const workspace = getWorkspaceBySlug(workspaceSlug);
+  const favored = (row: ModuleRow) => !!workspace && favoriteOf(workspace.id, "module", row.id) !== undefined;
+  const favoritesOnly = getFavoritesOnly(projectId, "default");
   const rows = orderModuleRows(
-    filterModuleRows(getProjectModuleIds(projectId) ?? [], getModuleRow, getFilters(projectId, "default"), query),
+    filterModuleRows(
+      getProjectModuleIds(projectId) ?? [],
+      getModuleRow,
+      getFilters(projectId, "default"),
+      query
+    ).filter((row) => !favoritesOnly || favored(row)),
     orderBy
   );
 

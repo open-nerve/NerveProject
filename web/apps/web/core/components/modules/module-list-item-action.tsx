@@ -11,6 +11,8 @@ import { InfoOutline } from "@makeplane/propel/icons";
 import type { ModuleListItem } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+// components
+import { FavoriteStar } from "@/components/favorites/favorite-star";
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -33,8 +35,8 @@ type Props = {
  * The actions and the facts of a module's row (P6a spec 2.6, R5, R11, R13): "more details", which previews it; its
  * days, calendar days, and its status, which the caller changes there while he writes the project's modules
  * (canWriteModules) and it is not archived, each nerve's change to make (ModuleDates, ModuleStatusDropdown:
- * useModuleChange); its lead; its quick actions, one menu for the row whatever the screen (its right-click menu is the
- * row's). No star to favorite it: favorites are M7's.
+ * useModuleChange); its lead; its star, while it is not archived (FavoriteStar, M7/P7 spec 2.5); its quick actions,
+ * one menu for the row whatever the screen (its right-click menu is the row's).
  */
 export const ModuleListItemAction = observer(function ModuleListItemAction(props: Props) {
   const { workspaceSlug, projectId, row, parentRef, onPeek } = props;
@@ -73,6 +75,7 @@ export const ModuleListItemAction = observer(function ModuleListItemAction(props
       />
       <ModuleStatusDropdown moduleId={row.id} editable={editable} />
       <ModuleLeadAvatar leadId={row.lead_id} />
+      <FavoriteStar kind="module" entityId={row.id} name={row.name} offered={row.archived_at === null} />
       <ModuleQuickActions parentRef={parentRef} moduleId={row.id} projectId={projectId} workspaceSlug={workspaceSlug} />
     </>
   );

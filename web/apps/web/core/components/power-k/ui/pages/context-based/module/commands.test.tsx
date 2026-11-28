@@ -20,9 +20,10 @@ import { usePowerKModuleContextBasedActions } from "./commands";
 // the module store while nerve takes the caller's writes of the project's modules (canWriteModules) and the module is
 // not archived, a refusal said; a change of its members handed to the store as whom it adds or removes, the store
 // making nerve's whole set in its turn; its link's copy, the route's module's, through the web app's one copy
-// (use-copy-link.ts), to anyone. The modules' favorites are gone until M7 brings them back (M6 design 15 #13). The
-// caller's role is the permission store's own (fake-permissions.ts), the module a stand-in store's (fake-module-lists.ts)
-// whose changes nerve settles when the test says; the clipboard's write a stand-in the test lets or refuses.
+// (use-copy-link.ts), to anyone; first of them, the favorite's command (M7/P7 spec 2.5), a stand-in here (its own gate,
+// use-favorite-command.test.tsx). The caller's role is the permission store's own (fake-permissions.ts), the module a
+// stand-in store's (fake-module-lists.ts) whose changes nerve settles when the test says; the clipboard's write a
+// stand-in the test lets or refuses.
 
 const held = vi.hoisted(() => ({
   params: {} as Record<string, string>,
@@ -40,6 +41,13 @@ vi.mock("@nerve/utils", async (original) => ({
 }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
+vi.mock("../use-favorite-command", () => ({
+  useFavoriteCommand: (kind: string) => ({
+    id: `toggle_${kind}_favorite`,
+    isVisible: () => true,
+    isEnabled: () => true,
+  }),
+}));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -114,9 +122,10 @@ const choose = (id: string, value: unknown) =>
   });
 const offered = () => commands.map((one) => [one.id, one.isVisible(ctx()), one.isEnabled(ctx())]);
 
-it("gives a module's page its members' and its status's changes and its link's copy, to its member: no favorite", async () => {
+it("gives a module's page its members' and its status's changes and its link's copy, to its member", async () => {
   await onPage(its.member);
   expect(offered()).toEqual([
+    ["toggle_module_favorite", true, true],
     ["add_remove_module_members", true, true],
     ["change_module_status", true, true],
     ["copy_module_url", true, true],
@@ -128,14 +137,18 @@ it.each([
   ["its guest who is the workspace's admin, web showing its guests only their own work items", its.guestAdmin, {}, {}],
   ["its admin, the project's modules turned off", its.admin, { module_view: false }, {}],
   ["its admin, the module archived", its.admin, {}, { archived_at: "2026-10-31T00:00:00Z" }],
-] as const)("offers no change of the module to %s: its link's copy alone", async (_, caller, project, fields) => {
-  await onPage(caller, project, fields);
-  expect(offered()).toEqual([
-    ["add_remove_module_members", false, false],
-    ["change_module_status", false, false],
-    ["copy_module_url", true, true],
-  ]);
-});
+] as const)(
+  "offers no change of the module's members or status to %s: its link's copy, and the favorite's command (its own gate, use-favorite-command.test.tsx)",
+  async (_, caller, project, fields) => {
+    await onPage(caller, project, fields);
+    expect(offered()).toEqual([
+      ["toggle_module_favorite", true, true],
+      ["add_remove_module_members", false, false],
+      ["change_module_status", false, false],
+      ["copy_module_url", true, true],
+    ]);
+  }
+);
 
 it("adds or removes the member chosen as a change of whom, the store making nerve's whole set in its turn", async () => {
   const auth = await onPage(its.member);

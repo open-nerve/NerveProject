@@ -11,10 +11,12 @@ import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { toggledOptions } from "@nerve/utils";
 // components
+import { FilterOption } from "@/components/issues/issue-layouts/filters";
 import { FilterDate } from "@/components/planning/filter-date";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
+import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 // store
 import type { ModuleListKind } from "@/store/planning/module_filter.store";
 // local imports
@@ -30,8 +32,35 @@ type Props = {
 };
 
 /**
- * The filters' menu of a project's modules list or archive (P6a spec 2.4, R14): nerve's status (the list's alone, as
- * the old page had it), the lead and the members, who are the members of the workspace of the page's address
+ * The option of a project's modules list that shows the caller's favorites alone (M7/P7 spec 2.6, R17): one of its
+ * own, no filter of a section nor one the menu's search finds, turned on or off in the list's filters (the session's);
+ * offered once the caller is offered his favorites in the workspace of the page's address (useFavoritesOffered: its
+ * admin or member, his list held), and none otherwise.
+ */
+const FavoritesOption = observer(function FavoritesOption({ workspaceSlug, projectId }: Omit<Props, "list">) {
+  // hooks
+  const { t } = useTranslation();
+  const { getFavoritesOnly, setFavoritesOnly } = useModuleFilters();
+  const offered = useFavoritesOffered(workspaceSlug) !== undefined;
+  const favoritesOnly = getFavoritesOnly(projectId, "default");
+
+  if (!offered) return null;
+
+  return (
+    <div className="py-2">
+      <FilterOption
+        isChecked={favoritesOnly}
+        onClick={() => setFavoritesOnly(projectId, "default", !favoritesOnly)}
+        title={t("favorites")}
+      />
+    </div>
+  );
+});
+
+/**
+ * The filters' menu of a project's modules list or archive (P6a spec 2.4, R14): first, on the list alone, the option
+ * of the caller's favorites (FavoritesOption; an archived module is no favorite's); nerve's status (the list's alone,
+ * as the old page had it), the lead and the members, who are the members of the workspace of the page's address
  * (getWorkspaceMemberIds, by its slug: never the router's), the day a module starts and the day it is due; a search of
  * its options. Each option picked turns on, or off if on, in the project's filters of the list (the session's). The
  * menu opens on its button, from which Tab goes into it (FiltersDropdown).
@@ -75,6 +104,7 @@ export const ModuleFiltersSelection = observer(function ModuleFiltersSelection(p
         </div>
       </div>
       <div className="vertical-scrollbar scrollbar-sm h-full w-full divide-y divide-subtle-1 overflow-y-auto px-2.5">
+        {list === "default" && <FavoritesOption workspaceSlug={workspaceSlug} projectId={projectId} />}
         {list === "default" && (
           <div className="py-2">
             <FilterStatus
