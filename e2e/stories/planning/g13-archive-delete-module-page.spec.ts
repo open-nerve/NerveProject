@@ -33,7 +33,16 @@ import {
   turnModules,
 } from "../../fixtures/module-pages";
 import { createModule, moduleCalls } from "../../fixtures/modules";
-import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, PROJECT_MODULES, WORKSPACE, valued } from "../../fixtures/mounts";
+import {
+  APP,
+  FAVORITES,
+  PROJECT,
+  PROJECT_MEMBER,
+  PROJECT_MODULES,
+  VISIT,
+  WORKSPACE,
+  valued,
+} from "../../fixtures/mounts";
 import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -301,6 +310,7 @@ test("G13 (page): the address of Gone, a module of Web deleted, says that the mo
     ...PROJECT,
     ...PROJECT_MEMBER,
     ...PROJECT_MODULES,
+    ...VISIT,
     `GET ${module}`,
     `GET ${module}/progress`,
     `GET ${module}/links`,

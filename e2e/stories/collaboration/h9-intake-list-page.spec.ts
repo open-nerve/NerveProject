@@ -22,7 +22,16 @@ import {
   shownRows,
   submitInOrder,
 } from "../../fixtures/intake-pages";
-import { APP, FAVORITES, INTAKE_COUNTS, PROJECT, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
+import {
+  APP,
+  FAVORITES,
+  INTAKE_COUNTS,
+  PROJECT,
+  PROJECT_MEMBER,
+  VISIT,
+  WORKSPACE,
+  valued,
+} from "../../fixtures/mounts";
 import { moveWithinApp, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -86,6 +95,7 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
       ...[...APP, ...WORKSPACE, ...FAVORITES, ...INTAKE_COUNTS, ...PROJECT, ...PROJECT_MEMBER].map((request) =>
         valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
       ),
+      ...VISIT,
       intakeListRead(web.id, OPEN),
     ].toSorted(),
   });

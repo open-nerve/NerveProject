@@ -12,6 +12,7 @@ import { Header, Row } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
 import { TabNavigationRoot } from "@/components/navigation/tab-navigation-root";
+import { ProjectVisit } from "@/components/recent-visits/project-visit";
 import { AppSidebarToggleButton } from "@/components/sidebar/sidebar-toggle-button";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
@@ -55,6 +56,7 @@ function ProjectLayout({ params }: Route.ComponentProps) {
         </div>
       )}
       <ProjectAuthWrapper projectId={projectId}>
+        <ProjectVisit projectId={projectId} />
         <Outlet />
       </ProjectAuthWrapper>
     </Fragment>

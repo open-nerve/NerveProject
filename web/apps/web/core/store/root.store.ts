@@ -36,6 +36,8 @@ import type { IPlanningStore } from "./planning";
 import { PlanningStore } from "./planning";
 import type { IProjectRootStore } from "./project";
 import { ProjectRootStore } from "./project";
+import type { IRecentVisitStore } from "./recent-visits/recent-visit.store";
+import { RecentVisitStore } from "./recent-visits/recent-visit.store";
 import type { IRouterStore } from "./router.store";
 import { RouterStore } from "./router.store";
 import type { IThemeStore } from "./theme.store";
@@ -65,6 +67,7 @@ export class RootStore {
   user: IUserStore;
   notification: INotificationStore;
   favorites: IFavoriteStore;
+  recentVisits: IRecentVisitStore;
   workItemFilters: IWorkItemFilterStore;
   powerK: IPowerKStore;
 
@@ -97,6 +100,7 @@ export class RootStore {
     this.label = new LabelStore(this, api);
     this.notification = new NotificationStore(this, api);
     this.favorites = new FavoriteStore(api);
+    this.recentVisits = new RecentVisitStore(api);
     this.workItemFilters = new WorkItemFilterStore();
     this.powerK = new PowerKStore();
   }

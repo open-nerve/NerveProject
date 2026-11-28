@@ -7,6 +7,7 @@ import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { VISIT } from "../../fixtures/mounts";
 import { expect, test } from "../../fixtures/test";
 
 /** Check the actual focus indicator against the viewport and each clipping ancestor (focusOutline). */
@@ -228,7 +229,12 @@ for (const kind of ["row", "column"] as const) {
     await page.goBack();
     await expect(page).toHaveURL(seed.path);
     await expect(panel).toHaveCount(0);
-    expect(watch.apiRequests.slice(beforeBack).filter((request) => /^(POST|PATCH|DELETE) /.test(request))).toEqual([]);
+    // the visit's record aside: its moment is not these steps', and H17 (page) counts it (M7/P7 spec 2.13)
+    expect(
+      watch.apiRequests
+        .slice(beforeBack)
+        .filter((request) => /^(POST|PATCH|DELETE) /.test(request) && !VISIT.includes(request))
+    ).toEqual([]);
     await expectListPageQuiet(page, watch);
   });
 }

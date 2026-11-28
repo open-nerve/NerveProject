@@ -14,7 +14,9 @@
  * only on the pages that use them (PROJECT_VIEWS, M7 P6a; WORKSPACE_VIEWS, M7 P6b), the workspace's label catalog only
  * on the pages that list work items across its projects, each behind its gate (WORKSPACE_LABELS, M7 P6b), the caller's
  * favorites on the pages with the app's sidebar, for the workspace's admins and members (FAVORITES, M7 P7), and none
- * of the others (the intake's triage state, recents; M3 design 3.1), nor one outside /api/v0 (M2 design 3.1).
+ * of the others (the intake's triage state, recents; M3 design 3.1), nor one outside /api/v0 (M2 design 3.1). The one
+ * write a page sends as it loads is the caller's visit, as he enters a project and as a work item's page shows its work
+ * item (VISIT, M7 P7).
  * These lists are the record of what the pages load: a phase that adds a fetch to a page adds it here (the P8b spec's
  * appendix A.5 is a copy, as of P8b).
  */
@@ -85,6 +87,14 @@ export const WORKSPACE_VIEWS = ["GET /api/v0/workspaces/{slug}/views"];
  * leave it out.
  */
 export const FAVORITES = ["GET /api/v0/workspaces/{slug}/favorites"];
+/**
+ * The caller's visit, recorded (M7/P7 spec 2.8, R11; useRecordVisit): as he enters a project, by a page of the project's
+ * layout once its read says he is a member of it (an admin, a member or a guest of the project), not again as he moves
+ * among its pages; and as a work item's page shows the work item its own lookup answered, outside its project's intake.
+ * A preview, the settings, the archives and the intake's selection record none. A write, the one a page sends as it
+ * loads: a story that checks that a page sends no change leaves it out, or counts it in.
+ */
+export const VISIT = ["POST /api/v0/me/recent-visits"];
 /**
  * A general settings page lists the time zones (M2 design 5.3): the project's, for its members; the workspace's, for
  * its admins and members (the workspace's settings show a guest no general page, M3 design 9.2).

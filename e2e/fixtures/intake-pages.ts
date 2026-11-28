@@ -299,6 +299,8 @@ export async function writesSeen(page: Page, browserName: string): Promise<ApiWr
     );
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
+    // a visit's record is not the intake's write: H17 (page) asserts it (M7/P7 spec 2.13, R26)
+    if (request.method() === "POST" && pathname === "/api/v0/me/recent-visits") return;
     if (request.method() !== "GET" && pathname.startsWith("/api/v0/") && !pathname.startsWith("/api/v0/auth/"))
       writes.push({ write: `${request.method()} ${pathname}`, body: request.postDataJSON() });
   });

@@ -19,7 +19,16 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { filterOption } from "../../fixtures/intake-pages";
-import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, PROJECT_VIEWS, WORKSPACE, valued } from "../../fixtures/mounts";
+import {
+  APP,
+  FAVORITES,
+  PROJECT,
+  PROJECT_MEMBER,
+  PROJECT_VIEWS,
+  VISIT,
+  WORKSPACE,
+  valued,
+} from "../../fixtures/mounts";
 import { moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -73,7 +82,7 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
   await expect.poll(() => listedViews(page)).toEqual(all);
   await expect.poll(opened).toEqual({
     pending: 0,
-    requests: [...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER, ...PROJECT_VIEWS]
+    requests: [...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER, ...PROJECT_VIEWS, ...VISIT]
       .map((request) => valued(request, { [w.slug]: "{slug}", [w.web.id]: "{project}" }))
       .toSorted(),
   });

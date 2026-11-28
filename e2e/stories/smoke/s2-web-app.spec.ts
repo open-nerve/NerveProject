@@ -23,6 +23,7 @@ import {
   INVITATIONS,
   PROJECT,
   PROJECT_MEMBER,
+  VISIT,
   WORKSPACE,
   WORKSPACE_LABELS,
   WORKSPACE_MENU,
@@ -150,7 +151,7 @@ const draftsVisit: [path: string, requests: string[]] = [
   "/{slug}/drafts",
   [...APP, ...WORKSPACE, ...FAVORITES, ...WORKSPACE_LABELS, "GET /api/v0/workspaces/{slug}/drafts"],
 ];
-/** The project's work items, to a member of it, and what its account reads besides on a page with the app's sidebar. */
+/** The project's work items to a member of it: what they load, and extra (his sidebar's reads, his entry's record). */
 const projectIssuesVisit = (...extra: string[]): [path: string, requests: string[]] => [
   "/{slug}/projects/{project}/issues",
   [
@@ -181,7 +182,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     archivedIssuesVisit,
     ...profileVisits("admin"),
     draftsVisit,
-    projectIssuesVisit(...FAVORITES),
+    projectIssuesVisit(...FAVORITES, ...VISIT),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
@@ -194,7 +195,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     archivedIssuesVisit,
     ...profileVisits("member"),
     draftsVisit,
-    projectIssuesVisit(...FAVORITES),
+    projectIssuesVisit(...FAVORITES, ...VISIT),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
@@ -211,7 +212,7 @@ const REQUESTS: Record<Account, [path: string, requests: string[]][]> = {
     ["/{slug}/profile/{admin}/subscribed", [...APP, ...WORKSPACE]],
     ["/{slug}/profile/{guest}/assigned", [...APP, ...WORKSPACE]],
     ["/{slug}/drafts", [...APP, ...WORKSPACE]],
-    projectIssuesVisit(),
+    projectIssuesVisit(...VISIT),
     ["/{slug}/settings/projects/{project}", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...GENERAL]],
     ["/{slug}/settings/projects/{project}/states", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],
     ["/{slug}/settings/projects/{project}/labels", [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER]],

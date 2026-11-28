@@ -14,6 +14,7 @@ import { expect, test } from "../../fixtures/test";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
+import { VISIT } from "../../fixtures/mounts";
 
 // I11 exercises comment authorship and both reaction resources through the real server.
 test("I11 (API): comment authors edit and delete; admins delete others but cannot edit; own reaction removal preserves other actors and PATCH preserves embedded live reactions", async ({
@@ -309,9 +310,12 @@ test("I11 (page): both reactions remove only the current actor after confirmatio
   await expect(archivedReactions.nth(1)).toBeDisabled();
   await c12Evidence(page, "B16", "archived-reactions-read-only");
   await expect(page.getByRole("button", { name: /^Add reaction/ })).toHaveCount(0);
-  const writes = watch.apiRequests.filter((request) => !request.startsWith("GET "));
+  // the reload's record of the visit aside, in both: its moment is not these steps' (M7/P7 spec 2.13)
+  const writes = watch.apiRequests.filter((request) => !request.startsWith("GET ") && !VISIT.includes(request));
   await archivedReactions.nth(0).dispatchEvent("click");
   await archivedReactions.nth(1).dispatchEvent("click");
-  expect(watch.apiRequests.filter((request) => !request.startsWith("GET "))).toEqual(writes);
+  expect(watch.apiRequests.filter((request) => !request.startsWith("GET ") && !VISIT.includes(request))).toEqual(
+    writes
+  );
   await expectListPageQuiet(page, watch);
 });
