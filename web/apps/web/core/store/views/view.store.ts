@@ -72,7 +72,12 @@ export class ViewStore implements IViewStore {
     this.workspaceOf = (workspaceId) =>
       rootStore.workspaceRoot.workspaces?.find((workspace) => workspace.id === workspaceId);
     this.workspaceBySlug = (workspaceSlug) => rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
-    this.changes = new ViewChanges(this, this.service);
+    // the caller's favorites follow the views nerve deletes or changes, read then (built after this store)
+    this.changes = new ViewChanges(this, this.service, {
+      forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "view", id),
+      rename: ({ workspace_id, id, name, logo_props }) =>
+        rootStore.favorites.renameTarget(workspace_id, "view", id, { name, logo_props }),
+    });
   }
 
   /**

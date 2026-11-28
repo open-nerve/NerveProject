@@ -59,11 +59,11 @@ afterEach(() => {
  * (the store's list, as its fetch writes it), and beta's.
  */
 async function workspaceTab(role: WorkspaceRole) {
-  const { nerve, workspaceRoot, projectRoot } = await projectTab(
+  const { nerve, workspaceRoot, projectRoot, favorites } = await projectTab(
     { workspace: { ...acme, role }, projects: [web] },
     { workspace: beta }
   );
-  const store = new ViewStore(fakeRoot({ workspaceRoot, projectRoot }), nerve.client());
+  const store = new ViewStore(fakeRoot({ workspaceRoot, projectRoot, favorites }), nerve.client());
   store.lists.receive(acme.id, acmeViews, (_held, answer) => answer);
   store.lists.receive(beta.id, [plans], (_held, answer) => answer);
   return { nerve, workspaceRoot, store };

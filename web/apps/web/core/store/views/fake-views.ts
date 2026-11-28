@@ -10,6 +10,7 @@
 
 import type { Project, View, Workspace, WorkspaceRole } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
+import { FavoriteStore } from "@/store/favorites/favorite.store";
 import { preferencesOf, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { permissionsOver, type Caller } from "@/store/user/fake-permissions";
@@ -51,7 +52,8 @@ export const viewRequests = {
 /**
  * The caller of a role in acme and in its projects web (as fields say otherwise) and ops, each nerve listed: his
  * permissions, the projects' store, and a views' store over a fake nerve of its own. Nerve answers the lists in fake
- * time: the test runs under vitest's fake timers.
+ * time: the test runs under vitest's fake timers. Its favorites store, over the same nerve, which has read nothing, is
+ * the one the views follow (M7/P7 spec 2.7).
  */
 export async function viewsTab(caller: Caller, fields: Partial<Project> = {}) {
   const acme = workspaceOf("acme", { role: caller.workspaceRole });
@@ -60,8 +62,12 @@ export async function viewsTab(caller: Caller, fields: Partial<Project> = {}) {
   const ops = projectOf("OPS", acme.id, role);
   const { projects, permissions } = await permissionsOver([acme], [web, ops]);
   const nerve = new FakeNerve();
-  const views = new ViewStore({ projectRoot: { project: projects } } as unknown as RootStore, nerve.client());
-  return { acme, web, ops, projects, permissions, nerve, views };
+  const favorites = new FavoriteStore(nerve.client());
+  const views = new ViewStore(
+    { projectRoot: { project: projects }, favorites } as unknown as RootStore,
+    nerve.client()
+  );
+  return { acme, web, ops, projects, permissions, nerve, views, favorites };
 }
 
 /** The store reads the project's views, and nerve lists these. */
@@ -77,15 +83,17 @@ export const loadViews = (nerve: FakeNerve, store: ViewStore, project: Project, 
 /**
  * The caller of role in acme (M7/P6b spec 2.7), who is a member of none of its projects: his permissions, and a views'
  * store over a fake nerve of its own that holds acme's own views as nerve listed them (held), each shown by his role in
- * acme (workspaceViewsOn). Nerve answers the lists in fake time: the test runs under vitest's fake timers.
+ * acme (workspaceViewsOn). Nerve answers the lists in fake time: the test runs under vitest's fake timers. Its
+ * favorites store, over the same nerve, which has read nothing, is the one the views follow (M7/P7 spec 2.7).
  */
 export async function workspaceViewsTab(role: WorkspaceRole, held: View[]) {
   const acme = workspaceOf("acme", { role });
   const { nerve, workspaceRoot, projects, permissions } = await permissionsOver([acme], []);
+  const favorites = new FavoriteStore(nerve.client());
   const views = new ViewStore(
-    { projectRoot: { project: projects }, workspaceRoot } as unknown as RootStore,
+    { projectRoot: { project: projects }, workspaceRoot, favorites } as unknown as RootStore,
     nerve.client()
   );
   views.lists.receive(acme.id, held, (_held, answer) => answer);
-  return { acme, nerve, permissions, views };
+  return { acme, nerve, permissions, views, favorites };
 }

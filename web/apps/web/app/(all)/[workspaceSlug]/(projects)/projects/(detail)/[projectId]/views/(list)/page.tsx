@@ -14,6 +14,7 @@ import { PlanningReadFailure } from "@/components/planning/read-failure";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
 import { ViewAppliedFiltersList } from "@/components/views/applied-filters";
 import { useViewsPageState } from "@/components/views/page-state";
+import { viewFiltersApplied } from "@/components/views/view-list-order";
 import { ProjectViewsList } from "@/components/views/views-list";
 import { ViewsDisabled } from "@/components/views/views-disabled";
 // hooks
@@ -30,7 +31,8 @@ import type { Route } from "./+types/page";
  * none (ViewsDisabled). Else, for those the ways into its views are offered
  * to (viewEntryOn), it reads nerve's list of them (the one read of a project's views, ["PROJECT_VIEWS", projectId],
  * which the views store keeps): it waits for nerve's first answer, says why nerve could not give it, with a retry; else
- * the filters applied to the list (the page's, useViewsPageState) and the views (ProjectViewsList).
+ * the filters applied to the list (the page's, useViewsPageState), while it is filtered (viewFiltersApplied: the
+ * favorites filter alone too, M7/P7 spec 2.6), and the views (ProjectViewsList).
  */
 function ProjectViewsPage({ params }: Route.ComponentProps) {
   const { workspaceSlug, projectId } = params;
@@ -66,11 +68,10 @@ function ProjectViewsPage({ params }: Route.ComponentProps) {
 
   if (listed === undefined) return <ViewListLoader />;
 
-  const filtered = choices.filters.owned_by.length > 0 || choices.filters.created_at.length > 0;
   return (
     <>
       {pageHead}
-      {listed.length > 0 && filtered && (
+      {listed.length > 0 && viewFiltersApplied(choices.filters) && (
         <Header variant={EHeaderVariant.TERNARY}>
           <ViewAppliedFiltersList
             filters={choices.filters}
