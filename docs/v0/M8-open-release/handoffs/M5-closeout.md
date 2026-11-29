@@ -92,6 +92,14 @@ created: 2026-11-06
 
 **何时验收：** 发布说明列出前两项限制；其余在 M8 的性能与 CI 工作中复核或关闭。
 
+**处理结果（M7/P8，一百行表格的第一次绘制查明根因，不关闭）：** 上文 I4 一条说的“一百行表格重新渲染要数秒”，M7/P8 在另一个故事上查到了根因与数（[P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#3-实施中的裁定) §3 的 h13ci 一条；台账 `.superpowers/sdd/P8-closeout-evidence/` 的 `progress.md:201`、`:203-220`，收据 `h13ci-*`）。
+- **发生**：P8 的分支 CI 46276683145（`1a8ed948`）attempt 2 的 e2e (1) 里，M7 的 H13 (page) 一百行故事（`e2e/stories/collaboration/h13-workspace-list-page.spec.ts:314`，bob 的 All work items）在“第一百行”的 `toHaveCount(100)` 5 秒内收到 0。故事 P6b 起没改、之前从没失败。CI 的 trace：列表的回答在 197.2–197.5 秒都到了（16 毫秒），录屏到 201.5 秒一直是整表的骨架，Playwright 在页面主线程里求值的轮询 196.98 秒之后一次也没有回来——主线程被一个长任务占住，不是数据没到。
+- **根因**：故事开页前几秒才建好 101 个工作项。`isIssueNew`（建成不到 30 秒，`web/apps/web/core/components/issues/issue-layouts/utils.tsx:42`，Plane 原样）让刚建成的工作项的行整行绘制——`spreadsheet/issue-row.tsx:96` 与 `list/block-root.tsx:127` 的 `RenderIfVisible` 以它为 `defaultValue`——于是一百行连同每格的下拉在一次提交里画完，之后才由 IntersectionObserver 把视野外的换回占位；骨架与表格在同一次提交里交换，页面在回答与第一百行之间没有可等的信号。长任务里最大的一项是 Headless UI 2.2.10 的 `MainTreeProvider`：每个 Popover 挂载时在 ref 回调里 `querySelectorAll("html > *, body > *")` 扫整份文档，行越多每次越贵，合计 O(行²)，约占回答之后自耗时的 22–24%（6× 降速时 945–965 毫秒）；其次是 react-i18next 的 `useTranslation` 每次挂载克隆 i18n 实例（6× 时约 225 毫秒）；其余是 React 的协调与提交。
+- **数**（本机 CDP 降速，每档 3 次，`h13ci-probe-new-noprof`）：回答 → 第一百行 1× 0.47 秒、4× 2.0、6× 3.1、8× 4.3 秒（goto 结束 → 第一百行 0.8、3.2、4.9、6.8 秒）；同一个世界等工作项过了 30 秒再开页（不再整行先画、先画占位，`h13ci-probe-aged-noprof`），约快 10 倍（1× 40 毫秒、6× 0.29–0.34 秒、8× 0.45–0.46 秒）。原样故事在 8× 降速下 3/3 以 CI 的形状失败（`h13ci-story-red-8x`）。
+- **P8 的处理**：产品照设计——整行先画是 Plane 的规则、M4 的共用布局，热点在第三方库，改 `isIssueNew` 的用法是共用布局的取舍、补第三方库是依赖改动，都不在 P8；只给这一个断言 15 秒并在注释写量到的数（`3acb8e31`，断言今天在 `:342`），之后 8× 3/3、6× 5/5、默认配置与 m7-pages 三引擎都过，变异“列表只取 99 行”在 `:342` 15 秒后照败。
+- **同根与另因**：上文的 I4 (page) 表格排序（`e2e/stories/issue/i4-list-order-calendar.spec.ts`，今天 `:357` 的表头 `aria-sort` 与 `:361` 的 `toHaveCount(100)`）是同一根因——101 条刚建成，换排序时整表换骨架、再整行重画；上文的建议（先等表格再查表头，或换排序时保留表头）照旧。H5 (page) 的一百张通知卡在 8× 降速下败在 `e2e/stories/collaboration/h5-notification-list-page.spec.ts:204`（一百个归档按钮一起按下、逐条发送之后 `toHaveCount(0)` 超出整条故事的 30 秒），是另一个原因（逐条的写与故事的时限，不是绘制；`h13ci-cand-notifications-8x`），只记。
+- **何时验收（补）**：M8 的性能工作照这个根因定其一——刚建成的行不再整行先画（改 `isIssueNew` 在两种布局里的用法，M4 共用布局的取舍），或单元格的 Popover 不在挂载时扫整份文档（升级或替换 Headless UI 的那一层，依赖改动先报告负责人），或 `useTranslation` 不每次挂载克隆；以 CDP 降速 6× 下“回答 → 第一百行”的时长前后对比核（P8 本机 3.1 秒），H13 (page) 的 15 秒与注释随之改回或改写。本条保持 open。
+
 <a id="M5-04"></a>
 ## M5-04 首个投递任务的 CLI（原文转交）
 

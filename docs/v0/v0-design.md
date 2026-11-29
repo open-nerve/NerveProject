@@ -528,8 +528,8 @@ modules/issue/
 
 | 类型 | 任务 |
 |---|---|
-| 事件触发 | 已接入：链接标题/图标抓取、项目/工作区删除后的分批删除（issue 行的 `issue.delete_rows`、迭代与模块的 `planning.delete_rows`，M7 起另有通知的 `notification.delete_rows` 与视图、收藏、最近访问的 `navigation.delete_rows`）、通知分发（`notification.fanout`，M7/P1b）；后续：Webhook投递 |
-| 定时 | 已接入：会话清理、自动归档、严格超过保留期的物理清理、活描述版本最新20保留；未完成上传文件和接口/Webhook日志清理仍由所属后续阶段接入 |
+| 事件触发 | 已接入：链接标题/图标抓取、项目/工作区删除后的分批删除（issue 行的 `issue.delete_rows`、文件资产的 `asset.delete_scope`（M5/P2）、迭代与模块的 `planning.delete_rows`，M7 起另有通知的 `notification.delete_rows` 与视图、收藏、最近访问的 `navigation.delete_rows`）、通知分发（`notification.fanout`，M7/P1b）；后续：Webhook投递 |
+| 定时 | 已接入：会话清理、自动归档、严格超过保留期的物理清理、活描述版本最新20保留、文件资产的清理（`asset.cleanup`，M5/P2：未完成的上传与未绑定的准备件 7 天后软删，对象回收与存储对账，[M5 设计](M5-files/M5-design.md) §10）、已结束迭代的进度冻结（`planning.freeze_cycles`，M6/P4，[M6 设计](M6-cycles-modules/M6-design.md) §3.5）；接口/Webhook日志清理仍由所属后续阶段接入 |
 
 M4/P6 已以锁定的 River 0.47.0 落地只投递客户端、`default`/`periodic` 两队列（默认 worker 10/2）和 `issue.auto_archive`（默认24小时，test为2秒）。每项目一个事务，锁下读策略、终态和业务时钟；业务时钟 `clock.offset` 只允许 test 非零，River 调度仍用真实时间。自动归档动态行的 `actor_id` 为 SQL NULL；未持久化的事件值 `ActorID` 为 nil。P7抓取已在default接通：创建/URL改变投任务，title-only不投；页面/图标共享5秒、网络失败写blocked/failed后完成，DB/context错返回供至多3次attempt。P9已在periodic接入 `cleanup.purge_deleted` 与 `issue.trim_description_versions`，在default接入 `issue.delete_rows`；预算snooze不耗真实失败attempt，迟到父purge交叠允许40P01重试，配置/锁图/验证边界见 [P9 review](M4-issue-core/reviews/P9-purge-review.md)。P6历史证据见 [P6 review](M4-issue-core/reviews/P6-issue-events-review.md#2-验收标准逐条核对)。
 
