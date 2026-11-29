@@ -40,9 +40,10 @@ type Props = StarProps & {
  * A target's star in its row or card (M7/P7 spec 2.5, R9): offered where its host offers it, in the route's workspace
  * once the caller is offered his favorites there (useFavoritesOffered: its admin or member, his list held); none
  * otherwise, a guest's never. A button of its own, named by its row, pressed while the row is favored; pressed, it
- * favors the target or removes its favorite (useFavoriteToggle), and stays disabled until nerve answers, as while the
- * sidebar removes the row's favorite. Its press is its own: the row it sits in, a link mostly, neither follows it nor
- * sees it.
+ * favors the target or removes its favorite (useFavoriteToggle), and is out of use until nerve answers, as while the
+ * sidebar removes the row's favorite: aria-disabled, never the native disabled, which takes the focus from the star a
+ * keyboard pressed (to the page's body, in all three engines: H15 (page); M7/P7 spec 2.5, re-98 m11), and a press
+ * meanwhile does nothing. Its press is its own: the row it sits in, a link mostly, neither follows it nor sees it.
  */
 export const FavoriteStar = observer(function FavoriteStar({ offered, ...star }: Props) {
   // router
@@ -65,11 +66,12 @@ const StarButton = observer(function StarButton(props: StarProps & { workspace: 
       type="button"
       aria-pressed={favored}
       aria-label={favored ? t("favorite_star.remove", { name }) : t("favorite_star.add", { name })}
-      disabled={pending}
-      className={cn("grid size-4 flex-shrink-0 place-items-center disabled:cursor-not-allowed", className)}
+      aria-disabled={pending || undefined}
+      className={cn("grid size-4 flex-shrink-0 place-items-center aria-disabled:cursor-not-allowed", className)}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (pending) return;
         toggle();
       }}
     >

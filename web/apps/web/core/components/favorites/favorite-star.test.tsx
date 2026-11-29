@@ -17,10 +17,10 @@ import { FavoriteStar } from "./favorite-star";
 
 // A target's star (M7/P7 spec 2.5, R9): offered in the route's workspace to its admins and members once their list is
 // held, where the host offers it; a button of its own, named by its row, pressed while the row is favored. Pressed, it
-// favors the target or removes its favorite, as the list holds it then, and waits, disabled, until nerve answers, as it
-// does while the sidebar removes the row's favorite; it then says so, or why nerve refused, and opens the sidebar's
-// favorites once it added one, while the tab is in the session it was sent in. Its press is its own: the row's link is
-// not followed, nor the row reached. The store is a real favorites store over a fake nerve, the workspace and the
+// favors the target or removes its favorite, as the list holds it then, and waits until nerve answers, as it does while
+// the sidebar removes the row's favorite: out of use (aria-disabled), it keeps the focus and takes no press; it then
+// says so, or why nerve refused, and opens the sidebar's favorites once it added one, while the tab is in the session it
+// was sent in. Its press is its own: the row's link is not followed, nor the row reached. The store is a real favorites store over a fake nerve, the workspace and the
 // caller's role there as the caller's list gives them (fake-store-hooks.ts); a text is its key and its values.
 
 const tab = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof favoritesTab> }));
@@ -97,9 +97,12 @@ async function mounted(role: WorkspaceRole, held: Favorite[] | undefined, offere
 }
 
 const star = () => host?.querySelector<HTMLButtonElement>("button") ?? null;
+/** Whether the star is out of use: aria-disabled, never the native disabled, which takes the focus away from it. */
+const outOfUse = (button: HTMLButtonElement) =>
+  button.disabled ? "natively disabled" : button.getAttribute("aria-disabled") === "true";
 const shown = () => {
   const button = star();
-  return button && [button.getAttribute("aria-label"), button.getAttribute("aria-pressed"), button.disabled];
+  return button && [button.getAttribute("aria-label"), button.getAttribute("aria-pressed"), outOfUse(button)];
 };
 const press = () => act(async () => star()?.click());
 const opened = () => JSON.parse(window.localStorage.getItem(IS_FAVORITE_MENU_OPEN) ?? "null") as boolean | null;
@@ -144,7 +147,7 @@ it("is a button of its own, named by its row, pressed while the row is favored",
   expect(shown()).toEqual(["favorite_star.remove Web", "true", false]);
 });
 
-it("favors its target when pressed, disabled until nerve answers; then says so and opens the sidebar's favorites", async () => {
+it("favors its target when pressed, aria-disabled until nerve answers; then says so and opens the sidebar's favorites", async () => {
   await mounted(MEMBER, []);
   await press();
   expect(await request(1)).toEqual(["POST", listOf(acme), { entity_type: "project", entity_id: "p-web" }]);
@@ -156,7 +159,7 @@ it("favors its target when pressed, disabled until nerve answers; then says so a
   expect(opened()).toBe(true);
 });
 
-it("removes its target's favorite when pressed while favored, disabled until nerve answers; then says so", async () => {
+it("removes its target's favorite when pressed while favored, aria-disabled until nerve answers; then says so", async () => {
   await mounted(MEMBER, [web]);
   await press();
   expect(await request(1)).toEqual(["DELETE", at(web), undefined]);
@@ -184,7 +187,7 @@ it.each<[string, Favorite[], string]>([
   expect([toasts, opened()]).toEqual([[{ type: "error", title: "toast.error", message: "errors.forbidden" }], null]);
 });
 
-it("waits, disabled, while the sidebar removes its row's favorite", async () => {
+it("waits, aria-disabled, while the sidebar removes its row's favorite", async () => {
   const { store } = await mounted(MEMBER, [web]);
   let removing: ReturnType<typeof track> | undefined;
   await act(async () => {
@@ -192,9 +195,31 @@ it("waits, disabled, while the sidebar removes its row's favorite", async () => 
   });
   expect(await request(1)).toEqual(["DELETE", at(web), undefined]);
   await settle();
-  expect(star()?.disabled).toBe(true);
+  expect(shown()).toEqual(["favorite_star.remove Web", "true", true]);
   await answer(1, noContent());
   expect([removing?.settled, shown()]).toEqual([true, ["favorite_star.add Web", "false", false]]);
+});
+
+it("takes no press while its change is out, by the pointer or by Enter, and keeps the focus: one request, said once", async () => {
+  await mounted(MEMBER, []);
+  star()?.focus();
+  await press();
+  expect(await request(1)).toEqual(["POST", listOf(acme), { entity_type: "project", entity_id: "p-web" }]);
+  await settle();
+  expect(shown()).toEqual(["favorite_star.add Web", "false", true]);
+  // pressed again while nerve has not answered: a click, and Enter (a button's keyboard activation is its click)
+  await press();
+  await act(async () => {
+    star()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    star()?.click();
+  });
+  await settle();
+  expect(document.activeElement).toBe(star());
+  await answer(1, json(201, web));
+  expect(tab.current.nerve.calls.map(({ method }) => method)).toEqual(["GET", "POST"]);
+  expect(shown()).toEqual(["favorite_star.remove Web", "true", false]);
+  expect(toasts).toEqual([{ type: "success", title: "success", message: "favorite_created_successfully" }]);
+  expect([document.activeElement === star(), rowPressed.mock.calls.length]).toEqual([true, 0]);
 });
 
 it("is pressed alone: its row's link is not followed, nor the row reached", async () => {
