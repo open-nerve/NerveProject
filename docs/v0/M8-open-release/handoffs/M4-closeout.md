@@ -103,3 +103,5 @@ M4 的迁移 00029 已在 PostgreSQL 18.6 验证：非 superuser、具有数据�
 - M4 原 AST 动态死成员清账与历史 52 项、各包 lint 上限见 [closeout-dead-members](../../M4-issue-core/reviews/closeout-dead-members.md) / [同步核对](../../M4-issue-core/reviews/closeout-sync.md)；未来新读者/删除应重新数，不能永久借历史保留理由。
 
 **何时验收：** M8 发布前，连同许可证、CSP、全应用文案、可达性和动态死成员统一收口。
+
+**处理结果（M7/P8，第四条，不关闭）：** M7/P8 的死成员扫描（`--rows M7`，台账 `t1-dead-before` 与 `t7-dead-after` 逐字节相同）里有七行是本条的 M4 共用类型，路径含 “view” 被归到 M7：`web/packages/types/src/view-props.ts:82-84`（`IIssueFilterOptions` 的 `mentions`、`created_by`、`labels`：类型的用者 7 个文件都经 `keyof` 或下标读，这三个成员没有点读）与 `:147-150`（`TSpreadsheetColumn` 的 `issue`、`onClose`、`onChange`、`disabled`：`issue-column.tsx:53-57` 在 JSX 里写这四个 props，作为类型的成员没有读者）。P8 不删（M4 的共用类型，[预检 re-99](../../../reviews/re-99-M7P8预检.md) m6），读者表见 [P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#45-死成员的读者表) §4.5 与 [M1 交接的处理结果](../../M7-collaboration/handoffs/M1-closeout.md)。**何时验收：** 随本条的全应用死成员清账，这七行或删去，或在 M8 的阶段记录里逐行写明读者（文件、名称、谁在读或传它）。

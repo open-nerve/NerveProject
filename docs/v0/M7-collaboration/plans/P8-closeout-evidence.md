@@ -1,6 +1,6 @@
 # M7 / P8 plan：收官证据——最终矩阵、规模重跑、遗留收敛、文档同步与交接
 
-> spec：[P8 spec](../specs/P8-closeout-evidence.md)（§2 是合同；§3 的 R1–R22 是裁定：R1–R17 即台账 `rulings.md` 的 F-1–F-17，R18 是末条“另”，R19–R22 即 F-18–F-21；§3 末是起草时核出的八条补记与预检 re-99 的处理；§7 是给负责人的）。状态：草稿（2026-11-29），经预检 [re-99](../../../reviews/re-99-M7P8预检.md) 修正（I1–I3、m1–m15 都已改入，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（`a8cb2c80794a63b29475c03e155904c9c3d94c1f`，P7 的 noff）。台账 `L` = `.superpowers/sdd/P8-closeout-evidence/`；阶段记录 `SR` = `docs/v0/M7-collaboration/reviews/P8-closeout-evidence-review.md`（T1 建）。缩写同 spec。
+> spec：[P8 spec](../specs/P8-closeout-evidence.md)（§2 是合同；§3 的 R1–R22 是裁定：R1–R17 即台账 `rulings.md` 的 F-1–F-17，R18 是末条“另”，R19–R22 即 F-18–F-21；§3 末是起草时核出的八条补记与预检 re-99 的处理；§7 是给负责人的）。状态：实施完成，待终检与集成（2026-11-29；实施中的裁定 F-22–F-26 对 spec 的更正见 spec §3 末）。草稿经预检 [re-99](../../../reviews/re-99-M7P8预检.md) 修正（I1–I3、m1–m15 都已改入，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（`a8cb2c80794a63b29475c03e155904c9c3d94c1f`，P7 的 noff）。台账 `L` = `.superpowers/sdd/P8-closeout-evidence/`；阶段记录 `SR` = `docs/v0/M7-collaboration/reviews/P8-closeout-evidence-review.md`（T1 建）。缩写同 spec。
 
 **Goal：**
 - 回填 P7，phase 改 `M7/P8`，总体 §9.4 的 M7 一行改“进行中”；

@@ -179,7 +179,7 @@ M7最后迁移这三处后，重新核全仓读者，再一起删除 `IProjectMe
 - **第 1 节**：各项都有了处理结果（P2a、P3b、P3c、P4、P5a、P6a、P6b、P7），关闭条件（接口与页面的故事、按权限的挂载取数与 S2 的清单）满足。
 - **第 2 节**：读列表的三处与 `createWorkspace` 关（上面 P8 的结果）；包装层换 slug 不重取列表**转 M8**：[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)；通知页的收集箱项（P4）、视图 store 的两个字段（P6a）、收藏的 `console.error`（P7，P8 补记）、17 行死成员（P4）、以 id 为 key 的界面状态（P4–P7）、嵌套的 id 的 key（P6a、P6b）都已关闭。
 - **第 3 节**：以 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4 的逐项表关闭；其中焦点轮廓是否被裁一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)），项目视图列表页窄屏的筛选按钮由 P8 补的 `e2e/acceptance/` 核对关闭（上面第 3 节的 P8 结果，F-25）。
-- **第 4 节**：地址、复制、文案、oxlint、共用的 getter 在 P4–P7 关闭，守卫的阶段见上面 P8 的结果。
+- **第 4 节**：地址、复制、文案、oxlint、共用的 getter 在 P4–P7 关闭，守卫的阶段见上面 P8 的结果；文案一条里富筛选 `rich-filters/filter-item/invalid.tsx` 的两处英文（上面 P6a 的结果）交 M8，并入 [M6-M8-22](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-22)（那一条的“处理结果（M7/P8）”）。
 - **第 5–7 节**：P5b、P6a 已关闭。
 
-除了转 M8 的一条，本交接的各项都已了结；本交接由收尾改为 `closed`。
+除了转 M8 的三处——包装层换 slug 不重取列表（[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)）、焦点轮廓是否被裁（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)）、`invalid.tsx` 的两处英文（[M6-M8-22](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-22)）——本交接的各项都已了结；本交接由收尾改为 `closed`。
