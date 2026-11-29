@@ -279,6 +279,7 @@ test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's st
   await expect(guest.page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
   expect(await paletteOffers(guest.page, "Sprint")).toEqual([expect.stringMatching(/^Copy URL/)]);
   await guest.page.keyboard.press("Escape");
+  await expect(guest.page.getByRole("combobox")).toHaveCount(0);
   await guest.page.keyboard.press("Shift+F");
   await workspaceViews(guest.page, slug);
   await expect(pageMain(guest.page).getByRole("link", { name: "Subscribed", exact: true })).toBeVisible();
