@@ -229,7 +229,7 @@ it("gives the focus back to the new folder as its line closes, by Escape and onc
   expect(document.activeElement).toBe(create);
 });
 
-it("gives the focus back to the folder's menu once nerve renamed it", async () => {
+it("gives the focus back to the folder's menu once nerve renamed it, the row drawn as with its menu closed", async () => {
   await opened();
   await choose("common.item_options Later", "favorite_folder.rename");
   expect(document.activeElement).toBe(line());
@@ -238,5 +238,13 @@ it("gives the focus back to the folder's menu once nerve renamed it", async () =
   await act(async () => sent()[0]!.answer(json(200, { ...later, name: "Someday" })));
   await settle();
   expect(line()).toBeNull();
-  expect(document.activeElement).toBe(buttonNamed("common.item_options Someday"));
+  const options = buttonNamed("common.item_options Someday");
+  expect(document.activeElement).toBe(options);
+  // no menu open: the row's background is not the open menu's, its options shown by the pointer or the focus alone
+  const row = buttonNamed("Someday")?.parentElement;
+  const menuShown = options?.closest('[data-main-menu="true"]');
+  expect([row?.classList.contains("bg-surface-2"), menuShown?.classList.contains("opacity-100")]).toEqual([
+    false,
+    false,
+  ]);
 });

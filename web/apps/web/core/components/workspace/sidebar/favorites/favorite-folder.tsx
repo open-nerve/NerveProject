@@ -118,7 +118,13 @@ export const FavoriteFolder = observer(function FavoriteFolder({ workspace, bran
                 placement="bottom-start"
                 ariaLabel={t("common.item_options", { name: favorite.name })}
               >
-                <CustomMenu.MenuItem onClick={() => setRenaming(true)}>
+                <CustomMenu.MenuItem
+                  onClick={() => {
+                    // the line takes the row's place, the menu with it, before the menu tells it closed (onMenuClose)
+                    setIsMenuActive(false);
+                    setRenaming(true);
+                  }}
+                >
                   <span className="flex items-center justify-start gap-2">
                     <DraftsOutline className="h-3.5 w-3.5 stroke-[1.5] text-tertiary" aria-hidden="true" />
                     <span>{t("favorite_folder.rename")}</span>
