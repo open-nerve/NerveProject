@@ -27,6 +27,17 @@ M1 没有删它们（[收尾 spec](../../M1-frontend-trim/specs/closeout.md) 第
 
 **处理结果（M7/P7，死成员）：** T1 跑基线（`t1-dead-before`，1652 行：成员 1242、prop 406、导出 4；`--rows M7` 98 行，与 P6b 的终表逐字相同），T14 再跑一次（`t14-dead-final`，1706 行：成员 1280、prop 422、导出 4；`--rows M7` 116 行，与 T9 之后的表逐字相同）。按（种类、文件、名字）比：消失 10 行——P6a 交给 P7 的收藏 7 行（`new-fav-folder.tsx` 4、旧 `favorite.store.ts` 2、`@nerve/types` 的 `favorite.ts` 1）在 T3 随旧代码删去，迭代、模块、视图 store 的 `Copy.answeredAt` 3 行由 `newest()?.answeredAt` 读走；新出现的 64 行都在 P7 新写的测试、替身与夹具里（测试表的字段、替身的 props），读者是测试本身或经 `vi.mock`、`Object.assign` 传入，产品代码没有新行；T2 的“成员先于读者”窗口在 T7 的整份比对为零（[P7 阶段记录](../reviews/P7-web-favorites-recents-review.md) §4）。收藏、最近访问与首页的一半关闭。
 
+**处理结果（M7/P5b、P6a、P6b，死成员；M7/P8 补记）：** 这三段的结果当时只写进各自的阶段记录，没有写进本交接，P8 照阶段记录补上：
+- **P5b**（[阶段记录](../reviews/P5b-web-intake-files-embed-review.md#5-门禁与-ci) §5）：T1 基线 1598 行（`--rows M7` 88 行），T10 终表 1597 行（`--rows M7` 84 行）。消失 11 行：P5 留下的两份新建弹窗测试里 `ResizeObserver` 的替身 `NoResize` 的 6 行随替身删去，P5 的死成员归零，另有 `alert-modal.tsx:33` 的 `variant` 与表格负责人列的四个 prop 有了读者；新出现、留下的 10 行是测试替身与类型字面量，加上 `issue-change.ts:26` 互斥联合按设计不读的 `assignee_ids?: never`。没有新的产品死成员。
+- **P6a**（[阶段记录](../reviews/P6a-web-project-views-review.md#5-门禁与-ci) §5）：T1 基线 1597 行（`--rows M7` 84 行），T13 终表 1637 行（`--rows M7` 99 行），T14 终表 1638 行（`--rows M7` 100 行）。消失 9 行（随 `views.helper.ts`、`FavoriteStar`、旧测试删去或有了读者）；新出现、留下的 49 行是测试的替身与字面量，以及扫描跟不到的读（`views/applied-filters/root.tsx:28` 的 `key`、`i18n_title` 等，误报）。旧视图 store 与 `IProjectView` 的成员在 T10 随文件删去；没有新的产品死成员。
+- **P6b**（[阶段记录](../reviews/P6b-web-workspace-views-review.md#5-门禁与-ci) §5）：T1 基线 1638 行（`--rows M7` 101 行），T15 终表 1652 行（`--rows M7` 98 行）。消失 33 行，P6a 留给 P6b 的 19 行全部清零（`@nerve/types` 的 `workspace-views.ts` 12 行、`view-props.ts` 的 `IWorkspaceViewProps` 3 行等随文件与接口删去）；新出现、留下的 47 行里 44 行是移来的与测试的替身、字面量，产品文件 3 行是 `never` 守卫与写进上下文不读的 `workspaceSlug`，各有去处。
+
+**处理结果（M7/P8，死成员）：** T1 在基线 `a8cb2c80` 跑（`t1-dead-before`），T7 在代码 Task 之后再跑（`t7-dead-after`，HEAD `3e5bdcf6`）：都是 1706 行（成员 1280、prop 422、导出 4），`--rows M7` 115 行（成员 91、prop 24；P7 记的 116 是连着脚本首行合计的输出行数），两份 TSV 逐字节相同，也与 P7 的终表相同——P8 的 Task 没有新出现也没有消失的行。115 行的读者逐行写进 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#45-死成员的读者表) §4.5：
+- 测试 100 行（40 个测试文件）与替身 6 行（6 个 `fake-*.tsx`，只被测试或别的替身导入）：读者是测试本身（`expectTypeOf` 的形状、`it.each` 表的行类型经解构读、`vi.mock` 的 props、路由 props 的 `params`、`IntersectionObserver` 替身的方法），扫描看不到这种读，不删。
+- 产品文件 9 行：`web/apps/web/core/components/views/applied-filters/root.tsx:28` 的 `key`、`i18n_title` 是误报（`as const` 的表经数组读，`:40`、`:49`、`:51`、`:54`、`:56`、`:63`）；`web/packages/types/src/view-props.ts:82-84`（`IIssueFilterOptions` 的 `mentions`、`created_by`、`labels`）与 `:147-150`（`TSpreadsheetColumn` 的 `issue`、`onClose`、`onChange`、`disabled`）没有读者，但路径含 “view” 被归到 M7、实是 M4 共用的类型，P8 不删，交 M8 的全应用死成员清账（[M8 的 M4-closeout](../../M8-open-release/handoffs/M4-closeout.md#M8-06) M8-06 第四条）。
+
+没有真死成员、没有删除，所以不另跑终表（收据 `t7-readers-product`、`t7-readers-filter-members-r2`）。关闭条件“每一行已消失，或写进 review（文件、名称、谁在读或传它）”以阶段记录的读者表满足，本节关闭。
+
 ## oxlint 的清理（M1 设计 7.3）
 
 M1 结束时 oxlint 警告共 694 个（web 565、editor 65、ui 25、utils 18、propel 16、hooks 3、constants 1、i18n 1），按包、按规则的表在 [收尾 spec](../../M1-frontend-trim/specs/closeout.md) 3.3 和 [收尾 review](../../M1-frontend-trim/reviews/closeout-review.md)。
@@ -40,5 +51,12 @@ M1 结束时 oxlint 警告共 694 个（web 565、editor 65、ui 25、utils 18�
 **处理结果（M7/P5a，oxlint）：** P5a 改到与新建的 124 个 `.ts`/`.tsx` 文件 oxlint 警告为零（T14 的只读核对 `t14-oxlint-files`：web 应用 106 个、`@nerve/constants` 1 个、`@nerve/types` 3 个、`@nerve/utils` 1 个、e2e 13 个）；收集箱的旧代码在 web 里的 13 条警告全在 T6b 删除与改写的旧文件里（旧的已选筛选 10、`filter-selection.tsx` 1、旧侧栏 2），web 的上限随同一提交 31 → 18，其余各包的上限不变（`@nerve/utils` 2，`@nerve/constants`、`@nerve/i18n`、`@nerve/types` 与 e2e 0）。P5a 没有按规则清一类（M7 的“按规则清一类”P4 已做）。M7 其余阶段改到的文件随各自的阶段，保持 open。
 
 **处理结果（M7/P7，oxlint）：** P7 改到与新建的 160 个 `.ts`/`.tsx` 文件 oxlint 警告为零（T14 的只读核对 `t14-oxlint-files`：web 应用 131 个、`@nerve/constants` 1 个、`@nerve/types` 1 个、e2e 27 个）；收藏的旧代码里没有警告（`favorite-folder.tsx` 基线已是 0），web 的上限 14 不变，`@nerve/constants`、`@nerve/types`、`@nerve/i18n` 与 e2e 0；没有按规则清一类（M7 的那一项 P4 已做）。各 Task 第一次 lint 时新出的告警都在同一 Task 改掉（[P7 阶段记录](../reviews/P7-web-favorites-recents-review.md) §4）。
+
+**处理结果（M7/P5b、P6a、P6b，oxlint；M7/P8 补记）：** 这三段的结果当时只写进各自的阶段记录 §5，P8 照它补上：
+- **P5b**：新建与改到的 81 个 `.ts`/`.tsx` 文件（web 应用 64、`@nerve/constants` 1、`@nerve/types` 1、e2e 15）告警为零（`t10-oxlint-files`）；web 18 = 上限 18，上限不变（T2 删去的两条文件级 `oxlint-disable` 管的写法一并删去，计数不动）。
+- **P6a**：新建、改到与改名的 156 个文件（web 应用 136、`@nerve/constants` 5、`@nerve/types` 2、`@nerve/ui` 2、`@nerve/utils` 2、e2e 9）告警为零（`t13-oxlint-files`）；web 的上限 **18 → 14**（T4，`e2a8ba42`）：去掉的四条是改写的 `views/applied-filters/root.tsx` 里旧的三个筛选键数组的 `unicorn(prefer-set-has)` 与删去的 `views.helper.ts` 的 `oxc(no-map-spread)`（[P6a 阶段记录](../reviews/P6a-web-project-views-review.md#3-实施中的裁定) §3 的 T4）；`@nerve/utils` 2、`@nerve/ui` 4 不变。
+- **P6b**：新建、改到与改名的 155 个文件（web 应用 137、`@nerve/api-client` 1、`@nerve/constants` 4、`@nerve/types` 4、e2e 9）告警为零（`t15-oxlint-files`）；web 14 = 上限 14，上限不变（删去的文件都不带告警）。
+
+**处理结果（M7/P8，oxlint）：** M7 全期改动的文件一次核：`git diff --diff-filter=AMR --name-only d5b5134e..HEAD`（`d5b5134e` 是 M7 的起点）里的 696 个 `.ts`/`.tsx`（web 应用 573、e2e 98、`@nerve/constants` 9、`@nerve/types` 7、`@nerve/utils` 4、`@nerve/api-client` 2、`@nerve/ui` 2、`@nerve/i18n` 1）oxlint 告警与错误为零；12 个包的 `check:lint` 上限都等于实际——web 14、`@nerve/hooks` 3、`@nerve/propel` 6、`@nerve/ui` 4、`@nerve/utils` 2，其余 0（收据 `t7-oxlint-m7`，HEAD `3e5bdcf6`；其后的提交只改 `tools/keywords.json` 与文档）。web 余下的 14 条没有一条在 M7 的领域：命令面板 6、外壳 5、M3 的项目排序 1、M8 的 Webhook 2（`t7-oxlint-web`，逐条写进 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md) §4）。M7 期间 web 的上限 40 → 31（P4）→ 18（P5a）→ 14（P6a），别的包不变；按规则清掉的一类是 P4 的 `no-empty-pattern`（升为 error）。关闭条件“改到的文件的警告数（0）、清掉的规则和各包上限的变化”满足，本节关闭。两节都已关闭，本交接由收尾改为 `closed`。
 
 来源：[M1 收尾 spec](../../M1-frontend-trim/specs/closeout.md)第 4 节、第 8 节。

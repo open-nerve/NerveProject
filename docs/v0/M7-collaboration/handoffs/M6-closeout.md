@@ -50,6 +50,8 @@ created: 2026-11-10
 
 **处理结果（M7/P6b，工作区视图的词）：** 工作区视图页照 D4（[P6b spec](../specs/P6b-web-workspace-views.md) §2.4、R5，预检 m1）：词表是契约的 11 个（`web/packages/constants/src/issue/filter.ts` 的 `ISSUE_DISPLAY_FILTERS_BY_PAGE.workspace_issues`，改名自 `my_issues`），不给迭代、模块词；Display 的属性去掉 `cycle`、`modules`（工作区的路由上表格不出这两列）；工作区页的筛选类型 `WorkspacePageFilters` 以 `cycle_id?: never`、`module_id?: never` 守住（`web/apps/web/core/lib/issue-filters.ts`），已存视图的草稿丢掉这两个键（`ViewDraftService` 的 `filtersOf`）。变异 `t8-mut-display-planning-offered`；H13 (page) 核 Display 没有 Cycle、Modules（`e2e/stories/collaboration/h13-workspace-list-page.spec.ts:136`）。视图的迭代、模块词两侧都已处理；工作区级的迭代、模块列表、跨项目的行改读它、工作区范围的命令面板搜索仍未做，M7 收官时定去向。保持 open。
 
+**处理结果（M7/P8）：** 余下三项 v0 不做，**关**，不转 M8（M7 设计 §1 的“不做”与 §15 D4，负责人 2026-11-17）：nerve 不加工作区级的迭代、模块列表或搜索接口；跨项目的行（个人页、草稿页）照旧按每一行自己的项目读迭代、模块的目录（[plane-diff](../../plane-diff.md) 的“跨项目的行的迭代与模块（M6/P7a）”一行）；命令面板的迭代、模块搜索只在项目范围，与 Plane 的不同登记在 plane-diff 的“命令面板的搜索：迭代、模块（M6/P7c）”一行。视图的迭代、模块词在 P3a、P3b、P6a、P6b 已了结（上面各段）。以后要加工作区级的迭代、模块，另起需求。**这一条关闭。**
+
 <a id="M6-M7-04"></a>
 ## M6-M7-04 视图的 store、读与页面，M3 的视图遗留
 
@@ -109,6 +111,8 @@ created: 2026-11-10
 
 **何时验收：** M7 的通知接通时决定通知是否要知道转移：要，就在转移的事务里加事件（由 M7 定由谁发布、几条），订阅者据此通知，以接口与数据库的证据核对一次转移的通知；不要，在此写明理由。
 
+**处理结果（M7/P1b 定，M7/P8 补记）：** 回答是**不要**：迭代的转移不通知，照旧不发布 `issue.updated`、不加事件。理由：Plane 的通知跳过迭代、模块的变化，M7 照它——[M7 设计](../M7-design.md) §3.2 的表（`:73`）写明迭代转移、迭代与模块删除带来的移出、表情、草稿都不通知；[P1b spec](../specs/P1b-notification-core.md) §2.3（`:57`）定“迭代转移不通知”。组合测试 `TestWorkItemWritesThatNotifyNoOne`（`server/internal/bootstrap/notification_issue_writes_test.go:344`）经真实的写钉住它：一次转移（`:369` 的 “the transfer of its cycle's” 一格）之后关注者没有通知，同表另有只改迭代、只改模块的格；在最终矩阵的 Go 全量里通过（`t8-go-v-cases`：这个用例的子例 6 个全过，`the_transfer_of_its_cycle's` 在其中）。**这一条关闭。**
+
 <a id="M6-M7-07"></a>
 ## M6-M7-07 访客在命令面板看到视图与收集箱的命令
 
@@ -167,6 +171,8 @@ created: 2026-11-10
 
 **何时验收：** 首个投递任务的 CLI 提交中完成，验收同上文原文；M7、M8 谁先加入这样的命令，谁完成并在另一份交接中写明。转交不表示已实现。
 
+**M7 结束时的事实（M7/P8）：** M7 仍没有投递任务的命令，不加命令行（M7 设计 §1 的“不做”）。CLI 的组合（`server/cmd/nerve` 与 `server/internal/bootstrap/users.go`、`workspaces.go`、`commands.go`）不构造 River 客户端，M7 全期没有改它们（`git diff d5b5134e..HEAD` 对这几处为空）；`jobs.NewInserter` 唯一的非测试调用仍在 serve 的组合里，M7/P3c 拆 `bootstrap/app.go` 时移到 `server/internal/bootstrap/app_ports.go:56` 的 `dispatchEvents`（由 `app.go:197` 调）。M7 新加的投递都在服务里：`notification.fanout` 由 `notify_on_issue_events` 在工作项写的事务里投递（`server/internal/modules/notification/app/fanout_events.go:20`），`notification.delete_rows`、`navigation.delete_rows` 由 `project.deleted`、`workspace.deleted` 的订阅者在发布者的事务里投递（`notification/app/deletion_events.go:30`、`navigation/app/delete_rows_on_deletion.go:19`）。本条在 M7 未触发，原文连同 M7 的这一事实转 M8：[M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)；M8 另持 M5 的原文（[M8 的 M5-closeout](../../M8-open-release/handoffs/M5-closeout.md#M5-04)），转交不表示已实现。
+
 <a id="M6-M7-09"></a>
 ## M6-M7-09 迭代与模块成为资产宿主的条件（M5-M6-01 原文转交）
 
@@ -191,3 +197,9 @@ M5-M6-01 在 M6 以“未触发”结束：M6 结束时迭代、模块的描述�
 <!-- M5-M6-01-END -->
 
 **何时验收：** 同上文原文：迭代或模块第一次带文件之前，与 M5 的 F8–F15 同等的 API、字节与页面证据（local 与 S3）。M7 不让它们带文件时，本条在 M7 收尾时以“未触发”关闭并照原文转交下一个 M。
+
+**处理结果（M7/P8）：** **未触发**：以“未触发”关闭，照原文转 M8：[M7-M8-04](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-04)。M7 没让迭代、模块带文件，两者的说明照旧是纯文本；`api/modules/asset.yaml` 在 M7 只为收集箱里的资产写加了两个 409 与说明（P2c，`9b1af055`），资产的用途 `AssetPurpose` 没有变，`server/internal/modules/asset` 在 M7 只改了两份 HTTP 测试，M7 的六个迁移（`00049`–`00054`）不碰 `file_assets`（`git diff d5b5134e..HEAD`）。M7 自己的新东西也没有成为新的资产宿主：视图的 `description` 是纯文本（P3b），收集箱条目就是工作项，复用工作项的宿主（P2c）。
+
+## 处理结果（M7/P8）：各条的去处
+
+M6-M7-01（P5b）、-02（P7）、-03（P8，v0 不做）、-04（P6b）、-05（P6a）、-06（P8 补记，不要）、-07（P6a）都已关闭；-08 在 M7 未触发，原文转 [M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)；-09 以“未触发”关闭，原文转 [M7-M8-04](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-04)。本交接由收尾改为 `closed`。

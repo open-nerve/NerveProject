@@ -294,7 +294,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 4. **e2e 跟随的面**（R16）：比调研数的大——S2（表与表外的已归档项目一处）、九份故事的十处、五处 `VISIT`、八处“之后没有写”（其中一处在 `e2e/acceptance`，只由 m6-acceptance 跑），加上 `writesSeen` 的五份收集箱故事（R26：一行排除）与六格翻转的单测。另：P6b 最终分支 CI 的第 1 路 bootstrap 79.7%，贴着报告线；P7 不加 Go 测试，web 作业的 Unit 一步会再涨，越线只报告。
 
 **起草时的补记**（起草者核出的与调研、裁定的出入，各自的定法）：
-1. **`HO/M3-closeout.md:35-37` 不是 `helper.tsx` 的 `console.error`**（调研 §2 的表）：那几行是 `ProjectViewStore.loader` 与通知页的收集箱项。M3 交接里没有点名 `helper.tsx` 的条；`console.error` 改提示的依据是设计 `D:248`（“失败经提示而不是 `console.error`”）。
+1. **`HO/M3-closeout.md:35-37` 不是 `helper.tsx` 的 `console.error`**（调研 §2 的表）：那几行是 `ProjectViewStore.loader` 与通知页的收集箱项。M3 交接里没有点名 `helper.tsx` 的条；`console.error` 改提示的依据是设计 `D:248`（“失败经提示而不是 `console.error`”）。**M7/P8 更正：** 这条补记不对——[M3 交接](../handoffs/M3-closeout.md) §2 第三条（`ProjectViewStore.loader` 一条，P8 之前的 `:37`）的末句正点名了收藏的 `favorite-items/common/helper.tsx` 的 `console.error`（“改成提示”），它随 T3 的 `4b2ba865` 删去、侧栏收藏的失败经 `useRefusalToast`（§2.3），处理结果由 P8 补进那份交接的 §2。
 2. **“四个没有星的格”实为四份文件六格**（R9）：另有 `modules-list-view.test.tsx:246-262` 的卡片一格（`:254-259`）与 `module/commands.test.tsx:126-138` 的 `it.each`（它的标题“its link's copy alone”对兼工作区管理员的项目访客与模块关着的管理员不再成立）；`modules-list-view.test.tsx:22-24` 的说明随之改。
 3. **`writesSeen` 一族**（R16）：调研只列了六处“之后没有写”；`writesSeen`（`E/fixtures/intake-pages.ts:293-305`）在进入项目之前开始记，五份收集箱故事约 20 处断言写的全表或按位置读（§2.13）。定法见 R26。
 4. **测试的根会抛**（R12）：调研说连带是“各加一两行”；`fakeRoot` 读了没给的兄弟即抛（`C/store/fake-root.ts:11-19`），普通对象的根读 `favorites` 得 `undefined`、调用时抛：`listTab`、`projectTab`、`viewsTab`/`workspaceViewsTab` 与 `view.store.workspace.test.ts:66` 的根各追加一个真收藏 store（§2.7）。

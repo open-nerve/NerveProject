@@ -25,6 +25,8 @@ M7 合并时：收藏和最近访问的接口没有 `page` 类型；首页的最
 
 **处理结果（M7/P7，首页的最近访问）：** 首页的“最近”读新接口 `GET /api/v0/workspaces/{slug}/recent-visits`（`core/components/home/widgets/recents/`；筛选“全部”不带查询，“工作项”“项目”带 `entity_type`），只有工作项与项目两种行，筛选没有“页”（[P7 spec](../specs/P7-web-favorites-recents.md) §2.9）；首页其余部分不加（没有快速链接、便签与小部件管理，R13）。H17 (page) 三种引擎核三种筛选的查询、两种行与空态。三项都有了结论，`status` 在 M7 收官时改为 `closed`。
 
+**处理结果（M7/P8）：** 三项在 M7 的最终代码上都成立，没有转交项。收藏的 `FavoriteKind` 恰为 `project`、`cycle`、`module`、`view`、`folder`（`api/modules/navigation.yaml:690`），最近访问的 `RecentVisitKind` 恰为 `issue`、`project`（`:795`），都没有 `page`；首页的“最近”读 `GET /api/v0/workspaces/{slug}/recent-visits`（P7）；通知变化的 `field` 只有工作项的字段、评论、链接、附件、关联与提及（`api/modules/notification.yaml:371-379`），没有文档页、便签与估算。全部已读的地址与请求体是 P4 写的那一份，不再是附录 6.4 探测到的 Plane 的形状。最终的接口与页面证据（H2–H4、H15、H17 的 Go 用例与页面故事）见 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#42-h1h21) §4.2。本交接由收尾改为 `closed`。
+
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P2 评审记录](../../M1-frontend-trim/reviews/P2-trim-content-review.md)第 7 节。

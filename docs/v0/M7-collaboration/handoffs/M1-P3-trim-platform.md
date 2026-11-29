@@ -20,6 +20,8 @@ M7 合并时：收藏的 `entity_type` 取值正好是 `project`、`view`、`cyc
 
 **处理结果（M7/P7，前端的收藏类型）：** `TFavoriteEntityType` 与 `IFavorite`（`web/packages/types/src/favorite/`）连同桶导出在 T3 删去（`cfce958c`），收藏的类型一律用生成的 `Favorite`、`FavoriteKind`（`@nerve/api-client`）：图标映射（`workspace/sidebar/favorites/favorite-items/common/favorite-item-icon.tsx`）以 `Record<FavoriteKind, …>` 为键，链接由 `favorite-link.ts` 按种类给（[P7 spec](../specs/P7-web-favorites-recents.md) §2.3、§2.11）。两项都有了结论，`status` 在 M7 收官时改为 `closed`。
 
+**处理结果（M7/P8）：** 两项在 M7 的最终代码上都成立，没有转交项：收藏的 `entity_type` 是契约的 `FavoriteKind`，恰为 `project`、`cycle`、`module`、`view`、`folder`（`api/modules/navigation.yaml:690`），网页只用生成的 `Favorite`、`FavoriteKind`——`git grep -n 'TFavoriteEntityType\|IFavorite\b' -- web` 没有命中；通知没有工时——`git grep -n estimate_time -- web api` 没有命中，通知变化的 `field` 里也没有它（`api/modules/notification.yaml:371-379`）。最终证据见 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#42-h1h21) §4.2 的 H2–H4、H15。本交接由收尾改为 `closed`。
+
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P3 评审记录](../../M1-frontend-trim/reviews/P3-trim-platform-review.md)第 7 节。
