@@ -1,10 +1,13 @@
 # M7 / P8：收官证据——最终矩阵、规模重跑、遗留收敛、文档同步与交接（阶段记录）
 
-> 状态：进行中（2026-11-29）：T1–T12 完成，§2–§4 由 T9 写（§5、§6 是写手照收据起的草稿，T13 核定），§1、§4.6、§7、§8 待 T13，§9 待 T14。spec 与 plan 见 [P8 spec](../specs/P8-closeout-evidence.md)、[P8 plan](../plans/P8-closeout-evidence.md)，预检 [re-99](../../../reviews/re-99-M7P8预检.md)（修正后通过，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`），分支 `codex/m7-p8`。台账 `.superpowers/sdd/P8-closeout-evidence/progress.md`（ignored，随阶段归档），主控裁定 `rulings.md`（F-1–F-24 与末条“另”；spec 的 R1–R22 对应 F-1–F-21 与“另”，F-22–F-24 是实施中的裁定，§3）。本记录随各 Task 填写：T9 写 §2–§4，T13 写 §1、§4.6、§5–§8，T14 写 §9 的审查与修复轮；终检、最终分支 CI、合并、main CI 与归档由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记的先例）。缩写同 spec；下文的收据都在台账，以标签称。
+> 状态：进行中（2026-11-29）：T1–T13 完成（另有实施中的 c12ff 与 F-25 两个提交），§1–§8 已写（T9 写 §2–§4，T13 写 §1、§4.6、§5–§8 并核定 §5、§6），§9 待 T14。spec 与 plan 见 [P8 spec](../specs/P8-closeout-evidence.md)、[P8 plan](../plans/P8-closeout-evidence.md)，预检 [re-99](../../../reviews/re-99-M7P8预检.md)（修正后通过，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`），分支 `codex/m7-p8`。台账 `.superpowers/sdd/P8-closeout-evidence/progress.md`（ignored，随阶段归档），主控裁定 `rulings.md`（F-1–F-25 与末条“另”；spec 的 R1–R22 对应 F-1–F-21 与“另”，F-22–F-25 是实施中的裁定，§3）。本记录随各 Task 填写：T9 写 §2–§4，T13 写 §1、§4.6、§5–§8，T14 写 §9 的审查与修复轮；终检、最终分支 CI、合并、main CI 与归档由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记的先例）。缩写同 spec；下文的收据都在台账，以标签称。
 
 ## 1. 方法与范围
 
-（T13 写。）
+- **范围**（spec §1）：P8 是 M7 最后一个编号阶段（`D:312`）。回填 P7 的终检与集成、`K:2` 的 phase 改 `M7/P8`、总体 §9.4 的 M7 一行改“进行中”（T1，R17）；M3 交接 §2 其余三项的结论（T2，R4）；已归档项目的工作项在通知页浮层里的 “State: State” 限时查根因（T3，R6）；`PlanningReadFailure` 改名 `ReadFailure`、移到 `C/components/common/`（T4，R8）；删除规模的夹具补上 M7 的五类数据并等两个删除任务（T5，R2、R22，只改测试）；权限矩阵的“访客看得到全部”先核（T6，R7、R19）；死成员、告警与两个删除核对的收据（T7，R9），连同 `K` 的死路径（F-23 → F-24）；检查点 1；最终矩阵（T8，R3、R5）与 H1–H21 的证据表、设计 §13 的对照、M3 交接 §3 的逐项表（T9，R11），其中窄屏筛选按钮的核对（F-25）；文档同步（T10，R17）；八份输入交接的最终处理结果（T11，R12、R13、R18）；`HO8/M7-closeout.md`（T12，R13、R14）；给负责人的报告与本记录（T13，R10）；整审、修复轮、终检与集成（T14）。不改 `api/`、`deploy/`、`.github/`、迁移与服务端的产品代码；没有负责人的裁定。
+- **不做**（spec §1）：新的接口、表、迁移、依赖与权限事实来源；CI 的期限、路数、作业结构与缓存（R10，只报告并附可选做法，§4.6 A）；默认套件（`E/stories/`）的故事（R15，594 条不变，`t1-default-list`、`t8-default-list`、`f25-default-list`）；M3 交接 §2 ③ 的修（转 M8，M7-M8-23）；状态 store 的改动（R32 单独转 M8，M7-M8-27）；再清一类告警（R9）；三件产品取舍的改动（§4.6 B）；设计 §13 的勾选、八份输入交接的 `status: closed`、总体 §9.4 的“已完成”与设计抬头（closeout，`D:313`）。
+- **做法**：只读调研（台账 `research/scope.md` 369 行、`questions.md` 124 行：19 项工作、八份输入交接都 open、14 项要 P8 定、117 条阶段记录的条目）→ 主控裁定 F-1–F-17 与“另”→ 起草者写 spec（R1–R22）、14 个 Task 的 plan 与实施者简报 → 预检 re-99（修正后通过：严重 0、重要 3、次要 15、观察 12，主控全部采纳；起草之后的 F-18–F-21）。T2–T7 由实施者逐个做、主控逐个收（台账每个 Task 之后的“T<n> 收”一行）；T8 由主控以台账的 `t8.sh` 串行运行（一次一个容器套件、失败也接着跑）；T8 唯一的红由实施者限时查根因（c12ff）；T9–T12 由写手起草（台账 `drafts/`、`drafts12/`，起草时的基线 sha 核过原件未变），主控核后落地；F-25 由实施者做；T13 由写手写。每条命令经 `run-check.py` 留收据（命令、起始、秒数、exit、结束时的 HEAD、运行前后的输入是否相同），变异经 `mutate.py`（还原后核 sha256，`restored=yes`；动构建的变异在命令里 `make build`，之后核构建的 sha256 回到原样，如 F-25 的 `f25-dist-sha-before`、`-after`）。检查点 0 在 T1 之后只跑 `gates.sh`（R20：基线树与 P7 终检的树相同，页面配置的底沿用 fin3、fin3r）；检查点 1 在代码 Task 之后（`final.sh cp1`：七项与八个页面配置，chromium 与 firefox 一起、WebKit 单独 `--workers=2`），推送并核分支 CI。停下与上报四处：T3 的根因是契约（Step 3c，F-22）；T7 照 F-23 原样做不到（`keywords.mjs` exit 2，改为 F-24）；T8 的 `t8-repeat-c12-firefox` 与 P6b 的同一处连续两次红，照 M7-M8-20 的规矩查根因而不重跑（c12ff）；T9 查到项目视图列表页窄屏的筛选按钮没有故事走到（F-25）。
+- **规模**（至 `62c07ad2`，T13 之前）：10 个提交（T1 `de64afaf`；T4 `3581e1dc`；T5 `3e5bdcf6`；F-24 `c79a6233`；c12ff `8a932434`；T10 `2f87b152`；T11 `1d881445`；T12 `b9384cb5`；T9 `45db4a6d`；F-25 `62c07ad2`；T2、T3、T6、T7 的核对与 T8 没有提交），49 个文件 +2120 −171（`git diff --shortstat a8cb2c80..62c07ad2`）；新增 7、修改 41、改名 1（`C/components/planning/read-failure.tsx` → `common/read-failure.tsx`，git 按 69% 的相似认作改名）。其中网页的产品代码 19 个文件 +41 −55（T4 的搬移与 18 个读者的导入与名字），网页单测 1 个 +1 −1（`preferences-reread.test.tsx:8` 的注释），Go 测试 2 个 +314 −1（T5），e2e 3 个 +78 −3（c12ff 的故事、F-25 的核对与 m6-acceptance 配置的头注释），`K` +3 −19（T4 与 F-24），文档 23 个 +1683 −92。
 
 ## 2. 验收 → Task
 
@@ -23,7 +26,9 @@
 | T10 | `2f87b152` | 文档同步：`V0` §3.2、§3.4、§5.2、§5.5、§6.2、§6.3、§6.6、§6.7，`PD`，`FC`，README |
 | T11 | `1d881445` | 八份输入交接的最终处理结果（含 R18 的四处缺口、M6-M7-03、-06、-08、-09）；P7 spec 的“M7/P8 更正” |
 | T12 | `b9384cb5` | 新 `HO8/M7-closeout.md`（27 条、118 个来源各有验收，两条原文转交）；`HO8/M6-closeout.md` 的 M6-M8-01、-04、-05、-06、-07、-12、-13、-17、-22 与 `HO8/M5-closeout.md` 的 M5-04 的“处理结果（M7/P8）” |
-| T9 | 本提交 | 本记录 §2–§4（§5、§6 的草稿） |
+| T9 | `45db4a6d` | 本记录 §2–§4（§5、§6 的草稿） |
+| F-25 | `62c07ad2` | 项目视图列表页窄屏的筛选按钮补一格 `E/acceptance/` 的核对（新 `e2e/acceptance/h12-narrow-view-filters.spec.ts` 71 行，m6-acceptance 配置的头注释），产品不改（§3） |
+| T13 | 本提交 | 本记录 §1、§4.6、§5–§8，§2–§4 里 F-25 关闭的各处；`HO/M3-closeout.md` §3 的 P8 结果；README 与 `HO8/M6-closeout.md` 的 M6-M8-17 里 m6-acceptance 的条数（§8） |
 
 | 验收（spec §4） | Task | 状态 |
 |---|---|---|
@@ -37,16 +42,16 @@
 | A8 告警与删除核对 | T7 | 达成：`t7-oxlint-m7`（M7 全期改动的 696 个文件 oxlint 0，12 个包的上限等于实际）；`t7-tabindex-gone`、`t7-member-ids-gone`、`t7-member-ids-local` 都 exit 0 |
 | A9 检查点 1 | T7 之后 | 达成：`final.sh cp1` 七项与八个配置两次都过；分支 CI 46260573034 全绿，第 1 路 bootstrap 80.7% 越过八成的报告线、只报告（§5） |
 | A10 最终矩阵 | T8、T9、c12ff | 达成：19 个运行各有收据（§4.1），默认套件 594 条与 T1 相同；唯一的红 `t8-repeat-c12-firefox` 照 M7-M8-20 的“连续两次再查”查明根因、以 `8a932434` 修了故事（§3、§4.1“间歇项”）；逐例表 `t9-go-v-cases` |
-| A11 证据表与对照 | T9 | 达成，一处待主控：H1–H21（§4.2）、§13 十四条（§4.3）、M3 §3 逐项表（§4.4）。今天的四个 `FiltersDropdown` 调用方里，项目视图列表页窄屏的 `mobile-header.tsx:63` 没有故事走到它的名字、`aria-expanded` 与 Escape 之后的焦点，照 spec §2.9 交主控定（补 `E/acceptance/` 的核对或写明理由，R15） |
+| A11 证据表与对照 | T9、F-25、T13 | 达成：H1–H21（§4.2）、§13 十四条（§4.3）、M3 §3 逐项表（§4.4）。今天的四个 `FiltersDropdown` 调用方都有了三引擎的浏览器核对：三个是 (page) 故事；项目视图列表页窄屏的 `mobile-header.tsx:63`，T9 照 spec §2.9 停下报告，主控裁定 F-25 补一格 `E/acceptance/` 的核对（`62c07ad2`，R15）：`e2e/acceptance/h12-narrow-view-filters.spec.ts` 的名字 `:36-37`、`aria-expanded` `:49`、`:58`、`:66`（Enter 在 `:51`，开着由 `openPanel` 的 `:41` 断言）、Escape 之后的焦点 `:59`、`:67`，`f25-check`、`f25-check-webkit` 都 exit 0 |
 | A12 文档同步 | T10 | 达成：spec §2.10 的 32 行，`t12-doc-links`、`t9-doc-links` 0 断链 |
 | A13 输入交接 | T11 | 达成：八份的处理结果与四处缺口；M6-M7-03、-06、-08、-09；P7 spec 的更正；`status` 由 closeout 改 |
 | A14 M8 交接 | T12 | 达成：27 条，`t12-acceptance-count`（118 个来源各恰有一个验收）；原文转交的标记、-04 的四个反引号、`t12-verbatim-08`、`t12-verbatim-09`；既有 M8 条目与 M5-04 的补记 |
-| A15 报告 | T13 | 待 T13 |
+| A15 报告 | T13 | 达成：§4.6 的 A（CI 三项，各附可选做法与代价；数以各阶段记录、台账与 GitHub 的作业接口核过）与 B（收官报告的草稿：三件产品取舍、L! 列表、告诉负责人的与 Plane 的不同、已做的决定、知悉）；主控随后把 A 以大白话报告负责人，不等回答，继续 T14 |
 | A16 收尾 | T14、closeout | 待 T14 与 closeout 的 T1 回填 |
 
 ## 3. 实施中的裁定
 
-没有负责人的裁定；P8 没有 L!（T2 的 ① 没有就地修，c12ff 只改 M4 的一个回归故事、不动产品代码，照 M6/P7b 与 M7/P5b 改故事的先例）。起草之后与实施中的主控裁定在台账 `rulings.md`：
+没有负责人的裁定；P8 没有 L!（T2 的 ① 没有就地修，T3 没有修，c12ff 只改 M4 的一个回归故事、不动产品代码，照 M6/P7b 与 M7/P5b 改故事的先例，F-25 只加一格 `E/acceptance/` 的核对）。起草之后与实施中的主控裁定在台账 `rulings.md`：
 
 - **F-18–F-21**（起草之后，spec 的 R19–R22）：矩阵走“不加变体行”的一支，三个要杀的变异与一个对照（经 re-99 I1 把对照改为 `t6-ctl-update-intake-as-read`）；检查点 0 只跑 `gates.sh`；T8 不重跑默认套件与八个配置；T3 约半天、T5 每个任务的每一步至少两批。
 - **T1，文字的不符**：P7 台账与 spec §2.1 写“其余六个配置两次都过”，fin3 的收据是七个（八个页面配置去掉 m7-pages），数都与收据相同；P7 阶段记录照收据写“七个”并列名，spec §2.1 改“七个”（台账 `progress.md:16`）。
@@ -57,6 +62,7 @@
 - **T6：不加变体行、不提交**——五个写在 `callerGuestAll` 一列都是 403，R19 的 403 一支；三个要杀的变异都被杀、对照照预期存活，每一列守哪条规则见 §4.2 的 H19。
 - **T7 → F-23 → F-24**：F-23 原定只删正则里迭代组的两项死路径、样例不动；照做 `keywords.mjs` exit 2（两条死路径同时是 `files.hit` 的样例，`t7-probe-keywords-regex-only`）。展开正则得 321 条路径、18 条没有文件（迭代组 4、别处 14，都是 M4/P10a 与 M6 期的旧名，各有活的继任文件与样例）。主控改为 F-24：18 条死路径连同 16 个死样例全删、`content` 不动（`t7-keywords-paths-after`、`t7-keywords-successors`、`t7-keywords-final` 都 exit 0），提交 `c79a6233`。
 - **c12ff：只改故事，产品不改**——`t8-repeat-c12-firefox` 与 P6b `:201` 同一处、连续两次，照 M7-M8-20 的规矩限时查根因（主控派实施者，台账 `progress.md:132-146`）。根因是 M6-M8-13 的机制：描述的编辑器是懒加载的块（Suspense 的 fallback 为空），晚于标题与反应一行约 0.25–0.4 秒挂上、把下面推低约 28 像素；故事的点击恰在按下与抬起之间撞上挂载，按下与抬起落在不同元素上，click 派给共同的祖先，按钮的处理函数没有被调用（不是 `issue.tsx` 的 `react()` 守卫，也不是表情或 Tooltip 的接线）。firefox 的按下到抬起中位 12 毫秒、最大 39（chromium 3.2、5.8）。证据：`c12ff-repro`（firefox 70 条中 69 过，败的是同一文件子工作项的 “Filters”）、`c12ff-repro-chromium`（70 过）、`c12ff-probe-natural-firefox-r2`（40 次丢 2 次，编辑器在按下之后 32、35 毫秒挂上）、`c12ff-probe-natural-chromium`（40 次 0 次）、`c12ff-probe-held`（扣住编辑器的块，旧次序两种引擎 6/6 复现、先等编辑器 6/6 过）。照 M6/P7b（`4fe308ce`）与 M7/P5b 的先例，两处依赖位置的点击之前先等页面自己的信号 `descriptionEditorMounted`；代价是两格各多等编辑器挂载的时间。产品没有承诺编辑器挂上之前版面不动，M6-M8-13 保持 open（验收交 M8）。
+- **F-25：窄屏筛选按钮的核对**（T9 停下报告之后，台账 `progress.md:148-166`）——项目视图列表页的窄屏页头 `W/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(list)/mobile-header.tsx:63` 是今天 `FiltersDropdown` 的第四个调用方、传 `menuButton`，没有故事走到它的名字、`aria-expanded` 与 Escape 之后的焦点（列表页的故事都在 1280 宽，窄屏的只走视图页）。主控裁定补一格 `E/acceptance/` 的核对（m6-acceptance 配置的 `testDir` 收它，本机三引擎，不进 CI 的默认套件，R15）；暴露产品缺陷就照根因修。结果（`62c07ad2`）：新 `e2e/acceptance/h12-narrow-view-filters.spec.ts`（71 行，标题 `H12 (acceptance)`，700×720 的视图列表页，世界经接口造）与 `e2e/playwright.m6-acceptance.config.ts` 的头注释（“M6's and M7's acceptance checks of their pages”）。先以错的期望 `f25-red`（Escape 之后 `not.toBeFocused`）在 `:59` 失败，之前各步都过；`f25-check`（chromium 与 firefox 2 过）、`f25-check-webkit`（WebKit 单独 1 过）。变异：`f25-mut-caller-title`（调用方的 `title` 换成 “Display” 的键）与 `f25-mut-nameless`（共用组件 `menuButton` 一支去掉 `aria-label` 并把按钮包进 `aria-hidden`，名字的两个来源都去掉）都在 `:36` 失败（名为 Filters 的可见按钮没有了——宽页头的那个仍名为 Filters 但隐藏，同时证明核对找到的是窄屏页头的按钮）；`f25-mut-wrapped-button`（`Popover.Button` 的 `as={React.Fragment}` 改 `as="span"`，即 Plane 原来默认分支的形状）在 `:49` 失败（`aria-expanded` 为 null）；对照 `f25-ctl-no-aria-label`（只去掉 `aria-label`）存活——这个调用方的按钮里有可见的文字 “Filters”，名字有两层来源，与 `f25-mut-nameless` 成对。动构建的变异之后 `f25-build-restored` 全命中缓存，构建的 sha256 与变异前逐字节相同（`f25-dist-sha-before`、`-after`）。m6-acceptance 整套 `f25-acceptance-all` 24 过（检查点 1 的 22 加新的 2）、`f25-acceptance-all-webkit` 12 过，默认套件仍 594（`f25-default-list`），`f25-e2e-lint`、`f25-keywords` 与提交后的 `f25-e2e-lint-head` 都 exit 0。产品没有缺陷，共用的 `FiltersDropdown` 与 `mobile-header.tsx` 不动，没有 L!；新文件而不并进 g19（g19 是 M6 的页面与 M3 → M6 的交接，世界是迭代与模块）。代价：m6-acceptance 每种引擎多约 2 秒。M3 交接 §3 与 §4.4、A11 由 T13 照此关闭。
 
 ## 4. 证据
 
@@ -64,7 +70,7 @@
 
 #### 运行
 
-主控以台账的 `t8.sh` 串行运行（2026-11-29T12:58:02Z–13:39:53Z，一次一个容器套件、失败也接着跑），每次一个收据（`<label>-receipt.json`、`<label>.log`、运行前后的输入清单），原件都在台账。产品候选是检查点 1 的 HEAD `c79a6233896964edcd7c71aca4498fcf0894bf5e`（代码 Task 都已完成，分支 CI 46260573034 的 head）；19 个收据都记 `c79a6233`、`inputs_unchanged` 为真。七项、build+e2e 与八个页面配置不在 T8 重跑（R21），证据表指向同一 HEAD 上检查点 1 的 `cp1-*`（`final.sh cp1`，12:06:46Z–12:57:50Z）。T8 之后落下的 `8a932434`（c12ff）只改一个 M4 的回归故事，其余都是文档（T10–T12、本提交），产品代码与测试的其余部分自 `c79a6233` 未变；T14 的 `final.sh fin` 再跑全部。
+主控以台账的 `t8.sh` 串行运行（2026-11-29T12:58:02Z–13:39:53Z，一次一个容器套件、失败也接着跑），每次一个收据（`<label>-receipt.json`、`<label>.log`、运行前后的输入清单），原件都在台账。产品候选是检查点 1 的 HEAD `c79a6233896964edcd7c71aca4498fcf0894bf5e`（代码 Task 都已完成，分支 CI 46260573034 的 head）；19 个收据都记 `c79a6233`、`inputs_unchanged` 为真。七项、build+e2e 与八个页面配置不在 T8 重跑（R21），证据表指向同一 HEAD 上检查点 1 的 `cp1-*`（`final.sh cp1`，12:06:46Z–12:57:50Z）。T8 之后落下的 `8a932434`（c12ff）只改一个 M4 的回归故事，`62c07ad2`（F-25）只加一份 `E/acceptance/` 的核对与 m6-acceptance 配置的头注释（m6-acceptance 照它重跑，`f25-acceptance-all` 24 过、`-webkit` 12 过），其余都是文档（T9–T13），产品代码与测试的其余部分自 `c79a6233` 未变；T14 的 `final.sh fin` 再跑全部。
 
 | 收据 | 运行 | HEAD | exit | 秒 | 结果 |
 |---|---|---|---|---|---|
@@ -165,7 +171,7 @@
 | H9 | `TestListingTheIntakeThroughTheApp`（1 / 7）、`TestCountingTheIntakesThroughTheApp`（1 / 2）、`TestIntakeProjectsConversion`（1 / 0） | H9 (API) `h9-intake-list` 默认 1；H9 (page) `h9-intake-list-page` 默认 4、m7-pages 4 / 4 / 4 | 已知 R8（待处理数不在聚焦时重取） |
 | H10 | `TestTriagingThroughTheApp`（1 / 6）；`intake_interleaving_test.go` 的 `TestAnAcceptanceAndTheDefaultStateSerialize`、`TestATriageWaitingForItsProjectsDeletion`、`TestTwoTriagesOfAnIntakeItemSerialize`、`TestTheIntakeToggleAndItsWritesSerialize`（4 / 11） | H10 (API) `h10-intake-triage` 默认 1；H10 (page) 默认 8：`h10-intake-triage-page` 2、`h10-intake-accept-page` 2、`h10-intake-embed-page` 4（同文件另有 H20 (page) 一条），m7-pages 2 / 2 / 2、2 / 2 / 2、5 / 5 / 5 | — |
 | H11 | `TestChangingAndDeletingIntakeItemsThroughTheApp`（1 / 8）、`TestIntakeEditsDeletionsAndCountsInterleave`（1 / 5）、`TestIntakeItemAssetsThroughTheApp`（1 / 6）、`TestEachDetailAnswerCarriesItsIntakeRow`（1 / 0） | H11 (API) `h11-intake-assets` 默认 1；H11 (page) 默认 14：`h11-intake-content-page` 4、`h11-intake-links-assignees-page` 2、`h11-intake-attachments-page` 4 与 `h11-intake-images-page` 4（`[local]`、`[s3]`，定义在共享夹具 `fixtures/file-story.ts`），m7-pages 各 4 / 4 / 4、2 / 2 / 2、4 / 4 / 4、4 / 4 / 4 | F16 类的隔离重复 `t8-repeat-f16-firefox` 10 过 |
-| H12 | `TestProjectViewsThroughTheApp`（1 / 12）、`TestViewWritesInterleave`（1 / 23，帮手 `navigation_views_interleaving_groups_test.go`）、`TestMatrixViolationsCatchesAViewOfAnotherKind`（1 / 0）；矩阵的行 `permission_matrix_views_test.go` | H12 (API) `h12-project-views` 默认 1；H12 (page) 默认 12：`h12-project-views-list-page` 4、`h12-project-view-page` 3、`h12-project-view-saving-page` 3、`h12-project-view-layouts-page` 2，m7-pages 各 4 / 4 / 4、3 / 3 / 3、3 / 3 / 3、2 / 2 / 2 | — |
+| H12 | `TestProjectViewsThroughTheApp`（1 / 12）、`TestViewWritesInterleave`（1 / 23，帮手 `navigation_views_interleaving_groups_test.go`）、`TestMatrixViolationsCatchesAViewOfAnotherKind`（1 / 0）；矩阵的行 `permission_matrix_views_test.go` | H12 (API) `h12-project-views` 默认 1；H12 (page) 默认 12：`h12-project-views-list-page` 4、`h12-project-view-page` 3、`h12-project-view-saving-page` 3、`h12-project-view-layouts-page` 2，m7-pages 各 4 / 4 / 4、3 / 3 / 3、3 / 3 / 3、2 / 2 / 2 | 窄屏列表页的筛选按钮：`H12 (acceptance)`（F-25，`f25-check` 2 过、`f25-check-webkit` 1 过，§4.4） |
 | H13 | `TestWorkspaceIssueList`（1 / 24，帮手 `issue_workspace_list_world_test.go`）、`TestListingWorkspaceLabelsListsEachProjects`、`TestWorkspaceLabelsKeepToTheirWorkspace`（2 / 1）；规模 `TestIssueListScale`（`t8-list-scale`） | H13 (API) `h13-workspace-list`、`h13-workspace-labels` 默认 2；H13 (page) 默认 8：`h13-workspace-list-page` 5、`h13-workspace-view-page` 3，m7-pages 5 / 5 / 5、3 / 3 / 3 | `t8-list-scale` 过（§4.1） |
 | H14 | `TestWorkspaceViewsThroughTheApp`（1 / 132，含帮手 `navigation_views_round_trip_test.go` 的往返与 `navigation_views_world_test.go`） | H14 (API) `h14-workspace-views` 默认 1；H14 (page) `h14-workspace-views-list-page` 默认 3、m7-pages 3 / 3 / 3 | — |
 | H15 | `TestFavoritesOfEveryKindThroughTheApp`（1 / 16）、`TestFavoriteWritesTakeTheirTargetsLocks`（1 / 16）、`TestFavoriteWritesInterleaveWithArchives`（1 / 54）；帮手 `navigation_favorites_{world,folders,sight,follow_projects,interleaving_again,interleaving_folders,interleaving_targets}_test.go` | H15 (API) `h15-favorites` 默认 1；H15 (page) 默认 7：`h15-favorite-stars-page` 4、`h15-favorites-sidebar-page` 3，m7-pages 4 / 4 / 4、3 / 3 / 3 | — |
@@ -197,7 +203,7 @@
 | 6 | `:324` 权限矩阵与开关、访客与只看自己、私有项目、撤权；没有 Plane 的默认 PUT 与不鉴权的新建 | `t8-matrix`（3703 格与覆盖守卫）、§4.2 的 H19 与 T6 的结论；契约里没有 `put:` 操作（`t9-greps`），合同之外的方法答 404 problem（`TestUnknownAPIRequestsStillAnswerProblem404`，`t8-go-v-cases`）；每个操作都有矩阵的行（`TestThePermissionMatrixCoversEveryOperation`） | closeout |
 | 7 | `:325` 删除图延伸、事件与清理任务、60 天有界清理，`TestPurgeScale` 与删除规模测试在 M7 代码上重跑 | H18 行；`t8-purge-scale`（夹具含 M7 的五张表）、`t8-delete-scale`（T5 扩过：M7 的五类数据与两种任务） | closeout |
 | 8 | `:326` 前端只调 `/api/v0`，类型来自 OpenAPI，stores 按会话分代，旧 service、类型、地址删除并有关键词规则守着 | 关键词 `old-notification-urls`、`old-intake-urls`、`old-view-urls`、`old-favorite-urls` 连同其余规则无命中（`cp1-lint-web`、`t10-keywords`、`t9-keywords`）；H20 (page) 的故事核对页面只问 nerve 的接口；“类型来自 OpenAPI”“按会话分代”本段没有专门的收据，照 P4–P7 各段的记录 | closeout |
-| 9 | `:327` 交接中的键盘、弹窗、下拉框、地址、复制逐项在浏览器核对；本领域死成员与改到文件的告警为零，清一类规则 | §4.4 的逐项表（一处待主控，见下）；死成员 `t1-dead-before`、`t7-dead-after`（§4.5，没有真死成员）；`t7-oxlint-m7`（M7 全期改动的文件 oxlint 0，上限等于实际）；清一类是 P4 的 `no-empty-pattern`（`HO/M1-closeout.md` 的 oxlint 一条） | closeout |
+| 9 | `:327` 交接中的键盘、弹窗、下拉框、地址、复制逐项在浏览器核对；本领域死成员与改到文件的告警为零，清一类规则 | §4.4 的逐项表（窄屏的筛选按钮由 F-25 的 `E/acceptance/` 核对补上）；死成员 `t1-dead-before`、`t7-dead-after`（§4.5，没有真死成员）；`t7-oxlint-m7`（M7 全期改动的文件 oxlint 0，上限等于实际）；清一类是 P4 的 `no-empty-pattern`（`HO/M1-closeout.md` 的 oxlint 一条） | closeout |
 | 10 | `:328` `copy-hook` 的 M7 例外删除，`getTabIndex`、`projectMemberIds` 全套删除；差异清单与前端改动清单同步 | `K` 的 3 个例外里没有 M7 的（`copy-hook` 的 4 个 `M7/closeout` 例外已删，P5a 1、P6a 1、P6b 2）；`t7-tabindex-gone`、`t7-member-ids-gone`、`t7-member-ids-local`；`PD`、`FC`（T10 `2f87b152`），`t9-doc-links` 0 断链 | closeout |
 | 11 | `:329` 所有输入交接 closed；M8 收到 M7-closeout，M5-04/M6-M7-08、M6-M7-09 原文未丢 | 八份输入交接的处理结果（T11 `1d881445`，`status: closed` 由收尾改）；`HO8/M7-closeout.md` 27 条（T12 `b9384cb5`，`t12-acceptance-count`），M7-M8-03、-04 逐字（`t12-verbatim-08`、`t12-verbatim-09`） | closeout |
 | 12 | `:330` 最终本地七项、deep-review 与修复复审、精确分支 / main CI 通过；历史失败诚实保留 | 检查点 1（`final.sh cp1`）与分支 CI 46260573034（§5）；`t8-repeat-c12-firefox` 的 exit 1 与根因照实留着（§4.1）；最终候选、整分支审查与 CI 在 T14 | T14、closeout |
@@ -215,7 +221,7 @@
 | 嵌套的按钮和看不到的轮廓（`:68`） | P4 通知的两个菜单与页头链接（`:69`）；P6a `views/quick-actions.tsx`（`:70`）；P6b 工作区视图的菜单（`:71`）；P7 收藏区与手柄（`:72`） | H20 (page) `h20-notification-pages`、`h20-view-pages.spec.ts:300-307`、`h20-workspace-view-pages.spec.ts:299` 的一条、`h20-favorites-home-pages` 的 A；三引擎都过 | 关闭 |
 | 每一行的控件以那一行为名（`:73`） | P6a 视图一行（`:74`）；P6b 工作区视图列表页（`:75`）；P7 收藏的行、文件夹与星（`:76`） | H12 (page) `h12-project-views-list-page.spec.ts:55` 的一条（三种角色的行菜单）；H14 (page) `h14-workspace-views-list-page.spec.ts:48` 的一条；H15 (page) `h15-favorite-stars-page` 4、`h15-favorites-sidebar-page` 3；H20 (page)；三引擎都过 | 关闭 |
 | 下拉框（`:77`，三件） | 收集箱两个负责人下拉框：P5a 单测（`:78`）、P5b 页面（`:79`）；右键菜单：P6a（`:80`）、P6b（`:81`）；焦点轮廓是否被 `overflow-hidden` 裁掉：P5b、P6a、P6b 都交 M8 | 负责人：H11 (page) `h11-intake-links-assignees-page.spec.ts:167`、H8 (page) `h8-intake-close-page.spec.ts:156`（测试 B）；右键：H12 (page) `h12-project-views-list-page.spec.ts:94-100`、H14 (page) `h14-workspace-views-list-page.spec.ts:48` 的一条；三引擎都过 | 前两件关闭；焦点轮廓转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)） |
-| 筛选的按钮（`:82`，“M7 的 7 个调用方”） | P4 不涉及（`:83`）；P5a 收集箱（`:84`）；P6a 项目视图的两个（`:85`）；P6b 工作区视图页的 Display（`:86`）；P8 的去向（`:102`） | 见下面的调用方表 | 三个对到故事、三个随旧层删去；窄屏的一个**待主控**（下） |
+| 筛选的按钮（`:82`，“M7 的 7 个调用方”） | P4 不涉及（`:83`）；P5a 收集箱（`:84`）；P6a 项目视图的两个（`:85`）；P6b 工作区视图页的 Display（`:86`）；P8 的去向（`:102`） | 见下面的调用方表 | 今天的四个都有三引擎的核对（三个 (page) 故事、窄屏的一个是 F-25 的 `E/acceptance/` 核对），另三个随旧层删去；关闭 |
 | 字段的提示、弹窗里的列表、列表里的控件（`:87`：`:88` 字段的提示、`:89` 查重的列表、`:90` AM/PM） | P4 暂缓弹窗的两条规则与时段（`:91`）；P5a 查重（`:92`）；P6a 视图的表单（`:93`）；P6b 工作区视图的表单（`:94`）；P7 收藏夹的新建（`:95`） | H20 (page) `h20-notification-pages`（必填的提示与描述、时段的选项）；H10 (page) `h10-intake-triage-page` 2 与 H20 (page) 的查重；H12 (page) `h12-project-views-list-page.spec.ts:251-263`；H14 (page) `h14-workspace-views-list-page.spec.ts:129` 的一条；H15 (page) `h15-favorites-sidebar-page`（空白、超长与 409 在字段下）与 H20 (page) 的 A；三引擎都过 | 关闭 |
 | 收集箱新建的标题的长度提示（`:96`） | P5b 照 M4 的 `title-input.tsx` 改写（`:97`） | H8 (page) `h8-intake-submit-page.spec.ts:84`，三引擎 | 关闭 |
 | 收集箱新建的弹窗自己的 Escape 监听（`:98`） | P5b 删去两个文档级的 Escape（`:99`，变异 `t2-mut-document-escape-r2` 14 格失败） | H8 (page) `h8-intake-close-page.spec.ts:156` 的嵌套 Escape（测试 B，三引擎） | 关闭 |
@@ -226,13 +232,13 @@
 |---|---|---|
 | `core/components/inbox/inbox-filter/root.tsx`（`menuButton`） | 随 P5a 的 `2ac1928c` 删去，继任 `C/components/inbox/filters/menu.tsx:260`（默认的按钮） | H20 (page) `h20-intake-keys-pages.spec.ts:103-131`：名字 “Filters”、`aria-expanded`、Escape 之后焦点回到它；H9 (page) `h9-intake-list-page` 4 条每次打开都断言 `aria-expanded` 与浮层在按钮旁；三引擎都过 |
 | `core/components/views/view-list-header.tsx`（默认） | 照旧，`:125` | H12 (page) `h12-project-views-list-page.spec.ts:179-194`：名字、`aria-expanded` 由假到真、Escape 之后回到假且按钮有焦点；三引擎都过 |
-| `app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(list)/mobile-header.tsx`（`menuButton`） | 照旧，`:63`（项目视图列表页的窄屏页头） | **没有故事走到**：列表页的故事都在 1280 宽（窄屏页头在 DOM 里但隐藏），窄屏的故事只走视图页（`h12-project-view-page.spec.ts:131`、`h20-view-pages.spec.ts:344`）；单测 `views/(list)/choices.test.tsx` 渲染了它，没有断言这个按钮。照 spec §2.9 交主控定：补一条 `E/acceptance/` 的核对（窄屏的列表页：名字 “Filters”、`aria-expanded`、Escape 之后焦点回到它），或写明理由（例如它传 `menuButton`，按钮本就是弹层的按钮，M3 收尾的改动没有动它，A.4 的表） |
+| `app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(list)/mobile-header.tsx`（`menuButton`） | 照旧，`:63`（项目视图列表页的窄屏页头） | 故事没有走到（列表页的故事都在 1280 宽、窄屏页头在 DOM 里但隐藏，窄屏的故事只走视图页 `h12-project-view-page.spec.ts:131`、`h20-view-pages.spec.ts:344`；单测 `views/(list)/choices.test.tsx` 渲染了它、没有断言这个按钮），T9 照 spec §2.9 停下报告，主控裁定 F-25（§3）：H12 (acceptance) `e2e/acceptance/h12-narrow-view-filters.spec.ts`（`62c07ad2`，700 宽的列表页）——名字 “Filters” `:36-37`；`aria-expanded` 关着 `:49`，Enter（`:51`）之后开着由 `openPanel` 的 `:41` 断言（`:52` 调用，指针点开之后 `:63` 再调），Escape 之后关着 `:58`、`:66`；Escape 之后焦点回到它 `:59`、`:67`。`f25-check`（chromium、firefox）与 `f25-check-webkit`（WebKit 单独）都过；变异 `f25-mut-caller-title`、`f25-mut-nameless`（`:36`）、`f25-mut-wrapped-button`（`:49`）各杀，对照 `f25-ctl-no-aria-label` 存活（按钮里有可见的 “Filters”）。这一格在 m6-acceptance 配置里，本机三引擎跑，CI 不跑（R15） |
 | `app/(all)/[workspaceSlug]/(projects)/workspace-views/header.tsx`（默认） | M4/P10a 的 `5f05a715` 删去它的筛选；文件随 P6b 的 `6a5aae94` 删去，继任工作区视图页的 `app/(all)/[workspaceSlug]/(projects)/workspace-views/(detail)/[globalViewId]/header.tsx:140`（Display，默认的按钮） | H20 (page) `h20-workspace-view-pages.spec.ts:299`（名字 “Display”、`aria-expanded`、Escape 之后焦点回到它）与 `:368-379`（800 宽时同样可达）；三引擎都过 |
 | `app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/views/(detail)/[viewId]/header.tsx`（默认） | M4/P10a 的 `5f05a715` 删去这一处 `FiltersDropdown`；今天视图页的 Display 经 M4 共用的 `HeaderFilters`（`C/components/issues/filters.tsx:63`） | （旁证）H12 (page) `h12-project-view-page.spec.ts:81-88`：Display 的名字、`aria-expanded`、Escape 之后焦点回到它；三引擎都过 |
 | `core/components/views/form.tsx`（默认） | P6a 的 `5a58db86` 删去（视图的弹窗只管名字、说明与图标） | — |
 | `core/components/workspace/views/form.tsx`（默认） | 随 P6b 的 `b97e8915` 删去（工作区视图改用 P6a 的弹窗） | — |
 
-今天 M7 的四个调用方里三个对到三引擎的故事；`mobile-header.tsx:63` 一个在 T9 停下报告主控（spec §2.9、R15），这一处有结论之后本节以这张表关闭（[M3 交接](../handoffs/M3-closeout.md) §3 的“处理结果（M7/P8）”同此）。
+今天 M7 的四个调用方都对到三引擎的浏览器核对：三个是 (page) 故事（检查点 1 的 `cp1-m7-pages`、`-webkit`），`mobile-header.tsx:63` 是 F-25 补的 `E/acceptance/` 核对（`f25-check`、`f25-check-webkit`）；另三个随旧层删去。本节以这张表关闭 M3 交接 §3（就 P8 而言；[M3 交接](../handoffs/M3-closeout.md) §3 的“处理结果（M7/P8）”同此，交接的 `status` 由 closeout 改）；焦点轮廓是否被 `overflow-hidden` 裁掉一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)）。
 
 ### 4.5 死成员的读者表
 
@@ -250,35 +256,147 @@ T1 在基线 `a8cb2c80` 跑 `t1-dead-before`，T7 在代码 Task 之后（`3e5bd
 
 ### 4.6 给负责人
 
-（T13 写：CI 三项与可选做法；收官报告的草稿。）
+两部分（spec §2.13、§7，R10）。**A** 是 CI 的三项：P8 的阶段报告正式写给负责人，① ② 请负责人现在定，③ 只报告；P8 不改 CI（`.github/` 没动），负责人定之前照规矩，web 作业再被期限取消只重跑失败的作业一次并报告。**B** 是收官报告的草稿：closeout 结束时随最终报告交负责人，其中 B.1 的三件请负责人定，其余只列、知悉。数取自各阶段记录（下文逐处引行）与台账：P7 的 CI 在 `progress.md:5`、`:13-14`（P8 的 T1 以 GitHub 的作业接口核过，`t1-p7-ci-jobs-r2`、`t1-p7-main-web-a1`），检查点 1 的分支 CI 在 `:127`；T13 以 GitHub 的作业接口与作业日志只读再核检查点 1 五个作业与步的起止（`t13-ci-jobs`）、两路的 bootstrap 与 runner 映像（`t13-ci-bootstrap`），以及 P7 的 main CI attempt 1 三个作业的映像与时长（`t13-p7-main-images`），逐数相符。
+
+#### A. CI（① ② 请负责人定，③ 只报告）
+
+**① web 作业的 20 分钟期限**（负责人 2026-11-17 定的）
+
+- **发生了什么**：P7 合入的 main CI 46238411215 attempt 1，web 作业在 20 分钟处被取消（作业 1206 秒：Lint 95 秒，Unit 一步 1063 秒——turbo 自报 16 个任务都成功、17m42s——之后的构建一步刚完成，同一秒被取消）；照规矩只重跑失败的作业一次，attempt 2 全绿（web 804 秒：Lint 67 / Unit 695）（[P7 阶段记录](P7-web-favorites-recents-review.md) `:249`）。这是 web 作业第一次在 main 上被期限取消。
+- **趋势**：main CI 的 web 作业 P1a 544 → P4 604 → P5a 959 → P6b 749 → P7 attempt 2 804 秒（[P1a](P1a-subscriptions-events-review.md) `:69`、[P4](P4-web-notifications-review.md) `:97`、[P5a](P5a-web-intake-review.md) `:183`、[P7](P7-web-favorites-recents-review.md) `:179` 的 P6b 基线）；分支 CI 的峰值是 P6a 检查点 2 的 1098 秒（期限的 91.5%，[P6a](P6a-web-project-views-review.md) `:117`）；Unit 一步 P1c 的 main 497 秒（[P1c](P1c-notification-api-review.md) `:85`）→ P7 最终分支 795 秒（[P7](P7-web-favorites-recents-review.md) `:247`），每段加几千行单测。
+- **P8 的数**：检查点 1 的分支 CI 46260573034 web 742 秒（期限的 61.8%；Lint 57 / Unit 651）。P8 只在 T4 改了 21 个网页文件的导入与名字，单测与 P7 合入时几乎相同；P7 的 main attempt 1 与 P8 检查点 1 的 web 作业在同一个 runner 映像上（`ubuntu24/20261122.23`），Lint 95 / 57、Unit 1063 / 651，两步同比约 1.65 倍——照 P5b 的判别法（三步同比例是 runner，Unit 单独变长才是代码，[P5b](P5b-web-intake-files-embed-review.md) `:120`），被取消的那一次是碰上了慢的机器，不是单测一下子涨了。大白话：同一份单测，快慢两台机器差 1.6 倍，慢的一台已经顶到 20 分钟；Unit 一步本身还在随每段的单测上涨。
+- **可选做法**（可以合用）：
+  - **(a) 把 Unit 一步拆成两个作业或按包分片**：每个作业都远离期限，以后加单测也有余量。代价：每次 CI 多一个 web 作业（多一次检出、安装与准备），改作业结构。
+  - **(b) 为 turbo 的测试结果加 CI 缓存**：输入没变的包回放上一次的结果（本机检查点的 `make test-web` 就是这样，`cp1-test-web` 0.4 秒）。代价：缓存的存放与失效规则。局限：页面阶段几乎每次都改 `web/apps/web`，它的单测照样整份跑，省下的主要是只改服务端或文档的提交。
+  - **(c) 期限提到 25 分钟**：只改一个数；被取消的那一次照 25 分钟算余量约 290 秒。代价：卡住的作业多等 5 分钟；Unit 一步 M7 全期从 497 涨到 795 秒（不同 runner 上的数，只看量级），余量会被之后的单测慢慢吃掉，届时仍要 (a) 或 (b)。
+
+**② 第 1 路（server (1)）bootstrap 的最坏余量**（第 1 路受 bootstrap 包的 `go test` 20 分钟 = 1200 秒约束，八成是报告线）
+
+- **趋势**：main CI 的 P4 970.9 秒（80.9%，第一次越过八成，[P4](P4-web-notifications-review.md) `:97`）、P7 760.1 秒（63.3%）；分支 CI 的 P5a 最终 968.9 秒（80.7%，[P5a](P5a-web-intake-review.md) `:182`）、P5b 最终 990.9 秒（82.6%，[P5b](P5b-web-intake-files-embed-review.md) `:231`）；慢 runner 上 870–990 秒、快的约 730–760。哈希分路解决了换路，没有改善最坏的余量（[分路记录](shard-hash-review.md) `:33`）。
+- **P8 的数**：检查点 1 的分支 CI 上第 1 路 bootstrap 968.5 秒（80.7%，越过报告线，只报告）。P8 的 Go 改动只有默认跳过的规模测试（T5，`t5-default-skip`）、矩阵没加行（T6），同一份 Go 在 P7 的 main CI 是 760.1 秒：这台 runner 慢约 1.27 倍，第 0 路的 bootstrap 533.3 → 617.0 同向。两次都在 `ubuntu24/20261122.23` 映像上（`t13-ci-bootstrap`、`t13-p7-main-images`）——这次的快慢是同一映像上机器的差，不能像 P5a 那样按 `.133`、`.376` 分开。本机检查点 1 的第 1 路 647.9 秒（检查点 0 的 634.2 + 13.7，在 +30 之内）。大白话：代码没变，碰上慢机器第 1 路就到八成；再慢约 1.24 倍就超时。
+- **可选做法**：
+  - **(a) 调第 1 路的分界**（只改 `tools/go-test-shard.sh` 的 `p0`，不加作业、不改期限；P5a、P5b、P6a、P6b 四份阶段记录都把它点名进收官报告：[P5a](P5a-web-intake-review.md) `:109`、[P5b](P5b-web-intake-files-embed-review.md) `:232`、[P6a](P6a-web-project-views-review.md) `:250`、[P6b](P6b-web-workspace-views-review.md) `:113`）。**它现在给不出余量**：两路已经持平——P7 的 main 第 0 路作业 915 / 1500 秒 = 61.0%、第 1 路 bootstrap 760.1 / 1200 = 63.3%，检查点 1 上 1089 / 1500 = 72.6%、80.7%；分界只能整桶地挪，`TestPermissionMatrix` 一个桶约 85 秒分不开（[分路记录](shard-hash-review.md) `:31-32`）；把桶 46（约 117 秒）挪回第 0 路就是分路段试过的 `p0=47`，那时第 0 路作业 906 / 1214 / 1035 秒（最慢 81%，`:32`），只是把最紧的一路换个位置。按检查点 1 的慢机器估，挪回之后第 0 路约 1240 / 1500（83%）、第 1 路约 820 / 1200（68%）。
+  - **(b) 第三路**：bootstrap 的测试分三份，按检查点 1 的慢机器（两路 bootstrap 合计 617.0 + 968.5 秒）估每路约 530 秒（44%）。代价：每次 CI 多一个 server 作业（多起一个 Postgres、多编一次），改 `tools/go-test-shard.sh` 与 CI 的矩阵。
+  - **(c) 缩短 `TestPermissionMatrix` 在 2 核 runner 上的并行格**（格数与断言不变，减它在 2 核上的代价）：它在第 1 路（桶 46），CI 上一个桶约 85 秒（P8 本机以 `-json` 量的墙钟 36.56 秒、3703 格，`t6-matrix-before-json`）；最多省下约第 1 路的一成，不改作业结构。代价：改测试的并行方式，要证格数与断言都不变。
+  - [M7-M8-25](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-25) 另列了放宽期限，同 ① 的 (c)，只改数。
+
+**③ e2e 的增长**（只报告）
+
+- 默认套件 M6 末 480 条 → 594 条（P7 的最终；P8 没有加故事，R15，`t1-default-list`、`t8-default-list`、`f25-default-list` 都是 594）。
+- 两片（35 分钟期限、30 分钟报告线）：P7 的 main 1095 / 1020 秒（E2E 一步 965 / 912）；P8 检查点 1 的分支 CI 1121 / 823 秒（E2E 1002 / 739），最长的一片 18.7 分钟、报告线的 62%。分支上更长的几次是装浏览器的下载慢（如 P5b 检查点 2 的 1471 / 1554 秒，M6-M8-06）。
+- 离 30 分钟仍远，不用现在定；要做时可选：维持两片，或 M6-M8-06 的浏览器安装缓存（M8 的复核在 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11) 末行与 M6-M8-01、-06）。
+
+#### B. 收官报告的草稿（closeout 结束时随最终报告交负责人）
+
+**B.1 三件产品取舍（请负责人定）**——都要改契约或横切的规则，不在 M7 改；负责人定了之后由 M8 落地（[M7-M8-24](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-24)、[M7-M8-26](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-26)）。
+
+1. **未读点与待处理数不在窗口重新聚焦时更新**（P4 R6、P5a R8）：v0 §7.7 的会话取数只有一份 SWR 配置、聚焦时不重取，所以顶栏的未读点、侧栏收集箱的待处理数只在进入工作区、进页面、刷新、网络重连与自己的写之后更新，别人造成的变化要等这些时刻；Plane 在窗口聚焦时重取（plane-diff 已登记）。做法：(c) 为这类计数的键开聚焦重取的例外（改 v0 §7.7 一句与 `useSessionSWR` 的允许选项），或维持并写明理由（[P4](P4-web-notifications-review.md) `:79`、[P5a](P5a-web-intake-review.md) `:77`）。
+2. **既归档又在暂缓中的通知在网页上看不到**（P4 R25）：服务端的 `archived`、`snoozed` 两个筛选是相与的等式，页面发不出两者都为真的列表；网页自己不造出这种通知，但经接口造出的那一条在网页的每个视图里都看不到，直到暂缓到期（之后出现在“已归档”里）。做法：让 `archived=true` 也列暂缓中的（改 P1c 已合入的合同语义：契约与服务端），或维持并写明理由（[P4](P4-web-notifications-review.md) `:80`）。
+3. **已归档项目的状态，网页读不到**（P7 的“最近”与 T3 的 “State: State” 合成一件，F-22）：
+   - **现象**：已归档项目的工作项在通知页的浮层里，状态按钮是停用的占位 “State: State”；首页“最近”里已归档项目的工作项行没有状态（P7 R19）。浏览页与“最近”的链接打开的是 “This project is archived”，只有通知页的浮层会画已归档项目的工作项（`t3-probe-browse-r3`）。
+   - **根因是契约，不是网页**：`listStates` 对已归档项目 “lists none”（`api/modules/project.yaml:451`；`server/internal/modules/project/adapter/postgres/queries/states.sql:24` 的 `p.archived_at IS NULL`，与 Plane 的 `views/state/base.py:37` 同；[M3 设计](../../M3-workspace-project/M3-design.md) `:1524` 的有意规定），工作区的状态列表也不含它（`project.yaml:606`）；工作项的回答与 `RecentVisitIssue` 只带 `state_id`，没有按 id 读状态的接口。网页的读都做了、读回来是空的：浮层自己读过项目的状态，状态 store 里这个项目的列表是已读的 `[]`、不走回落，项目 store 给出已归档的项目（`t3-probe-peek-r2`）；反事实的探针把那次读答成归档前的五个状态，按钮立刻画出 “State: Backlog”（`t3-probe-peek-answered`）。
+   - **四个做法**：**i** 已归档项目的状态对它的成员只读地列出（改 `listStates` 的语义，与 Plane、M3 设计不同；网页不用改，反事实的探针即证）；**ii** 工作项的回答（与 `RecentVisitIssue`）带状态的名、组与颜色（契约与服务端）；**iii** 不改契约：通知页不为已归档项目的工作项开浮层（像浏览页那样说 “This project is archived”，改 P4 的通知预览），或浮层在已归档项目上省去状态一行（改 M4 共用的 `peek-overview/properties.tsx`）；**iv** 维持并写明理由。
+   - **验收**（任一做法）：一格单测（`FakeNerve` 加真的 store，由 `GET /api/v0/projects/{id}/states` 或工作项的回答决定）与一格 `E/acceptance/` 的页面核对钉住，`E/stories/collaboration/h20-notification-late-pages.spec.ts` 的请求集不变；选 i 或 ii 时 M3 设计 `:1524` 一带与 plane-diff 随之更新（[M7-M8-26](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-26)）。
+   - **说明白一件事**：spec §7 的“视情况”写着 T3 的根因若要求契约改动就停下报告。这个情形发生了：T3 停在 Step 3c 报告主控；主控没有让 P8 停下等负责人，而是裁定 M7 不改契约（契约是负责人的）、P8 照常做完，这一件放进收官报告请负责人定（F-22）。网页侧没有改任何代码。P6b 的 R32（状态 store 的回落没有归档守护）与本根因无关（这里走不到回落），单独交 M8（[M7-M8-27](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-27)）。spec §7 另几种“视情况”没有发生：T5 的基线 `t5-scale-0` 过，扩过的夹具没有扰动既有的断言、没有暴露删除的缺陷；T6 没有加行。
+
+**B.2 高风险的局部裁定（L!，动了别的 M 或 M7 前段已合进 main 的网页共用代码）**，缓解与证据在各段阶段记录的 §3：
+
+| 段 | L! | 动到的共用代码（要点） |
+|---|---|---|
+| P4 | 没有 | — |
+| P5a | R3、R4、R33、R34（[记录](P5a-web-intake-review.md) `:55`） | M4 的逐工作项写队列 `IssueWrites`：收集箱条目的内容修改、版本恢复、分诊与删除走它（R3）；接受之后把重读的回答确认进项目列表（R4）；`issue.store.ts` 的 `choose` 在列表的行落在未接受的详情上时取已接受（R33）；每次分诊在轮次里重读（R34） |
+| P5b | R9、R20（[记录](P5b-web-intake-files-embed-review.md) `:53-55`）；另 R26 与 T11 改了 P4 的页面行为（`:56`、`:100`） | M5 的 `ContentView.canWrite`，收集箱里的宿主按 `intakeEditableBy` 判（R9）；M4 共用的写层，负责人下拉的增删在轮到时并到所持的集合上（R20）；R26 通知页上浮层关闭之后焦点回到卡片；T11 让 P4 读项目时的加载界面多一个关闭 |
+| P6a | R1、R7、R8、R9、R10、R13、R14、R16、R21、R29（[记录](P6a-web-project-views-review.md) `:56-66`） | M4 列表 hook 的 `PROJECT_VIEW`（R1）；M4/M6 的布局根给另存（R7）；`PagePreferencesFilter.confirmed`（R8）；“更新视图”等回答的 HOC（R9）；视图页的筛选不推进基线（R10）；M6 的命令面板加视图（R13）；入口的门 `viewEntryOn`（R14）；`projectMemberIds` 删除（R16）；筛选行与 HOC 的英文经 `t()`（R21）；M4/M6 共用的页头五个控件在“更新视图”在途时停用（R29） |
+| P6b | R1、R2、R5、R7、R9、R10、R14、R15、R17、R18、R20 与 I2 的修复 `2ad3b13e`（[记录](P6b-web-workspace-views-review.md) `:54-65`、`:91`） | M4 列表 hook 的 `GLOBAL`（R1）；`PagePreferencesFilter` 的类型放宽（R2）；`@nerve/constants` 的 11 个词（R5）；M4 的表格根按行判可编辑（R7）；P6a 的视图数据层、“更新视图”（含改 P6a 项目视图的请求体来源）、弹窗、宿主与行菜单按容器（R9、R10、R14、R15）；M3 的标签 store 收工作区目录（R17）；M4 的个人页读目录（R18）；旧层全删（R20）；M4 共用的自动保存 hook（I2） |
+| P7 | R2、R7、R9、R10、R11、R12、R13、R14、R16、R17 与 fix1 `b9586496`（[记录](P7-web-favorites-recents-review.md) `:56-66`） | M3 侧栏的读与门（R2）；M3、M6、P6a 各 store 的 `answeredAtOf`（R7）；M3 的项目卡片与 M6 的行、卡片、命令表上的星（R9）；P6a/P6b 共用的视图行给星（R10）；M3 的项目布局与 M4/P5b 的工作项页记最近访问（R11）；M3、M6、P6a 的删除、归档、离开连带收藏（R12）；M3 的首页与首页的预览（R13、R14）；e2e 的共用夹具与九份故事的跟随（R16）；M6 的模块筛选 store 加“收藏”（R17）；M3 项目页的门在读被超过时自己再读一次（fix1） |
+| P8 | 没有 | P8 没有改产品代码：T4 是纯搬移与改名（动到 M6 的 11 个文件只是导入的路径与名字，spec §3 定不算 L!），T5 只改测试、T6 只跑，c12ff 只改 M4 的一个回归故事（+5 −1），F-25 只加一格 `E/acceptance/` 的核对，F-24 只改 `K`（台账 T2–T7、c12ff、F-25 各行；`git diff --stat a8cb2c80..62c07ad2 -- web/` 只有 T4 的 20 个文件） |
+
+**B.3 与 Plane 的不同里告诉过负责人的**（plane-diff 都已登记；spec §2.13 的名单从 P2b 起，P1c 阶段记录 §4 也向负责人说过两件，一并列）：
+
+- P1c（[记录](P1c-notification-api-review.md) `:50-51`）：关联到看不到的工作项的通知照列（另一端的 id 与名为 `null`）；未读数 `{total, mentions}` 改名 `{all, mentions}`（行为照 Plane）。
+- P2b（[记录](P2b-intake-list-edit-delete-review.md) `:54`）：收集箱的 `status` 能列全部状态（Plane 只列待处理）；访客提交者改别的字段答 403（Plane 静默丢弃）；访客提交者不能删（Plane 的创建者不分角色）；关闭的条目不能改内容；待处理数含到期的暂缓、按只看自己数、归档的项目不列。
+- P2c（[记录](P2c-intake-assets-review.md) `:41-42`）：收集箱里的工作项的资产四条收窄（访客提交者能给自己的条目加图片与附件；不是提交者的成员 403；拒绝、重复的条目 409 `issue.intake_closed`；收集箱关着 409 `issue.intake_disabled`）；Plane 的服务端只按项目角色、不看条目状态与创建者。
+- P5a G1–G3（[记录](P5a-web-intake-review.md) `:79`）：“重复于”多一次读；选择器不给已归档的目标；带修改的接受是两个请求，修改可在接受之后被拒。
+- P5b R14（[记录](P5b-web-intake-files-embed-review.md) `:101`）：收集箱关着时，未被接受的条目只剩通知的嵌入能看见；到期之前的暂缓条目被送到“未处理”页签，选中了、列表里却没有它那一行。
+- P6a R28、R29（[记录](P6a-web-project-views-review.md) `:115-116`）：视图的弹窗只管名字、说明与图标，布局与显示在视图页改、以“更新视图”存；“更新视图”在途时停用改草稿的入口。
+- P7 的四件（[记录](P7-web-favorites-recents-review.md) `:192-197`）：预览不记最近访问；星按工作区角色给、项目卡片只给项目成员的未归档项目；工作区视图也给星；e2e 跟随的面（另有 fix2 在共用观察器里的一个窄例外）。
+
+**B.4 M7 期间负责人已做的决定**（只列，不再问）：
+
+- 2026-11-17：M7 设计 §15 的 A–D 都按推荐（A 收集箱放进 `issue` 模块、不建 `intakes`；B 只有项目管理员能分诊；C 通知的规则；D 四项跨模块与范围的取舍），其余取舍 E 照设计推进；CI 的 web 作业期限 20 分钟、e2e 分两片。
+- 2026-11-18：自动归档的通知批量投递（P1b R12）；服务端以分支 CI 为准（本机测试容器的端口失败时，M6-M8-05）。
+- 2026-11-20：bootstrap 测试按名字的哈希分路（`p0=46`）；M4 泳道查询的计划翻转在 M7 里单独修；工作区列表的标签名排序 1.61 倍接受（交 M8，M7-M8-10）。
+- 2026-11-27：§15 F——工作区标签目录加接口 `GET /workspaces/{slug}/labels`；工作区视图的合同默认布局仍是 `list`、不改（P6b R16、R8）。
+- 2026-11-28：本机带 WebKit 的运行拆成 chromium 与 firefox 一起、WebKit 单独 `--workers=2`（CI 不变）。
+
+**B.5 知悉**：
+
+- **B3：规模种子没有附件**（[M4 泳道记录](M4fix-swimlanes-plan-review.md) `:53` 的“收尾报告向负责人提一句”）：按 `attachment_count` 排序时附件数组的连接与泳道的悬崖同一形状类，规模种子没有附件，这种排序在规模上没测过；建议 M8 的规模种子加附件（M7-M8-10）。
+- **嵌入的两整包读**（[P5b 记录](P5b-web-intake-files-embed-review.md) `:99`、`:170`）：通知页嵌入收集箱条目时，判定的读就是浮层的那次取数，落定之后嵌入以自己的读再读一整包：收集箱条目的通知是 4 个 `GET /api/v0/issues/{id}`，普通浮层 2 个（一次取数本身是两个，子工作项的读核对父项），每点一张卡片另多一个项目标签目录的读。这是“判定即浮层的读”与“每次挂载读自己的”两条规则合起来的代价，不改。
+- **本机的环境**（都不是产品的缺陷，会让本机的门禁中断，CI 不受影响）：WebKit 的 GPU 进程大量崩溃耗尽内核的 corpse 额度、WindowServer 被杀、登录会话注销（[P6a](P6a-web-project-views-review.md) `:118`；负责人 2026-11-28 定 WebKit 单独 `--workers=2` 之后，P7、P8 没有再注销）；代理的 TUN 网卡（`utun`、198.18.0.1）被 C8/C12 的 LAN 夹具当成本机地址，本机全败（[P6b](P6b-web-workspace-views-review.md) `:115`）；testcontainers 的端口绑定超时（M6-M8-05）——P8 只在 T3 的探针撞上两次（`t3-probe-browse`、`-r2`），等 ryuk 收尸之后 `-r3` 过，检查点 0、1 与 T8 都没有；Docker 守护进程超时（P7 `cp1r` 的 “context deadline exceeded”，[P7](P7-web-favorites-recents-review.md) `:201`）。
+- **已归档项目的标签照列、状态不列**（F-22 的末句）：M3 设计 `:1524` 同一行写着已归档的项目 `listStates` 是空列表、`listLabels` 与状态、标签的写入照常——同一个已归档项目，标签读得到，状态写得了却读不到。这是设计上的不对称；B.1 第 3 件选 i 时一并消除。
+- **懒加载的描述编辑器挂上时版面下移，点击会丢**（c12ff；[M6-M8-13](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-13)，仍 open、交 M8）：工作项页的描述编辑器是懒加载的块（Suspense 的 fallback 为空），晚于标题与反应一行约 0.25–0.4 秒挂上，把下面的内容推低约 28 像素；按下时在按钮上、抬起时按钮已经移走，click 落到共同的祖先，按钮的处理函数不被调用——点击丢了。Firefox 的按下到抬起中位 12 毫秒、最大 39（Chromium 3.2、5.8），所以先在 Firefox 的故事里露出来；P8 只让故事先等编辑器挂上（`8a932434`）。这不只是测试的问题：真人的点按（按下到抬起）一般比这更长，页面打开后不到半秒就点描述下面的反应、筛选等控件的人会遇到同样的丢失。M6-M8-13 的验收（预留高度或下拉跟随，改 M4 的共用编辑器，会改所有用编辑器的页面的版面）在 M8。
 
 ## 5. 门禁、检查点与 CI
 
-（写手照收据起的草稿，T13 核定。）
+T13 以收据核过下表（每个收据的 exit、秒数、HEAD 与 `inputs_unchanged`；两路的 bootstrap 取自日志里 `ok … internal/bootstrap` 一行：`cp0` 467.969 / 634.157 秒、`cp1` 468.794 / 647.872 秒），分支 CI 的作业与步以 GitHub 的作业接口只读再核（`t13-ci-jobs`、`t13-ci-bootstrap`），都与台账 `progress.md:24`、`:127-128` 相符。
 
 | 检查点 | HEAD | 本机 | CI |
 |---|---|---|---|
 | 检查点 0（`gates.sh cp0`，R20：不推送、不跑页面配置） | `de64afaf` | 七项全 0：`cp0-gen-check` 7.8 秒、`cp0-lint-go` 7.2、`cp0-test-shard0` 598.4（bootstrap 468.0）、`cp0-test-shard1` 638.9（bootstrap 634.2，P8 第 1 路的停查基线，+30 = 664.2）、`cp0-lint-web` 7.9、`cp0-knip` 3.1、`cp0-test-web` 0.4（turbo 全缓存）、`cp0-build-e2e` 283.9（594 过）；八个页面配置的底沿用 P7 的 fin3 与 fin3r（树相同，`t1-merge-tree`） | — |
 | 检查点 1（`final.sh cp1`） | `c79a6233` | 七项与八个配置全 0（§4.1 的表）：bootstrap 第 0 路 468.8、第 1 路 647.9（+13.7），build+e2e 594；m7-pages 202 / WebKit 100 过 1 跳，其余七个配置两次都过，没有重试与 flaky | 推送 `c79a6233`（`git ls-remote` 核过），分支 CI 46260573034 attempt 1 全绿：web 742 秒（Lint 57 / Unit 651）；server (0) 1089（Test 905 / bootstrap 617.0）；server (1) 1028（Test 999 / bootstrap 968.5 = 1200 秒的 80.7%，越过八成的报告线、只报告：P8 的 Go 改动只有默认跳过的规模测试、矩阵没加行，同一份 Go 在 P7 的 main CI 是 760.1，判为 runner 慢约 1.27 倍，server (0) 的 bootstrap 533.3 → 617.0 同向）；e2e (1) 1121（E2E 1002）、e2e (2) 823（E2E 739） |
-| c12ff 的门禁 | `c79a6233` 加工作树的改动；提交后 `8a932434` | `c12ff-lint-web` 0（关键词 82 条、50 个任务）、`c12ff-test-web` 0（16 个任务全缓存：只改了 e2e 的故事）、`c12ff-lint-web-head` 0（提交后的 HEAD） | 未推送；`8a932434` 之后的最终分支 CI 在 T14 |
+| c12ff 的门禁 | `c79a6233` 加工作树的改动；提交后 `8a932434` | `c12ff-lint-web` 0（关键词 82 条、50 个任务）、`c12ff-test-web` 0（16 个任务全缓存：只改了 e2e 的故事）、`c12ff-lint-web-head` 0（提交后的 HEAD） | 未推送 |
+| F-25 的门禁 | `45db4a6d` 加工作树的改动；提交后 `62c07ad2` | `f25-e2e-lint` 0（tsc、lint-cap 0 = 上限 0、oxfmt 323 个文件）、`f25-keywords` 0（82 条无命中）；m6-acceptance 整套 `f25-acceptance-all` 24 过、`-webkit` 12 过，`f25-default-list` 594；提交后 `f25-e2e-lint-head` 0 | 未推送 |
+| T13（本提交，只改文档） | `62c07ad2` 加工作树的改动 | `t13-doc-links`、`t13-keywords`（§8） | 未推送 |
+
+| 运行 | server (0) 作业 / Test / bootstrap | server (1) 作业 / Test / bootstrap | web 作业（Lint / Unit） | e2e (1) 作业（E2E） | e2e (2) 作业（E2E） |
+|---|---|---|---|---:|---:|
+| main 46238411215 attempt 1（基线，P7 合入） | 915 / 765 / 533.3 | 809 / 781 / 760.1（63.3%） | 1206 被期限取消（95 / 1063） | 跳过 | 跳过 |
+| main 46238411215 attempt 2（只重跑失败的作业） | 同 attempt 1 | 同 attempt 1 | 804（67 / 695） | 1095（965） | 1020（912） |
+| 检查点 1（46260573034 attempt 1，`c79a6233`） | 1089 / 905 / 617.0 | 1028 / 999 / 968.5（80.7%） | 742（57 / 651） | 1121（1002） | 823（739） |
+
+- 括号里的百分比是 bootstrap 占 `go test` 期限 1200 秒的比例；P7 的两行取自台账 `progress.md:13`（`t1-p7-ci-jobs-r2`）。P7 main attempt 1 的三个作业与检查点 1 的五个作业都在 runner 映像 `ubuntu24/20261122.23` 上（`t13-p7-main-images`、`t13-ci-bootstrap` 与 `t13-ci-jobs` 的作业日志；attempt 2 的没有核）。
+- **线**：web 作业（20 分钟期限、960 秒报告线）742 秒，线内；server 两路（25 分钟作业、20 分钟 `go test`、八成只报告）：第 0 路作业 1089 / 1500 秒 = 72.6%，第 1 路 bootstrap 80.7% 越过报告线、只报告（§4.6 A ②）；e2e 两片（35 分钟期限、30 分钟报告线）都在 19 分钟之内。检查点 1 的 CI 一次全绿，没有重跑，没有排队停滞；P8 的 web 作业没有碰到期限。
+- 检查点 1 之后的提交（c12ff `8a932434`、T10 `2f87b152`、T11 `1d881445`、T12 `b9384cb5`、T9 `45db4a6d`、F-25 `62c07ad2` 与本提交）都没有推送：写本节时远端分支仍在 `c79a6233`（`git ls-remote`）。最终候选的 `final.sh fin`、推送与分支 CI 在 T14。
 
 ## 6. 时长
 
-（写手照收据起的草稿，T13 核定。）
+（D:261：新增测试的本机时间与对两路、两片的影响。）
 
-- **删除规模**（T5 扩的夹具）：`t5-scale-0`（基线，不改的测试）测试 96.43 秒，`t5-scale-1` 98.63，`t8-delete-scale` 99.94；M7 的播种 1.74 秒加 ANALYZE 0.07，两种任务各在 1.2 秒之内完成；默认跳过（`t5-default-skip`），对两路与两片没有影响。
-- **矩阵**：T6 没有加行，`TestPermissionMatrix` 3703 格不变（`t6-matrix-before-json` 的墙钟 36.56 秒）；`t8-matrix` 的聚焦运行 57.3 秒（`t6-matrix-before` 44.0 秒，同一命令，只记）。
-- **第 1 路**：本机检查点 0 → 1 的 bootstrap 634.2 → 647.9 秒（+13.7，在 +30 之内）；`-p=1 -v` 的两路 448.1 / 642.2 秒只记时长。CI 上第 1 路 968.5 秒（80.7%）是 runner，见 §5。
-- **e2e**：默认套件不加故事，594 条（`t1-default-list`、`t8-default-list`），本机 build+e2e 283.9 / 287.5 秒；c12ff 让 C12 (review) 的两格各多等描述编辑器挂载的时间（约 0.25–0.4 秒），都在 m4-cleanup 配置与默认套件的 `review-boundaries.spec.ts` 里（`c12ff-default-file` 12 条 34.7 秒）。
-- **web 单测**：P8 只在 T4 改了 21 个文件的导入与名字，`t4-test-web` 97.2 秒；检查点的 `make test-web` 都取 turbo 的缓存。
+- **删除规模**（T5 扩的夹具）：`t5-scale-0`（基线，不改的测试）测试 96.43 秒，`t5-scale-1` 98.63，`t8-delete-scale` 99.94（收据 101.91、100.60、101.62 秒）；M7 的播种 1.74 秒加 ANALYZE 0.07，M7 的两种任务各在首跑之后 1.2 秒之内完成；项目一步、工作区一步离 90 秒的等待都还有 ≥ 75 秒（§4.1）。它默认跳过（`t5-default-skip`：`--- SKIP … (0.00s)`），对 CI 的两路没有影响。
+- **矩阵**：T6 没有加行，`TestPermissionMatrix` 3703 格不变（`t6-matrix-before-json` 的墙钟 36.56 秒），第 1 路没有增量；`t8-matrix` 的聚焦运行 57.3 秒、`t6-matrix-before` 44.0 秒（同一个 `-run`，后者另带 `-timeout=30m`；两者之间 Go 没有改，只记）。
+- **第 1 路**：本机检查点 0 → 1 的 bootstrap 634.2 → 647.9 秒（+13.7，在 +30 之内）；`-p=1 -v` 的两路 448.1 / 642.2 秒只记时长。CI 上第 1 路 968.5 秒（80.7%）是 runner 的差（同一份 Go 在 P7 的 main 是 760.1），见 §5 与 §4.6 A ②。
+- **e2e**：默认套件不加故事，594 条（`t1-default-list`、`t8-default-list`、`f25-default-list`），本机 build+e2e 283.9 / 287.5 秒；c12ff 让 C12 (review) 的两格各多等描述编辑器挂载的时间（约 0.25–0.4 秒），都在默认套件与 m4-cleanup 配置的 `review-boundaries.spec.ts` 里（`c12ff-default-file` 12 条 34.7 秒），对 CI 的两片可以忽略。F-25 的一格在 m6-acceptance（本机三引擎，CI 不跑）：整套 22 / 11 → 24 / 12 条，`f25-acceptance-all` 34.0 秒、`-webkit` 34.5 秒（检查点 1 的 `cp1-m6-acceptance` 33.3、`-webkit` 34.6），这一格每种引擎约 1.5 秒。
+- **web 单测**：P8 只在 T4 改了 21 个文件的导入与名字（单测没有加格），`t4-test-web` 97.2 秒；检查点的 `make test-web` 都取 turbo 的缓存。CI 的 Unit 一步 651 秒（检查点 1），与 P7 的 main 的 695 / 1063 秒之差是 runner（§4.6 A ①）。
 
 ## 7. 交给 closeout 与 M8
 
-（T13 写。）
+**P8 合入之后 main 的样子**（spec §1）：M7 的五个领域照旧接通，产品行为与 P7 合入时相同（P8 没有改产品代码，§4.6 B.2）。`ReadFailure` 在 `C/components/common/read-failure.tsx`，规划、通知、收集箱与两种视图共用；删除规模的测试连同 M7 的五张表与两种删除任务一起量；H1–H21 每条有本次的接口、数据库与页面证据（§4.2），M3 交接 §3 以 §4.4 的表关闭；总体设计、plane-diff、前端改动清单与 README 没有 M7 之前的过时事实；八份输入交接的每个未结条款都有“处理结果（M7/P8）”；M8 有 `HO8/M7-closeout.md`。
+
+**closeout 要做的**（`D:313`、spec §5 的“后续”；照 M6 收尾与 P7 由 P8 的 T1 补记的先例）：
+
+1. **回填**（它的第一个 Task）：本记录的状态行与 §9（T14 的整审、修复轮、终检 `final.sh fin`、最终分支 CI、noff、main CI、归档与 `cleanup.log`，以 GitHub 的作业接口与 `archive.py verify` 再核，同 P8 T1 的 `t1-p7-*`）；spec 的 A16 与状态行、plan 的状态行；设计 §14 的 P8 一行改“已完成”、链本记录；`FC` §3.1 的 M7 一行写 P8 的合入；`K:2` 的 phase 改 `M7/closeout`。
+2. **八份输入交接的 `status: open` 改 `closed`**：`HO/M1-closeout.md`、`M2-closeout.md`、`M3-closeout.md`、`M4-closeout.md`、`M5-closeout.md`、`M6-closeout.md`、`M1-P2-trim-content.md`、`M1-P3-trim-platform.md`。每份的每个未结条款已有“处理结果（M7/P8）”（T11 `1d881445`；M3 §3 由本提交以 F-25 的核对关闭），转 M8 的写了 `HO8/M7-closeout.md` 的锚点；关闭之前逐份再 `grep` 一次有没有没写结果的条款（设计 §13 第 11 条）。
+3. **设计 §13 十四条**：首次 noff 与 main CI 全绿之后逐条勾选，证据照 §4.3 的对照（“勾选”一列写 closeout 的各条）；第 12 条用 T14 的终检、整审与 CI，第 13、14 条用 closeout 自己的两次 noff 与归档。
+4. **总体 §9.4 的 M7 一行**（`V0:758`）改“已完成”、设计抬头（`D:3-5`）改写；第二次 noff 与 main CI 全绿之后归档、清理。
+5. **给负责人的最终报告**：带上 §4.6 的 B（收官报告的草稿），照 closeout 时的事实更新——负责人对 A 的决定若已给出，写进 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)、[-25](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-25)，对 B.1 三件的决定写进 [M7-M8-24](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-24)、[-26](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-26)；连同 P8 与 closeout 的 CI 数一起报告。A 由主控在 T13 之后以大白话先报告，不等回答。
+6. **M8 的 `HO8/M7-closeout.md`**（`status: open`，是 M8 的，closeout 不关）：负责人的决定写在 M7-M8-11、-24、-25、-26 下（各条写着“负责人的决定写在本条下”）；M7-M8-25 末行要的 P8 最终分支 CI 与合入后 main CI 的数补进去；T14 的整审若交出新的 M8 候选，并进同主题的条目（每个来源一行、各有验收），`t12-acceptance-count` 照样核。
+
+**交给 M8**：[`HO8/M7-closeout.md`](../../M8-open-release/handoffs/M7-closeout.md) 的 27 条（118 个来源各有“何时验收”，M7-M8-03、-04 是原文转交）；[`HO8/M6-closeout.md`](../../M8-open-release/handoffs/M6-closeout.md) 的 M6-M8-01、-04、-05、-06、-07、-12、-13、-17、-22 与 [`HO8/M5-closeout.md`](../../M8-open-release/handoffs/M5-closeout.md) 的 M5-04 的“处理结果（M7/P8）”（T12 `b9384cb5`；M6-M8-17 里 `test:m6-acceptance` 的一句由本提交照 F-25 更新）。其中要负责人先定的是 M7-M8-11（web 作业的期限）、-24（两件产品取舍）、-25（第 1 路）、-26（已归档项目的状态）；M8 照负责人的决定落地。
 
 ## 8. 文档
 
-（T13 写。）
+P8 改的文档（产品行为没有变，plane-diff 没有新的行为差异，spec §6）：
+
+- **T1 `de64afaf`**：P8 的 spec、plan 与预检 re-99；P7 阶段记录的状态行、§2 的 A13 与 §9 的补记（终检 fin3、fin3r，最终分支 CI，合并，main CI 两次 attempt，归档），P7 spec 的状态行与 A13，P7 plan 的状态行；设计 §12 的 P8 一行链 spec，§14 的 P7 一行改已完成、加 P8 一行（进行中）；`FC:206`（P7 的合入、P8 进行中）；`V0:758`（§9.4 的 M7 改“进行中”）；`K:2` 的 phase；本记录的骨架。
+- **T10 `2f87b152`**（spec §2.10 的 32 行）：`V0` §3.2（`mark-all-read` 的真路径）、§3.4（工作项列表三者）、§5.2（43 张、`intakes` 不建、54 张）、§5.5（收藏的连带）、§6.2、§6.3、§6.6、§6.7；`PD`（42 / 54 / 43、`intakes` 一行、四行“随 M7”的残句与 `verb` 一行）；`FC`（视图的列表、分诊状态不加回、工作区标签目录、§3 末段、P5a–P7 的 44 行“已完成”、M7/P8 一处写明 T4 的改名与新路径，`FC:251`、`:255` 是当时的事实、不改）；README（协作（M7）一条、末句、M4/P16 一条、M7 的验收运行、删除规模的说明）。**第 6 行**：`V0` §6.2 的模块目录删去从没存在过的 `intake/`（收集箱在 `issue` 里，`D:167`），照实补上 `instance/`——这个模块自 M0 就有（实例的信息与时区列表，`6b81b0d6` 起，M2/P3a 扩），v0 §6.2 在 M7 之前一直漏列它；这是更早的漂移、不属 M7，P8 照 spec §2.10 第 6 行顺手补上。
+- **T11 `1d881445`**：八份输入交接的“处理结果（M7/P8）”与四处缺口（R18）、M6-M7-03、-06、-08、-09；P7 spec §3 补记 1 的“M7/P8 更正”。
+- **T12 `b9384cb5`**：新 `HO8/M7-closeout.md`（27 条）；`HO8/M6-closeout.md` 九条与 `HO8/M5-closeout.md` 的 M5-04 的处理结果。
+- **T9 `45db4a6d`**：本记录 §2–§4。
+- **代码里的注释与工具配置**（不是文档，列出备查）：T4 的 `K:2338` 的名单与 `K:2485` 的样例，F-24 的 `K`（`c79a6233`），F-25 的 `e2e/playwright.m6-acceptance.config.ts` 头注释。
+- **T13（本提交）**：本记录的状态行、§1、§2 的三行与 A11、A15、§3 的 F-25、§4.1 的一句、§4.2 的 H12、§4.3 的第 9 条、§4.4（筛选按钮一条、调用方表的窄屏一行与末段）、§4.6、§5–§8；`HO/M3-closeout.md` §3 的“处理结果（M7/P8）”与文末的汇总（窄屏筛选按钮以 F-25 的核对关闭，§3 就 P8 而言关闭，`status` 照旧 open 到 closeout）；README 的“M7 的验收运行”加一句 `test:m6-acceptance` 另跑 M7 的 `H12 (acceptance)`（每种引擎 12 条）；`HO8/M6-closeout.md` 的 M6-M8-17 里“M7 没有加核对……仍是六个文件 11 条”改为 F-25 之后的七个文件 12 条。后两处是 F-25 留下的过时事实：spec §2.10 第 31 行为 T3 若加验收文件预先写了“条数与标题跟上”，F-25 是同一种情形。
+- **没有改的**：设计抬头、§13 的勾选与总体 §9.4 的“已完成”（closeout）；spec 与 plan 的状态行与 §4 的勾选（T14 与 closeout 的回填）。
+- **检查**：`t13-doc-links`（`doc-links.py`）0 断链；`t13-keywords`（`node tools/keywords.mjs`）82 条规则、3 个例外、无命中。
 
 ## 9. 审查与集成
 

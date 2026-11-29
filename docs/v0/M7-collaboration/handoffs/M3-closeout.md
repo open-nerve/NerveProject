@@ -99,7 +99,7 @@ M3（工作区与项目）的页面挂载时不再取 M7 的数据（收藏、�
   - **处理结果（M7/P5b）：** 新建弹窗自己的两个文档级 `useKeypress("Escape")`（`modal.tsx` 与 `create-root.tsx` 各一个）删去，Escape 只经 `ModalCore` 的 `handleClose`，由最里层的对话框认领（[P5b spec](../specs/P5b-web-intake-files-embed.md) §2.1；选父工作项的入口在 M4/P14 已删，§5）。变异 `t2-mut-document-escape-r2`（加回文档级的 Escape）14 格失败；H8 (page) 三种引擎核嵌套的 Escape：负责人列表、截止日的日历与确认框开着时 Escape 只关它们，新建弹窗还在（`h8-intake-close-page.spec.ts:156`）。**这一条关闭。**
 - **关闭条件**：M7 的评审写明上面每一项的浏览器核对。
 
-**处理结果（M7/P8，本节的逐项表）：** 关闭条件要的“M7 的评审写明上面每一项的浏览器核对”汇总在 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4：本节每一条一行——条款与行号、P4–P7 各段的处理结果、检查点 1（HEAD `c79a6233`）上通过的故事与引擎（默认套件的 `cp1-build-e2e`，m7-pages 的 `cp1-m7-pages` 与 `cp1-m7-pages-webkit`）。“筛选的按钮”一条的“M7 的 7 个调用方”逐个写了去向：今天 M7 的调用方是四个（`inbox/filters/menu.tsx:260`、`views/view-list-header.tsx:125`、项目视图列表页的 `mobile-header.tsx:63`、工作区视图页的 `header.tsx:140`，`git grep -n "<FiltersDropdown" -- web/apps/web`），另三个随旧层删去（视图页的一个在 M4/P10a `5f05a715`，视图表单的两个在 P6a `5a58db86`、P6b `b97e8915`）。今天的四个里三个对到三引擎的故事；项目视图列表页窄屏的那一个（`mobile-header.tsx:63`，传 `menuButton`）没有故事走到它的名字、`aria-expanded` 与 Escape 之后的焦点（故事都在 1280 宽的列表页上，窄屏的只走视图页），照 [P8 spec](../specs/P8-closeout-evidence.md) §2.9 交主控定补一条 `e2e/acceptance/` 的核对还是写明理由。这一处有了结论之后，本节以这张表关闭。
+**处理结果（M7/P8，本节的逐项表）：** 关闭条件要的“M7 的评审写明上面每一项的浏览器核对”汇总在 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4：本节每一条一行——条款与行号、P4–P7 各段的处理结果、检查点 1（HEAD `c79a6233`）上通过的故事与引擎（默认套件的 `cp1-build-e2e`，m7-pages 的 `cp1-m7-pages` 与 `cp1-m7-pages-webkit`）。“筛选的按钮”一条的“M7 的 7 个调用方”逐个写了去向：今天 M7 的调用方是四个（`inbox/filters/menu.tsx:260`、`views/view-list-header.tsx:125`、项目视图列表页的 `mobile-header.tsx:63`、工作区视图页的 `header.tsx:140`，`git grep -n "<FiltersDropdown" -- web/apps/web`），另三个随旧层删去（视图页的一个在 M4/P10a `5f05a715`，视图表单的两个在 P6a `5a58db86`、P6b `b97e8915`）。今天的四个都有了三引擎的浏览器核对：三个是 (page) 故事；项目视图列表页窄屏的那一个（`mobile-header.tsx:63`，传 `menuButton`），故事没有走到（故事都在 1280 宽的列表页上，窄屏的只走视图页），照 [P8 spec](../specs/P8-closeout-evidence.md) §2.9 停下报告之后，主控裁定补一格 `e2e/acceptance/` 的核对（P8 台账 `rulings.md` 的 F-25，`62c07ad2`）：`e2e/acceptance/h12-narrow-view-filters.spec.ts`（`H12 (acceptance)`，700 宽的列表页）断言名字 “Filters”（`:36-37`）、`aria-expanded`（关着 `:49`，Enter 之后开着由 `:41` 断言，Escape 之后关着 `:58`、`:66`）与 Escape 之后焦点回到它（`:59`、`:67`），chromium、firefox 与单独的 WebKit 都过（`f25-check`、`f25-check-webkit`）；三个变异各杀（调用方的名字、名字的两个来源、按钮被包一层），一个对照存活（按钮里有可见的 “Filters”）；产品没有缺陷，没有改（[P8 阶段记录](../reviews/P8-closeout-evidence-review.md#3-实施中的裁定) §3 的 F-25）。这一格由 m6-acceptance 配置在本机三种引擎里跑，CI 不跑（R15）。**本节以这张表关闭**（就 P8 而言；`status` 由收尾改）。
 
 ## 4. 地址、复制、文案和其余
 
@@ -178,7 +178,7 @@ M7最后迁移这三处后，重新核全仓读者，再一起删除 `IProjectMe
 
 - **第 1 节**：各项都有了处理结果（P2a、P3b、P3c、P4、P5a、P6a、P6b、P7），关闭条件（接口与页面的故事、按权限的挂载取数与 S2 的清单）满足。
 - **第 2 节**：读列表的三处与 `createWorkspace` 关（上面 P8 的结果）；包装层换 slug 不重取列表**转 M8**：[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)；通知页的收集箱项（P4）、视图 store 的两个字段（P6a）、收藏的 `console.error`（P7，P8 补记）、17 行死成员（P4）、以 id 为 key 的界面状态（P4–P7）、嵌套的 id 的 key（P6a、P6b）都已关闭。
-- **第 3 节**：以 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4 的逐项表关闭；其中焦点轮廓是否被裁一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)），项目视图列表页窄屏的筛选按钮待主控定（上面第 3 节的 P8 结果）。
+- **第 3 节**：以 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4 的逐项表关闭；其中焦点轮廓是否被裁一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)），项目视图列表页窄屏的筛选按钮由 P8 补的 `e2e/acceptance/` 核对关闭（上面第 3 节的 P8 结果，F-25）。
 - **第 4 节**：地址、复制、文案、oxlint、共用的 getter 在 P4–P7 关闭，守卫的阶段见上面 P8 的结果。
 - **第 5–7 节**：P5b、P6a 已关闭。
 
