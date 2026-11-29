@@ -10,7 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { Loader } from "@nerve/ui";
 // components
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { InboxSidebarLoader } from "@/components/ui/loader/layouts/project-inbox/inbox-sidebar-loader";
 // hooks
 import { useIntake } from "@/hooks/store/use-intake";
@@ -87,7 +87,7 @@ export const IntakeList = observer(function IntakeList(props: Props) {
   }, [cursor, fetchMore, projectId, filters, refusalToast]);
   useIntersectionObserver(container, end, readMore, "20%");
 
-  if (read.error !== undefined) return <PlanningReadFailure error={read.error} onRetry={() => void read.mutate()} />;
+  if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
   if (page === undefined) return <InboxSidebarLoader />;
   if (page.data.length === 0 && !cursor) {
     const empty = EMPTY[customized(filters) ? "filtered" : filters.tab];

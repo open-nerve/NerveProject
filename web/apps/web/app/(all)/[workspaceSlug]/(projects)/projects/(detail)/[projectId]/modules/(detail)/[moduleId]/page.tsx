@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
 import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { useProject } from "@/hooks/store/use-project";
@@ -85,9 +85,7 @@ function ModuleDetailPage({ params }: Route.ComponentProps) {
     );
 
   if (failed.length > 0)
-    return (
-      <PlanningReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
-    );
+    return <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />;
 
   if (module === undefined)
     return (

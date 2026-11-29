@@ -15,7 +15,7 @@ import { PageHead } from "@/components/core/page-title";
 import { CycleAppliedFiltersList } from "@/components/cycles/applied-filters";
 import { CyclesView } from "@/components/cycles/cycles-view";
 import { PlanningDisabled } from "@/components/planning/disabled";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -66,8 +66,7 @@ function ProjectCyclesPage({ params }: Route.ComponentProps) {
 
   if (!listed) return null;
 
-  if (cycles.error !== undefined)
-    return <PlanningReadFailure error={cycles.error} onRetry={() => void cycles.mutate()} />;
+  if (cycles.error !== undefined) return <ReadFailure error={cycles.error} onRetry={() => void cycles.mutate()} />;
 
   if (cycleIds === undefined) return <CycleModuleListLayoutLoader />;
 

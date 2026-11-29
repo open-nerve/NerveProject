@@ -111,6 +111,8 @@ M4 的最终 C12、准确分支 CI 和未来 main 集成分别由[验收台账](
 
 工作区视图的部分关闭。第三条里迭代的命令面板结果不在 P6b 的范围，M7 收官时逐条核对。保持 open。
 
+**处理结果（M7/P8，逐条核对）：** 第三条里余下的迭代（与模块）的命令面板结果已由 M6/P7c 在项目范围按真实接口恢复：搜索的 Cycles、Modules 两组读 store 里这个项目未归档的迭代、模块并按名字过滤，列表不在 store 里时以项目的列表接口读一次（`web/apps/web/core/components/power-k/ui/modal/use-planning-search.ts`，结果在 `search-results.tsx:13`、`:82`；[M6 P7c spec](../../M6-cycles-modules/specs/P7c-palette-mobile.md) §2.4）；工作区范围不搜迭代、模块是 v0 的取舍（M7 设计 §15 D4，[plane-diff](../../plane-diff.md) 的“命令面板的搜索：迭代、模块（M6/P7c）”一行）。五条逐条至此都有了结论：第一、二条（旧 DTO、旧地址与版本的过渡）P5a 删尽；第三条——视图 P6a、工作区视图按 P6b R19 不进命令面板、收集箱按 P5a R24 只留“转到收集箱”、迭代与模块如上、删除工作项时清掉最近访问 P3d；第四条（`frame-src`）收集箱与两种视图都不嵌 iframe，CSP 不改（[M2 交接](M2-closeout.md) §6）；第五条的关闭政策与写后关闭 P5b、P6a、P6b。**这一条关闭。**
+
 <a id="M7-05"></a>
 ## M7-05 最后读者与全应用收口
 
@@ -133,3 +135,9 @@ M4 的最终 C12、准确分支 CI 和未来 main 集成分别由[验收台账](
 **处理结果（M7/P5b，收集箱的新建弹窗）：** `getTabIndex` 的四个收集箱文件离开它（`fa78bb11`），它只剩视图的 `views/form.tsx`，函数、两份 `tab-indices.ts` 与桶文件的导出随 P6a。新建弹窗照这些规则写（[P5b spec](../specs/P5b-web-intake-files-embed.md) §2.1）：标题经 `ModalTitle`（弹窗以 “Create intake work item” 为名）；名字的提示是 `FieldError`、控件 `aria-invalid`，被拒经 `useRefusedFocus` 取得焦点；确认放弃是 `AlertModalCore`（以标题为名，按钮的文字经 `t()`）；“Create more” 是开关本身，按钮里不再套开关；英文改走已有的键，新键只有确认框的两个（en、zh-CN）；两级 Escape 在 H8 (page) 三引擎核（负责人列表、截止日的日历与确认框开着时 Escape 只关它们）。`projectMemberIds` 的两个读者仍都是视图的。保持 open。
 
 **处理结果（M7/P6a，两项都关闭）：** `projectMemberIds`：视图的两个读者（上面 1、2）改读 `getProjectMemberIds(projectId, true)`（T4 `bd2cfff0`），重新核过读者之后删除 `IProjectMemberStore` 的声明、`computed` 注解、类的 getter 与只为它的 `routerStore`，专属的旧测试断言随之改；显式的 `getProjectMemberIds` 保留（[P6a spec](../specs/P6a-web-project-views.md) §2.9、R16；[M3 交接](M3-closeout.md) §7）。`getTabIndex`：视图表单离开它时是最后的读者，函数、`ETabIndices`、`TAB_INDEX_MAP`、两份 `tab-indices.ts` 与桶导出删去（T5 `5a58db86`，R15；[M3 交接](M3-closeout.md) §6）；菜单正常的 `-1`（`issues/issue-layouts/spreadsheet/columns/header-column.tsx:48` 的 `customButtonTabIndex={-1}`）与共用控件非正的 `tabIndex?` 保留。视图的页面照这些规则写（§2.3、§2.4）：弹窗标题经 `ModalTitle`；名字的提示是 `FieldError`、控件 `aria-invalid`，被拒经 `useRefusedFocus` 取得焦点；图标选择器开着时 Escape 只关它；一行的菜单按钮以视图的名字为名；按钮与菜单是各自的角色；文字经 `t()`。M6 一侧的 M6-04 已在 M6 关闭（M6 的迭代、模块表单在 M6 离开 `getTabIndex`），这里回写 M7 一侧。
+
+**处理结果（M7/P8，“M8 只做全应用最后核验”）：** 本条两项在 P6a 已关闭；“何时验收”末句交给 M8 的全应用最后核验（新页面的 `ModalTitle`、`FieldError`/`useRefusedFocus`、两级 Escape、带行名的控件、按钮与菜单的角色、翻译文字）**转 M8**：[M7-M8-22](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-22)。M7 自己的页面各段照这些规则写，各有单测与三引擎的页面故事（P4、P5a、P5b、P6a、P6b 的处理结果，P7 见 [M3 交接](M3-closeout.md) §3 的 P7 一组），逐项的浏览器核对在 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表) §4.4。
+
+## 处理结果（M7/P8）：各条的去处
+
+M7-01（P5b）、M7-02（P1c）、M7-03（P6b）、M7-04（P8，上面的逐条核对）、M7-05（P6a）都已关闭；M7-05 末句的全应用最后核验转 M8：[M7-M8-22](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-22)。本交接由收尾改为 `closed`。

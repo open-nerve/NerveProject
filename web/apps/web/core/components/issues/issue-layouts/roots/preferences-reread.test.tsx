@@ -5,7 +5,7 @@
 // makes on reconnect) leaves the list as it shows under the preferences read, with one line above it that says the read
 // failed, why, and a retry that reads them again; the header's layouts, filters and display stay. Its retry read,
 // the line is gone. A first read that fails is as before: the cycle's and the module's page say why with a retry
-// (PlanningReadFailure), the project's page says M4's words alone (spec 5, M8). The pages' headers and work items, the
+// (ReadFailure), the project's page says M4's words alone (spec 5, M8). The pages' headers and work items, the
 // stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";

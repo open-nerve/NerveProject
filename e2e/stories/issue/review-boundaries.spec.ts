@@ -11,7 +11,7 @@ import { createCommentReaction, createIssueComment, createIssueReaction } from "
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import {
   expectListPageQuiet,
   issueListProject,
@@ -48,6 +48,8 @@ test.describe("New York date boundaries", () => {
     const watch = await openIssueDetail(page, seed, parent);
     const filters = page.getByRole("button", { name: "Filters", exact: true }).first();
     await expect(page.locator(`#issue-${children[0]!.id}`)).toBeVisible();
+    // The description's editor mounts late and moves the sub-items down (M6-M8-13); click below it once it is there.
+    await descriptionEditorMounted(page, parent);
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
     await page.keyboard.press("Escape");
@@ -282,6 +284,8 @@ for (const language of ["en", "zh-CN"] as const) {
     await expect(page.getByRole("tooltip")).toBeVisible();
     await c12Evidence(page, "B16", `review-${language}-comment-tooltip`);
     await page.keyboard.press("Escape");
+    // The description's editor mounts late and moves the reactions down (M6-M8-13); click them once it is there.
+    await descriptionEditorMounted(page, issue);
     const path = `/api/v0/issues/${issue.id}/reactions/128077`;
     expect((await answerTo(page, "DELETE", path, () => reaction.click())).status()).toBe(204);
     await expect(page.getByRole("button", { name: "👍 5", exact: true })).toHaveAttribute("aria-pressed", "false");

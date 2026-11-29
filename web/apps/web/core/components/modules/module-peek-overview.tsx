@@ -10,7 +10,7 @@ import { ChevronRightOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
@@ -84,10 +84,7 @@ export const ModulePeekOverview = observer(function ModulePeekOverview({ project
           >
             <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
           </button>
-          <PlanningReadFailure
-            error={failed[0]?.error}
-            onRetry={() => failed.forEach((fetch) => void fetch.mutate())}
-          />
+          <ReadFailure error={failed[0]?.error} onRetry={() => failed.forEach((fetch) => void fetch.mutate())} />
         </>
       ) : (
         // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts its

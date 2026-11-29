@@ -10,7 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { cn } from "@nerve/utils";
 // components
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useNotifications } from "@/hooks/store/use-notifications";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
@@ -47,7 +47,7 @@ export const NotificationList = observer(function NotificationList() {
   const { region, focusIn, focusOut } = useLeavingFocus(page?.data.map((notification) => notification.id) ?? []);
 
   if (!workspace) return null;
-  if (read.error !== undefined) return <PlanningReadFailure error={read.error} onRetry={() => void read.mutate()} />;
+  if (read.error !== undefined) return <ReadFailure error={read.error} onRetry={() => void read.mutate()} />;
   if (page === undefined) return <NotificationsLoader />;
   if (page.data.length === 0 && page.next_cursor === null)
     return (

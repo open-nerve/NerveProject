@@ -78,6 +78,12 @@ created: 2026-09-28
 
 **处理结果（M7/P3d，`user_recent_visits` 的部分）：** `user_id → users` 照 Plane `ON DELETE CASCADE`（v0 不物理删除账户，不触发），`created_by_id`、`updated_by_id → users` `SET NULL`；不指向工作项：目标不是外键（`entity_identifier`），工作项删除时 navigation 的订阅者在删除的事务里软删所有人指向它的行；`workspace_id`、`project_id`（非空）`CASCADE`，删除项目、工作区经 `navigation.delete_rows` 任务的第三步软删（[P3d spec](../specs/P3d-recents.md) §2.3、§2.6）。navigation 的三张表至此都写明了去向；照设计 §11 保持 open 至收尾关闭。
 
+**处理结果（M7/P1b、P2a，`notifications` 与 `intake_issues` 的部分；M7/P8 补记）：** 这两张表的去向在建表时写进了设计与 spec，本节当时漏了回执，P8 照迁移补上：
+- **`notifications`**（`server/migrations/sql/00049_notification_notifications.sql`）：`receiver_id → users` 照 Plane `ON DELETE CASCADE`（`:19`，v0 不物理删除账户，不触发）；`triggered_by_id → users` `SET NULL`（`:20`，空即 nerve 自己）；审计列 `created_by_id`、`updated_by_id → users` `SET NULL`（`:37-38`）；`issue_id` 与 `issue_created_by_id` **不是外键**（`:21-22`，M4 设计 4.16）：工作项删除时，notification 的订阅者 `forget_deleted_issue_notifications` 在删除的事务里软删它的通知（`server/internal/modules/notification/app/deletion_events.go:16`）；`workspace_id`、`project_id` `CASCADE`（`:16-17`），删除项目、工作区时每个项目一个 `notification.delete_rows`，等这个项目的工作项删完再分批软删（[P1b spec](../specs/P1b-notification-core.md) §2.2、§2.8）。
+- **`intake_issues`**（`server/migrations/sql/00050_issue_intake_issues.sql`）：`issue_id → issues` `CASCADE`（`:13`），条目随工作项在删除的事务里软删（issue 自己的表）；`duplicate_to_id` **不是外键**（`:17`，设计 §15 D2；Plane 是 `SET NULL` 的外键）：被指向的工作项删除时不动，读时只给看得到的目标；`created_by_id`、`updated_by_id → users` `SET NULL`（`:18-19`，提交者即 `created_by_id`）；`workspace_id`、`project_id` `CASCADE`（`:11-12`），删除项目、工作区时由 `issue.delete_rows` 的 `intake_issues` 一步软删（`server/internal/modules/issue/app/delete_rows.go:120`）（[P2a spec](../specs/P2a-intake-submit-triage.md) §2.2、§2.10）。
+
+两张表在设计里的图：[M7 设计](../M7-design.md) §4.2 的表（`intake_issues` `:176`、`notifications` `:178`）与 §4.3 的删除图（`:185-190`）。删除规模的测试在 P8 补上了这两张表（每个被删项目各 1500 条通知、1200 条收集箱条目，任务的每一步两批；`t5-scale-1`；最终矩阵的 `t8-delete-scale` exit 0，项目一步的 `notification.delete_rows` 运行 0.242 秒（两次运行、其间 snooze 一次，等工作项删完；首跑到完成 1.19 秒），[P8 阶段记录](../reviews/P8-closeout-evidence-review.md#41-最终矩阵) §4.1）。M7 的五张表至此都写明了每条指向 `users` 与工作项的外键的去向，关闭条件满足，**这一条关闭。**
+
 ## 6. CSP 的 `frame-src`
 
 - 见 [M4 的交接](../../M4-issue-core/handoffs/M2-closeout.md)第 8 节：页面的 CSP 没有 `frame-src`，落回 `default-src 'self'`。
@@ -92,3 +98,13 @@ created: 2026-09-28
 **处理结果（M7/P6b，工作区视图）：** 工作区视图的页面不嵌 iframe：列表页、视图页与它们的组件里都没有（`git grep -i iframe -- web/apps/web/core web/apps/web/app web/packages/editor/src` 为空，台账 `t11-iframe`、`t15-iframe`），CSP 不改（[P6b 阶段记录](../reviews/P6b-web-workspace-views-review.md) §3 的 T11）。收集箱与视图两侧都已写明，**这一条关闭。**
 
 来源：[M2 设计](../../M2-auth/M2-design.md) 13.2 中接收者含 M7 的各行、3.12、3.14；[M2/P4 评审](../../M2-auth/reviews/P4-web-auth-review.md)第 4 节；[M2 收尾 spec](../../M2-auth/specs/closeout.md) 第 3 节。
+
+## 处理结果（M7/P8）：全部各节
+
+六节在 M7 的最终代码上都有了结论，没有转交项：
+- **第 1 节**：工作区跨项目列表用列表引擎的共享游标（P3a）；视图、收藏与最近访问的列表是集合型、不分页（P3b–P3d）；另两种分页的列表各有自己的载荷与测试——通知列表的 `[created_at, id]`（[P1c spec](../specs/P1c-notification-api.md) §2.3）、收集箱列表按所选次序的 `[order, key, id]`（[P2b spec](../specs/P2b-intake-list-edit-delete.md) §2.3）；跨模块不联表，`TestSQLCSchemaScope` 不加例外。
+- **第 2 节**：三处模块级单例都已消失，M7 的 SWR 键都带 `loginId`，最近访问的操作在 `api/modules/navigation.yaml`（P3d、P4、P5a、P7）。
+- **第 3 节**、**第 4 节**、**第 6 节**：P6b 已写“这一条关闭”。
+- **第 5 节**：上面 P8 补记的两张表之后关闭。
+
+本交接由收尾改为 `closed`。

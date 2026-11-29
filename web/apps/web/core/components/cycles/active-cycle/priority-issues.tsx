@@ -15,7 +15,7 @@ import lightPriorityAsset from "@/app/assets/empty-state/active-cycle/priority-l
 // components
 import { SimpleEmptyState } from "@/components/empty-state/simple-empty-state-root";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useCyclePriorityIssues } from "@/hooks/store/use-cycle-priority-issues";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -72,7 +72,7 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
 
   if (shown === undefined)
     return read.error !== undefined ? (
-      <PlanningReadFailure error={read.error} onRetry={() => void read.mutate()} />
+      <ReadFailure error={read.error} onRetry={() => void read.mutate()} />
     ) : (
       <Loader className="space-y-3">
         <Loader.Item height="30px" />
@@ -102,7 +102,7 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
         ))}
       </ul>
       {shown.error !== undefined ? (
-        <PlanningReadFailure
+        <ReadFailure
           error={shown.error}
           onRetry={() =>
             void store.retryIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {})

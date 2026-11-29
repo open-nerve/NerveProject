@@ -88,3 +88,9 @@ created: 2026-11-06
 **M5 结束时的事实：** M5 仍没有投递任务的命令。CLI 的组合（`bootstrap/users.go`、`workspaces.go`、`commands.go`）只构造连接池与管理用例，不接事件发布者；`jobs.NewInserter` 唯一的非测试调用在 `bootstrap/app.go`（serve）。
 
 **何时验收：** 首个投递任务的 CLI 提交中完成，验收同上文原文；M6、M7、M8 谁先加入这样的命令，谁完成并在另两份交接中写明。
+
+**M7 结束时的事实（M7/P8）：** M7 仍没有投递任务的命令，不加命令行（M7 设计 §1 的“不做”）。CLI 的组合（`server/cmd/nerve` 与 `server/internal/bootstrap/users.go`、`workspaces.go`、`commands.go`）不构造 River 客户端，M7 全期没有改它们（`git diff d5b5134e..HEAD` 对这几处为空）；`jobs.NewInserter` 唯一的非测试调用仍在 serve 的组合里，M7/P3c 拆 `bootstrap/app.go` 时移到 `server/internal/bootstrap/app_ports.go:56` 的 `dispatchEvents`（由 `app.go:197` 调）。M7 新加的投递都在服务里：`notification.fanout` 由 `notify_on_issue_events` 在工作项写的事务里投递（`server/internal/modules/notification/app/fanout_events.go:20`），`notification.delete_rows`、`navigation.delete_rows` 由 `project.deleted`、`workspace.deleted` 的订阅者在发布者的事务里投递（`notification/app/deletion_events.go:30`、`navigation/app/delete_rows_on_deletion.go:19`）。本节原文经 [M6-M7-08](M6-closeout.md#M6-M7-08) 再转 M8：[M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)；M8 另持 M5 的原文（[M8 的 M5-closeout](../../M8-open-release/handoffs/M5-closeout.md#M5-04)），转交不表示已实现。
+
+## 处理结果（M7/P8）：各条的去处
+
+M5-M7-01（P5b）、M5-M7-02（P1c，卡片不链文件见 P4）、M5-M7-03（P4）都已关闭；M5-04 在 M7 未触发，原文转 M8（上一段）。本交接由收尾改为 `closed`。

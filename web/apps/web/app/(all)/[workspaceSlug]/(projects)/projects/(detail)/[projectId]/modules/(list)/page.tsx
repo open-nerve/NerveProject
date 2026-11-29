@@ -15,7 +15,7 @@ import { ModuleAppliedFiltersList } from "@/components/modules/applied-filters/r
 import { ModulesListView } from "@/components/modules/modules-list-view";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
 import { PlanningDisabled } from "@/components/planning/disabled";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { CycleModuleBoardLayoutLoader } from "@/components/ui/loader/cycle-module-board-loader";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
@@ -69,8 +69,7 @@ function ProjectModulesPage({ params }: Route.ComponentProps) {
 
   if (!listed) return null;
 
-  if (modules.error !== undefined)
-    return <PlanningReadFailure error={modules.error} onRetry={() => void modules.mutate()} />;
+  if (modules.error !== undefined) return <ReadFailure error={modules.error} onRetry={() => void modules.mutate()} />;
 
   if (moduleIds === undefined)
     return layout === "board" ? <CycleModuleBoardLayoutLoader /> : <CycleModuleListLayoutLoader />;

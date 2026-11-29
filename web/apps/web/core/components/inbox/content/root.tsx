@@ -14,7 +14,7 @@ import { ContentWrapper } from "@nerve/ui";
 import { ConfirmedContentNotice, IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
@@ -189,7 +189,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
         <>
           {selection.kind === "embed" && <IntakeEmbedClose onClose={selection.close} className="m-4 self-start" />}
           {error !== undefined && !refused ? (
-            <PlanningReadFailure error={error} onRetry={() => void mutate()} />
+            <ReadFailure error={error} onRetry={() => void mutate()} />
           ) : (
             <div role="status" className="p-4 text-13 text-secondary">
               {t("common.loading")}
