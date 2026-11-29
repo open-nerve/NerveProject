@@ -33,8 +33,8 @@ const EMPTY: Record<RecentVisitsFilter, { asset: CompactAssetType; i18n_key: str
  * filter chosen in this visit (All, Work items, Projects), read at every mount (useRecentsRead). Its title is an h3 (the
  * greeting is the page's one h2) that names its region. A list held is drawn, a work item's visit and a project's each
  * its row, in nerve's order, while a read again is out and after it failed too (re-98 m3); an empty one says the
- * filter's own words. Nothing held: a skeleton while a read is out, a retry's too; why it failed, with a retry, once
- * refused. It hosts the home's peek, which a work item's row opens (spec 2.10).
+ * filter's own words. Nothing held: a skeleton while the read is out; why it failed, with a retry, once refused. It hosts
+ * the home's peek, which a work item's row opens (spec 2.10).
  */
 export const RecentsWidget = observer(function RecentsWidget() {
   // states

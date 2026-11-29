@@ -16,11 +16,11 @@ import { RecentsWidget } from ".";
 // The home's Recents (M7/P7 spec 2.9, R13, re-98 m3), its widget real over the session's real stores, a fake nerve and
 // SWR real (fake-recents-page.tsx); the peek a stand-in (home-peek.test.tsx has its own). Every role of the workspace
 // reads the caller's visits there as the widget mounts, every mount its own read, by the workspace's id, its slug and
-// the filter: All with no query, a kind with its entity_type. Nothing held: a skeleton while a read is out, a retry's
-// too, why it failed with a retry once refused. A list held is drawn, while a read again is out and after it failed;
-// empty, the filter's own words. An answer writes its own list: one that comes after the filter or the workspace
-// changed does not show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button
-// is named by the title and the filter it shows.
+// the filter: All with no query, a kind with its entity_type. Nothing held: a skeleton while the read is out, why it
+// failed with a retry once refused. A list held is drawn, while a read again is out and after it failed; empty, the
+// filter's own words. An answer writes its own list: one that comes after the filter or the workspace changed does not
+// show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
+// title and the filter it shows.
 
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
@@ -150,16 +150,6 @@ describe("RecentsWidget's list", () => {
       undefined,
       [`/acme/projects/${web.id}/issues`],
     ]);
-  });
-
-  it("shows the skeleton, not the failure, while its retry is out with nothing held; refused again, says why again", async () => {
-    await page.open();
-    await page.refuse(await page.read(1));
-    await act(async () => button("common.retry")?.click());
-    const again = await page.read(2);
-    expect([skeleton() !== null, failure(), button("common.retry")]).toEqual([true, undefined, undefined]);
-    await page.refuse(again);
-    expect([skeleton(), failure(), button("common.retry") !== undefined]).toEqual([null, "home.recents.failed", true]);
   });
 
   it("draws the list it holds while a read again is out, and after that read failed: no failure, no retry", async () => {

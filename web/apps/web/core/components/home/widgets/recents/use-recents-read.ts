@@ -18,11 +18,7 @@ export type RecentsRead = {
   workspace: Workspace;
   /** The filter's list the store holds (getRecentVisits); undefined until nerve answers a read of it. */
   visits: RecentVisit[] | undefined;
-  /**
-   * Why the latest read of the filter's list failed, while it did and no read again is out (SWR's error, which the key
-   * keeps until a read succeeds): while one is, nothing held shows as while the first is out. A list held stays the
-   * store's.
-   */
+  /** Why the latest read of the filter's list failed, while it did (SWR's error); a list held stays the store's. */
   error: unknown;
   /** Reads the filter's list again. */
   retry: () => void;
@@ -41,17 +37,12 @@ export type RecentsRead = {
 export function useRecentsRead(filter: RecentVisitsFilter): RecentsRead | undefined {
   const workspace = useRouteWorkspace();
   const { fetchRecentVisits, getRecentVisits } = useRecentVisits();
-  const { error, isValidating, mutate } = useSessionSWR(
+  const { error, mutate } = useSessionSWR(
     workspace ? ["RECENT_VISITS", workspace.id, workspace.slug, filter] : null,
     // the key's own filter, which the widget put there
     (id, slug, named) => fetchRecentVisits({ id, slug }, named as RecentVisitsFilter),
     { dedupingInterval: 0 }
   );
   if (!workspace) return undefined;
-  return {
-    workspace,
-    visits: getRecentVisits(workspace.id, filter),
-    error: isValidating ? undefined : error,
-    retry: () => void mutate(),
-  };
+  return { workspace, visits: getRecentVisits(workspace.id, filter), error, retry: () => void mutate() };
 }
