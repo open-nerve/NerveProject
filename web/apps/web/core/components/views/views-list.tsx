@@ -12,7 +12,9 @@ import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 // components
 import { ListLayout } from "@/components/core/list";
 // hooks
+import { useFavorites } from "@/hooks/store/use-favorites";
 import { useProject } from "@/hooks/store/use-project";
+import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { viewsCreatableBy } from "@/lib/views-entry";
@@ -32,8 +34,9 @@ type Props = {
 /**
  * The views of the project of projectId, at its page's address (its route's params, M3 handoff §4), as nerve lists them
  * (P6a spec 2.3, R4): none, how to make the first, by the page's dialog of a new view (ViewActionsHost), which only
- * those who may create a view may (viewsCreatableBy); else the views the page's search and filters keep, in the order
- * chosen (useViewsPageState, viewsShown), or, keeping none, that none matches.
+ * those who may create a view may (viewsCreatableBy); else the views the page's search and filters keep, and, while
+ * its favorites filter is on, the caller's favorites alone in the workspace of the page's address (M7/P7 spec 2.6), in
+ * the order chosen (useViewsPageState, viewsShown), or, keeping none, that none matches.
  */
 export const ProjectViewsList = observer(function ProjectViewsList(props: Props) {
   const { workspaceSlug, projectId, views } = props;
@@ -43,6 +46,8 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
   const { openCreate } = useViewsPage();
   const { getProjectById } = useProject();
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { getWorkspaceBySlug } = useWorkspace();
+  const { favoriteOf } = useFavorites();
   const { choices } = useViewsPageState();
   // derived values
   const creatable = viewsCreatableBy(
@@ -67,7 +72,9 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
       />
     );
 
-  const shown = viewsShown(views, choices);
+  const workspace = getWorkspaceBySlug(workspaceSlug);
+  const favored = (viewId: string) => !!workspace && favoriteOf(workspace.id, "view", viewId) !== undefined;
+  const shown = viewsShown(views, choices, favored);
   if (shown.length === 0)
     return (
       <EmptyStateDetailed

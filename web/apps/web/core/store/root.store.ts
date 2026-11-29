@@ -20,8 +20,8 @@ import { CommandPaletteStore } from "@/store/command-palette.store";
 import { WorkspaceRootStore } from "@/store/workspace";
 import { RootAssetStore } from "@/store/asset/root.store";
 // stores
-import type { IFavoriteStore } from "./favorite.store";
-import { FavoriteStore } from "./favorite.store";
+import type { IFavoriteStore } from "./favorites/favorite.store";
+import { FavoriteStore } from "./favorites/favorite.store";
 import type { IInstanceStore } from "./instance.store";
 import { InstanceStore } from "./instance.store";
 import type { IIssueRootStore } from "./issue/root.store";
@@ -36,6 +36,8 @@ import type { IPlanningStore } from "./planning";
 import { PlanningStore } from "./planning";
 import type { IProjectRootStore } from "./project";
 import { ProjectRootStore } from "./project";
+import type { IRecentVisitStore } from "./recent-visits/recent-visit.store";
+import { RecentVisitStore } from "./recent-visits/recent-visit.store";
 import type { IRouterStore } from "./router.store";
 import { RouterStore } from "./router.store";
 import type { IThemeStore } from "./theme.store";
@@ -64,7 +66,8 @@ export class RootStore {
   instance: IInstanceStore;
   user: IUserStore;
   notification: INotificationStore;
-  favorite: IFavoriteStore;
+  favorites: IFavoriteStore;
+  recentVisits: IRecentVisitStore;
   workItemFilters: IWorkItemFilterStore;
   powerK: IPowerKStore;
 
@@ -96,7 +99,8 @@ export class RootStore {
     this.state = new StateStore(this, api);
     this.label = new LabelStore(this, api);
     this.notification = new NotificationStore(this, api);
-    this.favorite = new FavoriteStore(this);
+    this.favorites = new FavoriteStore(api);
+    this.recentVisits = new RecentVisitStore(api);
     this.workItemFilters = new WorkItemFilterStore();
     this.powerK = new PowerKStore();
   }

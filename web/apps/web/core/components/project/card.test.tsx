@@ -32,6 +32,7 @@ vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("@/components/assets/project-cover", () => ({ ProjectCover: () => null }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => caller.permissions }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
+vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("./delete-project-modal", () => ({ DeleteProjectModal: () => null }));
 vi.mock("./join-project-modal", () => ({ JoinProjectModal: () => null }));
 vi.mock("./archive-restore-modal", () => ({ ArchiveRestoreProjectModal: () => null }));

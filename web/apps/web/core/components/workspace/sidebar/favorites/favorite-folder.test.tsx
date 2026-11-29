@@ -3,25 +3,24 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import type { IFavorite } from "@nerve/types";
+import type { Favorite } from "@nerve/api-client";
 import { FavoriteFolder } from "./favorite-folder";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/store/use-favorite", () => ({ useFavorite: () => ({ fetchGroupedFavorites: vi.fn() }) }));
+vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => ({}) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const favorite: IFavorite = {
+const favorite: Favorite = {
   id: "folder",
-  name: "Saved",
-  entity_type: "folder",
-  entity_data: { name: "Saved" },
-  is_folder: true,
-  sort_order: 1,
-  parent: null,
-  children: [],
-  project_id: null,
-  sequence: 1,
   workspace_id: "ws",
+  project_id: null,
+  entity_type: "folder",
+  entity_id: null,
+  parent_id: null,
+  sequence: 1,
+  name: "Saved",
+  logo_props: {},
+  created_at: "2026-11-01T09:00:00Z",
 };
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 afterEach(async () => {
@@ -35,11 +34,10 @@ it("keeps the pointer's drag grip out of the folder's native disclosure button",
   await act(async () =>
     root.render(
       <FavoriteFolder
-        favorite={favorite}
-        isLastChild
-        handleRemoveFromFavorites={vi.fn()}
-        handleRemoveFromFavoritesFolder={vi.fn()}
-        handleDrop={vi.fn()}
+        workspace={{ id: "ws", slug: "ws" }}
+        branch={{ favorite, children: [] }}
+        onRemove={vi.fn()}
+        moves={{ movable: () => true, move: vi.fn() }}
       />
     )
   );

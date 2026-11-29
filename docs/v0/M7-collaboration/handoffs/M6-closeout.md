@@ -30,6 +30,8 @@ created: 2026-11-10
 
 **处理结果（M7/P3c，后端）：** 迭代、模块的收藏接口在 `/api/v0`；迭代、模块的删除与归档都在原事务里移除**所有人**对它的收藏（经 `planning.cycle_deleted`、`planning.module_deleted` 与 P3c 新发布的 `planning.cycle_archived`、`planning.module_archived`），恢复不加回；本条留的一问“模块归档时 Plane 是否同样移除”答是（`apps/api/plane/app/views/module/archive.py:553-558` 按目标删所有人的）；看不到的项目、迭代、模块的收藏读时不列（[P3c spec](../specs/P3c-favorites.md) §2.5、§2.6）。收藏入口的恢复与页面的证据随 P7，保持 open。
 
+**处理结果（M7/P7，入口与页面的证据）：** 迭代行、模块行与卡片的星（只给未归档的）与迭代页、模块页命令面板的收藏命令（`shift+f`，在两组命令表的最前）恢复，只调 `/api/v0`（`FavoritesService`），收藏的读键带 `loginId`；迭代、模块的归档与删除在 nerve 确认之后经 `TargetFavorites` 立刻从本页的收藏列表里拿掉（不加请求，恢复不加回），改名之后侧栏立刻是新名；看不到的项目、迭代、模块的收藏服务端读时不列（[P7 spec](../specs/P7-web-favorites-recents.md) §2.5、§2.7、R9、R12）。证据：单测 `cycle-stars`、`module-stars`、`use-favorite-command`、`cycle.store.favorites`、`module.store.favorites` 与 T6 的 17 个变异；H15 (page) 的星与命令面板；H16 (page) 的 A 三种引擎核归档与删除之后本页立刻没有、另一账户重载之后也没有、恢复不加回（四个 e2e 变异杀）；接口与数据库的证据在 P3c。本条关闭。
+
 <a id="M6-M7-03"></a>
 ## M6-M7-03 工作区级的迭代与模块：列表、视图的迭代与模块词、跨项目的行、工作区范围的命令面板搜索
 

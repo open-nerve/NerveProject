@@ -36,7 +36,16 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { APP, PROJECT, PROJECT_CYCLES, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
+import {
+  APP,
+  FAVORITES,
+  PROJECT,
+  PROJECT_CYCLES,
+  PROJECT_MEMBER,
+  VISIT,
+  WORKSPACE,
+  valued,
+} from "../../fixtures/mounts";
 import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -269,9 +278,11 @@ test("G3 (page): the address of Gone, a cycle of Web deleted, says that the cycl
   const expected = [
     ...APP,
     ...WORKSPACE,
+    ...FAVORITES,
     ...PROJECT,
     ...PROJECT_MEMBER,
     ...PROJECT_CYCLES,
+    ...VISIT,
     `GET ${cycle}`,
     `GET ${cycle}/progress`,
   ].map((request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" }));

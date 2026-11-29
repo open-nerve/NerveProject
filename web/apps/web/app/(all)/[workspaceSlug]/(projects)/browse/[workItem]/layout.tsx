@@ -11,6 +11,7 @@ import type { SWRResponse } from "swr";
 import { Outlet, useNavigate } from "react-router";
 import { ContentWrapper } from "@/components/core/content-wrapper";
 import { intakeAddress } from "@/components/inbox/address";
+import { useRecordVisit } from "@/components/recent-visits/use-record-visit";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useSession } from "@/lib/auth/use-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
@@ -79,6 +80,9 @@ const IssueRouteVisit = observer(function IssueRouteVisit({
     };
   }, [mutate]);
   const pending = !answered || isValidating;
+  // The visit's work item, recorded as the visit's own lookup first shows it outside the intake: a read made again while
+  // it is shown (mutate) records nothing more (M7/P7 spec 2.8, R11).
+  useRecordVisit("issue", answered && !error && data && !inIntake(data) ? data.id : undefined);
   const toIntake =
     !pending && !error && data && inIntake(data)
       ? intakeAddress(workspaceSlug, data.project_id, data.id, data.intake)

@@ -231,18 +231,29 @@
   "views": "Views",
   "archives": "Archives",
   "settings": "Settings",
-  "failed_to_move_favorite": "Failed to move favorite",
   "favorites": "Favorites",
-  "no_favorites_yet": "No favorites yet",
   "create_folder": "Create folder",
   "new_folder": "New folder",
   "favorite_updated_successfully": "Favorite updated successfully",
   "favorite_created_successfully": "Favorite created successfully",
-  "folder_already_exists": "Folder already exists",
   "folder_name_cannot_be_empty": "Folder name cannot be empty",
   "something_went_wrong": "Something went wrong",
-  "failed_to_reorder_favorite": "Failed to reorder favorite",
   "favorite_removed_successfully": "Favorite removed successfully",
+  "favorite_star": {
+    "add": "Add {name} to favorites",
+    "remove": "Remove {name} from favorites"
+  },
+  "favorite_item": {
+    "remove": "Remove from favorites"
+  },
+  "favorite_folder": {
+    "rename": "Rename folder",
+    "remove": "Remove folder and its favorites",
+    "name_too_long": "Folder name can have at most 255 characters"
+  },
+  "favorite_list": {
+    "load_failed": "Favorites could not be loaded"
+  },
   "project_link_copied_to_clipboard": "Project link copied to clipboard",
   "add_project": "Add project",
   "create_project": "Create project",

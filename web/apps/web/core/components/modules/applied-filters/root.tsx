@@ -37,18 +37,21 @@ const FILTERS = [
 
 /**
  * The filters applied to a project's modules list or archive (P6a spec 2.4), the session's of the project and the
- * list: each filter by its name, each of its options removable, each filter as a whole too, and all of them at once;
- * nothing while none is applied. They are the viewer's own, whatever his role.
+ * list: each filter by its name, each of its options removable, each filter as a whole too, the favorites filter
+ * (M7/P7 spec 2.6) as one, and all of them at once; nothing while the list is not filtered (isFiltered, which the page
+ * and its header read too). They are the viewer's own, whatever his role.
  */
 export const ModuleAppliedFiltersList = observer(function ModuleAppliedFiltersList(props: Props) {
   const { projectId, list } = props;
   // hooks
   const { t } = useTranslation();
-  const { getFilters, updateFilters, clearAllFilters } = useModuleFilters();
+  const { getFilters, updateFilters, clearAllFilters, getFavoritesOnly, setFavoritesOnly, isFiltered } =
+    useModuleFilters();
   const filters = getFilters(projectId, list);
   const applied = FILTERS.filter(({ key }) => (filters[key]?.length ?? 0) > 0);
+  const favorites = t("favorites");
 
-  if (applied.length === 0) return null;
+  if (!isFiltered(projectId, list)) return null;
 
   return (
     <div className="flex flex-wrap items-stretch gap-2 bg-surface-1">
@@ -97,6 +100,19 @@ export const ModuleAppliedFiltersList = observer(function ModuleAppliedFiltersLi
           </div>
         );
       })}
+      {getFavoritesOnly(projectId, list) && (
+        <div className="my-auto flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-subtle p-1.5 text-11 text-tertiary">
+          <span className="text-11 text-tertiary">{favorites}</span>
+          <button
+            type="button"
+            className="grid place-items-center text-tertiary hover:text-secondary"
+            aria-label={t("common.remove_item", { name: favorites })}
+            onClick={() => setFavoritesOnly(projectId, list, false)}
+          >
+            <CloseOutline height={12} width={12} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <PillButton
         type="button"
         size="md"

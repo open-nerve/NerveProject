@@ -19,7 +19,16 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { filterOption } from "../../fixtures/intake-pages";
-import { APP, PROJECT, PROJECT_MEMBER, PROJECT_VIEWS, WORKSPACE, valued } from "../../fixtures/mounts";
+import {
+  APP,
+  FAVORITES,
+  PROJECT,
+  PROJECT_MEMBER,
+  PROJECT_VIEWS,
+  VISIT,
+  WORKSPACE,
+  valued,
+} from "../../fixtures/mounts";
 import { moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -73,7 +82,7 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
   await expect.poll(() => listedViews(page)).toEqual(all);
   await expect.poll(opened).toEqual({
     pending: 0,
-    requests: [...APP, ...WORKSPACE, ...PROJECT, ...PROJECT_MEMBER, ...PROJECT_VIEWS]
+    requests: [...APP, ...WORKSPACE, ...FAVORITES, ...PROJECT, ...PROJECT_MEMBER, ...PROJECT_VIEWS, ...VISIT]
       .map((request) => valued(request, { [w.slug]: "{slug}", [w.web.id]: "{project}" }))
       .toSorted(),
   });
@@ -170,18 +179,22 @@ test("H12 (page): alice's list of Web's views, the last changed first, searched 
   // The Filters button, named so, says it is closed, then open; bob as the owner lists his own; Escape closes it and
   // gives the focus back to it.
   const filters = pageMain(page).getByRole("button", { name: "Filters", exact: true });
+  // The panel the button controls, bound anew at each opening, once the button says it is open: it mounts afresh, under
+  // a new id, each time it opens.
+  const openPanel = async () => {
+    await expect(filters).toHaveAttribute("aria-expanded", "true");
+    return page.locator(`[id="${await filters.getAttribute("aria-controls")}"]`);
+  };
   await expect(filters).toHaveAttribute("aria-expanded", "false");
   await filters.click();
-  await expect(filters).toHaveAttribute("aria-expanded", "true");
-  const panel = page.locator(`[id="${await filters.getAttribute("aria-controls")}"]`);
-  await filterOption(panel, "Created by", /Bob$/).click();
+  await filterOption(await openPanel(), "Created by", /Bob$/).click();
   await expect.poll(listed).toEqual(["Bugs"]);
   await page.keyboard.press("Escape");
   await expect(filters).toHaveAttribute("aria-expanded", "false");
   await expect(filters).toBeFocused();
   // Created a week ago or more: none is. Clear all lists the three again.
   await filters.click();
-  await filterOption(panel, "Created date", "1 week ago").click();
+  await filterOption(await openPanel(), "Created date", "1 week ago").click();
   await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(filters).toBeFocused();

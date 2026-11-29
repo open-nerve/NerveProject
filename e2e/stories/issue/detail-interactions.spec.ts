@@ -8,6 +8,7 @@ import { expect, test } from "../../fixtures/test";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
+import { VISIT } from "../../fixtures/mounts";
 
 for (const control of ["identifier", "detail", "link", "relation", "sub-item", "peek"] as const) {
   test(`C4 (page): ${control} copy is keyboard reachable and reports a refused clipboard write without success or navigation`, async ({
@@ -94,8 +95,11 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     await expect(page).toHaveURL(before);
     if (control !== "peek")
       await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+    // the visit's record aside: its moment is not these steps', and H17 (page) counts it (M7/P7 spec 2.13)
     expect(
-      watch.apiRequests.slice(requestsBeforeCopy).filter((request) => /^(POST|PATCH|DELETE) /.test(request))
+      watch.apiRequests
+        .slice(requestsBeforeCopy)
+        .filter((request) => /^(POST|PATCH|DELETE) /.test(request) && !VISIT.includes(request))
     ).toEqual([]);
     await expectListPageQuiet(page, watch);
   });

@@ -6,16 +6,19 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
+import { useParams } from "react-router";
 import { CloseOutline, SearchOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
 import { FilterCreatedDate } from "@/components/common/filters/created-at";
 import { FilterCreatedBy } from "@/components/common/filters/created-by";
+import { FilterOption } from "@/components/issues/issue-layouts/filters";
 // hooks
+import { useFavoritesOffered } from "@/hooks/use-favorites-offered";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local imports
-import type { ViewListFilters } from "../view-list-order";
+import type { ViewListFilters, ViewListValuesKey } from "../view-list-order";
 
 type Props = {
   /** The filters applied to the list. */
@@ -27,8 +30,36 @@ type Props = {
 };
 
 /**
- * The panel of a project's views list's filters (P6a spec 2.3): the dates of their creation and their owners, which a
- * search narrows; each option chosen is applied, chosen again, it is not.
+ * The option of a project's views list that shows the caller's favorites alone (M7/P7 spec 2.6, R17): one of its own,
+ * no filter of a section nor one the panel's search finds, turned on or off in the list's filters (the page's);
+ * offered once the caller is offered his favorites in the workspace of the page's address (useFavoritesOffered: its
+ * admin or member, his list held), and none otherwise.
+ */
+const FavoritesOption = observer(function FavoritesOption({ filters, onChange }: Omit<Props, "memberIds">) {
+  // router
+  const { workspaceSlug } = useParams();
+  // nerve hooks
+  const { t } = useTranslation();
+  // store hooks
+  const offered = useFavoritesOffered(workspaceSlug) !== undefined;
+
+  if (!offered) return null;
+
+  return (
+    <div className="py-2">
+      <FilterOption
+        isChecked={filters.favorites}
+        onClick={() => onChange({ ...filters, favorites: !filters.favorites })}
+        title={t("favorites")}
+      />
+    </div>
+  );
+});
+
+/**
+ * The panel of a project's views list's filters (P6a spec 2.3): first, the option of the caller's favorites
+ * (FavoritesOption); the dates of their creation and their owners, which a search narrows; each option chosen is
+ * applied, chosen again, it is not.
  */
 export const ViewFiltersSelection = observer(function ViewFiltersSelection(props: Props) {
   const { filters, onChange, memberIds } = props;
@@ -40,7 +71,7 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
   const { isMobile } = usePlatformOS();
 
   /** Applies the filter of key with value, or each of values, if it did not, and without it if it did. */
-  const toggle = (key: keyof ViewListFilters, value: string | string[]) => {
+  const toggle = (key: ViewListValuesKey, value: string | string[]) => {
     const values = Array.isArray(value) ? value : [value];
     const kept = filters[key].filter((each) => !values.includes(each));
     const added = values.filter((each) => !filters[key].includes(each));
@@ -75,6 +106,7 @@ export const ViewFiltersSelection = observer(function ViewFiltersSelection(props
         </div>
       </div>
       <div className="vertical-scrollbar scrollbar-sm h-full w-full divide-y divide-subtle-1 overflow-y-auto px-2.5">
+        <FavoritesOption filters={filters} onChange={onChange} />
         {/* created date */}
         <div className="py-2">
           <FilterCreatedDate

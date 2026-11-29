@@ -4,7 +4,7 @@ import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
-import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { person } from "../../fixtures/notification-pages";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
@@ -56,7 +56,7 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
   const others = withoutRowProjects(opened().requests, [w.web.id, w.ops.id]);
   expect(others.filter((request) => !request.startsWith(`GET ${issues}?`))).toEqual(
     [
-      ...[...APP, ...WORKSPACE].map((request) => valued(request, { [w.slug]: "{slug}" })),
+      ...[...APP, ...WORKSPACE, ...FAVORITES].map((request) => valued(request, { [w.slug]: "{slug}" })),
       catalogRead(w.slug),
     ].toSorted()
   );

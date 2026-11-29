@@ -18,6 +18,8 @@ M7 合并时：收藏的 `entity_type` 取值正好是 `project`、`view`、`cyc
 
 **处理结果（M7/P4，通知的部分）：** 通知没有工时：契约的 `NotificationChange` 没有这个字段，新卡片的文案表也没有（`describeChange` 的单测以 `sort_order` 作“没有文字的字段”的一格，[P4 spec](../specs/P4-web-notifications.md) §2.6）；旧卡片（`workspace-notifications/sidebar/notification-card/content.tsx`）连同并进它的内容映射随 T5 删除。收藏的部分随 P7，保持 open。
 
+**处理结果（M7/P7，前端的收藏类型）：** `TFavoriteEntityType` 与 `IFavorite`（`web/packages/types/src/favorite/`）连同桶导出在 T3 删去（`cfce958c`），收藏的类型一律用生成的 `Favorite`、`FavoriteKind`（`@nerve/api-client`）：图标映射（`workspace/sidebar/favorites/favorite-items/common/favorite-item-icon.tsx`）以 `Record<FavoriteKind, …>` 为键，链接由 `favorite-link.ts` 按种类给（[P7 spec](../specs/P7-web-favorites-recents.md) §2.3、§2.11）。两项都有了结论，`status` 在 M7 收官时改为 `closed`。
+
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P3 评审记录](../../M1-frontend-trim/reviews/P3-trim-platform-review.md)第 7 节。

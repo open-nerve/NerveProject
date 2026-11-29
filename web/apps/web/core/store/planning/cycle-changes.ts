@@ -19,6 +19,8 @@ import type { Change, ReconciledByKey } from "@/lib/reconciled";
 import { dropped, prepended } from "@/lib/reconciled";
 // services
 import type { CyclesService } from "@/services/planning/cycles.service";
+// store
+import type { TargetFavorites } from "@/store/favorites/target-favorites";
 
 export interface ICycleChanges {
   // changes
@@ -74,7 +76,8 @@ const landed =
  * The changes of the cycles (P5a spec 2.2), one at a time (v0 design 7.7). Once nerve confirms a change, its answer is
  * written into every copy of the cycle the store holds: its project's lists' rows, its own read, its progress's status;
  * nerve's answers have no counts, so a row keeps its own (R9), and a transfer's moved counts are fetched again, never
- * reckoned. A deletion or a transfer finds its cycle in its turn. A refusal fails the change and writes nothing.
+ * reckoned; the caller's favorites follow a cycle archived, deleted or changed (M7/P7 spec 2.7). A deletion or a
+ * transfer finds its cycle in its turn. A refusal fails the change and writes nothing.
  */
 export class CycleChanges implements ICycleChanges {
   /** The changes of the cycles, sent one at a time. */
@@ -82,7 +85,8 @@ export class CycleChanges implements ICycleChanges {
 
   constructor(
     private readonly cycles: HeldCycles,
-    private readonly service: CyclesService
+    private readonly service: CyclesService,
+    private readonly favorites: TargetFavorites<Cycle>
   ) {}
 
   /**
@@ -104,6 +108,7 @@ export class CycleChanges implements ICycleChanges {
         this.cycles.unarchived.confirm(cycle.project_id, written(cycle));
         this.cycles.archived.confirm(cycle.project_id, written(cycle));
         this.answered(cycle);
+        this.favorites.rename(cycle);
       });
       return cycle;
     });
@@ -130,6 +135,7 @@ export class CycleChanges implements ICycleChanges {
         this.cycles.unarchived.confirm(cycle.project_id, dropped(cycle.id));
         this.cycles.archived.confirm(cycle.project_id, dropped(cycle.id));
         this.cycles.details.confirm(cycle.id, () => null);
+        this.favorites.forget(cycle);
       });
     });
 
@@ -168,6 +174,7 @@ export class CycleChanges implements ICycleChanges {
       this.cycles[from].confirm(cycle.project_id, dropped(cycle.id));
       this.cycles[to].confirm(cycle.project_id, landed(cycle, row));
       this.answered(cycle);
+      if (to === "archived") this.favorites.forget(cycle);
     });
     return cycle;
   }

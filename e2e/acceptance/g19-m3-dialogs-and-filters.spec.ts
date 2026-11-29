@@ -21,6 +21,7 @@ import { createModule, listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
 import { transitionsEnded } from "../fixtures/settings-pages";
 import { expect, test } from "../fixtures/test";
+import { VISIT } from "../fixtures/mounts";
 
 // G19's acceptance check of three items of M3's handoff to M6 (handoffs/M3-closeout.md §3) on M6's own pages, which no
 // story reached (M6 closeout record §3.1): a cycle's and a module's dialog, new or a change, closes on a click outside
@@ -142,9 +143,10 @@ test("G19 (acceptance): mem's dialogs on Web's cycles list and modules list clos
   expect(await clickedOutside(page, "PATCH", `/api/v0/modules/${w.alpha.id}`)).toEqual(outside);
   await expect(itemMenu(page, "Alpha")).toBeFocused();
 
-  // The page sent no change, its session's refresh aside, and nerve has the cycles and the modules as they were.
+  // The page sent no change, its session's refresh and the record of the entry into Web aside (M7/P7 spec 2.13), and
+  // nerve has the cycles and the modules as they were.
   const changes = watch.apiRequests.filter(
-    (request) => !request.startsWith("GET ") && request !== "POST /api/v0/auth/refresh"
+    (request) => !request.startsWith("GET ") && request !== "POST /api/v0/auth/refresh" && !VISIT.includes(request)
   );
   expect(changes).toEqual([]);
   expect([await listCycles(api, w.token, w.web.id), await listModules(api, w.token, w.web.id)]).toEqual([

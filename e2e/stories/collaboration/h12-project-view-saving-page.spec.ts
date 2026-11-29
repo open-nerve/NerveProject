@@ -24,6 +24,7 @@ import {
   viewWorld,
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults } from "../../fixtures/views";
+import { VISIT } from "../../fixtures/mounts";
 
 // H12's page version, Save as (M7 P6a spec 2.4, 2.7, 2.11; R7, R8, R18, R28, R30): the view's page, the project's, a
 // cycle's and a module's each offer Save view once the page's filters hold a condition, to those who may make a view; its
@@ -101,9 +102,12 @@ test("H12 (page): on alice's view Hot, the table chosen wide and the calendar na
   if (viewport) await page.setViewportSize(viewport);
   await expect(pressed("Calendar")).toHaveAttribute("aria-pressed", "true");
   await expect(rowButton(page, "Update view")).toBeVisible();
-  expect(watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) \/api\/v0\/(views|me)\//.test(request))).toEqual(
-    []
-  );
+  // the entry into Web's record aside: not the views' write nor the preferences' (M7/P7 spec 2.13)
+  expect(
+    watch.apiRequests.filter(
+      (request) => /^(PATCH|POST|DELETE) \/api\/v0\/(views|me)\//.test(request) && !VISIT.includes(request)
+    )
+  ).toEqual([]);
 
   // Save view: the condition and the calendar, nerve's default properties.
   const fromView = await saveAs(page, browserName, w.web.id, "Hot on the calendar");

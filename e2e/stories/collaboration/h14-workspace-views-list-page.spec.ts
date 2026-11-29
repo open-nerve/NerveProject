@@ -11,7 +11,7 @@ import {
   toast,
 } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin, shownWithin } from "../../fixtures/dialogs";
-import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
+import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -65,7 +65,7 @@ test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the w
   await settled(page, opened);
   expect(opened().requests).toEqual(
     [
-      ...[...APP, ...WORKSPACE].map((request) => valued(request, { [w.slug]: "{slug}" })),
+      ...[...APP, ...WORKSPACE, ...FAVORITES].map((request) => valued(request, { [w.slug]: "{slug}" })),
       workspaceViewsRead(w.slug),
     ].toSorted()
   );

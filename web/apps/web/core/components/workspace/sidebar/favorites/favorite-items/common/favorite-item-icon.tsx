@@ -6,14 +6,13 @@
 
 import type { LucideIcon } from "lucide-react";
 // nerve imports
-import type { LogoProps } from "@nerve/api-client";
-import type { TFavoriteEntityType } from "@nerve/types";
+import type { FavoriteKind, LogoProps } from "@nerve/api-client";
 import { FavoriteFolderIcon } from "@nerve/propel/icons";
 import { CyclesOutline, ModuleOutline, ProjectsOutline, ViewsOutline } from "@makeplane/propel/icons";
 import type { ISvgIcons } from "@nerve/propel/icons";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 
-const ICON_MAP: Record<TFavoriteEntityType, React.FC<ISvgIcons> | LucideIcon> = {
+const ICON_MAP: Record<FavoriteKind, React.FC<ISvgIcons> | LucideIcon> = {
   project: ProjectsOutline,
   view: ViewsOutline,
   module: ModuleOutline,
@@ -22,7 +21,7 @@ const ICON_MAP: Record<TFavoriteEntityType, React.FC<ISvgIcons> | LucideIcon> = 
 };
 
 type Props = {
-  type: TFavoriteEntityType;
+  type: FavoriteKind;
   logo?: LogoProps;
 };
 

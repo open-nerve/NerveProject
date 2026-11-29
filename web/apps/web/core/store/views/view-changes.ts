@@ -13,6 +13,7 @@ import { dropped, prepended, replaced } from "@/lib/reconciled";
 // services
 import type { ViewsService } from "@/services/views/views.service";
 // store
+import type { TargetFavorites } from "@/store/favorites/target-favorites";
 import type { ViewContainer } from "./view-container";
 import { containerKey } from "./view-container";
 
@@ -46,7 +47,8 @@ const reread =
  * creations, a project's or a workspace's (v0 design 7.7); another view's change does not wait for them, nor another
  * container's creation. A change's body is reckoned in its turn (Update view's reads the page's draft then, spec 2.7).
  * Once nerve confirms a change, its answer is written into the copies the store holds: its container's views, a
- * project's or a workspace's own, and the view's own read; the page changes nothing before (no change of its own).
+ * project's or a workspace's own, and the view's own read; the caller's favorites follow a view changed or deleted
+ * (M7/P7 spec 2.7); the page changes nothing before (no change of its own).
  * nerve answers a change of nothing with the view as it holds it, which is written as any answer. A refusal fails the
  * change and writes nothing; so does a change of a session the tab has left, which fails before it is sent (the
  * session's client). Whether a view has a change of its own (a change, a deletion) queued or out is observable, from
@@ -60,7 +62,8 @@ export class ViewChanges implements IViewChanges {
 
   constructor(
     private readonly views: HeldViews,
-    private readonly service: ViewsService
+    private readonly service: ViewsService,
+    private readonly favorites: TargetFavorites<View>
   ) {}
 
   /**
@@ -87,6 +90,7 @@ export class ViewChanges implements IViewChanges {
       runInAction(() => {
         this.views.lists.confirm(heldIn(view), replaced(view));
         this.views.details.confirm(view.id, reread(view));
+        this.favorites.rename(view);
       });
       return view;
     });
@@ -104,6 +108,7 @@ export class ViewChanges implements IViewChanges {
       runInAction(() => {
         this.views.lists.confirm(heldIn(view), dropped(view.id));
         this.views.details.confirm(view.id, () => null);
+        this.favorites.forget(view);
       });
     });
 

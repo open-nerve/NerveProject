@@ -24,6 +24,20 @@
         "cta": "Personalize now"
       }
     },
+    "recents": {
+      "title": "Recents",
+      "filters": {
+        "all": "All",
+        "issues": "Work items",
+        "projects": "Projects"
+      },
+      "empty": {
+        "issue": "Your recent work items will appear here once you visit one.",
+        "project": "Your recent projects will appear here once you visit one.",
+        "default": "You don't have any recents yet."
+      },
+      "failed": "Recents could not be loaded"
+    },
     "title": "Home"
   }
 }

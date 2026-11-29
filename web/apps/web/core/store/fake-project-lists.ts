@@ -73,15 +73,16 @@ export const changed = <T extends State | Label>(record: T, fields: Partial<T>):
 
 /**
  * A store of a project's lists (StateStore, LabelStore) on the stores of a tab at web's address, whose caller's acme
- * and beta nerve listed with their projects; the requests so far are forgotten.
+ * and beta nerve listed with their projects; the requests so far are forgotten. Its favorites store, the project
+ * store's own (projectTab), which has read nothing, is the one the cycles and the modules follow (M7/P7 spec 2.7).
  */
 export async function listTab<S>(Store: new (root: RootStore, api: ApiClient) => S) {
-  const { nerve, api, router, workspaceRoot, projectRoot } = await projectTab(
+  const { nerve, api, router, workspaceRoot, projectRoot, favorites } = await projectTab(
     { workspace: acme, projects: [web, ops] },
     { workspace: beta, projects: [lab] }
   );
-  const store = new Store(fakeRoot({ router, workspaceRoot, projectRoot }), api);
-  return { nerve, api, router, projects: projectRoot.project, store };
+  const store = new Store(fakeRoot({ router, workspaceRoot, projectRoot, favorites }), api);
+  return { nerve, api, router, projects: projectRoot.project, favorites, store };
 }
 
 /** The store fetches the project's states, web's unless it says, and nerve lists these. */

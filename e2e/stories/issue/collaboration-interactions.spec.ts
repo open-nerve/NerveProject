@@ -19,6 +19,7 @@ import { createDraft, createIssue, createIssueRelations, updateIssue } from "../
 import { expect, test } from "../../fixtures/test";
 import { anotherTabSignsIn, bearer, shownNameOf, emailFor, accountId, password } from "../../fixtures/auth";
 import { sentHeld, answerTo, moveWithinApp, registerOnboarded, transitionsEnded } from "../../fixtures/settings-pages";
+import { VISIT } from "../../fixtures/mounts";
 
 test("C6: activity filters keep one choice, support Enter and Space, persist sorting and return focus on Escape", async ({
   api,
@@ -692,9 +693,8 @@ for (const control of [
             `${control}-${gesture ? "keyboard" : "no-gesture"}-${result.returned ? "copied" : "refused"}`
           );
           await expect(page).toHaveURL(before);
-          expect(
-            watch.apiRequests.slice(requestsBefore).filter((request) => /^(POST|PATCH|DELETE) /.test(request))
-          ).toEqual([]);
+          const changes = watch.apiRequests.slice(requestsBefore).filter((r) => /^(POST|PATCH|DELETE) /.test(r));
+          expect(changes.filter((r) => !VISIT.includes(r))).toEqual([]);
           await info.attach("lan-http-clipboard", {
             body: JSON.stringify({ origin: lan.origin, control, gesture, native: result }, null, 2),
             contentType: "application/json",

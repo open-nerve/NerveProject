@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { projectOf } from "@/store/project/fake-projects";
 import { viewOf } from "@/store/views/fake-views";
-import { FIRST_CHOICES, type ViewListChoices, viewsShown } from "./view-list-order";
+import {
+  FIRST_CHOICES,
+  NO_VIEW_FILTERS,
+  type ViewListChoices,
+  type ViewListFilters,
+  viewsShown,
+} from "./view-list-order";
 
 // The views a project's views list shows (P6a spec 2.3): those of its views whose names hold the search, whatever its
 // case, and that pass the filters, by their owners and the dates of their creation, in the order chosen; views the
@@ -23,8 +29,12 @@ const old = viewOf(web, "Old bugs", "u-ann", {
 });
 const listed = [bugs, alpha, old];
 
-const shown = (choices: Partial<ViewListChoices>) =>
-  viewsShown(listed, { ...FIRST_CHOICES, ...choices }).map((view: View) => view.name);
+/** The names of the views shown as chosen, the favorites filter off (view-list-order-favorites.test.ts has it on). */
+type Chosen = Partial<Omit<ViewListChoices, "filters">> & { filters?: Omit<ViewListFilters, "favorites"> };
+const shown = ({ filters, ...choices }: Chosen) =>
+  viewsShown(listed, { ...FIRST_CHOICES, ...choices, filters: { ...NO_VIEW_FILTERS, ...filters } }, () => false).map(
+    (view: View) => view.name
+  );
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
@@ -68,6 +78,6 @@ describe("viewsShown", () => {
   it("keeps nerve's order of the views the order does not tell apart", () => {
     const same = { updated_at: "2026-11-01T09:00:00Z" };
     const views = [viewOf(web, "B", "u-ann", same), viewOf(web, "A", "u-ann", same), viewOf(web, "C", "u-ann", same)];
-    expect(viewsShown(views, FIRST_CHOICES).map(({ name }) => name)).toEqual(["B", "A", "C"]);
+    expect(viewsShown(views, FIRST_CHOICES, () => false).map(({ name }) => name)).toEqual(["B", "A", "C"]);
   });
 });

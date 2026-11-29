@@ -30,6 +30,7 @@ const held = vi.hoisted(() => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
+vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,

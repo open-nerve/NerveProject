@@ -23,6 +23,8 @@ M7 合并时：收藏和最近访问的接口没有 `page` 类型；首页的最
 
 **处理结果（M7/P4，通知的部分）：** 通知卡片只渲染契约的字段：`describeChange` 按 `NotificationChange` 的 `(field, verb)` 给文案，契约的 `field` 里没有文档页、便签、估算等已删除功能的字段，以后多出的字段只说“更新了工作项”（[P4 spec](../specs/P4-web-notifications.md) §2.6、R11）。全部已读发生成的 `NotificationMarkAllRead`（`POST /api/v0/workspaces/{slug}/notifications/mark-all-read`，`tab`、`archived`、`snoozed`，“全部”页签选了类型时加 `type` 数组），不再是 Plane 的 `POST …/mark-all-read/` 与 `{"snoozed": false, "archived": false}`（§2.2、R9）；旧的预览 hook 与旧数据层随 T5 删除。首页的最近访问随 P7，保持 open。
 
+**处理结果（M7/P7，首页的最近访问）：** 首页的“最近”读新接口 `GET /api/v0/workspaces/{slug}/recent-visits`（`core/components/home/widgets/recents/`；筛选“全部”不带查询，“工作项”“项目”带 `entity_type`），只有工作项与项目两种行，筛选没有“页”（[P7 spec](../specs/P7-web-favorites-recents.md) §2.9）；首页其余部分不加（没有快速链接、便签与小部件管理，R13）。H17 (page) 三种引擎核三种筛选的查询、两种行与空态。三项都有了结论，`status` 在 M7 收官时改为 `closed`。
+
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P2 评审记录](../../M1-frontend-trim/reviews/P2-trim-content-review.md)第 7 节。

@@ -35,6 +35,8 @@ type WorkspaceRef = Pick<Workspace, "id" | "slug">;
 /** A project as the store changes it where no answer of nerve names its workspace. */
 type ProjectRef = Pick<Project, "id" | "workspace_id">;
 type DirectoryRead = { source: ReconciledByKey<Project[]>; workspaceId: string; answeredAt: number };
+/** A copy of a project the store holds, and when nerve answered it (Reconciled.answeredAt). */
+type ProjectCopy = { project: Project; answeredAt: number };
 type ProjectRead = { directories: DirectoryRead[]; positiveWatermark: number };
 /** A field of a project that is on or off, as nerve's ProjectUpdate changes it: a feature, the guests' view. */
 export type ProjectToggleField = {
@@ -60,6 +62,7 @@ export interface IProjectStore {
   joinedProjectIds: string[];
   // computed actions
   getProjectById: (projectId: string | undefined | null) => Project | undefined;
+  answeredAtOf: (projectId: string) => number;
   knownProjectIds: (workspaceId: string) => string[];
   getProjectIdentifierById: (projectId: string | undefined | null) => string | undefined;
   getProjectByIdentifier: (projectIdentifier: string) => Project | undefined;
@@ -208,10 +211,16 @@ export class ProjectStore implements IProjectStore {
    * list, since nerve changes no archived project (v0 design 7.7). Nothing once deleted or left until a list has it
    * again (a public project, to one no longer its member), or when its workspace is no longer among the caller's.
    */
-  getProjectById = computedFn((projectId: string | undefined | null): Project | undefined => {
+  getProjectById = computedFn((projectId: string | undefined | null) => this.newest(projectId)?.project);
+
+  /** @description when nerve answered the copy getProjectById gives (M7/P7 spec 2.3); 0 when it gives none */
+  answeredAtOf = (projectId: string): number => this.newest(projectId)?.answeredAt ?? 0;
+
+  /** The copy getProjectById gives, and when nerve answered it. */
+  private newest = computedFn((projectId: string | undefined | null): ProjectCopy | undefined => {
     if (!projectId) return undefined;
     const workspaces = this.rootStore.workspaceRoot.workspaces ?? [];
-    const copies: { project: Project; answeredAt: number }[] = [];
+    const copies: ProjectCopy[] = [];
     const read = this.details.get(projectId);
     if (read) copies.push({ project: read, answeredAt: this.details.answeredAt(projectId) });
     for (const { id } of workspaces) {
@@ -231,7 +240,7 @@ export class ProjectStore implements IProjectStore {
       !directory.get(project.workspace_id)?.some((listed) => listed.id === projectId)
     )
       return undefined;
-    return project;
+    return newest;
   });
 
   /** IDs represented in the workspace's lists or individual reads, for permission-scope observation. */
@@ -333,6 +342,7 @@ export class ProjectStore implements IProjectStore {
         (project) => {
           this.unarchived.confirm(project.workspace_id, this.inDirectory(project, false, dropped(project.id)));
           this.archived.confirm(project.workspace_id, this.inDirectory(project, true, upserted(project)));
+          this.rootStore.favorites.forgetProject(project.workspace_id, project.id);
         }
       )
     );
@@ -599,10 +609,11 @@ export class ProjectStore implements IProjectStore {
     return sortBy(joined, "sort_order");
   }
 
-  /** The project leaves both lists, and its own read is gone. */
+  /** The project leaves both lists, its own read is gone, and the caller's favorites of it too (M7/P7 spec 2.7). */
   private forget(project: ProjectRef) {
     this.unarchived.confirm(project.workspace_id, dropped(project.id));
     this.archived.confirm(project.workspace_id, dropped(project.id));
     this.details.confirm(project.id, () => null);
+    this.rootStore.favorites.forgetProject(project.workspace_id, project.id);
   }
 }

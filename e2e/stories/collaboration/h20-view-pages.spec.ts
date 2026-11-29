@@ -24,6 +24,7 @@ import {
   viewsRead,
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewOf, viewRow } from "../../fixtures/views";
+import { VISIT } from "../../fixtures/mounts";
 
 // H20's page version for a project's views pages (M7 design 2, H20; P6a spec 2.4, 2.6–2.8, 2.11; R2, R9, R11, R26,
 // R28; re-96 I2, m6; v0 design 7.7): what a page sent or read belongs to its page and its session. A list of views
@@ -348,7 +349,10 @@ test("H20 (page): alice works Web's views by the keyboard: a row's menu opens an
   await expect(layout("Calendar")).toHaveAttribute("aria-pressed", "true");
   await expect(layoutButtons(page)).toHaveCount(4);
   await settled(page, recorded);
-  expect(recorded().requests.filter((request) => !request.startsWith("GET "))).toEqual(["POST /api/v0/auth/refresh"]);
+  // the entry into Web recorded once, before the views were listed (M7/P7 spec 2.13)
+  expect(recorded().requests.filter((request) => !request.startsWith("GET "))).toEqual(
+    [...VISIT, "POST /api/v0/auth/refresh"].toSorted()
+  );
 
   // Update view by Enter: saved, said; its button gone, the focus on the filters row's Add filter.
   const button = rowButton(page, "Update view");

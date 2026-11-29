@@ -11,8 +11,8 @@ import { CloseOutline } from "@makeplane/propel/icons";
 import { AppliedDateFilters } from "@/components/common/applied-filters/date";
 import { AppliedMembersFilters } from "@/components/common/applied-filters/members";
 // local imports
-import type { ViewListFilters } from "../view-list-order";
-import { NO_VIEW_FILTERS } from "../view-list-order";
+import type { ViewListFilters, ViewListValuesKey } from "../view-list-order";
+import { NO_VIEW_FILTERS, viewFiltersApplied } from "../view-list-order";
 
 type Props = {
   /** The filters applied to the list. */
@@ -25,21 +25,23 @@ type Props = {
 const FILTERS = [
   { key: "owned_by", i18n_title: "common.created_by" },
   { key: "created_at", i18n_title: "inbox_issue.filters.created_at" },
-] as const satisfies { key: keyof ViewListFilters; i18n_title: string }[];
+] as const satisfies { key: ViewListValuesKey; i18n_title: string }[];
 
 /**
  * The filters applied to a project's views list (P6a spec 2.3): each filter applied, with its values, each of which
- * the person removes, or the filter whole; and a clear of them all. None applied, it shows nothing.
+ * the person removes, or the filter whole; the favorites filter (M7/P7 spec 2.6) as one; and a clear of them all.
+ * Nothing while the list is not filtered (viewFiltersApplied, which the page reads too).
  */
 export function ViewAppliedFiltersList(props: Props) {
   const { filters, onChange } = props;
   const { t } = useTranslation();
 
+  if (!viewFiltersApplied(filters)) return null;
   const applied = FILTERS.filter(({ key }) => filters[key].length > 0);
-  if (applied.length === 0) return null;
+  const favorites = t("favorites");
 
   /** The filters without value of the filter of key, or without the filter whole. */
-  const remove = (key: keyof ViewListFilters, value: string | null) =>
+  const remove = (key: ViewListValuesKey, value: string | null) =>
     onChange({ ...filters, [key]: value === null ? [] : filters[key].filter((each) => each !== value) });
 
   return (
@@ -65,6 +67,19 @@ export function ViewAppliedFiltersList(props: Props) {
           </button>
         </div>
       ))}
+      {filters.favorites && (
+        <div className="my-auto flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-subtle p-1.5 text-11 text-tertiary">
+          <span className="text-11 text-tertiary">{favorites}</span>
+          <button
+            type="button"
+            className="grid place-items-center text-tertiary hover:text-secondary"
+            aria-label={t("common.remove_item", { name: favorites })}
+            onClick={() => onChange({ ...filters, favorites: false })}
+          >
+            <CloseOutline height={12} width={12} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <PillButton
         type="button"
         size="md"

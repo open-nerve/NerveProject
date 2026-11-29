@@ -9,13 +9,21 @@ import type { View } from "@nerve/api-client";
 import type { TViewFiltersSortBy, TViewFiltersSortKey } from "@nerve/types";
 import { getDate, satisfiesDateFilter } from "@nerve/utils";
 
-/** The filters of a project's views list (P6a spec 2.3): its views' owners, and their dates of creation. */
+/**
+ * The filters of a project's views list (P6a spec 2.3): its views' owners, and their dates of creation; and whether it
+ * shows the caller's favorites alone (M7/P7 spec 2.6).
+ */
 export type ViewListFilters = {
   /** The owners whose views the list shows (owned_by_id); none: everyone's. */
   owned_by: string[];
   /** The dates of creation, each a date filter (satisfiesDateFilter) that a view's creation passes; none: any. */
   created_at: string[];
+  /** Whether the list shows the views the caller favors alone. */
+  favorites: boolean;
 };
+
+/** The filters of the list that hold values: its owners, its dates of creation. */
+export type ViewListValuesKey = Exclude<keyof ViewListFilters, "favorites">;
 
 /** What the person chose of a project's views list: its search, its filters and its order. */
 export type ViewListChoices = {
@@ -28,7 +36,7 @@ export type ViewListChoices = {
 };
 
 /** No filter of the list. */
-export const NO_VIEW_FILTERS: ViewListFilters = { owned_by: [], created_at: [] };
+export const NO_VIEW_FILTERS: ViewListFilters = { owned_by: [], created_at: [], favorites: false };
 
 /** A project's views list as its page opens: no search, no filter, the last changed first. */
 export const FIRST_CHOICES: ViewListChoices = {
@@ -56,11 +64,23 @@ function passes(view: View, filters: ViewListFilters): boolean {
 
 /**
  * The project's views the list shows (P6a spec 2.3): those whose names hold the search, whatever its case, its spaces
- * around aside, and that pass the filters, in the order chosen; views the order does not tell apart keep nerve's order
- * (the newest first).
+ * around aside, and that pass the filters, the views the caller favors alone (favored) while its favorites filter is on
+ * (M7/P7 spec 2.6), in the order chosen; views the order does not tell apart keep nerve's order (the newest first).
  */
-export function viewsShown(views: View[], choices: ViewListChoices): View[] {
+export function viewsShown(views: View[], choices: ViewListChoices, favored: (viewId: string) => boolean): View[] {
   const searched = choices.search.trim().toLowerCase();
-  const shown = views.filter((view) => view.name.toLowerCase().includes(searched) && passes(view, choices.filters));
+  const shown = views.filter(
+    (view) =>
+      view.name.toLowerCase().includes(searched) &&
+      passes(view, choices.filters) &&
+      (!choices.filters.favorites || favored(view.id))
+  );
   return orderBy(shown, [ORDER_OF[choices.sortKey]], [choices.sortBy]);
 }
+
+/**
+ * Whether the list is filtered (M7/P7 spec 2.6, re-98 I3): by an owner, by a date, or to the caller's favorites alone;
+ * the page and the filters applied above the list read it alike.
+ */
+export const viewFiltersApplied = (filters: ViewListFilters): boolean =>
+  filters.owned_by.length > 0 || filters.created_at.length > 0 || filters.favorites;

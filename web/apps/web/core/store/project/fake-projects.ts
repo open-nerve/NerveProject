@@ -20,6 +20,7 @@ import type {
 } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
+import { FavoriteStore } from "@/store/favorites/favorite.store";
 import { userOf } from "@/store/member/fake-users";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 import { ProjectRootStore } from "@/store/project";
@@ -252,7 +253,9 @@ type Listed = { workspace: Workspace; projects?: Project[] };
  * A tab whose stores of the workspaces and the projects are the pages': nerve listed the caller's two workspaces,
  * here's and elsewhere's, and the projects of each that the tab fetched. Its address is here's first project's, or
  * here's workspace's when it fetched none; the requests so far are forgotten. Two workspaces, so that a store that
- * keeps a workspace's records where another's are fails a test (P8a's review, its third lesson).
+ * keeps a workspace's records where another's are fails a test (P8a's review, its third lesson). Its favorites store,
+ * which has read nothing, is the one the project store drops a project's favorites from when nerve archives or
+ * deletes it, or the caller leaves it (M7/P7 spec 2.7).
  */
 export async function projectTab(here: Listed, elsewhere: Listed) {
   const nerve = new FakeNerve();
@@ -263,8 +266,9 @@ export async function projectTab(here: Listed, elsewhere: Listed) {
     api,
     () => () => true
   );
+  const favorites = new FavoriteStore(api);
   const projectRoot = new ProjectRootStore(
-    fakeRoot({ observeProfileRead: withoutImageObservation, router, workspaceRoot }),
+    fakeRoot({ observeProfileRead: withoutImageObservation, router, workspaceRoot, favorites }),
     api
   );
   // after the stores, whose reactions follow the address (the projects page's filters)
@@ -273,5 +277,5 @@ export async function projectTab(here: Listed, elsewhere: Listed) {
   if (here.projects) await loadProjects(nerve, projectRoot.project, here.workspace, here.projects);
   if (elsewhere.projects) await loadProjects(nerve, projectRoot.project, elsewhere.workspace, elsewhere.projects);
   nerve.calls.length = 0;
-  return { nerve, api, router, workspaceRoot, projectRoot };
+  return { nerve, api, router, workspaceRoot, projectRoot, favorites };
 }

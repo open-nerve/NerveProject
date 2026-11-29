@@ -33,9 +33,12 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyProjectLink } from "@/hooks/use-copy-link";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+// lib
+import { joinedAndUnarchived } from "@/lib/project-scope";
 // local imports
 import { AvatarGroupOverflow } from "@/components/common/avatar-group-overflow";
 import { ProjectCover } from "@/components/assets/project-cover";
+import { FavoriteStar } from "@/components/favorites/favorite-star";
 import { DeleteProjectModal } from "./delete-project-modal";
 import { JoinProjectModal } from "./join-project-modal";
 import { ArchiveRestoreProjectModal } from "./archive-restore-modal";
@@ -182,7 +185,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
 
             <div
               className={cn("absolute bottom-4 z-[1] flex h-10 w-full items-center justify-between gap-3 px-4", {
-                "pr-[52px]": !isArchived,
+                "pr-[84px]": !isArchived,
               })}
             >
               <div className="flex flex-grow items-center gap-2.5 truncate">
@@ -216,7 +219,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
         {!isArchived && (
           <div
             data-prevent-progress
-            className="pointer-events-none absolute top-0 right-4 z-[2] flex h-[118px] items-end pb-6"
+            className="pointer-events-none absolute top-0 right-4 z-[2] flex h-[118px] items-end gap-2 pb-6"
           >
             <button
               type="button"
@@ -230,6 +233,14 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
             >
               <LinkOutline className="h-3 w-3 text-on-color" />
             </button>
+            <FavoriteStar
+              kind="project"
+              entityId={project.id}
+              name={project.name}
+              offered={joinedAndUnarchived(project)}
+              className="pointer-events-auto h-6 w-6 rounded-sm bg-white/10"
+              iconClassName="h-3 w-3 text-on-color"
+            />
           </div>
         )}
         <div

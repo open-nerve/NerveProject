@@ -14,6 +14,8 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { useTranslation } from "@nerve/i18n";
 import { Card } from "@nerve/ui";
 import { progressPercent } from "@nerve/utils";
+// components
+import { FavoriteStar } from "@/components/favorites/favorite-star";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -37,7 +39,7 @@ type Props = {
  * own, never a clickable element that is neither); its status, which the caller changes there while he writes the
  * project's modules (canWriteModules) and it is not archived; "more details", which previews it; its progress, the
  * completed of its work items not cancelled, as a count and a bar of the same reading (progressPercent); its lead; its
- * days, changed as its status is; its quick actions. No star to favorite it: favorites are M7's.
+ * days, changed as its status is; its star, while it is not archived (FavoriteStar, M7/P7 spec 2.5); its quick actions.
  */
 export const ModuleCardItem = observer(function ModuleCardItem(props: Props) {
   const { moduleId, workspaceSlug, projectId } = props;
@@ -110,12 +112,15 @@ export const ModuleCardItem = observer(function ModuleCardItem(props: Props) {
             className="h-7"
             hideIcon={{ from: dated, to: dated }}
           />
-          <ModuleQuickActions
-            parentRef={parentRef}
-            moduleId={row.id}
-            projectId={projectId}
-            workspaceSlug={workspaceSlug}
-          />
+          <div className="flex items-center gap-1.5">
+            <FavoriteStar kind="module" entityId={row.id} name={row.name} offered={row.archived_at === null} />
+            <ModuleQuickActions
+              parentRef={parentRef}
+              moduleId={row.id}
+              projectId={projectId}
+              workspaceSlug={workspaceSlug}
+            />
+          </div>
         </div>
       </div>
     </Card>

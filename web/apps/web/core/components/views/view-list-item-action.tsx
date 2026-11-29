@@ -8,6 +8,8 @@ import type { RefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { View } from "@nerve/api-client";
+// components
+import { FavoriteStar } from "@/components/favorites/favorite-star";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // store
@@ -26,7 +28,8 @@ type Props = {
 
 /**
  * The actions of a view's row in its container's list, a project's or a workspace's own views (P6a spec 2.3, R17;
- * M7/P6b spec 2.11): its owner, and its quick actions, the row's one menu (its button, and the row's right-click menu).
+ * M7/P6b spec 2.11): its owner; its star, in either list (FavoriteStar, M7/P7 spec 2.5, R10: a view is never archived);
+ * and its quick actions, the row's one menu (its button, and the row's right-click menu).
  */
 export const ViewListItemAction = observer(function ViewListItemAction(props: Props) {
   const { parentRef, view, workspaceSlug, container } = props;
@@ -37,6 +40,7 @@ export const ViewListItemAction = observer(function ViewListItemAction(props: Pr
   return (
     <>
       <ButtonAvatars userIds={owner?.id ?? []} />
+      <FavoriteStar kind="view" entityId={view.id} name={view.name} offered />
       <ViewQuickActions parentRef={parentRef} viewId={view.id} container={container} workspaceSlug={workspaceSlug} />
     </>
   );

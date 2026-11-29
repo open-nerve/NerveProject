@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
+import { VISIT } from "./mounts";
+
 /**
  * Injects an exact invalid control value through the DOM input event, before a real form submission.
  * Firefox's keyboard insertion drops NUL, so fill() would silently test a different, valid value.
@@ -82,7 +84,9 @@ export async function watchPage(page: Page): Promise<PageWatch> {
   });
   page.on("requestfailed", (request) => {
     const path = apiPath(request);
-    if (path !== undefined && !answered.has(request)) {
+    // Recording a visit is fire-and-forget, the page swallowing its failures (M7/P7 spec 2.8, R11), so a transport
+    // failure of it is no page failure; nerve's refusals of it (status ≥ 400) are still judged by the response above.
+    if (path !== undefined && !answered.has(request) && !VISIT.includes(`${request.method()} ${path}`)) {
       watch.apiFailures.push(`${request.failure()?.errorText} ${request.method()} ${path}`);
     }
   });

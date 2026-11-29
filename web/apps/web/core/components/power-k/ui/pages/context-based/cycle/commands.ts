@@ -12,20 +12,25 @@ import { useTranslation } from "@nerve/i18n";
 import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
 // hooks
 import { useCopyLink } from "@/hooks/use-copy-link";
+// local imports
+import { useFavoriteCommand } from "../use-favorite-command";
 
 /**
- * The commands on a cycle's page (P5a spec 2.7, R2): the copy of its link, the route's cycle's, through the web app's
- * one copy, which says whether it could. The cycles' favorites are gone until M7 brings them back (M6 design 15 #13).
+ * The commands on a cycle's page (P5a spec 2.7, R2): first, the command of the route's cycle's favorite
+ * (useFavoriteCommand, M7/P7 spec 2.5); the copy of its link, through the web app's one copy, which says whether it
+ * could.
  */
 export const usePowerKCycleContextBasedActions = (): TPowerKCommandConfig[] => {
   // navigation
   const { workspaceSlug, projectId, cycleId } = useParams();
   // hooks
+  const favorite = useFavoriteCommand("cycle", cycleId);
   const copyLink = useCopyLink();
   // translation
   const { t } = useTranslation();
 
   return [
+    favorite,
     {
       id: "copy_cycle_url",
       i18n_title: "power_k.contextual_actions.cycle.copy_url",

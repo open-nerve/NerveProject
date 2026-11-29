@@ -4,43 +4,32 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
-import { observer } from "mobx-react";
-// ui
-import { Tooltip } from "@makeplane/propel/components/tooltip";
+import type { Ref } from "react";
+// nerve imports
 import { DragHandle } from "@nerve/ui";
-// helper
 import { cn } from "@nerve/utils";
-// hooks
-import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type Props = {
-  sort_order: number | null;
+  /** Takes the grip, by which alone its row is dragged (useFavoriteDragAndDrop). */
+  ref: Ref<HTMLSpanElement>;
   isDragging: boolean;
 };
 
-export const FavoriteItemDragHandle = observer(function FavoriteItemDragHandle(props: Props) {
-  const { sort_order, isDragging } = props;
-  // store hooks
-  const { isMobile } = usePlatformOS();
-
+/**
+ * A favorite's grip in the sidebar (M7/P7 spec 2.3, 2.4): what the pointer drags its row or folder by, shown while the
+ * pointer is over the row. Only the pointer drags favorites (R5), so the grip is no Tab stop and nothing for assistive
+ * technology to read (DragHandle), and it says nothing in a tooltip: the row names itself, its menu is the keyboard's.
+ */
+export function FavoriteItemDragHandle({ ref, isDragging }: Props) {
   return (
-    <Tooltip
-      label={sort_order === null ? "Join the project to rearrange" : "Drag to rearrange"}
-      align="end"
-      disabled={isDragging || isMobile}
+    <span
+      ref={ref}
+      className={cn(
+        "absolute top-1/2 -left-3 hidden -translate-y-1/2 cursor-grab items-center justify-center rounded-sm text-placeholder group-hover/project-item:flex",
+        { "cursor-grabbing": isDragging }
+      )}
     >
-      <div
-        className={cn(
-          "absolute top-1/2 -left-3 hidden -translate-y-1/2 cursor-grab items-center justify-center rounded-sm text-placeholder group-hover/project-item:flex",
-          {
-            "cursor-not-allowed opacity-60": sort_order === null,
-            "cursor-grabbing": isDragging,
-          }
-        )}
-      >
-        <DragHandle className="bg-transparent" />
-      </div>
-    </Tooltip>
+      <DragHandle className="bg-transparent" />
+    </span>
   );
-});
+}

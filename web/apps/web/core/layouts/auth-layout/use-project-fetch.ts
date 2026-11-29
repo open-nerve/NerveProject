@@ -21,13 +21,13 @@ import { useSessionSWR } from "@/lib/use-session-swr";
 
 /**
  * What ProjectAuthWrapper shows for the address's project (M3 design 3.19, 7.6): that nerve cannot be reached, with a
- * retry; a wait for nerve's read of the project; that the project is not found (it does not exist, is deleted, or the
- * caller does not see it); that it is archived; that he sees it and is no member of it, which he may join; or its
- * pages, a member's.
+ * retry; a wait for nerve's read of the project, with the read again the wrapper makes when another read of the
+ * project overtook it; that the project is not found (it does not exist, is deleted, or the caller does not see it);
+ * that it is archived; that he sees it and is no member of it, which he may join; or its pages, a member's.
  */
 export type ProjectAccess =
   | { kind: "unavailable"; retry: () => void }
-  | { kind: "loading" }
+  | { kind: "loading"; reread?: () => Promise<unknown> }
   | { kind: "not-found" }
   | { kind: "archived"; project: Project }
   | { kind: "not-member"; project: Project }
@@ -73,19 +73,23 @@ export function useProjectFetch(workspaceSlug: string | undefined, projectId: st
 }
 
 /** Of the SWR answer to the read of the project, what the decision takes. */
-type Read = { data?: unknown; error?: unknown; mutate: () => Promise<unknown> };
+type Read = { data?: unknown; error?: unknown; isValidating: boolean; mutate: () => Promise<unknown> };
 
 /**
  * The decision, in this order: nerve's refusal of the read (the project not found, else nerve not reached, even for a
- * project it gave before); no answer yet; the project as the store now gives it (none once deleted or left, or of
- * another workspace than the address's), archived whatever his role, else member_role says whether he is a member.
+ * project it gave before); no answer yet, out or overtaken: a read that another read of the project overtook settles
+ * with nothing (the store gives it none, Reconciled), which SWR keeps as no error and no data, its read over (not
+ * validating, which loading implies), and the wrapper reads again, its read then the newest; the project as the store
+ * now gives it (none once deleted or left, or of another workspace than the address's), archived whatever his role,
+ * else member_role says whether he is a member.
  */
 function decide(read: Read, project: Project | undefined): ProjectAccess {
   if (read.error) {
     const notFound = problemCode(read.error) === "project.not_found";
     return notFound ? { kind: "not-found" } : { kind: "unavailable", retry: () => void read.mutate() };
   }
-  if (read.data === undefined) return { kind: "loading" };
+  if (read.data === undefined)
+    return read.isValidating ? { kind: "loading" } : { kind: "loading", reread: read.mutate };
   if (project === undefined) return { kind: "not-found" };
   if (project.archived_at !== null) return { kind: "archived", project };
   return project.member_role === null ? { kind: "not-member", project } : { kind: "member", project };

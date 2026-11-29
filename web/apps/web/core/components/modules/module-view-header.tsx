@@ -10,7 +10,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 // nerve imports
 import { MODULE_VIEW_LAYOUTS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import { calculateTotalFilters, cn } from "@nerve/utils";
+import { cn } from "@nerve/utils";
 // components
 import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
 import { PlanningListSearch } from "@/components/planning/list-search";
@@ -47,7 +47,7 @@ export const ModuleViewHeader = observer(function ModuleViewHeader({ workspaceSl
   const { t } = useTranslation();
   const { layout, orderBy, setLayout, setOrderBy } = useModuleDisplay(projectId);
   // store hooks
-  const { getFilters, getSearchQuery, updateSearchQuery } = useModuleFilters();
+  const { isFiltered, getSearchQuery, updateSearchQuery } = useModuleFilters();
 
   return (
     <div className={cn("h-full items-center gap-2 self-end", list === "default" ? "hidden sm:flex" : "flex")}>
@@ -60,7 +60,7 @@ export const ModuleViewHeader = observer(function ModuleViewHeader({ workspaceSl
         icon={<FilterOutline className="h-3 w-3" />}
         title={t("common.filters")}
         placement="bottom-end"
-        isFiltersApplied={calculateTotalFilters(getFilters(projectId, list)) !== 0}
+        isFiltersApplied={isFiltered(projectId, list)}
       >
         <ModuleFiltersSelection workspaceSlug={workspaceSlug} projectId={projectId} list={list} />
       </FiltersDropdown>
