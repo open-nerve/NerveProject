@@ -1,6 +1,6 @@
 # M7 / P7：网页的收藏与最近访问——侧栏收藏、星与命令、连带、记录与首页的“最近”
 
-> 状态：草稿；预检 [re-98](../../../reviews/re-98-M7P7预检.md) 结论“修正后通过”（严重 0、重要 4、次要 12、观察 10），主控的处理（re-98 §6）与起草之后的裁定 E-26–E-29 已折入（§3 末“预检 re-98 的处理”逐条列出）。基线 main `c9f26bc2`（P6b 的 noff，`c9f26bc2c4595e1a7b28ce0346e04a5e07197bed`）。设计见 [M7 设计](../M7-design.md) §2（H15 `:42`、H16 `:43`、H17 `:44`、H20 `:47`）、§3.8（`:123-128`）、§3.9（`:130-134`）、§7（数据层 `:241`、P7 一行 `:248`）、§12（P7 一行 `:311`）、§14；网页的长期规则见[总体设计 §7.2、§7.7](../../v0-design.md#77-stores-按会话分代长期有效m2-起)（请求体轮到时才算）。调研与裁定在台账 `.superpowers/sdd/P7-web-favorites-recents/`：`research/scope.md`、`research/questions.md`（Q1–Q24）、`rulings.md`（E-1–E-29，本 spec 的 R1–R29 逐条对应，**R-n 即 E-n**）。P7 不改契约、服务端、部署与 CI：没有要负责人批的；四件告诉负责人（§3 末）。P3c、P3d、P6a、P6b 的裁定照旧约束 P7。新写的代码注释一律写 “M7/P7 spec”（代码里已有 “P7a”–“P7c spec” 指 M6/P7）。
+> 状态：草稿；预检 [re-98](../../../reviews/re-98-M7P7预检.md) 结论“修正后通过”（严重 0、重要 4、次要 12、观察 10），主控的处理（re-98 §6）与起草之后的裁定 E-26–E-29 已折入（§3 末“预检 re-98 的处理”逐条列出）。已实现（T1–T13，加上 fix1、fix2、fix3 三个修复与 T10 停下报告之后星的修复 `e946a832`；T14 写文档），实施中的改动就地标“实施中改（T…）”，经过与实施中的裁定见[阶段记录](../reviews/P7-web-favorites-recents-review.md) §3；T15 的整分支审查、终检与集成待做。基线 main `c9f26bc2`（P6b 的 noff，`c9f26bc2c4595e1a7b28ce0346e04a5e07197bed`）。设计见 [M7 设计](../M7-design.md) §2（H15 `:42`、H16 `:43`、H17 `:44`、H20 `:47`）、§3.8（`:123-128`）、§3.9（`:130-134`）、§7（数据层 `:241`、P7 一行 `:248`）、§12（P7 一行 `:311`）、§14；网页的长期规则见[总体设计 §7.2、§7.7](../../v0-design.md#77-stores-按会话分代长期有效m2-起)（请求体轮到时才算）。调研与裁定在台账 `.superpowers/sdd/P7-web-favorites-recents/`：`research/scope.md`、`research/questions.md`（Q1–Q24）、`rulings.md`（E-1–E-29，本 spec 的 R1–R29 逐条对应，**R-n 即 E-n**）。P7 不改契约、服务端、部署与 CI：没有要负责人批的；四件告诉负责人（§3 末）。P3c、P3d、P6a、P6b 的裁定照旧约束 P7。新写的代码注释一律写 “M7/P7 spec”（代码里已有 “P7a”–“P7c spec” 指 M6/P7）。
 
 缩写：`C` = `web/apps/web/core`；`W` = `web/apps/web`；`PROJ` = `W/app/(all)/[workspaceSlug]/(projects)`；`SB` = `C/components/workspace/sidebar/favorites`；`PKG` = `web/packages`；`E` = `e2e`；`K` = `tools/keywords.json`；`HO` = `docs/v0/M7-collaboration/handoffs`；`HO8` = `docs/v0/M8-open-release/handoffs`；`D` = M7 设计；`NAV` = `api/modules/navigation.yaml`；`PW` = 只读的 `plane/apps/web`；`P3cS`/`P3dS`/`P6aS`/`P6bS` = 同目录的各段 spec；`P6aR`/`P6bR` = `../reviews/` 下的阶段记录；`L` = 台账目录。
 
@@ -41,7 +41,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 - **service**（新 `C/services/favorites/favorites.service.ts`，照 `C/services/views/views.service.ts` 的形状，类型只来自 `@nerve/api-client`：`Favorite`、`FavoriteCreate`、`FavoriteUpdate`、`FavoriteKind`）：`list(slug)`（`GET /api/v0/workspaces/{slug}/favorites`，回 `data`）、`create(slug, body)`（`POST` 同路径；201 新建、200 原样，两者都回 `Favorite`）、`update(favoriteId, body)`（`PATCH /api/v0/favorites/{favorite_id}`）、`remove(favoriteId)`（`DELETE` 同路径，204）。不转换，经 `unwrap`。
 - **store**（新目录 `C/store/favorites/`；`RootStore.favorites`，见 §2.11 的并存窗口）：
-  - `lists = new ReconciledByKey<Favorite[]>()`，键是工作区 id；`fetchFavorites(workspace: { id, slug })` 以 slug 读、以 id 存；`getFavorites(workspaceId)` 给持有的列表（没读过是 `undefined`）；`answeredAt(workspaceId)` 给列表的 `ReconciledByKey.answeredAt`（`C/lib/reconciled.ts:149`，全局递增，可与别的 store 的副本比）。
+  - `lists = new ReconciledByKey<Favorite[]>()`，键是工作区 id；`fetchFavorites(workspace: { id, slug })` 以 slug 读、以 id 存；持有的列表就是 `lists.get(workspaceId)`（没读过是 `undefined`；实施中改（T4）：原写一个 `getFavorites(workspaceId)`，它在 T3、T4 都没有产品读者——侧栏读树、拖放的落点只读行自己的字段、体由 `move` 在轮到时从 `lists` 算——照最后读者的规则在 T4 删去，P7 自己的测试改读 `store.lists.get(id)`）；`answeredAt(workspaceId)` 给列表的 `ReconciledByKey.answeredAt`（`C/lib/reconciled.ts:149`，全局递增，可与别的 store 的副本比）。
   - **树**（纯函数，新 `favorite-tree.ts`，store 以 `computedFn` 包）：`favoriteTree(list)` → 顶层（`parent_id === null`）与每个文件夹的子项（`parent_id === 文件夹 id`），各自按 `sequence` 降序、同值按 `id` 降序（与 `listFavorites` 的次序相同，`NAV:221-254`），不依赖列表在数组里的次序；父不在列表里的项不显示（父已删、行留着时服务端不会给，防御写一句注释）。不深拷贝（今天 `C/store/favorite.store.ts:90-105` 每次 `JSON.parse`）。
   - **按目标查**：`favoriteOf(workspaceId, kind, entityId)`（`kind` 是 `FavoriteKind` 去掉 `folder`）：列表里 `entity_type === kind && entity_id === entityId` 的那一项，没有是 `undefined`；视图一种同时查两种视图（契约的 `view` 兼指，`NAV:684-690`）。
   - `isPending(workspaceId, key)`（可观察）：这个工作区的队列里有没有指向这个键的写在排或在途。键有两种：目标 `"{kind}:{id}"` 与收藏 id；**入队时两种都记**（`add`/`remove` 记目标键，列表里有它时也记它的收藏 id；`removeFavorite`、`renameFolder`、`move` 记收藏 id，是指向目标的收藏时也记目标键），所以行菜单正在移出时，同一目标的星也停用（re-98 o3）。
@@ -62,7 +62,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **门**（新 `C/lib/favorites-gate.ts`）：`favoritesOn(role: WorkspaceRole | undefined)`：管理员、成员为真，访客与没有角色为假（同 `workspaceViewsOn` 的写法，`C/lib/views-entry.ts:44-46`；服务端 `favorite.read`/`favorite.write` 只给这两种）。名字不得含不分大小写的 “sentry”（`K:1224`）：`favoritesEntry…`、`favoritesEntryOn` 一类都不行。
 - **读**（新 `C/hooks/use-favorites-read.ts` 的 `useFavoritesRead(workspaceSlug)`）：工作区按路由的 slug 取（`getWorkspaceBySlug`），角色按 slug 取（`getWorkspaceRoleByWorkspaceSlug`）；`useSessionSWR(favoritesOn(role) && workspace ? ["FAVORITES", workspace.id, workspace.slug] : null, (id, slug) => fetchFavorites({ id, slug }))`，SWR 的选项照默认。给出读的 `error` 与 `mutate`（§2.3 的失败与重试）。
 - **谁读**：只有应用侧栏 `AppSidebar`（`PROJ/sidebar.tsx`）。它在每个有应用侧栏的页上（工作区的页里除了设置页与通知页：设置在 `(settings)` 布局下，`W/app/routes/core.ts:214`；通知页的侧栏返回 `null`，`PROJ/_sidebar.tsx:27`、`:32`）。侧栏的子树挂两份（主栏与收起时的浮出栏，`C/components/sidebar/resizable-sidebar.tsx:184`、`:228`，后者 `inert`），两个 hook 同一个键，SWR 合成一个请求；故事按 “Main sidebar” 区域定位。
-- **用到列表的地方**（星、命令、筛选）都只读 store，不自己读；它们都在有侧栏的页上。新 `C/hooks/use-favorites-offered.ts` 的 `useFavoritesOffered(workspaceSlug)`：`favoritesOn(按 slug 的角色)` 且这个工作区的列表已持有时给工作区 id，否则 `undefined`。**列表持有之前，星、命令与“收藏”筛选都不出现**（不出现“按下即错”的星）。
+- **用到列表的地方**（星、命令、筛选）都只读 store，不自己读；它们都在有侧栏的页上。新 `C/hooks/use-favorites-offered.ts` 的 `useFavoritesOffered(workspaceSlug)`：`favoritesOn(按 slug 的角色)` 且这个工作区的列表已持有时给工作区 id，否则 `undefined`（“已持有”以 `getFavoriteTree(id) !== undefined` 判，空列表也算；实施中改（T5）：不另加 store 成员）。**列表持有之前，星、命令与“收藏”筛选都不出现**（不出现“按下即错”的星）。
 - `.oxlintrc.json` 的 swr 名单（`:121-223` 那一组）收入 `use-favorites-read.ts`。
 
 ### 2.3 侧栏收藏（R5–R8；R7 是 L!）
@@ -73,8 +73,9 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **链接**（新 `SB/favorite-link.ts` 的纯函数，删 `@nerve/constants` 的 `FAVORITE_ITEM_LINKS` 与 `SB/favorite-items/common/helper.tsx`）：`project` → `/{slug}/projects/{entity_id}/issues`；`cycle` → `/{slug}/projects/{project_id}/cycles/{entity_id}`；`module` → `…/modules/{entity_id}`；`view` 有 `project_id` → `…/projects/{project_id}/views/{entity_id}`，没有（工作区视图）→ `/{slug}/workspace-views/{entity_id}`；`folder` 没有链接。迭代、模块、视图的开关关着时照列（契约照列，`NAV:221-254`），点进去是各自的停用页（R7）。
 - **文件夹**（R6，修 D41）：文件夹一行是一个开合按钮（以文件夹名为名、`aria-expanded`、Space 与 Enter 开合，没有嵌套按钮——M3 的单测 `SB/favorite-folder.test.tsx:31-55` 照旧钉它）与文件夹菜单（以 `t("common.item_options", { name })` 为名：“改名”`favorite_folder.rename`、“连同里面的收藏移出”`favorite_folder.remove`，后者不加确认，照 Plane）。新建与改名是行内输入（新 `SB/favorite-folder-form.tsx` 代替 `SB/new-fav-folder.tsx`），以 `aria_labels.projects_sidebar.enter_folder_name` 为名：
   - 提交（Enter）时 trim；空的 → 字段下 `FieldError` `folder_name_cannot_be_empty`、`aria-invalid`、不发请求；超过 255 个字符（按码点数，`[...name].length`，与服务端的 `utf8.RuneCountInString` 一致，`server/internal/modules/navigation/domain/content.go:138`；不用 `.length`，re-98 o8）→ `FieldError` `favorite_folder.name_too_long`（新键）、不发；**不在前端查重**（删 `folder_already_exists` 与 `existingFolders`）。
-  - 发出之后输入停用、不关；nerve 答 409 `navigation.favorite_folder_name_taken` → 字段下 `FieldError`（`errors.navigation_favorite_folder_name_taken`，`C/lib/error-messages.ts:108`）、输入留着、焦点回输入（`useRefusedFocus`，M3/M4 的写法）；别的拒绝经 `useRefusalToast`、输入留着；成功 → 关输入（建的提示 `favorite_created_successfully`，改名的提示 `favorite_updated_successfully`——今天改名成功的那一个，`SB/new-fav-folder.tsx:119`）。改名时名字没变（trim 之后、区分大小写）→ 不发、关输入。
+  - 发出之后输入停用、不关（实施中改（fix3，`f85036bf`）：停用以 `aria-disabled` 加 `readOnly` 表示、不用原生 `disabled`，焦点留在字段——原生 `disabled` 让三个引擎把焦点丢到 body（H20 (page) 发现）；在途的 Enter 不再发；样子由组的 `data-disabled` 照原生停用画出）；nerve 答 409 `navigation.favorite_folder_name_taken` → 字段下 `FieldError`（`errors.navigation_favorite_folder_name_taken`，`C/lib/error-messages.ts:108`）、输入留着、焦点回输入（`useRefusedFocus`，M3/M4 的写法）；别的拒绝经 `useRefusalToast`、输入留着；成功 → 关输入（建的提示 `favorite_created_successfully`，改名的提示 `favorite_updated_successfully`——今天改名成功的那一个，`SB/new-fav-folder.tsx:119`）。改名时名字没变（trim 之后、区分大小写）→ 不发、关输入。
   - Escape 与点外面取消，只在没有在途时（今天点外面即取消、不看在途，`SB/new-fav-folder.tsx:138-140`）。
+  - **关上之后的焦点**（实施中改（fix3）：原文没说，H20 (page) 记下三引擎关上之后焦点都在 body）：Escape 取消、nerve 答成功、改名时名字没变，关上之后焦点回到打开它的那个按钮（新建：“新建文件夹”的按钮；改名：文件夹的选项按钮——改名时它卸下、关上之后重挂，由文件夹一行在 `renaming` 变回假之后聚焦）；点外面取消时不抢焦点（焦点在用户点的地方）。表单经 `onClose(back)` 告诉调用方送不送回。
   - 只一层：拖放规则不让文件夹进文件夹（§2.4），服务端兜底（文件夹不能有父）。
 - **移出**：行菜单的“移出收藏”与文件夹菜单的“连同里面的收藏移出”经 `removeFavorite`；成功提示 `favorite_removed_successfully`，拒绝经 `useRefusalToast`；不 `console.error`。
 - **地址**：所有新写、改写的文件从路由参数取地址（`useParams()` 的 `workspaceSlug`），收入 `workspace-address-route`（§2.12）；旧 store 读 `workspaceRoot.currentWorkspace`（`C/store/favorite.store.ts:72-84`）随删除了结（`HO/M3-closeout.md:95` 点名的最后一个）。
@@ -92,10 +93,10 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 ### 2.5 星与命令（R9、R10，L!）
 
-- **星**（新 `C/components/favorites/favorite-star.tsx` 的 `FavoriteStar`，不回 `@nerve/ui`：只有应用读，名字要经 `t()`）：`<button type="button" aria-pressed>`，以行为名（“Add {name} to favorites”`favorite_star.add` / “Remove {name} from favorites”`favorite_star.remove`，M3 的行名规则 `HO/M3-closeout.md:66`）；只在 `useFavoritesOffered(slug)` 给出工作区 id、且宿主说可收藏（`offered`）时渲染；按下的是加入还是移出取按下那一刻的 `favoriteOf`，意图经 `add`/`remove`（§2.1，幂等）；在途（`isPending`）停用（键盘按 Enter 之后焦点仍在星上：H20 (page) 三引擎各记一次；有引擎在停用时丢焦点，就改为 `aria-disabled` 并忽略在途时的按下，re-98 m11 ②）；成功提示（`favorite_created_successfully` / `favorite_removed_successfully`），拒绝经 `useRefusalToast`，都经 `followInSession`；加入成功之后把收藏区打开（`IS_FAVORITE_MENU_OPEN` 写真，Plane `PW/core/components/cycles/list/cycle-list-item-action.tsx:119`）。按下不冒泡到行的链接（`preventDefault`、`stopPropagation`）。新 `C/components/favorites/use-favorite-toggle.ts` 是星与命令面板共用的一半（意图、提示、打开区）。
+- **星**（新 `C/components/favorites/favorite-star.tsx` 的 `FavoriteStar`，不回 `@nerve/ui`：只有应用读，名字要经 `t()`）：`<button type="button" aria-pressed>`，以行为名（“Add {name} to favorites”`favorite_star.add` / “Remove {name} from favorites”`favorite_star.remove`，M3 的行名规则 `HO/M3-closeout.md:66`）；只在 `useFavoritesOffered(slug)` 给出工作区 id、且宿主说可收藏（`offered`）时渲染；按下的是加入还是移出取按下那一刻的 `favoriteOf`，意图经 `add`/`remove`（§2.1，幂等）；在途（`isPending`）停用（键盘按 Enter 之后焦点仍在星上：H20 (page) 三引擎各记一次；有引擎在停用时丢焦点，就改为 `aria-disabled` 并忽略在途时的按下，re-98 m11 ②；实施中改（T10，`e946a832`）：H15 (page) 的探针见三个引擎在原生 `disabled` 时都把焦点丢到 body，所以在途以 `aria-disabled` 表示、在途的按下（指针与 Enter）照旧阻止冒泡与默认、之后不理，焦点留在星上）；成功提示（`favorite_created_successfully` / `favorite_removed_successfully`），拒绝经 `useRefusalToast`，都经 `followInSession`；加入成功之后把收藏区打开（`IS_FAVORITE_MENU_OPEN` 写真，Plane `PW/core/components/cycles/list/cycle-list-item-action.tsx:119`）。按下不冒泡到行的链接（`preventDefault`、`stopPropagation`）。新 `C/components/favorites/use-favorite-toggle.ts` 是星与命令面板共用的一半（意图、提示、打开区；实施中改（T6）：收可缺的目标 `{ workspace, kind, entityId } | undefined`——命令的门关着时没有目标，hook 不能有条件地调）。渲染宿主的旧测试把 `api-client` 换成没有 `apiFor` 的替身时，一行替身替掉星的模块本身（实施中改（T5）：`useFavoritesOffered` 的一行替身切不断星 → `use-favorites` → `store-context` 在导入时建 `RootStore` 的链）。
 - **门**（R9）：`favoritesOn(工作区角色)` 且列表已持有（`useFavoritesOffered`）且目标未归档；项目卡片另要调用者是项目成员（`joinedAndUnarchived`，`C/lib/project-scope.ts:10`；不是成员的项目收藏会 422）；访客没有星。门不看项目里的角色（项目访客兼工作区成员也有星，契约允许，`P3cS:86-94`）。
 - **宿主与位置**：
-  - 项目卡片（`C/components/project/card.tsx`）：复制链接按钮旁（`:216-233`），同一个绝对定位的容器；标题行的右边距由 `pr-[52px]`（`:185`）放宽到容得下两个按钮。
+  - 项目卡片（`C/components/project/card.tsx`）：复制链接按钮旁（`:216-233`），同一个绝对定位的容器；标题行的右边距由 `pr-[52px]`（`:185`）放宽到容得下两个按钮（实施中改（T5）：`pr-[84px]`，所有未归档的卡片都加宽，访客与非成员没有星也加）。
   - 迭代行（`C/components/cycles/list/cycle-list-item-action.tsx:122` 的快捷操作之前）：门加 `row.archived_at === null`。
   - 模块行（`C/components/modules/module-list-item-action.tsx:76` 之前）与模块卡片（`module-card-item.tsx:113` 之前）：门加未归档；两处“No star to favorite it”的说明（`:37`、`:40`）照实改。
   - 视图行（R10）：共用的 `ViewListItemAction`（`C/components/views/view-list-item-action.tsx:31-43`，P6b R15）里快捷操作之前，两种容器都给；默认四个工作区视图的行（`C/components/workspace/views/default-view-row.tsx`）不经它，没有星。
@@ -105,10 +106,10 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 ### 2.6 “收藏”筛选（R17，L!）
 
-- **照 Plane 是一个单独的选项**（不是带标题的一节，不随菜单的搜索过滤：`PW/core/components/modules/dropdowns/filters/root.tsx:65-73`、`PW/core/components/views/filters/filter-selection.tsx:80-89`），文字 `t("favorites")`，`aria-pressed`；只在 `useFavoritesOffered(slug)` 给出时出现（访客没有：不给什么都不做的选项）。
+- **照 Plane 是一个单独的选项**（不是带标题的一节，不随菜单的搜索过滤：`PW/core/components/modules/dropdowns/filters/root.tsx:65-73`、`PW/core/components/views/filters/filter-selection.tsx:80-89`），文字 `t("favorites")`，`aria-pressed`；只在 `useFavoritesOffered(slug)` 给出时出现（访客没有：不给什么都不做的选项）。实施中改（T6、T7）：两处都是菜单文件里的小组件 `FavoritesOption`（模块的只在 `default` 列表挂，归档页不读收藏）；视图的在 `filter-selection.tsx` 里经 `useParams` 读路由的 slug（两个页头不在 Files），文件收进 `workspace-address-route`；两个列表按 slug 取工作区再查 `favoriteOf`，不经 `useFavoritesOffered`（行为相同，少一行替身）。
 - **模块列表**：`C/store/planning/module_filter.store.ts` 每个列表的状态加 `favorites: boolean`（会话，不进浏览器，理由同成员筛选，`:33-40` 的说明），`getFavoritesOnly`/`setFavoritesOnly`，`clearAllFilters` 一并清掉；只给 `default` 列表（归档的不可收藏）；菜单 `C/components/modules/dropdowns/filters/root.tsx` 最上加选项；已应用的筛选（`C/components/modules/applied-filters/root.tsx`）加一项“Favorites”可移除；列表（`C/components/modules/modules-list-view.tsx:32` 的 `filterModuleRows`）只留 `favoriteOf(workspaceId, "module", row.id)` 给得出的。`@nerve/utils` 的 `ModuleFilters`（`PKG/utils/src/planning.ts:89-95`）不动：它只管模块自己的字段。
 - **项目视图列表**：`C/components/views/view-list-order.ts` 的 `ViewListFilters` 加 `favorites: boolean`（`NO_VIEW_FILTERS` 为假；页面状态本来只在这次进入，`C/components/views/page-state.tsx`）；`viewsShown(views, choices, favored)` 多一个参数（`(viewId) => boolean`），`favorites` 为真时只留 `favored` 的；`filters/filter-selection.tsx` 最上加选项，`applied-filters/root.tsx` 加一项；两处按数组取键的帮手（`filter-selection.tsx:43`、`applied-filters/root.tsx:42`）的键类型收窄为数组键。
-- **页面上“有没有筛选”的判断**（re-98 I3）：今天两页各在页面上判断，只看数组筛选。模块列表页以 `calculateTotalFilters(getFilters(projectId, "default")) !== 0` 决定画不画已应用的一行（`PROJ/projects/(detail)/[projectId]/modules/(list)/page.tsx:98-102`），页头的“已筛选”标记是同一个式子（`C/components/modules/module-view-header.tsx:63`）；项目视图列表页以 `owned_by.length > 0 || created_at.length > 0` 决定（`PROJ/projects/(detail)/[projectId]/views/(list)/page.tsx:69`、`:73-80`），已应用的一行自己在没有数组筛选时也返回空（`C/components/views/applied-filters/root.tsx:38-39`）。“收藏”在 `filters` 之外，照这些式子只开它时没有可移除的一项，模块页头也不亮。所以各收成**一个**判断，页面、页头与已应用的一行共用：模块是筛选 store 的 `isFiltered(projectId, list)`（数组筛选的数不为 0，或 `default` 列表的 `favorites`），视图是 `view-list-order.ts` 的 `viewFiltersApplied(filters)`（两个数组之一非空，或 `favorites`）。格挂在页面上：只开“收藏”时已应用的一行在、模块页头的标记亮，移除之后列表回来。
+- **页面上“有没有筛选”的判断**（re-98 I3）：今天两页各在页面上判断，只看数组筛选。模块列表页以 `calculateTotalFilters(getFilters(projectId, "default")) !== 0` 决定画不画已应用的一行（`PROJ/projects/(detail)/[projectId]/modules/(list)/page.tsx:98-102`），页头的“已筛选”标记是同一个式子（`C/components/modules/module-view-header.tsx:63`）；项目视图列表页以 `owned_by.length > 0 || created_at.length > 0` 决定（`PROJ/projects/(detail)/[projectId]/views/(list)/page.tsx:69`、`:73-80`），已应用的一行自己在没有数组筛选时也返回空（`C/components/views/applied-filters/root.tsx:38-39`）。“收藏”在 `filters` 之外，照这些式子只开它时没有可移除的一项，模块页头也不亮。所以各收成**一个**判断，页面、页头与已应用的一行共用：模块是筛选 store 的 `isFiltered(projectId, list)`（数组筛选的数不为 0，或 `default` 列表的 `favorites`），视图是 `view-list-order.ts` 的 `viewFiltersApplied(filters)`（两个数组之一非空，或 `favorites`）。格挂在页面上：只开“收藏”时已应用的一行在、模块页头的标记亮，移除之后列表回来。实施中改（T7）：视图列表的页头（`view-list-header.tsx:125`、`mobile-header.tsx:67`）照 P6a 传 `isFiltersApplied={false}`、不读 `viewFiltersApplied`——只开“收藏”时页头不亮，与只开负责人筛选时相同（基线如此）；数组键的类型是新导出的 `ViewListValuesKey`。
 - 都在 T6、T7，与各自的星同一个 Task（R17、R24）。
 
 ### 2.7 连带与改名的跟随（R12、R7，L!）
@@ -130,18 +131,18 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **service**（新 `C/services/recent-visits/recent-visits.service.ts`）：`record(body: RecentVisitCreate)`（`POST /api/v0/me/recent-visits`，204）、`list(slug, kind)`（`GET /api/v0/workspaces/{slug}/recent-visits`，`kind` 不是 `all` 时带 `?entity_type=`）。
 - **store**（新 `C/store/recent-visits/recent-visit.store.ts`；`RootStore.recentVisits`）：`lists = new ReconciledByKey<RecentVisit[]>()`，键 `JSON.stringify([workspaceId, kind])`（`kind` ∈ `all`、`issue`、`project`）；`fetchRecentVisits(workspace, kind)`；`getRecentVisits(workspaceId, kind)`；`record(body)` 经一个 `oneAtATime()` 队列（服务端收到的次序即进入的次序），失败照常拒绝（store 不吞）；不把记录写进列表（首页每次挂载都读，§2.9）。
 - **记录点**（两个，各一次；名字里没有 “sentry”）：
-  1. **进入项目**：新 `C/components/recent-visits/project-visit.tsx` 的 `ProjectVisit({ projectId })`，挂在 `PROJ/projects/(detail)/[projectId]/layout.tsx` 的 `<ProjectAuthWrapper>` 里、`<Outlet />` 之前（`:57-59`）：包装层只在调用者是未归档项目的有效成员时渲染子树（`C/layouts/auth-layout/project-wrapper.tsx:45-64`；三种角色都算，服务端三种角色都可记），所以非成员、已归档、读失败都不记；布局以 `projectId` 为 key（`:36`），同一个项目里换页（工作项、迭代、模块、视图、收集箱五类页，`W/app/routes/core.ts:106-175`）不重挂、不再记，进别的项目（含后退、前进）重挂、记一次。挂载时（`useEffect`）记 `{entity_type: "project", entity_id}`；依赖是最近访问 store 与 `projectId`：换会话（新的 `RootStore`）算新的一次进入，再记一次，新账号的访问记给新账号（R29，§3 补记 9）。
-  2. **打开工作项页**：`PROJ/browse/[workItem]/layout.tsx` 的 `IssueRouteVisit`（`:54-104`）在自己的查找答到、有工作项、不在收集箱时（`!pending && !error && data && !inIntake(data)`，`:70-85`）记一次 `{entity_type: "issue", entity_id: data.id}`；一次 `IssueRouteVisit` 的挂载一次（它以 `[slug, workItem, identity, loginId]` 为 key，`:35-43`：后退、前进、换会话即新的一次；权限水位变了重挂也再记一次，服务端同一目标一行、只更新时间）。收集箱里的条目转去收集箱页（`:82-89`），不记。
+  1. **进入项目**：新 `C/components/recent-visits/project-visit.tsx` 的 `ProjectVisit({ projectId })`，挂在 `PROJ/projects/(detail)/[projectId]/layout.tsx` 的 `<ProjectAuthWrapper>` 里、`<Outlet />` 之前（`:57-59`）：包装层只在调用者是未归档项目的有效成员时渲染子树（`C/layouts/auth-layout/project-wrapper.tsx:45-64`；三种角色都算，服务端三种角色都可记），所以非成员、已归档、读失败都不记（实施中改（fix1，`b9586496`，L!）：包装层的门在它对项目的读被别处的读超过时——`Reconciled.fetch` 给 `undefined`、SWR 当作这个键的答案存下——原来永远停在 loading、子树永远不渲染；`useProjectFetch` 的 `decide` 对“没有 data、没有 error、不在 validating”给 `{ kind: "loading", reread }`，包装层再读一次，最新的读定门；见 §3 末）；布局以 `projectId` 为 key（`:36`），同一个项目里换页（工作项、迭代、模块、视图、收集箱五类页，`W/app/routes/core.ts:106-175`）不重挂、不再记，进别的项目（含后退、前进）重挂、记一次。挂载时（`useEffect`）记 `{entity_type: "project", entity_id}`；依赖是最近访问 store 与 `projectId`：换会话（新的 `RootStore`）算新的一次进入，再记一次，新账号的访问记给新账号（R29，§3 补记 9）。
+  2. **打开工作项页**：`PROJ/browse/[workItem]/layout.tsx` 的 `IssueRouteVisit`（`:54-104`）在自己的查找答到、有工作项、不在收集箱时（`!pending && !error && data && !inIntake(data)`，`:70-85`；实施中改（T8）：条件是 `answered && !error && data && !inIntake(data)`，`answered` 是这次挂载的查找已答、一旦为真不再变——`!pending` 在重读（`mutate`）时先假后真，会让同一挂载再记一次，违反下面的“重取之后不再记”；代价是同一挂载里重读失败、重试成功会再记一次，服务端同一目标一行、只更新时间）记一次 `{entity_type: "issue", entity_id: data.id}`；一次 `IssueRouteVisit` 的挂载一次（它以 `[slug, workItem, identity, loginId]` 为 key，`:35-43`：后退、前进、换会话即新的一次；权限水位变了重挂也再记一次，服务端同一目标一行、只更新时间）。收集箱里的条目转去收集箱页（`:82-89`），不记。
 - **不记**：预览（M4/P5b 的共用件，九处宿主）、通知页的预览、首页的预览、项目设置（`(settings)` 布局）、归档目录（在项目布局之外，`W/app/routes/core.ts:177-208`）、收集箱页里选中条目、按 id 的工作项地址的工作项一半（`PROJ/projects/(detail)/[projectId]/issues/(detail)/[issueId]/page.tsx:31-44` 读到之后 `replace` 到工作项页，由那一页记；它在项目布局里，所以照第 1 条记项目一次，§3 补记 10）、工作区的页。
-- **失败静默**：记录点经新 `C/components/recent-visits/use-record-visit.ts` 发出，接住一切失败（含 `SessionChangedError`）：不提示、不 `console.*`（故事以 `expectQuietConsole` 核）；前端不节流（服务端一个目标一行、重访只改时间，`NAV:372-410`）。
+- **失败静默**：记录点经新 `C/components/recent-visits/use-record-visit.ts` 发出（实施中改（T8）：`useRecordVisit(entityType, entityId | undefined)` 自己持有 effect，给出 id 时记一次，两个调用处各一行——调用处各写 effect 会让 browse 布局过 112 行的上限），接住一切失败（含 `SessionChangedError`）：不提示、不 `console.*`（故事以 `expectQuietConsole` 核）；前端不节流（服务端一个目标一行、重访只改时间，`NAV:372-410`）。
 
 ### 2.9 首页的“最近”（R13，L!）
 
 - **位置**（re-98 m5）：`C/components/home/home-body.tsx` 照旧按 `loader` 画 `HomeLoader` 或 `NoProjectsEmptyState`；新的 `RecentsWidget`（`C/components/home/widgets/recents/`）画在它们之后，**不看 `loader`**。`loader` 出自项目 store 的“当前工作区”（router store 的，`C/store/project/project.store.ts:151-171`），比路由晚一次提交：放在它之后的小部件，在应用内换到一个项目列表还没读过的工作区时会挂、卸、再挂，读两次（去重窗为 0），也间接读了 router store 的地址。小部件只要路由的工作区与自己的读；行要的角色与成员在点击、渲染时从 store 取（可观察）。三种角色都有。
 - **读**（新 `widgets/recents/use-recents-read.ts`）：`useSessionSWR(workspace ? ["RECENT_VISITS", workspace.id, workspace.slug, kind] : null, (id, slug, k) => fetchRecentVisits({ id, slug }, k), { dedupingInterval: 0 })`：每次挂载都读（重访之后回首页要见到它；默认的 2 秒去重会让读的次数随墙上时钟，P6b 的教训）；筛选的状态只在这次进入（`useState`，Plane 同）。swr 名单收入它。
-- **显示**（按这次的筛选 `kind`）：持有这个键的列表 → 行（读在途时、之后的重读失败时都照旧显示持有的，re-98 m3）；没有持有、读在途 → 骨架；没有持有而读失败 → 一行 `home.recents.failed` 与重试（`common.retry`，`mutate()`）；列表为空 → 按筛选的空态（`home.recents.empty.issue`、`.project`、`.default`，Plane 的文字）。迟到的回答只写它自己的键：换了筛选、换了工作区、换了会话之后答到的，不出现在当前的列表里。
-- **标题与筛选**：标题 `home.recents.title`（“Recents”）是 `h3`：首页唯一的 `h2` 是问候（`E/stories/smoke/s7-chinese.spec.ts` 按 `heading level 2` 断言它，§3 补记 7）；筛选是一个菜单按钮（`CustomMenu`，照 Plane `PW/core/components/home/widgets/recents/filters.tsx`），按钮以标题为前缀得名（`aria-labelledby` 指向标题与当前选项，读作 “Recents All”）——只叫 “All”“Projects” 不说它筛的是什么，选到 “Projects” 时还与侧栏的 “Projects” 按钮同名（`C/components/workspace/sidebar/projects-list.tsx:136-142`，re-98 m11 ①）；选项“全部”`home.recents.filters.all`、“工作项”`.issues`、“项目”`.projects`，键盘可达。
-- **工作项行**（照 Plane `recents/issue.tsx`，用 `ListItem`）：标识 `{project.identifier}-{issue.sequence_id}` 与名字；`calculateTimeAgo(visited_at)`；状态图标与提示（状态 store 给得出 `state_id` 时；给不出——已归档项目里的工作项，工作区的状态目录只有未归档的成员项目，`C/layouts/auth-layout/use-workspace-fetch.ts:49-51`——不画，§3 补记 6）；优先级图标；负责人头像（只读）。链接 `/{slug}/browse/{identifier}-{sequence_id}`。点击（`ListItem` 的链接是 `ControlLink`：Ctrl/⌘ 加左键照浏览器的默认，其余左键先 `preventDefault` 再调行的回调，`PKG/ui/src/control-link/control-link.tsx:26-32`）：项目 store 给得出这个项目、且它对调用者 `joinedAndUnarchived`（`C/lib/project-scope.ts:10`）→ 打开预览（§2.10）；否则（已归档、不是成员、给不出）→ 回调里照链接导航。不以“有没有项目角色”判：角色的 getter 不看归档（`C/store/user/permissions.store.ts:68-75`），项目页读过归档列表（`E/fixtures/mounts.ts:86`）或本标签页刚归档之后，项目 store 给得出已归档的项目（`project.store.ts:211-235`），那时会开预览（re-98 m4 ①）。Ctrl/⌘ 与中键照链接（新标签页）；不另说 Shift（它到不了默认动作，re-98 m4 ②）。
+- **显示**（按这次的筛选 `kind`）：持有这个键的列表 → 行（读在途时、之后的重读失败时都照旧显示持有的，re-98 m3）；没有持有、读在途 → 骨架；没有持有而读失败 → 一行 `home.recents.failed` 与重试（`common.retry`，`mutate()`；实施中改（T9）：这一行 `role="alert"`——首页它是区块的主内容，侧栏的那一行没有 role）；列表为空 → 按筛选的空态（`home.recents.empty.issue`、`.project`、`.default`，Plane 的文字）。迟到的回答只写它自己的键：换了筛选、换了工作区、换了会话之后答到的，不出现在当前的列表里。
+- **标题与筛选**：标题 `home.recents.title`（“Recents”）是 `h3`：首页唯一的 `h2` 是问候（`E/stories/smoke/s7-chinese.spec.ts` 按 `heading level 2` 断言它，§3 补记 7）；筛选是一个菜单按钮（`CustomMenu`，照 Plane `PW/core/components/home/widgets/recents/filters.tsx`），按钮以标题为前缀得名（`aria-labelledby` 指向标题与当前选项，读作 “Recents All”；实施中改（T9）：经 `CustomMenu` 的 `ariaLabel` 给 `${标题} ${当前选项}`，可及名字相同——`CustomMenu` 只把 `ariaLabel` 放到它自己的按钮上，加 `aria-labelledby` 要改 `@nerve/ui`）——只叫 “All”“Projects” 不说它筛的是什么，选到 “Projects” 时还与侧栏的 “Projects” 按钮同名（`C/components/workspace/sidebar/projects-list.tsx:136-142`，re-98 m11 ①）；选项“全部”`home.recents.filters.all`、“工作项”`.issues`、“项目”`.projects`，键盘可达。
+- **工作项行**（照 Plane `recents/issue.tsx`，用 `ListItem`）：标识 `{project.identifier}-{issue.sequence_id}` 与名字；`calculateTimeAgo(visited_at)`；状态图标与提示（实施中改（T9）：状态与优先级以 `role="img"` 加 `aria-label` 画在行的链接之外；状态 store 给得出 `state_id` 时；给不出——已归档项目里的工作项，工作区的状态目录只有未归档的成员项目，`C/layouts/auth-layout/use-workspace-fetch.ts:49-51`——不画，§3 补记 6）；优先级图标；负责人头像（只读）。链接 `/{slug}/browse/{identifier}-{sequence_id}`。点击（`ListItem` 的链接是 `ControlLink`：Ctrl/⌘ 加左键照浏览器的默认，其余左键先 `preventDefault` 再调行的回调，`PKG/ui/src/control-link/control-link.tsx:26-32`）：项目 store 给得出这个项目、且它对调用者 `joinedAndUnarchived`（`C/lib/project-scope.ts:10`）→ 打开预览（§2.10）；否则（已归档、不是成员、给不出）→ 回调里照链接导航。不以“有没有项目角色”判：角色的 getter 不看归档（`C/store/user/permissions.store.ts:68-75`），项目页读过归档列表（`E/fixtures/mounts.ts:86`）或本标签页刚归档之后，项目 store 给得出已归档的项目（`project.store.ts:211-235`），那时会开预览（re-98 m4 ①）。Ctrl/⌘ 与中键照链接（新标签页）；不另说 Shift（它到不了默认动作，re-98 m4 ②）。
 - **项目行**（照 Plane `recents/project.tsx`）：图标、标识、名字、几分钟前；成员头像只给项目 store 给得出的项目（`member_ids`；已归档的不在列表里，不显示，P3d PE-4）。链接 `/{slug}/projects/{id}/issues`。
 - 首页的读是 GET，不写；首页不记最近访问。
 
@@ -198,14 +199,14 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **九份按 `WORKSPACE` 断言整页请求的故事**经常量跟随（签入者都是工作区管理员或成员）：加 `...FAVORITES`（T3）的十处——`collaboration/h12-project-view-page.spec.ts:64`、`h12-project-views-list-page.spec.ts:76`、`h13-workspace-list-page.spec.ts:59`、`h13-workspace-view-page.spec.ts:103`、`h14-workspace-views-list-page.spec.ts:68`、`h9-intake-list-page.spec.ts:86`、`planning/g13-archive-delete-module-page.spec.ts:77`、`:298`、`g3-change-cycle-page.spec.ts:270`、`g8-archive-cycle-page.spec.ts:89`；其中在项目布局里的再加 `...VISIT`（T8）——H12 两份、H9、G13 `:298`、G3（G8 `:89`、G13 `:77` 是归档目录，在项目布局之外；H13、H14 是工作区的页）。`h14-workspace-views-list-page.spec.ts:120` 是“包含”的核对、`h2-h4-notification-cards-page.spec.ts:240` 与 `h5-notification-list-page.spec.ts:96` 在通知页（没有侧栏）、`project/p2-visibility.spec.ts:129` 只用 `PROJECT_MEMBER`：都不改。
 - **“某一步之后没有写”的八处**（R16，逐个核过；re-98 I2 补了后两处，其中一处在 `e2e/acceptance`，只由 m6-acceptance 跑——默认配置的 `testDir` 是 `stories`，`E/playwright.config.ts:9`；受影响表以整个 `e2e/` 上的 `git grep` 为底，`stories`、`acceptance`、`drills`、`fixtures` 都算）：
   - `issue/cleanup-interactions.spec.ts:231`：后退回到项目的列表（`:228-229`），项目布局重挂、记一次，记录必在切片里 → 过滤式排除 `VISIT`（一行、写理由）。
-  - `issue/collaboration-interactions.spec.ts:696`、`issue/detail-interactions.spec.ts:98`：切片在页面打开之后开始（`:615`、`:47`），而工作项页的记录在查找答到的那一次提交的 effect 里发出，标题可见并不排在它之后 → 排除 `VISIT`，免得竞态。
+  - `issue/collaboration-interactions.spec.ts:696`、`issue/detail-interactions.spec.ts:98`：切片在页面打开之后开始（`:615`、`:47`），而工作项页的记录在查找答到的那一次提交的 effect 里发出，标题可见并不排在它之后 → 排除 `VISIT`，免得竞态（实施中改（T8）：`:696` 写成两句、不加注释行——照“同一行加条件、注释一句”oxfmt 折行之后 801 行，与“不变长”（798）不能同时成立，plan 漏算了导入；理由在 `mounts.ts` 的 `VISIT` 说明）。
   - `issue/i11-comments-reactions.spec.ts:312`、`:315`：`:305` 的重载让工作项页再记一次，快照 `:312` 可能早于它 → 两处的过滤都排除 `VISIT`。
   - `collaboration/h12-project-view-page.spec.ts:125`：整个会话的写，项目布局记过一次（之后同一项目里换页不再记）→ 期望 `[...VISIT, "POST /api/v0/auth/refresh"].toSorted()`。
   - `collaboration/h20-view-pages.spec.ts:351`：`recorded` 自 `:294` 进入项目之前开始 → 期望加 `...VISIT`。
   - `collaboration/h12-project-view-saving-page.spec.ts:104`：整段会话里合 `/^(PATCH|POST|DELETE) \/api\/v0\/(views|me)\//` 的写须为空，`watch` 在进视图页（项目布局里）之前开始（`:89-90`），`POST /api/v0/me/recent-visits` 合这个正则 → 过滤里排除 `VISIT`（同 `cleanup-interactions` 的写法）。
   - `e2e/acceptance/g19-m3-dialogs-and-filters.spec.ts:146-149`：除刷新之外的非 GET 须为空，`:107` 进迭代列表页、项目布局记一次 → 过滤里排除 `VISIT`。
   - 核过不受影响、不改：`h13-workspace-list-page.spec.ts:131`、`:210`（工作区的页，不进项目布局）；`planning/g15-cycle-list-page.spec.ts:330`、`g15-module-list-page.spec.ts:342`（切片从列出行之后开始，项目的记录在列表的读答到之前已发出）；`collaboration/h1-subscription-page.spec.ts:52-59`（切片从按钮显示关注状态之后开始，那要另一个读答到）。
-- **`writesSeen` 一族**（调研没列到，§3 补记 3；定法 R26）：`E/fixtures/intake-pages.ts:293-305` 的 `writesSeen` 在进入项目之前开始记（每个调用都在 `page.goto` 收集箱或项目页之前），十余处断言写的全表或按位置读（`h8-intake-submit-page.spec.ts:198`、`:242`、`:295`，`h11-intake-content-page.spec.ts:145`、`:251`、`:321`、`:377`，`h11-intake-links-assignees-page.spec.ts:141`、`:197`、`:215`、`:219`，`h11-intake-attachments-page.spec.ts:62`、`:91`、`:122`（`.slice(2)`）、`:208`，`h11-intake-images-page.spec.ts:69`、`:94`、`:125`（`.slice(3)`）、`:161`、`:183`，`wrote` 的 `writes[at]`，`intake-pages.ts:319-321`）。定法（R26）：`writesSeen` 像排除会话的刷新（`/api/v0/auth/`）那样排除记录访问的写，只排恰好 `POST /api/v0/me/recent-visits` 一种（方法与路径都对上；`intake-pages.ts:302` 的条件一行，注释写 “M7/P7 spec”）；五份收集箱故事的二十来处断言不动；`watchPage` 与 `recordApi` 不过滤（R16：页面发了什么的记录仍是全的）。记录访问本身由 H17 (page) 断言（`rulings.md` 的 E-26 末句写作 H16，主控在 re-98 §6 改为 H17 (page)）。
+- **`writesSeen` 一族**（调研没列到，§3 补记 3；定法 R26）：`E/fixtures/intake-pages.ts:293-305` 的 `writesSeen` 在进入项目之前开始记（每个调用都在 `page.goto` 收集箱或项目页之前），十余处断言写的全表或按位置读（`h8-intake-submit-page.spec.ts:198`、`:242`、`:295`，`h11-intake-content-page.spec.ts:145`、`:251`、`:321`、`:377`，`h11-intake-links-assignees-page.spec.ts:141`、`:197`、`:215`、`:219`，`h11-intake-attachments-page.spec.ts:62`、`:91`、`:122`（`.slice(2)`）、`:208`，`h11-intake-images-page.spec.ts:69`、`:94`、`:125`（`.slice(3)`）、`:161`、`:183`，`wrote` 的 `writes[at]`，`intake-pages.ts:319-321`）。定法（R26）：`writesSeen` 像排除会话的刷新（`/api/v0/auth/`）那样排除记录访问的写，只排恰好 `POST /api/v0/me/recent-visits` 一种（方法与路径都对上；`intake-pages.ts:302` 的条件一行，注释写 “M7/P7 spec”）；五份收集箱故事的二十来处断言不动；`watchPage` 与 `recordApi` 不过滤（R16：页面发了什么的记录仍是全的；实施中改（fix2，`5647e19e`）：一个窄例外——`E/fixtures/browser.ts` 的 `requestfailed` 不把恰好 `POST /api/v0/me/recent-visits` 的传输层中止算作页面失败，`apiRequests` 照旧记它，nerve 的拒绝（≥400）照旧由 `response` 算作失败；检查点 1 的分支 CI 46200063074 的 C3 见 Chromium 对它报 `net::ERR_ABORTED`、没有 response 事件，而 nerve 的库里已有这次访问：记录放手不管、页面吞掉它的失败，§2.8、R11）。记录访问本身由 H17 (page) 断言（`rulings.md` 的 E-26 末句写作 H16，主控在 re-98 §6 改为 H17 (page)）。
 - **页面故事**（R18，T10–T13；`E/stories/collaboration/`，名字合 m7-pages 的 `testMatch`（`-page.spec.ts`/`-pages.spec.ts`）与 `grep`（标题带 `H15 (page)`、`H16 (page)`、`H17 (page)` 或 `H20 (page)`），`E/playwright.m7-pages.config.ts:10-11`；三引擎；CI 以默认配置在 chromium 跑一次；与已有的接口故事 `h15-favorites.spec.ts`、`h16-favorite-cascades.spec.ts`、`h17-recent-visits.spec.ts` 不同名）：
 
 | 文件 | 标题 | 覆盖 |
@@ -213,10 +214,10 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 | `h15-favorites-sidebar-page.spec.ts` | `H15 (page)` | 管理员：没有收藏时没有收藏区；经接口建的收藏重载之后按 `sequence` 降序列出、开合存浏览器（重载之后还开着）；名字是 nerve 的（另一会话改了视图名、重载之后跟上）；工作区视图的链接到 `/{slug}/workspace-views/{id}`；文件夹：空白与超长在字段下、不发请求，与已有的只差大小写的名字 409 在字段下、输入留着，成功之后在最上、库里一行；改名只发 `{name}`、没变不发；连同里面的收藏移出（一个 `DELETE`、子项一起没了、库里软删）；行菜单移出；拖动（`dragOnto`）：D40 的反例（C 放到 A 之下，体恰为 `{sequence: 29500}`）、进文件夹（体恰为 `{parent_id}`）、经页头移出（体恰为 `{parent_id: null}`）、文件夹拖进文件夹不发；成员同样；访客没有收藏区、整页没有 `FAVORITES` 的读 |
 | `h15-favorite-stars-page.spec.ts` | `H15 (page)` | 星：项目卡片（成员的未归档项目有，公开项目的非成员与已归档项目没有）、迭代行、模块行与卡片、项目视图行、工作区视图行（默认四行没有）；以行为名、`aria-pressed`；扣住回答时停用、放开之后翻转；请求体恰为 `{entity_type, entity_id}`；加入之后收藏区打开、行出现；另一会话已收藏同一目标时按下得 200、侧栏不重复；命令面板：迭代页、模块页以 `shift+f` 加入与移出；项目访客兼工作区成员有星；访客到处没有星与命令 |
 | `h16-favorite-cascades-page.spec.ts` | `H16 (page)` | 本标签页删迭代、归档模块、删项目视图、删工作区视图、归档项目、离开项目之后，侧栏立刻没有它（这一页没有再读收藏）；本标签页改迭代、模块、视图的名之后侧栏立刻是新名（同样没有再读，re-98 I1）；另一个账户（收藏过同一目标）重载之后也没有；恢复不加回；被移出项目的看不到 |
-| `h17-recent-visits-page.spec.ts` | `H17 (page)` | 进入项目恰一个 `VISIT`，体恰为 `{entity_type: "project", entity_id}`；同一项目里换页不记；进别的项目、后退、前进各一个；工作项页一个 `{entity_type: "issue"}`；预览、收集箱的选中、项目设置、归档目录不记；首页：两种行、三种筛选（查询恰为 `entity_type=issue` 等）、按时间、同一目标一行（重访移到最上）、删除的工作项不在、已归档项目里的工作项没有状态图标且点它走链接（先去过项目页、读过归档列表之后也是，re-98 m4）；应用内换到另一个工作区时首页的读恰一次（m5）；访客也有；首页的读不写；记录被拒（只在 Chromium、目标页代码载入之后装路由）时没有提示、控制台安静（Chromium 自己记的 “Failed to load resource” 照 `planning/g3-change-cycle-page.spec.ts:281` 写进 `expectQuietConsole` 的预期，不算放宽，re-98 o9；应用自己不出声由单测钉）；首页的读失败与重试（同一条件） |
+| `h17-recent-visits-page.spec.ts` | `H17 (page)` | 进入项目恰一个 `VISIT`，体恰为 `{entity_type: "project", entity_id}`；同一项目里换页不记；进别的项目、后退、前进各一个；工作项页一个 `{entity_type: "issue"}`；预览、收集箱的选中、项目设置、归档目录不记；首页：两种行、三种筛选（查询恰为 `entity_type=issue` 等）、按时间、同一目标一行（重访移到最上）、删除的工作项不在、已归档项目里的工作项没有状态图标且点它走链接（先去过项目页、读过归档列表之后也是，re-98 m4）；应用内换到另一个工作区时首页的读恰一次（m5）；访客也有；首页的读不写；记录被拒（目标页代码载入之后装路由；实施中改（T12）：三引擎都跑，不只在 Chromium，见下面“故事的写法”）与传输层中止（fix2 的永久格）时没有提示、控制台安静（Chromium 自己记的 “Failed to load resource” 照 `planning/g3-change-cycle-page.spec.ts:281` 写进 `expectQuietConsole` 的预期，不算放宽，re-98 o9；应用自己不出声由单测钉）；首页的读失败与重试（同一条件） |
 | `h20-favorites-home-pages.spec.ts` | `H20 (page)` | 键盘与读屏：收藏区的开合（`aria-expanded`）、“新建文件夹”有焦点时可见、文件夹输入的 Escape（在途时不取消）、行菜单以行名为名（Enter 打开、Escape 之后焦点回按钮）、文件夹以 Space 开合、星可以 Tab 到、Enter 翻转（之后焦点仍在星上，三引擎各记，re-98 m11 ②）；首页筛选以键盘选，筛选按钮以标题为前缀得名；迟到的回答：换工作区之后答到的收藏读不写进新工作区的侧栏，另一个标签页换了账号之后答到的星不在新会话里提示，换了筛选之后答到的“最近”不出现在当前筛选下；800 宽一次（星与菜单可达） |
 
-- **故事的写法**：每个“在途”都靠扣住回答（`holdAnswer`），不靠时间，不断言墙上的时钟；一律放行或拒绝的路由只在 Chromium 装，而且只在目标页的代码载入之后装；换页、离开、换工作区、改服务端的状态之前先等在途的读答完；数收藏的读只在整页载入时数（侧栏在应用内导航时不重挂，去重窗让应用内的次数随时钟，断言种类）；拖放用 `dragOnto`（`E/fixtures/project-pages.ts:83-99`），三引擎都跑；侧栏在主栏与浮出栏各有一份，定位限在 “Main sidebar”；每个故事以 `expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []])`（预期的拒绝写进去）与 `expectQuietConsole`（不放宽）结束。
+- **故事的写法**：每个“在途”都靠扣住回答（`holdAnswer`），不靠时间，不断言墙上的时钟；一律放行或拒绝的路由只在 Chromium 装，而且只在目标页的代码载入之后装（实施中改（T12）：H17 (page) 的失败路由——记录的中止与 403、首页读的 500——每条只配一个方法与路径、装在目的地的代码载入之后，WebKit 重取预载的理由不适用，三引擎都跑、控制台安静；浏览器自己记的 “Failed to load resource” 按引擎写进 `expectQuietConsole` 的预期，Chromium、WebKit 记，Firefox 不记）；换页、离开、换工作区、改服务端的状态之前先等在途的读答完；数收藏的读只在整页载入时数（侧栏在应用内导航时不重挂，去重窗让应用内的次数随时钟，断言种类）；拖放用 `dragOnto`（`E/fixtures/project-pages.ts:83-99`），三引擎都跑；侧栏在主栏与浮出栏各有一份，定位限在 “Main sidebar”；每个故事以 `expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []])`（预期的拒绝写进去）与 `expectQuietConsole`（不放宽）结束。
 - **夹具**：新 `E/fixtures/favorite-pages.ts`（侧栏的区、行、文件夹、菜单、星、拖放的落点，收藏的读与写的路径）与 `E/fixtures/home-pages.ts`（“最近”的行、筛选、预览）；前置条件只经接口（`E/fixtures/favorites.ts` 的 `createFavorite` `:17`、`favorViewInFolder` `:35`、`favoriteRows` `:116`；`E/fixtures/recent-visits.ts` 的 `recordVisit` `:18`、`recentVisitRows` `:75`）。`cycle-pages.ts`、`view-pages.ts`、`intake-pages.ts`（除 `writesSeen` 的一行）不长。
 - **检查点与终检的页面配置**（R21）：P6b 的六个（m7-pages、m6-pages、m6-acceptance、m4-list、m4-filters、m4-detail）加 m4-collaboration（I11、I13、C6–C9 打开工作项页与预览）与 m5-content（F 系列打开工作项页），共八个；本机 chromium 与 firefox 一起、WebKit 单独 `--workers=2`（负责人 2026-11-28）。第 1 路以 P7 检查点 0 的本机值为基线、+30 秒停查；CI 的八成、web 960 秒、e2e 30 分钟只报告（R23）。
 - **时长**：每份不过 400 行（既有的 `h9-intake-list-page.spec.ts` 398 是写明的例外，上限 410：T3、T8 的两个常量让导入过 oxfmt 的 120 字而折行，re-98 m7）；本机 chromium 每个文件约 8 秒是先例的上限，超了写原因；任何一个 `test()` 单引擎超过 30 秒先报主控。
@@ -240,7 +241,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 ## 3. 局部裁定
 
-主控的裁定在台账 `rulings.md`（E-1–E-29；E-26–E-29 是起草之后的裁定），本节逐条写成 R1–R29：**R-n 即 E-n**。预检 re-98 的处理（主控，re-98 §6）折进各条，本节末逐条列出。十条是**高风险的局部裁定**（**L!**，动到 M3、M4、M6 或 M7 前段（P4–P6b）已合进 main 的共用代码、共用测试与故事），阶段记录写明、收官报告列出：R2、R7、R9、R10、R11、R12、R13、R14、R16、R17。没有负责人的裁定（契约、服务端、部署与 CI 结构都不改）。
+主控的裁定在台账 `rulings.md`（E-1–E-29；E-26–E-29 是起草之后的裁定），本节逐条写成 R1–R29：**R-n 即 E-n**。预检 re-98 的处理（主控，re-98 §6）折进各条，本节末逐条列出。十条是**高风险的局部裁定**（**L!**，动到 M3、M4、M6 或 M7 前段（P4–P6b）已合进 main 的共用代码、共用测试与故事），阶段记录写明、收官报告列出：R2、R7、R9、R10、R11、R12、R13、R14、R16、R17（实施中加一条 L!：fix1，M3 项目页的门，见本节末的“实施中的修复”）。没有负责人的裁定（契约、服务端、部署与 CI 结构都不改）。
 
 | E | R | E | R | E | R | E | R | E | R |
 |---|---|---|---|---|---|---|---|---|---|
@@ -281,6 +282,11 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 - **R28 读失败的侧栏**（E-28）：没有持有而读失败时区头照显示、展开一行失败与重试（§2.3，§3 补记 13）；持有着列表时照画行（re-98 m3）。
 - **R29 换账号再记一次**（E-29）：新账号的访问记给新账号（§2.8，§3 补记 9）。
 
+**实施中的修复**（不是 R-n，主控在实施中裁定；经过与证据见[阶段记录](../reviews/P7-web-favorites-recents-review.md) §3）：
+- **fix1 项目页的门被超过的读**（`b9586496`，**L!**：M3 的 `C/layouts/auth-layout/use-project-fetch.ts`、`project-wrapper.tsx`）：检查点 1 本机的 I13 (page) 在负载下红，trace 查明 `ProjectAuthWrapper` 的读被另一处的 `fetchProject` 超过、`Reconciled.fetch` 给 `undefined`、SWR 当作这个键的答案存下，门永远 loading、详情页正文永远空白；机制早于 P7，P7 的时序（侧栏的收藏读等）让它露出来。修这条路径：`decide` 对“没有 data、没有 error、不在 validating”给 `{ kind: "loading", reread }`，包装层以 effect 再读一次；其余以同样方式读 `Reconciled` 的读者只列不修，交 M8（阶段记录 §7）。它是 §2.8 记录点 1 的门（R11）。
+- **fix2 记录访问的传输层中止**（`5647e19e`，e2e 的面，R16 的窄例外）：见 §2.13 的 `writesSeen` 一族一段；永久的格在 H17 (page)。
+- **fix3 收藏文件夹输入的焦点**（`f85036bf`）：见 §2.3；与 T10 的星（`e946a832`，§2.5）同一类，H20 (page) 三引擎钉住。
+
 **向负责人说明**（都是与 Plane 的差异，照做并登记 plane-diff，收官报告列出）：
 1. **预览不记最近访问**（R11）：Plane 的预览也记（它在 GET 里记），所以只用预览的人的“最近”里没有那些工作项。
 2. **星的门**（R9）：按工作区角色给（项目访客兼工作区成员也有星），项目卡片只给项目成员（Plane 给所有未归档项目，契约会 422）。
@@ -312,19 +318,19 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 ## 4. 验收标准
 
-- [ ] **A1 数据层**：service 四个操作、生成的类型；store 按工作区 id 持有、树与“按目标查”的派生、`answeredAt`；一个工作区一个队列、体在轮到时算、不乐观、意图幂等、`isPending`（两种键都记）；404 `navigation.favorite_not_found` 丢掉那一行；`move` 的原位与文件夹进文件夹在轮到时判；`renameTarget`；放置的表（D40 的反例、首尾 ±10000、0、负数、相等的邻居）；每个性质一个变异。
-- [ ] **A2 读与门**：管理员、成员读一次、访客不读；设置页、通知页不读；键带工作区 id 与 slug；列表持有之前星、命令、筛选都不出现；swr 名单；名字不含 “sentry”。
-- [ ] **A3 侧栏**：区的显示条件、开合存浏览器、一个开合按钮；行的次序、名字与图标按 `answeredAt` 取较新的、链接五种（含工作区视图）；文件夹的建、改名、删（字段提示、按码点数的长度、409、等回答、在途不取消、改名的提示）；行菜单；没有持有时读失败与重试、持有时照画行、没持有不给新建文件夹；本标签页改名立刻跟上；可访问的名字；M3 的文件夹单测照旧过。
-- [ ] **A4 拖放**：§2.4 的五条规则各一格；一个 `PATCH`、只给变了的字段；失败提示；手柄（T4 新建）不是停留点；`favorites.helpers.ts` 在 T3 删、T4 新建。
-- [ ] **A5 星与命令**：五个宿主、门（工作区角色、未归档、项目卡片的成员）、访客没有；`aria-pressed` 与以行为名；在途停用；加入之后区打开；命令面板两组、`shift+f`；翻转的六格照允许清单。
-- [ ] **A6 “收藏”筛选**：模块列表与项目视图列表；只在会话；访客没有；只开“收藏”时页面上已应用的一行在、模块页头亮（页面一级的格）；已应用的可移除、清空一并清掉；归档列表没有。
-- [ ] **A7 连带与改名的跟随**：七个连带的调用点、三个改名的调用点各一格一变异；不加请求；恢复不加回；`projectTab` 与 `listTab` 给同一个收藏 store。
-- [ ] **A8 记录**：两处各一次、门与时机；§2.8 的“不记”每种有格（单测或故事）；失败静默、控制台安静。
-- [ ] **A9 首页**：三种筛选与查询、两种行、空态、持有时照画行、没持有时失败与重试、每次挂载读、迟到的回答只写自己的键；小部件不在 `loader` 之后（换工作区读一次）；开预览以 `joinedAndUnarchived` 判（已归档的被持有时也走链接）、Ctrl/⌘ 照链接；已归档项目的工作项没有状态；预览宿主读标签；标题是 `h3`；筛选按钮以标题为前缀得名。
-- [ ] **A10 删除与守卫**：§2.11 的表逐项删去、读者写进阶段记录；`old-favorite-urls` 有样例；phase `M7/P7`；两条地址规则的名单；oxlint 等于上限、新文件零告警；knip；死成员 7 行清零；文案经 `t()`。
-- [ ] **A11 e2e 跟随**：`mounts.ts` 三个常量与头注释；S2 不变长（含 `:511`）；九份故事、五处 `VISIT`、八处“之后没有写”、`writesSeen`（R26）照 §2.13；受影响表以整个 `e2e/` 为底；不受影响的几处核过写进台账。
-- [ ] **A12 页面故事**：五份三引擎各一次、chromium `--repeat-each=3`；每份不过 400 行。
-- [ ] **A13 收尾**：八个页面配置与整套默认 e2e 不回归；plane-diff；前端改动清单；交接的处理结果（§5）；终检、最终分支 CI、合并、main CI 与归档（由下一段的 T1 补记）。
+- [x] **A1 数据层**：service 四个操作、生成的类型；store 按工作区 id 持有、树与“按目标查”的派生、`answeredAt`；一个工作区一个队列、体在轮到时算、不乐观、意图幂等、`isPending`（两种键都记）；404 `navigation.favorite_not_found` 丢掉那一行；`move` 的原位与文件夹进文件夹在轮到时判；`renameTarget`；放置的表（D40 的反例、首尾 ±10000、0、负数、相等的邻居）；每个性质一个变异。
+- [x] **A2 读与门**：管理员、成员读一次、访客不读；设置页、通知页不读；键带工作区 id 与 slug；列表持有之前星、命令、筛选都不出现；swr 名单；名字不含 “sentry”。
+- [x] **A3 侧栏**：区的显示条件、开合存浏览器、一个开合按钮；行的次序、名字与图标按 `answeredAt` 取较新的、链接五种（含工作区视图）；文件夹的建、改名、删（字段提示、按码点数的长度、409、等回答、在途不取消、改名的提示）；行菜单；没有持有时读失败与重试、持有时照画行、没持有不给新建文件夹；本标签页改名立刻跟上；可访问的名字；M3 的文件夹单测照旧过。
+- [x] **A4 拖放**：§2.4 的五条规则各一格；一个 `PATCH`、只给变了的字段；失败提示；手柄（T4 新建）不是停留点；`favorites.helpers.ts` 在 T3 删、T4 新建。
+- [x] **A5 星与命令**：五个宿主、门（工作区角色、未归档、项目卡片的成员）、访客没有；`aria-pressed` 与以行为名；在途停用；加入之后区打开；命令面板两组、`shift+f`；翻转的六格照允许清单。
+- [x] **A6 “收藏”筛选**：模块列表与项目视图列表；只在会话；访客没有；只开“收藏”时页面上已应用的一行在、模块页头亮（页面一级的格）；已应用的可移除、清空一并清掉；归档列表没有。
+- [x] **A7 连带与改名的跟随**：七个连带的调用点、三个改名的调用点各一格一变异；不加请求；恢复不加回；`projectTab` 与 `listTab` 给同一个收藏 store。
+- [x] **A8 记录**：两处各一次、门与时机；§2.8 的“不记”每种有格（单测或故事）；失败静默、控制台安静。
+- [x] **A9 首页**：三种筛选与查询、两种行、空态、持有时照画行、没持有时失败与重试、每次挂载读、迟到的回答只写自己的键；小部件不在 `loader` 之后（换工作区读一次）；开预览以 `joinedAndUnarchived` 判（已归档的被持有时也走链接）、Ctrl/⌘ 照链接；已归档项目的工作项没有状态；预览宿主读标签；标题是 `h3`；筛选按钮以标题为前缀得名。
+- [x] **A10 删除与守卫**：§2.11 的表逐项删去、读者写进阶段记录；`old-favorite-urls` 有样例；phase `M7/P7`；两条地址规则的名单；oxlint 等于上限、新文件零告警；knip；死成员 7 行清零；文案经 `t()`。
+- [x] **A11 e2e 跟随**：`mounts.ts` 三个常量与头注释；S2 不变长（含 `:511`）；九份故事、五处 `VISIT`、八处“之后没有写”、`writesSeen`（R26）照 §2.13；受影响表以整个 `e2e/` 为底；不受影响的几处核过写进台账。
+- [x] **A12 页面故事**：五份三引擎各一次、chromium `--repeat-each=3`；每份不过 400 行。
+- [ ] **A13 收尾**（T14 写了 plane-diff、前端改动清单与交接；其余待 T15）：八个页面配置与整套默认 e2e 不回归；plane-diff；前端改动清单；交接的处理结果（§5）；终检、最终分支 CI、合并、main CI 与归档（由下一段的 T1 补记）。
 
 ## 5. 交接与后续责任
 
@@ -355,7 +361,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 | `P6bR:192`（P6b §7） | 视图的星（工作区视图给不给）；M3 交接里随 P7 的各项；T1 回填 | 关闭（R10、上面各行、T1） | T1、T7 |
 | `docs/v0/frontend-changes.md:238`、`:250` | 迭代、模块的收藏“M7 随收藏的接口加回” | 关闭 | T14 |
 
-**后续**：
+**后续**（实施中加的 M8 候选——被超过的读的普查、Firefox 的 scroll-linked 警告、归档模块页的 `calculateTotalFilters`、Chromium 传输层报告一类、web 作业的时长趋势、视图列表页头的已筛选标记——见[阶段记录](../reviews/P7-web-favorites-recents-review.md) §7）：
 - **M8**：应用的 `useLocalStorage` 副本（M6-M8-11）；“几分钟前”的本地化；最近访问的工作项行对已归档项目没有状态（若要显示，是契约的改动，`RecentVisitIssue` 加状态的名与组，负责人）。
 - **M7 收官报告**：十条 L!（§3）；向负责人说明的四件。
 
@@ -372,15 +378,15 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 ## 7. 与 Plane 的差异（T14 登记进 `docs/v0/plane-diff.md` 的行为差异一节）
 
-1. 预览不记最近访问；只在进入项目与打开工作项页时记（Plane 在 GET 里记，详情、预览、按编号、项目的工作项列表与详情、迭代、模块都记）（R11）。
-2. 星的门按工作区角色，项目卡片只给项目成员（Plane 按项目角色，卡片给所有未归档项目）（R9）。
+1. 预览不记最近访问；只在进入项目与打开工作项页时记（Plane 在 GET 里记，详情、预览、按编号、项目的工作项列表与详情、迭代、模块都记；实施中改（T14，plane-diff 核对 Plane 源码）：两种视图与页面的读也记，`apps/api/plane/app/views/view/base.py:111-117`、`:340-346`、`page/base.py:252-258`）（R11）。
+2. 星的门按工作区角色，项目卡片只给项目成员（Plane 按项目角色，卡片给所有未归档项目；实施中改（T14）：Plane 的卡片按工作区角色给所有未归档项目、不看项目成员，`apps/web/core/components/project/card.tsx:70-73`、`:247`，只有行与命令按项目角色）（R9）。
 3. 工作区视图可以收藏（Plane 的网页不能）（R10）。
-4. 星、侧栏的写不乐观，等 nerve 回答、在途停用（Plane 乐观写、失败改回）（R3）。
+4. 星、侧栏的写不乐观，等 nerve 回答、在途停用（Plane 乐观写、失败改回；实施中改（T14）：Plane 的星、加入与文件夹改名是乐观的，删除、进出文件夹与排序等回答之后才写，都没有队列，排序的体在放下时算）（R3）。
 5. 拖动“之下”取与下一项的中值、以目的地的兄弟为基准、改父与次序一个请求（Plane 恒减 10000、以全部收藏为基准、两个请求，D40）（R4）。
-6. 文件夹名不在前端查重，409 在字段下；等回答再关；在途时不取消（Plane 前端查重、不等回答，D41）（R6）。
+6. 文件夹名不在前端查重，409 在字段下；等回答再关；在途时不取消（Plane 前端查重、不等回答，D41；实施中改（T14）：Plane 拿没 trim 的名字、区分大小写地比全部收藏的名字，不只文件夹，`apps/web/core/store/favorite.store.ts:107-109`）；在途时焦点留在字段、关上之后回到打开它的按钮（实施中改（fix3））（R6）。
 7. 侧栏行的名字取 nerve 最后回答的那一份（R7）。
 8. 首页只有“最近”，筛选没有“页”（R13）；已归档项目里的工作项没有状态图标。
-9. 首页的工作项行在调用者没有项目角色时走链接，不开预览（R14）。
+9. 首页的工作项行在调用者没有项目角色时走链接，不开预览（R14；实施中改（T14）：照 §2.9 的定法写——项目 store 给得出这个项目且它对调用者 `joinedAndUnarchived` 才开预览，否则走链接；“没有角色”的说法早于 re-98 m4）。
 10. 侧栏收藏的读失败时给失败与重试（Plane 静默）。
 
 ## 8. 起草时的待定

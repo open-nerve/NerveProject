@@ -113,6 +113,8 @@ M7/P5b（2026-11-24）在本机跑 e2e 时，全局准备（`e2e/global-setup.ts
 
 **何时验收：** M8 在本机门禁的说明里给出不重叠的做法并验证（例如测试容器助手自己在本机选空闲端口并显式绑定、在端口转发失败时换端口重启容器，或在 README 写明把 macOS 的临时端口范围收到 55000 以下），使本机 `make test` 不再因此失败；或负责人决定维持现状，并在此写明理由。
 
+**处理结果（M7/P7，补数据，不关闭）：** P7（2026-11-28/29）在本机跑 e2e 时，全局准备三次以同一签名失败（testcontainers 等容器的端口映射到主机超时），都没有跑到故事：T10 的开发轮 `t10-dev-sidebar-3`、`-4`（S3 子进程、ryuk 各一次；那时 `docker run` 一个 busybox 要 8.5 秒），T13 的 `t13-dev-cf-1`；等 ryuk 与残留的容器退出、Docker 恢复之后以新标签重跑都跑到了故事。另一个签名只出现一次：检查点 1 的重跑 `cp1r`（`b9586496`）的 `test-shard0` 在三个包（`cmd/nerve`、`identity/adapter/river`、`notification/adapter/postgres`）的 pgtest 起 postgres 容器时查容器状态超时（docker.sock 的 `GET /containers/{id}/json` “context deadline exceeded”，Docker 守护进程一时没答），P7 不改 Go，同一 HEAD 以 `cp1s` 重跑整套全过（[P7 阶段记录](../../M7-collaboration/reviews/P7-web-favorites-recents-review.md) §3、§6）。验收照本条。
+
 <a id="M6-M8-06"></a>
 ## M6-M8-06 e2e 作业每次在线安装浏览器的系统依赖
 
@@ -142,6 +144,8 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
   - watch 是否应区别对待发起它的元素已被移除而中止的请求。
 
 **何时验收：** M8 查明重建的原因，修正编辑器（或写明这是预期的行为），并据此决定 watch 对这类中止请求的处理；或负责人决定维持现状，并在此写明理由。在此之前，F11 再因这一签名失败，按“已查明原因、与所在阶段无关、只重跑该文件一次、记下”处理，重跑仍不过就停下报告。
+
+**处理结果（M7/P7，补证据，不关闭）：** ① 又一次再现：P7 检查点 0（`12920b45`，2026-11-28）本机的 m5-content（chromium 与 firefox）中 F11 (page) 以同一签名失败一次（`ERR_ABORTED GET /api/v0/assets/{复制品}/content`），P7 的那一 Task 没有界面；只重跑该文件一次 2 条都过（`cp0-f11-rerun`）。② 待查的第二条多了一个数据：P7 检查点 1 的分支 CI 46200063074 的 C3（`list-interactions.spec.ts:210`）见 Chromium 对进入项目时记录访问的 `POST /api/v0/me/recent-visits` 报 `net::ERR_ABORTED`（trace 里 status −1、0.065 毫秒即失败、没有 response 事件），而 nerve 的库里有这次访问——浏览器在传输层报中止的请求，服务端可能已经处理过。P7 只对这一个请求在观察器里不算作失败（`e2e/fixtures/browser.ts` 的 `requestfailed`，`5647e19e`；它的 ≥400 照旧算），三种引擎对 `route.abort` 报的文字不同（chromium “net::ERR_ABORTED”、firefox “NS_ERROR_ABORT”、webkit “Blocked by Web Inspector”，H17 (page) 的 B）（[P7 阶段记录](../../M7-collaboration/reviews/P7-web-favorites-recents-review.md) §3、§7）。M8 定观察器对传输层中止的统一处理时，一并决定这一条例外是否收进统一规则。验收照本条。
 
 <a id="M6-M8-08"></a>
 ## M6-M8-08 工作项根 store 超过手写文件的行数上限
@@ -190,6 +194,8 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 观察（[re-69](../../../reviews/re-69-M6P6a整体审核.md) 的观察，M6/P6a 的整分支审查）：web 里有两份行为相同（只差一行多余的重复判断、导出方式与 TODO 注释）的 `useLocalStorage`：`@nerve/hooks` 的 `web/packages/hooks/src/use-local-storage.tsx`（具名导出；第 10 行把 `typeof window === "undefined"` 判断了两次），与应用里 Plane 留下的副本 `web/apps/web/core/hooks/use-local-storage.tsx`（默认导出；它的注释写着 “TODO: Remove this once its callers use useLocalStorage from @nerve/hooks”）。模块一侧两份都用：版式与排序（`core/components/modules/use-module-display.ts`）读 `@nerve/hooks`，详情页与页头的 `module_sidebar_collapsed`、两域共用的进度页签 `core/components/core/sidebar/progress-tabs.tsx` 读应用的副本。副本在 P6a 之前就有，现有读者 8 个文件（迭代的进行中卡片 `cycles/active-cycle/cycle-stats.tsx`，迭代与模块的详情页与页头，`progress-tabs.tsx`，工作区侧栏的 `sidebar-menu-items.tsx` 与 `favorites/favorites-menu.tsx`），`@nerve/hooks` 的读者 6 个。两份读写同一个键时行为相同（都以 `local-storage:<key>` 事件互相通知），所以不是缺陷，只是重复。
 
 **何时验收：** M8 的清理把应用副本的读者改为 `@nerve/hooks` 的 `useLocalStorage` 并删去副本，同时删去留下的 `@nerve/hooks` 一份第 10 行重复的 `|| typeof window === "undefined"`（M7 若先改侧栏的收藏，可顺手改它那一处）；或负责人决定维持现状，并在此写明理由。
+
+**处理结果（M7/P7，补证据，不关闭）：** 侧栏收藏区的开合改用 `@nerve/hooks` 的 `useLocalStorage`（`web/apps/web/core/components/workspace/sidebar/favorites/favorites-menu.tsx:64`），新的星的共用件 `web/apps/web/core/components/favorites/use-favorite-toggle.ts:51` 在加入之后经它打开收藏区（同一个键 `IS_FAVORITE_MENU_OPEN`，窗口事件让两份侧栏跟上，[P7 spec](../../M7-collaboration/specs/P7-web-favorites-recents.md) §2.3、R8）。应用副本 `web/apps/web/core/hooks/use-local-storage.tsx` 的读者由 8 个文件减为 7 个（迭代的进行中卡片，迭代与模块的详情页与页头，`progress-tabs.tsx`，`sidebar-menu-items.tsx`）；`@nerve/hooks` 那一份第 10 行的重复判断没有改（P7 不改 `@nerve/hooks`）。副本与其余读者仍归 M8，验收照本条。
 
 <a id="M6-M8-12"></a>
 ## M6-M8-12 项目页第一次读偏好失败时只有说明、没有重试

@@ -36,6 +36,8 @@ created: 2026-09-28
 
 **处理结果（M7/P5a，收集箱的部分）：** 模块级单例 `IntakeWorkItemVersionService`（`inbox/content/issue-root.tsx:36`）随旧详情树在 T6a 删除，旧 store 里的 `InboxIssueService` 实例（`store/inbox/project-inbox.store.ts:127`）随旧数据层在 T6c 删除；新的 `IntakeService` 每一代以自己的客户端构造（issue 根 store 的 `intakeApi`），取数只经 `useSessionSWR`，新键 `INTAKE_COUNTS`、`INTAKE_ISSUES` 与详情的读都带 `loginId`（[P5a spec](../specs/P5a-web-intake.md) §2.1、§2.3）。上面那条 `git grep` 今天在 `web/apps/web` 只剩 M7 之外的 `TimezoneService`（`core/hooks/use-timezone.tsx:12`），M7 的 3 处都已消失；最近访问新的 SWR 键随 P7，保持 open。
 
+**处理结果（M7/P7，收藏与最近访问的部分）：** 收藏与最近访问的读都经 `useSessionSWR`，键带 `loginId`：侧栏的 `["FAVORITES", 工作区 id, slug]`（`core/hooks/use-favorites-read.ts`）、首页的 `["RECENT_VISITS", 工作区 id, slug, 筛选]`（`core/components/home/widgets/recents/use-recents-read.ts`）；两个新 service（`FavoritesService`、`RecentVisitsService`）由各自的 store 以这一代的客户端构造（`RootStore.favorites`、`RootStore.recentVisits`），没有模块级单例；记录访问换会话之后再记一次、记给新账号（R29）（[P7 spec](../specs/P7-web-favorites-recents.md) §2.1、§2.2、§2.8、§2.9）。本节的关闭条件三条都满足。
+
 ## 3. 下拉框（M7 的部分）
 
 路径在 `web/apps/web/core/components/` 下，另写明的除外。根因和修法见 M2/P5 spec 2.3。
