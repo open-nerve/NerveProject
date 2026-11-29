@@ -332,7 +332,10 @@ test("H16 (page): alice archives Arc from its settings: back on the projects, he
   await expect.poll(() => shownFavorites(page)).toEqual(["Pins", "Web"]);
   await deleteRead();
   await settled(page, recorded);
-  expect(await storedFavorites(db, alice.id, w.acme.id)).toEqual(hers.map((f, n) => storedOf(f, n > 1)));
+  // Arc's went with its archive; Doomed's goes by its deletion's job, after nerve answered (as H16 (API) waits).
+  await expect
+    .poll(() => storedFavorites(db, alice.id, w.acme.id), { message: "Doomed's deleted by its job", timeout: 15_000 })
+    .toEqual(hers.map((f, n) => storedOf(f, n > 1)));
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
   // Loaded again (its console not checked after, M6-M8-09): Arc restored, nerve lists none of its favorites either.
