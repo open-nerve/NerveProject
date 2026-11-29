@@ -115,7 +115,7 @@ async function starByKeyboard(page: Page, at: Keyboard, scope: Locator, end: str
   await dismissToasts(page);
 }
 
-test("H20 (page): alice works her favorites by the keyboard: the section's toggle by Enter and Space, saying whether it is open, its new folder shown once the focus is in the section; Tab through the new folder, Work, its menu, Web and its menu; Web's and Work's menus, named by them, open by Enter and close by Escape on their buttons; Work opens and closes by Space; a folder's line cancelled by Escape sends nothing, and Escape keeps the line of Later until nerve answers it", async ({
+test("H20 (page): alice works her favorites by the keyboard: the section's toggle by Enter and Space, saying whether it is open, its new folder shown once the focus is in the section; Tab through the new folder, Work, its menu, Web and its menu; Web's and Work's menus, named by them, open by Enter and close by Escape on their buttons; Work opens and closes by Space; a folder's line cancelled by Escape sends nothing, the focus back on the new folder; Escape keeps the line of Later, out of use and focused, until nerve answers it, the focus then back on the new folder", async ({
   api,
   browserName,
   signedInPage,
@@ -148,17 +148,15 @@ test("H20 (page): alice works her favorites by the keyboard: the section's toggl
   const menu = (name: string) => favoritesSection(page).getByRole("button", { name: `${name} options`, exact: true });
   expect(await menuByKeyboard(page, menu("Web"))).toEqual(["Remove from favorites"]);
   // Work by Space: open, Triage under it; its menu by Tab and Enter; closed by Space again.
-  await folderToggle(page, "Work").focus();
-  await page.keyboard.press("Space");
+  await folderToggle(page, "Work").press("Space");
   await expect(folderToggle(page, "Work")).toHaveAttribute("aria-expanded", "true");
   await expect.poll(() => shownFavorites(page)).toEqual(["Work", "› Triage", "Web"]);
   await tabTo(page, key, menu("Work"), 1);
   expect(await menuByKeyboard(page, menu("Work"))).toEqual(["Rename folder", "Remove folder and its favorites"]);
-  await folderToggle(page, "Work").focus();
-  await page.keyboard.press("Space");
+  await folderToggle(page, "Work").press("Space");
   await expect(folderToggle(page, "Work")).toHaveAttribute("aria-expanded", "false");
 
-  // The new folder by Tab and Enter: its line, its name focused. Escape cancels it, nothing sent.
+  // The new folder by Tab and Enter: its line, its name focused. Escape cancels it, nothing sent, the focus back.
   const field = folderField(page);
   const newFolder = async () => {
     await toggle.focus();
@@ -171,19 +169,22 @@ test("H20 (page): alice works her favorites by the keyboard: the section's toggl
   await expect(field).toHaveCount(0);
   const posted = `POST ${favoritesPath(slug)}`;
   expect(watch.apiRequests, "the line cancelled sent nothing").not.toContain(posted);
+  await expectLanded(newFolderButton(page));
   await noteFocus(page, testInfo, "the folder's line cancelled by Escape");
-  // Later, held: the line out of use, Escape cancels nothing until nerve answers; then gone, Later first.
+  // Later, held: the line out of use and focused, Escape cancels nothing; once nerve answers, gone, the focus back.
   await newFolder();
   await page.keyboard.type("Later");
   const making = await sentHeld(page, "POST", favoritesPath(slug), () => page.keyboard.press("Enter"));
   expect(making.body).toEqual({ entity_type: "folder", name: "Later" });
   await expect(field).toBeDisabled();
+  await expectLanded(field);
   await noteFocus(page, testInfo, "the folder's line, held");
   await page.keyboard.press("Escape");
   expect(await hiddenWithin(field), "the line cancelled by Escape while nerve has not answered").toBe(false);
   await expect(field).toHaveValue("Later");
   expect((await making.release()).status()).toBe(201);
   await expect(field).toHaveCount(0);
+  await expectLanded(newFolderButton(page));
   await expect(toast(page, "Favorite created successfully")).toBeVisible();
   await expect.poll(() => shownFavorites(page)).toEqual(["Later", "Work", "Web"]);
   expect(watch.apiRequests.filter((request) => request === posted)).toEqual([posted]);
@@ -310,11 +311,10 @@ test("H20 (page): bob favors Sprint by Enter on its star, nerve's answer held; a
   await expect(star).toHaveAttribute("aria-disabled", "true");
 
   // nia's session: her favorites read, Core, the section closed; the star hers, in use, not pressed.
-  const read = page.waitForResponse(
-    (answer) => answer.request().method() === "GET" && new URL(answer.url()).pathname === favoritesPath(slug)
-  );
-  await (await anotherTabSignsIn(context, api, nia.email)).close();
-  expect((await read).status()).toBe(200);
+  const read = await answerTo(page, "GET", favoritesPath(slug), async () => {
+    await (await anotherTabSignsIn(context, api, nia.email)).close();
+  });
+  expect(read.status()).toBe(200);
   await expect(favoritesToggle(page)).toHaveAttribute("aria-expanded", "false");
   await expectStar(star, "Sprint", false);
   await expect(star).not.toHaveAttribute("aria-disabled");

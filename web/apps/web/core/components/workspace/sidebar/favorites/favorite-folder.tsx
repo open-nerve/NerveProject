@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { ChevronRightOutline, DraftsOutline, MoreHorizontalOutline, StarFilled } from "@makeplane/propel/icons";
 import { Disclosure } from "@headlessui/react";
@@ -38,10 +38,11 @@ type Props = {
 /**
  * A folder of the sidebar's favorites (M7/P7 spec 2.3, R6): one toggle, named by the folder, that opens and closes the
  * favorites it holds (Space and Enter too, a native button with no other inside); its menu, named by the folder,
- * renames it in its line (FavoriteFolderForm, in place of the toggle) and removes it with the favorites it holds,
- * without asking. A folder holds only favorites of targets (nerve keeps no folder in a folder). The pointer drags its
- * line by its grip, with what it holds, and drops favorites on its line: by its top or bottom quarter above or below
- * it, a line showing where; by its middle into it, a ring round the line (spec 2.4, useFavoriteDragAndDrop).
+ * renames it in its line (FavoriteFolderForm, in place of the toggle), which gives the focus back to the menu as it
+ * closes by Escape or by nerve's answer, and removes it with the favorites it holds, without asking. A folder holds
+ * only favorites of targets (nerve keeps no folder in a folder). The pointer drags its line by its grip, with what it
+ * holds, and drops favorites on its line: by its top or bottom quarter above or below it, a line showing where; by its
+ * middle into it, a ring round the line (spec 2.4, useFavoriteDragAndDrop).
  */
 export const FavoriteFolder = observer(function FavoriteFolder({ workspace, branch, onRemove, moves }: Props) {
   const { favorite, children } = branch;
@@ -49,11 +50,30 @@ export const FavoriteFolder = observer(function FavoriteFolder({ workspace, bran
   // states
   const [renaming, setRenaming] = useState(false);
   const [isMenuActive, setIsMenuActive] = useState(false);
+  // refs: the menu, and whether its button takes the focus back once the line closes (FavoriteFolderForm's onClose)
+  const menu = useRef<HTMLSpanElement>(null);
+  const menuBack = useRef(false);
   // translation
   const { t } = useTranslation();
 
+  // the line closed: the menu's button, mounted anew with the row, has the focus back; none once the folder is gone
+  useEffect(() => {
+    if (renaming || !menuBack.current) return;
+    menuBack.current = false;
+    menu.current?.querySelector("button")?.focus();
+  }, [renaming]);
+
   if (renaming)
-    return <FavoriteFolderForm workspace={workspace} folder={favorite} onClose={() => setRenaming(false)} />;
+    return (
+      <FavoriteFolderForm
+        workspace={workspace}
+        folder={favorite}
+        onClose={(back) => {
+          menuBack.current = back;
+          setRenaming(false);
+        }}
+      />
+    );
 
   return (
     <Disclosure as="div" defaultOpen={false} className={cn({ "opacity-60": isDragging })}>
@@ -85,31 +105,33 @@ export const FavoriteFolder = observer(function FavoriteFolder({ workspace, bran
                 className={cn("size-3 flex-shrink-0 text-placeholder transition-transform", { "rotate-90": open })}
               />
             </Disclosure.Button>
-            <CustomMenu
-              customButton={<MoreHorizontalOutline className="size-3" aria-hidden="true" />}
-              customButtonClassName="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1"
-              menuButtonOnClick={() => setIsMenuActive(true)}
-              onMenuClose={() => setIsMenuActive(false)}
-              className={cn(
-                "pointer-events-none flex-shrink-0 opacity-0 group-focus-within/project-item:pointer-events-auto group-focus-within/project-item:opacity-100 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
-                { "pointer-events-auto opacity-100": isMenuActive }
-              )}
-              placement="bottom-start"
-              ariaLabel={t("common.item_options", { name: favorite.name })}
-            >
-              <CustomMenu.MenuItem onClick={() => setRenaming(true)}>
-                <span className="flex items-center justify-start gap-2">
-                  <DraftsOutline className="h-3.5 w-3.5 stroke-[1.5] text-tertiary" aria-hidden="true" />
-                  <span>{t("favorite_folder.rename")}</span>
-                </span>
-              </CustomMenu.MenuItem>
-              <CustomMenu.MenuItem onClick={() => onRemove(favorite)}>
-                <span className="flex items-center justify-start gap-2">
-                  <StarFilled className="text-yellow-500 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-                  <span>{t("favorite_folder.remove")}</span>
-                </span>
-              </CustomMenu.MenuItem>
-            </CustomMenu>
+            <span ref={menu} className="contents">
+              <CustomMenu
+                customButton={<MoreHorizontalOutline className="size-3" aria-hidden="true" />}
+                customButtonClassName="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1"
+                menuButtonOnClick={() => setIsMenuActive(true)}
+                onMenuClose={() => setIsMenuActive(false)}
+                className={cn(
+                  "pointer-events-none flex-shrink-0 opacity-0 group-focus-within/project-item:pointer-events-auto group-focus-within/project-item:opacity-100 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
+                  { "pointer-events-auto opacity-100": isMenuActive }
+                )}
+                placement="bottom-start"
+                ariaLabel={t("common.item_options", { name: favorite.name })}
+              >
+                <CustomMenu.MenuItem onClick={() => setRenaming(true)}>
+                  <span className="flex items-center justify-start gap-2">
+                    <DraftsOutline className="h-3.5 w-3.5 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                    <span>{t("favorite_folder.rename")}</span>
+                  </span>
+                </CustomMenu.MenuItem>
+                <CustomMenu.MenuItem onClick={() => onRemove(favorite)}>
+                  <span className="flex items-center justify-start gap-2">
+                    <StarFilled className="text-yellow-500 h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                    <span>{t("favorite_folder.remove")}</span>
+                  </span>
+                </CustomMenu.MenuItem>
+              </CustomMenu>
+            </span>
             <DropIndicator
               classNames="pointer-events-none absolute bottom-0 left-0"
               isVisible={instruction === "reorder-below"}

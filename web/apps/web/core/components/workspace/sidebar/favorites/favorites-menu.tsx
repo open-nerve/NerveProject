@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { ChevronRightOutline, CreateFolderOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -40,7 +40,8 @@ type Props = {
  * The sidebar's favorites (M7/P7 spec 2.3, R5–R8, R28): one toggle, named Favorites, that says whether the section is
  * open, which the browser keeps for every copy of the sidebar (IS_FAVORITE_MENU_OPEN, @nerve/hooks' useLocalStorage),
  * closed at first; a new folder, offered where the pointer or the focus is in the section once a list is held, which
- * opens the section with the folder's line first. Open, it lists the tree of the list nerve answered last, in its
+ * opens the section with the folder's line first, and takes the focus back as the line closes by Escape or by nerve's
+ * answer (FavoriteFolderForm's onClose). Open, it lists the tree of the list nerve answered last, in its
  * order, each favorite of a target a row, each folder a toggle of what it holds; while no list is held, why the read
  * failed, with a retry. A row's or a folder's removal goes through the store's queue (removeFavorite), said on nerve's
  * answer while the tab is in the session it was sent in, and its refusal too (useRefusalToast). The pointer drags the
@@ -52,6 +53,8 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
   const { workspace, tree, retry } = favorites;
   // states
   const [creating, setCreating] = useState(false);
+  // refs
+  const newFolder = useRef<HTMLButtonElement>(null);
   // store hooks
   const { removeFavorite, move, isPending } = useFavorites();
   // translation
@@ -98,6 +101,7 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
         {tree && (
           <Tooltip label={t("create_folder")}>
             <IconButton
+              ref={newFolder}
               variant="ghost"
               size="sm"
               icon={CreateFolderOutline}
@@ -113,7 +117,15 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu({ fav
       </div>
       {open && (
         <div className="mt-0.5 flex flex-col gap-0.5">
-          {creating && tree && <FavoriteFolderForm workspace={workspace} onClose={() => setCreating(false)} />}
+          {creating && tree && (
+            <FavoriteFolderForm
+              workspace={workspace}
+              onClose={(back) => {
+                setCreating(false);
+                if (back) newFolder.current?.focus();
+              }}
+            />
+          )}
           {tree ? (
             tree.map((branch) =>
               isTargetFavorite(branch.favorite) ? (

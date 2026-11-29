@@ -4,7 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
 import { AppSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/sidebar";
-import { noContent, problem } from "@/lib/auth/fake-nerve";
+import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
@@ -28,7 +28,9 @@ import {
 // the browser keeps (closed at first); a new folder is offered where the pointer or the focus is in the section. Its
 // rows: the tree in nerve's order, each a link to its target's page, a folder a toggle of the favorites it holds; each
 // row's menu is named by the row, and removes it, saying so, or saying why not; a folder's renames it in its line and
-// removes it with what it holds. The sidebar's other parts, and the stores of the targets, are
+// removes it with what it holds. A folder's line, closed by Escape or by nerve's answer, gives the focus back to what
+// opened it: the new folder, or the folder's menu (its line's own half is favorite-folder-form.test.tsx's). The
+// sidebar's other parts, and the stores of the targets, are
 // fake-favorites-sidebar.tsx's; the favorites store, SWR and HTTP are real; a text is its key and its values.
 
 vi.mock("@/hooks/store/use-favorites", () => import("./fake-favorites-sidebar"));
@@ -188,4 +190,53 @@ it("renames a folder in its line, which holds its name, by its menu", async () =
   );
   expect(line?.value).toBe("Later");
   expect(buttonNamed("Later")).toBeUndefined();
+});
+
+/** The folder's line, while it shows. */
+const line = () =>
+  shown().querySelector<HTMLInputElement>('input[aria-label="aria_labels.projects_sidebar.enter_folder_name"]');
+/** Types name into the folder's line and submits it by Enter, as the form does. */
+async function named(name: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(line(), name);
+    line()!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    line()!.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+}
+/** Presses Escape where the focus is. */
+const escape = () =>
+  act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+
+it("gives the focus back to the new folder as its line closes, by Escape and once nerve made the folder", async () => {
+  await opened();
+  const create = buttonNamed("aria_labels.projects_sidebar.create_favorites_folder")!;
+  await act(async () => create.focus());
+  await press(create);
+  expect(document.activeElement).toBe(line());
+  await escape();
+  expect(line()).toBeNull();
+  expect(document.activeElement).toBe(create);
+  await press(create);
+  await named("Soon");
+  await until(() => sent().length === 1, "the creation");
+  await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon", sequence: 85535 }))));
+  await settle();
+  expect(line()).toBeNull();
+  expect(document.activeElement).toBe(create);
+});
+
+it("gives the focus back to the folder's menu once nerve renamed it", async () => {
+  await opened();
+  await choose("common.item_options Later", "favorite_folder.rename");
+  expect(document.activeElement).toBe(line());
+  await named("Someday");
+  await until(() => sent().length === 1, "the rename");
+  await act(async () => sent()[0]!.answer(json(200, { ...later, name: "Someday" })));
+  await settle();
+  expect(line()).toBeNull();
+  expect(document.activeElement).toBe(buttonNamed("common.item_options Someday"));
 });

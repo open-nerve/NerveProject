@@ -12,10 +12,14 @@ import { FavoriteFolderForm } from "./favorite-folder-form";
 
 // A folder's name, made or changed in the sidebar's line (M7/P7 spec 2.3, R6; D41): the name trimmed; a blank one is
 // refused under the field, and one of more than 255 characters, counted as nerve counts them (code points, not UTF-16
-// units), neither sent; no check of the names taken (nerve's). Once sent, the field is out of use and stays: nerve's
-// refusal of a name taken shows under it, the field kept and given the focus, another refusal in a toast; nerve's answer
-// closes it and says so. Escape and a click outside cancel it while nothing is out. A rename to the same name sends
-// nothing. The store is a real favorites store over a fake nerve; the session is fake-tab.ts's; the text is its key.
+// units), neither sent; no check of the names taken (nerve's). Once sent, the field is out of use and stays, the focus
+// on it (aria-disabled and read-only, never the native disabled, which takes the focus away): Enter sends nothing more;
+// nerve's refusal of a name taken shows under it, the field kept and focused, another refusal in a toast; nerve's
+// answer closes it and says so. Escape and a click outside cancel it while nothing is out. A rename to the same name
+// sends nothing. As it closes, it tells its caller whether the focus goes back to what opened it: after Escape and
+// nerve's answer, yes; after a click outside, which put the focus where it clicked, no (the callers' half is
+// favorites-menu.test.tsx's). The store is a real favorites store over a fake nerve; the session is fake-tab.ts's; the
+// text is its key.
 
 const tab = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof favoritesTab> }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => tab.current.store }));
@@ -69,6 +73,13 @@ const escape = () =>
   act(async () => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
+/** How the field is in use: out of use (aria-disabled), read-only, natively disabled, and whether it has the focus. */
+const inUse = () => ({
+  outOfUse: field().getAttribute("aria-disabled") === "true",
+  readOnly: field().readOnly,
+  disabled: field().disabled,
+  focused: document.activeElement === field(),
+});
 const clickOutside = () => act(async () => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
 /** The requests sent since the list was read. */
 const sent = () => tab.current.nerve.calls.slice(1);
@@ -112,7 +123,7 @@ it("keeps the field, out of use, while nerve has not answered: Escape and a clic
     path: listOf(acme),
     body: { entity_type: "folder", name: "Soon" },
   });
-  expect(field().disabled).toBe(true);
+  expect(inUse()).toEqual({ outOfUse: true, readOnly: true, disabled: false, focused: true });
   await escape();
   await clickOutside();
   expect(onClose).not.toHaveBeenCalled();
@@ -133,7 +144,7 @@ it("shows nerve's refusal of a name taken under the field, the field kept, in us
   await act(async () => sent()[0]!.answer(problem(409, "navigation.favorite_folder_name_taken")));
   await settle();
   expect(refused()).toEqual({ invalid: true, message: "errors.navigation_favorite_folder_name_taken" });
-  expect(field().disabled).toBe(false);
+  expect(inUse()).toEqual({ outOfUse: false, readOnly: false, disabled: false, focused: true });
   expect(document.activeElement).toBe(field());
   expect(onClose).not.toHaveBeenCalled();
   expect(toasts).toEqual([]);
@@ -147,7 +158,7 @@ it("says another refusal in a toast, the field kept and in use", async () => {
   await act(async () => sent()[0]!.answer(problem(403, "forbidden")));
   await settle();
   expect(toasts.map(({ type: kind }) => kind)).toEqual(["error"]);
-  expect(field().disabled).toBe(false);
+  expect(inUse()).toEqual({ outOfUse: false, readOnly: false, disabled: false, focused: true });
   expect(refused().invalid).toBe(false);
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -193,4 +204,51 @@ it("shows nerve's refusal of a rename to a name taken under the field", async ()
   await settle();
   expect(refused()).toEqual({ invalid: true, message: "errors.navigation_favorite_folder_name_taken" });
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("keeps the focus on the field while nerve has not answered, read-only; Enter then sends nothing more, then or after", async () => {
+  await shownFor();
+  await type("Soon");
+  await submit();
+  await until(() => sent().length === 1, "the creation");
+  await submit();
+  await settle();
+  expect(sent()).toHaveLength(1);
+  expect(inUse()).toEqual({ outOfUse: true, readOnly: true, disabled: false, focused: true });
+  await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon" }))));
+  await settle();
+  expect(sent()).toHaveLength(1);
+  expect(onClose.mock.calls).toEqual([[true]]);
+});
+
+it("tells its caller, as it closes, that the focus goes back to what opened it after Escape, not after a click outside", async () => {
+  await shownFor();
+  await escape();
+  expect(onClose.mock.calls).toEqual([[true]]);
+  await clickOutside();
+  expect(onClose.mock.calls).toEqual([[true], [false]]);
+});
+
+it("tells its caller that the focus goes back once nerve made the folder, renamed one, or a rename changed nothing", async () => {
+  await shownFor();
+  await type("Soon");
+  await submit();
+  await until(() => sent().length === 1, "the creation");
+  await act(async () => sent()[0]!.answer(json(201, favoriteFolder("Soon", { id: "f-soon" }))));
+  await settle();
+  expect(onClose.mock.calls).toEqual([[true]]);
+  await act(async () => root.render(<></>));
+  await shownFor(later);
+  await type("Someday");
+  await submit();
+  await until(() => sent().length === 2, "the rename");
+  await act(async () => sent()[1]!.answer(json(200, { ...later, name: "Someday" })));
+  await settle();
+  expect(onClose.mock.calls).toEqual([[true], [true]]);
+  await act(async () => root.render(<></>));
+  await shownFor(later);
+  await type("Later");
+  await submit();
+  expect(onClose.mock.calls).toEqual([[true], [true], [true]]);
+  expect(sent()).toHaveLength(2);
 });
