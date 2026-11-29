@@ -62,10 +62,17 @@ async function shiftF(page: Page, method: "POST" | "DELETE", path: string): Prom
   return (await answerTo(page, method, path, () => page.keyboard.press("Shift+F"))).status();
 }
 
-/** The palette's options on page, open, each by its title; checks the favorite's command comes before the copy. */
-async function paletteOffers(page: Page): Promise<string[]> {
+/**
+ * The palette's options on page, opened once the page shows its heading named shown, each by its title; with favorite,
+ * its command, offered and selected. The page's own commands are the palette's only once its page is drawn: opened
+ * after the address changed but before that, it lists the others alone, cmdk selects the first, and the page's, coming
+ * in above it, are never reached by ArrowDown (CI 46224567171). The page lists the favorite's command first.
+ */
+async function paletteOffers(page: Page, shown: string, favorite?: RegExp): Promise<string[]> {
+  await expect(page.getByRole("heading", { name: shown, exact: true })).toBeVisible();
   await openCommands(page);
   await expect(page.getByRole("option", { name: /^Copy URL/ })).toBeVisible();
+  if (favorite) await expect(page.getByRole("option", { name: favorite })).toHaveAttribute("aria-selected", "true");
   return (await page.getByRole("option").allTextContents()).filter((title) => /favorites|Copy URL/.test(title));
 }
 
@@ -144,7 +151,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .getByText("Sprint")
     .click();
   await expect(page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
-  expect(await paletteOffers(page)).toEqual([
+  expect(await paletteOffers(page, "Sprint", /^Remove from favorites/)).toEqual([
     expect.stringMatching(/^Remove from favorites/),
     expect.stringMatching(/^Copy URL/),
   ]);
@@ -178,7 +185,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .getByText("Core")
     .click();
   await expect(page).toHaveURL(modulePath(slug, w.web.id, w.core.id));
-  expect(await paletteOffers(page)).toEqual([
+  expect(await paletteOffers(page, "Core", /^Add to favorites/)).toEqual([
     expect.stringMatching(/^Add to favorites/),
     expect.stringMatching(/^Copy URL/),
   ]);
@@ -270,7 +277,7 @@ test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's st
     .getByText("Sprint")
     .click();
   await expect(guest.page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
-  expect(await paletteOffers(guest.page)).toEqual([expect.stringMatching(/^Copy URL/)]);
+  expect(await paletteOffers(guest.page, "Sprint")).toEqual([expect.stringMatching(/^Copy URL/)]);
   await guest.page.keyboard.press("Escape");
   await guest.page.keyboard.press("Shift+F");
   await workspaceViews(guest.page, slug);
