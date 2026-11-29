@@ -168,7 +168,7 @@ GET   /api/v0/issues/{issue_id}/comments
   - `POST /issues/{id}/archive`、`POST /issues/{id}/unarchive`（迭代、模块、项目同理）
   - `POST /cycles/{id}/transfer-issues`
   - `POST /drafts/{id}/publish`
-  - `POST /notifications/mark-all-read`
+  - `POST /api/v0/workspaces/{slug}/notifications/mark-all-read`（请求体是通知列表的筛选，回答标了几条；M7/P1c）
 - **最近访问**：由前端显式调用 `POST /api/v0/me/recent-visits` 记录。所有 GET 请求都没有副作用。
 
 ### 3.3 筛选
@@ -181,7 +181,7 @@ GET   /api/v0/issues/{issue_id}/comments
 ### 3.4 分页与分组
 - **分页**：用游标。请求带 `?limit=50&cursor=...`，响应格式为 `{ "data": [...], "next_cursor": "..." }`，最后一页的 `next_cursor` 是 `null`。游标是不透明的字符串：封套（版本号加载荷，base64url 编码）由 `internal/shared` 定义，载荷由各个列表按自己的排序定义，例如 PAT 列表的载荷是这一页最后一行的 `(created_at, id)`（M2 设计 3.12）。解不开、版本不认识、载荷不合这个列表的格式、不是 `EncodeCursor` 原样写出的游标，都是 400 `bad_request`；游标不签名，改成另一个合格的位置照样可用，它只决定从哪里接着读。`limit` 超出 1–100 是 422 `validation_failed`。
 - **集合型的列表不分页**：页面要整个集合、大小由管理员的操作决定的列表（工作区、成员、邀请、项目、项目成员、状态、标签）一次返回全部，响应仍是 `{ "data": [...] }` 封套，没有 `limit`、`cursor`、`next_cursor`；每个列表写明顺序，同值时按 `id`（M3 设计 3.12）。一个工作项的子工作项、关联、链接、表情同样是集合型：它们的大小由人对这一个工作项的操作决定，页面要整个集合（M4 设计 3.16）。以后要给其中一个分页，是接口的改动，调用方同时改。第一个是 M3/P1 的 `listWorkspaces`，工作项一侧的第一个是 M4/P3 的 `listSubIssues`。
-- **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`。两者的 `IssueListPage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。三种形状为：
+- **工作项列表**：`listIssues` 是 `GET /api/v0/projects/{project_id}/issues`，`listMemberIssues` 是 `GET /api/v0/workspaces/{slug}/members/{user_id}/issues?relation=assigned|created|subscribed`，M7/P3a 加了工作区跨项目列表 `listWorkspaceIssues`（`GET /api/v0/workspaces/{slug}/issues`，供工作区视图使用）。三者的 `IssueListPage` 响应使用已有 `Issue` 列表行，不含 `description_html`；`link_count` 随 P8 加入。三种形状为：
   ```text
   平面/组格续页 {total,data:Issue[],next_cursor}
   分组          {total,groups:[{key,total,data:Issue[],next_cursor}]}
@@ -277,7 +277,7 @@ GET   /api/v0/issues/{issue_id}/comments
 3. 把原本只写在应用代码里的默认值、非空约束和枚举检查挪进数据库。
 4. 修复明显的缺陷和不一致。
 
-### 5.2 保留的表（共 44 张：43 张来自 Plane，1 张新增）
+### 5.2 保留的表（共 43 张：42 张来自 Plane，1 张新增）
 
 | 领域 | 表 |
 |---|---|
@@ -293,14 +293,14 @@ GET   /api/v0/issues/{issue_id}/comments
 | 迭代 | `cycles`、`cycle_issues`、`cycle_user_properties` |
 | 模块 | `modules`、`module_issues`、`module_members`、`module_links`、`module_user_properties` |
 | 视图 | `issue_views` |
-| 需求收集箱 | `intakes`、`intake_issues` |
+| 需求收集箱 | `intake_issues`（条目直接挂在项目上，收集箱就是项目的开关 `intake_view`；不建 Plane 的 `intakes`，M7 设计 §15 A） |
 | 通知 | `notifications` |
 | 收藏与访问 | `user_favorites`、`user_recent_visits` |
 | Webhook | `webhooks`、`webhook_logs` |
 | 接口日志 | `api_activity_logs` |
 | 文件 | `file_assets` |
 
-归档不需要单独的表，用 `issues`、`cycles`、`modules`、`projects` 上的 `archived_at` 列表示，项目的自动归档周期存在 `projects.archive_in`。另有 River 任务队列自带的表：用 River 为锁定版本导出的迁移 SQL（`river migrate-get`）写成 goose 迁移，和业务表在同一条迁移链上——一个版本表、一次 `migrate up`、一个就绪检查，e2e 的模板库也只迁移一次；不使用 River 自带的迁移命令（见 M2 的 [M0-P2-platform-notes](M2-auth/handoffs/M0-P2-platform-notes.md)）。升级 River 时，用新版本的 CLI 导出新增的版本（`--version N`），另写一份 goose 迁移，不改已发布的迁移文件（M2 设计 3.15）。Plane 原有 96 张表，未保留的 53 张及原因见[差异清单](plane-diff.md#一未保留的表)。
+归档不需要单独的表，用 `issues`、`cycles`、`modules`、`projects` 上的 `archived_at` 列表示，项目的自动归档周期存在 `projects.archive_in`。另有 River 任务队列自带的表：用 River 为锁定版本导出的迁移 SQL（`river migrate-get`）写成 goose 迁移，和业务表在同一条迁移链上——一个版本表、一次 `migrate up`、一个就绪检查，e2e 的模板库也只迁移一次；不使用 River 自带的迁移命令（见 M2 的 [M0-P2-platform-notes](M2-auth/handoffs/M0-P2-platform-notes.md)）。升级 River 时，用新版本的 CLI 导出新增的版本（`--version N`），另写一份 goose 迁移，不改已发布的迁移文件（M2 设计 3.15）。Plane 原有 96 张表，未保留的 54 张及原因见[差异清单](plane-diff.md#一未保留的表)。
 
 ### 5.3 主要改动
 
@@ -335,7 +335,7 @@ draft_issues(id, workspace_id, project_id NULL, payload jsonb,
   - 迭代只有已结束的才能归档；模块只有状态为"已完成"或"已取消"的才能归档。
   - 项目由项目管理员归档。
   - **自动归档**：项目设置了 `archive_in`（1–12 个月）后，定时任务按配置间隔（默认24小时，启动即运行一轮）把已完成或已取消、并且超过 `archive_in × 30` 天未更新的工作项自动归档，同时记录一条操作动态。
-  - 迭代归档时，同时移除指向它的收藏（照搬 Plane）。
+  - 归档与删除移除收藏（M7 设计 §3.8，在 Plane 的迭代归档之上扩大）：迭代、模块的删除与归档，视图的删除，都在原事务里移除所有人对它的收藏；项目的删除与归档移除这个项目里的全部收藏（项目自己、它的迭代、模块、视图）。恢复不加回。
 - **审计字段**：`created_by` / `updated_by` 在业务代码中显式赋值为当前账户；`created_at` / `updated_at` 同样由应用在每次插入、每次业务更新时显式写入，取自用例的时钟，数据库的 `DEFAULT now()` 只是应用之外写入时的兜底（M2 设计 3.13）。
 - **排序**：`sort_order` 是浮点数，拖拽时由前端计算新值；初始值的算法和 Plane 一致。
 - **ID**：UUID 类型，由 Go 1.27 标准库的 `uuid.NewV7()` 生成；数据库不设默认值。
@@ -383,21 +383,28 @@ server/
                             （邮箱、网址、时区，M3 设计 3.13）；M4/P6 已加入 `Event`/`EventPublisher`/`EventSubscriber` 共享值与端口。操作名常量不在这里，
                             在各模块的 domain（actions.go）。平台不导入它；时钟等其余端口由使用方的 app 层声明
     modules/
+      instance/             实例的信息与时区列表（`GET /api/v0/instance`、`GET /api/v0/timezones`；
+                            M0 的样板模块，M2 设计 5.3）
       identity/             账户、会话、PAT、密码
       access/               成员角色查询与权限规则表（实现 Authorizer 端口）
       workspace/            工作区、成员、邀请
       project/              项目、项目成员、状态、标签、显示设置
-      issue/                工作项、评论、关联、链接、表情回应、操作动态、历史版本、草稿、归档、列表查询；
-                            拥有以工作项为根的 15 张表（`issues`、`issue_assignees`、`issue_labels`、
+      issue/                工作项、评论、关联、链接、表情回应、操作动态、历史版本、草稿、归档、列表查询
+                            （含工作区跨项目列表）、关注；需求收集箱（提交、分诊、列表、待处理数，M7 设计 §4.1、
+                            §15 A：条目就是 Triage 工作项，不另建 intake 模块）；
+                            拥有以工作项为根的 16 张表（`issues`、`issue_assignees`、`issue_labels`、
                             `issue_relations`、`issue_links`、`issue_subscribers`、`issue_mentions`、
                             `issue_comments`、`issue_reactions`、`comment_reactions`、`issue_activities`、
                             `issue_description_versions`、`draft_issues`，随各自的 Phase 建出；
-                            `cycle_issues`、`module_issues` 由 M6 建出，负责人 2026-11-07 决定），
+                            `cycle_issues`、`module_issues` 由 M6 建出，负责人 2026-11-07 决定；
+                            `intake_issues` 由 M7 建出），
                             经端口读写 project、workspace、identity、planning（M4 设计 3.3、M6 设计 4.1）
       planning/             迭代、模块（`cycles`、`modules` 及其成员、链接、显示设置）
-      intake/               需求收集箱
-      navigation/           保存的视图、收藏、最近访问
-      notification/         站内通知（订阅领域事件）
+      navigation/           保存的视图、收藏、最近访问：`issue_views`、`user_favorites`、`user_recent_visits`
+                            三张表；工作项、项目、迭代、模块与权限的事实只经端口读，SQL 不联表别的模块
+                            （M7 设计 §4.1、§6.3）
+      notification/         站内通知（订阅领域事件）：`notifications` 一张表；工作项、收件人的角色与可见
+                            只经端口读（M7 设计 §4.1、§6.3）
       webhook/              Webhook 配置与投递（订阅领域事件）
       asset/                文件（存储端口，以及 local 和 s3 两种适配器）
       audit/                接口调用日志
@@ -428,9 +435,9 @@ modules/issue/
    - 例外：所有模块都可以依赖 `shared` 和 `platform` 中的技术基础件。
 3. **跨模块的副作用通过领域事件**：
    - M4/P6 的工作项模块发布已声明的 `issue.*` 事件，不知道谁在监听；P6当时12种类型与精确payload见 [P6 review](M4-issue-core/reviews/P6-issue-events-review.md#5-最终实现与-plan-的差异)。
-   - 订阅者由 `bootstrap` 注册；P6时生产订阅为空；P7新增3种link事件（共15种），首个`crawl_on_link_change`用原事务InsertTx投`issue.crawl_link`，default worker已接通；通知/Webhook仍按后续阶段接入，见[P7 review](M4-issue-core/reviews/P7-issue-links-review.md)。
+   - 订阅者由 `bootstrap` 注册；P6时生产订阅为空；P7新增3种link事件（共15种），首个`crawl_on_link_change`用原事务InsertTx投`issue.crawl_link`，default worker已接通，见[P7 review](M4-issue-core/reviews/P7-issue-links-review.md)。通知已由 M7/P1b 接入：订阅者 `notify_on_issue_events` 在写的事务里投 `notification.fanout`（见 6.6）；M7 另让 planning 发布 `planning.cycle_archived`、`planning.module_archived`，project 发布 `project.archived`，供收藏的连带（M7 设计 §6.1、§15 D1）。Webhook 仍按后续阶段接入。
    - 订阅者在同一个事务内被调用，通常只做一件事：往 River 里投递任务。所以事务是原子的，同时各模块之间解耦。
-    - M4/P9已接入 `project.deleted`、`workspace.deleted` 与 `delete_rows_on_deletion`：原事务InsertTx投 `issue.delete_rows`，投递失败整体回滚；workspace Changes仅含本次锁住的活项目，另投workspace_drafts。邀请/M3行仍同步，更早删除项目保留自己的审计；未增加outbox或事件持久化，后续通知/Webhook责任不变。
+    - M4/P9已接入 `project.deleted`、`workspace.deleted` 与 `delete_rows_on_deletion`：原事务InsertTx投 `issue.delete_rows`，投递失败整体回滚；workspace Changes仅含本次锁住的活项目，另投workspace_drafts。邀请/M3行仍同步，更早删除项目保留自己的审计；未增加outbox或事件持久化。同一事务里另有 M6 的订阅者投 `planning.delete_rows`、M7 的两个订阅者投 `notification.delete_rows`（每个项目一个，等该项目的工作项删完再删通知）与 `navigation.delete_rows`（每个项目一个，工作区的删除另投工作区自己的一个）（M7 设计 §4.3）；Webhook 的责任不变。
 4. **只在组合根接线**：禁止全局可变状态，禁止 `init()` 副作用，禁止服务定位器。所有依赖都通过构造函数显式传入。
    - 模块之间的端口可以是双向的，所以给别的模块提供只依赖连接池的适配器的模块分两段构造（M3 设计 6.6）：`Provide(pool)` 只返回只依赖连接池、给别的模块用的适配器，不建用例；`New(Deps)` 建出全部用例和 HTTP 的一侧，`Deps` 是它要的全部端口，构造之后不再登记、不再注入任何东西。组合根先调这些模块的 `Provide`，再按依赖的顺序调各模块的 `New`，没有构造的环。
 5. **不写大文件、不建大杂烩包**：
@@ -490,14 +497,21 @@ modules/issue/
 事务内（同步）：
   issue 用例：字段变更比对 → issue_activities（格式照搬 Plane）
             → 描述变更时写 issue_description_versions
-            → 自动关注：创建人、负责人、评论人
-            → 解析描述中的 @提及，同步 issue_mentions
-            → 发布领域事件
-  事件订阅者（在同一个事务里）：notification 投递 notify 任务；webhook 投递 deliver 任务
+            → 自动关注：创建人、负责人、评论人、被提及而能读这个工作项的人（M4 设计 3.12）
+            → 解析描述中的 @提及，同步 issue_mentions（评论的提及由 issue 算出、不存）
+            → 发布领域事件（工作项与评论的事件带这一次新提及的人）
+  事件订阅者（在同一个事务里）：
+    notification 的 notify_on_issue_events：有可通知的变化才投 notification.fanout，
+      一个事件一个任务（一次发布的一批事件一次批量插入，如自动归档）；nerve 自己的写以最低优先级插入
+    notification 的 forget_deleted_issue_notifications：issue.deleted 时软删这个工作项的通知
+    webhook 投递 deliver 任务（后续阶段）
 事务提交后（River 执行）：
-  notify   → 为关注者和被提及的人生成站内通知
-  deliver  → 向订阅了该事件的 Webhook 投递
+  notification.fanout → 以 FOR SHARE 锁住工作项行（已删除则什么都不写），读关注者与快照，
+                        按此刻的读权限复核收件人，一条 INSERT … ON CONFLICT DO NOTHING 写出通知
+  deliver             → 向订阅了该事件的 Webhook 投递
+项目、工作区删除：notification.delete_rows 等这个项目的工作项删完，再分批软删它的通知（6.3 第 3 条）
 ```
+- **通知**（M7/P1b，[M7 设计](M7-collaboration/M7-design.md) §3.2、§6.2，[P1b spec](M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9）：可通知的变化、收件人与复核的规则在 M7 设计；分发与删除之间的先后由工作项行的锁决定。
 - **Webhook 负载**：`{id, type: "issue.updated", occurred_at, workspace_id, actor_id, data: <和接口返回一致的资源>, changes: [...]}`。
 - **Webhook 投递**：
   - 签名：HMAC-SHA256，放在 `X-Nerve-Signature` 请求头中。
@@ -514,7 +528,7 @@ modules/issue/
 
 | 类型 | 任务 |
 |---|---|
-| 事件触发 | 已接入：链接标题/图标抓取、项目/工作区删除后的issue行分批删除；后续：通知分发、Webhook投递 |
+| 事件触发 | 已接入：链接标题/图标抓取、项目/工作区删除后的分批删除（issue 行的 `issue.delete_rows`、迭代与模块的 `planning.delete_rows`，M7 起另有通知的 `notification.delete_rows` 与视图、收藏、最近访问的 `navigation.delete_rows`）、通知分发（`notification.fanout`，M7/P1b）；后续：Webhook投递 |
 | 定时 | 已接入：会话清理、自动归档、严格超过保留期的物理清理、活描述版本最新20保留；未完成上传文件和接口/Webhook日志清理仍由所属后续阶段接入 |
 
 M4/P6 已以锁定的 River 0.47.0 落地只投递客户端、`default`/`periodic` 两队列（默认 worker 10/2）和 `issue.auto_archive`（默认24小时，test为2秒）。每项目一个事务，锁下读策略、终态和业务时钟；业务时钟 `clock.offset` 只允许 test 非零，River 调度仍用真实时间。自动归档动态行的 `actor_id` 为 SQL NULL；未持久化的事件值 `ActorID` 为 nil。P7抓取已在default接通：创建/URL改变投任务，title-only不投；页面/图标共享5秒、网络失败写blocked/failed后完成，DB/context错返回供至多3次attempt。P9已在periodic接入 `cleanup.purge_deleted` 与 `issue.trim_description_versions`，在default接入 `issue.delete_rows`；预算snooze不耗真实失败attempt，迟到父purge交叠允许40P01重试，配置/锁图/验证边界见 [P9 review](M4-issue-core/reviews/P9-purge-review.md)。P6历史证据见 [P6 review](M4-issue-core/reviews/P6-issue-events-review.md#2-验收标准逐条核对)。
