@@ -2,6 +2,7 @@
 import type { Favorite } from "../../fixtures/favorites";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { composingEscape } from "../../fixtures/dialogs";
 import {
   dragFavorite,
   favor,
@@ -42,7 +43,7 @@ import { login } from "../../fixtures/auth";
 // answered last, not shown before nerve answers. A guest reads none and has no section. The API version is
 // h15-favorites.spec.ts; the stars are h15-favorite-stars-page.spec.ts's.
 
-test("H15 (page): alice, Acme's admin, with no favorite, has no section, her favorites read once; with hers made through the API, the page reads them once and shows the section closed, then by their sequences, the greatest first, Work holding Triage, each linked to its target's page, Roadmap to the workspace's views; a folder's name blank or too long is said under it and not sent, work, taken as Work, is said under it by nerve, kept and focused, and Later, held until nerve answers, comes first; renamed Done, its name alone sent, and Done again, nothing; Core removed from its row's menu, Work with Triage from its own; Roadmap renamed elsewhere, the page loaded again reads them once, open still, Roadmap as Plans", async ({
+test("H15 (page): alice, Acme's admin, with no favorite, has no section, her favorites read once; with hers made through the API, the page reads them once and shows the section closed, then by their sequences, the greatest first, Work holding Triage, each linked to its target's page, Roadmap to the workspace's views; a folder's name blank or too long is said under it and not sent, work, taken as Work, is said under it by nerve, kept and focused, and Later, held until nerve answers, comes first; renamed Done, an input method's Escape cancelling nothing, its name alone sent, and Done again, nothing; Core removed from its row's menu, Work with Triage from its own; Roadmap renamed elsewhere, the page loaded again reads them once, open still, Roadmap as Plans", async ({
   api,
   baseURL,
   browser,
@@ -139,6 +140,10 @@ test("H15 (page): alice, Acme's admin, with no favorite, has no section, her fav
   await page.getByRole("menuitem", { name: "Rename folder", exact: true }).click();
   await expect(field).toHaveValue("Later");
   await field.fill("Done");
+  // An Escape that ends an input method's composition, in either engine's order, is the method's: the line stays.
+  await composingEscape(field);
+  await expect(field).toHaveValue("Done");
+  await expect(field).toBeFocused();
   const renamed = await sentTo(page, "PATCH", favoritePath(later.id), () => field.press("Enter"));
   expect([renamed.answer.status(), renamed.body]).toEqual([200, { name: "Done" }]);
   await expect(toast(page, "Favorite updated successfully")).toBeVisible();

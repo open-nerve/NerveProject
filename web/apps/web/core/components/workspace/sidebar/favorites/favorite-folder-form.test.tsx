@@ -15,7 +15,8 @@ import { FavoriteFolderForm } from "./favorite-folder-form";
 // units), neither sent; no check of the names taken (nerve's). Once sent, the field is out of use and stays, the focus
 // on it (aria-disabled and read-only, never the native disabled, which takes the focus away): Enter sends nothing more;
 // nerve's refusal of a name taken shows under it, the field kept and focused, another refusal in a toast; nerve's
-// answer closes it and says so. Escape and a click outside cancel it while nothing is out. A rename to the same name
+// answer closes it and says so. Escape and a click outside cancel it while nothing is out; an Escape an input method
+// takes (isComposing, or keyCode 229) is the method's, and cancels nothing. A rename to the same name
 // sends nothing. As it closes, it tells its caller whether the focus goes back to what opened it: after Escape and
 // nerve's answer, yes; after a click outside, which put the focus where it clicked, no (the callers' half is
 // favorites-menu.test.tsx's). The store is a real favorites store over a fake nerve; the session is fake-tab.ts's; the
@@ -69,9 +70,12 @@ const refused = () => ({
     .map((id) => document.getElementById(id)?.textContent ?? "")
     .join(" "),
 });
-const escape = () =>
+/** Presses Escape; ime, as an input method gives it (isComposing, or Safari's keyCode 229 ending the composition). */
+const escape = (ime: KeyboardEventInit = {}) =>
   act(async () => {
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...ime })
+    );
   });
 /** How the field is in use: out of use (aria-disabled), read-only, natively disabled, and whether it has the focus. */
 const inUse = () => ({
@@ -170,6 +174,16 @@ it("is cancelled by Escape, and by a click outside, while nothing is out", async
   await clickOutside();
   expect(onClose).toHaveBeenCalledTimes(2);
   expect(sent()).toEqual([]);
+});
+
+it("is not cancelled by an Escape an input method takes, while composing or Safari's ending it, the name kept; a plain one then cancels", async () => {
+  await shownFor();
+  await type("季度");
+  await escape({ isComposing: true });
+  await escape({ keyCode: 229 });
+  expect([onClose.mock.calls, field().value]).toEqual([[], "季度"]);
+  await escape();
+  expect(onClose.mock.calls).toEqual([[true]]);
 });
 
 it("renames a folder to its name trimmed, the name alone sent; nerve's answer closes it and says so", async () => {
