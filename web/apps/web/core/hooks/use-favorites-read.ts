@@ -20,7 +20,10 @@ export type FavoritesRead = {
   workspace: WorkspaceRef;
   /** The tree of the list the store holds (getFavoriteTree); undefined until nerve answers a read. */
   tree: FavoriteBranch[] | undefined;
-  /** Why the latest read failed, while it did (SWR's error); a list held stays the store's meanwhile. */
+  /**
+   * Why the latest read failed, while it did and no read again is out (SWR's error, which the key keeps until a read
+   * succeeds): while one is, nothing held shows as while the first is out. A list held stays the store's meanwhile.
+   */
   error: unknown;
   /** Reads them again. */
   retry: () => void;
@@ -42,14 +45,15 @@ export function useFavoritesRead(workspaceSlug: string | undefined): FavoritesRe
   // derived values
   const on = workspaceSlug !== undefined && favoritesOn(getWorkspaceRoleByWorkspaceSlug(workspaceSlug));
   const workspace = on ? getWorkspaceBySlug(workspaceSlug) : null;
-  const { error, mutate } = useSessionSWR(workspace ? ["FAVORITES", workspace.id, workspace.slug] : null, (id, slug) =>
-    fetchFavorites({ id, slug })
+  const { error, isValidating, mutate } = useSessionSWR(
+    workspace ? ["FAVORITES", workspace.id, workspace.slug] : null,
+    (id, slug) => fetchFavorites({ id, slug })
   );
   if (!workspace) return undefined;
   return {
     workspace: { id: workspace.id, slug: workspace.slug },
     tree: getFavoriteTree(workspace.id),
-    error,
+    error: isValidating ? undefined : error,
     retry: () => void mutate(),
   };
 }
