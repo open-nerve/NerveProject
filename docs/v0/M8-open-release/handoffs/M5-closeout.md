@@ -126,3 +126,5 @@ created: 2026-11-06
 **M5 结束时的事实：** M5 仍没有投递任务的命令。CLI 的组合（`bootstrap/users.go`、`workspaces.go`、`commands.go`）只构造连接池与管理用例，不接事件发布者；`jobs.NewInserter` 唯一的非测试调用在 `bootstrap/app.go`（serve）。
 
 **何时验收：** 首个投递任务的 CLI 提交中完成，验收同上文原文；M6、M7、M8 谁先加入这样的命令，谁完成并在另两份交接中写明。
+
+**处理结果（M7/P8）：** M7 仍没有投递任务的命令——CLI 的组合（`server/cmd/nerve` 与 `server/internal/bootstrap/users.go`、`workspaces.go`、`commands.go`）不构造 River 客户端，`jobs.NewInserter` 唯一的非测试调用在 serve 的接线 `server/internal/bootstrap/app_ports.go:56`（M7/P3c 自 `app.go` 拆出），M7 新加的 `notification.fanout`、`notification.delete_rows`、`navigation.delete_rows` 都在服务里投递；本条款连同 M6 的事实经 [M7-M8-03](M7-closeout.md#M7-M8-03) 照原文再转一层，验收照本条。
