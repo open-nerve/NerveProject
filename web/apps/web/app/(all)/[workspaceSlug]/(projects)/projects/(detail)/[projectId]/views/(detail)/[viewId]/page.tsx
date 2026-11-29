@@ -16,7 +16,7 @@ import emptyView from "@/app/assets/empty-state/view.svg?url";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHead } from "@/components/core/page-title";
 import { ProjectViewLayoutRoot } from "@/components/issues/issue-layouts/roots/project-view-layout-root";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { useViewsPage } from "@/components/views/actions-host";
 import { useViewPageRead } from "@/components/views/use-view-page-read";
 import { ViewsDisabled } from "@/components/views/views-disabled";
@@ -93,7 +93,7 @@ const ViewVisit = observer(function ViewVisit(props: VisitProps) {
         <Loader.Item height="30px" width="100%" />
       </Loader>
     );
-  if (read.state === "failed") return <PlanningReadFailure error={read.error} onRetry={read.retry} />;
+  if (read.state === "failed") return <ReadFailure error={read.error} onRetry={read.retry} />;
   // the page's own deletion took the view: it is leaving for the project's views, and nerve's having none is not news
   // (review O3); a view deleted by other than this page (another mount's, left by a Back) is not found (re-review n1)
   if (read.state === "read" && !view && pageLeaving.current) return null;

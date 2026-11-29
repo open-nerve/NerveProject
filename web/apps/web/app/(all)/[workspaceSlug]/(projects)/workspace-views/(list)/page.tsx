@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 // components
 import { ListLayout } from "@/components/core/list";
 import { PageHead } from "@/components/core/page-title";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
 import { ViewListItem } from "@/components/views/view-list-item";
 import { DefaultViewRow } from "@/components/workspace/views/default-view-row";
@@ -90,7 +90,7 @@ function WorkspaceViewsPage({ params }: Route.ComponentProps) {
               container={{ kind: "workspace", workspaceId: workspace.id, workspaceSlug }}
             />
           ))}
-          {failed && <PlanningReadFailure error={views.error} onRetry={() => void views.mutate()} />}
+          {failed && <ReadFailure error={views.error} onRetry={() => void views.mutate()} />}
           {saved === undefined && <ViewListLoader />}
           {defaults.length === 0 && saved?.length === 0 && !failed && (
             <p className="px-5 py-4 text-13 text-tertiary">{t("common.search.no_matches_found")}</p>

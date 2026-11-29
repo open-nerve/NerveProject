@@ -16,11 +16,11 @@ type Props = {
 };
 
 /**
- * Why nerve could not read what a page of cycles or of modules shows (P5a spec 2.5, P6a spec 2.5: their list, their
- * archive, a cycle's or a module's page and its preview), in the page's language, and a retry: a read that failed
- * never leaves the page waiting.
+ * Why nerve could not read what a page or a preview shows, in the page's language, and a retry: a read that failed
+ * never leaves the page waiting. Its readers today: cycles and modules, the planning pages' layout, notifications,
+ * intake, and project and workspace views (M7/P8 spec 2.4).
  */
-export function PlanningReadFailure({ error, onRetry }: Props) {
+export function ReadFailure({ error, onRetry }: Props) {
   const { t } = useTranslation();
   const refusalMessage = useRefusalMessage();
   return (

@@ -10,7 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EHeaderVariant, Header } from "@nerve/ui";
 // components
 import { PageHead } from "@/components/core/page-title";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { ViewListLoader } from "@/components/ui/loader/view-list-loader";
 import { ViewAppliedFiltersList } from "@/components/views/applied-filters";
 import { useViewsPageState } from "@/components/views/page-state";
@@ -64,7 +64,7 @@ function ProjectViewsPage({ params }: Route.ComponentProps) {
 
   if (!entry) return null;
 
-  if (views.error !== undefined) return <PlanningReadFailure error={views.error} onRetry={() => void views.mutate()} />;
+  if (views.error !== undefined) return <ReadFailure error={views.error} onRetry={() => void views.mutate()} />;
 
   if (listed === undefined) return <ViewListLoader />;
 

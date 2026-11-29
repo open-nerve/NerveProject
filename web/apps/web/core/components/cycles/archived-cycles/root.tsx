@@ -10,7 +10,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { calculateTotalFilters } from "@nerve/utils";
 // components
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module-list-loader";
 // hooks
 import { useCycleFilters } from "@/hooks/store/use-cycle-filters";
@@ -49,8 +49,7 @@ export const ArchivedCycleLayoutRoot = observer(function ArchivedCycleLayoutRoot
 
   if (!readable) return null;
 
-  if (archive.error !== undefined)
-    return <PlanningReadFailure error={archive.error} onRetry={() => void archive.mutate()} />;
+  if (archive.error !== undefined) return <ReadFailure error={archive.error} onRetry={() => void archive.mutate()} />;
 
   if (archivedCycleIds === undefined) return <CycleModuleListLayoutLoader />;
 

@@ -7,7 +7,7 @@ import { EIssueLayoutTypes } from "@nerve/types";
 import { Spinner } from "@nerve/ui";
 // components
 import { PlanningDisabled } from "@/components/planning/disabled";
-import { PlanningReadFailure } from "@/components/planning/read-failure";
+import { ReadFailure } from "@/components/common/read-failure";
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
 // hooks
@@ -93,7 +93,7 @@ export const PlanningPageLayoutRoot = observer(function PlanningPageLayoutRoot({
   if (!listed) return <PlanningDisabled workspaceSlug={workspaceSlug} projectId={projectId} domain={domain} />;
   // nerve has not given the page's preferences yet: why its first read failed, or nothing while it is out
   if (!workItemFilters)
-    return preferences.error === undefined ? null : <PlanningReadFailure error={preferences.error} onRetry={retry} />;
+    return preferences.error === undefined ? null : <ReadFailure error={preferences.error} onRetry={retry} />;
 
   return (
     <IssuesStoreContext.Provider value={storeType}>
