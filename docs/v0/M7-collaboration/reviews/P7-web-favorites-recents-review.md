@@ -1,6 +1,6 @@
 # M7 / P7：网页的收藏与最近访问——侧栏收藏、星与命令、连带、记录与首页的“最近”（阶段记录）
 
-> 状态：实施完成，整分支审查可合并，修复轮（四个提交与一个撤回）与 O5 之后限定复审可合并（§9）；终检、最终分支 CI、合并与 main CI 由 P8 的 T1 补记（同 P6b 由 P7 的 T1 补记的先例）。共 26 个提交（HEAD 为本段 T15 的文档提交）。spec 与 plan 见 [P7 spec](../specs/P7-web-favorites-recents.md)、[P7 plan](../plans/P7-web-favorites-recents.md)，预检 [re-98](../../../reviews/re-98-M7P7预检.md)。基线 main `c9f26bc2`。
+> 状态：已完成，合入 main（noff `a8cb2c80`），main CI 46238411215 attempt 2 全绿（attempt 1 的 web 作业在 20 分钟期限被取消、单测都过，只重跑失败的作业一次；§9）。整分支审查可合并，修复轮（四个提交与一个撤回）与 O5 之后限定复审可合并；终检 fin3 的一个红（H16 (page) 的库查与项目删除的分批作业竞争）修在 `e9c0a7cb`，fin3r 过；终检与集成由 P8 的 T1 补记（同 P6b 由 P7 的 T1 补记的先例）。分支共 29 个提交（`c9f26bc2..e9c0a7cb`，P8 的 T1 以 `git rev-list --count` 核：T15 的文档提交 `40dd08f1` 是第 28 个，原写的“共 26 个”少数了两个）。spec 与 plan 见 [P7 spec](../specs/P7-web-favorites-recents.md)、[P7 plan](../plans/P7-web-favorites-recents.md)，预检 [re-98](../../../reviews/re-98-M7P7预检.md)。基线 main `c9f26bc2`。
 
 ## 1. 方法与范围
 
@@ -48,7 +48,7 @@
 | A10 删除与守卫 | T3、T4、T14 | 达成：spec §2.11 的表逐项删去，读者表 `t3-readers-before-r2`、`t3-readers-after`、`t4-readers-before`、`t4-readers-after`；`old-favorite-urls`（hit 6、miss 6，`t3-mut-keyword-old-url` 杀）；phase `M7/P7`；两条地址规则的名单（`workspace-address-route` 在 T3、T5–T7、T9，`project-address-route` 在 T8）；oxlint 14 = 上限、P7 动到与新建的文件为零（`t14-oxlint-files`，§4）；knip；死成员 7 行清零（§4）；文案经 `t()` |
 | A11 e2e 跟随 | T3、T8、T9、fix2 | 达成：`mounts.ts` 三个常量与头注释；S2 不变长（581 → 566 → 567 → 568，含表外的已归档项目一格）；九份故事的十处、五处 `VISIT`、八处“之后没有写”、`writesSeen` 的一行（R26）照 spec §2.13；受影响表以整个 `e2e/` 的 `git grep` 为底（`t3-affected-r2`、`t8-affected-r2`，T9 的表在台账）；不受影响的各处写明理由；e2e 的变异证每处恰一条 `VISIT`、首页每次挂载恰一个读（§5） |
 | A12 页面故事 | T10–T13、fix3 | 达成：五份三引擎各一次（m7-pages chromium 与 firefox 一起、WebKit 单独 `--workers=2`）、chromium `--repeat-each=3`；每份不过 400 行（326、283、393、384、399）；夹具 292、199（上限 300、200）（§5） |
-| A13 收尾 | T14、T15 | T14 写 plane-diff、前端改动清单与交接（§8）；八个页面配置与整套默认 e2e 的终检、最终分支 CI、合并、main CI 与归档由 T15 与下一段的 T1 补记 |
+| A13 收尾 | T14、T15 | 已完成：T14 写 plane-diff、前端改动清单与交接（§8）；整分支审查、修复轮与限定复审见 §9；终检 fin3（`40dd08f1`）七项全 0、整套默认 e2e 594 过、八个页面配置里 m7-pages 的 H16 (page) D 在 firefox 失败一次（故事的库查与项目删除的分批作业竞争，修 `e9c0a7cb`），其余七个两次都过，修后 fin3r 的 m7-pages 两引擎 202 过、WebKit 100 过 1 跳；最终分支 CI 46235593410 第一次全绿；合并 `a8cb2c80`；main CI 46238411215 attempt 1 的 web 作业在 20 分钟期限被取消（单测都过、慢 runner），只重跑失败的作业一次，attempt 2 全绿；归档与清理（§9，P8 的 T1 补记） |
 
 ## 3. 实施中的裁定
 
@@ -240,4 +240,11 @@
 - **修复轮**（台账“fr”各行；收据跑在提交之前的工作树上）：m1 `b911ebeb`、m2 `5fd819ba`、O6 `d2631029`、O7 `50a11a13` 与撤回 `8185fe52`、第五项 `96e56adb`。每个产品修复先有在断言处失败的 RED 与能让格失败的变异（m1 一个、m2 一个、O7 两个、第五项一个以 CPU 8 倍节流的探针，都 `restored=yes`）；门禁 `fr-lint-web`、oxlint 14、`fr-knip`、`fr-keywords`、`fr-test-web`（101.8 秒）、死成员 1706 与 T14 之后逐行相同；四组页面故事 chromium+firefox 32 过、WebKit 单独 16 过；第五项不节流 chromium repeat-5 20 过。O7 的撤回之后五个文件与 `be2b274a` 相同。
 - **限定复审**（fable，只读，`be2b274a..8185fe52`，台账旁的 `review-limited.md`）：可合并；严重 0、重要 0、次要 0、观察 5。m1、m2、O6 都对；O7 的撤回逐字；第五项的标题等待对每个角色都在、不会空过、`aria-selected` 的等待合页面真实次序、`power-k.ts` 没动；没有削弱的断言、没有只经死代码过的格。O1、O4 不改；O2、O3 本段文档改；**O5**（范围之外的 T10，访客的 Shift+F 空过）合并之前修：`95499cb6`（§3），之后 H15 星 chromium+firefox 8 过、WebKit 4 过、chromium repeat-3 12 过，e2e lint 与 keywords 过。
 - **终检的两次中断**（都是本机 Docker，P7 不改 Go）：`fin`（`8185fe52`）的 test-shard0 在 `cmd/nerve` 的 pgtest 起 postgres 时 Docker 答 “No such container … could not start container”，门禁停在 build+e2e 之前；`fin2`（同一 HEAD）为让终检跑在要合并的提交上（O5 与本段文档还要提交），主控在 test-shard0 之中停掉。
-- **终检、最终分支 CI、合并、main CI 与归档由 P8 的 T1 补记**。
+- 以下在 P8 的 T1 补记，数字取自 P8 台账 `progress.md` 的“P7 的补记”一段（归档 `.superpowers/sdd/M7-P7-integration-20261129` 里 P7 台账的末几行），P8 的 T1 以归档的收据与 GitHub 的作业接口只读再核、逐数相符（`t1-p7-archive-verify`、`t1-merge-tree`、`t1-p7-fin3-counts`、`t1-p7-ci-jobs-r2`、`t1-p7-main-web-a1`；台账写“其余六个配置”，按收据是七个，照收据写）：
+  - **合并前的终检** `final.sh fin3`（`40dd08f1`，T15 的文档提交，要合并的那一个）：七项全 0（bootstrap 第 0 路 466.5 秒、第 1 路 642.5 秒）；build+e2e 594 过；m7-pages chromium+firefox 201 过 1 败、WebKit 单独 100 过 1 跳（跳过的是 P5b H8 的 WebKit 一格）；其余七个配置（m6-pages、m6-acceptance、m4-list、m4-filters、m4-detail、m4-collaboration、m5-content）两次都过。
+  - **fin3 的一个红**：H16 (page) D（`h16-favorite-cascades-page.spec.ts:268`）在 firefox 于 `:335` 查库，见 Doomed 的收藏未删。项目的删除对收藏的连带是请求之后的分批作业（navigation 的 `delete_rows`），删除答到时库里还没删；迭代与模块的删除和归档、项目的归档、视图的删除都在请求之内，故事里别的库查不受影响。是 T11 新写的故事的时序缺口，不是产品缺陷。修 `e9c0a7cb`（合并之前）：`:335` 的库查改为 `expect.poll`、等作业删完，期望值不变；以服务端变异（River 的删除作业开头先睡几秒）证明修之前在 `:335` 失败、修之后过，都 `restored=yes`（P7 台账 h16db 各行）。
+  - **fin3r**（`e9c0a7cb`；产品与 fin3 相同，`40dd08f1..e9c0a7cb` 只改这一份故事）：m7-pages 两引擎 202 过、WebKit 单独 100 过 1 跳；e2e lint 过（`fin3r-e2e-lint-r2`；第一次的 `fin3r-e2e-lint` 调了不存在的脚本，作废）；七项门禁与其余七个配置以 fin3 为据。
+  - **最终分支 CI** 46235593410（`e9c0a7cb`）第一次全绿：web 913 秒（Unit 795）；server (0) 1054 秒（bootstrap 588.5）；server (1) 837 秒（bootstrap 786.8 即 65.6%）；e2e (1) 849 秒（E2E 717）；e2e (2) 1050 秒（E2E 940）。
+  - **合并**：`--no-ff` 合入 main，`a8cb2c80`（父 `c9f26bc2`、`e9c0a7cb`；树与 `e9c0a7cb` 相同），推送后以 `ls-remote` 核对。
+  - **main CI** 46238411215（`a8cb2c80`）：attempt 1 的 web 作业在 20 分钟期限被取消——单测 16/16 个 turbo 任务都过、这一步用了 17m42s（慢 runner），之后的一步跑完时作业恰好到期；服务端两路绿，e2e 因此跳过，没有失败的测试。照规矩只重跑失败的作业一次，attempt 2 全绿：web 804 秒（Unit 695）；server (0) 915 秒（bootstrap 533.3）、server (1) 809 秒（bootstrap 760.1 即 63.3%），两路沿用 attempt 1；e2e (1) 1095 秒（E2E 965）；e2e (2) 1020 秒（E2E 912）。这是 web 作业在 main 上第一次被期限取消，进 M7 收官，由负责人定期限与拆分（[P8 spec](../specs/P8-closeout-evidence.md) §7）。
+  - **归档与清理**：归档 `.superpowers/sdd/M7-P7-integration-20261129`（7870 个文件，unknown 0，清理之后核过；P8 的 T1 再核同样）；`cleanup.log`（2026-11-29T08:26:24Z）：worktree `m7-p7` 已删，本地分支 `codex/m7-p7`（在 `e9c0a7cb`，包含于 main）与远端分支已删。
