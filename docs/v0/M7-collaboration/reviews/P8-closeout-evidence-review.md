@@ -1,6 +1,6 @@
 # M7 / P8：收官证据——最终矩阵、规模重跑、遗留收敛、文档同步与交接（阶段记录）
 
-> 状态：进行中（2026-11-30）：T1–T13 完成（另有实施中的 c12ff `8a932434`、F-25 `62c07ad2`、F-27 `82f0ca2a`、h13ci `3acb8e31` 与 F-28 `96aa9dad` 的提交），§1–§8 已写（T9 写 §2–§4，T13 写 §1、§4.6、§5–§8 并核定 §5、§6）；T14 的整分支审查与修复轮、限定复审（都是修正后可合并）、终检 `fin` 与最终分支 CI 之前的两次 CI 失败已写进 §9，最终分支 CI、合并、main CI 与归档待 closeout。spec 与 plan 见 [P8 spec](../specs/P8-closeout-evidence.md)、[P8 plan](../plans/P8-closeout-evidence.md)，预检 [re-99](../../../reviews/re-99-M7P8预检.md)（修正后通过，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`），分支 `codex/m7-p8`。台账 `.superpowers/sdd/P8-closeout-evidence/progress.md`（ignored，随阶段归档），主控裁定 `rulings.md`（F-1–F-28 与末条“另”；spec 的 R1–R22 对应 F-1–F-21 与“另”，F-22–F-28 是实施中的裁定，F-26 作废 F-24，§3）。本记录随各 Task 填写：T9 写 §2–§4，T13 写 §1、§4.6、§5–§8，T14 写 §9 的审查、修复轮、限定复审与终检；最终分支 CI、合并、main CI 与归档由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记的先例）。缩写同 spec；下文的收据都在台账，以标签称。
+> 状态：已完成（2026-11-30）：最终候选 `586a25b1` 的分支 CI 46290506827 attempt 1 全绿，以 `--no-ff` 合入 main 为 `7b57d581`；合入后的 main CI 46294025580 两个 attempt 都没过（web 作业的 20 分钟期限、H17 (page)），负责人 2026-11-30 定了两项之后由修复分支 `codex/m7-p8-cifix` 处理，noff `d7f0a840`，main CI 46406483846 attempt 1 五个作业全绿；两份归档 `M7-P8-integration-20261130`、`M7-P8-cifix-20261130` 与清理见 §9.7（这些由 closeout 的 T1 回填）。T1–T13 完成（另有实施中的 c12ff `8a932434`、F-25 `62c07ad2`、F-27 `82f0ca2a`、h13ci `3acb8e31` 与 F-28 `96aa9dad` 的提交），§1–§8 已写（T9 写 §2–§4，T13 写 §1、§4.6、§5–§8 并核定 §5、§6）；T14 的整分支审查与修复轮、限定复审（都是修正后可合并）、终检 `fin` 与最终分支 CI 之前的两次 CI 失败写在 §9.1–§9.5，合入之后的 main CI 与修复分支在 §9.6。spec 与 plan 见 [P8 spec](../specs/P8-closeout-evidence.md)、[P8 plan](../plans/P8-closeout-evidence.md)，预检 [re-99](../../../reviews/re-99-M7P8预检.md)（修正后通过，主控的处理在 re-99 §6）。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`），分支 `codex/m7-p8`。台账 `.superpowers/sdd/P8-closeout-evidence/progress.md`（ignored，随阶段归档），主控裁定 `rulings.md`（F-1–F-28 与末条“另”；spec 的 R1–R22 对应 F-1–F-21 与“另”，F-22–F-28 是实施中的裁定，F-26 作废 F-24，§3）。本记录随各 Task 填写：T9 写 §2–§4，T13 写 §1、§4.6、§5–§8，T14 写 §9 的审查、修复轮、限定复审与终检；最终分支 CI、合并、main CI 与归档由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记的先例；已回填，§9.7）。缩写同 spec；下文的收据都在台账，以标签称。
 
 ## 1. 方法与范围
 
@@ -31,7 +31,7 @@
 | T13 | `1a8ed948` | 本记录 §1、§4.6、§5–§8，§2–§4 里 F-25 关闭的各处；`HO/M3-closeout.md` §3 的 P8 结果；README 与 `HO8/M6-closeout.md` 的 M6-M8-17 里 m6-acceptance 的条数（§8） |
 | T14 修复轮 | `34bcc534`、`7cf8c028`、`82f0ca2a` | 整分支审查（修正后可合并：重要 1、次要 14、观察 16）的修复：I1 撤回 F-24（F-26，`34bcc534`）；m1–m14 与采纳的观察（`7cf8c028`，§9.2）；写手另查出 T4 拿掉的两项守卫，主控放回（F-27，`82f0ca2a`，§3） |
 | h13ci | `3acb8e31` | 分支 CI 46276683145 attempt 2 的 e2e (1) 在 H13 (page) 一百行故事失败的根因（一百条刚建成的行第一次绘制是一个长任务，慢 runner 上越过 5 秒）；`e2e/stories/collaboration/h13-workspace-list-page.spec.ts` 只给“第一百行”一个断言 15 秒并在注释写量到的数（+5 −1，§3、§9.5） |
-| T14 限定复审之后 | `96aa9dad`、文档提交 | 限定复审（修正后可合并：次要 6、观察 5）的修复：F-28 的四个守卫样例（`96aa9dad`，只动 `K`）；文档提交（标题 “docs(M7/P8): 限定复审的修复（n1–n6）、c12ff 与 h13ci 的记录、web 作业第二次被期限取消、§9 的复审与终检”）写 n1–n6、F-28 的 `V0` §6.7、h13ci 与 c12ff 的记录、§9.3–§9.5 |
+| T14 限定复审之后 | `96aa9dad`、`586a25b1` | 限定复审（修正后可合并：次要 6、观察 5）的修复：F-28 的四个守卫样例（`96aa9dad`，只动 `K`）；文档提交 `586a25b1`（最终候选；标题 “docs(M7/P8): 限定复审的修复（n1–n6）、c12ff 与 h13ci 的记录、web 作业第二次被期限取消、§9 的复审与终检”）写 n1–n6、F-28 的 `V0` §6.7、h13ci 与 c12ff 的记录、§9.3–§9.5 |
 
 | 验收（spec §4） | Task | 状态 |
 |---|---|---|
@@ -50,7 +50,7 @@
 | A13 输入交接 | T11 | 达成：八份的处理结果与四处缺口；M6-M7-03、-06、-08、-09；P7 spec 的更正；`status` 由 closeout 改 |
 | A14 M8 交接 | T12 | 达成：27 条，`t12-acceptance-count`（118 个来源各恰有一个验收）；原文转交的标记、-04 的四个反引号、`t12-verbatim-08`、`t12-verbatim-09`；既有 M8 条目与 M5-04 的补记 |
 | A15 报告 | T13 | 达成：§4.6 的 A（CI 三项，各附可选做法与代价；数以各阶段记录、台账与 GitHub 的作业接口核过）与 B（收官报告的草稿：三件产品取舍、L! 列表、告诉负责人的与 Plane 的不同、已做的决定、知悉）；主控随后把 A 与 B.1 的第 3 件（F-22，契约的情形）以大白话报告负责人，不等回答，继续 T14；2026-11-29 在同一会话里说了 A 的三项与可选做法、web 作业第二次被期限取消与 B.1 的三件（§4.6） |
-| A16 收尾 | T14、closeout | T14 的部分已写进 §9：整分支审查与修复轮（§9.1、§9.2）、限定复审（§9.3）、终检 `fin` @ `82f0ca2a` 全部 0（§9.4）、最终分支 CI 之前的两次 CI 失败与根因（§9.5）；最终分支 CI、noff、main CI 与归档待 closeout 的 T1 回填 |
+| A16 收尾 | T14、closeout | 达成。T14 的部分已写进 §9：整分支审查与修复轮（§9.1、§9.2）、限定复审（§9.3）、终检 `fin` @ `82f0ca2a` 全部 0（§9.4）、最终分支 CI 之前的两次 CI 失败与根因（§9.5）；最终分支 CI 46290506827 全绿、noff `7b57d581`、main CI 46294025580 的两次未过与负责人 2026-11-30 的两项决定、修复分支的 noff `d7f0a840` 与 main CI 46406483846 全绿（§9.6），两份归档的再核与清理（§9.7），由 closeout 的 T1 回填（`t1-p8-ci-jobs`、`t1-p8-ci-logs-r2`、`t1-merge-tree`、`t1-cifix-gates`、`t1-p8-archive-verify`、`t1-cifix-archive-verify`） |
 
 ## 3. 实施中的裁定
 
@@ -212,7 +212,7 @@
 | 9 | `:327` 交接中的键盘、弹窗、下拉框、地址、复制逐项在浏览器核对；本领域死成员与改到文件的告警为零，清一类规则 | §4.4 的逐项表（窄屏的筛选按钮由 F-25 的 `E/acceptance/` 核对补上）；死成员 `t1-dead-before`、`t7-dead-after`（§4.5，没有真死成员）；`t7-oxlint-m7`（M7 全期改动的文件 oxlint 0，上限等于实际）；清一类是 P4 的 `no-empty-pattern`（`HO/M1-closeout.md` 的 oxlint 一条） | closeout |
 | 10 | `:328` `copy-hook` 的 M7 例外删除，`getTabIndex`、`projectMemberIds` 全套删除；差异清单与前端改动清单同步 | `K` 的 3 个例外里没有 M7 的（`copy-hook` 的 4 个 `M7/closeout` 例外已删，P5a 1、P6a 1、P6b 2）；`t7-tabindex-gone`、`t7-member-ids-gone`、`t7-member-ids-local`；`PD`、`FC`（T10 `2f87b152`），`t9-doc-links` 0 断链 | closeout |
 | 11 | `:329` 所有输入交接 closed；M8 收到 M7-closeout，M5-04/M6-M7-08、M6-M7-09 原文未丢 | 八份输入交接的处理结果（T11 `1d881445`，`status: closed` 由收尾改）；`HO8/M7-closeout.md` 27 条（T12 `b9384cb5`，`t12-acceptance-count`），M7-M8-03、-04 逐字（`t12-verbatim-08`、`t12-verbatim-09`） | closeout |
-| 12 | `:330` 最终本地七项、deep-review 与修复复审、精确分支 / main CI 通过；历史失败诚实保留 | 检查点 1（`final.sh cp1`）与分支 CI 46260573034（§5）；`t8-repeat-c12-firefox` 的 exit 1 与根因照实留着（§4.1）；整分支审查、修复轮、限定复审与终检 `fin` 见 §9.1–§9.4，分支 CI 46276683145 的两次红与根因照实留着（§9.5）；最终分支 CI 由 closeout 回填 | T14、closeout |
+| 12 | `:330` 最终本地七项、deep-review 与修复复审、精确分支 / main CI 通过；历史失败诚实保留 | 检查点 1（`final.sh cp1`）与分支 CI 46260573034（§5）；`t8-repeat-c12-firefox` 的 exit 1 与根因照实留着（§4.1）；整分支审查、修复轮、限定复审与终检 `fin` 见 §9.1–§9.4，分支 CI 46276683145 的两次红与根因照实留着（§9.5）；最终分支 CI 46290506827 attempt 1 全绿（`586a25b1`），合入后的 main CI 46294025580 两个 attempt 都没过（web 期限、H17 (page)），修复分支 `d7f0a840` 的 main CI 46406483846 attempt 1 全绿（closeout 回填，§9.6、§9.7） | T14、closeout |
 | 13 | `:331` 全阶段与收尾 noff 合入，完成标记第二次 noff 后 main 全绿，总体 §9.4 标完成 | — | closeout |
 | 14 | `:332` 原始证据完整归档并核验，分支与 worktree 正常清理、未知文件为零 | — | T14、closeout |
 
@@ -266,7 +266,7 @@ T1 在基线 `a8cb2c80` 跑 `t1-dead-before`，T7 在代码 Task 之后（`3e5bd
 
 #### A. CI（① ② 请负责人定，③ 只报告）
 
-**① web 作业的 20 分钟期限**（负责人 2026-11-17 定的）
+**① web 作业的 20 分钟期限**（负责人 2026-11-17 定的；2026-11-30 负责人改为 25 分钟，H17 (page) 查根因再修，见 §9.6、§9.7——本节是 2026-11-29 的草稿，closeout 原地注）
 
 - **发生了什么**：P7 合入的 main CI 46238411215 attempt 1，web 作业在 20 分钟处被取消（作业 1206 秒：Lint 95 秒，Unit 一步 1063 秒——turbo 自报 16 个任务都成功、17m42s——之后的构建一步刚完成，同一秒被取消）；照规矩只重跑失败的作业一次，attempt 2 全绿（web 804 秒：Lint 67 / Unit 695）（[P7 阶段记录](P7-web-favorites-recents-review.md) `:249`）。这是 web 作业第一次在 main 上被期限取消。
 - **趋势**：main CI 的 web 作业 P1a 544 → P4 604 → P5a 959 → P6b 749 → P7 attempt 2 804 秒（[P1a](P1a-subscriptions-events-review.md) `:69`、[P4](P4-web-notifications-review.md) `:97`、[P5a](P5a-web-intake-review.md) `:183`、[P7](P7-web-favorites-recents-review.md) `:179` 的 P6b 基线）；分支 CI 的峰值是 P6a 检查点 2 的 1098 秒（期限的 91.5%，[P6a](P6a-web-project-views-review.md) `:117`）；Unit 一步 P1c 的 main 497 秒（[P1c](P1c-notification-api-review.md) `:85`）→ P7 最终分支 795 秒（[P7](P7-web-favorites-recents-review.md) `:247`），每段加几千行单测。
@@ -333,7 +333,7 @@ T1 在基线 `a8cb2c80` 跑 `t1-dead-before`，T7 在代码 Task 之后（`3e5bd
 - 2026-11-18：自动归档的通知批量投递（P1b R12）；服务端以分支 CI 为准（本机测试容器的端口失败时，M6-M8-05）。
 - 2026-11-20：bootstrap 测试按名字的哈希分路（`p0=46`）；M4 泳道查询的计划翻转在 M7 里单独修；工作区列表的标签名排序 1.61 倍接受（交 M8，M7-M8-10）。
 - 2026-11-27：§15 F——工作区标签目录加接口 `GET /workspaces/{slug}/labels`；工作区视图的合同默认布局仍是 `list`、不改（P6b R16、R8）。
-- 2026-11-28：本机带 WebKit 的运行拆成 chromium 与 firefox 一起、WebKit 单独 `--workers=2`（CI 不变）。
+- 2026-11-28：本机带 WebKit 的运行拆成 chromium 与 firefox 一起、WebKit 单独 `--workers=2`（CI 不变）。（closeout 原地注：2026-11-30 的两项——web 作业的期限由 20 改 25 分钟；H17 (page) 查根因再修，修复分支合入、重跑 main CI，期间暂停归档、清理与收官——见 §9.6 与设计 §15 G；本节是 2026-11-29 的草稿。）
 
 **B.5 知悉**：
 
@@ -369,7 +369,7 @@ T13 以收据核过下表（每个收据的 exit、秒数、HEAD 与 `inputs_unc
 
 - 括号里的百分比是 bootstrap 占 `go test` 期限 1200 秒的比例；P7 的两行取自台账 `progress.md:13`（`t1-p7-ci-jobs-r2`）。P7 main attempt 1 的三个作业与检查点 1 的五个作业都在 runner 映像 `ubuntu-24.04`、`20261122.23.1` 上：修复轮取了这八个作业日志里 “Image: ubuntu” 一行与其下的 “Version:” 一行（`fr-p7-main-images`：web 141269510423、server 两路 141269510625、141269510657；`fr-cp1-images`：web 141339062496、server 两路 141339062642、141339062726、e2e 两片 141344031858、141344031869；都 exit 0）。T13 的 `t13-p7-main-images`、`t13-ci-bootstrap` 只取了 “Version:” 行，检查点 1 只取了 server 两路；P7 main attempt 2 的没有核。46276683145 的六个作业（attempt 1 的 server 两路 141389396797、141389397007 与被取消的 web 141389397238，attempt 2 的 web 141395733901 与 e2e 两片 141400831865、141400831937）同一映像同一版本，bootstrap 507.785 / 756.658 秒（`wrap-ci-logs`）；server 两路在 attempt 2 沿用 attempt 1 的作业（同一时刻）。
 - **线**：web 作业（20 分钟期限、960 秒报告线）检查点 1 的 742 秒线内；46276683145 attempt 1 的 1216 秒被期限取消（Unit 一步里，同一份代码，慢 runner），attempt 2 的 1050 秒越过报告线（§4.6 A ①）。server 两路（25 分钟作业、20 分钟 `go test`、八成只报告）：检查点 1 的第 0 路作业 1089 / 1500 秒 = 72.6%，第 1 路 bootstrap 80.7% 越过报告线、只报告（§4.6 A ②）；46276683145 的 838 / 1500 = 55.9%、63.1%。e2e 两片（35 分钟期限、30 分钟报告线）：检查点 1 都在 19 分钟之内，46276683145 attempt 2 的 1131 / 1237 秒在 21 分钟之内（e2e (1) 1 败 301 过、e2e (2) 297 过）。检查点 1 的 CI 一次全绿，没有重跑；46276683145 照规矩只重跑失败的作业一次，attempt 2 的红照规矩查根因（§9.5）。两次都没有排队停滞。
-- 检查点 1 之后的提交（c12ff `8a932434`、T10 `2f87b152`、T11 `1d881445`、T12 `b9384cb5`、T9 `45db4a6d`、F-25 `62c07ad2` 与 T13 `1a8ed948`）在写本节时（T13）都没有推送，远端分支仍在 `c79a6233`（`git ls-remote`）；T13 之后主控推送 `1a8ed948`（分支 CI 46276683145，上表）。之后的修复轮 `34bcc534`、`7cf8c028`，F-27 `82f0ca2a`，h13ci `3acb8e31`，F-28 `96aa9dad` 与限定复审之后的文档提交，写 §9 时都没有推送（本地的远端跟踪引用仍在 `1a8ed948`）。终检 `fin` 在 `82f0ca2a`（§9.4）；最终候选的推送、最终分支 CI、合并与 main CI 由 closeout 回填。
+- 检查点 1 之后的提交（c12ff `8a932434`、T10 `2f87b152`、T11 `1d881445`、T12 `b9384cb5`、T9 `45db4a6d`、F-25 `62c07ad2` 与 T13 `1a8ed948`）在写本节时（T13）都没有推送，远端分支仍在 `c79a6233`（`git ls-remote`）；T13 之后主控推送 `1a8ed948`（分支 CI 46276683145，上表）。之后的修复轮 `34bcc534`、`7cf8c028`，F-27 `82f0ca2a`，h13ci `3acb8e31`，F-28 `96aa9dad` 与限定复审之后的文档提交，写 §9 时都没有推送（本地的远端跟踪引用仍在 `1a8ed948`）。终检 `fin` 在 `82f0ca2a`（§9.4）；最终候选 `586a25b1` 的推送、最终分支 CI 46290506827、合并 `7b57d581` 与 main CI 46294025580 已由 closeout 回填（§9.6、§9.7）。
 
 ## 6. 时长
 
@@ -390,7 +390,7 @@ T13 以收据核过下表（每个收据的 exit、秒数、HEAD 与 `inputs_unc
 1. **回填**（它的第一个 Task）：本记录的状态行与 §9（整审、修复轮、限定复审、终检 `fin` 与之前的两次 CI 失败已由 T14 写进 §9.1–§9.5；closeout 补最终分支 CI、noff、main CI、归档与 `cleanup.log`，以 GitHub 的作业接口与 `archive.py verify` 再核，同 P8 T1 的 `t1-p7-*`）；§2 里限定复审之后的文档提交的 sha；spec 的 A16 与状态行、plan 的状态行；设计 §14 的 P8 一行改“已完成”、链本记录；`FC` §3.1 的 M7 一行写 P8 的合入；`K:2` 的 phase 改 `M7/closeout`。
 2. **八份输入交接的 `status: open` 改 `closed`**：`HO/M1-closeout.md`、`M2-closeout.md`、`M3-closeout.md`、`M4-closeout.md`、`M5-closeout.md`、`M6-closeout.md`、`M1-P2-trim-content.md`、`M1-P3-trim-platform.md`。每份的每个未结条款已有“处理结果（M7/P8）”（T11 `1d881445`；M3 §3 由 T13 `1a8ed948` 以 F-25 的核对关闭），转 M8 的写了 `HO8/M7-closeout.md` 的锚点；关闭之前逐份再 `grep` 一次有没有没写结果的条款（设计 §13 第 11 条）。
 3. **设计 §13 十四条**：首次 noff 与 main CI 全绿之后逐条勾选，证据照 §4.3 的对照（“勾选”一列写 closeout 的各条）；第 12 条用 T14 的终检、整审与 CI，第 13、14 条用 closeout 自己的两次 noff 与归档。
-4. **总体 §9.4 的 M7 一行**（`V0:758`）改“已完成”、设计抬头（`D:3-5`）改写；第二次 noff 与 main CI 全绿之后归档、清理。
+4. **总体 §9.4 的 M7 一行**（`V0:758`，T10 之前的行号；今天在 `V0:772`，closeout 注）改“已完成”、设计抬头（`D:3-5`）改写；第二次 noff 与 main CI 全绿之后归档、清理。
 5. **给负责人的最终报告**：带上 §4.6 的 B（收官报告的草稿），照 closeout 时的事实更新——负责人对 A 的决定若已给出，写进 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)、[-25](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-25)，对 B.1 三件的决定写进 [M7-M8-24](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-24)、[-26](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-26)；连同 P8 与 closeout 的 CI 数一起报告。A（连同 web 作业第二次被期限取消）与 B.1 的三件（第 3 件即 F-22）主控已于 2026-11-29 在同一会话里以大白话报告负责人（§4.6），不等回答。
 6. **M8 的 `HO8/M7-closeout.md`**（`status: open`，是 M8 的，closeout 不关）：负责人的决定写在 M7-M8-11、-24、-25、-26 下（-25、-26 写着“负责人的决定写在本条下”，-11、-24 的验收写着负责人定了之后照做、维持时在本条写明理由）；M7-M8-25 末行要的 P8 最终分支 CI 与合入后 main CI 的数补进去；T14 的整审若交出新的 M8 候选，并进同主题的条目（每个来源一行、各有验收），`t12-acceptance-count` 照样核。
 
@@ -414,7 +414,7 @@ P8 改的文档（产品行为没有变，plane-diff 没有新的行为差异，
 
 ## 9. 审查与集成
 
-（T14 写整分支审查、修复轮、限定复审、终检 `fin` 与最终分支 CI 之前的 CI 失败；最终分支 CI、合并、main CI 与归档由 closeout 的 T1 回填。）
+（T14 写整分支审查、修复轮、限定复审、终检 `fin` 与最终分支 CI 之前的 CI 失败；合入之后的 main CI 与修复分支由修复分支写进 §9.6；最终分支 CI、合并、main CI、修复分支的门禁与 CI、归档与清理已由 closeout 的 T1 回填，§9.7。）
 
 ### 9.1 整分支审查
 
@@ -477,7 +477,7 @@ P8 改的文档（产品行为没有变，plane-diff 没有新的行为差异，
 - F-28 `96aa9dad`：`K` 的四个守卫样例；
 - 文档：限定复审之后的文档提交（只改 `docs/`）。
 
-产品代码、Go 与其余的测试自 `82f0ca2a` 没有变。覆盖这些改动的收据：h13ci 的运行（`h13ci-e2e-lint`、`-r2`，`h13ci-story-green-8x`、`-green-6x`，`h13ci-story-chromium`、`-r2`，`h13ci-m7pages`、`-webkit`，`h13ci-default-list`，变异 `h13ci-mut-limit-99`，提交后的 `h13ci-e2e-lint-head`；§3）；`wrap-*`（`wrap-guard-samples`、`wrap-keywords`、`wrap-format`、`wrap-lint-web`——`make lint-web` 含关键词与各包的 tsc、lint、format——与文档改完之后的 `wrap-doc-links`、`wrap-keywords-final`）；最终分支 CI 在最终候选上跑全部（server 两路、web、e2e 两片），由 closeout 回填。`fin` 不重跑：Go 与页面配置不读 `K` 的样例，h13ci 只放宽一个故事的一个期限，这个文件已在默认配置与 m7-pages 三引擎上跑过。
+产品代码、Go 与其余的测试自 `82f0ca2a` 没有变。覆盖这些改动的收据：h13ci 的运行（`h13ci-e2e-lint`、`-r2`，`h13ci-story-green-8x`、`-green-6x`，`h13ci-story-chromium`、`-r2`，`h13ci-m7pages`、`-webkit`，`h13ci-default-list`，变异 `h13ci-mut-limit-99`，提交后的 `h13ci-e2e-lint-head`；§3）；`wrap-*`（`wrap-guard-samples`、`wrap-keywords`、`wrap-format`、`wrap-lint-web`——`make lint-web` 含关键词与各包的 tsc、lint、format——与文档改完之后的 `wrap-doc-links`、`wrap-keywords-final`）；最终分支 CI 在最终候选上跑全部（server 两路、web、e2e 两片）：46290506827 attempt 1 五个作业全绿（closeout 回填，§9.7）。`fin` 不重跑：Go 与页面配置不读 `K` 的样例，h13ci 只放宽一个故事的一个期限，这个文件已在默认配置与 m7-pages 三引擎上跑过。
 
 ### 9.5 最终分支 CI 之前的 CI 失败
 
@@ -486,13 +486,60 @@ T13 之后、最终候选之前，分支 CI 46276683145（`1a8ed948`）红了两
 1. **attempt 1 的 web 作业在 20 分钟期限被取消**（1216 秒：Lint 98 秒，Unit tests 一步在 1088 秒时被取消、没有跑完）。根因是 runner 慢：自检查点 1（`c79a6233`，同一份网页代码：Lint 57 / Unit 651）以来 P8 没有改网页的代码，两步同比约 1.7 倍，映像同为 `ubuntu-24.04`、`20261122.23.1`——照 P5b 的判别法，两步同比例是 runner，不是单测涨了。这是 web 作业第二次被期限取消（第一次是 P7 的 main 46238411215）。负责人定期限之前的规矩（M7-M8-11 的第一行）是只重跑失败的作业一次并报告负责人：attempt 2 的 web 1050 秒（Lint 86 / Unit 921）过，越过 960 秒的报告线；负责人 2026-11-29 已知悉（§4.6）。期限与拆分仍是负责人的（§4.6 A ①，M7-M8-11）。
 2. **attempt 2 的 e2e (1) 在 H13 (page) 失败**（作业 1131 秒，1 败 301 过；e2e (2) 297 过）：一百行故事的“第一百行” `toHaveCount(100)` 5 秒内收到 0。故事 P6b 起没改、之前从没失败，不按间歇重跑；主控读 CI 的 trace 之后派实施者限时查根因（h13ci，§3）：一百条刚建成的行由 `isIssueNew` 整行先画，第一次绘制是一个长任务（Headless UI 的整文档扫描、`useTranslation` 的克隆在其中），慢 runner 上越过了默认的 5 秒；产品照设计（M4 的共用布局与第三方库，冻结并进 [M5-M8-06](../../M8-open-release/handoffs/M5-closeout.md#M5-M8-06)），`3acb8e31` 只给这一个断言有依据的 15 秒，8× 降速 3/3、6× 5/5 与三引擎都过。
 
-包含 h13ci 与 F-28 的最终候选的推送、最终分支 CI、合并与 main CI 由 closeout 回填。
+包含 h13ci 与 F-28 的最终候选 `586a25b1` 的推送、最终分支 CI（46290506827 全绿）、合并与 main CI 见 §9.6，作业与步的数已由 closeout 回填在 §9.7。
 
 ### 9.6 合入之后的 main CI 与修复分支
 
 P8 以 `--no-ff` 合入 main 为 `7b57d581`（父 `a8cb2c80`、`586a25b1`；最终分支 CI 46290506827 第一次全绿：web 814，server (1) bootstrap 915.4 秒 = 76.3%）。main CI 46294025580 两次都红：attempt 1 的 web 作业在 1200 秒被 20 分钟期限取消（Lint 96 / Unit tests 1055 秒，约 1.5 倍的慢 runner，M7 期间第三次）；重跑失败的作业一次，attempt 2 的 web 1176 秒过、e2e (2) 过，e2e (1) 在 H17 (page) `:247` 的 Ctrl/⌘ 点击失败（30 秒内没有 `page` 事件）。合并的 CI 失败、重跑也不过——照负责人的规矩停下报告。负责人 2026-11-30 定：① H17 查根因再修，在修复分支 `codex/m7-p8-cifix` 上修好、合入 main、重跑 main CI，期间暂停归档、清理与收官；② web 作业的期限由 20 改为 25 分钟（只改 `ci.yml` 的 `timeout-minutes`）。
 
-修复分支（基线 `7b57d581`，台账 `P8-cifix`）：`1f35fd8d` 期限改 25 分钟；`6f26acd8`（h17ci）——根因是 Playwright 1.63 要等新页面的非初始 `Page.frameNavigated` 才报告 `page` 事件，Chromium 153 在 renderer 慢时偶尔不给 Ctrl/⌘ 打开的后台标签页发这个事件（CI 的 trace 里新标签页其实开了、270 个请求；本机 6× 降速 80 次缺 7 次，正是缺这一事件的 7 个），点击没有丢、产品照 P7 spec 2.9；故事改看页面自己的信号（`clickPrevented`），4× 降速改前 3/6 败、改后 10/10，6× 6/6，m7-pages 三引擎过，变异 `h17ci-mut-modifier-peeks-r2` 在 `:335` 杀；交 M8 的见 [M7-M8-20](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-20) 的最后一条，期限的处理结果见 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)。修复分支的门禁、分支 CI、合并与 main CI 由 closeout 回填。
+修复分支（基线 `7b57d581`，台账 `P8-cifix`）：`1f35fd8d` 期限改 25 分钟；`6f26acd8`（h17ci）——根因是 Playwright 1.63 要等新页面的非初始 `Page.frameNavigated` 才报告 `page` 事件，Chromium 153 在 renderer 慢时偶尔不给 Ctrl/⌘ 打开的后台标签页发这个事件（CI 的 trace 里新标签页其实开了、270 个请求；本机 6× 降速 80 次缺 7 次，正是缺这一事件的 7 个），点击没有丢、产品照 P7 spec 2.9；故事改看页面自己的信号（`clickPrevented`），4× 降速改前 3/6 败、改后 10/10，6× 6/6，m7-pages 三引擎过，变异 `h17ci-mut-modifier-peeks-r2` 在 `:335` 杀；交 M8 的见 [M7-M8-20](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-20) 的最后一条，期限的处理结果见 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)。修复分支的门禁、分支 CI、合并与 main CI 已由 closeout 回填，见 §9.7。
 
 修复分支的分支 CI 46394460959（`af0cd5e9`）：server 两路绿，web 的 Unit tests 在分诊的 `triage.test.tsx` 三格失败（`fake-intake-page.tsx:207` 菜单里没有“取消暂缓”）。根因是测试数据的日期到期，不是计时或渲染的竞态（主控先推断的 rAF 经控制变异否定）：fixture 的假时钟从机器的真实日期起走，测试的 `snoozed` 暂缓到 2026-11-30，这一天起按产品规则算待处理；main CI 46294025580 attempt 2 的单测在 11-29 跑、过，修复分支的在 11-30 跑、败。修复 `0e03b1b2` 把 fixture 的假时钟固定在 2026-11-25 15:10（收据 `tf-red-head` 3/14 败 → `tf-green-head` 14/14，`tf-mut-clock-before`/`-at` 在暂缓到期的那一刻翻转，`tf-stress-50` 50/50，日期移到 2025–2031 全 web 应用 662 个文件都过）；交 M8 的见 [M7-M8-07](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-07) 的最后一条（含 turbo 只按输入缓存测试、看不见日期炸弹）。
 
+### 9.7 最终分支 CI、合并、main CI、修复分支与归档
+
+（closeout 的 T1 回填，2026-11-30。数取自收尾台账 `.superpowers/sdd/M7-closeout/` 的收据，都 exit 0：GitHub 的作业接口与作业日志只读（`t1-p8-ci-jobs`，原件在台账 `ci-p8/`；`t1-p8-ci-logs-r2`——第一次的 `t1-p8-ci-logs` 因 `gh` 拒绝输出带终端转义的日志 exit 1、没有取到数，换标签加 `--allow-escape-sequences` 重跑），`git rev-parse`（`t1-merge-tree`）与 `git log`（`t1-commits`），cifix 台账的门禁收据（`t1-cifix-gates`），两份归档的 `archive.py verify`（`t1-p8-archive-verify`、`t1-cifix-archive-verify`）与 `cleanup.log`、清单（`t1-cleanup-logs`）；与 P8 台账 `progress.md:235-239`、cifix 台账 `:29-31`、`:53-60` 逐数相符。作业的秒数是起止之差；括号里的百分比是 bootstrap 占 `go test` 期限 1200 秒的比例。）
+
+**最终候选与最终分支 CI**。最终候选是限定复审之后的文档提交 `586a25b1`（§2；终检 `fin` 之后只改了 h13ci 的一个断言、`K` 的样例与文档，§9.4）。推送之后的分支 CI 46290506827（2026-11-29T17:36Z 起）attempt 1 五个作业第一次全绿（下表第一行），没有重跑：server (0) 141432803524、server (1) 141432803318、web 141432803589（17:36:06Z–17:52:25Z），e2e (1) 141437498808、e2e (2) 141437498817（17:52:27Z–18:11:55Z）。
+
+**合并**。`7b57d581`（`7b57d5815ac4efbdf2e7e08122e7e9356ff05f21`）：双父 `a8cb2c80`（P7 的 noff）、`586a25b1`，树 `8fe91f0b` 与 `586a25b1` 的相同（`t1-merge-tree`）；提交于 2026-11-29T18:13:37Z。
+
+**合入后的 main CI 46294025580**。attempt 1（18:13:49Z 起）：server 两路绿（141443808130、141443808091）；web 141443807910 在 1200 秒被 20 分钟期限取消（18:13:51Z–18:33:51Z，Lint 96 / Unit tests 1055——同一份网页代码在最终分支 CI 是 66 / 701，约 1.5 倍的慢 runner；web 作业在 M7 期间第三次被期限取消）；e2e 跳过。照规矩只重跑失败的作业一次：attempt 2 的 web 141450299194 1176 秒过（Lint 95 / Unit 1035，期限的 98%），e2e (2) 141455963556 928 秒过，e2e (1) 141455963604 1017 秒失败于 H17 (page)（`h17-recent-visits-page.spec.ts:247`：Ctrl 点首页“最近”里的一项，30 秒内没有新标签页的 `page` 事件）；server 两路沿用 attempt 1 的作业。合并的 CI 失败、重跑也不过——照负责人的规矩停下报告（P8 台账 `progress.md:238`），归档、清理与收官都暂停。
+
+**负责人 2026-11-30 的两项决定**（§9.6、设计 §15 G）：① H17 查根因再修，在修复分支上修好、合入 main、重跑 main CI，期间暂停归档、清理与收官；② web 作业的期限由 20 改为 25 分钟（只改 `ci.yml` 的 `timeout-minutes`）。
+
+**修复分支 `codex/m7-p8-cifix`**（基线 `7b57d581`，台账 `P8-cifix`）的五个提交（`t1-commits`；`7b57d581..38b583d4` 8 个文件 +54 −42，没有产品代码）：
+
+- `1f35fd8d` ci：web 作业的 `timeout-minutes` 20 → 25（注释写明三次取消与负责人的批准）；
+- `6f26acd8` test（h17ci）：`e2e/fixtures/home-pages.ts` 与 `h17-recent-visits-page.spec.ts`，Ctrl/⌘ 点击改看页面自己的信号（§9.6）；
+- `af0cd5e9` docs：M7-M8-11 的处理结果、M7-M8-20 的一条与 §9.6；
+- `0e03b1b2` test（triageflake）：`fake-intake-page.tsx`、`triage.test.tsx`、`root.embed.test.tsx`，fixture 的假时钟固定在 2026-11-25 15:10（§9.6）；
+- `38b583d4` docs：§9.6 与 M7-M8-07 的 triageflake。
+
+**修复分支的 CI 与本机门禁**（cifix 台账 `progress.md:30-31`、`:53-58`；门禁收据 `t1-cifix-gates`）：
+
+- 推送 `af0cd5e9`：分支 CI 46394460959（09:51Z 起）attempt 1 的 server 两路绿（141764802966 902 秒、141764802981 803 秒），web 141764802354 732 秒失败于 Unit tests（Lint 63 / Unit 646）——分诊的 `triage.test.tsx` 三格，根因是测试数据的日期到期（triageflake，§9.6）；e2e 跳过。与它并行的本机门禁 `cifix-g`（HEAD `af0cd5e9`）：gen-check 6.3 秒、lint-go 6.4、test-shard0 588.5 都 exit 0；test-shard1 只有日志、末行 `make: *** [test-shard] Terminated: 15`、没有收据——46394460959 的 Unit tests 失败、要改代码之后，主控“停掉在跑的 gates.sh cifix-g（结果作废）”（cifix 台账 `:31`）。这一轮作废，不作证据。
+- 推送 `38b583d4`：分支 CI 46400611228（10:30Z 起）attempt 1 五个作业第一次全绿（下表），web 957 秒是 25 分钟期限的 63.8%。本机：`cifix-g2`（`38b583d4`）gen-check、lint-go 0，test-shard0 exit 2（613.3 秒；82 个顶层 FAIL 都是 pgtest 起 postgres 容器失败，testcontainers 的 “invalid port”，M6-M8-05 的签名，cifix 台账 `:55`），照负责人 2026-11-18 的规矩换前缀重跑一次；`cifix-g3`（`38b583d4`）8 个收据 7 个 exit 0——gen-check 4.3 秒、lint-go 1.6、test-shard0 601.2（bootstrap 470.8）、test-shard1 650.1（bootstrap 645.0，P8 检查点 0 的 634.2 + 10.8，在 +30 之内）、lint-web 3.3、knip 3.5、test-web 0.5（turbo 的缓存重放；网页单测的实跑是 triageflake 的 `tf-test-web`——web#test 116.9 秒，cifix 台账 `:53`——与 46400611228 的 Unit 831 秒）——build-e2e exit 2（298.4 秒，593 过 1 败：F11 (page) 的 `ERR_ABORTED GET /api/v0/assets/…/content`，M6-M8-07 的签名），只重跑该文件一次，`cifix-g3-f11` exit 0（7 过）。
+
+**合并与 main CI**。`d7f0a840`（`d7f0a840129d3019e21db7b2ed7ca1d6e4188bcf`）：双父 `7b57d581`、`38b583d4`，树 `892035cc` 与 `38b583d4` 的相同（`t1-merge-tree`）；提交于 2026-11-30T11:08:10Z。main CI 46406483846（11:08:22Z 起）attempt 1 五个作业第一次全绿，没有重跑：server (0) 141806055004、server (1) 141806055367、web 141806055289（11:08:24Z–11:21:52Z），e2e (1) 141813402068、e2e (2) 141813401942（11:21:54Z–11:38:04Z）；web 796 秒是 25 分钟期限的 53.1%，是 25 分钟之下 main 的第一个数（[M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)）。
+
+| 运行 | server (0) 作业 / Test / bootstrap | server (1) 作业 / Test / bootstrap | web 作业（Lint / Unit） | e2e (1) 作业（E2E） | e2e (2) 作业（E2E） |
+|---|---|---|---|---:|---:|
+| 分支 46290506827 attempt 1（`586a25b1`，最终候选） | 805 / 677 / 494.2 | 979 / 941 / 915.4（76.3%） | 814（66 / 701） | 1168（1037） | 885（756） |
+| main 46294025580 attempt 1（`7b57d581`） | 837 / 695 / 498.6 | 794 / 768 / 746.9（62.2%） | 1200 被 20 分钟期限取消（96 / 1055） | 跳过 | 跳过 |
+| main 46294025580 attempt 2（只重跑失败的作业） | 同 attempt 1 | 同 attempt 1 | 1176（95 / 1035） | 1017（900）失败：H17 (page) | 928（829） |
+| 分支 46394460959 attempt 1（修复分支，`af0cd5e9`） | 902 / 749 / 515.0 | 803 / 778 / 756.4（63.0%） | 732 失败于 Unit tests（63 / 646） | 跳过 | 跳过 |
+| 分支 46400611228 attempt 1（修复分支，`38b583d4`） | 969 / 800 / 547.6 | 947 / 917 / 888.7（74.1%） | 957（80 / 831） | 787（692） | 1013（903） |
+| main 46406483846 attempt 1（`d7f0a840`） | 808 / 679 / 491.5 | 794 / 758 / 736.9（61.4%） | 796（65 / 683） | 819（688） | 970（863） |
+
+- 十个 server 作业（每个运行的两路，46294025580 取 attempt 1）都在 runner 映像 `ubuntu-24.04`、`20261122.23.1` 上（作业日志里 `Image:` 一行与紧随其下的 `Version:` 一行，`t1-p8-ci-logs-r2`）；bootstrap 取自日志的 `ok … internal/bootstrap` 一行：494.193 / 915.353、498.565 / 746.861、514.969 / 756.442、547.582 / 888.660、491.546 / 736.904 秒。
+- **线**：第 1 路的 bootstrap 在这五次里是 62.2%–76.3%，都没有越过八成的报告线（检查点 1 的 80.7% 见 §5、§4.6 A ②）；web 作业在 20 分钟之下 814、1200（取消）、1176 秒，在 25 分钟之下 957、796 秒；e2e 两片都在 20 分钟之内。五次运行都没有排队停滞。
+
+**归档与清理**（`t1-cleanup-logs`；再核 `t1-p8-archive-verify`、`t1-cifix-archive-verify`）：
+
+- `M7-P8-integration-20261130`（主目录的 `.superpowers/sdd/` 下，git 排除；P8 的 worktree 里 ignored 的证据 18 个根，台账 `P8-closeout-evidence/` 在其中，清单的 head `586a25b1`）：5802 个文件、1,022,772,748 字节、7161 个成员、unknown 0，清单 sha256 `f5789374…eb55d`（1,737,128 字节）。
+- `M7-P8-cifix-20261130`（修复分支的 worktree，18 个根，台账 `P8-cifix/`，清单的 head `38b583d4`）：620 个文件、370,093,210 字节、927 个成员、unknown 0，清单 sha256 `778e555c…7f78`（186,112 字节）。
+- `cleanup.log`：P8 于 2026-11-30T11:39:54Z——分支 head `586a25b1` 含于 main 与 origin/main（都是 `d7f0a840`），远端分支也含于 origin/main；worktree 干净之后删除，本地分支 `codex/m7-p8` 删除，远端分支删除之后 `ls-remote` 为空；清理之后的 verify 与上面的数相同。修复分支于 11:40:12Z 同样清理（`codex/m7-p8-cifix`，head `38b583d4`），之后只剩主目录在 main。
+- 收尾以 `archive.py verify` 再核两份，数与各自 `cleanup.log` 的末行逐字相同——这就是清理之后的再核（M6 收尾的 T1 对 P8 的做法）。
+
+P8 与修复分支到此完成；设计 §13 的勾选、八份输入交接的关闭与总体 §9.4 由 M7 的收尾做（[收尾 spec](../specs/closeout.md)）。
