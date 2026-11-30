@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M5/closeout
 to: M7
 created: 2026-11-06
@@ -94,3 +94,12 @@ created: 2026-11-06
 ## 处理结果（M7/P8）：各条的去处
 
 M5-M7-01（P5b）、M5-M7-02（P1c，卡片不链文件见 P4）、M5-M7-03（P4）都已关闭；M5-04 在 M7 未触发，原文转 M8（上一段）。本交接由收尾改为 `closed`。
+
+## 关闭（M7/closeout，2026-11-30）
+
+- **M5-M7-01** 已完成：收集箱条目就是工作项，复用工作项的宿主（P2c），网页的写权限照收集箱的规则（P5b）。
+- **M5-M7-02** 已完成：附件的增删各通知一条、发送与读时按权限（P1a–P1c），卡片不链文件（P4）。
+- **M5-M7-03** 已完成：视图的说明是纯文本（P3b），通知的只读显示（P4）。
+- **M5-04** 在 M7 未触发：M7 没有加入投递任务的命令。收尾在 T1 的提交 `db14a042` 上再核：CLI 的组合（`server/cmd/nerve` 与 `server/internal/bootstrap/users.go`、`workspaces.go`、`commands.go`）自 `d5b5134e` 没有改动，`jobs.NewInserter` 唯一的非测试调用仍在 serve 的组合 `server/internal/bootstrap/app_ports.go:56`（收据 `t2-handoff-claims`）。原文经 [M6-M7-08](M6-closeout.md#M6-M7-08) 再转 M8：[M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)；M8 另持 M5 的原文（[M8 的 M5-closeout](../../M8-open-release/handoffs/M5-closeout.md#M5-04)）。那些交接保持 open，转交不表示该项已实现。
+
+原文与各段的处理结果保留不改，`status` 改为 `closed`。

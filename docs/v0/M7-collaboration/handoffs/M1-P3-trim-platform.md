@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M1/P3
 to: M7
 created: 2026-09-24
@@ -25,3 +25,7 @@ M7 合并时：收藏的 `entity_type` 取值正好是 `project`、`view`、`cyc
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P3 评审记录](../../M1-frontend-trim/reviews/P3-trim-platform-review.md)第 7 节。
+
+## 关闭（M7/closeout，2026-11-30）
+
+两项关闭条件都已满足，见上面各段的处理结果与 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#42-h1h21) §4.2：收藏的 `entity_type` 是契约的 `FavoriteKind`，恰为 `project`、`view`、`cycle`、`module`、`folder`，网页只用生成的 `Favorite`、`FavoriteKind`（P3c、P7）；通知没有工时（P4）。收尾在 T1 的提交 `db14a042` 上以 `git grep` 再核：`TFavoriteEntityType`、`IFavorite` 在 `web` 里没有，`estimate_time` 在 `web`、`api` 里没有（收据 `t2-handoff-claims`）；本交接每个带关闭条件的节都有 M7 的结论（`t2-open-clauses-r2`）。与 [M1/P2 的交接](M1-P2-trim-content.md)一起关闭。没有转交项。原文与各段的处理结果保留不改，`status` 改为 `closed`。

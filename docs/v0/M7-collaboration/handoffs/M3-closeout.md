@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M3/closeout
 to: M7
 created: 2026-10-13
@@ -183,3 +183,15 @@ M7最后迁移这三处后，重新核全仓读者，再一起删除 `IProjectMe
 - **第 5–7 节**：P5b、P6a 已关闭。
 
 除了转 M8 的三处——包装层换 slug 不重取列表（[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)）、焦点轮廓是否被裁（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)）、`invalid.tsx` 的两处英文（[M6-M8-22](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-22)）——本交接的各项都已了结；本交接由收尾改为 `closed`。
+
+## 关闭（M7/closeout，2026-11-30）
+
+各节都已了结，见上面的“处理结果（M7/P8）：全部各节”：
+
+- **第 1 节**：每一项有接口与页面的故事，挂载时的取数按权限启用、S2 的清单随之改（P2a–P7）。
+- **第 2 节**：每一处有 vitest 或故事，17 行死成员在 P4 随文件删去；包装层换 slug 不重取列表转 M8：[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)。
+- **第 3 节**：条件是“M7 的评审写明上面每一项的浏览器核对”，逐项表在 [P8 阶段记录 §4.4](../reviews/P8-closeout-evidence-review.md#44-m3-交接-3-的逐项表)（T13 以 F-25 的核对关闭窄屏的筛选按钮）；收尾记录 `docs/v0/M7-collaboration/reviews/closeout-integration.md` §3 只指向它、不重抄（T3 写出）。焦点轮廓是否被 `overflow-hidden` 裁掉转 M8：[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)。
+- **第 4 节**：两条地址规则的范围含这些文件；`copy-hook` 没有 `M7/closeout` 的例外——上面“守卫的阶段”P8 结果的末句要收尾把 phase 改为 `M7/closeout` 时再核，收尾的 T1 改了 phase 之后 82 条规则、3 个例外（`billing`、`brand` 的 `until: "M9"` 与 `copy-hook` 的 `until: "M8/closeout"`），没有到期的，无命中（`t1-keywords`；`t2-handoff-claims` 另核没有 `until: "M7/closeout"` 的例外）。文案一条里富筛选 `invalid.tsx` 的两处英文转 M8，并入 [M6-M8-22](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-22)。
+- **第 5–7 节**：P5b、P6a 已关闭。收尾在 T1 的提交 `db14a042` 上再核：`getTabIndex`、`ETabIndices`、`TAB_INDEX_MAP` 与 `tab-indices` 在 `web`、`e2e`、`tools` 里没有；`projectMemberIds` 只剩 `sub-issues/title-actions.tsx:45` 的局部变量（`getProjectMemberIds(projectId, false)` 的结果），不是成员 store 的 getter（`t2-handoff-claims`）。
+
+转交只写去处：[M7-M8-23](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-23)、[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)、[M6-M8-22](../../M8-open-release/handoffs/M6-closeout.md#M6-M8-22)。原文与各段的处理结果保留不改，`status` 改为 `closed`。

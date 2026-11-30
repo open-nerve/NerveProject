@@ -47,7 +47,7 @@
 | A10 最终矩阵 | T8、T9、c12ff | 达成：19 个运行各有收据（§4.1），默认套件 594 条与 T1 相同；唯一的红 `t8-repeat-c12-firefox` 照 M7-M8-20 的“连续两次再查”查明根因、以 `8a932434` 修了故事（§3、§4.1“间歇项”）；逐例表 `t9-go-v-cases` |
 | A11 证据表与对照 | T9、F-25、T13 | 达成：H1–H21（§4.2）、§13 十四条（§4.3）、M3 §3 逐项表（§4.4）。今天的四个 `FiltersDropdown` 调用方都有了三引擎的浏览器核对：三个是 (page) 故事；项目视图列表页窄屏的 `mobile-header.tsx:63`，T9 照 spec §2.9 停下报告，主控裁定 F-25 补一格 `E/acceptance/` 的核对（`62c07ad2`，R15）：`e2e/acceptance/h12-narrow-view-filters.spec.ts` 的名字 `:36-37`、`aria-expanded` `:49`、`:58`、`:66`（Enter 在 `:51`，开着由 `openPanel` 的 `:41` 断言）、Escape 之后的焦点 `:59`、`:67`，`f25-check`、`f25-check-webkit` 都 exit 0 |
 | A12 文档同步 | T10 | 达成：spec §2.10 的 32 行，`t12-doc-links`、`t9-doc-links` 0 断链 |
-| A13 输入交接 | T11 | 达成：八份的处理结果与四处缺口；M6-M7-03、-06、-08、-09；P7 spec 的更正；`status` 由 closeout 改 |
+| A13 输入交接 | T11 | 达成：八份的处理结果与四处缺口；M6-M7-03、-06、-08、-09；P7 spec 的更正；`status` 由 closeout 改（已改，收尾 T2） |
 | A14 M8 交接 | T12 | 达成：27 条，`t12-acceptance-count`（118 个来源各恰有一个验收）；原文转交的标记、-04 的四个反引号、`t12-verbatim-08`、`t12-verbatim-09`；既有 M8 条目与 M5-04 的补记 |
 | A15 报告 | T13 | 达成：§4.6 的 A（CI 三项，各附可选做法与代价；数以各阶段记录、台账与 GitHub 的作业接口核过）与 B（收官报告的草稿：三件产品取舍、L! 列表、告诉负责人的与 Plane 的不同、已做的决定、知悉）；主控随后把 A 与 B.1 的第 3 件（F-22，契约的情形）以大白话报告负责人，不等回答，继续 T14；2026-11-29 在同一会话里说了 A 的三项与可选做法、web 作业第二次被期限取消与 B.1 的三件（§4.6） |
 | A16 收尾 | T14、closeout | 达成。T14 的部分已写进 §9：整分支审查与修复轮（§9.1、§9.2）、限定复审（§9.3）、终检 `fin` @ `82f0ca2a` 全部 0（§9.4）、最终分支 CI 之前的两次 CI 失败与根因（§9.5）；最终分支 CI 46290506827 全绿、noff `7b57d581`、main CI 46294025580 的两次未过与负责人 2026-11-30 的两项决定、修复分支的 noff `d7f0a840` 与 main CI 46406483846 全绿（§9.6），两份归档的再核与清理（§9.7），由 closeout 的 T1 回填（`t1-p8-ci-jobs`、`t1-p8-ci-logs-r2`、`t1-merge-tree`、`t1-cifix-gates`、`t1-p8-archive-verify`、`t1-cifix-archive-verify`） |
@@ -244,7 +244,7 @@
 | `core/components/views/form.tsx`（默认） | P6a 的 `5a58db86` 删去（视图的弹窗只管名字、说明与图标） | — |
 | `core/components/workspace/views/form.tsx`（默认） | 随 P6b 的 `b97e8915` 删去（工作区视图改用 P6a 的弹窗） | — |
 
-今天 M7 的四个调用方都对到三引擎的浏览器核对：三个是 (page) 故事（检查点 1 的 `cp1-m7-pages`、`-webkit`），`mobile-header.tsx:63` 是 F-25 补的 `E/acceptance/` 核对（`f25-check`、`f25-check-webkit`）；另三个随旧层删去。本节以这张表关闭 M3 交接 §3（就 P8 而言；[M3 交接](../handoffs/M3-closeout.md) §3 的“处理结果（M7/P8）”同此，交接的 `status` 由 closeout 改）；焦点轮廓是否被 `overflow-hidden` 裁掉一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)）。
+今天 M7 的四个调用方都对到三引擎的浏览器核对：三个是 (page) 故事（检查点 1 的 `cp1-m7-pages`、`-webkit`），`mobile-header.tsx:63` 是 F-25 补的 `E/acceptance/` 核对（`f25-check`、`f25-check-webkit`）；另三个随旧层删去。本节以这张表关闭 M3 交接 §3（就 P8 而言；[M3 交接](../handoffs/M3-closeout.md) §3 的“处理结果（M7/P8）”同此，交接的 `status` 由 closeout 改——已改，收尾 T2）；焦点轮廓是否被 `overflow-hidden` 裁掉一件转 M8（[M7-M8-15](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-15)）。
 
 ### 4.5 死成员的读者表
 

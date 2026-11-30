@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M4/closeout
 to: M7
 created: 2026-11-02
@@ -141,3 +141,7 @@ M4 的最终 C12、准确分支 CI 和未来 main 集成分别由[验收台账](
 ## 处理结果（M7/P8）：各条的去处
 
 M7-01（P5b）、M7-02（P1c）、M7-03（P6b）、M7-04（P8，上面的逐条核对）、M7-05（P6a）都已关闭；M7-05 末句的全应用最后核验转 M8：[M7-M8-22](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-22)。本交接由收尾改为 `closed`。
+
+## 关闭（M7/closeout，2026-11-30）
+
+五条都已关闭，见上面的“处理结果（M7/P8）：各条的去处”：M7-01（P5b）、M7-02（P1c）、M7-03（P6b）、M7-04（P8 的逐条核对）、M7-05（P6a）。M7-05 的两项收尾在 T1 的提交 `db14a042` 上再核：`getTabIndex` 一族在 `web`、`e2e`、`tools` 里没有，`projectMemberIds` 只剩 `sub-issues/title-actions.tsx:45` 的局部变量（收据 `t2-handoff-claims`）。M7-05 “何时验收”末句的全应用最后核验转 M8：[M7-M8-22](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-22)。原文与各段的处理结果保留不改，`status` 改为 `closed`。
