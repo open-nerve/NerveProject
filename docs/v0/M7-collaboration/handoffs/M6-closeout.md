@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M6/closeout
 to: M7
 created: 2026-11-10
@@ -203,3 +203,11 @@ M5-M6-01 在 M6 以“未触发”结束：M6 结束时迭代、模块的描述�
 ## 处理结果（M7/P8）：各条的去处
 
 M6-M7-01（P5b）、-02（P7）、-03（P8，v0 不做）、-04（P6b）、-05（P6a）、-06（P8 补记，不要）、-07（P6a）都已关闭；-08 在 M7 未触发，原文转 [M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)；-09 以“未触发”关闭，原文转 [M7-M8-04](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-04)。本交接由收尾改为 `closed`。
+
+## 关闭（M7/closeout，2026-11-30）
+
+- **M6-M7-01、-02、-04、-05、-07** 已完成（P5b、P7、P6b、P6a、P6a）；**-06** 的回答是不要（P1b 定、P8 补记）；**-03** 余下三项 v0 不做、关（P8）。`getTabIndex` 一族的删除收尾在 T1 的提交 `db14a042` 上再核为没有（收据 `t2-handoff-claims`）。
+- **M6-M7-08（M5-04）** 在 M7 未触发、以“未触发”关闭：M7 没有加入投递任务的命令；同一收据再核 CLI 的组合自 `d5b5134e` 没有改动，`jobs.NewInserter` 唯一的非测试调用仍在 `server/internal/bootstrap/app_ports.go:56`。原文转 M8：[M7-M8-03](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-03)（P8 的逐字比对在收尾重跑，`t2-verbatim-08`）。
+- **M6-M7-09（M5-M6-01）** 以“未触发”关闭，即原文（上面“何时验收”）写明的收尾的做法：M7 没让迭代、模块带文件；P8 的结果写的是 M7 全期的事实，收尾再核 P8 的最终候选 `586a25b1` 之后 `api/modules/asset.yaml` 与 `server/internal/modules/asset` 没有改动（同一收据）。原文转 M8：[M7-M8-04](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-04)（`t2-verbatim-09`）。
+
+那些交接保持 open，转交不表示该项已实现。原文与各段的处理结果保留不改，`status` 改为 `closed`。

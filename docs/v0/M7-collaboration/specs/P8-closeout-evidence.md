@@ -1,6 +1,6 @@
 # M7 / P8：收官证据——最终矩阵、规模重跑、遗留收敛、文档同步与交接
 
-> 状态：实施完成，待终检与集成（2026-11-29；实施中的更正见 §3 末）。草稿经预检 [re-99](../../../reviews/re-99-M7P8预检.md) 修正（结论“修正后通过”：严重 0、重要 3、次要 15、观察 12；主控的处理在 re-99 §6，I1–I3、m1–m15 都已改入，见 §3 末“预检 re-99 的处理”）；F-1：整分支审查写进阶段记录 §9、原文在台账。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`；main CI 46238411215 attempt 2 全绿）。设计见 [M7 设计](../M7-design.md) §2（H1–H21 `:26-48`）、§11（`:288`）、§12（P8 一行 `:312`、closeout 一行 `:313`）、§13（`:319-332`）、§14。调研与裁定在台账 `.superpowers/sdd/P8-closeout-evidence/`（不入库）：`research/scope.md`（工作项、八份输入交接的未结项、H1–H21 的现有证据、过时的文档事实、各阶段交出的条目，于 `a8cb2c80`）、`research/questions.md`（Q1–Q17）、`rulings.md`（F-1–F-17、末条“另”的四处交接缺口与起草之后的 F-18–F-21；本 spec 的 R1–R22 逐条对应：R1–R17 即 F-1–F-17，R18 是末条“另”，R19–R22 即 F-18–F-21）。P8 不改契约、服务端的产品代码、部署与 CI；要负责人定的只有 CI 的期限与作业结构和三件产品取舍（§7），P8 不等它们。新写的代码注释写 “M7/P8 spec”。阶段记录将是 `docs/v0/M7-collaboration/reviews/P8-closeout-evidence-review.md`（T1 建骨架）。
+> 状态：已完成（2026-11-30：P8 的 noff `7b57d581`，合入后 main CI 的两处红由修复分支 `d7f0a840` 处理，main CI 46406483846 attempt 1 全绿，见阶段记录 §9.6、§9.7；实施完成于 2026-11-29，实施中的更正见 §3 末）。草稿经预检 [re-99](../../../reviews/re-99-M7P8预检.md) 修正（结论“修正后通过”：严重 0、重要 3、次要 15、观察 12；主控的处理在 re-99 §6，I1–I3、m1–m15 都已改入，见 §3 末“预检 re-99 的处理”）；F-1：整分支审查写进阶段记录 §9、原文在台账。基线 main `a8cb2c80`（P7 的 noff，`a8cb2c80794a63b29475c03e155904c9c3d94c1f`；main CI 46238411215 attempt 2 全绿）。设计见 [M7 设计](../M7-design.md) §2（H1–H21 `:26-48`）、§11（`:288`）、§12（P8 一行 `:312`、closeout 一行 `:313`）、§13（`:319-332`）、§14。调研与裁定在台账 `.superpowers/sdd/P8-closeout-evidence/`（不入库）：`research/scope.md`（工作项、八份输入交接的未结项、H1–H21 的现有证据、过时的文档事实、各阶段交出的条目，于 `a8cb2c80`）、`research/questions.md`（Q1–Q17）、`rulings.md`（F-1–F-17、末条“另”的四处交接缺口与起草之后的 F-18–F-21；本 spec 的 R1–R22 逐条对应：R1–R17 即 F-1–F-17，R18 是末条“另”，R19–R22 即 F-18–F-21）。P8 不改契约、服务端的产品代码、部署与 CI；要负责人定的只有 CI 的期限与作业结构和三件产品取舍（§7），P8 不等它们。新写的代码注释写 “M7/P8 spec”。阶段记录将是 `docs/v0/M7-collaboration/reviews/P8-closeout-evidence-review.md`（T1 建骨架）。
 
 缩写：`C` = `web/apps/web/core`；`W` = `web/apps/web`；`BS` = `server/internal/bootstrap`；`E` = `e2e`；`K` = `tools/keywords.json`；`D` = M7 设计；`V0` = `docs/v0/v0-design.md`；`PD` = `docs/v0/plane-diff.md`；`FC` = `docs/v0/frontend-changes.md`；`HO` = `docs/v0/M7-collaboration/handoffs`；`HO8` = `docs/v0/M8-open-release/handoffs`；`RV` = `docs/v0/M7-collaboration/reviews`；`L` = 台账目录；`SR` = P8 的阶段记录。
 
@@ -345,7 +345,7 @@ M6/P8 为规划的 13 个写加了变体行（`BS/permission_matrix_guests_see_a
 - [x] **A13 输入交接**：八份的处理结果与四处缺口；M6-M7-03、-06、-08、-09；P7 spec 的更正（§2.11）。
 - [x] **A14 M8 交接**：`HO8/M7-closeout.md` 25–30 条，每个来源行有自己的验收（`t12-acceptance-count`）；两份原文转交（标记、-04 的四个反引号、两个逐字收据）；既有 M8 条目（含 M6-M8-12）与 M5-04 的补记（§2.12）。
 - [x] **A15 报告**：CI 三项与可选做法（阶段报告）；收官报告的草稿（§2.13）。
-- [ ] **A16 收尾**：整分支审查与修复复审、终检、最终分支 CI、noff、main CI、归档；`SR` §9 与本项由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记）。
+- [x] **A16 收尾**：整分支审查与修复复审、终检、最终分支 CI、noff、main CI、归档；`SR` §9 与本项由 closeout 的 T1 回填（同 P7 由 P8 的 T1 补记）——已回填：[阶段记录 §9.6](../reviews/P8-closeout-evidence-review.md#96-合入之后的-main-ci-与修复分支)、[§9.7](../reviews/P8-closeout-evidence-review.md#97-最终分支-ci合并main-ci修复分支与归档)。
 
 ## 5. 交接与后续责任
 

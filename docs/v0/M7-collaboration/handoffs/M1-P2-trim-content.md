@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M1/P2
 to: M7
 created: 2026-09-23
@@ -30,3 +30,7 @@ M7 合并时：收藏和最近访问的接口没有 `page` 类型；首页的最
 逐项的结论写进该 M 的 review，然后 `status` 改为 `closed`。
 
 来源：[M1/P2 评审记录](../../M1-frontend-trim/reviews/P2-trim-content-review.md)第 7 节。
+
+## 关闭（M7/closeout，2026-11-30）
+
+三项关闭条件都已满足，见上面各段的处理结果与 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md#42-h1h21) §4.2：收藏与最近访问的接口没有 `page` 类型（P3c、P3d）；首页的“最近”改读新接口 `GET /api/v0/workspaces/{slug}/recent-visits`（P7）；通知变化的 `field` 没有文档页、便签、估算等已删除功能的字段（P4）。收尾在 T1 的提交 `db14a042` 上再核：契约的 `FavoriteKind` 恰为 `project`、`cycle`、`module`、`view`、`folder`，`RecentVisitKind` 恰为 `issue`、`project`（收据 `t2-handoff-claims`）；本交接每个带关闭条件的节都有 M7 的结论（`t2-open-clauses-r2`）。与 [M1/P3 的交接](M1-P3-trim-platform.md)一起关闭。没有转交项。原文与各段的处理结果保留不改，`status` 改为 `closed`。

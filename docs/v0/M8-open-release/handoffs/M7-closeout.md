@@ -11,7 +11,7 @@ created: 2026-11-29
 
 [M7 设计](../../M7-collaboration/M7-design.md) `:288` 要 P8 写给 M8 的四件里，“对等验收”（m7-pages 三种引擎的页面故事与 M7 的规模测试，都不在默认 CI 里）落在 [M6-M8-17](M6-closeout.md#M6-M8-17) 的“处理结果（M7/P8）”，与 M6 的对等验收同一份发布前清单；“通知表的增长与分发耗时的观察”是 [M7-M8-01](#M7-M8-01)；M5-04/M6-M7-08 与 M6-M7-09 的原文是 [M7-M8-03](#M7-M8-03)、[M7-M8-04](#M7-M8-04)。
 
-下文 `RV/` 是 `docs/v0/M7-collaboration/reviews/`，`HO/` 是 `docs/v0/M7-collaboration/handoffs/`，`D` 是 M7 设计（`docs/v0/M7-collaboration/M7-design.md`）；网页的路径沿用各阶段记录的缩写：`C` 是 `web/apps/web/core`，`IL` 是 `C/components/issues/issue-layouts`，`IN` 是 `C/components/inbox`，`WN` 是 `C/components/workspace-notifications`，`VC` 是 `C/components/views`。来源的行号除 `HO/` 之外都是 `c79a6233`（P8 的检查点 1）上的（这些文件此后没有再改）；`HO/` 的行号是 P8 给八份输入交接写下处理结果之后的（与本文同一组提交，行号随之后移）；每个来源后括号里的代码位置照原记录引、是原记录写时的行号，以来源行为准，本文另核过的写明“今天”。“台账”是 P8 的 `.superpowers/sdd/P8-closeout-evidence/`（不入库，P8 集成时归档为 `.superpowers/sdd/M7-P8-integration-<日期>`），其中的运行以收据的标签称（如 `t3-probe-peek-r2`）。
+下文 `RV/` 是 `docs/v0/M7-collaboration/reviews/`，`HO/` 是 `docs/v0/M7-collaboration/handoffs/`，`D` 是 M7 设计（`docs/v0/M7-collaboration/M7-design.md`）；网页的路径沿用各阶段记录的缩写：`C` 是 `web/apps/web/core`，`IL` 是 `C/components/issues/issue-layouts`，`IN` 是 `C/components/inbox`，`WN` 是 `C/components/workspace-notifications`，`VC` 是 `C/components/views`。来源的行号除 `HO/` 之外都是 `c79a6233`（P8 的检查点 1）上的（这些文件此后没有再改）；`HO/` 的行号是 P8 给八份输入交接写下处理结果之后的（与本文同一组提交，行号随之后移）；每个来源后括号里的代码位置照原记录引、是原记录写时的行号，以来源行为准，本文另核过的写明“今天”。“台账”是 P8 的 `.superpowers/sdd/P8-closeout-evidence/`（不入库，P8 集成时归档为 `.superpowers/sdd/M7-P8-integration-20261130`；修复分支 `codex/m7-p8-cifix` 的台账 `P8-cifix/`——M7-M8-07、M7-M8-20 的末行引它——归档为 `.superpowers/sdd/M7-P8-cifix-20261130`），其中的运行以收据的标签称（如 `t3-probe-peek-r2`）。
 
 <a id="M7-M8-01"></a>
 ## M7-M8-01 通知表的增长与分发耗时（通知不设保留期）
@@ -151,6 +151,8 @@ M7 的服务端测试按根因修过几处既有的竞态（P2a 的三处、分�
 - **来源** `RV/shard-hash-review.md:55`（交 M7 收尾 / M8：m-2 的偶发机制、m-4 的交接措辞）。**何时验收：** m-2 照上一行；m-4 由 [M6-M8-04](M6-closeout.md#M6-M8-04) 的“处理结果（M7/P8）”补了一行（`:90` 的“轮流分”是历史），已满足。
 - **来源** 修复分支 `codex/m7-p8-cifix` 的台账 `P8-cifix/progress.md`（triageflake；分支 CI 46394460959 的 Unit tests 在 `web/apps/web/core/components/inbox/content/header/triage.test.tsx` 三格失败）：测试数据里的日期到期——`useIntakePageFixture` 的 `vi.useFakeTimers()` 不给 `now`，假时钟从机器的真实日期起走，`triage.test.tsx` 的 `snoozed` 暂缓到 2026-11-30，到了这一天按产品规则算待处理（`status.ts:14-19`），菜单不再给“取消暂缓”。修复 `0e03b1b2`：fixture 把假时钟固定在 2026-11-25 15:10，删去两份重复的 `NOW` 与 `setSystemTime`；把机器日期移到 2025、2026-12-31、2028、2031 年，web 应用全部 662 个测试文件都过（`tf-sweep-*`）。turbo 只按输入文件缓存 `web#test`，日期变了不重跑，本机门禁看不见这类炸弹（这次本机的“过”是缓存的重放）。**何时验收：** M8 的测试整理里——`web/packages/*` 的 vitest 照 `tf-sweep-*` 的做法移日期各跑一次；凡是 `useFakeTimers()` 而测试数据含绝对日期的写明 `now`；`web/packages/editor/src/editor-block-menu.test.tsx:145` 只假 `setTimeout`、rAF 与 Date 走真实时间，记一句或改；turbo 的测试任务要不要缓存（构建配置）由负责人定。
 
+**处理结果（M7/closeout，2026-11-30）：** 上面最后一行末句的“turbo 的测试任务要不要缓存（构建配置）由负责人定”是 2026-11-30 修复分支查明 triageflake 时才出现的一件，P8 2026-11-29 给负责人的报告里没有它，所以不写“未定”：收尾时首次报告——随 M7 的最终报告第一次请负责人定，M8 照负责人的决定改构建配置，决定写在本条下。本条不关闭。
+
 <a id="M7-M8-08"></a>
 ## M7-M8-08 测试与契约文件的行数
 
@@ -194,6 +196,8 @@ web 作业的期限是负责人 2026-11-17 定的 20 分钟。P7 合入的 main 
 - **来源** [P8 spec](../../M7-collaboration/specs/P8-closeout-evidence.md) `:247` 的第 ③ 项（e2e 的增长：默认套件 M6 末 480 条 → P7 594 条，两片的 main CI 作业 P7 1095、1020 秒，离 30 分钟的报告线仍远，只报告；装浏览器的下载慢的几次——P1c 738 秒、P3b 检查点 2 的 19 分钟、P5b 检查点 2 的 758、762 秒、P6a 最终分支 225、216 秒，`RV/P1c-notification-api-review.md:84`、`RV/P3b-views-review.md:62`、`RV/P5b-web-intake-files-embed-review.md:102`、`RV/P6a-web-project-views-review.md:249`——属 [M6-M8-06](M6-closeout.md#M6-M8-06)）。**何时验收：** M8 的 CI 工作照 [M6-M8-01](M6-closeout.md#M6-M8-01)、M6-M8-06 复核每片与 35 分钟的余量与浏览器的安装；P8 没有给默认套件加故事（594 条，`t1-default-list`；最终矩阵复核 `t8-default-list` 594 条、195 个文件），M8 每加一份默认套件的故事，阶段记录照 M6、M7 的写法估两片的增量，估算越过 30 分钟先报告负责人。
 
 **处理结果（M7/P8 合入之后，负责人 2026-11-30）：** P8 的 main CI 46294025580 attempt 1 的 web 作业又在 1200 秒被期限取消（Lint 96 / Unit tests 1055 秒，同一份网页代码在最终分支 CI 46290506827 是 66 / 701 秒，约 1.5 倍的慢 runner）——M7 期间第三次（P7 的 main、P8 的分支 46276683145、本次）；重跑的 attempt 2 用了 1176 秒（期限的 98%）。负责人 2026-11-30 定：web 作业的 `timeout-minutes` 由 20 改为 25（修复分支 `codex/m7-p8-cifix` 的 `1f35fd8d`，`.github/workflows/ci.yml` 的注释写明来历），不拆作业、不动别的作业与预算。本条不关闭：M8 照“何时验收”继续看 web 作业的余量（25 分钟 = 1500 秒，八成 1200 秒为报告线）与 Unit 一步的增长；拆分或缓存仍是可选做法，再改期限或结构须负责人同意。
+
+**处理结果（M7/closeout，2026-11-30）：** 25 分钟之下的头两个数（收尾 T1 以 GitHub 的作业接口只读核过，收尾台账的 `t1-p8-ci-jobs`）：修复分支的分支 CI 46400611228（`38b583d4`）的 web 作业 957 秒（Lint 80、Unit tests 831、Unused code 5、Build 13 秒），是期限 1500 秒的 63.8%；修复分支合入之后的 main CI 46406483846（`d7f0a840`）的 web 作业 796 秒（Lint 65、Unit tests 683、Unused code 4、Build 10 秒），53.1%——“之后连续三次 main CI 的 web 作业都在新期限的八成之内”的第一次。第二、三次是收尾的首次与第二次 main CI，由收尾的 T6 补在本段与仓库外的集成收据。本条不关闭。
 
 <a id="M7-M8-12"></a>
 ## M7-M8-12 被超过的读与 `SessionChangedError`
@@ -334,6 +338,8 @@ P8 的收官报告请负责人定三件产品取舍（[P8 spec](../../M7-collabo
 - **来源** `RV/P5a-web-intake-review.md:77`（R8 侧栏的待处理数不是实时的，与 P4 R6 同类，同一个可选的 (c)）。**何时验收：** 与上一行同一个决定、同一次改；侧栏的待处理数照样以“重新聚焦 → 重读”的一格核；维持则同上写明。
 - **来源** `RV/P4-web-notifications-review.md:80`（R25 的缺口：服务端的 `archived`、`snoozed` 两个筛选是相与的等式，页面发不出两者都为真的列表；经接口造出的既归档又在暂缓中的通知在网页的每个视图里都看不到，直到暂缓到期；是否让 `archived=true` 也列暂缓中的，是 P1c 已合入合同的语义）。**何时验收：** 负责人选“列出”：M8 改 P1c 合同的这一语义（契约、服务端与列表的组合测试一格“既归档又暂缓的通知在 `archived=true` 的列表里”），网页的“已归档”视图以一个页面故事核；负责人决定维持：在此写明理由（网页不造出这种通知，经接口造出的到期即出现）。
 
+**处理结果（M7/closeout，2026-11-30）：** 截至收尾负责人未定。这两件（[P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#46-给负责人) §4.6 B.1 的第 1、2 件）P8 的主控 2026-11-29 已以大白话报告负责人，随 M7 的最终报告再报告；M8 照上面各行的“何时验收”，以负责人的决定为准，决定写在本条下。本条不关闭。
+
 <a id="M7-M8-25"></a>
 ## M7-M8-25 第 1 路的最坏余量、`TestPermissionMatrix` 的并行格与分界的调整
 
@@ -347,6 +353,8 @@ server 作业分两路：第 0 路受作业 25 分钟（另跑 lint 与 bootstra
 - **来源** `RV/P6a-web-project-views-review.md:250`（web 作业在慢 runner 上两次越线与第 1 路分界的调整进 M7 收官，由负责人定）。**何时验收：** 分界一半照上一行；web 一半照 [M7-M8-11](#M7-M8-11)。
 - **来源** `RV/P6b-web-workspace-views-review.md:113` 的分界一半（第 1 路的 bootstrap 在 CI 上 867.8 秒 72.3%、760.8 秒 63.4%、893.3 秒 74.4%；“web 作业的期限与第 1 路的分界在 M7 收官时请负责人一并定”）。**何时验收：** 与上面 `RV/P5b-web-intake-files-embed-review.md:232` 一行同一个决定、同样的核法。
 - **来源** 台账 `progress.md:127`，入库的见 [P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#5-门禁检查点与-ci) §5（P8 检查点 1 的分支 CI 46260573034 第 1 路 bootstrap 968.5 秒、80.7%，越过 80% 的报告线，只报告；本机第 1 路 647.9 秒，在检查点 0 的 634.2 + 30 秒之内，`progress.md:128`）。**何时验收：** 作为负责人决定时的数据之一；M8 的第一次 CI 复核把它与 P8 的最终分支 CI 和合入后的 main CI 并列（closeout 回填的数），判 runner 还是代码时照第四行按映像分开。
+
+**处理结果（M7/closeout，2026-11-30）：** 上面末行要的数，与检查点 1 的 968.5 秒（80.7%）并列（收尾 T1 以 GitHub 的作业接口与作业日志只读核过：收尾台账的 `t1-p8-ci-jobs`、`t1-p8-ci-logs-r2`；十个 server 作业都在 runner 映像 `ubuntu-24.04`、`20261122.23.1` 上；[P8 阶段记录 §9.7](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#97-最终分支-ci合并main-ci修复分支与归档)）。各为第 0 路作业 / 占 1500 秒、第 0 路 bootstrap、第 1 路作业、第 1 路 bootstrap / 占 1200 秒：P8 的最终分支 CI 46290506827 是 805 秒 / 53.7%、494.2、979、915.4 / 76.3%；P8 合入后的 main CI 46294025580 attempt 1 是 837 / 55.8%、498.6、794、746.9 / 62.2%（attempt 2 沿用这两个作业）；修复分支的分支 CI 46400611228 是 969 / 64.6%、547.6、947、888.7 / 74.1%；修复分支合入后的 main CI 46406483846 是 808 / 53.9%、491.5、794、736.9 / 61.4%；另有修复分支第一次的分支 CI 46394460959（web 失败于单测）902 / 60.1%、515.0、803、756.4 / 63.0%。这五次运行的 Go 代码相同（修复分支没有改服务端），第 1 路的 bootstrap 在 736.9–915.4 秒之间，同一映像上差约 1.24 倍，是 runner 的快慢；五次都在八成之内，这一批里越过报告线的只有检查点 1。截至收尾负责人未定 A ②（第 1 路的做法：[P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#46-给负责人) §4.6 A ② 的三个做法与本条的放宽期限），随 M7 的最终报告再报告；负责人的决定写在本条下。本条不关闭。
 
 <a id="M7-M8-26"></a>
 ## M7-M8-26 已归档项目的状态网页读不到（“State: State” 与“最近”的工作项行，负责人定）
@@ -363,6 +371,8 @@ P8 不改契约（契约是负责人的）：这一件进 P8 的收官报告，�
 - **来源** `RV/P4-web-notifications-review.md:150` 的末句（同一现象最初由 P5b 的 T9 探查记下：不是收集箱的事，是 P4 浮层在已归档项目上的缺口，交 M7 收官与 M8）。**何时验收：** 与上一行同一个决定、同一组格。
 - **来源** `RV/P7-web-favorites-recents-review.md:219` 的末项（最近访问的工作项行对已归档项目没有状态，要显示是契约的改动：`RecentVisitIssue` 加状态的名与组，负责人）。**何时验收：** 照负责人选的做法：i——首页“最近”的工作项行对已归档项目也画状态（读这个项目的状态列表，一格单测核）；ii——`RecentVisitIssue` 带状态的名、组与颜色（契约、服务端与组合测试，网页的行以一格单测核）；iii、iv——写明“最近”的行不画状态的理由。
 - **来源** 台账 `progress.md:44`、`rulings.md` 的 F-22，入库的见 [P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#3-实施中的裁定) §3 的 T3 一条与 §4.6 B.1 的第 3 件（T3 的根因与四个做法；P8 不改契约）。**何时验收：** 负责人的决定写在本条下（日期与选的做法）；M8 照它落地并满足上面三行的验收；选 i 或 ii 时同时更新 M3 设计 `:1524` 一带与 plane-diff（i 与 Plane 不同）。
+
+**处理结果（M7/closeout，2026-11-30）：** 截至收尾负责人未定（[P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#46-给负责人) §4.6 B.1 的第 3 件，F-22；P8 的主控 2026-11-29 已与 CI 的三项一起以大白话报告负责人），随 M7 的最终报告再报告。M8 照上面各行的“何时验收”，以负责人的决定为准，决定（日期与选的做法）写在本条下。本条不关闭。
 
 <a id="M7-M8-27"></a>
 ## M7-M8-27 状态 store 的回落没有归档守护（R32）
