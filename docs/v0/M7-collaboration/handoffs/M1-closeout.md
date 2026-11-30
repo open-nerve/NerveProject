@@ -63,7 +63,7 @@ M1 结束时 oxlint 警告共 694 个（web 565、editor 65、ui 25、utils 18�
 
 ## 关闭（M7/closeout，2026-11-30）
 
-两节都已关闭，见上面各段的处理结果与 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md)；两节的条件都是“写进本 M 的 review”，写明它们的地方由收尾记录 `docs/v0/M7-collaboration/reviews/closeout-integration.md` §3 逐条指出（T3 写出）：
+两节都已关闭，见上面各段的处理结果与 [P8 阶段记录](../reviews/P8-closeout-evidence-review.md)；两节的条件都是“写进本 M 的 review”，写明它们的地方由[收尾记录](../reviews/closeout-integration.md) §3 逐条指出（T3 写出）：
 
 - **死成员和死 prop**：`--rows M7` 的 115 行各有结论，没有真死成员——测试 100 行与替身 6 行的读者是测试本身；产品文件 9 行里 `views/applied-filters/root.tsx:28` 的 2 行是误报，`web/packages/types/src/view-props.ts` 的 7 行是 M4 共用的类型、没有读者，转 M8：[M8 的 M4-closeout](../../M8-open-release/handoffs/M4-closeout.md#M8-06) 的 M8-06 第四条（[P8 阶段记录 §4.5 的读者表](../reviews/P8-closeout-evidence-review.md#45-死成员的读者表)）。
 - **oxlint**：M7 全期改动的 696 个 `.ts`/`.tsx` 告警为零，12 个包的上限等于实际（`t7-oxlint-m7`，HEAD `3e5bdcf6`）；之后改到的 9 个——P8 的 c12ff、F-25、h13ci 的四个 e2e 文件与修复分支的五个测试文件与夹具（`e2e/fixtures/home-pages.ts`、`h17-recent-visits-page.spec.ts`、`fake-intake-page.tsx`、`triage.test.tsx`、`root.embed.test.tsx`）——各有提交后的 lint 收据，合进 main 的最终代码 `38b583d4` 上 `make lint-web`（含 oxlint 与 `tools/lint-cap.mjs` 的上限核对）exit 0（`cifix-g3-lint-web`；收尾的 `t2-lint-coverage` 列出这些文件与收据，phase 改为 `M7/closeout` 之后 `t1-lint-web` 也过）。web 的上限 40 → 31 → 18 → 14，别的包不变；按规则清掉的一类是 P4 的 `no-empty-pattern`。

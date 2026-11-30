@@ -115,7 +115,7 @@ created: 2026-09-28
 
 - **第 1 节**：工作区跨项目列表用列表引擎的共享游标（P3a），视图、收藏与最近访问的列表是集合型、不分页（P3b–P3d），通知与收集箱的列表各有自己的载荷与测试（P1c、P2b）；跨模块不联表，`TestSQLCSchemaScope` 不加例外。
 - **第 2 节**：三处模块级单例都已消失，M7 的 SWR 键都带 `loginId`，最近访问的操作在 `api/modules/navigation.yaml`。收尾在 T1 的提交 `db14a042` 上再核：`web/apps/web` 里模块级的 `new …Service(` 只剩 M7 之外的 `TimezoneService`，`fetchWorkspaceRecents` 没有（收据 `t2-handoff-claims`）。
-- **第 3、4、6 节**：P6b 关闭；第 6 节的 iframe 同一收据再核为没有。第 3、6 节的条件是“M7 的 review 写明”，写明它们的地方由收尾记录 `docs/v0/M7-collaboration/reviews/closeout-integration.md` §3 逐条指出（T3 写出）。
+- **第 3、4、6 节**：P6b 关闭；第 6 节的 iframe 同一收据再核为没有。第 3、6 节的条件是“M7 的 review 写明”，写明它们的地方由[收尾记录](../reviews/closeout-integration.md) §3 逐条指出（T3 写出）。
 - **第 5 节**：M7 的五张表每条指向 `users` 与工作项的外键都写明了去向（P3b–P3d 与 P8 补记的两张）。
 
 没有转交项。原文与各段的处理结果保留不改，`status` 改为 `closed`。
