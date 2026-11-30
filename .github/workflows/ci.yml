@@ -52,8 +52,11 @@ jobs:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     # 绿色作业 548–915 秒（Lint 约 30–90、Unit tests 约 450–780 秒，随运行器快慢）；慢的运行器上两次在 15 分钟处被取消
-    # （M6/P7c 902 秒、M6 收尾 915 秒，见 M8 交接 M6-M8-01）。负责人 2026-11-17 批准由 15 改为 20 分钟；再改须负责人同意。
-    timeout-minutes: 20
+    # （M6/P7c 902 秒、M6 收尾 915 秒，见 M8 交接 M6-M8-01）。负责人 2026-11-17 批准由 15 改为 20 分钟。M7 期间慢的运行器上
+    # 三次在 20 分钟处被取消（P7 的 main CI 46238411215、P8 的分支 CI 46276683145、P8 的 main CI 46294025580，Unit tests
+    # 1035–1088 秒；绿色作业在同一镜像上 742–1176 秒，见 M8 交接 M7-M8-11）。负责人 2026-11-30 批准由 20 改为 25 分钟；
+    # 再改须负责人同意。
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
