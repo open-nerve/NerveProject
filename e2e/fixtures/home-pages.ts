@@ -169,31 +169,27 @@ export function rowImages(page: Page, href: string): Promise<(string | null)[]> 
   return row.locator('[role="img"]').evaluateAll((all) => all.map((image) => image.getAttribute("aria-label")));
 }
 
-/** Clicks link with Ctrl/⌘, left to the browser: resolves with the address of the tab it opens, closed then. */
-export async function openedByModifier(page: Page, link: Locator): Promise<string> {
-  const [tab] = await Promise.all([page.context().waitForEvent("page"), link.click({ modifiers: ["ControlOrMeta"] })]);
-  await tab.waitForURL((url) => url.protocol !== "about:", { waitUntil: "commit" });
-  const { pathname } = new URL(tab.url());
-  await tab.close();
-  return pathname;
-}
-
 /**
- * Clicks link with the middle button: resolves with whether the page kept the browser from its default, as the window
- * sees the auxclick after the page's handlers. The story then keeps the browser from it, alike in every engine: Chromium
- * and Firefox open the link in a tab, Playwright's WebKit follows it in place.
+ * Clicks link with Ctrl/⌘ ("modifier") or the middle button ("middle"): resolves with whether the page kept the browser
+ * from its default, the link in a tab of its own, as the window sees the click (the middle button's auxclick) after the
+ * page's handlers. The story then keeps the browser from it, alike in every engine: Chromium and Firefox open the link in
+ * a tab, Playwright's WebKit follows a middle click in place; and on a slow CPU Chromium may never send the
+ * Page.frameNavigated of a background tab's first page, which Playwright awaits before it reports a page, so that no
+ * page event comes for the tab (M7/P8 h17ci).
  */
-export async function middleClickPrevented(page: Page, link: Locator): Promise<boolean> {
-  const seen = await page.evaluateHandle(() => {
-    const click = { prevented: "unseen" };
-    const note = (event: MouseEvent) => {
-      click.prevented = String(event.defaultPrevented);
-      event.preventDefault();
+export async function clickPrevented(page: Page, link: Locator, click: "modifier" | "middle"): Promise<boolean> {
+  const event: "click" | "auxclick" = click === "middle" ? "auxclick" : "click";
+  const seen = await page.evaluateHandle((type) => {
+    const clicked = { prevented: "unseen" };
+    const note = (seenEvent: MouseEvent) => {
+      clicked.prevented = String(seenEvent.defaultPrevented);
+      seenEvent.preventDefault();
     };
-    window.addEventListener("auxclick", note, { once: true });
-    return click;
-  });
-  await link.click({ button: "middle" });
-  await expect.poll(async () => (await seen.jsonValue()).prevented, { message: "the middle click" }).not.toBe("unseen");
+    window.addEventListener(type, note, { once: true });
+    return clicked;
+  }, event);
+  await link.click(click === "middle" ? { button: "middle" } : { modifiers: ["ControlOrMeta"] });
+  const message = `the ${click} click`;
+  await expect.poll(async () => (await seen.jsonValue()).prevented, { message }).not.toBe("unseen");
   return (await seen.jsonValue()).prevented === "true";
 }

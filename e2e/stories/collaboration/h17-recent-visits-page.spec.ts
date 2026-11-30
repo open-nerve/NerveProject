@@ -10,11 +10,10 @@ import { favoritesWorld } from "../../fixtures/favorite-pages";
 import {
   browsePath,
   chooseRecents,
+  clickPrevented,
   emptyRecents,
   failRecentsReads,
   issuesPath,
-  middleClickPrevented,
-  openedByModifier,
   recentLink,
   recentLinks,
   recents,
@@ -331,10 +330,11 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
     visitOf("project", web),
   ]);
 
-  // Ctrl/⌘ and the middle button on Fix's row are the browser's: Fix's page in a tab of its own; here no peek, no move.
+  // Ctrl/⌘ and the middle button on Fix's row, its link, are the browser's: their defaults, Fix's page in a tab of its
+  // own, not kept from it; here no peek, no move.
   const fixName = recentLink(page, fixLink).getByText("Fix", { exact: true });
-  expect(await openedByModifier(page, fixName)).toBe(fixLink);
-  expect(await middleClickPrevented(page, fixName), "the middle button's default kept from the browser").toBe(false);
+  expect(await clickPrevented(page, fixName, "modifier"), "Ctrl/⌘'s default kept from the browser").toBe(false);
+  expect(await clickPrevented(page, fixName, "middle"), "the middle button's kept from the browser").toBe(false);
   expect(await shownWithin(closePeek(page)), "a peek at Fix").toBe(false);
   await expect(page).toHaveURL(`/${slug}`);
   expect(visitsSent(watch)).toBe(2);
