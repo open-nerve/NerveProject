@@ -1,6 +1,6 @@
 # M7/closeout：回填、输入交接关闭、完成标记与两轮集成
 
-> 状态：spec 与 plan 已写（2026-11-30），经预检 [re-100](../../../reviews/re-100-M7收尾预检.md) 修正后可实施（重要 I1–I4、次要 m1–m15 全部改入，观察 o1–o7 照收；主控的处理在 re-100 §2 的“处理”一列与 §5）。基线 main `d7f0a840129d3019e21db7b2ed7ca1d6e4188bcf`（P8 的 main CI 修复分支的 noff，双父 `7b57d581`、`38b583d4`；main CI 46406483846 attempt 1 五个作业全绿）；P8 自己的 noff 是 `7b57d581`（双父 `a8cb2c80`、`586a25b1`）。分支 `codex/m7-closeout`；台账 `.superpowers/sdd/M7-closeout/`（git 排除，由 T6 归档），实施者先读其中的 `implementer-brief.md`。
+> 状态：已实施（2026-11-30）：经预检 [re-100](../../../reviews/re-100-M7收尾预检.md) 修正后实施（重要 I1–I4、次要 m1–m15 全部改入，观察 o1–o7 照收；主控的处理在 re-100 §2 的“处理”一列与 §5）；首次 noff `d7c08675`（分支 CI 46423130019 与 main CI 46429329789 都是 attempt 1 全绿），§4 的前三项已勾选，后两项由集成收据签结（[收尾记录](../reviews/closeout-integration.md) §5.2）。基线 main `d7f0a840129d3019e21db7b2ed7ca1d6e4188bcf`（P8 的 main CI 修复分支的 noff，双父 `7b57d581`、`38b583d4`；main CI 46406483846 attempt 1 五个作业全绿）；P8 自己的 noff 是 `7b57d581`（双父 `a8cb2c80`、`586a25b1`）。分支 `codex/m7-closeout`；台账 `.superpowers/sdd/M7-closeout/`（git 排除，由 T6 归档），实施者先读其中的 `implementer-brief.md`。
 
 ## 1. 目标与边界
 
@@ -47,9 +47,9 @@
 
 ## 4. 验收标准
 
-- [ ] P8 与 cifix 的集成事实回填（含全部失败与重跑、两份归档的再核），P8 自身的勾选与状态补完，phase `M7/closeout`；数字与收据一致。
-- [ ] 八份输入交接 closed，每个条款有结论或落点；`HO8/M7-closeout.md` open 且未改称已实现，M7-M8-11、-24、-25、-26 写到收尾时的事实与 -25 要的数，`t4-acceptance-count` 不变。
-- [ ] §13 十四条各有证据；首次 main CI 全绿之后才勾选。
+- [x] P8 与 cifix 的集成事实回填（含全部失败与重跑、两份归档的再核），P8 自身的勾选与状态补完，phase `M7/closeout`；数字与收据一致。
+- [x] 八份输入交接 closed，每个条款有结论或落点；`HO8/M7-closeout.md` open 且未改称已实现，M7-M8-11、-24、-25、-26 写到收尾时的事实与 -25 要的数，`t4-acceptance-count` 不变。
+- [x] §13 十四条各有证据；首次 main CI 全绿之后才勾选。
 - [ ] 总体 §9.4 的 M7 为“已完成”；两次 `--no-ff` 的准确 main CI 五个作业全绿（第二次由集成收据签结）。
 - [ ] 归档核验 unknown 为 0，分支与 worktree 正常清理，清理之后归档再核一致（由集成收据签结）。
 
