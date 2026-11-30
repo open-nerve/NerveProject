@@ -487,3 +487,10 @@ T13 之后、最终候选之前，分支 CI 46276683145（`1a8ed948`）红了两
 2. **attempt 2 的 e2e (1) 在 H13 (page) 失败**（作业 1131 秒，1 败 301 过；e2e (2) 297 过）：一百行故事的“第一百行” `toHaveCount(100)` 5 秒内收到 0。故事 P6b 起没改、之前从没失败，不按间歇重跑；主控读 CI 的 trace 之后派实施者限时查根因（h13ci，§3）：一百条刚建成的行由 `isIssueNew` 整行先画，第一次绘制是一个长任务（Headless UI 的整文档扫描、`useTranslation` 的克隆在其中），慢 runner 上越过了默认的 5 秒；产品照设计（M4 的共用布局与第三方库，冻结并进 [M5-M8-06](../../M8-open-release/handoffs/M5-closeout.md#M5-M8-06)），`3acb8e31` 只给这一个断言有依据的 15 秒，8× 降速 3/3、6× 5/5 与三引擎都过。
 
 包含 h13ci 与 F-28 的最终候选的推送、最终分支 CI、合并与 main CI 由 closeout 回填。
+
+### 9.6 合入之后的 main CI 与修复分支
+
+P8 以 `--no-ff` 合入 main 为 `7b57d581`（父 `a8cb2c80`、`586a25b1`；最终分支 CI 46290506827 第一次全绿：web 814，server (1) bootstrap 915.4 秒 = 76.3%）。main CI 46294025580 两次都红：attempt 1 的 web 作业在 1200 秒被 20 分钟期限取消（Lint 96 / Unit tests 1055 秒，约 1.5 倍的慢 runner，M7 期间第三次）；重跑失败的作业一次，attempt 2 的 web 1176 秒过、e2e (2) 过，e2e (1) 在 H17 (page) `:247` 的 Ctrl/⌘ 点击失败（30 秒内没有 `page` 事件）。合并的 CI 失败、重跑也不过——照负责人的规矩停下报告。负责人 2026-11-30 定：① H17 查根因再修，在修复分支 `codex/m7-p8-cifix` 上修好、合入 main、重跑 main CI，期间暂停归档、清理与收官；② web 作业的期限由 20 改为 25 分钟（只改 `ci.yml` 的 `timeout-minutes`）。
+
+修复分支（基线 `7b57d581`，台账 `P8-cifix`）：`1f35fd8d` 期限改 25 分钟；`6f26acd8`（h17ci）——根因是 Playwright 1.63 要等新页面的非初始 `Page.frameNavigated` 才报告 `page` 事件，Chromium 153 在 renderer 慢时偶尔不给 Ctrl/⌘ 打开的后台标签页发这个事件（CI 的 trace 里新标签页其实开了、270 个请求；本机 6× 降速 80 次缺 7 次，正是缺这一事件的 7 个），点击没有丢、产品照 P7 spec 2.9；故事改看页面自己的信号（`clickPrevented`），4× 降速改前 3/6 败、改后 10/10，6× 6/6，m7-pages 三引擎过，变异 `h17ci-mut-modifier-peeks-r2` 在 `:335` 杀；交 M8 的见 [M7-M8-20](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-20) 的最后一条，期限的处理结果见 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11)。修复分支的门禁、分支 CI、合并与 main CI 由 closeout 回填。
+
