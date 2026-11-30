@@ -51,15 +51,22 @@ function Where() {
 }
 
 /**
- * Sets the page's session up before each test and takes it down after: fake timers, the browser's stand-ins. Each test
- * ends with no console error (a React warning among them): the page logs none, its failures said by toasts; the check
- * comes once the page is down, whatever the test did.
+ * The moment every test of the page starts at, whatever day it runs: 25 November 2026, 15:10 in the browser's zone.
+ * What the page offers reads the clock (a snooze whose day has come is pending), and the tests' snoozes are held till
+ * days after it; fake timers started at the real date would turn them pending once that day came.
+ */
+const NOW = new Date(2026, 10, 25, 15, 10);
+
+/**
+ * Sets the page's session up before each test and takes it down after: fake timers from NOW, the browser's stand-ins.
+ * Each test ends with no console error (a React warning among them): the page logs none, its failures said by toasts;
+ * the check comes once the page is down, whatever the test did.
  */
 export function useIntakePageFixture(project: Partial<Project> = {}) {
   let errors: { mock: { calls: unknown[][] } };
   beforeEach(async () => {
     errors = vi.spyOn(console, "error");
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now: NOW });
     vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
     for (const name of ["ResizeObserver", "IntersectionObserver"])
       vi.stubGlobal(
