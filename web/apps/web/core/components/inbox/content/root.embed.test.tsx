@@ -102,8 +102,6 @@ const intakeOf = (status: IssueIntake["status"], snoozedTill: string | null = nu
   snoozed_till: snoozedTill,
   duplicate_to_id: null,
 });
-// 25 November 2026, 15:10 in the browser's zone
-const NOW = new Date(2026, 10, 25, 15, 10);
 const BROWSE = "/acme/browse/WEB-7";
 
 /** The embed's port: its leave and its close recorded, its region the detail region's element. */
@@ -187,7 +185,6 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
   });
 
   it("stays on a work item an admin snoozed, the focus on the new header's primary action (accepting)", async () => {
-    vi.setSystemTime(NOW);
     await embedded();
     await chooseFromMenu("wide", "inbox_issue.actions.snooze");
     await act(async () =>

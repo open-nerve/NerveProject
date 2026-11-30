@@ -91,8 +91,7 @@ const intakeOf = (status: IssueIntake["status"], fields: Partial<IssueIntake> = 
   ...fields,
 });
 const [x, y, z] = ["x", "y", "z"].map((name) => intakeIssueOf(name));
-// 25 November 2026, 15:10 in the browser's zone; a snooze held till 30 November
-const NOW = new Date(2026, 10, 25, 15, 10);
+// a snooze held till 30 November, days after the moment the fixture's clock starts at (25 November 2026, 15:10)
 const snoozed = intakeOf("snoozed", { snoozed_till: new Date(2026, 10, 30).toISOString() });
 
 /** nerve triages the work item as intake says, then its read again in the triage's turn answers the same. */
@@ -141,7 +140,6 @@ describe("the selection after a triage (R14)", () => {
   });
 
   it("moves after a snooze from the narrow header's menu: tomorrow's first moment, the status and it alone", async () => {
-    vi.setSystemTime(NOW);
     await opened([x, y, z], detailOf("x"));
     await chooseFromMenu("narrow", "inbox_issue.actions.snooze");
     await act(async () =>
@@ -157,7 +155,6 @@ describe("the selection after a triage (R14)", () => {
   });
 
   it("moves after an unsnooze, which sends the pending status alone; a new snooze starts at the held day", async () => {
-    vi.setSystemTime(NOW);
     await opened([x, y], detailOf("x", { intake: snoozed }));
     await chooseFromMenu("wide", "inbox_issue.actions.resnooze");
     expect(dialogNamed("inbox_issue.modals.snooze.title")?.textContent).toContain("Nov 30, 2026");
@@ -280,7 +277,6 @@ describe("the focus after a triage that stays, a refusal and a cancel (R35)", ()
   it.each(["wide", "narrow"] as const)(
     "goes back, as a modal opened from the %s header's menu is cancelled, to the menu's button",
     async (header) => {
-      vi.setSystemTime(NOW);
       await opened([x, y], detailOf("x"));
       await chooseFromMenu(header, "inbox_issue.actions.snooze");
       await act(async () => buttonSaying("common.cancel", dialogNamed("inbox_issue.modals.snooze.title"))!.click());
