@@ -1,6 +1,6 @@
 # M7/closeout 回填、输入交接关闭、完成标记与两轮集成实施计划
 
-> 状态：已写（2026-11-30），经预检 [re-100](../../../reviews/re-100-M7收尾预检.md) 修正后可实施（I1–I4、m1–m15 全部改入，观察照收；主控的处理在 re-100 §2 与 §5）。分支 `codex/m7-closeout`，基线 main `d7f0a840129d3019e21db7b2ed7ca1d6e4188bcf`（cifix 的 noff，main CI 46406483846 attempt 1 全绿；P8 的 noff `7b57d581`）。
+> 状态：已实施（2026-11-30）：经预检 [re-100](../../../reviews/re-100-M7收尾预检.md) 修正后实施（I1–I4、m1–m15 全部改入，观察照收；主控的处理在 re-100 §2 与 §5）；T0–T5 与 T6 的 Step 1 完成，首次 noff `d7c08675`（main CI 46429329789 attempt 1 全绿）；第二次集成、归档与清理由集成收据签结（[收尾记录](../reviews/closeout-integration.md) §5.2）。分支 `codex/m7-closeout`，基线 main `d7f0a840129d3019e21db7b2ed7ca1d6e4188bcf`（cifix 的 noff，main CI 46406483846 attempt 1 全绿；P8 的 noff `7b57d581`）。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans 逐 Task 实施；本阶段只有文档与集成，不做整分支审查（P8 已做，`SR` §9.1–§9.3）。实施者先读台账的 `implementer-brief.md`。
 

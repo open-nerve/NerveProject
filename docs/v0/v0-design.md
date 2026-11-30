@@ -769,7 +769,7 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。
 | M4 | 工作项核心 | 已完成 | [M4-design.md](M4-issue-core/M4-design.md)、[收官证据](M4-issue-core/reviews/closeout-integration.md) |
 | M5 | 文件 | 已完成 | [M5-design.md](M5-files/M5-design.md)、[收尾记录](M5-files/reviews/closeout-integration.md) |
 | M6 | 迭代与模块 | 已完成 | [M6-design.md](M6-cycles-modules/M6-design.md)、[收尾记录](M6-cycles-modules/reviews/closeout-integration.md) |
-| M7 | 协作功能 | 进行中 | [M7-design.md](M7-collaboration/M7-design.md)、[设计预检](../reviews/re-81-M7设计预检.md) |
+| M7 | 协作功能 | 已完成 | [M7-design.md](M7-collaboration/M7-design.md)、[收尾记录](M7-collaboration/reviews/closeout-integration.md) |
 | M8 | 开放与发布 | 未开始 | — |
 
 ---

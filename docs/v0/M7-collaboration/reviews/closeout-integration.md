@@ -1,7 +1,7 @@
 # M7 收尾：完成标准的证据与集成记录
 
-> 收尾合同：[closeout spec](../specs/closeout.md)、[plan](../plans/closeout.md)，预检 [re-100](../../../reviews/re-100-M7收尾预检.md)。本页列出各阶段的合入、main CI 与归档（§1），[设计 §13](../M7-design.md#13-完成标准) 十四条各自的最终证据（§2），输入交接里条件为“M7 的评审 / review 写明”的各条写明在哪里（§3）与本阶段的预检（§4）。§13 只在收尾首次 `--no-ff` 的 main CI 全绿之后勾选，本页写成时（T3）一条都没有勾；首次集成（§5.1）之后由 T6 照 §2 在设计 §13 各条自己的那一行勾选并写明证据与范围；第二次 main CI、归档与清理的结果写在仓库外的集成收据（§5.2），不由被它验证的提交预报。
-> 本页的数字与 SHA 取自收尾台账 `.superpowers/sdd/M7-closeout/` 的收据（git 排除，随 T6 归档）：`t3-merges`（main 上 M7 的合并与双父）、`t3-main-ci`（GitHub 的接口，只读，原件在台账 `ci-main/`）、`t3-archives` 与 `t3-archives-verify`（各归档的清单与只读的核验）、`t3-review-pointers`（§3 引的条款与结果的行），T1 的 `t1-*` 与 T2 的 `t2-*`；各阶段的细节以该阶段记录的集成一节为准。引 M8 的交接只按锚（`#M7-M8-nn`），不按行。
+> 收尾合同：[closeout spec](../specs/closeout.md)、[plan](../plans/closeout.md)，预检 [re-100](../../../reviews/re-100-M7收尾预检.md)。本页列出各阶段的合入、main CI 与归档（§1），[设计 §13](../M7-design.md#13-完成标准) 十四条各自的最终证据（§2），输入交接里条件为“M7 的评审 / review 写明”的各条写明在哪里（§3）与本阶段的预检（§4）。§13 只在收尾首次 `--no-ff` 的 main CI 全绿之后勾选，本页写成时（T3）一条都没有勾；首次集成（§5.1）的 main CI 46429329789 attempt 1 全绿之后，T6 于 2026-11-30 照 §2 在设计 §13 各条自己的那一行勾选了十四条并写明证据与范围（第 8、9、10 条“本领域”，第 13、14 条由集成收据签结）；第二次 main CI、归档与清理的结果写在仓库外的集成收据（§5.2），不由被它验证的提交预报。
+> 本页的数字与 SHA 取自收尾台账 `.superpowers/sdd/M7-closeout/` 的收据（git 排除，随 T6 归档）：`t3-merges`（main 上 M7 的合并与双父）、`t3-main-ci`（GitHub 的接口，只读，原件在台账 `ci-main/`）、`t3-archives` 与 `t3-archives-verify`（各归档的清单与只读的核验）、`t3-review-pointers`（§3 引的条款与结果的行），T1 的 `t1-*`、T2 的 `t2-*` 与 T6 的 `t6-ci-jobs`、`t6-merge-tree`（§5.1）；各阶段的细节以该阶段记录的集成一节为准。引 M8 的交接只按锚（`#M7-M8-nn`），不按行。
 
 ## 1. 各阶段的合入、main CI 与归档
 
@@ -74,7 +74,10 @@ P8 与修复分支的两份归档在清理之后由收尾的 T1 以 `archive.py 
 
 ### 5.1 首次集成
 
-（由 T6 写：分支 CI、noff 的双父与树、main CI 的作业与秒数。）
+- **分支 CI** 46423130019 attempt 1 全绿、没有重跑（head `cbdbf006`，2026-11-30 12:54:35Z–13:30:11Z）：server (0) 141863139076 824 秒（Test 690 秒，bootstrap 501.3 秒）、server (1) 141863139665 861 秒（Test 831 秒，bootstrap 809.3 秒，`go test` 20 分钟的 67.4%）、web 141863139692 1195 秒（Lint 95、Unit tests 1043、Unused code 6、Build 19 秒）、e2e (1) 141874354698 915 秒（E2E 801 秒）、e2e (2) 141874354685 938 秒（E2E 815 秒）；两个 server 作业的 runner 映像都是 `ubuntu-24.04`、`20261122.23.1`。web 作业是 25 分钟期限（1500 秒）的 79.7%，贴着八成的报告线 1200 秒、未越过（离旧的 20 分钟期限只差 5 秒）；同一份网页代码合入之后在 main CI 上是 797 秒，Lint 与 Unit tests 两步同比约 1.5 倍（95 / 65、1043 / 691 秒）——慢 runner，不是单测涨了。分支 CI 不计入 [M7-M8-11](../../M8-open-release/handoffs/M7-closeout.md#M7-M8-11) 的“连续三次 main CI”，只报告。
+- **noff** `d7c086753f8fd831db32dbdcadf8f5d79cfd3b49`（2026-11-30 21:31:46 +08:00）：双父 `d7f0a840`（修复分支的 noff）、`cbdbf006`（收尾分支），树 `327aef1c` 与分支的相同；推送 main，`origin/main` 即它（`t6-merge-tree`）。
+- **main CI** 46429329789 attempt 1 五个作业全绿、没有重跑（head `d7c08675`，13:31:56Z–14:05:43Z）：server (0) 141884565735 1074 秒（Test 888 秒，bootstrap 605.0 秒）、server (1) 141884565214 1014 秒（Test 985 秒，bootstrap 954.4 秒，20 分钟的 79.5%——贴着八成的报告线 960 秒、未越过，只报告；同一份代码在分支 CI 上 809.3 秒，同一映像）、web 141884565631 797 秒（Lint 65、Unit tests 691、Unused code 4、Build 10 秒；期限的 53.1%，M7-M8-11 的第二个数）、e2e (1) 141895288617 783 秒（E2E 675 秒）、e2e (2) 141895288712 949 秒（E2E 819 秒）；映像同上。原件（两次运行的 run、attempt 与 jobs 的 JSON，四个 server 作业的日志）在收尾台账的 `ci-46423130019/`、`ci-46429329789/`（`t6-ci-jobs`）。
+- **之后**：分支快进到 `d7c08675`（M5、M6 的先例），T6 在其上写完成标记：设计 §13 的勾选、抬头与 §14 的 closeout 行，总体 §9.4，`frontend-changes.md` 的 M7 一行与 §3 的末段，收尾 spec 与 plan 的状态与 spec §4 的前三项，本页的页首与本节，M7-M8-11 的收尾段。
 
 ### 5.2 第二次集成、归档与清理
 
