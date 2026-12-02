@@ -1,6 +1,6 @@
 # M8：开放与发布
 
-> 状态：设计起草（2026-12-02），未预检。负责人 2026-12-02 定了范围（§15 第一条）；§15 A–E 待负责人定。
+> 状态：设计起草（2026-12-02）；[预检 re-101](../../reviews/re-101-M8设计预检.md) 结论“修正后可进入实施”，两处严重、十三处重要、十六处次要、五处观察已全部改入（2026-12-02）。负责人 2026-12-02 定了范围（§15 第一条）；§15 A–F 待负责人定，各阶段等哪个决定见 §12 的等待表。
 > 起点：`main@1302cb4312a54ef2eb9f4b2879db96cddbac7f10`（M7 完成，main CI 46443794839 全绿）。
 > 当前文档分支为 `codex/m8-design`，根目录保持 main。常规设计、预检、实现、deep-review、`--no-ff` 集成、CI 和归档照 M5–M7 的节奏连续推进；架构回归、跨模块协同调整或意外高风险发现，先提交已完成工作，再用大白话上报。**对外发布（打标签、GitHub 发布、推镜像）只在负责人当时放行之后做。**
 
@@ -10,17 +10,17 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 范围按负责人 2026-12-02 的决定：“发布必需的做完，其余挪到 v0 之后的清单”。M8 另做交接里所有影响数据正确或安全的项，以及会拖垮 CI 的不稳测试与余量；界面打磨、可访问性、翻译补全、对用户无感的性能与重构不在 M8，逐条写进 v0 之后的清单（每条带验收条件），输入交接照此关闭（§11）。
 
-不做：Webhook 的重投、工作区管理员看的调用日志、项目级 Webhook、经出口代理的投递、工作区/成员/标签事件（都进 v0 之后的清单，§11.3）；Webhook 停用的邮件（v0 没有邮件）；`/api/` 下方法不对时答 405（v0 仍答 404，M0-P3）；darwin、windows 的可执行文件。
+不做：Webhook 的重投与停用期间到点的投递的补投、工作区管理员看的调用日志、公开写（注册、登录、续期、退出）的调用日志、项目级 Webhook、经出口代理的投递、多个 nerve 进程时按 Webhook 的在途上限、工作区/成员/标签事件、迭代与模块删除时逐项的 `issue.updated`（都进 v0 之后的清单，§11.3）；Webhook 停用的邮件（v0 没有邮件）；`/api/` 下方法不对时答 405（v0 仍答 404，M0-P3）；darwin、windows 的可执行文件。
 
 前置依据：[总体设计](../v0-design.md) §0、§6.6、§8.2、§9.2、§9.3；十份输入交接（§11）。Plane 的行为以只读的 `plane/` 为准，表结构以 `tools/plane-schema/plane-v1.4.2-schema.sql` 为起点。五份调研笔记在设计分支的台账 `.superpowers/sdd/M8-design/research/`（`plane-facts.md`、`server-facts.md`、`release-facts.md`、`web-facts.md`、`handoff-inventory.md`）；下文的 Plane 缺陷编号 D1–D30 指 Plane 调研 §6，交接行的编号（`P3-1`、`M5-06e`、`M7-M8-25.1` 等）指交接普查 §4。
 
 ### 1.1 设计起点事实
 
 - **后端**（路径省去 `server/internal/`）：没有 `webhook`、`audit` 模块，也没有它们的契约（`git grep -il webhook -- server api` 为空，交接普查 §6）。领域事件 24 种，都不带资源，在写的事务里同步分发，没有 outbox（`server/internal/bootstrap/events.go:19-30`，服务端调研 §1.1、§1.3）。迭代、模块、项目只发布归档与删除，没有创建、修改的事件（服务端调研 §1.4）。写了动态却不发布事件的连带有三处：迭代转移（`modules/issue/app/cycle_transfer.go:68-75`）、迭代/模块删除时摘下成员关系（`modules/issue/app/membership_events.go:29-38`，在订阅者里）、收集箱除接受之外的分诊（`modules/issue/app/triage_intake.go:59-61`）；删除标签只软删 `issue_labels`，不写动态（`modules/issue/adapter/postgres/queries/cascade.sql:7-14`）。`platform/outbound` 只有 GET、最多跟 5 次重定向、UA 固定（`server/internal/platform/outbound/client.go:86-141`）；`outbound.allow_cidrs` 只许 test（`platform/config/validate.go:80-81`）。River 只有 `default`、`periodic` 两个队列，写死在 `platform/jobs/jobs.go:73`。按路由的中间件链是 requestMeta → deadline → bodyLimit → authenticate → rateLimit → bodyshape（`platform/httpserver/api.go:112-132`）。没有东西提供契约；契约 106 个路径、159 个操作，没有 `servers` 和顶层 `security`（服务端调研 §7）。各模块的 `app/purge.go` 有 8 份，其中 7 份逐字相同（M7-M8-09.1）。最新迁移 `00054`。
-- **前端**：Webhook 的页面、store、service 都是 Plane 原样，经 `APIService` 打 Plane 的 `/api/workspaces/{slug}/webhooks/`，nerve 答 404，列表页永远转圈；`webhook.service.ts` 是 `APIService` 最后一个子类（前端调研 §1.1、§7）。调用日志、接口文档在 Plane 与 Nerve 都没有页面（前端调研 §3、§4）。帮助菜单显示 `package.json` 的 `v1.4.2`（`web/apps/web/core/components/global/version-number.tsx:8,13`），只打开仓库首页，不指向运行的提交。页面的 CSP 是 `script-src 'self'` 加内联脚本的哈希，没有 `worker-src`（`server/internal/platform/webui/csp.go:41-43`）。
+- **前端**：Webhook 的页面、store、service 都是 Plane 原样，经 `APIService` 打 Plane 的 `/api/workspaces/{slug}/webhooks/`，nerve 答 404，列表页永远转圈；`webhook.service.ts` 是 `APIService` 最后一个子类（前端调研 §1.1、§7）。调用日志、接口文档在 Plane 与 Nerve 都没有页面（前端调研 §3、§4）。帮助菜单显示 `package.json` 的 `v1.4.2`（`web/apps/web/core/components/global/version-number.tsx:9` 导入、`:15` 显示），只打开仓库首页，不指向运行的提交。页面的 CSP 是 `script-src 'self'` 加内联脚本的哈希，没有 `worker-src`（`server/internal/platform/webui/csp.go:41-43`）。
 - **发布**：没有 Dockerfile、发布工作流、标签与发布；仓库已公开、`main` 没有保护（发布调研 §3、§4.2）。`VERSION` 的默认值写在两处（`Makefile:38`、`server/internal/platform/buildinfo/buildinfo.go:9`），不注入提交，没有 `-trimpath`，没有关掉 cgo（发布调研 §1.1、§1.3）。`NERVE_ENV` 默认 dev（发布调研 §2.2）。没有任何内存实测；备份只有 `README.md:151` 一段与 M5-M8-03（发布调研 §5、§6）。
 - **CI**（main CI 46443794839，服务端调研 §9）：第 0 路作业 1044/1500 秒（69.6%）；第 1 路 bootstrap 734.4/1200 秒（61.2%）；web 787/1500 秒；e2e 两片 1096、1213/2100 秒。慢 runner 约 1.27 倍，M7 期间第 1 路 bootstrap 在慢 runner 上到过 82.6%（P5b 的最终分支 CI，M7-M8-25）。负责人未定的 CI 与产品项见交接普查 §3.1。
-- **对等**：故事编号 122 个，78 个有页面与接口两版，10 个只有接口版，17 个只有页面版，17 个是命令行、任务或未标注的；没有检查配对的工具（服务端调研 §8）。
+- **对等**：按“任何以编号开头的 Playwright 标题字面量”数（re-101 I1 重数；服务端调研 §8 只数了 `test("…")`，漏了经 `pageFileStory(`、`fileStory(` 包装声明的 21 条、合并编号与模板字符串标题），故事编号 **127** 个（`H2–H4` 按一个算）：两版都有 **87**，只有接口版 **8**（I21、F1、F3、F13–F15、G14、G18），只有页面版 **14**（W9、P9、C4、C10、C12、I22、F16–F18、G19、H20、S6–S8），命令行、任务或未标注的 **18**。各 M 设计 §2 的故事表里另有没有任何 Playwright 标题的编号（F2、G16、G17、H18、H19），不在这 127 个里；K17 的分母见 §12 的 P6。没有检查配对的工具。
 - **Plane 不照搬的缺陷**：任何回答都算送达（D1）、退避不增长（D2）、停用的三处错误与已停用仍投（D3）、投递 id 每次重试都变（D4）、签名不覆盖发出的字节且可重放（D5）、一个字段一次投递（D6）、建后即删整批丢失（D7）、负载带邮箱（D10）、工作区级投递漏出私有项目（D11）、投递记录用 Python repr 与无界回答（D12）、记录不分页无索引（D13）、字段白名单失效与可写死列（D14、D15）、重复地址 409/400 不一致（D16）、密钥自动下载 CSV（D21）、调用日志存请求与回答体（D22–D25）、文档默认关闭（D27）、备份拷活库目录且不含密钥（D28、D29）。
 
 ## 2. 用户故事
@@ -29,23 +29,23 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 | 编号 | 行为及有区分度的拒绝路径 |
 |---|---|
-| K1 | 工作区管理员（会话或 PAT）建、列、取、改、删 Webhook（地址、五类事件、启用）；建与换密钥的回答只此一次带密钥，之后的读都不带；成员、访客 403，非成员 404；同工作区重复地址建与改都 409；不许的地址 422 |
-| K2 | 23 种外部事件（§3.1）各投一次到订阅了它、启用着的 Webhook：负载照 §3.2，`data` 是投递时所有者读到的资源，已删的只有 `{id}`；一次修改一次投递；写回滚不投；nerve 自己的写 `actor_id` 为空；负载不带邮箱 |
-| K3 | 连带的事件：迭代转移、除接受之外的分诊、关联、链接、附件各让工作项发 `issue.updated`；迭代/模块删除只发父事件；删标签、移出项目成员、表情不投（§3.1 的表） |
-| K4 | 请求头与签名：`X-Nerve-Event`、`X-Nerve-Delivery`（重试不变）、`X-Nerve-Signature: t=…,v1=…` 覆盖发出的字节；接收端照 README 的做法验签通过，篡改正文或时间戳验签失败 |
-| K5 | 重试与停用：非 2xx、超时、连不上照 §3.3 的间隔重试 5 次；3xx 不跟随、算失败；被地址规则挡下即终止；连续 N 次用尽重试即停用并显示原因；手动停用或删除之后排着的重试不再发出；重新启用清零 |
-| K6 | 可见性（§15 A 的推荐）：所有者读不到的项目里的事件不投；所有者不再是工作区管理员时 Webhook 停用；另一位管理员重新启用即成为所有者 |
-| K7 | 投递记录：每次真实的请求一行；按 Webhook 倒序游标分页，只给工作区管理员；30 天后清除；测试投递（ping）投一次、不重试、不计入连续失败 |
+| K1 | 工作区管理员（会话或 PAT）建、列、取、改、删 Webhook（地址、五类事件、启用）；建与换密钥的回答只此一次带密钥，之后的读都不带；列与取的回答带所有者与密钥是否可用（§3.4）；成员、访客 403，非成员 404；同工作区规范化之后重复的地址建与改都 409；不许的地址 422、解析不出的 422（§3.5） |
+| K2 | 23 种外部事件（§3.1）各投一次到订阅了它、启用着的 Webhook：负载照 §3.2，`data` 是投递时以与读者无关的形状渲染的资源（工作项不带 `is_subscribed`、`sub_issues_count`，项目不带 `member_role`、`sort_order` 与签名的封面地址），已删的只有 `{id, project_id}`（评论另带 `issue_id`）；`changes` 里指向别的资源的只给 id；一个写请求对每个受影响的资源一次投递；写回滚不投；nerve 自己的写 `actor_id` 为空；负载与投递记录里没有邮箱、没有签名地址；所有者没有任何活的会话与 PAT 时照样渲染 |
+| K3 | 连带的事件：迭代转移、分诊（接受带 `intake` 的变化）、链接、附件各让工作项发 `issue.updated`；关联让两端各一个、各按自己的项目复核，一次加 N 条关联时请求所在的工作项只一个（§3.1）；迭代/模块删除只发父事件；删标签、移出项目成员、表情、模块链接不投（§3.1 的表） |
+| K4 | 请求头与签名：`X-Nerve-Event`、`X-Nerve-Delivery`（重试不变）、`X-Nerve-Signature: t=…,v1=…` 覆盖发出的字节；契约与 README 的测试向量在 Go 与 e2e 的接收端都验得过；篡改正文或时间戳验签失败 |
+| K5 | 重试与停用：非 2xx、超时、连不上照 §3.3 的间隔重试 5 次；3xx 不跟随、算失败；被地址规则挡下即终止；连续 N 次用尽重试即停用并显示原因；停用或删除之后到点的尝试不发请求即结束（停用之后在下一次尝试之前又启用的，照发）；重新启用清零；一个黑洞接收端不拖住另一个 Webhook 的投递（每个 Webhook 同时至多一个在途）；`webhook.delivery_enabled` 关着时不排、不发 |
+| K6 | 可见性（§15 A 的推荐 (1)）：所有者读不到的资源与项目里的事件不投、不写记录（§3.6 的判定表）；所有者不再是工作区管理员时 Webhook 停用；非所有者的管理员改它或换密钥即成为所有者，回答与页面都说明；不是私有项目成员的管理员经记录接口、经改地址都拿不到那个项目的内容 |
+| K7 | 投递记录：每次真实的请求一行，记下渲染时的所有者；按 Webhook 倒序游标分页，每行（含正文）只给那一行的所有者，其余管理员只看得到 Webhook 的配置与状态；30 天后清除；测试投递（ping）投一次、不重试、不计入连续失败 |
 | K8 | 删除：删 Webhook 与删工作区之后不再投递；60 天后物理清理；删除守卫与清理目录照常通过 |
-| K9 | 出站：私有、保留、本机、元数据地址都被拒（含 DNS 改指与重定向）；运维在配置里列出的 CIDR 之内的局域网接收端可达；链接预览的规则不变 |
-| K10 | 接口调用日志：会话与 PAT 的每个通过认证的写请求一行（§3.8 的字段），没有请求与回答体、没有令牌头；自己读自己的（接口与个人设置页）；30 天后清除；看不到的请求照 §3.8 列明 |
-| K11 | 接口文档：`GET /api/v0/openapi.json` 不登录可取；文档页不登录可开，列出全部操作，没有第三方请求、没有 CSP 违规；契约带 `servers`、`security`、许可证，启用的 lint 规则通过 |
-| K12 | Webhook 页面：列表、新建、详情、密钥的显示与复制、换密钥、启用开关、删除、停用原因、投递记录子页、测试投递；被拒的提示、键盘与焦点、换会话与迟到的回答 |
-| K13 | 版本与源码：`nerve version`、`GET /instance` 的版本、提交与源码地址；帮助菜单显示版本并链接运行提交的源码；各 `package.json` 的许可证字段 |
-| K14 | 发布物：两种架构的静态可执行文件只配 Postgres 即可运行；镜像以非 root、prod 运行，带健康检查；照 README 从空库经示例 compose 起到登录、建工作区 |
-| K15 | 备份与恢复演练：库、文件与密钥备份到新库新目录之后 nerve 能起、数据读得回（工作项、附件的字节、PAT、Webhook 验签）；换了密钥则 Webhook 停用为“密钥不可用”、换密钥后恢复；清理不删仍被引用的对象 |
-| K16 | 内存：§8.5 的测法下空闲 RSS 低于 50 MB，或数与可选做法交负责人；M2 交接的六项数字 |
-| K17 | 对等：每个故事编号要么有页面与接口两版、调同一组数据库断言，要么写明没有另一版的理由；机械检查守住 |
+| K9 | 出站：私有、保留、本机、元数据地址都被拒（含 DNS 改指与重定向，含固定拒绝表里的云元数据地址）；按 §15 F 的推荐，运维在配置里列出的 CIDR 之内的局域网接收端可达，本机接口地址与固定拒绝表仍拒；链接预览不受这个白名单影响 |
+| K10 | 接口调用日志：会话与 PAT 的每个通过认证的写请求一行（§3.8 的字段），没有请求与回答体、没有令牌头；自己读自己的（接口与个人设置页）；30 天后清除；看不到的请求（含没有执行者的公开写）照 §3.8 列明 |
+| K11 | 接口文档：`GET /api/v0/openapi.json` 不登录可取、带不变的 `ETag`；文档页不登录可开，列出全部操作与 `webhooks:` 的负载，没有第三方请求、没有 CSP 违规、不把令牌存进浏览器；契约带 `servers`、`security`，启用的 lint 规则通过 |
+| K12 | Webhook 页面：列表、新建、详情、密钥的显示与复制、换密钥、启用开关、删除、停用原因、所有者与接管的提示、投递记录子页（只列自己的行）、测试投递；被拒的提示、键盘与焦点、换会话与迟到的回答 |
+| K13 | 版本与源码：`nerve version`、`GET /instance` 的版本、提交与源码地址；帮助菜单显示版本并链接运行提交的源码（提交不明时链接仓库首页）；各 `package.json` 的许可证字段 |
+| K14 | 发布物：两种架构的静态可执行文件只配 Postgres 即可运行，两种架构各在原生的 runner 上冒烟过（§15 B；负责人不同意则发布说明写明 arm64 未运行）；`tar.gz` 带 `LICENSE`、`NOTICE` 与第三方声明，镜像的 `/licenses` 同；镜像以非 root、prod 运行，带健康检查；照 README 从空库经示例 compose 起到登录、建工作区 |
+| K15 | 备份与恢复演练：库、文件与密钥备份到新库新目录之后 nerve 以 `webhook.delivery_enabled=false` 起、备份时排着的投递没有发出，核对之后打开、新事件照投；数据读得回（工作项、附件的字节、PAT、Webhook 验签）；换了密钥则列、取即显示密钥不可用、投递停用为 `secret_unavailable`、换密钥后恢复；清理不删仍被引用的对象 |
+| K16 | 内存：§8.5 的测法下空闲 `VmRSS` 低于 50 MB（另分记 `RssAnon`、`RssFile`），或数与可选做法交负责人；M2 交接的六项数字 |
+| K17 | 对等：分母是各 M 设计 §2 的故事表加 K1–K19；每个编号要么有页面与接口两版、调同一组数据库断言，要么写明理由（允许的类别见 §12 的 P6）；机械检查守住 |
 | K18 | 正确性与安全（P5）：自动归档越过失败的项目、表外分组不让版式抛错、邮箱域名一种规则、退出后不跟随别人的 `next_path`、自动保存的两种竞态、§15 D 的三件 |
 | K19 | 收尾：没有 `APIService`、`axios`、旧 Webhook 地址与 `copy-hook` 的例外；十份交接关闭；v0 之后的清单写成；文档同步；发布 |
 
@@ -62,17 +62,32 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 | `cycle.created`、`.updated`、`.deleted`、`.archived`、`.unarchived` | `planning.cycle_*`；created、updated、unarchived 新增 | cycle |
 | `module.*`（同上五个） | `planning.module_*`；created、updated（含负责人与成员）、unarchived 新增 | module |
 | `project.created`、`.updated`、`.deleted`、`.archived`、`.unarchived` | `project.*`；created、updated、unarchived 新增 | project |
-| 不投递 | `issue.reaction_*`（不写动态，Plane 也没有）；`workspace.deleted`（Webhook 随工作区删除） | — |
+| 不投递 | `issue.reaction_*`（不写动态，Plane 也没有）；`workspace.deleted`（Webhook 随工作区删除）；模块链接的增删改（`Module` 的读不带链接，`data` 不因它而变；模块没有动态）；状态、标签、视图、收藏、偏好、成员的写（不是五类资源，它们没有内部事件） | — |
 
 迭代、模块的成员变化以 `issue.updated` 的 `cycles`、`modules` 变化出现，不另设 Plane 映射了却从不发出的 `cycle_issue`、`module_issue`（D8）。
+
+**一个写请求、一个受影响的工作项、一个 `issue.updated`**（re-101 I2；照代码核过每种映射成 `issue.updated` 的内部事件带什么）：
+
+| 内部事件（发布点） | 实体与变化（代码） | 受影响的工作项与外部事件 |
+|---|---|---|
+| `issue.updated`（`update_core.go:142`；加子项 `sub_issues.go:156` 每个被移的子项一个） | 实体是工作项；变化来自这次写的动态加 `sort_order` 与新提及（`issue_events.go:58-71`） | 那个工作项一个，带它自己的变化 |
+| `issue.relation_added`（`create_relations.go:100`，一条关联一个，循环里逐个 `Publish`）、`issue.relation_removed`（`delete_relation.go:102`，一次一条） | 实体是关联本身，项目取关联行的；变化是 `relation_type`、两端的 id 与 `requested_on`，只有 id（`issue_events.go:95-119`）；动态两端各一行，两端可在不同项目（`create_relations.go:150-170`） | 两端各一个 `issue.updated`，各按自己的项目复核可见，变化是这一端读到的关联（类型按这一端读，另一端只给 id） |
+| `issue.link_*`（`link_events.go:11-15`） | 实体是链接；变化是 `url`、`title` 与末尾的 `issue` id | 链接所属的工作项一个 |
+| `asset.attachment_*`（`attachment_publication.go:43-56`） | 实体是附件；唯一的变化是 `issue` 的 id，没有文件名与地址 | 附件所属的工作项一个 |
+| 迭代转移、分诊（§6.1 新增） | 见下表 | 每个被移的、被分诊的工作项一个 |
+
+一次加 N 条关联今天是 N 次发布，所以照上表请求所在的工作项会收到 N 个。P2a 把 `create_relations.go:98-103` 的循环改为一次 `PublishAll`（事件的形状不变；对逐个处理的订阅者 `PublishAll` 就是逐个发布，`bootstrap/events.go:19-30`；通知的批订阅者把同样的事件一次排进去，`notification/app/fanout_events.go:19-36`，P2a 以测试钉住通知不变）；Webhook 的订阅者是批订阅者，在一次发布之内按受影响的工作项合并：同一个工作项的 `issue.updated` 合成一个，变化按事件的顺序接起来。于是一次加 N 条关联，请求所在的工作项一个、另外 N 个工作项各一个。别的写都是一次请求一个工作项至多一个映射成 `issue.updated` 的事件（上表与 `git grep -n "Events.Publish"` 的全部调用点），合并只在关联上起作用。接受分诊今天的 `issue.updated` 只带状态的变化（`triage_intake.go:94-99`，`intake` 那一行动态先写、不在事件里）：P2a 在这同一个事件里把 `intake` 的变化放在状态之前（与动态的次序一致），不另发第二个。
+
+一个内部事件映射出几个外部事件（关联的两端），就各有自己的外部事件 id：外部事件的 `id` 在排任务时为每个外部事件生成一次（UUIDv7），写进每个 Webhook 的任务参数，同一外部事件投到几个 Webhook 都一样，重试不变。
 
 **原则：一次写了 `issue_activities` 行的改动，就发布 `issue.updated`。** 逐个连带的决定（起草人按原则逐项定，§14）：
 
 | 连带 | 写动态 | 决定 |
 |---|---|---|
 | 迭代转移 | 是（每个被移的工作项一行 `CycleMoved`） | 发布：每个被移的工作项一个 `issue.updated`（变化 `cycles`），批量发布；通知照旧不通知（迭代的变化不可通知，M7 设计 §3.2） |
-| 收集箱的拒绝、暂缓、取消暂缓、标重复 | 是（`field = intake`） | 发布 `issue.updated`（变化 `intake`）；通知的订阅者只认它列出的变化（`modules/notification/domain/changes.go:14-38`），P2a 以测试钉住不多发通知 |
-| 关联、链接、附件 | 是 | 已有内部事件，Webhook 映射为 `issue.updated`，不加发布点（M5-M8-04） |
+| 收集箱的拒绝、暂缓、取消暂缓、标重复 | 是（`field = intake`） | 发布 `issue.updated`（变化 `intake`）；通知的订阅者只认 `updatedFields` 列出的变化（`modules/notification/domain/changes.go:168-171`），P2a 以测试钉住不多发通知 |
+| 收集箱的接受 | 是（`intake` 一行，再加状态的一行） | 已发布的 `issue.updated` 加上 `intake` 的变化（上文），不另发 |
+| 关联、链接、附件 | 是 | 已有内部事件，Webhook 照上表映射为 `issue.updated`，不加发布点（M5-M8-04）；关联的创建改为一次发布 |
 | 自动归档 | 是 | 已发布 `issue.archived`，`actor_id` 为空 |
 | 迭代/模块删除摘下成员关系 | 是，但在 issue 的订阅者里 | **例外**：不逐项发布，只投 `cycle.deleted`、`module.deleted`。订阅者不再发布（`membership_events.go:29-38`），批量连带只发父事件是 M4 交接 M8-01 的规则 |
 | 删除标签摘下 `issue_labels` | 否 | 不发布；标签事件进 v0 之后的清单（M8-01 的标签一句随之指向那里） |
@@ -82,66 +97,108 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 ### 3.2 负载
 
 ```json
-{"id": "<事件 id>", "type": "issue.updated", "occurred_at": "…", "workspace_id": "…",
- "actor_id": "…或 null", "data": {…}, "changes": [{"field": "state", "old_value": "…", "new_value": "…"}]}
+{"id": "<外部事件 id>", "type": "issue.updated", "occurred_at": "…", "workspace_id": "…",
+ "actor_id": "…或 null", "data": {…},
+ "changes": [{"field": "priority", "old_value": "low", "new_value": "high"},
+             {"field": "state", "old_id": "…", "new_id": "…"}]}
 ```
 
-- `id` 是事件 id（UUIDv7），同一事件投到几个 Webhook 都一样；每个投递另有 `X-Nerve-Delivery`（§3.4）。`occurred_at` 是事件的业务时刻。
-- `data` 是这个资源单个读接口的回答，以 Webhook 的所有者为读者，在每次尝试时读（Plane 也在投递时读，服务端调研 §1.5）：工作项照 `GET /issues/{id}`，评论照评论列表的一项，迭代、模块、项目照各自的单个读。资源已不存在、或是删除事件，`data` 只有 `{"id": …}`，照样投递（Plane 建后即删会整批丢，D7）。资源在但所有者读不到，这次不投（§3.6）。
-- `changes` 来自事件：一次写一次投递、带这次写的全部变化（D6）；字段名与动态的字段一致；不带 HTML（描述的变化只给字段名，全文在 `data` 里）、不带提及；只改了 `sort_order` 的写不投（没有动态，与通知同一做法）。逐类型的变化清单由 P2a 的 spec 定。
-- 账户只出现 id，不带邮箱（D10）；`data` 里若有账户摘要，P2b 核对其中没有邮箱。
+- `id` 是外部事件 id（§3.1 末段），同一外部事件投到几个 Webhook 都一样；每个投递另有 `X-Nerve-Delivery`（§3.4）。`occurred_at` 是事件的业务时刻。
+- **`data` 的形状与读者无关**（re-101 S1）：它是投递时这个资源的快照，以契约 `webhooks:` 里的形状给出，不等于某个读者调读接口得到的回答。逐个核过五类资源的读形状里随读者而变与带签名的字段：
+
+| 资源 | `data` 的形状 | 与读接口的差别及理由 |
+|---|---|---|
+| 工作项 | `WebhookIssue` = `IssueDetail` 去掉 `is_subscribed`、`sub_issues_count` | `is_subscribed` 是读者自己的订阅（`api/modules/issue.yaml:2207-2210`）；`sub_issues_count` 只数读者看得到的子项。`parent_id` 与 `intake.duplicate_to_id` 给存着的 id，不按读者的可见置空（读接口对只看自己的访客置空）：负载里指向别的资源的一律只给 id（下文）。描述的 HTML 里没有签名地址（issue 模块不签地址） |
+| 项目 | `WebhookProject` = `Project` 去掉 `member_role`、`sort_order`、`cover_image_url`、`cover_image_url_expires_at`，留 `cover_image_asset_id`、`cover_builtin_id` | 前两个是读者自己的角色与侧栏位置（`api/modules/project.yaml:914-917`）；后两个是签名的封面地址与到期时刻（`:987-992`），签名地址不得进负载（M5-M8-04） |
+| 评论 | `IssueComment`，照读形状 | 核过：表情只带执行者的 id，没有随读者而变或签名的字段 |
+| 迭代、模块 | `Cycle`、`Module`，照读形状 | 核过：没有随读者而变或签名的字段 |
+
+  契约里另立 `WebhookIssue`、`WebhookProject` 两个形状（与 `IssueDetail`、`Project` 共有的部分怎样复用由 P2c 的 spec 定）；契约测试钉住五个形状，另一格核负载与 `webhook_logs.request_body` 里没有签名地址（查签名的查询参数）与上表去掉的字段。这偏离总体设计 §6.6 的“`data`：和接口返回一致的资源”（`v0-design.md:515`）：登记进差异清单，P8 同步总体设计，**告知负责人**（§14）。
+- **何时读、读者是谁**：在每次尝试时读（Plane 也在投递时读，服务端调研 §1.5）；是否投由所有者在那一刻的可见决定（§3.6 的判定表），`data` 的内容不随所有者而变。资源已删（删除事件，或尝试时已软删），`data` 是 `{"id": …, "project_id": …}`，评论另带 `"issue_id"`（接收端否则不知道它属于谁），项目只有 `{"id": …}`；照样投递（Plane 建后即删会整批丢，D7），可见按软删的行判（§3.6）。
+- `changes` 来自事件：一个写请求对一个资源一次投递、带这次写对它的全部变化（D6，§3.1）；字段名与动态的字段一致；不带 HTML（描述的变化只给字段名，全文在 `data` 里）、不带提及；只改了 `sort_order` 的写不投（没有动态，与通知同一做法）。**指向别的资源的变化只给 `old_id`、`new_id`**，不给名字与编号（状态、标签、负责人、父项、迭代、模块、关联的另一端、重复的目标）：名字与编号是那个资源的内容，所有者未必读得到（M7 预检 I3 改掉的同一类事，`re-81-M7设计预检.md:20`）；接收端要名字就以自己的凭据去读。资源自己的标量字段（名称、优先级、日期、收集箱的状态）给 `old_value`、`new_value`。逐类型的变化清单由 P2a 的 spec 定。
+- 账户只出现 id，不带邮箱（D10）；P2c 核对 `data` 与 `changes` 里没有邮箱。
+- **次序与新旧**：不保证投递的次序（§3.3）。README 写：`changes` 按 `occurred_at` 排、同一时刻按外部事件 `id`（UUIDv7）；`data` 是发送那一刻的快照，较早的事件晚到时带的是更新的快照，以 `data.updated_at` 比新旧（re-101 m4）。同一个投递 id 的各次尝试 `data` 可能不同（每次重读）。
 
 ### 3.3 投递、重试与停用
 
-- **投递任务在写的事务里排**：订阅者 `webhook_enqueue_deliveries`（`HandleAll`）把事件映射为外部类型，没有外部类型或没有要投的变化就什么都不做；否则以一次带索引的查询读这个工作区启用着、订阅了这一类的 Webhook，用 `InsertManyFastTx` 每个 Webhook 一个 `webhook.deliver` 任务。参数只带投递 id（新的 UUIDv7）、事件 id、外部类型、时刻、工作区、项目、执行者、资源的类与 id 和变化，不带 HTML。写回滚则任务一同消失；River 的任务就是持久的记录，不需要 outbox（总体设计 §6.3 第 3 条）。nerve 自己的写以最低优先级插入（通知的先例）。
+- **投递任务在写的事务里排**：订阅者 `webhook_enqueue_deliveries`（`HandleAll`）把一次发布的事件映射为外部事件（§3.1 的合并），没有外部类型或没有要投的变化就什么都不做；否则以一次带索引的查询读这个工作区启用着、订阅了这一类的 Webhook，用 `InsertManyFastTx` 每个外部事件、每个 Webhook 一个 `webhook.deliver` 任务。参数只带投递 id（新的 UUIDv7）、外部事件 id、外部类型、时刻、工作区、项目、执行者、资源的类与 id 和变化，不带 HTML。写回滚则任务一同消失；River 的任务就是持久的记录，不需要 outbox（总体设计 §6.3 第 3 条）。nerve 自己的写以最低优先级插入（通知的先例）。映射是 `domain` 里的纯函数，查询只此一条；订阅者出错即回滚整个写是既有的做法，所以它在每一个写的路上都要便宜：一格测试钉住“这个工作区没有启用的 Webhook 时只一次索引探查”（re-101 o1，§10 的写入基准）。
+- **总开关**：配置 `webhook.delivery_enabled`（默认 true）。关着时订阅者不排任务，worker 取到的 `webhook.deliver` 不读、不发、不写记录、不计失败，直接结束；测试投递答 409 `webhook.delivery_disabled`。用途是恢复出来的库（演练、预发、排查）：备份那一刻排着的投递在 `river_job` 里，恢复出的实例若照常起，会以同一把密钥签名送到生产的接收端（re-101 I9）。README 的恢复一段写定：先以它关着起，核对之后再打开（§8.4）。
 - **专用队列**：新队列 `webhook`，worker 数 `jobs.webhook_workers`（起草人提议默认 5）。慢的接收端只占这个队列，不挤通知与分批删除的 `default`（服务端调研 §3）。任务的 `Timeout` 显式给出。
-- **每次尝试**：读 Webhook（已删、停用、这一类已关掉则结束，不发请求）；所有者已不是工作区的有效管理员则停用（原因 `owner_not_admin`）并结束；解不开密钥则停用（`secret_unavailable`）并结束；以所有者读资源（读不到则结束）；序列化一次、签名、经 `outbound` POST；写一行投递记录；2xx 为成功。Plane 的发送从不复核 `is_active`（D3），这里每次都复核。
+- **每个 Webhook 同时至多一个在途的投递**（re-101 I8）：River 0.47 的开源版没有按键的并发上限，一个黑洞地址能让 5 个 worker 每小时只跑完约 1800 次尝试、把别的工作区的投递都排在后面，要 8.6 小时之后才停用。worker 进来先在进程内的限流器（按 Webhook id 的一张表，取不到即走）里占位；这个 Webhook 已有在途的，本任务 `JobSnooze` 几秒（加抖动；snooze 不算尝试，River `error.go:43`）再来；尝试结束（含出错与超时）即放开。于是一个黑洞接收端最多占一个 worker，其余 worker 照常投别的 Webhook。**前提是一个 nerve 进程连一个库**（总体设计的模块化单体，`v0-design.md:357`）：README 与发布说明写明 v0 不支持多副本；多个进程时上限按进程数放大，按库里的锁限并发进 v0 之后的清单。测试：一个接收端不回答（黑洞）时，另一个 Webhook 的投递在它自己的时限之内送到；去掉限流器的变异让它失败。
+- **每次尝试分三段，请求期间不持事务与连接**（re-101 m6；通知的任务是在一个持锁的事务里做完的，`v0-design.md:509-510`，这里不照搬）：① 一个短事务：读 Webhook（已删、停用、这一类已关掉则结束，不发请求）；所有者已不是工作区的有效管理员则停用（原因 `owner_not_admin`）并结束；解不开密钥则停用（`secret_unavailable`）并结束；按 §3.6 的判定表以所有者判定可见并渲染 `data`（不投则结束）。② 事务之外：序列化一次、签名、经 `outbound` POST（至多 10 秒）。③ 一个短事务：写一行投递记录与计数。Plane 的发送从不复核 `is_active`（D3），这里每次都复核。P2c 的测试钉住请求期间不占连接（连接池默认 10 条，`server/configs/config.yaml:27`；§8.8）。
 - **成功只认 2xx**：其余状态（含 3xx，重定向不跟随）、超时、连不上都算失败并重试；被地址规则挡下（`ErrBlocked`）当次终止，算作用尽重试。
-- **重试**：`MaxAttempts` 6（一次加重试 5 次），间隔由 worker 的 `NextRetry` 按配置 `webhook.retry_delays` 给出。起草人提议默认 1 分、5 分、30 分、2 小时、6 小时，各加减 10% 的抖动，合计约 8 小时 36 分，覆盖接收端一次部署或一个晚上的故障（River 默认曲线合计约 16.6 分钟，服务端调研 §3）。test 配置全部 1 秒。
-- **自动停用**：一次投递用尽重试，Webhook 的 `consecutive_failures` 加一；任一投递成功清零；达到 `webhook.disable_after`（起草人提议默认 10）即停用，原因 `failures`。理由：用尽重试本身已是约 8.6 小时次次失败；要求连续 10 次中间没有一次成功，接收端只对某一种负载出错时不会因此停用，确实没了的地址在繁忙的工作区里几小时内停用、在安静的工作区里慢一些而代价也小。Plane 一次用尽即停用、每个在途投递各发一封邮件（D3、D17），这里不发邮件，状态显示在页面上。
-- **次序**：不保证（Plane 也不保证）；接收端以 `X-Nerve-Delivery` 去重、以 `occurred_at` 排序，README 写明。
+- **重试**：`MaxAttempts` 6（一次加重试 5 次），间隔由 worker 的 `NextRetry` 按配置 `webhook.retry_delays` 给出。起草人提议默认 1 分、5 分、30 分、2 小时、6 小时，各加减 10% 的抖动，合计约 8 小时 36 分，覆盖接收端一次部署或一个晚上的故障（River 默认曲线合计 979 秒，约 16.3 分钟，服务端调研 §3）。test 配置全部 1 秒。
+- **自动停用**：一次投递用尽重试，Webhook 的 `consecutive_failures` 加一；任一投递成功清零；达到 `webhook.disable_after`（起草人提议默认 10，test 配置 3）即停用，原因 `failures`。计数写成一条原子的 UPDATE：失败时加一并在达到上限时同一条语句停用；成功时只在计数不为零时清零（不为每次成功写一行）。理由：用尽重试本身已是约 8.6 小时次次失败；要求连续 10 次中间没有一次成功，接收端只对某一种负载出错时不会因此停用，确实没了的地址在繁忙的工作区里几小时内停用、在安静的工作区里慢一些而代价也小。Plane 一次用尽即停用、每个在途投递各发一封邮件（D3、D17），这里不发邮件，状态显示在页面上。
+- **已知限制**（写进发布说明）：停用期间到点的尝试直接结束，这些事件永久丢失（v0 没有重投，§3.7）；停用之后在下一次尝试之前又启用的，旧的重试照发；投递是“至少一次”——进程在请求发出之后、记录写入之前崩溃，River 一小时后救回重发，记录可能少一行，接收端以 `X-Nerve-Delivery` 去重。
+- **次序**：不保证（Plane 也不保证）；接收端以 `X-Nerve-Delivery` 去重，按 §3.2 的规则排序与比新旧，README 写明。
 
 ### 3.4 请求头、签名与密钥
 
-- 请求头：`Content-Type: application/json`；`User-Agent: Nerve-Webhook/<版本>`；`X-Nerve-Event: <外部类型>`；`X-Nerve-Delivery: <投递 id>`，重试不变（D4）；`X-Nerve-Signature: t=<unix 秒>,v1=<十六进制>`，`v1` 是以密钥对 `"<t>.<正文字节>"` 的 HMAC-SHA256，正文就是发出的那份字节（D5）。`t` 取运行时钟。README 给出验签的做法，并建议接收端拒绝 `t` 与当前相差 5 分钟以上的请求（防重放）。
-- 密钥：`nrv_whs_` 加 32 字节随机数的 base64url（起草人：前缀与 `nrv_pat_` 同一做法，便于密钥扫描）。只在建与换密钥的回答里出现一次，之后的读都不带。换密钥立即生效，没有重叠期；排着的重试按发送时的密钥签名。网页只显示、复制，不自动下载 CSV（D21）。
-- 保管：AES-256-GCM 加密后存库。加密密钥由实例的签名密钥按用途 HKDF 派生（与刷新令牌、邀请、文件的 MAC 同一条派生路径，`server/internal/modules/identity/adapter/signing/mac.go:16,36`，发布调研 §5）；行里另存派生密钥的指纹。解不开（签名密钥换了或丢了）时，该 Webhook 停用为 `secret_unavailable`，管理员换密钥即恢复。
-- **对备份的后果**：签名密钥从此是 Webhook 的数据所必需的。只恢复库而没有同一把密钥，全部 Webhook 停用到各自换密钥为止；README 的换密钥一节（`README.md:157-164`）加上这一条。
+- 请求头：`Content-Type: application/json`；`User-Agent: Nerve-Webhook/<版本>`；`X-Nerve-Event: <外部类型>`；`X-Nerve-Delivery: <投递 id>`，重试不变（D4）；`X-Nerve-Signature: t=<unix 秒>,v1=<十六进制>`，`v1` 是以密钥对 `"<t>.<正文字节>"` 的 HMAC-SHA256，正文就是发出的那份字节（D5）。README 给出验签的做法，并建议接收端拒绝 `t` 与当前相差 5 分钟以上的请求（防重放）。
+- **签名的细节**（re-101 m1）：HMAC 的密钥是整个密钥字符串（含 `nrv_whs_` 前缀）的 ASCII 字节，即管理员复制到的那一串，不解码；`v1` 是小写十六进制；`t` 取运行时钟，每次尝试重取并重签（每次尝试的正文也重读，§3.2）；以后加新的方案时在同一个头里以逗号并列（`t=…,v1=…,v2=…`），接收端忽略不认识的方案。契约 `webhooks:` 的说明与 README 给一组固定的测试向量（密钥、`t`、正文、期望的 `v1`），Go 的单测与 `e2e/fixtures/webhook.ts` 都用它。
+- 密钥：`nrv_whs_` 加 32 字节随机数的 base64url，不带填充（起草人：前缀与 `nrv_pat_` 同一做法，便于密钥扫描）。只在建与换密钥的回答里出现一次，之后的读都不带。换密钥立即生效，没有重叠期；排着的重试按发送时的密钥签名（Plane 同样如此，D5 第三点；密钥多半因泄漏才换，登记进差异清单，re-101 o3）。网页只显示、复制，不自动下载 CSV（D21）。
+- **保管**（re-101 m2）：identity 经 bootstrap 给 webhook 的是一个**封存器**（封、解、当前密钥的指纹），不是密钥的字节——现有的派生刻意不让密钥字节出包（`server/internal/modules/identity/adapter/signing/mac.go:22-30`）。封存：AES-256-GCM，密钥由实例的签名密钥以 HKDF 派生（info `nerve webhook-secret aead v1`，与刷新令牌、邀请、文件的 MAC 同一条派生路径，`mac.go:16,36`，发布调研 §5），12 字节随机 nonce，以 Webhook 的 id 作附加数据（两行的密文互换解不开），密文以一个版本字节开头；行里另存派生密钥的指纹。列与取的回答按指纹比出 `secret_available`（只读、不写），页面据此显示“密钥不可用”，不必等一次投递；投递时解不开则停用为 `secret_unavailable`；管理员换密钥即恢复。dev、test 的签名密钥是临时的，进程重启之后全部 Webhook 都要换密钥（README 写明）。
+- **对备份的后果**：签名密钥从此是 Webhook 的数据所必需的。只恢复库而没有同一把密钥，全部 Webhook 显示密钥不可用、停用到各自换密钥为止；README 的换密钥一节（`README.md:157-164`）加上这一条。
 
 ### 3.5 出站与 SSRF
 
 - 投递经 `platform/outbound`，加一种 POST 用法，不另建 `http.Client`（M4 交接 M8-02）：沿用同一套地址规则、全部 DNS 候选的检查、固定 IP 拨号、TLS 与错误分类；不跟随重定向（3xx 作为回答交回）；整次调用 10 秒；回答体只留前 4 KiB、超出不算错；UA 与请求头由调用方给。`Proxy` 仍为空：需要出口代理的部署不能投递，写进发布说明的已知限制（v0 之后的清单一行）。
-- 地址：只许 http、https，不带凭据与 zone，端口为数字（`outbound/client.go:143-166`），不长于 1024 字符（D16 的长度）。建与改时校验语法并解析（每个候选都要被允许，否则 422 `webhook.url_not_allowed`，文字不说明原因），每次投递在拨号时再检一次（DNS 改指）。
-- 局域网接收端：运维在配置里列出可达的网段 `webhook.allow_cidrs`（只在配置文件或环境变量，没有界面）；prod 也可设（`outbound.allow_cidrs` 仍只许 test）。落在其中的地址越过特殊地址段的规则；配置校验拒绝 `0.0.0.0/0`、`::/0` 与含链路本地段（`169.254.0.0/16`、`fe80::/10`，云的元数据地址在其中）的前缀。只收 CIDR，不收主机名（起草人，§14）：主机名的白名单信的是 DNS 此刻的回答。链接预览的规则不变。
+- 地址：只许 http、https，不带凭据与 zone，端口为数字（`outbound/client.go:143-166`），不长于 1024 字符（D16 的长度）。建与改时校验语法并解析：每个候选都要被允许，否则 422 `webhook.url_not_allowed`（文字不说明原因）；解析不出（没有这个域名、解析超时）答 422 `webhook.url_unresolvable`，好让管理员看出是拼错了。每次投递在拨号时再检一次（DNS 改指）。
+- 唯一与规范化（re-101 m5 ④）：存规范化之后的地址——协议与主机名小写、去掉默认端口（http 的 80、https 的 443）、路径与查询串原样；唯一性按规范化之后的串比。
+- **固定拒绝表**（re-101 m5 ②）：元数据地址不都在链路本地段。`outbound` 加一张任何白名单都越不过的表：链路本地段（`169.254.0.0/16`、`fe80::/10`）、阿里云 `100.100.100.200/32`、AWS `fd00:ec2::254/128`、Azure `168.63.129.16/32`（公网段，今天链接预览也够得到）。表对链接预览与 Webhook 两个实例都生效：链接预览因此多拒这几个地址，是安全上的收紧，不放宽它的规则。
+- **局域网接收端**（按 §15 F 的推荐；负责人选另一项则删去这一条，局域网接收端在 v0 不支持）：只为 Webhook 开、默认关着（空）、只收 CIDR、写进 README。运维在配置里列出可达的网段 `webhook.allow_cidrs`（只在配置文件或环境变量，没有界面）；prod 也可设（`outbound.allow_cidrs` 仍只许 test，链接预览照 M4 交接“生产不能配置为绕过规则”，`handoffs/M4-closeout.md:40`）。落在其中的地址越过特殊地址段的规则，但越不过固定拒绝表与本机接口地址的拒绝（re-101 m5 ①：今天命中白名单的地址连本机接口地址也一并越过，`server/internal/platform/outbound/policy.go:36-54`；Webhook 的实例改为仍拒本机接口地址，除非配置的前缀恰是那一个地址的 `/32` 或 `/128`）。配置校验拒绝 `0.0.0.0/0`、`::/0` 与含固定拒绝表任何地址的前缀。只收 CIDR，不收主机名（起草人，§14）：主机名的白名单信的是 DNS 此刻的回答。
 
 ### 3.6 管理、可见性与删除
 
 - **谁管**：工作区管理员，会话与 PAT 一样（账户不区分使用者，总体设计 §0.2；Plane 只许会话）。
-- **所有者**：建它或最后一次重新启用它的管理员（`owner_id`）。按 §15 A 的推荐：只投所有者在投递那一刻读得到的项目里的事件，每次尝试按读权限复核（通知的先例，M7 设计 §3.3）；`project.deleted` 按删除前所有者是不是这个项目的有效成员判定（读法由 P2b 的 spec 定）。所有者不再是工作区的有效管理员（降级、离开、被停用）时 Webhook 停用；另一位管理员把它重新启用，即成为新的所有者，之后按他的可见投递。
+- **所有者**（按 §15 A 的推荐 (1)）：`owner_id`，建它的管理员。只投所有者在投递那一刻读得到的资源的事件，每次尝试按读权限复核（通知的先例，M7 设计 §3.3），判定照下表。所有者不再是工作区的有效管理员（降级、离开、被停用）时 Webhook 停用。
+- **非所有者的写即接管**（re-101 S2 ②）：工作区管理员不能自己加入看不到的私有项目（`server/internal/modules/project/app/join_project.go:30`，`v0-design.md:480`），所以若别的管理员能改地址或换密钥而所有者不变，他就能把所有者看得到的事件引到自己那里。规则：非所有者的管理员对它做任何改动——`PATCH` 的任一字段（地址、五类开关、启用）、换密钥——调用者即成为所有者，之后按他的可见投递；在途的投递本来就按尝试时的所有者复核。删除与测试投递不转移（删了不再投；测试投递不带资源）。回答里的 `owner_id` 即调用者；页面在非所有者打开编辑、换密钥、启用之前写明“保存后你成为这个 Webhook 的所有者，之后按你看得到的项目投递，之前的投递记录你看不到”，保存后再提示一次。
 - **状态**：`is_active` 与停用原因（`failures`、`owner_not_admin`、`secret_unavailable`；手动关掉时原因为空），页面显示。重新启用清零连续失败与原因。
-- **唯一**：同一工作区未删除的 Webhook 地址不重复；建与改都答 409 `webhook.url_taken`（Plane 建答 409、改答 400，D16）。
+- **唯一**：同一工作区未删除的 Webhook 地址（规范化之后，§3.5）不重复；建与改都答 409 `webhook.url_taken`（Plane 建答 409、改答 400，D16）。
 - **删除**：删 Webhook 是软删，排着的投递在下一次尝试时看到已删即结束。删工作区时，Webhook 模块的订阅者在删除的事务里软删这个工作区的 Webhook（一条 UPDATE，行数小）。60 天后物理清理（§4.3）。
+
+**投递时的判定表**（re-101 I3；每次尝试以所有者当时的授权判定；“只看自己的”指所有者在那个项目里是不看全部工作项的访客，工作区管理员也可能是，`server/internal/shared/authorize.go:42-47`）：
+
+| 项目 | 资源 | 判定 |
+|---|---|---|
+| 已删（软删或已清理） | 任何 | 不投，结束，不写记录。项目的删除只投 `project.deleted`，接收端由它得知其下的全部资源已删 |
+| 在，所有者读不到 | 任何 | 不投，结束，不写记录 |
+| 在，所有者读得到 | 在 | 所有者按读规则读得到（只看自己的：他建的工作项及其评论；迭代、模块照各自的读规则）则投，`data` 照 §3.2 渲染；读不到则不投 |
+| 在，所有者读得到 | 已软删（60 天内行还在） | 按软删的行判可见（只看自己的：行的创建者是他；评论按它所属的工作项的行），读得到则投，`data` 为 `{id, project_id}`（评论另带 `issue_id`）；读不到则不投 |
+| 在，所有者读得到 | 已物理清理 | 不投 |
+
+- `project.deleted`：按删除前所有者读得到这个项目判定（成员，或公开项目里工作区的有效成员；不是“有效成员”这一个条件），`data` 为 `{id}`；读法由 P2c 的 spec 定（project 给 webhook 的端口，§6.3）。
+- 判定表之外，负载的另两条边界在 §3.2：`data` 的形状与读者无关；`changes` 里指向别的资源的只给 id。
+- 负例（§9 列入）：① 只看自己的所有者：他读不到的工作项被改了又删，两次都不投、不写记录；② 指向别的资源的变化（父项、关联另一端在所有者读不到的项目里）只有 id、没有名字与编号，另一端的 `issue.updated` 不投；③ 项目删除时在途的事件不投、不写记录，`project.deleted` 对删除前读得到它的所有者照投（含不是成员的公开项目）。各有一个让它失败的变异。
+- **投递记录的后果**（S2 ①）：记录的请求体是以所有者的可见渲染的，所以每行记下渲染时的所有者，只给那个账户读（§3.7）；已删的工作项的正文会在它的所有者能读的记录里留到保留期满（至多 30 天）。
+
+**若负责人选 A 的另两项**（re-101 I4；P2 的 spec 等 A，§12 的等待表）：
+- **(2) 照 Plane 投工作区里的全部项目**：没有所有者——去掉 `owner_id`、`owner_not_admin`、接管的规则与 K6；判定表只剩“项目或资源已删即不投”；渲染端口变成没有读者的系统读（仍不带凭据，形状照 §3.2）；投递记录给全体工作区管理员读，S2 的两条后果随之不需要；`project.deleted` 一律投。代价是任何工作区管理员经一个地址读到全部私有项目（D11）。P2b、P2c 各少约两个 Task。
+- **(3) 项目级的 Webhook**：`webhooks` 加 `project_id`（`CASCADE`），由项目管理员管理，路由改为 `/projects/{project_id}/webhooks`，页面挪到项目设置；所有者与判定表照 (1) 但限在这一个项目里，`project.*` 只投 `updated`、`archived`、`unarchived`、`deleted`（项目建时它还不在）；删除图改为随项目删除；Plane 的项目级表早已弃用（`docs/v0/plane-diff.md:21`），表与页面从头写。P2b、P4 各多约四个 Task，原工作区级的页面改写作废。
 
 ### 3.7 投递记录与测试投递
 
-- 每次真实发出的请求写一行 `webhook_logs`（JSON 与真实状态，D12）：投递 id、事件 id、外部类型、第几次、地址、请求头、请求体（至多 64 KiB，另记是否截断）、回答状态或错误类（超时、连不上、被挡）、回答体前 4 KiB、耗时。结束而没发请求的尝试（已删、停用、读不到）不写：写了会让管理员看到所有者读不到的项目里发生过事件。数字是起草人的提议。
-- `GET /webhooks/{webhook_id}/deliveries`：倒序游标分页（D13），工作区管理员可读。保留 30 天（`webhook.log_retention`，Plane 14 天）。
-- 测试投递 `POST /webhooks/{webhook_id}/ping`：答 202，投一个类型为 `webhook.ping`、`data` 为 `{webhook_id}` 的投递；只尝试一次、不计入连续失败；停用着的 Webhook 也可以测。重投（redeliver）进 v0 之后的清单。
+- 每次真实发出的请求写一行 `webhook_logs`（JSON 与真实状态，D12）：投递 id、外部事件 id、外部类型、第几次、**渲染时的所有者**、地址、请求头、请求体（至多 64 KiB，另记是否截断）、回答状态或错误类（超时、连不上、被挡）、回答体前 4 KiB、耗时。结束而没发请求的尝试（已删、停用、读不到、总开关关着）不写：写了会让管理员看到所有者读不到的项目里发生过事件。数字是起草人的提议。
+- `GET /webhooks/{webhook_id}/deliveries`：倒序游标分页（D13）。**每行（含请求与回答的正文）只给那一行记下的所有者读**（re-101 S2 ②）：调用者只看得到 `owner_id` 是自己的行；别的工作区管理员看得到这个 Webhook 的配置与状态（停用原因、连续失败数），看不到这些行。接管之后，新的所有者只看得到自己接管之后的行。负例与变异：不是私有项目 P 成员的管理员乙，经这个接口拿不到所有者甲渲染出的 P 的工作项；去掉按所有者的筛选的变异让它失败。保留 30 天（`webhook.log_retention`，Plane 14 天）。
+- 测试投递 `POST /webhooks/{webhook_id}/ping`：答 202，投一个类型为 `webhook.ping`、`data` 为 `{webhook_id}` 的投递；只尝试一次、不计入连续失败；停用着的 Webhook 也可以测；总开关关着时答 409（§3.3）。重投（redeliver）进 v0 之后的清单。
 
 ### 3.8 接口调用日志（`audit`）
 
 - **挂点**：一个按路由的中间件，紧接在 rateLimit 之后（`api.go:122-129` 的 `inOrder`），所以 bodyshape 的 400 也记；`API.Middlewares` 的顺序测试核对（M2 交接 §1）。
 - **记什么**：通过认证的写请求（POST、PUT、PATCH、DELETE），会话与 PAT 一样：方法、路由模式（`r.Pattern`）、路径（不含查询串）、状态、耗时、执行者 id、凭据种类（会话或 PAT）与 PAT 的 id、客户端 IP（`RequestMetaFrom`，按 `server.trusted_proxies` 取，不信第一跳 `X-Forwarded-For`，D24）、UA（至多 512 字符）、请求 id。
 - **不记什么**：请求体与回答体（登录与改密码的密码、刷新令牌、新 PAT 的值都在体里），任何请求头（令牌头因此不会入库）。Plane 存两种体、只遮三个头（D22）。
-- **写法**：审计模块里一个进程内的写入器：有界缓冲（起草人提议 1 万条），每秒或满 500 条批量写一次（sqlc 的 `unnest` 批量插入）；缓冲满则丢弃并计数，至多每分钟一条 WARN。停机时在 HTTP 排空之后、连接池关闭之前写完（`bootstrap/app.go:222-263`）。进程崩溃至多丢一秒，不与业务写同一事务。
-- **看不到的请求**（已知限制，写进发布说明与差异清单）：401 与 429（在它之前就结束）；路径参数格式错的 400（生成的包装先答）；未知的 `/api/` 路径；原始文件传输（`TransferMiddleware`，不经这条链）；没有执行者的公开写（注册、登录、续期、退出）。
+- **写法**：审计模块里一个进程内的写入器：有界缓冲（起草人提议上限 1 万条，按需增长、不预分配，re-101 m9 ④），每秒或满 500 条批量写一次（sqlc 的 `unnest` 批量插入）；批量写失败重试一次，再失败则丢弃这一批并计数；缓冲满则丢弃并计数；两种丢弃合起来至多每分钟一条 WARN。停机时在 HTTP 排空之后、连接池关闭之前写完（`bootstrap/app.go:222-263`）。进程崩溃至多丢一秒，不与业务写同一事务。
+- **看不到的请求**（已知限制，写进发布说明与差异清单）：401 与 429（在它之前就结束）；路径参数格式错的 400（生成的包装先答）；未知的 `/api/` 路径；原始文件传输（`TransferMiddleware`，不经这条链）；没有执行者的公开写（注册、登录、续期、退出）；崩溃丢的至多一秒与上面两种丢弃（re-101 m7 ②）。
+- **公开写不记**（re-101 m7 ①）：M2 交接认可的只有 401 与 429 看不到（`handoffs/M2-closeout.md:17`），不记注册、登录、续期、退出超出了它，是对总体设计 §6.6“记录所有写请求”（`v0-design.md:522`）的偏离：登记进差异清单，P8 同步总体设计，**告知负责人**（§14）。由处理器在登录、退出成功之后补上执行者再记，进 v0 之后的清单。
 - **谁读**：每个人读自己的：`GET /me/api-calls`（游标分页）与个人设置“开发者”下、API 令牌旁的一页。工作区管理员看的视图进 v0 之后的清单：路径不带工作区（如 `/issues/{id}`），记下工作区要逐请求查归属。保留 30 天（`audit.retention`）。
+- **部署文档写明**（re-101 m7 ③④）：每个账户的写请求连同 IP 与 UA 存 30 天；网页自己的写（最近访问、偏好、自动保存）每人每天会有很多行，P3a 以 e2e 的一个典型会话数出每人每小时的行数，给出“活跃账户数 × 天 × 30”的增长估计，照 M7-M8-01.1 的写法进 README。
 
 ### 3.9 对外接口文档
 
-- **契约的文件**：`GET /api/v0/openapi.json`，公开。字节由 `make gen` 把打包后的 `api/dist/openapi.yaml` 转成 JSON，写进 `server/internal/platform/apidoc/openapi.json`，入库、由 `make gen-check` 守住、`go:embed` 嵌入，所以单纯 `go build` 也带着它（网页则不然，发布调研 §1.2）。用 JSON：渲染器原生读它，浏览器里不必带 YAML 解析器（起草人）。它是 instance 模块契约里的一个公开操作，字节由 bootstrap 从 `platform/apidoc` 交给它（今天 `/api/` 下只有契约里的路由，其余答兜底的 404，服务端调研 §7）。
-- **契约补齐**（M0-P3）：`servers: [{url: "/"}]`——相对地址，即提供这份文件的实例本身（路径都以 `/api/v0` 开头，`api/openapi.yaml:37-38`），不需要配置；顶层 `security` 默认 `bearer`，逐操作的写法保留；`info.license` 为 `AGPL-3.0-only`。`redocly lint` 的规则在 P3b 逐条跑出命中数再定启用哪些，启用的进 `make gen-check`。
-- **文档页**：网页的 `/api-docs`，不登录可开，单独的懒加载块；渲染器从 npm 打进构建，不用 CDN（M2 交接 §4）；在现有 CSP 不改的前提下工作——`worker-src` 未设、回落到 `script-src 'self'`，所以以 `blob:` 起 worker 的搜索会被挡（前端调研 §4）。渲染器在 P3b 的第一个 Task 以证据选（候选 Redoc、Swagger UI、Scalar、RapiDoc）：CSP 违规 0、第三方请求 0、块的大小、全部操作可见、键盘可用、许可证与 AGPL 相容。帮助菜单加“API 文档”。
+- **契约的文件**：`GET /api/v0/openapi.json`，公开。字节由 `make gen` 把打包后的 `api/dist/openapi.yaml` 转成 JSON，写进 `server/internal/platform/apidoc/openapi.json`，入库、由 `make gen-check` 守住、`go:embed` 嵌入，所以单纯 `go build` 也带着它（网页则不然，发布调研 §1.2）。用 JSON：渲染器原生读它，浏览器里不必带 YAML 解析器（起草人）。它是 instance 模块契约里的一个公开操作，字节由 bootstrap 从 `platform/apidoc` 交给它（今天 `/api/` 下只有契约里的路由，其余答兜底的 404，服务端调研 §7）。文件约几百 KB、不压缩，回答带一个由内容得出、不变的 `ETag`，条件请求答 304（re-101 m8 ⑤）。
+- **契约补齐**（M0-P3）：`servers: [{url: "/"}]`——相对地址，即提供这份文件的实例本身（路径都以 `/api/v0` 开头，`api/openapi.yaml:37-38`），不需要配置；顶层 `security` 默认 `bearer`，逐操作的写法保留。`info.license` 今天已是 `AGPL-3.0-only`（`api/openapi.yaml:13-15`），不用补。`redocly lint` 的规则在 P3b 逐条跑出命中数再定启用哪些，启用的进 `make gen-check`。
+- **`webhooks:` 根的可用性**（re-101 m8 ③）：OpenAPI 3.1 的 `webhooks:` 根对 oapi-codegen、kin-openapi（`apitest`）与 redocly 是否可用没有核过；P2b 的第一个 Task 以一个最小的 `webhooks:` 条目跑通三个工具（生成、契约测试、lint 与打包），不行就退到 `components` 里的形状加 `x-webhooks` 扩展，文档页照退法显示。
+- **文档页**：网页的 `/api-docs`，不登录可开，单独的懒加载块；渲染器从 npm 打进构建，不用 CDN（M2 交接 §4）；在现有 CSP 不改的前提下工作——`worker-src` 未设、回落到 `script-src 'self'`，所以以 `blob:` 起 worker 的搜索会被挡（前端调研 §4）。渲染器在 P3b 的第一个 Task 以证据选（候选 Redoc、Swagger UI、Scalar、RapiDoc），出口条件（re-101 m8 ①②）：CSP 违规 0、第三方请求 0、文档页的块 gzip 之后不超过 600 KiB（起草人的数）、全部操作与 `webhooks:` 的负载可见、键盘可用、“试用”关掉或不把令牌存进浏览器、许可证与 AGPL 相容（并入 §8.6 的第三方声明）。四个都不过，则写一个最小的自写页面（列操作、参数、形状与负载），CSP 不放宽。帮助菜单加“API 文档”。
 - 方法不对仍答 404（P3-2 进 v0 之后的清单）。契约测试不再把契约的默认值写回请求（M7-M8-06.1，P3b）：文档公开的默认值要由服务端自己兑现。
 
 ### 3.10 权限
@@ -150,9 +207,9 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 | 动作 | 级别 | 角色 | 用例的相对规则 |
 |---|---|---|---|
-| `webhook.read`（列、取、投递记录） | 工作区 | 管理员 | — |
-| `webhook.write`（建、改、删、换密钥、测试投递） | 工作区 | 管理员 | 重新启用者成为所有者（§3.6） |
-| 投递时的可见 | 项目 | 所有者的读权限 | 每次尝试复核（§15 A） |
+| `webhook.read`（列、取、投递记录） | 工作区 | 管理员 | 投递记录只列 `owner_id` 是调用者的行（§3.7） |
+| `webhook.write`（建、改、删、换密钥、测试投递） | 工作区 | 管理员 | 非所有者的改与换密钥使调用者成为所有者（§3.6）；删与测试投递不转移 |
+| 投递时的可见 | 项目与资源 | 所有者的读权限 | 每次尝试按 §3.6 的判定表复核（§15 A） |
 | `GET /me/api-calls` | 账户 | — | 只读自己的；契约标签 `audit` 照 `identity` 列入矩阵的豁免（账户级，`permission_matrix_test.go:44-55`） |
 | `GET /api/v0/openapi.json`、文档页 | 公开 | — | 不要令牌 |
 
@@ -162,15 +219,15 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 ### 4.1 模块归属
 
-- **`webhook`**（新模块，总体设计 §6.2 已预留）：`webhooks`、`webhook_logs` 两张表；事件到外部类型的映射（纯规则，在 `domain`）；投递的订阅者、`webhook.deliver` 与 `webhook.ping` 的 worker；管理与投递记录的接口。资源的渲染、所有者的角色与可见、密钥的派生都经端口（§6.3）。
+- **`webhook`**（新模块，总体设计 §6.2 已预留）：`webhooks`、`webhook_logs` 两张表；事件到外部类型的映射（纯规则，在 `domain`）；投递的订阅者、`webhook.deliver` 与 `webhook.ping` 的 worker、按 Webhook 的在途限流器；管理与投递记录的接口。资源的渲染、所有者的角色与可见、密钥的封存都经端口（§6.3）。
 - **`audit`**（新模块，同上）：`api_activity_logs` 一张表、写入器、读自己的接口。中间件在 `platform/httpserver`，它声明的写入端口由审计模块实现。
 
 ### 4.2 表（迁移从 `00055` 起，`<v>_<模块>_<表>.sql`）
 
 | 表 | 模块 | 要点 |
 |---|---|---|
-| `webhooks` | webhook | `workspace_id`（`CASCADE`）、`url varchar(1024)`、`secret_ciphertext bytea`、`secret_key_id`（派生密钥的指纹）、`owner_id`（`CASCADE`，账户从不物理删除）、五个事件开关、`is_active`、`disabled_reason` CHECK 三值或空、`consecutive_failures`、审计列与 `deleted_at`；部分唯一 `(workspace_id, url) WHERE deleted_at IS NULL`；部分索引 `(workspace_id) WHERE is_active AND deleted_at IS NULL` 供事务里的查询。删去 Plane 的明文 `secret_key`、`is_internal`、`version`（D15） |
-| `webhook_logs` | webhook | `webhook_id`（`CASCADE`）、`delivery_id`、`event_id`、`event_type`、`attempt`、`request_url`、`request_headers jsonb`、`request_body`、`request_truncated`、`response_status`、`error_kind` CHECK、`response_body`、`duration_ms`、`created_at`；索引 `(webhook_id, created_at DESC, id DESC)` 与 `(created_at)`。删去 Plane 的 `workspace_id`（经 Webhook 归属）、`request_method`（恒为 POST）、`response_headers`、`retry_count`（改为 `attempt`）、`deleted_at` |
+| `webhooks` | webhook | `workspace_id`（`CASCADE`）、`url varchar(1024)`（规范化之后，§3.5）、`secret_ciphertext bytea`、`secret_key_id`（派生密钥的指纹）、`owner_id`（`CASCADE`，账户从不物理删除）、五个事件开关、`is_active`、`disabled_reason` CHECK 三值或空、`consecutive_failures`、审计列与 `deleted_at`；部分唯一 `(workspace_id, url) WHERE deleted_at IS NULL`；部分索引 `(workspace_id) WHERE is_active AND deleted_at IS NULL` 供事务里的查询；`owner_id` 是会连带的外键，照惯例另有不带条件的索引（`server/migrations/sql/00054_navigation_user_recent_visits.sql:43-45`，re-101 m14）。删去 Plane 的明文 `secret_key`、`is_internal`、`version`（D15） |
+| `webhook_logs` | webhook | `webhook_id`（`CASCADE`）、`owner_id`（渲染时的所有者，§3.7；`CASCADE`，带不带条件的索引）、`delivery_id`、`event_id`（外部事件 id）、`event_type`、`attempt`、`request_url`、`request_headers jsonb`、`request_body`、`request_truncated`、`response_status`、`error_kind` CHECK、`response_body`、`duration_ms`、`created_at`；索引 `(webhook_id, owner_id, created_at DESC, id DESC)` 供按所有者的列表、`(created_at)` 供保留期的清除。删去 Plane 的 `workspace_id`（经 Webhook 归属）、`request_method`（恒为 POST）、`response_headers`、`retry_count`（改为 `attempt`）、`deleted_at` |
 | `api_activity_logs` | audit | `actor_id`、`credential_kind` CHECK（session、pat）、`api_token_id`（PAT 时必有，不是外键：记录比令牌活得长）、`method`、`route`、`path`、`status`、`duration_ms`、`ip inet`、`user_agent`、`request_id`、`created_at`；没有外键与工作区；索引 `(actor_id, created_at DESC, id DESC)` 与 `(created_at)`。删去 Plane 的 `token_identifier`、`query_params`、`headers`、`body`、`response_body`（D22、D23） |
 
 每条指向 `workspaces`、`webhooks` 的外键有不带条件的索引；运行时授权逐表加进 `deploy/runtime-grants.sql`；plane-diff 逐表登记（第四节的两行改写）。
@@ -179,7 +236,7 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 - **删工作区**：`webhooks` 是 `workspaces` 的下级，按删除守卫（`bootstrap/workspace_deletion_test.go:25-41`，从 `pg_constraint` 读每条指向 `workspaces` 的外键）在 `seedWorkspace` 里种一行，由 Webhook 的订阅者在删除的事务里软删；不加豁免。`webhook_logs` 只指向 `webhooks`，不在守卫的范围。
 - **60 天清理**：`webhooks` 有 `deleted_at`，恰有一个清理者；`TestPurgeCatalogCoversTablesAndIncomingKeys` 的表数由 37 改为 38（`bootstrap/purge_catalog_test.go:154`）。清理用 P2a 先抽出的共用分页器（§12 P2a 第一件，M6-M8-02、M7-M8-09.1）：今天七份逐字相同的 `app/purge.go`，不加第八份（起草人，§14）。到期的 Webhook 被物理删除时，它残留的记录随外键连带删除。
-- **30 天保留**：一个周期任务 `cleanup.expire_logs`（`periodic` 队列，起草人提议每小时、每批至多 1000 行、带运行预算），经两个模块的端口分批硬删 `webhook_logs`、`api_activity_logs` 中早于保留期的行；分批锁用 `MATERIALIZED` 的 CTE（M7-M8-05 的教训用在新代码上）。test 配置间隔 2 秒。`all_periodic_jobs_test.go` 的清单加它，并补上漏掉的 `asset.cleanup`（M5-06d）。
+- **30 天保留**：一个周期任务 `cleanup.expire_logs`（`periodic` 队列，起草人提议每小时、每批至多 1000 行、带运行预算；间隔、批量与预算都是配置 `cleanup.expire_logs_interval`、`cleanup.expire_logs_batch`、`cleanup.expire_logs_budget`，re-101 m14），经两个模块的端口分批硬删 `webhook_logs`、`api_activity_logs` 中早于保留期的行；分批锁用 `MATERIALIZED` 的 CTE（M7-M8-05 的教训用在新代码上）。test 配置间隔 2 秒。`all_periodic_jobs_test.go` 的清单加它，并补上漏掉的 `asset.cleanup`（M5-06d）。
 
 ## 5. 接口
 
@@ -187,25 +244,25 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 | 接口 | 说明 |
 |---|---|
-| `GET /workspaces/{slug}/webhooks`、`POST /workspaces/{slug}/webhooks` | 列表集合型、不分页（每个工作区几个）；建答 201，回答多一个只此一次的 `secret` |
-| `GET /webhooks/{webhook_id}`、`PATCH /webhooks/{webhook_id}`、`DELETE /webhooks/{webhook_id}` | 改只收 `url`、`is_active`、五个开关；删 204 |
-| `POST /webhooks/{webhook_id}/regenerate-secret` | 200，回答带新的 `secret` |
-| `POST /webhooks/{webhook_id}/ping` | 202 |
-| `GET /webhooks/{webhook_id}/deliveries` | 游标分页 |
+| `GET /workspaces/{slug}/webhooks`、`POST /workspaces/{slug}/webhooks` | 列表集合型、不分页（每个工作区几个）；建答 201，回答多一个只此一次的 `secret`；每项带 `owner_id` 与 `secret_available`（§3.4） |
+| `GET /webhooks/{webhook_id}`、`PATCH /webhooks/{webhook_id}`、`DELETE /webhooks/{webhook_id}` | 改只收 `url`、`is_active`、五个开关；非所有者改则回答的 `owner_id` 是调用者（§3.6）；删 204 |
+| `POST /webhooks/{webhook_id}/regenerate-secret` | 200，回答带新的 `secret`；非所有者换则同上接管 |
+| `POST /webhooks/{webhook_id}/ping` | 202；总开关关着 409 `webhook.delivery_disabled` |
+| `GET /webhooks/{webhook_id}/deliveries` | 游标分页，只列调用者是所有者的行（§3.7） |
 | `GET /me/api-calls` | 自己的调用，游标分页，可按 `api_token_id` 筛 |
 | `GET /openapi.json`（即 `/api/v0/openapi.json`） | 公开，`security: []` |
 | `GET /instance` 加 `source_url` | 运行版本的源码地址（§8.6） |
 
-错误按 RFC 9457 与模块前缀，每个操作写明 `x-problem-codes`，新码进 `error-messages.ts` 与两份 `errors.json`。新码至少有 `webhook.not_found`、`webhook.url_taken`（409）、`webhook.url_not_allowed`（422 字段错误）；P 段的 spec 定全集。外部事件的负载在契约里以 OpenAPI 3.1 的 `webhooks:` 根描述（前端的 `schema.gen.ts` 今天在这一项是空，前端调研 §9），文档页随之显示。
+错误按 RFC 9457 与模块前缀，每个操作写明 `x-problem-codes`，新码进 `error-messages.ts` 与两份 `errors.json`。新码至少有 `webhook.not_found`、`webhook.url_taken`（409）、`webhook.url_not_allowed`、`webhook.url_unresolvable`（422 字段错误）、`webhook.delivery_disabled`（409）；P 段的 spec 定全集。外部事件的负载在契约里以 OpenAPI 3.1 的 `webhooks:` 根描述，`data` 用 §3.2 的形状（前端的 `schema.gen.ts` 今天在这一项是空，前端调研 §9；三个工具不认它时的退法见 §3.9），文档页随之显示。
 
 ## 6. 跨模块协作、事件与任务
 
 ### 6.1 新的发布点（P2a）
 
-- planning：`planning.cycle_created`、`_updated`、`_unarchived`，`planning.module_created`、`_updated`、`_unarchived`；变化照各自的字段，模块的负责人与成员算在 `_updated` 里。迭代进度的冻结（系统写的派生数据）不发布。
-- project：`project.created`、`project.updated`、`project.unarchived`。
-- issue：迭代转移在它的事务里批量发布 `issue.updated`；分诊（接受之外）发布 `issue.updated`（§3.1）。
-- 只加事件与变化，不改已有事件；事件形状的测试同改；通知、导航、资产现有的订阅者不因新事件多做事，各以测试钉住；P2a 测 M4 的写入基准前后（M7/P1b 的先例）。
+- planning：`planning.cycle_created`、`_updated`、`_unarchived`，`planning.module_created`、`_updated`、`_unarchived`；变化照各自的字段，模块的负责人与成员算在 `_updated` 里。迭代进度的冻结（系统写的派生数据）不发布；模块链接的增删改不算 `module.updated`（§3.1 的“不投递”一行）。
+- project：`project.created`、`project.updated`、`project.unarchived`。状态、标签、视图、成员的写不发布。
+- issue：迭代转移在它的事务里以一次 `PublishAll` 发布每个被移的工作项一个 `issue.updated`；分诊（接受之外）发布 `issue.updated`；接受的那个 `issue.updated` 加 `intake` 的变化；关联的创建由逐个 `Publish` 改为一次 `PublishAll`（§3.1）。
+- 只加事件与变化，不改已有事件的形状；事件形状的测试同改；通知、导航、资产现有的订阅者不因新事件、新变化与关联的一次发布多做事，各以测试钉住；P2a 测 M4 的写入基准前后（M7/P1b 的先例）。
 
 ### 6.2 订阅者与任务
 
@@ -214,27 +271,28 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 ### 6.3 端口
 
-- issue、planning、project 各导出一个渲染端口：给定读者与资源 id，以本模块自己的读用例与授权得出回答的 JSON（用本模块 `adapter/http` 的映射与生成类型），并答“不存在”“读不到”。Webhook 模块只依赖自己声明的 `Renderer` 小接口，不 import 别的模块（总体设计 §6.3 第 2 条）。
-- 所有者是否仍是工作区的有效管理员：以 `shared.Authorizer` 判他对这个工作区的 `webhook.write`（同一张规则表），不另开端口。project 给 webhook：项目删除前某账户是否有效成员（`project.deleted` 的判定）。
-- identity 经 bootstrap 给 webhook：按用途派生的加密密钥与它的指纹（同刷新、邀请、文件 MAC 的做法）。
+- issue、planning、project 各导出一个渲染端口，**是不带凭据的读，与本模块的读用例并列实现，不经过读用例**（re-101 S1）：读用例要调用者的凭据锁（`getProject` 先取凭据锁，`server/internal/modules/project/app/get_project.go:48` → `image_read_locks.go:33`，没有有效的会话或 PAT 即 401，`server/internal/modules/identity/provide.go:36-46`），投递任务里的所有者没有凭据。端口的输入是读者的账户 id 与资源 id，只按角色与可见判定（`shared.Authorizer` 的授权读，§3.6 的判定表，含软删的行），不取凭据锁、不签地址；答 §3.2 形状的 JSON（用本模块 `adapter/http` 的映射与生成类型），或“已删（附 `project_id` 等判定用的事实）”“读不到”“不存在”。Webhook 模块只依赖自己声明的 `Renderer` 小接口，不 import 别的模块（总体设计 §6.3 第 2 条）。两条读路可能走散：组合测试以权限矩阵的读者逐格比对“渲染得出”与“读接口 200”，并比对两者共有的字段相同。测试另钉：所有者的全部会话与 PAT 都撤销之后，投递照样渲染得出。
+- 两段构造下可行（re-101 o2）：排任务的订阅者只依赖连接池（`Provide` 阶段），投递的 worker 依赖各模块 `New` 之后的渲染端口。
+- 所有者是否仍是工作区的有效管理员：以 `shared.Authorizer` 判他对这个工作区的 `webhook.write`（同一张规则表），不另开端口。project 给 webhook：项目删除前某账户是否读得到它（`project.deleted` 的判定，§3.6）。
+- identity 经 bootstrap 给 webhook：一个封存器（封、解、当前密钥的指纹），不给密钥的字节（§3.4）。
 - platform 给 audit：中间件声明写入端口与“从 ctx 读执行者”的小接口，`shared` 的类型按结构满足、bootstrap 编译期断言（总体设计 §6.3 第 6 条：platform 不依赖 shared）。
 - 所有端口由 bootstrap 适配；跨模块的 SQL 联表一律不做。
 
 ### 6.4 平台的改动
 
 - `platform/jobs`：队列由配置给出（`default`、`periodic`、`webhook`），不再写死两个（`jobs.go:73`）。
-- `platform/outbound`：POST 用法与按实例的允许网段（§3.5）；Webhook 用同一类型的第二个实例，规则与链接预览的那个各自独立。
+- `platform/outbound`：POST 用法、按实例的允许网段、两个实例共用的固定拒绝表、Webhook 的实例命中白名单也拒本机接口地址（§3.5）；Webhook 用同一类型的第二个实例，白名单与链接预览的那个各自独立。
 - `platform/httpserver`：审计中间件的位置、端口与顺序测试（§3.8）。
 - `platform/apidoc`（新）：嵌入的契约文件，经 bootstrap 交给 instance 模块的 `openapi.json` 操作。
 - `cmd/nerve`：`nerve healthcheck` 子命令（§8.2），不构造服务与任务（`archtest` 的 `TestCommandsComposeNoServerAndNoJobs`）。
 
 ## 7. 前端
 
-- **Webhook 页面（P4）**：服务、store、类型改写到生成的客户端与 v0 §7.7 的形状（会话分代、`useSessionSWR`、`Reconciled`、`oneAtATime`、地址只从路由），删去手写的 `IWebhook` 与 `TWebhookEventTypes`、router store 的 `webhookId`、密钥的 CSV（`web-hooks/utils.ts`）。事件的选择照五类开关重写。详情页以 Webhook 的 id 给子树 key（M3 交接 §2）；投递记录是详情页的子路由 `…/settings/webhooks/:webhookId/deliveries`，由 `/settings/webhooks` 的门守着（前端调研 §2）。页面显示停用原因、测试投递按钮。交接里这一领域的各条照做：`errorMessageKey`、`useCopyText`（删 `copy-hook` 的例外）、`useRouteWorkspace`、`t()`、`FieldError` 与 `aria-invalid`、一个字段一种规则的地址框、`ModalTitle`（M3 交接 §1、§4）。
+- **Webhook 页面（P4）**：服务、store、类型改写到生成的客户端与 v0 §7.7 的形状（会话分代、`useSessionSWR`、`Reconciled`、`oneAtATime`、地址只从路由），删去手写的 `IWebhook` 与 `TWebhookEventTypes`、router store 的 `webhookId`、密钥的 CSV（`web-hooks/utils.ts`）。事件的选择照五类开关重写。详情页以 Webhook 的 id 给子树 key（M3 交接 §2）；投递记录是详情页的子路由 `…/settings/webhooks/:webhookId/deliveries`，由 `/settings/webhooks` 的门守着（前端调研 §2），只列调用者是所有者的行，不是所有者时写明“投递记录只给所有者看”。页面显示所有者、停用原因、密钥不可用、测试投递按钮；非所有者编辑、换密钥、启用之前与之后都写明接管（§3.6）。交接里这一领域的各条照做：`errorMessageKey`、`useCopyText`（删 `copy-hook` 的例外）、`useRouteWorkspace`、`t()`、`FieldError` 与 `aria-invalid`、一个字段一种规则的地址框、`ModalTitle`（M3 交接 §1、§4）。
 - **删除的连带（P4）**：`webhook.service.ts` 改写之后，`APIService`（`web/apps/web/core/services/api.service.ts`）、`core/lib/api-request-url.ts` 与它的测试、`axios` 依赖都成死码，一并删除；以 `APIService.prototype` 当探针的两个测试帮手改写（前端调研 §7）。关键词：加 `old-webhook-urls`（锚在 `/api/workspaces/`，带命中与不命中的样例，`old-favorite-urls` 的先例）；`workspace-address-route` 的文件表加入改写后的三个文件，先把 `currentWorkspace` 这个名字改掉（M3 交接 §1）；`copy-hook` 的例外删除。
 - **调用日志页（P4）**：个人设置“开发者”一组加 `api-calls` 一页，挨着 API 令牌（类型联合、`PROFILE_SETTINGS`、页面表、图标与导航测试，前端调研 §5）。
 - **文档页（P3b）**：`/api-docs`，不经登录的包装层；帮助菜单加“API 文档”。
-- **版本与源码（P7）**：帮助菜单的版本改读 `GET /instance` 的 `version`、`commit` 与 `source_url`，显示“Nerve v0.1.0（`abc1234`）”并给“源代码”入口；`version-number.tsx` 不再导入 `package.json`。帮助菜单的按钮套按钮（M3-17）不在 M8，只加项、不改它的结构。
+- **版本（P7a）与源码（P7c）**：帮助菜单的版本改读 `GET /instance` 的 `version`、`commit`，显示“Nerve v0.1.0（`abc1234`）”，`version-number.tsx` 不再导入 `package.json`（P7a）；再读 `source_url` 给“源代码”入口（P7c）。帮助菜单的按钮套按钮（M3-17）不在 M8，只加项、不改它的结构。
 - 中英文同一提交加键；改到的文件 oxlint 为零（Webhook 两条警告随改写清掉，前端调研 §9）；这一领域的死成员随改写消失（M1-1）。
 
 ## 8. 发布
@@ -244,13 +302,14 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 - **唯一来源**：发布的版本取自标签：`v0.1.0` 即 `VERSION=0.1.0`。默认值只留 `Makefile` 一处（`VERSION ?= 0.1.0-dev`）；`buildinfo` 不再写版本的默认值，没有注入时报 `unknown`。CI 注入 `0.0.0-ci.<运行编号>` 的检测照旧（M0-P6）。
 - **校验与引用**：`VERSION` 在 Makefile 里按语义化版本校验，`-ldflags` 与 `NERVE_VERSION` 都加引号（`Makefile:39,150,166`）。
 - **提交**：`-X …buildinfo.commit=$(COMMIT)` 注入，没有 `.git` 的构建也能报出提交；没有注入时回落到 Go 的 VCS 印记。
-- **静态与可复现**：`CGO_ENABLED=0 go build -trimpath`；起草人另加 `-s -w`（栈追踪不受影响）。目标 linux/amd64、linux/arm64。发布物一律经 `make build`，不会出现不带网页的程序（发布调研 §8.3）。
+- **静态**：`CGO_ENABLED=0 go build -trimpath`；起草人另加 `-s -w`（栈追踪不受影响）。目标 linux/amd64、linux/arm64。发布物一律经 `make build`，不会出现不带网页的程序（发布调研 §8.3）。不宣称可复现：没有“同一提交构建两次摘要相同”的验收，不用这个词（re-101 m15）。
+- **发布物**（re-101 I12）：每种架构一个 `nerve_<版本>_linux_<架构>.tar.gz`，里面是程序、`LICENSE`、`NOTICE` 与第三方声明（§8.6），另有 `SHA256SUMS`；不发裸的程序。镜像里同样三份放在 `/licenses`。
 - 来自 Plane 的 `package.json`（今天 12 个仍是 `1.4.2` 与 `"license": "AGPL-3.0"`，`git grep`；M1 收尾时是 13 个）的 `version` 改为 `0.0.0`（私有、从不发布，网页不再读它）、`license` 改为 `AGPL-3.0-only`（M1-3、B5-2）。
 
 ### 8.2 镜像与示例部署
 
-- **镜像**：多架构，基于 `distroless/static` 的 nonroot 版本并按摘要固定（它自带 CA 证书与 tzdata，P7 核实；`outbound` 依赖系统根证书，发布调研 §1.3）。镜像里不编译：工作流先 `make build` 出两种架构的程序，Dockerfile 只把对应的那个拷进去，所以构建不从 Docker Hub 拉任何镜像。`ENV NERVE_ENV=prod`（M2 交接 §3）、`NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files`（目录以 `COPY --chown` 预建、属 nonroot）；`EXPOSE 8080`；`ENTRYPOINT ["/nerve"]`、`CMD ["serve"]`；`HEALTHCHECK` 跑 `nerve healthcheck`：按生效的配置向本机的 `/readyz` 发一次请求，200 退出 0（distroless 没有 curl，发布调研 §2.4）。
-- **示例 compose**（`deploy/compose.yaml`）：`db`（PostgreSQL 18，按摘要固定，UTF-8 locale，PG18 的数据路径，`pg_isready` 健康检查，卷）→ `migrate`（同一镜像跑一次 `migrate up`，prod 不自动迁移）→ `nerve`（等 `migrate` 成功结束；文件卷；签名密钥以只读文件挂入；`stop_grace_period` 不短于 40 秒，停机最坏约 36 秒，M2 交接 §3）。
+- **镜像**：多架构，基于 `distroless/static` 的 nonroot 版本并按摘要固定（它自带 CA 证书与 tzdata，P7a 核实；`outbound` 依赖系统根证书，发布调研 §1.3）。镜像里不编译：工作流先 `make build` 出两种架构的程序，Dockerfile 只把对应的那个拷进去，所以构建不从 Docker Hub 拉任何镜像。`ENV NERVE_ENV=prod`（M2 交接 §3）、`NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files`（目录以 `COPY --chown` 预建、属 nonroot）；`EXPOSE 8080`；`ENTRYPOINT ["/nerve"]`、`CMD ["serve"]`；`HEALTHCHECK` 跑 `nerve healthcheck`：按生效的配置向本机的 `/readyz` 发一次请求，200 退出 0（distroless 没有 curl，发布调研 §2.4）。
+- **示例 compose**（`deploy/compose.yaml`）：`db`（PostgreSQL 18，按摘要固定，UTF-8 locale，PG18 的数据路径，`pg_isready` 健康检查，卷）→ `migrate`（同一镜像跑一次 `migrate up`，prod 不自动迁移）→ `nerve`（等 `migrate` 成功结束；文件卷；签名密钥以只读文件挂入；`stop_grace_period` 不短于 40 秒，停机最坏约 36 秒，M2 交接 §3）。镜像以 nonroot（uid 65532）运行，而 README 让密钥文件 `chmod 600`（`README.md:159-162`），挂进去会读不了：README 与 compose 的注释写明挂入前 `chown 65532:65532` 并保持 `600`（re-101 m15）。镜像与 compose 里按摘要固定的基础镜像与 Postgres 怎样更新写进 README（§8.7 的固定与更新）。
 - **单文件部署**：README 给 linux 下的步骤与一个 systemd 单元的样例（起草人）。
 - **支持的 PostgreSQL**：只写 18（实测 18.6；起草人，发布调研 §8.1 第 8 条）。
 
@@ -258,66 +317,83 @@ M8 是 v0 的最后一个 M（[总体设计 §9.2](../v0-design.md#92-各里程�
 
 README“部署”一节由规则清单改为三段步骤，并保留现有的规则：
 
-- **安装**：生成签名密钥 → compose 或单文件起库与迁移 → `nerve users create` 建第一个账户 → 登录、建工作区（F18 的路径，M5-M8-01）。写明：PostgreSQL 18、UTF-8 locale、`pg_trgm` 不需要超级用户、迁移与服务分用两个角色时的授权（M4-03、M2-3）；存储只宣称本地与已实测的 SeaweedFS 4.52（M5-M8-01）；反向代理负责 HTTPS 与压缩、`server.trusted_proxies`；Webhook 的出站与 `webhook.allow_cidrs`、网络层的出口约束（M4-02）；通知表不设保留期与它的增长估计（M7-M8-01.1，照 Plane 维持）。
+- **安装**：生成签名密钥 → compose 或单文件起库与迁移 → `nerve users create` 建第一个账户 → 登录、建工作区（F18 的路径，M5-M8-01）。写明：PostgreSQL 18、UTF-8 locale、`pg_trgm` 不需要超级用户、迁移与服务分用两个角色时的授权（M4-03、M2-3）；存储只宣称本地与已实测的 SeaweedFS 4.52（M5-M8-01）；反向代理负责 HTTPS 与压缩、`server.trusted_proxies`；Webhook 的出站与 `webhook.allow_cidrs`（按 §15 F）、网络层的出口约束（M4-02）；只支持一个 nerve 进程连一个库（§3.3 的在途上限以它为前提）；通知表不设保留期与它的增长估计（M7-M8-01.1，照 Plane 维持）；调用日志存每个账户写请求的 IP 与 UA 30 天与它的增长估计（§3.8）；dev、test 的签名密钥是临时的（§3.4）。
 - **配置参考**：`server/configs/config.yaml` 就是全部配置项与默认值的清单（总体设计 §6.8）；README 给环境变量的命名与核对“启动日志的生效配置”一法，写明 `cleanup.*` 与 `files.cleanup_budget` 的命名（不改名，M5-M8-02）。
 - **升级**：先备份 → 停 → 换程序或镜像 → `migrate up` → 启动 → 刷新开着的网页（旧页面的脚本块已不在新程序里，M5-06f 留在 v0 之后）。不支持降级：goose 看不出库比程序新（发布调研 §2.1），降级靠恢复备份。
 
 ### 8.4 备份与恢复演练
 
 - **备份三样**：`pg_dump -Fc` 的库（分用角色时另存 `pg_dumpall --globals-only`）；文件根目录或 S3 前缀；签名密钥文件。顺序先库后文件：对象只由行决定、确认后不可改写，库之后拷的文件覆盖库里引用的全部对象（发布调研 §8.2）。备份不能依赖 S3 的版本（M5-M8-03）。
-- **恢复**：新库、新目录或新前缀（恢复出的实例不能指向生产的根目录或前缀，否则清理会删掉生产的文件），同一把密钥。
-- **自动演练**（P7 建、P8 在发布候选上跑，不进默认 CI）：一个 e2e 配置 `test:release-drill`：真程序、真 Postgres 18 容器、本地文件；经接口造数据（工作区、项目、带附件与图片的工作项、PAT、带接收端的 Webhook）→ 容器里 `pg_dump` → 拷文件与密钥 → 新库 `pg_restore`、新目录 → nerve 起来 → 经接口读回（工作项、附件的字节、PAT 可用、测试投递验签通过）→ 跑一次清理，仍被引用的对象都在；反例：换一把密钥起 → Webhook 显示 `secret_unavailable`、换密钥后恢复。另核 M2-3：停一次库再恢复，River 的定时任务恢复运行；分用两个角色时 `/readyz` 200、`river_job` 有完成的清理、`REINDEX INDEX CONCURRENTLY river_job_pkey` 以服务角色成功。M4-03 的 locale、中英文搜索、`jit`、`plan_cache_mode` 两条真实连接读回也在这里。
+- **恢复**：新库、新目录或新前缀（恢复出的实例不能指向生产的根目录或前缀，否则清理会删掉生产的文件），同一把密钥。**先以 `webhook.delivery_enabled=false` 起**（re-101 I9）：备份那一刻排着的投递与之后的每一次写，否则都会以有效的签名送到生产的接收端；核对数据、需要时改掉或停用指向生产的 Webhook，再打开。接替生产的恢复也照这个次序，核对之后打开。
+- **自动演练**（P7b 建、P8 在发布候选上跑，不进默认 CI）：一个 e2e 配置 `test:release-drill`：真程序、真 Postgres 18 容器、本地文件；经接口造数据（工作区、项目、带附件与图片的工作项、PAT、带接收端的 Webhook）→ 让接收端暂不回答、留一个排着的重试 → 容器里 `pg_dump` → 拷文件与密钥 → 新库 `pg_restore`、新目录 → nerve 以 `webhook.delivery_enabled=false` 起 → 原库里排着的投递没有发出（接收端没收到、没有新的记录行），写一次也不排任务 → 经接口读回（工作项、附件的字节、PAT 可用）→ 打开总开关重启 → 新事件照投、测试投递验签通过 → 跑一次清理，仍被引用的对象都在；反例：换一把密钥起 → 列、取即显示密钥不可用、投递停用为 `secret_unavailable`、换密钥后恢复。另核 M2-3：停一次库再恢复，River 的定时任务恢复运行；分用两个角色时 `/readyz` 200、`river_job` 有完成的清理、`REINDEX INDEX CONCURRENTLY river_job_pkey` 以服务角色成功。M4-03 的 locale、中英文搜索、`jit`、`plan_cache_mode` 两条真实连接读回也在这里。
 
 ### 8.5 内存实测
 
-- **测法**（P7 的 spec 定细节）：linux 容器里跑发布镜像（prod 配置）；预热：一次登录（一次 argon2）、取一遍 `index.html` 与构建里的全部资源、调首页、工作项列表与详情、通知页背后的读；然后空闲 60 秒，取 nerve 进程的 `VmRSS`（宿主上 `/proc/<pid>/status`）与容器 cgroup 的 `memory.current`；Go 堆的数取 `GODEBUG=gctrace=1` 的输出——Go 在空闲两分钟内会强制一次 GC，所以堆的数取 60 秒之后的第一行（起草人：对主控的“空闲 60 秒”补一句堆的取法）。另记 argon2 四个并发时的峰值与回落所需时间。
-- **目标**：空闲 RSS 低于 50 MB。若 argon2 让它超出，数与可选做法交负责人：镜像设 `GOMEMLIMIT`、哈希之后 `debug.FreeOSMemory()`、调低 argon2 的内存（安全上的取舍，总体设计 §10）、改测更长的空闲。
+- **测法**（P7c 的 spec 定细节）：linux 容器里跑发布镜像（prod 配置）；预热：一次登录（一次 argon2）、取一遍 `index.html` 与构建里的全部资源、调首页、工作项列表与详情、通知页背后的读；然后空闲，在 60、180、600 秒各取一次 nerve 进程的 `VmRSS`、`RssAnon`、`RssFile`（宿主上 `/proc/<pid>/status`）与容器 cgroup 的 `memory.current`（re-101 m9 ①②：取一遍构建里的全部资源会把约 15 MB 内嵌文件的页算进 `RssFile`，与 argon2 无关；60 秒时那一次登录的约 19 MiB 多半还没被强制 GC 收走、也没还给系统）。Go 堆的数取 `GODEBUG=gctrace=1` 的输出——Go 在空闲两分钟内会强制一次 GC，所以堆的数取 60 秒之后的第一行（起草人）。另记 argon2 四个并发时的峰值与回落所需时间。
+- **目标**：以 600 秒（稳下来）的 `VmRSS` 判，低于 50 MB；`RssAnon`、`RssFile` 与 60、180 秒的值一并写进记录，看回落。超出时数与可选做法交负责人，做法按原因分（re-101 m9 ③）：argon2 留下的——镜像设 `GOMEMLIMIT`、哈希之后 `debug.FreeOSMemory()`、调低 argon2 的内存（安全上的取舍，总体设计 §10）；内嵌文件的页（`RssFile`）——它是可回收的页缓存，写明数并请负责人定以 `VmRSS` 还是 `RssAnon` 为准；其余常驻（连接池、River、缓存）——逐项的堆剖面与对应的配置。
 - 同一次另测 M2 交接 §2 的其余五项（argon2 的峰值见上）：argon2 在生产参数下的 CPU、常见密码名单的内存、同一 IP 的失败闸门并发、常见请求体的结构检查开销、每个带令牌的请求多一次查询。每项写数字、测法与结论。
 
 ### 8.6 AGPL 合规
 
-- **源码入口（§13 条）**：按 §15 E 的推荐，配置 `instance.source_url`，默认 `https://github.com/open-nerve/NerveProject/tree/{commit}`，`{commit}` 换成注入的提交；`GET /instance` 回答解析后的地址，帮助菜单显示“源代码”。改了代码再部署的运维把它指向自己的源码。
+- **源码入口（§13 条）**：按 §15 E 的推荐，配置 `instance.source_url`，默认 `https://github.com/open-nerve/NerveProject/tree/{commit}`，`{commit}` 换成注入的提交；提交不明（`unknown`）时回落到仓库首页（re-101 m15）；`GET /instance` 回答解析后的地址，帮助菜单显示“源代码”。改了代码再部署的运维把它指向自己的源码。
+- **第三方声明**（re-101 I12，按 §15 E）：程序与镜像里带着编译进去的 Go 模块与打包进去的前端依赖，它们的 MIT、BSD、Apache-2.0 等都要求随分发附上版权声明与许可证文本。P7a 的构建生成 `THIRD_PARTY_NOTICES`：Go 一半由编译进程序的模块清单（`go version -m` 的结果）取各模块的许可证文本，前端一半由 `web/apps/web` 的生产依赖取；两半都列名字、版本、许可证与全文，许可证不在允许表（MIT、BSD、Apache-2.0、ISC、MPL-2.0、AGPL/GPL/LGPL 相容的等，P7a 的 spec 定）里的让构建失败。文档页的渲染器许可证核对（§3.9）并入同一份清单。随 `tar.gz` 与镜像的 `/licenses` 分发（§8.1）。
 - **许可证字段与 NOTICE**：12 个 `package.json` 改 `AGPL-3.0-only`（`git grep -n '"license": "AGPL-3.0"' -- '*package.json'` 为空，M1-3）；根目录加 `NOTICE`：Plane 的版权与 AGPL、Nerve 的修改说明（集中在前端改动清单，日期见 git 历史）、品牌素材的来源（`web/apps/web/app/assets/brand/SOURCES.md`）、常见密码名单的 OGL v3.0 声明（`README.md:215-221` 的内容），README“版权”一节指向它。
 - **propel 的对应源码**（M1-P5）：按 §15 E 的推荐，从 npm 包的 source map 还原 1375 个文件、补写缺的 `src/internal/variant-props.ts`，与出处说明（npm 来源证明里的提交 `0a31b152…`）一起随仓库提供，前端改动清单第一节写明。
-- 第三方请求：jsDelivr 的两类已改（表情数据 M3/P10，标注图标 M4/P14，交接普查 §2）；P7 以 `git grep` 与文档页、首页的浏览器核对确认没有第三方请求。
+- 第三方请求：jsDelivr 的两类已改（表情数据 M3/P10，标注图标 M4/P14，交接普查 §2）；P7c 以 `git grep` 与文档页、首页的浏览器核对确认没有第三方请求（M4-06 的 CSP 一半，附录 A）。
 
 ### 8.7 发布流程与负责人放行
 
-- 新工作流 `.github/workflows/release.yml`（CI 的工作流不动）：标签 `v*.*.*` 推送时发布；`workflow_dispatch` 只构建不发布（发布候选用）。步骤：两种架构的 `make build` → 多架构镜像 → 冒烟（amd64 镜像加 Postgres 服务：迁移、建账户、`/readyz`、`/instance` 的版本与提交）→ 内存实测（amd64）→ 只在标签时：GitHub 发布（两个程序、`SHA256SUMS`、发布说明）、推镜像、来源证明。写权限只在这个工作流（发布调研 §4.1：现有工作流只有 `contents: read`）。登记处、平台与签名按 §15 B。
-- 发布说明 `docs/release-notes/v0.1.0.md`：支持的部署、已知限制（M5-M8-06 的前两条、§3.8 看不到的请求、§3.5 的代理与次序、密钥更换对 Webhook 的后果、S3 只实测 SeaweedFS）、升级与备份的入口。
-- **打 `v0.1.0`、建 GitHub 发布、推镜像只在负责人当时放行之后**（收尾的最后一步，§12）。
+- 新工作流 `.github/workflows/release.yml`（CI 的工作流只改 Actions 的固定方式，见下）。登记处、平台、签名与下面的批准闸都按 §15 B。作业：
+  1. **构建**（只读权限）：两种架构的 `make build`、第三方声明（§8.6）、`tar.gz` 与 `SHA256SUMS`、多架构镜像（只建、不推）。
+  2. **冒烟，每种架构在原生的 runner 上**（re-101 I10）：amd64 在 `ubuntu-24.04`，arm64 在 GitHub 给公开仓库的 arm64 托管 runner（`ubuntu-24.04-arm`）；各以本架构的程序与镜像加 Postgres 服务跑迁移、建账户、`/readyz`、`/instance` 的版本与提交。负责人不同意加 arm64 的作业，则只冒烟 amd64，K14 与发布说明写明“arm64 为交叉编译，发布前未运行”。
+  3. **内存实测**（amd64，§8.5）。
+  4. **发布**：放在 GitHub Environment `release` 里，必须由负责人批准才运行（re-101 I11 ①）；写权限只在这一个作业（`contents: write`、`packages: write`、`id-token: write`、`attestations: write`；发布调研 §4.1：现有工作流只有 `contents: read`）。标签 `v*.*.*` 推送时：建 GitHub 发布（两个 `tar.gz`、`SHA256SUMS`、发布说明）、推镜像、来源证明。
+- **不公开的预演**（re-101 I11 ②）：`workflow_dispatch` 跑 1–3，再经同一个 Environment 的批准建一个**草稿**发布（附件照真发布，草稿不公开），不推镜像；预演的版本是 `0.1.0-rc.<运行编号>`。P8 在发布候选上跑一次，核对草稿的附件、校验和与 `tar.gz` 的内容之后删掉草稿。推镜像与来源证明两步只在真标签上第一次执行，它们失败时照下一条。
+- **失败的规则**（re-101 I11 ③）：标签推出去而工作流失败——环境原因（查明之后，例如拉取限流）可重跑同一次运行的失败作业；要改代码或工作流则修在 `main` 上、发 `v0.1.1`。公开的标签不删、不移、不重打。
+- **Actions 与工具的固定**（M0 对抗评审 K1，`docs/v0/M0-foundation/reviews/M0-codex-adversarial-review.md:403`，re-101 I13）：`release.yml` 与 `ci.yml` 的每个 Action 按提交 SHA 固定，行尾注释写版本；golangci-lint 的程序按锁定的版本与校验和取（与 §15 C4 的缓存一起，不再 `curl` 接 `sh`，`Makefile:72`）；`distroless` 与 Postgres 按摘要固定。README 的“维护”一小节写怎样更新这三样（查新版本、核校验和或摘要、改 SHA 与注释、跑一次分支 CI 与发布预演）。Docker Hub 的限流由谁、用什么处理（K29，`:431`）按 §15 B。
+- 发布说明 `docs/release-notes/v0.1.0.md`：支持的部署（一个进程、PostgreSQL 18、linux 的两种架构）、已知限制（M5-M8-06 的前两条、§3.8 看不到的请求、§3.5 的代理、§3.3 的次序、停用期间不补投与至少一次、密钥更换对 Webhook 的后果、S3 只实测 SeaweedFS、arm64 若未运行）、升级与备份的入口。
+- **打 `v0.1.0`、建 GitHub 发布、推镜像只在负责人当时放行之后**（收尾的最后一步，§12），并且发布作业还要负责人在 Environment 上再批准一次。**提交的次序**（re-101 I11 ④，§9.4 的完成标记不走在 §13 前面）：① 第一次 noff：§13 除最后一格之外的勾选、v0 之后的清单、十份交接的关闭 → main CI 绿；② 第二次 noff：总体 §9.4 写“M8 已完成，待发布 `v0.1.0`”、§14 的状态 → main CI 绿，这就是被打标签的提交；③ 负责人放行 → 在②上推 `v0.1.0` → 发布作业经批准运行 → 拉取发布物冒烟；④ 第三个只改文档的提交：发布的证据（地址、摘要、冒烟）、§13 的最后一格、总体 §9.4 改为“已发布 `v0.1.0`”。
 
 ### 8.8 运行与观察
 
-新任务：`webhook.deliver`、`webhook.ping`（`webhook` 队列）、`cleanup.expire_logs`（`periodic`）。新配置：`jobs.webhook_workers`、`webhook.retry_delays`、`webhook.disable_after`、`webhook.allow_cidrs`、`webhook.log_retention`、`audit.retention`、`instance.source_url`；都在 `config.yaml` 列出默认值并启动校验。每次写多一次查询（这个工作区启用的 Webhook，部分索引，绝大多数工作区为空）：P2b 测写入基准前后；`webhook` 队列积压时的通知与删除耗时不受影响由一个测试钉住。
+新任务：`webhook.deliver`、`webhook.ping`（`webhook` 队列）、`cleanup.expire_logs`（`periodic`）。新配置：`jobs.webhook_workers`、`webhook.delivery_enabled`、`webhook.retry_delays`、`webhook.disable_after`、`webhook.allow_cidrs`、`webhook.log_retention`、`audit.retention`、`cleanup.expire_logs_interval`、`cleanup.expire_logs_batch`、`cleanup.expire_logs_budget`、`instance.source_url`；都在 `config.yaml` 列出默认值并启动校验。每次写多一次查询（这个工作区启用的 Webhook，部分索引，绝大多数工作区为空）：P2c 测写入基准前后；`webhook` 队列积压时的通知与删除耗时不受影响、一个黑洞接收端不拖住别的 Webhook，各由一个测试钉住。连接池（默认 10 条）的新占用：5 个投递 worker 只在每次尝试的两个短事务里各占一条，请求期间不占（§3.3）；审计写入器每秒一次批量；容量方案（M4-04）仍在 v0 之后，P2c 以“投递 worker 全忙 + 写入基准”量一次池的等待写进记录。
 
 ## 9. 验证策略
 
-单元覆盖事件映射、变化的筛选、重试与停用、签名、地址规则、调用日志的字段与遮蔽等纯规则；adapter 覆盖 SQL、约束、批量写与分批删除；`bootstrap` 组合覆盖权限矩阵、事件到投递的全链（`httptest` 的接收端，注入短的重试间隔，不用 sleep）、可见的复核、删除图与清理、全程序接口；Playwright 覆盖真实页面与数据库断言，`e2e/fixtures/webhook.ts` 是本地接收端（普通函数加 fixture，核对负载与签名，M2 交接 §5）。负例至少：回滚不投、已删与停用不投、读不到不投且不写记录、所有者降级、重定向、DNS 改指、私有与元数据地址、`allow_cidrs` 的边界、重放（篡改时间戳）、调用日志里没有密码与令牌（逐个公开写与 `createApiToken` 的回答核对表里没有它们的值）、看不到的请求确实不记、文档页的第三方请求与 CSP 违规为零。每个安全与可见的性质至少有一个能让它失败的变异。
+单元覆盖事件映射、变化的筛选、重试与停用、签名、地址规则、调用日志的字段与遮蔽等纯规则；adapter 覆盖 SQL、约束、批量写与分批删除；`bootstrap` 组合覆盖权限矩阵、事件到投递的全链（`httptest` 的接收端，注入短的重试间隔，不用 sleep）、可见的复核、删除图与清理、全程序接口；Playwright 覆盖真实页面与数据库断言，`e2e/fixtures/webhook.ts` 是本地接收端（普通函数加 fixture，核对负载与签名，M2 交接 §5）。负例至少：回滚不投、已删与停用不投、读不到不投且不写记录、§3.6 判定表的三类负例（只看自己的所有者、指向别的资源只给 id、项目删除时在途的事件）、所有者降级、非所有者的管理员经记录接口与经改地址都拿不到私有项目的内容（S2）、所有者没有活的会话与 PAT 照样渲染、负载与记录里没有签名地址与邮箱、黑洞接收端不拖住别的 Webhook、总开关关着时不排不发、重定向、DNS 改指、私有与元数据地址（含固定拒绝表）、`allow_cidrs` 的边界与本机接口地址、重放（篡改时间戳）、签名的测试向量、调用日志里没有密码与令牌（逐个公开写与 `createApiToken` 的回答核对表里没有它们的值）、看不到的请求确实不记、文档页的第三方请求与 CSP 违规为零。每个安全与可见的性质至少有一个能让它失败的变异。
 
-**CI 的预估**（数是估计：每个 bootstrap 测试按 1.62–1.74 秒、哈希约 54% 落第 1 路、慢 runner 1.27 倍，e2e 每条约 3.2–3.6 秒片时，都取自服务端调研 §9；新增条数是起草人的估计）：
+**CI 的预估**（数是估计：每个 bootstrap 测试按 1.62–1.74 秒、哈希约 54% 落第 1 路、46% 落第 0 路，e2e 每条约 3.2–3.6 秒片时，都取自服务端调研 §9；慢 runner 取 1.27–1.30 倍，M7 的 82.6% 那一次约 1.30（re-101 m16 ③）；新增条数是起草人的估计）：
 
-| 阶段 | 新增 bootstrap（估） | 新增默认 e2e（估） | 对余量 |
+| 阶段 | 新增 bootstrap（估） | 新增默认 e2e（估） | 对余量（今天两路的分法） |
 |---|---|---|---|
-| P2a、P2b | 约 60 | 约 12 | 第 1 路 bootstrap 约 +55 秒 → 快 789、慢约 1002 秒（83.5%），越过八成；e2e 每片约 +20 秒 |
-| P3a、P3b | 约 18 | 约 6 | 第 1 路再约 +17 秒 |
-| P4–P6 | 约 8 | 约 45（含对等补的接口版） | e2e 第 2 片约 1213 + 100 秒（约 62.5% 的 35 分钟） |
+| P2a–P2c | 约 60（其中投递与重试的组合约 15 格） | 约 12 | 第 1 路 bootstrap 约 +78 秒 → 快约 812 秒、慢约 1031–1056 秒（86–88%），越过八成；e2e 每片约 +20 秒 |
+| P3a、P3b | 约 18 | 约 6 | 第 1 路再约 +17 秒 → 快约 829、慢约 1053–1078 秒（88–90%） |
+| P4–P6 | 约 8 | 约 40（含对等补的 22 个版本） | e2e 第 2 片约 1213 + 70–100 秒（约 62.5% 的 35 分钟） |
 
-所以第 1 路在 P2 之后的慢 runner 上会越过八成：P1 先照 §15 C 加第三路。web 作业在慢 runner 上已到 79.7%（收尾的分支 CI 46423130019，M7-M8-11），P4 的单测会推过八成，照 M7-M8-11 的规矩报告负责人，不自行拆作业。每段的阶段记录照 M7 的写法记各作业与三步的秒数和 runner 映像（M7-M8-11.2–.4、M7-M8-25.4）。
+- **投递与重试的测试不按平均的 1.7 秒算**（re-101 m16 ①）：它们的墙钟由 River 取任务的间隔定，每次重试至少等一轮（注入 1 秒的间隔，River 在调度间隔之内直接置为可取）。上表 P2 一行把约 15 格投递全链与重试的组合测试按每格 3–6 秒算（共约 144 秒，按哈希约 54% 落第 1 路），其余按 1.7 秒。e2e 里等重试的故事同样按它的间隔另计。
+- **第 0 路**（m16 ②）：它另跑新模块的非 bootstrap 包与 lint；M8 约加 80 秒的 bootstrap（46%）与 30–60 秒的包与 lint。今天的作业 1044 秒（69.6%）若本身是慢样本（P7 的 main CI 为 915 秒），慢映像上约 1180–1210 秒（79–81%）；若 915 秒是快映像的值，则慢映像上约 1300–1370 秒（87–91%）。两种算法都在八成上下或越过，所以 C1 的做法要同时顾到第 0 路（§15 C1）。
+- **web 作业**：在慢 runner 上已到 79.7%（M7 收尾的分支 CI 46423130019，M7-M8-11），P4 的单测（Webhook、调用日志两页与它们的 store）会推过八成：§15 C5 请负责人定（推荐拆成两个作业，不改期限）。
+
+所以 P2 之后第 1 路、P4 之后 web 作业在慢映像上都会越线：P1b 照负责人对 C1、C5 的回答先改（§12 的 P1b）。**余量的验收**（re-101 I5）：在 P8 的最终分支 CI 与 M8 收尾的两次 main CI（共连续三次）上量，每一路（server 的每一路的作业与 bootstrap、web 的每个作业、e2e 的每一片）都按 runner 映像分开记，以慢映像上的最坏值与各自的期限比，在八成之内；三次都没有落在慢映像上时，按 1.30 倍折算快映像的值（M7-M8-25 第四行，`handoffs/M7-closeout.md:351`）。在 P1 结束时量没有意义：那时 Webhook 的测试还没加。负责人对 C1 选“维持”时，照 M7-M8-25 第一行写明理由关闭，§13 的那一格以“负责人的决定写明”核。每段的阶段记录照 M7 的写法记各作业与三步的秒数和 runner 映像（M7-M8-11.2–.4、M7-M8-25.4）。
 
 ## 10. 风险
 
 | 风险 | 对策 |
 |---|---|
-| 每次写多一次查询与可能的 `InsertManyFastTx`，在项目锁与写闸门之内 | 部分索引；没有启用的 Webhook 则只一次索引探查；P2b 测写入基准 |
-| 渲染端口要以别人的身份执行三个模块的读用例 | 端口只收读者 id，用各模块自己的授权；以权限矩阵的读者逐格比对“渲染得出”与“读接口 200” |
-| 出站改动是安全攸关的（POST、不跟随重定向、按实例的网段） | 沿用同一 Client 与规则；反例测试先于功能；M4-02 的验收在 P2b |
-| 密钥依赖签名密钥：丢钥或换钥则 Webhook 全停 | 停用原因明示、换密钥即恢复；README 与演练写明并测过 |
+| 每次写多一次查询与可能的 `InsertManyFastTx`，在项目锁与写闸门之内 | 部分索引；没有启用的 Webhook 则只一次索引探查（一格测试）；P2c 测写入基准 |
+| 渲染端口与读用例是两条读路，可能走散；不带凭据的读要自己守可见 | 端口只收读者 id，按 `shared.Authorizer` 与 §3.6 的判定表；以权限矩阵的读者逐格比对“渲染得出”与“读接口 200”及共有字段 |
+| Webhook 把所有者看得到的内容送到别人手里（记录、改地址） | 记录按行的所有者给读、非所有者的写即接管（§3.6、§3.7）；负例与变异 |
+| 一个黑洞接收端拖住全实例的投递 | 每个 Webhook 同时至多一个在途（§3.3）；单进程的前提写进 README |
+| 恢复出的库向生产的接收端投递 | `webhook.delivery_enabled` 与 README 的恢复次序；演练的一格（§8.4） |
+| 出站改动是安全攸关的（POST、不跟随重定向、按实例的网段、固定拒绝表） | 沿用同一 Client 与规则；反例测试先于功能；M4-02 的验收在 P2c；白名单的取舍按 §15 F |
+| 密钥依赖签名密钥：丢钥或换钥则 Webhook 全停 | 列、取即显示密钥不可用、换密钥即恢复；README 与演练写明并测过 |
 | 调用日志漏遮敏感值 | 结构上不存体与头；逐个公开写与 `createApiToken` 的值不入库的测试 |
-| 第 1 路与 web 作业的余量 | §9 的估算；§15 C；越线先报告 |
+| 第 0、1 路与 web 作业的余量 | §9 的估算；§15 C1、C5；余量在 P8 与收尾按映像核 |
 | 抽共用的清理分页器动到七个模块 | 纯搬移，`TestPurgeScale` 与清理守卫照过；先于 Webhook 的清理落地 |
-| 文档页的渲染器与 CSP、构建大小 | P3b 第一个 Task 以证据选；CSP 不放宽 |
-| 发布工作流第一次跑在真标签上 | 发布候选先以 `workflow_dispatch` 只构建不发布跑通；放行之后才打标签 |
+| 文档页的渲染器与 CSP、构建大小 | P3b 第一个 Task 以证据选，大小有上限；都不过则自写最小页；CSP 不放宽 |
+| 发布作业（推镜像、建发布、来源证明）第一次跑在真标签上 | Environment 的批准闸；预演建草稿发布；推镜像只在真标签上第一次执行，失败照 §8.7 的规则发 `v0.1.1`，不重打标签 |
+| arm64 从没运行过 | 原生 arm64 runner 上冒烟（§15 B），否则发布说明写明未运行 |
+| 发布物缺第三方许可证声明 | 构建生成清单，`tar.gz` 与镜像的 `/licenses` 带上（§8.6） |
 | 对等补版可能暴露页面与接口落库的差 | P6 逐条修根因，不改断言凑配对 |
 
 ## 11. 输入交接与后续交接
@@ -327,93 +403,127 @@ README“部署”一节由规则清单改为三段步骤，并保留现有的�
 | 输入 | 条款落点 | 关闭阶段 |
 |---|---|---|
 | [M0-P3-public-api-docs](handoffs/M0-P3-public-api-docs.md) | lint 规则与 `servers`（§3.9）；405 进 v0 之后 | P3b |
-| [M0-P6-release-notes](handoffs/M0-P6-release-notes.md) | 版本来源、引号与校验（§8.1）；必须检查按 §15 C；Docker Hub 限流进 v0 之后 | P1、P7 |
-| [M1-P5-brand](handoffs/M1-P5-brand.md) | propel 源码、版本（§8.1、§8.6）；分享图的绝对地址进 v0 之后 | P7 |
-| [M1-closeout](handoffs/M1-closeout.md) | Webhook 死成员（P4）、许可证字段与 AGPL（§8.6）；共享死成员、oxlint 清零、中文覆盖进 v0 之后 | P4、P7 |
-| [M2-closeout](handoffs/M2-closeout.md) | 调用日志（§3.8）、实测（§8.5）、部署（§8.2–§8.4）、文档页（§3.9）、`webhook.ts`、会话分代（§7） | P2b–P4、P7 |
-| [M3-closeout](handoffs/M3-closeout.md) | §1 Webhook 的事件与页面；§2 发布核对、IDN、`next_path`；§3、§4 与 §5 进 v0 之后 | P1、P2a、P4、P5、P8 |
-| [M4-closeout](handoffs/M4-closeout.md) | [M8-01](handoffs/M4-closeout.md#M8-01) 事件边界、[M8-02](handoffs/M4-closeout.md#M8-02) 出站、[M8-03](handoffs/M4-closeout.md#M8-03) 部署；M8-04–06 进 v0 之后 | P2a、P2b、P7 |
-| [M5-closeout](handoffs/M5-closeout.md) | M5-M8-01–05、06 的两条限制与三条不稳；M5-04 原文转交 | P1、P2b、P7、P8 |
-| [M6-closeout](handoffs/M6-closeout.md) | CI 与不稳（-01、-04–07、-13、-16）、分页器（-02）、对等运行（-17）、正确性（-14、-18） | P1、P2a、P5、P8 |
-| [M7-closeout](handoffs/M7-closeout.md) | CI 与测试（-07、-08.5、-11、-20 的六行、-25）、规模重跑（-01）、M8 的新代码碰到的（-06.1、-08.3、-09.1）、正确性与负责人的三件（-17.2、-19、-24、-26、-27）；-03、-04 原文转交，其余进 v0 之后 | P1、P2a、P3a、P3b、P5、P7、P8 |
+| [M0-P6-release-notes](handoffs/M0-P6-release-notes.md) | 版本来源、引号与校验（§8.1）；必须检查按 §15 C；Docker Hub 限流的处理人按 §15 B 定、P6-4 的做法进 v0 之后、出现即照 B 做；另有不在十份交接里的 M0 对抗评审 K1（Actions 按 SHA 固定、工具校验、摘要的更新，P7a，§8.7）与 K29（限流的处理人，§15 B），`M0-codex-adversarial-review.md:498` 的 M8 一格在收尾时勾上（re-101 I13） | P1b、P7a |
+| [M1-P5-brand](handoffs/M1-P5-brand.md) | propel 源码、版本（§8.1、§8.6）；分享图的绝对地址进 v0 之后 | P7a、P7c |
+| [M1-closeout](handoffs/M1-closeout.md) | Webhook 死成员（P4）、许可证字段与 AGPL（§8.6）；共享死成员、oxlint 清零、中文覆盖进 v0 之后 | P4、P7c |
+| [M2-closeout](handoffs/M2-closeout.md) | 调用日志（§3.8）、实测（§8.5）、部署（§8.2–§8.4）、文档页（§3.9）、`webhook.ts`、会话分代（§7） | P2c、P3a、P3b、P4、P7b、P7c |
+| [M3-closeout](handoffs/M3-closeout.md) | §1 Webhook 的事件与页面；§2 的发布核对（M3-04）、IDN（M3-08）、`next_path`（M3-09）在 M8，§2 的层叠顺序与列表大小（M3-05、M3-06）与 §3–§5 进 v0 之后（re-101 m12 ⑤） | P1a、P2a、P4、P5、P8 |
+| [M4-closeout](handoffs/M4-closeout.md) | [M8-01](handoffs/M4-closeout.md#M8-01) 事件边界、[M8-02](handoffs/M4-closeout.md#M8-02) 出站、[M8-03](handoffs/M4-closeout.md#M8-03) 部署、M8-06 的 CSP 与许可证一半；M8-04、M8-05 与 M8-06 的其余进 v0 之后 | P2a、P2c、P7b、P7c |
+| [M5-closeout](handoffs/M5-closeout.md) | M5-M8-01–05、06 的两条限制与三条不稳；M5-04 原文转交 | P1a、P2c、P7b、P8 |
+| [M6-closeout](handoffs/M6-closeout.md) | CI 与不稳（-01、-04–07、-13、-16）、分页器（-02）、对等运行（-17）、正确性（-14、-18） | P1a、P1b、P2a、P5、P8 |
+| [M7-closeout](handoffs/M7-closeout.md) | CI 与测试（-07、-08.5、-11、-20 的六行、-25）、规模重跑（-01）、M8 的新代码碰到的（-06.1、-08.3、-09.1）、正确性与负责人的三件（-17.2、-19、-24、-26、-27）；-03、-04 原文转交，其余进 v0 之后 | P1a、P1b、P2a、P3a、P3b、P5、P7b、P8 |
 
 ### 11.2 204 行的去向（按主题；逐行见附录 A）
 
 | 主题（交接普查 §1） | 行数 | M8 | v0 之后 | M8 的阶段 |
 |---|---|---|---|---|
-| Webhook、调用日志、文档 | 8 | 8 | 0 | P2a、P2b、P3a、P3b |
-| 发布、打包与 CI 结构 | 14 | 11 | 3 | P1、P7 |
+| Webhook、调用日志、文档 | 8 | 8 | 0 | P2a、P2c、P3a、P3b |
+| 发布、打包与 CI 结构 | 14 | 11 | 3 | P1a、P1b、P7a、P7b、P7c |
 | 对等验收 | 10 | 5 | 5 | P8 |
-| 不稳测试与 CI 余量 | 39 | 31 | 8 | P1、P8 |
-| 后端正确性与性能 | 30 | 10 | 20 | P1、P2a、P2b、P3、P5、P7 |
-| 前端 | 85 | 13 | 72 | P4、P5 |
-| 文档 | 8 | 7 | 1 | P1、P7、P8 |
+| 不稳测试与 CI 余量 | 39 | 31 | 8 | P1a、P1b、P8 |
+| 后端正确性与性能 | 30 | 10 | 20 | P1a、P2a、P2c、P3a、P3b、P5、P7b、P7c |
+| 前端 | 85 | 14 | 71 | P1a、P4、P5、P7c |
+| 文档 | 8 | 7 | 1 | P1a、P7b、P8 |
 | 负责人的产品取舍 | 10 | 8 | 2 | P5 |
-| **合计** | **204** | **93** | **111** | |
+| **合计** | **204** | **94** | **110** | |
 
-按阶段：P1 37 行、P2a 4、P2b 4、P3a 2、P3b 3、P4 5、P5 16、P6 0、P7 14、P8 8。另有交接普查 §2 已完成或可指针关闭的各项，收尾以指针关闭；其中 M7-M8-11.1 的第三个数（main CI 46443794839 的 web 作业 787 秒）由 P1 回填进 M7 交接 `:200`。
+按阶段：P1a 21 行、P1b 16、P2a 4、P2b 0、P2c 4、P3a 2、P3b 3、P4 5、P5 16、P6 0、P7a 3、P7b 7、P7c 5、P8 8。前端一行比初稿多一行：M4-06 的 CSP 与许可证一半在 P7c 做，改为带 * 的 M8 行（re-101 m12 ③）。另有交接普查 §2 已完成或可指针关闭的各项，收尾以指针关闭；其中 M7-M8-11.1 的第三个数（main CI 46443794839 的 web 作业 787 秒）由 P1a 回填进 M7 交接 `:200`。
 
-归类的规则：影响数据正确或安全的进 P5；会让默认 CI 或发布候选运行失败的不稳测试进 P1（只在本机、且不碍发布候选的进 v0 之后）；条款要的是发布物、部署文档、AGPL 或发布前运行的进 P7、P8；M8 自己的新代码会碰到的进碰到它的阶段（清理分页器、`permission_matrix_test.go` 的拆分、`TestAllPeriodicJobsRun` 的清单）；其余按负责人的范围进 v0 之后。
+归类的规则：影响数据正确或安全的进 P5；会让默认 CI 或发布候选运行失败的不稳测试进 P1a（只在本机、且不碍发布候选的进 v0 之后），CI 的结构与余量进 P1b；条款要的是发布物、部署文档、AGPL 或发布前运行的进 P7a–P7c、P8；M8 自己的新代码会碰到的进碰到它的阶段（清理分页器、`permission_matrix_test.go` 的拆分、`TestAllPeriodicJobsRun` 的清单）；其余按负责人的范围进 v0 之后。
 
 ### 11.3 v0 之后的清单
 
-- **去处**（主控定）：收尾时新建 `docs/v1/handoffs/M8-closeout.md`（`status: open`，`to: v0 之后`），一行一条、各带验收条件：上表 111 行原样移入（验收条件照原交接，附录 A 给了缩写）；7 行拆出的余项（M3-01 的工作区与成员事件、M4-01 的标签事件、M3-07 的全应用 key 核对、M3-21 的命令面板与全部弹窗的可及名、M6-13 版面位移的产品修复、M7-M8-09.1 的 `deletedProjects`、M7-M8-08.3 的另两份测试文件）；3 行设计新增（重投、工作区管理员看的调用日志、经代理的出站）。
+- **去处**（主控定）：收尾时新建 `docs/v1/handoffs/M8-closeout.md`（`status: open`，`to: v0 之后`），一行一条、各带验收条件，共 126 行：上表 110 行原样移入（验收条件照原交接，附录 A 给了缩写）；8 行拆出的余项（M3-01 的工作区与成员事件、M4-01 的标签事件、M3-07 的全应用 key 核对、M3-21 的命令面板与全部弹窗的可及名、M4-06 的文字 prop、`ModalTitle`、焦点、复制失败的如实提示与 7 行动态死成员、M6-13 版面位移的产品修复、M7-M8-09.1 的 `deletedProjects`、M7-M8-08.3 的另两份测试文件）；8 行设计新增（re-101 m12 ①②）：重投、工作区管理员看的调用日志、经代理的出站、项目级 Webhook（§15 A 选 (3) 则不进）、迭代与模块删除时逐项的 `issue.updated`（§3.1 的例外）、停用期间到点的投递的补投（§3.3）、公开写的调用日志（登录、退出由处理器补执行者，§3.8）、多个 nerve 进程时按 Webhook 的在途上限（§3.3）。
+- 目录名 `docs/v1/` 预设了下一版叫 v1，负责人的原话是“v0 之后”：放行时顺带问负责人（re-101 o4），改名只改这一个目录与指向它的链接。
 - **两条原文转交**照原文整段转进同一份文件：M5-04/M7-M8-03（首个投递任务的命令行，M8 不加投递任务的命令，`nerve healthcheck` 不投递）与 M7-M8-04（迭代与模块成为资产宿主，M8 未触发）。
 - 十份输入交接各加“处理结果（M8/P<k>）”，收尾各加“关闭（M8/closeout）”：M8 的行写结果与证据，v0 之后的行写“已移入 `docs/v1/handoffs/M8-closeout.md` 第 n 行”。
 
 ## 12. 分阶段推进
 
-每段先 spec、plan、预检，再逐 Task 实现，结束 deep-review 与修复复审；每段约 16 Task 以内，超限在实施前拆分。后续阶段只在前置事实落实后写可执行 plan。P1 的第一个实现提交把关键词的 `phase` 改为 `M8/P1`，之后每段改为 `M8/P<k>`（拆开的段共用一个号），收尾改为 `M8/closeout`（M3-03）；纯设计分支不改 phase。
+每段先 spec、plan、预检，再逐 Task 实现，结束 deep-review 与修复复审；每段约 16 Task 以内，超限在实施前拆分。后续阶段只在前置事实落实后写可执行 plan。P1a 的第一个实现提交把关键词的 `phase` 改为 `M8/P1`，之后每段改为 `M8/P<k>`（拆开的段共用一个号：P1a、P1b 都是 `M8/P1`，P2a–P2c 都是 `M8/P2`，P7a–P7c 都是 `M8/P7`），收尾改为 `M8/closeout`（M3-03）；纯设计分支不改 phase。
 
-| Phase | 交付边界 | 交接行 | 必须同时完成的验证 |
-|---|---|---|---|
-| P1 | CI 与测试的地基：照 §15 C 加第三路、turbo 的 `web#test` 不缓存、lint 程序的缓存；必须检查与分支保护照 §15 C；不稳的根因与守卫（启动任务、锁检查、日期炸弹、G2 的时刻、I4 与 F16 的等待、F11 的中止读、晚到编辑器的六个故事、e2e 容器端口重试、TUN 下的局域网夹具、H20 的窗口）；每段记各作业的数与映像；`navigation.yaml` 照 §6.3 第 5 条关闭 | P6-3、M3-03、M5-06e/h/i、M6-01、-04–07、-13、-16、M7-M8-07.1–.5、.7、-08.5、-11.2–.5、-20.4/.5/.8/.9/.12/.13、-25.1–.8 | 三次分支 CI 第 1 路在八成之内（M7-M8-25.1）；变异让守卫失败 |
-| P2a | 事件与 Webhook 的管理：抽共用清理分页器；§6.1 的新发布点；`webhook` 模块的表、管理接口、密钥的加密与换密钥、地址规则与 `allow_cidrs`、权限矩阵、删除图与清理 | M3-01、M4-01、M6-02、M7-M8-09.1 | K1、K8（管理一半）、K9（建与改时）的接口与数据库；事件形状；通知等订阅者不受影响；写入基准前后 |
-| P2b | 投递：队列、`outbound` 的 POST、外部目录与映射、订阅者、渲染端口、签名、重试与停用、可见的复核、投递记录与 ping、`cleanup.expire_logs`、`e2e/fixtures/webhook.ts` | M2-5、M4-02、M5-04w、M5-06d | K2–K9 的接口与数据库；M4-02、M5-M8-04 的验收；写入基准 |
-| P3a | 调用日志：中间件与顺序测试、写入器与停机、表与保留、`GET /me/api-calls`；先拆 `permission_matrix_test.go` 再加豁免 | M2-1、M7-M8-08.3 | K10 的接口与数据库；敏感值不入库；看不到的请求的负例 |
-| P3b | 文档：契约补齐与 lint、`openapi.json` 的生成与提供、渲染器的证据与选择、`/api-docs` 页、契约测试不写默认值 | P3-1、M2-4、M7-M8-06.1 | K11 的接口与页面；省略参数走服务端默认的组合测试 |
-| P4 | 网页的 Webhook 与调用日志页；删 `APIService`、`api-request-url`、`axios`；关键词规则 | M1-1、M2-6、M3-02、M3-07、M3-21 | K12 与 K10 的页面 |
-| P5 | 正确性与安全，负责人 D 的三件 | M3-08、M3-09、M6-14、M6-18、M7-M8-17.2、-19.1–.3、-24.1–.3、-26.1–.4、-27.1 | K18 的接口、数据库与页面 |
-| P6 | 完整的对等验收：122 个故事编号逐个配对或写明理由（17 个只有页面版、10 个只有接口版、17 个其他，服务端调研 §8），补缺的版本；配对的机械检查放进现有的 lint 步骤 | — | K17；补的接口版与页面版调同一组断言 |
-| P7 | 发布打包：版本与构建、镜像与 `nerve healthcheck`、示例 compose、README 三段、配置参考、发布工作流（只构建）、恢复演练、内存实测、AGPL、发布说明 | P6-1、-2、B5-1、-2、M1-3、M1-5、M2-2、M2-3、M4-03、M5-01–03、M5-06a、M7-M8-01.1 | K13–K16；演练与实测的原件 |
-| P8 | 发布候选验收：`workflow_dispatch` 构建候选；发布前清单（M5-M8-05、M6-M8-17、M7-M8-01 的重跑，全部页面配置本机一次跑完不被注销，演练、内存）；M3 交接 §2 的核对；v0 之后清单的草稿；文档同步（总体设计 §5.2、§6.6、§6.7、§9.4，plane-diff，前端改动清单，README） | M3-04、M5-05、M6-17、M7-M8-01.2–.4、-20.6、-20.7 | K1–K19 的最终证据，deep-review |
-| closeout | 首次 noff / main 绿 → §13 勾选、写 `docs/v1/handoffs/M8-closeout.md`、关闭十份交接、总体 §9.4 → 第二次 noff / main 绿 → **请负责人放行** → 打 `v0.1.0`、发布工作流发布、拉取发布物冒烟 → 归档清理 | 全部 | §13 每条证据 |
+| Phase | 交付边界 | 交接行 | 规模（Task，估） | 必须同时完成的验证 |
+|---|---|---|---|---|
+| P1a | 不稳测试与守卫，不等负责人：启动任务与锁检查的不稳（M5-06e、M7-M8-07.1–.5）、I4 与 F16 的等待、F11 的中止读、晚到编辑器的六个故事、G2 的时刻、C7 的查因、e2e 容器端口重试、TUN 下的局域网夹具、H20 的窗口、本机 Docker 的说明；`navigation.yaml` 照 §6.3 第 5 条关闭；第一个提交改 phase；回填 M7-M8-11.1 的第三个数 | M3-03、M5-06e/h/i、M6-01、-05、-07、-13*、-16、M7-M8-07.1–.5、-08.5、-20.4/.5/.8/.9/.12/.13（21 行） | 约 14 | 每个守卫有让它失败的变异；各作业的秒数与映像从这段起照 M7-M8-11.2 记 |
+| P1b | CI 结构，照负责人对 §15 C 的回答（下文）：C1 的余量、C2 的分支保护与必须检查、C3 的 turbo 缓存与日期炸弹的扫查、C4 的 lint 程序与 Playwright 依赖、C5 的 web 作业；M7-M8-25.2 的矩阵墙钟 | P6-3、M6-04、-06、M7-M8-07.7、-11.2–.5、-25.1–.8（16 行） | 约 8（随回答） | 改动后的一次分支 CI 全绿并按映像记数；余量的验收在 P8 与收尾（§9） |
+| P2a | 事件：抽共用清理分页器；§6.1 的新发布点（迭代、模块、项目的 created、updated、unarchived，迭代转移，分诊，接受带 `intake`，关联的一次发布） | M3-01*、M4-01*、M6-02、M7-M8-09.1*（4 行） | 约 10 | 事件形状；通知、导航、资产的订阅者不受影响（关联改为一次发布之后通知照旧）；`TestPurgeScale` 与清理守卫；写入基准前后 |
+| P2b | Webhook 的管理：第一个 Task 试 `webhooks:` 根（§3.9）；`webhook` 模块的表、管理接口、封存器与换密钥、`secret_available`、地址的规则、规范化、固定拒绝表与 `allow_cidrs`（按 F）、所有者与接管、权限矩阵、删除图与 60 天清理 | — | 约 12 | K1、K8（管理一半）、K9（建与改时）的接口与数据库；接管的负例与变异 |
+| P2c | 投递：队列由配置给出、`outbound` 的 POST、外部目录与合并、订阅者、三个不带凭据的渲染端口与 §3.2 的形状、判定表、签名与测试向量、重试与停用、在途限流、总开关、投递记录（按所有者读）与 ping、`cleanup.expire_logs`、`e2e/fixtures/webhook.ts` | M2-5、M4-02、M5-04w、M5-06d（4 行） | 约 15 | K2–K9 的接口与数据库；§9 的负例；M4-02、M5-M8-04 的验收；写入基准 |
+| P3a | 调用日志：中间件与顺序测试、写入器与停机、表与保留、`GET /me/api-calls`、增长估计；先拆 `permission_matrix_test.go` 再加豁免 | M2-1、M7-M8-08.3*（2 行） | 约 8 | K10 的接口与数据库；敏感值不入库；看不到的请求的负例 |
+| P3b | 文档：契约补齐与 lint、`openapi.json` 的生成、提供与 `ETag`、渲染器的证据与选择、`/api-docs` 页、契约测试不写默认值 | P3-1、M2-4、M7-M8-06.1（3 行） | 约 8 | K11 的接口与页面；省略参数走服务端默认的组合测试 |
+| P4 | 网页的 Webhook 与调用日志页；删 `APIService`、`api-request-url`、`axios`；关键词规则 | M1-1、M2-6、M3-02、M3-07*、M3-21*（5 行） | 约 14 | K12 与 K10 的页面 |
+| P5 | 正确性与安全，负责人 D 的三件 | M3-08、M3-09、M6-14、M6-18、M7-M8-17.2、-19.1–.3、-24.1–.3、-26.1–.4、-27.1（16 行） | 约 12 | K18 的接口、数据库与页面 |
+| P6 | 完整的对等验收（下文）：补只有接口版的 8 个的页面版、只有页面版的 14 个的接口版，或写明理由；配对的机械检查放进现有的 lint 步骤 | — | 约 12 | K17；补的接口版与页面版调同一组断言 |
+| P7a | 版本、构建与发布工作流：版本的来源、引号与校验、提交注入、`-trimpath`；第三方声明与 `tar.gz`；镜像与 `nerve healthcheck`；示例 compose；`release.yml`（原生的两种架构冒烟、Environment 的批准闸、预演）；Actions 按 SHA 固定与工具校验（M0 K1）；帮助菜单的版本 | P6-1、-2、B5-2（3 行） | 约 12 | K13（版本一半）、K14；一次 `workflow_dispatch` 预演跑通 |
+| P7b | 部署文档与演练：README 三段与配置参考、备份与恢复（含总开关的次序）、自动演练、M2-3 与 M4-03 的核对、发布说明 | M2-3、M4-03、M5-01–03、M5-06a、M7-M8-01.1（7 行） | 约 10 | K15；演练的原件 |
+| P7c | 实测与 AGPL：内存与 M2 的六项实测；源码入口与帮助菜单的“源代码”；许可证字段、`NOTICE`、propel 的对应源码；第三方请求与 CSP 的全应用核验 | M2-2、B5-1、M1-3、M1-5、M4-06*（5 行） | 约 10 | K13（源码一半）、K16；实测的原件 |
+| P8 | 发布候选验收：`workflow_dispatch` 预演；发布前清单（M5-M8-05、M6-M8-17、M7-M8-01 的重跑，全部页面配置本机一次跑完不被注销，演练、内存）；M3 交接 §2 的核对；v0 之后清单的草稿；文档同步（总体设计 §5.2、§6.6、§6.7、§9.4，plane-diff，前端改动清单，README）；余量的第一次验收（§9） | M3-04、M5-05、M6-17、M7-M8-01.2–.4、-20.6、-20.7（8 行） | 约 10 | K1–K19 的最终证据，deep-review |
+| closeout | §8.7 的提交次序：第一次 noff / main 绿 → 第二次 noff / main 绿（被打标签的提交）→ **请负责人放行** → 打 `v0.1.0`、发布作业经批准运行、拉取发布物冒烟 → 第三个只改文档的提交记发布的证据 → 归档清理 | 全部 | — | §13 每条证据；两次 main CI 的余量（§9） |
 
-P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3a、P3b 在 P2b 之后、可互换；P5 等负责人的 D；P7 的文档与打包可在 P4 之后开始，演练要 P2b 的 Webhook；P8 最后。
+**P1b 照负责人对 C1 的每种回答**（re-101 I5）：
+- **(a) 加第三路**：`tools/go-test-shard.sh` 按哈希分三路（第 0 路仍少分，它另跑 lint 与别的包），矩阵 `[0, 1, 2]`，e2e 的 `needs` 不变；`TestPermissionMatrix` 的桶照 M7-M8-25.2 量墙钟。
+- **(b) 放宽期限**：提 `GO_TEST_TIMEOUT`（`Makefile:12`）与 server 作业的期限（第 0 路受作业期限，§9），八成按新期限算。
+- **(c) 缩 `TestPermissionMatrix` 的并行格**：格数不变，照 M7-M8-25.2 的量法量前后的墙钟写进记录；它只减第 1 路，第 0 路照 §9 另看。
+- **维持**：照 M7-M8-25 第一行写明理由关闭，§13 的余量一格以“负责人的决定写明”核；P2 之后越线只报告。
+C2–C5 各照负责人选的那一项；C5 选拆作业时，两个 web 作业都是 25 分钟，e2e 的 `needs` 加上新的那个。
+
+**P6 的分母与机械检查**（re-101 I1）：K17 的分母是各 M 设计 §2 的故事表加 K1–K19，不是标题的普查。没有 Playwright 版本的编号（由 Go 测试或演练核的，例如 F2、G16、G17、H18、H19）逐个写理由。允许的理由只有三类：命令行（经 `nerve` 子命令）、任务（River 的周期任务或投递，没有用户的写）、纯界面（只有页面上的行为，没有接口可调）。机械检查认三种写法：包装函数（`pageFileStory(`、`fileStory(`，标题在下一行）、合并编号（`H5–H7 (API)`）、模板字符串的标题；“调同一组断言”只核 P6 新补的版本：两版都从 `e2e/fixtures/assert/` 导入同名的断言函数；现有的 87 对不核，检查的输出写明这一点。
+
+**各阶段等哪个决定**（re-101 I4）：
+
+| 阶段 | 等 | 负责人未答时先做 |
+|---|---|---|
+| P1a | 无 | 全部，现在即可开始 |
+| P1b | C（C1–C5） | 只量 M7-M8-25.2 的矩阵墙钟与 C5 要的 web 三步的数；结构不动 |
+| P2a–P2c | A、F | A、F 都不影响的两件：P2a 的共用清理分页器与 §6.1 的新发布点（含关联的一次发布与接受带 `intake`）；P2b、P2c 的 spec 等答复 |
+| P3a、P3b | 无 | 照顺序排在 P2c 之后；P3a 也可提前 |
+| P4 | A（选 (3) 时页面挪到项目设置）、C5 | 调用日志页 |
+| P5 | D | 不等 D 的各行（M3-08、M3-09、M6-14、M6-18、M7-M8-19.1–.3）；D 的三件（与随 D3 一起定的 17.2、27.1）到 P8 开始仍未答，主控再问一次 |
+| P6 | 无 | — |
+| P7a–P7c | B、E | P7b 的备份文档与演练、P7c 的内存与六项实测；登记处、平台、批准闸与 AGPL 的做法等答复 |
+| P8 | 全部 | — |
+| 发布 | 负责人当时放行 | — |
+
+依赖：P1a 现在开始，可与 P2a 的设计并行；P1b 等 C；P2a → P2b → P2c → P4 顺序（契约先行）；P3a → P4（调用日志页要它的接口，re-101 m14）；P3b 在 P2c 之后（契约的 `webhooks:` 根）；P5 等 D；P7a → P7b、P7c，演练要 P2c 的 Webhook；P8 最后。
 
 ## 13. 完成标准
 
 - [ ] K1–K19 每条有与失败路径相区分的接口、数据库与（适用时）页面证据。
-- [ ] Webhook 的事件、负载、投递、签名、出站、可见、记录与删除按 §3.1–§3.7、§4；表外的 Plane 缺陷没有照搬。
-- [ ] 调用日志按 §3.8，看不到的请求写进发布说明与差异清单。
-- [ ] 文档页与 `openapi.json` 按 §3.9：没有第三方请求、没有 CSP 违规，契约带 `servers`、`security`、许可证，启用的 lint 规则通过。
-- [ ] 每个故事编号配对或写明理由，机械检查通过（P6）。
-- [ ] 两种架构的静态程序、多架构镜像、示例 compose、`nerve healthcheck`；版本取自标签、提交注入、默认值只有一处。
-- [ ] README 的安装、升级、备份三段；自动恢复演练在发布候选上通过。
-- [ ] 内存按 §8.5 实测：空闲 RSS 低于 50 MB，或负责人的决定写明；M2 交接 §2 的六项（含 argon2 的峰值）有数字、测法与结论。
+- [ ] Webhook 的事件、负载、投递、签名、出站、可见、记录与删除按 §3.1–§3.7、§4；`data` 与读者无关、负载与记录里没有签名地址；投递记录只给行的所有者、非所有者的写即接管（按负责人对 A 的决定）；表外的 Plane 缺陷没有照搬。
+- [ ] 调用日志按 §3.8，看不到的请求写进发布说明与差异清单；对总体设计 §6.6 的两处偏离（`data` 的形状、公开写不记）登记并已告知负责人。
+- [ ] 文档页与 `openapi.json` 按 §3.9：没有第三方请求、没有 CSP 违规，显示 `webhooks:` 的负载，契约带 `servers`、`security`，启用的 lint 规则通过。
+- [ ] 各 M 设计 §2 的故事表加 K1–K19 的每个编号配对或按允许的类别写明理由，机械检查通过（P6）。
+- [ ] 两种架构的静态程序（`tar.gz` 带 `LICENSE`、`NOTICE` 与第三方声明）、多架构镜像（`/licenses`）、示例 compose、`nerve healthcheck`；两种架构各在原生的 runner 上冒烟过，或发布说明写明 arm64 未运行；版本取自标签、提交注入、默认值只有一处。
+- [ ] `release.yml` 的发布作业在 Environment `release` 的批准之后才运行；预演建过草稿发布；Actions 按 SHA 固定、工具带校验、摘要的更新写进 README（M0 K1）；`M0-codex-adversarial-review.md:498` 的 M8 一格勾上。
+- [ ] README 的安装、升级、备份三段，恢复以 `webhook.delivery_enabled=false` 起；自动恢复演练（含总开关的一格）在发布候选上通过。
+- [ ] 内存按 §8.5 实测：空闲 `VmRSS` 低于 50 MB（`RssAnon`、`RssFile` 分记），或负责人的决定写明；M2 交接 §2 的六项（含 argon2 的峰值）有数字、测法与结论。
 - [ ] AGPL：源码入口指向运行的提交，`NOTICE`、许可证字段、propel 的对应源码到位，负责人的解读写明。
 - [ ] P5 的正确性与安全各行、负责人 D 的三件落地。
-- [ ] §15 C 落地；连续三次分支 CI 第 1 路在八成之内。
+- [ ] §15 C 照负责人的回答落地；余量按 §9 在 P8 的最终分支 CI 与收尾的两次 main CI 上、每一路按映像分开、以慢映像的最坏值核在八成之内，或负责人的决定写明。
 - [ ] 网页没有 `APIService`、`axios`、旧 Webhook 地址；`copy-hook` 没有例外；Webhook 与调用日志的 store 按会话分代。
-- [ ] 十份输入交接关闭；`docs/v1/handoffs/M8-closeout.md` 写成（121 行与两条原文转交）。
+- [ ] 十份输入交接关闭；`docs/v1/handoffs/M8-closeout.md` 写成（126 行与两条原文转交）。
 - [ ] 总体设计、差异清单、前端改动清单、README 同步。
 - [ ] 最终本地七项、deep-review 与修复复审、精确分支 / main CI 通过；历史失败诚实保留。
-- [ ] 负责人放行之后发布 `v0.1.0`（标签、GitHub 发布、镜像），拉取发布物冒烟通过；总体 §9.4 标 M8 完成。
+- [ ] 负责人放行之后发布 `v0.1.0`（标签、GitHub 发布、镜像），拉取发布物冒烟通过；照 §8.7 的提交次序，这一格与总体 §9.4 的“已发布”由发布之后的第三个只改文档的提交勾上。
 
 ## 14. 进度与裁定
 
 | 阶段 | 状态 | spec / plan / review |
 |---|---|---|
-| 设计 | 起草中（2026-12-02） | — |
-| P1 CI 与测试的地基 | 未开始 | — |
-| P2a 事件与 Webhook 的管理 | 未开始 | — |
-| P2b 投递 | 未开始 | — |
+| 设计 | 预检 re-101 修正后通过，修正已改入（2026-12-02）；§15 A–F 待负责人定 | [re-101](../../reviews/re-101-M8设计预检.md) |
+| P1a 不稳测试与守卫 | 未开始 | — |
+| P1b CI 结构 | 未开始（等 C） | — |
+| P2a 事件 | 未开始（等 A、F，两件可先行） | — |
+| P2b Webhook 的管理 | 未开始（等 A、F） | — |
+| P2c 投递 | 未开始（等 A、F） | — |
 | P3a 调用日志 | 未开始 | — |
 | P3b 对外接口文档 | 未开始 | — |
 | P4 网页的 Webhook 与调用日志 | 未开始 | — |
-| P5 正确性、安全与负责人的取舍 | 未开始 | — |
+| P5 正确性、安全与负责人的取舍 | 未开始（D 的三件等 D） | — |
 | P6 完整的对等验收 | 未开始 | — |
-| P7 发布打包 | 未开始 | — |
+| P7a 版本、构建与发布工作流 | 未开始（等 B、E） | — |
+| P7b 部署文档与演练 | 未开始（安装一段等 B） | — |
+| P7c 实测与 AGPL | 未开始（AGPL 等 E） | — |
 | P8 发布候选验收 | 未开始 | — |
 | closeout | 未开始 | — |
 
@@ -430,41 +540,59 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 9. 发布：标签定版本、静态程序、distroless 镜像、示例 compose、备份演练、内存测法；对外发布等负责人放行（§8）。
 10. 阶段的顺序（§12）。理由：CI 余量先行，契约先于页面，发布候选最后。
 11. v0 之后的清单放在 `docs/v1/handoffs/M8-closeout.md`，两条原文转交也进那里（§11.3）。理由：v0 没有 M9。
+12. 预检 re-101 的处置（2026-12-02，全部采纳）：`data` 取与读者无关的形状、渲染端口是不带凭据的读（S1）；A(1) 之下非所有者的写即接管、投递记录按行的所有者给读（S2）；对等的数更正（I1）；一个写请求对每个受影响的工作项一个 `issue.updated`，关联两端各一、各自复核，接受带 `intake`（I2）；判定表、指向别的资源只给 id、已删的 `data` 为 `{id, project_id}`（评论另带 `issue_id`）（I3）；A(2)、A(3) 的差别与各阶段的等待表（I4）；P1b 按 C1 的每种回答写、余量在 P8 与收尾按映像量（I5）；C5（I6）；预拆 P1a/b、P2a/b/c、P7a/b/c（I7）；每个 Webhook 同时一个在途（I8）；`webhook.delivery_enabled`（I9）；arm64 原生冒烟并入 B（I10）；Environment 的批准、不公开的预演、不重打标签、提交的次序（I11）；第三方声明随发布物（I12）；M0 K1 进 P7a、K29 进 B（I13）；另加 F；D 各加“挪到 v0 之后”。理由与逐条的处理见 [re-101](../../reviews/re-101-M8设计预检.md) §2 的“处理”一列。
+
+**须告知负责人的裁定**（负责人可推翻；与 §15 的 A–F 一起报告）：
+
+- **M3-08 的邮箱域名——告知负责人**：页面与 nerve 一种规则，只收 ASCII 的域名，**服务端也拒收 Unicode 域名**（422 字段错误），同一个邮箱不会因 Unicode 与 punycode 两种写法成为两个账户。这是改服务端行为的裁定（M3 收尾只定了页面）。已有账户不迁移：v0 之前没有已发布的实例（re-101 m10）。
+- **调用日志不记登录等公开写——告知负责人**：注册、登录、续期、退出没有执行者，不进调用日志（§3.8），偏离总体设计 §6.6 的“记录所有写请求”；登记进差异清单，处理器补执行者进 v0 之后的清单。
+- **Webhook 的 `data` 不再等于读接口的回答——告知负责人**：去掉了随读者而变与签名的字段（§3.2），偏离总体设计 §6.6 的“和接口返回一致的资源”；登记进差异清单，P8 同步总体设计。
 
 **起草人的裁定**（主控与预检可推翻；其中与主控的写法不同的四处标“不同”）：
 
 - 迭代/模块删除摘下成员关系不逐项发布 `issue.updated`（**不同**：原则的例外）：摘下发生在订阅者里，订阅者不再发布；批量连带只发父事件是 M4-01 的规则（§3.1）。删标签不写动态，按原则本来就不发布。
 - 网段白名单只收 CIDR、不收主机名（**不同**）：主机名信的是 DNS 此刻的回答（§3.5）。
 - 共用清理分页器提前到 P2a（**不同**：主控把重构放在 v0 之后）：Webhook 的清理会是第八份逐字相同的 `app/purge.go`；这是七个模块的纯搬移，属跨模块的改动，请主控确认。同理 P3a 先拆 452 行的 `permission_matrix_test.go` 再加豁免（硬规则：超线文件加行前先拆）。
-- 内存的堆数取空闲 60 秒之后第一次强制 GC 的 trace（**不同**：主控只写了 60 秒），RSS 仍在 60 秒取（§8.5）。
-- 默认数：`webhook` 队列 5 个 worker、重试 1 分/5 分/30 分/2 时/6 时、连续 10 次停用、请求体记 64 KiB、回答体记 4 KiB、调用日志缓冲 1 万条与每批 500、清理每小时每批 1000（§3.3、§3.7、§3.8、§4.3）。
+- 内存的堆数取空闲 60 秒之后第一次强制 GC 的 trace（**不同**：主控只写了 60 秒）；RSS 照预检 m9 改为 60、180、600 秒各取、以 600 秒判（§8.5）。
+- 默认数：`webhook` 队列 5 个 worker、每个 Webhook 同时一个在途、重试 1 分/5 分/30 分/2 时/6 时、连续 10 次停用（test 3）、请求体记 64 KiB、回答体记 4 KiB、调用日志缓冲上限 1 万条与每批 500、清理每小时每批 1000、文档页的块 gzip 之后 600 KiB（§3.3、§3.7、§3.8、§3.9、§4.3）。
 - 跳过的尝试不写投递记录（§3.7）；密钥前缀 `nrv_whs_`、不自动下载 CSV（§3.4）；`openapi.json` 用 JSON 并入库受 gen-check 守（§3.9）；外部负载以契约的 `webhooks:` 根描述（§5）。
 - 镜像里不编译、只拷两种架构的程序（§8.2）；版本的唯一默认在 Makefile，`buildinfo` 没有注入时报 `unknown`，网页的版本读 `/instance`，`package.json` 的版本改 `0.0.0`（§8.1）；加 `-s -w`；只写支持 PostgreSQL 18；给 systemd 单元的样例。
-- M3-08 的邮箱域名：推荐页面与 nerve 一种规则——只收 ASCII 的域名，nerve 也拒（422 字段错误），同一个邮箱不会因 Unicode 与 punycode 两种写法成为两个账户（M3 收尾的控制者裁定页面只收 ASCII；负责人曾表示可推翻）。M3-09：退出时不带 `next_path`。M6-14：表外的分组不抛错、照 Plane 不渲染，其余维持（只能经接口存下、选任一分组即恢复）。三者在 P5。
+- M3-08 的邮箱域名：推荐页面与 nerve 一种规则——只收 ASCII 的域名，nerve 也拒（422 字段错误），同一个邮箱不会因 Unicode 与 punycode 两种写法成为两个账户（M3 收尾的控制者裁定页面只收 ASCII；负责人曾表示可推翻）；主控收为裁定并告知负责人（上文）。M3-09：退出时不带 `next_path`。M6-14：表外的分组不抛错、照 Plane 不渲染，其余维持（只能经接口存下、选任一分组即恢复）。三者在 P5。
 - M8 的故事前缀 `K`。
 
 ## 15. 决定记录
 
 **负责人 2026-12-02 的决定（已定）**：M8 的范围选“发布必需的做完，其余挪到 v0 之后的清单”。M8 做 Webhook、接口调用日志、对外接口文档页；发布（镜像、单个程序、版本号来源、带真实恢复演练的备份文档、空闲内存实测，目标低于 50 MB）；完整的对等验收；AGPL 合规（源码入口、许可证字段、NOTICE、propel 源码）；交接中所有影响数据正确或安全的项；会拖垮 CI 的不稳测试与余量。界面打磨、可访问性、翻译补全、对用户无感的性能与重构逐条写进 v0 之后的清单，每条带验收条件，交接照此关闭（§11）。
 
-下面五个问题待负责人定，各附选项与推荐。
+下面六个问题（A–F）待负责人定，各附选项与推荐；主控正在问负责人，答复写在各条下。各阶段等哪一个见 §12 的等待表。另有三条“告知负责人”的裁定在 §14。
 
-- **A. Webhook 与私有项目**（§3.6）。Plane 的 Webhook 收工作区里所有项目的事件，包括配置它的管理员不是成员、看不到的私有项目（D11；服务端调研 §5：Nerve 的工作区管理员不是成员时看不到私有项目）。选项：(1) 只投所有者在投递那一刻读得到的项目里的事件，像通知一样每次复核；所有者不再是工作区管理员时 Webhook 停用，另一位管理员重新启用即成为所有者；(2) 照 Plane 投工作区里的全部项目；(3) 改为项目级的 Webhook。**推荐 (1)**：Webhook 不会把管理员自己看不到的内容送出去，与站内的权限一致；(2) 让任何工作区管理员经一个地址读到全部私有项目；(3) 要另一套表与页面，Plane 的项目级表早已弃用（`docs/v0/plane-diff.md:21`）。
-- **B. 发布的渠道**（§8.7）。选项：(1) GitHub 的容器登记处 GHCR，linux amd64 与 arm64，GitHub 的来源证明，不用 cosign；(2) Docker Hub；(3) 两处都发。**推荐 (1)**：同一个组织、不要另开账户，没有 Docker Hub 的拉取限制（M0-P6 记过的问题），来源证明由工作流自带。新加的发布工作流（只在发布时有写权限）一并请负责人同意。
-- **C. CI**（§9，M7-M8-25、M0-P6、M7-M8-07.7）。
-  1. 第 1 路的余量：选项 (a) 加第三路 server 作业（作业结构的改动）；(b) 放宽期限；(c) 缩短 `TestPermissionMatrix` 的并行格。**推荐 (a)**：M7 期间第 1 路在慢 runner 上到过 82.6%，M8 的 Webhook 测试估计再推到约 83%（§9）；分界已持平、`TestPermissionMatrix` 一个桶约 85 秒分不开，只有加一路给出实在的余量。
-  2. 分支保护：**推荐只禁止对 `main` 强推与删除**，不设必须通过的检查。理由：我们的流程是本机 `git merge --no-ff` 之后直接推 `main`；设了必须检查，GitHub 只接受那几个检查已在被推的那个提交上通过的推送，而本机新做的合并提交从没跑过 CI，推送会被拒——除非推的人越过规则，那时保护只是摆设；要用它就得改成在 GitHub 上合并 PR。于是 M0-P6 的汇总任务与跳过条件也不必处理，写明理由关闭。设置要管理员在仓库里改（发布调研 §4.2：当前的令牌读不到保护的设置）。
+- **A. Webhook 与私有项目**（§3.6）。Plane 的 Webhook 收工作区里所有项目的事件，包括配置它的管理员不是成员、看不到的私有项目（D11；服务端调研 §5：Nerve 的工作区管理员不是成员时看不到私有项目）。选项：(1) 只投所有者在投递那一刻读得到的资源的事件，像通知一样每次复核；所有者不再是工作区管理员时 Webhook 停用；**连带的两条后果**（re-101 S2）：别的管理员对它的任何改动（地址、开关、启用、换密钥）都使他成为所有者，回答与页面都说明；投递记录（含请求体）每行只给渲染时的所有者看，别的管理员只看得到 Webhook 的配置与状态，已删的工作项的正文在所有者的记录里留到保留期满（至多 30 天）；(2) 照 Plane 投工作区里的全部项目；(3) 改为项目级的 Webhook。(2)、(3) 与 (1) 的差别见 §3.6 末尾。**推荐 (1)**：Webhook 不会把管理员自己看不到的内容送出去，与站内的权限一致；(2) 让任何工作区管理员经一个地址读到全部私有项目；(3) 要另一套表与页面，Plane 的项目级表早已弃用（`docs/v0/plane-diff.md:21`）。**待负责人定。**
+- **B. 发布的渠道与发布的批准**（§8.7）。
+  1. 登记处：(1) GitHub 的容器登记处 GHCR，GitHub 的来源证明，不用 cosign；(2) Docker Hub；(3) 两处都发。**推荐 (1)**：同一个组织、不要另开账户，没有 Docker Hub 的拉取限制（M0-P6 记过的问题），来源证明由工作流自带。GHCR 的包第一次推送多为私有：**发布时由负责人在组织的包设置里把它设为公开并关联仓库**（re-101 m11）。
+  2. 版本号：第一个发布是 **`v0.1.0`**（发布调研 §8.1 第 3 条把它列为负责人的事）；预演用 `0.1.0-rc.<运行编号>`。
+  3. 平台：linux/amd64 与 linux/arm64 两种，**每种在原生的 runner 上冒烟**：arm64 用 GitHub 给公开仓库的 arm64 托管 runner `ubuntu-24.04-arm`（re-101 I10；加一个作业，属作业结构，请负责人同意）。负责人不同意，则只冒烟 amd64，发布说明写明“arm64 为交叉编译，发布前未运行”。
+  4. 批准闸（re-101 I11）：仓库加一个 GitHub Environment `release`，**负责人为必须的审批人**；发布作业只在它批准之后运行，标签只把工作流带到等待批准。允许先做一次**不公开的预演**：`workflow_dispatch` 构建、两种架构冒烟、经同一个批准建一个草稿发布，不推镜像。失败的规则：不删、不重打标签，要改代码则发 `v0.1.1`。这几样是仓库设置，要负责人在 GitHub 上建。
+  5. 新加的发布工作流 `release.yml`（只在发布作业有写权限）请负责人同意。
+  6. Docker Hub 的限流（M0 对抗评审 K29，`M0-codex-adversarial-review.md:431`）：**推荐由主控处理**，出现限流时在 CI 以 Docker Hub 登录（凭据由负责人给，存为仓库的 secret）或改用镜像的副本（例如 GHCR 上同摘要的副本）；改 CI 的那一步仍照“CI 的改动要负责人同意”报告。
+  **推荐照上面六项。待负责人定。**
+- **C. CI**（§9，M7-M8-25、M0-P6、M7-M8-07.7、M7-M8-11）。P1b 照这里的回答做（§12）。
+  1. 第 1 路（与第 0 路）的余量：今天第 1 路 bootstrap 快 734 秒（61.2%），M7 期间慢 runner 上到过 82.6%；M8 估计把它推到慢映像上约 88–90%，第 0 路也到八成上下或越过（§9）。选项：(a) 加第三路 server 作业（作业结构的改动），bootstrap 按哈希分三路，两路都得到余量；(b) 放宽期限：提 `GO_TEST_TIMEOUT`（今天 20 分钟）与 server 作业的期限（今天 25 分钟，第 0 路受它），八成按新期限算；(c) 缩短 `TestPermissionMatrix` 的并行格（格数不变，只减第 1 路）；(d) 维持，越线只报告，M7-M8-25 照第一行写明理由关闭。**推荐 (a)**：分界已持平、`TestPermissionMatrix` 一个桶约 85 秒分不开，只有加一路给出实在的余量，而且第 0 路也受益。
+  2. 分支保护：**推荐只禁止对 `main` 强推与删除**，不设必须通过的检查。理由：我们的流程是本机 `git merge --no-ff` 之后直接推 `main`；设了必须检查，GitHub 只接受那几个检查已在被推的那个提交上通过的推送，而本机新做的合并提交从没跑过 CI，推送会被拒——除非推的人越过规则，那时保护只是摆设；要用它就得改成在 GitHub 上合并 PR。于是 M0-P6 的汇总任务与跳过条件也不必处理，写明理由关闭。设置要管理员在仓库里改（发布调研 §4.2：当前的令牌读不到保护的设置）。另可加限制建 `v*` 标签的规则，与 B4 的批准闸互补。
   3. turbo 的 `web#test`：**推荐不缓存**（`cache: false`）。缓存按输入文件重放，日期到期的测试在本机看不出（M7-M8-07.7）。
-  4. （起草人补）golangci-lint 每次在线下载：推荐按锁定的版本缓存程序（M6-M8-04）；Playwright 的系统依赖：推荐维持在线安装，写明理由——35 分钟的期限吸收得了，再超时照“环境原因、只重跑一次”处理（M6-M8-06）。
-- **D. M7 的三件产品取舍**（M7-M8-24、-26）。
-  1. 未读数与收集箱待处理数在窗口重新聚焦时重取：**推荐 (c)**，只给这两类计数的键开聚焦重取的例外，改总体设计 §7.7 一句与 `useSessionSWR` 的允许选项。
-  2. 既归档又在暂缓中的通知：**推荐列出**——`archived=true` 也列暂缓中的（改 P1c 合同的这一语义）。
-  3. 已归档项目的状态：**推荐 i**，对项目成员只读地列出已归档项目的状态（改 `listStates` 的语义，网页不用改）；ii 让工作项的回答带状态名，iii 不开浮层或省去状态一栏，iv 维持。选 i 时同改 M3 设计 `:1524` 一带与差异清单，状态 store 的回落守护（M7-M8-27）与标签 store 的 `answeredAt`（M7-M8-17.2）一起核。
-- **E. AGPL**（§8.6，M1-closeout、M1-P5）。第 13 条：**推荐**帮助菜单显示版本，并链接到运行提交的源码；改了代码再部署的运维在配置里设 `instance.source_url`。第 5(a) 条：推荐以 `NOTICE`、前端改动清单与 git 历史的集中说明为足够。第 5(d) 条：推荐适用原程序界面没有法律声明的例外（Plane 的界面没有），不另加。propel 0.3.0：推荐从 source map 还原并补缺的一个文件随仓库提供（另一条路是向上游索取那个提交）。另请负责人确认仓库在发布之前已公开是有意的（发布调研 §4.2）。
+  4. （起草人补）golangci-lint 每次在线下载：推荐按锁定的版本与校验和缓存程序（M6-M8-04，并入 §8.7 的工具固定）；Playwright 的系统依赖：推荐维持在线安装，写明理由——35 分钟的期限吸收得了，再超时照“环境原因、只重跑一次”处理（M6-M8-06）。
+  5. **web 作业的余量**（re-101 I6）：今天 main CI 787 / 1500 秒（52.5%，单测 682 秒），慢 runner 上已到 79.7%（M7 收尾的分支 CI 46423130019）；P4 的单测（Webhook 与调用日志两页及其 store）估计把它在慢映像上推过八成。选项：(a) 拆成两个作业——一个跑生成物检查、lint、类型、knip 与构建，一个跑单测——各 25 分钟、不改期限，e2e 的 `needs` 加上新的那个；每个作业各装一次依赖，总的 runner 时间多一两分钟，墙钟与余量都改善；(b) 把期限提到 30 分钟；(c) 维持，越线只报告（M7-M8-11 的规矩）。**推荐 (a)**。与 C3 一起定：C3 取不缓存，就去掉了 M7-M8-11 列的三个做法之一（缓存），剩下拆作业与提期限。
+  **待负责人定。**
+- **D. M7 的三件产品取舍**（M7-M8-24、-26）。按负责人的范围规则，这三件都是界面上的取舍，各有“挪到 v0 之后”一项（re-101 m10）。负责人未答时 P5 先做它不等 D 的各行，到 P8 开始仍未答，主控再问一次（§12 的等待表）。
+  1. 未读数与收集箱待处理数在窗口重新聚焦时不重取（v0 §7.7 的会话取数关掉了聚焦重取，Plane 会重取）。选项：(1) 只给这两类计数的键开聚焦重取的例外，改总体设计 §7.7 一句与 `useSessionSWR` 的允许选项（原条的 (c)；原条只给出这一种改法）；(2) 维持：计数在下一次挂载或操作之后更新，plane-diff 的“未读数的更新”一行已登记差异，在 M7-M8-24 下写明理由；(3) 挪到 v0 之后。**推荐 (1)**。
+  2. 既归档又在暂缓中的通知在网页的每个视图里都看不到，直到暂缓到期。选项：(1) 列出——`archived=true` 也列暂缓中的（改 P1c 合同的这一语义）；(2) 维持：网页不造出这种通知，经接口造出的到期即出现，写明理由；(3) 挪到 v0 之后。**推荐 (1)**。
+  3. 已归档项目的状态（通知页浮层与“最近”的行）：i 对项目成员只读地列出已归档项目的状态（改 `listStates` 的语义，网页不用改）；ii 让工作项的回答带状态名；iii 不开浮层或省去状态一栏；iv 维持；v 挪到 v0 之后。**推荐 i**。选 i 时同改 M3 设计 `:1524` 一带与差异清单，状态 store 的回落守护（M7-M8-27）与标签 store 的 `answeredAt`（M7-M8-17.2）一起核。
+  **待负责人定。**
+- **E. AGPL**（§8.6，M1-closeout、M1-P5）。第 13 条：**推荐**帮助菜单显示版本，并链接到运行提交的源码；改了代码再部署的运维在配置里设 `instance.source_url`。第 5(a) 条：推荐以 `NOTICE`、前端改动清单与 git 历史的集中说明为足够。第 5(d) 条：推荐适用原程序界面没有法律声明的例外（Plane 的界面没有），不另加。propel 0.3.0：推荐从 source map 还原并补缺的一个文件随仓库提供（另一条路是向上游索取那个提交）。**第三方声明**（re-101 I12）：推荐构建时生成 Go 模块与前端生产依赖的清单与许可证全文，发布物改为 `tar.gz`（程序、`LICENSE`、`NOTICE`、第三方声明），镜像放在 `/licenses`；请负责人定这个做法是否足够。另请负责人确认仓库在发布之前已公开是有意的（发布调研 §4.2）。**待负责人定。**
+- **F. Webhook 的局域网放行与 M4 的规则**（§3.5，re-101 m5 ⑤）。M4 交接写的是“`outbound.allow_cidrs` 仅供测试，生产不能配置为绕过规则”（`handoffs/M4-closeout.md:40`）；主控裁定 4 给 Webhook 开的 `webhook.allow_cidrs` 在生产可设，与它冲突。选项：(1) 只为 Webhook 允许：默认关着（空）、只收 CIDR、仍拒本机接口地址与固定拒绝表、写进 README；链接预览照 M4 的规则不变；(2) 维持 M4 的规则：生产不能放行任何网段，局域网里的接收端在 v0 不支持（写进发布说明，进 v0 之后的清单）。**推荐 (1)**：自托管时接收端在同一局域网是真实的需要（Plane 有同类开关），默认关着、只收网段，风险由运维显式承担。**待负责人定。**
 
 ## 附录 A. 204 行的去向
 
-“去向”为 M8 的阶段或“v0 后”；v0 后的行的“说明”是移入清单时的验收条件（照原条缩写，完整的以原交接为准）。带 * 的行另有余项进 v0 之后（§11.3）。
+“去向”为 M8 的阶段或“v0 后”；v0 后的行的“说明”是移入清单时的验收条件（照原条缩写，完整的以原交接为准）。带 * 的 8 行另有余项进 v0 之后（§11.3）。阶段按预检 re-101 I7 预拆之后的写。
 
 **M0-P3、M0-P6、M1-P5、M1、M2**
 
@@ -472,20 +600,22 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 |---|---|---|
 | P3-1 | P3b | lint 规则与 `servers`（§3.9） |
 | P3-2 | v0 后 | 方法不对答 405：`/api/` 兜底按方法探测路由表，契约与平台测试 |
-| P6-1、P6-2 | P7 | §8.1 |
-| P6-3 | P1 | 按 §15 C2 不设必须检查，写明理由关闭；负责人若选设，则加 `if: always()` 的汇总任务与“与 main 同步” |
-| P6-4 | v0 后 | 出现 Docker Hub 限流时在 CI 登录或改用镜像缓存（须负责人同意） |
-| B5-1、B5-2 | P7 | §8.6、§8.1 |
+| P6-1、P6-2 | P7a | §8.1 |
+| P6-3 | P1b | 按 §15 C2 不设必须检查，写明理由关闭；负责人若选设，则加 `if: always()` 的汇总任务与“与 main 同步” |
+| P6-4 | v0 后 | 出现 Docker Hub 限流时在 CI 登录或改用镜像缓存（须负责人同意）；处理人按 §15 B6 在 M8 定下（M0 K29） |
+| B5-1 | P7c | §8.6 |
+| B5-2 | P7a | §8.1 |
 | B5-3 | v0 后 | 有实例的公开地址配置之后，`og:image`、`twitter:image` 为绝对地址 |
 | M1-1 | P4 | 随改写消失，`--rows M8` 为空 |
 | M1-2 | v0 后 | `--rows shared` 为空，或逐行写明读者（含 M4-06 的 7 行） |
-| M1-3、M1-5 | P7 | §8.6 |
+| M1-3、M1-5 | P7c | §8.6 |
 | M1-4 | v0 后 | oxlint 清零、警告即错误、删各包上限（M8 改到的文件照旧清零） |
 | M1-6 | v0 后 | zh-CN 界面没有未翻译的文字，核对方法写明 |
 | M2-1 | P3a | §3.8 |
-| M2-2、M2-3 | P7 | §8.5、§8.4 |
+| M2-2 | P7c | §8.5 |
+| M2-3 | P7b | §8.4 |
 | M2-4 | P3b | §3.9 |
-| M2-5 | P2b | `e2e/fixtures/webhook.ts` |
+| M2-5 | P2c | `e2e/fixtures/webhook.ts`（§3.4 的测试向量） |
 | M2-6 | P4 | §7 |
 
 **M3-closeout**
@@ -494,7 +624,7 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 |---|---|---|
 | M3-01* | P2a | 项目事件随 §6.1；工作区、成员事件进 v0 之后 |
 | M3-02 | P4 | §7 |
-| M3-03 | P1 | 每段改 phase，收尾 `M8/closeout` |
+| M3-03 | P1a | 每段改 phase，收尾 `M8/closeout` |
 | M3-04 | P8 | 发布核对清单 |
 | M3-05 | v0 后 | 全应用层叠顺序核对，手机与桌面 |
 | M3-06 | v0 后 | 大工作区成员、项目列表的回答大小与加载时间，据数定分页 |
@@ -517,24 +647,24 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 | 行 | 去向 | 说明 |
 |---|---|---|
 | M4-01* | P2a | 外部事件与映射（§3.1）；标签事件进 v0 之后 |
-| M4-02 | P2b | §3.5 |
-| M4-03 | P7 | §8.3、§8.4 |
+| M4-02 | P2c | §3.5 |
+| M4-03 | P7b | §8.3、§8.4 |
 | M4-04 | v0 后 | 容量方案（池、K、进程、任务并发的实测）与 `users set-email` 的 `lock_timeout` |
 | M4-05 | v0 后 | 规模路线的决定（新索引须负责人） |
-| M4-06 | v0 后 | 全应用的文字 prop、`ModalTitle`、焦点、复制失败的如实提示、7 行动态死成员 |
+| M4-06* | P7c | 不引入 CDN 的 CSP 与第三方请求的全应用核验、许可证（§8.6，re-101 m12 ③）；全应用的文字 prop、`ModalTitle`、焦点、复制失败的如实提示、7 行动态死成员进 v0 之后 |
 
 **M5-closeout**
 
 | 行 | 去向 | 说明 |
 |---|---|---|
-| M5-01–M5-03 | P7 | §8.3、§8.4 |
-| M5-04w | P2b | 附件增删各投一次 `issue.updated`、回滚不投、重试幂等、没有签名地址 |
+| M5-01–M5-03 | P7b | §8.3、§8.4 |
+| M5-04w | P2c | 附件增删各投一次 `issue.updated`、回滚不投、重试幂等、没有签名地址 |
 | M5-05 | P8 | 发布候选上逐项运行，原件入发布记录 |
-| M5-06a | P7 | 发布说明列前两条限制 |
+| M5-06a | P7b | 发布说明列前两条限制 |
 | M5-06b | v0 后 | 统计陈旧的清理、并发软删的邻域延迟、多进程公平的复核 |
 | M5-06c | v0 后 | WebKit F8 的 `filechooser` 间歇，查因或记 |
-| M5-06d | P2b | `TestAllPeriodicJobsRun` 补 `asset.cleanup`（§4.3） |
-| M5-06e、M5-06h、M5-06i | P1 | 启动任务与锁测试、I4 先等表格、F16 确认展开 |
+| M5-06d | P2c | `TestAllPeriodicJobsRun` 补 `asset.cleanup`（§4.3） |
+| M5-06e、M5-06h、M5-06i | P1a | 启动任务与锁测试、I4 先等表格、F16 确认展开 |
 | M5-06f | v0 后 | 脚本加载失败时不停在启动画面（提示与重试） |
 | M5-06j | v0 后 | 一百行首绘的三选一与 6× 降速的前后对比（依赖改动须负责人） |
 | M5-07 | v0 后 | 原文转交（§11.3） |
@@ -543,18 +673,18 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 
 | 行 | 去向 | 说明 |
 |---|---|---|
-| M6-01 | P1 | 余量复核；C7 查因，查不到记入不稳清单 |
+| M6-01 | P1a | 余量复核；C7 查因，查不到记入不稳清单 |
 | M6-02 | P2a | 抽共用分页器（§4.3） |
-| M6-04 | P1 | 第三路（§15 C1）与 lint 程序的缓存（C4） |
-| M6-05 | P1 | 本机端口的说明与验证；e2e 容器端口冲突重试 |
-| M6-06 | P1 | 按 §15 C4 |
-| M6-07 | P1 | 查重建的原因，定 watch 对中止读的处理 |
+| M6-04 | P1b | 第三路（§15 C1）与 lint 程序的缓存（C4） |
+| M6-05 | P1a | 本机端口的说明与验证；e2e 容器端口冲突重试 |
+| M6-06 | P1b | 按 §15 C4 |
+| M6-07 | P1a | 查重建的原因，定 watch 对中止读的处理 |
 | M6-09 | v0 后 | Firefox 字体预加载的原因与改正，或故事避开再载入 |
 | M6-10、M6-11、M6-12 | v0 后 | 一帧内关通知、两份 `useLocalStorage`、项目页首读失败的重试 |
-| M6-13* | P1 | 守住六个未守的故事；产品修复进 v0 之后 |
+| M6-13* | P1a | 守住六个未守的故事；产品修复进 v0 之后 |
 | M6-14 | P5 | 表外分组不抛错（§14） |
 | M6-15 | v0 后 | 守卫认任何接收者、五个列表读者改按路由 |
-| M6-16 | P1 | G2 不依赖运行的时刻 |
+| M6-16 | P1a | G2 不依赖运行的时刻 |
 | M6-17 | P8 | 发布前清单 |
 | M6-18 | P5 | 自动归档逐项目提交、`errors.Join`、有上限 |
 | M6-19、M6-21 | v0 后 | 访客的项目设置命令、子菜单选中首行，以 Plane 为准 |
@@ -565,22 +695,23 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 
 | 行 | 去向 | 说明 |
 |---|---|---|
-| M7-M8-01.1 | P7 | 增长估计写进部署文档，照 Plane 不设保留期 |
+| M7-M8-01.1 | P7b | 增长估计写进部署文档，照 Plane 不设保留期 |
 | M7-M8-01.2–.4 | P8 | 发布候选重跑与对比 |
 | M7-M8-02.1 | v0 后 | 维持并在差异清单写明，或改为写时快照与组合测试 |
 | M7-M8-02.2、.3 | v0 后 | 迟到的拒绝按页面守或写明维持；夏令时的半点带偏移或进已知限制 |
 | M7-M8-03.1、M7-M8-04.1 | v0 后 | 原文转交（§11.3） |
 | M7-M8-05.1 | v0 后 | 30 条改 `MATERIALIZED` CTE、五个模块各一个上限测试 |
 | M7-M8-06.1 | P3b | §3.9 |
-| M7-M8-07.1–.5、.7 | P1 | 各照原条 |
+| M7-M8-07.1–.5 | P1a | 各照原条 |
+| M7-M8-07.7 | P1b | 日期炸弹的扫查与显式的 `now`；缓存照 §15 C3 |
 | M7-M8-08.1、.2 | v0 后 | 下次加行前按职责拆开，`--- PASS` 同名同数 |
 | M7-M8-08.3* | P3a | 拆 `permission_matrix_test.go`；另两份进 v0 之后 |
 | M7-M8-08.4 | v0 后 | `w3-workspace-settings.spec.ts` 按场景拆开（矩阵一半随 08.3） |
-| M7-M8-08.5 | P1 | 契约文件不受 400 行约束（总体设计 §6.3 第 5 条），写明关闭 |
+| M7-M8-08.5 | P1a | 契约文件不受 400 行约束（总体设计 §6.3 第 5 条），写明关闭 |
 | M7-M8-09.1* | P2a | 清理一半；`deletedProjects` 进 v0 之后 |
 | M7-M8-09.2、.3 | v0 后 | `csvListPaths` 由契约推出的单测；收集箱删除去掉一次归档检查 |
 | M7-M8-10.1–.7 | v0 后 | B1–B5 与 100k 临时文件各照原条，或写明维持 |
-| M7-M8-11.2–.5 | P1 | 每段记三步与映像、判别法、按映像分、e2e 增量估计 |
+| M7-M8-11.2–.5 | P1b | 每段记三步与映像、判别法、按映像分、e2e 增量估计 |
 | M7-M8-12.1–.6 | v0 后 | 被超过的读不停在加载、`SessionChangedError` 的格，各照原条 |
 | M7-M8-13.1–.8 | v0 后 | 列表挂载与读的去重、重选、会话结束关弹窗，各照原条 |
 | M7-M8-14.1–.5 | v0 后 | 读失败与拒绝之后的入口，各照原条 |
@@ -591,13 +722,13 @@ P1 可与 P2a 的设计并行；P2a → P2b → P4 顺序（契约先行）；P3
 | M7-M8-18.1–.10 | v0 后 | 网页结构整理十项（含 `make build` 之后 `tsc` 可用），各照原条 |
 | M7-M8-19.1–.3 | P5 | 自动保存的两种竞态与前提核对 |
 | M7-M8-20.1–.3 | v0 后 | WebKit 预载重取、C10 负载、F16 Firefox 上传，查因或记 |
-| M7-M8-20.4、.5、.8、.9、.12、.13 | P1 | 定位器、H20 的窗口、TUN 下的局域网夹具、本机 Docker 的说明 |
+| M7-M8-20.4、.5、.8、.9、.12、.13 | P1a | 定位器、H20 的窗口、TUN 下的局域网夹具、本机 Docker 的说明 |
 | M7-M8-20.6、.7 | P8 | 发布候选时全部页面配置本机一次跑完、不被注销 |
 | M7-M8-20.11、.14 | v0 后 | Firefox 滚动定位警告；Playwright 升级后 Ctrl 点击的新页 |
 | M7-M8-21.1、.2 | v0 后 | 归档模块页读 `isFiltered`；首页“最近”跟随预览 |
 | M7-M8-22.1 | v0 后 | 随全应用核对（M4-06） |
 | M7-M8-23.1 | v0 后 | 换 slug 重取工作区列表，单测与两个标签页的故事 |
-| M7-M8-24.1–.3 | P5 | §15 D1、D2 |
-| M7-M8-25.1–.8 | P1 | §15 C1 |
-| M7-M8-26.1–.4 | P5 | §15 D3 |
+| M7-M8-24.1–.3 | P5 | §15 D1、D2（负责人选“挪到 v0 之后”则移入清单） |
+| M7-M8-25.1–.8 | P1b | §15 C1；余量按 §9 在 P8 与收尾核 |
+| M7-M8-26.1–.4 | P5 | §15 D3（同上） |
 | M7-M8-27.1 | P5 | 状态 store 的回落守护，两格与变异 |
