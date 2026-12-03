@@ -86,7 +86,9 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 func TestLiveIssueDeletionLeavesRelationToEarlierProject(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		t.Run(fmt.Sprint(reverse), func(t *testing.T) {
-			w := newIssueWorld(t)
+			var business clock.Offset
+			var retention time.Duration
+			w := newIssueWorldWith(t, func(cfg *config.Config) { business, retention = newClock(*cfg), cfg.Cleanup.PurgeAfter })
 			p := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Earlier", "EARLY")
 			x, y := w.newWorkItemBy(t, "bob", w.web, `{"name":"Live"}`), w.newWorkItemIn(t, p, `{"name":"Earlier"}`)
 			from, to := x, y
@@ -94,7 +96,9 @@ func TestLiveIssueDeletionLeavesRelationToEarlierProject(t *testing.T) {
 				from, to = y, x
 			}
 			r := listIn[answeredRelation](t, w.send(t, "alice", http.MethodPost, relationsOf(from), relating("relates_to", to), 201))[0].ID
-			at := time.Date(2026, 10, 28, 0, 0, 0, 123456000, time.UTC)
+			// Before the live deletion, yet inside the purge's retention on the
+			// world's business clock: an older tombstone is the start-time purge's.
+			at := business.Now().Add(-retention / 2)
 			draftExec(t, w.pool, "UPDATE projects SET deleted_at=$2,updated_at=$2,updated_by_id=$3 WHERE id=$1", p, at, w.ids["alice"])
 			w.send(t, "bob", http.MethodDelete, "/api/v0/issues/"+x.String(), "", 204)
 			if got := w.relationDeletion(t, r, at); got != "undeleted" {
