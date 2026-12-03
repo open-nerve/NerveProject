@@ -5,7 +5,7 @@ import base from "./playwright.config";
 export default defineConfig({
   ...base,
   testMatch:
-    /issue\/(?:i3-list-groups|i4-list-order-calendar|i6-board-order|i7-quick-add|list-interactions)\.spec\.ts$/,
+    /issue\/(?:i3-list-groups|i4-list-order-calendar|i4-table-order-page|i6-board-order|i7-quick-add|list-interactions)\.spec\.ts$/,
   grep: /\(page\)|C[13]:/,
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
