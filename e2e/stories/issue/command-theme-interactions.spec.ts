@@ -37,11 +37,17 @@ test("C7: keyboard theme selection waits for confirmation, reports native refusa
   );
   await openCommands(page);
   await selectCommand(page, /^Change interface theme$/);
-  // Keep the real exit transition in progress so reopening cannot accidentally wait for unmount.
+  // Keep the real exit transition in progress so reopening cannot accidentally wait for unmount. Headless UI ends an
+  // exit at once if, a frame after asking for data-closed, it finds no transition, and React may commit data-closed
+  // later on a busy page: outline-offset moves from data-leave on, until data-closed's own transitions start and take
+  // it out of the transition list (cancelling it), so neither a reversal nor the next exit waits on it.
   const panel = page.locator('[id^="headlessui-dialog-panel-"]');
   await transitionsEnded(panel);
   const slowExit = await page.addStyleTag({
-    content: '[id^="headlessui-dialog-panel-"][data-leave] { transition-duration: 30s !important; }',
+    content:
+      '[id^="headlessui-dialog-panel-"][data-leave] { transition-duration: 30s !important; outline-offset: 1px; } ' +
+      '[id^="headlessui-dialog-panel-"]:not([data-leave]:not([data-closed])) ' +
+      "{ transition-property: opacity, scale, translate !important; }",
   });
   expect((await answerTo(page, "PATCH", path, () => selectCommand(page, /^Dark$/))).status()).toBe(503);
   await expect(page.getByText("The server is busy. Please try again later.", { exact: true })).toBeVisible();
@@ -50,6 +56,8 @@ test("C7: keyboard theme selection waits for confirmation, reports native refusa
   // Exercise both modifiers on every platform: cmdk also binds Control+K to Vim navigation.
   const reopenDuringExit = async (shortcut: "Control+k" | "Meta+k") => {
     await expect(panel).toHaveAttribute("data-leave", "");
+    // Reopen during the exit's own transitions: a reversal before data-closed would wait out outline-offset's 30 s.
+    await expect(panel).toHaveAttribute("data-closed", "");
     await selectCommand(page, /^Change interface theme$/);
     await expect(page.getByRole("option", { name: /^Change interface theme$/ })).toBeVisible();
     await page.keyboard.press(shortcut);
