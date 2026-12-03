@@ -37,6 +37,8 @@ func TestImageAuthAccountFirst(t *testing.T) {
 		{"project join", "wanda", "POST", p + "/join", "", 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// R10：前面加工作项的写之前先等分发，M7-M8-07.1
+			waitForFanouts(t, w.pool)
 			barrier := lockedTables(t, w.pool, "users, workspaces, projects, file_assets", "EXCLUSIVE")
 			defer requestRelease(t, barrier)
 			req := newRequest(t, tc.method, w.base+tc.path, w.tokens[tc.who], []byte(tc.body))

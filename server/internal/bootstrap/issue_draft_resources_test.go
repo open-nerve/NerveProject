@@ -22,6 +22,8 @@ func testDraftPrecheckResources(t *testing.T) {
 	resources := &collaborationWriteResources{}
 	route := newIssueRouteWithGate(t, one, resources, clock.System{}, discardIssueEvents{}, resources)
 	before := publishSnapshot(t, w)
+	// R10：前面加工作项的写之前先等分发，M7-M8-07.1
+	waitForFanouts(t, w.pool)
 	holder := lockedTables(t, w.pool, issueTables, "EXCLUSIVE")
 	for _, row := range []struct {
 		who, method, path, body string
