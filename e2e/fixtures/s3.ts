@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { onHostPort } from "./host-port";
 import { removeS3Container, s3Command, startS3Process } from "./s3-process";
 
 const id = () => randomBytes(16).toString("hex");
@@ -114,7 +115,15 @@ function s3Client(endpoint: string, credentials: Credentials) {
   };
 }
 
-export async function startS3({ remove = removeS3Container, auth }: S3Options = {}): Promise<S3Service> {
+/**
+ * Starts a service on a host port of its own (fixtures/host-port.ts). A startup Docker refused that port has already
+ * closed its child and removed its container: the whole startup runs again, under a new name, on a new port.
+ */
+export function startS3(options: S3Options = {}): Promise<S3Service> {
+  return onHostPort((port) => startS3On(port, options));
+}
+
+async function startS3On(port: number, { remove = removeS3Container, auth }: S3Options): Promise<S3Service> {
   const name = `nerve-s3-e2e-${id()}`;
   const credentials = { access_key_id: id(), secret_access_key: id() + id() };
   const deadline = Date.now() + 90_000;
@@ -130,6 +139,7 @@ export async function startS3({ remove = removeS3Container, auth }: S3Options = 
           },
         ],
       }),
+    port,
     remove
   );
   let client: ReturnType<typeof s3Client> | undefined;
