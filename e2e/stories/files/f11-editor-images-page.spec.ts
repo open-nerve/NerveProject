@@ -15,10 +15,15 @@ import { expect } from "../../fixtures/test";
 
 const editorOf = (page: Page, issueID: string) =>
   page.locator(`[id="editor-container-${issueID}"] [contenteditable="true"]`);
-/** The caret at the end of the editor, as a click and the keyboard put it there. */
+/**
+ * The caret at the end of the editor, as a click and the keyboard put it there. On a body that ends in an image the
+ * click lands on the image and selects it, and Ctrl+End keeps it selected: a paste would replace it. ArrowRight moves
+ * on to the caret after it (ProseMirror's gap cursor); a caret already at the end stays (M6-M8-07).
+ */
 async function caretAtEnd(page: Page, editor: Locator) {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("ArrowRight");
 }
 const imageIDs = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].map((match) => match[1]!);
 
@@ -151,7 +156,9 @@ pageFileStory(
     expect(await dropFiles(editor, [note])).toBe(false);
     saved = savedWith(target.id, (html) => html.includes("plain.txt"));
     await pasteInto(editor, { "text/plain": "plain.txt" }, [note]);
-    await saved;
+    const plainSaved = ((await saved).request().postDataJSON() as { description_html: string }).description_html;
+    // The text goes after the copy; it never takes the copy's place (M6-M8-07).
+    expect(imageIDs(plainSaved)).toEqual([copy]);
     await expect(editor).toContainText("plain.txt");
     await expect(editor.getByRole("alert")).toHaveCount(0);
     expect(files.calls("POST", "/api/v0/assets")).toHaveLength(0);
