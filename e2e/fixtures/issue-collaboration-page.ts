@@ -1,15 +1,13 @@
 import { networkInterfaces } from "node:os";
 import { expect, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { Database } from "./db";
+import { lanAddress } from "./lan-address";
 import { startNerve } from "./server";
 import type { PageWatch } from "./browser";
 
 /** A real LAN HTTP origin, without localhost's secure-context exception or a clipboard stub. */
 export async function collaborationLANPage(browser: Browser, db: Database, info: TestInfo) {
-  const address = Object.values(networkInterfaces())
-    .flat()
-    .find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
-  if (!address) throw new Error("C8 requires a reachable non-loopback IPv4 interface");
+  const address = lanAddress(networkInterfaces(), process.env.NERVE_E2E_LAN_ADDRESS);
   const nerve = await startNerve(db.url, info.outputPath("lan-http.log"), { NERVE_SERVER__ADDR: `${address}:0` });
   let context: BrowserContext | undefined;
   try {
