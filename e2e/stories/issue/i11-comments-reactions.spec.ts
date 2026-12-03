@@ -11,7 +11,7 @@ import {
 } from "../../fixtures/comments";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
@@ -280,6 +280,8 @@ test("I11 (page): both reactions remove only the current actor after confirmatio
   await expect(issueGroup.locator("button button")).toHaveCount(0);
   await expect(issueReaction.locator("xpath=ancestor::button")).toHaveCount(0);
   const removeComment = `/api/v0/issue-comments/${comment.id}/reactions/128077`;
+  // The reactions are below the description, whose editor mounts late and moves them (M6-M8-13).
+  await descriptionEditorMounted(page, issue);
   const held = await sentHeld(page, "DELETE", removeComment, () => commentReaction.dblclick());
   await expect(commentReaction).toBeDisabled();
   await expect(commentReaction).toHaveText("👍2");

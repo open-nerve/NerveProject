@@ -5,6 +5,7 @@ import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { bodiesSentTo } from "../../fixtures/settings-pages";
 import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -144,14 +145,16 @@ pageFileStory(
     );
     expect(await bound(thirdID)).toBe(commentC!.id);
 
-    // Each created comment shows only its own file, read and downloaded through its own list.
+    // Each created comment shows only its own file, read and downloaded through its own list. The comments' sections
+    // are below the description, whose editor mounts late and moves them (M6-M8-13).
+    const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
     for (const [comment, file] of [
       [commentA, first],
       [commentB, second],
     ] as const) {
       const row = page.locator(`[id="comment-${comment.id}"]`);
       // eslint-disable-next-line no-await-in-loop -- Each comment's section is opened and read in turn.
-      await row.getByRole("button", { name: "Attachments", exact: true }).click();
+      await expandBelowDescription(description, row.getByRole("button", { name: "Attachments", exact: true }));
       // eslint-disable-next-line no-await-in-loop
       await expect(row.getByRole("button", { name: /^Download / })).toHaveCount(1);
       // eslint-disable-next-line no-await-in-loop

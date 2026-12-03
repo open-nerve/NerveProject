@@ -19,6 +19,7 @@ import {
 } from "../../fixtures/content-files-page";
 import { deploymentTest as test, loggedConfiguration } from "../../fixtures/deployment";
 import { modalDialog } from "../../fixtures/dialogs";
+import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue } from "../../fixtures/issues";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
 import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
@@ -133,7 +134,10 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
   const attachments = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
   const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
-  await attachments(0).click();
+  // The attachments and the comments' files are below the description, whose editor mounts late and moves them
+  // (M6-M8-13): each is expanded once it shows, and confirmed expanded.
+  const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  await expandBelowDescription(description, attachments(0));
   await chooseAttachment(page, widget, report);
   await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
   await expect(attachments(1)).toBeVisible();
@@ -168,7 +172,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   expect((await commented).status()).toBe(201);
   const comment = (await (await commented).json()) as { id: string };
   const commentFiles = page.locator(`[id="comment-${comment.id}"]`);
-  await commentFiles.getByRole("button", { name: "Attachments", exact: true }).click();
+  await expandBelowDescription(description, commentFiles.getByRole("button", { name: "Attachments", exact: true }));
   await download(commentFiles, note);
 
   // What the server holds for each: the bound row, the object under the exclusive root, an authorized read.
@@ -231,9 +235,9 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   await expectDecoded(page.locator(`img[src*="/static/local/"]`).first());
   await visit(issuePage);
   await expectDecoded(editor.locator("img.image-component"));
-  await attachments(1).click();
+  await expandBelowDescription(description, attachments(1));
   await download(widget, report);
-  await commentFiles.getByRole("button", { name: "Attachments", exact: true }).click();
+  await expandBelowDescription(description, commentFiles.getByRole("button", { name: "Attachments", exact: true }));
   await download(commentFiles, note);
 
   expect(watch.oldApiRequests).toEqual([]);
