@@ -27,10 +27,19 @@ import (
 // parent waits for its start-time run first (TestPurgeParentCascadesUnprocessedIssueRows).
 func newRetentionWorld(t *testing.T) issueWorld {
 	t.Helper()
+	return newRetentionWorldWith(t, func(*config.Config) {})
+}
+
+// newRetentionWorldWith is newRetentionWorld with also applied last to the
+// app's configuration, after the three intervals above; a test reads there
+// the configuration its app actually runs with.
+func newRetentionWorldWith(t *testing.T, also func(*config.Config)) issueWorld {
+	t.Helper()
 	return newIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Cleanup.PurgeInterval = 2 * time.Second
 		cfg.Issue.TrimVersionsInterval = 2 * time.Second
 		cfg.Issue.AutoArchiveInterval = 2 * time.Second
+		also(cfg)
 	})
 }
 
