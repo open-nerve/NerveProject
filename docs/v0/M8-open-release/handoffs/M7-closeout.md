@@ -199,6 +199,8 @@ web 作业的期限是负责人 2026-11-17 定的 20 分钟。P7 合入的 main 
 
 **处理结果（M7/closeout，2026-11-30）：** 25 分钟之下的头两个数（收尾 T1 以 GitHub 的作业接口只读核过，收尾台账的 `t1-p8-ci-jobs`）：修复分支的分支 CI 46400611228（`38b583d4`）的 web 作业 957 秒（Lint 80、Unit tests 831、Unused code 5、Build 13 秒），是期限 1500 秒的 63.8%；修复分支合入之后的 main CI 46406483846（`d7f0a840`）的 web 作业 796 秒（Lint 65、Unit tests 683、Unused code 4、Build 10 秒），53.1%——“之后连续三次 main CI 的 web 作业都在新期限的八成之内”的第一次。第二次是收尾的首次 main CI 46429329789（`d7c08675`，收尾 T6 同样只读核过，`t6-ci-jobs`）的 web 作业 797 秒（Lint 65、Unit tests 691、Unused code 4、Build 10 秒），53.1%。其间收尾的分支 CI 46423130019（`cbdbf006`）的 web 作业用了 1195 秒（Lint 95、Unit tests 1043、Unused code 6、Build 19 秒），79.7%，贴着八成（1200 秒）、未越过：同一份网页代码合入之后在 main 上 797 秒，Lint 与 Unit tests 两步同比约 1.5 倍，是慢 runner、不是单测涨了；它是分支 CI，不计入这三次，只报告。第三次是收尾的第二次 main CI，它的 web 作业写在仓库外的集成收据（主目录的 `.superpowers/sdd/M7-closeout-integration-<日期>/`）与 M7 的最终报告，由 M8 的第一个阶段回填进本条；三次里任何一次越过八成（1200 秒）即在本条照实写、计数从下一次重来，并告诉负责人。本条不关闭。
 
+**处理结果（M8/P1，回填第三个数）：** 上一段说的第三个数：M7 收尾的第二次 main CI 46443794839（`1302cb43`）attempt 1 的 web 作业 787 秒（Lint 63、Unit tests 682、Unused code 4、Build 10 秒），是期限 1500 秒的 52.5%，runner 映像 `ubuntu-24.04`、`20261122.23.1`。出处是主目录的集成收据 `.superpowers/sdd/M7-closeout-integration-20261130/IR/receipt.md:6`（作业 787 秒、Lint 63 / Unit 682）；Unused code、Build 两步的秒数与映像由 M8/P1a 的 T1 以 GitHub 的作业接口与作业日志只读取得（P1a 台账的 `t1-ci-46443794839`，作业 141935614918）。连同上一段的 796 秒（46406483846）、797 秒（46429329789），25 分钟之下连续三次 main CI 的 web 作业都在八成（1200 秒）之内（53.1%、53.1%、52.5%），第一行“何时验收”要的三次已满。这一行照 [M8 设计](../M8-design.md) §11.2（`:430`）由 M8 的收尾以指针关闭；其余几行（web 作业三步的秒数与映像、Unit 一步的增长、e2e 两片的余量）照各自的“何时验收”继续，CI 的结构属 M8/P1b。
+
 <a id="M7-M8-12"></a>
 ## M7-M8-12 被超过的读与 `SessionChangedError`
 
