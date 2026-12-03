@@ -271,9 +271,9 @@ export function intakeEditPath(issue: Issue): string {
   return `/api/v0/intake-issues/${issue.id}`;
 }
 
-/** The description of the work item issue on the intake page's detail: its editor, editable or not. */
+/** The description of the work item issue on the intake page's detail: the root of its editor, editable or not. */
 export function intakeDescription(page: Page, issue: Issue): Locator {
-  return intakeDetail(page).locator(`[id="editor-container-${issue.id}"] [contenteditable]`);
+  return intakeDetail(page).locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
 }
 
 /** The field of a new comment on the work item issue, on the intake page's detail: its editor. */
