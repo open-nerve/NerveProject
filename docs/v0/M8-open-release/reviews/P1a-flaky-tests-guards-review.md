@@ -1,39 +1,370 @@
 # M8 / P1a：不稳测试与守卫（阶段记录）
 
-> 状态：进行中（2026-12-03）。spec 与 plan 见 [P1a spec](../specs/P1a-flaky-tests-guards.md)、[P1a plan](../plans/P1a-flaky-tests-guards.md)，预检 [re-102](../../../reviews/re-102-M8P1a预检.md)（修正后通过，修正已改入；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。基线 main `21d0617a`（M8 设计与本段 spec、plan 的 noff，`21d0617aa5aa75245fde1934f3a4eb82f18547b0`，父 `1302cb43`、`e23fe237`），分支 `codex/m8-p1a`。台账 `.superpowers/sdd/M8-P1a-flaky-tests-guards/progress.md`（ignored，随阶段归档）。T1 已把关键词的 phase 改为 `M8/P1`（`217aac9f`），默认套件此时 594 条、195 个文件（`t1-default-list`）。本记录随各 Task 填写：T8 的 Step 7 与 T14 的 Step 5 写 §5，T13 的 Step 2 写 §3 的根因，T15 写 §1–§8，整分支审查与修复轮写 §9；终检、最终分支 CI、合并、main CI 与归档由 P1b 的 T1 回填（同 M7 各段由下一段的 T1 补记的先例）。缩写同 spec。
+> 状态：进行中（2026-12-03）。T1–T14 已完成；T15 的 Step 1–3 已写：二十行交接的处理结果、`navigation.yaml` 写明关闭，以及本记录的 §1–§8。检查点 1、它之后的分支 CI（§5 的待填行）与 §9 待填。
+>
+> - **文档**：[P1a spec](../specs/P1a-flaky-tests-guards.md)、[P1a plan](../plans/P1a-flaky-tests-guards.md)，预检 [re-102](../../../reviews/re-102-M8P1a预检.md)（修正后通过，修正已改入；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。
+> - **基线与分支**：基线 main `21d0617a`（M8 设计与本段 spec、plan 的 noff，`21d0617aa5aa75245fde1934f3a4eb82f18547b0`，父 `1302cb43`、`e23fe237`），分支 `codex/m8-p1a`。
+> - **台账**：`.superpowers/sdd/M8-P1a-flaky-tests-guards/progress.md`（ignored，随阶段归档）；下文的收据标签都在台账里。
+> - **谁写哪一节**：§1–§8 由 T15 写。T8 的 Step 7、T13 的根因、T14 的余量原在台账，由 T15 抄入。§9 的整审、修复轮与限定复审在本段写；终检、最终分支 CI、合并、main CI 与归档由 P1b 的 T1 回填，同 M7 各段由下一段的 T1 补记的先例。
+> - **缩写**：同 spec。
 
 ## 1. 方法与范围
 
-（T15 写。）
+- **范围**（spec §1）：P1a 处理设计 §12 `:447` 点名的 20 行交接，加上 M7-M8-11.1 第三个数的回填。这 20 行都是会让默认 CI 或发布候选运行失败的不稳测试与守卫，每一行都查根因，再修掉或守住。M7-M8-07.4 由主控 2026-12-03 移到 P5（re-102 I7），见 §2 的末行。
+- **不做**：
+  - CI 的结构与余量：第三路、web 作业拆分、`web#test` 的缓存、日期炸弹的扫查，都属 P1b；`.github/` 不动，由检查点 1 的 `t15-no-ci-change` 核。
+  - 产品的版面修复，留在 v0 之后。
+  - 依赖的升级与补丁。
+  - 新的接口、表、迁移与依赖。
+  - 产品代码一行未改：T13 查实根因不在编辑器，没有走 3a。所以 `docs/v0/frontend-changes.md` 不加行，spec §6 的“与 Plane 的差异”没有触发。
+- **做法**：
+  1. 每个间歇先以确定性的复现看它失败。复现的手段有探针、替身、外来 River 领导者、CDP 降速、扣住编辑器的块，以及扣住 React 渲染的杠杆。
+  2. 再修，再以变异证明守卫生效；只有竞态杀得死的变异不算，预期存活的对照单列。
+  3. 每次检查都经 `L/run-check.py` 留收据，含 exit、秒数、HEAD 与 `inputs_unchanged`；变异经 `L/mutate.py`，每个都打印 `restored=yes`。
+  4. 探针放台账，拷进 worktree 跑、跑完删掉；每个 Task 提交之前核 `git status --porcelain` 不含 `zz_probe` 与 `probe`。
+  5. 逐 Task 的审查由主控读每个 Task 的收据与 diff，整分支的 fable 审查照做（T1 的主控裁定，§3）。
+- **默认套件**：
+  - T1：594 条、195 个文件（`t1-default-list`）；
+  - T2 之后：598 条（`t2-default-list`）；
+  - T8 之后：605 条、197 个文件（`t8-default-list`）；
+  - T11、T14 拆文件之后：605 条、199 个文件（`t14-default-list`）。
+
+  多出的 11 条是两个不开浏览器的纯检查：`lan-address` 四格、`host-port` 七格。
+- **规模**：18 个提交，`217aac9f`..`b6516115`，47 个文件 +1497 −382（`git diff --shortstat 21d0617a..b6516115`）；本段的文档提交（T15）不计在内。
+
+| Task | 提交 | 内容 |
+|---|---|---|
+| T1 | `217aac9f`、`62a1e68c`；主控 `512972a9` | `K:2` 的 phase 改为 `M8/P1`（第一个实现提交）；M7-M8-11.1 第三个数的回填（`HO8/M7-closeout.md:208`）；本记录的骨架；设计 §12、§14 的 P1a 一行；设计抬头 `:5` 的分支名（主控） |
+| T2 | `03e48a6f` | 新 `E/fixtures/lan-address.ts` 与纯检查 `E/stories/smoke/lan-address.spec.ts`；`issue-collaboration-page.ts` 改调它 |
+| 检查点 0 | — | `gates.sh cp0` @ `03e48a6f`，七项全 0（§5） |
+| T3 | 无 | 足迹、候选与普查只在台账（`L/t3-footprints.md`、`L/t3-census.md`，§4.1） |
+| T5 | `980fa6f3` | 四处锁检查之前 `waitForFanouts` |
+| T6 | `70f7136c` | `purgeLateDeletionNeeds` 的守卫与 `newRetentionWorldWith` |
+| T4 | `a1f547fd`、`f29420a2` | `TestAssetParentLocksAndFacts` 与 m-2 的等待；日期炸弹（关系归属测试的墓碑改取业务时钟的相对时刻） |
+| T7 | `55d7c671` | Go 两份 `hostport.go` 段内随机选口、被拒换口；`archtest` 的比对 |
+| T8 | `d366d58a` | e2e 的 `host-port.ts` 与纯检查、Postgres/S3/回收器绑段内的口；README 的本机说明；Step 7 的分支 CI 47140847573（§5） |
+| T9 | `6d4058ae` | `expandBelowDescription`；i10、i11 等编辑器；F16、F9、F18 的展开 |
+| T10 | `ac188661` | `intakeDescription` 改为 `.ProseMirror`；H20 的四个窗口都留下（文件不改） |
+| T11 | `15927d97`、`80626053` | I4 的表格排序四条另起文件（纯搬移）；先等新表再查表头 |
+| T12 | `977e1862` | G2 (page) 拨 nerve 的时钟到上海正午 |
+| T13 | `294fc307` | F11 的光标停在末尾图片之后，加“复制品仍在”的断言 |
+| T14 | `18b6c8b3`、`b6516115` | C7 的两条主题故事另起文件（纯搬移）；慢退场从 `data-leave` 起就有过渡、重开等 `data-closed`；余量表 `L/t14-margin.md` |
+| T15 | 本段的文档提交 | 二十行的处理结果（加 07.4 一行）、`navigation.yaml` 写明关闭、本记录 §1–§8、设计 §14 的 P1a 一行 |
 
 ## 2. 行 → Task
 
-spec §1 的 20 行与 M7-M8-11.1 的回填 → Task（T15 写）。
+“处理结果”一栏是 T15 之后的行号，原交接的那一条在它上面。结论一栏：“关闭”即处理结果写“本段关闭”；`status` 不改，由收尾关。
+
+| 行 | 处理结果（`HO8/`） | Task | 提交 | 结论 |
+|---|---|---|---|---|
+| M3-03 | `M3-closeout.md:18` | T1 | `217aac9f` | 继续（M8 各段改 `M8/P<k>`、收尾改 `M8/closeout`） |
+| M5-06e | `M5-closeout.md:87` | T3、T4 | `a1f547fd`、`f29420a2` | 关闭；发布说明的一半是 M5-06a（P7b） |
+| M7-M8-07.2 | `M7-closeout.md:149` | T3、T4 | `a1f547fd`、`f29420a2` | 关闭 |
+| M7-M8-07.5 | `M7-closeout.md:155` | T4 | `a1f547fd` | 关闭（m-2 已修） |
+| M7-M8-07.1 | `M7-closeout.md:147` | T5 | `980fa6f3` | 关闭 |
+| M7-M8-07.3 | `M7-closeout.md:151` | T6 | `70f7136c` | 关闭 |
+| M6-05 | `M6-closeout.md:136` | T7、T8 | `55d7c671`、`d366d58a` | 关闭；残余是 Go 回收器的端口（README，§7 的 P8） |
+| M7-M8-20.12 | `M7-closeout.md:323` | T8 | `d366d58a` | 关闭 |
+| M7-M8-20.13 | `M7-closeout.md:325` | T8 | `d366d58a` | 关闭 |
+| M7-M8-20.8 | `M7-closeout.md:317` | T2 | `03e48a6f` | 关闭 |
+| M7-M8-20.9 | `M7-closeout.md:319` | T2 | `03e48a6f` | 关闭 |
+| M6-13* | `M6-closeout.md:278` | T9 | `6d4058ae` | 故事的一半关闭；产品的一半继续（v0 之后，设计 §11.3） |
+| M5-06i | `M5-closeout.md:94` | T9 | `6d4058ae` | 关闭 |
+| M7-M8-20.4 | `M7-closeout.md:311` | T10 | `ac188661` | 关闭 |
+| M7-M8-20.5 | `M7-closeout.md:313` | T10 | `ac188661`（H20 文件不改） | 关闭（四窗都留） |
+| M5-06h | `M5-closeout.md:92` | T11 | `15927d97`、`80626053` | 关闭 |
+| M6-16 | `M6-closeout.md:333` | T12 | `977e1862` | 关闭 |
+| M6-07 | `M6-closeout.md:184` | T13 | `294fc307` | 关闭（根因在故事的光标） |
+| M6-01 | `M6-closeout.md:52` | T14 | `18b6c8b3`、`b6516115` | 继续（P8）：C7 已由根因修好，照设计 §12 的 P8 一行与附录 A，P8 的最终检查与最终分支 CI 不复现才算过 |
+| M7-M8-08.5 | `M7-closeout.md:171` | T15 | 本段的文档提交 | 关闭（写明关闭，`V0:444`） |
+| M7-M8-11.1 的第三个数 | `M7-closeout.md:208` | T1 | `62a1e68c` | 回填；由收尾以指针关闭（设计 `:430`） |
+| M7-M8-07.4（不在 20 行内） | `M7-closeout.md:153` | — | — | 继续（P5）：逐写的锁序缺口（§7） |
+
+M5-06h 与 M6-01 的交接原文里，点名的文件今天已经搬走，处理结果写了新位置：
+- I4 的表格排序故事在 `E/stories/issue/i4-table-order-page.spec.ts`（T11 拆出）；
+- C7 的两条主题故事在 `E/stories/issue/command-theme-interactions.spec.ts`（T14 拆出）。
 
 ## 3. 实施中的裁定
 
-各 Task 的 `Ruling:`；T13 的根因与证据（T13 写）；其余由 T15 写。
+没有负责人的裁定。下面是各 Task 台账里的 `Ruling:`，以及主控的裁定，后者标“主控”。
+
+- **T1**：
+  - 设计抬头 `:5` 的“当前文档分支为 `codex/m8-design`”，写手没有改：plan 只点名 `:447` 与 `:513`。主控随后在同一行内改正，提交 `512972a9`。
+  - 主控：逐 Task 的审查照 M7 的节奏，由主控读每个 Task 的收据与 diff；整分支的 fable 审查照做。这是把 plan 抬头的“每个 Task 之后一次新的审查”照 M7 先例收窄。代价是单个 Task 的问题要到整审才被独立的眼睛看到。
+- **T2**：
+  - 原代码今天在本机不自然复现：Node 的 `networkInterfaces()` 把 en0 排在 utun1024 之前。RED 改以 `mutate.py` 把网卡表倒序取得，倒序只动次序、不动规则，正是 P6b 当时 TUN 在前的次序。代价：RED 取自倒序的网卡表，不是自然次序。
+  - 另加对照 `t2-ctl-tun-first`：同样的倒序下，新夹具照过。
+- **T3**：
+  - 普查取 A ∪ B 再减 W。A 是 spec 的文件级式子，得 113 个文件、196 个顶层测试；B 是 plan 字面的函数级式子，得 83 个、110 个。两式各漏一边，并集不漏两式任一选中的。代价：比 spec 的 196 多判 22 个只在 B 里的。经别的文件的帮手扣锁、或经 API 写墓碑的，两式都漏，照实写在 `L/t3-census.md` §3。
+  - W 加上 `newIssueWorldOnRequests`：测试里调用它时全传 `&requestQueries{}`，这时它会等；收据以 `t3-candidates-2` 为准。
+  - 主控：`issue_relation_ownership_test.go:97` 写死的 2026-10-28 墓碑是日期炸弹，2026-12-27 起落到清理期限之后，main CI 会红。T4 一并修，墓碑改取业务时钟的相对时刻，不等 P1b。另两处固定日期照交 P1b 的 C3（§7）。T4 排在 T6 之后，同一时刻只跑一套容器。
+- **T5**：探针的次序改为：先 `holdFanouts`、建工作项（分发被扣着）、bob 建附件，再开事务 A，再 `releaseFanouts`。照 plan 字面的次序，排在 A 之后的是建工作项的请求本身（负责人 bob 是外键），不是分发（`t5-probe-literal-order`）。代价：A 与建工作项的先后与 plan 的字面相反，探针里多一个扣分发的触发器。
+- **T6**：`purgeLateDeletionNeeds` 取 2 分钟。
+  - 本机最长 5.54 秒，× 5 = 27.7 秒，取整得 1 分钟，再取下限两分钟。
+  - CI 的日志不带 `-v`，读不到这个测试的用时。以整包换算：CI 第 1 路 909.1 秒对本机 654.4 秒，约 1.39 倍，估约 39 秒，仍在下限之下。
+  - 之后本机最长到 8.11 秒（× 5 = 40.6 秒），结论不变。
+  - 代价：CI 一侧是估的。估错的后果是窗口的余量变小，守卫不会因此失效。
+- **T4**：
+  - 外来领导者的探针照抄测试，另加一行“启动任务落在这里”。领导者把启动任务推到 6–12 秒，而测试 1–3 秒就结束；只插领导者，修前也过。补了等待时，这一行立即返回，不替测试等。代价：plan 的“包住真测试”做不到；变异改的是探针里同一行，`t4-probe-diff-*` 贴出了差异。
+  - 墓碑类的替身是清除自己的语句，同步跑在墓碑之后，不用 `queuedRun`/`letGoOnceWaitedOn`：墓碑是自动提交的 UPDATE，没有可排的持有者，危害是删除而不是锁等待。
+  - 日期改为相对之后，`TestLiveIssueDeletionLeavesRelationToEarlierProject` 不加等待，与主控派单写的两处等待不同。它“要等”的唯一理由是写死的日期；墓碑落在保留期内之后，等待不守任何在途的东西，去掉它的变异也杀不死（`t4-ctl-relation-no-wait` 10/10 过）。主控照收。
+- **T7**：
+  - 占用的地址用 `::`（IPv6 双栈、只 bind）：Docker Desktop 不带 HostIP 发布时，在 Mac 上 listen 的是双栈的 `[::]:p`，与 IPv4 的占用并存；占 0.0.0.0 复现不了（`t7-probe-refusal-text-2`、`-4`）。
+  - 两份副本的移除超时统一为 30 秒，注释也统一。
+  - pgtest 的 `5432/tcp` 照旧不带 HostIP、只加 HostPort；改成 `127.0.0.1` 会改连接地址。选口与起容器之间被别的进程以 IPv4 占去的口，由试绑挡住。
+  - 主控的派单写“七个变异”，plan 是六个，于是补了 `t7-mut-allocated-not-refused`，守 Review Focus 2 点名的 “port is already allocated” 一格。
+- **T8**：
+  - 被拒的 Postgres 容器由夹具按建出的 id 删：`TrackedPostgreSqlContainer` 以 `containerCreated` 钩子记 id，被拒时容器已留在 created（`t8-probe-refusal`）。代价：`db.ts` 多一个小子类与 25 行。
+  - 回收器被拒之后，`onHostPort` 给 `withReaperPort` 选的口换新口，给定的口不动；12.1.0 建回收器失败时不缓存、会重读变量（`t8-probe-reaper`）。
+  - `host-port.ts` 多导出 `bindsNow`，供“跳过被占”一格以真的试绑核；先叫 `bindable` 时触发 oxlint 的 no-shadow，于是改名。
+  - 改了 plan 的 Files 之外两个文件：`s3-process.ts`（start 消息由它发）与 `s3-lifecycle.spec.ts`（两处直接调用传口，断言一字未改）。
+  - pick-zero 的变异先在全局准备里把整次运行打掉，到不了第 1 格。于是另以台账的无全局准备配置看它在所守的格失败；`t8-ctl-no-setup-clean` 证明这个配置本身不红。
+  - 格式化与改名之后，GREEN 与六个变异在定稿的字节上全部重跑。
+- **T9**：
+  - i8 不加等待。它的第一次点击是 Headless UI 2.2.10 的 `Menu.Button`，`pointerdown` 时就开菜单，面板 `fixed` 定位；夹着挂载照样开（`t9-red-held` 12/12 过），`t9-mut-i8` 作为预期存活的对照。代价：spec §2.7 的表与 `HO8/M6-closeout.md:239` 说 i8“加”，这里没照做，理由写进 M6-13 的处理结果（主控照收）。
+  - 加了 i11 `:283` 的等待：普查以文件为单位，漏了这一条（RED 12/12）。F18 `:136`、`:234` 也改用 `expandBelowDescription`，`:136` 与 F16 的 `openFiles` 同形。代价：Files 多 i11 一个文件，并多 `t9-mut-i11`。
+  - `review-interactions.spec.ts:263` 从 Review Focus 1 拿掉：没有加等待。父项一栏在标题之上、按下即开；只读的描述之下没有点击。
+- **T10**：
+  - `:111`、`:168`、`:206` 三个窗口留下：各自的产品变异在 6 倍下 3/3 在窗口被杀，最多 94、52、33 毫秒；1 倍下三种引擎也在窗口被杀。代价：每个测试每种引擎约 3 秒的等。
+  - 主控：`:139` 照原样留。找不到在这个窗口里死的产品变异：三个候选都死在 `:148` 或 `:141`，即它守的东西已由那两处钉住；换成别的写法无从以变异核，原样留最稳。代价：`:139` 仍等一秒，没有毫秒数。
+- **T11**：15 秒给“第一行是 `wanted[0]`”，不给 `aria-sort`。10 步的时间线里，每一步旧表都先带上新的 `aria-sort`，约 100（8 倍）到 170（12 倍）毫秒之后才换骨架；旧表的第一行要么是上一个次序的第一项，要么是占位。代价：多一个断言（plan 点名），`aria-sort` 退到计数之后，仍是 5 秒。
+- **T12**：无 `Ruling:`。
+- **T13，根因与证据**（plan 的 Step 2 要本节写）：
+  - **哪一个事务**：撤销，即 history 对粘贴那个 `ReplaceStep` 19→20 的逆。它之前的粘贴把选中的复制品整个换成了待传的节点。
+  - **为什么选中了图片**：F11 的 `caretAtEnd`（点击加 Ctrl+End）在正文以图片结尾时，点击就落在图片的节点视图上、选中了它，Ctrl+End 不动它；三种引擎相同（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。
+  - **为什么重读**：节点视图没有销毁重建（`t13-probe-view`，jsdom）。tiptap 2.26 的 `ReactNodeView.update` 对同类型的节点都返回 true，同一个视图先显示待传的节点、再显示放回的复制品。`useImageRead` 的读随之释放、重取；应用的 `ContentReads` 条目按租约计数，归零即 dispose，重取时新建，于是元数据与内容各读一次。
+  - **中止从哪来**：第二次撤销之后选区仍是复制品，故事的纯文本粘贴把它换成 “plain.txt” 一段，卸下的视图 abort 在途的内容读。撤销到内容读约 15–20 毫秒，故事到粘贴约 15–30 毫秒；内容读没答到之前粘贴就到，就是 F11 的 `ERR_ABORTED`。扣读之后三种引擎 3/3 复现（`t13-probe-hold`、`-webkit`）。附带的事实：F11 每次都在这一步把复制品从目标的正文里删掉，故事没有断言它。
+  - **写手的裁定**：属预期，撤销确实换了节点，不修编辑器，不走 3a；3b 也做不成，因为中止之后同一资产再没有读成、故事结束时图片已不在正文。根因在 F11 的光标手法，不在 T13 点名的改动范围之内，于是停下报告。
+  - **主控（2026-12-03T18:14:53Z）**：取写手的做法 1，修 F11 的光标（Ctrl+End 之后 ArrowRight，得到间隙光标），另加一条断言“纯文本粘贴之后复制品仍在保存的正文里”，变异是去掉 ArrowRight。这是 plan 的修订（回归的边界：新增断言只此一条）。编辑器的单测不入库，留在 `L/probes/editor-image-undo.test.tsx`，因为按真实选区，它的前提不成立。另查 `caretAtEnd` 的其他调用者：`:85`、`:165` 的正文不以图片结尾，ArrowRight 不动光标（`t13-probe-caret`）。别处的 `ControlOrMeta+End` 之后粘贴的都是图片文件，插在 `selection.from`，不替换选区（`t13-probe-file-paste`），不改。
+- **T14**：
+  - 候选 1 证实：Headless UI 的退场在要 `data-closed` 之后的下一帧只查一次过渡，React 在那一帧之前没有提交 `data-closed` 时，它找不到过渡，立刻结束退场（`@headlessui/react` 2.2.10 的 `dist/hooks/use-transition.js`，上游的 `transition()` 同此）。证据：CI 第三次的 trace 快照；`t14-rate4` 的 r6；确定的杠杆 `t14-ctl-hold-2` 5/5、`t14-ctl-delay` 4/5。
+  - 候选 2“反转之后的再次退场挡不住”证伪：形状在反转之前的第一次退场同样出现；React 按时提交时，反转之后的退场都被挡住。
+  - 候选 3“30 秒的规则只跟着 `data-leave`”证伪：规则对面板恒生效（`t14-ctl-always`）时，同一杠杆下照败 5/5。
+  - 根因在故事的技法，不在用户可感的产品行为。产品一侧只是主线程忙时跳过过渡（§7 的观察），于是修故事：注入的样式多一条规则，`reopenDuringExit` 多一个等待。
+  - 与 plan 的出入：
+    1. 修后的 80 次与变异，跑的是故事文件本身的拷贝（`L/probes/c7-harness.py` 生成在台账里），好让变异改入库的文件并直达运行。
+    2. 降速一轮的 expect 是 10 秒、test 60 秒。
+    3. 确定的杠杆（`T14_HOLD`）是 plan 之外加的对照。
+    4. 余量写在 `L/t14-margin.md`，由本记录 §5 抄入。
 
 ## 4. 证据
 
-启动任务的普查名单（T3 的台账，T15 抄入）、各 Task 的 RED/GREEN 与变异、偶发清单（证据、重跑规则、P8 的复核；T15 写）。
+### 4.1 启动任务的普查（T3，`L/t3-census.md`）
+
+- **基线**：HEAD `03e48a6f`，只读（`git grep`、读代码、只读的脚本）。足迹表 `L/t3-footprints.md` 有六个启动任务各一行（锁什么、读写什么、file:line），另列 `BS` 的 33 个 `new*World` 与 5 个别名的世界函数等不等。
+- **会等的世界**只有 `newObservedIssueWorld*`、`newPoolWorld` 与带 `&requestQueries{}` 的 `newIssueWorldOnRequests`。plan 点名的 `newObservedEndingWorld`、`newObservedMemberWorld`、`newObservedPrivateWorld` 都不等。
+- **候选的数**（`t3-candidates-2`）：A（spec 的文件级式子）113 个文件、196 个顶层测试，与 spec 相符；B（plan 的函数级式子）83 个、110 个；U = A ∪ B 是 109 个、218 个；W（U 中用会等的世界的）5 个。**普查的候选 C = U − W：104 个文件、213 个顶层测试。** 逐个读过的 46 个写在脚本的 `RULINGS` 里，其余 167 个按判据推出的规则判（`t3-census-rows-2`）。
+- **按类、按处理**：
+
+| 类 | 行数 | 处理 |
+|---|---|---|
+| 不相交 | 71 | 全部不需要 |
+| 无应用 | 53 | 全部不需要 |
+| 门控 | 37 | 全部不需要 |
+| 项目锁 | 27 | 25 个不需要；1 个已等（`newTransferRace`）；1 个是 m-2，交 T4 Step 5 |
+| 墓碑（清除），新分出的类 | 6 | 4 个不需要，**2 个要等** |
+| 表锁 | 6 | 全部不需要 |
+| 自动归档 | 5 | 全部不需要 |
+| 资产行 | 4 | 全部不需要 |
+| 单连接 | 2 | 全部不需要 |
+| 会话 | 2 | 全部不需要 |
+
+- **要等的合计 2 个**，远低于约 40，所以 T4 不拆。预想的项目锁、资产行、单连接三类都是 0：扣这些行的测试，探针几乎都认被测者自己。`requestBlocked` 经阻塞链认人；按语句名的探针不含启动任务的 `LockIssueProject`、`LockPlanningProject`、`LockAssets`。两个要等的：
+
+| 测试 | 判据 | 处理 |
+|---|---|---|
+| `asset_parent_ports_test.go:23` `TestAssetParentLocksAndFacts` | 墓碑复原：`:74` 取 2020-03-04，把工作区、项目、工作项、评论、草稿各一行的墓碑写成它，早于清除界限（业务时钟此刻减 60 天）。还没跑的启动清除会把这些行物理删掉，`:90` 起读删除事实即缺行 | 第一把锁 `:49` 之前补 `waitForStartupRuns`（今天 `:36`，`a1f547fd`）。外来领导者：修前 5/5 败于 “facts lost”（`t4-red-tombstone`），修后 5/5 过（`t4-green-tombstone`），去掉等待 5/5 失败（`t4-mut-tombstone`） |
+| `issue_relation_ownership_test.go:86` `TestLiveIssueDeletionLeavesRelationToEarlierProject` | 墓碑复原：`:97` 写死 2026-10-28，2026-12-27 00:00:00.123456 UTC 起早于清除界限 | 日期炸弹，主控裁定由 T4 修：墓碑改取 `business.Now()` 减保留期的一半（`f29420a2`）。修后不加等待（§3 的 T4）。业务时钟拨到 2026-12-28 时，修前败于 `relationDeletion` “no rows”（`t4-datebomb-red`），12-26 照过（`t4-ctl-datebomb-1226`），修后过（`t4-datebomb-green`） |
+
+- **m-2**（`row_lock_fixture_acquisition_test.go:54`）另交 T4 Step 5：它的两处探针要求持有者直接出现在 `pg_blocking_pids` 里，不认阻塞链。替身与外来领导者都复现，已修（§4.2 的 T4）。
+- **扣住三个连接的测试**（07.2 的“一并核”）：池的上限是 4，River 的 LISTEN 连接在池外，`periodic` 有 2 个 worker。以下三个都不需要等：
+  - `TestDeletionInterleaving25`：三个删除任务停在屏障上，锁的是已删除项目下的行，启动任务都不碰。
+  - `TestMarkAllReadPassesOverTheNotificationsAWorkItemsDeletionHolds`：修剪至多占第四个，恰好够。
+  - `TestInvitationImageLockBoundary`：资产清理排在 logo 之后时，测试不再发新的请求。
+
+  已在扣锁前等启动任务的四个另列在 `L/t3-census.md` §2。
+- **两式都漏的缺口**：经别的文件的帮手扣锁、或经 API 写墓碑的测试，两个式子都选不中。按名字求传递闭包会涨到 894 个帮手、664 个测试，不可用；照实写在 `L/t3-census.md` §3，不补。
+- **断言应用池连接数为 0 的 10 处**都是 `requestEventually` 式：启动任务借一个连接只让它多等一会儿，不判。
+
+### 4.2 各 Task 的 RED、GREEN 与变异
+
+“变异”一栏都 `restored=yes`；“对照”是预期存活或另作说明的运行。
+
+| Task | 守的性质 | RED | GREEN | 变异 → 失败处 | 对照 |
+|---|---|---|---|---|---|
+| T2 | 局域网地址跳过 TUN、可覆盖、无合格地址即报错 | `t2-red-lan-tun-first`（24 败在 `/readyz`）；`t2-red-pure`（四格因性质失败） | `t2-green-pure`；`t2-green-lan` 48/48、`-webkit` 24/24 | `t2-mut-first-ipv4`、`-no-name-rule`、`-no-range-rule` → 第一格 | `t2-ctl-tun-first` 24/24 过（倒序下新规则跳过 TUN） |
+| T5 | 前两处锁检查不被在途的分发误报 | `t5-red-nowait`（`55P03`，616µs） | `t5-green-nowait`；`t5-four` 4 × 10/10 | `t5-mut-nowait-no-wait` → `55P03` | `t5-probe-literal-order`（字面次序挡的是建工作项的请求） |
+| T6 | 资产清理的间隔够这个测试用 | `t6-mut-cleanup-1m`（兼作 RED，守卫 `:34`） | `t6-purge`；`t6-retention` 12/12 | `t6-mut-cleanup-1m-final` → 守卫 `:34` | `t6-ctl-1m-no-guard`（守卫之前同一改动照过） |
+| T4 | 墓碑类先等启动任务 | `t4-mech-tombstone`（替身）；`t4-red-tombstone` 5/5 | `t4-green-tombstone` 5/5；`t4-touched` 9/9 | `t4-mut-tombstone` 5/5；`t4-mut-order-late` → `t4-order` | `t4-probe-diff-tombstone`（只差两行） |
+| T4 | m-2 先等启动任务再扣项目锁 | `t4-mech-m2`、`-isolated`；`t4-red-m2` 5/5 | `t4-green-m2` 5/5 | `t4-mut-m2-no-wait` 5/5 | `t4-probe-diff-m2` |
+| T4 | 日期炸弹 | `t4-datebomb-red`（时钟 2026-12-28） | `t4-datebomb-green` | — | `t4-ctl-datebomb-1226` 过；`t4-ctl-relation-no-wait` 10/10 过 |
+| T7 | Go 测试容器的端口在段内、不撞占用、重起换新口；两份不走样 | `t7-probe-vm-range`（Docker 挑口 20/20 败）；`t7-red`（新格因性质失败） | `t7-probe-band` 20/20；`t7-green`；`t7-under-load` 63/63；`t7-shard0`、`t7-shard1` | `t7-mut-pick-zero`、`-no-bind-check`、`-no-reservation`、`-same-port`、`-s3-pick-zero`、`-copies-drift`、`-allocated-not-refused` → 各自所守的格 | — |
+| T8 | e2e 测试容器与回收器同上 | `t8-red`（七格因性质失败） | `t8-green-final` 12/12；`t8-s3` 6/6；`t8-under-load` 6/6 | `t8-mut-pick-zero-no-setup-final`、`-no-bind-check-final`、`-no-reservation-final`、`-same-port-final`、`-reaper-docker-picks-final`、`-allocated-not-refused-final` → 各自所守的格 | `t8-ctl-docker-picks-under-load`（Docker 挑口，三次败于绑定超时）；`t8-ctl-no-setup-clean` |
+| T9 | 描述之下的点击等编辑器；F16 的展开等两种描述都有的 `.ProseMirror` | `t9-red-held-3`（i10、i11、F16 各 12/12 败） | `t9-green-held-3` 48/48；m4-detail、m4-cleanup、m5-content、m5-demo 三种引擎 | `t9-mut-i10`、`-i11`、`-f16` 各 12/12；`t9-mut-expand-editable` → F16 `:742` | `t9-mut-i8` 存活（按下即开的菜单） |
+| T10 | 收集箱描述的定位唯一 | `t10-red-locator`（strict mode 两个元素） | `t10-green-locator`；`t10-intake-files`、`t10-m7-pages`、`-webkit` | `t10-mut-locator` → 探针 `:45` | — |
+| T10 | H20 的窗口杀得死它守的变异 | — | `t10-ctl-h20-throttle`（无变异 3/3 过） | `t10-mut-h20-111` 94 毫秒、`-168` 52、`-206` 33（6 倍 3/3 与 1 倍三引擎都在窗口） | `:139` 的三个候选都死在 `:148`/`:141`（`t10-ctl-h20-late-seed`、`t10-mut-h20-139`、`-139-name`） |
+| T11 | I4 先等新表再查表头 | `t11-red-8x-v2` 3/3（`aria-sort`） | `t11-green` 3/3；`t11-repeat` 12；m4-list 28 + 14 | `t11-mut-99-rows` → `:116`；`t11-mut-aria-sort` → `:117` | 拆分 `t11-pure-move`、`t11-list-compare` |
+| T12 | G2 的日子由拨好的时钟定 | `t12-red-midnight`（“Active cycle”） | `t12-green` 3/3；`t12-m6-pages` 90、`-webkit` 45 | `t12-mut-next-midnight`、`t12-mut-real-clock` → 状态断言 `:85` | `t12-probe-at-once` 过（不跨日，不算复现） |
+| T13 | F11 的光标不替换复制品 | `t13-red-copy-deleted`（Received `[]`）；`t13-probe-hold`、`-webkit`（三种引擎中止） | `t13-green`；m5-content 42 + 21；`t13-repeat` 15；`t13-green-hold`、`-webkit` | `t13-mut-no-arrowright` → 新断言 | `t13-observer-unchanged`（观察器一行不改） |
+| T14 | C7 的慢退场挡得住 | `t14-rate4` 39/40（形状 1）；`t14-red-story-3` 5/5（杠杆） | `t14-green-hold-2` 15/15；`t14-green-natural` 40/40；`t14-green-rate4` 40/40；m4-collaboration 86 + 43 | `t14-mut-revert`、`t14-mut-revert-rule` 5/5 → `:52`/`:55` | `t14-ctl-always` 5/5 败（证伪候选 3）；拆分 `t14-pure-move`、`t14-list-compare` |
+
+T7 的 Step 1 实录了 Docker Desktop 拒绝显式端口的两种文字（`t7-probe-refusal-text-4`），进了两份 `TestHostPortRefused`：
+
+- 不带 HostIP：“ports are not available: exposing port TCP 0.0.0.0:p -> 127.0.0.1:0: listen tcp 0.0.0.0:p: bind: address already in use”；
+- HostIP 127.0.0.1：“… listen tcp4 127.0.0.1:p: bind: address already in use”。
+
+### 4.3 偶发清单
+
+**空。** 进 P1a 时可能进清单的三件都查到根因并修好：
+
+- C7（M6-01）：T14，§3。
+- m-2（M7-M8-07.5）：T4，由“已核”改为“已修”。
+- F11 的中止读（M6-07）：T13，根因在故事的光标。
+
+M6-01 不因此由 P1a 关闭，照设计 §12 的 P8 一行由 P8 复核（§7）。
+
+仍按环境处理、不算偶发的两种：
+
+1. **Go 回收器的端口**：testcontainers-go v0.44.0 的 `RYUK_PORT` 是容器里的口，每次 `go test` 有一个由 Docker 挑的主机口。这一签名出在 Go 的回收器上，照 README（`README.md:33`）只重跑一次、记下；出在自己起的 Postgres、S3 容器上（Go 与 e2e），就是修法没管住，先查。
+2. **Docker 守护进程超时**：照 README（`README.md:34`），同一 HEAD 以新前缀整套重跑一次，连续两次停下查资源。
+
+P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 
 ## 5. 门禁、检查点与 CI
 
-（检查点 0、T8 之后的分支 CI 与检查点 1，照 M7-M8-11.2 按 runner 映像记 web 三步、server 两路的作业与 bootstrap、e2e 两片；T8 的 Step 7、T14 的 Step 5 与 T15 写。）
+| 检查点 | HEAD | 本机 | CI |
+|---|---|---|---|
+| 检查点 0（`gates.sh cp0`，T2 之后、T3 之前） | `03e48a6f` | 七项全 0：`cp0-gen-check` 6.3 秒、`cp0-lint-go` 6.9、`cp0-test-shard0` 586.9（bootstrap 457.110）、`cp0-test-shard1` 654.4（bootstrap 649.236，第 1 路的停查基线，+30 = 679.2）、`cp0-lint-web` 3.2、`cp0-knip` 2.4、`cp0-test-web` 0.5（turbo 缓存）、`cp0-build-e2e` 286.1（598 passed，4.7m；TUN 开着，C8/C12 的 24 条照过） | 未推送 |
+| T8 之后（主控，T8 的 Step 7） | `d366d58a` | — | 分支 CI 47140847573 attempt 1 全绿，见下表 |
+| 检查点 1（`final.sh cp1`，T15 的 Step 4） | （待填：主控） | （待填：七项与八个页面配置；`t15-default-list` 应为 605；`t15-no-ci-change`） | （待填：分支 CI，见下表的待填行） |
+
+各次分支 CI 的作业（秒），映像都是 `ubuntu-24.04` 的版本号：
+
+| 运行 | server (0) 作业 / Test / bootstrap | server (1) 作业 / Test / bootstrap | web 作业（Lint / Unit / Build） | e2e (1) 作业（E2E） | e2e (2) 作业（E2E） |
+|---|---|---|---|---|---|
+| 47140847573（T8 之后，`d366d58a`） | 865 / 725 / 514.5，映像 20261122.23.1 | 996 / 955 / 927.9（77.3%），20261122.23.1 | 1172（94 / 1020 / 15，Unused code 6），20261129.29.1 | 833（714），20261129.29.1 | 1115（971），20261129.29.1 |
+| **检查点 1 之后（待填：主控）** | （待填） | （待填） | （待填） | （待填） | （待填） |
+
+- **出处**：47140847573 一行取自 `t15-ci-47140847573`（GitHub 的作业接口与作业日志，只读；原件在 `L/ci-t15/`）。映像是日志里 “Image: ubuntu-24.04” 下一行的 `Version:`。台账 `progress.md:251` 把整次运行的映像记成 20261122.23.1，实际只有 server 两路是；web 与 e2e 两片在 20261129.29.1，与 `L/t14-margin.md` 相符。
+- **比例与线**：括号里的百分比是 bootstrap 占 `go test` 期限 1200 秒的比例。显式主机端口第一次在 Linux 的并行包里跑，没有 M6-M8-05 的签名。
+- **web 作业**：1172 秒，是 25 分钟期限 1500 秒的 78.1%，在八成（1200 秒）之内。Lint、Unit、Build 三步对 main 46443794839 的 63 / 682 / 10 秒（`t1-ci-46443794839`，映像 20261122.23.1）都约 1.5 倍；本段没有改 `web/` 下的代码，只改了 e2e、Go 的测试与测试助手。照 M7-M8-11 的判别法“三步同比例是 runner”，这是慢 runner；也可能是映像，两次各一个映像，分不出来。
+
+**e2e 每片的余量**（T14 的 Step 5，`L/t14-margin.md`，`t14-margin-ci`）：
+
+| 运行 | 片 | 作业（秒） | E2E 一步（秒） | 映像 | Playwright |
+|---|---|---|---|---|---|
+| main 46406483846（`d7f0a840`） | e2e (1) | 819 | 688 | 20261122.23.1 | 302 passed (11.4m) |
+| | e2e (2) | 970 | 863 | 20261122.23.1 | 297 passed (14.3m) |
+| main 46429329789（`d7c08675`） | e2e (1) | 783 | 675 | 20261122.23.1 | 302 passed (11.2m) |
+| | e2e (2) | 949 | 819 | 20261122.23.1 | 297 passed (13.6m) |
+| main 46443794839（`1302cb43`） | e2e (1) | 1096 | 981 | 20261122.23.1 | 302 passed (16.3m) |
+| | e2e (2) | 1213 | 1076 | 20261122.23.1 | 297 passed (17.9m) |
+| 分支 47140847573（T8 之后，`d366d58a`） | e2e (1) | 833 | 714 | 20261129.29.1 | 308 passed (11.9m) |
+| | e2e (2) | 1115 | 971 | 20261129.29.1 | 302 passed (16.1m) |
+| **检查点 1 的分支 CI（待填：主控）** | e2e (1) | （待填） | （待填） | （待填） | （待填） |
+| | e2e (2) | （待填） | （待填） | （待填） | （待填） |
+
+- **映像的快慢**：同一映像 20261122.23.1 上，同一片相差约 1.4 倍（e2e (1) 783–1096、e2e (2) 949–1213 秒），三次 main 的树只差收尾的文档提交，所以这是 runner 的快慢。两个映像谁快谁慢，从这四次分不出来，照规则两边都按快映像 × 1.30 取大者。
+- **比期限**（35 分钟 = 2100 秒；八成 1680 秒；30 分钟报告线 1800 秒，按每片的作业计）：
+
+| 片 | 最坏值（秒） | × 1.30 | 加本段的增量之后 × 1.30 | 占 2100 |
+|---|---|---|---|---|
+| e2e (1) 作业 | 1096（20261122.23.1） | 1425 | 1425 + 29 × 1.30 ≈ 1462 | 69.6% |
+| e2e (2) 作业 | 1213（20261122.23.1） | 1577 | (1213 + 29) × 1.30 ≈ 1615 | 76.9% |
+| 20261129.29.1 的 e2e (2) | 1115 | 1450 | (1115 + 29) × 1.30 ≈ 1487 | 70.8% |
+| E2E 一步（最坏，e2e (2)） | 1076 | 1399 | (1076 + 29) × 1.30 ≈ 1437 | 68.4% |
+
+- **结论**：最坏是 e2e (2)，约 1615 秒（76.9%），余量约 485 秒，在八成与 30 分钟的报告线之内。P1a 不需要报告负责人，也不改作业结构（P1b）。“本段的增量”的取法见 §6。
 
 ## 6. 时长
 
-（本段给默认套件与 bootstrap 第 1 路加的时长、两片的增量估计；T15 写。）
+本段给各处加的时长（本机），按 Task：
+
+| Task | 加的 | 本机的数 |
+|---|---|---|
+| T2 | `lan-address` 四格纯检查，不开浏览器 | spec §2.14 估不到 1 秒 |
+| T4 | 两处 `waitForStartupRuns`，都在第 0 路（cksum 桶 0、38）；第 1 路只有改了日期、不加等待的一个（桶 96） | 每处至多多出启动任务跑完的 1–3 秒；第 1 路 `t4-shard1` 636.958 秒（检查点 0 649.236，−12.3） |
+| T5 | 四处 `waitForFanouts` | 没有在途的分发时立即返回；`t5-four` 四个测试各 10 次都过 |
+| T6 | 守卫只读配置 | 不加时长 |
+| T7 | 显式端口（每次起容器先选口、试绑）；`archtest` 一格 | 第 0 路 `t7-shard0` 467.037 秒（检查点 0 457.110，+9.9，含 T4 的两处等待）；第 1 路 `t7-shard1` 664.494 秒（+15.3，低于 679.2 的停线） |
+| T8 | `host-port` 七格纯检查；全局准备先选回收器的口 | 七格连同 s3 夹具的自检 5 条共 17.5 秒（`t8-green-final`，后者起容器） |
+| T9 | 描述之下的点击先等编辑器挂上：i10、i11 各一处，F16、F9、F18 的展开 | 编辑器在标题之后约 0.25–0.4 秒挂上（spec §2.7）；T14 估默认套件里七处、每处约 0.3 秒，合计约 2 秒 |
+| T10 | 无（H20 不改，定位不费时） | H20 第一个测试前后 6.6/7.4/7.4 → 6.5/7.6/7.1 秒（chromium/firefox/WebKit，噪声） |
+| T11 | 15 秒只是期限，平时不多用 | 四条在 chromium 各 6.4–6.9 秒（`t11-repeat`） |
+| T12 | G2 多起一个 nerve | chromium 550 → 822–823 毫秒（+0.27 秒，`t12-before`、`t12-green`）；m6-pages 里 chromium 974 毫秒、firefox 1.8 秒、WebKit 1.2 秒 |
+| T13 | F11 多一次 ArrowRight 与一条断言 | F11 每条约 13 秒（改前 12–13 秒） |
+| T14 | 重开之前等 `data-closed` | `data-closed` 在 +3–33 毫秒到；C7 本机 2.4–2.9 秒 |
+
+- **默认套件两片的增量**（`L/t14-margin.md`，照 M6、M7 的写法）：
+  - T8 之后的分支 CI 已含 T1–T8，之后提交的增量里：G2 按 spec §2.14 的上界 3–5 秒算（本机实测只多 0.27 秒），T9 约 2 秒，I4 的 15 秒只是期限，F11、C7 是毫秒级。
+  - 合计本机约 5–7 秒，以 M6/M7 上界所取的 CI 倍数 f = 3.6–4.1 算，CI 上约 18–29 秒。
+  - 按最坏全落在较慢的一片，§5 的表取 29 秒。
+- **bootstrap 第 1 路**：本机检查点 0 是 649.236 秒，T4 之后 636.958，T7 之后 664.494，没有越过 +30 秒的停线；检查点 1 的数待填。CI 上第 1 路在 47140847573 是 927.9 秒（77.3%），映像 20261122.23.1；之前三次 CI 是 909.1、868.7、734.4 秒（47097112202、47091793530、46443794839，`t6-ci-logs-2`，映像未记）。
 
 ## 7. 交给 P1b、P5、P6 与 P8
 
-（T15 写，照 spec §5。）
+**给 P1b**（spec §5；照设计 `:448` 加第三路、拆 web 作业、日期炸弹的扫查）：
+
+1. **日期炸弹的扫查（C3）**：普查列出了另两处写死的日期，它们不在候选里、本段没有判：
+   - `server/internal/bootstrap/asset_content_test.go:43`，2026-11-03，store 级的适配器测试；
+   - `server/internal/bootstrap/issue_trim_jobs_test.go:36`，2020 年的版本时刻。
+
+   本段自己修了 `issue_relation_ownership_test.go` 的一处（`f29420a2`，§4.1）。
+2. **e2e 两片不均**：e2e (2) 比 e2e (1) 多 10–35%（§5 的表）。Playwright 按条数平分，页面故事多的一片慢。这是 P1b 调分片时的一个数据。
+3. **web 作业**：47140847573 上 1172 秒，是 1500 秒的 78.1%，在慢 runner（或新映像 20261129.29.1）上。三步同比例约 1.5 倍，不是单测涨了；离八成的报告线只差 28 秒。
+4. **Go 第 1 路**：CI 上 bootstrap 927.9 秒，是 `go test` 期限 1200 秒的 77.3%（47140847573，映像 20261122.23.1）；之前三次 909.1、868.7、734.4 秒。本机检查点 0 是 649.236 秒，T7 之后 664.494。本段的两处启动等待都落在第 0 路。P1b 照 §15 C1 加第三路。
+5. **映像**：本段 CI 上同时见到 20261122.23.1 与 20261129.29.1 两个映像（§5），各次的秒数照 M7-M8-11.2 按映像记。
+
+**给 P5：M7-M8-07.4 的逐写缺口**（`HO8/M7-closeout.md:153`）。
+
+- **缺口**：契约里 `planning` 有 16 个写、`asset` 有 4 个写，`writesOnAProject` 按标签排除它们。点名的自有锁序测试在 `planning` 只盖转移与页面偏好，在 `asset` 只盖复制与内容：
+  - `BS/planning_transfer_lock_test.go:22`、`:83`；
+  - `BS/planning_preferences_lock_test.go:55`；
+  - `BS/assets_lock_order_test.go:18`、`:59`；
+  - 加上 `issue` 的目录驱动测试 `BS/issue_write_locks_test.go:239`。
+- **P5 要做的**：把这两个标签的每个写读测试对到锁序测试（路径或帮手 → 测试），不以 operationId 的 `git grep` 为据，因为锁序测试里一般不出现 operationId。没有的，照 `TestEachIssueWriteLocksItsProjectFirst` 补目录驱动的锁序测试。按标签的登记守不住“每个写”，目录驱动的测试就是这两个标签的守卫。
+
+**给 P6：配对核对的允许类别**。
+
+- `E/stories/smoke/` 下标题不带故事编号的文件是允许的类别，不进分母（主控）：
+  - 本段的 `lan-address.spec.ts`，标题以 “LAN address” 开头；
+  - 本段的 `host-port.spec.ts`，标题以 “host port:” 开头；
+  - 已有的 `clock-lifecycle`、`image-reference-catalog`、`static-resources`。
+- `s3-lifecycle.spec.ts` 的五条标题以 `S3 fixture:` 开头（`:14`、`:56`、`:80`、`:94`、`:106`）。按“编号开头”认的检查会把它当成故事 S3，P6 的机械检查要把它分开（re-102 o7）。
+
+**给 P8**（spec §5；设计 §12 的 P8 一行）：
+
+1. **偶发清单**：本段的偶发清单为空（§4.3），没有带重跑规则的项进发布前清单。
+2. **C7（M6-01）的复核**：P8 的最终检查与最终分支 CI 都不复现，才算过；复现则 P8 修或报告负责人。M6-01 不由 P1a 关闭，永不挪到 v0 之后；收尾时仍未过，写进最终报告请负责人知悉。修法与根因见 §3 的 T14：故事今天在 `E/stories/issue/command-theme-interactions.spec.ts`。
+3. **m-2 与 F11**：都已修、不在清单，spec §5 的“数再现”不适用。它们在 P8 的检查里再失败，就按新的问题查根因，不当已知偶发重跑。
+4. **Go 回收器的端口与守护进程超时**：照 README 的本机说明记（`README.md:32-37`，§4.3）。
+
+**观察（上游，只记）**：主线程忙到 React 一帧之内提交不了时，Headless UI 2.2.10 的过渡会被跳过（§3 的 T14）。退场少了 200 毫秒的淡出；`t14-rate4` 的 r6 里，进场也少了 300 毫秒的淡入。面板照常开、关，焦点与按键不受影响，用户无从察觉为缺陷。上游 `transition()` 同此，本仓的补丁只让 `waitForTransition` 跟住后来替换的过渡。
+
+**v0 之后**（已在设计 §11.3）：M6-13 的产品一半，即预留编辑器的高度或下拉跟随，由收尾移入 `docs/v1/handoffs/M8-closeout.md`。
 
 ## 8. 文档
 
-（T15 写。）
+P1a 改的文档（产品行为没有变）：
+
+- **T1 `62a1e68c`**：
+  - `HO8/M7-closeout.md` 的 M7-M8-11.1 回填（今天 `:208`）；
+  - 本记录的骨架；
+  - 设计 §12 的 P1a 一行（`:447`）与 §14 的 P1a 一行（`:513`）。
+- **主控 `512972a9`**：设计抬头 `:5` 的“当前文档分支”。
+- **T8 `d366d58a`**：`README.md` 的“开发环境”加“本机的测试容器与 Docker”一条（`:32-37`）；“端到端测试”加一条指回去（`:102`）。
+- **T15（本段的文档提交）**：
+  - 二十行交接的“处理结果（M8/P1）”与 M7-M8-07.4 一行：`HO8/M3-closeout.md` 1 处、`M5-closeout.md` 3 处、`M6-closeout.md` 5 处、`M7-closeout.md` 12 处。M7-M8-08.5 写“处理结果（M8/P1，写明关闭）”。
+  - 本记录的状态行与 §1–§8，§9 留作待填。
+  - 设计 §14 的 P1a 一行：仍是“进行中”，加了“Task 全部完成，待检查点 1、整审与集成”。
+
+  行号：交接里的处理结果都插在原条目之下，所以其后的行号后移。spec、plan、预检与台账引用的交接行号是基线 `21d0617a` 上的，不改；本记录 §2 给的是 T15 之后的行号。
+- **没有改的**：
+  - spec、plan 的正文与 §4 的勾选，由 P1b 的 T1 回填；
+  - `docs/v0/frontend-changes.md`：T13 没有改编辑器；
+  - 设计 §12 的 P8 一行：C7 的判据已在。
+- **检查**：`t15-doc-links`（`doc-links.py`）、`t15-keywords`（`node tools/keywords.mjs`），结果见台账。
 
 ## 9. 审查与集成
 
-（整分支审查、修复轮与限定复审在本段写；终检、最终分支 CI、合并、main CI 与归档由 P1b 的 T1 回填。）
+（待填：整分支审查、修复轮与限定复审在本段写；终检、最终分支 CI、合并、main CI 与归档由 P1b 的 T1 回填。）

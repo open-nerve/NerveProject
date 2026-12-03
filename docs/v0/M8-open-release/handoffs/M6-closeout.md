@@ -49,6 +49,18 @@ created: 2026-11-07
 
 **处理结果（M7/P8，补数据，不关闭）：** C7：M7 各段的阶段记录没有记它的再现；P8 的最终矩阵在 chromium 上 `--repeat-each=5` 隔离重复（`t8-repeat-c7`，`c79a6233`）exit 0，10 条都过（C7 5 次，连同 s3 夹具的自检 5 例），没有再现，原因仍未查实。C12：M7 期间 firefox 的 C12 (review) 反应一格失败三次（P6b 一次、P8 最终矩阵的 `t8-repeat-c12-firefox` 两次），照本条末句按新的问题定位，已查明是 [M6-M8-13](#M6-M8-13) 的机制作用在点击上，故事以 `8a932434` 先等描述的编辑器（那一条的“处理结果（M7/P8）”）。余量：默认套件 M6 末 480 条、P8 594 条（`t8-default-list`），P7 合入的 main CI 两片 1095、1020 秒，P8 检查点 1 的分支 CI 46260573034 两片 1121、823 秒，离每片 35 分钟的期限与 30 分钟的报告线都还远（e2e 的增长另见 [M7-M8-11](M7-closeout.md#M7-M8-11)）。验收照本条。
 
+**处理结果（M8/P1）：** C7 查到了根因，修的是故事（M8/P1a 的 T14，在主控计的半天之内）。
+- **文件**：两条主题故事先原样搬进新文件 `e2e/stories/issue/command-theme-interactions.spec.ts`（`18b6c8b3`，纯搬移，收据 `t14-pure-move`）。新文件同时加进 `e2e/playwright.m4-collaboration.config.ts:8`；三个配置 `--list` 前后同名同数（`t14-list-compare`）。上文 `collaboration-interactions.spec.ts:422`、`:464`、`:465`、`:474` 说的故事、断言与两次重开，今天在这个文件里：`reopenDuringExit` 从 `:57` 起，两次调用在 `:68`、`:70`。
+- **根因**（候选 1，以对照证实）：Headless UI 2.2.10 的退场在要 `data-closed` 之后的下一帧只查一次正在跑的过渡。React 在那一帧之前没有提交 `data-closed` 时，它一个过渡也找不到，就立刻结束退场；CI 的慢 runner、Playwright 的 trace 都占着主线程。故事注入的 30 秒只拉长 `data-closed` 引起的过渡，这时没有东西可拉长。CI 三次失败的三种形状都出自这一条：第三次的 trace 快照只有 `data-leave`、没有 `data-closed`，+58 毫秒时面板已 hidden。另两个候选以对照证伪：“反转之后的再次退场”，与“慢退场的规则只跟 `data-leave`”（`t14-ctl-always`）。
+- **修法**（`b6516115`）：注入的样式让 `outline-offset` 从 `data-leave` 起就在过渡，`data-closed` 自己的过渡接手时它出名单；重开之前先等 `data-closed`。
+- **证据**：
+  - 确定的杠杆（把 React 的渲染扣到第四帧）修前 5/5 复现形状 1（`t14-red-story-3`），修后三种引擎 15/15 过（`t14-green-hold-2`）。
+  - 修前 CDP 4 倍降速 39/40，败的一次正是形状 1（`t14-rate4`）；修后自然时序 40/40、4 倍 40/40（`t14-green-natural`、`t14-green-rate4`）。
+  - 撤回修法的两个变异 5/5 失败（`t14-mut-revert`、`t14-mut-revert-rule`）。
+- **产品**：主线程忙时只跳过 200 毫秒的淡出。这是上游的时序，用户无从察觉，记为观察。
+- **余量**：三次 main 与 T8 之后的分支 CI 的两片，按映像列成表。最坏的是 e2e (2)：1213 秒 × 1.30，加上本段的增量，约 1615 秒，是 35 分钟的 76.9%，在八成与 30 分钟的报告线之内（[P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §5；检查点 1 的分支 CI 一行由主控补）。
+- **结论**：C7 不在偶发清单。继续（P8）：照 [M8 设计](../M8-design.md) §12 的 P8 一行与附录 A，C7 要在 P8 的最终检查与最终分支 CI 都不复现才算过，M6-01 不由 P1a 关闭。余量照 [M7-M8-11](M7-closeout.md#M7-M8-11) 由各段继续记；CI 的结构属 P1b。
+
 <a id="M6-M8-02"></a>
 ## M6-M8-02 三个模块逐字相同的清理分页器
 
@@ -121,6 +133,18 @@ M7/P5b（2026-11-24）在本机跑 e2e 时，全局准备（`e2e/global-setup.ts
 
 **处理结果（M7/P8，补数据，不关闭）：** M7 各段在本机撞上同一签名、上面没有记的几次（P5b、P7 的已在上文），都以新标签重跑，服务端的照负责人 2026-11-18 的决定以分支 CI 为准：P1a 的 `t8-shard0`、`t11-shard0`（testcontainers 连 `docker.sock` 超时、reaper 容器消失，[P1a 阶段记录](../../M7-collaboration/reviews/P1a-subscriptions-events-review.md) `:47`）；P1c 最终候选 `fin`、`fin2` 的第 0 路（Docker Desktop 的后端日志同一时刻记主机端口 “address already in use”；负责人当日决定服务端以分支 CI 为准，[P1c 阶段记录](../../M7-collaboration/reviews/P1c-notification-api-review.md) `:83`）；P2a 两次（检查点 2 的 F11 重跑起容器时、m1 修复的一次变异运行，[P2a 阶段记录](../../M7-collaboration/reviews/P2a-intake-submit-triage-review.md) `:70`、`:89`）；P3b 检查点 1 的 `cp1`、`cp1r` 第 0 路（“invalid port”，[P3b 阶段记录](../../M7-collaboration/reviews/P3b-views-review.md) `:61`）；P3d 检查点 1 的 `cp1`（“invalid port”，五个各起容器的包一起失败，[P3d 阶段记录](../../M7-collaboration/reviews/P3d-recents-review.md) `:61`）；P5a 的 PostgreSQL 容器 10 秒内没绑定端口五次（[P5a 阶段记录](../../M7-collaboration/reviews/P5a-web-intake-review.md) `:111`、`:155`）；P6b 修复轮的 `fix-m1-e2e-green`（S3 容器，[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:243`）；P8 的 T3 两次（`t3-probe-browse`、`-r2`，全局准备 “Timed out after 10000ms while waiting for container ports to be bound to the host”；第二次之后看到那次的 postgres 容器 21 秒时已 healthy，没有重启 Docker，等 ryuk 回收、testcontainers 的容器为 0、再等 20 秒之后 `t3-probe-browse-r3` 过，P8 台账 `progress.md:41`、`:47`）。P8 检查点 0、1 的本机七项（`gates.sh cp0`、`final.sh cp1`）没有撞上（`progress.md:24`、`:128`）；最终矩阵（T8，`c79a6233`）里起容器的十七个运行——两路 `-v` 全量、矩阵、七个规模与七个隔离重复——都没有撞上（日志里没有这一签名；唯一的红 `t8-repeat-c12-firefox` 是点击丢失，见 [M6-M8-13](#M6-M8-13)）。另有一次在 CI 上：P3b 检查点 2 的分支 CI 44793862354 的 e2e (1) 在测试开跑之前起 S3 夹具的容器，runner 的 Docker 答 500 “address already in use”（容器要 `HostPort` 0），只重跑失败的作业一次即过（[P3b 阶段记录](../../M7-collaboration/reviews/P3b-views-review.md) `:62`）——上文说 Linux 的 CI 没有这一层端口转发，这一次是 runner 上 Docker 自己的分配冲突，M8 定做法时一并看。验收照本条。
 
+**处理结果（M8/P1）：** 照上面“何时验收”的第一种做法：测试容器自己选主机端口并显式绑定，被拒就换口重起（M8/P1a 的 T7、T8）。
+- **根因先在本机复现**：回收器就位之后，在 `::` 上只 bind、占住 Docker 接下来要挑的 244 个口。这时让 Docker 挑口连起 20 个 Postgres，20/20 都失败，签名是 “invalid port” 与 “context deadline exceeded”；后端日志记 “listen tcp 0.0.0.0:p: bind: address already in use”（`t7-probe-vm-range`）。同样的占用下，用段内的显式端口起 20 个，20/20 成功（`t7-probe-band`）。Docker Desktop 拒绝显式端口时的文字实录进了单测（`t7-probe-refusal-text-4`）。
+- **Go**（`55d7c671`）：`pgtest`、`s3test` 两份 `hostport.go` 在 `[20000, 32767]` 里均匀随机选口。这一段在 macOS、Docker Desktop 的 VM 与 Linux 的临时段之外。选口时在 `127.0.0.1` 与 `0.0.0.0` 各只 bind 一次试绑，进程内不发重号。`startPublished` 每次起容器都换新口；被拒（`hostPortRefused`）就删掉容器再起，至多三次。两份副本由新的 `server/internal/archtest/hostport_copies_test.go` 比对，以后不走样。
+- **e2e**（`d366d58a`）：新文件 `e2e/fixtures/host-port.ts`。Postgres、S3 与回收器（`TESTCONTAINERS_RYUK_PORT`）都绑段内的口；被拒或绑定超时就换口重起，每次打印原因。
+- **变异**：Go 七个、e2e 六个，各在所守的格失败。
+- **占用之下**：`t7-under-load`（pgtest `-count=3`，63/63）与 `t8-under-load` 都过。对照 `t8-ctl-docker-picks-under-load` 让 Postgres 回到 Docker 挑口，三次都败于绑定超时。
+- **全量与 CI**：T7 的两路全量都过（`t7-shard0`、`t7-shard1`）。T8 之后的分支 CI 47140847573 是显式端口第一次在 Linux 的并行包里跑，全绿，没有这一签名。
+- **README**：“开发环境”加了“本机的测试容器与 Docker”一条（`README.md:32-37`），写端口段与原因、回收器的残余、守护进程超时与重跑的做法；“端到端测试”的 `:102` 指回这一条。
+- **剩下的**：Go 的回收器绑不了：testcontainers-go v0.44.0 的 `RYUK_PORT` 是容器里的口，每次 `go test` 仍有一个由 Docker 挑的口。这一签名出在 Go 的回收器上，照 README 按环境只重跑一次、记下；出在自己起的 Postgres、S3 容器上，先查根因。
+
+见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3、§4.2。本段关闭。
+
 <a id="M6-M8-06"></a>
 ## M6-M8-06 e2e 作业每次在线安装浏览器的系统依赖
 
@@ -156,6 +180,19 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 **处理结果（M7/P7，补证据，不关闭）：** ① 又一次再现：P7 检查点 0（`12920b45`，2026-11-28）本机的 m5-content（chromium 与 firefox）中 F11 (page) 以同一签名失败一次（`ERR_ABORTED GET /api/v0/assets/{复制品}/content`），P7 的那一 Task 没有界面；只重跑该文件一次 2 条都过（`cp0-f11-rerun`）。② 待查的第二条多了一个数据：P7 检查点 1 的分支 CI 46200063074 的 C3（`list-interactions.spec.ts:210`）见 Chromium 对进入项目时记录访问的 `POST /api/v0/me/recent-visits` 报 `net::ERR_ABORTED`（trace 里 status −1、0.065 毫秒即失败、没有 response 事件），而 nerve 的库里有这次访问——浏览器在传输层报中止的请求，服务端可能已经处理过。P7 只对这一个请求在观察器里不算作失败（`e2e/fixtures/browser.ts` 的 `requestfailed`，`5647e19e`；它的 ≥400 照旧算），三种引擎对 `route.abort` 报的文字不同（chromium “net::ERR_ABORTED”、firefox “NS_ERROR_ABORT”、webkit “Blocked by Web Inspector”，H17 (page) 的 B）（[P7 阶段记录](../../M7-collaboration/reviews/P7-web-favorites-recents-review.md) §3、§7）。M8 定观察器对传输层中止的统一处理时，一并决定这一条例外是否收进统一规则。验收照本条。
 
 **处理结果（M7/P8，补数据，不关闭）：** M7 各段本机门禁里 F11 (page) 以同一签名失败、上面没有记的 11 次，都只重跑该文件一次即过（P7 的一次已在上一段）：P2a 的检查点 2 与最终候选 `fin2`（[P2a 阶段记录](../../M7-collaboration/reviews/P2a-intake-submit-triage-review.md) `:70`、`:99`）、P2b 的最终候选（[P2b 阶段记录](../../M7-collaboration/reviews/P2b-intake-list-edit-delete-review.md) `:61`、`:91`）、P2c 的最终候选（随审查修复整套重跑，[P2c 阶段记录](../../M7-collaboration/reviews/P2c-intake-assets-review.md) `:82`）、P3a 的检查点 1（[P3a 阶段记录](../../M7-collaboration/reviews/P3a-workspace-list-review.md) `:66`）、P3c 的检查点 0（[P3c 阶段记录](../../M7-collaboration/reviews/P3c-favorites-review.md) `:65`）、P4 的检查点 1（[P4 阶段记录](../../M7-collaboration/reviews/P4-web-notifications-review.md) `:87`）、P5a 的检查点 0（[P5a 阶段记录](../../M7-collaboration/reviews/P5a-web-intake-review.md) `:93`）、P5b 的检查点 0 与 1（[P5b 阶段记录](../../M7-collaboration/reviews/P5b-web-intake-files-embed-review.md) `:108`、`:109`、`:128`）、P6b 的检查点 2（[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:126`、`:200`）。P8 检查点 1（`c79a6233`）本机的 build+e2e 594 条与 m5-content 两次都过、没有重试（P8 台账 `progress.md:128`）；最终矩阵在 chromium 上 `--repeat-each=5` 隔离重复（`t8-repeat-f11`）：exit 0，15 条都过（F11 (page) 的 [local]、[s3] 各 5 次，连同 s3 夹具的自检 5 例），没有再现。验收照本条。
+
+**处理结果（M8/P1）：** 原因查明了，修的是故事，编辑器不改（M8/P1a 的 T13，在主控计的一天之内；主控 2026-12-03 的裁定）。
+- **为什么会选中图片**：正文以图片结尾时，编辑器的中心点落在图片的节点视图上。F11 的 `caretAtEnd` 一点击就选中了末尾那张复制品（`NodeSelection`），Ctrl+End 不动它；三种引擎都一样（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。
+- **为什么会重读**：被拒的粘贴把选中的复制品整个换成待传的节点（一个 `ReplaceStep`），撤销以它的逆放回原来那个节点。节点视图没有销毁：tiptap 的 `ReactNodeView.update` 把同一个视图先交给待传的节点，再交回复制品。图片的读随之释放、重取；应用的读条目在租约归零时 dispose，重取时新建，于是元数据与内容再读一遍（`t13-probe-view`）。这是编辑器照设计的行为（图片离开正文，它的读就结束），所以不修编辑器，观察器一行不改（`t13-observer-unchanged`）。
+- **中止从哪来**：第二次撤销之后，选区仍是那张复制品。故事接着粘贴纯文本，把它换成一段文字；卸下的视图 abort 在途的内容读，这就是本条的 `ERR_ABORTED`。扣住那次内容读，三种引擎都复现（`t13-probe-hold`、`-webkit`：`net::ERR_ABORTED`、`NS_BINDING_ABORTED`、`cancelled`）。另外，F11 每次都在这一步把复制品从正文里删掉，故事一直没有察觉。
+- **修法**（`294fc307`，`e2e/stories/files/f11-editor-images-page.spec.ts`）：`caretAtEnd` 在 Ctrl+End 之后再按 ArrowRight，光标落在图片之后（间隙光标）。纯文本粘贴之后加一条断言：保存的正文里复制品仍在（`:161`）。
+- **证据**：
+  - 旧光标下新断言失败，Received `[]`（`t13-red-copy-deleted`）；去掉 ArrowRight 的变异同样失败（`t13-mut-no-arrowright`）。
+  - 扣读之下，三种引擎两次撤销都不重读、不中止（`t13-green-hold`、`-webkit`）。
+  - m5-content 三种引擎与 chromium `--repeat-each=5` 都过。
+- **为什么不走 plan 的 3a、3b**：3a 要修编辑器，但编辑器没有错。3b 要在 F11 局部放过这次中止，但中止之后复制品再也没有读成、已不在正文，放过守不住真失败。
+
+F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T13。本段关闭。
 
 <a id="M6-M8-08"></a>
 ## M6-M8-08 工作项根 store 超过手写文件的行数上限
@@ -238,6 +275,19 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 
 **处理结果（M7/P8，同一机制作用在点击上，不关闭）：** P8 没有改详情页、浮层与共用的下拉框。检查点 1（`c79a6233`）本机的八个页面配置两次都过、没有重试与 flaky（m6-pages 90 + 45、m4-detail 88 + 44、m7-pages chromium 与 firefox 202、WebKit 100 过 1 跳等，P8 台账 `progress.md:128`）。最终矩阵的隔离重复 `t8-repeat-c12-firefox`（M4 的 C12 (review)，firefox，`--repeat-each=5`，`c79a6233`）35 条有 2 条失败，exit 1：反应一格的 en 与 zh-CN 各一次，都在 `e2e/stories/issue/review-boundaries.spec.ts:286` 等 `DELETE /reactions/128077` 10 秒超时，trace 里点击执行完毕、命中按钮，却没有发出 DELETE，页面停在 “👍 6” 按下、按钮有焦点——与 P6b 的那一次（[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:201`）同一处，连续两次，照 [M7-M8-20](M7-closeout.md#M7-M8-20) 那一行的“连续两次再查”限时查根因（P8 台账 `progress.md:132-146`，收据 `c12ff-*`）。根因是本条的机制作用在点击上：描述的编辑器是懒加载的块（Suspense 的 fallback 为空），在标题与反应一行之后约 0.25–0.4 秒才挂上，把下面的内容推下约 28 像素；故事的点击恰好让按下与抬起夹着它的挂载——按下时目标是 “👍 6”（按钮的顶 187 像素），抬起时按钮已在 215 像素、指针下是编辑器的空段落，click 派给两者共同的祖先，反应的处理函数根本没有被调用（不是 `react()` 的守卫，也不是表情或 Tooltip 的接线）。firefox 的按下到抬起间隔中位 12 毫秒、最大 39（chromium 中位 3.2、最大 5.8），落进挂载的时刻的机会大得多：页内记录器在自然时序下 firefox 40 次里 2 次丢失点击，编辑器都在按下之后 32、35 毫秒挂上、抬起在 36、39 毫秒，其余 38 次编辑器要么在按下之前已挂上、要么在抬起之后才挂上（`c12ff-probe-natural-firefox-r2`）；chromium 40 次 0 次（`c12ff-probe-natural-chromium`；这两个收据 exit 1 是探针自己在记录取完之后的超时，40 行记录都在）。扣住编辑器的块、在按下与抬起之间放开，两种引擎 6/6 都不发 DELETE、终态与 T8 的失败逐项相同，子工作项的 “Filters” 同样 6/6 不开；先等编辑器挂上再点，两种引擎都 6/6 过（`c12ff-probe-held`，24 条，exit 0）。同一文件的子工作项 “Filters” 一格是同一机制的又一处：复现 `c12ff-repro`（firefox，`--repeat-each=10`）70 条中 69 过，败的正是它（`:51` 点开之后弹层不开），chromium 70 条全过（`c12ff-repro-chromium`）。故事的处理照 M6/P7b 的 C4 与 M7/P5b 的先例（上文）只改故事：这两处依赖位置的点击之前先等 `descriptionEditorMounted`（`8a932434`，`e2e/stories/issue/review-boundaries.spec.ts` +5 −1，只加等待、断言不变）；之后 firefox 70 + 140 条、chromium 21 条、WebKit 单独 21 条与默认配置的这个文件 12 条都过（`c12ff-repeat-after-firefox`、`c12ff-repeat-after-firefox-20`、`c12ff-repeat-after-chromium`、`c12ff-repeat-after-webkit`、`c12ff-default-file`，都 exit 0），`make lint-web` 过（`c12ff-lint-web`、提交后的 `c12ff-lint-web-head`）。P6b 的那一次与 T8 的两次都由此解释，M7-M8-20 的那一行据此关闭。产品没有承诺编辑器挂上之前版面不动，产品代码没有为本条改动；验收语不变（预留编辑器的高度，或下拉与按钮跟随），本条保持 open，交 M8。同一隐患在别的故事里仍在，P8 只守了这两处、没有逐一排查（整分支审查 m7）：打开工作项页之后立刻点描述下面的控件、不等编辑器的，至少有 `e2e/stories/issue/i8-sub-issues.spec.ts:110-113`（`openIssueDetail` 之后即点 “Add sub-work item”）与 `e2e/stories/issue/i10-links.spec.ts:48-51`（即点 “Add link”）；`git grep -l "openIssueDetail(" -- e2e/stories` 的 18 个文件里，全文既没有 `descriptionEditorMounted` 也没有等 `editor-container-` 的是 6 个——上面两个与 `i2-update-issue.spec.ts`、`i17-delete-issue.spec.ts`、`i18-search.spec.ts`、`review-interactions.spec.ts`（后四个没有逐一核它们点的是不是描述下面）。它们在默认配置里只跑 chromium（默认配置的 firefox 只跑 A4 与静态资源的守卫），在本机三引擎的 m4-detail（i2-update、i8、i10、i17）、m4-collaboration（i18）与 m4-cleanup（六个都在）里也跑 firefox 与 WebKit。M8 做本条的验收（预留高度或跟随）时一并消除；负责人若决定维持现状，这几处照 `8a932434` 先等 `descriptionEditorMounted`。在那之前它们若红在“点击执行完毕却没有效果”（firefox 里更常见），就是本机制，不必重查根因。
 
+**处理结果（M8/P1）：** 本条分两半，结论分开写。
+- **故事的一半**（[M8 设计](../M8-design.md) 附录 A 的 M6-13*：守住六个未守的故事），由 M8/P1a 的 T9 做（`6d4058ae`）。`git grep -l "openIssueDetail(" -- e2e/stories` 列出的 18 个文件逐个判过（`t9-detail-files`）。上一段点名的六个：
+  - `i10-links.spec.ts` 加 `descriptionEditorMounted`：“Add link” 在描述之下。
+  - `i8-sub-issues.spec.ts` 不加。第一次点的 “Add sub-work item” 虽在描述之下，但它是 Headless UI 2.2.10 的 `Menu.Button`：鼠标左键在 `pointerdown` 时就开菜单，面板是 react-popper 的 `fixed` 定位、不随按钮移动，所以按下与抬起夹着挂载，菜单照样开。扣住编辑器的探针下原写法 12/12 过；去掉等待的对照 `t9-mut-i8` 也存活。在这里加等待，守不住任何在途的东西。
+  - `i2-update-issue`、`i17-delete-issue`、`i18-search`、`review-interactions` 不加。它们点的都在描述之上、右栏、页头或命令面板里，或者只用键盘；理由逐条见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T9。
+  - 普查漏掉了一处：`i11-comments-reactions.spec.ts:283` 的评论反应双击在描述之下，补了等待；原写法 12/12 失败。
+  - F16、F9、F18 的展开改用 `expandBelowDescription`，见 [M5-M8-06](M5-closeout.md#M5-M8-06) 的 F16 一条。
+- **证据**：扣住编辑器的探针下，i10、i11、F16 的原写法各 12/12 在点击处失败（`t9-red-held-3`），改后 48/48 过（`t9-green-held-3`）。变异 `t9-mut-i10`、`-i11`、`-f16` 各 12/12 失败。m4-detail、m4-cleanup、m5-content 三种引擎都过，F18 在 m5-demo 过。
+- **对上一段名单的回应**：上一段末尾说“负责人若决定维持现状，这几处照 `8a932434` 先等”。就 P1a 而言，加了等待的是 i10、i11；i8 照上面的理由不加。
+- **产品的一半**：预留编辑器的高度，或让下拉跟随按钮。照 M8 设计 §11.3（`:436`）进 v0 之后的清单，由收尾移入。
+
+故事的一半本段关闭；产品的一半继续（v0 之后）。
+
 <a id="M6-M8-14"></a>
 ## M6-M8-14 经接口存下按截止日期分组的列表，网页没有这一分组的列
 
@@ -279,6 +329,17 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 观察（M6/P5a，[P5a spec](../../M6-cycles-modules/specs/P5a-web-cycles.md) §5 的 M8 一条；P8 写入）：G2 (page)（`e2e/stories/planning/g2-cycle-status-page.spec.ts`）要浏览器的日子与项目（上海，UTC+8）的日子不同，按上海此刻的小时选浏览器的时区（`anotherDayZone`，`:38-48`：上海 18 点之前选 Pago Pago，UTC−11；之后选 Kiritimati，UTC+14），并在故事开始时与读完列表之后各核一次（`:63`：浏览器的日子不是上海的；`:121`：上海的日子在读列表期间没有变）。跑的时候跨过上海的午夜（UTC 16:00），这两处会以明确的消息失败，与产品无关。
 
 **何时验收：** M8 复核间歇项时三选一：照“已知的时间窗——失败的时刻在上海午夜前后——只重跑一次、记下”处理；或改写故事，使它不依赖跑的时刻；或负责人决定维持现状，并在此写明理由。
+
+**处理结果（M8/P1）：** 选了第二种：改写故事，让它不依赖跑的时刻（M8/P1a 的 T12，`977e1862`）。
+- **做法**：G2 (page) 改用 `clockTest` 的时钟世界。故事一开始就把 nerve 的业务时钟拨到“此刻上海的日子再过两天的上海正午”（`T04:00:00Z`）。项目的日子 `day` 离午夜十二小时，故事跑多久都不跨日。浏览器留在真实时钟与 Pago Pago（UTC−11），它的日子永远不是 `day`。
+- **改的断言**：`anotherDayZone` 删去。`:63` 改为断言浏览器的真实日子不是 `day`；`:121` 改为断言以 `Date.now() + offset` 算的上海日子仍是 `day`。七个迭代的状态与三段的列表原样。
+- **证据**：
+  - 探针把目标放在上海 23:59:50，等过午夜再开页，原失败在 “Active cycle” 一段复现（`t12-red-midnight`）。
+  - 改后 chromium 3/3 过（`t12-green`），m6-pages 三种引擎都过（`t12-m6-pages`、`-webkit`）。
+  - 两个变异都败在状态的断言：目标取次日零点（`t12-mut-next-midnight`），offset 为 0（`t12-mut-real-clock`）。
+- **代价**：chromium 上这条故事由 550 毫秒变为 822–823 毫秒，多起了一个 nerve。
+
+本段关闭。
 
 <a id="M6-M8-17"></a>
 ## M6-M8-17 默认 CI 不跑的对等与发布前的运行
