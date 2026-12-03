@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -61,7 +62,7 @@ func startService(ctx context.Context, check func(context.Context, *Service) err
 		return nil, err
 	}
 	// Each start builds its request anew: a start reads the file's reader.
-	s.container, err = startPublished(func() (testcontainers.Container, error) {
+	s.container, err = startPublished(func(port int) (testcontainers.Container, error) {
 		return testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{ContainerRequest: testcontainers.ContainerRequest{
 			// Docker copies this synthetic secret as root. The image drops to
 			// seaweed, so transfer ownership before invoking its normal entrypoint.
@@ -71,7 +72,7 @@ func startService(ctx context.Context, check func(context.Context, *Service) err
 			Files: []testcontainers.ContainerFile{{Reader: strings.NewReader(string(auth)), ContainerFilePath: "/etc/nerve-s3.json", FileMode: 0600}},
 			Cmd:   []string{"server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-s3", "-s3.config=/etc/nerve-s3.json", "-s3.iam=false", "-s3.port.iceberg=0", "-s3.port.lance=0", "-volume.max=32", "-master.volumeSizeLimitMB=512", "-master.telemetry=false"},
 			HostConfigModifier: func(h *container.HostConfig) {
-				h.PortBindings = network.PortMap{network.MustParsePort("8333/tcp"): {{HostIP: netip.MustParseAddr("127.0.0.1")}}}
+				h.PortBindings = network.PortMap{network.MustParsePort("8333/tcp"): {{HostIP: netip.MustParseAddr("127.0.0.1"), HostPort: strconv.Itoa(port)}}}
 			},
 			WaitingFor: wait.ForHTTP("/").WithPort("8333/tcp").WithStatusCodeMatcher(func(code int) bool { return code == 400 || code == 403 }).WithStartupTimeout(90 * time.Second),
 		}, Started: true})
