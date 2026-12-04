@@ -28,7 +28,7 @@ make          # 查看所有命令
 - 只跑单元测试、跳过需要 Docker 的集成测试：在 `server/` 下执行 `go test -short ./...`。
 - `make test` 不用 Go 的测试缓存：缓存不跟踪 `server/` 之外的文件，契约测试读取的 `api/` 改了也会重放旧结果。直接执行 `go test` 时，改了 `api/` 要加 `-count=1`。
 - `server/tools` 是独立的 Go 模块（代码生成工具），`server/` 下的 `go test ./...` 不进入它；`make test` 和 `make lint-go` 都另外在它里面跑一遍。
-- 持续集成的 `server` 任务把 Go 测试分两路并行（`make test-shard SHARD=<路> SHARDS=2`，分法见 `tools/go-test-shard.sh`）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），其他包和 `server/tools` 只在第 0 路；两路合起来与 `make test` 相同。
+- 持续集成的 `server` 任务把 Go 测试分三路并行（`make test-shard SHARD=<路> SHARDS=3`，分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），带 `-v` 运行、日志里每个测试有起止两行；其他包和 `server/tools` 只在第 0 路；三路合起来与 `make test` 相同。
 - **本机的测试容器与 Docker**：测试容器的主机端口由测试自己选（Go 的 `pgtest`、`s3test` 与 e2e 的 `e2e/fixtures/host-port.ts`）：在 `[20000, 32767]` 里均匀随机取一个，先在 `127.0.0.1` 与 `0.0.0.0` 上试绑，再显式绑定；Docker 拒绝（别的进程抢先占了这个口）就删掉容器、换一个新口重起，至多三次。这一段在 macOS 的临时端口（49152–65535）、Docker Desktop 给容器挑口的一段（55000–65535）与 Linux 的临时端口（32768–60999）之外：让 Docker Desktop 自己挑口时，挑到的口可能正被本机的出站连接占着，端口转发静默失败，测试一直等映射端口到期限（Go 约 60 秒，e2e 10 秒）。e2e 的试绑是监听之后立即关上（Node 没有只绑定不监听的接口），开着 macOS 防火墙时系统可能问一次是否允许 node 接受传入连接。
   - 回收器（Ryuk）：e2e 的回收器也绑这一段的口（全局准备设 `TESTCONTAINERS_RYUK_PORT`，环境里已有就不动）；Go 的绑不了（testcontainers-go 的 `RYUK_PORT` 是容器里的口），每次 `go test` 仍有它一个由 Docker 挑的口。这一签名（等映射端口超时、“invalid port”）出在 Go 的回收器上时按环境处理、重跑一次；出在 Postgres 或 S3 的测试容器上就先查原因。
   - Docker 守护进程超时（`docker.sock` 上的 “context deadline exceeded”）时，记下 Docker Desktop 的后端日志 `~/Library/Containers/com.docker.docker/Data/log/host/com.docker.backend.log` 同一时刻的行，在同一 HEAD 上整套重跑一次；连续两次就停下来查 Docker 的资源（内存、磁盘、容器数）。
