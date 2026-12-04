@@ -1,6 +1,6 @@
 # M8 / P1a：不稳测试与守卫（阶段记录）
 
-> 状态：进行中（2026-12-03）。T1–T14 已完成；T15 的 Step 1–3 已写：二十行交接的处理结果、`navigation.yaml` 写明关闭，以及本记录的 §1–§8。检查点 1、它之后的分支 CI（§5 的待填行）与 §9 待填。
+> 状态：进行中（2026-12-04）。T1–T14 已完成；T15 的 Step 1–3 已写：二十行交接的处理结果、`navigation.yaml` 写明关闭，以及本记录的 §1–§8。检查点 1 已跑（§5），它查出的 H20 一例由主控的 T16 查到根因并修好（§3）。它之后的分支 CI（§5 的待填行）与 §9 待填。
 >
 > - **文档**：[P1a spec](../specs/P1a-flaky-tests-guards.md)、[P1a plan](../plans/P1a-flaky-tests-guards.md)，预检 [re-102](../../../reviews/re-102-M8P1a预检.md)（修正后通过，修正已改入；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。
 > - **基线与分支**：基线 main `21d0617a`（M8 设计与本段 spec、plan 的 noff，`21d0617aa5aa75245fde1934f3a4eb82f18547b0`，父 `1302cb43`、`e23fe237`），分支 `codex/m8-p1a`。
@@ -50,6 +50,8 @@
 | T13 | `294fc307` | F11 的光标停在末尾图片之后，加“复制品仍在”的断言 |
 | T14 | `18b6c8b3`、`b6516115` | C7 的两条主题故事另起文件（纯搬移）；慢退场从 `data-leave` 起就有过渡、重开等 `data-closed`；余量表 `L/t14-margin.md` |
 | T15 | 本段的文档提交 | 二十行的处理结果（加 07.4 一行）、`navigation.yaml` 写明关闭、本记录 §1–§8、设计 §14 的 P1a 一行 |
+| 检查点 1 | — | `final.sh cp1` @ `52626849`，注销之后以 `cp1b` 补齐；m7-pages 的 firefox 一例（H20）交 T16（§5） |
+| T16（主控） | T16 的提交 | `openCommands` 按键之前等上一个面板卸下（`E/fixtures/power-k.ts`）；本记录写检查点 1 与 T16 |
 
 ## 2. 行 → Task
 
@@ -146,6 +148,20 @@ M5-06h 与 M6-01 的交接原文里，点名的文件今天已经搬走，处理
     2. 降速一轮的 expect 是 10 秒、test 60 秒。
     3. 确定的杠杆（`T14_HOLD`）是 plan 之外加的对照。
     4. 余量写在 `L/t14-margin.md`，由本记录 §5 抄入。
+- **T16（主控，检查点 1 的发现）**：
+  - **现象**：`cp1-m7-pages` 里 firefox 的 `h20-views-palette-pages.spec.ts:32` 败在 `:77` 的 `openCommands`（`E/fixtures/power-k.ts:26`）：面板开着，搜索框 5 秒没有焦点。本段没有改这个故事与 `power-k.ts`；归档的台账里这个故事没有失败过，所以不当已知偶发，先查。
+  - **线索**：失败时的输入框 `radix-_r_5p_` 与第一次打开时的是同一个元素。选中 OPS Triage 关掉面板约 250 毫秒之后故事就再开，第一次的面板还没卸下。
+  - **根因**：ModalCore（`web/packages/ui/src/modals/modal-core.tsx`）的背景与面板是 Headless UI 2.2.10 的两个过渡子项，退场各 200 毫秒，谁先结束不定。
+    1. 面板先结束时，Headless UI 给它 `hidden`，等背景结束。藏起的搜索框失焦（`relatedTarget` 为空），ModalCore 的 `keepFocusIn` 把焦点交给对话框元素。
+    2. 此时再按 Cmd+K，过渡的根在原地反转退场。退场中它报给 Dialog 的状态是 Open|Closing，Dialog 一直“开着”，焦点陷阱的特性不变，初始焦点不重跑。面板没有重挂，搜索框的 `autoFocus` 也不再起作用。焦点于是留在对话框上。
+    3. 检查点 1 两种引擎 9 路并行，firefox 的面板那一次先于背景结束。
+  - **证据**（探针在 `L/probes/`，结果在 `L/cp1-h20-reopen.jsonl`、`L/cp1-h20-lever.jsonl`）：
+    - 自然时机五种（照故事、立即、等卸下、150 与 300 毫秒）× 三种引擎 × 5 次，75 次全过。其中 25 次在退场中重开，焦点都在搜索框上；按键之前从未见面板先于背景藏起。
+    - 杠杆：只把背景的退场拉到 1.5 秒（面板先结束），600 毫秒时重开 14/15 败，三种引擎都有，形状同上（焦点事件依次是面板 `hidden`、搜索框 `focusout`、`keepFocusIn` 的 `focus()` 给对话框）。过的那一次按键时面板已卸下。
+    - 对照：同一杠杆下等卸下再开 15/15 过；反过来只拉长面板（背景先结束）15/15 过，其中 11 次在退场中重开、焦点在搜索框。
+  - **修法**：在测试手法。`openCommands` 按键之前先等页面上没有模态对话框（`modalDialog` 计数 0）。退场中 `aria-modal` 仍为 true，藏起的面板也算在内，所以等到的是卸下。30 处调用一并受益：I18（`E/stories/issue/i18-search.spec.ts:426`）等的是 `combobox` 计数 0，面板一藏起就成立，落在同一个窗里。
+  - **产品一侧**：恰在面板与背景结束之间重开，搜索框没有焦点，要点一下或按 Tab。自然时机 75 次未见，窗口小于一帧。照负责人的范围（a11y 与界面细节）记为观察，归 v0 之后（§7）。
+  - 与 plan 的出入：T16 是 plan 之外由检查点 1 加的一件。“变异”一栏用修前的 RED 代替：修法只加一行等待，去掉它就是修前。
 
 ## 4. 证据
 
@@ -207,6 +223,7 @@ M5-06h 与 M6-01 的交接原文里，点名的文件今天已经搬走，处理
 | T12 | G2 的日子由拨好的时钟定 | `t12-red-midnight`（“Active cycle”） | `t12-green` 3/3；`t12-m6-pages` 90、`-webkit` 45 | `t12-mut-next-midnight`、`t12-mut-real-clock` → 状态断言 `:85` | `t12-probe-at-once` 过（不跨日，不算复现） |
 | T13 | F11 的光标不替换复制品 | `t13-red-copy-deleted`（Received `[]`）；`t13-probe-hold`、`-webkit`（三种引擎中止） | `t13-green`；m5-content 42 + 21；`t13-repeat` 15；`t13-green-hold`、`-webkit` | `t13-mut-no-arrowright` → 新断言 | `t13-observer-unchanged`（观察器一行不改） |
 | T14 | C7 的慢退场挡得住 | `t14-rate4` 39/40（形状 1）；`t14-red-story-3` 5/5（杠杆） | `t14-green-hold-2` 15/15；`t14-green-natural` 40/40；`t14-green-rate4` 40/40；m4-collaboration 86 + 43 | `t14-mut-revert`、`t14-mut-revert-rule` 5/5 → `:52`/`:55` | `t14-ctl-always` 5/5 败（证伪候选 3）；拆分 `t14-pure-move`、`t14-list-compare` |
+| T16 | 面板关完再开，搜索框得焦点 | `cp1-h20-lever-backdrop-600` 14/15；`cp1-h20-story-lever-red` 3/9、`-webkit`（故事的杠杆拷贝，败在 `:77`） | `t16-lever-green` 10/10、`-webkit` 5/5；`openCommands` 的调用者在五个页面配置三种引擎全过（`t16-m7-pages` 16 + 8、`t16-m4-collaboration` 56 + 28、`t16-m6-pages` 6 + 3、`t16-m5-content` 26 + 13、`t16-m6-acceptance` 6 + 3） | 修前即变异（只加一行等待） | 自然时机 75/75 过（`cp1-h20-probe-*`）；`cp1-h20-lever-backdrop-gone` 15/15、`-panel-600` 15/15 过 |
 
 T7 的 Step 1 实录了 Docker Desktop 拒绝显式端口的两种文字（`t7-probe-refusal-text-4`），进了两份 `TestHostPortRefused`：
 
@@ -220,6 +237,8 @@ T7 的 Step 1 实录了 Docker Desktop 拒绝显式端口的两种文字（`t7-p
 - C7（M6-01）：T14，§3。
 - m-2（M7-M8-07.5）：T4，由“已核”改为“已修”。
 - F11 的中止读（M6-07）：T13，根因在故事的光标。
+
+检查点 1 查出的 H20 一例（面板关完之前再开）也查到根因并修好：T16，§3。
 
 M6-01 不因此由 P1a 关闭，照设计 §12 的 P8 一行由 P8 复核（§7）。
 
@@ -236,7 +255,8 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 |---|---|---|---|
 | 检查点 0（`gates.sh cp0`，T2 之后、T3 之前） | `03e48a6f` | 七项全 0：`cp0-gen-check` 6.3 秒、`cp0-lint-go` 6.9、`cp0-test-shard0` 586.9（bootstrap 457.110）、`cp0-test-shard1` 654.4（bootstrap 649.236，第 1 路的停查基线，+30 = 679.2）、`cp0-lint-web` 3.2、`cp0-knip` 2.4、`cp0-test-web` 0.5（turbo 缓存）、`cp0-build-e2e` 286.1（598 passed，4.7m；TUN 开着，C8/C12 的 24 条照过） | 未推送 |
 | T8 之后（主控，T8 的 Step 7） | `d366d58a` | — | 分支 CI 47140847573 attempt 1 全绿，见下表 |
-| 检查点 1（`final.sh cp1`，T15 的 Step 4） | （待填：主控） | （待填：七项与八个页面配置；`t15-default-list` 应为 605；`t15-no-ci-change`） | （待填：分支 CI，见下表的待填行） |
+| 检查点 1（`final.sh cp1`，T15 的 Step 4） | `52626849` | 七项全 0：`cp1-gen-check` 4.9 秒、`cp1-lint-go` 2.1、`cp1-test-shard0` 607.1（bootstrap 474.575）、`cp1-test-shard1` 652.7（bootstrap 645.232，在停线 679.2 之内）、`cp1-lint-web` 3.9、`cp1-knip` 2.6、`cp1-test-web` 0.5、`cp1-build-e2e` 284.1（605 passed）。页面配置：`cp1-m7-pages` 1 败 201 过（firefox 的 H20，T16），其余全过：`m7-pages-webkit` 100（1 跳过，H8 的 WebKit 跳过）、`m6-pages` 90 / 45、`m6-acceptance` 24 / 12、`m4-list` 28。跑到 `m4-list-webkit` 时本机注销（非重启），同一 HEAD 以前缀 `cp1b` 只补没到的九次，全过：`m4-list-webkit` 14、`m4-filters` 44 / 22、`m4-detail` 88 / 44、`m4-collaboration` 86 / 43、`m5-content` 42 / 21。`t15-default-list` 605、`t15-no-ci-change` 0（T16 改动之后） | （待填：分支 CI，见下表的待填行） |
+| T16 之后（主控） | T16 的提交（分支 CI 一行回填时写哈希） | `t16-e2e-checks` 0；`openCommands` 的调用者三种引擎全过（§4.2） | 同上一行 |
 
 各次分支 CI 的作业（秒），映像都是 `ubuntu-24.04` 的版本号：
 
@@ -342,6 +362,8 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 **观察（上游，只记）**：主线程忙到 React 一帧之内提交不了时，Headless UI 2.2.10 的过渡会被跳过（§3 的 T14）。退场少了 200 毫秒的淡出；`t14-rate4` 的 r6 里，进场也少了 300 毫秒的淡入。面板照常开、关，焦点与按键不受影响，用户无从察觉为缺陷。上游 `transition()` 同此，本仓的补丁只让 `waitForTransition` 跟住后来替换的过渡。
 
 **v0 之后**（已在设计 §11.3）：M6-13 的产品一半，即预留编辑器的高度或下拉跟随，由收尾移入 `docs/v1/handoffs/M8-closeout.md`。
+
+**v0 之后（本段加）**：ModalCore 的对话框，在面板退场结束、背景还没结束的那一刻再开，焦点留在对话框上，不在它的第一个字段（§3 的 T16）。修法候选是 Dialog 由关转开时，若面板没有卸下就重新放焦点。收尾时移入 `docs/v1/handoffs/M8-closeout.md`。
 
 ## 8. 文档
 
