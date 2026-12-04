@@ -67,9 +67,11 @@ web-dev: ## 启动前端开发服务器 http://127.0.0.1:3000，同时监视 web
 
 # golangci-lint 取锁定版本的发布档案，核过 GOLANGCI_LINT_SUMS 里同名的一行才解出（负责人 2026-12-03 选定 M8 设计 §15 C4；
 # 表的四行取自发布的 checksums.txt，都对过发布接口给各档案的 digest）。此前每次管道执行 raw.githubusercontent.com 上的
-# install.sh，仓库里没有钉住的校验和（M8 交接 M6-M8-04）。已装的版本对就不动（本机的快路，不看档案）；否则档案不在才下载，
-# 每次解出之前都以 shasum -a 256 核，不符即删档案、报错。持续集成上没有已装的程序，每次都核（档案由 Actions 缓存）。
-# 平台取 go env GOHOSTOS GOHOSTARCH，交叉编译设的 GOOS、GOARCH 不影响；下载、核对、解出各打印固定的一行。
+# install.sh，仓库里没有钉住的校验和（M8 交接 M6-M8-04）。已装的版本对就不动（本机的快路，不看档案）；否则每次解出之前
+# 都以 shasum -a 256 核档案。已有的档案（Actions 缓存还原的，或上次留下的）不符就删掉、从发布地址重下一次：同一个键的
+# 坏缓存不会被重存，不自愈就此后每次都失败。刚下载的不符即删档案、报错，不再重下。curl 只对网络的错误重试（GitHub 回过
+# 504，M6-M8-04），校验和不符不重试。持续集成上没有已装的程序，每次都核。平台取 go env GOHOSTOS GOHOSTARCH，交叉编译设的
+# GOOS、GOARCH 不影响。下载、核对、解出各打印固定的一行，已有的档案不符另打印一行。
 .PHONY: tools
 tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过校验和才解出）
 	@set -eo pipefail; \
@@ -81,15 +83,19 @@ tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过�
 	archive=$(BIN_DIR)/$$name.tar.gz; \
 	want=$$(awk -v f=$$name.tar.gz '$$2 == f { print $$1 }' $(GOLANGCI_LINT_SUMS)); \
 	[ -n "$$want" ] || { echo "$(GOLANGCI_LINT_SUMS) 里没有 $$name.tar.gz 的一行" >&2; exit 1; }; \
+	if [ -f $$archive ] && [ "$$(shasum -a 256 $$archive | awk '{ print $$1 }')" != "$$want" ]; then \
+		rm -f $$archive; \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION)：已有的 $$name.tar.gz 与 $(GOLANGCI_LINT_SUMS) 不符，已删除，重新下载"; \
+	fi; \
 	if [ ! -f $$archive ]; then \
 		url=https://github.com/golangci/golangci-lint/releases/download/v$(GOLANGCI_LINT_VERSION)/$$name.tar.gz; \
 		echo "golangci-lint $(GOLANGCI_LINT_VERSION)：下载 $$url"; \
 		mkdir -p $(BIN_DIR); \
-		curl -sSfL -o $$archive.part $$url || { rm -f $$archive.part; exit 1; }; \
+		curl -sSfL --retry 3 --retry-delay 5 --retry-all-errors -o $$archive.part $$url || { rm -f $$archive.part; exit 1; }; \
 		mv $$archive.part $$archive; \
 	fi; \
 	got=$$(shasum -a 256 $$archive | awk '{ print $$1 }'); \
-	[ "$$got" = "$$want" ] || { rm -f $$archive; echo "golangci-lint $(GOLANGCI_LINT_VERSION)：$$name.tar.gz 的 sha256 为 $$got，与 $(GOLANGCI_LINT_SUMS) 的 $$want 不符，已删除档案" >&2; exit 1; }; \
+	[ "$$got" = "$$want" ] || { rm -f $$archive; echo "golangci-lint $(GOLANGCI_LINT_VERSION)：下载的 $$name.tar.gz 的 sha256 为 $$got，与 $(GOLANGCI_LINT_SUMS) 的 $$want 不符，已删除档案，不再重下" >&2; exit 1; }; \
 	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：核对 $$name.tar.gz 的 sha256，与 $(GOLANGCI_LINT_SUMS) 相同"; \
 	tar -xzf $$archive -C $(BIN_DIR) --strip-components=1 $$name/golangci-lint; \
 	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：解出 $(BIN_DIR)/golangci-lint"

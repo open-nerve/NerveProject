@@ -44,7 +44,8 @@ jobs:
         if: matrix.shard == 0
         run: make gen-check-go
       # golangci-lint 的发布档案按 tools/golangci-lint.sha256 缓存（负责人 2026-12-03 选定 M8 设计 §15 C4）。缓存的是档案
-      # 而不是程序：命中之后 make tools 照样在解出之前核校验和。Actions 的缓存按分支隔离、作业成功才存，
+      # 而不是程序：命中之后 make tools 照样在解出之前核校验和，不符就删掉、从发布地址重下一次再核（命中的键不会重存，
+      # 坏的一项不自愈就此后每次都失败）。Actions 的缓存按分支隔离、作业成功才存，
       # 所以分支上的第一次与合入之后 main 的第一次都是未命中。
       - name: Cache the golangci-lint archive
         if: matrix.shard == 0
