@@ -1,6 +1,6 @@
 # M8 / P1a：不稳测试与守卫
 
-> 状态：预检 [re-102](../../../reviews/re-102-M8P1a预检.md) 修正后通过，修正已改入（2026-12-03；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。基线：设计分支 `codex/m8-design`（HEAD `1d63171f`）连同本 spec 与 [plan](../plans/P1a-flaky-tests-guards.md) 合入 main 的 noff（T1 以 `git rev-parse` 取全 SHA 记台账）；它之下的 main 是 `1302cb43`（M7 收官，main CI 46443794839 全绿）。设计见 [M8 设计](../M8-design.md) §11.2（`:430-432` 的归类与 M7-M8-11.1 的回填）、§12（`:443` 的 phase 规则、`:447` 的 P1a 一行、`:474` 的“P1a 不等负责人”）与附录 A 标 P1a 的行。现状调研在设计台账 `.superpowers/sdd/M8-design/research/handoff-inventory.md`（§2、§4 的行号即下文交接的行号），本段的调研、探针与收据在本段台账 `L`。
+> 状态：已完成（2026-12-04）：合并 `8b82bb37`（`--no-ff`），main CI 47315205446 attempt 1 全绿；17 个 Task（T1–T15，与检查点 1 之后的 T16、T17），§4 的 A1–A15 已勾、各带出处；整审、修复轮、限定复审、终检与集成见[阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §9（P1b 的 T1 回填）。预检 [re-102](../../../reviews/re-102-M8P1a预检.md) 修正后通过，修正已改入（2026-12-03；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。基线：设计分支 `codex/m8-design`（HEAD `1d63171f`）连同本 spec 与 [plan](../plans/P1a-flaky-tests-guards.md) 合入 main 的 noff（T1 以 `git rev-parse` 取全 SHA 记台账）；它之下的 main 是 `1302cb43`（M7 收官，main CI 46443794839 全绿）。设计见 [M8 设计](../M8-design.md) §11.2（`:430-432` 的归类与 M7-M8-11.1 的回填）、§12（`:443` 的 phase 规则、`:447` 的 P1a 一行、`:474` 的“P1a 不等负责人”）与附录 A 标 P1a 的行。现状调研在设计台账 `.superpowers/sdd/M8-design/research/handoff-inventory.md`（§2、§4 的行号即下文交接的行号），本段的调研、探针与收据在本段台账 `L`。
 
 缩写：`D` = M8 设计；`HO8` = `docs/v0/M8-open-release/handoffs`；`BS` = `server/internal/bootstrap`；`E` = `e2e`；`C` = `web/apps/web/core`；`K` = `tools/keywords.json`；`V0` = `docs/v0/v0-design.md`；`R03` = `docs/v0/claude_to_gpt/03-rules-and-pitfalls.md`；`L` = 本段台账 `.superpowers/sdd/M8-P1a-flaky-tests-guards/`（不入库）；`SR` = 本段阶段记录 `docs/v0/M8-open-release/reviews/P1a-flaky-tests-guards-review.md`（T1 建）；`TCN` = 主目录 `node_modules/.pnpm/testcontainers@12.1.0_supports-color@10.2.2/node_modules/testcontainers/build`；`TCG` = `~/go/pkg/mod/github.com/testcontainers/testcontainers-go@v0.44.0`。
 
@@ -184,21 +184,21 @@ P1a 是 M8 的第一个实现段（`D:447`）：把会让默认 CI 或发布候�
 
 ## 4. 验收标准
 
-- [ ] A1 `K:2` 为 `M8/P1`，是 P1a 的第一个实现提交；`node tools/keywords.mjs` 通过。
-- [ ] A2 `HO8/M7-closeout.md:200` 之后有 M7-M8-11.1 的第三个数（787 秒、52.5%，带出处与映像）。
-- [ ] A3 启动任务的普查名单在 `SR` §4：足迹表含每个世界构造函数等不等；每个候选有判据与处理；补的等待都在第一把锁或墓碑之前；每一类有替身核的机制与外来领导者核的修前失败、修后通过、去掉等待即失败（变异改的文件写明）；第 1 路没有越过 +30 秒（或已停下报告）。
-- [ ] A4 m-2 有确定性复现的结论：修了的有外来领导者的前后与变异；没修的写明、进偶发清单。
-- [ ] A5 四处锁检查先 `waitForFanouts`；前两处挡住分发的确定复现修前失败、修后通过，变异回到失败；后两处只有等待与注释。
-- [ ] A6 07.3 的守卫在间隔改为一分钟时失败（所需时长不短于两分钟）。
-- [ ] A7 Go 与 e2e 的测试容器都显式绑定段内均匀随机取的端口、被拒换新口；e2e 的回收器绑段内的口；纯检查与变异；两份 `hostport.go` 由 `archtest` 比对；根因的本机复现（占住 VM 段时让 Docker 挑口会失败、段内显式绑定 N/N，N 不含回收器）；T7 的两路全量与 T8 之后的分支 CI；README 的本机说明含回收器的残余、20.12、20.13。
-- [ ] A8 局域网夹具跳过 TUN（名字与网段两条规则各有变异）、可覆盖、无合格地址即报错；开着 TUN 的本机 C8/C12 的 24 条三种引擎全过。
-- [ ] A9 六个详情故事各有结论（加等待或写理由），F16 的展开先等描述再断言；扣住编辑器的探针修前失败、修后通过，变异回到失败，`[contenteditable="true"]` 的变异让 F16 的访客一段失败；m4-detail、m4-cleanup、m5-content 三引擎过，f18 在 m5-demo 过。
-- [ ] A10 `intakeDescription` 为 `.ProseMirror`，带图片的探针修前失败、修后通过；H20 四个窗口各有降速下的结论与毫秒数。
-- [ ] A11 I4 先等新表再查表头；降速（8 倍或记下的倍数）修前失败、修后通过；两个变异各在所守处失败；拆出的文件在 m4-list 与 m4-cleanup 的 `--list` 里。
-- [ ] A12 G2 (page) 在拨钟的世界里跑；台账的探针过了午夜再开页复现原失败，正午过；次日零点与 offset 为 0 两个变异失败。
-- [ ] A13 F11 有根因（或已到期交回、主控已报负责人）；修了编辑器的有单测与变异；局部放过的条件写全并有两个对照与两个变异；观察器没有全局放宽。
-- [ ] A14 C7 有根因与修法（或进偶发清单、P8 复核，M6-01 未关闭）；e2e 每片的余量按映像列出。
-- [ ] A15 M7-M8-08.5 以 `V0:444` 写明关闭；20 行都有“处理结果（M8/P1）”；默认套件 605 条；检查点 1、终检与分支 CI 照 §2.14；`.github/` 没有改动。
+- [x] A1 `K:2` 为 `M8/P1`，是 P1a 的第一个实现提交；`node tools/keywords.mjs` 通过。（出处：`217aac9f`，`t1-keywords`；`SR` §1 的 T1、`HO8/M3-closeout.md:18`）
+- [x] A2 `HO8/M7-closeout.md:200` 之后有 M7-M8-11.1 的第三个数（787 秒、52.5%，带出处与映像）。（出处：`62a1e68c`，今在 `HO8/M7-closeout.md:208`，收据 `t1-ci-46443794839`；`SR` §2 末行）
+- [x] A3 启动任务的普查名单在 `SR` §4：足迹表含每个世界构造函数等不等；每个候选有判据与处理；补的等待都在第一把锁或墓碑之前；每一类有替身核的机制与外来领导者核的修前失败、修后通过、去掉等待即失败（变异改的文件写明）；第 1 路没有越过 +30 秒（或已停下报告）。（出处：`SR` §4.1 的普查与足迹表（`t3-candidates-2`，要等的 2 个）、§4.2 的 T4 墓碑一行（替身 `t4-mech-tombstone`，外来领导者 `t4-red-tombstone` 5/5 败、`t4-green-tombstone` 5/5 过，变异 `t4-mut-tombstone` 去掉探针里补的那一行等待，§3 的 T4 写明变异改的是照抄测试的探针）；第 1 路 `t4-shard1` 636.958、`t7-shard1` 664.494 秒，都在停线 679.2 之内（§6））
+- [x] A4 m-2 有确定性复现的结论：修了的有外来领导者的前后与变异；没修的写明、进偶发清单。（出处：已修，`a1f547fd`；`SR` §4.1 末、§4.2 的 m-2 一行：`t4-mech-m2`、`t4-red-m2` 5/5、`t4-green-m2` 5/5、变异 `t4-mut-m2-no-wait` 5/5；偶发清单为空，§4.3）
+- [x] A5 四处锁检查先 `waitForFanouts`；前两处挡住分发的确定复现修前失败、修后通过，变异回到失败；后两处只有等待与注释。（出处：`980fa6f3`；`SR` §4.2 的 T5 一行：`t5-red-nowait`（`55P03`）、`t5-green-nowait`、变异 `t5-mut-nowait-no-wait`、`t5-four` 4 × 10/10）
+- [x] A6 07.3 的守卫在间隔改为一分钟时失败（所需时长不短于两分钟）。（出处：`70f7136c`；`SR` §3 的 T6（取 2 分钟）、§4.2 的 T6 一行：变异 `t6-mut-cleanup-1m-final` 败在守卫 `:34`）
+- [x] A7 Go 与 e2e 的测试容器都显式绑定段内均匀随机取的端口、被拒换新口；e2e 的回收器绑段内的口；纯检查与变异；两份 `hostport.go` 由 `archtest` 比对；根因的本机复现（占住 VM 段时让 Docker 挑口会失败、段内显式绑定 N/N，N 不含回收器）；T7 的两路全量与 T8 之后的分支 CI；README 的本机说明含回收器的残余、20.12、20.13。（出处：`55d7c671`、`d366d58a`；`SR` §4.2 的 T7、T8 两行：根因 `t7-probe-vm-range` 20/20 败、`t7-probe-band` 20/20 过，七个与六个变异各在所守的格；`t7-shard0`、`t7-shard1`；分支 CI 47140847573 全绿（§5）；README `:32-37`（§8））
+- [x] A8 局域网夹具跳过 TUN（名字与网段两条规则各有变异）、可覆盖、无合格地址即报错；开着 TUN 的本机 C8/C12 的 24 条三种引擎全过。（出处：`03e48a6f`；`SR` §4.2 的 T2 一行：变异 `t2-mut-first-ipv4`、`-no-name-rule`、`-no-range-rule`；`t2-green-lan` 48/48、`-webkit` 24/24）
+- [x] A9 六个详情故事各有结论（加等待或写理由），F16 的展开先等描述再断言；扣住编辑器的探针修前失败、修后通过，变异回到失败，`[contenteditable="true"]` 的变异让 F16 的访客一段失败；m4-detail、m4-cleanup、m5-content 三引擎过，f18 在 m5-demo 过。（出处：`6d4058ae`；`SR` §3 的 T9（i8 不加的理由，主控照收）、§4.2 的 T9 一行：`t9-red-held-3`、`t9-green-held-3`、各故事的变异与 `t9-mut-expand-editable` → F16 `:742`；`t9-m4-detail`、`t9-m4-cleanup`、`t9-m5-content` 与各自的 `-webkit`，`t9-m5-demo`）
+- [x] A10 `intakeDescription` 为 `.ProseMirror`，带图片的探针修前失败、修后通过；H20 四个窗口各有降速下的结论与毫秒数。（出处：`ac188661`；`SR` §3 的 T10、§4.2 的 T10 两行：`t10-red-locator`、`t10-green-locator`；`t10-mut-h20-111` 94、`-168` 52、`-206` 33 毫秒，`:139` 照原样留的理由）
+- [x] A11 I4 先等新表再查表头；降速（8 倍或记下的倍数）修前失败、修后通过；两个变异各在所守处失败；拆出的文件在 m4-list 与 m4-cleanup 的 `--list` 里。（出处：`15927d97`、`80626053`；`SR` §3 的 T11、§4.2 的 T11 一行：`t11-red-8x-v2` 3/3、`t11-green`、变异 `t11-mut-99-rows` → `:116`、`t11-mut-aria-sort` → `:117`，拆分 `t11-pure-move`、`t11-list-compare`）
+- [x] A12 G2 (page) 在拨钟的世界里跑；台账的探针过了午夜再开页复现原失败，正午过；次日零点与 offset 为 0 两个变异失败。（出处：`977e1862`；`SR` §4.2 的 T12 一行：`t12-red-midnight`、`t12-green`，变异 `t12-mut-next-midnight` 与 `t12-mut-real-clock`（offset 为 0）败在 `:85`）
+- [x] A13 F11 有根因（或已到期交回、主控已报负责人）；修了编辑器的有单测与变异；局部放过的条件写全并有两个对照与两个变异；观察器没有全局放宽。（出处：根因在故事的光标、编辑器不改，3a、3b 都不适用，观察器一行不改（`t13-observer-unchanged`）：`SR` §3 的 T13、T17，`294fc307`、`97c96e95`，`HO8/M6-closeout.md:184-195`；最终分支 CI 47307054481 上 F11 (page) 的两支都过（§9））
+- [x] A14 C7 有根因与修法（或进偶发清单、P8 复核，M6-01 未关闭）；e2e 每片的余量按映像列出。（出处：`18b6c8b3`、`b6516115`；`SR` §3 的 T14、§4.2 的 T14 一行；e2e 每片按映像的余量见 §5（`t14-margin-ci`，P1b 的 T1 补到七次）；M6-01 照设计留给 P8，§7）
+- [x] A15 M7-M8-08.5 以 `V0:444` 写明关闭；20 行都有“处理结果（M8/P1）”；默认套件 605 条；检查点 1、终检与分支 CI 照 §2.14；`.github/` 没有改动。（出处：`HO8/M7-closeout.md:171`；20 行的处理结果见 `SR` §2；605 条：`t14-default-list`、`t15-default-list`、`fin-build-e2e` 605 passed；检查点 1、终检与分支 CI：`SR` §5、§9；`.github/` 不动：`t15-no-ci-change`，P1b 的 `t1-p1a-no-ci-change`（`21d0617a..8b82bb37`））
 
 ## 5. 交接与后续责任
 

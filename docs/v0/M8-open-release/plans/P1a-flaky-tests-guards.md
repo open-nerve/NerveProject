@@ -1,6 +1,6 @@
 # M8 / P1a plan：不稳测试与守卫
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后一次新的审查，全部 Task 之后整分支审查）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`（T1 写）。预检 [re-102](../../../reviews/re-102-M8P1a预检.md) 修正后通过，修正已改入（2026-12-03）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后一次新的审查，全部 Task 之后整分支审查）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`（T1 写）。预检 [re-102](../../../reviews/re-102-M8P1a预检.md) 修正后通过，修正已改入（2026-12-03）。状态：已完成（2026-12-04：合并 `8b82bb37`（`--no-ff`），main CI 47315205446 attempt 1 全绿；17 个 Task，T16、T17 是检查点 1 与其后的分支 CI 加出的，见[阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3、§9；逐 Task 的审查照 M7 的节奏由主控读收据与 diff，见阶段记录 §3 的 T1；步骤不勾，同 M7 各段）。
 
 **Goal：** 把会让默认 CI 或发布候选运行失败的 20 行不稳测试与守卫查到根因、修掉或守住，每个守卫带一个让它失败的变异，第一个提交把 phase 改为 `M8/P1`。
 

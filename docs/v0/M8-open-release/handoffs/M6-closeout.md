@@ -181,18 +181,18 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 
 **处理结果（M7/P8，补数据，不关闭）：** M7 各段本机门禁里 F11 (page) 以同一签名失败、上面没有记的 11 次，都只重跑该文件一次即过（P7 的一次已在上一段）：P2a 的检查点 2 与最终候选 `fin2`（[P2a 阶段记录](../../M7-collaboration/reviews/P2a-intake-submit-triage-review.md) `:70`、`:99`）、P2b 的最终候选（[P2b 阶段记录](../../M7-collaboration/reviews/P2b-intake-list-edit-delete-review.md) `:61`、`:91`）、P2c 的最终候选（随审查修复整套重跑，[P2c 阶段记录](../../M7-collaboration/reviews/P2c-intake-assets-review.md) `:82`）、P3a 的检查点 1（[P3a 阶段记录](../../M7-collaboration/reviews/P3a-workspace-list-review.md) `:66`）、P3c 的检查点 0（[P3c 阶段记录](../../M7-collaboration/reviews/P3c-favorites-review.md) `:65`）、P4 的检查点 1（[P4 阶段记录](../../M7-collaboration/reviews/P4-web-notifications-review.md) `:87`）、P5a 的检查点 0（[P5a 阶段记录](../../M7-collaboration/reviews/P5a-web-intake-review.md) `:93`）、P5b 的检查点 0 与 1（[P5b 阶段记录](../../M7-collaboration/reviews/P5b-web-intake-files-embed-review.md) `:108`、`:109`、`:128`）、P6b 的检查点 2（[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:126`、`:200`）。P8 检查点 1（`c79a6233`）本机的 build+e2e 594 条与 m5-content 两次都过、没有重试（P8 台账 `progress.md:128`）；最终矩阵在 chromium 上 `--repeat-each=5` 隔离重复（`t8-repeat-f11`）：exit 0，15 条都过（F11 (page) 的 [local]、[s3] 各 5 次，连同 s3 夹具的自检 5 例），没有再现。验收照本条。
 
-**处理结果（M8/P1）：** 原因查明了，修的是故事，编辑器不改（M8/P1a 的 T13，在主控计的一天之内；主控 2026-12-03 的裁定）。
-- **为什么会选中图片**：正文以图片结尾时，编辑器的中心点落在图片的节点视图上。F11 的 `caretAtEnd` 一点击就选中了末尾那张复制品（`NodeSelection`），Ctrl+End 不动它；三种引擎都一样（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。
+**处理结果（M8/P1）：** 原因查明了，修的是故事，编辑器不改（M8/P1a 的 T13，在主控计的一天之内；主控 2026-12-03 的裁定）；T13 的光标在 Linux 上又败过一次，由 T17 换成与平台无关的放法（下面“修法”的第二点）。
+- **为什么会选中图片**：正文以图片结尾时，编辑器的中心点落在图片的节点视图上。T13 时 F11 的 `caretAtEnd` 一点击就选中了末尾那张复制品（`NodeSelection`），它接着按的 Ctrl+End 不动它（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。“Ctrl+End 不动它”只在 macOS 成立：那里 `ControlOrMeta+End` 是 `Meta+End`，Playwright 的编辑命令表没有它；T13 的探针都在本机（macOS）上。
 - **为什么会重读**：被拒的粘贴把选中的复制品整个换成待传的节点（一个 `ReplaceStep`），撤销以它的逆放回原来那个节点。节点视图没有销毁：tiptap 的 `ReactNodeView.update` 把同一个视图先交给待传的节点，再交回复制品。图片的读随之释放、重取；应用的读条目在租约归零时 dispose，重取时新建，于是元数据与内容再读一遍（`t13-probe-view`）。这是编辑器照设计的行为（图片离开正文，它的读就结束），所以不修编辑器，观察器一行不改（`t13-observer-unchanged`）。
 - **中止从哪来**：第二次撤销之后，选区仍是那张复制品。故事接着粘贴纯文本，把它换成一段文字；卸下的视图 abort 在途的内容读，这就是本条的 `ERR_ABORTED`。扣住那次内容读，三种引擎都复现（`t13-probe-hold`、`-webkit`：`net::ERR_ABORTED`、`NS_BINDING_ABORTED`、`cancelled`）。另外，F11 每次都在这一步把复制品从正文里删掉，故事一直没有察觉。
-- **修法**（`294fc307`，`e2e/stories/files/f11-editor-images-page.spec.ts`）：`caretAtEnd` 在 Ctrl+End 之后再按 ArrowRight，光标落在图片之后（间隙光标）。纯文本粘贴之后加一条断言：保存的正文里复制品仍在（`:161`）。
+- **修法**（`e2e/stories/files/f11-editor-images-page.spec.ts`）：T13（`294fc307`）让 `caretAtEnd` 在 Ctrl+End 之后再按 ArrowRight，光标落在图片之后（间隙光标），并在纯文本粘贴之后加一条断言：保存的正文里复制品仍在（今在 `:164`）。这一光标在 Linux 的分支 CI 47297253578 上败过一次（F11 (page) [s3] 在这条断言收到 `[]`，同一次运行的 [local] 过了）：Linux 上 `ControlOrMeta+End` 是 `Control+End`，浏览器原生把光标移到图片之前那段文字的末尾，ProseMirror 读到这次移动之后，`ArrowRight` 从段末选中图片，于是又被替换；读不读得到，是 `selectionchange` 与 `ArrowRight` 的竞态。T17（`97c96e95`）改为 `caretAfterImage`（`:25-29`）：点击图片本身（得 `NodeSelection`）、`ArrowRight`（gapcursor 插件得图片之后的间隙光标），当场断言间隙光标在（`:28`）。只经 ProseMirror 自己的选区，不经平台的原生移动，光标放错就败在放的地方；两处空正文只点击。
 - **证据**：
-  - 旧光标下新断言失败，Received `[]`（`t13-red-copy-deleted`）；去掉 ArrowRight 的变异同样失败（`t13-mut-no-arrowright`）。
-  - 扣读之下，三种引擎两次撤销都不重读、不中止（`t13-green-hold`、`-webkit`）。
-  - m5-content 三种引擎与 chromium `--repeat-each=5` 都过。
+  - T13：旧光标下新断言失败，Received `[]`（`t13-red-copy-deleted`）；去掉 ArrowRight 的变异同样失败（`t13-mut-no-arrowright`）；扣读之下，三种引擎两次撤销都不重读、不中止（`t13-green-hold`、`-webkit`）。
+  - T17：等 ProseMirror 读到原生的移动再按 `ArrowRight`，chromium 的两支都败在复制品的断言（`t17-red-settle`）；故事原来的键加同样的等待照过（对照 `t17-ctl-story-key-settle`）；修后在 CI 那样慢的节奏下也都得间隙光标（`t17-green-slow`、`-webkit`）；去掉 `ArrowRight` 的变异败在 `:28`（`t17-mut-no-arrowright`）。
+  - m5-content 三种引擎与 chromium `--repeat-each=5` 都过（T13 与 T17 各一轮：`t17-green`、`-webkit`、`t17-repeat`）；最终分支 CI 47307054481 上 F11 (page) 的 [local] 与 [s3] 在 Linux 的 chromium 都过。
 - **为什么不走 plan 的 3a、3b**：3a 要修编辑器，但编辑器没有错。3b 要在 F11 局部放过这次中止，但中止之后复制品再也没有读成、已不在正文，放过守不住真失败。
 
-F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T13。本段关闭。
+F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T13、T17。本段关闭。
 
 <a id="M6-M8-08"></a>
 ## M6-M8-08 工作项根 store 超过手写文件的行数上限
