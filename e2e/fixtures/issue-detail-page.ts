@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { password } from "./auth";
 import { signInPath, submitSignIn } from "./auth-pages";
@@ -30,4 +30,15 @@ export async function openIssueDetail(
  */
 export async function descriptionEditorMounted(page: Page, issue: Pick<Issue, "id">) {
   await expect(page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`)).toBeVisible();
+}
+
+/**
+ * Expands a section below the work item's description, such as its attachments or a comment's files (M5-06i). It waits
+ * for description, the editor's .ProseMirror root (editable or read-only alike), clicks trigger only if it is
+ * collapsed, and confirms it expanded: a click the editor's late mount drops fails here, and is not made again.
+ */
+export async function expandBelowDescription(description: Locator, trigger: Locator) {
+  await expect(description).toBeVisible();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }

@@ -2,8 +2,10 @@ import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
-import { PostgreSqlContainer } from "@testcontainers/postgresql";
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Client, Pool, escapeIdentifier, type QueryResultRow } from "pg";
+
+import { hostPortRefused, onHostPort } from "./host-port";
 
 /** The PostgreSQL image, the same as the development database (deploy/compose.dev.yaml). */
 const image = "postgres:18.6";
@@ -46,14 +48,12 @@ function maxConnections(workers: number): number {
 }
 
 /**
- * Starts the PostgreSQL server of this run, admitting maxConnections(workers), and publishes its URL and container to
- * the workers. The testcontainers reaper (Ryuk) removes the container if the run dies before stop is called.
+ * Starts the PostgreSQL server of this run, admitting maxConnections(workers), on a host port of its own
+ * (fixtures/host-port.ts), and publishes its URL and container to the workers. The testcontainers reaper (Ryuk)
+ * removes the container if the run dies before stop is called.
  */
 export async function startPostgres(workers: number): Promise<{ stop: () => Promise<void> }> {
-  const container = await new PostgreSqlContainer(image)
-    .withDatabase("postgres")
-    .withCommand(["postgres", "-c", `max_connections=${maxConnections(workers)}`])
-    .start();
+  const container = await onHostPort((port) => startPostgresOn(port, workers));
   process.env[serverUrlVariable] = databaseUrl(container.getConnectionUri(), "postgres");
   process.env[containerVariable] = container.getId();
   return {
@@ -61,6 +61,41 @@ export async function startPostgres(workers: number): Promise<{ stop: () => Prom
       await container.stop();
     },
   };
+}
+
+/** A PostgreSqlContainer that keeps the id of the container it creates: Docker creates it before refusing its port. */
+class TrackedPostgreSqlContainer extends PostgreSqlContainer {
+  created: string | undefined;
+
+  protected override async containerCreated(id: string): Promise<void> {
+    this.created = id;
+  }
+}
+
+const removeTimeoutMs = 30_000;
+
+/** Starts the server on host port port; a container Docker refused that port (hostPortRefused) is removed first. */
+async function startPostgresOn(port: number, workers: number): Promise<StartedPostgreSqlContainer> {
+  const container = new TrackedPostgreSqlContainer(image)
+    .withDatabase("postgres")
+    .withCommand(["postgres", "-c", `max_connections=${maxConnections(workers)}`])
+    .withExposedPorts({ container: 5432, host: port });
+  try {
+    return await container.start();
+  } catch (error) {
+    if (!container.created || !hostPortRefused(error)) throw error;
+    const removal = await promisify(execFile)("docker", ["rm", "--force", "--volumes", container.created], {
+      timeout: removeTimeoutMs,
+    }).then(
+      () => undefined,
+      (reason: unknown) => ({ reason })
+    );
+    if (removal) {
+      // oxlint-disable-next-line preserve-caught-error -- the caught error is the first of the aggregated errors.
+      throw new AggregateError([error, removal.reason], "PostgreSQL refused its host port and its removal failed");
+    }
+    throw error;
+  }
 }
 
 // pg waits forever by default; a server that accepts connections but never

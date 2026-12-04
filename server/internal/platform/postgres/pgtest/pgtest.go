@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
@@ -114,7 +117,9 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 		tcpostgres.WithDatabase("postgres"),
 		tcpostgres.BasicWaitStrategies(),
 	}, options...)
-	container, err := startPublished(func() (*tcpostgres.PostgresContainer, error) { return tcpostgres.Run(ctx, image, options...) })
+	container, err := startPublished(func(port int) (*tcpostgres.PostgresContainer, error) {
+		return tcpostgres.Run(ctx, image, append([]testcontainers.ContainerCustomizer{publishedOn(port)}, options...)...)
+	})
 	var admin *pgxpool.Pool
 	defer func() {
 		if startupErr == nil {
@@ -156,6 +161,14 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 		return nil, fmt.Errorf("migrate template database: %w", err)
 	}
 	return c, nil
+}
+
+// publishedOn publishes the container's 5432/tcp on the host port given
+// (startPublished), not on one Docker picks.
+func publishedOn(port int) testcontainers.CustomizeRequestOption {
+	return testcontainers.WithHostConfigModifier(func(h *container.HostConfig) {
+		h.PortBindings = network.PortMap{network.MustParsePort("5432/tcp"): {{HostPort: strconv.Itoa(port)}}}
+	})
 }
 
 // migrate applies the production migrations, then closes every connection:

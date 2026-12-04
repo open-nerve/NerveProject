@@ -1,6 +1,7 @@
 import type { FullConfig } from "@playwright/test";
 
 import { createDatabase, startPostgres, templateDatabase } from "./fixtures/db";
+import { pickHostPort, withReaperPort } from "./fixtures/host-port";
 import { shareS3, startS3 } from "./fixtures/s3";
 import { runNerve } from "./fixtures/server";
 
@@ -12,6 +13,9 @@ import { runNerve } from "./fixtures/server";
  * is the global teardown.
  */
 export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
+  // Before the first container: testcontainers creates the reaper with it, on this port, and the S3 child and the
+  // workers inherit it (fixtures/host-port.ts).
+  await withReaperPort(process.env, pickHostPort);
   const [postgres, s3] = await Promise.allSettled([startPostgres(config.workers), startS3()]);
   const releases = [
     ...(s3.status === "fulfilled" ? [() => s3.value.close()] : []),

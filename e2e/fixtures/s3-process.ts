@@ -19,10 +19,15 @@ export async function removeS3Container(name: string, timeout = 10_000): Promise
   await promisify(execFile)("docker", ["rm", "--force", "--volumes", name], { timeout, maxBuffer: 4096 });
 }
 
-/** The cleanup runs after the child has exited; tests may inject one that fails. */
+/**
+ * Starts the child that publishes the service on host port port. The cleanup runs after the child has exited; tests
+ * may inject one that fails. The child inherits this process's environment, the reaper's port with it
+ * (fixtures/host-port.ts).
+ */
 export function startS3Process(
   name: string,
   auth: string,
+  port: number,
   remove: (name: string) => Promise<void> = removeS3Container
 ) {
   const child = fork(fileURLToPath(new URL("./s3-container.ts", import.meta.url)), [], {
@@ -43,7 +48,7 @@ export function startS3Process(
       else if (!message.endpoint || !message.id) reject(new Error("S3 child startup failed"));
       else resolve({ endpoint: message.endpoint, id: message.id });
     });
-    child.send({ action: "start", name, auth });
+    child.send({ action: "start", name, auth, port });
   });
   let closing: Promise<void> | undefined;
   return {

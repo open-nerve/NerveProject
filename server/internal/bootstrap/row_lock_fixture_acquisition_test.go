@@ -64,6 +64,8 @@ func TestRowFixtureAcquisitionWaitsBeforeMemberRecheck(t *testing.T) {
 	}
 	table, id := write.row(t, w)
 	others := rowsBut(t, w.pool, []uuid.UUID{id})
+	// M7-M8-07.5: a start-time trim queued behind first would head Web's queue, so the probes below would not see first.
+	waitForStartupRuns(t, w.pool)
 	first, err := w.pool.Begin(pgtest.Soon(t))
 	if err != nil {
 		t.Fatal(err)

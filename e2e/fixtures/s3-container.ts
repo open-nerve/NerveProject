@@ -3,11 +3,12 @@
 import { GenericContainer, Wait, type StartedTestContainer } from "testcontainers";
 
 const image = "chrislusf/seaweedfs@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59";
+/** Publishes the S3 port on 127.0.0.1, on the host port the parent picked (fixtures/host-port.ts). */
 class LoopbackContainer extends GenericContainer {
-  constructor() {
+  constructor(port: number) {
     super(image);
     this.withExposedPorts(8333);
-    this.hostConfig.PortBindings = { "8333/tcp": [{ HostIp: "127.0.0.1", HostPort: "0" }] };
+    this.hostConfig.PortBindings = { "8333/tcp": [{ HostIp: "127.0.0.1", HostPort: String(port) }] };
   }
 }
 let container: StartedTestContainer | undefined;
@@ -18,14 +19,16 @@ function close(): Promise<void> {
     process.disconnect();
   })());
 }
-process.on("message", async (message: { action: string; name?: string; auth?: string }) => {
+process.on("message", async (message: { action: string; name?: string; auth?: string; port?: number }) => {
   try {
     if (message.action === "close") {
       await close();
       return;
     }
-    if (message.action !== "start" || !message.name || !message.auth || container) throw new Error("invalid startup");
-    container = await new LoopbackContainer()
+    if (message.action !== "start" || !message.name || !message.auth || !message.port || container) {
+      throw new Error("invalid startup");
+    }
+    container = await new LoopbackContainer(message.port)
       .withName(message.name)
       .withLabels({ "nerve.test-owner": message.name })
       .withTmpFs({ "/data": "rw,size=2g" })

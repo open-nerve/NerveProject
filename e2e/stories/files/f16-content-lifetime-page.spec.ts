@@ -21,6 +21,7 @@ import { chooseAttachment, contentFilesPage, textFile, type ContentFile } from "
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
+import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtures/issues";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
@@ -140,10 +141,8 @@ async function holdNextRead(page: Page, issueID: string) {
   return { reached: reached.promise, answer: ending.resolve };
 }
 
-/** The work item's attachment widget, expanded if it is collapsed. */
-async function openFiles(c: Controls) {
-  if ((await c.trigger.getAttribute("aria-expanded")) !== "true") await c.trigger.click();
-}
+/** The work item's attachment widget, expanded once the description above it shows (M5-06i). */
+const openFiles = (c: Controls) => expandBelowDescription(c.document, c.trigger);
 
 /** A confirmed upload of file into the work item's own attachment widget. */
 async function upload(page: Page, files: Files, c: Controls, issueID: string, file: ContentFile, ordinal = 0) {
@@ -693,7 +692,7 @@ test("F16 (page): a project role that changes and changes back retires the membe
     .locator(`[id="comment-${ownerComment.id}"]`)
     .getByRole("button", { name: "Attachments", exact: true });
   const ownerFileReadOnly = async () => {
-    if ((await ownerSection.getAttribute("aria-expanded")) !== "true") await ownerSection.click();
+    await expandBelowDescription(c.document, ownerSection);
     const section = ownerSection.locator("xpath=..");
     await expect(section.getByRole("button", { name: `Download ${ownerFile.name}`, exact: true })).toBeVisible();
     await expect(section.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);

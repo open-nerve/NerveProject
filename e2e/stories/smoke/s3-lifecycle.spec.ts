@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 
 import { expect, test } from "@playwright/test";
 
+import { pickHostPort } from "../../fixtures/host-port";
 import { createS3World } from "../../fixtures/s3-world";
 import { removeS3Container, startS3Process } from "../../fixtures/s3-process";
 import { sharedS3, startS3 } from "../../fixtures/s3";
@@ -78,7 +79,7 @@ test("S3 fixture: failed Nerve startup releases its bucket and temporary secrets
 
 test("S3 fixture: close during child startup joins it before final owned cleanup", async () => {
   const name = "nerve-s3-e2e-" + randomBytes(16).toString("hex");
-  const child = startS3Process(name, "{}");
+  const child = startS3Process(name, "{}", await pickHostPort());
   const readiness = child.ready.then(
     () => true,
     () => false
@@ -92,7 +93,7 @@ test("S3 fixture: close during child startup joins it before final owned cleanup
 
 test("S3 fixture: a child that refuses its startup reports its own error", async () => {
   const name = "nerve-s3-e2e-" + randomBytes(16).toString("hex");
-  const child = startS3Process(name, "");
+  const child = startS3Process(name, "", await pickHostPort());
   const failure = await child.ready.then(
     () => undefined,
     (error: unknown) => error

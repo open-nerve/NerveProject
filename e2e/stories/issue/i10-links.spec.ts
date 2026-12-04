@@ -31,7 +31,7 @@ import {
 } from "../../fixtures/links";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
@@ -48,6 +48,8 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     const watch = await openIssueDetail(page, seed, issue);
     const path = `/api/v0/issues/${issue.id}/links`;
     const bodies = await bodiesSentTo(page, "POST", path);
+    // "Add link" is below the description, whose editor mounts late and moves it (M6-M8-13).
+    await descriptionEditorMounted(page, issue);
     await page.getByRole("button", { name: "Add link", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Add link", exact: true });
     const url = form.getByRole("textbox", { name: "URL", exact: true });

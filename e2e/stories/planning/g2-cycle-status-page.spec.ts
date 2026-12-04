@@ -12,19 +12,26 @@ import {
 } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { registerOnboarded } from "../../fixtures/settings-pages";
-import { expect, test } from "../../fixtures/test";
+import { clockTest as test, expect } from "../../fixtures/test";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // G2's page version (M6 P5a spec 2.5, 2.9, R5, R6): a project's cycles list in its parts by the status nerve gives
 // each cycle, read from its days on the project's calendar day (M6 design 3.2), never from the browser's. The API
 // version is g2-cycle-status.spec.ts; a status is not stored, so neither asserts rows of the database.
+//
+// nerve's clock is a process's of its own (clockTest's clockWorld, as H2–H4 (page)), set at the start to noon in
+// Shanghai two of its days on: Web's day holds, twelve hours from either of its midnights, however long the story runs,
+// and the admin's browser keeps the real clock in Pago Pago (UTC-11), whose day is at most Shanghai's now, never Web's.
+// Until M8 the story used nerve's real clock and chose the browser's zone by Shanghai's hour, and failed when a run
+// crossed Shanghai's midnight (M6-M8-16; M8 P1a spec 2.10).
 
 const shanghai = "Asia/Shanghai";
+const pagoPago = "Pacific/Pago_Pago";
 
-/** The calendar day, YYYY-MM-DD, that it is now in the time zone zone. */
-function today(zone: string): string {
+/** The calendar day, YYYY-MM-DD, that at falls on in the time zone zone. */
+function dayAt(at: Date, zone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    new Date()
+    at
   );
 }
 
@@ -35,32 +42,32 @@ function addDays(day: string, days: number): string {
   return at.toISOString().slice(0, 10);
 }
 
-/**
- * A time zone whose calendar day is not Shanghai's (UTC+8) now, nor for an hour at least: Pago Pago's (UTC-11), the
- * day before until 19:00 in Shanghai, chosen before 18:00 there; Kiritimati's (UTC+14), the day after from 18:00 there
- * to Shanghai's midnight, chosen from 18:00.
- */
-function anotherDayZone(): string {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: shanghai, hour: "2-digit", hourCycle: "h23" }).format(new Date())
-  );
-  return hour < 18 ? "Pacific/Pago_Pago" : "Pacific/Kiritimati";
+/** Noon on day, Shanghai's day at now plus two: Shanghai keeps UTC+8 all year, so its noon is 04:00 UTC. */
+function shanghaiNoonTwoDaysOn(now: Date): { at: Date; day: string } {
+  const day = addDays(dayAt(now, shanghai), 2);
+  return { at: new Date(`${day}T04:00:00Z`), day };
 }
 
 test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's; of Web's cycles, those of Shanghai's yesterday and of last year are completed, today's current, tomorrow's and one ten days on upcoming, Icebox and Backlog drafts; his list shows today's in the card of the cycle in progress, the upcoming ones by their first days then the drafts by name, and the completed ones, closed until opened, in nerve's order, each with its days of Web's calendar", async ({
-  api,
-  baseURL,
+  clockWorld: world,
   browser,
 }, testInfo) => {
+  // two nerve processes, one after the other (as H2–H4 (page))
+  test.setTimeout(60_000);
+  const now = new Date();
+  const { at, day } = shanghaiNoonTwoDaysOn(now);
+  // In whole seconds, rounded up: nerve's clock starts at Web's noon or just after it.
+  const offset = Math.ceil((at.getTime() - now.getTime()) / 1000);
+  const { api, nerve } = await world.advance(`${offset}s`);
   const tokens = await registerOnboarded(api, emailFor(testInfo, "admin"));
   const token = tokens.access_token;
   const slug = slugFor(testInfo);
   await createWorkspace(api, token, { name: "Acme", slug });
   const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB", timezone: shanghai });
   await turnCycles(api, token, web, true);
-  const day = today(shanghai);
-  const zone = anotherDayZone();
-  expect(today(zone), `the browser's day in ${zone}, Shanghai's ${day}`).not.toBe(day);
+  expect(dayAt(new Date(), pagoPago), `the browser's day in ${pagoPago}, Shanghai's ${day} on nerve's clock`).not.toBe(
+    day
+  );
 
   // Created in this order, each before the one before it.
   const make = (name: string, start?: string, end?: string) =>
@@ -86,7 +93,7 @@ test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's
   ]);
 
   // The admin's browser keeps another day than Web's: by its own day, today's cycle would be upcoming or completed.
-  const admin = await anotherBrowser(browser, baseURL ?? "", tokens, zone);
+  const admin = await anotherBrowser(browser, nerve.baseURL, tokens, pagoPago);
   const { page } = admin;
   const watch = await watchPage(page);
   await page.goto(cyclesPath(slug, web.id));
@@ -94,8 +101,8 @@ test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's
     await page.evaluate(() =>
       new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
     ),
-    `the browser's own day in ${zone}`
-  ).toBe(today(zone));
+    `the browser's own day in ${pagoPago}`
+  ).toBe(dayAt(new Date(), pagoPago));
 
   // The card of the cycle in progress holds Today's; "Upcoming cycle", open, Tomorrow and Later by their first days,
   // then the drafts by name; "Completed cycle", closed, opens on Yesterday and Last year, in nerve's order.
@@ -118,7 +125,10 @@ test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's
       )
     )
   );
-  expect(today(shanghai), "Shanghai's day, unchanged while the list was read").toBe(day);
+  expect(
+    dayAt(new Date(Date.now() + offset * 1000), shanghai),
+    "Shanghai's day on nerve's clock, unchanged while the list was read"
+  ).toBe(day);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
   await admin.close();
