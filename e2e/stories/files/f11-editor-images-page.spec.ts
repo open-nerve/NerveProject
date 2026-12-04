@@ -16,14 +16,16 @@ import { expect } from "../../fixtures/test";
 const editorOf = (page: Page, issueID: string) =>
   page.locator(`[id="editor-container-${issueID}"] [contenteditable="true"]`);
 /**
- * The caret at the end of the editor, as a click and the keyboard put it there. On a body that ends in an image the
- * click lands on the image and selects it, and Ctrl+End keeps it selected: a paste would replace it. ArrowRight moves
- * on to the caret after it (ProseMirror's gap cursor); a caret already at the end stays (M6-M8-07).
+ * The caret after the image that ends the body, put there the same way on every platform; a paste at a selected image
+ * would replace it (M6-M8-07). Not Ctrl+End: on Linux it is a native move to the end of the text before the image,
+ * and once ProseMirror has read that move, ArrowRight selects the image (CI 47297253578); on macOS it is Meta+End,
+ * which moves nothing. A click on the image selects it and ArrowRight moves on to the gap cursor after it (ProseMirror's
+ * gapcursor plugin), checked here so that any other caret fails where it is put, not after the paste.
  */
-async function caretAtEnd(page: Page, editor: Locator) {
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+End");
+async function caretAfterImage(page: Page, editor: Locator) {
+  await editor.locator("img.image-component").click();
   await page.keyboard.press("ArrowRight");
+  await expect(editor.locator(".ProseMirror-gapcursor")).toHaveCount(1);
 }
 const imageIDs = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].map((match) => match[1]!);
 
@@ -87,7 +89,8 @@ pageFileStory(
     // Pasted into the target: one server copy into the target's own scope; only its new identity is saved.
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${target.sequence_id}`);
     const editor = editorOf(page, target.id);
-    await caretAtEnd(page, editor);
+    // The target's body is empty, one paragraph: a click puts the caret in it.
+    await editor.click();
     const duplicatePath = `/api/v0/assets/${original.id}/duplicate`;
     let saved = savedWith(target.id, (html) => imageIDs(html).length === 1);
     expect(await pasteInto(editor, clipboard)).toBe(true);
@@ -130,7 +133,7 @@ pageFileStory(
 
     // A forged identity and one from a workspace the owner cannot read meet the same refusal; nothing is inserted.
     const refuse = async (id: string) => {
-      await caretAtEnd(page, editor);
+      await caretAfterImage(page, editor);
       const refused = page.waitForResponse(
         (r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/api/v0/assets/${id}/duplicate`,
         { timeout: 15_000 }
@@ -169,7 +172,8 @@ pageFileStory(
     const archived = await createIssue(api, owner.token, project.id, { name: "Archived target", state_id: done });
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${archived.sequence_id}`);
     const archivedEditor = editorOf(page, archived.id);
-    await caretAtEnd(page, archivedEditor);
+    // A new work item's body is empty too.
+    await archivedEditor.click();
     expect(await issueArchived(api, owner.token, archived.id)).toMatchObject({ status: 200 });
     const targetRefused = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === duplicatePath,
