@@ -511,7 +511,7 @@ README“部署”一节由规则清单改为三段步骤，并保留现有的�
 |---|---|---|
 | 设计 | 预检 re-101 修正后通过，修正已改入（2026-12-02）；§15 A–F 负责人 2026-12-03 已定 | [re-101](../../reviews/re-101-M8设计预检.md) |
 | P1a 不稳测试与守卫 | 进行中（2026-12-03）：spec 与 plan 经预检 [re-102](../../reviews/re-102-M8P1a预检.md) 修正后通过，修正已改入（Task 重新编号为 T1–T15），基线 main `21d0617a`（M8 设计与本段 spec、plan 的 noff）；15 个 Task，检查点 0 在 T2 之后、T8 之后一次分支 CI、检查点 1 在 T15；不加接口、表、迁移与依赖，`.github/` 不动，产品代码只在 T13 查实根因在编辑器的图片读取时改；默认套件 594 → 605 条（两个不开浏览器的纯检查）；不等负责人（F11、C7 有条件时由主控报告，spec §7）；T1 已把 phase 改为 `M8/P1`、回填 M7-M8-11.1 的第三个数；Task 全部完成，待检查点 1、整审与集成（二十行交接的处理结果、`navigation.yaml` 写明关闭与阶段记录 §1–§8 已写；偶发清单为空，C7 已由根因修好，M6-01 照 §12 的 P8 一行留给 P8 复核；M7-M8-07.4 移到 P5） | [P1a spec](specs/P1a-flaky-tests-guards.md) / [P1a plan](plans/P1a-flaky-tests-guards.md) |
-| P1b CI 结构 | 进行中（2026-12-04）：spec 与 plan 起草完，待预检 re-103；基线 main `8b82bb37`（P1a 的合并）；10 个 Task，检查点 0 在 T2 之后，T8 之后一次分支 CI（T9），检查点 1 在 T10；只动 CI 与构建的配置、测试与文档，`e2e/` 与产品代码不动；T1 回填 P1a 的文档；须负责人决定的 1 件（e2e 两片的余量，spec §7 的 Q1）与告知的 3 件在 spec §7 | [P1b spec](specs/P1b-ci-structure.md) / [P1b plan](plans/P1b-ci-structure.md) |
+| P1b CI 结构 | 进行中（2026-12-05）：spec 与 plan 经预检 [re-103](../../reviews/re-103-M8P1b预检.md) 修正后可执行，修正已改入（Task 重新编号为 T1–T13）；基线 main `8b82bb37`（P1a 的合并）；13 个 Task，检查点 0 在 T2 之后，分支 CI 1 在 T7 之后、分支 CI 2 在 T11 之后（T12），检查点 1 与分支 CI 3 在 T13；只动 CI 与构建的配置、测试与文档，产品代码不动，`e2e/` 只动 T11 的日期普查点名的文件；web 的组成与 e2e 两片的余量负责人 2026-12-05 已定，告知的两件在 spec §7；日期照主控 2026-12-05 的一条规则：与真实时钟比较的死日期一律改为相对时钟，vitest、Go、e2e 三处普查，扫查的期限同为 2032-01-01；T1 回填 P1a 的文档 | [P1b spec](specs/P1b-ci-structure.md) / [P1b plan](plans/P1b-ci-structure.md) |
 | P2a 事件 | 未开始 | — |
 | P2b Webhook 的管理 | 未开始 | — |
 | P2c 投递 | 未开始 | — |
