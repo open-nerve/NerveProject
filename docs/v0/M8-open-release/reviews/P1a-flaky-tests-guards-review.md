@@ -1,6 +1,6 @@
 # M8 / P1a：不稳测试与守卫（阶段记录）
 
-> 状态：进行中（2026-12-04）。T1–T14 已完成；T15 的 Step 1–3 已写：二十行交接的处理结果、`navigation.yaml` 写明关闭，以及本记录的 §1–§8。检查点 1 已跑（§5），它查出的 H20 一例由主控的 T16 查到根因并修好（§3）。它之后的分支 CI（§5 的待填行）与 §9 待填。
+> 状态：进行中（2026-12-04）。T1–T14 已完成；T15 的 Step 1–3 已写：二十行交接的处理结果、`navigation.yaml` 写明关闭，以及本记录的 §1–§8。检查点 1 已跑（§5），它查出的 H20 一例由主控的 T16 查到根因并修好（§3）；之后的分支 CI 47297253578 败在 F11，由 T17 查到根因并修好（§3）。整分支审查“可合并”，修复轮已做；§9 待填（限定复审、终检、最终分支 CI 与集成）。
 >
 > - **文档**：[P1a spec](../specs/P1a-flaky-tests-guards.md)、[P1a plan](../plans/P1a-flaky-tests-guards.md)，预检 [re-102](../../../reviews/re-102-M8P1a预检.md)（修正后通过，修正已改入；Task 重新编号为 T1–T15，与预检所用旧号的对照在 plan 的 Tasks 一节开头）。
 > - **基线与分支**：基线 main `21d0617a`（M8 设计与本段 spec、plan 的 noff，`21d0617aa5aa75245fde1934f3a4eb82f18547b0`，父 `1302cb43`、`e23fe237`），分支 `codex/m8-p1a`。
@@ -51,7 +51,9 @@
 | T14 | `18b6c8b3`、`b6516115` | C7 的两条主题故事另起文件（纯搬移）；慢退场从 `data-leave` 起就有过渡、重开等 `data-closed`；余量表 `L/t14-margin.md` |
 | T15 | 本段的文档提交 | 二十行的处理结果（加 07.4 一行）、`navigation.yaml` 写明关闭、本记录 §1–§8、设计 §14 的 P1a 一行 |
 | 检查点 1 | — | `final.sh cp1` @ `52626849`，注销之后以 `cp1b` 补齐；m7-pages 的 firefox 一例（H20）交 T16（§5） |
-| T16（主控） | T16 的提交 | `openCommands` 按键之前等上一个面板卸下（`E/fixtures/power-k.ts`）；本记录写检查点 1 与 T16 |
+| T16（主控） | `36726e91` | `openCommands` 按键之前等上一个面板卸下（`E/fixtures/power-k.ts`）；本记录写检查点 1 与 T16 |
+| 修复轮 | `ac79a28a`、`b224acfa` | 整分支审查的次要 1–4 与观察 3、5、6、7（§9） |
+| T17 | `97c96e95` | F11 的光标不用 `Ctrl+End`：点击末尾的图片、`ArrowRight` 得间隙光标并当场断言；空正文只点击 |
 
 ## 2. 行 → Task
 
@@ -163,6 +165,22 @@ M5-06h 与 M6-01 的交接原文里，点名的文件今天已经搬走，处理
   - **修法**：在测试手法。`openCommands` 按键之前先等页面上没有模态对话框（`modalDialog` 计数 0）。退场中 `aria-modal` 仍为 true，藏起的面板也算在内，所以等到的是卸下。29 处调用、11 个文件一并受益：I18（`E/stories/issue/i18-search.spec.ts:426`）等的是 `combobox` 计数 0，面板一藏起就成立，落在同一个窗里。
   - **产品一侧**：恰在面板与背景结束之间重开，搜索框没有焦点，要点一下或按 Tab。自然时机 75 次未见，窗口小于一帧。照负责人的范围（a11y 与界面细节）记为观察，归 v0 之后（§7）。
   - 与 plan 的出入：T16 是 plan 之外由检查点 1 加的一件。“变异”一栏用修前的 RED 代替：修法只加一行等待，去掉它就是修前。
+- **T17（检查点 1 之后的分支 CI）**：
+  - **现象**：CI 47297253578（`36726e91`，Linux）的 e2e (2) 里，F11 (page) [s3]（chromium）败在 `E/stories/files/f11-editor-images-page.spec.ts:161`，T13 加的“纯文本粘贴之后复制品仍在”收到 `[]`。trace 的快照：点击之后图片被选中，`Ctrl+End` 之后不再选中，`ArrowRight` 之后又选中，全程没有间隙光标。
+  - **根因**：T13 的 `caretAtEnd`（点击、`ControlOrMeta+End`、`ArrowRight`）在两个平台上不是同一件事。
+    1. macOS 上是 `Meta+End`：Playwright 1.63.0 的 macOS 编辑命令表没有它，按了不动选区。点击已选中末尾的图片，`ArrowRight` 由 gapcursor 插件得图片之后的间隙光标。T13 的探针都在 macOS 上。
+    2. Linux 上是 `Control+End`：浏览器原生把 DOM 光标移到图片之前那段文字的末尾。ProseMirror 读到这次移动之后，`ArrowRight` 从段末选中下一个块，即图片（`captureKeyDown` → `selectHorizontally` → `moveSelectionBlock`）。被拒的粘贴替换它，撤销放回 NodeSelection，纯文本粘贴把它删掉。
+    3. ProseMirror 只在 `selectionchange` 时读这次原生的移动，Chromium 在后面的输入事件之后才派发它（本机 11–12 毫秒）。两键相隔 3 毫秒时 `ArrowRight` 仍看到图片被选中、照样得间隙光标；CI 的 trace 里相隔 38 毫秒，移动先被读到。所以这是一个竞态，不是每次：同一次运行里 F11 (page) [local] 在 e2e (1) 上过了。主控转述时写的“CI 上每次如此”不对，以此为准。
+  - **证据**（探针在 `L/probes/f11-linux-end.spec.ts`，以 `Meta+ArrowDown` 即 macOS 的“移到文档末尾”代 Linux 的 `Control+End`）：
+    - 只换键：`t17-red` 4/4、`-webkit` 2/2 过，竞态没有出现。
+    - 等 ProseMirror 读到移动再按 `ArrowRight`（`t17-red-settle`）：chromium [local] 与 [s3] 都败在 `:161`、收到 `[]`，两次拒绝都是 text 18 → node 19，与 CI 的 trace 相同。firefox、WebKit 的 `Meta+ArrowDown` 不移选区，照过。
+    - 页内的事件记录（`t17-red-events`）：`ArrowRight` 的 keydown 时 ProseMirror 仍在 node 19，DOM 已在段末，`selectionchange` 在其后。
+    - 对照 `t17-ctl-story-key-settle`：故事原来的键加同样的等待，chromium 照过，ProseMirror 3 秒都停在 node 19。失败来自原生的移动，不来自等待。
+  - **修法**：只改故事。
+    - 以图片结尾的一处（`refuse`）用新的 `caretAfterImage`：点击图片本身（它的 `onMouseDown` 派发 NodeSelection），`ArrowRight` 由 gapcursor 插件得间隙光标，随即断言 `.ProseMirror-gapcursor` 计数 1。只用 ProseMirror 自己的选区，与平台的原生移动和事件的时机无关；光标放错就在放的地方失败。
+    - 两处空正文（目标与归档的新工作项）只点击。
+  - **其他用 `ControlOrMeta+End` 的四处**（`E/fixtures/intake-files.ts:149`、`E/stories/collaboration/h11-intake-images-page.spec.ts:107`、`E/stories/files/f18-default-deployment.spec.ts:152`、`E/stories/issue/editor-review-interactions.spec.ts:161`）：写手逐个核过，两种平台上测的是同一件事（空正文，或文件粘贴插在 `selection.from` 不替换选区，或断言与位置无关），都在 CI 上过，不改。`End`/`Home` 也有同样的平台之分（10 处），没有逐个核，交 v0 之后（§7）。
+  - 与 plan 的出入：T17 是 plan 之外由检查点 1 的分支 CI 加的一件，P1a 因此是 17 个 Task，超过设计 `:443` 估计的 16 个。简报的 RED（只换键）没有失败，写手加了“等读到再按”的一种与对照，才得 RED 并证明它从哪来。
 
 ## 4. 证据
 
@@ -224,6 +242,7 @@ M5-06h 与 M6-01 的交接原文里，点名的文件今天已经搬走，处理
 | T12 | G2 的日子由拨好的时钟定 | `t12-red-midnight`（“Active cycle”） | `t12-green` 3/3；`t12-m6-pages` 90、`-webkit` 45 | `t12-mut-next-midnight`、`t12-mut-real-clock` → 状态断言 `:85` | `t12-probe-at-once` 过（不跨日，不算复现） |
 | T13 | F11 的光标不替换复制品 | `t13-red-copy-deleted`（Received `[]`）；`t13-probe-hold`、`-webkit`（三种引擎中止） | `t13-green`；m5-content 42 + 21；`t13-repeat` 15；`t13-green-hold`、`-webkit` | `t13-mut-no-arrowright` → 新断言 | `t13-observer-unchanged`（观察器一行不改） |
 | T14 | C7 的慢退场挡得住 | `t14-rate4` 39/40（形状 1）；`t14-red-story-3` 5/5（杠杆） | `t14-green-hold-2` 15/15；`t14-green-natural` 40/40；`t14-green-rate4` 40/40；m4-collaboration 86 + 43 | `t14-mut-revert`、`t14-mut-revert-rule` 5/5 → `:52`/`:55` | `t14-ctl-always` 5/5 败（证伪候选 3）；拆分 `t14-pure-move`、`t14-list-compare` |
+| T17 | F11 的光标在任何平台都落在图片之后 | `t17-red-settle`（chromium 两支都败在 `:161`，收到 `[]`）；`t17-red-events`（竞态） | `t17-green` 2、`-webkit` 1；`t17-repeat` chromium × 5；`t17-green-slow`、`-webkit`（CI 的慢节奏，12 次放光标都是间隙光标） | `t17-mut-no-arrowright` → 间隙光标的断言 `:28` | `t17-ctl-story-key-settle` 过（原键加等待，失败来自原生移动）；`t17-red`、`-webkit` 只换键 6/6 过 |
 | T16 | 面板关完再开，搜索框得焦点 | `cp1-h20-lever-backdrop-600` 14/15；`cp1-h20-story-lever-red` 3/9、`-webkit`（故事的杠杆拷贝，败在 `:77`） | `t16-lever-green` 10/10、`-webkit` 5/5；`openCommands` 的调用者在五个页面配置三种引擎全过（`t16-m7-pages` 16 + 8、`t16-m4-collaboration` 56 + 28、`t16-m6-pages` 6 + 3、`t16-m5-content` 26 + 13、`t16-m6-acceptance` 6 + 3） | 修前即变异（只加一行等待） | 自然时机 75/75 过（`cp1-h20-probe-*`）；`cp1-h20-lever-backdrop-gone` 15/15、`-panel-600` 15/15 过 |
 
 T7 的 Step 1 实录了 Docker Desktop 拒绝显式端口的两种文字（`t7-probe-refusal-text-4`），进了两份 `TestHostPortRefused`：
@@ -256,15 +275,15 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 |---|---|---|---|
 | 检查点 0（`gates.sh cp0`，T2 之后、T3 之前） | `03e48a6f` | 七项全 0：`cp0-gen-check` 6.3 秒、`cp0-lint-go` 6.9、`cp0-test-shard0` 586.9（bootstrap 457.110）、`cp0-test-shard1` 654.4（bootstrap 649.236，第 1 路的停查基线，+30 = 679.2）、`cp0-lint-web` 3.2、`cp0-knip` 2.4、`cp0-test-web` 0.5（turbo 缓存）、`cp0-build-e2e` 286.1（598 passed，4.7m；TUN 开着，C8/C12 的 24 条照过） | 未推送 |
 | T8 之后（主控，T8 的 Step 7） | `d366d58a` | — | 分支 CI 47140847573 attempt 1 全绿，见下表 |
-| 检查点 1（`final.sh cp1`，T15 的 Step 4） | `52626849` | 七项全 0：`cp1-gen-check` 4.9 秒、`cp1-lint-go` 2.1、`cp1-test-shard0` 607.1（bootstrap 474.575）、`cp1-test-shard1` 652.7（bootstrap 645.232，在停线 679.2 之内）、`cp1-lint-web` 3.9、`cp1-knip` 2.6、`cp1-test-web` 0.5、`cp1-build-e2e` 284.1（605 passed）。页面配置：`cp1-m7-pages` 1 败 201 过（firefox 的 H20，T16），其余全过：`m7-pages-webkit` 100（1 跳过，H8 的 WebKit 跳过）、`m6-pages` 90 / 45、`m6-acceptance` 24 / 12、`m4-list` 28。跑到 `m4-list-webkit` 时本机注销（非重启），同一 HEAD 以前缀 `cp1b` 只补没到的九次，全过：`m4-list-webkit` 14、`m4-filters` 44 / 22、`m4-detail` 88 / 44、`m4-collaboration` 86 / 43、`m5-content` 42 / 21。`t15-default-list` 605、`t15-no-ci-change` 0（T16 改动之后） | （待填：分支 CI，见下表的待填行） |
-| T16 之后（主控） | T16 的提交（分支 CI 一行回填时写哈希） | `t16-e2e-checks` 0；`openCommands` 的调用者三种引擎全过（§4.2） | 同上一行 |
+| 检查点 1（`final.sh cp1`，T15 的 Step 4） | `52626849` | 七项全 0：`cp1-gen-check` 4.9 秒、`cp1-lint-go` 2.1、`cp1-test-shard0` 607.1（bootstrap 474.575）、`cp1-test-shard1` 652.7（bootstrap 645.232，在停线 679.2 之内）、`cp1-lint-web` 3.9、`cp1-knip` 2.6、`cp1-test-web` 0.5、`cp1-build-e2e` 284.1（605 passed）。页面配置：`cp1-m7-pages` 1 败 201 过（firefox 的 H20，T16），其余全过：`m7-pages-webkit` 100（1 跳过，H8 的 WebKit 跳过）、`m6-pages` 90 / 45、`m6-acceptance` 24 / 12、`m4-list` 28。跑到 `m4-list-webkit` 时本机注销（非重启），同一 HEAD 以前缀 `cp1b` 只补没到的九次，全过：`m4-list-webkit` 14、`m4-filters` 44 / 22、`m4-detail` 88 / 44、`m4-collaboration` 86 / 43、`m5-content` 42 / 21。`t15-default-list` 605、`t15-no-ci-change` 0（T16 改动之后） | 见下一行 |
+| T16 之后（主控） | `36726e91` | `t16-e2e-checks` 0；`openCommands` 的调用者三种引擎全过（§4.2）；`rv-gate` 七项全 0（`rv-gate-test-shard1` 的 bootstrap 651.614） | 分支 CI 47297253578：e2e (2) 的 F11 一败，其余全过，见下表；交 T17 |
 
 各次分支 CI 的作业（秒），映像都是 `ubuntu-24.04` 的版本号：
 
 | 运行 | server (0) 作业 / Test / bootstrap | server (1) 作业 / Test / bootstrap | web 作业（Lint / Unit / Build） | e2e (1) 作业（E2E） | e2e (2) 作业（E2E） |
 |---|---|---|---|---|---|
 | 47140847573（T8 之后，`d366d58a`） | 865 / 725 / 514.5，映像 20261122.23.1 | 996 / 955 / 927.9（77.3%），20261122.23.1 | 1172（94 / 1020 / 15，Unused code 6），20261129.29.1 | 833（714），20261129.29.1 | 1115（971），20261129.29.1 |
-| **检查点 1 之后（待填：主控）** | （待填） | （待填） | （待填） | （待填） | （待填） |
+| 47297253578（检查点 1 之后，`36726e91`） | 912 / 761 / 528.4，映像 20261129.29.1 | 800 / 774 / 751.9（62.7%），20261129.29.1 | 804（65 / 690 / —，Build 不到 30 秒未列），20261129.29.1 | 1047（932），20261129.29.1 | 1052（922，F11 一败，T17），20261129.29.1 |
 
 - **出处**：47140847573 一行取自 `t15-ci-47140847573`（GitHub 的作业接口与作业日志，只读；原件在 `L/ci-t15/`）。映像是日志里 “Image: ubuntu-24.04” 下一行的 `Version:`。台账 `progress.md:251` 把整次运行的映像记成 20261122.23.1，实际只有 server 两路是；web 与 e2e 两片在 20261129.29.1，与 `L/t14-margin.md` 相符。
 - **比例与线**：括号里的百分比是 bootstrap 占 `go test` 期限 1200 秒的比例。显式主机端口第一次在 Linux 的并行包里跑，没有 M6-M8-05 的签名。
@@ -282,8 +301,8 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 | | e2e (2) | 1213 | 1076 | 20261122.23.1 | 297 passed (17.9m) |
 | 分支 47140847573（T8 之后，`d366d58a`） | e2e (1) | 833 | 714 | 20261129.29.1 | 308 passed (11.9m) |
 | | e2e (2) | 1115 | 971 | 20261129.29.1 | 302 passed (16.1m) |
-| **检查点 1 的分支 CI（待填：主控）** | e2e (1) | （待填） | （待填） | （待填） | （待填） |
-| | e2e (2) | （待填） | （待填） | （待填） | （待填） |
+| 分支 47297253578（检查点 1 之后，`36726e91`） | e2e (1) | 1047 | 932 | 20261129.29.1 | 308 passed (15.5m) |
+| | e2e (2) | 1052 | 922 | 20261129.29.1 | 1 failed、301 passed (15.3m)（F11，T17） |
 
 - **映像的快慢**：同一映像 20261122.23.1 上，同一片相差约 1.4 倍（e2e (1) 783–1096、e2e (2) 949–1213 秒），三次 main 的树只差收尾的文档提交，所以这是 runner 的快慢。两个映像谁快谁慢，从这四次分不出来，照规则两边都按快映像 × 1.30 取大者。
 - **比期限**（35 分钟 = 2100 秒；八成 1680 秒；30 分钟报告线 1800 秒，按每片的作业计）：
@@ -316,6 +335,7 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 | T13 | F11 多一次 ArrowRight 与一条断言 | F11 每条约 13 秒（改前 12–13 秒） |
 | T14 | 重开之前等 `data-closed` | `data-closed` 在 +3–33 毫秒到；C7 本机 2.4–2.9 秒 |
 | T16 | `openCommands` 按键之前先等页面上没有模态对话框（29 处调用） | 每次多一次计数检查，面板早已卸下时立即过；紧接着关面板再开的几处多等完退场，约 200 毫秒 |
+| T17 | F11 的两次拒绝：点击图片、`ArrowRight` 与一次间隙光标的断言，代替点击、`Ctrl+End`、`ArrowRight`；空正文两处少两次按键 | 量级可忽略（每次放光标多一次计数检查） |
 
 - **默认套件两片的增量**（`L/t14-margin.md`，照 M6、M7 的写法）：
   - T8 之后的分支 CI 已含 T1–T8，之后提交的增量里：G2 按 spec §2.14 的上界 3–5 秒算（本机实测只多 0.27 秒），T9 约 2 秒，I4 的 15 秒只是期限，F11、C7 是毫秒级。
@@ -368,6 +388,8 @@ P1a 期间本机没有因这两种重跑过，台账没有这样的记录。
 **v0 之后**（已在设计 §11.3）：M6-13 的产品一半，即预留编辑器的高度或下拉跟随，由收尾移入 `docs/v1/handoffs/M8-closeout.md`。
 
 **v0 之后（本段加）**：ModalCore 的对话框，在面板退场结束、背景还没结束的那一刻再开，焦点留在对话框上，不在它的第一个字段（§3 的 T16）。修法候选是 Dialog 由关转开时，若面板没有卸下就重新放焦点。收尾时移入 `docs/v1/handoffs/M8-closeout.md`。
+
+**v0 之后（本段加，T17）**：本机（macOS）与 CI（Linux）按键的语义不同的测试。`ControlOrMeta+End` 在 macOS 上是 `Meta+End`，Playwright 的编辑命令表没有它，不移光标；`End`、`Home` 在 macOS 上只滚动；在 Linux 上它们是原生的移到末尾、行首或行尾。都在 CI 上过，但本机验证时与 CI 测的不是同一件事。`ControlOrMeta+End` 的四处已由 T17 的写手核过（§3）；`End`/`Home` 的十处没有逐个核：`E/stories/collaboration/h11-intake-content-page.spec.ts:107`、`:308`，`E/stories/files/f16-content-lifetime-page.spec.ts:119`，`E/stories/issue/editor-loading.spec.ts:150`，`E/stories/issue/i1-create-issue.spec.ts:79`，`E/stories/issue/i2-description.spec.ts:81`，`E/stories/issue/list-interactions.spec.ts:128`、`:131`，`E/stories/project/p6-states-page.spec.ts:302`，`E/stories/workspace/w11-guest-bounds.spec.ts:259`。收尾时移入 `docs/v1/handoffs/M8-closeout.md`（设计 §11.3 已记）。
 
 ## 8. 文档
 
