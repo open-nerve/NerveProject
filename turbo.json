@@ -43,15 +43,18 @@
       "cache": false
     },
     "test": {
+      "cache": false,
       "dependsOn": ["^build"],
       "outputs": []
     },
     "@nerve/api-client#test": {
+      "cache": false,
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/api/dist/openapi.yaml"],
       "outputs": []
     },
     "web#test": {
+      "cache": false,
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
