@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"syscall"
 	"testing"
@@ -156,14 +157,22 @@ func anyPort(int) bool { return true }
 
 // freshPorts returns n ports of the band that this process has not handed
 // out and that bind now, so that the cases below hold as well when go test
-// -count runs them again in the same process.
+// -count runs them again in the same process. It looks from a random port of
+// the band on and around it: go test may run pgtest's cases and s3test's at
+// once, in two processes that would otherwise both take the band's first
+// ports.
 func freshPorts(t *testing.T, n int) []int {
 	t.Helper()
 	given.Lock()
 	defer given.Unlock()
+	const size = hostPortLast - hostPortFirst + 1
+	from := rand.IntN(size)
 	var ports []int
-	for port := hostPortFirst; port <= hostPortLast && len(ports) < n; port++ {
-		if !given.ports[port] && bindable(port) {
+	for i := range size {
+		if len(ports) == n {
+			break
+		}
+		if port := hostPortFirst + (from+i)%size; !given.ports[port] && bindable(port) {
 			ports = append(ports, port)
 		}
 	}

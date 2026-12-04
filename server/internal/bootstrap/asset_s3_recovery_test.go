@@ -85,7 +85,7 @@ func s3LateOwnerChange(t *testing.T, b *s3test.Bucket, change string) {
 	attempt := awaitAssetSeal(t, attempts, response)
 	defer attempt.resume(nil)
 	requestEventually(t, "S3 external I/O releases app connection", func(context.Context) bool { return w.requests.appPool.Stat().AcquiredConns() == 0 })
-	// R10（`R03:134`）：在途的分发持 KEY SHARE，M7-M8-07.1
+	// R10 (03-rules-and-pitfalls §5): a fan-out in flight locks the workspace's, project's and receivers' rows FOR KEY SHARE (M7-M8-07.1).
 	waitForFanouts(t, w.pool)
 	tx, err := w.requests.appPool.Begin(pgtest.Soon(t))
 	if err != nil {

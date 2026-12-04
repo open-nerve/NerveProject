@@ -37,7 +37,7 @@ func TestImageAuthAccountFirst(t *testing.T) {
 		{"project join", "wanda", "POST", p + "/join", "", 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// R10：前面加工作项的写之前先等分发，M7-M8-07.1
+			// R10 (03-rules-and-pitfalls §5): no work item is written before these locks today; the fan-out of one written later is waited out here (M7-M8-07.1).
 			waitForFanouts(t, w.pool)
 			barrier := lockedTables(t, w.pool, "users, workspaces, projects, file_assets", "EXCLUSIVE")
 			defer requestRelease(t, barrier)

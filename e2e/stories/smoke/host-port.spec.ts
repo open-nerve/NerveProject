@@ -37,6 +37,23 @@ test.afterEach(async () => {
   await Promise.all(holders.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
 });
 
+const warn = console.warn;
+test.afterEach(() => {
+  console.warn = warn;
+});
+
+/**
+ * Records what console.warn prints until the test ends, in place of printing it: onHostPort's line before each new
+ * start would come from a stand-in refusal here, and read in the run's log as a real one.
+ */
+function recordWarnings(): string[] {
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => {
+    lines.push(args.map(String).join(" "));
+  };
+  return lines;
+}
+
 /** n ports of the band that this file has not seen and that bind now. */
 async function freshPorts(n: number): Promise<number[]> {
   const ports: number[] = [];
@@ -61,6 +78,15 @@ const desktopRefusal = new Error(
   "(HTTP code 500) server error - ports are not available: exposing port TCP 0.0.0.0:25449 -> 127.0.0.1:0: " +
     "listen tcp 0.0.0.0:25449: bind: address already in use"
 );
+
+/** lines are onHostPort's, one per start refused on ports in turn: each names its port, the start (k of 3) and why. */
+function expectRestarts(lines: string[], ports: number[]): void {
+  expect(lines, lines.join("\n")).toHaveLength(ports.length);
+  ports.forEach((port, k) => {
+    expect(lines[k]).toContain(`port ${port} refused on start ${k + 1} of 3`);
+    expect(lines[k]).toContain(desktopRefusal.message);
+  });
+}
 
 /** A start answering its calls with the next of outcomes (an error to throw, or a value), recording each port. */
 function scripted<C>(...outcomes: (Error | C)[]) {
@@ -129,15 +155,18 @@ test("host port: knows Docker's refusals of a host port and the wait for its bin
 });
 
 test("host port: a start Docker refuses starts again on a new port, three starts at most", async () => {
+  const printed = recordWarnings();
   const twice = scripted(desktopRefusal, desktopRefusal, "started");
   expect(await onHostPort(twice.start)).toBe("started");
   expect(twice.ports).toHaveLength(3);
   expect(new Set(twice.ports).size, `ports ${twice.ports}`).toBe(3);
   expect(twice.ports.every(inBand), `ports ${twice.ports}`).toBe(true);
+  expectRestarts(printed.splice(0), twice.ports.slice(0, 2));
 
   const always = scripted(desktopRefusal, desktopRefusal, desktopRefusal, "never");
   await expect(onHostPort(always.start)).rejects.toMatchObject({ message: /3 starts/, cause: desktopRefusal });
   expect(always.ports).toHaveLength(3);
+  expectRestarts(printed, always.ports.slice(0, 2));
 });
 
 test("host port: any other failure of a start returns at once", async () => {
@@ -159,7 +188,10 @@ test("host port: the reaper gets a port in the band unless one is given, and a n
   expect(given.TESTCONTAINERS_RYUK_PORT).toBe("41234");
 
   // The refusal may have been the reaper's: testcontainers creates it again with the next start, on the new port.
-  expect(await onHostPort(scripted(desktopRefusal, "started").start)).toBe("started");
+  const printed = recordWarnings();
+  const once = scripted(desktopRefusal, "started");
+  expect(await onHostPort(once.start)).toBe("started");
+  expectRestarts(printed, once.ports.slice(0, 1));
   const moved = Number(absent.TESTCONTAINERS_RYUK_PORT);
   seen.add(moved);
   expect(moved !== chosen && inBand(moved), `reaper port ${chosen} → ${moved}`).toBe(true);

@@ -86,7 +86,7 @@ func TestAssetStorageDoesNotHoldResources(t *testing.T) {
 				requestEventually(t, "no application connection during external I/O", func(context.Context) bool {
 					return w.requests.appPool.Stat().AcquiredConns() == 0
 				})
-				// R10（`R03:134`）：在途的分发持 KEY SHARE，M7-M8-07.1
+				// R10 (03-rules-and-pitfalls §5): a fan-out in flight locks the workspace's, project's and receivers' rows FOR KEY SHARE (M7-M8-07.1).
 				waitForFanouts(t, w.pool)
 				// The actual app pool can immediately take all these row locks.
 				tx, err := w.requests.appPool.Begin(pgtest.Soon(t))
