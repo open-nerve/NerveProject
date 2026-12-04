@@ -140,8 +140,23 @@ test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试�
 	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)"
 
 .PHONY: test-web
-test-web: ## 运行前端单元测试（各包 test 脚本，经 turbo；需要 Node；持续集成 web 任务）
+test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）
 	$(TURBO) run test $(TURBO_QUIET)
+
+# 持续集成的 web 任务分两路（负责人 2026-12-05 定的组成）：web 应用的 vitest 按文件对半分（--shard），生成物、lint、knip
+# 与构建在第 1 路，各包的单测在最后一路；各路合起来与 make test-web 相同。WEB_SHARD=<第几路>/<路数>，同 E2E_SHARD 的写法。
+# --output-logs=full 让持续集成的日志带上各路 vitest 的文件数与测试数。核对 WEB_SHARD 的一行以 + 开头：make -n 也执行它，
+# 演练时参数不合同样报错。
+WEB_SHARD ?=
+web-shard-index = $(word 1,$(subst /, ,$(WEB_SHARD)))
+web-shard-count = $(word 2,$(subst /, ,$(WEB_SHARD)))
+
+.PHONY: test-web-shard
+test-web-shard: ## 运行第 WEB_SHARD 路（<第几路>/<路数>）的前端单元测试（需要 Node；持续集成 web 任务）
+	+@[[ "$(WEB_SHARD)" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$$ ]] && (( BASH_REMATCH[1] <= BASH_REMATCH[2] )) || { echo "WEB_SHARD 应为 <第几路>/<路数>（1 ≤ 第几路 ≤ 路数），实为“$(WEB_SHARD)”" >&2; exit 2; }
+	@echo "web 第 $(web-shard-index) 路（共 $(web-shard-count) 路）"
+	$(if $(filter $(web-shard-count),$(web-shard-index)),$(TURBO) run test --filter='!web' --output-logs=full)
+	$(TURBO) run test --filter=web --output-logs=full -- --shard=$(WEB_SHARD)
 
 .PHONY: build
 build: build-web ## 构建前端并嵌入 Go 程序，编译出 bin/nerve（需要 Node 和 Go）

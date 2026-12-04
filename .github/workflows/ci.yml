@@ -50,7 +50,7 @@ jobs:
         run: make test-shard SHARD=${{ matrix.shard }} SHARDS=${{ strategy.job-total }}
 
   web:
-    name: web
+    name: web (${{ matrix.shard }})
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     # 绿色作业 548–915 秒（Lint 约 30–90、Unit tests 约 450–780 秒，随运行器快慢）；慢的运行器上两次在 15 分钟处被取消
@@ -59,6 +59,14 @@ jobs:
     # 1035–1088 秒；绿色作业在同一镜像上 742–1176 秒，见 M8 交接 M7-M8-11）。负责人 2026-11-30 批准由 20 改为 25 分钟；
     # 再改须负责人同意。
     timeout-minutes: 25
+    # 单测一步占作业的 85.6–87.5%（M8/P1a 各次）。负责人 2026-12-03 批准拆成两个作业（M8 设计 §15 C5 (a)，各 25 分钟，
+    # 期限不变），2026-12-05 定组成：web 应用的单测按文件对半分（make test-web-shard，vitest 的 --shard），生成物、lint、
+    # knip 与构建在第 1 个，各包的单测在第 2 个；两个合起来与 make test-web 相同。再改组成或路数须负责人同意。
+    strategy:
+      # 一路失败不取消另一路，两路的结果都看得到
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -77,16 +85,21 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install
         run: pnpm install --frozen-lockfile
+      # 生成物、lint、knip 与构建和单测的分路无关，只在第 1 路
       - name: Generated code
+        if: matrix.shard == 1
         run: make gen-check-web
       - name: Lint
+        if: matrix.shard == 1
         run: make lint-web
       - name: Unit tests
-        run: make test-web
+        run: make test-web-shard WEB_SHARD=${{ matrix.shard }}/${{ strategy.job-total }}
       # 门禁（M1/P3 起）：未使用的文件、导出、依赖和过时的配置都会失败
       - name: Unused code
+        if: matrix.shard == 1
         run: make knip
       - name: Build
+        if: matrix.shard == 1
         run: make build-web
 
   e2e:
