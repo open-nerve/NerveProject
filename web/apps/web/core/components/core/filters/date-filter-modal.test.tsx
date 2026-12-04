@@ -24,7 +24,7 @@ const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: new Date(2026, 9, 30, 12) });
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);

@@ -21,6 +21,10 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
+    // A fake clock installed without `now` starts at this fixed moment, not at the machine's date (M7-M8-07.7), so a
+    // test's literal dates mean the same thing on every day the suite runs. A test's own `now` overrides it, and
+    // installing again without one goes back to it (fake-timers.test.ts). A number: the config reaches the workers.
+    fakeTimers: { now: Date.UTC(2026, 11, 1, 4) },
     // Tiptap's ESM default-imports CommonJS tippy.js, and only vite's module runner unwraps that default.
     server: { deps: { inline: [/@tiptap\//] } },
   },
