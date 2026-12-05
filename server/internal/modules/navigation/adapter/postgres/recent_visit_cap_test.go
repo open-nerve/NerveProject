@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 // visit records v, made by its owner, as a recording writes it, in one transaction of tm's: his visits' advisory
@@ -260,7 +260,7 @@ func TestTrimAndPurgeOfRecentVisitsTakeDisjointRows(t *testing.T) {
 				return rowIDs(live[:2])
 			}
 			purge := func() []uuid.UUID {
-				if page, err := s.PurgeUserRecentVisits(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: 100}); err != nil || page.Deleted != 2 {
+				if page, err := s.PurgeUserRecentVisits(ctx, purge.Batch{Cutoff: cutoff, Limit: 100}); err != nil || page.Deleted != 2 {
 					t.Fatalf("purged %+v, %v; want 2", page, err)
 				}
 				return rowIDs(old)

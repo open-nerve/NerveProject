@@ -34,12 +34,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
-	Purger *app.Purger
+	Purger *purge.Purger
 	store  *postgresadapter.Store
 }
 
@@ -54,7 +55,7 @@ type Provided struct {
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
-		Purger: app.NewPurger([]app.PurgeStep{
+		Purger: purge.New([]purge.Step{
 			{Table: "issue_views", Delete: store.PurgeIssueViews},
 			{Table: "user_favorites", Delete: store.PurgeUserFavorites},
 			{Table: "user_recent_visits", Delete: store.PurgeUserRecentVisits},
