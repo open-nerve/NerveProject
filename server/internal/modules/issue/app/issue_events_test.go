@@ -14,11 +14,17 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// recordedEvents records the events published to it, each checked in the
+// business transaction and handed to before first, and answers fail;
+// batches counts its PublishAll, which records each of its events as
+// Publish does, in their order, and stops at the first failure (P2a spec
+// 2.9, R14).
 type recordedEvents struct {
-	t      *testing.T
-	rows   []shared.Event
-	fail   error
-	before func(shared.Event)
+	t       *testing.T
+	rows    []shared.Event
+	batches int
+	fail    error
+	before  func(shared.Event)
 }
 
 func (p *recordedEvents) Publish(ctx context.Context, e shared.Event) error {
@@ -31,6 +37,16 @@ func (p *recordedEvents) Publish(ctx context.Context, e shared.Event) error {
 	}
 	p.rows = append(p.rows, e)
 	return p.fail
+}
+func (p *recordedEvents) PublishAll(ctx context.Context, events []shared.Event) error {
+	p.t.Helper()
+	p.batches++
+	for _, e := range events {
+		if err := p.Publish(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func eventCreate(w *world, p shared.EventPublisher) *app.CreateIssue {
 	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}, Sanitizer: descriptionSanitizer{}})})

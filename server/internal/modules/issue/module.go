@@ -171,9 +171,11 @@ type Deps struct {
 	Logger      *slog.Logger
 	Events      shared.EventPublisher
 	// BatchEvents publishes the events of one write at once: each
-	// project's round of the automatic archival's (M7 P1b spec R12) and a
+	// project's round of the automatic archival's (M7 P1b spec R12), a
 	// cycle transfer's, one issue.updated for each work item it moves (P2a
-	// spec 2.7, R6). The app's dispatcher, which Events also is.
+	// spec 2.7, R6), and a creation of relations', one
+	// issue.relation_added for each relation (P2a spec 2.9). The app's
+	// dispatcher, which Events also is.
 	BatchEvents shared.EventBatchPublisher
 	Pool        *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
@@ -302,7 +304,7 @@ func New(d Deps) *Module {
 			ListSubIssues:      app.NewListSubIssues(locks, store, d.ReadTx),
 			AddSubIssues:       app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Issues: store, Clock: d.Clock}),
 			ListIssueRelations: app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
-			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.Events,
+			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
 				Locks: locks, Relations: store, Clock: d.Clock,
 			}),
 			DeleteIssueRelation: app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: d.Events,

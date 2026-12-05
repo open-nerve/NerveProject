@@ -22,9 +22,9 @@ type IssueRelation struct {
 }
 
 // CreateIssueRelationsDeps are what createIssueRelations reads and writes
-// through.
+// through: Events takes an addition's events at once (P2a spec 2.9, R6).
 type CreateIssueRelationsDeps struct {
-	Events    shared.EventPublisher
+	Events    shared.EventBatchPublisher
 	Locks     Locks
 	Relations RelationCreator
 	Clock     Clock
@@ -65,7 +65,9 @@ func NewCreateIssueRelations(d CreateIssueRelationsDeps) *CreateIssueRelations {
 // (rows 20 and 21 of 3.13). All of it is the caller's at that moment. The
 // answer is the relations as the work item reads them, in the others' id
 // order, each other read back in the transaction, as the caller sees it
-// (Locks.seen).
+// (Locks.seen). Then it publishes, once, an issue.relation_added for each
+// relation, in the same order (P2a spec 2.9): the publication's failure is
+// the addition's.
 func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t domain.RelationType, ids []uuid.UUID) ([]IssueRelation, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -95,13 +97,11 @@ func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t doma
 		if err != nil {
 			return err
 		}
-		for _, r := range relations {
-			s := h.own().stamp(actor.UserID, r.CreatedAt)
-			if err := u.d.Events.Publish(ctx, s.relationEvent(domain.EventRelationAdded, r)); err != nil {
-				return err
-			}
+		events := make([]shared.Event, len(relations))
+		for n, r := range relations {
+			events[n] = h.own().stamp(actor.UserID, r.CreatedAt).relationEvent(domain.EventRelationAdded, r)
 		}
-		return nil
+		return u.d.Events.PublishAll(ctx, events)
 	})
 	if err != nil {
 		return nil, err
