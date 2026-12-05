@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
@@ -75,12 +74,12 @@ func (p projectPurge) Page(ctx context.Context, cutoff time.Time, batch int, cur
 }
 
 type workspacePurgeRows interface {
-	Page(context.Context, time.Time, int, workspace.PurgeCursor) (workspace.PurgeProgress, error)
+	Page(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
 }
 type workspacePurge struct{ rows workspacePurgeRows }
 
 func forWorkspacePurge(rows workspacePurgeRows) Purger { return workspacePurge{rows} }
 func (p workspacePurge) Page(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
-	r, err := p.rows.Page(ctx, cutoff, batch, workspace.PurgeCursor{Table: cursor.Table, After: cursor.After})
+	r, err := p.rows.Page(ctx, cutoff, batch, purge.Cursor{Table: cursor.Table, After: cursor.After})
 	return purgePageProgress{Cursor: purgePageCursor{Table: r.Cursor.Table, After: r.Cursor.After}, Scanned: r.Scanned, Deleted: r.Deleted, Blocked: r.Blocked, Done: r.Done}, err
 }
