@@ -16,6 +16,7 @@ import {
   itemMenu,
   linkedCycles,
   menuEntries,
+  nerveDay,
   openCyclesList,
   pickDays,
   recordApi,
@@ -54,11 +55,6 @@ import { expect, test } from "../../fixtures/test";
 // handoff 3); and the page of a cycle nerve does not have, which S2 covered
 // until the cycle pages read nerve's API (P5a T9). The API version is g3-update-delete-cycle.spec.ts; both assert the
 // same rows.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** rows with the cycle of name changed as to says. */
 function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRow[] {

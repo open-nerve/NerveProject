@@ -10,6 +10,7 @@ import {
   dismissToasts,
   failedLoads,
   linkedCycles,
+  nerveDay,
   pickDays,
   seenBy,
   shownDay,
@@ -35,11 +36,6 @@ import { expect, test } from "../../fixtures/test";
 // G1's page version (M6 P5a spec 2.5, 2.6, 2.9): a project's cycles created from its cycles list, by its member in his
 // browser, through the new cycle dialog, its name composed by an input method too (M4 handoff M6-04). The API version
 // is g1-create-cycle.spec.ts; both assert the same rows.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 test("G1 (page): Web's cycles are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first cycle; mem's new cycle dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add cycle; a name left empty is said under it and sent nowhere, one of spaces nerve refuses there; Backlog, a draft, is sent without days and the dialog waits for nerve; Sprint 1's days ending on Sprint 2's first are refused, the dialog keeping what it holds and saying why, and are taken ending the day before; Web's guest and a workspace admin who is its guest have no Add cycle", async ({
   api,

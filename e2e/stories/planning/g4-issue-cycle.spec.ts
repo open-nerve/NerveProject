@@ -19,6 +19,7 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
 import { issuePlanningCalls, validationFailed } from "../../fixtures/issue-planning";
 import { createIssue, listIssues } from "../../fixtures/issues";
@@ -27,11 +28,6 @@ import { expect, test } from "../../fixtures/test";
 // G4, a work item's cycle (M6 design 3.3, 3.8, M6 P3a spec 2.3, 2.4, R2–R4): it joins a cycle as it is created or
 // changed, moves to another and leaves it, through its own cycle_id; one cycle at a time, a row of its activity for
 // each change. The admin calls with a personal access token, the member with the token of his sign-in.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 test("G4 (API): Web's member creates Fix the login in Sprint 1 and the admin puts Write the docs in Sprint 2; the member moves Fix the login to Sprint 2, its row of Sprint 1 removed at that moment, and takes it out; its own cycle again writes nothing; Done, ended, and Old, archived, are refused with their own codes, the archive before a wrong label and the end after it; a deleted cycle, Ops' and one not there are refused at cycle_id with the other problems, created or changed, each writing nothing; with Web's cycles off a change of the cycle is refused but its own cycle is not, and turned on again Write the docs is still in Sprint 2; the work items read alike to either of the member's tokens", async ({
   api,

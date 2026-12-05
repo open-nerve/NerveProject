@@ -8,17 +8,13 @@ import {
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
 import { expect, test } from "../../fixtures/test";
 
 // G3, changing and deleting a project's cycles (M6 P1 spec 2.3, R4, R5): the name, the description, the days, the
 // place; a completed cycle's place alone; nothing of an archived one; deleting for the project's admins and a
 // cycle's creator. The admin calls with a personal access token, the member with the token of his sign-in.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** rows with the cycle of name changed as to says. */
 function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRow[] {

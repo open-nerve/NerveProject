@@ -8,17 +8,13 @@ import {
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
 import { expect, test } from "../../fixtures/test";
 
 // G8, archiving a project's cycles and restoring them (M6 design 3.3, M6 P1 spec R3): a completed cycle alone, its
 // project's archived catalog, the last archived first, and the list without it. The admin calls with a personal
 // access token, the member with the token of his sign-in. A work item's cycle comes with P3.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: Now stays current by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** rows with the cycle of name changed as to says. */
 function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRow[] {

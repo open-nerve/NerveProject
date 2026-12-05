@@ -11,6 +11,7 @@ import {
   itemMenu,
   linkedCycles,
   menuEntries,
+  nerveDay,
   openCyclesList,
   recordApi,
   sectionToggle,
@@ -35,11 +36,6 @@ import { expect, test } from "../../fixtures/test";
 // cycles, a cycle's preview there, and its restore, by its member in his browser; and the archive while it holds no
 // cycle, which S2 covered until the archive read nerve's API (P5a T9). The API version is g8-archive-cycle.spec.ts;
 // both assert the same rows.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: Now stays current by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** rows with the cycle of name changed as to says. */
 function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRow[] {

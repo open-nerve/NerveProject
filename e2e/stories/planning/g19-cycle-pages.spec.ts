@@ -13,6 +13,7 @@ import {
   dismissToasts,
   itemMenu,
   linkedCycles,
+  nerveDay,
   toast,
   turnCycles,
 } from "../../fixtures/cycle-pages";
@@ -28,11 +29,6 @@ import { expect, test } from "../../fixtures/test";
 // the page it was sent from, so nerve's late answer says nothing on a page that came after; a cycle's page is its
 // cycle's; and the pages' controls say what they are and whether they are open. There is no API version: the late
 // answers are the browser's.
-
-/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
-function nerveDay(at: string, days: number): string {
-  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** A cycle made by the new cycle dialog, as expectCycles reads it: a draft, without a description, owner's. */
 function draft(name: string, sort_order: number, owner: string): CycleRow {
