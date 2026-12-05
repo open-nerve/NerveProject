@@ -63,7 +63,7 @@ test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, a
   // drafts their work items join before they end, Old then archived; Gamma is completed and archived once joined.
   const old = await w.cycle("Old");
   const ended = await w.cycle("Ended");
-  await w.cycle("Next", { start_date: "2099-01-01", end_date: "2099-01-14" });
+  await w.cycle("Next", { start_date: dayFromToday(20), end_date: dayFromToday(33) });
   const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
   const module = (name: string) => createModule(api, token, web.id, { name });
   const gamma = await module("Gamma");
