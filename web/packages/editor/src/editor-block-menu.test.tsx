@@ -142,6 +142,7 @@ it("ends the copied mark's timer when its code block goes away", async () => {
   const current = await mount("<p></p>");
   await act(async () => current.editor.commands.setContent("<pre><code>const answer = 42;</code></pre>"));
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn(async () => {}) } });
+  // Only the pair the copied mark's reset uses is faked: the count is of setTimeouts; Date stays real and is not read.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const before = vi.getTimerCount();
