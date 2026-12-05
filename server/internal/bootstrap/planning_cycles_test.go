@@ -197,19 +197,29 @@ func newPlanningRouteObserved(t *testing.T, pool *pgxpool.Pool, tx shared.TxMana
 // c.
 func newPlanningRouteWith(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time }, observe func(shared.Event)) moduleRoute {
 	t.Helper()
+	var observers []shared.EventSubscriber
+	if observe != nil {
+		observers = append(observers, shared.EventSubscriber{Name: "observer", Types: eventTypes(), Handle: func(_ context.Context, e shared.Event) error {
+			observe(e)
+			return nil
+		}})
+	}
+	return newPlanningRouteWithSubscribers(t, pool, tx, c, observers...)
+}
+
+// newPlanningRouteWithSubscribers is newPlanningRoute whose business clock is
+// c and whose dispatcher hands the events of the app's directory to
+// subscribers too, after the issue module's: each in the request's context,
+// so in its transaction, and its error the write's (P2a spec 2.5).
+func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time },
+	subscribers ...shared.EventSubscriber) moduleRoute {
+	t.Helper()
 	client, err := jobs.NewInserter(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	inserter := jobInserter{client: client}
-	subscribers := issue.Subscribers(issue.Provide(pool, nil), inserter)
-	if observe != nil {
-		subscribers = append(subscribers, shared.EventSubscriber{Name: "observer", Types: eventTypes(), Handle: func(_ context.Context, e shared.Event) error {
-			observe(e)
-			return nil
-		}})
-	}
-	events, err := newDispatcher(eventTypes(), subscribers)
+	events, err := newDispatcher(eventTypes(), append(issue.Subscribers(issue.Provide(pool, nil), inserter), subscribers...))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func TestArchiveModuleRefusesAndRepeats(t *testing.T) {
 }
 
 // Unarchiving clears the archive, whatever the module's status, last changed by the caller at the moment read after
-// the lock, and publishes nothing (P3c spec 2.6).
+// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (P2a spec 2.5).
 func TestUnarchiveModule(t *testing.T) {
 	for _, status := range []domain.ModuleStatus{domain.ModuleCompleted, domain.ModuleCancelled, domain.ModulePlanned} {
 		w := archiveWorld(status, true)
@@ -115,8 +115,9 @@ func TestUnarchiveModule(t *testing.T) {
 		stored := w.modules[lockModule]
 		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = nil, w.now, &lockEditor
 		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) ||
-			!slices.Contains(w.calls, "SetModuleArchived false") || len(w.events.published) != 0 {
-			t.Fatalf("%s: stored %+v, answered %+v, calls %q, published %v\nwant %+v", status, w.stored, got, w.calls, w.events.published, stored)
+			!slices.Contains(w.calls, "SetModuleArchived false") {
+			t.Fatalf("%s: stored %+v, answered %+v, calls %q\nwant %+v", status, w.stored, got, w.calls, stored)
 		}
+		wantArchive(t, w.events.published, "planning.module_unarchived", shared.EntityRef{Kind: "module", ID: lockModule}, w.stored[0].UpdatedAt)
 	}
 }

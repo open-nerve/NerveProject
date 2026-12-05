@@ -23,7 +23,7 @@ var lockEditor = uuid.NewV7()
 
 func (w *lockWorld) update(t *testing.T, p domain.CyclePatch) (domain.ReadCycle, error) {
 	t.Helper()
-	uc := NewUpdateCycle(UpdateCycleDeps{Locks: w.locks(), Cycles: w, Clock: w})
+	uc := NewUpdateCycle(UpdateCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
 	return uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockCycle, p)
 }
 
@@ -51,7 +51,7 @@ func TestUpdateCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "Now", "ProjectCycleDates", "UpdateCycle", "End", "Leave"}
+		"GetCycle", "Authorize cycle.write", "Now", "ProjectCycleDates", "UpdateCycle", "Publish planning.cycle_updated", "End", "Leave"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}

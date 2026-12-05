@@ -43,8 +43,8 @@ var cascades = map[string]cascade{
 // target's writer, through favorites, which locks them in id order. It
 // takes the cascades' types, sorted. The event is validated whole, by its
 // type, before any write (cascadeOf); a malformed one is refused, and its
-// publisher's write with it. An unarchive publishes nothing, and brings no
-// favorite back.
+// publisher's write with it. It takes no unarchive's event, so an unarchive
+// brings no favorite back.
 func NewFavoriteCascades(favorites FavoriteCascades) shared.EventSubscriber {
 	return shared.EventSubscriber{Name: "navigation_favorite_cascades", Types: slices.Sorted(maps.Keys(cascades)), Handle: func(ctx context.Context, e shared.Event) error {
 		c, err := cascadeOf(e)

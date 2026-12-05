@@ -61,7 +61,7 @@ func changeWorld(t *testing.T) *lockWorld {
 }
 
 func (w *lockWorld) changeModule(p domain.ModulePatch) (domain.Module, error) {
-	uc := NewUpdateModule(UpdateModuleDeps{Locks: w.locks(), Roles: w, Modules: w, Clock: w})
+	uc := NewUpdateModule(UpdateModuleDeps{Locks: w.locks(), Roles: w, Modules: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
 	return uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor}), lockModule, p)
 }
 
@@ -79,7 +79,8 @@ func TestUpdateModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetModule", "Authorize module.write", "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers", "End", "Leave"}
+		"GetModule", "Authorize module.write", "Roles", "Now", "UpdateModule", "RemoveModuleMembers", "InsertModuleMembers", "Publish planning.module_updated",
+		"End", "Leave"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}
@@ -112,21 +113,22 @@ func TestUpdateModule(t *testing.T) {
 // The lead set to another is read, the lead cleared or kept is not; a change that adds and removes no member writes
 // no member row; one that removes alone, or adds alone, writes that alone.
 func TestUpdateModuleLeadAndMembers(t *testing.T) {
+	const published = "Publish planning.module_updated" // the change's event, after its writes (P2a spec R14)
 	for _, tt := range []struct {
 		name   string
 		p      domain.ModulePatch
 		asked  [][]uuid.UUID
-		calls  []string // the writes, after Now
+		calls  []string // the writes, after Now, then the publication
 		lead   *uuid.UUID
 		member []uuid.UUID
 	}{
-		{"the lead cleared", domain.ModulePatch{SetLeadID: true}, nil, []string{"UpdateModule"}, nil, []uuid.UUID{changeKept, changeLeft}},
-		{"another lead", domain.ModulePatch{SetLeadID: true, LeadID: &changeNew}, [][]uuid.UUID{{changeNew}}, []string{"UpdateModule"}, &changeNew,
+		{"the lead cleared", domain.ModulePatch{SetLeadID: true}, nil, []string{"UpdateModule", published}, nil, []uuid.UUID{changeKept, changeLeft}},
+		{"another lead", domain.ModulePatch{SetLeadID: true, LeadID: &changeNew}, [][]uuid.UUID{{changeNew}}, []string{"UpdateModule", published}, &changeNew,
 			[]uuid.UUID{changeKept, changeLeft}},
 		{"the lead kept, a member removed", domain.ModulePatch{SetLeadID: true, LeadID: &changeLeft, MemberIDs: &[]uuid.UUID{changeLeft}}, nil,
-			[]string{"UpdateModule", "RemoveModuleMembers"}, &changeLeft, []uuid.UUID{changeLeft}},
+			[]string{"UpdateModule", "RemoveModuleMembers", published}, &changeLeft, []uuid.UUID{changeLeft}},
 		{"a member added", domain.ModulePatch{MemberIDs: &[]uuid.UUID{changeLeft, changeNew, changeKept}}, [][]uuid.UUID{{changeNew}},
-			[]string{"UpdateModule", "InsertModuleMembers"}, &changeLeft, []uuid.UUID{changeKept, changeLeft, changeNew}},
+			[]string{"UpdateModule", "InsertModuleMembers", published}, &changeLeft, []uuid.UUID{changeKept, changeLeft, changeNew}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := changeWorld(t)

@@ -42,7 +42,7 @@ func (w *lockWorld) InsertModuleMembers(ctx context.Context, r MemberRows) error
 }
 
 func (w *lockWorld) createModule(in domain.NewModule) (domain.Module, error) {
-	uc := NewCreateModule(CreateModuleDeps{Locks: w.locks(), Roles: w, Modules: w, Clock: w})
+	uc := NewCreateModule(CreateModuleDeps{Locks: w.locks(), Roles: w, Modules: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
 	return uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockCreator}), lockProject, in)
 }
 
@@ -71,7 +71,7 @@ func TestCreateModuleAlone(t *testing.T) {
 		t.Fatalf("stored %+v at %s/%s", w.createdModules, m.CreatedAt, m.UpdatedAt)
 	}
 	want := []string{"Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock", "Authorize module.write",
-		"LowestModuleSortOrder", "Now", "CreateModule", "End", "Leave"}
+		"LowestModuleSortOrder", "Now", "CreateModule", "Publish planning.module_created", "End", "Leave"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}
@@ -115,7 +115,7 @@ func TestCreateModuleWithLeadAndMembers(t *testing.T) {
 		t.Fatalf("member row ids %v; want one of each", r.IDs)
 	}
 	want := []string{"Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock", "Authorize module.write",
-		"Roles", "LowestModuleSortOrder", "Now", "CreateModule", "InsertModuleMembers", "End", "Leave"}
+		"Roles", "LowestModuleSortOrder", "Now", "CreateModule", "InsertModuleMembers", "Publish planning.module_created", "End", "Leave"}
 	if !slices.Equal(w.calls, want) {
 		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
 	}

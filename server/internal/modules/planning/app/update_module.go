@@ -22,12 +22,14 @@ type ModuleUpdater interface {
 	InsertModuleMembers(ctx context.Context, r MemberRows) error
 }
 
-// UpdateModuleDeps are what UpdateModule needs.
+// UpdateModuleDeps are what UpdateModule needs: Events publishes the change
+// in its transaction (P2a spec 2.5).
 type UpdateModuleDeps struct {
 	Locks   Locks
 	Roles   RoleReader
 	Modules ModuleUpdater
 	Clock   Clock
+	Events  shared.EventPublisher
 }
 
 // UpdateModule changes a module (updateModule).
@@ -44,13 +46,17 @@ func NewUpdateModule(d UpdateModuleDeps) *UpdateModule { return &UpdateModule{d:
 // the module keeps is not looked at, even one who has left the project
 // (R5); p applied to the module, every problem of its merged dates and of
 // its newcomers at once (R4, R5); a change of nothing, member_ids naming the
-// module's members in any order too, writes nothing and answers the module
-// as the lock read it. Else, at the moment read then and by the caller, the
-// module is written, last changed by them, the rows of the members it
-// removes soft-deleted and rows written for those it adds, in account order,
-// each with an id of its own; a member it keeps keeps its row. The name is
-// the store's to refuse (ModuleUpdater). The answer is the module as stored,
-// its members in id order.
+// module's members in any order too, writes nothing, so publishes nothing
+// (P2a spec R4), and answers the module as the lock read it. Else, at the
+// moment read then and by the caller, the module is written, last changed by
+// them, the rows of the members it removes soft-deleted and rows written for
+// those it adds, in account order, each with an id of its own; a member it
+// keeps keeps its row; then the change is published in the write's
+// transaction, by the caller at that moment, with the fields it changes, its
+// lead and members among them (writeEvent, domain.ModuleChanges; P2a spec
+// 2.5), whose failure fails it. The name is the store's to refuse
+// (ModuleUpdater). The answer is the module as stored, its members in id
+// order.
 func (u *UpdateModule) Execute(ctx context.Context, id uuid.UUID, p domain.ModulePatch) (domain.Module, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -95,6 +101,11 @@ func (u *UpdateModule) Execute(ctx context.Context, id uuid.UUID, p domain.Modul
 			if err := u.d.Modules.InsertModuleMembers(ctx, memberRows(next, diff.Added, by, now)); err != nil {
 				return err
 			}
+		}
+		e := writeEvent(domain.EventModuleUpdated, shared.EntityRef{Kind: "module", ID: next.ID}, next.WorkspaceID, next.ProjectID, now, by,
+			domain.ModuleChanges(h.module, next)...)
+		if err := u.d.Events.Publish(ctx, e); err != nil {
+			return err
 		}
 		out = next
 		return nil
