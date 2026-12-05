@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
@@ -72,13 +73,13 @@ type Provided struct {
 	NotificationIssues    NotificationIssues
 	PlanningStats         PlanningStats
 	PlanningTransfer      PlanningTransfer
-	Purger                *app.Purger
+	Purger                *purge.Purger
 }
 
 // Provide builds issue's adapters for the other modules.
 func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
 	store := postgresadapter.NewPurgeStore(pool, protected)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: app.NewPurger([]app.PurgeStep{
+	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: purge.New([]purge.Step{
 		{Table: "comment_reactions", Delete: store.PurgeCommentReactions},
 		{Table: "issue_reactions", Delete: store.PurgeIssueReactions},
 		{Table: "issue_mentions", Delete: store.PurgeIssueMentions},

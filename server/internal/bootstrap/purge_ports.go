@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
@@ -25,13 +24,13 @@ func (p identityPurge) Page(ctx context.Context, cutoff time.Time, batch int, cu
 }
 
 type issuePurgeRows interface {
-	Page(context.Context, time.Time, int, issue.PurgeCursor) (issue.PurgeProgress, error)
+	Page(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
 }
 type issuePurge struct{ rows issuePurgeRows }
 
 func forIssuePurge(rows issuePurgeRows) Purger { return issuePurge{rows} }
 func (p issuePurge) Page(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
-	r, err := p.rows.Page(ctx, cutoff, batch, issue.PurgeCursor{Table: cursor.Table, After: cursor.After})
+	r, err := p.rows.Page(ctx, cutoff, batch, purge.Cursor{Table: cursor.Table, After: cursor.After})
 	return purgePageProgress{Cursor: purgePageCursor{Table: r.Cursor.Table, After: r.Cursor.After}, Scanned: r.Scanned, Deleted: r.Deleted, Blocked: r.Blocked, Done: r.Done}, err
 }
 
