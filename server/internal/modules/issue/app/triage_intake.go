@@ -10,10 +10,12 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// TriageIntakeIssueDeps supplies lock orchestration, the update core an
-// accept changes the work item's state through, the intake rows' store,
-// the work items' store, the project's states and the clock.
+// TriageIntakeIssueDeps supplies the events a triage other than an accept
+// publishes to, lock orchestration, the update core an accept changes the
+// work item's state through, the intake rows' store, the work items'
+// store, the project's states and the clock.
 type TriageIntakeIssueDeps struct {
+	Events shared.EventPublisher
 	Locks  Locks
 	Update *IssueUpdate
 	Intake IntakeWriter
@@ -52,14 +54,18 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // triage group or the work item is in it already (acceptance), before
 // anything is written; the intake row
 // (IntakeWriter.TriageIntake); its activity, from the effective status to
-// the new one, naming no duplicate's target (domain.TriageActivity, R7). An
-// accept then moves the work item to its state through the update core at
-// the same moment (updateLocked, R6): the state's activity after the
-// triage's, its completion, issue.updated, and the work item read back as
-// the caller sees it. Any other triage changes no work item, publishes no
-// event and notifies no one; the work item is read back and answered as
-// the caller sees it at the triage's moment (Locks.seenAt), as an accept's
-// is.
+// the new one, naming no duplicate's target (domain.TriageActivity, R7),
+// whose change of intake, as an activity's row becomes one (P2a spec 2.2),
+// each triage's issue.updated carries. An accept then moves the work item
+// to its state through the update core at the same moment (updateLocked,
+// R6): the state's activity after the triage's, its completion,
+// issue.updated, the change of intake first in it, before the state's
+// (P2a spec 2.8), and the work item read back as the caller sees it. Any
+// other triage changes no work item and notifies no one: it publishes
+// issue.updated, its one change that of intake, by the caller at the
+// moment (P2a spec 2.8); then the work item is read back and answered as
+// the caller sees it at the triage's moment (Locks.seenAt), as an
+// accept's is.
 func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.Triage) (domain.Issue, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -91,11 +97,16 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 			return err
 		}
 		s := stamp{workspace: h.issue.WorkspaceID, project: h.issue.ProjectID, issue: id, by: actor.UserID, at: now}
-		if err := u.d.Issues.InsertActivities(ctx, s.activity([]domain.Activity{domain.TriageActivity(from, t.Status)})); err != nil {
+		a := domain.TriageActivity(from, t.Status)
+		if err := u.d.Issues.InsertActivities(ctx, s.activity([]domain.Activity{a})); err != nil {
 			return err
 		}
+		intake := []shared.Change{{Field: *a.Field, Old: a.OldValue, New: a.NewValue, OldID: a.OldIdentifier, NewID: a.NewIdentifier}}
 		if accept != nil {
-			triaged, err = u.d.Update.updateLocked(ctx, actor.UserID, h, *accept, moment(now))
+			triaged, err = u.d.Update.updateLocked(ctx, actor.UserID, h, *accept, moment(now), intake)
+			return err
+		}
+		if err := u.d.Events.Publish(ctx, s.event(domain.EventIssueUpdated, intake)); err != nil {
 			return err
 		}
 		back, err := readBack(ctx, u.d.Issues, id)

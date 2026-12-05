@@ -284,7 +284,7 @@ func New(d Deps) *Module {
 			ListIssueComments:       app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
 			CreateIssue:             app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
 			SubmitIntakeIssue:       app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Creation: creation, Intake: store, Issues: store}),
-			TriageIntakeIssue:       app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Locks: locks, Update: update, Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
+			TriageIntakeIssue:       app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: d.Events, Locks: locks, Update: update, Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
 			ListIntakeIssues:        app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Rows: store, Refs: app.NewIssueRefs(store), Clock: d.Clock}),
 			CountIntakeIssues:       app.NewCountIntakeIssues(app.CountIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Workspaces: d.Workspaces, Projects: d.Projects, Intakes: d.Projects, Counts: store, Clock: d.Clock}),
 			UpdateIntakeIssue:       app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),

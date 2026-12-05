@@ -29,8 +29,8 @@ var (
 // triage's use case runs over it with the update core's: Locks and the
 // update read the work items through the intake rows' fake, so that each
 // read carries the work item's intake row, as the GetIssue family's does;
-// events keeps what the update core publishes. dup, carol's work item 9 of
-// web, not in its intake, is in the store.
+// events keeps what the triage and the update core publish. dup, carol's
+// work item 9 of web, not in its intake, is in the store.
 type triageWorld struct {
 	*world
 	uc     *app.TriageIntakeIssue
@@ -55,8 +55,8 @@ func newTriageWith(t *testing.T, locks app.Clock) *triageWorld {
 	clock := clockAt{at: clockNow, log: w.log}
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Locks: w.locks, Issues: intake,
 		States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles})
-	uc := app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Locks: w.locks, Update: update, Intake: intake, Issues: intake, States: w.project,
-		Clock: clock})
+	uc := app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: events, Locks: w.locks, Update: update, Intake: intake, Issues: intake,
+		States: w.project, Clock: clock})
 	return &triageWorld{world: w, uc: uc, intake: intake, events: events, id: id}
 }
 
@@ -73,6 +73,12 @@ func triaged(id uuid.UUID) []string {
 func intakeMoved(from, to domain.IntakeStatus) domain.Activity {
 	field, old, new := "intake", string(from), string(to)
 	return domain.Activity{Field: &field, Verb: domain.Verb(to), OldValue: &old, NewValue: &new, Comment: "updated the intake status"}
+}
+
+// intakeChange is that row as a change of issue.updated (P2a spec 2.2):
+// intake, the two statuses' names its values, no ids.
+func intakeChange(from, to domain.IntakeStatus) shared.Change {
+	return shared.Change{Field: "intake", Old: evptr(string(from)), New: evptr(string(to))}
 }
 
 // wantWritten checks every activity row w's request wrote, across its
@@ -108,8 +114,9 @@ func wantAnswer(t *testing.T, w *triageWorld, got domain.Issue, facts domain.Int
 // accepted; then the update core with the patch {state: Backlog}, at the
 // same moment: the state read again and checked, the work item moved from
 // Triage to Backlog, not completed, its activity after the triage's,
-// issue.updated with the state's change alone, the work item read back as
-// alice sees it. The clock is read once, after the lock.
+// issue.updated with the triage's change of intake first, then the
+// state's, as the activity has them (P2a spec 2.2, 2.8), the work item
+// read back as alice sees it. The clock is read once, after the lock.
 func TestTriageIntakeIssueAcceptsIntoTheDefaultState(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -141,8 +148,8 @@ func TestTriageIntakeIssueAcceptsIntoTheDefaultState(t *testing.T) {
 			if f := w.issues.changed; f == nil || f.StateID != backlog.ID || f.CompletedAt != nil || f.By != alice || !f.At.Equal(clockNow) {
 				t.Errorf("the fields written %+v, want Backlog, not completed, alice's at %v", f, clockNow)
 			}
-			wantIssueEvent(t, w.events, domain.EventIssueUpdated, id,
-				[]shared.Change{{Field: "state", Old: evptr("Triage"), New: evptr("Backlog"), OldID: &triage.ID, NewID: &backlog.ID}})
+			wantIssueEvent(t, w.events, domain.EventIssueUpdated, id, []shared.Change{intakeChange(tt.from, domain.IntakeAccepted),
+				{Field: "state", Old: evptr("Triage"), New: evptr("Backlog"), OldID: &triage.ID, NewID: &backlog.ID}})
 			wantAnswer(t, w, got, domain.IntakeFacts{Status: domain.IntakeAccepted})
 			if got.StateID != backlog.ID {
 				t.Errorf("Execute() in the state %s, want Backlog", got.StateID)
@@ -255,7 +262,9 @@ func TestTriageIntakeIssueAcceptNeedsADefaultStateOtherThanItsOwn(t *testing.T) 
 // the microsecond, alice's at that moment; its activity, from the
 // effective status; the work item read back as alice sees it, a
 // duplicate's target read again for the answer. The work item is not
-// changed, no event is published, no one is notified.
+// changed; one issue.updated is published, alice's at that moment, its one
+// change the activity's: intake, from the effective status to the new one
+// (P2a spec 2.2, 2.8).
 func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 	pending, snoozed := domain.IntakeFacts{Status: domain.IntakePending}, domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &soon}
 	runOut, atTheMoment := domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &gone}, domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &clockNow}
@@ -307,10 +316,54 @@ func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 				t.Errorf("the triages written %+v, want %+v", w.intake.triages, want)
 			}
 			wantWritten(t, w, intakeMoved(tt.from, tt.asked.Status))
-			if w.issues.changed != nil || len(w.events.rows) != 0 {
-				t.Errorf("the fields written %+v, the events %+v; want none", w.issues.changed, w.events.rows)
+			if w.issues.changed != nil {
+				t.Errorf("the fields written %+v; want none", w.issues.changed)
 			}
+			wantIssueEvent(t, w.events, domain.EventIssueUpdated, id, []shared.Change{intakeChange(tt.from, tt.asked.Status)})
 			wantAnswer(t, w, got, tt.facts)
 		})
+	}
+}
+
+// A triage publishes in its transaction (recordedEvents), after its writes
+// and before it reads the work item back (P2a spec 2.8): a decline's
+// issue.updated once its activity is written, an accept's once the update
+// core has written the state's. Its publisher's failure is the triage's:
+// Execute answers it and reads nothing back.
+func TestATriagePublishesAfterItsWrites(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		asked domain.Triage
+		calls func(id uuid.UUID) []string
+	}{
+		{"a decline", domain.Triage{Status: domain.IntakeDeclined}, func(id uuid.UUID) []string {
+			return append(triaged(id), line("TriageIntake", id, domain.IntakeDeclined), line("InsertActivities", 1))
+		}},
+		{"an accept", domain.Triage{Status: domain.IntakeAccepted}, func(id uuid.UUID) []string {
+			return append(triaged(id), line("States", web), line("TriageIntake", id, domain.IntakeAccepted), line("InsertActivities", 1),
+				line("States", web), line("UpdateIssue", id), line("InsertActivities", 1))
+		}},
+	} {
+		for _, failing := range []bool{false, true} {
+			t.Run(line(tt.name, "failing", failing), func(t *testing.T) {
+				w := newTriage(t)
+				written := tt.calls(w.id)
+				var at []string
+				w.events.before = func(shared.Event) { at = slices.Clone(w.log.calls) }
+				if failing {
+					w.events.fail = errors.New("the publisher is down")
+				}
+				_, err := w.uc.Execute(as(alice), w.id, tt.asked)
+				if !slices.Equal(at, written) {
+					t.Errorf("published after the calls\n%q\nwant\n%q", at, written)
+				}
+				switch {
+				case !failing && err != nil:
+					t.Errorf("Execute() = %v", err)
+				case failing && (!errors.Is(err, w.events.fail) || !slices.Equal(w.log.calls, written)):
+					t.Errorf("Execute() = %v after the calls\n%q\nwant the publisher's failure, nothing read after it", err, w.log.calls)
+				}
+			})
+		}
 	}
 }

@@ -225,7 +225,7 @@ func TestTriagingThroughTheApp(t *testing.T) {
 		shown.StateName, shown.StateGroup = "Done", "completed"
 		state := changed("state", eventValue("Triage"), eventValue("Done"), &triage, &w.done)
 		assertSent(t, w.pool, accepted.ID, []uuid.UUID{created.EventID, updated.EventID},
-			slices.Concat(submitted, w.sentOf(updated, &alice, &bob, shown, sending{bob, "created", 0, state}, sending{wanda, "assigned", 0, state})))
+			slices.Concat(submitted, w.sentOf(updated, &alice, &bob, shown, sending{bob, "created", 1, state}, sending{wanda, "assigned", 1, state})))
 		w.refusesAs(t, "alice", http.MethodPost, triagePath(accepted.ID), `{"status":"accepted"}`, http.StatusConflict,
 			"issue.intake_transition_not_allowed")
 	})
