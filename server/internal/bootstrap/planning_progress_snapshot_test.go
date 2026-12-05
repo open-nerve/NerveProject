@@ -109,7 +109,7 @@ func TestPlanningProgressReadsInOneSnapshot(t *testing.T) {
 		WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: clock.System{}, Authorizer: authorizerOn(w.pool),
 		Projects:      probedProjects{planningProjects: planningProjects{projects: project.Provide(w.pool, nil).PlanningProjects}, p: probe},
 		IssueStats:    probedStats{planningIssues: planningIssues{stats: issue.Provide(w.pool, nil).PlanningStats}, p: probe},
-		IssueTransfer: planningTransfer{transfer: issue.Provide(w.pool, nil).PlanningTransfer},
+		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: w.pool, BatchEvents: discardIssueEvents{}}).PlanningTransfer()},
 		ListSettings:  issue.Provide(w.pool, nil).ListSettings}).Register)
 	for _, path := range []string{"/api/v0/cycles/" + cycle.String() + "/progress", "/api/v0/modules/" + module.String() + "/progress"} {
 		probe.reads = nil

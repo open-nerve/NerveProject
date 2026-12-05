@@ -228,7 +228,7 @@ func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared
 		DeleteBatch: 1000, DeleteBudget: 45 * time.Second, WriteGate: newWriteGate(testIssueConfig.WriteGate), Clock: c,
 		Authorizer: authorizerOn(pool), Projects: planningProjects{projects: project.Provide(pool, nil).PlanningProjects},
 		IssueStats:    planningIssues{stats: issue.Provide(pool, nil).PlanningStats},
-		IssueTransfer: planningTransfer{transfer: issue.Provide(pool, nil).PlanningTransfer}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
+		IssueTransfer: planningTransfer{transfer: issue.New(issue.Deps{Pool: pool, BatchEvents: events}).PlanningTransfer()}, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
 }
 
 // createsCycle is name's creation of a cycle in Web with the body body

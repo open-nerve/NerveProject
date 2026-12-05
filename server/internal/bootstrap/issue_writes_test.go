@@ -93,27 +93,27 @@ func newIssueRouteWithClock(t *testing.T, pool *pgxpool.Pool, tx shared.TxManage
 	return newIssueRouteWithPublisher(t, pool, tx, clock, discardIssueEvents{})
 }
 
-func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events shared.EventPublisher) moduleRoute {
+func newIssueRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents) moduleRoute {
 	t.Helper()
 	return newIssueRouteWithGate(t, pool, tx, clock, events, newWriteGate(testIssueConfig.WriteGate))
 }
 
-func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events shared.EventPublisher, gate issueapp.WriteGate) moduleRoute {
+func newIssueRouteWithGate(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate) moduleRoute {
 	t.Helper()
 	return newIssueRouteWithConfig(t, pool, tx, clock, events, gate, config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
 }
 
-func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events shared.EventPublisher, gate issueapp.WriteGate, cfg config.Config) moduleRoute {
+func newIssueRouteWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) moduleRoute {
 	t.Helper()
 	return newRouteWithTimeout(t, newIssueModuleWithConfig(t, pool, tx, clock, events, gate, cfg).Register, cfg.Server.RequestTimeout)
 }
 
 // Share one module construction between HTTP and real Runner tests so their
 // request and background use cases receive the same observable publisher.
-func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events shared.EventPublisher, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
+func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock interface{ Now() time.Time }, events issueEvents, gate issueapp.WriteGate, cfg config.Config) *issue.Module {
 	t.Helper()
 	planningPorts := planning.Provide(pool, planningProjects{projects: project.Provide(pool, nil).PlanningProjects})
-	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, Pool: pool, Tx: tx, Logger: slog.New(slog.DiscardHandler), JobTx: newIssueJobTx(pool, cfg), ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
+	return issue.New(issue.Deps{DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(asset.Provide(pool), clock, events)}, AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), ContentBindings: issueContentBindings{bindings: asset.NewContentBindings(asset.Provide(pool), clock)}, DraftAssets: issueDraftAssets{assets: asset.Provide(pool).DraftAssets}, Events: events, BatchEvents: events, Pool: pool, Tx: tx, Logger: slog.New(slog.DiscardHandler), JobTx: newIssueJobTx(pool, cfg), ArchivePolicies: project.Provide(pool, nil).ArchivePolicies, AutoArchiveInterval: cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: cfg.Issue.TrimVersionsInterval,
 		DeleteBatch: cfg.Issue.DeleteBatch, DeleteBudget: cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
 		ReadTx:    postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
 		WriteGate: gate, Clock: clock,

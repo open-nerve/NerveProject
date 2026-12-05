@@ -27,7 +27,7 @@ import (
 
 // triages is name's triage of the work item item with body, through the
 // issue module's route, which publishes to events.
-func triages(name string, item uuid.UUID, body string, events shared.EventPublisher) racingWrite {
+func triages(name string, item uuid.UUID, body string, events issueEvents) racingWrite {
 	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
 		return w.sending(e, newIssueRouteWithPublisher(t, w.pool, tx, clock.System{}, events), name, http.MethodPost, triagePath(item), body)
 	}

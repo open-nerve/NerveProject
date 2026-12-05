@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // cycleTransferRows are the transfer's store as fakes: each call in order, as "name count-or-ids at by"; what each
@@ -55,6 +56,23 @@ func (r *cycleTransferRows) MarkChanged(ctx context.Context, c ChangedRows) erro
 	return r.call(ctx, "MarkChanged", " ", c.IDs, " ", c.At.Format(time.RFC3339Nano), " ", c.By)
 }
 
+// transferEvents is the transfer's batch publisher as a fake: each publication's events, with the calls the store had
+// been asked when it came; and the failure it answers.
+type transferEvents struct {
+	rows    *cycleTransferRows
+	batches [][]shared.Event
+	after   [][]string
+	fail    error
+}
+
+func (e *transferEvents) PublishAll(ctx context.Context, events []shared.Event) error {
+	if ctx != e.rows.ctx {
+		return errors.New("PublishAll lost the transfer's transaction's context")
+	}
+	e.batches, e.after = append(e.batches, slices.Clone(events)), append(e.after, slices.Clone(e.rows.calls))
+	return e.fail
+}
+
 // transferOf is a transfer of the work items in two states from Sprint 1 to Sprint 2, by an account at a moment of
 // microseconds, as planning asks for it (M6 P4 spec 2.6).
 func transferOf() CycleTransfer {
@@ -68,12 +86,13 @@ func transferOf() CycleTransfer {
 // the removal answers, in its order, each with a fresh id, in the transfer's workspace and project, by its account at
 // its moment; then one row of activity for each, in that order, updated, field cycles, from the left cycle's name to
 // the joined one's, their ids the old and the new identifier, by the account at the moment; then exactly those work
-// items last changed by the transfer. It answers how many moved. Nothing else is written: no event, no other table.
+// items last changed by the transfer. It answers how many moved. Nothing else is written: no other table (its one
+// publication: TestATransferPublishesEachMovedWorkItemsUpdate).
 func TestTransferringACyclesWorkItems(t *testing.T) {
 	tr := transferOf()
 	a, b := uuid.NewV7(), uuid.NewV7()
 	rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{a, b}}
-	n, err := NewCycleTransfers(rows).TransferCycleIssues(rows.ctx, tr)
+	n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, tr)
 	if err != nil || n != 2 {
 		t.Fatalf("TransferCycleIssues() = %d, %v; want 2", n, err)
 	}
@@ -116,7 +135,7 @@ func TestTransferringACyclesWorkItems(t *testing.T) {
 // item changed. It answers 0, which is no refusal (M6 P4 spec 2.6: 200 with 0).
 func TestTransferringNoWorkItem(t *testing.T) {
 	rows := &cycleTransferRows{ctx: t.Context()}
-	n, err := NewCycleTransfers(rows).TransferCycleIssues(rows.ctx, transferOf())
+	n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf())
 	if err != nil || n != 0 {
 		t.Fatalf("TransferCycleIssues() = %d, %v; want 0", n, err)
 	}
@@ -131,11 +150,71 @@ func TestTransferStopsAtAFailure(t *testing.T) {
 	for _, step := range []string{"RemoveTransferredCycleIssues", "InsertTransferredCycleIssues", "InsertActivities", "MarkChanged"} {
 		failure := errors.New(step + " failed")
 		rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
-		if n, err := NewCycleTransfers(rows).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
+		if n, err := NewCycleTransfers(rows, &transferEvents{rows: rows}).TransferCycleIssues(rows.ctx, transferOf()); !errors.Is(err, failure) || n != 0 {
 			t.Fatalf("%s: TransferCycleIssues() = %d, %v; want 0 and its failure", step, n, err)
 		}
 		if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
 			t.Errorf("%s: calls %q, want them to end at it", step, rows.calls)
+		}
+	}
+}
+
+// A transfer that moves work items publishes, after all its writes, in its transaction, once (P2a spec 2.2, 2.7): one
+// issue.updated for each work item it moved, in the order the removal answers them, each of the work item, in the
+// transfer's workspace and project, by its account at its moment, a fresh id each, its one change its activity's row,
+// cycles from the left cycle's name and id to the joined one's. None to move publishes nothing. Its publication's
+// failure is the transfer's, which answers no count; a write's failure publishes nothing.
+func TestATransferPublishesEachMovedWorkItemsUpdate(t *testing.T) {
+	tr := transferOf()
+	a, b, c := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	rows := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{c, a, b}}
+	events := &transferEvents{rows: rows}
+	if n, err := NewCycleTransfers(rows, events).TransferCycleIssues(rows.ctx, tr); err != nil || n != 3 {
+		t.Fatalf("TransferCycleIssues() = %d, %v; want 3", n, err)
+	}
+	if len(events.batches) != 1 {
+		t.Fatalf("published %d times, want once: %+v", len(events.batches), events.batches)
+	}
+	if !slices.Equal(events.after[0], rows.calls) || len(rows.calls) != 4 {
+		t.Errorf("published after %q, want after every write, %q", events.after[0], rows.calls)
+	}
+	from, to := "Sprint 1", "Sprint 2"
+	seen := map[uuid.UUID]bool{}
+	for i, issue := range []uuid.UUID{c, a, b} {
+		if i >= len(events.batches[0]) {
+			t.Fatalf("events %+v; want one for each of the three moved", events.batches[0])
+		}
+		got := events.batches[0][i]
+		want := shared.Event{ID: got.ID, Type: domain.EventIssueUpdated, OccurredAt: tr.At, WorkspaceID: tr.WorkspaceID, ProjectID: tr.ProjectID,
+			ActorID: &tr.By, Entity: shared.EntityRef{Kind: "issue", ID: issue},
+			Changes: []shared.Change{{Field: "cycles", Old: &from, New: &to, OldID: &tr.From.ID, NewID: &tr.To.ID}}}
+		if got.ID == uuid.Nil() || seen[got.ID] || !reflect.DeepEqual(got, want) {
+			t.Errorf("event %d: %+v\nwant %+v", i, got, want)
+		}
+		seen[got.ID] = true
+	}
+	if len(events.batches[0]) != 3 {
+		t.Errorf("published %d events, want one for each of the three moved", len(events.batches[0]))
+	}
+
+	none := &cycleTransferRows{ctx: t.Context()}
+	quiet := &transferEvents{rows: none}
+	if n, err := NewCycleTransfers(none, quiet).TransferCycleIssues(none.ctx, tr); err != nil || n != 0 || quiet.batches != nil {
+		t.Errorf("none to move: TransferCycleIssues() = %d, %v, published %+v; want 0 and nothing", n, err, quiet.batches)
+	}
+
+	failure := errors.New("a subscriber failed")
+	failing := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{a}}
+	refused := &transferEvents{rows: failing, fail: failure}
+	if n, err := NewCycleTransfers(failing, refused).TransferCycleIssues(failing.ctx, tr); !errors.Is(err, failure) || n != 0 || len(refused.batches) != 1 {
+		t.Errorf("a refused publication: TransferCycleIssues() = %d, %v after %d publications; want 0 and its failure", n, err, len(refused.batches))
+	}
+
+	for _, step := range []string{"RemoveTransferredCycleIssues", "InsertTransferredCycleIssues", "InsertActivities", "MarkChanged"} {
+		stopped := &cycleTransferRows{ctx: t.Context(), issues: []uuid.UUID{a}, fail: map[string]error{step: errors.New(step + " failed")}}
+		silent := &transferEvents{rows: stopped}
+		if _, err := NewCycleTransfers(stopped, silent).TransferCycleIssues(stopped.ctx, tr); err == nil || silent.batches != nil {
+			t.Errorf("%s failed: %v, published %+v; want its failure and nothing published", step, err, silent.batches)
 		}
 	}
 }

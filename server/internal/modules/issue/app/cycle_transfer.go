@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // CycleTransfer is planning's transfer of the unfinished work items of a
@@ -55,14 +56,17 @@ type CycleTransferRows interface {
 // of a cycle that has ended to another cycle of its project (M6 P4 spec
 // 2.6, R8), in the transfer's transaction, which ctx carries, under the
 // project's row lock planning holds; planning rules on the cycles and on
-// which states move (R7).
+// which states move (R7). Each publishes its moves at once to events (P2a
+// spec 2.7).
 type CycleTransfers struct {
-	rows CycleTransferRows
+	rows   CycleTransferRows
+	events shared.EventBatchPublisher
 }
 
-// NewCycleTransfers returns the transfers over the memberships' store.
-func NewCycleTransfers(rows CycleTransferRows) *CycleTransfers {
-	return &CycleTransfers{rows: rows}
+// NewCycleTransfers returns the transfers over the memberships' store,
+// publishing to events.
+func NewCycleTransfers(rows CycleTransferRows, events shared.EventBatchPublisher) *CycleTransfers {
+	return &CycleTransfers{rows: rows, events: events}
 }
 
 // TransferCycleIssues moves the work items of t and answers how many it
@@ -70,9 +74,11 @@ func NewCycleTransfers(rows CycleTransferRows) *CycleTransfers {
 // spec R4); a new one of t.To for each, in the order the removal answers
 // them, each with a fresh id; one row of activity for each, its moving
 // from t.From to t.To (domain.CycleMoved); then those work items last
-// changed by the transfer (MarkChanged), all by t.By at t.At. It publishes
-// no issue.updated (R8; precedent NewMembershipRemovals). None to move
-// writes nothing past the removal and answers 0.
+// changed by the transfer (MarkChanged), all by t.By at t.At. Then it
+// publishes, once, one issue.updated for each, in the same order, by t.By
+// at t.At, its one change that row of activity's (P2a spec 2.2, 2.7): the
+// publication's failure is the transfer's. None to move writes and
+// publishes nothing past the removal and answers 0.
 func (c *CycleTransfers) TransferCycleIssues(ctx context.Context, t CycleTransfer) (int, error) {
 	issues, err := c.rows.RemoveTransferredCycleIssues(ctx, t)
 	if err != nil || len(issues) == 0 {
@@ -96,6 +102,14 @@ func (c *CycleTransfers) TransferCycleIssues(ctx context.Context, t CycleTransfe
 		return 0, err
 	}
 	if err := c.rows.MarkChanged(ctx, ChangedRows{IDs: issues, By: t.By, At: t.At}); err != nil {
+		return 0, err
+	}
+	events := make([]shared.Event, len(issues))
+	for i, issue := range issues {
+		change := shared.Change{Field: *moved.Field, Old: moved.OldValue, New: moved.NewValue, OldID: moved.OldIdentifier, NewID: moved.NewIdentifier}
+		events[i] = stamp{workspace: t.WorkspaceID, project: t.ProjectID, issue: issue, by: t.By, at: t.At}.event(domain.EventIssueUpdated, []shared.Change{change})
+	}
+	if err := c.events.PublishAll(ctx, events); err != nil {
 		return 0, err
 	}
 	return len(issues), nil

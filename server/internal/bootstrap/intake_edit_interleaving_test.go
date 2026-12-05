@@ -27,7 +27,7 @@ import (
 
 // editsIntake is name's content edit of the intake work item item with
 // body, through the issue module's route, which publishes to events.
-func editsIntake(name string, item uuid.UUID, body string, events shared.EventPublisher) racingWrite {
+func editsIntake(name string, item uuid.UUID, body string, events issueEvents) racingWrite {
 	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
 		return w.sending(e, newIssueRouteWithPublisher(t, w.pool, tx, clock.System{}, events), name, http.MethodPatch, intakeItemPath(item), body)
 	}
