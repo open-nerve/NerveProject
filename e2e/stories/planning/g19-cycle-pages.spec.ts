@@ -29,6 +29,11 @@ import { expect, test } from "../../fixtures/test";
 // cycle's; and the pages' controls say what they are and whether they are open. There is no API version: the late
 // answers are the browser's.
 
+/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
+function nerveDay(at: string, days: number): string {
+  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** A cycle made by the new cycle dialog, as expectCycles reads it: a draft, without a description, owner's. */
 function draft(name: string, sort_order: number, owner: string): CycleRow {
   return {
@@ -191,16 +196,17 @@ test("G19 (page): Web's list names each cycle's menu and its filters and their s
   signedInPage,
 }, testInfo) => {
   const { mem, slug, web, token } = await cyclePagesWorld(api, testInfo);
-  // Alpha and Beta, in January and February 2031: Alpha has two work items, one done; Beta three, one done.
+  // Alpha and Beta, a month and two months ahead by nerve's clock: Alpha has two work items, one done; Beta three, one
+  // done.
   const alpha = await createCycle(api, token, web.id, {
     name: "Alpha",
-    start_date: "2031-01-01",
-    end_date: "2031-01-14",
+    start_date: nerveDay(web.created_at, 30),
+    end_date: nerveDay(web.created_at, 43),
   });
   const beta = await createCycle(api, token, web.id, {
     name: "Beta",
-    start_date: "2031-02-01",
-    end_date: "2031-02-14",
+    start_date: nerveDay(web.created_at, 61),
+    end_date: nerveDay(web.created_at, 74),
   });
   const states = await stateIds(api, token, web.id);
   const item = (name: string, state: "Todo" | "Done", cycle: string) =>

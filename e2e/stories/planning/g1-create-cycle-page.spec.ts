@@ -36,6 +36,11 @@ import { expect, test } from "../../fixtures/test";
 // browser, through the new cycle dialog, its name composed by an input method too (M4 handoff M6-04). The API version
 // is g1-create-cycle.spec.ts; both assert the same rows.
 
+/** The day, YYYY-MM-DD, days after the day of at, a time nerve wrote: cycles ahead stay ahead by nerve's clock. */
+function nerveDay(at: string, days: number): string {
+  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 test("G1 (page): Web's cycles are off, so its member's list says so and reads none, Web's features its admin's alone to open; turned on, the empty list offers the first cycle; mem's new cycle dialog, named by its title, has its name focused, Tab goes round it and Escape closes it, the focus back on Add cycle; a name left empty is said under it and sent nowhere, one of spaces nerve refuses there; Backlog, a draft, is sent without days and the dialog waits for nerve; Sprint 1's days ending on Sprint 2's first are refused, the dialog keeping what it holds and saying why, and are taken ending the day before; Web's guest and a workspace admin who is its guest have no Add cycle", async ({
   api,
   baseURL,
@@ -136,19 +141,22 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   ];
   await expectCycles(db, web.id, rows);
 
-  // The admin makes Sprint 2, the 15th to the 28th of March 2031, through the API.
+  // Days a month and more ahead by nerve's clock, d1 to d28, none before the browser's today, which the dialog's
+  // calendar disables. The admin makes Sprint 2, d15 to d28, through the API.
+  const day = (n: number) => nerveDay(web.created_at, n);
+  const [d1, d14, d15, d28] = [day(30), day(43), day(44), day(57)];
   const sprint2 = await createCycle(api, token, web.id, {
     name: "Sprint 2",
-    start_date: "2031-03-15",
-    end_date: "2031-03-28",
+    start_date: d15,
+    end_date: d28,
   });
   rows = [
     ...rows,
     {
       name: "Sprint 2",
       description: "",
-      start: "2031-03-15",
-      end: "2031-03-28",
+      start: d15,
+      end: d28,
       sort_order: 55535,
       archived: false,
       deleted: false,
@@ -157,7 +165,7 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
     },
   ];
 
-  // Sprint 1, described, picked from the 1st to the 15th of March, Sprint 2's first day: nerve refuses the overlap. The
+  // Sprint 1, described, picked from d1 to d15, Sprint 2's first day: nerve refuses the overlap. The
   // dialog stays with what it holds and says why, read out beside it; nothing is written.
   await dismissToasts(page);
   await page.keyboard.press("Enter");
@@ -165,13 +173,13 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   await name.fill("Sprint 1");
   await dialog.getByPlaceholder("Description", { exact: true }).fill("Sign-in");
   const days = dialog.getByRole("button", { name: "Date range", exact: true });
-  await pickDays(page, days, ["2031-03-01", "2031-03-15"]);
+  await pickDays(page, days, [d1, d15]);
   await name.click();
   await expect(calendarOf(page)).toBeHidden();
   const overlap = await sentTo(page, "POST", listed, () => create.click());
   expect([overlap.answer.status(), overlap.body]).toEqual([
     409,
-    { name: "Sprint 1", description: "Sign-in", start_date: "2031-03-01", end_date: "2031-03-15" },
+    { name: "Sprint 1", description: "Sign-in", start_date: d1, end_date: d15 },
   ]);
   const refusal = toast(page, "These dates overlap another cycle of this project.");
   await expect(refusal).toBeVisible();
@@ -179,17 +187,17 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   expect(await closedWithin(page)).toBe(false);
   await expect(name).toHaveValue("Sprint 1");
   await expect(dialog.getByPlaceholder("Description", { exact: true })).toHaveValue("Sign-in");
-  await expect(days).toContainText(shownDay("2031-03-01"));
-  await expect(days).toContainText(shownDay("2031-03-15"));
+  await expect(days).toContainText(shownDay(d1));
+  await expect(days).toContainText(shownDay(d15));
   await expectCycles(db, web.id, rows);
 
-  // Its last day picked again, the 14th: nerve makes Sprint 1, and the dialog closes.
-  await pickDays(page, days, ["2031-03-14"]);
+  // Its last day picked again, d14: nerve makes Sprint 1, and the dialog closes.
+  await pickDays(page, days, [d14]);
   await name.click();
   const sprint1Sent = await sentTo(page, "POST", listed, () => create.click());
   expect([sprint1Sent.answer.status(), sprint1Sent.body]).toEqual([
     201,
-    { name: "Sprint 1", description: "Sign-in", start_date: "2031-03-01", end_date: "2031-03-14" },
+    { name: "Sprint 1", description: "Sign-in", start_date: d1, end_date: d14 },
   ]);
   const sprint1: string = (await sprint1Sent.answer.json()).id;
   expect(await closedWithin(page)).toBe(true);
@@ -198,8 +206,8 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
     {
       name: "Sprint 1",
       description: "Sign-in",
-      start: "2031-03-01",
-      end: "2031-03-14",
+      start: d1,
+      end: d14,
       sort_order: 45535,
       archived: false,
       deleted: false,
