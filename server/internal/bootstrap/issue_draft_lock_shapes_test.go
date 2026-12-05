@@ -6,6 +6,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -34,9 +36,12 @@ func TestDraftWritesLockShape(t *testing.T) {
 func testDraftFinalClock(t *testing.T) {
 	for _, method := range []string{"PATCH", "DELETE", "POST"} {
 		t.Run(method, func(t *testing.T) {
-			w := newIssueWorld(t)
+			var business clock.Offset
+			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 			d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{"name":"Clock"}}`)
-			at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
+			// An hour after the app's business clock: the start-time purge, 60
+			// days behind it, never takes the consumed draft read below.
+			at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 			controlled := clockAt(at)
 			clock := &eventCountingClock{base: controlled}
 			tx := requestTx(w.pool)

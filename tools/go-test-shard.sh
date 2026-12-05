@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # 运行持续集成第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试，由 make test-shard 调用；本地用 make test，不分路。
-# bootstrap 包串行运行数百个组合测试，独自逼近 go test 的整包期限（M6/P2，负责人 2026-11-08 批准分路）。
-# 它的每个顶层测试按名字的哈希固定在一路（负责人 2026-11-20 批准）：桶号是名字的 POSIX cksum（CRC32）对 100 取余，
-# 只取决于名字本身，加减测试不让别的测试换路。第 0 路分到桶 [0, p0)，其余的桶平分给第 1..SHARDS-1 路；只有一路时全归第 0 路。
-# server 的其他包和 server/tools 模块只在第 0 路运行，所以第 0 路少分 bootstrap 的测试。
+# bootstrap 包串行运行数百个组合测试，独自逼近 go test 的整包期限。历史：负责人 2026-11-08 批准分两路（M6/P2），
+# 2026-11-20 批准按名字的哈希分路，2026-12-03 批准加第三路（M8 设计 §15 C1 (a)）；再改路数须负责人同意。
+# 每个顶层测试的桶号是名字的 POSIX cksum（CRC32）对 100 取余，只取决于名字本身，加减测试不让别的测试换路。
+# 第 k 路分到桶 [cuts[k], cuts[k+1])；server 的其他包和 server/tools 模块只在第 0 路运行（lint 也在第 0 路的作业里），
+# 所以第 0 路少分 bootstrap 的测试。切点由量得的桶重定：并行子测试的时间不算进父测试（TestPermissionMatrix 报告约 2 秒、
+# 持续集成上 105–183 秒，在桶 46），按墙钟计；目标取在估到 M8 末、慢运行器上各路离期限最远（来历与估计见
+# docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md §3，持续集成上的实测见 §5 的分支 CI 1–3）。
 # 某个测试在哪个桶：printf %s TestName | cksum，第一个数对 100 取余。
 set -euo pipefail
 
@@ -12,15 +15,15 @@ usage="usage: bash tools/go-test-shard.sh <shard> <shards> <timeout>"
 shard=$1 shards=$2 timeout=$3
 [[ $shard =~ ^[0-9]+$ && $shards =~ ^[0-9]+$ ]] && ((shard < shards)) || { echo "$usage" >&2; exit 2; }
 
-# 第 0 路的桶数 p0：第 0 路另跑其他包、lint 等步骤（持续集成上约 300 秒）。并行子测试的时间不算进父测试，TestPermissionMatrix
-# 报告只有 2 秒、持续集成上实际约 85 秒，在桶 46。p0=47 时三次持续集成第 0 路作业 906–1214 秒、第 1 路 644–683 秒，
-# 46 把桶 46 移到第 1 路，两路离各自期限（作业 25 分钟、go test 20 分钟）都在约七成（M7 分路段的阶段记录）
-p0=46
-if ((shard == 0)); then
-	lo=0 hi=$((shards == 1 ? 100 : p0))
-else
-	lo=$((p0 + (shard - 1) * (100 - p0) / (shards - 1))) hi=$((p0 + shard * (100 - p0) / (shards - 1)))
-fi
+# 切点表：路数必须等于表的段数（持续集成的矩阵与表走散时立即失败，不会悄悄漏桶或重复），表从 0 严格递增到 100；
+# 不符即以用法错误退出，在列出测试之前。
+cuts=(0 24 60 100)
+((shards == ${#cuts[@]} - 1)) || { echo "$usage" >&2; echo "路数 $shards 与切点表（${cuts[*]}）的段数不符" >&2; exit 2; }
+for ((i = 1; i < ${#cuts[@]}; i++)); do
+	((cuts[i - 1] < cuts[i])) || { echo "切点表（${cuts[*]}）没有严格递增" >&2; exit 2; }
+done
+((cuts[0] == 0 && cuts[${#cuts[@]} - 1] == 100)) || { echo "切点表（${cuts[*]}）不是从 0 到 100" >&2; exit 2; }
+lo=${cuts[shard]} hi=${cuts[shard + 1]}
 
 cd "$(dirname "$0")/../server"
 pkg=./internal/bootstrap
@@ -36,13 +39,14 @@ done <<<"$all" | LC_ALL=C sort)
 run="^($(paste -sd '|' - <<<"$mine"))\$"
 # 模式选中的必须恰好是分到的这些测试，免得一个也没跑却通过
 [ "$(list "$run" | LC_ALL=C sort)" = "$mine" ] || { echo "第 $shard 路的 -run 模式没有恰好选中分到的测试" >&2; exit 1; }
-# 名单的 cksum 用来对照本地与持续集成日志里的分法是否相同
-echo "第 $shard 路（共 $shards 路，桶 ${lo}–$((hi - 1))）：bootstrap 包 $(wc -l <<<"$all" | tr -d ' ') 个测试中的 $(wc -l <<<"$mine" | tr -d ' ') 个，名单 cksum $(cksum <<<"$mine")"
+# 名单的 cksum 用来对照本地与持续集成日志里的分法是否相同；CPU 数决定 TestPermissionMatrix 的并行格能跑多快
+echo "第 $shard 路（共 $shards 路，桶 ${lo}–$((hi - 1))）：bootstrap 包 $(wc -l <<<"$all" | tr -d ' ') 个测试中的 $(wc -l <<<"$mine" | tr -d ' ') 个，名单 cksum $(cksum <<<"$mine")，$(getconf _NPROCESSORS_ONLN) 个 CPU"
 
 status=0
 if ((shard == 0)); then
 	go test -count=1 -timeout="$timeout" $(go list ./... | grep -vx "$(go list -m)/internal/bootstrap") || status=1
 	go -C tools test -count=1 -timeout="$timeout" ./... || status=1
 fi
-go test -count=1 -timeout="$timeout" -run "$run" "$pkg" || status=1
+# -v：持续集成的日志每行带时间戳，=== RUN 到 --- PASS 即每个测试的墙钟（含并行子测试），切点据此复算；失败按 --- FAIL 搜
+go test -count=1 -timeout="$timeout" -v -run "$run" "$pkg" || status=1
 exit "$status"

@@ -11,6 +11,7 @@ import {
   itemMenu,
   linkedCycles,
   menuEntries,
+  nerveDay,
   openCyclesList,
   recordApi,
   sectionToggle,
@@ -52,10 +53,11 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   // mem's page, then two other browsers, each signed in anew
   test.setTimeout(60_000);
   const { admin, mem, gus, wanda, slug, web, token } = await cyclePagesWorld(api, testInfo);
-  // Q1 and Q2 ended in 2025; Now runs from 2026 to the end of 2098; Later has no days.
+  // Q1 and Q2 ended in 2025; Now runs from 2026 to a month ahead by nerve's clock (nowEnd); Later has no days.
+  const nowEnd = nerveDay(web.created_at, 30);
   const q1 = await createCycle(api, token, web.id, { name: "Q1", start_date: "2025-01-01", end_date: "2025-03-31" });
   const q2 = await createCycle(api, token, web.id, { name: "Q2", start_date: "2025-04-01", end_date: "2025-06-30" });
-  const now = await createCycle(api, token, web.id, { name: "Now", start_date: "2026-01-01", end_date: "2098-12-31" });
+  const now = await createCycle(api, token, web.id, { name: "Now", start_date: "2026-01-01", end_date: nowEnd });
   await createCycle(api, token, web.id, { name: "Later" });
   const row = (name: string, start: string | null, end: string | null, sort_order: number): CycleRow => ({
     name,
@@ -71,7 +73,7 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   let rows = [
     row("Q1", "2025-01-01", "2025-03-31", 65535),
     row("Q2", "2025-04-01", "2025-06-30", 55535),
-    row("Now", "2026-01-01", "2098-12-31", 45535),
+    row("Now", "2026-01-01", nowEnd, 45535),
     row("Later", null, null, 35535),
   ];
   await expectCycles(db, web.id, rows);

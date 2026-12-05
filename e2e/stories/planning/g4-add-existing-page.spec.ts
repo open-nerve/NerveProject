@@ -69,7 +69,7 @@ test("G4 (page): Sprint's empty page adds existing work items in its dialog, nam
   const w = await cycleListWorld(api, testInfo);
   // Sprint is in progress, with no work items; Next is ahead, with Y; X, Z, done, and U are in no cycle.
   const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
-  const next = await w.cycle("Next", { start_date: "2099-01-01", end_date: "2099-01-14" });
+  const next = await w.cycle("Next", { start_date: dayFromToday(20), end_date: dayFromToday(33) });
   const x = await w.item("X");
   const y = await w.item("Y", { cycle_id: next.id });
   const intoNext = (await lastWrite(db, y.id)).at;

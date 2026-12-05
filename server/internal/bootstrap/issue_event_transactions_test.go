@@ -12,6 +12,8 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -23,8 +25,9 @@ import (
 func TestIssueEventThreeSubscribersAndBatchRollback(t *testing.T) {
 	for _, failAt := range []int{1, 3, 0} {
 		t.Run(fmt.Sprintf("fail_at_%d", failAt), func(t *testing.T) {
-			w := newIssueWorld(t)
-			at := time.Date(2044, 3, 31, 10, 0, 0, 123456000, time.UTC)
+			var business clock.Offset
+			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
+			at := business.Now().Add(archiveAhead)
 			ids := []uuid.UUID{archiveRaceSeed(t, w, at, 40*24*time.Hour), archiveRaceSeed(t, w, at, 40*24*time.Hour), archiveRaceSeed(t, w, at, 40*24*time.Hour)}
 			before := make(map[uuid.UUID]string)
 			for _, id := range ids {

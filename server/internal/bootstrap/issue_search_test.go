@@ -129,7 +129,9 @@ func TestSearchIssueScopeAndExclusions(t *testing.T) {
 			t.Fatal("foreign source", sourceErr)
 		}
 		checkSearchIDs(t, searchExecute(t, w, "walt", map[string][]string{"q": {"Scope"}}), own)
-		listSeedSQL(t, w, "UPDATE issues SET created_at='2027-01-01' WHERE id=$1", hidden)
+		// A day newer than own on the app's business clock, hidden heads the
+		// order the limit cuts: only scope before the limit answers own.
+		listSeedSQL(t, w, "UPDATE issues SET created_at=(SELECT created_at FROM issues WHERE id=$2) + interval '1 day' WHERE id=$1", hidden, own)
 		checkSearchIDs(t, searchExecute(t, w, "walt", map[string][]string{"q": {"Scope"}, "limit": {"1"}}), own)
 		for _, column := range []string{"archived_at", "deleted_at"} {
 			listSeedSQL(t, w, "UPDATE projects SET "+column+"=now() WHERE id=$1", w.web)

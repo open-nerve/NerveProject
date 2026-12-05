@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
@@ -131,8 +132,13 @@ func TestAPersonalAccessTokenAuthenticatesWhenLastUsedIsNotWritten(t *testing.T)
 // the database stores it (M2 design 3.13).
 func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
 	contract, base, token := accountApp(t, "expiry@example.com")
+	// A year after the app's business clock (testConfig's), so always ahead:
+	// sent at +02:00 with seven digits, answered in UTC with six.
+	at := newClock(testConfig(t, "", false)).Now().AddDate(1, 0, 0).Truncate(time.Second).Add(123456700 * time.Nanosecond)
+	sent := at.In(time.FixedZone("", 2*60*60)).Format("2006-01-02T15:04:05.0000000-07:00")
+	want := at.UTC().Truncate(time.Microsecond).Format("2006-01-02T15:04:05.000000Z07:00")
 
-	createStatus, body := call(t, contract, http.MethodPost, base+"/api/v0/me/api-tokens", token, `{"expired_at":"2030-01-01T12:00:00.1234567+02:00"}`)
+	createStatus, body := call(t, contract, http.MethodPost, base+"/api/v0/me/api-tokens", token, `{"expired_at":"`+sent+`"}`)
 	listStatus, list := call(t, contract, http.MethodGet, base+"/api/v0/me/api-tokens", token, "")
 
 	type listed struct {
@@ -146,8 +152,8 @@ func TestATokenExpiryReadsBackAsCreated(t *testing.T) {
 	if createStatus != http.StatusCreated || listStatus != http.StatusOK || json.Unmarshal([]byte(body), &created) != nil || json.Unmarshal([]byte(list), &page) != nil {
 		t.Fatalf("POST /me/api-tokens = %d %s, then GET = %d %s; want 201, 200", createStatus, body, listStatus, list)
 	}
-	if created.ExpiredAt != "2030-01-01T10:00:00.123456Z" {
-		t.Errorf("POST /me/api-tokens answered expired_at %q, want 2030-01-01T10:00:00.123456Z", created.ExpiredAt)
+	if created.ExpiredAt != want {
+		t.Errorf("POST /me/api-tokens answered expired_at %q, want %s", created.ExpiredAt, want)
 	}
 	i := slices.IndexFunc(page.Data, func(read listed) bool { return read.ID == created.ID })
 	if i < 0 || page.Data[i].ExpiredAt != created.ExpiredAt {

@@ -71,13 +71,16 @@ func TestIssueDeletionEvents(t *testing.T) {
 	for _, guest := range []bool{false, true} {
 		for _, reject := range []bool{false, true} {
 			t.Run(fmt.Sprintf("guest=%t/final subscriber fails=%t", guest, reject), func(t *testing.T) {
-				w := newIssueWorld(t)
+				var business clock.Offset
+				w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 				root, ids, actor := lifecycleTree(t, w, guest)
 				snapshots := map[uuid.UUID]map[string]string{}
 				for _, id := range ids {
 					snapshots[id] = lifecycleRows(t, w, id)
 				}
-				at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
+				// An hour after the app's business clock: the start-time purge, 60
+				// days behind it, never takes the subtree's tombstones read below.
+				at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 				clock := &eventCountingClock{base: clockAt(at)}
 				var received []shared.Event
 				var failure error

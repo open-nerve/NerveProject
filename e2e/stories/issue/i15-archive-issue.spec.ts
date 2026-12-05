@@ -308,11 +308,10 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
   expect(writesBefore).toEqual([`POST ${archive}`]);
   await page.getByRole("button", { name: `Options: ${item.name}`, exact: true }).click();
   const restore = `/api/v0/issues/${item.id}/unarchive`;
-  expect(
-    (
-      await answerTo(page, "POST", restore, () => page.getByRole("menuitem", { name: "Restore", exact: true }).click())
-    ).status()
-  ).toBe(200);
+  const versions = `/api/v0/issues/${item.id}/description-versions`;
+  const versionsRead = page.waitForResponse((response) => new URL(response.url()).pathname === versions);
+  const restoreItem = page.getByRole("menuitem", { name: "Restore", exact: true });
+  expect((await answerTo(page, "POST", restore, () => restoreItem.click())).status()).toBe(200);
   await expect(page.getByText("Restore success", { exact: true })).toHaveCount(1);
   await expectIssueArchival(db, item.id, {
     archived: false,
@@ -320,9 +319,10 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
     activity: [...createdFor(), archivedRow, restoredRow],
   });
   expect(watch.apiRequests.filter((request) => request === `POST ${restore}`)).toHaveLength(1);
-  // Let the restore's real redirect and detail read finish before starting another document navigation.
+  // Let the restore's real redirect and detail reads finish, its description's versions last, before leaving the page.
   await expect(page).toHaveURL(`/${slug}/browse/WEB-${item.sequence_id}`);
   await expect(page.getByRole("button", { name: "Add sub-work item", exact: true })).toBeVisible();
+  await versionsRead;
   await page.goto(seed.path);
   await expect(page.locator(`[id^="issue_${item.id}_"]`)).toBeAttached();
   await expectListPageQuiet(page, watch);

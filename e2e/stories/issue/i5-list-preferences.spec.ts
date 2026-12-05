@@ -230,8 +230,8 @@ async function addRange(page: Page, from: string, to: string, preferencesPath: s
   await page.keyboard.press("Escape");
   await row.getByRole("button", { name: "is", exact: true }).click();
   await page.getByRole("option", { name: "between", exact: true }).click();
-  // Select calendar captions explicitly: this story remains independent of today's month.
-  await page.getByRole("combobox", { name: "Choose the Year" }).selectOption("2026");
+  // Select calendar captions explicitly, the year the range's own (the browser's): independent of today's month.
+  await page.getByRole("combobox", { name: "Choose the Year" }).selectOption(from.slice(0, 4));
   await page.getByRole("combobox", { name: "Choose the Month" }).selectOption("9");
   await page.locator(`[data-day="${from}"] button`).click();
   await expect(row.locator('button[aria-invalid="true"]')).toHaveAccessibleDescription(
@@ -250,7 +250,7 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   browser,
   nerve,
 }, info) => {
-  const seed = await issueListProject(api, info);
+  const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   const { member: a, project, states, slug } = seed;
   const bTokens = await registerOnboarded(api, emailFor(info, "other-member"));
   const b = { token: bTokens.access_token, id: await accountId(api, bTokens.access_token) };
@@ -262,30 +262,30 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
     name: "A's match",
     state_id: states["In Progress"],
     assignee_ids: [a.id],
-    target_date: "2026-10-16",
+    target_date: `${year}-10-16`,
   });
   const yours = await createIssue(api, a.token, project.id, {
     name: "B's match",
     state_id: states["In Progress"],
     assignee_ids: [b.id],
-    target_date: "2026-10-16",
+    target_date: `${year}-10-16`,
   });
   const outside = await createIssue(api, a.token, project.id, {
     name: "Outside range",
     state_id: states["In Progress"],
     assignee_ids: [a.id],
-    target_date: "2026-10-25",
+    target_date: `${year}-10-25`,
   });
   const backlog = await createIssue(api, a.token, project.id, {
     name: "Backlog",
     assignee_ids: [a.id],
-    target_date: "2026-10-16",
+    target_date: `${year}-10-16`,
   });
   const labelled = await createIssue(api, a.token, project.id, {
     name: "Has label",
     state_id: states["In Progress"],
     assignee_ids: [a.id],
-    target_date: "2026-10-16",
+    target_date: `${year}-10-16`,
     label_ids: [label.id],
   });
   const defaults = await readProjectPreferences(api, a.token, project.id);
@@ -305,14 +305,14 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   expect(await addChoice(page, "Label", "None", path)).toEqual({
     filters: { state_group: ["started"], assignee_id: ["me"], label_id: ["none"] },
   });
-  await addRange(page, "2026-10-01", "2026-10-31", path);
+  await addRange(page, `${year}-10-01`, `${year}-10-31`, path);
   const filters: ProjectIssueFilters = {
     state_group: ["started"],
     assignee_id: ["me"],
     label_id: ["none"],
-    target_date: ["2026-10-01..2026-10-31", "2026-10-15..2026-10-20"],
+    target_date: [`${year}-10-01..${year}-10-31`, `${year}-10-15..${year}-10-20`],
   };
-  expect(await addRange(page, "2026-10-15", "2026-10-20", path)).toEqual({ filters });
+  expect(await addRange(page, `${year}-10-15`, `${year}-10-20`, path)).toEqual({ filters });
   await expectListOrder(page.locator("body"), [mine.id]);
   await expect.poll(() => queries.at(-1)?.getAll("target_date")).toEqual(filters.target_date);
   expect(queries.at(-1)?.getAll("state_group")).toEqual(["started"]);

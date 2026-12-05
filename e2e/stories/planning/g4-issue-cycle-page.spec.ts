@@ -31,7 +31,7 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
   const w = await cycleListWorld(api, testInfo);
   // Now is in progress and Next ahead; Done ended, and Old too, which Legacy joined before and which is archived.
   const now = await w.cycle("Now", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
-  const next = await w.cycle("Next", { start_date: "2099-01-01", end_date: "2099-01-14" });
+  const next = await w.cycle("Next", { start_date: dayFromToday(20), end_date: dayFromToday(33) });
   await w.cycle("Done", { start_date: "2025-02-01", end_date: "2025-02-14" });
   const old = await w.cycle("Old");
   await w.item("Legacy", { cycle_id: old.id });

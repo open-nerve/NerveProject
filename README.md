@@ -10,7 +10,7 @@
 
 ## 开发环境
 
-需要安装：
+需要安装（另外，`make tools` 以 `shasum` 核对 golangci-lint 的档案，macOS 与持续集成的 ubuntu runner 都自带）：
 - Docker（含 Compose v2；`make plane-schema` 需要 Compose 2.22 或更高）
 - Go 1.26 或更高。第一次在 `server/` 下执行 Go 命令时，会自动下载 `server/go.mod` 指定的 Go 1.27.1（前提是 `GOTOOLCHAIN=auto`，这是 Go 官方安装包的默认值；部分 Linux 发行版自带的 Go 默认是 `local`，需要先执行 `go env -w GOTOOLCHAIN=auto`）
 - Node.js 24，并执行一次 `corepack enable`（pnpm 的版本由 `package.json` 锁定）。代码生成，以及前端的检查、开发和构建需要它
@@ -28,7 +28,7 @@ make          # 查看所有命令
 - 只跑单元测试、跳过需要 Docker 的集成测试：在 `server/` 下执行 `go test -short ./...`。
 - `make test` 不用 Go 的测试缓存：缓存不跟踪 `server/` 之外的文件，契约测试读取的 `api/` 改了也会重放旧结果。直接执行 `go test` 时，改了 `api/` 要加 `-count=1`。
 - `server/tools` 是独立的 Go 模块（代码生成工具），`server/` 下的 `go test ./...` 不进入它；`make test` 和 `make lint-go` 都另外在它里面跑一遍。
-- 持续集成的 `server` 任务把 Go 测试分两路并行（`make test-shard SHARD=<路> SHARDS=2`，分法见 `tools/go-test-shard.sh`）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），其他包和 `server/tools` 只在第 0 路；两路合起来与 `make test` 相同。
+- 持续集成的 `server` 任务把 Go 测试分三路并行（`make test-shard SHARD=<路> SHARDS=3`，分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），带 `-v` 运行、日志里每个测试有起止两行；其他包和 `server/tools` 只在第 0 路；三路合起来与 `make test` 相同。
 - **本机的测试容器与 Docker**：测试容器的主机端口由测试自己选（Go 的 `pgtest`、`s3test` 与 e2e 的 `e2e/fixtures/host-port.ts`）：在 `[20000, 32767]` 里均匀随机取一个，先在 `127.0.0.1` 与 `0.0.0.0` 上试绑，再显式绑定；Docker 拒绝（别的进程抢先占了这个口）就删掉容器、换一个新口重起，至多三次。这一段在 macOS 的临时端口（49152–65535）、Docker Desktop 给容器挑口的一段（55000–65535）与 Linux 的临时端口（32768–60999）之外：让 Docker Desktop 自己挑口时，挑到的口可能正被本机的出站连接占着，端口转发静默失败，测试一直等映射端口到期限（Go 约 60 秒，e2e 10 秒）。e2e 的试绑是监听之后立即关上（Node 没有只绑定不监听的接口），开着 macOS 防火墙时系统可能问一次是否允许 node 接受传入连接。
   - 回收器（Ryuk）：e2e 的回收器也绑这一段的口（全局准备设 `TESTCONTAINERS_RYUK_PORT`，环境里已有就不动）；Go 的绑不了（testcontainers-go 的 `RYUK_PORT` 是容器里的口），每次 `go test` 仍有它一个由 Docker 挑的口。这一签名（等映射端口超时、“invalid port”）出在 Go 的回收器上时按环境处理、重跑一次；出在 Postgres 或 S3 的测试容器上就先查原因。
   - Docker 守护进程超时（`docker.sock` 上的 “context deadline exceeded”）时，记下 Docker Desktop 的后端日志 `~/Library/Containers/com.docker.docker/Data/log/host/com.docker.backend.log` 同一时刻的行，在同一 HEAD 上整套重跑一次；连续两次就停下来查 Docker 的资源（内存、磁盘、容器数）。
@@ -67,7 +67,7 @@ make          # 查看所有命令
 `web/apps/web` 和 `web/packages/*` 从 Plane 原样迁入，来源提交和之后的每一处改动见[前端改动清单](docs/v0/frontend-changes.md)；`web/packages/api-client` 是生成的 TS 客户端。前端任务由 turbo 按 `turbo.json` 编排，入口仍是 Makefile：
 
 - **开发**：`make dev-db`、`make run` 启动后端，再在另一个终端执行 `make web-dev`，打开 http://127.0.0.1:3000 。Vite 把 `/api` 转发给 `127.0.0.1:8080`。`make web-dev` 同时监视 `web/packages/*`：改了某个包的代码，这个包重新构建，页面随之更新。第一次启动时 Vite 要预构建依赖，页面如果报"Outdated Optimize Dep"，刷新一次即可。
-- **单元测试**：`make test-web` 运行各包 `test` 脚本中的 vitest（经 turbo，持续集成的 `web` 任务也执行它）。只给以后仍然有效的稳定逻辑写小测试，测试文件 `*.test.ts` 放在被测代码旁边；包里还没有 `test` 脚本时，加上 `"test": "vitest run"` 和开发依赖 `vitest`（`catalog:`）。`make test` 只运行 Go 测试。
+- **单元测试**：`make test-web` 运行各包 `test` 脚本中的 vitest（经 turbo，本机照旧全跑），不走 turbo 的缓存，每次真跑（M7-M8-07.7）。持续集成的 `web` 任务分两路（`make test-web-shard WEB_SHARD=<路>/2`）：web 应用的测试文件按 vitest 的 `--shard` 对半分，生成物检查、lint、knip 与构建在第 1 路，各包的单测在第 2 路，两路合起来与 `make test-web` 相同。只给以后仍然有效的稳定逻辑写小测试，测试文件 `*.test.ts` 放在被测代码旁边；包里还没有 `test` 脚本时，加上 `"test": "vitest run"` 和开发依赖 `vitest`（`catalog:`）。`make test` 只运行 Go 测试。
 - **没有前端环境变量**：前端与接口同源部署，接口一律用相对路径（`/api/…`），代码不读取 `process.env` 或 `import.meta.env.VITE_*`，关键词守卫看住这一点。`import.meta.env.DEV`、`PROD` 是 Vite 按构建模式给出的常量，不是环境变量。
 - **构建**：`make build` 构建前端，复制到 `server/internal/platform/webui/dist/`，编译出内嵌前端的 `bin/nerve`。运行时要在 `server/` 目录下，`config.local.yaml` 才能生效：`cd server && NERVE_ENV=dev ../bin/nerve serve`，之后打开 http://127.0.0.1:8080 。`dist/` 中只提交了 `.gitkeep`，没有构建过前端时页面上只有一句提示。
 - **清掉旧的构建产物**：`make build` 之后，`make run` 和 `go test` 都会继续内嵌这份构建。要去掉它：`find server/internal/platform/webui/dist -mindepth 1 ! -name .gitkeep -delete`（与 Makefile 里 `make build` 自己的清理命令相同）。

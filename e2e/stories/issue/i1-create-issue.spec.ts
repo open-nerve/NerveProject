@@ -28,7 +28,8 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   browserName,
 }, info) => {
   test.setTimeout(60_000);
-  const seed = await issueListProject(api, info);
+  // The calendars' year lists run 30 years around the browser's: the form's days are in the browser's year.
+  const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   const colleague = await newAccount(api, info, "colleague");
   await inviteAndAccept(api, seed.member.token, seed.slug, colleague, 15);
   await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: colleague.id, role: 15 }]);
@@ -39,6 +40,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await page.keyboard.press("c");
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await expect(form).toHaveCount(1);
+  // The description's editor mounts late and moves Save down (M6-M8-13), and a save before it is refused: wait for it.
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   const title = form.getByRole("textbox", { name: "Title", exact: true });
   const save = form.getByRole("button", { name: "Save", exact: true });
   const path = `/api/v0/projects/${seed.project.id}/issues`;
@@ -107,13 +112,13 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     await previous;
     await form.getByRole("button", { name: label, exact: true }).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
-    await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption("2026");
+    await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
     await calendar.getByRole("combobox", { name: "Choose the Month" }).selectOption("10");
     if (label === "Due date") {
-      await expect(calendar.getByRole("button", { name: /November 9th, 2026/ })).toBeDisabled();
+      await expect(calendar.getByRole("button", { name: new RegExp(`November 9th, ${year}`) })).toBeDisabled();
       await expect(title).toBeVisible();
     }
-    await calendar.getByRole("button", { name: new RegExp(`November ${day}th, 2026`) }).click();
+    await calendar.getByRole("button", { name: new RegExp(`November ${day}th, ${year}`) }).click();
   }, Promise.resolve());
   expect(
     await form
@@ -146,8 +151,8 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     priority: "high",
     assignee_ids: [seed.member.id, colleague.id],
     label_ids: [bug.id, ui.id],
-    start_date: "2026-11-10",
-    target_date: "2026-11-20",
+    start_date: `${year}-11-10`,
+    target_date: `${year}-11-20`,
   });
   await expect(form).toHaveCount(0);
   const row = page.locator(`[id="issue-${issue.id}"]`);
@@ -158,8 +163,8 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     name: "Created through the form",
     state: "In Progress",
     priority: "high",
-    start_date: "2026-11-10",
-    target_date: "2026-11-20",
+    start_date: `${year}-11-10`,
+    target_date: `${year}-11-20`,
     sort_order: 65535,
     parent: null,
     completed: false,

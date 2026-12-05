@@ -19,6 +19,7 @@ import {
   wrote,
 } from "../../fixtures/assert/issue-planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls } from "../../fixtures/cycles";
 import { issuePlanningCalls, validationFailed } from "../../fixtures/issue-planning";
 import { createIssue, listIssues } from "../../fixtures/issues";
@@ -49,13 +50,13 @@ test("G4 (API): Web's member creates Fix the login in Sprint 1 and the admin put
   const browser = (await login(api, mem.email)).access_token;
   const { create, update, read } = issuePlanningCalls(api);
 
-  // Sprint 1 is a draft and Sprint 2 ahead, in 2099; Done ended in 2025, and Old too, which the admin archives; Gone
-  // he deletes. Infra is Ops'.
+  // Sprint 1 is a draft and Sprint 2 a month ahead by nerve's clock; Done ended in 2025, and Old too, which the admin
+  // archives; Gone he deletes. Infra is Ops'.
   const sprint1 = await createCycle(api, admin.token, web.id, { name: "Sprint 1" });
   const sprint2 = await createCycle(api, admin.token, web.id, {
     name: "Sprint 2",
-    start_date: "2099-01-01",
-    end_date: "2099-01-14",
+    start_date: nerveDay(web.created_at, 30),
+    end_date: nerveDay(web.created_at, 43),
   });
   const done = await createCycle(api, admin.token, web.id, {
     name: "Done",

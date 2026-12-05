@@ -8,6 +8,7 @@ import {
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
 import { expect, test } from "../../fixtures/test";
 
@@ -43,8 +44,9 @@ test("G8 (API): of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now
   const browser = (await login(api, mem.email)).access_token;
   const { archive, unarchive } = cycleCalls(api);
 
-  // Q1 and Q2 ended in 2025; Now runs from 2026 to the end of 2098; Later has no days. Each is created before the one
-  // before it.
+  // Q1 and Q2 ended in 2025; Now runs from 2026 to a month ahead by nerve's clock (nowEnd); Later has no days. Each is
+  // created before the one before it.
+  const nowEnd = nerveDay(web.created_at, 30);
   const q1 = await createCycle(api, admin.token, web.id, {
     name: "Q1",
     start_date: "2025-01-01",
@@ -58,7 +60,7 @@ test("G8 (API): of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now
   const now = await createCycle(api, admin.token, web.id, {
     name: "Now",
     start_date: "2026-01-01",
-    end_date: "2098-12-31",
+    end_date: nowEnd,
   });
   const later = await createCycle(api, admin.token, web.id, { name: "Later" });
   expect([q1.status, q2.status, now.status, later.status], "the cycles' statuses").toEqual([
@@ -94,7 +96,7 @@ test("G8 (API): of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now
       name: "Now",
       description: "",
       start: "2026-01-01",
-      end: "2098-12-31",
+      end: nowEnd,
       sort_order: 45535,
       archived: false,
       deleted: false,

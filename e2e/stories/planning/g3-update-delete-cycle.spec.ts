@@ -8,6 +8,7 @@ import {
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login, newAccount } from "../../fixtures/auth";
+import { nerveDay } from "../../fixtures/cycle-pages";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
 import { expect, test } from "../../fixtures/test";
 
@@ -43,16 +44,19 @@ test("G3 (API): Web's member renames his Alpha Sprint A, describes it and moves 
   const browser = (await login(api, mem.email)).access_token;
   const { update, archive, remove, read } = cycleCalls(api);
 
-  // Alpha, mem's, and Beta, the admin's, are in January and February 2099, ahead; Done, the admin's, ended in 2025.
+  // Alpha, mem's, and Beta, the admin's, are a month and two months ahead by nerve's clock (a1 to a14, b1 to b14);
+  // Done, the admin's, ended in 2025.
+  const day = (n: number) => nerveDay(web.created_at, n);
+  const [a1, a5, a14, a20, a21, b1, b14] = [day(30), day(34), day(43), day(49), day(50), day(61), day(74)];
   const alpha = await createCycle(api, browser, web.id, {
     name: "Alpha",
-    start_date: "2099-01-01",
-    end_date: "2099-01-14",
+    start_date: a1,
+    end_date: a14,
   });
   const beta = await createCycle(api, admin.token, web.id, {
     name: "Beta",
-    start_date: "2099-02-01",
-    end_date: "2099-02-14",
+    start_date: b1,
+    end_date: b14,
   });
   const done = await createCycle(api, admin.token, web.id, {
     name: "Done",
@@ -63,8 +67,8 @@ test("G3 (API): Web's member renames his Alpha Sprint A, describes it and moves 
     {
       name: "Alpha",
       description: "",
-      start: "2099-01-01",
-      end: "2099-01-14",
+      start: a1,
+      end: a14,
       sort_order: 65535,
       archived: false,
       deleted: false,
@@ -74,8 +78,8 @@ test("G3 (API): Web's member renames his Alpha Sprint A, describes it and moves 
     {
       name: "Beta",
       description: "",
-      start: "2099-02-01",
-      end: "2099-02-14",
+      start: b1,
+      end: b14,
       sort_order: 55535,
       archived: false,
       deleted: false,
@@ -96,34 +100,33 @@ test("G3 (API): Web's member renames his Alpha Sprint A, describes it and moves 
   ];
   await expectCycles(db, web.id, cycles);
 
-  // mem renames Alpha Sprint A and describes it; then moves its days to the 5th to the 20th, over its own: a cycle's
+  // mem renames Alpha Sprint A and describes it; then moves its days to a5 to a20, over its own: a cycle's
   // own days are no overlap. Each answers the cycle as changed.
   expect(await update(browser, alpha.id, { name: "Sprint A", description: "Checkout" }), "mem renames Alpha").toEqual({
     status: 200,
   });
-  expect(
-    await update(browser, alpha.id, { start_date: "2099-01-05", end_date: "2099-01-20" }),
-    "mem moves Sprint A's days"
-  ).toEqual({ status: 200 });
+  expect(await update(browser, alpha.id, { start_date: a5, end_date: a20 }), "mem moves Sprint A's days").toEqual({
+    status: 200,
+  });
   cycles = changed(cycles, "Alpha", {
     name: "Sprint A",
     description: "Checkout",
-    start: "2099-01-05",
-    end: "2099-01-20",
+    start: a5,
+    end: a20,
   });
   await expectCycles(db, web.id, cycles);
   const sprintA = await readCycle(api, browser, alpha.id);
   expect(
     [sprintA.name, sprintA.description, sprintA.start_date, sprintA.end_date, sprintA.status, sprintA.updated_by_id],
     "Sprint A as mem reads it"
-  ).toEqual(["Sprint A", "Checkout", "2099-01-05", "2099-01-20", "upcoming", mem.id]);
+  ).toEqual(["Sprint A", "Checkout", a5, a20, "upcoming", mem.id]);
 
-  // Refused, each changing nothing: Sprint A's end moved to Beta's first day, the 1st of February; its start alone
+  // Refused, each changing nothing: Sprint A's end moved to Beta's first day, b1; its start alone
   // moved after its end, the problem at the start; the guest's change of Beta's name.
   expect(
     [
-      await update(browser, alpha.id, { end_date: "2099-02-01" }),
-      await update(browser, alpha.id, { start_date: "2099-01-21" }),
+      await update(browser, alpha.id, { end_date: b1 }),
+      await update(browser, alpha.id, { start_date: a21 }),
       await update(guest.token, beta.id, { name: "Guest's" }),
     ],
     "Sprint A's end on Beta's first day, its start after its end, the guest's change"

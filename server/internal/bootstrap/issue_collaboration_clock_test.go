@@ -8,7 +8,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
@@ -118,7 +120,8 @@ func TestCollaborationReadsClockUnderLock(t *testing.T) {
 		t.Run(fmt.Sprintf("newer_project=%t", higherProject), func(t *testing.T) {
 			for _, operation := range []string{"description", "comment create", "comment edit", "comment delete", "issue reaction add", "issue reaction remove", "comment reaction add", "comment reaction remove"} {
 				t.Run(operation, func(t *testing.T) {
-					w := newIssueWorld(t)
+					var business clock.Offset
+					w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 					neighbor := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Later", "LATER")
 					if higherProject {
 						w.web, neighbor = neighbor, w.web
@@ -127,7 +130,9 @@ func TestCollaborationReadsClockUnderLock(t *testing.T) {
 					w.makeMember(t, "walt", w.web, 15)
 					id := w.newWorkItemIn(t, w.web, `{"name":"Clock target"}`)
 					comment := w.newComment(t, "bob", id)
-					c := clockAt(time.Date(2044, 6, 7, 8, 9, 10, 0, time.UTC))
+					// An hour after the app's business clock: the start-time purge, 60
+					// days behind it, never takes the tombstones counted below.
+					c := clockAt(business.Now().Truncate(time.Second).Add(time.Hour))
 					method, path, body := http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"description_html":%q}`, mentionHTML(w.ids["walt"]))
 					expected := map[string]int{"issues": 1, "issue_subscribers": 1, "issue_mentions": 1, "issue_activities": 1, "issue_description_versions": 1}
 					switch operation {

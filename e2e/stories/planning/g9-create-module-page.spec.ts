@@ -90,6 +90,8 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
 
   // mem's list offers the first module, by the dialog its header's Add Module opens too.
   const page = await signedInPage(mem.tokens);
+  // The calendar's year list runs 30 years around the browser's: Release's days are in the browser's year.
+  const year = await page.evaluate(() => new Date().getFullYear());
   const watch = await watchPage(page);
   await page.goto(path);
   await expect(noModulesYet(page)).toBeVisible();
@@ -166,7 +168,7 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   await name.fill("docs");
   await dialog.getByPlaceholder("Description", { exact: true }).fill("Checkout");
   const days = dialog.getByRole("button", { name: "Date range", exact: true });
-  await pickDays(page, days, ["2031-03-01", "2031-03-31"]);
+  await pickDays(page, days, [`${year}-03-01`, `${year}-03-31`]);
   await name.click();
   await expect(calendarOf(page)).toBeHidden();
   await dialog.getByRole("button", { name: "Backlog", exact: true }).click();
@@ -184,8 +186,8 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   const release = {
     status: "in-progress",
     description: "Checkout",
-    start_date: "2031-03-01",
-    target_date: "2031-03-31",
+    start_date: `${year}-03-01`,
+    target_date: `${year}-03-31`,
     lead_id: admin.id,
     member_ids: [mem.id, nia.id],
   };
@@ -197,8 +199,8 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   expect(await closedWithin(page)).toBe(false);
   await expect(name).toHaveValue("docs");
   await expect(dialog.getByPlaceholder("Description", { exact: true })).toHaveValue("Checkout");
-  await expect(days).toContainText(shownDay("2031-03-01"));
-  await expect(days).toContainText(shownDay("2031-03-31"));
+  await expect(days).toContainText(shownDay(`${year}-03-01`));
+  await expect(days).toContainText(shownDay(`${year}-03-31`));
   await expect(dialog.getByRole("button", { name: "In Progress", exact: true })).toBeVisible();
   await expectModules(db, web.id, rows);
 
@@ -210,15 +212,15 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   expect(await closedWithin(page)).toBe(true);
   await expect.poll(listedIds).toEqual([docs, releaseId]);
   const row = moduleRow(page, releaseId, "Release");
-  await expect(row).toContainText(shownDays("2031-03-01", "2031-03-31"));
+  await expect(row).toContainText(shownDays(`${year}-03-01`, `${year}-03-31`));
   await expect(row.getByRole("button", { name: "In Progress", exact: true })).toBeVisible();
   await expect(row.getByRole("img", { name: adminName, exact: true })).toBeVisible();
   rows = [
     ...rows,
     madeModule("Release", "in-progress", mem.email, {
       description: "Checkout",
-      start: "2031-03-01",
-      target: "2031-03-31",
+      start: `${year}-03-01`,
+      target: `${year}-03-31`,
       lead: admin.email,
       members: [mem.email, nia.email],
       sort_order: 55535,
@@ -247,18 +249,21 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   signedInPage,
 }, testInfo) => {
   const { admin, mem, nia, slug, web, token } = await modulePagesWorld(api, testInfo);
-  // Alpha, the admin's, planned for January 2031, led by mem, mem and the admin its members.
+  // Alpha, the admin's, planned for January of the browser's year, whose calendar's year list runs 30 years around
+  // it, led by mem, mem and the admin its members.
+  const page = await signedInPage(mem.tokens);
+  const year = await page.evaluate(() => new Date().getFullYear());
   const alpha = await createModule(api, token, web.id, {
     name: "Alpha",
-    start_date: "2031-01-01",
-    target_date: "2031-01-31",
+    start_date: `${year}-01-01`,
+    target_date: `${year}-01-31`,
     lead_id: mem.id,
     member_ids: [mem.id, admin.id],
   });
   let rows: ModuleRow[] = [
     madeModule("Alpha", "planned", admin.email, {
-      start: "2031-01-01",
-      target: "2031-01-31",
+      start: `${year}-01-01`,
+      target: `${year}-01-31`,
       lead: mem.email,
       members: [admin.email, mem.email],
     }),
@@ -267,7 +272,6 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
 
   // Alpha's dialog, named for a change, holds Alpha; renamed Sprint A and described, it sends those alone and waits for
   // nerve; it closes once nerve has changed it, and says so.
-  const page = await signedInPage(mem.tokens);
   const watch = await watchPage(page);
   await page.goto(modulesPath(slug, web.id));
   await expect.poll(listedOn(page)).toEqual([alpha.id]);
@@ -344,10 +348,10 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   // Its end moved to the 25th: the days picked show and are busy until nerve has changed them, sent as a pair.
   await dismissToasts(page);
   const days = page.getByRole("button", { name: "Date range", exact: true });
-  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, ["2031-01-25"]));
-  expect(moved.body).toEqual({ start_date: "2031-01-01", target_date: "2031-01-25" });
+  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [`${year}-01-25`]));
+  expect(moved.body).toEqual({ start_date: `${year}-01-01`, target_date: `${year}-01-25` });
   await expect(days).toBeDisabled();
-  await expect(days).toContainText(shownDay("2031-01-25"));
+  await expect(days).toContainText(shownDay(`${year}-01-25`));
   expect(await shownWithin(updated)).toBe(false);
   expect((await moved.release()).status()).toBe(200);
   await expect(updated).toBeVisible();
@@ -356,7 +360,7 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
     status: "in-progress",
     lead: nia.email,
     members: [admin.email, mem.email, nia.email],
-    target: "2031-01-25",
+    target: `${year}-01-25`,
   });
   await expectModules(db, web.id, rows);
 
@@ -373,14 +377,14 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   await expect(refusal).toBeVisible();
   await expect(status).toBeEnabled();
   await dismissToasts(page);
-  const shortened = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, ["2031-01-20"]));
+  const shortened = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [`${year}-01-20`]));
   expect([shortened.answer.status(), shortened.body]).toEqual([
     409,
-    { start_date: "2031-01-01", target_date: "2031-01-20" },
+    { start_date: `${year}-01-01`, target_date: `${year}-01-20` },
   ]);
   await expect(refusal).toBeVisible();
   await expect(days).toBeEnabled();
-  await expect(days).toContainText(shownDay("2031-01-25"));
+  await expect(days).toContainText(shownDay(`${year}-01-25`));
   expect(await shownWithin(updated)).toBe(false);
   await expectModules(db, web.id, rows);
   await turnModules(api, token, web, true);

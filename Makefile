@@ -7,7 +7,9 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 DEV_COMPOSE := docker compose -f deploy/compose.dev.yaml
+# golangci-lint 的版本只写在这里；它的发布档案的校验和在 GOLANGCI_LINT_SUMS，换版本时照发布的 checksums.txt 一起换
 GOLANGCI_LINT_VERSION := 2.13.2
+GOLANGCI_LINT_SUMS := tools/golangci-lint.sha256
 # go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，持续集成把它分路运行（test-shard）。
 GO_TEST_TIMEOUT ?= 20m
 BIN_DIR := $(CURDIR)/bin
@@ -63,14 +65,40 @@ run: ## 以 dev 配置运行后端（需先 make dev-db），Ctrl-C 停止
 web-dev: ## 启动前端开发服务器 http://127.0.0.1:3000，同时监视 web/packages/*；/api 转发给 make run 的后端；Ctrl-C 停止
 	$(TURBO) run dev --filter=web... --concurrency=12
 
+# golangci-lint 取锁定版本的发布档案，核过 GOLANGCI_LINT_SUMS 里同名的一行才解出（负责人 2026-12-03 选定 M8 设计 §15 C4；
+# 表的四行取自发布的 checksums.txt，都对过发布接口给各档案的 digest）。此前每次管道执行 raw.githubusercontent.com 上的
+# install.sh，仓库里没有钉住的校验和（M8 交接 M6-M8-04）。已装的版本对就不动（本机的快路，不看档案）；否则每次解出之前
+# 都以 shasum -a 256 核档案。已有的档案（Actions 缓存还原的，或上次留下的）不符就删掉、从发布地址重下一次：同一个键的
+# 坏缓存不会被重存，不自愈就此后每次都失败。刚下载的不符即删档案、报错，不再重下。curl 对下载的失败都重试三次（含 HTTP 的
+# 错误，GitHub 回过 504，M6-M8-04），校验和不符不重试。持续集成上没有已装的程序，每次都核。平台取 go env GOHOSTOS GOHOSTARCH，交叉编译设的
+# GOOS、GOARCH 不影响。下载、核对、解出各打印固定的一行，已有的档案不符另打印一行。
 .PHONY: tools
-tools: ## 安装锁定版本的 golangci-lint 到 ./bin
-	@set -o pipefail; \
+tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过校验和才解出）
+	@set -eo pipefail; \
 	if $(GOLANGCI_LINT) --version 2>/dev/null | grep -q "version $(GOLANGCI_LINT_VERSION) "; then \
-		echo "golangci-lint $(GOLANGCI_LINT_VERSION) 已安装"; \
-	else \
-		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/v$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(BIN_DIR) v$(GOLANGCI_LINT_VERSION); \
-	fi
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION) 已安装"; exit 0; \
+	fi; \
+	command -v shasum > /dev/null || { echo "没有 shasum：无法核对 golangci-lint 的档案" >&2; exit 1; }; \
+	name=golangci-lint-$(GOLANGCI_LINT_VERSION)-$$(go env GOHOSTOS)-$$(go env GOHOSTARCH); \
+	archive=$(BIN_DIR)/$$name.tar.gz; \
+	want=$$(awk -v f=$$name.tar.gz '$$2 == f { print $$1 }' $(GOLANGCI_LINT_SUMS)); \
+	[ -n "$$want" ] || { echo "$(GOLANGCI_LINT_SUMS) 里没有 $$name.tar.gz 的一行" >&2; exit 1; }; \
+	if [ -f $$archive ] && [ "$$(shasum -a 256 $$archive | awk '{ print $$1 }')" != "$$want" ]; then \
+		rm -f $$archive; \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION)：已有的 $$name.tar.gz 与 $(GOLANGCI_LINT_SUMS) 不符，已删除，重新下载"; \
+	fi; \
+	if [ ! -f $$archive ]; then \
+		url=https://github.com/golangci/golangci-lint/releases/download/v$(GOLANGCI_LINT_VERSION)/$$name.tar.gz; \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION)：下载 $$url"; \
+		mkdir -p $(BIN_DIR); \
+		curl -sSfL --retry 3 --retry-delay 5 --retry-all-errors -o $$archive.part $$url || { rm -f $$archive.part; exit 1; }; \
+		mv $$archive.part $$archive; \
+	fi; \
+	got=$$(shasum -a 256 $$archive | awk '{ print $$1 }'); \
+	[ "$$got" = "$$want" ] || { rm -f $$archive; echo "golangci-lint $(GOLANGCI_LINT_VERSION)：下载的 $$name.tar.gz 的 sha256 为 $$got，与 $(GOLANGCI_LINT_SUMS) 的 $$want 不符，已删除档案，不再重下" >&2; exit 1; }; \
+	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：核对 $$name.tar.gz 的 sha256，与 $(GOLANGCI_LINT_SUMS) 相同"; \
+	tar -xzf $$archive -C $(BIN_DIR) --strip-components=1 $$name/golangci-lint; \
+	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：解出 $(BIN_DIR)/golangci-lint"
 
 .PHONY: gen
 gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、api/dist、TS 客户端
@@ -140,8 +168,23 @@ test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试�
 	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)"
 
 .PHONY: test-web
-test-web: ## 运行前端单元测试（各包 test 脚本，经 turbo；需要 Node；持续集成 web 任务）
+test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）
 	$(TURBO) run test $(TURBO_QUIET)
+
+# 持续集成的 web 任务分两路（负责人 2026-12-05 定的组成）：web 应用的 vitest 按文件对半分（--shard），生成物、lint、knip
+# 与构建在第 1 路，各包的单测在最后一路；各路合起来与 make test-web 相同。WEB_SHARD=<第几路>/<路数>，同 E2E_SHARD 的写法。
+# --output-logs=full 让持续集成的日志带上各路 vitest 的文件数与测试数。核对 WEB_SHARD 的一行以 + 开头：make -n 也执行它，
+# 演练时参数不合同样报错。
+WEB_SHARD ?=
+web-shard-index = $(word 1,$(subst /, ,$(WEB_SHARD)))
+web-shard-count = $(word 2,$(subst /, ,$(WEB_SHARD)))
+
+.PHONY: test-web-shard
+test-web-shard: ## 运行第 WEB_SHARD 路（<第几路>/<路数>）的前端单元测试（需要 Node；持续集成 web 任务）
+	+@[[ "$(WEB_SHARD)" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$$ ]] && (( BASH_REMATCH[1] <= BASH_REMATCH[2] )) || { echo "WEB_SHARD 应为 <第几路>/<路数>（1 ≤ 第几路 ≤ 路数），实为“$(WEB_SHARD)”" >&2; exit 2; }
+	@echo "web 第 $(web-shard-index) 路（共 $(web-shard-count) 路）"
+	$(if $(filter $(web-shard-count),$(web-shard-index)),$(TURBO) run test --filter='!web' --output-logs=full)
+	$(TURBO) run test --filter=web --output-logs=full -- --shard=$(WEB_SHARD)
 
 .PHONY: build
 build: build-web ## 构建前端并嵌入 Go 程序，编译出 bin/nerve（需要 Node 和 Go）

@@ -110,6 +110,20 @@ M6/P8 的 T15 最终候选（2026-11-16，`0ef661393be56c1fc0d88f1c65ca6314f430e
 
 **处理结果（M7/P8，补一行，不关闭）：** 上文第二条的“按名字排序后轮流分”（`:90`）是 M6 时的分法，原文不改（[分路记录](../../M7-collaboration/reviews/shard-hash-review.md) 整审的 m-4，`:49`）。M7 的分路段起（负责人 2026-11-20 批准，合入 main `33a19ee1`，同一记录 §4、§8），bootstrap 包的每个顶层测试按名字的 POSIX cksum 对 100 取余固定在一路，桶 0–45 在第 0 路（`tools/go-test-shard.sh:4`、`:18` 的 `p0=46`）：加减测试不再让别的测试换路，但没有给最坏情况的余量带来明显改善（同一记录 `:32`）。M7 期间第 1 路的 bootstrap 在 CI 上最慢 990.9 秒（P5b 最终分支 CI，`go test` 20 分钟的 82.6%，[P5b 阶段记录](../../M7-collaboration/reviews/P5b-web-intake-files-embed-review.md) `:231`），P7 合入的 main CI 760.1 秒（63.3%，[P7 阶段记录](../../M7-collaboration/reviews/P7-web-favorites-recents-review.md) `:249`），P8 检查点 1 的分支 CI 968.5 秒（80.7%，P8 台账 `progress.md:127`）；P8 最终矩阵的两路 `-v` 全量只记时长（带 `-p=1 -v`，与检查点的命令不同，不套第 1 路的 +30 秒）：`t8-go-v-shard0` 879.2 秒（其中 bootstrap 包 448.1 秒，364 个顶层测试）、`t8-go-v-shard1` 647.7 秒（bootstrap 642.2 秒，423 个），都 exit 0、没有 FAIL（`c79a6233`，[P8 阶段记录](../../M7-collaboration/reviews/P8-closeout-evidence-review.md#41-最终矩阵) §4.1）。第 1 路的余量、`TestPermissionMatrix` 的并行格与分界的调整由 [M7-M8-25](M7-closeout.md#M7-M8-25) 接着；lint 工具的在线下载 M7 没有动（`.github/workflows/ci.yml:68-72`、`:120-124` 只缓存 pnpm 的存储）。验收照本条。
 
+**处理结果（M8/P1b）：** 两半分开写，都照负责人 2026-12-03 的选定（[M8 设计](../M8-design.md) §15 C1 (a)、C4）。
+- **lint 一半（C4）**：`make tools` 不再管道执行 `install.sh`（`62052a06`、`4938d12c`）。
+  - 新文件 `tools/golangci-lint.sha256` 四行（linux、darwin 各 amd64、arm64），逐字取自发布的 `golangci-lint-2.13.2-checksums.txt`，四行都与发布接口给各档的 `digest` 相同（`t7-sums`）。
+  - `tools` 目标（`Makefile:68-101`）取 `bin/golangci-lint-<版本>-<平台>.tar.gz`，档案不在才从 GitHub 的发布地址下载；每次解出之前以 `shasum -a 256` 核表里那一行，不符即删档案、报错。已有的档案（缓存还原的）核不过就删掉、重下一次再核；下载失败时 curl 重试三次（`--retry-all-errors`，HTTP 的错误也算，上文的 504 即这一类；主控 2026-12-05 的裁定）。
+  - `server (0)` 在 Lint 之前以 `actions/cache@v6` 缓存档案（`.github/workflows/ci.yml:46-55`，键含表的哈希），命中之后照样核。
+  - 证据：基线上篡改的档案照样装上（`t7-tamper-base`，RED）；改后全新、离线、篡改、自愈、下载被篡改各一格都过（`t7-fresh-2`、`t7-offline`、`t7-tamper`、`t7-heal-*`），去掉比较、不封顶的重下、不自愈、不重试等九个变异各被抓住。分支 CI 1（47443045049）未命中：下载、核对、解出三行，作业末存下；分支 CI 2（47503987669）与分支 CI 3（47530062579）命中：没有下载，核对、解出两行在。
+  - 剩下的：缓存未命中时仍下载一次。一次运行读得到本分支与默认分支的缓存、只写本分支的：main 还没有这一项时（如表变了之后），分支的第一次与合入之后 main 的第一次未命中；main 存下之后，新分支直接命中 main 的。缓存里的坏档案不会被重存，读到它的每次都自愈一次（坏的一项在 main 的缓存里时，没有自己那一项的各分支都如此），直到表变了换键（[P1b 阶段记录](../reviews/P1b-ci-structure-review.md) §7）。
+  - 本段关闭。
+- **余量一半（C1 (a)）**：server 加第三路（`c34115d6`）。
+  - `tools/go-test-shard.sh` 以切点表 `cuts=(0 24 60 100)` 分桶：第 0 路 200 个、第 1 路 272 个、第 2 路 315 个，共 787 个顶层测试。路数与表的段数不符即以用法错误退出。矩阵 `[0, 1, 2]`，期限不变（作业 25 分钟、`GO_TEST_TIMEOUT` 20 分钟）；bootstrap 带 `-v`。
+  - 分支 CI 1、2、3：server (0) 作业 774、782、635 秒（1500 秒的 51.6%、52.1%、42.3%）；第 1 路 bootstrap 520.394、539.245、686.859 秒（1200 秒的 43.4%、44.9%、57.2%；分支 CI 3 与分支 CI 2 同代码，是慢的机器，同一记录 §5）；第 2 路 491.274、495.983、495.007 秒。估到 P8、慢 runner 的最大比值 68.5%（同一记录 §6.1）。
+  - 检查名今天是 `server (0)`–`server (2)`；C2 不设必须检查（[M0-P6 交接](M0-P6-release-notes.md)），名字不必登记。
+  - 继续（P8 与收尾的余量验收，同 [M7-M8-25](M7-closeout.md#M7-M8-25) 的第一行）。
+
 <a id="M6-M8-05"></a>
 ## M6-M8-05 本机测试容器的主机端口与 macOS 的临时端口冲突
 
@@ -160,6 +174,13 @@ M7/P5b（2026-11-24）在本机跑 e2e 时，全局准备（`e2e/global-setup.ts
 
 **处理结果（M7/P8，补数据，不关闭）：** M7 各段的 CI 上装浏览器一步慢的几次（都在 e2e 作业里、都没有越过期限，只报告）：P1c 的分支 CI 44299424971 的 e2e 作业 1429 秒、其中装浏览器 738 秒（[P1c 阶段记录](../../M7-collaboration/reviews/P1c-notification-api-review.md) `:84`）；P3b 检查点 2 的分支 CI 44793862354 同一 runner 装浏览器 19 分钟（那次的 e2e (1) 另以 S3 夹具容器的端口失败、只重跑一次，[P3b 阶段记录](../../M7-collaboration/reviews/P3b-views-review.md) `:62`，端口的一半在 [M6-M8-05](#M6-M8-05)）；P5b 检查点 2 的 e2e 两片 1471、1554 秒，多出来的是装浏览器的下载 758、762 秒（检查点 1 是 211、366），E2E 一步本身 619、719 秒（[P5b 阶段记录](../../M7-collaboration/reviews/P5b-web-intake-files-embed-review.md) `:102`、`:184`）；P6a 最终分支 CI 45773943757 的两片 939、1032 秒里装浏览器 225、216 秒（[P6a 阶段记录](../../M7-collaboration/reviews/P6a-web-project-views-review.md) `:249`）。工作流照旧以 `--with-deps` 在线安装，M7 没有改 CI；P8 检查点 1 的分支 CI 46260573034 两片 1121、823 秒（P8 台账 `progress.md:127`）。e2e 两片的增长与本条的复核并列在 [M7-M8-11](M7-closeout.md#M7-M8-11) 的最后一行。验收照本条。
 
+**处理结果（M8/P1b）：** 取“何时验收”的第二种：负责人 2026-12-03 选定维持在线安装（[M8 设计](../M8-design.md) §15 C4），工作流照旧 `--with-deps`。
+- **理由**：35 分钟的期限吸收得了。M8/P1a 各次这一步 25–43 秒；M7 慢的几次 738–762 秒，最慢一次约 19 分钟，作业都没有越过期限（上一段）。上文的两种加固都改作业的结构，负责人没有选。
+- **规则**：再因镜像故障超时，照上面“何时验收”的末句，按环境原因只重跑一次并记下；重跑仍不过就停下报告。
+- **写在哪**：理由与规则写进 `.github/workflows/ci.yml:157-159` 装浏览器一步的注释（`62052a06`）。P1b 的三次分支 CI 里这一步 39、57 秒（47443045049），26、25 秒（47503987669）与 43、27 秒（47530062579）。
+
+见 [P1b 阶段记录](../reviews/P1b-ci-structure-review.md) §3 的 T7。本段关闭。
+
 <a id="M6-M8-07"></a>
 ## M6-M8-07 编辑器在相邻的事务里重建已有图片的节点，e2e 把中止的内容读取记为失败
 
@@ -181,18 +202,18 @@ M6/P5b 的 T16（2026-11-12）在 `8b11bc6381623717663ba986da74710668719494` 上
 
 **处理结果（M7/P8，补数据，不关闭）：** M7 各段本机门禁里 F11 (page) 以同一签名失败、上面没有记的 11 次，都只重跑该文件一次即过（P7 的一次已在上一段）：P2a 的检查点 2 与最终候选 `fin2`（[P2a 阶段记录](../../M7-collaboration/reviews/P2a-intake-submit-triage-review.md) `:70`、`:99`）、P2b 的最终候选（[P2b 阶段记录](../../M7-collaboration/reviews/P2b-intake-list-edit-delete-review.md) `:61`、`:91`）、P2c 的最终候选（随审查修复整套重跑，[P2c 阶段记录](../../M7-collaboration/reviews/P2c-intake-assets-review.md) `:82`）、P3a 的检查点 1（[P3a 阶段记录](../../M7-collaboration/reviews/P3a-workspace-list-review.md) `:66`）、P3c 的检查点 0（[P3c 阶段记录](../../M7-collaboration/reviews/P3c-favorites-review.md) `:65`）、P4 的检查点 1（[P4 阶段记录](../../M7-collaboration/reviews/P4-web-notifications-review.md) `:87`）、P5a 的检查点 0（[P5a 阶段记录](../../M7-collaboration/reviews/P5a-web-intake-review.md) `:93`）、P5b 的检查点 0 与 1（[P5b 阶段记录](../../M7-collaboration/reviews/P5b-web-intake-files-embed-review.md) `:108`、`:109`、`:128`）、P6b 的检查点 2（[P6b 阶段记录](../../M7-collaboration/reviews/P6b-web-workspace-views-review.md) `:126`、`:200`）。P8 检查点 1（`c79a6233`）本机的 build+e2e 594 条与 m5-content 两次都过、没有重试（P8 台账 `progress.md:128`）；最终矩阵在 chromium 上 `--repeat-each=5` 隔离重复（`t8-repeat-f11`）：exit 0，15 条都过（F11 (page) 的 [local]、[s3] 各 5 次，连同 s3 夹具的自检 5 例），没有再现。验收照本条。
 
-**处理结果（M8/P1）：** 原因查明了，修的是故事，编辑器不改（M8/P1a 的 T13，在主控计的一天之内；主控 2026-12-03 的裁定）。
-- **为什么会选中图片**：正文以图片结尾时，编辑器的中心点落在图片的节点视图上。F11 的 `caretAtEnd` 一点击就选中了末尾那张复制品（`NodeSelection`），Ctrl+End 不动它；三种引擎都一样（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。
+**处理结果（M8/P1）：** 原因查明了，修的是故事，编辑器不改（M8/P1a 的 T13，在主控计的一天之内；主控 2026-12-03 的裁定）；T13 的光标在 Linux 上又败过一次，由 T17 换成与平台无关的放法（下面“修法”的第二点）。
+- **为什么会选中图片**：正文以图片结尾时，编辑器的中心点落在图片的节点视图上。T13 时 F11 的 `caretAtEnd` 一点击就选中了末尾那张复制品（`NodeSelection`），它接着按的 Ctrl+End 不动它（`t13-probe-undo-reads`、`t13-probe-caret`、`-webkit`）。“Ctrl+End 不动它”只在 macOS 成立：那里 `ControlOrMeta+End` 是 `Meta+End`，Playwright 的编辑命令表没有它；T13 的探针都在本机（macOS）上。
 - **为什么会重读**：被拒的粘贴把选中的复制品整个换成待传的节点（一个 `ReplaceStep`），撤销以它的逆放回原来那个节点。节点视图没有销毁：tiptap 的 `ReactNodeView.update` 把同一个视图先交给待传的节点，再交回复制品。图片的读随之释放、重取；应用的读条目在租约归零时 dispose，重取时新建，于是元数据与内容再读一遍（`t13-probe-view`）。这是编辑器照设计的行为（图片离开正文，它的读就结束），所以不修编辑器，观察器一行不改（`t13-observer-unchanged`）。
 - **中止从哪来**：第二次撤销之后，选区仍是那张复制品。故事接着粘贴纯文本，把它换成一段文字；卸下的视图 abort 在途的内容读，这就是本条的 `ERR_ABORTED`。扣住那次内容读，三种引擎都复现（`t13-probe-hold`、`-webkit`：`net::ERR_ABORTED`、`NS_BINDING_ABORTED`、`cancelled`）。另外，F11 每次都在这一步把复制品从正文里删掉，故事一直没有察觉。
-- **修法**（`294fc307`，`e2e/stories/files/f11-editor-images-page.spec.ts`）：`caretAtEnd` 在 Ctrl+End 之后再按 ArrowRight，光标落在图片之后（间隙光标）。纯文本粘贴之后加一条断言：保存的正文里复制品仍在（`:161`）。
+- **修法**（`e2e/stories/files/f11-editor-images-page.spec.ts`）：T13（`294fc307`）让 `caretAtEnd` 在 Ctrl+End 之后再按 ArrowRight，光标落在图片之后（间隙光标），并在纯文本粘贴之后加一条断言：保存的正文里复制品仍在（今在 `:164`）。这一光标在 Linux 的分支 CI 47297253578 上败过一次（F11 (page) [s3] 在这条断言收到 `[]`，同一次运行的 [local] 过了）：Linux 上 `ControlOrMeta+End` 是 `Control+End`，浏览器原生把光标移到图片之前那段文字的末尾，ProseMirror 读到这次移动之后，`ArrowRight` 从段末选中图片，于是又被替换；读不读得到，是 `selectionchange` 与 `ArrowRight` 的竞态。T17（`97c96e95`）改为 `caretAfterImage`（`:25-29`）：点击图片本身（得 `NodeSelection`）、`ArrowRight`（gapcursor 插件得图片之后的间隙光标），当场断言间隙光标在（`:28`）。只经 ProseMirror 自己的选区，不经平台的原生移动，光标放错就败在放的地方；两处空正文只点击。
 - **证据**：
-  - 旧光标下新断言失败，Received `[]`（`t13-red-copy-deleted`）；去掉 ArrowRight 的变异同样失败（`t13-mut-no-arrowright`）。
-  - 扣读之下，三种引擎两次撤销都不重读、不中止（`t13-green-hold`、`-webkit`）。
-  - m5-content 三种引擎与 chromium `--repeat-each=5` 都过。
+  - T13：旧光标下新断言失败，Received `[]`（`t13-red-copy-deleted`）；去掉 ArrowRight 的变异同样失败（`t13-mut-no-arrowright`）；扣读之下，三种引擎两次撤销都不重读、不中止（`t13-green-hold`、`-webkit`）。
+  - T17：等 ProseMirror 读到原生的移动再按 `ArrowRight`，chromium 的两支都败在复制品的断言（`t17-red-settle`）；故事原来的键加同样的等待照过（对照 `t17-ctl-story-key-settle`）；修后在 CI 那样慢的节奏下也都得间隙光标（`t17-green-slow`、`-webkit`）；去掉 `ArrowRight` 的变异败在 `:28`（`t17-mut-no-arrowright`）。
+  - m5-content 三种引擎与 chromium `--repeat-each=5` 都过（T13 与 T17 各一轮：`t17-green`、`-webkit`、`t17-repeat`）；最终分支 CI 47307054481 上 F11 (page) 的 [local] 与 [s3] 在 Linux 的 chromium 都过。
 - **为什么不走 plan 的 3a、3b**：3a 要修编辑器，但编辑器没有错。3b 要在 F11 局部放过这次中止，但中止之后复制品再也没有读成、已不在正文，放过守不住真失败。
 
-F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T13。本段关闭。
+F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §3 的 T13、T17。本段关闭。
 
 <a id="M6-M8-08"></a>
 ## M6-M8-08 工作项根 store 超过手写文件的行数上限

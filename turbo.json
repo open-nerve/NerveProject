@@ -43,23 +43,8 @@
       "cache": false
     },
     "test": {
-      "dependsOn": ["^build"],
-      "outputs": []
-    },
-    "@nerve/api-client#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/api/dist/openapi.yaml"],
-      "outputs": []
-    },
-    "web#test": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/api/dist/openapi.yaml",
-        "$TURBO_ROOT$/api/storage-local.json",
-        "$TURBO_ROOT$/server/internal/modules/workspace/domain/reserved_slugs.txt"
-      ],
-      "outputs": []
+      "cache": false,
+      "dependsOn": ["^build"]
     }
   }
 }

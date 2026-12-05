@@ -242,6 +242,11 @@ export function dayFromToday(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** The calendar day, YYYY-MM-DD in UTC, days after at, a time nerve wrote: days by nerve's clock, not the story's. */
+export function nerveDay(at: string, days: number): string {
+  return new Date(Date.parse(at) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** A day, YYYY-MM-DD, as a cycle's or a module's form shows it (renderFormattedDate): "Mar 01, 2031". */
 export function shownDay(day: string): string {
   const [year = "", month = "", date = ""] = day.split("-");

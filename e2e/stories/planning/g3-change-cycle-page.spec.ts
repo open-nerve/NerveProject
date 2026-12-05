@@ -16,6 +16,7 @@ import {
   itemMenu,
   linkedCycles,
   menuEntries,
+  nerveDay,
   openCyclesList,
   pickDays,
   recordApi,
@@ -77,16 +78,19 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   test.setTimeout(60_000);
   const { admin, mem, nia, gus, wanda, slug, web, token } = await cyclePagesWorld(api, testInfo);
   const path = cyclesPath(slug, web.id);
-  // Alpha, mem's, and Beta, the admin's, in January and February 2031; Done, the admin's, ended in 2025.
+  // Alpha, mem's, and Beta, the admin's, a month and two months ahead by nerve's clock (a1 to a14, b1 to b14); Done,
+  // the admin's, ended in 2025.
+  const day = (n: number) => nerveDay(web.created_at, n);
+  const [a1, a14, a20, a25, b1, b14] = [day(30), day(43), day(49), day(54), day(61), day(74)];
   const alpha = await createCycle(api, mem.tokens.access_token, web.id, {
     name: "Alpha",
-    start_date: "2031-01-01",
-    end_date: "2031-01-14",
+    start_date: a1,
+    end_date: a14,
   });
   const beta = await createCycle(api, token, web.id, {
     name: "Beta",
-    start_date: "2031-02-01",
-    end_date: "2031-02-14",
+    start_date: b1,
+    end_date: b14,
   });
   const done = await createCycle(api, token, web.id, {
     name: "Done",
@@ -94,8 +98,8 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
     end_date: "2025-01-14",
   });
   let rows = [
-    made("Alpha", "2031-01-01", "2031-01-14", 65535, mem.email),
-    made("Beta", "2031-02-01", "2031-02-14", 55535, admin.email),
+    made("Alpha", a1, a14, 65535, mem.email),
+    made("Beta", b1, b14, 55535, admin.email),
     made("Done", "2025-01-01", "2025-01-14", 45535, admin.email),
   ];
   await expectCycles(db, web.id, rows);
@@ -138,27 +142,27 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   await expect(name).toHaveValue("Beta");
   expect(await closedByEscape(page)).toBe(true);
 
-  // Alpha's dialog, named for a change, holds Alpha; renamed Sprint A and its end moved to the 20th, it sends those
+  // Alpha's dialog, named for a change, holds Alpha; renamed Sprint A and its end moved to a20, it sends those
   // alone, the days as a pair, and waits for nerve; it closes once nerve has changed it, and says so.
   await chooseFromMenu(page, "Alpha", "Edit");
   await expect(dialog).toHaveAccessibleName("Update cycle");
   await expect(name).toHaveValue("Alpha");
   const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
-  await expect(formDays).toContainText(shownDay("2031-01-14"));
+  await expect(formDays).toContainText(shownDay(a14));
   await name.fill("Sprint A");
-  await pickDays(page, formDays, ["2031-01-20"]);
+  await pickDays(page, formDays, [a20]);
   await name.click();
   const alphaPath = `/api/v0/cycles/${alpha.id}`;
   const update = dialog.getByRole("button", { name: "Update cycle", exact: true });
   const renamed = await sentHeld(page, "PATCH", alphaPath, () => update.click());
-  expect(renamed.body).toEqual({ name: "Sprint A", start_date: "2031-01-01", end_date: "2031-01-20" });
+  expect(renamed.body).toEqual({ name: "Sprint A", start_date: a1, end_date: a20 });
   expect(await closedByEscape(page)).toBe(false);
   expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
   expect((await renamed.release()).status()).toBe(200);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
   await expect(itemMenu(page, "Sprint A")).toBeVisible();
-  rows = changed(rows, "Alpha", { name: "Sprint A", end: "2031-01-20" });
+  rows = changed(rows, "Alpha", { name: "Sprint A", end: a20 });
   await expectCycles(db, web.id, rows);
 
   // The others' menus, each in a browser of his own: the admin may delete Sprint A, mem's, and Beta, his; nia, another
@@ -177,34 +181,34 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   await menusOf(gus.email, [reads, reads]);
   await menusOf(wanda.email, [reads, reads]);
 
-  // On Sprint A's page, its sidebar's days moved onto Beta's first day, the 1st of February: nerve refuses the
+  // On Sprint A's page, its sidebar's days moved onto Beta's first day, b1: nerve refuses the
   // overlap, said, and the days are nerve's again; nothing is written.
   await dismissToasts(page);
   await page.getByRole("link").filter({ hasText: "Sprint A" }).first().click();
   await expect(page).toHaveURL(cyclePath(slug, web.id, alpha.id));
   await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
   const days = page.getByRole("button", { name: "Date range", exact: true });
-  await expect(days).toHaveText(shownDays("2031-01-01", "2031-01-20"));
-  const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, ["2031-02-01"]));
-  expect([overlap.answer.status(), overlap.body]).toEqual([409, { start_date: "2031-01-01", end_date: "2031-02-01" }]);
+  await expect(days).toHaveText(shownDays(a1, a20));
+  const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [b1]));
+  expect([overlap.answer.status(), overlap.body]).toEqual([409, { start_date: a1, end_date: b1 }]);
   await expect(toast(page, "These dates overlap another cycle of this project.")).toBeVisible();
-  await expect(days).toHaveText(shownDays("2031-01-01", "2031-01-20"));
+  await expect(days).toHaveText(shownDays(a1, a20));
   expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
   await expectCycles(db, web.id, rows);
 
-  // Moved to end on the 25th, the days picked show while nerve answers and no other may be picked; only once nerve has
+  // Moved to end on a25, the days picked show while nerve answers and no other may be picked; only once nerve has
   // changed them does the sidebar say so.
   await dismissToasts(page);
-  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, ["2031-01-25"]));
-  expect(moved.body).toEqual({ start_date: "2031-01-01", end_date: "2031-01-25" });
+  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [a25]));
+  expect(moved.body).toEqual({ start_date: a1, end_date: a25 });
   await expect(days).toBeDisabled();
-  await expect(days).toHaveText(shownDays("2031-01-01", "2031-01-25"));
+  await expect(days).toHaveText(shownDays(a1, a25));
   expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
   expect((await moved.release()).status()).toBe(200);
   await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
   await expect(days).toBeEnabled();
-  await expect(days).toHaveText(shownDays("2031-01-01", "2031-01-25"));
-  rows = changed(rows, "Sprint A", { end: "2031-01-25" });
+  await expect(days).toHaveText(shownDays(a1, a25));
+  rows = changed(rows, "Sprint A", { end: a25 });
   await expectCycles(db, web.id, rows);
 
   // Done's page, from the list: its days, ended, may not be changed, and its menu offers no change.

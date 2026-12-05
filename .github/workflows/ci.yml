@@ -22,12 +22,14 @@ jobs:
     # Go 整包预算 20m，另留生成、编译、lint 与工具模块的时间。
     timeout-minutes: 25
     # Go 测试分路并行（make test-shard）：bootstrap 包在运行器上已用 919–1185 秒，逼近 20m 的整包期限，
-    # 它的测试按名字的哈希固定分到各路（第 0 路少分），其他包只在第 0 路。负责人 2026-11-08 批准分两路；再改路数须负责人同意。
+    # 它的测试按名字的哈希固定分到各路（切点表在 tools/go-test-shard.sh，第 0 路少分），其他包只在第 0 路。
+    # 负责人 2026-11-08 批准分两路，2026-12-03 批准加第三路（M8 设计 §15 C1 (a)，期限不变）；再改路数须负责人同意，
+    # 矩阵与脚本的切点表一起改（段数不符时脚本以用法错误退出）。
     strategy:
-      # 一路失败不取消另一路，两路的结果都看得到
+      # 一路失败不取消别的路，各路的结果都看得到
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -41,6 +43,16 @@ jobs:
       - name: Generated code
         if: matrix.shard == 0
         run: make gen-check-go
+      # golangci-lint 的发布档案按 tools/golangci-lint.sha256 缓存（负责人 2026-12-03 选定 M8 设计 §15 C4）。缓存的是档案
+      # 而不是程序：命中之后 make tools 照样在解出之前核校验和，不符就删掉、从发布地址重下一次再核（命中的键不会重存，
+      # 坏的一项不自愈就此后每次都失败）。运行读得到本分支与默认分支的缓存、只写本分支的，作业成功才存：main 还没有
+      # 这一项时，分支的第一次与合入之后 main 的第一次都未命中；main 存下之后，新分支直接命中 main 的。
+      - name: Cache the golangci-lint archive
+        if: matrix.shard == 0
+        uses: actions/cache@v6
+        with:
+          path: bin/golangci-lint-*.tar.gz
+          key: golangci-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/golangci-lint.sha256') }}
       - name: Lint
         if: matrix.shard == 0
         run: make lint-go
@@ -48,7 +60,7 @@ jobs:
         run: make test-shard SHARD=${{ matrix.shard }} SHARDS=${{ strategy.job-total }}
 
   web:
-    name: web
+    name: web (${{ matrix.shard }})
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     # 绿色作业 548–915 秒（Lint 约 30–90、Unit tests 约 450–780 秒，随运行器快慢）；慢的运行器上两次在 15 分钟处被取消
@@ -57,6 +69,14 @@ jobs:
     # 1035–1088 秒；绿色作业在同一镜像上 742–1176 秒，见 M8 交接 M7-M8-11）。负责人 2026-11-30 批准由 20 改为 25 分钟；
     # 再改须负责人同意。
     timeout-minutes: 25
+    # 单测一步占作业的 85.6–87.5%（M8/P1a 各次）。负责人 2026-12-03 批准拆成两个作业（M8 设计 §15 C5 (a)，各 25 分钟，
+    # 期限不变），2026-12-05 定组成：web 应用的单测按文件对半分（make test-web-shard，vitest 的 --shard），生成物、lint、
+    # knip 与构建在第 1 个，各包的单测在第 2 个；两个合起来与 make test-web 相同。再改组成或路数须负责人同意。
+    strategy:
+      # 一路失败不取消另一路，两路的结果都看得到
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -75,16 +95,21 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install
         run: pnpm install --frozen-lockfile
+      # 生成物、lint、knip 与构建和单测的分路无关，只在第 1 路
       - name: Generated code
+        if: matrix.shard == 1
         run: make gen-check-web
       - name: Lint
+        if: matrix.shard == 1
         run: make lint-web
       - name: Unit tests
-        run: make test-web
+        run: make test-web-shard WEB_SHARD=${{ matrix.shard }}/${{ strategy.job-total }}
       # 门禁（M1/P3 起）：未使用的文件、导出、依赖和过时的配置都会失败
       - name: Unused code
+        if: matrix.shard == 1
         run: make knip
       - name: Build
+        if: matrix.shard == 1
         run: make build-web
 
   e2e:
@@ -128,7 +153,10 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       # 只装无界面的 Chromium、Firefox（A4 的页面测试也在 Firefox 中跑，见 e2e/playwright.config.ts）和它们需要的
-      # 系统库；不缓存浏览器：系统库缓存不了，下载和恢复缓存的耗时相当
+      # 系统库；不缓存浏览器：系统库缓存不了，下载和恢复缓存的耗时相当。
+      # 系统库维持每次经 apt 在线安装（负责人 2026-12-03 选定 M8 设计 §15 C4，M8 交接 M6-M8-06）：35 分钟的期限吸收得了，
+      # M8/P1a 各次这一步 25–43 秒，M7 慢的几次 738–762 秒、最慢一次约 19 分钟，作业都没有越过期限。再因镜像故障超时，
+      # 按环境原因只重跑一次并记下；重跑仍不过就停下报告。
       - name: Install the Playwright browsers
         working-directory: e2e
         run: pnpm exec playwright install --with-deps --only-shell chromium firefox
