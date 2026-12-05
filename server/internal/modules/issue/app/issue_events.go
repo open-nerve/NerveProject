@@ -62,12 +62,20 @@ func createdChanges(row IssueRow, c checked, accounts []domain.Assignee) []share
 func updatedChanges(activity domain.Update, sortOrder *domain.Changed[float64], mentioned []uuid.UUID) []shared.Change {
 	var changes []shared.Change
 	for _, a := range domain.UpdateActivity(activity) {
-		changes = append(changes, shared.Change{Field: *a.Field, Old: a.OldValue, New: a.NewValue, OldID: a.OldIdentifier, NewID: a.NewIdentifier})
+		changes = append(changes, activityChange(a))
 	}
 	if sortOrder != nil {
 		changes = append(changes, shared.Change{Field: "sort_order", Old: eventPtr(eventFloat(sortOrder.Old)), New: eventPtr(eventFloat(sortOrder.New))})
 	}
 	return append(changes, mentionChanges(mentioned)...)
+}
+
+// activityChange is the change a row of activity a is in an issue.updated:
+// its field, its old and new values and the ids they refer to, as the row
+// has them (P2a spec 2.2). An update's rows, a transfer's and a triage's
+// each have a field.
+func activityChange(a domain.Activity) shared.Change {
+	return shared.Change{Field: *a.Field, Old: a.OldValue, New: a.NewValue, OldID: a.OldIdentifier, NewID: a.NewIdentifier}
 }
 
 // mentionChanges are the accounts a write newly mentions, one change each

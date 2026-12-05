@@ -106,8 +106,8 @@ func (c *CycleTransfers) TransferCycleIssues(ctx context.Context, t CycleTransfe
 	}
 	events := make([]shared.Event, len(issues))
 	for i, issue := range issues {
-		change := shared.Change{Field: *moved.Field, Old: moved.OldValue, New: moved.NewValue, OldID: moved.OldIdentifier, NewID: moved.NewIdentifier}
-		events[i] = stamp{workspace: t.WorkspaceID, project: t.ProjectID, issue: issue, by: t.By, at: t.At}.event(domain.EventIssueUpdated, []shared.Change{change})
+		events[i] = stamp{workspace: t.WorkspaceID, project: t.ProjectID, issue: issue, by: t.By, at: t.At}.event(domain.EventIssueUpdated,
+			[]shared.Change{activityChange(moved)})
 	}
 	if err := c.events.PublishAll(ctx, events); err != nil {
 		return 0, err
