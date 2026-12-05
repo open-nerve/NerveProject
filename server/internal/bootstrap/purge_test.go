@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 type purgeClockProbe struct {
@@ -20,9 +22,9 @@ func (c *purgeClockProbe) Now() time.Time {
 	return c.now.Add(time.Duration(c.calls-1) * time.Hour)
 }
 
-type purgeFunc func(context.Context, time.Time, int, purgePageCursor) (purgePageProgress, error)
+type purgeFunc func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
 
-func (f purgeFunc) Page(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
+func (f purgeFunc) Page(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
 	return f(ctx, cutoff, batch, cursor)
 }
 
@@ -37,16 +39,16 @@ func TestPurgeDeletedUsesOneCutoffAndModuleOrder(t *testing.T) {
 			var modules []purgeModule
 			ctx := context.WithValue(t.Context(), purgeContextKey{}, "kept")
 			for i, name := range []string{"issue", "project", "workspace", "identity"} {
-				modules = append(modules, purgeModule{name, purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, _ purgePageCursor) (purgePageProgress, error) {
+				modules = append(modules, purgeModule{name, purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, _ purge.Cursor) (purge.Progress, error) {
 					order = append(order, name)
 					if ctx.Value(purgeContextKey{}) != "kept" || cutoff != time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC) || batch != 13 {
 						t.Errorf("%s cutoff=%s batch=%d", name, cutoff, batch)
 					}
 					if fail && i == 1 {
-						return purgePageProgress{Scanned: 3, Deleted: 3}, fmt.Errorf("project: %w", lost)
+						return purge.Progress{Scanned: 3, Deleted: 3}, fmt.Errorf("project: %w", lost)
 					}
 					n := []int{2, 5, 7, 11}[i]
-					return purgePageProgress{Scanned: n, Deleted: n, Done: true}, nil
+					return purge.Progress{Scanned: n, Deleted: n, Done: true}, nil
 				})})
 			}
 			got, err := newPurgeDeleted(modules, clock, time.Now, 60*24*time.Hour, 13, time.Second).Execute(ctx, purgeCursor{})
@@ -71,7 +73,7 @@ func TestPurgeCursorBudgetResumeAndError(t *testing.T) {
 		a, b = b, a
 	}
 	calls := 0
-	p := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
+	p := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
 		calls++
 		if !cutoff.Equal(now.Add(-60*24*time.Hour)) || batch != 2 {
 			t.Fatalf("cutoff/batch changed: %s %d", cutoff, batch)
@@ -79,23 +81,23 @@ func TestPurgeCursorBudgetResumeAndError(t *testing.T) {
 		realNow = realNow.Add(time.Second)
 		switch calls {
 		case 1:
-			if cursor != (purgePageCursor{}) {
+			if cursor != (purge.Cursor{}) {
 				t.Fatal("initial cursor")
 			}
-			return purgePageProgress{Cursor: purgePageCursor{"issues", a}, Scanned: 1, Blocked: 1}, nil
+			return purge.Progress{Cursor: purge.Cursor{Table: "issues", After: a}, Scanned: 1, Blocked: 1}, nil
 		case 2:
-			if cursor != (purgePageCursor{"issues", a}) {
+			if cursor != (purge.Cursor{Table: "issues", After: a}) {
 				t.Fatalf("blocked page not retained: %+v", cursor)
 			}
-			return purgePageProgress{Cursor: purgePageCursor{"issues", b}, Scanned: 1, Deleted: 1}, lost
+			return purge.Progress{Cursor: purge.Cursor{Table: "issues", After: b}, Scanned: 1, Deleted: 1}, lost
 		case 3:
-			if cursor != (purgePageCursor{"issues", b}) {
+			if cursor != (purge.Cursor{Table: "issues", After: b}) {
 				t.Fatal("committed error cursor lost")
 			}
-			return purgePageProgress{Cursor: cursor, Done: true}, nil
+			return purge.Progress{Cursor: cursor, Done: true}, nil
 		default:
 			t.Fatal("extra call")
-			return purgePageProgress{}, nil
+			return purge.Progress{}, nil
 		}
 	})}}, clock, func() time.Time { return realNow }, 60*24*time.Hour, 2, time.Second)
 	first, err := p.Execute(t.Context(), purgeCursor{})
@@ -134,7 +136,7 @@ func drainPurge(p *purgeDeleted, ctx context.Context) (int, error) {
 }
 func drainPurgeModule(p Purger, ctx context.Context, cutoff time.Time, batch int) (int, error) {
 	total := 0
-	var cursor purgePageCursor
+	var cursor purge.Cursor
 	for attempts := 0; attempts < 10000; attempts++ {
 		r, err := p.Page(ctx, cutoff, batch, cursor)
 		total += r.Deleted

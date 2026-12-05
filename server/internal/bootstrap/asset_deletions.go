@@ -7,6 +7,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 type issueDraftAssets struct{ assets asset.DraftAssets }
@@ -29,7 +30,7 @@ type assetPurgeRows interface {
 type assetPurge struct{ rows assetPurgeRows }
 
 func forAssetPurge(rows assetPurgeRows) Purger { return assetPurge{rows: rows} }
-func (p assetPurge) Page(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
+func (p assetPurge) Page(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
 	r, err := p.rows.Page(ctx, cutoff, batch, asset.PurgeCursor{Table: cursor.Table, After: cursor.After})
-	return purgePageProgress{Cursor: purgePageCursor{Table: r.Cursor.Table, After: r.Cursor.After}, Scanned: r.Scanned, Deleted: r.Deleted, Blocked: r.Blocked, Done: r.Done}, err
+	return purge.Progress{Cursor: purge.Cursor{Table: r.Cursor.Table, After: r.Cursor.After}, Scanned: r.Scanned, Deleted: r.Deleted, Blocked: r.Blocked, Done: r.Done}, err
 }

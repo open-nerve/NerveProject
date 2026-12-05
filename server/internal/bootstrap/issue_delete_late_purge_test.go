@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 func TestLateDeleteRowsAfterPurge(t *testing.T) {
@@ -156,7 +157,7 @@ func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
 				t.Cleanup(pp.Close)
 				p := retentionPurge(issueWorld{pool: pp}, time.Now())
 				for i, m := range p.modules {
-					p.modules[i].rows = purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
+					p.modules[i].rows = purgeFunc(func(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
 						n, err := m.rows.Page(ctx, cutoff, batch, cursor)
 						if err != nil {
 							purgeErrors <- err

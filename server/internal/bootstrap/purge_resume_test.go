@@ -15,6 +15,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 // Real River first snoozes, then is stopped during its next attempt. A new
@@ -51,20 +52,20 @@ func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
 	var elapsed atomic.Int64
 	runtimeNow := func() time.Time { return business.Add(time.Duration(elapsed.Load())) }
 	var calls atomic.Int32
-	record := func(ctx context.Context, cursor purgePageCursor, cutoff time.Time) error {
+	record := func(ctx context.Context, cursor purge.Cursor, cutoff time.Time) error {
 		_, err := pool.Exec(ctx, "INSERT INTO purge_resume_calls(after_id,cutoff) VALUES($1,$2)", cursor.After, cutoff)
 		return err
 	}
-	firstRows := purgeFunc(func(ctx context.Context, cutoff time.Time, _ int, cursor purgePageCursor) (purgePageProgress, error) {
+	firstRows := purgeFunc(func(ctx context.Context, cutoff time.Time, _ int, cursor purge.Cursor) (purge.Progress, error) {
 		if err := record(ctx, cursor, cutoff); err != nil {
-			return purgePageProgress{Cursor: cursor}, err
+			return purge.Progress{Cursor: cursor}, err
 		}
 		if calls.Add(1) == 1 {
 			elapsed.Add(int64(time.Second))
-			return purgePageProgress{Cursor: purgePageCursor{"issues", low}, Scanned: 1, Blocked: 1}, nil
+			return purge.Progress{Cursor: purge.Cursor{Table: "issues", After: low}, Scanned: 1, Blocked: 1}, nil
 		}
 		<-ctx.Done()
-		return purgePageProgress{Cursor: cursor}, ctx.Err()
+		return purge.Progress{Cursor: cursor}, ctx.Err()
 	})
 	var logs lockedBuffer
 	start := func(uc *purgeDeleted) *jobs.Runner {
@@ -116,18 +117,18 @@ func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
 	}
 	stop(first)
 	stopped = true
-	secondRows := purgeFunc(func(ctx context.Context, cutoff time.Time, _ int, cursor purgePageCursor) (purgePageProgress, error) {
+	secondRows := purgeFunc(func(ctx context.Context, cutoff time.Time, _ int, cursor purge.Cursor) (purge.Progress, error) {
 		if err := record(ctx, cursor, cutoff); err != nil {
-			return purgePageProgress{Cursor: cursor}, err
+			return purge.Progress{Cursor: cursor}, err
 		}
 		elapsed.Add(int64(time.Second))
 		switch cursor.After {
 		case low:
-			return purgePageProgress{Cursor: purgePageCursor{"issues", high}, Scanned: 1, Deleted: 1}, nil
+			return purge.Progress{Cursor: purge.Cursor{Table: "issues", After: high}, Scanned: 1, Deleted: 1}, nil
 		case high:
-			return purgePageProgress{Cursor: cursor, Done: true}, nil
+			return purge.Progress{Cursor: cursor, Done: true}, nil
 		default:
-			return purgePageProgress{Cursor: cursor}, fmt.Errorf("lost persisted position: %+v", cursor)
+			return purge.Progress{Cursor: cursor}, fmt.Errorf("lost persisted position: %+v", cursor)
 		}
 	})
 	second := start(newPurgeDeleted([]purgeModule{{"issue", secondRows}}, clockAt(business.Add(30*24*time.Hour)), runtimeNow, 60*24*time.Hour, 1, time.Second))

@@ -10,15 +10,17 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 func TestPurgeCursorRecordOutputFailureIsNotCompletion(t *testing.T) {
 	lost := errors.New("database fault")
 	for _, fail := range []bool{false, true} {
 		calls := 0
-		rows := purgeFunc(func(context.Context, time.Time, int, purgePageCursor) (purgePageProgress, error) {
+		rows := purgeFunc(func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error) {
 			calls++
-			r := purgePageProgress{Cursor: purgePageCursor{"issues", uuid.New()}, Scanned: 1, Deleted: 1, Done: true}
+			r := purge.Progress{Cursor: purge.Cursor{Table: "issues", After: uuid.New()}, Scanned: 1, Deleted: 1, Done: true}
 			if fail {
 				return r, lost
 			}
@@ -33,9 +35,9 @@ func TestPurgeCursorRecordOutputFailureIsNotCompletion(t *testing.T) {
 }
 
 func TestPurgeCursorBadOutputDoesNotCallOwner(t *testing.T) {
-	uc := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(context.Context, time.Time, int, purgePageCursor) (purgePageProgress, error) {
+	uc := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error) {
 		t.Fatal("owner called for bad output")
-		return purgePageProgress{}, nil
+		return purge.Progress{}, nil
 	})}}, clockAt(time.Now()), time.Now, 60*24*time.Hour, 1, time.Second)
 	for _, raw := range []string{`{"output":null}`, `{"output":{"cursor":{"version":2}}}`, `{"output":{"cursor":{"version":1,"module":"gone","table":"issues","after":"00000000-0000-0000-0000-000000000000","cutoff":"2026-01-01T00:00:00Z"},"scanned":0,"deleted":0,"blocked":0,"complete":false}}`} {
 		err := (&purgeWorker{uc: uc}).Work(t.Context(), &river.Job[purgeArgs]{JobRow: &rivertype.JobRow{Metadata: []byte(raw)}})

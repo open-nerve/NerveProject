@@ -7,19 +7,12 @@ import (
 	"slices"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
-type purgePageCursor struct {
-	Table string
-	After uuid.UUID
-}
-type purgePageProgress struct {
-	Cursor                    purgePageCursor
-	Scanned, Deleted, Blocked int
-	Done                      bool
-}
 type Purger interface {
-	Page(context.Context, time.Time, int, purgePageCursor) (purgePageProgress, error)
+	Page(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error)
 }
 type purgeModule struct {
 	name string
@@ -81,7 +74,7 @@ func (p *purgeDeleted) Execute(ctx context.Context, cursor purgeCursor) (purgeRe
 		if !p.runtimeNow().Before(until) || workctx.Err() != nil {
 			return result, nil
 		}
-		page, err := p.modules[index].rows.Page(workctx, cursor.Cutoff, p.batch, purgePageCursor{Table: cursor.Table, After: cursor.After})
+		page, err := p.modules[index].rows.Page(workctx, cursor.Cutoff, p.batch, purge.Cursor{Table: cursor.Table, After: cursor.After})
 		cursor.Table, cursor.After = page.Cursor.Table, page.Cursor.After
 		result.Cursor = cursor
 		result.Scanned += page.Scanned

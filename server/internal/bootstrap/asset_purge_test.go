@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 type assetPurgeTree struct{ workspace, project, state, issue, comment, draft uuid.UUID }
@@ -119,11 +120,11 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 				var p Purger
 				switch target {
 				case "states", "projects":
-					p = forProjectPurge(project.Provide(pool, refs).Purger)
+					p = project.Provide(pool, refs).Purger
 				case "workspaces":
-					p = forWorkspacePurge(workspace.Provide(pool, refs).Purger)
+					p = workspace.Provide(pool, refs).Purger
 				default:
-					p = forIssuePurge(issue.Provide(pool, refs).Purger)
+					p = issue.Provide(pool, refs).Purger
 				}
 				scan, deleted, blocked := drainAssetParentTable(t, p, target, cutoff, batch)
 				if scan != 3 || deleted != 1 || blocked != 2 {
@@ -155,7 +156,7 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 
 func drainAssetParentTable(t *testing.T, p Purger, table string, cutoff time.Time, batch int) (scanned, deleted, blocked int) {
 	t.Helper()
-	cursor := purgePageCursor{Table: table}
+	cursor := purge.Cursor{Table: table}
 	for page := 0; page < 10; page++ {
 		r, err := p.Page(context.Background(), cutoff, batch, cursor)
 		if err != nil {

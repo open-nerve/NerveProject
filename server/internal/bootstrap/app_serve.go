@@ -22,7 +22,7 @@ import (
 // jobs and the purge's, and the kinds the modules enqueue, each concatenated
 // in its order here.
 func (a *app) schedule(w *wiring) error {
-	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", forNotificationPurge(w.notificationPorts.Purger)}, {"navigation", forNavigationPurge(w.navigationPorts.Purger)}, {"issue", forIssuePurge(w.issuePorts.Purger)}, {"planning", forPlanningPurge(w.planningPorts.Purger)}, {"project", forProjectPurge(w.projectPorts.Purger)}, {"workspace", forWorkspacePurge(w.workspacePorts.Purger)}, {"identity", forIdentityPurge(w.identityPorts.Purger)}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
+	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, DefaultWorkers: w.cfg.Jobs.DefaultWorkers, PeriodicWorkers: w.cfg.Jobs.PeriodicWorkers}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
