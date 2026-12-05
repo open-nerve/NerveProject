@@ -40,6 +40,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await page.keyboard.press("c");
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await expect(form).toHaveCount(1);
+  // The description's editor mounts late and moves Save down (M6-M8-13), and a save before it is refused: wait for it.
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   const title = form.getByRole("textbox", { name: "Title", exact: true });
   const save = form.getByRole("button", { name: "Save", exact: true });
   const path = `/api/v0/projects/${seed.project.id}/issues`;
