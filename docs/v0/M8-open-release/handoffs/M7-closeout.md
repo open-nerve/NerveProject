@@ -190,6 +190,7 @@ M7 的服务端测试按根因修过几处既有的竞态（P2a 的三处、分�
 ## M7-M8-09 服务端重复的帮手与登记
 
 - **来源** `RV/P3b-views-review.md:91`（删除订阅者里校验 `project.deleted`、`workspace.deleted` 载荷的 `deletedProjects` 四份逐字相同——`server/internal/modules/issue/app/delete_rows_on_deletion.go:38`、`navigation/app/delete_rows_on_deletion.go:39`、`notification/app/deletion_events.go:47`、`planning/app/delete_rows_on_deletion.go:41`；各模块的 `app/purge.go` 七份除包注释外逐字相同，asset 另是一种）。**何时验收：** M8 评估之后，抽到 `shared`（或一个平台包）则四个订阅者与七个清理改用它，删除守卫、`TestPurgeScale` 与 [M6-M8-02](M6-closeout.md#M6-M8-02) 的清理守卫照常通过（与 M6-M8-02 的分页器一起做）；不抽则写明理由。
+  - **处理结果（M8/P2a）：** 清理一半做完，与 [M6-M8-02](M6-closeout.md#M6-M8-02) 是同一件（M8/P2a 的 T3，`e9cddd59`..`5cb9cf1f`）：七份 `app/purge.go` 抽成 `server/internal/platform/purge` 一份，七个模块与 bootstrap 改用它，asset 另是一种、不并；`TestPurgeScale`、清理守卫与清理演练在搬移前后都过（[P2a 阶段记录](../reviews/P2a-events-review.md) §4.3）。清理一半本段关闭。`deletedProjects` 的四份一半不在 M8：已登记进 v0 之后（[M8 设计](../M8-design.md) §11.3 `:436` 的拆出的余项、附录 A `:743`），收尾时连同验收条件移入 v0 之后的交接。
 - **来源** `RV/P2b-intake-list-edit-delete-review.md:78`（生成的网页客户端按路由决定数组参数的发法，`csvListPaths` 在 `web/packages/api-client/src/index.ts:35`；新的 CSV 列表要登记，今天只靠硬规则 03 §5）。**何时验收：** M8 把它变成能失败的检查：一个单测从契约里找出所有以逗号分隔的数组参数的路由，与 `csvListPaths` 比较，缺一即失败（以删掉其中一条的变异核）；或写明以硬规则与审查守的理由。
 - **来源** `RV/P2b-intake-list-edit-delete-review.md:79`（非接受的收集箱删除路径里项目归档检查两次，无害，当时为保持纯搬移）。**何时验收：** M8 整理收集箱的删除时去掉多的一次（保留先于写的那一次），既有的删除组合测试与归档 409 的格照过；或写明维持的理由。
 
