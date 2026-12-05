@@ -5,8 +5,8 @@
 # 每个顶层测试的桶号是名字的 POSIX cksum（CRC32）对 100 取余，只取决于名字本身，加减测试不让别的测试换路。
 # 第 k 路分到桶 [cuts[k], cuts[k+1])；server 的其他包和 server/tools 模块只在第 0 路运行（lint 也在第 0 路的作业里），
 # 所以第 0 路少分 bootstrap 的测试。切点由量得的桶重定：并行子测试的时间不算进父测试（TestPermissionMatrix 报告约 2 秒、
-# 持续集成上约 85 秒，在桶 46），按墙钟计；目标取在估到 M8 末、慢运行器上各路离期限最远（来历与估计见
-# docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md §3）。
+# 持续集成上 105–183 秒，在桶 46），按墙钟计；目标取在估到 M8 末、慢运行器上各路离期限最远（来历与估计见
+# docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md §3，持续集成上的实测见 §5 的分支 CI 1–3）。
 # 某个测试在哪个桶：printf %s TestName | cksum，第一个数对 100 取余。
 set -euo pipefail
 
