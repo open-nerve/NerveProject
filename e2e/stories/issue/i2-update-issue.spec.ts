@@ -39,7 +39,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   browserName,
 }, info) => {
   test.setTimeout(60_000);
-  const seed = await issueListProject(api, info);
+  const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   const colleague = await newAccount(api, info, "colleague");
   await inviteAndAccept(api, seed.member.token, seed.slug, colleague, 15);
   await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: colleague.id, role: 15 }]);
@@ -113,17 +113,17 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   await page.keyboard.press("Escape");
   await (
     [
-      ["Add start date", 10, { start_date: "2026-11-10" }],
-      ["Add due date", 20, { target_date: "2026-11-20" }],
+      ["Add start date", 10, { start_date: `${year}-11-10` }],
+      ["Add due date", 20, { target_date: `${year}-11-20` }],
     ] as const
   ).reduce(async (previous, [label, day, body]) => {
     await previous;
     await page.getByRole("button", { name: label, exact: true }).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
-    await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption("2026");
+    await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
     await calendar.getByRole("combobox", { name: "Choose the Month" }).selectOption("10");
     await change(body, () =>
-      calendar.getByRole("button", { name: new RegExp(`November ${day}(?:th|st|nd|rd), 2026`) }).click()
+      calendar.getByRole("button", { name: new RegExp(`November ${day}(?:th|st|nd|rd), ${year}`) }).click()
     );
   }, Promise.resolve());
   expect(
@@ -138,8 +138,8 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
       name: "Edited detail",
       state: "Done",
       priority: "high",
-      start_date: "2026-11-10",
-      target_date: "2026-11-20",
+      start_date: `${year}-11-10`,
+      target_date: `${year}-11-20`,
       completed: true,
     },
   ]);

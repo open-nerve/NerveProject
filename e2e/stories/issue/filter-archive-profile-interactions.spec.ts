@@ -38,7 +38,8 @@ test("C2: actual add, multi-value and operator selectors support keyboard search
   page,
   browserName,
 }, info) => {
-  const seed = await issueListProject(api, info);
+  // The calendar's year list runs 30 years around the browser's: the range's days are in the browser's year.
+  const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   await createIssue(api, seed.member.token, seed.project.id, { name: "High row", priority: "high" });
   const { watch } = await openIssueList(page, seed);
   const add = page.getByRole("button", { name: "Add filter", exact: true });
@@ -72,14 +73,14 @@ test("C2: actual add, multi-value and operator selectors support keyboard search
   await besideSearch(page, operator);
   await searchAndClear(page, "between");
   await page.keyboard.press("Enter");
-  await page.getByRole("combobox", { name: "Choose the Year" }).selectOption("2026");
+  await page.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
   await page.getByRole("combobox", { name: "Choose the Month" }).selectOption("9");
-  await page.locator('[data-day="2026-10-01"] button').click();
+  await page.locator(`[data-day="${year}-10-01"] button`).click();
   await expect(date.locator('button[aria-invalid="true"]')).toHaveAccessibleDescription(
     "Choose both dates to apply the range"
   );
   await c12Evidence(page, "B07", "date-draft-error");
-  await page.locator('[data-day="2026-10-31"] button').click();
+  await page.locator(`[data-day="${year}-10-31"] button`).click();
   await expect(date.locator('button[aria-invalid="true"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
