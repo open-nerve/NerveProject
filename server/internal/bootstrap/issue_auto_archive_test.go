@@ -19,6 +19,7 @@ import (
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
@@ -41,7 +42,9 @@ func archivePlanning(w issueWorld) issueapp.OpenPlanning {
 // The literal dates distinguish 30-day months from calendar months and 31 days.
 // Complete row snapshots protect hierarchy, creator, state and all other fields.
 func TestAutoArchiveDatabaseBoundariesAndNullActor(t *testing.T) {
-	w := newIssueWorld(t)
+	// The app's business clock stands on 1 February 2044, before cutoff: its
+	// own start-time auto-archive, 30 days behind it, finds none of these due.
+	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	at := time.Date(2044, 3, 31, 10, 0, 0, 123456000, time.UTC)
 	cutoff := time.Date(2044, 3, 1, 10, 0, 0, 123456000, time.UTC)
 	var cancelled uuid.UUID
@@ -167,9 +170,10 @@ func archiveDispatcher(t *testing.T, w issueWorld, received *[]shared.Event, fai
 	return d
 }
 func TestAutoArchivePublishFailureRollsBackRowsActivitiesAndJob(t *testing.T) {
-	w := newIssueWorld(t)
+	var business clock.Offset
+	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	id := w.newWorkItem(t)
-	at := time.Date(2044, 3, 31, 10, 0, 0, 123456000, time.UTC)
+	at := business.Now().Add(archiveAhead)
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET state_id=$2,updated_at=$3 WHERE id=$1", id, w.done, at.Add(-40*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -235,12 +239,13 @@ func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
 // The second project's failure cannot undo a committed first project; a retry
 // inserts no second activity or job for the already archived first issue.
 func TestAutoArchiveDatabasePartialCommitAndRetry(t *testing.T) {
-	w := newIssueWorld(t)
+	var business clock.Offset
+	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	ids := []uuid.UUID{w.newWorkItem(t), w.newWorkItemIn(t, ops, `{"name":"Ops issue"}`)}
 	projects := []uuid.UUID{w.web, ops}
 	states := []uuid.UUID{w.done, stateID(t, w.pool, ops, "Done")}
-	at := time.Date(2044, 3, 31, 10, 0, 0, 123456000, time.UTC)
+	at := business.Now().Add(archiveAhead)
 	for i, id := range ids {
 		if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET state_id=$2,updated_at=$3 WHERE id=$1", id, states[i], at.Add(-40*24*time.Hour)); err != nil {
 			t.Fatal(err)

@@ -10,6 +10,8 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
+	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -79,10 +81,13 @@ func TestUpdateIssueLinkAPI(t *testing.T) {
 }
 
 func TestUpdateIssueLinkEventsAndDeleteIssueLink(t *testing.T) {
-	w := newIssueWorld(t)
+	var business clock.Offset
+	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	id := w.newWorkItem(t)
 	l := createLink(t, w, "bob", id, "http://169.254.169.254/before")
-	at := time.Date(2044, 5, 6, 7, 8, 9, 123456000, time.UTC)
+	// An hour after the app's business clock: the start-time purge, 60 days
+	// behind it, never takes the link's tombstone read below.
+	at := business.Now().Truncate(time.Second).Add(time.Hour + 123456*time.Microsecond)
 	clock := &eventCountingClock{base: clockAt(at)}
 	var events []shared.Event
 	var failure error

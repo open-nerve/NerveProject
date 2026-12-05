@@ -174,7 +174,9 @@ func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
 // is read only once before the project's lock, for the candidates' bound
 // (M6 P4 spec 2.5, A6): the freeze's own reading waits for the lock.
 func TestFreezeJobLockTimeoutPreservesPostgresError(t *testing.T) {
-	w := newIssueWorld(t)
+	// The app's business clock stands on 1 February 2044, before Ended's
+	// days: its own start-time freeze never finds Ended over, the job's does.
+	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	w.turnCyclesOn(t, w.web)
 	ended := w.newCycle(t, "alice", datesBody("Ended", "2044-03-01", "2044-03-10"))
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
@@ -225,7 +227,9 @@ func (f failingFreezes) FreezeCycle(ctx context.Context, id uuid.UUID, frozen pl
 // not; the retry freezes them at its own moment and leaves Ended's freeze as
 // it was (M6 P4 spec 2.5).
 func TestFreezeJobPartialCommitAndRetry(t *testing.T) {
-	w := newIssueWorld(t)
+	// The app's business clock stands on 1 February 2044, before the
+	// cycles' days: its own start-time freeze never freezes one of them.
+	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	w.turnCyclesOn(t, w.web)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	if w.web.Compare(ops) >= 0 {
@@ -276,7 +280,9 @@ func assertRuntimeFreeze(t *testing.T, roles splitRoles, base string, logs *lock
 	w.send(t, "alice", http.MethodPost, "/api/v0/workspaces", `{"name":"Freeze","slug":"freeze"}`, http.StatusCreated)
 	w.web = createdProject(t, contract, base, token, "freeze", "Freeze", "FRZ")
 	w.turnCyclesOn(t, w.web)
-	ended := w.newCycle(t, "alice", datesBody("Ended", "2020-01-01", "2099-12-31"))
+	// Current for decades on the app's business clock (testConfig's).
+	end := newClock(testConfig(t, "", false)).Now().AddDate(50, 0, 0).Format(time.DateOnly)
+	ended := w.newCycle(t, "alice", datesBody("Ended", "2020-01-01", end))
 	w.newWorkItemIn(t, w.web, `{"name":"Frozen in","cycle_id":"`+ended.String()+`"}`)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/cycles/"+ended.String(), `{"end_date":"2020-01-14"}`, http.StatusOK)
 	tick := time.NewTicker(25 * time.Millisecond)

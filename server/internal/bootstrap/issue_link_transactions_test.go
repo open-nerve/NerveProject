@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -123,10 +124,13 @@ func TestIssueLinkWritesLockAndRecheck(t *testing.T) {
 	}
 	for _, operation := range []string{"createIssueLink", "updateIssueLink", "deleteIssueLink"} {
 		t.Run("clock/"+operation, func(t *testing.T) {
-			w := newIssueWorld(t)
+			var business clock.Offset
+			w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 			id := w.newWorkItem(t)
 			link := createLink(t, w, "alice", id, "http://169.254.169.254/clock")
-			c := clockAt(time.Date(2044, 7, 8, 9, 10, 11, 0, time.UTC))
+			// An hour after the app's business clock: the start-time purge, 60
+			// days behind it, never takes the link's tombstone counted below.
+			c := clockAt(business.Now().Truncate(time.Second).Add(time.Hour))
 			tracked := &eventCountingClock{base: c}
 			for _, op := range linkRequests(id, link.ID) {
 				if op.op != operation {
