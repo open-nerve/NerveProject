@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
@@ -252,7 +253,7 @@ type (
 type Provided struct {
 	ImageReferences         ImageReferences
 	AssetParents            AssetParents
-	Purger                  *app.Purger
+	Purger                  *purge.Purger
 	ArchivePolicies         ArchivePolicies
 	ProjectAccess           ProjectAccess
 	ProjectAccessMany       ProjectAccessMany
@@ -271,7 +272,7 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 	store := postgresadapter.NewPurgeStore(pool, protected)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger: app.NewPurger([]app.PurgeStep{
+		Purger: purge.New([]purge.Step{
 			{Table: "project_user_properties", Delete: store.PurgeProjectUserProperties},
 			{Table: "project_members", Delete: store.PurgeProjectMembers},
 			{Table: "labels", Delete: store.PurgeLabels},
