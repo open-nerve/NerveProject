@@ -9,7 +9,8 @@ import (
 )
 
 // UpdateProject changes a project: PATCH /api/v0/projects/{project_id} (M3
-// design 3.19).
+// design 3.19). Events publishes the change in its transaction (P2a spec
+// 2.6).
 type UpdateProjectDeps struct {
 	Projects ProjectUpdater
 	Locks    Locks
@@ -19,6 +20,7 @@ type UpdateProjectDeps struct {
 	Images   ImageReader
 	Tx       shared.TxManager
 	Clock    Clock
+	Events   shared.EventPublisher
 }
 type UpdateProject struct{ d UpdateProjectDeps }
 
@@ -33,7 +35,12 @@ func NewUpdateProject(d UpdateProjectDeps) *UpdateProject { return &UpdateProjec
 // of them (422 not_allowed unless an active member of the project who is
 // not its guest, 3.19); the change, at the clock read under the locks, so
 // a change that waited for another is not stamped earlier than it. The
-// answer is the project as stored, as the caller sees it.
+// project read again, the change is published at that moment, by the
+// caller, with the fields it changes as read before and after it
+// (domain.ProjectChanges; P2a spec 2.6), whose failure fails it; a change
+// of nothing is written as before, its last change stamped, and publishes
+// nothing (P2a spec R4). The answer is the project as stored, as the caller
+// sees it.
 func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.ProjectPatch) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -86,6 +93,11 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 		updated, err = answer(ctx, u.d.Projects, id, actor.UserID)
 		if err != nil {
 			return err
+		}
+		if changes := domain.ProjectChanges(current, updated); len(changes) > 0 {
+			if err := u.d.Events.Publish(ctx, projectEvent(domain.EventUpdated, h.project.WorkspaceID, id, actor.UserID, at, changes...)); err != nil {
+				return err
+			}
 		}
 		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{updated})
 		if err != nil {

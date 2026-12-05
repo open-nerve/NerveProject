@@ -14,13 +14,15 @@ import (
 
 // fakeProject is a project as fakeStore holds it: its workspace, whether it
 // is archived, its memberships and its members' display settings by
-// account, and when it was last written, as stored.
+// account, when it was last written, as stored, and the columns a change
+// writes (patched), none, false and zero until one does.
 type fakeProject struct {
 	workspace uuid.UUID
 	archived  bool
 	members   map[uuid.UUID]app.Membership
 	prefs     map[uuid.UUID]domain.Preferences
 	updated   time.Time
+	columns   domain.Project
 }
 
 // The projects of the writes' tests: acme's web, whose admin is bob, whose
@@ -263,8 +265,45 @@ func (f *fakeStore) UpdateProject(ctx context.Context, id uuid.UUID, p domain.Pr
 	if err := f.fail("UpdateProject"); err != nil {
 		return err
 	}
-	f.projects[id].updated = now.Truncate(time.Microsecond)
+	f.projects[id].updated, f.projects[id].columns = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p)
 	return nil
+}
+
+// patched is c with the fields p gives written in, as the store's
+// UpdateProject writes them; the others keep their values.
+func patched(c domain.Project, p domain.ProjectPatch) domain.Project {
+	given(&c.Name, p.Name)
+	given(&c.Description, p.Description)
+	given(&c.Identifier, p.Identifier)
+	given(&c.Network, p.Network)
+	given(&c.CycleView, p.CycleView)
+	given(&c.ModuleView, p.ModuleView)
+	given(&c.IssueViewsView, p.IssueViewsView)
+	given(&c.IntakeView, p.IntakeView)
+	given(&c.GuestViewAllFeatures, p.GuestViewAllFeatures)
+	given(&c.ArchiveIn, p.ArchiveIn)
+	given(&c.LogoProps, p.LogoProps)
+	given(&c.Timezone, p.Timezone)
+	if p.SetLead {
+		c.LeadID = p.LeadID
+	}
+	if p.SetDefaultAssignee {
+		c.DefaultAssigneeID = p.DefaultAssigneeID
+	}
+	if p.SetCoverImage {
+		c.CoverImageAssetID = p.CoverImageAssetID
+	}
+	if p.SetCoverBuiltin {
+		c.CoverBuiltinID = p.CoverBuiltinID
+	}
+	return c
+}
+
+// given writes value into field when it is given.
+func given[T any](field, value *T) {
+	if value != nil {
+		*field = *value
+	}
 }
 
 func (f *fakeStore) SetArchived(ctx context.Context, id uuid.UUID, archived bool, by uuid.UUID, now time.Time) error {
@@ -316,7 +355,8 @@ func (f *fakeStore) GetProject(ctx context.Context, id, userID uuid.UUID) (domai
 	if !ok || f.missing {
 		return domain.Project{}, false, nil
 	}
-	out := domain.Project{ID: id, WorkspaceID: p.workspace, UpdatedAt: p.updated}
+	out := p.columns
+	out.ID, out.WorkspaceID, out.UpdatedAt = id, p.workspace, p.updated
 	if p.archived {
 		out.ArchivedAt = &p.updated
 	}

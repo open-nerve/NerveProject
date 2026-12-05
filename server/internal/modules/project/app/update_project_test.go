@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"uuid"
@@ -17,21 +18,27 @@ import (
 // newUpdate is UpdateProject over newWrites' fakes, its clock logged.
 func newUpdate() (*app.UpdateProject, *writeFixture) {
 	f := newWrites()
-	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{clockAt{clockNow, f.log}}, Images: noProjectImages{}}), f
+	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{clockAt{clockNow, f.log}}, Images: noProjectImages{}, Events: f.events}), f
 }
 
 // updated are the calls of bob's update of web with p, which names the
 // accounts assignees as its lead and default assignee: the locks, the
 // decision, the assignees' memberships when it names any, the clock, the
-// change, the answer.
+// change, the answer, then the change's event, its fields as read before
+// and after it, when p changes web, whose columns newWrites leaves none,
+// false and zero (P2a spec 2.6, R4, R14).
 func updated(p domain.ProjectPatch, assignees ...uuid.UUID) []string {
 	patch, _ := json.Marshal(p)
 	calls := imageWriteCalls(bob, webID, lockedDecision(bob, webID, domain.ActionUpdate))
 	if len(assignees) > 0 {
 		calls = append(calls, fmt.Sprintf("Memberships %s %v", webID, assignees))
 	}
-	return append(calls, fmt.Sprintf("GetProject %s for %s", webID, bob), "Now", fmt.Sprintf("UpdateProject %s %s by %s at %s", webID, patch, bob, clockNow.Format(timeFormat)),
-		fmt.Sprintf("GetProject %s for %s", webID, bob), fmt.Sprintf("Leave [%s]", webID))
+	calls = append(calls, fmt.Sprintf("GetProject %s for %s", webID, bob), "Now", fmt.Sprintf("UpdateProject %s %s by %s at %s", webID, patch, bob, clockNow.Format(timeFormat)),
+		fmt.Sprintf("GetProject %s for %s", webID, bob))
+	if !reflect.DeepEqual(patched(domain.Project{}, p), domain.Project{}) {
+		calls = append(calls, fmt.Sprintf("Publish project.updated %s by %s at %s", webID, bob, clockNow.Format(timeFormat)))
+	}
+	return append(calls, fmt.Sprintf("Leave [%s]", webID))
 }
 
 // UpdateProject checks the patch, then, in one transaction and in the
@@ -178,7 +185,7 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 		{"the memberships", func(f *writeFixture) { f.store.errs = map[string]error{"Memberships": failure} }, 11},
 		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateProject": failure} }, 14},
 		{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, 12},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, 15},
+		{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, 16},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

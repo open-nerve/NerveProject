@@ -224,8 +224,8 @@ func TestIssueEventDirectory(t *testing.T) {
 			t.Fatalf("%s: %v", kind, err)
 		}
 	}
-	if !reflect.DeepEqual(project.EventTypes(), []string{"project.archived", "project.deleted"}) || !reflect.DeepEqual(workspace.EventTypes(), []string{"workspace.deleted"}) {
-		t.Fatal("deletion producer declarations")
+	if !reflect.DeepEqual(project.EventTypes(), []string{"project.archived", "project.deleted", "project.created", "project.updated", "project.unarchived"}) || !reflect.DeepEqual(workspace.EventTypes(), []string{"workspace.deleted"}) {
+		t.Fatal("project and workspace producer declarations")
 	}
 	all, err := newDispatcher(eventTypes(), nil)
 	if err != nil {
