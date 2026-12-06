@@ -95,6 +95,9 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 	for _, path := range slices.Sorted(maps.Keys(doc.Paths.Map())) {
 		r.path(path, doc.Paths.Value(path))
 	}
+	for _, name := range slices.Sorted(maps.Keys(doc.Webhooks)) {
+		r.outbound("webhooks/"+name, doc.Webhooks[name])
+	}
 	if doc.Components != nil {
 		r.components(doc.Components)
 	}
@@ -103,9 +106,10 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 
 // ruleCheck walks one document and collects its violations: path checks the
 // /api/v0/ prefix, operation the operationId, tags, default problem,
-// security and problem codes, parameter and requestBody the shapes the
-// whole-program tests build, and schema the keywords that oapi-codegen
-// mistranslates and, through closedObject, additionalProperties.
+// security and problem codes, outbound the webhooks: root's items,
+// parameter and requestBody the shapes the whole-program tests build, and
+// schema the keywords that oapi-codegen mistranslates and, through
+// closedObject, additionalProperties.
 type ruleCheck struct {
 	doc        *openapi3.T
 	modules    []string
@@ -216,6 +220,59 @@ func (r *ruleCheck) operation(where string, op *openapi3.Operation) {
 	}
 	responses := op.Responses.Map()
 	for _, status := range slices.Sorted(maps.Keys(responses)) {
+		r.response(where+" responses/"+status, responses[status])
+	}
+}
+
+// deliveryHeaders are the headers each delivery of a webhook carries (M8
+// design 3.4).
+var deliveryHeaders = []string{"X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Signature"}
+
+// outbound checks an item of the webhooks: root, a request nerve posts to
+// a receiver and no operation of nerve's (M8 P2c spec §2.6, R3): a post
+// alone, tagged webhook; security left out or exactly [], as nerve asks for
+// no credential (re-106 m8); neither problem codes nor an operationId; the
+// delivery headers, each required; a required body of application/json
+// alone whose schema is a $ref to its envelope, a component closedObject
+// checks; and a 2XX answer alone.
+func (r *ruleCheck) outbound(where string, item *openapi3.PathItem) {
+	op := item.Post
+	if ops := item.Operations(); op == nil || len(ops) != 1 {
+		r.report(where, "has %q; want a post alone", slices.Sorted(maps.Keys(ops)))
+	}
+	if op == nil {
+		return
+	}
+	if op.Security != nil && len(*op.Security) > 0 {
+		r.report(where, "declares security; a delivery asks for no credential: write [] or leave it out")
+	}
+	if _, present := op.Extensions[problemCodesKey]; present {
+		r.report(where, "has %s, which only nerve's operations answer", problemCodesKey)
+	}
+	if op.OperationID != "" {
+		r.report(where, "has operationId %q, which only nerve's operations have", op.OperationID)
+	}
+	if !slices.Equal(op.Tags, []string{"webhook"}) {
+		r.report(where, "tags = %q, want [webhook]", op.Tags)
+	}
+	for _, name := range deliveryHeaders {
+		if p := op.Parameters.GetByInAndName("header", name); p == nil || !p.Required {
+			r.report(where, "does not require the header %s", name)
+		}
+	}
+	for _, p := range op.Parameters {
+		r.parameter(where+" parameters/"+p.Value.Name, p)
+	}
+	if body := op.RequestBody; body == nil || !body.Value.Required || len(body.Value.Content) != 1 ||
+		body.Value.Content["application/json"] == nil || body.Value.Content["application/json"].Schema.Ref == "" {
+		r.report(where, "has no required requestBody of application/json alone whose schema is a $ref to its envelope")
+	}
+	responses := op.Responses.Map()
+	statuses := slices.Sorted(maps.Keys(responses))
+	if !slices.Equal(statuses, []string{"2XX"}) {
+		r.report(where, "answers %q; want 2XX alone", statuses)
+	}
+	for _, status := range statuses {
 		r.response(where+" responses/"+status, responses[status])
 	}
 }

@@ -470,6 +470,59 @@ type StateUpdate struct {
 	Sequence *float64 `json:"sequence,omitempty"`
 }
 
+// WebhookProject A project as a delivery gives it: Project without member_role and sort_order, which are the reader's, and without cover_image_url and cover_image_url_expires_at, as no payload carries a signed URL; its cover is cover_image_asset_id or cover_builtin_id.
+type WebhookProject struct {
+	// ArchiveIn Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time.
+	ArchiveIn int `json:"archive_in"`
+
+	// ArchivedAt When the project was archived; null while it is not.
+	ArchivedAt nullable.Nullable[time.Time] `json:"archived_at"`
+
+	// CoverBuiltinID Stable cover-01 through cover-29; the frontend resolves its bundled image.
+	CoverBuiltinID    nullable.Nullable[string]    `json:"cover_builtin_id"`
+	CoverImageAssetID nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id"`
+	CreatedAt         time.Time                    `json:"created_at"`
+
+	// CycleView Whether the project shows cycles.
+	CycleView bool `json:"cycle_view"`
+
+	// DefaultAssigneeID The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+	DefaultAssigneeID nullable.Nullable[uuid.UUID] `json:"default_assignee_id"`
+	Description       string                       `json:"description"`
+
+	// GuestViewAllFeatures Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found).
+	GuestViewAllFeatures bool      `json:"guest_view_all_features"`
+	ID                   uuid.UUID `json:"id"`
+
+	// Identifier Upper case; unique among the workspace's projects; the prefix of its work items' numbers, as in WEB-12.
+	Identifier string `json:"identifier"`
+
+	// IntakeView Whether the project shows intake.
+	IntakeView bool `json:"intake_view"`
+
+	// IssueViewsView Whether the project shows views.
+	IssueViewsView bool `json:"issue_views_view"`
+
+	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	LogoProps externalRef0.LogoProps `json:"logo_props"`
+
+	// MemberIds The accounts of the active members, in the order they joined, then by id.
+	MemberIds []uuid.UUID `json:"member_ids"`
+
+	// ModuleView Whether the project shows modules.
+	ModuleView bool   `json:"module_view"`
+	Name       string `json:"name"`
+
+	// Network Who sees the project besides its members and the workspace's admins: 0 private, nobody; 2 public, the workspace's members too.
+	Network       ProjectNetwork               `json:"network"`
+	ProjectLeadID nullable.Nullable[uuid.UUID] `json:"project_lead_id"`
+
+	// Timezone An IANA time zone name.
+	Timezone    string    `json:"timezone"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
 // LabelID defines model for LabelID.
 type LabelID = uuid.UUID
 

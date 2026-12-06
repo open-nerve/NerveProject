@@ -4820,6 +4820,465 @@ paths:
                 $ref: '#/components/schemas/WebhookWithSecret'
         default:
           $ref: '#/components/responses/Problem'
+webhooks:
+  issue.created:
+    post:
+      tags:
+        - webhook
+      summary: A work item was created
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue.updated:
+    post:
+      tags:
+        - webhook
+      summary: A work item changed
+      description: 'One write, one event for each work item it changed: its own fields, a relation added or removed (each end has its own event), a link created, changed or deleted, an attachment added or deleted, a move to another cycle, a triage.'
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue.deleted:
+    post:
+      tags:
+        - webhook
+      summary: A work item was deleted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue.archived:
+    post:
+      tags:
+        - webhook
+      summary: A work item was archived
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue.unarchived:
+    post:
+      tags:
+        - webhook
+      summary: A work item was restored from the archive
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue_comment.created:
+    post:
+      tags:
+        - webhook
+      summary: A comment on a work item was posted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue_comment.updated:
+    post:
+      tags:
+        - webhook
+      summary: A comment on a work item was edited
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  issue_comment.deleted:
+    post:
+      tags:
+        - webhook
+      summary: A comment on a work item was deleted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  cycle.created:
+    post:
+      tags:
+        - webhook
+      summary: A cycle was created
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCycleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  cycle.updated:
+    post:
+      tags:
+        - webhook
+      summary: A cycle changed
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCycleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  cycle.deleted:
+    post:
+      tags:
+        - webhook
+      summary: A cycle was deleted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCycleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  cycle.archived:
+    post:
+      tags:
+        - webhook
+      summary: A cycle was archived
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCycleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  cycle.unarchived:
+    post:
+      tags:
+        - webhook
+      summary: A cycle was restored from the archive
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCycleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  module.created:
+    post:
+      tags:
+        - webhook
+      summary: A module was created
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookModuleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  module.updated:
+    post:
+      tags:
+        - webhook
+      summary: A module changed
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookModuleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  module.deleted:
+    post:
+      tags:
+        - webhook
+      summary: A module was deleted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookModuleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  module.archived:
+    post:
+      tags:
+        - webhook
+      summary: A module was archived
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookModuleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  module.unarchived:
+    post:
+      tags:
+        - webhook
+      summary: A module was restored from the archive
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookModuleEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  project.created:
+    post:
+      tags:
+        - webhook
+      summary: A project was created
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookProjectEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  project.updated:
+    post:
+      tags:
+        - webhook
+      summary: A project changed
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookProjectEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  project.deleted:
+    post:
+      tags:
+        - webhook
+      summary: A project was deleted
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookProjectEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  project.archived:
+    post:
+      tags:
+        - webhook
+      summary: A project was archived
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookProjectEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  project.unarchived:
+    post:
+      tags:
+        - webhook
+      summary: A project was restored from the archive
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookProjectEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt.
+  webhook.ping:
+    post:
+      tags:
+        - webhook
+      summary: A test delivery
+      description: Asked for by an admin of the workspace to try the webhook's URL; it reports nothing that happened.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/XNerveEvent'
+        - $ref: '#/components/parameters/XNerveDelivery'
+        - $ref: '#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookPingEvent'
+      responses:
+        2XX:
+          description: Received. Any other status, a redirect too, or no answer within 10 seconds fails it; a test delivery is not tried again.
 components:
   securitySchemes:
     bearer:
@@ -4982,6 +5441,43 @@ components:
       schema:
         type: string
         format: uuid
+    XNerveEvent:
+      name: X-Nerve-Event
+      in: header
+      required: true
+      description: The event's type, the body's type.
+      schema:
+        type: string
+    XNerveDelivery:
+      name: X-Nerve-Delivery
+      in: header
+      required: true
+      description: 'The delivery''s id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had.'
+      schema:
+        type: string
+        format: uuid
+    XNerveSignature:
+      name: X-Nerve-Signature
+      in: header
+      required: true
+      description: |-
+        t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+        HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+        secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+        body's exact bytes. t is when the attempt was signed, by the
+        instance's clock; each attempt signs anew. A receiver computes v1
+        over the raw body and compares it in constant time. Later schemes
+        will join this header after a comma (t=…,v1=…,v2=…); a receiver
+        ignores the ones it does not know.
+
+        Test vector: secret
+        `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+        and the body below, 269 bytes, sign as
+        `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+
+            {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+      schema:
+        type: string
   schemas:
     FieldError:
       description: One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared.
@@ -10309,6 +10805,605 @@ components:
           type: boolean
         is_active:
           type: boolean
+    WebhookIssue:
+      description: 'A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader.'
+      type: object
+      additionalProperties: false
+      required:
+        - description_html
+        - intake
+        - id
+        - workspace_id
+        - project_id
+        - sequence_id
+        - name
+        - state_id
+        - priority
+        - start_date
+        - target_date
+        - parent_id
+        - sort_order
+        - completed_at
+        - archived_at
+        - assignee_ids
+        - label_ids
+        - cycle_id
+        - module_ids
+        - link_count
+        - attachment_count
+        - created_by_id
+        - updated_by_id
+        - created_at
+        - updated_at
+      properties:
+        description_html:
+          description: Sanitized rich text HTML; at most 500000 characters on input.
+          type: string
+        intake:
+          description: The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader.
+          oneOf:
+            - $ref: '#/components/schemas/IssueIntake'
+            - type: 'null'
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        sequence_id:
+          description: Its number in its project, from 1; with the project's identifier, as in WEB-12.
+          type: integer
+        name:
+          type: string
+        state_id:
+          type: string
+          format: uuid
+        priority:
+          $ref: '#/components/schemas/IssuePriority'
+        start_date:
+          description: The day it starts; null for none.
+          type:
+            - string
+            - 'null'
+          format: date
+        target_date:
+          description: The day it is due, not before its start date; null for none.
+          type:
+            - string
+            - 'null'
+          format: date
+        parent_id:
+          description: The work item it is under, in the same project, by its stored id; null for none.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        sort_order:
+          description: Its place among its state's work items, the lowest first.
+          type: number
+        completed_at:
+          description: When it was put in a state of the completed group; null in any other state.
+          type:
+            - string
+            - 'null'
+          format: date-time
+        archived_at:
+          description: When it was archived; null when it is not.
+          type:
+            - string
+            - 'null'
+          format: date-time
+        assignee_ids:
+          description: The accounts it is assigned to, by id; one who has left the project since is still one.
+          type: array
+          items:
+            type: string
+            format: uuid
+        label_ids:
+          description: Its labels, by id.
+          type: array
+          items:
+            type: string
+            format: uuid
+        cycle_id:
+          description: The cycle it is in, an archived one too; null for none. A work item is in one cycle at most.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        module_ids:
+          description: The modules it is in, archived ones too, by id, in id order.
+          type: array
+          items:
+            type: string
+            format: uuid
+        attachment_count:
+          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          type: integer
+          format: int64
+          minimum: 0
+        link_count:
+          description: The number of undeleted links, regardless of creator or metadata state.
+          type: integer
+          format: int64
+          minimum: 0
+        created_by_id:
+          description: The account that created it; null for none.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        updated_by_id:
+          description: The account that changed it last; null for none.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WebhookGone:
+      description: A work item, a cycle or a module deleted by the delivery's attempt, by its id and its project's.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - project_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+    WebhookChange:
+      description: 'One change of a write, by its field: old_value and new_value for one of the resource''s own one-line values, as written; old_id and new_id alone for a reference to another resource (a state, a label, an assignee, the parent, a cycle, a module, a lead, a member, a relation''s other end, an attachment), never its name, which the webhook''s owner may not read; neither for a long text or an object (a description, a comment''s HTML, a logo), whose whole is in data. A side that is none is left out.'
+      type: object
+      additionalProperties: false
+      required:
+        - field
+      properties:
+        field:
+          description: The field as the work item's activity names it (a relation by its type as this work item reads it, a link as link, an attachment as attachment), or as the resource's shape does.
+          type: string
+        old_value:
+          type:
+            - string
+            - 'null'
+        new_value:
+          type:
+            - string
+            - 'null'
+        old_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        new_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+    WebhookIssueEvent:
+      description: The body of a delivery of an event of a work item.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+        - changes
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - issue.created
+            - issue.updated
+            - issue.deleted
+            - issue.archived
+            - issue.unarchived
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          description: The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's (WebhookGone). Its updated_at tells an older snapshot from a newer.
+          oneOf:
+            - $ref: '#/components/schemas/WebhookIssue'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookCommentGone:
+      description: A comment deleted, or under a work item deleted, by the delivery's attempt, by its id, its project's and its work item's.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - project_id
+        - issue_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        issue_id:
+          type: string
+          format: uuid
+    WebhookIssueCommentEvent:
+      description: The body of a delivery of an event of a comment on a work item.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+        - changes
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - issue_comment.created
+            - issue_comment.updated
+            - issue_comment.deleted
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          description: The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's (WebhookCommentGone).
+          oneOf:
+            - $ref: '#/components/schemas/IssueComment'
+            - $ref: '#/components/schemas/WebhookCommentGone'
+        changes:
+          description: What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookCycleEvent:
+      description: The body of a delivery of an event of a cycle.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+        - changes
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - cycle.created
+            - cycle.updated
+            - cycle.deleted
+            - cycle.archived
+            - cycle.unarchived
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          description: The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's (WebhookGone).
+          oneOf:
+            - $ref: '#/components/schemas/Cycle'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookModuleEvent:
+      description: The body of a delivery of an event of a module.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+        - changes
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - module.created
+            - module.updated
+            - module.deleted
+            - module.archived
+            - module.unarchived
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          description: The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's (WebhookGone).
+          oneOf:
+            - $ref: '#/components/schemas/Module'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookProject:
+      description: 'A project as a delivery gives it: Project without member_role and sort_order, which are the reader''s, and without cover_image_url and cover_image_url_expires_at, as no payload carries a signed URL; its cover is cover_image_asset_id or cover_builtin_id.'
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspace_id
+        - name
+        - description
+        - identifier
+        - network
+        - project_lead_id
+        - default_assignee_id
+        - cycle_view
+        - module_view
+        - issue_views_view
+        - intake_view
+        - guest_view_all_features
+        - archive_in
+        - archived_at
+        - logo_props
+        - timezone
+        - cover_image_asset_id
+        - cover_builtin_id
+        - member_ids
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        identifier:
+          description: Upper case; unique among the workspace's projects; the prefix of its work items' numbers, as in WEB-12.
+          type: string
+        network:
+          $ref: '#/components/schemas/ProjectNetwork'
+        project_lead_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        default_assignee_id:
+          description: The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        cycle_view:
+          description: Whether the project shows cycles.
+          type: boolean
+        module_view:
+          description: Whether the project shows modules.
+          type: boolean
+        issue_views_view:
+          description: Whether the project shows views.
+          type: boolean
+        intake_view:
+          description: Whether the project shows intake.
+          type: boolean
+        guest_view_all_features:
+          description: Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found).
+          type: boolean
+        archive_in:
+          description: Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time.
+          type: integer
+        archived_at:
+          description: When the project was archived; null while it is not.
+          type:
+            - string
+            - 'null'
+          format: date-time
+        logo_props:
+          $ref: '#/components/schemas/LogoProps'
+        timezone:
+          description: An IANA time zone name.
+          type: string
+        cover_image_asset_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        cover_builtin_id:
+          description: Stable cover-01 through cover-29; the frontend resolves its bundled image.
+          type:
+            - string
+            - 'null'
+        member_ids:
+          description: The accounts of the active members, in the order they joined, then by id.
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WebhookProjectGone:
+      description: A project deleted by the delivery's attempt, by its id.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    WebhookProjectEvent:
+      description: The body of a delivery of an event of a project.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+        - changes
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - project.created
+            - project.updated
+            - project.deleted
+            - project.archived
+            - project.unarchived
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          description: The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id (WebhookProjectGone).
+          oneOf:
+            - $ref: '#/components/schemas/WebhookProject'
+            - $ref: '#/components/schemas/WebhookProjectGone'
+        changes:
+          description: What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookPingEvent:
+      description: The body of a test delivery, which no write made and has no changes.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - occurred_at
+        - workspace_id
+        - actor_id
+        - data
+      properties:
+        id:
+          description: 'The event''s id, a UUIDv7: the same for each webhook it is delivered to and each attempt.'
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - webhook.ping
+        occurred_at:
+          description: 'When it happened, by the instance''s business clock. Deliveries come in no order: sort events by it, then by id.'
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account that asked for the test delivery.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            - webhook_id
+          properties:
+            webhook_id:
+              description: The webhook the test delivery was asked for.
+              type: string
+              format: uuid
   responses:
     Problem:
       description: Error (RFC 9457 problem details).

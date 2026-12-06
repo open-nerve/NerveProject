@@ -2321,6 +2321,122 @@ components:
         updated_at:
           type: string
           format: date-time
+    WebhookIssue:
+      description: >-
+        A work item as a delivery gives it: IssueDetail without
+        is_subscribed and sub_issues_count, which depend on the reader. The
+        resources it refers to are given by their stored ids, none hidden
+        from any reader.
+      type: object
+      additionalProperties: false
+      required: [description_html, intake, id, workspace_id, project_id, sequence_id, name, state_id, priority, start_date, target_date, parent_id,
+        sort_order, completed_at, archived_at, assignee_ids, label_ids, cycle_id, module_ids, link_count, attachment_count, created_by_id,
+        updated_by_id, created_at, updated_at]
+      properties:
+        description_html:
+          description: Sanitized rich text HTML; at most 500000 characters on input.
+          type: string
+        intake:
+          description: >-
+            The work item's intake row, as of the delivery's attempt; null
+            for a work item never submitted to its project's intake
+            (submitIntakeIssue). Its duplicate_to_id is the stored id, not
+            hidden from any reader.
+          oneOf:
+            - $ref: '#/components/schemas/IssueIntake'
+            - type: 'null'
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        sequence_id:
+          description: Its number in its project, from 1; with the project's identifier, as in WEB-12.
+          type: integer
+        name:
+          type: string
+        state_id:
+          type: string
+          format: uuid
+        priority:
+          $ref: '../common.yaml#/components/schemas/IssuePriority'
+        start_date:
+          description: The day it starts; null for none.
+          type: [string, 'null']
+          format: date
+        target_date:
+          description: The day it is due, not before its start date; null for none.
+          type: [string, 'null']
+          format: date
+        parent_id:
+          description: The work item it is under, in the same project, by its stored id; null for none.
+          type: [string, 'null']
+          format: uuid
+        sort_order:
+          description: Its place among its state's work items, the lowest first.
+          type: number
+        completed_at:
+          description: When it was put in a state of the completed group; null in any other state.
+          type: [string, 'null']
+          format: date-time
+        archived_at:
+          description: When it was archived; null when it is not.
+          type: [string, 'null']
+          format: date-time
+        assignee_ids:
+          description: >-
+            The accounts it is assigned to, by id; one who has left the
+            project since is still one.
+          type: array
+          items:
+            type: string
+            format: uuid
+        label_ids:
+          description: Its labels, by id.
+          type: array
+          items:
+            type: string
+            format: uuid
+        cycle_id:
+          description: >-
+            The cycle it is in, an archived one too; null for none. A work item
+            is in one cycle at most.
+          type: [string, 'null']
+          format: uuid
+        module_ids:
+          description: The modules it is in, archived ones too, by id, in id order.
+          type: array
+          items:
+            type: string
+            format: uuid
+        attachment_count:
+          description: Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+          type: integer
+          format: int64
+          minimum: 0
+        link_count:
+          description: The number of undeleted links, regardless of creator or metadata state.
+          type: integer
+          format: int64
+          minimum: 0
+        created_by_id:
+          description: The account that created it; null for none.
+          type: [string, 'null']
+          format: uuid
+        updated_by_id:
+          description: The account that changed it last; null for none.
+          type: [string, 'null']
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     IntakeStatus:
       description: >-
         An intake row's status: pending, waiting for a triage; snoozed, till

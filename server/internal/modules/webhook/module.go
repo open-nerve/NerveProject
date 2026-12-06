@@ -111,6 +111,13 @@ func Actions() []shared.Action {
 	return domain.Actions()
 }
 
+// ExternalTypes are the types of the external events the module delivers
+// (M8 design 3.1, M8 P2c spec §2.6): bootstrap's test holds the contract's
+// webhooks: root equal to them and the test delivery's.
+func ExternalTypes() []string {
+	return domain.ExternalTypes()
+}
+
 // hostNames is the IDNA adapter as the use cases' HostNames: idna.ASCII is
 // a function, the port a method.
 type hostNames struct{}

@@ -2671,7 +2671,1478 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    "issue.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A work item was created */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A work item changed
+         * @description One write, one event for each work item it changed: its own fields, a relation added or removed (each end has its own event), a link created, changed or deleted, an attachment added or deleted, a move to another cycle, a triage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A work item was deleted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue.archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A work item was archived */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue.unarchived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A work item was restored from the archive */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue_comment.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A comment on a work item was posted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueCommentEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue_comment.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A comment on a work item was edited */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueCommentEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "issue_comment.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A comment on a work item was deleted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookIssueCommentEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "cycle.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cycle was created */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookCycleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "cycle.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cycle changed */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookCycleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "cycle.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cycle was deleted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookCycleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "cycle.archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cycle was archived */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookCycleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "cycle.unarchived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A cycle was restored from the archive */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookCycleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "module.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A module was created */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookModuleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "module.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A module changed */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookModuleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "module.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A module was deleted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookModuleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "module.archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A module was archived */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookModuleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "module.unarchived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A module was restored from the archive */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookModuleEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A project was created */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookProjectEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A project changed */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookProjectEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A project was deleted */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookProjectEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A project was archived */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookProjectEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.unarchived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A project was restored from the archive */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookProjectEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails the attempt; the delivery is tried again till its last attempt. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "webhook.ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A test delivery
+         * @description Asked for by an admin of the workspace to try the webhook's URL; it reports nothing that happened.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event's type, the body's type. */
+                    "X-Nerve-Event": components["parameters"]["XNerveEvent"];
+                    /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+                    "X-Nerve-Delivery": components["parameters"]["XNerveDelivery"];
+                    /**
+                     * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+                     *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+                     *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+                     *     body's exact bytes. t is when the attempt was signed, by the
+                     *     instance's clock; each attempt signs anew. A receiver computes v1
+                     *     over the raw body and compares it in constant time. Later schemes
+                     *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+                     *     ignores the ones it does not know.
+                     *
+                     *     Test vector: secret
+                     *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+                     *     and the body below, 269 bytes, sign as
+                     *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+                     *
+                     *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+                     */
+                    "X-Nerve-Signature": components["parameters"]["XNerveSignature"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WebhookPingEvent"];
+                };
+            };
+            responses: {
+                /** @description Received. Any other status, a redirect too, or no answer within 10 seconds fails it; a test delivery is not tried again. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /** @description One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared. */
@@ -5373,6 +6844,327 @@ export interface components {
             issue_comment?: boolean;
             is_active?: boolean;
         };
+        /** @description A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader. */
+        WebhookIssue: {
+            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            description_html: string;
+            /** @description The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader. */
+            intake: components["schemas"]["IssueIntake"] | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** @description Its number in its project, from 1; with the project's identifier, as in WEB-12. */
+            sequence_id: number;
+            name: string;
+            /** Format: uuid */
+            state_id: string;
+            priority: components["schemas"]["IssuePriority"];
+            /**
+             * Format: date
+             * @description The day it starts; null for none.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description The day it is due, not before its start date; null for none.
+             */
+            target_date: string | null;
+            /**
+             * Format: uuid
+             * @description The work item it is under, in the same project, by its stored id; null for none.
+             */
+            parent_id: string | null;
+            /** @description Its place among its state's work items, the lowest first. */
+            sort_order: number;
+            /**
+             * Format: date-time
+             * @description When it was put in a state of the completed group; null in any other state.
+             */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it was archived; null when it is not.
+             */
+            archived_at: string | null;
+            /** @description The accounts it is assigned to, by id; one who has left the project since is still one. */
+            assignee_ids: string[];
+            /** @description Its labels, by id. */
+            label_ids: string[];
+            /**
+             * Format: uuid
+             * @description The cycle it is in, an archived one too; null for none. A work item is in one cycle at most.
+             */
+            cycle_id: string | null;
+            /** @description The modules it is in, archived ones too, by id, in id order. */
+            module_ids: string[];
+            /**
+             * Format: int64
+             * @description Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+             */
+            attachment_count: number;
+            /**
+             * Format: int64
+             * @description The number of undeleted links, regardless of creator or metadata state.
+             */
+            link_count: number;
+            /**
+             * Format: uuid
+             * @description The account that created it; null for none.
+             */
+            created_by_id: string | null;
+            /**
+             * Format: uuid
+             * @description The account that changed it last; null for none.
+             */
+            updated_by_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description A work item, a cycle or a module deleted by the delivery's attempt, by its id and its project's. */
+        WebhookGone: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+        };
+        /** @description One change of a write, by its field: old_value and new_value for one of the resource's own one-line values, as written; old_id and new_id alone for a reference to another resource (a state, a label, an assignee, the parent, a cycle, a module, a lead, a member, a relation's other end, an attachment), never its name, which the webhook's owner may not read; neither for a long text or an object (a description, a comment's HTML, a logo), whose whole is in data. A side that is none is left out. */
+        WebhookChange: {
+            /** @description The field as the work item's activity names it (a relation by its type as this work item reads it, a link as link, an attachment as attachment), or as the resource's shape does. */
+            field: string;
+            old_value?: string | null;
+            new_value?: string | null;
+            /** Format: uuid */
+            old_id?: string | null;
+            /** Format: uuid */
+            new_id?: string | null;
+        };
+        /** @description The body of a delivery of an event of a work item. */
+        WebhookIssueEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "issue.created" | "issue.updated" | "issue.deleted" | "issue.archived" | "issue.unarchived";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account whose write it was; null for the system's, as an automatic archive.
+             */
+            actor_id: string | null;
+            /** @description The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's (WebhookGone). Its updated_at tells an older snapshot from a newer. */
+            data: components["schemas"]["WebhookIssue"] | components["schemas"]["WebhookGone"];
+            /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
+            changes: components["schemas"]["WebhookChange"][];
+        };
+        /** @description A comment deleted, or under a work item deleted, by the delivery's attempt, by its id, its project's and its work item's. */
+        WebhookCommentGone: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            issue_id: string;
+        };
+        /** @description The body of a delivery of an event of a comment on a work item. */
+        WebhookIssueCommentEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "issue_comment.created" | "issue_comment.updated" | "issue_comment.deleted";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account whose write it was; null for the system's, as an automatic archive.
+             */
+            actor_id: string | null;
+            /** @description The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's (WebhookCommentGone). */
+            data: components["schemas"]["IssueComment"] | components["schemas"]["WebhookCommentGone"];
+            /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
+            changes: components["schemas"]["WebhookChange"][];
+        };
+        /** @description The body of a delivery of an event of a cycle. */
+        WebhookCycleEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "cycle.created" | "cycle.updated" | "cycle.deleted" | "cycle.archived" | "cycle.unarchived";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account whose write it was; null for the system's, as an automatic archive.
+             */
+            actor_id: string | null;
+            /** @description The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's (WebhookGone). */
+            data: components["schemas"]["Cycle"] | components["schemas"]["WebhookGone"];
+            /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
+            changes: components["schemas"]["WebhookChange"][];
+        };
+        /** @description The body of a delivery of an event of a module. */
+        WebhookModuleEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "module.created" | "module.updated" | "module.deleted" | "module.archived" | "module.unarchived";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account whose write it was; null for the system's, as an automatic archive.
+             */
+            actor_id: string | null;
+            /** @description The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's (WebhookGone). */
+            data: components["schemas"]["Module"] | components["schemas"]["WebhookGone"];
+            /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
+            changes: components["schemas"]["WebhookChange"][];
+        };
+        /** @description A project as a delivery gives it: Project without member_role and sort_order, which are the reader's, and without cover_image_url and cover_image_url_expires_at, as no payload carries a signed URL; its cover is cover_image_asset_id or cover_builtin_id. */
+        WebhookProject: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            name: string;
+            description: string;
+            /** @description Upper case; unique among the workspace's projects; the prefix of its work items' numbers, as in WEB-12. */
+            identifier: string;
+            network: components["schemas"]["ProjectNetwork"];
+            /** Format: uuid */
+            project_lead_id: string | null;
+            /**
+             * Format: uuid
+             * @description The account set as the project's default assignee, kept as set; null for none. A work item created without assignees is assigned to him while he is an active member of the project who is not its guest.
+             */
+            default_assignee_id: string | null;
+            /** @description Whether the project shows cycles. */
+            cycle_view: boolean;
+            /** @description Whether the project shows modules. */
+            module_view: boolean;
+            /** @description Whether the project shows views. */
+            issue_views_view: boolean;
+            /** @description Whether the project shows intake. */
+            intake_view: boolean;
+            /** @description Whether the project's guests see every work item of it. When false, a guest of the project sees only the work items he created, and every other answers him as one that does not exist (issue.not_found). */
+            guest_view_all_features: boolean;
+            /** @description Automatic archival threshold, 0–12 months of 30 days each; 0 disables it. Inactive completed or cancelled work items are archived by a periodic job after this threshold, using their last update time. */
+            archive_in: number;
+            /**
+             * Format: date-time
+             * @description When the project was archived; null while it is not.
+             */
+            archived_at: string | null;
+            logo_props: components["schemas"]["LogoProps"];
+            /** @description An IANA time zone name. */
+            timezone: string;
+            /** Format: uuid */
+            cover_image_asset_id: string | null;
+            /** @description Stable cover-01 through cover-29; the frontend resolves its bundled image. */
+            cover_builtin_id: string | null;
+            /** @description The accounts of the active members, in the order they joined, then by id. */
+            member_ids: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description A project deleted by the delivery's attempt, by its id. */
+        WebhookProjectGone: {
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description The body of a delivery of an event of a project. */
+        WebhookProjectEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "project.created" | "project.updated" | "project.deleted" | "project.archived" | "project.unarchived";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account whose write it was; null for the system's, as an automatic archive.
+             */
+            actor_id: string | null;
+            /** @description The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id (WebhookProjectGone). */
+            data: components["schemas"]["WebhookProject"] | components["schemas"]["WebhookProjectGone"];
+            /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
+            changes: components["schemas"]["WebhookChange"][];
+        };
+        /** @description The body of a test delivery, which no write made and has no changes. */
+        WebhookPingEvent: {
+            /**
+             * Format: uuid
+             * @description The event's id, a UUIDv7: the same for each webhook it is delivered to and each attempt.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "webhook.ping";
+            /**
+             * Format: date-time
+             * @description When it happened, by the instance's business clock. Deliveries come in no order: sort events by it, then by id.
+             */
+            occurred_at: string;
+            /** Format: uuid */
+            workspace_id: string;
+            /**
+             * Format: uuid
+             * @description The account that asked for the test delivery.
+             */
+            actor_id: string | null;
+            data: {
+                /**
+                 * Format: uuid
+                 * @description The webhook the test delivery was asked for.
+                 */
+                webhook_id: string;
+            };
+        };
     };
     responses: {
         /** @description Error (RFC 9457 problem details). */
@@ -5428,6 +7220,28 @@ export interface components {
         FavoriteID: string;
         /** @description A webhook's id (Webhook.id). */
         WebhookID: string;
+        /** @description The event's type, the body's type. */
+        XNerveEvent: string;
+        /** @description The delivery's id: one event to one webhook, the same on each of its attempts. Deliveries are at least once and in no order, so a receiver drops one whose id it has had. */
+        XNerveDelivery: string;
+        /**
+         * @description t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+         *     HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+         *     secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+         *     body's exact bytes. t is when the attempt was signed, by the
+         *     instance's clock; each attempt signs anew. A receiver computes v1
+         *     over the raw body and compares it in constant time. Later schemes
+         *     will join this header after a comma (t=…,v1=…,v2=…); a receiver
+         *     ignores the ones it does not know.
+         *
+         *     Test vector: secret
+         *     `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+         *     and the body below, 269 bytes, sign as
+         *     `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+         *
+         *         {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+         */
+        XNerveSignature: string;
     };
     requestBodies: never;
     headers: never;
@@ -5644,6 +7458,18 @@ export type WebhookList = components['schemas']['WebhookList'];
 export type WebhookCreate = components['schemas']['WebhookCreate'];
 export type WebhookWithSecret = components['schemas']['WebhookWithSecret'];
 export type WebhookUpdate = components['schemas']['WebhookUpdate'];
+export type WebhookIssue = components['schemas']['WebhookIssue'];
+export type WebhookGone = components['schemas']['WebhookGone'];
+export type WebhookChange = components['schemas']['WebhookChange'];
+export type WebhookIssueEvent = components['schemas']['WebhookIssueEvent'];
+export type WebhookCommentGone = components['schemas']['WebhookCommentGone'];
+export type WebhookIssueCommentEvent = components['schemas']['WebhookIssueCommentEvent'];
+export type WebhookCycleEvent = components['schemas']['WebhookCycleEvent'];
+export type WebhookModuleEvent = components['schemas']['WebhookModuleEvent'];
+export type WebhookProject = components['schemas']['WebhookProject'];
+export type WebhookProjectGone = components['schemas']['WebhookProjectGone'];
+export type WebhookProjectEvent = components['schemas']['WebhookProjectEvent'];
+export type WebhookPingEvent = components['schemas']['WebhookPingEvent'];
 export type ResponseProblem = components['responses']['Problem'];
 export type ParameterLimit = components['parameters']['Limit'];
 export type ParameterCursor = components['parameters']['Cursor'];
@@ -5665,6 +7491,9 @@ export type ParameterNotificationId = components['parameters']['NotificationID']
 export type ParameterViewId = components['parameters']['ViewID'];
 export type ParameterFavoriteId = components['parameters']['FavoriteID'];
 export type ParameterWebhookId = components['parameters']['WebhookID'];
+export type ParameterXNerveEvent = components['parameters']['XNerveEvent'];
+export type ParameterXNerveDelivery = components['parameters']['XNerveDelivery'];
+export type ParameterXNerveSignature = components['parameters']['XNerveSignature'];
 export type $defs = Record<string, never>;
 export interface operations {
     listDraftAssetPreparations: {
