@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -25,15 +24,18 @@ var defaultPorts = map[string]string{"http": "80", "https": "443"}
 // punycode for its Unicode labels), an IPv6 literal in its canonical form
 // and in brackets, an IPv4 literal as it is, never a zone; a port of 1 to
 // 65535 as a plain number, none for the scheme's default; the path and the
-// query byte for byte, never decoded or sorted. A host's trailing dot, an
-// empty path or /, and a trailing ? stay as given: they evade no address
-// rule, which judges the resolved addresses, and only let two webhooks
-// post to one receiver (re-105 m5). What is stored is ASCII, so a raw
-// non-ASCII character in the path or the query is refused (it is sent
-// percent-encoded anyway; re-105 I3), as are control characters and
-// invalid UTF-8, which url.Parse or that rule refuse. A missing URL, or one
-// longer than maxURLBytes once normalized, is a validation_failed on url,
-// required or too_long; any other refusal is ErrURLNotAllowed.
+// query byte for byte, never decoded, re-cased or sorted. A host's
+// trailing dot, an empty path or /, and a trailing ? stay as given: they
+// evade no address rule, which judges the resolved addresses, and only let
+// two webhooks post to one receiver (re-105 m5). The path and the query
+// hold only what RFC 3986 lets them hold as they are, and well-formed
+// percent escapes (isURIPathAndQuery), so the stored URL is ASCII and is
+// what P2c sends: net/http writes the query into the request line as it
+// is and re-encodes the path. Anything else there, a space, a raw
+// non-ASCII character (re-105 I3), a control character, invalid UTF-8 or a
+// stray %, is refused: the caller percent-encodes it. A missing URL, or
+// one longer than maxURLBytes once normalized, is a validation_failed on
+// url, required or too_long; any other refusal is ErrURLNotAllowed.
 func NormalizeURL(raw string, asciiHost func(string) (string, error)) (string, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
@@ -58,10 +60,11 @@ func NormalizeURL(raw string, asciiHost func(string) (string, error)) (string, e
 	// A host means value is the scheme, "://", the authority, then the
 	// path and the query, the authority ending where url.Parse ends it.
 	_, rest, _ := strings.Cut(value, "://")
-	normalized := u.Scheme + "://" + host + port + pathAndQuery(rest)
-	if !isASCII(normalized) {
+	given := pathAndQuery(rest)
+	if !isURIPathAndQuery(given) {
 		return "", ErrURLNotAllowed
 	}
+	normalized := u.Scheme + "://" + host + port + given
 	if len(normalized) > maxURLBytes {
 		return "", shared.Invalid(shared.FieldError{Field: "url", Code: shared.FieldTooLong, Message: "must be at most 1024 bytes"})
 	}
@@ -124,12 +127,29 @@ func pathAndQuery(rest string) string {
 	return ""
 }
 
-// isASCII tells whether every byte of s is ASCII.
-func isASCII(s string) bool {
-	for i := range len(s) {
-		if s[i] >= utf8.RuneSelf {
+// uriChars are the characters RFC 3986 lets a path and a query hold as
+// they are (3.3, 3.4): unreserved, sub-delims, ":" and "@" (pchar), "/" and
+// "?". "#" never reaches here (NormalizeURL).
+const uriChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~" + "!$&'()*+,;=" + ":@/?"
+
+// isURIPathAndQuery tells whether s, a path and a query as given, holds
+// only uriChars and percent escapes of two hex digits, in either case.
+func isURIPathAndQuery(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '%':
+			if i+2 >= len(s) || !isHex(s[i+1]) || !isHex(s[i+2]) {
+				return false
+			}
+			i += 2
+		case strings.IndexByte(uriChars, s[i]) < 0:
 			return false
 		}
 	}
 	return true
+}
+
+// isHex tells whether c is a hex digit, in either case.
+func isHex(c byte) bool {
+	return strings.IndexByte("0123456789abcdefABCDEF", c) >= 0
 }

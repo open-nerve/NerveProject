@@ -73,6 +73,10 @@ func TestNormalizeURLStoresTheNormalForm(t *testing.T) {
 		{"IPv4-mapped IPv6 literal", "http://[::ffff:10.0.0.1]/hook", "http://[::ffff:10.0.0.1]/hook"},
 		{"IPv4 literal", "http://10.0.0.1:8080/hook", "http://10.0.0.1:8080/hook"},
 		{"path and query byte for byte", "https://example.com/A/%2f/b?y=2&x=1&x=%41", "https://example.com/A/%2f/b?y=2&x=1&x=%41"},
+		{"every character RFC 3986 lets a path and a query hold", "https://example.com/AZaz09-._~!$&'()*+,;=:@/x?AZaz09-._~!$&'()*+,;=:@/?x",
+			"https://example.com/AZaz09-._~!$&'()*+,;=:@/x?AZaz09-._~!$&'()*+,;=:@/?x"},
+		{"escapes in mixed case as written", "https://example.com/%2f%2F%c3%A9?q=%c3%A9%5B%5d", "https://example.com/%2f%2F%c3%A9?q=%c3%A9%5B%5d"},
+		{"a ? inside the query", "https://example.com/hook?a=1?b=2", "https://example.com/hook?a=1?b=2"},
 		{"a host's trailing dot kept", "https://example.com./hook", "https://example.com./hook"},
 		{"a trailing ? kept", "https://example.com/hook?", "https://example.com/hook?"},
 		{"no path kept", "https://example.com", "https://example.com"},
@@ -132,6 +136,34 @@ func TestNormalizeURLRefusesWhatItCannotStore(t *testing.T) {
 		{"raw non-ASCII in the path after a Unicode host", "https://bücher.example/bücher"},
 		{"1024 three-byte characters in the path", "https://example.com/" + strings.Repeat("€", 1024)},
 	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.NormalizeURL(tt.raw, fakeHosts(t))
+			if !errors.Is(err, domain.ErrURLNotAllowed) || got != "" {
+				t.Errorf("NormalizeURL(%q) = %q, %v; want webhook.url_not_allowed alone", tt.raw, got, err)
+			}
+		})
+	}
+}
+
+// The path and the query hold only what RFC 3986 lets them hold as they are (pchar, "/" and "?") and
+// well-formed percent escapes; anything else is webhook.url_not_allowed (M8 P2b spec §2.6, the controller's
+// ruling on T6b): net/http writes the query into the request line as it is stored and re-encodes the
+// path, so a URL that holds anything else would not be sent as it is stored.
+func TestNormalizeURLRefusesWhatRFC3986DoesNotAllowInThePathOrQuery(t *testing.T) {
+	cells := []struct{ name, raw string }{
+		{"a space in the path", "https://example.com/a b"},
+		{"a space in the query", "https://example.com/hook?x=a b"},
+		{"a stray % at the query's end", "https://example.com/hook?x=100%"},
+		{"a stray % before letters", "https://example.com/hook?x=50%off"},
+		{"a % with one hex digit at the end", "https://example.com/hook?x=%4"},
+		{"a % with one hex digit", "https://example.com/hook?x=%4g"},
+		{"%zz in the query", "https://example.com/hook?x=%zz"},
+	}
+	for _, c := range []string{`"`, "<", ">", `\`, "^", "`", "{", "|", "}", "[", "]"} {
+		cells = append(cells, struct{ name, raw string }{c + " in the path", "https://example.com/a" + c + "b"},
+			struct{ name, raw string }{c + " in the query", "https://example.com/hook?x=a" + c + "b"})
+	}
+	for _, tt := range cells {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := domain.NormalizeURL(tt.raw, fakeHosts(t))
 			if !errors.Is(err, domain.ErrURLNotAllowed) || got != "" {
