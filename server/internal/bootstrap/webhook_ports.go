@@ -3,9 +3,11 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/http"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	webhookapp "github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
@@ -35,14 +37,19 @@ func (d webhookWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID)
 
 // webhookSealer is identity's sealer of webhook.SecretSealerPurpose as
 // webhook's Sealer (M8 P2b spec §2.5, §2.10, R7): a webhook's id, its 16
-// bytes, is the additional data its secret is sealed with, so that one
-// row's sealed secret never opens as another's.
+// bytes, is the additional data its secret is sealed with and opened with
+// (a delivery's, M8 P2c spec §2.10), so that one row's sealed secret never
+// opens as another's.
 type webhookSealer struct {
 	sealer identity.Sealer
 }
 
 func (s webhookSealer) Seal(secret []byte, webhookID uuid.UUID) []byte {
 	return s.sealer.Seal(secret, webhookID[:])
+}
+
+func (s webhookSealer) Open(sealed []byte, webhookID uuid.UUID) ([]byte, error) {
+	return s.sealer.Open(sealed, webhookID[:])
 }
 
 func (s webhookSealer) KeyID() [16]byte {
@@ -73,4 +80,37 @@ func (a webhookAddresses) Admit(ctx context.Context, url string) error {
 		return webhookdomain.ErrURLUnresolvable
 	}
 	return err
+}
+
+// poster posts as the webhook instance of the outbound client does
+// (outbound.Client.Post).
+type poster interface {
+	Post(ctx context.Context, rawURL string, header http.Header, body []byte) (outbound.PostResult, error)
+}
+
+// webhookPoster is the webhook instance of the outbound client, never the
+// link preview's, as webhook's Poster (M8 P2c spec §2.4, §2.10): exactly
+// the delivery's headers and body, and what came back, the status and the
+// body as they came; an address blocked when dialed as blocked, a timeout
+// as timeout, and any other failure as unreachable, which outbound's other
+// errors are (its classify).
+type webhookPoster struct {
+	client poster
+}
+
+func (p webhookPoster) Post(ctx context.Context, url string, header map[string]string, body []byte) webhookapp.Answer {
+	h := make(http.Header, len(header))
+	for name, value := range header {
+		h.Set(name, value)
+	}
+	result, err := p.client.Post(ctx, url, h, body)
+	switch {
+	case err == nil:
+		return webhookapp.Answer{Status: result.StatusCode, Body: result.Body}
+	case errors.Is(err, outbound.ErrBlocked):
+		return webhookapp.Answer{Error: webhookapp.ErrorBlocked}
+	case errors.Is(err, outbound.ErrTimeout):
+		return webhookapp.Answer{Error: webhookapp.ErrorTimeout}
+	}
+	return webhookapp.Answer{Error: webhookapp.ErrorUnreachable}
 }

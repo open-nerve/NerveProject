@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
@@ -29,11 +30,11 @@ func (a *app) schedule(w *wiring) error {
 	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"webhook", w.webhookPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
 	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}}, w.businessClock, time.Now,
 		w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
-	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval),
-		expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
+	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),
+		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, Queues: jobQueues(w.cfg.Jobs)}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
-		navigation.EnqueuedKinds()))
+		navigation.EnqueuedKinds(), webhook.EnqueuedKinds()))
 	return err
 }
 

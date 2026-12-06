@@ -175,6 +175,9 @@ func (w *world) Seal(plaintext []byte, id uuid.UUID) []byte {
 
 func (w *world) KeyID() [16]byte { return w.keyID }
 
+// Open is no management use case's: a delivery's attempt alone opens a secret.
+func (w *world) Open([]byte, uuid.UUID) ([]byte, error) { return nil, errors.New("not a delivery") }
+
 // ListWebhooks lists acme's undeleted webhooks the newest first, then by id descending, as the store does.
 func (w *world) ListWebhooks(_ context.Context, workspace uuid.UUID) ([]domain.Webhook, error) {
 	w.log("list %s", w.name(workspace))

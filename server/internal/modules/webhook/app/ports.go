@@ -129,9 +129,12 @@ type Addresses interface {
 // is the additional data, so one row's sealed secret never opens as
 // another's. KeyID is the key's id, which a row stores beside its sealed
 // secret: a row whose key id is not the sealer's has its secret
-// unavailable. P2c's delivery adds Open.
+// unavailable. Open, a delivery's (M8 P2c spec §2.10), is the secret
+// sealed as sealed for the webhook webhookID, or an error when it does not
+// open: sealed under another key, or another webhook's.
 type Sealer interface {
 	Seal(secret []byte, webhookID uuid.UUID) []byte
+	Open(sealed []byte, webhookID uuid.UUID) ([]byte, error)
 	KeyID() [16]byte
 }
 
@@ -204,6 +207,34 @@ type DeliveryStore interface {
 	ClearFailures(ctx context.Context, id uuid.UUID) error
 	// InsertLog stores the log row of a request sent.
 	InsertLog(ctx context.Context, l DeliveryLog) error
+}
+
+// Renderer renders, in the transaction ctx carries, the resource an
+// external event is about as reader, a webhook's owner, reads it at the
+// attempt (M8 design 3.2, 3.6, M8 P2c spec §2.9, §2.10, R6): the render
+// ports of issue, planning and project, which bootstrap dispatches to by
+// the resource's kind, without a credential. An attempt gives it the
+// module's read-only snapshot (ReadTx), once its recheck has committed.
+type Renderer interface {
+	Render(ctx context.Context, reader uuid.UUID, r domain.Resource) (shared.Rendering, error)
+}
+
+// Poster posts a delivery's body with exactly its headers to a webhook's
+// URL (M8 design 3.5, M8 P2c spec §2.4, §2.10): the webhook instance of the
+// outbound client, which bootstrap converts. One round trip, no redirect
+// followed, within 10 s, its address checked again when it dials. It
+// answers what came, the receiver's answer or why there is none.
+type Poster interface {
+	Post(ctx context.Context, url string, header map[string]string, body []byte) Answer
+}
+
+// Answer is what a request sent came back as: the status net/http read, 0
+// to 999 as it came, and at most the first 4 KiB of the body; or, with
+// neither, the kind of error that left it unanswered.
+type Answer struct {
+	Status int
+	Body   []byte
+	Error  ErrorKind
 }
 
 // DeliveryLogs reads a webhook's log (M8 design 3.7, M8 P2c spec §2.7,
