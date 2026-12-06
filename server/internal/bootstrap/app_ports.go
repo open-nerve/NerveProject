@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
@@ -29,6 +30,7 @@ func (w *wiring) provide() {
 	w.planningPorts = planning.Provide(w.pool, planningProjects{projects: w.projectPorts.PlanningProjects})
 	w.notificationPorts = notification.Provide(w.pool)
 	w.navigationPorts = navigation.Provide(w.pool)
+	w.webhookPorts = webhook.Provide(w.pool)
 	w.imageBindings = asset.NewImageBindings(w.assetPorts, w.businessClock)
 	w.imageReader = asset.NewImageReader(w.assetPorts, w.assets.store, w.assets.runtimeNow)
 	w.assetPurger = asset.NewPurger(w.assetPorts, assetImageReferences{w.identityPorts.ImageReferences, w.workspacePorts.ImageReferences, w.projectPorts.ImageReferences}, w.tx)
@@ -58,7 +60,8 @@ func (w *wiring) dispatchEvents() error {
 		return err
 	}
 	w.inserter = jobInserter{client: client}
-	w.events, err = newDispatcher(eventTypes(), eventSubscribers(w.issuePorts, w.assetPorts, w.notificationPorts, w.navigationPorts, w.inserter))
+	w.events, err = newDispatcher(eventTypes(), eventSubscribers(w.issuePorts, w.assetPorts, w.notificationPorts, w.navigationPorts, w.webhookPorts,
+		w.inserter))
 	return err
 }
 

@@ -9,16 +9,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The app's dispatcher has thirteen subscribers (M8 P2a spec 2.10), in their registration order, which is the order of
-// their delivery (eventSubscribers): each by its name, whether it takes the events one at a time (Handle) or a
-// publication's at once (HandleAll), and the types it takes, as its module declares them. P2a adds nine event types
-// and no subscriber, and none of the thirteen takes any of the nine: the notification, navigation and asset
-// subscribers do no more work than before. A subscriber added, or one's types or way of taking them changed, is a row
-// changed here; P2c's webhook subscriber adds one (spec 5). The ports are Provide(nil...), as in
-// TestPlanningEventDirectory, and the inserter a zero value: building the subscribers touches no database.
+// The app's dispatcher has fourteen subscribers (M8 P2a spec 2.10, M8 P2b spec §2.7), in their registration order,
+// which is the order of their delivery (eventSubscribers): each by its name, whether it takes the events one at a
+// time (Handle) or a publication's at once (HandleAll), and the types it takes, as its module declares them. P2a adds
+// nine event types and no subscriber, and none of the fourteen takes any of the nine: the notification, navigation,
+// asset and webhook subscribers do no more work than before. P2b adds the webhook module's, last, which deletes a
+// deleted workspace's webhooks in its transaction (P2b spec R12). A subscriber added, or one's types or way of taking
+// them changed, is a row changed here; P2c's webhook delivery adds the fifteenth (P2b spec §5). The ports are
+// Provide(nil...), as in TestPlanningEventDirectory, and the inserter a zero value: building the subscribers touches
+// no database.
 func TestTheAppsEventSubscribers(t *testing.T) {
 	type row struct {
 		name, takes string
@@ -43,11 +46,12 @@ func TestTheAppsEventSubscribers(t *testing.T) {
 		{"navigation_favorite_cascades", one, []string{"planning.cycle_archived", "planning.cycle_deleted", "planning.module_archived",
 			"planning.module_deleted", "project.archived"}},
 		{"navigation_forget_deleted_issue_visits", one, []string{"issue.deleted"}},
+		{"webhook_forget_deleted_workspace", one, []string{"workspace.deleted"}},
 	}
 	subscribers := eventSubscribers(issue.Provide(nil, nil), asset.Provide(nil), notification.Provide(nil), navigation.Provide(nil),
-		jobInserter{})
+		webhook.Provide(nil), jobInserter{})
 
-	t.Run("the thirteen, in their order", func(t *testing.T) {
+	t.Run("the fourteen, in their order", func(t *testing.T) {
 		takes := func(s shared.EventSubscriber) string {
 			switch {
 			case s.Handle != nil && s.HandleAll == nil:

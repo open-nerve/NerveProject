@@ -16,6 +16,10 @@ var ErrTimeout = errors.New("outbound request timed out")
 // ErrUnreachable identifies other failures to complete an outbound request.
 var ErrUnreachable = errors.New("outbound request unreachable")
 
+// ErrUnresolvable identifies a host Admit could not resolve to any address
+// within its lookup limit (M8 P2b spec §2.3). Get never returns it.
+var ErrUnresolvable = errors.New("outbound host unresolvable")
+
 // ErrTooLarge identifies a decoded response exceeding its byte limit.
 var ErrTooLarge = errors.New("outbound response too large")
 

@@ -1,0 +1,445 @@
+# webhook 模块的接口（M8 设计 §3.4–§3.6、§5，M8 P2b spec §2.10）。生成的 Go 代码在
+# server/internal/modules/webhook/adapter/http/gen（make gen-go）。
+# P2b 只有管理的六个操作：列、建、取、改、删、换密钥，都只许工作区的管理员（webhook.read、webhook.write）；
+# 投递、负载的形状（webhooks: 根，T2 的结论）、投递记录与测试投递都在 P2c。
+# 回答带 owner_id 与 secret_available；密钥只在建与换密钥的回答里出现一次（WebhookWithSecret），读的回答没有 secret。
+# 地址的四个模块码：webhook.not_found（404）、webhook.url_taken（409）、webhook.url_not_allowed 与
+# webhook.url_unresolvable（带模块码的 422，不带字段表，文字不说原因，R3）；缺与过长是 validation_failed。
+# 不声明 server_busy（不进写闸门，R11）。
+openapi: 3.1.0
+info:
+  title: Nerve webhook API
+  version: v0
+paths:
+  /api/v0/workspaces/{slug}/webhooks:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      operationId: listWebhooks
+      tags: [webhook]
+      summary: List a workspace's webhooks
+      description: >-
+        For the workspace's admins alone. The workspace's undeleted webhooks,
+        the newest first by created_at, then by id, both descending, each
+        with its owner and whether its secret is available, none with its
+        secret. A workspace that does not exist, is deleted, or of which the
+        caller is not an active member answers workspace.not_found; its
+        member or guest, forbidden. Read in one snapshot, without a lock.
+        The whole collection at once: collections are not paginated.
+      security: [{bearer: []}]
+      x-problem-codes: [workspace.not_found, forbidden]
+      responses:
+        '200':
+          description: The workspace's webhooks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createWebhook
+      tags: [webhook]
+      summary: Create a webhook in a workspace
+      description: >-
+        For the workspace's admins alone. A workspace that does not exist, is
+        deleted, or of which the caller is not an active member answers
+        workspace.not_found; its member or guest, forbidden; both before the
+        body is looked at. Then the URL (WebhookCreate.url): a blank one
+        answers validation_failed, required on url, and one longer than
+        1024 bytes once normalized, too_long on url; one whose syntax
+        is refused, or that names an address this instance does not post
+        to, webhook.url_not_allowed; one whose host name resolves to no
+        address, or not in time, webhook.url_unresolvable. Neither of the
+        two says why. The host is resolved before any lock is taken, and
+        every address it resolves to must be allowed. Then, under the lock
+        of the workspace's row, the decision is made again; a URL another
+        undeleted webhook of the workspace has, once normalized, answers
+        webhook.url_taken. The caller owns the new webhook, and creates it
+        at one moment. Its secret is answered this once and cannot be read
+        again: only its sealed form is stored.
+      security: [{bearer: []}]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, webhook.url_not_allowed, webhook.url_unresolvable, webhook.url_taken]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreate'
+      responses:
+        '201':
+          description: The new webhook, with its secret, this once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookWithSecret'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/webhooks/{webhook_id}:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    get:
+      operationId: getWebhook
+      tags: [webhook]
+      summary: Read a webhook
+      description: >-
+        For its workspace's admins alone: the webhook, with its owner and
+        whether its secret is available, without its secret. A webhook that
+        does not exist or is deleted, and one of a workspace that is deleted
+        or of which the caller is not an active member, answer
+        webhook.not_found, the same answer as an id that never was; one of
+        his workspace while he is its member or guest, forbidden. Read in
+        one snapshot, without a lock.
+      security: [{bearer: []}]
+      x-problem-codes: [webhook.not_found, forbidden]
+      responses:
+        '200':
+          description: The webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateWebhook
+      tags: [webhook]
+      summary: Change a webhook
+      description: >-
+        For its workspace's admins alone, its owner or not. Each field given
+        replaces that field, each left out is kept; null is no value of any.
+        A webhook getWebhook would answer webhook.not_found answers it here
+        too; then a caller whose role may not change it, forbidden; both
+        before the body is looked at. Then a URL given, even the webhook's
+        own, as createWebhook checks it: validation_failed,
+        webhook.url_not_allowed or webhook.url_unresolvable, resolved before
+        any lock. Then, under the locks of its workspace's row and its own,
+        it is read again and the decision is made again; a URL another
+        undeleted webhook of the workspace has, once normalized, answers
+        webhook.url_taken. A change that leaves the webhook as it is, {}
+        and fields given as they are among them, writes nothing, takes
+        nothing over and answers the webhook, its updated_at kept. Any other
+        is written at one moment by the caller, who owns the webhook from
+        then on: another admin's change takes it over from its owner.
+        Turning it on clears its consecutive failures and the reason it was
+        off; turning it off leaves no reason. Its secret is never changed
+        here, nor answered.
+      security: [{bearer: []}]
+      x-problem-codes: [validation_failed, webhook.not_found, forbidden, webhook.url_not_allowed, webhook.url_unresolvable, webhook.url_taken]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdate'
+      responses:
+        '200':
+          description: The webhook, changed, or as it is when nothing changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Webhook'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteWebhook
+      tags: [webhook]
+      summary: Delete a webhook
+      description: >-
+        For its workspace's admins alone. A webhook getWebhook would answer
+        webhook.not_found answers it here too; one of his workspace while he
+        is its member or guest, forbidden. Then, under the locks of its
+        workspace's row and its own, the decision is made again, and it is
+        deleted at one moment by the caller; its owner stays: a deletion
+        takes nothing over. It is gone for every reader at once, its URL
+        free for another webhook of the workspace, and removed for good 60
+        days later. A workspace's deletion deletes its webhooks with it.
+      security: [{bearer: []}]
+      x-problem-codes: [webhook.not_found, forbidden]
+      responses:
+        '204':
+          description: The webhook is deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/webhooks/{webhook_id}/regenerate-secret:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    post:
+      operationId: regenerateWebhookSecret
+      tags: [webhook]
+      summary: Give a webhook a new secret
+      description: >-
+        For its workspace's admins alone, its owner or not. A webhook
+        getWebhook would answer webhook.not_found answers it here too; one
+        of his workspace while he is its member or guest, forbidden. Then,
+        under the locks of its workspace's row and its own, the decision is
+        made again, and the webhook gets a new secret at one moment by the
+        caller, who owns it from then on. The old secret stops at once. The
+        new one is sealed under the instance's signing key now, so
+        secret_available is true; a webhook off because its secret was
+        unavailable is on again, its reason and failures cleared, while one
+        off for another reason stays off. Its URL and its kinds stay. The
+        new secret is answered this once and cannot be read again.
+      security: [{bearer: []}]
+      x-problem-codes: [webhook.not_found, forbidden]
+      responses:
+        '200':
+          description: The webhook, with its new secret, this once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookWithSecret'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  # 与 api/openapi.yaml 的相同：打包时丢掉模块文件的 securitySchemes，oapi-codegen 读这一份（M0-P3 交接 3）
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: A workspace's slug, as in the web app's address.
+      schema:
+        type: string
+    WebhookID:
+      name: webhook_id
+      in: path
+      required: true
+      description: A webhook's id (Webhook.id).
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: Error (RFC 9457 problem details).
+      headers:
+        Retry-After:
+          description: >-
+            Whole seconds to wait before trying again, rounded up; sent with
+            rate_limited and server_busy.
+          schema:
+            type: integer
+            minimum: 1
+        WWW-Authenticate:
+          description: >-
+            Sent with every 401 (RFC 9110 15.5.2): Bearer error="invalid_token"
+            (RFC 6750 3) when the bearer token sent is refused before the
+            operation runs, being invalid or expired; plain Bearer for every
+            other 401, including a credential that the operation finds revoked
+            while it runs.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/Problem'
+  schemas:
+    WebhookDisabledReason:
+      description: >-
+        Why a webhook is off: failures, its deliveries failed too many times
+        in a row; owner_not_admin, its owner was no longer an active admin
+        of the workspace when it delivered; secret_unavailable, its secret
+        no longer opened under the instance's signing key. It tells why it
+        was turned off, and only turning it on clears it: a takeover keeps
+        it.
+      type: string
+      enum: [failures, owner_not_admin, secret_unavailable]
+    Webhook:
+      description: >-
+        A workspace's webhook: the URL its events are posted to, the kinds
+        of events it takes, whether it is on, and its owner, the admin whose
+        reads decide what it delivers. Its owner is the admin who created
+        it, or who last changed it or gave it a new secret: another admin's
+        change takes it over, a deletion and a change of nothing do not.
+        Its secret, which signs its deliveries, is never answered here:
+        createWebhook and regenerateWebhookSecret answer it, once.
+      type: object
+      additionalProperties: false
+      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, secret_available, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        url:
+          $ref: '#/components/schemas/WebhookURL'
+        owner_id:
+          description: The admin who owns the webhook (see Webhook).
+          type: string
+          format: uuid
+        project:
+          description: Whether it takes the events of projects.
+          type: boolean
+        issue:
+          description: Whether it takes the events of work items.
+          type: boolean
+        cycle:
+          description: Whether it takes the events of cycles.
+          type: boolean
+        module:
+          description: Whether it takes the events of modules.
+          type: boolean
+        issue_comment:
+          description: Whether it takes the events of work items' comments.
+          type: boolean
+        is_active:
+          description: Whether it is on; off, it delivers nothing.
+          type: boolean
+        disabled_reason:
+          description: Why it is off; null while it is on, and when an admin turned it off.
+          oneOf:
+            - $ref: '#/components/schemas/WebhookDisabledReason'
+            - type: 'null'
+        consecutive_failures:
+          description: Its deliveries that failed in a row; turning it on clears them.
+          type: integer
+          minimum: 0
+        secret_available:
+          description: >-
+            Whether its secret opens under the instance's signing key now:
+            false once the signing key changed, until
+            regenerateWebhookSecret gives it a new secret.
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          description: When the webhook was last changed; a change of nothing keeps it.
+          type: string
+          format: date-time
+    WebhookWithSecret:
+      description: >-
+        A webhook, as Webhook, and its secret, which createWebhook and
+        regenerateWebhookSecret answer this once: it cannot be read again.
+      type: object
+      additionalProperties: false
+      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, secret_available, created_at, updated_at, secret]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspace_id:
+          type: string
+          format: uuid
+        url:
+          $ref: '#/components/schemas/WebhookURL'
+        owner_id:
+          description: The admin who owns the webhook, the caller.
+          type: string
+          format: uuid
+        project:
+          type: boolean
+        issue:
+          type: boolean
+        cycle:
+          type: boolean
+        module:
+          type: boolean
+        issue_comment:
+          type: boolean
+        is_active:
+          type: boolean
+        disabled_reason:
+          description: Why it is off; null while it is on, and when an admin turned it off.
+          oneOf:
+            - $ref: '#/components/schemas/WebhookDisabledReason'
+            - type: 'null'
+        consecutive_failures:
+          type: integer
+          minimum: 0
+        secret_available:
+          description: True, as the secret is sealed under the instance's signing key now.
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        secret:
+          description: >-
+            The webhook's secret, nrv_whs_ and 43 more characters, which
+            signs its deliveries: shown this once, it cannot be read again.
+          type: string
+    WebhookList:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Webhook'
+    WebhookURL:
+      description: >-
+        A webhook's URL, as it is stored and answered: normalized, so that
+        two spellings of one URL are one. Surrounding white space dropped;
+        http or https, the scheme lower case; no credentials and no fragment;
+        a host name in lower-case ASCII, its Unicode labels in punycode, an
+        IPv6 literal in its canonical form, never a zone. Each label of a
+        host name holds only letters, digits and hyphens, does not start or
+        end with a hyphen and has no hyphens in both its third and fourth
+        positions (a punycode label, xn--, is checked once decoded); in
+        ASCII a label is at most 63 bytes and the name at most 253, a
+        trailing dot aside; any other host name answers
+        webhook.url_not_allowed. A port of 1 to 65535 as a plain number,
+        none for the scheme's default (80, 443); the path and the query
+        byte for byte, never decoded, re-cased or sorted. The path and the
+        query hold only what RFC 3986 lets them hold as they are, and
+        well-formed percent escapes: a space or a
+        character that is not ASCII must be percent-encoded, or the URL
+        answers webhook.url_not_allowed. At most 1024 bytes once normalized.
+        Every address its host resolves to must be one this instance posts
+        to: a public address, or one of a range the instance's
+        configuration allows (webhook.allow_cidrs); never a link-local
+        address or a cloud's metadata service. Within a workspace no two
+        undeleted webhooks have one URL.
+      type: string
+    WebhookCreate:
+      description: >-
+        A new webhook. Left out, is_active is true and each kind false.
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          $ref: '#/components/schemas/WebhookURL'
+        project:
+          type: boolean
+        issue:
+          type: boolean
+        cycle:
+          type: boolean
+        module:
+          type: boolean
+        issue_comment:
+          type: boolean
+        is_active:
+          type: boolean
+    WebhookUpdate:
+      description: >-
+        A change of a webhook: each field given replaces that field, by
+        WebhookCreate's rules; each left out is kept; none may be null.
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          $ref: '#/components/schemas/WebhookURL'
+        project:
+          type: boolean
+        issue:
+          type: boolean
+        cycle:
+          type: boolean
+        module:
+          type: boolean
+        issue_comment:
+          type: boolean
+        is_active:
+          type: boolean

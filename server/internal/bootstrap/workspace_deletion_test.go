@@ -161,7 +161,9 @@ func TestDeletingAWorkspaceLeavesNoUndeletedRowUnderIt(t *testing.T) {
 // seedWorkspace creates the workspace slug through the API, the caller of
 // token its admin, and seeds a row of each table under it: the admin's
 // membership, which the creation writes; the member's, and an invitation
-// the admin sent, through the workspace store; the admin's display
+// the admin sent, through the workspace store; a webhook owned and written
+// by the member, directly (seedWebhook), so one that the admin's deletion
+// left unstamped would show (M8 P2b spec §2.7); the admin's display
 // settings, through the API; two projects, Web and Ops, each with the
 // member as its admin, his display settings in it, a state, two labels and
 // a work item with a row of each table under it (seedProject): the
@@ -184,6 +186,7 @@ func seedWorkspace(t *testing.T, contract *apitest.Contract, base string, pool *
 	}); err != nil {
 		t.Fatal(err)
 	}
+	seedWebhook(t, pool, id, member)
 	if _, err := store.CreateInvitations(context.Background(), []workspaceapp.InvitationRow{
 		{ID: uuid.NewV7(), WorkspaceID: id, Email: "invitee@example.com", Role: shared.RoleGuest, CreatedBy: admin, Now: time.Now()},
 	}); err != nil {

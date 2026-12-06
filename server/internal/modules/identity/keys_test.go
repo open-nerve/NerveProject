@@ -2,8 +2,11 @@ package identity_test
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/ed25519"
 	"crypto/hkdf"
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -88,19 +91,91 @@ func TestKeysMACRefusesTheRefreshTokensPurpose(t *testing.T) {
 	}
 }
 
-// Neither the keys nor a MAC of theirs shows a key when printed or logged:
-// the signing key's seed, which begins its private key, and the MAC's key
-// are in no output (outputsOf) of identity's Keys and MAC, or of signing's
-// Keys, MAC and AccessTokens, each as a value and a pointer, alone and held
-// in another value's field, exported and unexported, that value printed as
-// a value and a pointer. A field of type any holds a value as a field of
-// its type would: fmt looks through the interface to it, calls its methods
-// only when the field is exported, and so does encoding/json. The one case
-// left out is the one signing.Keys and signing.MAC name: a value of theirs,
-// not a pointer, in an unexported field, which no code makes, printed
-// under a verb without a pointer form (%s, %q, and %w's error, which
-// prints it with %s); its other outputs are held to it too. And each
-// Format prints its type alone under every verb, for a value as for a
+// A purpose's sealer is the one derived for that purpose from the key
+// loaded (M8 P2b spec §2.5): its key id is the signing package's known
+// answer for the key of the file, the same for the same file, whose sealer
+// opens what the first sealed, another for another key or purpose. The
+// sealer and the MAC of a purpose take the same seed by derivations of
+// their own: what the sealer seals opens under AES-256-GCM with the key of
+// HKDF info "nerve webhook-secret aead v1" and not with the MAC's, "nerve
+// webhook-secret mac v1", which is the key the MAC tags with.
+func TestKeysSealerIsThePurposes(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	sealerOf := func(pem []byte, purpose string) identity.Sealer {
+		t.Helper()
+		keys, err := identity.LoadKeys(pem, logger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sealer, err := keys.Sealer(purpose)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sealer
+	}
+	// id, the additional data, is the 16 bytes of invitationMessage's id.
+	sealer, id := sealerOf([]byte(keyPEM), "webhook-secret"), invitationMessage[len("workspace-invitation"):]
+	if keyID := sealer.KeyID(); hex.EncodeToString(keyID[:]) != "d51fccdc0ad695dfbfa547eb443b06c2" {
+		t.Errorf("the webhook-secret key id = %x, want the known answer", keyID)
+	}
+	sealed := sealer.Seal([]byte("nrv_whs_secret"), id)
+	again := sealerOf([]byte(keyPEM), "webhook-secret")
+	if opened, err := again.Open(sealed, id); again.KeyID() != sealer.KeyID() || err != nil || string(opened) != "nrv_whs_secret" {
+		t.Errorf("the same key file's sealer: key id %x, Open() = %q, %v; want %x and the secret", again.KeyID(), opened, err, sealer.KeyID())
+	}
+	if sealerOf([]byte(keyPEM), "another-purpose").KeyID() == sealer.KeyID() {
+		t.Error("another purpose has the webhook-secret key id")
+	}
+	if ephemeral := sealerOf(nil, "webhook-secret"); ephemeral.KeyID() == sealer.KeyID() || sealerOf(nil, "webhook-secret").KeyID() == ephemeral.KeyID() {
+		t.Error("an ephemeral key has the file's key id, or two ephemeral keys the same")
+	}
+	keys, err := identity.LoadKeys([]byte(keyPEM), logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mac, err := keys.MAC("webhook-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag := mac.Tag(id)
+	for info, isSealers := range map[string]bool{"nerve webhook-secret aead v1": true, "nerve webhook-secret mac v1": false} {
+		key, err := hkdf.Key(sha256.New, seedOf(t, keyPEM), nil, info, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, err := aes.NewCipher(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, openErr := gcm.Open(nil, sealed[1:13], sealed[13:], id)
+		h := hmac.New(sha256.New, key)
+		h.Write(id)
+		if tags := [16]byte(h.Sum(nil)[:16]) == tag; (openErr == nil) != isSealers || tags == isSealers {
+			t.Errorf("under the key of %q: GCM opens the sealed value %t, the MAC's tag is its HMAC %t; want %t, %t", info, openErr == nil, tags, isSealers, !isSealers)
+		}
+	}
+}
+
+// Neither the keys nor a MAC or sealer of theirs shows a key when printed
+// or logged: the signing key's seed, which begins its private key, the
+// MAC's key and the sealer's AEAD key are in no output (outputsOf) of
+// identity's Keys, MAC and Sealer, or of signing's Keys, MAC, Sealer and
+// AccessTokens, each as a value and a pointer, alone and held in another
+// value's field, exported and unexported, that value printed as a value
+// and a pointer (M8 P2b spec §2.5, re-105 m11). A field of type any holds
+// a value as a field of its type would: fmt looks through the interface to
+// it, calls its methods only when the field is exported, and so does
+// encoding/json. The one case left out is the one signing.Keys and
+// signing.MAC name: a value of theirs, not a pointer, in an unexported
+// field, which no code makes, printed under a verb without a pointer form
+// (%s, %q, and %w's error, which prints it with %s); its other outputs are
+// held to it too. signing.Sealer has no such case and is held to every
+// output: it keeps no key bytes, and its AEAD is two pointers away. And
+// each Format prints its type alone under every verb, for a value as for a
 // pointer.
 func TestKeysAndTheirMACsShowNoKey(t *testing.T) {
 	keys, err := identity.LoadKeys([]byte(keyPEM), slog.New(slog.DiscardHandler))
@@ -119,17 +194,30 @@ func TestKeysAndTheirMACsShowNoKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sealer, err := keys.Sealer("webhook-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signingSealer, err := signingKeys.Sealer("webhook-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
 	tokens := signing.NewAccessTokens(signingKeys)
 	seed := seedOf(t, keyPEM)
 	macKey, err := hkdf.Key(sha256.New, seed, nil, "nerve workspace-invitation mac v1", 32)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secrets := map[string][]byte{"the signing key's seed": seed, "the MAC's key": macKey}
+	sealerKey, err := hkdf.Key(sha256.New, seed, nil, "nerve webhook-secret aead v1", 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secrets := map[string][]byte{"the signing key's seed": seed, "the MAC's key": macKey, "the sealer's key": sealerKey}
 	type exported struct{ Held any }
 	type unexported struct{ held any }
 	for name, value := range map[string]any{"identity.Keys": *keys, "*identity.Keys": keys, "signing.Keys": *signingKeys,
-		"*signing.Keys": signingKeys, "signing.MAC": *signingMAC, "*signing.MAC": signingMAC} {
+		"*signing.Keys": signingKeys, "signing.MAC": *signingMAC, "*signing.MAC": signingMAC,
+		"signing.Sealer": *signingSealer, "*signing.Sealer": signingSealer} {
 		want := strings.TrimPrefix(name, "*") + "(redacted)"
 		for _, verb := range verbs {
 			if got := fmt.Sprintf(verb, value); got != want {
@@ -139,8 +227,9 @@ func TestKeysAndTheirMACsShowNoKey(t *testing.T) {
 	}
 	forms, residual := map[string]any{}, map[string]bool{}
 	for name, value := range map[string]any{
-		"identity.Keys": *keys, "*identity.Keys": keys, "identity.MAC": mac,
+		"identity.Keys": *keys, "*identity.Keys": keys, "identity.MAC": mac, "identity.Sealer": sealer,
 		"signing.Keys": *signingKeys, "*signing.Keys": signingKeys, "signing.MAC": *signingMAC, "*signing.MAC": signingMAC,
+		"signing.Sealer": *signingSealer, "*signing.Sealer": signingSealer,
 		"signing.AccessTokens": *tokens, "*signing.AccessTokens": tokens,
 	} {
 		forms[name] = value

@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -165,11 +166,12 @@ func eventTypes() []string {
 // eventSubscribers combines the modules' subscribers for the full
 // transactional dispatcher, in their registration order, which is the
 // order of their delivery (dispatcher): issue, planning, asset,
-// notification, navigation. So a cycle's or a module's deletion takes the
-// work items out of it (issue) before its favorites go (navigation, M7
-// P3c spec 2.6).
+// notification, navigation, webhook. So a cycle's or a module's deletion
+// takes the work items out of it (issue) before its favorites go
+// (navigation, M7 P3c spec 2.6); a workspace's deletion takes its webhooks
+// last (M8 design 4.3, M8 P2b spec §2.7).
 func eventSubscribers(issuePorts issue.Provided, assetPorts asset.Provided, notificationPorts notification.Provided,
-	navigationPorts navigation.Provided, inserter jobInserter) []shared.EventSubscriber {
+	navigationPorts navigation.Provided, webhookPorts webhook.Provided, inserter jobInserter) []shared.EventSubscriber {
 	return slices.Concat(issue.Subscribers(issuePorts, inserter), planning.Subscribers(inserter), asset.Subscribers(assetPorts, inserter),
-		notification.Subscribers(notificationPorts, inserter), navigation.Subscribers(navigationPorts, inserter))
+		notification.Subscribers(notificationPorts, inserter), navigation.Subscribers(navigationPorts, inserter), webhook.Subscribers(webhookPorts))
 }

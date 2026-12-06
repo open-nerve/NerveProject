@@ -21,7 +21,7 @@ import {
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, newAccount, register, registeredPAT } from "../../fixtures/auth";
 import { favorViewInFolder } from "../../fixtures/favorites";
-import { furnishIssueRows, furnishPlanningRows } from "../../fixtures/furnish";
+import { furnishIssueRows, furnishPlanningRows, furnishWebhook } from "../../fixtures/furnish";
 import { createDraft, draftRead, draftsListed } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
 import { createWorkspaceView } from "../../fixtures/views";
@@ -42,11 +42,11 @@ test("W3 (API): the admin changes the workspace and deletes it with its members,
   const inviteeEmail = emailFor(testInfo, "invitee");
   const slug = slugFor(testInfo);
   const other = slugFor(testInfo, "other");
-  // Two workspaces alike, each with the member, a pending and a declined invitation, the member's settings, a view of
-  // the workspace's own that the member saved and favors in a folder of his, and a project the admin created with the
-  // member its lead, which the member labelled; only Acme is deleted. Both exist before either is furnished, and the
-  // member is Other's admin and Acme's member: each answer, role and row must be the workspace's own, whichever row the
-  // database reads first.
+  // Two workspaces alike, each with the member, a pending and a declined invitation, the member's settings, the admin's
+  // webhook (furnishWebhook), a view of the workspace's own that the member saved and favors in a folder of his, and a
+  // project the admin created with the member its lead, which the member labelled; only Acme is deleted. Both exist
+  // before either is furnished, and the member is Other's admin and Acme's member: each answer, role and row must be
+  // the workspace's own, whichever row the database reads first.
   const [adminId, memberId] = await Promise.all([accountId(api, admin), accountId(api, member)]);
   const web = { name: "Web", identifier: "WEB", description: "", network: 2, timezone: "UTC", logo_props: {} };
   const otherWorkspace = await createWorkspace(api, admin, { name: "Other", slug: other });
@@ -64,9 +64,7 @@ test("W3 (API): the admin changes the workspace and deletes it with its members,
     ]);
     tokens.push(...created.map((i) => i.token));
     const [, toDecline] = created;
-    if (!toDecline) {
-      throw new Error(`the invitations to ${target} were not created`);
-    }
+    if (!toDecline) throw new Error(`the invitations to ${target} were not created`);
     const declined = await api.POST("/api/v0/workspace-invitations/{invitation_id}/decline", {
       params: { path: { invitation_id: toDecline.id } },
       body: { token: toDecline.token },
@@ -74,6 +72,7 @@ test("W3 (API): the admin changes the workspace and deletes it with its members,
     });
     expect(declined.response.status).toBe(204);
     await changeWorkspacePreferences(api, member, target, { navigation_project_limit: 3 });
+    await furnishWebhook(api, admin, target);
     const mine = await createWorkspaceView(api, member, target, { name: "Mine", filters: { priority: ["high"] } });
     await favorViewInFolder(api, member, target, "Mine", mine.id);
     // The answer is the workspace's own new project as its creator sees it, first in both admins' sidebars.

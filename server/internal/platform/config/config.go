@@ -26,6 +26,7 @@ type Config struct {
 	RateLimit    RateLimitConfig    `koanf:"ratelimit"`
 	Clock        ClockConfig        `koanf:"clock"`
 	Outbound     OutboundConfig     `koanf:"outbound"`
+	Webhook      WebhookConfig      `koanf:"webhook"`
 	Jobs         JobsConfig         `koanf:"jobs"`
 	Workspace    WorkspaceConfig    `koanf:"workspace"`
 	Issue        IssueConfig        `koanf:"issue"`
@@ -143,6 +144,13 @@ type ClockConfig struct {
 
 // OutboundConfig permits explicit address ranges only in the test profile.
 type OutboundConfig struct {
+	AllowCIDRs []string `koanf:"allow_cidrs"`
+}
+
+// WebhookConfig is the webhook instance's own allow list: the operator's
+// networks where receivers live, off (empty) by default and settable in every
+// profile (M8 design §3.5, §15 F (1)). Link preview never reads it.
+type WebhookConfig struct {
 	AllowCIDRs []string `koanf:"allow_cidrs"`
 }
 
@@ -288,6 +296,7 @@ func (c Config) LogValue() slog.Value {
 		),
 		slog.Group("clock", slog.Duration("offset", c.Clock.Offset)),
 		slog.Group("outbound", slog.String("allow_cidrs", strings.Join(c.Outbound.AllowCIDRs, ","))),
+		slog.Group("webhook", slog.String("allow_cidrs", strings.Join(c.Webhook.AllowCIDRs, ","))),
 		slog.Group("jobs",
 			slog.Duration("shutdown_timeout", c.Jobs.ShutdownTimeout),
 			slog.Int("default_workers", c.Jobs.DefaultWorkers),

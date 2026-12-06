@@ -22,7 +22,7 @@ import (
 // jobs and the purge's, and the kinds the modules enqueue, each concatenated
 // in its order here.
 func (a *app) schedule(w *wiring) error {
-	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
+	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"webhook", w.webhookPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, DefaultWorkers: w.cfg.Jobs.DefaultWorkers, PeriodicWorkers: w.cfg.Jobs.PeriodicWorkers}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
@@ -75,6 +75,7 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 	w.files.Register(a.router, api, bucket(w.limiter, "file_transfer", w.cfg.Files.TransferRate))
 	w.notes.Register(a.router, api)
 	w.views.Register(a.router, api)
+	w.hooks.Register(a.router, api)
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
 	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: w.assets.origin})

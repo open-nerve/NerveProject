@@ -1,8 +1,10 @@
 // Package signing holds the instance's Ed25519 key (M2 design 3.7): it signs
 // the access tokens and, through a key derived from it for each purpose,
 // tags the refresh tokens (M2 design 3.4) and the workspace invitations
-// (M3 design 3.8). The key never leaves this package, and printing or
-// logging Keys or a MAC shows no key but in the one case Keys and MAC name.
+// (M3 design 3.8) and seals other modules' secrets (M8 design 3.4). The key
+// never leaves this package, and printing or logging Keys, a MAC or a
+// Sealer shows no key, but in the one case Keys and MAC name, which a
+// Sealer does not have.
 package signing
 
 import (

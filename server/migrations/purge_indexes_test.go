@@ -37,7 +37,7 @@ func TestPurgeIndexes(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if n != 37 {
-		t.Fatalf("indexed soft-deleted tables=%d; want 37", n)
+	if n != 38 {
+		t.Fatalf("indexed soft-deleted tables=%d; want 38", n)
 	}
 }

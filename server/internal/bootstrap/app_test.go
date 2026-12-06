@@ -95,6 +95,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 		Planning:     config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
 		Notification: config.NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
 		Navigation:   config.NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
+		Webhook:      config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}},
 		Files:        testFilesConfig(t),
 		Log:          config.LogConfig{Level: "error", Format: "text"},
 	}

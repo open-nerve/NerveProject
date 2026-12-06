@@ -23,7 +23,9 @@ import (
 // with their workspace, and a saved view of each kind, three favorites and
 // two recent visits, written deleted as their parents once the workspace's
 // deletion completes, are explicit storage fixtures written with the same
-// restricted runtime role.
+// restricted runtime role. So is a webhook, written before the deletion,
+// which the webhook module's subscriber deletes with its workspace as the
+// runtime role (M8 P2b spec §2.7).
 // Only the isolated owner connection ages tombstones and observes results.
 func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
 	roles := newSplitRoles(t)
@@ -51,6 +53,7 @@ func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
 		{"asset", []string{"file_assets"}},
 		{"notification", []string{"notifications"}},
 		{"navigation", []string{"issue_views", "user_favorites", "user_recent_visits"}},
+		{"webhook", []string{"webhooks"}},
 		{"issue", []string{"issue_labels", "issue_subscribers", "module_issues", "cycle_issues", "intake_issues", "issue_comments", "issue_activities", "issues"}},
 		{"planning", []string{"cycles", "modules", "module_members", "module_links", "cycle_user_properties", "module_user_properties"}},
 		{"project", []string{"project_members", "labels", "states", "projects"}},
@@ -91,6 +94,7 @@ func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
 			seedMemberships(t, roles.server, item, accountID(t, contract, base, token))
 			seedIntake(t, roles.server, item, accountID(t, contract, base, token))
 			seedNotification(t, roles.server, item, accountID(t, contract, base, token))
+			seedWebhook(t, roles.server, workspace, accountID(t, contract, base, token))
 			w.send(t, "alice", http.MethodPost, commentsOf(item), `{"comment_html":"<p>Keep the child visible to cleanup</p>"}`, 201)
 			credential := createPAT(t, contract, base, token)
 			w.send(t, "alice", http.MethodDelete, "/api/v0/api-tokens/"+credential.ID, "", 204)
@@ -111,7 +115,7 @@ func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
-	tables := []string{"file_assets", "notifications", "issue_views", "user_favorites", "user_recent_visits", "issue_labels", "issue_subscribers", "module_issues", "cycle_issues", "intake_issues", "issue_comments", "issue_activities", "issues", "module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties", "cycles", "labels", "states", "project_members", "projects", "workspace_members", "workspaces"}
+	tables := []string{"file_assets", "notifications", "issue_views", "user_favorites", "user_recent_visits", "webhooks", "issue_labels", "issue_subscribers", "module_issues", "cycle_issues", "intake_issues", "issue_comments", "issue_activities", "issues", "module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties", "cycles", "labels", "states", "project_members", "projects", "workspace_members", "workspaces"}
 	for i, f := range fixtures {
 		age := 61
 		if i == 1 {
@@ -202,8 +206,8 @@ func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	moduleOrder = slices.Compact(moduleOrder)
-	if !slices.Equal(moduleOrder, []string{"asset", "notification", "navigation", "issue", "planning", "project", "workspace", "identity"}) {
-		t.Fatalf("runtime DELETE module order=%v tables=%v; want [asset notification navigation issue planning project workspace identity]", moduleOrder, observed)
+	if !slices.Equal(moduleOrder, []string{"asset", "notification", "navigation", "webhook", "issue", "planning", "project", "workspace", "identity"}) {
+		t.Fatalf("runtime DELETE module order=%v tables=%v; want [asset notification navigation webhook issue planning project workspace identity]", moduleOrder, observed)
 	}
 	if wrongRole != 0 {
 		t.Fatalf("DELETEs outside runtime role %s: %d; tables=%v", roles.serverName, wrongRole, observed)

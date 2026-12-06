@@ -20,6 +20,10 @@ import (
 type Options struct {
 	AllowCIDRs []netip.Prefix
 	Version    string
+	// ExactLocal lets an allowed address of this host (an interface address,
+	// loopback or unspecified) pass only when an allow prefix is exactly its
+	// /32 or /128: the webhook instance sets it (M8 P2b spec §2.3, R8).
+	ExactLocal bool
 }
 
 // Limits bounds one complete GET, including all redirects and decoded bytes.
@@ -76,7 +80,7 @@ func newClient(options Options, deps dependencies) (*Client, error) {
 		}
 		local = append(local, prefix.Addr())
 	}
-	p, err := newPolicy(options.AllowCIDRs, local)
+	p, err := newPolicy(options.AllowCIDRs, local, options.ExactLocal)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +173,7 @@ func (c *Client) resolve(ctx context.Context, host string) ([]netip.Addr, error)
 	address, err := netip.ParseAddr(host)
 	addresses := []netip.Addr{address}
 	if err != nil {
-		addresses, err = c.deps.resolver.LookupNetIP(ctx, "ip", host)
+		addresses, err = c.lookupHost(ctx, host)
 		if err != nil {
 			return nil, classify(err)
 		}
@@ -182,6 +186,28 @@ func (c *Client) resolve(ctx context.Context, host string) ([]netip.Addr, error)
 		if err := c.policy.check(address); err != nil {
 			return nil, err
 		}
+	}
+	return addresses, nil
+}
+
+// lookupHost is the addresses the resolver answers for host, each
+// IPv4-mapped one without a zone as the IPv4 address it maps. Go's own
+// resolver answers a name of the hosts file in that form, and a connection
+// to it reaches that IPv4 address, so Admit and Get judge, and Get dials,
+// the IPv4 address, as when it is answered as one (the whole-branch review
+// of M8 P2b, Minor 1). A zoned answer stays as it is, refused; a mapped
+// literal in the URL is no answer and keeps its own rule.
+func (c *Client) lookupHost(ctx context.Context, host string) ([]netip.Addr, error) {
+	answers, err := c.deps.resolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return nil, err
+	}
+	addresses := make([]netip.Addr, 0, len(answers))
+	for _, address := range answers {
+		if address.Zone() == "" {
+			address = address.Unmap()
+		}
+		addresses = append(addresses, address)
 	}
 	return addresses, nil
 }

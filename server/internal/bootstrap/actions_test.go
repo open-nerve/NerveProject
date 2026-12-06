@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -29,6 +30,7 @@ func moduleActions() map[string][]shared.Action {
 		"planning":     planning.Actions(),
 		"notification": notification.Actions(),
 		"navigation":   navigation.Actions(),
+		"webhook":      webhook.Actions(),
 	}
 }
 

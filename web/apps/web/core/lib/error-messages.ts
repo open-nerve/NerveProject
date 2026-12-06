@@ -106,6 +106,10 @@ export const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
   "navigation.views_disabled": "errors.navigation_views_disabled",
   "navigation.favorite_not_found": "errors.navigation_favorite_not_found",
   "navigation.favorite_folder_name_taken": "errors.navigation_favorite_folder_name_taken",
+  "webhook.not_found": "errors.webhook_not_found",
+  "webhook.url_taken": "errors.webhook_url_taken",
+  "webhook.url_not_allowed": "errors.webhook_url_not_allowed",
+  "webhook.url_unresolvable": "errors.webhook_url_unresolvable",
 };
 
 /** The message of every FieldError.code, shown under the field it names. */

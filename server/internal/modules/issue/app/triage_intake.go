@@ -58,7 +58,7 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // whose change of intake, as an activity's row becomes one (M8 P2a spec 2.2),
 // each triage's issue.updated carries. An accept then moves the work item
 // to its state through the update core at the same moment (updateLocked,
-// R6): the state's activity after the triage's, its completion,
+// M7 P2a spec R6): the state's activity after the triage's, its completion,
 // issue.updated, the change of intake first in it, before the state's
 // (M8 P2a spec 2.8), and the work item read back as the caller sees it. Any
 // other triage changes no work item and notifies no one: it publishes

@@ -85,6 +85,7 @@ func (c Config) validate() error {
 			fail("outbound.allow_cidrs", "entry %d must be a CIDR prefix", i+1)
 		}
 	}
+	c.Webhook.validate(fail)
 	c.Auth.validate(c.Env, fail)
 	switch {
 	case c.Auth.RefreshDeadline <= 0:
@@ -119,6 +120,32 @@ func (c Config) validate() error {
 		fail("log.format", "must be text or json, got %q", c.Log.Format)
 	}
 	return errors.Join(errs...)
+}
+
+// validate checks webhook.allow_cidrs, which every profile may set (M8
+// design §15 F (1)): each entry is a CIDR prefix written as its network. An
+// IPv4-mapped prefix is refused as in server.trusted_proxies: the policy
+// checks a mapped address's IPv4 address without the allow list, so the
+// prefix would admit nothing the IPv4 rules refuse, and outbound.New, which
+// compares prefixes per family, would not see one mapped onto the fixed deny
+// table. A prefix holding the unspecified address (0.0.0.0/0 and ::/0 among
+// them) would let a receiver be this host. The prefixes that overlap the
+// fixed deny table are refused by outbound.New at startup: this package
+// cannot see the table (M8 P2b spec §2.4, R9).
+func (w WebhookConfig) validate(fail func(key, format string, args ...any)) {
+	for i, value := range w.AllowCIDRs {
+		prefix, err := netip.ParsePrefix(value)
+		switch {
+		case err != nil:
+			fail("webhook.allow_cidrs", "entry %d must be a CIDR prefix such as 192.168.10.0/24, got %q", i+1, value)
+		case prefix != prefix.Masked():
+			fail("webhook.allow_cidrs", "entry %d, %s, is not written as its network: write %s", i+1, prefix, prefix.Masked())
+		case prefix.Addr().Is4In6():
+			fail("webhook.allow_cidrs", "entry %d, %s, is an IPv4-mapped IPv6 prefix: write the IPv4 prefix", i+1, prefix)
+		case prefix.Contains(netip.IPv4Unspecified()) || prefix.Contains(netip.IPv6Unspecified()):
+			fail("webhook.allow_cidrs", "entry %d, %s, holds the unspecified address, which reaches this host: list only the receivers' networks", i+1, prefix)
+		}
+	}
 }
 
 func (a AuthConfig) validate(env string, fail func(key, format string, args ...any)) {

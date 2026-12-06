@@ -60,6 +60,9 @@ var tableCells = map[shared.Action][]outcome{
 	// the workspace (M7 design 3.9, 3.10, P3d spec 2.2).
 	"recent_visit.read":  {allowed, allowed, allowed, invisible, invisible, invisible, forbidden},
 	"recent_visit.write": {allowed, allowed, allowed, invisible, invisible, invisible, forbidden},
+	// As workspace.update: a workspace's webhooks, its admins alone (M8 design 3.10, M8 P2b spec §2.6).
+	"webhook.read":  {allowed, forbidden, forbidden, invisible, invisible, invisible, forbidden},
+	"webhook.write": {allowed, forbidden, forbidden, invisible, invisible, invisible, forbidden},
 	// PA, PM, PG, WM demoted to PG, PM+WA, WA- private, WM- public, WM- private, WG- public, WG- private, P-before,
 	// P-before public, X, workspace role outside the three public, above the three public, project role outside the
 	// three, workspace role outside the three project admin (projectIdentities)
