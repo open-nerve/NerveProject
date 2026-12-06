@@ -20,6 +20,10 @@ import (
 type Options struct {
 	AllowCIDRs []netip.Prefix
 	Version    string
+	// ExactLocal lets an allowed address of this host (an interface address,
+	// loopback or unspecified) pass only when an allow prefix is exactly its
+	// /32 or /128: the webhook instance sets it (M8 P2b spec §2.3, R8).
+	ExactLocal bool
 }
 
 // Limits bounds one complete GET, including all redirects and decoded bytes.
@@ -76,7 +80,7 @@ func newClient(options Options, deps dependencies) (*Client, error) {
 		}
 		local = append(local, prefix.Addr())
 	}
-	p, err := newPolicy(options.AllowCIDRs, local)
+	p, err := newPolicy(options.AllowCIDRs, local, options.ExactLocal)
 	if err != nil {
 		return nil, err
 	}

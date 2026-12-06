@@ -28,7 +28,7 @@ func TestPolicyEmbeddedAndLocal(t *testing.T) {
 		wantAllowed(t, p, netip.MustParseAddr("8.8.4.4"))
 	})
 	t.Run("zone_is_never_allowed", func(t *testing.T) {
-		p := mustPolicy(t, []netip.Prefix{netip.MustParsePrefix("::/0")}, nil)
+		p := mustPolicy(t, []netip.Prefix{netip.MustParsePrefix("2000::/3")}, nil)
 		wantBlocked(t, p, netip.MustParseAddr("2001:4860::8888%en0"))
 		wantBlocked(t, p, netip.Addr{})
 	})
@@ -97,7 +97,7 @@ func TestPolicyRejectsInvalidInputs(t *testing.T) {
 		{"zoned_local", nil, []netip.Addr{netip.MustParseAddr("fe80::1%en0")}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			if _, err := newPolicy(row.allow, row.local); err == nil {
+			if _, err := newPolicy(row.allow, row.local, false); err == nil {
 				t.Fatal("invalid policy input accepted")
 			}
 		})
@@ -106,7 +106,7 @@ func TestPolicyRejectsInvalidInputs(t *testing.T) {
 
 func mustPolicy(t *testing.T, allow []netip.Prefix, local []netip.Addr) policy {
 	t.Helper()
-	p, err := newPolicy(allow, local)
+	p, err := newPolicy(allow, local, false)
 	if err != nil {
 		t.Fatal(err)
 	}
