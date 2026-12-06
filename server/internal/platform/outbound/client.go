@@ -144,6 +144,19 @@ func (c *Client) request(ctx context.Context, transport *http.Transport, target 
 	return transport.RoundTrip(request)
 }
 
+// maxHostBytes bounds a URL's host as given, in bytes, once url.Parse has
+// decoded it and before anything converts it: net/http converts a host
+// that is not ASCII with IDNA right before it dials, a conversion that
+// ignores the request's deadline and costs the host's distinct code points
+// times their count (the limited re-review of M8 P2b, outside its scope
+// 1). It is the webhook domain's maxRawHostBytes (webhook/domain/url.go),
+// the same number for the same reason (M8 P2c spec R1); a platform package
+// imports no module, so the two are not one constant.
+const maxHostBytes = 1024
+
+// parseTarget is the syntax check of every hop of Get and of Admit, so its
+// bound on the host holds for a link, a redirect's Location and a link
+// preview's icon alike: a refusal is ErrBlocked, before any lookup or dial.
 func parseTarget(raw string) (*url.URL, error) {
 	target, err := url.Parse(raw)
 	if err != nil {
@@ -151,6 +164,9 @@ func parseTarget(raw string) (*url.URL, error) {
 	}
 	target.Scheme = strings.ToLower(target.Scheme)
 	host := target.Hostname()
+	if len(host) > maxHostBytes {
+		return nil, ErrBlocked
+	}
 	if (target.Scheme != "http" && target.Scheme != "https") || host == "" || target.User != nil || target.Opaque != "" || strings.Contains(host, "%") {
 		return nil, ErrBlocked
 	}
