@@ -14,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 // rowTables are the planning tables but cycles (store_test.go), in the purge's order, children first.
@@ -195,15 +196,15 @@ func TestPurgePlanningTables(t *testing.T) {
 			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 				planningRow(t, pool, w, table, w.web, purgeID(row.n), row.at)
 			}
-			page := map[string]func(context.Context, app.PurgeBatch) (app.PurgePage, error){
+			page := map[string]func(context.Context, purge.Batch) (purge.Page, error){
 				"modules": s.PurgeModules, "module_members": s.PurgeModuleMembers, "module_links": s.PurgeModuleLinks,
 				"cycle_user_properties": s.PurgeCycleUserProperties, "module_user_properties": s.PurgeModuleUserProperties,
 			}[table]
-			first, err := page(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: 1})
+			first, err := page(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
 			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != purgeID(10) {
 				t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 			}
-			skipped, err := page(ctx, app.PurgeBatch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
+			skipped, err := page(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
 			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != purgeID(30) {
 				t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 			}
@@ -218,13 +219,13 @@ func TestPurgePlanningTables(t *testing.T) {
 			if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
 				t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
 			}
-			invalid := map[string]func(context.Context, app.PurgeBatch) (app.PurgePage, error){
+			invalid := map[string]func(context.Context, purge.Batch) (purge.Page, error){
 				"modules": postgresadapter.New(nil).PurgeModules, "module_members": postgresadapter.New(nil).PurgeModuleMembers,
 				"module_links": postgresadapter.New(nil).PurgeModuleLinks, "cycle_user_properties": postgresadapter.New(nil).PurgeCycleUserProperties,
 				"module_user_properties": postgresadapter.New(nil).PurgeModuleUserProperties,
 			}[table]
 			for _, limit := range []int{0, 2147483648} {
-				if _, err := invalid(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: limit}); err == nil {
+				if _, err := invalid(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
 					t.Fatalf("accepted invalid batch %d", limit)
 				}
 			}
@@ -261,10 +262,10 @@ func TestModulePurgeChildrenFirst(t *testing.T) {
 }
 
 // purgeAll pages purger to its end a row at a time, counting its own deletions.
-func purgeAll(t *testing.T, purger *app.Purger, cutoff time.Time) int {
+func purgeAll(t *testing.T, purger *purge.Purger, cutoff time.Time) int {
 	t.Helper()
 	deleted := 0
-	cursor := planning.PurgeCursor{}
+	cursor := purge.Cursor{}
 	for {
 		p, err := purger.Page(context.Background(), cutoff, 1, cursor)
 		if err != nil {

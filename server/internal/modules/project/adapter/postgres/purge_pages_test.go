@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
-func purgeAll(p *app.Purger, ctx context.Context, cutoff time.Time, limit int) (int, error) {
-	var cursor app.PurgeCursor
+func purgeAll(p *purge.Purger, ctx context.Context, cutoff time.Time, limit int) (int, error) {
+	var cursor purge.Cursor
 	total := 0
 	for {
 		r, err := p.Page(ctx, cutoff, limit, cursor)

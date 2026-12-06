@@ -18,7 +18,8 @@ type ArchiveProjectDeps struct {
 	Images   ImageReader
 	Tx       shared.TxManager
 	Clock    Clock
-	// Events publishes an archive in its transaction (M7 P3c spec 2.6).
+	// Events publishes an archive in its transaction (M7 P3c spec 2.6), and
+	// an unarchive (M8 P2a spec 2.6).
 	Events shared.EventPublisher
 }
 
@@ -39,18 +40,20 @@ func NewUnarchiveProject(d ArchiveProjectDeps) *ArchiveProject { return &Archive
 // on project.archive or project.unarchive; then the clock read once, after
 // the locks: archived_at set to that moment, or cleared, by the caller at
 // it. An archive is then published at that same moment, of the workspace
-// the project's lock read (M7 P3c spec 2.6, R3), whose failure fails it; an
-// unarchive publishes nothing. An archived project archived again takes the
-// new time, as Plane's does, and publishes it again. The answer is the
-// project as stored, as the caller sees it.
+// the project's lock read (M7 P3c spec 2.6, R3), and so is an unarchive of
+// an archived project (M8 P2a spec 2.6), each of whose failure fails it. An
+// archived project archived again takes the new time, as Plane's does, and
+// publishes it again; a project not archived unarchived is written as
+// before and publishes nothing (M8 P2a spec R4). The answer is the project as
+// stored, as the caller sees it.
 func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.Project{}, err
 	}
-	action := domain.ActionUnarchive
+	action, kind := domain.ActionUnarchive, domain.EventUnarchived
 	if u.archive {
-		action = domain.ActionArchive
+		action, kind = domain.ActionArchive, domain.EventArchived
 	}
 	var stored domain.Project
 	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -65,9 +68,8 @@ func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Proj
 		if err := u.d.Projects.SetArchived(ctx, id, u.archive, actor.UserID, now); err != nil {
 			return err
 		}
-		if u.archive {
-			if err := u.d.Events.Publish(ctx, shared.Event{ID: uuid.NewV7(), Type: domain.EventArchived, Entity: shared.EntityRef{Kind: "project", ID: id},
-				WorkspaceID: h.project.WorkspaceID, ProjectID: id, ActorID: &actor.UserID, OccurredAt: now}); err != nil {
+		if u.archive || h.project.Archived {
+			if err := u.d.Events.Publish(ctx, projectEvent(kind, h.project.WorkspaceID, id, actor.UserID, now)); err != nil {
 				return err
 			}
 		}

@@ -26,8 +26,9 @@ func newArchive(archive bool) (*app.ArchiveProject, *writeFixture) {
 }
 
 // archived are the calls of bob's archive of project, or unarchive: the
-// locks, the decision, the clock, the change, the archive's event (an
-// archive's alone), the answer.
+// locks, the decision, the clock, the change, the event (an archive's, or
+// the unarchive of ops, which newWrites stores archived; M8 P2a spec 2.6, R4),
+// the answer.
 func archived(project uuid.UUID, archive bool) []string {
 	action := domain.ActionUnarchive
 	if archive {
@@ -35,8 +36,11 @@ func archived(project uuid.UUID, archive bool) []string {
 	}
 	calls := append(withImageCaller(bob, lockedDecision(bob, project, action)), "Now",
 		fmt.Sprintf("SetArchived %s %v by %s at %s", project, archive, bob, clockNow.Format(timeFormat)))
-	if archive {
+	switch {
+	case archive:
 		calls = append(calls, fmt.Sprintf("Publish project.archived %s by %s at %s", project, bob, clockNow.Format(timeFormat)))
+	case project == opsID:
+		calls = append(calls, fmt.Sprintf("Publish project.unarchived %s by %s at %s", project, bob, clockNow.Format(timeFormat)))
 	}
 	return append(calls, fmt.Sprintf("GetProject %s for %s", project, bob))
 }
@@ -44,21 +48,24 @@ func archived(project uuid.UUID, archive bool) []string {
 // ArchiveProject, in one transaction and in the order of M3 design 3.6,
 // takes the project's locks, decides, reads the clock and archives it, by the
 // caller, then publishes the archive at that moment (M7 P3c spec 2.6, R3);
-// UnarchiveProject the same, and clears the time, and publishes nothing. An
-// archived project archives again, and an unarchived one unarchives: each is
-// the same change, as Plane's, so an archive again publishes again. The
-// answer is the project read back as stored.
+// UnarchiveProject the same, and clears the time, and publishes the
+// unarchive of an archived project alone (M8 P2a spec 2.6, R4). An archived
+// project archives again, and an unarchived one unarchives: each is the same
+// change, as Plane's, so an archive again publishes again, and an unarchive
+// of one not archived publishes nothing. The answer is the project read back
+// as stored.
 func TestArchiveProject(t *testing.T) {
 	tests := []struct {
 		name     string
 		project  uuid.UUID
 		archive  bool
 		archived bool
+		event    string // the type of the one event published, none when empty
 	}{
-		{"archive web", webID, true, true},
-		{"archive ops, archived already", opsID, true, true},
-		{"unarchive ops", opsID, false, false},
-		{"unarchive web, not archived", webID, false, false},
+		{"archive web", webID, true, true, "project.archived"},
+		{"archive ops, archived already", opsID, true, true, "project.archived"},
+		{"unarchive ops", opsID, false, false, "project.unarchived"},
+		{"unarchive web, not archived", webID, false, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -72,13 +79,13 @@ func TestArchiveProject(t *testing.T) {
 			if got.ID != tt.project || (got.ArchivedAt != nil) != tt.archived || (tt.archived && !got.ArchivedAt.Equal(now)) {
 				t.Errorf("Execute() = %+v; want the project, archived %v at %v", got, tt.archived, now)
 			}
-			if !tt.archive {
+			if tt.event == "" {
 				if len(f.events.events) != 0 {
-					t.Errorf("published %+v; an unarchive publishes nothing", f.events.events)
+					t.Errorf("published %+v; an unarchive of a project not archived publishes nothing", f.events.events)
 				}
 				return
 			}
-			wantProjectArchive(t, f.events.events, tt.project, clockNow)
+			wantProjectArchive(t, f.events.events, tt.event, tt.project, clockNow)
 		})
 	}
 }

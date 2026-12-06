@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 var now = time.Date(2026, 11, 7, 9, 0, 0, 0, time.UTC)
@@ -148,11 +149,11 @@ func TestPurgeCycles(t *testing.T) {
 	}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 		cycle(t, pool, w, w.web, purgeID(row.n), row.at)
 	}
-	first, err := s.PurgeCycles(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: 1})
+	first, err := s.PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
 	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.After != purgeID(10) {
 		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
 	}
-	skipped, err := s.PurgeCycles(ctx, app.PurgeBatch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
+	skipped, err := s.PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(30), Limit: 1})
 	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 || skipped.After != purgeID(30) {
 		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
 	}
@@ -161,7 +162,7 @@ func TestPurgeCycles(t *testing.T) {
 		t.Fatalf("directory=%v", purger.Tables())
 	}
 	deleted := 0
-	cursor := planning.PurgeCursor{}
+	cursor := purge.Cursor{}
 	for {
 		p, err := purger.Page(ctx, cutoff, 1, cursor)
 		if err != nil {
@@ -184,7 +185,7 @@ func TestPurgeCycles(t *testing.T) {
 		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
 	}
 	for _, limit := range []int{0, 2147483648} {
-		if _, err := postgresadapter.New(nil).PurgeCycles(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: limit}); err == nil {
+		if _, err := postgresadapter.New(nil).PurgeCycles(ctx, purge.Batch{Cutoff: cutoff, Limit: limit}); err == nil {
 			t.Fatalf("accepted invalid batch %d", limit)
 		}
 	}

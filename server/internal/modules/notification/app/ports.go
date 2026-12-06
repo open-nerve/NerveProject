@@ -1,3 +1,4 @@
+// Package app holds the notification module's use cases and the ports they need.
 package app
 
 import (

@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/content"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
@@ -71,14 +72,13 @@ type Provided struct {
 	NavigationIssues      NavigationIssues
 	NotificationIssues    NotificationIssues
 	PlanningStats         PlanningStats
-	PlanningTransfer      PlanningTransfer
-	Purger                *app.Purger
+	Purger                *purge.Purger
 }
 
 // Provide builds issue's adapters for the other modules.
 func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provided {
 	store := postgresadapter.NewPurgeStore(pool, protected)
-	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: app.NewPurger([]app.PurgeStep{
+	return Provided{attachmentChanges: store, membershipRemovals: store, AssetParents: store, Purger: purge.New([]purge.Step{
 		{Table: "comment_reactions", Delete: store.PurgeCommentReactions},
 		{Table: "issue_reactions", Delete: store.PurgeIssueReactions},
 		{Table: "issue_mentions", Delete: store.PurgeIssueMentions},
@@ -97,7 +97,7 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 		{Table: "issues", Protected: true, Delete: store.PurgeIssues},
 	}), IssueCascade: app.NewCascade(store), ListSettings: app.ListSettings{},
 		WorkspaceListSettings: app.WorkspaceListSettings{}, IssueRefs: app.NewIssueRefs(store), NavigationIssues: app.NewNavigationIssues(store),
-		NotificationIssues: notificationIssues{store}, PlanningStats: store, PlanningTransfer: app.NewCycleTransfers(store)}
+		NotificationIssues: notificationIssues{store}, PlanningStats: store}
 }
 
 // ProjectPorts are what the module asks of a project (M4 design 6.5): its
@@ -170,11 +170,14 @@ type Deps struct {
 	LinkCrawler app.LinkCrawler
 	Logger      *slog.Logger
 	Events      shared.EventPublisher
-	// ArchiveEvents publishes each project's round of the automatic
-	// archival's events at once (M7 P1b spec R12): the app's dispatcher,
-	// which Events also is.
-	ArchiveEvents shared.EventBatchPublisher
-	Pool          *pgxpool.Pool
+	// BatchEvents publishes the events of one write at once: each
+	// project's round of the automatic archival's (M7 P1b spec R12), a
+	// cycle transfer's, one issue.updated for each work item it moves (M8 P2a
+	// spec 2.7, R6), and a creation of relations', one
+	// issue.relation_added for each relation (M8 P2a spec 2.9). The app's
+	// dispatcher, which Events also is.
+	BatchEvents shared.EventBatchPublisher
+	Pool        *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
 	// for a lock at most issue.write_lock_timeout (bootstrap/gate.go).
 	Tx shared.TxManager
@@ -223,6 +226,7 @@ type Module struct {
 	autoArchive          *app.AutoArchive
 	crawlLink            *app.CrawlLink
 	autoArchiveInterval  time.Duration
+	planningTransfer     *app.CycleTransfers
 }
 
 // New wires the module's use cases and its HTTP side from d; nothing is
@@ -248,7 +252,8 @@ func New(d Deps) *Module {
 	return &Module{
 		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget, logger: d.Logger,
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
-		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.ArchiveEvents}), autoArchiveInterval: d.AutoArchiveInterval,
+		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
+		planningTransfer: app.NewCycleTransfers(store, d.BatchEvents),
 		uc: httpadapter.UseCases{
 			GetIssueAttachments:     app.NewGetAttachments("issue", attachments),
 			GetCommentAttachments:   app.NewGetAttachments("comment", attachments),
@@ -281,7 +286,7 @@ func New(d Deps) *Module {
 			ListIssueComments:       app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
 			CreateIssue:             app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
 			SubmitIntakeIssue:       app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Creation: creation, Intake: store, Issues: store}),
-			TriageIntakeIssue:       app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Locks: locks, Update: update, Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
+			TriageIntakeIssue:       app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: d.Events, Locks: locks, Update: update, Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
 			ListIntakeIssues:        app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Rows: store, Refs: app.NewIssueRefs(store), Clock: d.Clock}),
 			CountIntakeIssues:       app.NewCountIntakeIssues(app.CountIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Workspaces: d.Workspaces, Projects: d.Projects, Intakes: d.Projects, Counts: store, Clock: d.Clock}),
 			UpdateIntakeIssue:       app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),
@@ -299,7 +304,7 @@ func New(d Deps) *Module {
 			ListSubIssues:      app.NewListSubIssues(locks, store, d.ReadTx),
 			AddSubIssues:       app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Issues: store, Clock: d.Clock}),
 			ListIssueRelations: app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
-			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.Events,
+			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
 				Locks: locks, Relations: store, Clock: d.Clock,
 			}),
 			DeleteIssueRelation: app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: d.Events,
@@ -311,6 +316,14 @@ func New(d Deps) *Module {
 // Register mounts the module's API on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 	httpadapter.Register(router, api, m.uc)
+}
+
+// PlanningTransfer is the module's transfer for planning, which publishes
+// to Deps.BatchEvents: New builds it, not Provide, which comes before the
+// dispatcher (M8 P2a spec R2); bootstrap converts it into planning's
+// IssueTransfer.
+func (m *Module) PlanningTransfer() PlanningTransfer {
+	return m.planningTransfer
 }
 
 // Actions lists the module's actions: bootstrap's test holds the union of

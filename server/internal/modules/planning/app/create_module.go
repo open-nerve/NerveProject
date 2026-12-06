@@ -31,12 +31,14 @@ type ModuleCreator interface {
 	InsertModuleMembers(ctx context.Context, r MemberRows) error
 }
 
-// CreateModuleDeps are what CreateModule needs.
+// CreateModuleDeps are what CreateModule needs: Events publishes the
+// creation in its transaction (M8 P2a spec 2.5).
 type CreateModuleDeps struct {
 	Locks   Locks
 	Roles   RoleReader
 	Modules ModuleCreator
 	Clock   Clock
+	Events  shared.EventPublisher
 }
 
 // CreateModule creates a module in a project (createModule).
@@ -50,7 +52,9 @@ func NewCreateModule(d CreateModuleDeps) *CreateModule { return &CreateModule{d:
 // as they are under the lock (M6 P2 spec R2, R5), and writes the module
 // first among the project's, its members in account order, each a row of
 // its own: all created and last changed by the caller at the moment read
-// after the lock. The name is the store's to refuse (ModuleCreator).
+// after the lock; then publishes its creation in the write's transaction, by
+// the caller at that moment (writeEvent), whose failure fails it. The name
+// is the store's to refuse (ModuleCreator).
 func (u *CreateModule) Execute(ctx context.Context, projectID uuid.UUID, in domain.NewModule) (domain.Module, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -89,6 +93,10 @@ func (u *CreateModule) Execute(ctx context.Context, projectID uuid.UUID, in doma
 			if err := u.d.Modules.InsertModuleMembers(ctx, memberRows(m, m.MemberIDs, by, now)); err != nil {
 				return err
 			}
+		}
+		e := writeEvent(domain.EventModuleCreated, shared.EntityRef{Kind: "module", ID: m.ID}, m.WorkspaceID, m.ProjectID, now, by)
+		if err := u.d.Events.Publish(ctx, e); err != nil {
+			return err
 		}
 		out = m
 		return nil

@@ -9,6 +9,7 @@ import (
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -51,7 +52,7 @@ type CredentialLock interface {
 // store alone.
 type Provided struct {
 	ImageReferences ImageReferences
-	Purger          *app.Purger
+	Purger          *purge.Purger
 	Accounts        Accounts
 	PublicProfiles  PublicProfiles
 	CredentialLock  CredentialLock
@@ -62,7 +63,7 @@ func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger:          app.NewPurger([]app.PurgeStep{{Table: "api_tokens", Delete: store.PurgeAPITokens}}),
+		Purger:          purge.New([]purge.Step{{Table: "api_tokens", Delete: store.PurgeAPITokens}}),
 		Accounts:        store, PublicProfiles: store, CredentialLock: callerLock{lock: credentialLock(store)},
 	}
 }

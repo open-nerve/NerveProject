@@ -30,6 +30,7 @@ type createFixture struct {
 	members    *fakeMembers
 	projects   *fakeProjects
 	auth       *fakeAuthorizer
+	events     *fakeProjectEvents
 }
 
 func newCreate() (*app.CreateProject, *createFixture) {
@@ -45,15 +46,17 @@ func newCreate() (*app.CreateProject, *createFixture) {
 			{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}, {bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{erin, beta.ID}: {WorkspaceRole: shared.RoleAdmin},
 		}, errs: map[grantKey]error{{carol, acme.ID}: shared.Forbidden()}},
+		events: &fakeProjectEvents{log: log},
 	}
 	return app.NewCreateProject(app.CreateProjectDeps{Workspaces: f.workspaces, Members: f.members, Projects: f.projects, Auth: f.auth, Tx: f.tx,
-		Clock: clockAt{clockNow, log}, Caller: imageCaller{log}, Bindings: noProjectImages{clockAt{clockNow, log}}, Images: noProjectImages{}}), f
+		Clock: clockAt{clockNow, log}, Caller: imageCaller{log}, Bindings: noProjectImages{clockAt{clockNow, log}}, Images: noProjectImages{}, Events: f.events}), f
 }
 
 func ptr[T any](v T) *T { return &v }
 
 // created are the calls of a creation of the project id in w by user, lead
-// the other admin or none: its locks and decision, then the inserts.
+// the other admin or none: its locks and decision, then the inserts, then
+// its event, before it is read back (M8 P2a spec 2.6, R14).
 func created(id uuid.UUID, w app.Workspace, user uuid.UUID, lead *uuid.UUID, row string, sortOrders map[uuid.UUID]string) []string {
 	at := clockNow.Format(timeFormat)
 	admins := []uuid.UUID{user}
@@ -72,7 +75,8 @@ func created(id uuid.UUID, w app.Workspace, user uuid.UUID, lead *uuid.UUID, row
 	for _, s := range []string{"Backlog", "Todo", "In Progress", "Done", "Cancelled", "Triage"} {
 		states = append(states, fmt.Sprintf("%s/%s %s by %s at %s", w.ID, id, s, user, at))
 	}
-	return append(calls, fmt.Sprintf("CreateStates %q", states), fmt.Sprintf("GetProject %s for %s", id, user))
+	return append(calls, fmt.Sprintf("CreateStates %q", states), fmt.Sprintf("Publish project.created %s by %s at %s", id, user, at),
+		fmt.Sprintf("GetProject %s for %s", id, user))
 }
 
 func slugOf(w app.Workspace) string {

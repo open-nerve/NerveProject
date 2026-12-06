@@ -15,11 +15,13 @@ type CycleUpdater interface {
 	UpdateCycle(ctx context.Context, c domain.Cycle) error
 }
 
-// UpdateCycleDeps are UpdateCycle's ports.
+// UpdateCycleDeps are UpdateCycle's ports: Events publishes the change in
+// its transaction (M8 P2a spec 2.5).
 type UpdateCycleDeps struct {
 	Locks  Locks
 	Cycles CycleUpdater
 	Clock  Clock
+	Events shared.EventPublisher
 }
 
 // UpdateCycle answers updateCycle (M6 P1 spec 2.3, R2, R4, R5).
@@ -34,10 +36,14 @@ func NewUpdateCycle(d UpdateCycleDeps) *UpdateCycle { return &UpdateCycle{d: d} 
 // clock; a cycle completed on that moment's day in its project's time zone
 // refuses any field but the sort order, even given as it is
 // (planning.cycle_completed); the dates p gives merged with the cycle's
-// (422); a change of nothing writes nothing and answers the cycle as read;
-// dates that change are held to the other cycles' (planning.cycle_dates_overlap),
-// the cycle itself left out; then the cycle is written, last changed by the
-// caller at that moment. The answer is the cycle as stored, with its status.
+// (422); a change of nothing writes nothing, so publishes nothing (M8 P2a spec
+// R4), and answers the cycle as read; dates that change are held to the
+// other cycles' (planning.cycle_dates_overlap), the cycle itself left out;
+// then the cycle is written, last changed by the caller at that moment, and
+// the change published in the write's transaction, by the caller at that
+// moment, with the fields it changes (writeEvent, domain.CycleChanges; M8 P2a
+// spec 2.5), whose failure fails it. The answer is the cycle as stored, with
+// its status.
 func (u *UpdateCycle) Execute(ctx context.Context, id uuid.UUID, p domain.CyclePatch) (domain.ReadCycle, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -79,6 +85,11 @@ func (u *UpdateCycle) Execute(ctx context.Context, id uuid.UUID, p domain.CycleP
 		by := actor.UserID
 		next.UpdatedAt, next.UpdatedByID = now, &by
 		if err := u.d.Cycles.UpdateCycle(ctx, next); err != nil {
+			return err
+		}
+		e := writeEvent(domain.EventCycleUpdated, shared.EntityRef{Kind: "cycle", ID: next.ID}, next.WorkspaceID, next.ProjectID, now, by,
+			domain.CycleChanges(h.cycle, next)...)
+		if err := u.d.Events.Publish(ctx, e); err != nil {
 			return err
 		}
 		out = domain.ReadCycle{Cycle: next, Status: domain.StatusOf(next.Dates, today)}

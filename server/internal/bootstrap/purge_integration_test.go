@@ -14,6 +14,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 type purgeControlArgs struct{}
@@ -56,7 +57,7 @@ func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
 			unblock := func() { once.Do(func() { close(release) }) }
 			var calls, current, maximum atomic.Int32
 			entered := make(chan int32, 32)
-			uc := newPurgeDeleted([]purgeModule{{"probe", purgeFunc(func(workctx context.Context, _ time.Time, _ int, _ purgePageCursor) (purgePageProgress, error) {
+			uc := newPurgeDeleted([]purgeModule{{"probe", purgeFunc(func(workctx context.Context, _ time.Time, _ int, _ purge.Cursor) (purge.Progress, error) {
 				n := calls.Add(1)
 				active := current.Add(1)
 				defer current.Add(-1)
@@ -69,15 +70,15 @@ func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
 				// River makes the default first short retry available. The second
 				// real failure of this same job receives the longer retryable backoff.
 				if retry && n <= 2 {
-					return purgePageProgress{}, errors.New("purge retry fixture")
+					return purge.Progress{}, errors.New("purge retry fixture")
 				}
 				select {
 				case <-release:
-					return purgePageProgress{Scanned: 1, Deleted: 1, Done: true}, nil
+					return purge.Progress{Scanned: 1, Deleted: 1, Done: true}, nil
 				case <-workctx.Done():
-					return purgePageProgress{}, workctx.Err()
+					return purge.Progress{}, workctx.Err()
 				case <-ctx.Done():
-					return purgePageProgress{}, ctx.Err()
+					return purge.Progress{}, ctx.Err()
 				}
 			})}}, newClock(testConfig(t, "", false)), time.Now, 60*24*time.Hour, 1, 30*time.Second)
 			control := jobs.Job{Worker: jobs.Register(&purgeControlWorker{}), Periodic: &jobs.PeriodicSpec{

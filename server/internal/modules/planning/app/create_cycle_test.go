@@ -60,7 +60,7 @@ func date(t *testing.T, s string) *shared.Date {
 
 func (w *lockWorld) create(t *testing.T, in domain.NewCycle) (domain.ReadCycle, error) {
 	t.Helper()
-	uc := NewCreateCycle(CreateCycleDeps{Locks: w.locks(), Cycles: w, Clock: w})
+	uc := NewCreateCycle(CreateCycleDeps{Locks: w.locks(), Cycles: w, Clock: w, Events: &deletionEvents{lockWorld: w}})
 	return uc.Execute(shared.WithActor(context.Background(), shared.Actor{UserID: lockCreator}), lockProject, in)
 }
 

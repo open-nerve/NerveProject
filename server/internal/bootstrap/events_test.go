@@ -224,8 +224,8 @@ func TestIssueEventDirectory(t *testing.T) {
 			t.Fatalf("%s: %v", kind, err)
 		}
 	}
-	if !reflect.DeepEqual(project.EventTypes(), []string{"project.archived", "project.deleted"}) || !reflect.DeepEqual(workspace.EventTypes(), []string{"workspace.deleted"}) {
-		t.Fatal("deletion producer declarations")
+	if !reflect.DeepEqual(project.EventTypes(), []string{"project.archived", "project.deleted", "project.created", "project.updated", "project.unarchived"}) || !reflect.DeepEqual(workspace.EventTypes(), []string{"workspace.deleted"}) {
+		t.Fatal("project and workspace producer declarations")
 	}
 	all, err := newDispatcher(eventTypes(), nil)
 	if err != nil {
@@ -241,8 +241,9 @@ func TestIssueEventDirectory(t *testing.T) {
 	}
 }
 
-// planning declares its cycle's and module's deletions (M6 P3a spec R6) and archives (M7 P3c spec 2.6), and the app's
-// directory declares them, so that their publication reaches the subscribers of the issue module and of the navigation
+// planning declares its cycle's and module's deletions (M6 P3a spec R6) and archives (M7 P3c spec 2.6), then their
+// creations, changes and unarchives, which no subscriber takes (M8 P2a spec 2.5); the app's directory declares them
+// all, so that the publication of the first four reaches the subscribers of the issue module and of the navigation
 // module, which the app's dispatcher takes with the rest of theirs: a subscription to an undeclared type is refused at
 // its construction. Both validate an event whole before any write (M7 P3c R13): a malformed deletion is refused by
 // issue's subscriber, the first to take it, or by navigation's cascade; a malformed archive, which issue does not take,
@@ -250,7 +251,9 @@ func TestIssueEventDirectory(t *testing.T) {
 // before it, an archive with a change. The subscribers have no database, so one that wrote would panic: a refusal here
 // is a validation's, before any write.
 func TestPlanningEventDirectory(t *testing.T) {
-	want := []string{"planning.cycle_deleted", "planning.module_deleted", "planning.cycle_archived", "planning.module_archived"}
+	want := []string{"planning.cycle_deleted", "planning.module_deleted", "planning.cycle_archived", "planning.module_archived",
+		"planning.cycle_created", "planning.cycle_updated", "planning.cycle_unarchived", "planning.module_created", "planning.module_updated",
+		"planning.module_unarchived"}
 	types := planning.EventTypes()
 	if !reflect.DeepEqual(types, want) {
 		t.Fatalf("planning event directory = %v", types)

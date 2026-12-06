@@ -27,7 +27,7 @@ import (
 
 // triages is name's triage of the work item item with body, through the
 // issue module's route, which publishes to events.
-func triages(name string, item uuid.UUID, body string, events shared.EventPublisher) racingWrite {
+func triages(name string, item uuid.UUID, body string, events issueEvents) racingWrite {
 	return func(t *testing.T, w issueWorld, tx shared.TxManager, e *exchange) func() error {
 		return w.sending(e, newIssueRouteWithPublisher(t, w.pool, tx, clock.System{}, events), name, http.MethodPost, triagePath(item), body)
 	}
@@ -129,7 +129,8 @@ func updatesOf(events *archiveRaceEvents, item uuid.UUID) int {
 // issue.intake_transition_not_allowed, and she writes nothing. Whatever
 // the two ask, a decline each, or an accept and a decline either way
 // round, only alice's moves the item: one intake activity, the item as
-// she left it, and an issue.updated only if hers is the accept.
+// she left it, and one issue.updated, hers (M8 P2a spec 2.8: a decline
+// publishes one too).
 func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 	w := newIssueWorld(t)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
@@ -138,10 +139,10 @@ func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 		name, hers, wandas, trail string
 		updates                   int
 	}{
-		{"two declines", "declined", "declined", "declined in Triage; intake: pending → declined by alice", 0},
+		{"two declines", "declined", "declined", "declined in Triage; intake: pending → declined by alice", 1},
 		{"an accept, then a decline", "accepted", "declined",
 			"accepted in Backlog; intake: pending → accepted by alice; state: Triage → Backlog by alice", 1},
-		{"a decline, then an accept", "declined", "accepted", "declined in Triage; intake: pending → declined by alice", 0},
+		{"a decline, then an accept", "declined", "accepted", "declined in Triage; intake: pending → declined by alice", 1},
 	}
 	items := make([]uuid.UUID, len(cases))
 	for n, c := range cases {

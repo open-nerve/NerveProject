@@ -17,6 +17,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/storagetest"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 // The wrapper observes real asset pages; it cannot fabricate row deletion or
@@ -31,14 +32,14 @@ type imageProcessPurger struct {
 	expireFirst atomic.Bool
 }
 
-func (p *imageProcessPurger) Page(ctx context.Context, cutoff time.Time, batch int, cursor purgePageCursor) (purgePageProgress, error) {
+func (p *imageProcessPurger) Page(ctx context.Context, cutoff time.Time, batch int, cursor purge.Cursor) (purge.Progress, error) {
 	var n int64
 	if err := p.pool.QueryRow(ctx, "INSERT INTO image_purge_calls(process,mode,after_id,cutoff) VALUES($1,$2,$3,$4) RETURNING n", os.Getpid(), p.mode, cursor.After, cutoff).Scan(&n); err != nil {
-		return purgePageProgress{Cursor: cursor}, err
+		return purge.Progress{Cursor: cursor}, err
 	}
 	if p.expireFirst.Swap(false) || p.paused.Load() {
 		<-ctx.Done()
-		return purgePageProgress{Cursor: cursor}, ctx.Err()
+		return purge.Progress{Cursor: cursor}, ctx.Err()
 	}
 	page, err := p.Purger.Page(ctx, cutoff, batch, cursor)
 	if _, recordErr := p.pool.Exec(ctx, "UPDATE image_purge_calls SET committed_after=$2,failed=$3 WHERE n=$1", n, page.Cursor.After, err != nil); recordErr != nil {

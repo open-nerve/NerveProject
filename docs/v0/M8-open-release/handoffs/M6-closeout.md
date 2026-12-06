@@ -68,6 +68,12 @@ created: 2026-11-07
 
 **何时验收：** M8 的清理工作抽出共用的分页器，三个模块改用它，`TestPurgeScale` 与清理守卫照常通过；或负责人决定保留副本，并在此写明理由。
 
+**处理结果（M8/P2a）：** 取第一种：抽成平台包 `server/internal/platform/purge`（M8/P2a 的 T3，九个提交 `e9cddd59`..`5cb9cf1f`；主控另以 `5a135a8a` 补回 navigation、notification 的 app 包的包注释）。
+- 到 P2a 时副本已有七份：identity、issue、navigation、notification、planning、project、workspace 的 `app/purge.go`，除包注释外逐字相同。七个模块与 bootstrap 都改用新包，删了七份 `app/purge.go`、七份 `app/purge_test.go`、七份 `module_purge.go` 与 bootstrap 的七个转换器（`purge_ports.go`）。asset 的清理另是一种（候选、事务、摘引用），不并。
+- 纯搬移：新包与基线 issue 的副本按整词改名之后，只差包名与包注释（`t3-body-diff`）；`TestPurgeCursorResume`、`TestPurgeCursorRejectsInvalidInput` 搬进新包、只剩一份；各模块的步骤表、次序与 `Protected` 不变。`type PurgeStep struct` 由 7 处到 0 处（`t2-copies` → `t3-copies`）。
+- 搬移前后都过：`TestPurgeScale`（删 660048 行、运行 1 次，证据的 11 个文件遮去随机值之后逐项相同）、清理守卫（bootstrap 与各模块的 `-run Purge`）与清理演练（local、s3 两格）；去掉 issue 的 `issue_links` 一步的变异让 `TestPurgeCatalogCoversTablesAndIncomingKeys` 失败，目录守卫仍看得见各模块的接线（[P2a 阶段记录](../reviews/P2a-events-review.md) §4.3）。
+- P2b 的 Webhook 清理用它（`purge.New`、`purge.Step`），不加第八份。本段关闭。
+
 <a id="M6-M8-03"></a>
 ## M6-M8-03 e2e 共用的 Postgres 连接余量
 

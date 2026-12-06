@@ -1,6 +1,6 @@
 # M8 / P1b plan：CI 结构
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a T1 的裁定；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`（T1 改写）。状态：起草（2026-12-04）；预检 [re-103](../../../reviews/re-103-M8P1b预检.md)（2026-12-05，修正后可执行）的修正已改入（2026-12-05），Task 重新编号为 T1–T13。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a T1 的裁定；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`（T1 改写）。状态：已完成（2026-12-05：合并 `4cb84640`（`--no-ff`），main CI 47542302914 attempt 1 全绿；15 个 Task，T11 照超限的拆法分为 T11a、T11b，T11a 的页面配置查出的两处故事竞态另加 T11c，见[阶段记录](../reviews/P1b-ci-structure-review.md) §1、§3、§9；逐 Task 的审查由主控读收据与 diff；步骤不勾，同 P1a）。起草（2026-12-04）；预检 [re-103](../../../reviews/re-103-M8P1b预检.md)（2026-12-05，修正后可执行）的修正已改入（2026-12-05），Task 重新编号为 T1–T13。
 
 **Goal：** 照负责人 2026-12-03 的 §15 C1–C5 与 2026-12-05 的两项决定改 CI 的结构——server 三路、web 两个作业（单测对半分）、本机单测不缓存、golangci-lint 的档案按版本与校验和缓存、Playwright 维持在线安装、分支保护只读核对——照主控 2026-12-05 的一条规则做完 vitest、Go 与 e2e 的日期普查与修，16 行交接各有处理结果，P1a 的文档回填完。
 

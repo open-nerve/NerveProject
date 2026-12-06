@@ -103,7 +103,7 @@ func TestArchiveCycleRefusesAndRepeats(t *testing.T) {
 }
 
 // Unarchiving clears the archive, whatever the cycle's status, last changed by the caller at the moment read after
-// the lock, and publishes nothing (P3c spec 2.6).
+// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (M8 P2a spec 2.5).
 func TestUnarchiveCycle(t *testing.T) {
 	w := sprintWorld(t)
 	archived := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
@@ -115,7 +115,8 @@ func TestUnarchiveCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if stored := w.updated[0]; stored.ArchivedAt != nil || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
-		got.ArchivedAt != nil || got.Status != domain.StatusCurrent || !slices.Contains(w.calls, "SetCycleArchived false") || len(published) != 0 {
-		t.Fatalf("stored %+v, answer %+v, calls %q, published %v", stored, got, w.calls, published)
+		got.ArchivedAt != nil || got.Status != domain.StatusCurrent || !slices.Contains(w.calls, "SetCycleArchived false") {
+		t.Fatalf("stored %+v, answer %+v, calls %q", stored, got, w.calls)
 	}
+	wantArchive(t, published, "planning.cycle_unarchived", shared.EntityRef{Kind: "cycle", ID: lockCycle}, w.updated[0].UpdatedAt)
 }

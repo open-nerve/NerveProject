@@ -25,11 +25,13 @@ type CycleStore interface {
 	CreateCycle(ctx context.Context, c domain.Cycle) error
 }
 
-// CreateCycleDeps are what CreateCycle needs.
+// CreateCycleDeps are what CreateCycle needs: Events publishes the creation
+// in its transaction (M8 P2a spec 2.5).
 type CreateCycleDeps struct {
 	Locks  Locks
 	Cycles CycleStore
 	Clock  Clock
+	Events shared.EventPublisher
 }
 
 // CreateCycle creates a cycle in a project (createCycle).
@@ -41,7 +43,9 @@ func NewCreateCycle(d CreateCycleDeps) *CreateCycle { return &CreateCycle{d: d} 
 // Execute checks in's values, takes the project's lock and decision
 // (Locks), refuses dates that share a day with another cycle of the project,
 // and writes the cycle first among them, owned, created and last changed by
-// the caller at the moment read after the lock.
+// the caller at the moment read after the lock; then publishes its creation
+// in the write's transaction, by the caller at that moment (writeEvent),
+// whose failure fails it.
 func (u *CreateCycle) Execute(ctx context.Context, projectID uuid.UUID, in domain.NewCycle) (domain.ReadCycle, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -73,6 +77,10 @@ func (u *CreateCycle) Execute(ctx context.Context, projectID uuid.UUID, in domai
 			CreatedByID: &by, UpdatedByID: &by,
 		}
 		if err := u.d.Cycles.CreateCycle(ctx, c); err != nil {
+			return err
+		}
+		e := writeEvent(domain.EventCycleCreated, shared.EntityRef{Kind: "cycle", ID: c.ID}, c.WorkspaceID, c.ProjectID, now, by)
+		if err := u.d.Events.Publish(ctx, e); err != nil {
 			return err
 		}
 		out, err = readCycle(c, h.project.Timezone, now)

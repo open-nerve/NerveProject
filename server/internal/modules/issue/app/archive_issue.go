@@ -112,7 +112,7 @@ func (d ArchiveIssueDeps) archive(ctx context.Context, id uuid.UUID, on bool) (d
 		if on {
 			kind = domain.EventIssueArchived
 		}
-		return d.Events.Publish(ctx, s.event(kind, []shared.Change{{Field: *activity.Field, Old: activity.OldValue, New: activity.NewValue}}))
+		return d.Events.Publish(ctx, s.event(kind, []shared.Change{activityChange(activity)}))
 	})
 	if err != nil {
 		return domain.Issue{}, err

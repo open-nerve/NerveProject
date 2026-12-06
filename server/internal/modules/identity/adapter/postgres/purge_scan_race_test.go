@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 // A candidate deleted by a concurrent transaction is still scanned. Returning
@@ -54,7 +54,7 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	type result struct {
-		page app.PurgePage
+		page purge.Page
 		err  error
 	}
 	done := make(chan result, 1)
@@ -67,7 +67,7 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 		}
 	}()
 	go func() {
-		page, err := postgresadapter.New(request).PurgeAPITokens(ctx, app.PurgeBatch{Cutoff: cutoff, Limit: 1})
+		page, err := postgresadapter.New(request).PurgeAPITokens(ctx, purge.Batch{Cutoff: cutoff, Limit: 1})
 		done <- result{page, err}
 	}()
 	pgtest.WaitForLockWaitBehind(t, pool, holder.Conn().PgConn(), 3*time.Second)
@@ -83,7 +83,7 @@ func testPurgeCandidateChange(t *testing.T, removed bool) {
 	if got.err != nil || got.page.Scanned != 1 || got.page.Deleted != 0 || got.page.After != low {
 		t.Fatalf("lost scanned candidate: %+v %v", got.page, got.err)
 	}
-	next, err := s.PurgeAPITokens(t.Context(), app.PurgeBatch{Cutoff: cutoff, After: got.page.After, Limit: 1})
+	next, err := s.PurgeAPITokens(t.Context(), purge.Batch{Cutoff: cutoff, After: got.page.After, Limit: 1})
 	if err != nil || next.Scanned != 1 || next.Deleted != 1 || next.After != high {
 		t.Fatalf("later candidate skipped: %+v %v", next, err)
 	}

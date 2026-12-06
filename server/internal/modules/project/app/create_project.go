@@ -16,7 +16,8 @@ type CreateProject struct {
 	d CreateProjectDeps
 }
 
-// CreateProjectDeps are the use case's ports.
+// CreateProjectDeps are the use case's ports: Events publishes the
+// creation in its transaction (M8 P2a spec 2.6).
 type CreateProjectDeps struct {
 	Caller     CallerLock
 	Bindings   ImageBindings
@@ -27,6 +28,7 @@ type CreateProjectDeps struct {
 	Auth       shared.Authorizer
 	Tx         shared.TxManager
 	Clock      Clock
+	Events     shared.EventPublisher
 }
 
 // NewCreateProject returns the use case.
@@ -44,8 +46,10 @@ func NewCreateProject(d CreateProjectDeps) *CreateProject {
 // its admins, each one's display settings first in his sidebar
 // (SortOrderFirst), and the six default states. Caller credential locking
 // precedes all owner locks. Cover candidates are locked before INSERT; every
-// new row and the asset binding use the returned last-lock time. Signing and
-// binding belong to this same transaction, so any failure rolls it all back.
+// new row and the asset binding use the returned last-lock time. The
+// creation is then published at that time, by the caller, before the
+// project is read back (M8 P2a spec 2.6). Signing, binding and publishing
+// belong to this same transaction, so any failure rolls it all back.
 func (u *CreateProject) Execute(ctx context.Context, slug string, in domain.NewProject) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -97,6 +101,9 @@ func (u *CreateProject) Execute(ctx context.Context, slug string, in domain.NewP
 			return err
 		}
 		if err := u.d.Bindings.ApplyImageBindings(ctx, change, at); err != nil {
+			return err
+		}
+		if err := u.d.Events.Publish(ctx, projectEvent(domain.EventCreated, ws.ID, id, actor.UserID, at)); err != nil {
 			return err
 		}
 		created, found, err = u.d.Projects.GetProject(ctx, id, actor.UserID)

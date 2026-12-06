@@ -13,14 +13,14 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 )
 
 func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
 
-func purgeMethods(s *postgresadapter.Store) map[string]func(context.Context, app.PurgeBatch) (app.PurgePage, error) {
-	return map[string]func(context.Context, app.PurgeBatch) (app.PurgePage, error){
+func purgeMethods(s *postgresadapter.Store) map[string]func(context.Context, purge.Batch) (purge.Page, error) {
+	return map[string]func(context.Context, purge.Batch) (purge.Page, error){
 		"comment_reactions":          s.PurgeCommentReactions,
 		"issue_reactions":            s.PurgeIssueReactions,
 		"issue_mentions":             s.PurgeIssueMentions,
@@ -64,13 +64,13 @@ func TestIssuePurgeAllTables(t *testing.T) {
 			}
 			method := purgeMethods(s)[st.table]
 			// Smaller eligible id remains: removing id > After deletes it instead of 30.
-			ids, err := method(ctx, app.PurgeBatch{Cutoff: cutoff, After: purgeID(15), Limit: 1})
+			ids, err := method(ctx, purge.Batch{Cutoff: cutoff, After: purgeID(15), Limit: 1})
 			if err != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.After != purgeID(30) {
 				t.Fatalf("nonzero cursor batch=%v,%v; want [30] while eligible 10 remains", ids, err)
 			}
 			rollback := errors.New("rollback caller")
 			err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-				ids, e := method(txctx, app.PurgeBatch{Cutoff: cutoff, Limit: 1})
+				ids, e := method(txctx, purge.Batch{Cutoff: cutoff, Limit: 1})
 				if e != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.After != purgeID(10) {
 					t.Fatalf("independent batch=%v,%v; want [10]", ids, e)
 				}
@@ -204,7 +204,7 @@ func testIssuePurgeGraph(t *testing.T) {
 func TestIssuePurgeRejectsInvalidBatch(t *testing.T) {
 	for table, method := range purgeMethods(postgresadapter.New(nil)) {
 		for _, limit := range []int{-1, 0, 2147483648} {
-			if _, err := method(context.Background(), app.PurgeBatch{Limit: limit}); err == nil {
+			if _, err := method(context.Background(), purge.Batch{Limit: limit}); err == nil {
 				t.Fatalf("%s accepted %d", table, limit)
 			}
 		}

@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
@@ -252,7 +253,7 @@ type (
 type Provided struct {
 	ImageReferences         ImageReferences
 	AssetParents            AssetParents
-	Purger                  *app.Purger
+	Purger                  *purge.Purger
 	ArchivePolicies         ArchivePolicies
 	ProjectAccess           ProjectAccess
 	ProjectAccessMany       ProjectAccessMany
@@ -271,7 +272,7 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 	store := postgresadapter.NewPurgeStore(pool, protected)
 	return Provided{
 		ImageReferences: ImageReferences{rows: store},
-		Purger: app.NewPurger([]app.PurgeStep{
+		Purger: purge.New([]purge.Step{
 			{Table: "project_user_properties", Delete: store.PurgeProjectUserProperties},
 			{Table: "project_members", Delete: store.PurgeProjectMembers},
 			{Table: "labels", Delete: store.PurgeLabels},
@@ -326,12 +327,12 @@ func New(d Deps) *Module {
 	imageLocks := app.NewImageReadLocks(d.Caller, d.Workspaces, store, d.Clock)
 	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), cascade: NewCascade(CascadeDeps{Pool: d.Pool}), uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
-			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images,
+			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),
 		ListProjects:        app.NewListProjects(app.ListProjectsDeps{Workspaces: d.Workspaces, Projects: store, Auth: d.Authorizer, Locks: imageLocks, Gate: d.ImageGate, Images: d.Images, Tx: d.Tx}),
 		GetProject:          app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Locks: imageLocks, Gate: d.ImageGate, Images: d.Images, Tx: d.Tx}),
 		CheckIdentifier:     app.NewCheckProjectIdentifier(d.Workspaces, store, d.Authorizer),
-		UpdateProject:       app.NewUpdateProject(app.UpdateProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Gate: d.ImageGate, Bindings: d.ImageBindings, Images: d.Images}),
+		UpdateProject:       app.NewUpdateProject(app.UpdateProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Gate: d.ImageGate, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events}),
 		ArchiveProject:      app.NewArchiveProject(app.ArchiveProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images, Events: d.Events}),
 		UnarchiveProject:    app.NewUnarchiveProject(app.ArchiveProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Images: d.Images, Events: d.Events}),
 		DeleteProject:       app.NewDeleteProject(store, d.Events, locks, d.Tx, d.Clock),

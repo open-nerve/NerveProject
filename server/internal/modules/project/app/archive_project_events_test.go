@@ -11,18 +11,19 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// wantProjectArchive checks that published is one event, bob's archive of
-// project, of acme, at at, the moment written into its archived_at; with no
-// changes (M7 P3c spec 2.6, R3).
-func wantProjectArchive(t *testing.T, published []shared.Event, project uuid.UUID, at time.Time) {
+// wantProjectArchive checks that published is one event, bob's archive or
+// unarchive of project, of kind, of acme, at at, the moment its write
+// stamped (an archive's into its archived_at); with no changes (M7 P3c spec
+// 2.6, R3; M8 P2a spec 2.6, R3).
+func wantProjectArchive(t *testing.T, published []shared.Event, kind string, project uuid.UUID, at time.Time) {
 	t.Helper()
 	if len(published) != 1 {
-		t.Fatalf("published %+v, want the one archive", published)
+		t.Fatalf("published %+v, want the one %s", published, kind)
 	}
 	e := published[0]
-	if e.ID == (uuid.UUID{}) || e.Type != "project.archived" || e.Entity != (shared.EntityRef{Kind: "project", ID: project}) || e.WorkspaceID != acme.ID ||
+	if e.ID == (uuid.UUID{}) || e.Type != kind || e.Entity != (shared.EntityRef{Kind: "project", ID: project}) || e.WorkspaceID != acme.ID ||
 		e.ProjectID != project || e.ActorID == nil || *e.ActorID != bob || !e.OccurredAt.Equal(at) || len(e.Changes) != 0 {
-		t.Errorf("published %+v; want bob's archive of %s in %s at %v", e, project, acme.ID, at)
+		t.Errorf("published %+v; want bob's %s of %s in %s at %v", e, kind, project, acme.ID, at)
 	}
 }
 
@@ -63,7 +64,7 @@ func TestAProjectsArchiveIsPublishedAtTheMomentItWrites(t *testing.T) {
 			if err != nil || got.ArchivedAt == nil || !got.ArchivedAt.Equal(written) || !slices.Contains(f.log.calls, write) {
 				t.Fatalf("Execute() = %+v, %v, calls %q; want %q, archived at %v", got, err, f.log.calls, write, written)
 			}
-			wantProjectArchive(t, f.events.events, project, written)
+			wantProjectArchive(t, f.events.events, "project.archived", project, written)
 		})
 	}
 }

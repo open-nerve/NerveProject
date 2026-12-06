@@ -93,7 +93,7 @@ func (u *AutoArchive) Execute(ctx context.Context) (int, error) {
 			}
 			events := make([]shared.Event, len(ids))
 			for i, issue := range ids {
-				events[i] = shared.Event{ID: uuid.NewV7(), Type: domain.EventIssueArchived, OccurredAt: at, WorkspaceID: p.WorkspaceID, ProjectID: id, Entity: shared.EntityRef{Kind: "issue", ID: issue}, Changes: []shared.Change{{Field: "archived_at", New: eventPtr("archive")}}}
+				events[i] = shared.Event{ID: uuid.NewV7(), Type: domain.EventIssueArchived, OccurredAt: at, WorkspaceID: p.WorkspaceID, ProjectID: id, Entity: shared.EntityRef{Kind: "issue", ID: issue}, Changes: []shared.Change{activityChange(rows[i].Activity)}}
 			}
 			if err := u.d.Events.PublishAll(ctx, events); err != nil {
 				return err

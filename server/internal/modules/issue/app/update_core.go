@@ -71,14 +71,16 @@ type named struct {
 // accounts and the labels it removes and adds, in id order; its cycle's
 // rows (cycleRows); the modules it leaves and joins, the same; the
 // accounts it adds subscribed; its activity (domain.UpdateActivity), each
-// account by his display name, each parent by its identifier; issue.updated.
+// account by his display name, each parent by its identifier; issue.updated,
+// lead first in it: the changes of what its caller wrote before it, a
+// triage's intake for an accept, none for an update (M8 P2a spec 2.8, R7).
 // All of it is the caller's at that moment. An update passes its use
 // case's clock; a triage's accept, whose patch binds no content, passes
 // the triage's one moment (moment), so that the whole request writes at
 // it. The answer is the work item as stored, read back, as the caller
 // sees it then (Locks.seenAt); when nothing is written, as read, at the
 // moment of Locks' clock (Locks.seenOne).
-func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock) (domain.Issue, error) {
+func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change) (domain.Issue, error) {
 	switch {
 	case h.project.Archived:
 		return domain.Issue{}, domain.ErrProjectArchived
@@ -139,6 +141,7 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 		}
 	}
 	if event != nil {
+		event.Changes = slices.Concat(lead, event.Changes)
 		if err := u.d.Events.Publish(ctx, *event); err != nil {
 			return domain.Issue{}, err
 		}

@@ -157,6 +157,40 @@ func TestRelationEvents(t *testing.T) {
 	}
 }
 
+// Relating a work item to three others publishes their three issue.relation_added once, at once (M8 P2a spec 2.9, R6,
+// R14): one PublishAll, after every write, of the events TestRelationEvents holds one at a time, in the others' id
+// order — each its relation's, stored from the work item, of web, its changes relation_type, issue, related_issue and
+// requested_on, the work item reading relates_to, alice's at the clock's one reading, a new id each.
+func TestRelatingSeveralPublishesTheirEventsAtOnce(t *testing.T) {
+	_, w, rel, id, r := newRelate()
+	third := domain.Issue{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 9, Name: "Third", StateID: backlog.ID, CreatedByID: &bob}
+	w.issues.others[third.ID] = third
+	p := &recordedEvents{t: t, before: func(shared.Event) {
+		if len(rel.inserted) != 3 || rel.marked == nil || len(rel.marked.IDs) != 4 || len(w.issues.activities) != 6 {
+			t.Fatal("event preceded all relation/audit/activity writes")
+		}
+	}}
+	uc := app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: p, Locks: w.locks, Relations: rel, Clock: clockAt{at: clockNow, log: w.log}})
+	others := []uuid.UUID{third.ID, r.far.ID, r.near.ID}
+	if _, err := uc.Execute(as(alice), id, domain.RelatesTo, others); err != nil {
+		t.Fatal(err)
+	}
+	if p.batches != 1 || len(p.rows) != 3 {
+		t.Fatalf("published %d events in %d PublishAll; want the three in one", len(p.rows), p.batches)
+	}
+	seen := map[uuid.UUID]bool{}
+	for n, to := range sorted(others) {
+		wantRelationEvent(t, p.rows[n], "issue.relation_added", rel.inserted[n].ID, web, id, to, "relates_to", id, "relates_to")
+		if seen[p.rows[n].ID] {
+			t.Fatal("batch reused event ID")
+		}
+		seen[p.rows[n].ID] = true
+	}
+	if eventClockReads(w) != 1 {
+		t.Fatal("batch clock not shared")
+	}
+}
+
 func TestRelationEventsFailures(t *testing.T) {
 	for _, remove := range []bool{false, true} {
 		for _, fail := range []string{"InsertActivities", "MarkChanged", "publisher"} {

@@ -1,4 +1,4 @@
-package app
+package purge
 
 import (
 	"context"
@@ -17,8 +17,8 @@ func TestPurgeCursorResume(t *testing.T) {
 	}
 	lost := errors.New("later page failed")
 	calls := 0
-	steps := []PurgeStep{
-		{Table: "first", Protected: true, Delete: func(_ context.Context, b PurgeBatch) (PurgePage, error) {
+	steps := []Step{
+		{Table: "first", Protected: true, Delete: func(_ context.Context, b Batch) (Page, error) {
 			calls++
 			if b.Cutoff != cutoff || b.Limit != 2 {
 				t.Fatalf("batch=%+v", b)
@@ -28,31 +28,31 @@ func TestPurgeCursorResume(t *testing.T) {
 				if b.After != uuid.Nil() {
 					t.Fatal("first cursor")
 				}
-				return PurgePage{Scanned: 1, Blocked: 1, After: low}, nil
+				return Page{Scanned: 1, Blocked: 1, After: low}, nil
 			case 2:
 				if b.After != low {
 					t.Fatal("lost blocked cursor")
 				}
-				return PurgePage{Scanned: 1, Deleted: 1, After: high}, lost
+				return Page{Scanned: 1, Deleted: 1, After: high}, lost
 			case 3:
 				if b.After != high {
 					t.Fatal("lost committed error progress")
 				}
-				return PurgePage{After: b.After}, nil
+				return Page{After: b.After}, nil
 			default:
 				t.Fatal("repeated exhausted table")
-				return PurgePage{}, nil
+				return Page{}, nil
 			}
 		}},
-		{Table: "last", Delete: func(_ context.Context, b PurgeBatch) (PurgePage, error) {
+		{Table: "last", Delete: func(_ context.Context, b Batch) (Page, error) {
 			calls++
 			if b.After != uuid.Nil() {
 				t.Fatal("next table cursor")
 			}
-			return PurgePage{}, nil
+			return Page{}, nil
 		}},
 	}
-	p := NewPurger(steps)
+	p := New(steps)
 	steps[0].Table = "changed"
 	tables := p.Tables()
 	tables[0] = "changed again"
@@ -61,16 +61,16 @@ func TestPurgeCursorResume(t *testing.T) {
 	if !slices.Equal(p.Tables(), []string{"first", "last"}) || !slices.Equal(p.ProtectedTables(), []string{"first"}) {
 		t.Fatal("directory aliases its caller")
 	}
-	first, err := p.Page(t.Context(), cutoff, 2, PurgeCursor{})
-	if err != nil || first.Done || first.Scanned != 1 || first.Deleted != 0 || first.Blocked != 1 || first.Cursor != (PurgeCursor{"first", low}) || calls != 1 {
+	first, err := p.Page(t.Context(), cutoff, 2, Cursor{})
+	if err != nil || first.Done || first.Scanned != 1 || first.Deleted != 0 || first.Blocked != 1 || first.Cursor != (Cursor{"first", low}) || calls != 1 {
 		t.Fatalf("first=%+v %v calls=%d", first, err, calls)
 	}
 	second, err := p.Page(t.Context(), cutoff, 2, first.Cursor)
-	if !errors.Is(err, lost) || second.Done || second.Deleted != 1 || second.Scanned != 1 || second.Cursor != (PurgeCursor{"first", high}) || calls != 2 {
+	if !errors.Is(err, lost) || second.Done || second.Deleted != 1 || second.Scanned != 1 || second.Cursor != (Cursor{"first", high}) || calls != 2 {
 		t.Fatalf("error progress=%+v %v calls=%d", second, err, calls)
 	}
 	third, err := p.Page(t.Context(), cutoff, 2, second.Cursor)
-	if err != nil || third.Done || third.Cursor != (PurgeCursor{Table: "last"}) || calls != 3 {
+	if err != nil || third.Done || third.Cursor != (Cursor{Table: "last"}) || calls != 3 {
 		t.Fatalf("table advance=%+v %v", third, err)
 	}
 	last, err := p.Page(t.Context(), cutoff, 2, third.Cursor)
@@ -80,20 +80,20 @@ func TestPurgeCursorResume(t *testing.T) {
 }
 
 func TestPurgeCursorRejectsInvalidInput(t *testing.T) {
-	p := NewPurger([]PurgeStep{{Table: "one", Delete: func(context.Context, PurgeBatch) (PurgePage, error) { t.Fatal("store called"); return PurgePage{}, nil }}})
-	for _, cursor := range []PurgeCursor{{Table: "unknown"}, {After: uuid.New()}} {
+	p := New([]Step{{Table: "one", Delete: func(context.Context, Batch) (Page, error) { t.Fatal("store called"); return Page{}, nil }}})
+	for _, cursor := range []Cursor{{Table: "unknown"}, {After: uuid.New()}} {
 		if _, err := p.Page(t.Context(), time.Now(), 1, cursor); err == nil {
 			t.Fatalf("accepted %+v", cursor)
 		}
 	}
 	for _, limit := range []int{-1, 0, 2147483648} {
-		if _, err := p.Page(t.Context(), time.Now(), limit, PurgeCursor{}); err == nil {
+		if _, err := p.Page(t.Context(), time.Now(), limit, Cursor{}); err == nil {
 			t.Fatalf("accepted limit %d", limit)
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := p.Page(ctx, time.Now(), 1, PurgeCursor{}); !errors.Is(err, context.Canceled) {
+	if _, err := p.Page(ctx, time.Now(), 1, Cursor{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)
 	}
 }

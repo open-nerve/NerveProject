@@ -11,3 +11,5 @@ import (
 type discardEvents struct{}
 
 func (discardEvents) Publish(context.Context, shared.Event) error { return nil }
+
+func (discardEvents) PublishAll(context.Context, []shared.Event) error { return nil }

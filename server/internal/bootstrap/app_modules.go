@@ -15,13 +15,15 @@ import (
 )
 
 // modules is the second of the two steps (M3 design 6.6): each module's New,
-// with every port it needs, after every Provide (provide). Three of the
-// modules take another's use cases, which orders them: workspace takes
-// project's cascade, identity workspace's signup invitations and
-// deactivator, and asset the AssetAccess of issue, project and workspace.
-// The first failure stops the step; nothing after it is built.
+// with every port it needs, after every Provide (provide). Four of the
+// modules take another's use cases, which orders them: planning takes
+// issue's transfer, workspace project's cascade, identity workspace's
+// signup invitations and deactivator, and asset the AssetAccess of issue,
+// project and workspace. The first failure stops the step; nothing after
+// it is built.
 func (w *wiring) modules() error {
 	w.issues = w.issueModule()
+	// planning after issue: its transfers take issue's (M8 P2a spec R2).
 	w.plans = w.planningModule()
 	w.notes = w.notificationModule()
 	w.views = w.navigationModule()
@@ -48,7 +50,7 @@ func (w *wiring) issueModule() *issue.Module {
 		DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(w.assetPorts, w.businessClock, w.events)},
 		DraftAssets:        issueDraftAssets{assets: w.assetPorts.DraftAssets},
 		LinkCrawler:        w.previews, Logger: w.logger,
-		Events: w.events, ArchiveEvents: w.events,
+		Events: w.events, BatchEvents: w.events,
 		Pool: w.pool, Tx: busyTx{tx: w.issueTx}, JobTx: w.issueTx, ArchivePolicies: w.projectPorts.ArchivePolicies, AutoArchiveInterval: w.cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: w.cfg.Issue.TrimVersionsInterval,
 		DeleteBatch: w.cfg.Issue.DeleteBatch, DeleteBudget: w.cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
 		ReadTx:    w.readTx,
@@ -61,6 +63,7 @@ func (w *wiring) issueModule() *issue.Module {
 	})
 }
 
+// planningModule takes issue's transfer (w.issues).
 func (w *wiring) planningModule() *planning.Module {
 	return planning.New(planning.Deps{
 		Pool: w.pool, Tx: busyTx{tx: w.issueTx}, ReadTx: w.readTx, JobTx: w.issueTx, RuntimeNow: time.Now, Logger: w.logger,
@@ -68,7 +71,7 @@ func (w *wiring) planningModule() *planning.Module {
 		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer, Events: w.events,
 		Projects:      planningProjects{projects: w.projectPorts.PlanningProjects},
 		IssueStats:    planningIssues{stats: w.issuePorts.PlanningStats},
-		IssueTransfer: planningTransfer{transfer: w.issuePorts.PlanningTransfer},
+		IssueTransfer: planningTransfer{transfer: w.issues.PlanningTransfer()},
 		ListSettings:  w.issuePorts.ListSettings,
 		LinkCrawls:    w.inserter, LinkCrawler: w.previews,
 	})

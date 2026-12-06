@@ -32,6 +32,13 @@ M4 的最终 C12、准确分支 CI 和未来 main 集成分别由[验收台账](
 
 **何时验收：** 第一个 Webhook producer/consumer 合入时。覆盖 kind/args 登记、提交/回滚、批量删除入口、系统 actor、权限信息泄漏边界、重试和重复投递策略。
 
+**处理结果（M8/P2a）：** 外部事件要的内部发布点与逐类型的变化清单做完（[P2a spec](../specs/P2a-events.md) §2.2、§2.5–§2.9；证据见 [P2a 阶段记录](../reviews/P2a-events-review.md) §4）。
+- **新的发布点**：都在写的事务里、写之后，发布失败即写失败。迭代、模块的 created、updated、unarchived（T4，`8d619dc9`）；项目的 created、updated、unarchived（T5，`ef0687f6`）；迭代转移以一次 `PublishAll` 为每个被移的工作项发布一个 `issue.updated`，变化是 `cycles`（T6，`1ab2e291`）；分诊（接受之外）发布一个 `issue.updated`，变化是 `intake`，接受的那一个在状态之前带 `intake`（T7，`62d0393a`）；关联的创建由逐个 `Publish` 改为一次 `PublishAll`，每个事件不变（T8，`0c4ad486`）。内部事件由 24 种到 33 种。
+- **上文第三条照旧**：没有改动的写不发布（迭代、模块照旧在写之前返回；项目的空改照旧写、不发布；恢复没归档的不发布）；执行者照旧，空执行者仍是系统行为。已有事件的形状只改了接受的那一条：`intake` 在前，状态的通知的 `change_seq` 由 0 变 1（阶段记录 §3 的 R8）。
+- **订阅者**：仍是那 13 个。新的目录守卫 `TestTheAppsEventSubscribers`（`server/internal/bootstrap/event_subscribers_test.go`，T9，`0d11aca2`）钉住它们与各自的类型，九个新类型不进任何一个；转移、分诊、关联三处“通知不多做事”的守卫在基线上存活、改后被杀（阶段记录 §4.2）。
+- 标签的事件不在 M8，已登记进 v0 之后（[M8 设计](../M8-design.md) §11.3 `:436`）。
+- 继续（P2c）：本条在“第一个 Webhook producer/consumer 合入时”验收，那是 P2c（[M8 设计](../M8-design.md) §12 的 P2c 一行，P2a spec R11）；外部 `changes` 照 P2a spec §2.2 的八条映射，由 P2c 关。
+
 <a id="M8-02"></a>
 ## M8-02 出站安全与部署环境
 
