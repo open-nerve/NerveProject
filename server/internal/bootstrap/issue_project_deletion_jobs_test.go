@@ -256,7 +256,7 @@ func projectDeletionPublisher(t *testing.T, pool *pgxpool.Pool, observers ...sha
 	}
 	subscribers := slices.Concat(issue.Subscribers(issue.Provide(pool, nil), jobInserter{client: client}), planning.Subscribers(jobInserter{client: client}), asset.Subscribers(asset.Provide(pool), jobInserter{client: client}),
 		notification.Subscribers(notification.Provide(pool), jobInserter{client: client}), navigation.Subscribers(navigation.Provide(pool), jobInserter{client: client}),
-		webhook.Subscribers(webhook.Provide(pool)))
+		webhook.Subscribers(webhook.Provide(pool), jobInserter{client: client}, testEnqueueing(t)))
 	subscribers = append(subscribers, observers...)
 	d, err := newDispatcher(eventTypes(), subscribers)
 	if err != nil {

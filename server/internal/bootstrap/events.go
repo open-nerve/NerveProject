@@ -169,9 +169,13 @@ func eventTypes() []string {
 // notification, navigation, webhook. So a cycle's or a module's deletion
 // takes the work items out of it (issue) before its favorites go
 // (navigation, M7 P3c spec 2.6); a workspace's deletion takes its webhooks
-// last (M8 design 4.3, M8 P2b spec §2.7).
+// (M8 design 4.3, M8 P2b spec §2.7), and the deliveries of a publication
+// are enqueued last, after every other subscriber's work in its
+// transaction, as webhookEnqueueing gives (M8 design 6.2, M8 P2c spec
+// §2.8).
 func eventSubscribers(issuePorts issue.Provided, assetPorts asset.Provided, notificationPorts notification.Provided,
-	navigationPorts navigation.Provided, webhookPorts webhook.Provided, inserter jobInserter) []shared.EventSubscriber {
+	navigationPorts navigation.Provided, webhookPorts webhook.Provided, inserter jobInserter, webhookEnqueueing webhook.Enqueueing) []shared.EventSubscriber {
 	return slices.Concat(issue.Subscribers(issuePorts, inserter), planning.Subscribers(inserter), asset.Subscribers(assetPorts, inserter),
-		notification.Subscribers(notificationPorts, inserter), navigation.Subscribers(navigationPorts, inserter), webhook.Subscribers(webhookPorts))
+		notification.Subscribers(notificationPorts, inserter), navigation.Subscribers(navigationPorts, inserter),
+		webhook.Subscribers(webhookPorts, inserter, webhookEnqueueing))
 }

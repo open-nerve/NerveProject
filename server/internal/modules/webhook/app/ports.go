@@ -159,6 +159,22 @@ type ActiveHooks interface {
 	ActiveHooks(ctx context.Context, workspaceID uuid.UUID) ([]domain.Webhook, error)
 }
 
+// Deliveries enqueues deliveries in the transaction ctx carries, all at
+// once, in their order (M8 design 3.3, M8 P2c spec §2.8): the module's
+// adapter/river, one batch insert of a webhook.deliver job each; nothing
+// for none.
+type Deliveries interface {
+	Enqueue(ctx context.Context, deliveries []Delivery) error
+}
+
+// Delivery is an external event's delivery to a webhook (M8 design 3.3,
+// M8 P2c spec §2.8): its own id, a new UUIDv7 that each attempt of it
+// shares (X-Nerve-Delivery); the webhook's; and the event.
+type Delivery struct {
+	ID, WebhookID uuid.UUID
+	Event         domain.External
+}
+
 // DeliveryStore is what an attempt of a delivery reads and writes of its
 // webhook and of the log, in the transaction ctx carries (M8 P2c spec
 // §2.7, §2.10). Its writes of a webhook never write updated_at or
