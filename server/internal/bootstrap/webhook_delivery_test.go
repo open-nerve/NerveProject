@@ -86,12 +86,25 @@ func awaitCompleted(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) {
 	}
 }
 
+// sentHeaders are the headers a delivery's request may carry (M8 P2c spec §2.12, re-106 o2): its five and those
+// net/http adds itself, Connection among them, as the outbound transport keeps no connection alive; no Cookie, no
+// Authorization, nothing of the app's.
+var sentHeaders = []string{"Content-Type", "User-Agent", "X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Signature", "Host",
+	"Content-Length", "Accept-Encoding", "Connection"}
+
+// hookTo is the webhook alice makes in the workspace slug taking kinds, the members of its body's object, as
+// `"issue":true`, its URL r's (M8 P2c spec R18).
+func (w issueWorld) hookTo(t *testing.T, slug, kinds string, r *receiver) hookAnswer {
+	t.Helper()
+	return w.newHook(t, "alice", slug, fmt.Sprintf(`{"url":%q,%s}`, r.url("/hook"), kinds))
+}
+
 // The first delivery end to end (M8 design 3.3, 3.4, 3.7, M8 P2c spec §2.10): alice's webhook of acme takes the work
 // items' events, its URL a receiver on a 127.0.0.1 literal (R18). Her PATCH of a work item is one issue.updated
-// request at the receiver: its body the envelope of the change and of the work item as she reads it, its five headers,
-// and its signature, which the secret her creation of the webhook answered verifies here by HMAC-SHA256 over
-// "<t>.<body>". It is logged once, hers, with the request's headers and body and the receiver's 200 and body, and its
-// job completes.
+// request at the receiver: its body the envelope of the change and of the work item as she reads it, its five headers
+// and no other but those net/http adds (§2.12), and its signature, which the secret her creation of the webhook
+// answered verifies here by HMAC-SHA256 over "<t>.<body>". It is logged once, hers, with the request's headers and
+// body and the receiver's 200 and body, and its job completes.
 func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
@@ -105,6 +118,11 @@ func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 	if err != nil || got.Header.Get("X-Nerve-Event") != "issue.updated" || got.Header.Get("Content-Type") != "application/json" ||
 		!strings.HasPrefix(got.Header.Get("User-Agent"), "Nerve-Webhook/") {
 		t.Errorf("headers %v; want issue.updated, a delivery id, JSON and nerve's webhook User-Agent", got.Header)
+	}
+	for name := range got.Header {
+		if !slices.Contains(sentHeaders, name) {
+			t.Errorf("the request carried the header %s; want only %q", name, sentHeaders)
+		}
 	}
 	var body struct {
 		Type        string    `json:"type"`
@@ -137,16 +155,21 @@ func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 	}
 }
 
-// What a receiver answers never fails the log's transaction (M8 P2c spec §2.10, R15, re-106 I3). One answering 200
-// with NULs and invalid UTF-8 in its body is sent the delivery once, and its row logs the 200 and the body as text,
-// U+FFFD in their place; its job completes. One answering 999 has the status logged as it came, a failure as any
-// non-2xx: River tries the delivery again, the same X-Nerve-Delivery, its second attempt logged too.
+// What a receiver answers never fails the log's transaction (M8 P2c spec §2.10, §2.12, R15, re-106 I3). One answering
+// 200 with NULs and invalid UTF-8 in its body is sent the delivery once, and its row logs the 200 and the body as text,
+// U+FFFD in their place; its job completes, a success, which clears its webhook's two failures in a row. One answering
+// 999 has the status logged as it came, a failure as any non-2xx: River tries the delivery again, the same
+// X-Nerve-Delivery, its second attempt logged too, and its webhook's two failures stay, cleared by no success and
+// counted only after the last attempt.
 func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	nul, odd := newReceiver(t, answers(http.StatusOK, "ok\x00\xff")), newReceiver(t, answers(999, "odd\x00"))
 	nulHook := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"issue":true}`, nul.url("/nul")))
 	oddHook := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"issue":true}`, odd.url("/odd")))
+	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 2"); err != nil {
+		t.Fatal(err)
+	}
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed"}`, http.StatusOK)
 
 	tries := odd.await(t, 2)
@@ -165,6 +188,9 @@ func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
 	}
 	if n := len(nul.requests()); n != 1 {
 		t.Errorf("the NULs' receiver was sent %d requests; want 1", n)
+	}
+	if cleared, kept := storedHook(t, w.pool, nulHook.ID).Failures, storedHook(t, w.pool, oddHook.ID).Failures; cleared != 0 || kept != 2 {
+		t.Errorf("failures in a row %d after the 200 with NULs, %d after the 999's two attempts; want 0, a success, and 2", cleared, kept)
 	}
 }
 
@@ -272,5 +298,73 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	if err := beside.QueryRow(pgtest.Soon(t), "SELECT (SELECT count(*) FROM webhook_logs WHERE webhook_id = $1), (SELECT name FROM workspaces WHERE id = $2)",
 		hook, workspace).Scan(&logged, &name); err != nil || logged != 1 || name != "Acme renamed renamed" {
 		t.Errorf("logged %d, the workspace named %q, %v; want one row and the two renamings committed", logged, name, err)
+	}
+}
+
+// awaitLockWait returns once a backend of the database waits for a lock, failing the test when none does within 15 s.
+func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var waiting int
+		if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
+			AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no backend waited for a lock within 15s")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// The app's deliveries render in the webhook module's read-only snapshot, REPEATABLE READ, as app_modules.go wires its
+// ReadTx (M8 P2c spec §2.10 step 4, R6; the wiring's guard, the controller's ruling after T10, P2b re-105 I5). A
+// delivery of an issue.updated of Ship, of Bug, is worked by the app while a transaction beside it holds issue_labels:
+// the render reads the work item's row, which takes its snapshot, then waits to read the work item whole, its labels
+// with it, while the transaction takes Bug off Ship and commits. The request sent carries Ship with Bug, as the
+// snapshot had it, though the API reads Ship without it by then; a render in a transaction of its own statements, as
+// the writes' READ COMMITTED one, would read it without.
+func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
+	w := newIssueWorld(t)
+	waitForStartupRuns(t, w.pool)
+	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Ship","label_ids":[%q]}`, w.bug))
+	r := newReceiver(t, answers(http.StatusOK, ""))
+	hook := w.hookTo(t, "acme", `"issue":true`, r)
+	beside, err := w.pool.Begin(pgtest.Soon(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = beside.Rollback(context.Background()) }()
+	if _, err := beside.Exec(pgtest.Soon(t), "LOCK TABLE issue_labels IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	enqueueDirectly(t, w.pool, issueUpdate(hook.ID, w.acme, item, w.ids["alice"]))
+	awaitLockWait(t, w.pool)
+	if _, err := beside.Exec(pgtest.Soon(t), "UPDATE issue_labels SET deleted_at = now() WHERE issue_id = $1", item); err != nil {
+		t.Fatal(err)
+	}
+	if err := beside.Commit(pgtest.Soon(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	var sent struct {
+		Data struct {
+			LabelIDs []uuid.UUID `json:"label_ids"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(r.await(t, 1)[0].Body, &sent); err != nil {
+		t.Fatal(err)
+	}
+	var read struct {
+		LabelIDs []uuid.UUID `json:"label_ids"`
+	}
+	decodeAnswer(t, w.send(t, "alice", http.MethodGet, "/api/v0/issues/"+item.String(), "", http.StatusOK), &read)
+	if !slices.Equal(sent.Data.LabelIDs, []uuid.UUID{w.bug}) || len(read.LabelIDs) != 0 {
+		t.Errorf("the delivery carried labels %v, the API reads %v after; want Bug as the snapshot had it, then none", sent.Data.LabelIDs,
+			read.LabelIDs)
 	}
 }
