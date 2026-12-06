@@ -252,6 +252,11 @@ var rules = map[shared.Action]Rule{
 	// sees now, are the navigation module's.
 	"recent_visit.read":  {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
 	"recent_visit.write": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest}},
+	// A workspace's webhooks: its admins alone, as workspace.update (M8
+	// design 3.10, M8 P2b spec §2.6). That another admin's change makes
+	// him the owner is the webhook module's (R5).
+	"webhook.read":  {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin}},
+	"webhook.write": {Level: LevelWorkspace, Roles: []shared.Role{shared.RoleAdmin}},
 }
 
 // RuleFor returns a copy of the row of action, every field of it and its
