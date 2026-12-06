@@ -11,13 +11,14 @@ import (
 
 // Keys are the instance's signing key, loaded once, before any module is
 // built (M3 design 6.6 step 1). They never give the key out: identity.New
-// signs the access tokens and tags the refresh tokens with it, and MAC
-// gives another module a MAC of its own purpose. Nor does printing or
-// logging them, by any fmt verb, log handler or encoding/json, as Keys or
-// *Keys, alone or in any field of another value: Format prints the type
-// alone, and where fmt calls no method, through an unexported field, it
-// finds the signing keys behind a pointer and their private key behind
-// another, and shows the public key and addresses at most (signing.Keys).
+// signs the access tokens and tags the refresh tokens with it, MAC gives
+// another module a MAC of its own purpose, and Sealer a sealer of its own
+// purpose (M8 design 6.3). Nor does printing or logging them, by any fmt
+// verb, log handler or encoding/json, as Keys or *Keys, alone or in any
+// field of another value: Format prints the type alone, and where fmt
+// calls no method, through an unexported field, it finds the signing keys
+// behind a pointer and their private key behind another, and shows the
+// public key and addresses at most (signing.Keys).
 type Keys struct {
 	signing *signing.Keys
 }
@@ -67,4 +68,28 @@ func (k *Keys) MAC(purpose string) (MAC, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+// Sealer seals values of one purpose and opens them: Seal gives plaintext
+// sealed with AES-256-GCM and bound to additionalData; Open gives it back
+// under the same key and additional data only; KeyID is the fingerprint of
+// the sealing key, which tells whether a value was sealed under it (M8
+// design 3.4, M8 P2b spec §2.5, R7).
+type Sealer interface {
+	Seal(plaintext, additionalData []byte) []byte
+	Open(sealed, additionalData []byte) ([]byte, error)
+	KeyID() [16]byte
+}
+
+// Sealer returns the Sealer of purpose, whose key is derived from the
+// signing key for that purpose alone, with HKDF info "nerve <purpose> aead
+// v1": a value sealed for one purpose opens for no other. It never gives
+// the key's bytes out (M8 design 6.3). purpose names another module's use,
+// e.g. "webhook-secret".
+func (k *Keys) Sealer(purpose string) (Sealer, error) {
+	s, err := k.signing.Sealer(purpose)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
