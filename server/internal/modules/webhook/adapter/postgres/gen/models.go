@@ -31,3 +31,22 @@ type Webhook struct {
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time
 }
+
+type WebhookLog struct {
+	ID               uuid.UUID
+	WebhookID        uuid.UUID
+	OwnerID          uuid.UUID
+	DeliveryID       uuid.UUID
+	EventID          uuid.UUID
+	EventType        string
+	Attempt          int32
+	RequestUrl       string
+	RequestHeaders   []byte
+	RequestBody      string
+	RequestTruncated bool
+	ResponseStatus   *int32
+	ErrorKind        *string
+	ResponseBody     *string
+	DurationMs       int32
+	CreatedAt        time.Time
+}

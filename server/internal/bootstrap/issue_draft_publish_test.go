@@ -155,7 +155,7 @@ func publishSnapshot(t *testing.T, w issueWorld) map[string]string {
 		t.Fatal(err)
 	}
 	periodic := []string{assetriver.CleanupKind, identityriver.CleanupKind, issueriver.AutoArchiveKind, issueriver.TrimVersionsKind, (purgeArgs{}).Kind(),
-		planningriver.FreezeCyclesKind}
+		planningriver.FreezeCyclesKind, (expireLogsArgs{}).Kind()}
 	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY id),'[]'::jsonb)::text
  FROM (SELECT id,kind,args,queue,max_attempts,priority,tags,created_at FROM river_job
  WHERE NOT coalesce(kind=ANY($1::text[]) AND queue='periodic' AND args='{}'::jsonb

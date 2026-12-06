@@ -21,12 +21,16 @@ import (
 )
 
 // schedule gives the app its jobs runner: the purge of the deleted rows,
-// module by module in the order of purgeModule's list, then the modules'
-// jobs and the purge's, and the kinds the modules enqueue, each concatenated
-// in its order here.
+// module by module in the order of purgeModule's list, and the expiry of
+// the logs past their retention (M8 P2c spec §2.7, R16), then the modules'
+// jobs, the purge's and the expiry's, and the kinds the modules enqueue,
+// each concatenated in its order here.
 func (a *app) schedule(w *wiring) error {
 	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"webhook", w.webhookPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
-	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval))
+	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}}, w.businessClock, time.Now,
+		w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
+	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval),
+		expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, Queues: jobQueues(w.cfg.Jobs)}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds()))

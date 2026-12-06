@@ -1,0 +1,100 @@
+package postgresadapter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres/gen"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+)
+
+// The store is also the deliveries' (M8 P2c spec §2.7): the subscriber's
+// ActiveHooks, an attempt's DeliveryStore and the log's DeliveryLogs.
+var (
+	_ app.ActiveHooks   = (*Store)(nil)
+	_ app.DeliveryStore = (*Store)(nil)
+	_ app.DeliveryLogs  = (*Store)(nil)
+)
+
+// ActiveHooks reads the workspace's undeleted webhooks that are on, each
+// with its id, its workspace, its five kinds and on, by the partial index
+// of those (deliveries.sql, app.ActiveHooks); never nil.
+func (s *Store) ActiveHooks(ctx context.Context, workspaceID uuid.UUID) ([]domain.Webhook, error) {
+	rows, err := s.queries(ctx).ActiveHooks(ctx, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("read the active webhooks of workspace %s: %w", workspaceID, err)
+	}
+	out := make([]domain.Webhook, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.Webhook{ID: r.ID, WorkspaceID: workspaceID, Project: r.Project, Issue: r.Issue, Cycle: r.Cycle, Module: r.Module,
+			IssueComment: r.IssueComment, Active: true})
+	}
+	return out, nil
+}
+
+// HookForDelivery reads the webhook id, deleted or not, with its secret
+// sealed and its deletion; found is false when its row is gone
+// (app.DeliveryStore).
+func (s *Store) HookForDelivery(ctx context.Context, id uuid.UUID) (app.DeliveryHook, bool, error) {
+	r, err := s.queries(ctx).HookForDelivery(ctx, id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return app.DeliveryHook{}, false, nil
+	case err != nil:
+		return app.DeliveryHook{}, false, fmt.Errorf("read webhook %s for a delivery: %w", id, err)
+	}
+	w := webhookOf(gen.FindWebhookRow{ID: r.ID, WorkspaceID: r.WorkspaceID, Url: r.Url, SecretKeyID: r.SecretKeyID, OwnerID: r.OwnerID,
+		Project: r.Project, Issue: r.Issue, Cycle: r.Cycle, Module: r.Module, IssueComment: r.IssueComment, IsActive: r.IsActive,
+		DisabledReason: r.DisabledReason, ConsecutiveFailures: r.ConsecutiveFailures, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt})
+	return app.DeliveryHook{Webhook: w, Sealed: r.SecretCiphertext, DeletedAt: r.DeletedAt}, true, nil
+}
+
+// Disable turns the undeleted webhook id that is on off for reason while
+// the fact the attempt judged on stands: its owner owner for
+// domain.DisabledOwnerNotAdmin, its key id keyID for
+// domain.DisabledSecretUnavailable; otherwise it writes nothing
+// (app.DeliveryStore, re-106 m5). Another reason is an error.
+func (s *Store) Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) error {
+	var err error
+	switch reason {
+	case domain.DisabledOwnerNotAdmin:
+		err = s.queries(ctx).DisableForOwner(ctx, gen.DisableForOwnerParams{ID: id, OwnerID: owner})
+	case domain.DisabledSecretUnavailable:
+		err = s.queries(ctx).DisableForSecret(ctx, gen.DisableForSecretParams{ID: id, SecretKeyID: keyID[:]})
+	default:
+		return fmt.Errorf("turn webhook %s off: an attempt turns a webhook off for its owner or its secret, not for %q", id, reason)
+	}
+	if err != nil {
+		return fmt.Errorf("turn webhook %s off for %s: %w", id, reason, err)
+	}
+	return nil
+}
+
+// RecordFailure counts one more failure in a row of the undeleted webhook
+// id, the one reaching limit turning it off for failures when it is on
+// (app.DeliveryStore). limit is webhook.disable_after, from 1.
+func (s *Store) RecordFailure(ctx context.Context, id uuid.UUID, limit int) error {
+	if limit < 1 || limit > math.MaxInt32 {
+		return fmt.Errorf("count a failure of webhook %s: the limit must be from 1 to 2147483647, got %d", id, limit)
+	}
+	if err := s.queries(ctx).RecordFailure(ctx, gen.RecordFailureParams{ID: id, DisableAfter: int32(limit)}); err != nil {
+		return fmt.Errorf("count a failure of webhook %s: %w", id, err)
+	}
+	return nil
+}
+
+// ClearFailures clears the failures in a row of the undeleted webhook id,
+// writing nothing when it has none (app.DeliveryStore).
+func (s *Store) ClearFailures(ctx context.Context, id uuid.UUID) error {
+	if err := s.queries(ctx).ClearFailures(ctx, id); err != nil {
+		return fmt.Errorf("clear the failures of webhook %s: %w", id, err)
+	}
+	return nil
+}

@@ -148,3 +148,103 @@ type ForgetStore interface {
 	// workspaceID at at by by, in the transaction the context carries.
 	ForgetWorkspace(ctx context.Context, workspaceID uuid.UUID, at time.Time, by uuid.UUID) error
 }
+
+// ActiveHooks reads, in the transaction ctx carries, the webhooks a
+// publication's deliveries go to (M8 design 3.1, M8 P2c spec §2.7, §2.8):
+// the subscriber of the deliveries asks it once per workspace.
+type ActiveHooks interface {
+	// ActiveHooks reads the workspace's undeleted webhooks that are on, by
+	// the partial index of those, each with its id, its workspace, its
+	// five kinds and on: no other field.
+	ActiveHooks(ctx context.Context, workspaceID uuid.UUID) ([]domain.Webhook, error)
+}
+
+// DeliveryStore is what an attempt of a delivery reads and writes of its
+// webhook and of the log, in the transaction ctx carries (M8 P2c spec
+// §2.7, §2.10). Its writes of a webhook never write updated_at or
+// updated_by_id, which tell an admin's last write (R9).
+type DeliveryStore interface {
+	// HookForDelivery reads the webhook id, deleted or not, with its secret
+	// sealed and its deletion; found is false only when its row is gone,
+	// purged, which ends the attempt (re-106 m18 ④).
+	HookForDelivery(ctx context.Context, id uuid.UUID) (h DeliveryHook, found bool, err error)
+	// Disable turns the undeleted webhook id that is on off for reason
+	// only while the fact the attempt judged on stands: for
+	// domain.DisabledOwnerNotAdmin it is still owner's, for
+	// domain.DisabledSecretUnavailable its secret still sealed under
+	// keyID. Otherwise it writes nothing, and the next attempt judges
+	// again: the attempt read the row without a lock, and an admin may have
+	// taken it over or given it a new secret since (re-106 m5). Another
+	// reason is an error.
+	Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) error
+	// RecordFailure counts one more failure in a row of the undeleted
+	// webhook id, its delivery exhausted or blocked: the one reaching limit
+	// (webhook.disable_after) turns it off for domain.DisabledFailures
+	// when it is on; one off already keeps its reason (M8 P2c spec §2.5).
+	// One statement: failures at once each count.
+	RecordFailure(ctx context.Context, id uuid.UUID, limit int) error
+	// ClearFailures clears the failures in a row of the undeleted webhook
+	// id after a success, writing nothing when it has none.
+	ClearFailures(ctx context.Context, id uuid.UUID) error
+	// InsertLog stores the log row of a request sent.
+	InsertLog(ctx context.Context, l DeliveryLog) error
+}
+
+// DeliveryLogs reads a webhook's log (M8 design 3.7, M8 P2c spec §2.7,
+// §2.11).
+type DeliveryLogs interface {
+	// ListLogs reads up to limit of the webhook's log rows rendered for
+	// owner, newest first and then by id descending, after the row of
+	// after when it is not nil. No row rendered for another comes.
+	ListLogs(ctx context.Context, webhookID, ownerID uuid.UUID, after *LogCursor, limit int) ([]DeliveryLog, error)
+}
+
+// DeliveryHook is a webhook as an attempt reads it (M8 P2c spec §2.7): the
+// webhook, its secret sealed, and when it was deleted, nil when it is not.
+type DeliveryHook struct {
+	domain.Webhook
+	Sealed    []byte
+	DeletedAt *time.Time
+}
+
+// ErrorKind is why a request sent has no status (M8 design 3.7): it timed
+// out, its receiver was unreachable, or the outbound client blocked its
+// address when it dialed (M8 P2c spec R11).
+type ErrorKind string
+
+// The three kinds of error, as webhook_logs.error_kind holds them; the
+// zero value is none, for a request answered.
+const (
+	ErrorTimeout     ErrorKind = "timeout"
+	ErrorUnreachable ErrorKind = "unreachable"
+	ErrorBlocked     ErrorKind = "blocked"
+)
+
+// DeliveryLog is a row of the delivery log (M8 design 3.7, M8 P2c spec
+// §2.7): one request sent, by its webhook, the owner it was rendered for
+// (whose alone it is to read), its delivery, the external event and the
+// attempt; the request's URL, headers and body, the body cut and whether it
+// was; the receiver's status and the first 4 KiB of its body, normalized
+// (domain.LogResponseBody), or the kind of error with neither; how long it
+// took; and when, on the business clock.
+type DeliveryLog struct {
+	ID, WebhookID, OwnerID, DeliveryID, EventID uuid.UUID
+	EventType                                   string
+	Attempt                                     int
+	RequestURL                                  string
+	RequestHeaders                              map[string]string
+	RequestBody                                 string
+	RequestTruncated                            bool
+	ResponseStatus                              *int
+	ErrorKind                                   ErrorKind
+	ResponseBody                                *string
+	DurationMS                                  int
+	CreatedAt                                   time.Time
+}
+
+// LogCursor is the place of a log row in its list: its created_at and id,
+// the list's order.
+type LogCursor struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}

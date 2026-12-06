@@ -1,0 +1,123 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
+)
+
+// expireLogsKind is the kind of the job that deletes the logs past their
+// retention, and the id of its schedule (M8 design 4.3, M8 P2c spec §2.7,
+// R16): publishSnapshot tells a periodic job by it.
+const expireLogsKind = "cleanup.expire_logs"
+
+// logExpirer deletes, in one statement committed on its own, at most batch
+// of a module's log rows created before before, and answers how many:
+// webhook.Provided's Logs (P3a adds audit's).
+type logExpirer interface {
+	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
+}
+
+// expiringLogs are a module's logs and how long they are kept: the
+// webhook module's delivery log, webhook.log_retention.
+type expiringLogs struct {
+	name      string
+	logs      logExpirer
+	retention time.Duration
+}
+
+// expireLogs is a run of cleanup.expire_logs (M8 design 4.3, M8 P2c spec
+// §2.7, R16): it deletes the modules' log rows past their retention, a
+// batch at a time (cleanup.expire_logs_batch), within a budget
+// (cleanup.expire_logs_budget). The rows' moments are the business
+// clock's, so is the bound; the budget is the runtime clock's.
+type expireLogs struct {
+	modules    []expiringLogs
+	clock      interface{ Now() time.Time }
+	runtimeNow func() time.Time
+	batch      int
+	budget     time.Duration
+}
+
+func newExpireLogs(modules []expiringLogs, clock interface{ Now() time.Time }, runtimeNow func() time.Time, batch int,
+	budget time.Duration) *expireLogs {
+	return &expireLogs{modules: slices.Clone(modules), clock: clock, runtimeNow: runtimeNow, batch: batch, budget: budget}
+}
+
+// Execute deletes, module by module in their order, each one's rows created
+// before the business clock's now, read once, less its retention: batch
+// after batch until one comes short of its size or the budget is used up,
+// and the next run deletes on. It answers how many rows it deleted. A
+// batch the budget's end cuts rolls back and ends the run as the budget
+// does.
+func (e *expireLogs) Execute(ctx context.Context) (int, error) {
+	now := e.clock.Now()
+	until := e.runtimeNow().Add(e.budget)
+	work, cancel := context.WithTimeout(ctx, e.budget)
+	defer cancel()
+	deleted := 0
+	for _, m := range e.modules {
+		before := now.Add(-m.retention)
+		for {
+			if !e.runtimeNow().Before(until) {
+				return deleted, nil
+			}
+			n, err := m.logs.ExpireLogs(work, before, e.batch)
+			deleted += n
+			if err != nil {
+				if errors.Is(err, context.DeadlineExceeded) && work.Err() == context.DeadlineExceeded && ctx.Err() == nil {
+					return deleted, nil
+				}
+				return deleted, fmt.Errorf("expire the %s logs: %w", m.name, err)
+			}
+			if n < e.batch {
+				break
+			}
+		}
+	}
+	return deleted, nil
+}
+
+type expireLogsArgs struct{}
+
+func (expireLogsArgs) Kind() string { return expireLogsKind }
+
+type expireLogsWorker struct {
+	river.WorkerDefaults[expireLogsArgs]
+	uc *expireLogs
+}
+
+// Work runs the expiry; an error makes River retry the job.
+func (w *expireLogsWorker) Work(ctx context.Context, _ *river.Job[expireLogsArgs]) error {
+	_, err := w.uc.Execute(ctx)
+	return err
+}
+
+// Timeout is the budget and 5 s, River's default minute being shorter than
+// a budget may be (re-106 m18 ①).
+func (w *expireLogsWorker) Timeout(*river.Job[expireLogsArgs]) time.Duration {
+	return w.uc.budget + 5*time.Second
+}
+
+// expireLogsJob is the periodic expiry: when the server starts, then every
+// interval (cleanup.expire_logs_interval), in the periodic queue. A run
+// still going keeps the next one out, as the purge's does.
+func expireLogsJob(uc *expireLogs, interval time.Duration) jobs.Job {
+	return jobs.Job{
+		Worker: jobs.Register(&expireLogsWorker{uc: uc}),
+		Periodic: &jobs.PeriodicSpec{
+			Args: expireLogsArgs{}, ID: expireLogsKind, Interval: interval, RunOnStart: true,
+			InsertOpts: &river.InsertOpts{Queue: "periodic", UniqueOpts: river.UniqueOpts{ByState: []rivertype.JobState{
+				rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+				rivertype.JobStateRetryable, rivertype.JobStateScheduled,
+			}}},
+		},
+	}
+}

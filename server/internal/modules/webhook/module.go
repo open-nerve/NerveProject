@@ -16,13 +16,19 @@
 //
 // It owns the webhooks table (M8 P2b spec §2.7): a workspace's deletion
 // deletes, in its transaction, the workspace's webhooks (Subscribers), and
-// the 60-day purge removes the deleted ones (Provide). Its API
+// the 60-day purge removes the deleted ones (Provide). And the delivery
+// log, webhook_logs (M8 P2c spec §2.7), whose rows go with their webhook's
+// purge or, past webhook.log_retention, by cleanup.expire_logs (Provided's
+// Logs). Its API
 // (api/modules/webhook.yaml) lists a workspace's webhooks, creates them, and
 // reads, changes and deletes one by its id and gives it a new secret (M8
 // P2b spec §2.10).
 package webhook
 
 import (
+	"context"
+	"time"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/http"
@@ -44,19 +50,32 @@ const SecretSealerPurpose = "webhook-secret"
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
 	Purger *purge.Purger
-	store  *postgresadapter.Store
+	// Logs expire the delivery log: bootstrap's cleanup.expire_logs (M8
+	// P2c spec §2.7, R16).
+	Logs  ExpiringLogs
+	store *postgresadapter.Store
+}
+
+// ExpiringLogs deletes the delivery log's rows past their retention (M8
+// design 4.3, M8 P2c spec §2.7): in one statement committed on its own,
+// at most batch of the rows created before before, the oldest first,
+// passing over a row another transaction holds; it answers how many.
+type ExpiringLogs interface {
+	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
 
 // Provide builds, over pool, the webhook module's purge, its one step: no
-// other table references webhooks before P2c's delivery log, which goes
-// with them, so the module purges after navigation and before the issue
-// module, its parents workspaces and users later still (M8 design 4.3, M8
-// P2b spec R13). And the store its subscriber writes through in the
-// publishing transaction (Subscribers).
+// other table references webhooks but the delivery log, whose rows go with
+// them by its cascade, so the module purges after navigation and before
+// the issue module, its parents workspaces and users later still (M8
+// design 4.3, M8 P2b spec R13). The delivery log's expiry (M8 P2c spec
+// §2.7). And the store its subscriber writes through in the publishing
+// transaction (Subscribers).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		Purger: purge.New([]purge.Step{{Table: "webhooks", Delete: store.PurgeWebhooks}}),
+		Logs:   store,
 		store:  store,
 	}
 }
