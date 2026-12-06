@@ -102,7 +102,7 @@ func runImagePurgeChild(t *testing.T, mode string) {
 	modules[0].rows = pages
 	uc := newPurgeDeleted(modules, clockAt(now), runtimeNow, 60*24*time.Hour, 1, 5*time.Second)
 	var logs lockedBuffer
-	runner, err := jobs.New(pool, jobs.Config{DefaultWorkers: 1, PeriodicWorkers: 1, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))},
+	runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))},
 		[]jobs.Job{{Worker: jobs.Register(&imageProcessWorker{purgeWorker: &purgeWorker{uc: uc}, id: id})}}, []string{purgeArgs{}.Kind()})
 	if err != nil {
 		t.Fatal(err)

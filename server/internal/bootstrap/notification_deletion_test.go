@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
@@ -40,7 +41,7 @@ func TestNewAppNotificationJobCatalog(t *testing.T) {
 	if len(definitions) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil || j.Periodic != nil }) {
 		t.Fatalf("notification jobs=%+v; want the fan-out's and the deletion's workers alone", definitions)
 	}
-	cfg := jobs.Config{DefaultWorkers: 1, PeriodicWorkers: 1, Logger: slog.New(slog.DiscardHandler)}
+	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
 	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
 		t.Fatalf("module request worker registration: %v", err)
 	}

@@ -90,12 +90,26 @@ outbound:
 # 环境变量用逗号列表，例如 NERVE_WEBHOOK__ALLOW_CIDRS=192.168.10.0/24,fd12:3456::/48。
 webhook:
   allow_cidrs: []
+  # 投递的总开关（M8 设计 §3.3）。关着时写不再排投递，已排的投递到点即结束：不发、不记、不计失败；测试投递答 409。
+  # 从备份恢复出来的库先以 false 起（NERVE_WEBHOOK__DELIVERY_ENABLED=false），核对之后再打开，否则会以同一把密钥签名投到原来的接收端。
+  delivery_enabled: true
+  # 一次投递失败之后各次重试之前的等待（各加减 10% 的抖动），至少 1 个、至多 10 个，每个至少 1s；一次投递至多尝试“个数加 1”次。
+  # 环境变量用逗号列表，例如 NERVE_WEBHOOK__RETRY_DELAYS=1m,5m,30m。
+  retry_delays: [1m, 5m, 30m, 2h, 6h]
+  # 连续这么多次投递用尽重试（或被地址规则挡下）即停用这个 Webhook，原因 failures；任一投递成功清零。至少 1
+  disable_after: 10
+  # 投递记录保留多久，到期由 cleanup.expire_logs 删除。至少 1h
+  log_retention: 720h
+  # 每个工作区至多多少个未删的 Webhook（停用着的也算）；建到上限答 409 webhook.limit_reached。1–1000
+  max_per_workspace: 20
 
 # 后台任务（River）
 jobs:
   # Concurrent jobs per queue; periodic housekeeping has its own capacity.
   default_workers: 10
   periodic_workers: 2
+  # Webhook 投递自己的队列（webhook）的 worker 数，慢的接收端只占这个队列；同一个工作区同时在途的投递至多比它少 1 个（至少 1 个）
+  webhook_workers: 5
   # 停机时，HTTP 服务停下之后等正在运行的任务结束的时长；到期后取消它们
   shutdown_timeout: 10s
 
@@ -110,6 +124,11 @@ cleanup:
   purge_after: 1440h
   purge_interval: 24h
   purge_batch: 1000
+  # 删除过了保留期的记录（Webhook 的投递记录，webhook.log_retention）的周期任务 cleanup.expire_logs：
+  # 启动时与此后每 expire_logs_interval 运行一次（至少 1s），每批至多 expire_logs_batch 行（1–10000），每次运行至多 expire_logs_budget
+  expire_logs_interval: 1h
+  expire_logs_batch: 1000
+  expire_logs_budget: 30s
 
 # 工作项一侧的写（M4 设计 3.5、11.11）
 issue:

@@ -28,6 +28,9 @@ cleanup:
   purge_after: 1440h
   purge_interval: 2s
   purge_batch: 1000
+  expire_logs_interval: 2s
+  expire_logs_batch: 1000
+  expire_logs_budget: 30s
 
 issue:
   trim_versions_interval: 2s
@@ -55,3 +58,7 @@ outbound:
 # Webhook 也只放行本地接收端的这一个 IPv4 地址（恰好的 /32，本机地址只认它）。
 webhook:
   allow_cidrs: [127.0.0.1/32]
+  # 重试各等 1 秒、连续 3 次用尽即停用、每个工作区至多 5 个，让投递的测试在几秒之内走完一轮
+  retry_delays: [1s, 1s, 1s, 1s, 1s]
+  disable_after: 3
+  max_per_workspace: 5

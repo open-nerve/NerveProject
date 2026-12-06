@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/instance"
@@ -12,6 +14,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/webui"
@@ -25,9 +28,16 @@ func (a *app) schedule(w *wiring) error {
 	purge := newPurgeDeleted([]purgeModule{{"asset", forAssetPurge(w.assetPurger)}, {"notification", w.notificationPorts.Purger}, {"navigation", w.navigationPorts.Purger}, {"webhook", w.webhookPorts.Purger}, {"issue", w.issuePorts.Purger}, {"planning", w.planningPorts.Purger}, {"project", w.projectPorts.Purger}, {"workspace", w.workspacePorts.Purger}, {"identity", w.identityPorts.Purger}}, w.businessClock, time.Now, w.cfg.Cleanup.PurgeAfter, w.cfg.Cleanup.PurgeBatch, w.cfg.Files.CleanupBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs()), purgeJob(purge, w.cfg.Cleanup.PurgeInterval))
 	var err error
-	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, DefaultWorkers: w.cfg.Jobs.DefaultWorkers, PeriodicWorkers: w.cfg.Jobs.PeriodicWorkers}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
+	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, Queues: jobQueues(w.cfg.Jobs)}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds()))
 	return err
+}
+
+// jobQueues are the queues River works and their workers, from jobs.*:
+// River's default queue, the periodic housekeeping's, and the webhook
+// deliveries', so that slow receivers hold no other job (M8 P2c spec §2.3).
+func jobQueues(c config.JobsConfig) map[string]int {
+	return map[string]int{river.QueueDefault: c.DefaultWorkers, "periodic": c.PeriodicWorkers, "webhook": c.WebhookWorkers}
 }
 
 // route builds the instance module, then gives the app its router: the

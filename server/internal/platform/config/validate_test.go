@@ -47,13 +47,16 @@ func validConfig() Config {
 			PasswordUser:  BucketConfig{PerMinute: 7, Burst: 3},
 		},
 		// Unlike server.shutdown_timeout and the default.
-		Jobs: JobsConfig{DefaultWorkers: 11, PeriodicWorkers: 3, ShutdownTimeout: 12 * time.Second},
+		Jobs: JobsConfig{DefaultWorkers: 11, PeriodicWorkers: 3, WebhookWorkers: 7, ShutdownTimeout: 12 * time.Second},
+		// Each unlike its default and every other key's value, and delivery off
+		// unlike the default, so that a key logged from the wrong field shows.
+		Webhook: WebhookConfig{DeliveryEnabled: false, RetryDelays: []time.Duration{2 * time.Second, 13 * time.Minute, 7 * time.Hour}, DisableAfter: 17, LogRetention: 719 * time.Hour, MaxPerWorkspace: 29},
 		// Unlike the defaults and unlike auth.signup_enabled, so that a key
 		// logged from the wrong field shows.
 		Workspace: WorkspaceConfig{CreationEnabled: false},
 		// Each unlike its default and every other key's value, and not the
 		// start of one, so that a key logged from the wrong field shows.
-		Cleanup: CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000},
+		Cleanup: CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: 47 * time.Minute, ExpireLogsBatch: 971, ExpireLogsBudget: 37 * time.Second},
 		Issue: IssueConfig{TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, WriteGate: WriteGateConfig{PerProject: 9, MaxWait: 1500 * time.Millisecond, MaxQueue: 32},
 			WriteLockTimeout: 3 * time.Second},
 		Planning:     PlanningConfig{DeleteBatch: 997, DeleteBudget: 43 * time.Second, FreezeInterval: 53 * time.Minute},
@@ -96,6 +99,10 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"database.url: is required",
 		"database.max_conns: must be at least 1, got 0",
 		"database.commit_timeout: must be positive, got 0s",
+		"webhook.retry_delays: must list from 1 to 10 delays, got 0",
+		"webhook.disable_after: must be at least 1, got 0",
+		"webhook.log_retention: must be at least 1h, got 0s",
+		"webhook.max_per_workspace: must be from 1 to 1000, got 0",
 		"auth.access_token_ttl: must be positive, got 0s",
 		"auth.session_ttl: must be positive, got 0s",
 		"auth.session_cleanup_interval: must be at least 1s, got 0s",
@@ -124,6 +131,9 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"cleanup.purge_after: must be positive, got 0s",
 		"cleanup.purge_interval: must be at least 1s, got 0s",
 		"cleanup.purge_batch: must be from 1 to 2147483647, got 0",
+		"cleanup.expire_logs_interval: must be at least 1s, got 0s",
+		"cleanup.expire_logs_batch: must be from 1 to 10000, got 0",
+		"cleanup.expire_logs_budget: must be positive and leave 5s before duration overflow, got 0s",
 		"issue.trim_versions_interval: must be at least 1s, got 0s",
 		"issue.delete_batch: must be from 1 to 2147483647, got 0",
 		"issue.delete_budget: must be positive and leave 5s before duration overflow, got 0s",
@@ -142,6 +152,7 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"jobs.shutdown_timeout: must be positive, got 0s",
 		"jobs.default_workers: must be at least 1, got 0",
 		"jobs.periodic_workers: must be at least 1, got 0",
+		"jobs.webhook_workers: must be at least 1, got 0",
 		"files.upload_ttl: must be from 10s to 15m0s, got 0s",
 		"files.operation_timeout: must be from 1s to 10s, got 0s",
 		"files.cleanup_interval: must be from 1m0s to 24h0m0s, got 0s",

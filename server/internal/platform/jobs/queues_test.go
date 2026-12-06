@@ -13,6 +13,53 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
+// queuedArgs' jobs go to a third queue, which their type names, as the
+// webhook deliveries' will (M8 P2c spec §2.3).
+type queuedArgs struct{}
+
+func (queuedArgs) Kind() string { return "jobs_test.queued" }
+
+func (queuedArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{Queue: "webhook"} }
+
+// queuedWorker runs work for every queued job.
+type queuedWorker struct {
+	river.WorkerDefaults[queuedArgs]
+	work func(ctx context.Context, job *river.Job[queuedArgs]) error
+}
+
+func (w *queuedWorker) Work(ctx context.Context, job *river.Job[queuedArgs]) error {
+	return w.work(ctx, job)
+}
+
+// A queue the config gives besides River's default and the periodic one is
+// built and worked: a job its args type puts there runs. A runner that built
+// only the two queues of before would leave it waiting (M8 P2c spec §2.3,
+// R22).
+func TestAQueueTheConfigGivesIsWorked(t *testing.T) {
+	ran := make(chan string, 1)
+	cfg := runnerConfig()
+	cfg.Queues["webhook"] = 1
+	r, err := New(newPool(t, pgtest.NewDatabase(t)), cfg, []Job{{Worker: Register(&queuedWorker{work: func(_ context.Context, job *river.Job[queuedArgs]) error {
+		ran <- job.Queue
+		return nil
+	}})}}, []string{"jobs_test.queued"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.client.(*river.Client[pgx.Tx]).Insert(context.Background(), queuedArgs{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	start(t, r, context.Background())
+	t.Cleanup(func() {
+		if err := stop(t, r, context.Background(), 5*time.Second); err != nil {
+			t.Error(err)
+		}
+	})
+	if queue := receive(t, ran, 15*time.Second, "run of the job in the webhook queue"); queue != "webhook" {
+		t.Fatalf("the job ran in queue %s, want webhook", queue)
+	}
+}
+
 // Both queues are held beyond capacity. Returning one job advances only
 // that queue, even while the other remains full. A shared limit or incorrect
 // queue capacity makes these observations fail.
@@ -32,7 +79,7 @@ func TestJobQueues(t *testing.T) {
 				}
 			}}
 			cfg := runnerConfig()
-			cfg.DefaultWorkers, cfg.PeriodicWorkers = limits.defaultN, limits.periodicN
+			cfg.Queues = map[string]int{river.QueueDefault: limits.defaultN, "periodic": limits.periodicN}
 			r, err := New(pool, cfg, []Job{{Worker: Register(worker)}}, []string{"jobs_test.probe"})
 			if err != nil {
 				t.Fatal(err)
