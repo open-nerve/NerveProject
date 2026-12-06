@@ -9,11 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres/gen"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-// Store implements the webhook repository ports of app.
+// Store implements the webhook repository ports of app: the use cases'
+// Store and the workspace deletion's ForgetStore, which app keeps apart
+// (M8 P2b spec §2.7–§2.9).
 type Store struct{ pool *pgxpool.Pool }
+
+var (
+	_ app.Store       = (*Store)(nil)
+	_ app.ForgetStore = (*Store)(nil)
+)
 
 // New returns the store over pool.
 func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
