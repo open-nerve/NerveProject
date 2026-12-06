@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 )
 
@@ -27,6 +28,7 @@ func (w *wiring) modules() error {
 	w.plans = w.planningModule()
 	w.notes = w.notificationModule()
 	w.views = w.navigationModule()
+	w.hooks = w.webhookModule()
 	// project before workspace: workspace's writes take its cascade.
 	w.proj = w.projectModule()
 	// workspace before identity: identity's signup and deactivation take
@@ -102,6 +104,13 @@ func (w *wiring) navigationModule() *navigation.Module {
 		Readable: navigationReadable{readable: w.readable}, ProjectTargets: navigationProjectTargets{targets: w.projectPorts.NavigationTargets},
 		PlanningTargets: navigationPlanningTargets{targets: w.planningPorts.NavigationTargets},
 		Issues:          navigationIssues{issues: w.issuePorts.NavigationIssues}})
+}
+
+func (w *wiring) webhookModule() *webhook.Module {
+	// A webhook's write enters no write gate and answers no server_busy (M8 P2b spec R11): tx.
+	return webhook.New(webhook.Deps{Pool: w.pool, Tx: w.tx, ReadTx: w.readTx, Clock: w.businessClock, Authorizer: w.authorizer,
+		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory}, Sealer: webhookSealer{sealer: w.webhookSealer},
+		Addresses: webhookAddresses{client: w.webhookOutbound}})
 }
 
 func (w *wiring) projectModule() *project.Module {

@@ -24,6 +24,7 @@ import { changeModulePreferences, createModule, createModuleLink } from "./modul
 import { recordVisit } from "./recent-visits";
 import { furnishIssueFiles, storedFile } from "./storage";
 import { createProjectView, createWorkspaceView } from "./views";
+import { createWebhook } from "./webhook";
 
 // The rows a deletion story furnishes a workspace or a project with first, so that its deletion has a row of each
 // table to write (expectWorkspaceDeleted, expectProjectDeleted).
@@ -180,16 +181,26 @@ export async function furnishAcceptedIntake(
 }
 
 /**
+ * Gives the workspace of slug, as its admin of adminToken, a webhook of his (M8 P2b spec R17): its deletion deletes the
+ * workspace's webhooks with it (expectWorkspaceDeleted), as the purge then removes them (I21). Its URL is a loopback
+ * address the e2e server's test profile allows (webhook.allow_cidrs), which P2b never posts to. W3 (API) furnishes its
+ * workspaces with it too.
+ */
+export async function furnishWebhook(api: Api, adminToken: string, slug: string): Promise<void> {
+  await createWebhook(api, adminToken, slug, { url: `http://127.0.0.1:9/${slug}` });
+}
+
+/**
  * Gives the workspace of slug, as its admin of adminToken, a row of each table its deletion writes
  * (expectWorkspaceDeleted): the membership of member, by an invitation he accepts (deleted as he accepts it); a pending
  * invitation of inviteeEmail; the admin's display settings; a view of the workspace's own, of no project (M7 P3b spec
  * 2.7), which the admin favors in a folder of his, Watched: two rows of user_favorites of no project, one in the other
- * (M7 P3c spec 2.3), which the workspace's own step of its deletion deletes (spec 2.6); and the project Web, with its
- * own rows: its label Bug among them, a cycle and a module with its member and link, and a view (furnishPlanningRows),
- * and a work item assigned to the admin and labelled Bug, in the two, with its own, the admin's favorites among them
- * (furnishIssueRows). The member is Web's for a while: the admin adds him, assigns him the second work item, which
- * sends him its notifications, and once they are written he leaves Web, so that the only active membership of his in
- * the workspace is the one he wrote (W2).
+ * (M7 P3c spec 2.3), which the workspace's own step of its deletion deletes (spec 2.6); his webhook (furnishWebhook);
+ * and the project Web, with its own rows: its label Bug among them, a cycle and a module with its member and link, and
+ * a view (furnishPlanningRows), and a work item assigned to the admin and labelled Bug, in the two, with its own, the
+ * admin's favorites among them (furnishIssueRows). The member is Web's for a while: the admin adds him, assigns him the
+ * second work item, which sends him its notifications, and once they are written he leaves Web, so that the only active
+ * membership of his in the workspace is the one he wrote (W2).
  */
 export async function furnishWorkspace(
   api: Api,
@@ -207,6 +218,7 @@ export async function furnishWorkspace(
     filters: { priority: ["urgent"] },
   });
   await favorViewInFolder(api, adminToken, slug, "Watched", everywhere.id);
+  await furnishWebhook(api, adminToken, slug);
   const web = await createProject(api, adminToken, slug, { name: "Web", identifier: "WEB" });
   const memberId = await accountId(api, member.token);
   await addProjectMembers(api, adminToken, web.id, [{ member_id: memberId, role: 15 }]);

@@ -91,6 +91,10 @@
     "navigation_views_disabled": "Views are turned off in this project. Turn them on to change them.",
     "navigation_favorite_not_found": "The favorite does not exist, or you cannot see it.",
     "navigation_favorite_folder_name_taken": "A folder of yours in this workspace already has this name, in this case or another.",
+    "webhook_not_found": "The webhook does not exist, or you cannot see it.",
+    "webhook_url_taken": "Another webhook of this workspace already has this URL.",
+    "webhook_url_not_allowed": "This URL cannot be used for a webhook.",
+    "webhook_url_unresolvable": "The URL's host name could not be resolved.",
     "unreachable": "Cannot reach the server for now. Please try again.",
     "unknown": "Something went wrong. Please try again.",
     "field": {

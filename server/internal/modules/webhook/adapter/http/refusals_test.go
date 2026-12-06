@@ -1,0 +1,116 @@
+package httpadapter_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+// refusal is a use case's error and the answer it is.
+type refusal struct {
+	err    error
+	status int
+	want   string
+}
+
+// refusals are every refusal the module's operations declare, by name, and
+// a failure: the URL's own, a 422 without a field for an address refused
+// or unresolved (M8 P2b spec R3), which never says why.
+func refusals(t *testing.T) map[string]refusal {
+	t.Helper()
+	_, blank := domain.NormalizeURL(" ", nil)
+	_, long := domain.NormalizeURL("http://127.0.0.1/"+strings.Repeat("a", 1024), func(string) (string, error) { return "", nil })
+	if blank == nil || long == nil {
+		t.Fatal("a blank or a long URL was not refused")
+	}
+	return map[string]refusal{
+		"blank": {blank, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +
+			`"detail":"The request has invalid values.","errors":[{"field":"url","code":"required","message":"is required"}]}`},
+		"too long": {long, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +
+			`"detail":"The request has invalid values.","errors":[{"field":"url","code":"too_long","message":"must be at most 1024 bytes"}]}`},
+		"no workspace": {domain.ErrWorkspaceNotFound, http.StatusNotFound,
+			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
+		"no webhook": {domain.ErrNotFound, http.StatusNotFound,
+			`{"status":404,"code":"webhook.not_found","title":"Not Found","detail":"The webhook does not exist, or you cannot see it."}`},
+		"forbidden": {shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
+		"not allowed": {domain.ErrURLNotAllowed, http.StatusUnprocessableEntity,
+			`{"status":422,"code":"webhook.url_not_allowed","title":"Unprocessable Entity","detail":"This URL cannot be used for a webhook."}`},
+		"unresolvable": {domain.ErrURLUnresolvable, http.StatusUnprocessableEntity,
+			`{"status":422,"code":"webhook.url_unresolvable","title":"Unprocessable Entity","detail":"The URL's host name could not be resolved."}`},
+		"taken": {domain.ErrURLTaken, http.StatusConflict,
+			`{"status":409,"code":"webhook.url_taken","title":"Conflict","detail":"Another webhook of this workspace has this URL."}`},
+		"failure": {errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
+	}
+}
+
+// Each operation answers each refusal its x-problem-codes declare, and a
+// failure, as the use case gives it: the problem, its status and its code.
+func TestTheRefusalsOfEachOperation(t *testing.T) {
+	all := refusals(t)
+	url := []string{"blank", "too long", "not allowed", "unresolvable", "taken"}
+	for _, op := range []struct {
+		method, path, body string
+		refusals           []string
+	}{
+		{http.MethodGet, listPath, "", []string{"no workspace", "forbidden", "failure"}},
+		{http.MethodPost, listPath, `{"url":" "}`, append([]string{"no workspace", "forbidden", "failure"}, url...)},
+		{http.MethodGet, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
+		{http.MethodPatch, hookPath, `{"url":" "}`, append([]string{"no webhook", "forbidden", "failure"}, url...)},
+		{http.MethodDelete, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
+		{http.MethodPost, secretPath, "", []string{"no webhook", "forbidden", "failure"}},
+	} {
+		for _, name := range op.refusals {
+			tt := all[name]
+			f := &fakes{err: tt.err}
+			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			}
+			if len(f.calls) != 1 {
+				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)
+			}
+		}
+	}
+}
+
+// problemCode is the code of the problem body.
+func problemCode(t *testing.T, body string) string {
+	t.Helper()
+	var p struct{ Code string }
+	if err := json.Unmarshal([]byte(body), &p); err != nil {
+		t.Fatalf("not a problem: %s", body)
+	}
+	return p.Code
+}
+
+// A body that is not the creation's or the change's structure answers 400
+// bad_request before any use case: not an object, null for any field, a
+// value of another type, a field of the webhook the body does not write
+// (its secret, its owner, its state), and a creation without a URL. The
+// URL's value is the use case's.
+func TestABodyHeldToItsStructure(t *testing.T) {
+	broken := []string{`[]`, `"http://example.com/"`, `{"url":null}`, `{"url":1}`, `{"url":["http://example.com/"]}`, `{"project":null}`,
+		`{"issue":"true"}`, `{"cycle":1}`, `{"module":null}`, `{"issue_comment":0}`, `{"is_active":null}`, `{"is_active":"false"}`,
+		`{"secret":"nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"}`, `{"owner_id":"0199a2b4-0000-7000-8000-000000000001"}`,
+		`{"disabled_reason":null}`, `{"consecutive_failures":0}`, `{"secret_available":true}`, `{"workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`,
+		`{"events":["issue"]}`, `{"URL":"http://example.com/"}`}
+	f := &fakes{}
+	h := newServer(t, f.useCases())
+	for _, body := range append(broken, `{}`, `{"project":true}`) {
+		if res, got := do(t, h, request(http.MethodPost, listPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+			t.Errorf("POST %s %s = %d %s, want 400 bad_request", listPath, body, res.StatusCode, got)
+		}
+	}
+	for _, body := range broken {
+		if res, got := do(t, h, request(http.MethodPatch, hookPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("the use cases got %+v, want none", f.calls)
+	}
+}

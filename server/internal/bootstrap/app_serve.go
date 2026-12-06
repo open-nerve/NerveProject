@@ -75,6 +75,7 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 	w.files.Register(a.router, api, bucket(w.limiter, "file_transfer", w.cfg.Files.TransferRate))
 	w.notes.Register(a.router, api)
 	w.views.Register(a.router, api)
+	w.hooks.Register(a.router, api)
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
 	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: w.assets.origin})

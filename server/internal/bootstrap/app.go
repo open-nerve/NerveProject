@@ -28,6 +28,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
+	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -80,7 +81,8 @@ type appFactories struct {
 }
 
 // wiring carries the values newAppWithFactories's steps hand one another.
-// newAppWithFactories fills the first group; app_ports.go's provide,
+// newAppWithFactories fills the first group, the webhook module's sealer and
+// outbound client among them; app_ports.go's provide,
 // dispatchEvents and share the next three; app_modules.go's modules the
 // last; app_serve.go's schedule and route give the modules' jobs and routes
 // to the app.
@@ -94,6 +96,10 @@ type wiring struct {
 	limiter       *ratelimit.Limiter
 	businessClock clock.Offset
 	tx            *postgres.TxManager
+	// The webhook module's sealer of its secrets and its own instance of the
+	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
+	webhookSealer   identity.Sealer
+	webhookOutbound *outbound.Client
 
 	// provide: the adapters each module offers the others, and what is
 	// built from them alone.
@@ -128,6 +134,7 @@ type wiring struct {
 	plans  *planning.Module
 	notes  *notification.Module
 	views  *navigation.Module
+	hooks  *webhook.Module
 	proj   *project.Module
 	ws     *workspace.Module
 	ident  *identity.Module
@@ -154,6 +161,10 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 		return nil, err
 	}
 	invitations, err := invitationMAC(keys)
+	if err != nil {
+		return nil, err
+	}
+	webhookSealer, err := keys.Sealer(webhook.SecretSealerPurpose)
 	if err != nil {
 		return nil, err
 	}
@@ -184,6 +195,14 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 		a.close()
 		return nil, err
 	}
+	// The webhook instance, from its own allow list, beside the link
+	// preview's (M8 P2b spec §2.10): one the fixed deny table overlaps
+	// stops the app here.
+	webhookOutbound, err := newWebhookOutbound(cfg, buildinfo.Get().Version)
+	if err != nil {
+		a.close()
+		return nil, err
+	}
 	// Every rate-limit bucket lives on this limiter (M2 design 3.10). It reads
 	// time.Now, not the Clock: the monotonic reading keeps a step of the wall
 	// clock from filling or draining the buckets.
@@ -194,7 +213,8 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	// The modules in two steps (M3 design 6.6): first the adapters each
 	// offers the others, built from the pool alone; then the modules, each
 	// with every port it needs, so no construction waits on another.
-	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: limiter, businessClock: businessClock, tx: tx}
+	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: limiter, businessClock: businessClock, tx: tx,
+		webhookSealer: webhookSealer, webhookOutbound: webhookOutbound}
 	w.provide()
 	if err = w.dispatchEvents(); err != nil {
 		a.close()

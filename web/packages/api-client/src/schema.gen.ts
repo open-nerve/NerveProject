@@ -2589,6 +2589,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/workspaces/{slug}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A workspace's slug, as in the web app's address. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a workspace's webhooks
+         * @description For the workspace's admins alone. The workspace's undeleted webhooks, the newest first by created_at, then by id, both descending, each with its owner and whether its secret is available, none with its secret. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden. Read in one snapshot, without a lock. The whole collection at once: collections are not paginated.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Create a webhook in a workspace
+         * @description For the workspace's admins alone. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden; both before the body is looked at. Then the URL (WebhookCreate.url): a blank one answers validation_failed, required on url, and one longer than 1024 bytes once normalized, too_long on url; one whose syntax is refused, or that names an address this instance does not post to, webhook.url_not_allowed; one whose host name resolves to no address, or not in time, webhook.url_unresolvable. Neither of the two says why. The host is resolved before any lock is taken, and every address it resolves to must be allowed. Then, under the lock of the workspace's row, the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. The caller owns the new webhook, and creates it at one moment. Its secret is answered this once and cannot be read again: only its sealed form is stored.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/webhooks/{webhook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a webhook
+         * @description For its workspace's admins alone: the webhook, with its owner and whether its secret is available, without its secret. A webhook that does not exist or is deleted, and one of a workspace that is deleted or of which the caller is not an active member, answer webhook.not_found, the same answer as an id that never was; one of his workspace while he is its member or guest, forbidden. Read in one snapshot, without a lock.
+         */
+        get: operations["getWebhook"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook
+         * @description For its workspace's admins alone. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and it is deleted at one moment by the caller; its owner stays: a deletion takes nothing over. It is gone for every reader at once, its URL free for another webhook of the workspace, and removed for good 60 days later. A workspace's deletion deletes its webhooks with it.
+         */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a webhook
+         * @description For its workspace's admins alone, its owner or not. Each field given replaces that field, each left out is kept; null is no value of any. A webhook getWebhook would answer webhook.not_found answers it here too; then a caller whose role may not change it, forbidden; both before the body is looked at. Then a URL given, even the webhook's own, as createWebhook checks it: validation_failed, webhook.url_not_allowed or webhook.url_unresolvable, resolved before any lock. Then, under the locks of its workspace's row and its own, it is read again and the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. A change that leaves the webhook as it is, {} and fields given as they are among them, writes nothing, takes nothing over and answers the webhook, its updated_at kept. Any other is written at one moment by the caller, who owns the webhook from then on: another admin's change takes it over from its owner. Turning it on clears its consecutive failures and the reason it was off; turning it off leaves no reason. Its secret is never changed here, nor answered.
+         */
+        patch: operations["updateWebhook"];
+        trace?: never;
+    };
+    "/api/v0/webhooks/{webhook_id}/regenerate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a webhook a new secret
+         * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason and failures cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
+         */
+        post: operations["regenerateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5194,6 +5275,104 @@ export interface components {
         RecentVisitList: {
             data: components["schemas"]["RecentVisit"][];
         };
+        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone; a port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
+        WebhookURL: string;
+        /**
+         * @description Why a webhook is off: failures, its deliveries failed too many times in a row; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
+         * @enum {string}
+         */
+        WebhookDisabledReason: "failures" | "owner_not_admin" | "secret_unavailable";
+        /** @description A workspace's webhook: the URL its events are posted to, the kinds of events it takes, whether it is on, and its owner, the admin whose reads decide what it delivers. Its owner is the admin who created it, or who last changed it or gave it a new secret: another admin's change takes it over, a deletion and a change of nothing do not. Its secret, which signs its deliveries, is never answered here: createWebhook and regenerateWebhookSecret answer it, once. */
+        Webhook: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            url: components["schemas"]["WebhookURL"];
+            /**
+             * Format: uuid
+             * @description The admin who owns the webhook (see Webhook).
+             */
+            owner_id: string;
+            /** @description Whether it takes the events of projects. */
+            project: boolean;
+            /** @description Whether it takes the events of work items. */
+            issue: boolean;
+            /** @description Whether it takes the events of cycles. */
+            cycle: boolean;
+            /** @description Whether it takes the events of modules. */
+            module: boolean;
+            /** @description Whether it takes the events of work items' comments. */
+            issue_comment: boolean;
+            /** @description Whether it is on; off, it delivers nothing. */
+            is_active: boolean;
+            /** @description Why it is off; null while it is on, and when an admin turned it off. */
+            disabled_reason: components["schemas"]["WebhookDisabledReason"] | null;
+            /** @description Its deliveries that failed in a row; turning it on clears them. */
+            consecutive_failures: number;
+            /** @description Whether its secret opens under the instance's signing key now: false once the signing key changed, until regenerateWebhookSecret gives it a new secret. */
+            secret_available: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the webhook was last changed; a change of nothing keeps it.
+             */
+            updated_at: string;
+        };
+        WebhookList: {
+            data: components["schemas"]["Webhook"][];
+        };
+        /** @description A new webhook. Left out, is_active is true and each kind false. */
+        WebhookCreate: {
+            url: components["schemas"]["WebhookURL"];
+            project?: boolean;
+            issue?: boolean;
+            cycle?: boolean;
+            module?: boolean;
+            issue_comment?: boolean;
+            is_active?: boolean;
+        };
+        /** @description A webhook, as Webhook, and its secret, which createWebhook and regenerateWebhookSecret answer this once: it cannot be read again. */
+        WebhookWithSecret: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            url: components["schemas"]["WebhookURL"];
+            /**
+             * Format: uuid
+             * @description The admin who owns the webhook, the caller.
+             */
+            owner_id: string;
+            project: boolean;
+            issue: boolean;
+            cycle: boolean;
+            module: boolean;
+            issue_comment: boolean;
+            is_active: boolean;
+            /** @description Why it is off; null while it is on, and when an admin turned it off. */
+            disabled_reason: components["schemas"]["WebhookDisabledReason"] | null;
+            consecutive_failures: number;
+            /** @description True, as the secret is sealed under the instance's signing key now. */
+            secret_available: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The webhook's secret, nrv_whs_ and 43 more characters, which signs its deliveries: shown this once, it cannot be read again. */
+            secret: string;
+        };
+        /** @description A change of a webhook: each field given replaces that field, by WebhookCreate's rules; each left out is kept; none may be null. */
+        WebhookUpdate: {
+            url?: components["schemas"]["WebhookURL"];
+            project?: boolean;
+            issue?: boolean;
+            cycle?: boolean;
+            module?: boolean;
+            issue_comment?: boolean;
+            is_active?: boolean;
+        };
     };
     responses: {
         /** @description Error (RFC 9457 problem details). */
@@ -5247,6 +5426,8 @@ export interface components {
         ViewID: string;
         /** @description One of the caller's favorites' id (Favorite.id), a folder's too. */
         FavoriteID: string;
+        /** @description A webhook's id (Webhook.id). */
+        WebhookID: string;
     };
     requestBodies: never;
     headers: never;
@@ -5456,6 +5637,13 @@ export type RecentVisitProject = components['schemas']['RecentVisitProject'];
 export type RecentVisitIssue = components['schemas']['RecentVisitIssue'];
 export type RecentVisit = components['schemas']['RecentVisit'];
 export type RecentVisitList = components['schemas']['RecentVisitList'];
+export type WebhookUrl = components['schemas']['WebhookURL'];
+export type WebhookDisabledReason = components['schemas']['WebhookDisabledReason'];
+export type Webhook = components['schemas']['Webhook'];
+export type WebhookList = components['schemas']['WebhookList'];
+export type WebhookCreate = components['schemas']['WebhookCreate'];
+export type WebhookWithSecret = components['schemas']['WebhookWithSecret'];
+export type WebhookUpdate = components['schemas']['WebhookUpdate'];
 export type ResponseProblem = components['responses']['Problem'];
 export type ParameterLimit = components['parameters']['Limit'];
 export type ParameterCursor = components['parameters']['Cursor'];
@@ -5476,6 +5664,7 @@ export type ParameterModuleLinkId = components['parameters']['ModuleLinkID'];
 export type ParameterNotificationId = components['parameters']['NotificationID'];
 export type ParameterViewId = components['parameters']['ViewID'];
 export type ParameterFavoriteId = components['parameters']['FavoriteID'];
+export type ParameterWebhookId = components['parameters']['WebhookID'];
 export type $defs = Record<string, never>;
 export interface operations {
     listDraftAssetPreparations: {
@@ -9612,6 +9801,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecentVisitList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A workspace's slug, as in the web app's address. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A workspace's slug, as in the web app's address. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookCreate"];
+            };
+        };
+        responses: {
+            /** @description The new webhook, with its secret, this once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookWithSecret"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookUpdate"];
+            };
+        };
+        responses: {
+            /** @description The webhook, changed, or as it is when nothing changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    regenerateWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook, with its new secret, this once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookWithSecret"];
                 };
             };
             default: components["responses"]["Problem"];
