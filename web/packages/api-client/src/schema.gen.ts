@@ -2607,7 +2607,7 @@ export interface paths {
         put?: never;
         /**
          * Create a webhook in a workspace
-         * @description For the workspace's admins alone. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden; both before the body is looked at. Then the URL (WebhookCreate.url): a blank one answers validation_failed, required on url, and one longer than 1024 bytes once normalized, too_long on url; one whose syntax is refused, or that names an address this instance does not post to, webhook.url_not_allowed; one whose host name resolves to no address, or not in time, webhook.url_unresolvable. Neither of the two says why. The host is resolved before any lock is taken, and every address it resolves to must be allowed. Then, under the lock of the workspace's row, the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. The caller owns the new webhook, and creates it at one moment. Its secret is answered this once and cannot be read again: only its sealed form is stored.
+         * @description For the workspace's admins alone. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden; both before the body is looked at. Then the URL (WebhookCreate.url): a blank one answers validation_failed, required on url, and one longer than 1024 bytes once normalized, too_long on url; one whose syntax is refused, or that names an address this instance does not post to, webhook.url_not_allowed; one whose host name resolves to no address, or not in time, webhook.url_unresolvable. Neither of the two says why. The host is resolved before any lock is taken, and every address it resolves to must be allowed. Then, under the lock of the workspace's row, the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. The caller owns the new webhook, and creates it at one moment. Its secret is answered this once and cannot be read again: only its sealed form is stored. A workspace has at most as many undeleted webhooks as the instance lets it have (webhook.max_per_workspace), those off among them: a creation in one that has as many answers webhook.limit_reached, once its URL's syntax is checked and before its host is resolved, and again under the lock of the workspace's row, which another creation in it waits for.
          */
         post: operations["createWebhook"];
         delete?: never;
@@ -2664,6 +2664,52 @@ export interface paths {
          * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason and failures cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
          */
         post: operations["regenerateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/webhooks/{webhook_id}/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a webhook a test delivery
+         * @description For its workspace's admins alone, its owner or not, of a webhook on or off. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden; then, while the instance's deliveries are off, webhook.delivery_disabled. Then, under the locks of its workspace's row and its own, the decision is made again, and a test delivery is enqueued: an event of type webhook.ping, whose actor is the caller and whose data is the webhook's id (WebhookPingEvent), signed with the webhook's secret and logged for its owner as any delivery is. It is attempted once, never retried, and counts in none of the webhook's consecutive failures, succeeding or failing. The webhook is neither changed nor taken over. The answer is the delivery's id: the caller's one receipt when he is not the owner, as only the owner's log has its row.
+         */
+        post: operations["pingWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/webhooks/{webhook_id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a webhook's delivery log
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for him since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Read in one snapshot, without a lock.
+         */
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6746,7 +6792,7 @@ export interface components {
         RecentVisitList: {
             data: components["schemas"]["RecentVisit"][];
         };
-        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
+        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
         WebhookURL: string;
         /**
          * @description Why a webhook is off: failures, its deliveries failed too many times in a row; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
@@ -6843,6 +6889,71 @@ export interface components {
             module?: boolean;
             issue_comment?: boolean;
             is_active?: boolean;
+        };
+        /** @description A test delivery, enqueued. */
+        WebhookPingAccepted: {
+            /**
+             * Format: uuid
+             * @description The test delivery's id, as its request's X-Nerve-Delivery header and its owner's log row (WebhookDelivery.delivery_id) give it.
+             */
+            delivery_id: string;
+        };
+        /** @description The five headers the request was sent with, each as sent, the signature among them. */
+        WebhookDeliveryHeaders: {
+            "Content-Type": string;
+            "User-Agent": string;
+            "X-Nerve-Event": string;
+            "X-Nerve-Delivery": string;
+            "X-Nerve-Signature": string;
+        };
+        /**
+         * @description Why a request has no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed.
+         * @enum {string}
+         */
+        WebhookDeliveryError: "timeout" | "unreachable" | "blocked";
+        /** @description A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller. */
+        WebhookDelivery: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The delivery's id, the same on each of its attempts (X-Nerve-Delivery).
+             */
+            delivery_id: string;
+            /**
+             * Format: uuid
+             * @description The event's id, the body's id.
+             */
+            event_id: string;
+            /** @description The event's type (X-Nerve-Event); webhook.ping for a test delivery. */
+            event_type: string;
+            /** @description Which attempt of the delivery it was, from 1. */
+            attempt: number;
+            /** @description The URL the request was sent to, the webhook's then. */
+            request_url: string;
+            request_headers: components["schemas"]["WebhookDeliveryHeaders"];
+            /** @description The body sent, its first 64 KiB. */
+            request_body: string;
+            /** @description Whether the body sent was longer than request_body. */
+            request_truncated: boolean;
+            /** @description The status the receiver answered, from 0 to 999 as it came, a success from 200 to 299 alone; null when none came (error_kind). */
+            response_status: number | null;
+            /** @description Why no status came; null when one did. */
+            error_kind: components["schemas"]["WebhookDeliveryError"] | null;
+            /** @description The first 4 KiB of the body the receiver answered, as text, NUL and bytes that are no UTF-8 replaced; null when no status came. */
+            response_body: string | null;
+            /** @description How long the request took, in milliseconds. */
+            duration_ms: number;
+            /**
+             * Format: date-time
+             * @description When the request was sent, by the instance's business clock.
+             */
+            created_at: string;
+        };
+        /** @description One page of a webhook's delivery log, its caller's rows alone. */
+        WebhookDeliveryPage: {
+            data: components["schemas"]["WebhookDelivery"][];
+            next_cursor: components["schemas"]["NextCursor"];
         };
         /** @description A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader. */
         WebhookIssue: {
@@ -7154,9 +7265,9 @@ export interface components {
             workspace_id: string;
             /**
              * Format: uuid
-             * @description The account that asked for the test delivery.
+             * @description The account that asked for the test delivery; a test delivery always has one.
              */
-            actor_id: string | null;
+            actor_id: string;
             data: {
                 /**
                  * Format: uuid
@@ -7458,6 +7569,11 @@ export type WebhookList = components['schemas']['WebhookList'];
 export type WebhookCreate = components['schemas']['WebhookCreate'];
 export type WebhookWithSecret = components['schemas']['WebhookWithSecret'];
 export type WebhookUpdate = components['schemas']['WebhookUpdate'];
+export type WebhookPingAccepted = components['schemas']['WebhookPingAccepted'];
+export type WebhookDeliveryHeaders = components['schemas']['WebhookDeliveryHeaders'];
+export type WebhookDeliveryError = components['schemas']['WebhookDeliveryError'];
+export type WebhookDelivery = components['schemas']['WebhookDelivery'];
+export type WebhookDeliveryPage = components['schemas']['WebhookDeliveryPage'];
 export type WebhookIssue = components['schemas']['WebhookIssue'];
 export type WebhookGone = components['schemas']['WebhookGone'];
 export type WebhookChange = components['schemas']['WebhookChange'];
@@ -11780,6 +11896,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookWithSecret"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    pingWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test delivery is enqueued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookPingAccepted"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWebhookDeliveries: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description A webhook's id (Webhook.id). */
+                webhook_id: components["parameters"]["WebhookID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the caller's rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryPage"];
                 };
             };
             default: components["responses"]["Problem"];

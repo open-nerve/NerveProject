@@ -188,6 +188,7 @@ func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 		{"a change with a key no rule gives", "WebhookCycleEvent", unknownKey},
 		{"a test delivery as an event", "WebhookIssueEvent", body(webhookdomain.TypePing, &actor, webhookdomain.PingData(webhookSampleID(5)))},
 		{"an event as a test delivery", "WebhookPingEvent", body("issue.created", &actor, webhookdomain.PingData(webhookSampleID(5)))},
+		{"a test delivery without its requester", "WebhookPingEvent", body(webhookdomain.TypePing, nil, webhookdomain.PingData(webhookSampleID(5)))},
 	} {
 		if webhookRefusal(doc, c.envelope, c.body) == nil {
 			t.Errorf("%s takes %s: %s", c.envelope, c.what, c.body)

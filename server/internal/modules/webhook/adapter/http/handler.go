@@ -44,7 +44,17 @@ type RegenerateWebhookSecretUseCase interface {
 	Execute(ctx context.Context, id uuid.UUID) (app.WithSecret, error)
 }
 
-// UseCases are the use cases behind the module's six operations.
+// PingWebhookUseCase is app.Ping.
+type PingWebhookUseCase interface {
+	Execute(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+}
+
+// ListWebhookDeliveriesUseCase is app.ListDeliveries.
+type ListWebhookDeliveriesUseCase interface {
+	Execute(ctx context.Context, id uuid.UUID, limit *int, cursor *string) (app.DeliveryPage, error)
+}
+
+// UseCases are the use cases behind the module's eight operations.
 type UseCases struct {
 	ListWebhooks            ListWebhooksUseCase
 	GetWebhook              GetWebhookUseCase
@@ -52,6 +62,8 @@ type UseCases struct {
 	UpdateWebhook           UpdateWebhookUseCase
 	DeleteWebhook           DeleteWebhookUseCase
 	RegenerateWebhookSecret RegenerateWebhookSecretUseCase
+	PingWebhook             PingWebhookUseCase
+	ListWebhookDeliveries   ListWebhookDeliveriesUseCase
 }
 
 // Register mounts the module's routes on router behind api's per-route

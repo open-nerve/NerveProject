@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
@@ -26,10 +27,18 @@ func TestAnotherAdminsChangeTakesAWebhookOver(t *testing.T) {
 	w := keyedIssueWorld(t, func(*config.Config) {})
 	sealer, alice, wanda := hookSealer(t, testKeyPEM), w.ids["alice"], w.ids["wanda"]
 	made := 0
+	// Each is deleted once its subtest ends, so that acme never has more
+	// than the test profile's webhook.max_per_workspace (M8 P2c spec R23).
 	alices := func(t *testing.T, fields string) hookAnswer {
 		t.Helper()
 		made++
-		return w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":"http://127.0.0.1:9/alices/%d"%s}`, made, fields))
+		h := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":"http://127.0.0.1:9/alices/%d"%s}`, made, fields))
+		t.Cleanup(func() {
+			if _, err := w.pool.Exec(context.Background(), "UPDATE webhooks SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", h.ID); err != nil {
+				t.Error(err)
+			}
+		})
+		return h
 	}
 	for _, tt := range []struct {
 		name, fields, method string

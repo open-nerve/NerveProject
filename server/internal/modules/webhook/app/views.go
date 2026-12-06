@@ -22,6 +22,14 @@ type WithSecret struct {
 	Secret string
 }
 
+// DeliveryPage is a page of a webhook's delivery log (listWebhookDeliveries,
+// M8 P2c spec §2.11): the caller's rows, newest first, and the cursor of
+// the next page, "" on the last.
+type DeliveryPage struct {
+	Logs       []DeliveryLog
+	NextCursor string
+}
+
 // view is w as answered: its secret available when its key id is the
 // sealer's now (M8 design 3.4), which a new signing key changes.
 func (d Deps) view(w domain.Webhook) View {

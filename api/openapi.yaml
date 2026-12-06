@@ -255,6 +255,10 @@ paths:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}'
   /api/v0/webhooks/{webhook_id}/regenerate-secret:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1regenerate-secret'
+  /api/v0/webhooks/{webhook_id}/ping:
+    $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1ping'
+  /api/v0/webhooks/{webhook_id}/deliveries:
+    $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1deliveries'
 # Webhook 发给接收端的请求（M8 P2c spec §2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml
 webhooks:
   issue.created:

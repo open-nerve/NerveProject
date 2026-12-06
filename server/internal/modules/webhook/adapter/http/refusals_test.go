@@ -19,13 +19,15 @@ type refusal struct {
 
 // refusals are every refusal the module's operations declare, by name, and
 // a failure: the URL's own, a 422 without a field for an address refused
-// or unresolved (M8 P2b spec R3), which never says why.
+// or unresolved (M8 P2b spec R3), which never says why; a page's size out
+// of range and a cursor not the list's (M8 P2c spec §2.11).
 func refusals(t *testing.T) map[string]refusal {
 	t.Helper()
 	_, blank := domain.NormalizeURL(" ", nil)
 	_, long := domain.NormalizeURL("http://127.0.0.1/"+strings.Repeat("a", 1024), func(string) (string, error) { return "", nil })
-	if blank == nil || long == nil {
-		t.Fatal("a blank or a long URL was not refused")
+	_, size := shared.PageSize(new(int))
+	if blank == nil || long == nil || size == nil {
+		t.Fatal("a blank or a long URL, or a page of none, was not refused")
 	}
 	return map[string]refusal{
 		"blank": {blank, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +
@@ -44,6 +46,14 @@ func refusals(t *testing.T) map[string]refusal {
 		"taken": {domain.ErrURLTaken, http.StatusConflict,
 			`{"status":409,"code":"webhook.url_taken","title":"Conflict","detail":"Another webhook of this workspace has this URL."}`},
 		"failure": {errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
+		"limit reached": {domain.ErrLimitReached, http.StatusConflict,
+			`{"status":409,"code":"webhook.limit_reached","title":"Conflict","detail":"This workspace has as many webhooks as it may have."}`},
+		"deliveries off": {domain.ErrDeliveryDisabled, http.StatusConflict,
+			`{"status":409,"code":"webhook.delivery_disabled","title":"Conflict","detail":"Webhook deliveries are turned off on this instance."}`},
+		"page size": {size, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +
+			`"detail":"The request has invalid values.","errors":[{"field":"limit","code":"out_of_range","message":"must be between 1 and 100"}]}`},
+		"cursor": {shared.InvalidCursor(), http.StatusBadRequest, `{"status":400,"code":"bad_request","title":"Bad Request",` +
+			`"detail":"The cursor is not one this list can read.","errors":[{"field":"cursor","code":"invalid_format","message":"is not a cursor this list can read"}]}`},
 	}
 }
 
@@ -57,11 +67,13 @@ func TestTheRefusalsOfEachOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodGet, listPath, "", []string{"no workspace", "forbidden", "failure"}},
-		{http.MethodPost, listPath, `{"url":" "}`, append([]string{"no workspace", "forbidden", "failure"}, url...)},
+		{http.MethodPost, listPath, `{"url":" "}`, append([]string{"no workspace", "forbidden", "failure", "limit reached"}, url...)},
 		{http.MethodGet, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
 		{http.MethodPatch, hookPath, `{"url":" "}`, append([]string{"no webhook", "forbidden", "failure"}, url...)},
 		{http.MethodDelete, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
 		{http.MethodPost, secretPath, "", []string{"no webhook", "forbidden", "failure"}},
+		{http.MethodPost, pingPath, "", []string{"no webhook", "forbidden", "failure", "deliveries off"}},
+		{http.MethodGet, deliveriesPath, "", []string{"no webhook", "forbidden", "failure", "page size", "cursor"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]

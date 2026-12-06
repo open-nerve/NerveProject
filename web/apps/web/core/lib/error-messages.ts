@@ -110,6 +110,8 @@ export const PROBLEM_MESSAGES: Readonly<Record<string, string>> = {
   "webhook.url_taken": "errors.webhook_url_taken",
   "webhook.url_not_allowed": "errors.webhook_url_not_allowed",
   "webhook.url_unresolvable": "errors.webhook_url_unresolvable",
+  "webhook.limit_reached": "errors.webhook_limit_reached",
+  "webhook.delivery_disabled": "errors.webhook_delivery_disabled",
 };
 
 /** The message of every FieldError.code, shown under the field it names. */

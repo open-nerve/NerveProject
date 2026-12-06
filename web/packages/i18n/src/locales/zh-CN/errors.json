@@ -95,6 +95,8 @@
     "webhook_url_taken": "此工作区已有另一个 Webhook 使用这个地址。",
     "webhook_url_not_allowed": "这个地址不能用于 Webhook。",
     "webhook_url_unresolvable": "无法解析这个地址的主机名。",
+    "webhook_limit_reached": "此工作区的 Webhook 已达上限。",
+    "webhook_delivery_disabled": "本实例已关闭 Webhook 投递。",
     "unreachable": "暂时连不上服务器，请稍后再试。",
     "unknown": "出错了，请重试。",
     "field": {

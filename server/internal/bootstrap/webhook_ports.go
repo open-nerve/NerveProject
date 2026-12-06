@@ -13,11 +13,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 )
 
-// webhookWorkspaces is workspace's WorkspaceDirectory as webhook's
-// Workspaces (M8 P2b spec §2.10): the same read without a lock and the same
-// locks, FOR SHARE, the workspace's id alone, as navigationWorkspaces.
+// webhookWorkspaces is workspace's WorkspaceDirectory and WorkspaceLocks as
+// webhook's Workspaces (M8 P2b spec §2.10, M8 P2c spec R23): the same read
+// without a lock and the same lock by id, FOR SHARE, the workspace's id
+// alone, as navigationWorkspaces; and a creation's lock by slug, FOR NO KEY
+// UPDATE, which another creation waits for.
 type webhookWorkspaces struct {
 	directory workspace.WorkspaceDirectory
+	locks     workspace.WorkspaceLocks
 }
 
 func (d webhookWorkspaces) WorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
@@ -25,9 +28,8 @@ func (d webhookWorkspaces) WorkspaceBySlug(ctx context.Context, slug string) (uu
 	return w.ID, found, err
 }
 
-func (d webhookWorkspaces) ShareWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
-	w, found, err := d.directory.ShareWorkspaceBySlug(ctx, slug)
-	return w.ID, found, err
+func (d webhookWorkspaces) LockWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	return d.locks.LockWorkspaceBySlug(ctx, slug)
 }
 
 func (d webhookWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (bool, error) {

@@ -40,10 +40,12 @@ var (
 
 // The paths of the module's operations on acme's webhooks and on hookID.
 const (
-	listPath   = "/api/v0/workspaces/acme/webhooks"
-	hookPath   = "/api/v0/webhooks/0199a2b4-0000-7000-8000-0000000000c1"
-	secretPath = hookPath + "/regenerate-secret"
-	aSecret    = "nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+	listPath       = "/api/v0/workspaces/acme/webhooks"
+	hookPath       = "/api/v0/webhooks/0199a2b4-0000-7000-8000-0000000000c1"
+	secretPath     = hookPath + "/regenerate-secret"
+	pingPath       = hookPath + "/ping"
+	deliveriesPath = hookPath + "/deliveries"
+	aSecret        = "nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
 )
 
 // fakeAuth accepts the token "alice" as her account.
@@ -119,15 +121,19 @@ type call struct {
 	Slug   string
 	New    app.NewWebhook
 	Patch  domain.Patch
+	Limit  *int
+	Cursor *string
 }
 
 // fakes are the module's use cases, each a fake that records its call and
-// answers list, view, withSecret, or err.
+// answers list, view, withSecret, delivery, page, or err.
 type fakes struct {
 	calls      []call
 	list       []app.View
 	view       app.View
 	withSecret app.WithSecret
+	delivery   uuid.UUID
+	page       app.DeliveryPage
 	err        error
 }
 
@@ -146,6 +152,8 @@ type (
 	fakeUpdate     struct{ *fakes }
 	fakeDelete     struct{ *fakes }
 	fakeRegenerate struct{ *fakes }
+	fakePing       struct{ *fakes }
+	fakeDeliveries struct{ *fakes }
 )
 
 func (f fakeList) Execute(ctx context.Context, slug string) ([]app.View, error) {
@@ -178,10 +186,20 @@ func (f fakeRegenerate) Execute(ctx context.Context, id uuid.UUID) (app.WithSecr
 	return f.withSecret, f.err
 }
 
+func (f fakePing) Execute(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	f.record(ctx, call{Op: "pingWebhook", ID: id})
+	return f.delivery, f.err
+}
+
+func (f fakeDeliveries) Execute(ctx context.Context, id uuid.UUID, limit *int, cursor *string) (app.DeliveryPage, error) {
+	f.record(ctx, call{Op: "listWebhookDeliveries", ID: id, Limit: limit, Cursor: cursor})
+	return f.page, f.err
+}
+
 // useCases are f as the module's use cases.
 func (f *fakes) useCases() httpadapter.UseCases {
 	return httpadapter.UseCases{ListWebhooks: fakeList{f}, GetWebhook: fakeGet{f}, CreateWebhook: fakeCreate{f}, UpdateWebhook: fakeUpdate{f},
-		DeleteWebhook: fakeDelete{f}, RegenerateWebhookSecret: fakeRegenerate{f}}
+		DeleteWebhook: fakeDelete{f}, RegenerateWebhookSecret: fakeRegenerate{f}, PingWebhook: fakePing{f}, ListWebhookDeliveries: fakeDeliveries{f}}
 }
 
 // hook is alice's webhook of acme, as the use cases answer it: on, taking

@@ -35,6 +35,17 @@ func (s *Store) ListWebhooks(ctx context.Context, workspaceID uuid.UUID) ([]doma
 	return out, nil
 }
 
+// CountWebhooks counts the workspace's undeleted webhooks, on or off, in
+// the transaction ctx carries or on the pool (webhooks.sql, app.Store):
+// what a creation is held to (M8 P2c spec R23).
+func (s *Store) CountWebhooks(ctx context.Context, workspaceID uuid.UUID) (int, error) {
+	n, err := s.queries(ctx).CountWebhooks(ctx, workspaceID)
+	if err != nil {
+		return 0, fmt.Errorf("count the webhooks of workspace %s: %w", workspaceID, err)
+	}
+	return int(n), nil
+}
+
 // FindWebhook reads the undeleted webhook id without a lock; found is
 // false when there is none (app.Store).
 func (s *Store) FindWebhook(ctx context.Context, id uuid.UUID) (domain.Webhook, bool, error) {

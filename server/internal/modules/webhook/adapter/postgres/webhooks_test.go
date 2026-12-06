@@ -342,3 +342,34 @@ func TestADeletionDeletesThatWebhookOnly(t *testing.T) {
 		t.Errorf("the neighbour\n%q\nwant it as it was\n%q", got, kept)
 	}
 }
+
+// A workspace's count of webhooks, which a creation is held to (M8 P2c spec R23): its undeleted ones, on or off, in the
+// transaction ctx carries or on the pool; never a deleted one nor another workspace's; none for a workspace without one.
+func TestCountWebhooksCountsTheWorkspacesUndeletedOnes(t *testing.T) {
+	s, pool := newStore(t)
+	ctx := context.Background()
+	w := newWorld(t, pool)
+	off := hook(2, w.workspace, w.owner, now)
+	off.Active, off.DisabledReason = false, domain.DisabledFailures
+	insertHooks(t, s, hook(1, w.workspace, w.owner, now), off, hook(3, w.workspace, w.owner, now), hook(4, w.other, w.owner, now))
+	if err := s.DeleteWebhook(ctx, numberedID(3), now, w.owner); err != nil {
+		t.Fatal(err)
+	}
+	err := postgres.NewTxManager(pool, 2*time.Second).WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.InsertWebhook(ctx, hook(5, w.workspace, w.owner, now), sealed); err != nil {
+			t.Errorf("a creation in the transaction: %v", err)
+		}
+		for workspace, want := range map[uuid.UUID]int{w.workspace: 3, w.other: 1, uuid.NewV7(): 0} {
+			if n, err := s.CountWebhooks(ctx, workspace); err != nil || n != want {
+				t.Errorf("CountWebhooks(%s) in the transaction = %d, %v; want %d", workspace, n, err, want)
+			}
+		}
+		return errors.New("roll back")
+	})
+	if err == nil {
+		t.Fatal("the transaction did not roll back")
+	}
+	if n, err := s.CountWebhooks(ctx, w.workspace); err != nil || n != 2 {
+		t.Errorf("CountWebhooks on the pool = %d, %v; want the two undeleted, one of them off", n, err)
+	}
+}

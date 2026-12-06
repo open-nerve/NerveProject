@@ -127,8 +127,8 @@ func (w *world) WorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool
 	return id, found, nil
 }
 
-func (w *world) ShareWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
-	w.log("share slug %s", slug)
+func (w *world) LockWorkspaceBySlug(_ context.Context, slug string) (uuid.UUID, bool, error) {
+	w.log("lock slug %s", slug)
 	slugs := w.slugs
 	if w.slugsLocked != nil {
 		slugs = w.slugsLocked
@@ -285,7 +285,7 @@ func (t tx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) er
 // deps are the world's ports: its writes in its "write" transactions, its reads in its "read" ones.
 func (w *world) deps() app.Deps {
 	return app.Deps{Workspaces: w, Store: w, HostNames: w, Addresses: w, Sealer: w, Clock: w, Authorizer: w,
-		Tx: tx{w, "write"}, ReadTx: tx{w, "read"}}
+		Tx: tx{w, "write"}, ReadTx: tx{w, "read"}, MaxPerWorkspace: limit}
 }
 
 // as is ctx with alice, the caller.

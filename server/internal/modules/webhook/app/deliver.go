@@ -16,10 +16,17 @@ import (
 // records; and the job row's attempts, which the config gave when it was
 // enqueued. The attempt is the last when Number reaches MaxAttempts, as
 // River judges it, whatever webhook.retry_delays says now (re-106 m3).
+// A test delivery's, its event of type domain.TypePing, is its one
+// attempt (§2.11).
 type Attempt struct {
 	Delivery
 	Number, MaxAttempts int
 }
+
+// ping tells whether a is a test delivery's attempt (M8 design 3.7, M8 P2c
+// spec §2.11, R13): of a webhook on or off, whatever kinds it takes; its
+// data the webhook's id, rendered for no one; counting nothing.
+func (a Attempt) ping() bool { return a.Event.Type == domain.TypePing }
 
 // Outcome is how an attempt ended, which the worker tells River.
 type Outcome int
@@ -99,7 +106,8 @@ type sending struct {
 // write transaction; the render as the owner the recheck read, in a
 // read-only snapshot of its own; the request, outside any transaction; and
 // a short write transaction that logs the request and counts (recheck,
-// render, send, record).
+// render, send, record). A test delivery's attempt runs the same way, but
+// for what ping says.
 func (u *Deliver) Execute(ctx context.Context, a Attempt) (Outcome, error) {
 	if !u.d.Enabled {
 		return Ended, nil
@@ -113,7 +121,7 @@ func (u *Deliver) Execute(ctx context.Context, a Attempt) (Outcome, error) {
 	if err != nil || !ok {
 		return ended(err)
 	}
-	data, ok, err := u.render(ctx, to.owner, a.Event.Resource)
+	data, ok, err := u.render(ctx, to.owner, a)
 	if err != nil || !ok {
 		return ended(err)
 	}
@@ -134,8 +142,9 @@ func ended(err error) (Outcome, error) {
 
 // recheck reads the webhook again in a short write transaction (M8 design
 // 3.3, M8 P2c spec §2.10 step 3) and tells whether to deliver to it: not
-// when its row is gone, it is deleted or off, or it does not take the
-// event's kind. Nor when its owner is no longer an admin of its workspace
+// when its row is gone or it is deleted; nor, but for a test delivery, when
+// it is off or does not take the event's kind (§2.11). Nor when its owner
+// is no longer an admin of its workspace
 // (webhook.write, whatever he sees: unseen or refused), or its secret does
 // not open: each turns it off, for owner_not_admin or secret_unavailable,
 // only while the owner or the key id it judged on stands (re-106 m5).
@@ -146,7 +155,7 @@ func (u *Deliver) recheck(ctx context.Context, a Attempt) (target, bool, error) 
 	var deliver bool
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		h, found, err := u.d.Store.HookForDelivery(ctx, a.WebhookID)
-		if err != nil || !found || h.DeletedAt != nil || !h.Active || !h.Subscribes(a.Event.Resource.Kind) {
+		if err != nil || !found || h.DeletedAt != nil || (!a.ping() && (!h.Active || !h.Subscribes(a.Event.Resource.Kind))) {
 			return err
 		}
 		_, err = u.d.Authorizer.Authorize(ctx, shared.Actor{UserID: h.OwnerID}, domain.ActionWrite, shared.Target{WorkspaceID: h.WorkspaceID})
@@ -166,12 +175,18 @@ func (u *Deliver) recheck(ctx context.Context, a Attempt) (target, bool, error) 
 	return to, deliver, err
 }
 
-// render renders the resource r as owner reads it, in a read-only snapshot
-// of its own (ReadTx), which its reads, the row, the decision and the full
-// read, all see (M8 design 3.6's table, M8 P2c spec §2.10 step 4, R6):
-// visible, the JSON its port answered; deleted but read, its ids
-// (domain.GoneData); else nothing to deliver, and nothing to log.
-func (u *Deliver) render(ctx context.Context, owner uuid.UUID, r domain.Resource) ([]byte, bool, error) {
+// render renders the resource of a's event as owner reads it, in a
+// read-only snapshot of its own (ReadTx), which its reads, the row, the
+// decision and the full read, all see (M8 design 3.6's table, M8 P2c spec
+// §2.10 step 4, R6): visible, the JSON its port answered; deleted but read,
+// its ids (domain.GoneData); else nothing to deliver, and nothing to log.
+// A test delivery's data is its webhook's id (domain.PingData), read by
+// no one and in no transaction.
+func (u *Deliver) render(ctx context.Context, owner uuid.UUID, a Attempt) ([]byte, bool, error) {
+	if a.ping() {
+		return domain.PingData(a.WebhookID), true, nil
+	}
+	r := a.Event.Resource
 	var rendering shared.Rendering
 	err := u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -217,9 +232,8 @@ func (u *Deliver) send(ctx context.Context, a Attempt, to target, data []byte) (
 // owner's the recheck read and rendered for, never read again, so that one
 // who took the webhook over while the request was in flight reads neither
 // (re-106 I1); what came back is normalized into the columns first, so that
-// no answer fails the transaction (re-106 I3). A 2xx clears the failures
-// and ends; an address blocked when dialed counts a failure and stops; any
-// other answer fails, and counts on the job's last attempt alone.
+// no answer fails the transaction (re-106 I3). A 2xx ends; an address
+// blocked when dialed stops; any other answer fails (count).
 func (u *Deliver) record(ctx context.Context, a Attempt, to target, s sending) (Outcome, error) {
 	outcome, failure := Ended, error(nil)
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -234,24 +248,38 @@ func (u *Deliver) record(ctx context.Context, a Attempt, to target, s sending) (
 		if err := u.d.Store.InsertLog(ctx, l); err != nil {
 			return err
 		}
+		succeeded := s.answer.Error == "" && domain.Succeeded(s.answer.Status)
 		switch {
-		case s.answer.Error == "" && domain.Succeeded(s.answer.Status):
-			return u.d.Store.ClearFailures(ctx, a.WebhookID)
+		case succeeded:
 		case s.answer.Error == ErrorBlocked:
 			outcome, failure = Stop, fmt.Errorf("webhook %s: delivery %s: its address was blocked when dialed", a.WebhookID, a.ID)
-			return u.d.Store.RecordFailure(ctx, a.WebhookID, u.d.DisableAfter)
 		case s.answer.Error != "":
 			outcome, failure = Retry, fmt.Errorf("webhook %s: delivery %s: %s", a.WebhookID, a.ID, s.answer.Error)
 		default:
 			outcome, failure = Retry, fmt.Errorf("webhook %s: delivery %s: answered %d", a.WebhookID, a.ID, s.answer.Status)
 		}
-		if a.Number >= a.MaxAttempts {
-			return u.d.Store.RecordFailure(ctx, a.WebhookID, u.d.DisableAfter)
-		}
-		return nil
+		return u.count(ctx, a, succeeded, outcome == Stop)
 	})
 	if err != nil {
 		return Retry, err
 	}
 	return outcome, failure
+}
+
+// count counts how a's request ended in its webhook's failures in a row, in
+// the transaction ctx carries (M8 P2c spec §2.5, §2.10 step 6): a success
+// clears them; an address blocked counts a failure, and so does any other
+// failure on the job's last attempt alone. A test delivery counts nothing,
+// a success or a failure, though its one attempt is its last (M8 design
+// 3.7, §2.11).
+func (u *Deliver) count(ctx context.Context, a Attempt, succeeded, blocked bool) error {
+	switch {
+	case a.ping():
+		return nil
+	case succeeded:
+		return u.d.Store.ClearFailures(ctx, a.WebhookID)
+	case blocked || a.Number >= a.MaxAttempts:
+		return u.d.Store.RecordFailure(ctx, a.WebhookID, u.d.DisableAfter)
+	}
+	return nil
 }

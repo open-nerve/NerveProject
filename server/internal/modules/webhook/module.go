@@ -22,7 +22,8 @@
 // Logs). Its API
 // (api/modules/webhook.yaml) lists a workspace's webhooks, creates them, and
 // reads, changes and deletes one by its id and gives it a new secret (M8
-// P2b spec §2.10).
+// P2b spec §2.10); sends one a test delivery and lists its delivery log
+// (M8 P2c spec §2.11).
 package webhook
 
 import (
@@ -123,6 +124,12 @@ type Deps struct {
 	WorkspaceInFlight int
 	// Version is the release's, which the deliveries' User-Agent names.
 	Version string
+	// Inserter inserts the test deliveries' jobs in pingWebhook's
+	// transaction (M8 P2c spec §2.11).
+	Inserter riveradapter.Inserter
+	// MaxPerWorkspace is webhook.max_per_workspace, the undeleted webhooks
+	// a workspace may have (M8 P2c spec R23).
+	MaxPerWorkspace int
 }
 
 // Module is the webhook module.
@@ -132,15 +139,15 @@ type Module struct {
 	retryDelays []time.Duration
 }
 
-// New builds the module from d: the six use cases over the store, with
+// New builds the module from d: the eight use cases over the store, with
 // the host names converted by the module's own IDNA adapter (spec R4); and
-// the attempts of the deliveries, which hold their places on one limiter
-// of this process (M8 P2c spec §2.10, R12), sign on the runtime clock and
-// log on the business one.
+// the attempts of the deliveries and the test deliveries, which hold their
+// places on one limiter of this process (M8 P2c spec §2.10, R12), sign on
+// the runtime clock and log on the business one.
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
-		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx}
+		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
 	deliver := app.NewDeliver(app.DeliverDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
 		Limiter: app.NewLimiter(d.WorkspaceInFlight), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now, NewID: uuid.NewV7,
 		Enabled: d.DeliveryEnabled, DisableAfter: d.DisableAfter, Version: d.Version})
@@ -148,19 +155,21 @@ func New(d Deps) *Module {
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),
+		PingWebhook:             app.NewPing(deps, riveradapter.NewPings(d.Inserter), d.DeliveryEnabled),
+		ListWebhookDeliveries:   app.NewListDeliveries(deps, store),
 	}, deliver: deliver, retryDelays: d.RetryDelays}
 }
 
-// Jobs declares the worker of the deliveries' attempts, in the webhook
-// queue (M8 P2c spec §2.10).
+// Jobs declares the workers of the deliveries' attempts and of the test
+// deliveries', in the webhook queue (M8 P2c spec §2.10, §2.11).
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays)}
+	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays), riveradapter.PingJob(m.deliver)}
 }
 
 // EnqueuedKinds declares the kinds the module enqueues, each of which needs
-// its worker: a delivery's.
+// its worker: a delivery's and a test delivery's.
 func EnqueuedKinds() []string {
-	return []string{riveradapter.DeliverKind}
+	return []string{riveradapter.DeliverKind, riveradapter.PingKind}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.

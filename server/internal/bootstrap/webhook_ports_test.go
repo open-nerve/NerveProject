@@ -243,27 +243,31 @@ func TestWebhookPortsRenderByTheResourcesKind(t *testing.T) {
 	}
 }
 
-// webhookWorkspaces' two locks of a workspace's row are FOR SHARE, no
-// stronger and no weaker, which the webhook module's writes count on (M8
-// P2b spec §2.8, R11): a change of a role in it or its deletion, FOR NO
-// KEY UPDATE, waits for a write and a write for them, while writes in one
-// workspace go on side by side; its read takes no lock. Each is taken in a
-// transaction of its own, where lockOn reads, from beside it, the
-// strongest lock on acme's row; each finds acme.
+// webhookWorkspaces' lock of a workspace's row by its id, a write's on a
+// webhook, is FOR SHARE, no stronger and no weaker, which the webhook
+// module's writes count on (M8 P2b spec §2.8, R11): a change of a role in
+// it or its deletion, FOR NO KEY UPDATE, waits for a write and a write for
+// them, while writes in one workspace go on side by side. Its lock by
+// slug, a creation's, is FOR NO KEY UPDATE, no stronger and no weaker, so
+// that two creations in a workspace run one after the other (M8 P2c spec
+// R23); its read takes no lock. Each is taken in a transaction of its own,
+// where lockOn reads, from beside it, the strongest lock on acme's row;
+// each finds acme.
 func TestTheWebhookPortsShareTheWorkspaceRow(t *testing.T) {
 	pool := openPool(t, pgtest.NewDatabase(t))
 	acme := uuid.NewV7()
 	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Acme', 'acme')", acme); err != nil {
 		t.Fatal(err)
 	}
-	ports := webhookWorkspaces{directory: workspace.Provide(pool, protectedAssetReferences()).WorkspaceDirectory}
+	provided := workspace.Provide(pool, protectedAssetReferences())
+	ports := webhookWorkspaces{directory: provided.WorkspaceDirectory, locks: provided.WorkspaceLocks}
 	tx := postgres.NewTxManager(pool, 5*time.Second)
 	for _, tt := range []struct {
 		name string
 		find func(context.Context) (uuid.UUID, bool, error)
 		want string
 	}{
-		{"ShareWorkspaceBySlug", func(ctx context.Context) (uuid.UUID, bool, error) { return ports.ShareWorkspaceBySlug(ctx, "acme") }, "FOR SHARE"},
+		{"LockWorkspaceBySlug", func(ctx context.Context) (uuid.UUID, bool, error) { return ports.LockWorkspaceBySlug(ctx, "acme") }, "FOR NO KEY UPDATE"},
 		{"ShareWorkspaceByID", func(ctx context.Context) (uuid.UUID, bool, error) {
 			found, err := ports.ShareWorkspaceByID(ctx, acme)
 			return acme, found, err

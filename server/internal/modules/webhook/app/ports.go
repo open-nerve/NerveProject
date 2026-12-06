@@ -15,16 +15,19 @@ import (
 // the host names' conversion, the webhook instance of the outbound client,
 // identity's sealer, the business clock and the Authorizer. Tx runs a
 // write's transaction, ReadTx a read's read-only snapshot one. No write
-// gate and no credential lock (R11).
+// gate and no credential lock (R11). MaxPerWorkspace is
+// webhook.max_per_workspace, the undeleted webhooks a workspace may have
+// (M8 P2c spec R23).
 type Deps struct {
-	Workspaces Workspaces
-	Store      Store
-	HostNames  HostNames
-	Addresses  Addresses
-	Sealer     Sealer
-	Clock      Clock
-	Authorizer shared.Authorizer
-	Tx, ReadTx shared.TxManager
+	Workspaces      Workspaces
+	Store           Store
+	HostNames       HostNames
+	Addresses       Addresses
+	Sealer          Sealer
+	Clock           Clock
+	Authorizer      shared.Authorizer
+	Tx, ReadTx      shared.TxManager
+	MaxPerWorkspace int
 }
 
 // Workspaces finds a workspace by its slug and locks one, in the
@@ -35,9 +38,10 @@ type Workspaces interface {
 	// WorkspaceBySlug reads the id of the undeleted workspace slug names,
 	// without a lock.
 	WorkspaceBySlug(ctx context.Context, slug string) (id uuid.UUID, found bool, err error)
-	// ShareWorkspaceBySlug reads it locked FOR SHARE until the transaction
-	// ends: a creation's lock.
-	ShareWorkspaceBySlug(ctx context.Context, slug string) (id uuid.UUID, found bool, err error)
+	// LockWorkspaceBySlug reads it locked FOR NO KEY UPDATE until the
+	// transaction ends: a creation's lock, which another creation in it
+	// waits for (M8 P2c spec R23).
+	LockWorkspaceBySlug(ctx context.Context, slug string) (id uuid.UUID, found bool, err error)
 	// ShareWorkspaceByID locks the undeleted workspace id FOR SHARE until
 	// the transaction ends: the first lock of a write of a webhook, before
 	// the webhook's.
@@ -55,6 +59,9 @@ type Store interface {
 	// ListWebhooks lists the workspace's webhooks without a lock, the
 	// newest created first, then by id descending.
 	ListWebhooks(ctx context.Context, workspaceID uuid.UUID) ([]domain.Webhook, error)
+	// CountWebhooks counts the workspace's webhooks, on or off (M8 P2c
+	// spec R23).
+	CountWebhooks(ctx context.Context, workspaceID uuid.UUID) (int, error)
 	// FindWebhook reads the webhook id without a lock.
 	FindWebhook(ctx context.Context, id uuid.UUID) (w domain.Webhook, found bool, err error)
 	// LockWebhook reads the webhook id locked FOR UPDATE until the
@@ -168,6 +175,13 @@ type ActiveHooks interface {
 // for none.
 type Deliveries interface {
 	Enqueue(ctx context.Context, deliveries []Delivery) error
+}
+
+// Pings enqueues a test delivery in the transaction ctx carries (M8 design
+// 3.7, M8 P2c spec §2.11): the module's adapter/river, one webhook.ping job,
+// tried once.
+type Pings interface {
+	Enqueue(ctx context.Context, d Delivery) error
 }
 
 // Delivery is an external event's delivery to a webhook (M8 design 3.3,
