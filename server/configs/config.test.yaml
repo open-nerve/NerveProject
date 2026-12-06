@@ -51,3 +51,7 @@ navigation:
 # 只放行本地抓取 fixture 的单一 IPv4 地址，不放行整个 127/8。
 outbound:
   allow_cidrs: [127.0.0.1/32]
+
+# Webhook 也只放行本地接收端的这一个 IPv4 地址（恰好的 /32，本机地址只认它）。
+webhook:
+  allow_cidrs: [127.0.0.1/32]
