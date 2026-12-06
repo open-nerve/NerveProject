@@ -117,27 +117,15 @@ func seedMatrixWebhooks(t *testing.T, _ caller, s seeded, url string) {
 	}
 }
 
-// webhookAnswer is what a check reads of a webhook answered.
-type webhookAnswer struct {
-	ID              uuid.UUID `json:"id"`
-	WorkspaceID     uuid.UUID `json:"workspace_id"`
-	URL             string    `json:"url"`
-	OwnerID         uuid.UUID `json:"owner_id"`
-	Project         bool      `json:"project"`
-	Issue           bool      `json:"issue"`
-	IsActive        bool      `json:"is_active"`
-	SecretAvailable bool      `json:"secret_available"`
-}
-
 // secretPattern is a webhook's secret: nrv_whs_ and 43 characters of
 // unpadded base64url (M8 design 3.4).
 var secretPattern = regexp.MustCompile(`^nrv_whs_[A-Za-z0-9_-]{43}$`)
 
-// webhookOf decodes answer, a webhook, and its secret, "" when it has
-// none.
-func webhookOf(t *testing.T, answer string) (webhookAnswer, string) {
+// webhookOf decodes answer, a webhook (hookAnswer), and its secret, ""
+// when it has none.
+func webhookOf(t *testing.T, answer string) (hookAnswer, string) {
 	t.Helper()
-	var w webhookAnswer
+	var w hookAnswer
 	decodeAnswer(t, answer, &w)
 	var fields map[string]json.RawMessage
 	decodeAnswer(t, answer, &fields)

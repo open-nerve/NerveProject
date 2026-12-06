@@ -24,6 +24,7 @@ import (
 // answer has no secret.
 type hookAnswer struct {
 	ID                  uuid.UUID `json:"id"`
+	WorkspaceID         uuid.UUID `json:"workspace_id"`
 	URL                 string    `json:"url"`
 	OwnerID             uuid.UUID `json:"owner_id"`
 	Project             bool      `json:"project"`
