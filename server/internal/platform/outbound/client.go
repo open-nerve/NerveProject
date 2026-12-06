@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -51,7 +52,8 @@ type dependencies struct {
 	roots          *x509.CertPool
 }
 
-// Client performs credential-free GET requests to policy-approved addresses.
+// Client performs requests to policy-approved addresses and adds no
+// credential: Get for the link preview, Post with its caller's header.
 type Client struct {
 	policy    policy
 	deps      dependencies
@@ -103,7 +105,7 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 			return Response{}, err
 		}
 		transport, closeTransport := c.transport(ctx, limits.ConnectTimeout)
-		response, err := c.request(ctx, transport, target)
+		response, err := c.request(ctx, transport, http.MethodGet, target, http.Header{"User-Agent": {c.userAgent}}, nil)
 		if err != nil {
 			closeTransport()
 			return Response{}, classify(err)
@@ -135,12 +137,15 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 	}
 }
 
-func (c *Client) request(ctx context.Context, transport *http.Transport, target *url.URL) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+// request sends one request on the transport with the header given and adds
+// none of its own: Get gives the link preview's user agent, Post its
+// caller's header (M8 P2c spec §2.4).
+func (c *Client) request(ctx context.Context, transport *http.Transport, method string, target *url.URL, header http.Header, body io.Reader) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, method, target.String(), body)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", c.userAgent)
+	maps.Copy(request.Header, header)
 	return transport.RoundTrip(request)
 }
 
