@@ -25,4 +25,11 @@ var (
 	// ErrURLUnresolvable answers a URL whose host name resolves to nothing
 	// or not in time, so that a misspelt name shows (M8 design 3.5).
 	ErrURLUnresolvable = shared.NewError(shared.KindInvalid, "webhook.url_unresolvable", "The URL's host name could not be resolved.")
+	// ErrDeliveryDisabled answers a test delivery while the instance's
+	// deliveries are off (webhook.delivery_enabled, M8 design 3.3, 3.7).
+	ErrDeliveryDisabled = shared.NewError(shared.KindConflict, "webhook.delivery_disabled", "Webhook deliveries are turned off on this instance.")
+	// ErrLimitReached answers a creation in a workspace that has as many
+	// undeleted webhooks as webhook.max_per_workspace lets it have, those
+	// turned off too (M8 P2c spec R23).
+	ErrLimitReached = shared.NewError(shared.KindConflict, "webhook.limit_reached", "This workspace has as many webhooks as it may have.")
 )

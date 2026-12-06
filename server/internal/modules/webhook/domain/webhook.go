@@ -94,6 +94,24 @@ func (w Webhook) Regenerated(keyID [16]byte, by uuid.UUID, at time.Time) Webhook
 	return next.changedBy(by, at)
 }
 
+// Subscribes tells whether w takes the events of kind, by its switch of
+// that kind (M8 design 3.1); no kind, a test delivery's, by none.
+func (w Webhook) Subscribes(kind Kind) bool {
+	switch kind {
+	case KindProject:
+		return w.Project
+	case KindIssue:
+		return w.Issue
+	case KindCycle:
+		return w.Cycle
+	case KindModule:
+		return w.Module
+	case KindIssueComment:
+		return w.IssueComment
+	}
+	return false
+}
+
 // SecretAvailable tells whether w's secret opens under the sealer whose key
 // id is current: the key ids are the same (M8 design 3.4).
 func (w Webhook) SecretAvailable(current [16]byte) bool {
