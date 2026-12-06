@@ -21,7 +21,8 @@
 // them reads (IssueDirectory), and the navigation module about the cycles
 // and modules favorites name (NavigationTargets); it asks the issue module
 // to move the unfinished work items of a cycle that has ended to another
-// (IssueTransfer).
+// (IssueTransfer). Its WebhookRenderer renders a cycle and a module for a
+// webhook's delivery, as the webhook's owner reads them.
 package planning
 
 import (
@@ -199,13 +200,14 @@ type Deps struct {
 
 // Module is the planning module.
 type Module struct {
-	uc             httpadapter.UseCases
-	crawlLink      *app.CrawlLink
-	deleteRows     *app.DeleteRows
-	deleteBudget   time.Duration
-	freezeCycles   *app.FreezeCycles
-	freezeInterval time.Duration
-	logger         *slog.Logger
+	uc              httpadapter.UseCases
+	crawlLink       *app.CrawlLink
+	deleteRows      *app.DeleteRows
+	deleteBudget    time.Duration
+	freezeCycles    *app.FreezeCycles
+	freezeInterval  time.Duration
+	logger          *slog.Logger
+	webhookRenderer httpadapter.WebhookRenderer
 }
 
 // New builds the module from d.
@@ -257,12 +259,29 @@ func New(d Deps) *Module {
 		freezeCycles: app.NewFreezeCycles(app.FreezeCyclesDeps{Projects: d.Projects, Groups: d.Projects, Cycles: store, Stats: d.IssueStats,
 			Tx: d.JobTx, Clock: d.Clock}),
 		freezeInterval: d.FreezeInterval,
+		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Objects: store, Facts: d.Projects,
+			Auth: d.Authorizer, Clock: d.Clock})),
 	}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 	httpadapter.Register(router, api, m.uc)
+}
+
+// WebhookRenderer renders a cycle and a module for a webhook's delivery as
+// reader reads them, without a credential, in the transaction ctx carries,
+// which the caller gives (M8 P2c spec 2.9, R6): planning's render port,
+// which bootstrap dispatches to by the resource's kind.
+type WebhookRenderer interface {
+	RenderCycle(ctx context.Context, reader, id uuid.UUID) (shared.Rendering, error)
+	RenderModule(ctx context.Context, reader, id uuid.UUID) (shared.Rendering, error)
+}
+
+// WebhookRenderer is the module's render port: New builds it, over the
+// Authorizer, which Provide comes before.
+func (m *Module) WebhookRenderer() WebhookRenderer {
+	return m.webhookRenderer
 }
 
 // Actions lists the module's actions: bootstrap's test holds the union of

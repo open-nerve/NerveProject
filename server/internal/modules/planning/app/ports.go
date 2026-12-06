@@ -60,3 +60,21 @@ type RoleReader interface {
 type StateGroupReader interface {
 	StateGroups(ctx context.Context, projectID uuid.UUID) (map[uuid.UUID]domain.StateGroup, error)
 }
+
+// WebhookRows reads the row a webhook render decides on (M8 P2c spec 2.9):
+// a cycle's or a module's, deleted or not, archived or not, without a
+// lock, in the transaction ctx carries; found is false for one that is not
+// there, purged too.
+type WebhookRows interface {
+	WebhookCycleRow(ctx context.Context, id uuid.UUID) (r WebhookRow, found bool, err error)
+	WebhookModuleRow(ctx context.Context, id uuid.UUID) (r WebhookRow, found bool, err error)
+}
+
+// WebhookRow is a row as WebhookRows reads it: its workspace, its project
+// and its creator, nil when not known, which the decision is on, as the
+// read API's (see); and whether it is deleted.
+type WebhookRow struct {
+	WorkspaceID, ProjectID uuid.UUID
+	CreatedByID            *uuid.UUID
+	Deleted                bool
+}
