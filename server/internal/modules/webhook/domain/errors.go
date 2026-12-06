@@ -6,6 +6,10 @@ import "github.com/open-nerve/NerveProject/server/internal/shared"
 // that is missing or too long is a validation_failed on url instead
 // (NormalizeURL).
 var (
+	// ErrWorkspaceNotFound answers, all with this one value, a list or a
+	// creation whose workspace does not exist, is deleted, or is one the
+	// caller does not see. Its answer never tells which.
+	ErrWorkspaceNotFound = shared.NewError(shared.KindNotFound, "workspace.not_found", "The workspace does not exist, or you are not a member of it.")
 	// ErrNotFound answers, all with this one value, every webhook a call
 	// by its id cannot answer: one that does not exist, a deleted one, and
 	// one of a workspace the caller does not see or that is deleted. Its
