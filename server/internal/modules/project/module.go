@@ -17,7 +17,8 @@
 // the projects of the work items a page of notifications names
 // (NotificationIdentifiers), and the navigation module a project's facts
 // and its lock (NavigationProjects) and the projects favorites name
-// (NavigationTargets).
+// (NavigationTargets). Its WebhookRenderer renders a project for a
+// webhook's delivery, as the webhook's owner reads it.
 package project
 
 import (
@@ -313,9 +314,10 @@ type Deps struct {
 
 // Module is the wired project module.
 type Module struct {
-	assets  *app.AssetAccess
-	cascade Cascade
-	uc      httpadapter.UseCases
+	assets          *app.AssetAccess
+	cascade         Cascade
+	uc              httpadapter.UseCases
+	webhookRenderer httpadapter.WebhookRenderer
 }
 
 // New wires the module's use cases and its HTTP side from d; nothing is
@@ -325,7 +327,8 @@ func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	locks := app.NewLocks(store, d.Workspaces, d.Members, d.Authorizer)
 	imageLocks := app.NewImageReadLocks(d.Caller, d.Workspaces, store, d.Clock)
-	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), cascade: NewCascade(CascadeDeps{Pool: d.Pool}), uc: httpadapter.UseCases{
+	webhookRenderer := httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Projects: store, Auth: d.Authorizer}))
+	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), cascade: NewCascade(CascadeDeps{Pool: d.Pool}), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
 			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),
@@ -367,6 +370,17 @@ func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 func (m *Module) Cascade() Cascade {
 	return m.cascade
 }
+
+// WebhookRenderer renders a project for a webhook's delivery as reader
+// reads it, without a credential, in the transaction ctx carries, which
+// the caller gives (M8 P2c spec 2.9, R6, R7): project's render port, which
+// bootstrap dispatches to by the resource's kind. New builds it.
+type WebhookRenderer interface {
+	RenderProject(ctx context.Context, reader, id uuid.UUID) (shared.Rendering, error)
+}
+
+// WebhookRenderer is the module's render port.
+func (m *Module) WebhookRenderer() WebhookRenderer { return m.webhookRenderer }
 
 // Actions lists the module's actions: bootstrap's test holds the union of
 // every module's actions equal to access's rule table (M3 design 3.4).
