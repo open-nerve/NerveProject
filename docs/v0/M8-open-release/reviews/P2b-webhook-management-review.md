@@ -1,12 +1,12 @@
 # M8 / P2b：Webhook 的管理（阶段记录）
 
-> 状态：进行中（2026-12-06）。T1 已回填 P2a 的文档（P2a 阶段记录的状态行、`:8`、§3 的 T5 与 T7 各一处、§5 的最终分支 CI 与 main CI 两行、§7 第 9 条的半句、§8、§9 的引言与第 3–8 条，`triage_intake.go:61` 的引文写明 M7，P2a spec 的 §4、P2a plan 的抬头，设计 §14 的 P2a 一行），设计 `:450`、`:516` 照 spec §2.1 行内改，建本记录的骨架；phase 不改（P2a–P2c 共用 `M8/P2`）；默认套件此时 605 条、199 个文件（`t1-default-list`）。T2–T11 做完：`webhooks:` 根的试验（T2，主控定 P2c 只在根里写）；出站的固定拒绝表、`ExactLocal` 与 `Admit`（T3），`webhook.allow_cidrs`（T4），封存器（T5），领域与严格的 RFC 3986（T6、T6b），表、清理与删除图（T7），六个用例（T8），存储（T9），契约、HTTP、接线、矩阵 9 行 54 格与 e2e 的夹具（T10），组合测试九个（T11）；检查点 0 与 T10 之后的本机三路全合；分支 CI 1 已推送（`2206920f`），结果待回填。T12 的 Step 1 写了差异清单三、四各一行、本记录的 §1–§8、设计 `:256` 与 `:516`、P2a 记录遗留的 SHA；检查点 1、分支 CI 2（§5）与审查、集成（§9）待回填。
+> 状态：进行中（2026-12-06）。T1 已回填 P2a 的文档（P2a 阶段记录的状态行、`:8`、§3 的 T5 与 T7 各一处、§5 的最终分支 CI 与 main CI 两行、§7 第 9 条的半句、§8、§9 的引言与第 3–8 条，`triage_intake.go:61` 的引文写明 M7，P2a spec 的 §4、P2a plan 的抬头，设计 §14 的 P2a 一行），设计 `:450`、`:516` 照 spec §2.1 行内改，建本记录的骨架；phase 不改（P2a–P2c 共用 `M8/P2`）；默认套件此时 605 条、199 个文件（`t1-default-list`）。T2–T11 做完：`webhooks:` 根的试验（T2，主控定 P2c 只在根里写）；出站的固定拒绝表、`ExactLocal` 与 `Admit`（T3），`webhook.allow_cidrs`（T4），封存器（T5），领域与严格的 RFC 3986（T6、T6b），表、清理与删除图（T7），六个用例（T8），存储（T9），契约、HTTP、接线、矩阵 9 行 54 格与 e2e 的夹具（T10），组合测试九个（T11）；检查点 0 与 T10 之后的本机三路全合；分支 CI 1（47631249741 @ `2206920f`）全绿。T12 的 Step 1（`93f86398`）写了差异清单三、四各一行、本记录的 §1–§8、设计 `:256` 与 `:516`、P2a 记录遗留的 SHA；检查点 1 与分支 CI 2（47635527279 @ `93f86398`）全合（§5）。整分支审查（`fable`）修正后可合并（严重 0、重要 1、次要 3、观察 6）；修复轮照主控的裁定改完（四个代码提交与修复轮的文档提交，§9 第 2 条）；限定复审、终检、最终分支 CI 与集成待回填。
 >
 > - **文档**：[P2b spec](../specs/P2b-webhook-management.md)、[P2b plan](../plans/P2b-webhook-management.md)，预检 [re-105](../../../reviews/re-105-M8P2b预检.md)（修正后可执行；重要 5 条、次要 13 条照主控的裁定改入，观察择廉者改，逐条见 re-105 §6）。
 > - **基线与分支**：基线 main `43e2f6c1`（P2a 的合并，`43e2f6c11da50e2b29a5b35dd7e147ade1e7691f`，父 `4cb84640`、`2faee4f0`，树与分支头 `2faee4f0` 相同；main CI 47592263330 attempt 1 全绿），分支 `codex/m8-p2b`；spec 与 plan 的提交 `70a32f07`、`56be979b`（re-105 的修正）。
 > - **台账**：`.superpowers/sdd/M8-P2b-webhook-management/progress.md`（ignored，随阶段归档）；下文的收据标签都在台账里，`PR:<n>` 是台账的行。
 > - **谁写哪一节**：T1 写本骨架、§3 的 T1 与 §8 的 T1；T2–T11 只写台账；T12（主控，Step 1 交写手）照台账写 §1–§8，检查点 0、T10 之后的本机三路写 §5，分支 CI 1、检查点 1 与分支 CI 2 由主控回填 §5；整分支审查、修复轮与限定复审、终检与最终分支 CI 写 §9；合并之后的几项（合并、main CI、归档）由 P2c 的 T1 回填（同 P2a 由本段的 T1 补记）。
-> - **缩写**：同 spec。
+> - **缩写**：同 spec；另 `SRb` = P1b 阶段记录（[P1b-ci-structure-review.md](P1b-ci-structure-review.md)，P2a spec 的叫法），§6、§7 引它的 §6.1。
 
 ## 1. 方法与范围
 
@@ -14,21 +14,21 @@
 
 - **范围**（spec §1，`D:450`）：交接 0 行（附录 A 去处为 P2b 的，`D:430`）；另 T1 回填 P2a 留下的文档（§8）。
 - **改了什么**：
-  - 出站（T3，`PF/outbound`）：固定拒绝表八项（`fixed_deny.go`）在两个实例里都先于白名单查、嵌入的地址也查，与它重叠的白名单前缀让 `New` 失败；`Options.ExactLocal` 让 Webhook 的实例把接口地址、`127.0.0.0/8`、`::1`、`0.0.0.0/8`、`::` 只认白名单里恰好的 `/32`、`/128`；`(*Client).Admit` 解析、查每个候选、不拨号，解析不出答新的 `ErrUnresolvable`（5 秒上限）。
+  - 出站（T3，`PF/outbound`）：固定拒绝表八项（`fixed_deny.go`；修复轮加第九项 `::ffff:0:0:0/96`）在两个实例里都先于白名单查、嵌入的地址也查，与它重叠的白名单前缀让 `New` 失败；`Options.ExactLocal` 让 Webhook 的实例把接口地址、`127.0.0.0/8`、`::1`、`0.0.0.0/8`、`::` 只认白名单里恰好的 `/32`、`/128`；`(*Client).Admit` 解析、查每个候选、不拨号，解析不出答新的 `ErrUnresolvable`（5 秒上限）；修复轮起解析器答的 IPv4 映射地址先解开再判、再拨（`lookupHost`，§9）。
   - 配置（T4）：`webhook.allow_cidrs`，任何 profile 可设（dev、prod 空，test `[127.0.0.1/32]`），逐项四条校验，日志值多一组。
   - 封存器（T5）：`identity/adapter/signing/sealer.go` 与 `Keys.Sealer(purpose)` 的门面（`Seal`、`Open`、`KeyID`）。
-  - `webhook` 模块（T6–T10）：domain（`webhook.read`、`webhook.write` 两个动作，四个码加 `workspace.not_found`，`NormalizeURL`，`Secret`，`Apply`、`Regenerated` 的接管与状态）；`adapter/idna`（`golang.org/x/net/idna` 的 `Lookup`，再查空标签与 DNS 长度）；`adapter/postgres`（读三条、写四条、清理一页、删工作区的一条 UPDATE）；app（六个用例、删工作区的订阅者 `webhook_forget_deleted_workspace`）；`adapter/http` 与契约 `api/modules/webhook.yaml`。`access` 的规则表两行只许 `RoleAdmin`。
+  - `webhook` 模块（T6–T10）：domain（`webhook.read`、`webhook.write` 两个动作，四个码加 `workspace.not_found`，`NormalizeURL`（修复轮起原样超过 1024 字节的主机名在 IDNA 之前即拒），`Secret`，`Apply`、`Regenerated` 的接管与状态）；`adapter/idna`（`golang.org/x/net/idna` 的 `Lookup`，再查空标签与 DNS 长度）；`adapter/postgres`（读三条、写四条、清理一页、删工作区的一条 UPDATE）；app（六个用例、删工作区的订阅者 `webhook_forget_deleted_workspace`）；`adapter/http` 与契约 `api/modules/webhook.yaml`。`access` 的规则表两行只许 `RoleAdmin`。
   - 表（T7）：`00055_webhook_webhooks.sql`；`deploy/runtime-grants.sql` 一行；`server/sqlc.yaml` 一项；清理的模块次序在 navigation 之后加 webhook。
   - bootstrap（T7、T10）：订阅者 13 → 14；`newWebhookOutbound`（与链接预览的实例共用 `outboundClient`，各以自己的键名包错）；`webhook_ports.go`（工作区的端口转给 workspace 的目录、封存器以 id 的 16 字节作附加数据、`Admit` 的两个错映射为领域的错）；封存器在 `invitationMAC` 之后取。
   - `web/`（T10）：三个文案文件各加四个码，`schema.gen.ts` 重生成；`e2e/`（T10）：新 `fixtures/webhook.ts`，`furnishWorkspace` 与 W3（API）自己的 `furnish` 各建一个 Webhook。
 - **不做**（spec §1）：投递的一切、`webhook_logs`、ping、`outbound` 的 POST、队列与 P2c 的配置键（P2c）；契约的 `webhooks:` 根与负载形状（P2c，照 §4.1）；文档页（P3b）；网页（P4）；README（P7b）；CI 的预算、期限与作业结构；矩阵两个文件的拆分（P3a）。`43e2f6c1..2206920f` 在 `server/`、`api/`、`web/`、`e2e/`、`deploy/`、`docs/` 之外一个文件没改（`.github`、`Makefile`、`turbo.json`、`tools/` 都 0）。
 - **做法**：
   1. T3–T9 测试先行：新测试先 RED（没有这个函数、类型、表或规则行），再改，再 GREEN；T10 的 RED 是契约与矩阵的行在接线之前（`t10-red-http`、`t10-red-matrix`）；T11 的测试一写就过，以变异为证。
-  2. 每个守卫至少一个能让它失败的变异，经 `L/mutate.py`（旧串先核恰一次，跑完 `restored=yes`）；179 个算数的变异都被杀（§4.7）。编译不过的变异作废、日志留着，以 `-2` 的同义写法重做；改了测试或说明之后在定稿的字节上以 `-2`、`-3` 重跑。
+  2. 每个守卫至少一个能让它失败的变异，经 `L/mutate.py`（旧串先核恰一次，跑完 `restored=yes`）；179 个算数的变异都被杀（§4.7）。编译不过的变异作废、日志留着，以 `-2` 的同义写法重做；改了测试或说明之后在定稿的字节上以 `-2`、`-3` 重跑（T6 的 47 个与 T8 的 22 个除外：跑在定稿之前的字节上——只差测试里的一个转义与两处说明——没有重跑，见 §4.7）。修复轮另 7 个（§4.7、§9）。
   3. 旧测试的扫查：T3–T11 各按领域扫 bootstrap 的旧测试（`t<N>-scan`）；T10 之后主控在本机跑一次三路（`mid-test-shard0`–`2`）。
   4. 每次检查经 `L/run-check.py` 留收据（exit、秒数、HEAD、`inputs_unchanged`）。探针放台账（`L/probes/`），拷进 worktree 跑、跑完删；每次提交之后 `t<N>-head-no-probe`（或 `-2`）核 `server`、`web`、`e2e`、`api`、`tools` 里没有 `zz_probe`。
   5. 逐 Task 的审查由主控读每个 Task 的收据与 diff（P1a–P2a 的先例）；整分支的 `fable` 审查在 §9。
-- **测试的数**：默认套件 605 条不变（`t1-default-list`、`cp0-build-e2e`）。bootstrap 的顶层测试 794 → 807，多 13 个（T10 4、T11 9）、少 0 个（`t11-go-list` 对 `t2-go-list`，§6）。权限矩阵 `--- PASS: TestPermissionMatrix/` 3704 → 3758（`t2-matrix` → `t10-matrix`，恰 +54）。`PF/outbound` 的名字 348 → 635（`t3-outbound-compare-2`），`PF/config` 与 `configs` 330 → 431（`t4-config-compare`），都只多不少。新的 `webhook` 模块五个包 258 个 PASS（`t10-http`）。订阅者 13 → 14，`deleted_at` 的业务表 37 → 38，迁移 54 → 55。
+- **测试的数**：默认套件 605 条不变（`t1-default-list`、`cp0-build-e2e`）。bootstrap 的顶层测试 794 → 807，多 13 个（T10 4、T11 9）、少 0 个（`t11-go-list` 对 `t2-go-list`，§6）。权限矩阵 `--- PASS: TestPermissionMatrix/` 3704 → 3758（`t2-matrix` → `t10-matrix`，恰 +54）。`PF/outbound` 的名字 348 → 635（`t3-outbound-compare-2`），修复轮 668（`fx-outbound-compare`），`PF/config` 与 `configs` 330 → 431（`t4-config-compare`），都只多不少。新的 `webhook` 模块五个包 258 个 PASS（`t10-http`；修复轮 261，`fx-domain`）。订阅者 13 → 14，`deleted_at` 的业务表 37 → 38，迁移 54 → 55。
 - **Task 数**：12 个，照 plan，不拆；T6 另有主控追加的 T6b（一个提交，`PR:269-286`），不另算 Task。文件数：T7 35（plan 34，主控准 `BS/purge_scale_test.go`，`PR:312`）、T8 17（plan 16，`domain/errors.go`，`PR:340`、`:363`）、T9 5（plan 6，sqlc 没改写 `gen/models.go`，`PR:387`）、T10 29（W3 不拆），别的同 plan。
 - **规模**：13 个提交（`70a32f07`..`2206920f`，含 spec、plan 与预检的修正、T1），128 个文件 +11515 −135（`git diff --shortstat --no-renames 43e2f6c1..2206920f`）。其中 T3–T11 的 10 个提交 119 个文件 +10647 −103：`server/` 107 个 +9440 −88（测试 50 个 +5555 −59，生成物与 oapi-codegen 的配置 8 个 +1575，其余 49 个 +2310 −29），`api/` 3 个 +798（`api/dist/openapi.yaml` 占 +351），`web/` 4 个 +351（`schema.gen.ts` 占 +339），`e2e/` 3 个 +56 −15，`deploy/` 1 个 +1，`docs/` 1 个 +1（T7 的差异清单一行）。本段的这个文档提交（T12）不计在内。
 
@@ -48,9 +48,11 @@
 | T10 | `4959d5c4` | 29（+3582 −34） | 契约六个操作与生成物、HTTP、接线（Webhook 的出站实例与封存器）、矩阵 9 行 54 格、四个码的文案、e2e 的两处 `furnish` |
 | 本机三路（主控） | — | — | `mid-test-shard0`–`2` @ `4959d5c4`，三张收据全 0（§5）；之前清掉 P1a 留下的 20 个孤儿进程（§3） |
 | T11 | `2206920f` | 7（+916） | 组合测试九个：K1、接管、K9 的建与改、链接预览的接线、换签名密钥、锁序、60 天清理 |
-| 分支 CI 1（主控） | — | — | 推送 `2206920f`（2026-12-06T09:05:27Z，`PR:459`）；结果待回填（§5） |
-| T12（主控，Step 1 交写手） | 本提交（SHA 待主控回填） | 4 | 差异清单三、四各一行；本记录 §1–§8；设计 `:256`、`:516`；P2a 记录 §1 与 §9 第 2 条的修复轮文档提交 |
-| 检查点 1、分支 CI 2（主控） | 待回填 | — | `final.sh cp1`、`cp1-default-list`、`cp1-e2e-scope`、`cp1-web-scope`、`cp1-ci-scope`；分支 CI 2（§5） |
+| 分支 CI 1（主控） | — | — | 推送 `2206920f`（2026-12-06T09:05:27Z，`PR:459`）；47631249741 attempt 1，七个作业全绿（§5） |
+| T12（主控，Step 1 交写手） | `93f86398` | 4（+350 −26） | 差异清单三、四各一行；本记录 §1–§8；设计 `:256`、`:516`；P2a 记录 §1 与 §9 第 2 条的修复轮文档提交 |
+| 检查点 1、分支 CI 2（主控） | — | — | `final.sh cp1` 与快核四项 @ `93f86398`，13 张收据全 0；分支 CI 2 47635527279 attempt 1，七个作业全绿（§5） |
+| 整分支审查（`fable`，只读） | — | — | @ `93f86398`：修正后可合并，严重 0、重要 1、次要 3、观察 6（`L/review-whole-branch.md`，§9 第 1 条） |
+| 修复轮（主控裁定，实现者） | `9c0c4a16`、`f7a31cf2`、`ca39d7e0`、`6aedcf29`，加修复轮的文档提交 | 2（+42 −1）、5（+119 −7）、6（+24 −15）、2（+5 −16），文档 | 主机名在 IDNA 之前封长度；解析器答的映射地址解开再判、再拨；固定表第九项；三处说明与契约；`hookAnswer`；本记录与设计、spec、差异清单（§3 的修复轮、§9 第 2 条） |
 
 ## 2. 设计条目 → Task
 
@@ -121,7 +123,7 @@ spec §1 的表：`D:450` 的条目 → 本段的做法、Task、提交与验证
   - **偏离 2**（主控确认）：spec §2.8 把 `ForgetWorkspace` 列在 `Store` 里；实现保留 T7 的 `ForgetStore` 为订阅者自己的小端口，`Store` 只放用例要的七法（接口隔离），T9 的 postgres `Store` 两个都实现（`store.go` 的两行编译期断言）。
   - `HostNames` 端口的方法即 `idna.ASCII` 的签名，模块根给一个方法适配（T10）；`NewWebhook` 的五个开关与启用是 `bool`，契约的缺省（省略即开、开关全关）由 T10 的 HTTP 转换填。主控把这两件交 T10。
   - 变异比 plan 多 19 个（派单要的先读请求体再判 403、空改接管、真改不接管、改写了密文、错里带密钥，另有锁、读与密钥的几个）；`t8-mut-store-plaintext`、`-regen-plaintext`、`-noop-write` 编译不过，作废，`-2` 重做；`views.go` 只改了说明，它的三个以 `-2` 重跑。读的回答没有密钥由类型保证（`View` 没有这个字段），写成变异是编译错，不设（re-105 m4）。
-  - **注释里的 him/his 不改**（主控，`PR:363`）：用例的说明称调用者为 him、his 是仓库既有的写法，不改。主控记的数是基线 2737 行；本记录以 `git grep -c -w -E 'him|his' 43e2f6c1 -- server` 重数得 1762 行（整个仓库 4658 行），2737 的数法台账没有写明，结论不变。
+  - **注释里的 him/his 不改**（主控，`PR:363`）：用例的说明称调用者为 him、his 是仓库既有的写法，不改。主控记的 2737 是 `him|his|he|her|she` 在 `server/` 的 Go 文件里的行数（`git grep -c -w -E 'him|his|he|her|she' 43e2f6c1 -- 'server/*.go'`，主控 `PR:470` 更正）；只数 `him|his`，`git grep -c -w -E 'him|his' 43e2f6c1 -- server` 是 1762 行，同一条命令对整个仓库 4517 行、加 `-i` 4658 行。数法不同，结论不变。
 - **T9**（`PR:387`；主控照收 `PR:389`）：
   - 文件 5 个不是 6 个：三条读查询各有自己的 Row 类型、都列出密文以外的列，sqlc 没有改写 `gen/models.go`。
   - 另加十一个变异；`t9-mut-taken-any` 编译不过，作废，`-2` 重做。
@@ -143,6 +145,12 @@ spec §1 的表：`D:450` 的条目 → 本段的做法、Task、提交与验证
   - 差异清单四·行为差异的 Plane 一侧没有照抄 spec §6 的“Plane 只拒字面的 `localhost`、`127.0.0.1`”：Plane v1.4.2 模型的校验确只拒这两个（`apps/api/plane/db/models/webhook.py:27-31`），但建与改时序列化器另解析主机、拒私有等地址，`WEBHOOK_ALLOWED_IPS` 的网段越过这些拒绝、`WEBHOOK_ALLOWED_HOSTS` 的主机名不检查（`apps/api/plane/app/serializers/webhook.py:27-55`、`:81-90`，`apps/api/plane/utils/ip_address.py:67-95`、`:159-196`）。差异清单照源码写；spec §6 是计划原文，不改。
   - §4 照简报分为 4.1–4.6，骨架的“各 Task 的 RED、GREEN 与变异”挪为 4.7。
   - 设计 `:516` 的状态照本表的用词仍写“进行中”，后接 T1–T11 完成与待检查点 1、整审的几项。
+- **整分支审查之后**（主控，`PR:474`）：检查点 1 已在同一 HEAD `93f86398` 全合，即审查的门禁，不另跑 `rv-gate`（P2a 的 `rv-gate` 是因回填提交改了 HEAD）；分支 CI 1、检查点 1 与分支 CI 2 的回填并入修复轮的文档提交。
+- **修复轮**（主控 `PR:476`；实现者 `PR:481-504`）：
+  - 主控的裁定：重要 1 在 `normalHost` 调 `asciiHost` 之前拒原样超过 1024 字节的主机名、答 `ErrURLNotAllowed`、拒的次序不变（合法的 DNS 名经 IDNA 至多 253 个 ASCII 字节，每个留下的码点至少出一个，UTF-8 每码点至多 4 字节，所以合法的主机原样至多约 1012 字节，1024 只拒垫了 IDNA 会丢的码点的垃圾）；次要 1 取审查的第一种修法（解析器的回答逐个 `Unmap()` 再判，`Admit` 与 `resolve` 都经它，URL 里的字面量规则不动）；次要 2、3 照改；观察 1 固定表加 `::ffff:0:0:0/96`（设计 `D:148` 八项 → 九项），`64:ff9b:1::/48` 列进白名单的后果交 P7b；观察 2 本记录改实、草稿区还在的驱动拷进 `L`；观察 3 契约 `WebhookURL` 加主机名标签的规则、给 P4 补“缺键是 400”；观察 4 给 P4 补“提示连同当前地址一起显示”；观察 5 改 `config.yaml` 的说明；观察 6 `hookAnswer` 加 `WorkspaceID` 顶替 `webhookAnswer`，`seeded` 的折行留 P3a，`lock-order` 照表不改。代价：修复轮多几处，T12 之后多一轮检查。
+  - Ruling（实现者，`PR:490`）：解开只对不带 zone 的回答——`Unmap()` 会丢掉 zone（探针：`::ffff:10.1.2.4%eth0` → `10.1.2.4`），审查核过的“带 zone 的回答由 `checkAddr` 的第一行拒”不因修复变弱。代价：帮手多一个条件，多一格（`zoned`）与一个变异（`fx-mut-unmap-zone`）。
+  - 派单每处要一个变异，实现者另加三个：`fx-mut-host-cap-bound`（`>` 改 `>=`，钉 1024 那一格）、`fx-mut-unmap-admit`、`fx-mut-unmap-resolve`（两条路各自绕过帮手），加上面的 `-unmap-zone`。
+  - 出入（实现者记，交主控看）：前两个代码提交的前缀是 `fix(M8/P2)`（M8/P1 修复轮的先例，简报列的是 feat、test、refactor、docs）；第四个提交的说明里 `hookAnswer` 的读者数写错（18），以 `git commit --amend` 只改说明（未推送、无人引用的提交）；`fx-domain`、`fx-apitest` 含起库的包，跑之前 testcontainers 是 0、没有别的套件在跑，但没有另等 20 秒；差异清单 `:451` 的“八项”派单没有点名，事实跟着代码改为九项；spec 照派单改三处（§8）。
 
 ## 4. 证据
 
@@ -165,7 +173,7 @@ T2 在 `L/probes/webhooks-root/` 的契约副本上（入库的文件不变，`t
 
 ### 4.2 出站与配置
 
-**固定拒绝表**（T3，`PF/outbound/fixed_deny.go`）八项，在链接预览与 Webhook 两个实例里都先于白名单查，原地址与每层嵌入的地址都查：
+**固定拒绝表**（T3，`PF/outbound/fixed_deny.go`）八项，修复轮加第九项，在链接预览与 Webhook 两个实例里都先于白名单查，原地址与每层嵌入的地址都查：
 
 | 项 | 来历 | 没有白名单时的情形 |
 |---|---|---|
@@ -177,11 +185,13 @@ T2 在 `L/probes/webhooks-root/` 的契约副本上（入库的文件不变，`t
 | `fd20:ce::254/128` | GCP 只有 IPv6 的实例的元数据（re-105 m1） | 同上 |
 | `168.63.129.16/32` | Azure 的主机地址 | 公网段，只有固定表拒它 |
 | `::/96`，除 `::/127` | 已废弃的 IPv4 兼容段（re-105 o9）；`::`、`::1` 归特殊地址段与本机规则 | `::7f00:1` 以前放行 |
+| `::ffff:0:0:0/96` | RFC 2765 的 IPv4 转换段（整分支审查观察 1，修复轮）；与 `::/96` 同类，策略不解开它内嵌的 IPv4 | `::ffff:0:7f00:1`、`::ffff:0:a9fe:a9fe` 以前放行 |
 
 - **重叠**：与任一项重叠的白名单前缀让 `newPolicy` 答错 “outbound allow prefix <前缀> overlaps the fixed deny table”，两个实例都是（`TestFixedDenyOverlapFailsConstruction` 60 格：两个实例各 19 个拒的前缀与几个收的，`::1/128`、`::/127`、`2000::/3` 构造成功）。IPv4 映射写法的前缀不算与 IPv4 的项重叠（§3 的 T3 偏离 4），由 T4 在配置里拒。
 - **`ExactLocal`**（只 Webhook 的实例开，`BS/outbound.go` 的 `newWebhookOutbound`）：本机地址 = 接口地址的快照 + `127.0.0.0/8`、`::1/128`、`0.0.0.0/8`、`::/128`；白名单命中而地址是本机的，只在白名单里恰有它的 `/32`、`/128` 时放行（`TestPolicyExactLocal` 77 格、`TestExactLocalOption` 2 格）。
 - **`Admit`**：解析（字面量不解析）、每个候选都须过策略、不拨号；解析出错、空答与 5 秒的上限答 `ErrUnresolvable`；调用者的 `ctx` 已结束即答它的错（`TestAdmitSyntax` 11、`TestAdmitLiterals` 15、`TestAdmitChecksEveryCandidate` 6、`TestAdmitUnresolvable` 3、`TestAdmitCallerContext` 2、`TestAdmitNeverDials`）。
 - **前后并列**：`t2-outbound` 348 个名字（18 个顶层 + 330 个子测试）→ `t3-outbound-2` 635（31 + 604），`t3-outbound-compare-2`：缺 0、都 PASS，新 287 个 = 13 个顶层 + 274 个子测试。改的旧测试只有 `policy_test.go` 3 行（两处 `newPolicy` 加 `false`，`zone_is_never_allowed` 的白名单 `::/0` → `2000::/3`，含它判的 `2001:4860::8888`，re-105 I2）。`newPolicy` 的读者 4 → 5 处（加 `fixed_deny_test.go` 的 `policyFor`）。按名字的扫查 `t3-scan` 8 个顶层（bootstrap 的 Outbound、LinkPreview、Crawl）都过。
+- **修复轮**（§9 第 2 条）：解析器的回答经 `lookupHost` 逐个 `Unmap()`（带 zone 的不动），`Admit` 与 `Get` 的拨号都经它；URL 里的映射字面量照旧。`fx-outbound-compare`（同一数法，`L/fx-outbound-compare.py`）：668 个名字（32 个顶层 + 636 个子测试）都 PASS，对 `t3-outbound-2` 缺 0、多 33（新顶层 `TestAResolvedMappedAddressIsJudgedAndDialedAsIPv4` 10 格，既有测试里第九项、重叠与 `Get` 的新格 22 个），对 `t2-outbound` 缺 0；linkpreview 的 4 个顶层照过；`fx-scan-outbound` 11 个顶层（`t3-scan` 的 8 个与 Webhook 地址、链接预览的 3 个）都过。
 
 **`webhook.allow_cidrs`**（T4，`PF/config/validate.go:125-149`）：任何环境可设，逐项依次四条、每项只报第一条——不是 CIDR（“entry N must be a CIDR prefix such as 192.168.10.0/24”）、不是网络写法（“write <网络>”）、IPv4 映射的前缀、含未指定地址（覆盖 `0.0.0.0/0`、`::/0`）；与固定表重叠的由 `serve` 启动时的 `outbound.New` 拒（配置包引不到 `outbound`，R9）。profile：dev `[]`、test `[127.0.0.1/32]`、prod `[]`；`config.yaml` 的 `webhook` 节有五行注释。`t2-config` 330（33 + 297）→ `t4-config` 431（36 + 395），`t4-config-compare`：缺 0，新 3 个顶层（`TestWebhookAllowCIDRsLoads` 18、`TestWebhookAllowCIDRsRefuses` 78、`TestWebhookConfigLogValue` 2）；行为的 RED `t4-red-validate` 是拒的 78 格都答 `<nil>`。`load_test.go`（461 行）不改；`embed_test.go` 的 `TestBuiltInProfiles` 加一列（143 → 145 行）。`t4-scan` 53 个 PASS。
 
@@ -215,7 +225,7 @@ T5，`MOD/identity/adapter/signing/sealer.go`（112 行）与 `MOD/identity/keys
 | `deleted_at` 的业务表、迁移 | 37、54 | 38、55 |
 
 - `TestPurgeScale` 的夹具按项目取范围、不含工作区级的表，所以行数与次数不变；多的一条语句即主控裁定的差（§3 的 T7）。
-- **e2e 的红窗口**（R17）：自 `37f2ac81` 起四条红——I21（`i21-purge.spec.ts:95` 的 `parentIDs`）、W2（API，`w2-landing.spec.ts:89`）、W3（页面，`w3-workspace-settings-page.spec.ts:98`）、W3（API，`w3-workspace-settings.spec.ts:304`）——`e2e/fixtures/assert/catalog.ts` 从 `pg_constraint` 读到 `webhooks`；这期间没跑 e2e，T10 的 `t10-e2e-stories` 关上（§4.5）。
+- **e2e 的红窗口**（R17）：自 `37f2ac81` 起四条红——I21（`i21-purge.spec.ts:95` 的 `parentIDs`）、W2（API，`w2-landing.spec.ts:89`）、W3（页面，`w3-workspace-settings-page.spec.ts:98`）、W3（API，`w3-workspace-settings.spec.ts:304`，红窗口时的行；T10 之后在 `:303`）——`e2e/fixtures/assert/catalog.ts` 从 `pg_constraint` 读到 `webhooks`；这期间没跑 e2e，T10 的 `t10-e2e-stories` 关上（§4.5）。
 
 ### 4.5 接口、契约与权限矩阵
 
@@ -233,7 +243,7 @@ T5，`MOD/identity/adapter/signing/sealer.go`（112 行）与 `MOD/identity/keys
 | `regenerateWebhookSecret` | `POST /api/v0/webhooks/{webhook_id}/regenerate-secret` | 200 `WebhookWithSecret` | `webhook.not_found`、`forbidden` |
 
 - **四个模块码**：`webhook.not_found`（404）、`webhook.url_taken`（409，建与改都是）、`webhook.url_not_allowed`、`webhook.url_unresolvable`（422，带模块码的问题，不带字段表，文字不说原因）；缺与过长的地址是通用的 `validation_failed`（`required`、`too_long`），缺 `url` 字段是请求体的结构、答 400。`apitest.Main` 没有报未答的码——六个操作声明的 2、6、2、6、2、2 个码都经 `CheckResponse` 答到（`t10-http`：webhook 五个包 258 个 PASS）；`t10-apitest` 363 个 PASS（含 `TestContractFollowsAuthoringRules`、`TestEveryModuleRunsItsHTTPTestsThroughMain`）；`t10-contract` 22 个顶层（含 `TestAPIRoutesAreTheContractsOperations`、`TestOperationsThatNeedATokenAnswer401WithoutOne`、`TestBodiesThatBreakTheStructureAnswer400`、`TestEveryProblemResponseDeclaresItsHeaders`）。读的回答没有 `secret` 由生成的类型保证（re-105 m4），HTTP 测试的 `noSecret` 与矩阵的 `check` 是第二道。省略的五个开关为 `false`、`is_active` 为 `true`（T8 交来的缺省，`t10-mut-default-active`、`-default-kind`）。
-- **权限矩阵**：规则表两行（`MOD/access/domain/rules.go`，工作区级、只许 `RoleAdmin`；`rules_test.go` 的 `tableCells` 两行）；新文件 `BS/permission_matrix_webhook_test.go` 9 行 × 6 列 = 54 格，每行 `write: true`，`prepare` 在格的副本上以 SQL 种四个 Webhook（acme 的两位管理员各一、gone 的软删一个、other 的一个），密钥以 `identity.LoadKeys(testKeyPEM).Sealer("webhook-secret")` 封、存 `KeyID()`。9 行：`listWebhooks`、`createWebhook` 两行（a new URL；a URL acme's admin's webhook has）、`getWebhook`、`deleteWebhook`、`updateWebhook` 两行（his own；another admin's, taken over）、`regenerateWebhookSecret` 两行（同）。`t2-matrix` 3704（3703 格 + `prepare`）→ `t10-matrix` 3758，恰 +54，新格逐行各 6 个，0 FAIL；本机的 Go 报告 `TestPermissionMatrix` 2.91s → 2.79s、包 49.097 s → 38.617 s，R10 估的“多几秒”在本机没看到；CI 的墙钟待分支 CI 回填（§5）。两个过 400 行的文件仍 452、430（`t10-matrix-lines`）。`TestThePermissionMatrixCoversEveryOperation`、`TestWritesOnAProjectAreEachShape` 照过。
+- **权限矩阵**：规则表两行（`MOD/access/domain/rules.go`，工作区级、只许 `RoleAdmin`；`rules_test.go` 的 `tableCells` 两行）；新文件 `BS/permission_matrix_webhook_test.go` 9 行 × 6 列 = 54 格，每行 `write: true`，`prepare` 在格的副本上以 SQL 种四个 Webhook（acme 的两位管理员各一、gone 的软删一个、other 的一个），密钥以 `identity.LoadKeys(testKeyPEM).Sealer("webhook-secret")` 封、存 `KeyID()`。9 行：`listWebhooks`、`createWebhook` 两行（a new URL；a URL acme's admin's webhook has）、`getWebhook`、`deleteWebhook`、`updateWebhook` 两行（his own；another admin's, taken over）、`regenerateWebhookSecret` 两行（同）。`t2-matrix` 3704（3703 格 + `prepare`）→ `t10-matrix` 3758，恰 +54，新格逐行各 6 个，0 FAIL；本机的 Go 报告 `TestPermissionMatrix` 2.91s → 2.79s、包 49.097 s → 38.617 s，R10 估的“多几秒”在本机没看到；CI 里 Go 报 1.95s（分支 CI 1）、2.07s（分支 CI 2），`=== RUN` 到 `--- PASS` 的墙钟 158.4、196.6 秒（server (1)，`fx-matrix-wall`）。修复轮 `fx-matrix` 仍 3758、格名与 `t10-matrix` 逐个相同（`fx-matrix-compare`）。两个过 400 行的文件仍 452、430（`t10-matrix-lines`）。`TestThePermissionMatrixCoversEveryOperation`、`TestWritesOnAProjectAreEachShape` 照过。
 - **工作区的 `FOR SHARE`**（T9 的偏离 5）：`webhookWorkspaces` 三法转给 workspace 的目录；`TestTheWebhookPortsShareTheWorkspaceRow`（`t10-ports-share`，起库）：`ShareWorkspaceBySlug`、`ShareWorkspaceByID` 持 acme 的行 `FOR SHARE`（`FOR NO KEY UPDATE NOWAIT` 失败、`FOR SHARE NOWAIT` 成功），`WorkspaceBySlug` 不持锁；`t10-mut-share-slug`、`-id` 都红。
 - **文案与 e2e**：三个文案文件各加四个码（`error-messages.test.ts` 12 passed，`i18n-keys` 1642 个键）；`t10-lint-web`、`t10-knip` 过。`furnishWorkspace` 在建项目 Web 之前以管理员建 `http://127.0.0.1:9/<slug>`，W3（API）的 `furnish` 只共用这一步（404 → 403 行）；`t10-pages-scope`：13 个页面配置的 `--list` 都不含四个文件（对照 `-control` 在默认配置里抓到 7 条）；`t10-e2e-stories` 12 passed（四个故事 7 条 + 依赖的 s3-fixture 5 条），红窗口关上；`t10-mut-furnish` 让 I21、W2（API）、W3（页面）三条红，`t10-mut-furnish-w3` 让 W3（API）的第一条红。
 
@@ -265,15 +275,16 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 | T3 | 固定表八项先于白名单、嵌入的也查、重叠即构造错；`ExactLocal`；`Admit` 查每个候选、分出解析不出、尊重 `ctx`、不拨号 | `t3-red`（编译：`Admit`、`ErrUnresolvable`、`ExactLocal`、`fixedEntry`、`fixedDeny`、`newPolicy` 的参数；全集 `t3-red-all-2`） | `t3-outbound-2`（635）、`t3-outbound-compare-2`、`t3-scan`（8）、`t3-archtest-2`、`t3-lint-go-2` | 21 个（plan 13、另 8，`-2`）：`fixed-after-allow` → 绕过构造的 15 格与 Azure 白名单一格；`fixed-embedded` → `Embedded/outer_allowed` 10 格；`fixed-entry`（删 Azure）→ 24 格；`fixed-v4compat` → 21 格；`overlap` → 38 格；`overlap-loopback` → 10 格；`exact` → 9 格；`loopback`、`unspecified` → 各 3 格；`admit-first` → 3；`admit-class` → 3；`admit-ctx` → 2；`admit-dial` → 3；另六项各删一行（链路本地 v4 8 格、v6 8、阿里云 6、AWS 元数据 4、EKS 4、GCP 6）；`option` → `TestExactLocalOption/exact_local`；`admit-limit` → `lookup_limit` | `t3-red-all`；第一轮 21 张（`admit_test.go` 修卫生之前） |
 | T4 | `webhook.allow_cidrs` 的四条、profile 的值、日志 | `t4-red`、`-2`（编译）；`t4-red-validate`（拒的 78 格答 `<nil>`） | `t4-config`（431）、`t4-config-compare`、`t4-scan`（53）、`t4-lint-go`、`t4-keywords` | 7 个（plan 3、另 4）：`unspecified` → 24 格；`mapped` → 18 格；`prod` → `Loads` 的 6 格；`network` → 12；`parse-2` → 24；`log` → 2；`test-profile` → `TestBuiltInProfiles/test` | `t4-mut-parse`（编译） |
 | T5 | 附加数据、nonce、版本、purpose 与签名密钥的隔离、指纹、不印密钥、一种错 | `t5-red`（编译） | `t5-identity`、`-2`（535）、`t5-scan`（217）、`t5-archtest`、`t5-lint-go`、`-2`、`t5-keywords`；探针 `t5-probe-print` | 13 个（plan 5、另 8，定稿上 `-2`/`-3`）：`aad` → 4 格；`nonce` → `NoncesAreFresh`；`version` → 2；`purpose` → 4；`format-3` → Format 表 16 行；`key-field` → 6 行 “shows the sealer's key”；`aad-both` → 3；`nonce-unbound` → 3；`auth-error` → 7；`short` → `cut_short`（panic）；`keyid-key` → 4；`one-error` → 3；`facade-purpose` → 1 | `t5-mut-format`（编译）；第一轮 13 张 |
-| T6 | 规则表；规范化的每条与每种拒绝；IDNA 的适配器；密钥的形状；`Apply`、`Regenerated` 的接管与状态 | `t6-red`（两个包没有非测试文件；规则表少两行） | `t6-domain`、`-2`、`-3`（80；加 access 105）、`t6-rules`（25）、`t6-archtest`（54）、`t6-actions`（9）、`t6-lint-go-2`、`-3`、`t6-keywords`；探针 `t6-probe-idna`、`-2` | 47 个（plan 13、另 34）：规范化 26 个（默认端口、片段、大小写、非 ASCII、IDNA、IPv6 规范写法、端口的前导零、去空白、必填、协议、凭据、zone、IP 字面量不经 IDNA、空端口、端口 0、端口范围、默认端口分协议、IDNA 的错、主机字符、空主机、路径重建、权威部分的终点、长度、按原串计长、层规则等）→ `TestNormalizeURL*` 各格与 archtest；状态 10 个（`takeover` → 14 处、`noop-takeover` → 16、`reenable` → 4、`regen-restore`、`takeover-clears`、`regen-other`、`secret-available`、`updated`、`patch-field`、`regen-key`）；密钥 3 个；适配器 5 个；`rule`、`rule-read` → `TestEveryRuleDecidesItsCells`；`actions` → `TestEveryActionHasARuleAndEveryRuleAnAction` | `t6-mut-path-rebuilt`（编译）；`t6-lint-go`（exit 2，ST1018） |
+| T6 | 规则表；规范化的每条与每种拒绝；IDNA 的适配器；密钥的形状；`Apply`、`Regenerated` 的接管与状态 | `t6-red`（两个包没有非测试文件；规则表少两行） | `t6-domain`、`-2`、`-3`（80；加 access 105）、`t6-rules`（25）、`t6-archtest`（54）、`t6-actions`（9）、`t6-lint-go-2`、`-3`、`t6-keywords`；探针 `t6-probe-idna`、`-2` | 47 个（plan 13、另 34）：规范化 26 个（默认端口、片段、大小写、非 ASCII、IDNA、IPv6 规范写法、端口的前导零、去空白、必填、协议、凭据、zone、IP 字面量不经 IDNA、空端口、端口 0、端口范围、默认端口分协议、IDNA 的错、主机字符、空主机、路径重建、权威部分的终点、长度、按原串计长、层规则等）→ `TestNormalizeURL*` 各格与 archtest；状态 10 个（`takeover` → 14 处、`noop-takeover` → 16、`reenable` → 4、`regen-restore`、`takeover-clears`、`regen-other`、`secret-available`、`updated`、`patch-field`、`regen-key`）；密钥 3 个；适配器 5 个；`rule`、`rule-read` → `TestEveryRuleDecidesItsCells`；`actions` → `TestEveryActionHasARuleAndEveryRuleAnAction` | `t6-mut-path-rebuilt`（编译）；`t6-lint-go`（exit 2，ST1018）；47 个都跑在定稿之前的字节上、没有重跑（整分支审查观察 2）：`adapter/idna/idna_test.go` 那时 U+200D 是原样的字符（把提交的文件里唯一的转义换回字符，sha256 恰是快照里的 `8b9c835f73…`），`domain/url.go` 是 T6 提交之前的字节（台账记的是只改了 `normalHost` 说明的半句；旧字节没有留，旁证是 26 个变异的旧串在提交的 `url.go` 里都恰好出现一次）；`t6-mut-non-ascii` 的旧串在 T6b 之后已不存在，它守的性质由 `t6b-mut-uri-check` 钉着 |
 | T6b | 路径与查询只收严格的 RFC 3986 与合式的 `%HH` | `t6b-red`（新的 29 格全红） | `t6b-domain`（113 = 13 + 100）、`t6b-lint-go`、`t6b-keywords` | 6 个（主控要的 2、另 4）：`uri-check` → 29 格与 Refuses 6 格；`percent` → 5；`percent-second` → 1；`hex-case` → 1；`uri-chars` → 24；`uri-subdelims` → 1 | — |
 | T7 | 表、约束与索引；订阅者在删除的事务里盖章；清理一步与次序；授权 | `t7-red-schema`、`-migrations`、`-adapter`、`-app`、`-boot`（14 / 38 / `webhooks`） | `t7-migrations`（202）、`t7-module-2`（124）、`t7-archtest`、`t7-boot`（116：113 过、3 跳）、`t7-scan`（72）、`t7-scan-publisher`（8）、`t7-purge-guards`、`-list`（46）、`t7-purge-scale-2`、`t7-files-drill`、`t7-lint-go`、`t7-keywords`、`t7-gen-check` | 16 个（plan 10、另 6）：`reason-check`、`unique-partial`、`url-ascii`、`ciphertext-len` → `TestWebhooksSchema` 的反例与名字；`forget-by` → 删除守卫 `:134`、`:155`；`forget-pool` → `TestADeletionRefusedAtItsCommitChangesNoRow`；`no-subscriber` → 14 → 13 与删除守卫；`shape` → panic，`shape-zero` → `the_zero_deleter`；`no-step` → 目录 “webhooks has 0 cleaners”；`app-purge` → 模块次序；`grant` → 授权文件的守卫；`purge-le`、`purge-pool`、`forget-deleted`、`forget-at` → 存储的格 | `t7-module`（夹具）；`t7-purge-scale`（§3 的 T7） |
-| T8 | 先判定后查体、事务外 `Admit`、锁下再判定；空改不写不接管；真改与换密钥接管、删不接管；`Change` 不碰密文；密钥只此一次 | `t8-red`（编译） | `t8-app`、`-2`、`t8-archtest`、`t8-lint-go`、`-2`、`t8-build`、`t8-keywords` | 25 个（plan 6、另 19）：`admit-before-decide`、`body-before-decide` → 9 格；`admit-in-tx` → 11；`recheck` → 12；`no-share` → 9；`lock-pre` → 2；`read-decide` → 8，`read-action` → 3，`not-found` → 27；`aad-2` → 4；`secret-zero-2`、`secret-available-2`、`store-plaintext-2`、`regen-plaintext-2`、`key-id`、`regen-key-id`；`error-secret`；`noop-write-2`、`noop-takeover` → 11；`change-keeps-owner` → 10；`regen-keeps-owner`、`create-owner`、`delete-owner`；`update-secret` → 15；`update-url` | 三个编译不过的；`views.go` 的三个以 `-2` 重跑 |
+| T8 | 先判定后查体、事务外 `Admit`、锁下再判定；空改不写不接管；真改与换密钥接管、删不接管；`Change` 不碰密文；密钥只此一次 | `t8-red`（编译） | `t8-app`、`-2`、`t8-archtest`、`t8-lint-go`、`-2`、`t8-build`、`t8-keywords` | 25 个（plan 6、另 19）：`admit-before-decide`、`body-before-decide` → 9 格；`admit-in-tx` → 11；`recheck` → 12；`no-share` → 9；`lock-pre` → 2；`read-decide` → 8，`read-action` → 3，`not-found` → 27；`aad-2` → 4；`secret-zero-2`、`secret-available-2`、`store-plaintext-2`、`regen-plaintext-2`、`key-id`、`regen-key-id`；`error-secret`；`noop-write-2`、`noop-takeover` → 11；`change-keeps-owner` → 10；`regen-keeps-owner`、`create-owner`、`delete-owner`；`update-secret` → 15；`update-url` | 三个编译不过的；`views.go` 的三个以 `-2` 在提交的字节上重跑，红的格同第一轮；算数的另 22 个跑时 `app/views.go` 是改说明之前的字节（`6cd50e94…`，提交的是 `fa7b01f4…`），被改的文件与全部测试文件是提交的字节，没有重跑（观察 2） |
 | T9 | 只管未删的行；读不答密文；改不碰两列；换密钥不碰地址；锁与次序；409 的映射 | `t9-red`（编译） | `t9-adapter`（9）、`t9-archtest`、`t9-module`（55 个顶层）、`t9-lint-go`、`t9-build`、`t9-keywords`、`t9-gen-check` | 15 个（plan 4、另 11）：`unique-map`、`taken-any-2` → 409 的格；`deleted-filter`、`list-order` → 列表；`update-ciphertext`、`update-key-id`、`update-deleted` → 改的格；`find-deleted`、`find-locks`、`lock-deleted`、`lock-no-key`、`lock-pool` → 读与锁的格；`regen-deleted`、`regen-url` → 换密钥的格；`delete-deleted` → 删的格 | `t9-mut-taken-any`（编译） |
 | T10 | 路由即契约；矩阵；工作区 `FOR SHARE`；地址的映射；封存的附加数据；契约的缺省；文案；e2e 的夹具 | `t10-red-http`（没有非测试文件）、`t10-red-matrix`（契约的六条路由未注册） | `t10-http`（258）、`t10-apitest`（363）、`t10-contract`（22）、`t10-ports`（3）、`t10-ports-share`、`t10-matrix`（3758）、`t10-matrix-lines`、`t10-actions`、`t10-archtest`、`t10-scan`（53）、`t10-web`、`t10-lint-web`、`t10-knip`、`t10-pages-scope`、`t10-e2e-stories`（12）、`t10-w3-lines`、`t10-keywords`、`t10-build`、`t10-lint-go`、`t10-gen-check` | 14 个（plan 4、另 10）：`route` → `TestAPIRoutesAreTheContractsOperations`；`rule` → 7 个 member 格；`rule-read` → 4 格；`share-slug`、`share-id` → `:144`；`addresses-map`、`addresses-raw`、`sealer-aad` → 端口的格；`default-active`、`default-kind`、`patch-active` → HTTP 的格；`message` → `error-messages.test.ts`；`furnish` → I21、W2（API）、W3（页面）；`furnish-w3` → W3（API） | — |
 | T11 | K1、接管、K9、链接预览的接线、换签名密钥、锁序、60 天清理 | —（写完即过，以变异为证） | `t11-management`、`-takeover`、`-addresses`、`-2`、`-link-preview`、`-2`、`-secret-key`、`-locks`、`-purge`、`-scan`（63）、`-go-list`（807）、`-new-tests-json`、`-lint-go`、`-keywords`、`-build` | 15 个（plan 13、另 2）：`row-secret` → 行里有密钥；`patch-secret` → 管理九格与接管五格；`secret-available` → `:71`；`takeover` → 五格；`delete-transfer` → `deleting`；`fixed-2` → 168.63.129.16 一格与 `newApp`；`exact-local-2` → `127.0.0.0/8`；`allow-source-2` → 四格；`error-key-2` → 两格；`preview-client-2`、`preview-source-2` → 链接预览两格；`lock-order` → `updateWebhook` 一格；`no-step` → 61 天一格；`regen-takeover`；`idna-wiring` | 测试改进之前的六张第一轮 |
+| 修复轮 | 原样的主机名在 IDNA 之前封长度；解析器答的映射地址解开再判、再拨，带 zone 的照拒；固定表第九项 | `fx-red-host-cap`（1025 字节一格：`asciiHost` 被调用一次、地址被存）；`fx-red-outbound`（第九项的各格、两个应放的映射回答在 `Admit` 与 `Get` 上都被拒） | `fx-domain`（261）、`fx-outbound`、`fx-outbound-compare`（668）、`fx-scan-outbound`（11）、`fx-matrix`（3758）、`fx-matrix-compare`、`fx-hook-tests`、`fx-apitest`、`fx-gen-check`、`fx-lint-go-1`、`-2`、`-4`；探针 `fx-probe-host-cap` | 7 个（`L/fx-mutations.py`）：`host-cap` → 1025 字节一格；`host-cap-bound` → 1024 字节一格；`unmap` → 应放的两行的 `admit`、`get` 四格；`unmap-admit` → 两格 `admit`；`unmap-resolve` → 两格 `get`；`unmap-zone` → `zoned` 的两格；`fixed-translated` → 表、两个实例 8 格、绕过构造 4 格、重叠 4 格、`Get` 的字面量一格 | — |
 
-- **合计**：算数的变异 179 个（plan 73、另加 106），都被杀；作废的 7 张（都是编译不过：`t4-mut-parse`、`t5-mut-format`、`t6-mut-path-rebuilt`、T8 三张、`t9-mut-taken-any`）与改测试或说明之前的第一轮都留着；台账里变异的收据共 229 张（T3 42、T4 8、T5 27、T6 48、T6b 6、T7 16、T8 31、T9 16、T10 14、T11 21）。
+- **合计**：算数的变异 179 个（plan 73、另加 106），都被杀；作废的 7 张（都是编译不过：`t4-mut-parse`、`t5-mut-format`、`t6-mut-path-rebuilt`、T8 三张、`t9-mut-taken-any`）与改测试或说明之前的第一轮都留着；台账里变异的收据共 229 张（T3 42、T4 8、T5 27、T6 48、T6b 6、T7 16、T8 31、T9 16、T10 14、T11 21）。修复轮另 7 个都被杀（`fx-mut-*`，7 张），共 186 个。变异的驱动：T7、T8、T10、T11 的在 `L/t*-mutations.py`；T6、T6b、T9 的由修复轮从草稿区找回，逐字节拷成 `L/t6-mutations-recovered.py`、`L/t6b-mutations-recovered.py`、`L/t9-mutations-recovered.py`；T3、T4、T5 的没有找回（草稿区里的 `t5_mutate.py` 是 P2a 的），替换串只在台账的文字里；修复轮的在 `L/fx-mutations.py`。
 - **按领域的扫查**都过：`t3-scan` 8、`t4-scan` 53 个 PASS、`t5-scan` 217 个 PASS、`t6-actions` 9、`t7-scan` 72、`t7-scan-publisher` 8、`t10-scan` 53、`t11-scan` 63（1 跳）；T8、T9 的 plan 没有单列扫查，新方法没有别的读者。
 - **偶发与重跑**：本段本机没有因 README 的两种环境间歇重跑过。exit 非 0 而不是 RED、变异、对照或试验结论的收据，都是写手的命令、测试夹具或台账脚本的错，改正后另起标签重跑：`t1-pa-scope`、`t2-root-apitest-copy`、`t3-head-no-probe`、`t6-lint-go`、`t7-module`、`t11-head-no-probe`；`t7-purge-scale` 是停线（§3 的 T7）。T2 的 `t2-root-codegen-build`、`t2-fallback-kin`、lint 的几张 exit 1 是试验的结论或“没有规则”，`t2-root-apitest-control` 是预期失败的对照。
 
@@ -283,9 +294,9 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 |---|---|---|---|
 | 检查点 0（`gates.sh cp0`，T2 之后、T3 之前） | `5f0828b9` | 九张收据全 0、`inputs_unchanged`（2026-12-06T04:13:47Z 起）：`cp0-gen-check` 4.3 秒、`cp0-lint-go` 1.7、`cp0-test-shard0` 380.0（bootstrap 250.594）、`cp0-test-shard1` 419.5（414.911）、`cp0-test-shard2` 465.5（460.650；200 + 275 + 319 = 794，18 个 CPU，顶层 196 过 4 跳、274 过 1 跳、315 过 4 跳，三路没有 `--- FAIL`）、`cp0-lint-web` 4.9、`cp0-knip` 5.0、`cp0-test-web` 98.8（16 个任务，9 个缓存）、`cp0-build-e2e` 277.7（605 passed，4.6 分钟，无 flaky）。本段本机各路的比较基线 | 未推送 |
 | 本机三路（主控，T10 之后、T11 之前） | `4959d5c4` | 三张收据全 0、`inputs_unchanged`（08:03:15Z 起）：`mid-test-shard0` 369.6 秒（bootstrap 237.196；200 个，196 过、4 跳）、`mid-test-shard1` 420.5（415.443；277 个，276 过、1 跳）、`mid-test-shard2` 475.8（470.076；321 个，317 过、4 跳）；共 798 = 794 + T10 的 4（桶 30、58 在第 1 路，61、71 在第 2 路）；没有 `--- FAIL`；跳过的都是要开关的规模与演练。以 `/usr/bin/grep -H` 逐个文件读 | — |
-| T11 之后（主控） | `2206920f` | — | 分支 CI 1：推送 2026-12-06T09:05:27Z（`PR:459`）；待回填 |
-| 检查点 1（`final.sh cp1`，T12 的 Step 2） | 待回填 | 待回填（`L/pages.txt` 为空，只跑门禁；`cp1-default-list` 605、`cp1-e2e-scope`、`cp1-web-scope`、`cp1-ci-scope`） | — |
-| 检查点 1 之后（主控） | 待回填 | — | 分支 CI 2：待回填 |
+| T11 之后（主控） | `2206920f` | — | 分支 CI 1：47631249741 attempt 1，七个作业全绿（推送 2026-12-06T09:05:27Z，`PR:459`），见下表 |
+| 检查点 1（`final.sh cp1`，T12 的 Step 2） | `93f86398` | 13 张收据全 0、`inputs_unchanged`（2026-12-06T09:25:16Z 起）：快核（`L/cp1-quick.sh`）`cp1-default-list` 605、`cp1-e2e-scope`（e2e 恰三个文件）、`cp1-web-scope`（web 恰四个文件）、`cp1-ci-scope`；门禁（`L/pages.txt` 为空，只跑门禁）`cp1-gen-check` 5.0 秒、`cp1-lint-go` 2.0、`cp1-test-shard0` 369.2（bootstrap 238.851）、`cp1-test-shard1` 426.0（420.781）、`cp1-test-shard2` 443.2（437.887；203 + 280 + 324 = 807，18 个 CPU，顶层 199 过 4 跳、279 过 1 跳、320 过 4 跳，三路没有 `--- FAIL`；以 `/usr/bin/grep -H` 逐个文件读）、`cp1-lint-web` 3.4、`cp1-knip` 2.8、`cp1-test-web` 111.9（16 个任务，9 个缓存）、`cp1-build-e2e` 315.3（605 passed，5.2 分钟） | — |
+| 检查点 1 之后（主控） | `93f86398` | — | 分支 CI 2：47635527279 attempt 1，七个作业全绿（推送 2026-12-06T09:53:39Z），见下表 |
 
 各次 CI 的作业（秒）。每格末尾是该作业自己的映像（`ubuntu-24.04` 的版本号）；— 是没有这一步或这一步 skipped。前两行是基线的同一棵树（`2faee4f0` 与 `43e2f6c1` 同树），照抄 `SRa` §5（P2b 的 T1 以 `t1-pa-numbers-2` 从原件重算过），作本段的比较。
 
@@ -293,37 +304,43 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 |---|---|---|---|---|---|---|---|
 | 47589451673（P2a 最终分支 CI，`2faee4f0`） | 602 / 37 / 69 / 458 / 266.246，20261129.29.1 | 574 / 548 / 525.686，20261129.29.1 | 535 / 498 / 477.059，20261129.29.1 | 462 / 1 / 67 / 353 / 4 / 11，20261129.29.1 | 485 / 461，20261129.29.1 | 894 / 46 / 33 / 761，20261129.29.1 | 1175 / 24 / 53 / 1056，20261129.29.1 |
 | 47592263330（P2a 合入后的 main，`43e2f6c1`，本段的基线） | 602 / 36 / 68 / 459 / 266.586，20261129.29.1 | 731 / 702 / 672.205，20261129.29.1 | 609 / 576 / 545.562，20261129.29.1 | 461 / 2 / 66 / 352 / 4 / 11，20261129.29.1 | 425 / 391，20261129.29.1 | 860 / 44 / 33 / 744，20261129.29.1 | 1021 / 24 / 41 / 906，20261129.29.1 |
-| 分支 CI 1（T11 之后，`2206920f`） | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 |
-| 分支 CI 2（检查点 1 之后） | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 | 待回填 |
+| 47631249741（本段分支 CI 1，T11 之后，`2206920f`） | 602 / 33 / 61 / 476 / 270.066，20261129.29.1 | 690 / 658 / 631.754，20261129.29.1 | 559 / 533 / 509.497，20261129.29.1 | 600 / 2 / 87 / 462 / 5 / 15，20261129.29.1 | 423 / 395，20261129.29.1 | 867 / 27 / 37 / 758，20261129.29.1 | 1165 / 22 / 51 / 1048，20261129.29.1 |
+| 47635527279（本段分支 CI 2，检查点 1 之后，`93f86398`） | 605 / 36 / 68 / 461 / 257.453，20261129.29.1 | 780 / 744 / 712.907，20261129.29.1 | 539 / 514 / 492.354，20261129.29.1 | 514 / 2 / 74 / 400 / 5 / 12，20261129.29.1 | 417 / 385，20261129.29.1 | 942 / 21 / 40 / 831，20261129.29.1 | 843 / 41 / 31 / 730，20261129.29.1 |
 
-- **待回填**（主控）：分支 CI 1、2 的出处（`ci1-fetch`、`ci2-fetch`，原件 `L/ci-ci1/`、`L/ci-ci2/`）、映像、三路的“中的 n 个”（应为 203 + 280 + 324 = 807，等于 `t11-go-list`）与顶层的过与跳、新测试在 `-v` 日志里的墙钟与所在的路（§6）、`TestPermissionMatrix` 的 CI 墙钟（`L/t12-matrix-wall.py`）、web 的文件与条数、lint 的缓存、e2e 两片的条数；各作业占期限的比例（任一过八成先报告）；照 `SRa` §5 的判别法与前两行比。树的前提：`43e2f6c1..2206920f` 改了 `server/`、`api/`、`web/`（三个文案文件与 `schema.gen.ts`）、`e2e/`（三个文件）、`deploy/` 与文档，`.github`、`Makefile`、`turbo.json`、`tools/` 不变，所以 web、e2e 两类作业跑的代码与基线不同，判别法照算，结论只写它能下的。
+- **出处**：分支 CI 1 取自 `ci1-fetch`（2026-12-06T09:37:21Z，`L/ci-fetch.sh`，`gh` 只读；原件 `L/ci-ci1/` 的 `jobs.json`、作业日志与 `summary.txt`），分支 CI 2 取自 `ci2-fetch`（10:23:29Z，原件 `L/ci-ci2/`）；两行的数由修复轮的 `fx-ci-numbers`（`L/fx-ci-numbers.py`，照 `ci-summary.py` 的算法）从原件重算，与 `summary.txt` 相符。秒数是作业与步骤起止之差的整秒；bootstrap 是日志里 `ok … internal/bootstrap` 一行；映像是日志里 “Image: ubuntu-24.04” 下一行的 `Version:`；顶层的过与跳数的是该路的标题行与 bootstrap 的 `ok` 行之间不缩进的 `--- PASS`、`--- SKIP`。
+- **映像**：两次的十四个作业都在 20261129.29.1，与基线的两次相同。
+- **核**（两次相同的项）：三路的“第 k 路（共 3 路，桶 …）”是 807 个中的 203 + 280 + 324（4 个 CPU），等于 `t11-go-list` 与 T11 的预报，名单 cksum 依次 `609409434 7704`、`93730143 10543`、`908306569 12298`，与检查点 1 相同；顶层 199 过 4 跳、279 过 1 跳、320 过 4 跳，跳过的都是要开关的规模与演练；七个作业的日志都没有 `--- FAIL` 与 `FAIL` 行。13 个新的 bootstrap 测试都 PASS、在各自的路（§6）；新的单测随 server 的其他包在第 0 路（`platform/outbound`、`platform/config`、`identity`、`identity/adapter/signing`、`access/domain`、`migrations` 与 webhook 的五个包各有 `ok` 行）。web (1) 332 个文件 / 3816 条，web (2) 331 / 3482、各包 2 / 12、3 / 28、9 / 110、4 / 33、15 / 147，与基线相同；web (2) 的四步 skipped。lint 的档案缓存命中：没有下载一行，核对、解出两行在，不再存。e2e 两片 308 passed、302 passed（分支 CI 1 12.6、17.4 分钟，分支 CI 2 13.8、12.1 分钟），同基线的条数。`TestPermissionMatrix` 在 server (1)，Go 报 1.95s、2.07s，`=== RUN` 到 `--- PASS` 的墙钟 158.4、196.6 秒（`fx-matrix-wall`，`L/t12-matrix-wall.py`）。
+- **占期限**（server、web 25 分钟，e2e 35 分钟；bootstrap 占 `go test` 的 1200 秒）：分支 CI 1 server (0) 40.1%（bootstrap 22.5%）、(1) 46.0%（52.6%）、(2) 37.3%（42.5%），web (1) 40.0%、(2) 28.2%，e2e (1) 41.3%、(2) 55.5%；分支 CI 2 server (0) 40.3%（21.5%）、(1) 52.0%（59.4%）、(2) 35.9%（41.0%），web (1) 34.3%、(2) 27.8%，e2e (1) 44.9%、(2) 40.1%；都未过八成。分支 CI 2 第 1 路的 bootstrap 712.907 秒、占 1200 秒的 59.4%，是至今见过最重的一格（基线 main 672.205 秒、56.0%），见 §6 的余量。
+- **判别**（照 `SRa` §5，与前两行比）：
+  - 分支 CI 1 对基线 main（`43e2f6c1`）：server 跑的代码不同（本段的 server 改动与 13 个新的 bootstrap 测试）；bootstrap 第 0 路 266.586 → 270.066 秒（+1.3%，三个新测试合计 1.40 秒），第 1 路 672.205 → 631.754（−6.0%，多了 5 个新测试、3.20 秒，反而少），第 2 路 545.562 → 509.497（−6.6%），第 1、2 路的差在 runner 的幅度里，看不出代码的份。web (1) 461 → 600 秒，Lint 66 → 87、Unit 352 → 462（约 1.31 倍）同比例；本段 web 只改三个文案文件与 `schema.gen.ts`，文件与条数不变，分支 CI 2 在同一份 web 代码上是 514 秒（Lint 74、Unit 400），多出的是 runner。e2e (2) 1021 → 1165（E2E 906 → 1048），分支 CI 2 在同一份 e2e 代码上 843（730），也是 runner；e2e (1) 860 → 867 相当。
+  - 分支 CI 2 对分支 CI 1：两次之间只改了文档（`93f86398` 的四个文件），代码相同；server (1) 690 → 780（bootstrap 631.754 → 712.907，+12.8%）、e2e (2) 1165 → 843、web (1) 600 → 514 都只能是 runner。
 
 ## 6. 新测试的落路与余量
 
 **新的顶层测试**（`t11-go-list` 对 `t2-go-list`：807 对 794，多 13、少 0；`L/t11-buckets.md`）。桶 = `printf %s <名字> | cksum` 的第一个数对 100 取余，路照 `tools/go-test-shard.sh:20` 的 `cuts=(0 24 60 100)`；T10、T11 报的桶由 T12 逐个重算，都相同，三路按名单是 203 + 280 + 324。
 
-| 测试（文件，Task） | 桶 | 路 | 本机：单跑 | 本机：`mid-` 的 `-v` | 本机：`t11-scan` | 分支 CI 1 的 `-v` |
+| 测试（文件，Task） | 桶 | 路 | 本机：单跑 | 本机：`mid-` 的 `-v` | 本机：`t11-scan` | 分支 CI 1 / 2 的 `-v` |
 |---|---|---|---|---|---|---|
-| `TestAWebhookIsPurgedSixtyDaysAfterItsDeletion`（`webhook_purge_test.go`，T11） | 0 | 0 | 0.03 | —（`mid-` 时还没写） | 0.02 | 待回填 |
-| `TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed`（`webhook_management_test.go`，T11） | 1 | 0 | 0.19 | — | 0.19 | 待回填 |
-| `TestTheLinkPreviewNeverGetsTheWebhookAllowList`（`webhook_link_preview_test.go`，T11） | 4 | 0 | 0.83 | — | 0.86 | 待回填 |
-| `TestWebhookAddressesNameTheModulesRefusals`（`webhook_ports_test.go`，T10） | 30 | 1 | 0.00（不起库） | 0.00 | 0.00 | 待回填 |
-| `TestAWebhooksURLIsComparedAndCountedOnceNormalized`（`webhook_management_test.go`，T11） | 44 | 1 | 0.16 | — | 0.15 | 待回填 |
-| `TestEachWriteOfAWebhookSharesItsWorkspaceFirst`（`webhook_locks_test.go`，T11） | 47 | 1 | 1.99 | — | 1.21 | 待回填 |
-| `TestANewSigningKeyLeavesAWebhooksSecretUnavailableUntilANewOne`（`webhook_secret_key_test.go`，T11） | 51 | 1 | 0.17 | — | 0.17 | 待回填 |
-| `TestWebhookSealerSealsWithTheWebhooksID`（`webhook_ports_test.go`，T10） | 58 | 1 | 0.00（不起库） | 0.00 | 0.00 | 待回填 |
-| `TestTheWebhookPortsShareTheWorkspaceRow`（`webhook_ports_test.go`，T10） | 61 | 2 | 1.28（含包内第一次起库） | 0.03 | 0.03 | 待回填 |
-| `TestWebhookAllowCIDRsAreTheWebhookInstancesOwn`（`webhook_addresses_test.go`，T11） | 68 | 2 | 0.27 | — | 0.50 | 待回填 |
-| `TestWebhookAddressesOfTheWebhookInstance`（`webhook_ports_test.go`，T10） | 71 | 2 | 0.00（不起库） | 0.00 | 0.00 | 待回填 |
-| `TestAWebhooksAddressIsCheckedWhenItIsCreatedAndChanged`（`webhook_addresses_test.go`，T11） | 83 | 2 | 1.32（含包内第一次起库） | — | 0.18 | 待回填 |
-| `TestAnotherAdminsChangeTakesAWebhookOver`（`webhook_takeover_test.go`，T11） | 86 | 2 | 0.18 | — | 0.28 | 待回填 |
+| `TestAWebhookIsPurgedSixtyDaysAfterItsDeletion`（`webhook_purge_test.go`，T11） | 0 | 0 | 0.03 | —（`mid-` 时还没写） | 0.02 | 0.06 / 0.04 |
+| `TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed`（`webhook_management_test.go`，T11） | 1 | 0 | 0.19 | — | 0.19 | 0.23 / 0.25 |
+| `TestTheLinkPreviewNeverGetsTheWebhookAllowList`（`webhook_link_preview_test.go`，T11） | 4 | 0 | 0.83 | — | 0.86 | 1.11 / 1.01 |
+| `TestWebhookAddressesNameTheModulesRefusals`（`webhook_ports_test.go`，T10） | 30 | 1 | 0.00（不起库） | 0.00 | 0.00 | 0.00 / 0.00 |
+| `TestAWebhooksURLIsComparedAndCountedOnceNormalized`（`webhook_management_test.go`，T11） | 44 | 1 | 0.16 | — | 0.15 | 0.27 / 0.34 |
+| `TestEachWriteOfAWebhookSharesItsWorkspaceFirst`（`webhook_locks_test.go`，T11） | 47 | 1 | 1.99 | — | 1.21 | 2.55 / 4.12 |
+| `TestANewSigningKeyLeavesAWebhooksSecretUnavailableUntilANewOne`（`webhook_secret_key_test.go`，T11） | 51 | 1 | 0.17 | — | 0.17 | 0.38 / 0.36 |
+| `TestWebhookSealerSealsWithTheWebhooksID`（`webhook_ports_test.go`，T10） | 58 | 1 | 0.00（不起库） | 0.00 | 0.00 | 0.00 / 0.00 |
+| `TestTheWebhookPortsShareTheWorkspaceRow`（`webhook_ports_test.go`，T10） | 61 | 2 | 1.28（含包内第一次起库） | 0.03 | 0.03 | 0.17 / 0.04 |
+| `TestWebhookAllowCIDRsAreTheWebhookInstancesOwn`（`webhook_addresses_test.go`，T11） | 68 | 2 | 0.27 | — | 0.50 | 0.57 / 0.61 |
+| `TestWebhookAddressesOfTheWebhookInstance`（`webhook_ports_test.go`，T10） | 71 | 2 | 0.00（不起库） | 0.00 | 0.00 | 0.00 / 0.00 |
+| `TestAWebhooksAddressIsCheckedWhenItIsCreatedAndChanged`（`webhook_addresses_test.go`，T11） | 83 | 2 | 1.32（含包内第一次起库） | — | 0.18 | 0.28 / 0.24 |
+| `TestAnotherAdminsChangeTakesAWebhookOver`（`webhook_takeover_test.go`，T11） | 86 | 2 | 0.18 | — | 0.28 | 0.31 / 0.36 |
 
-（秒。“单跑”：T10 的四个取 `t10-ports`、`t10-ports-share`，T11 的九个取 `t11-new-tests-json` 的 `Elapsed`，九个同一进程。）
+（秒。“单跑”：T10 的四个取 `t10-ports`、`t10-ports-share`，T11 的九个取 `t11-new-tests-json` 的 `Elapsed`，九个同一进程；分支 CI 是 Go 在作业日志里报的秒数，`fx-ci-numbers`。）
 
-- **每一路**（本机，“单跑”的合计 / `t11-scan` 的合计，T10 的两个在后者里取 `mid-`）：第 0 路 3 个（T11）1.05 / 1.07 秒；第 1 路 5 个（T10 2、T11 3）2.32 / 1.53 秒；第 2 路 5 个（T10 2、T11 3）3.05 / 0.99 秒，前者有两个各含包内第一次起库。`TestPermissionMatrix` 仍是一个顶层（第 1 路），54 格在它里面：本机 `cp0-test-shard1` 1.67s、`mid-test-shard1` 1.65s。
+- **每一路**（本机，“单跑”的合计 / `t11-scan` 的合计，T10 的两个在后者里取 `mid-`）：第 0 路 3 个（T11）1.05 / 1.07 秒；第 1 路 5 个（T10 2、T11 3）2.32 / 1.53 秒；第 2 路 5 个（T10 2、T11 3）3.05 / 0.99 秒，前者有两个各含包内第一次起库；分支 CI 1 / 2 的合计是第 0 路 1.40 / 1.30 秒、第 1 路 3.20 / 4.82 秒、第 2 路 1.33 / 1.25 秒。`TestPermissionMatrix` 仍是一个顶层（第 1 路），54 格在它里面：本机 `cp0-test-shard1` 1.67s、`mid-test-shard1` 1.65s，分支 CI 1、2 1.95s、2.07s。
 - **单测**（不在 bootstrap，随 server 的其他包在第 0 路）：`platform/outbound`（13 个新顶层）、`platform/config`（3 个）、`identity/adapter/signing` 与 `identity`（8 个）、`access/domain`（规则表的两行）、`migrations` 的 `TestWebhooksSchema`，与新的 `webhook` 模块五个包（`domain`、`adapter/idna`、`adapter/postgres`、`app`、`adapter/http`，`t10-http` 258 个 PASS）。
-- **本机三路**：`mid-` 对 `cp0` 的 bootstrap 是 237.196 对 250.594（−5.3%）、415.443 对 414.911（+0.1%）、470.076 对 460.650（+2.0%）；T10 的四个在 `mid-` 的 `-v` 里合计 0.03 秒。T11 的九个之后三路的本机数待检查点 1（`cp1-test-shard*`）。
-- **余量**：基线的 main CI 47592263330 第 1 路 bootstrap 672.205 秒、占 `go test` 期限 1200 秒的 56.0%，是 P2a 见过最重的一格（`SRa` §9 第 7 条）；本段在第 1 路加 5 个、本机合计约 2.3 秒。分支 CI 的比例待回填（§5）。`SRb` §6.1 估到 P8 的比值不重算：照 spec，估计在 P2c 之后照 `SRb` §6.1 的算法更新，本段只记（§7）。
+- **本机三路**：`mid-` 对 `cp0` 的 bootstrap 是 237.196 对 250.594（−5.3%）、415.443 对 414.911（+0.1%）、470.076 对 460.650（+2.0%）；T10 的四个在 `mid-` 的 `-v` 里合计 0.03 秒。T11 的九个之后，检查点 1 的本机三路 bootstrap 238.851 / 420.781 / 437.887 秒（对 `mid-` +0.7%、+1.3%、−6.8%）。
+- **余量**：基线的 main CI 47592263330 第 1 路 bootstrap 672.205 秒、占 `go test` 期限 1200 秒的 56.0%，是 P2a 见过最重的一格（`SRa` §9 第 7 条）；本段在第 1 路加 5 个、本机合计约 2.3 秒。分支 CI 的第 1 路：分支 CI 1 631.754 秒（52.6%）、分支 CI 2 712.907 秒（59.4%），两次的代码相同、差在 runner（§5），后者是至今最重的一格，仍在八成之下，交 P2c 的估计（§7 第 10 条）。`SRb` §6.1 估到 P8 的比值不重算：照 spec，估计在 P2c 之后照 `SRb` §6.1 的算法更新，本段只记（§7）。
 
 ## 7. 交给 P2c–P8 与收尾
 
@@ -335,12 +352,12 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 2. **出站 webhook 的写作规则**：`apitest` 的三条作者规则与 `apitest.Main` 只走 `Paths` 与 `Components`，看不到 `webhooks:` 下的项；照 operation 的规则套上去有 4 处违规（没有 `security`、没有 `x-problem-codes`、没有 tag、没有 Problem 的 `default`），要为出站的 webhook 定适用的规则（改规则去走 `doc.Webhooks`）；`api/redocly.yaml` 没有配规则（以 `recommended` 比只多 `security-defined` 一条，写 `security: []` 应可消、未试）。去处：P2c（规则）、P3b（lint 与文档页）。
 3. **`webhook_logs` 与删除守卫**：设计 `D:237` 的“不在守卫的范围”对 `webhook_logs` 不成立——`D:230` 删去了它的 `workspace_id`，删除守卫的 `keysTo` 对只经别的表挂在工作区下、自己没有外键的表直接失败（`BS/workspace_deletion_catalog_test.go:35-42`、`:92-95`），它也没有 `deleted_at`（`unstamped` 要这一列）。建表时定：给它 `workspace_id`，或照 `comment_reactions` 的先例扩守卫；`D:237` 随之改（R2）。去处：P2c。
 4. **封存器的 `Open` 已备**：identity 的 `Sealer` 已有 `Open` 与它的测试（§4.3），P2c 把它加进 webhook 的 `Sealer` 端口；解不开即停用为 `secret_unavailable`（`D:128`），换密钥已会恢复（R6）。去处：P2c。
-5. **投递时再判地址**：建与改时的 `Admit` 只是那一刻的判定，DNS 改指（重绑定）的窗口由投递时拨号的那一次检查挡；Webhook 的 `outbound` 实例已有固定拒绝表与 `ExactLocal`，POST 加在同一个实例上，拨号时的检查与 `Admit` 是同一个策略（R8）。去处：P2c。
+5. **投递时再判地址**：建与改时的 `Admit` 只是那一刻的判定，DNS 改指（重绑定）的窗口由投递时拨号的那一次检查挡；Webhook 的 `outbound` 实例已有固定拒绝表与 `ExactLocal`，POST 加在同一个实例上，拨号时的检查与 `Admit` 是同一个策略（R8）；两者取地址都经 `lookupHost`（解析器答的 IPv4 映射地址解开再判，拨的也是解开后的，修复轮）。去处：P2c。
 6. **存的即发的**：路径与查询里原样的空格、`` "<>\^`{|} ``、`[ ]` 与坏的百分号转义已由 T6b 拒，存的地址只含 ASCII、主机已是 punycode（R4）；拨号用存下的规范化串，不再编码或解码（`net/http` 把查询串原样写进请求行）。去处：P2c。
 7. **订阅者与查询**：排任务的查询用 `webhooks_workspace_id_active_idx`；投递的订阅者加进 `BS/event_subscribers_test.go` 的表（第 15 行），第二格照 `SRa` §7 第 4 条改写。去处：P2c。
 8. **所有者是否仍是有效管理员**：以 `shared.Authorizer` 判 `webhook.write`（`D:276`），规则在 T6 已有；`consecutive_failures`、`disabled_reason` 的写由投递做，PATCH 的开已清零（R6）。去处：P2c。
-9. **re-105 o10 的四件**：`outbound` 的 UA 今天定死为链接预览的（`PF/outbound/client.go:83`），Webhook 的实例要自己的；`localhost` 解析出两族地址、会被拒，本地接收端用 `127.0.0.1` 的字面量；每个工作区的 Webhook 没有上限、列表不分页，要不要上限 P2c 或之后定；改密码、吊销会话不影响 Webhook（按所有者，不按凭据），是预期。去处：P2c。
-10. **写入基准与 server 三路的估计**：照 `SRa` §7 第 7、8 条（P2c 测时与基线交替跑；投递全链加完之后照 `SRb` §6.1 更新估到 P8 的比值）。去处：P2c。
+9. **re-105 o10 的四件**：`outbound` 的 UA 今天定死为链接预览的（`PF/outbound/client.go:87`），Webhook 的实例要自己的；`localhost` 解析出两族地址、会被拒，本地接收端用 `127.0.0.1` 的字面量（hosts 文件里的 IPv4 名字在 Go 的解析器下以映射地址回来，修复轮起解开再判，不再因此一律被拒）；每个工作区的 Webhook 没有上限、列表不分页，要不要上限 P2c 或之后定；改密码、吊销会话不影响 Webhook（按所有者，不按凭据），是预期。去处：P2c。
+10. **写入基准与 server 三路的估计**：照 `SRa` §7 第 7、8 条（P2c 测时与基线交替跑；投递全链加完之后照 `SRb` §6.1 更新估到 P8 的比值）；本段分支 CI 2 的第 1 路 bootstrap 712.907 秒、占 1200 秒的 59.4%（同代码的分支 CI 1 是 631.754 秒），估计时计入 runner 的这个幅度（§6）。去处：P2c。
 
 **给 P3a**：
 
@@ -349,16 +366,16 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 **给 P3b**：
 
 12. **文档页与 lint**：`webhooks:` 的试验与 `redocly lint` 的前后命中（§4.1、第 2 条），文档页照它显示负载。去处：P3b。
-13. **主机名里的 `_` 与 `--`**：主机名一律经 IDNA 的 `Lookup`，含 `_` 的（如 compose 的服务名）与第 3、4 位是 `--` 的（如 `r3---sn-…`）答 `webhook.url_not_allowed`，`net/http` 其实拨得出；主控定保持严格（`PR:269`），文档提一句。去处：P3b（与第 15 条的 P4 同一件）。
+13. **主机名里的 `_` 与 `--`**：主机名一律经 IDNA 的 `Lookup`，含 `_` 的（如 compose 的服务名）与第 3、4 位是 `--` 的（如 `r3---sn-…`）答 `webhook.url_not_allowed`，`net/http` 其实拨得出；主控定保持严格（`PR:269`），文档提一句；契约 `WebhookURL` 的说明已写明标签的规则（修复轮，整分支审查观察 3）。去处：P3b（与第 15 条的 P4 同一件）。
 
 **给 P4**：
 
-14. **接口与接管**：接口的形状与码（§4.5）；空改不接管（R5），接管的提示要看有没有改动；PATCH 里的 `url` 与原值相同也要过 `Admit`、可能答 422，页面只发改了的字段（re-105 o11）；换密钥对 `secret_unavailable` 的恢复（R6）；`owner_not_admin` 在接管之后照旧留着（re-105 m2）；Unicode 主机在回答里是 punycode；文案是最小的。去处：P4。
+14. **接口与接管**：接口的形状与码（§4.5）；空改不接管（R5），接管的提示要看有没有改动；PATCH 里的 `url` 与原值相同也要过 `Admit`、可能答 422，页面只发改了的字段（re-105 o11）；换密钥对 `secret_unavailable` 的恢复（R6）；`owner_not_admin` 在接管之后照旧留着（re-105 m2）；Unicode 主机在回答里是 punycode；文案是最小的。缺 `url` 键（与字段为 null、多余的字段）是请求体的结构，由 bodyshape 先答 400、不调用用例，所以成员发 `{}` 得 400 而不是 403，spec §2.6 的“缺地址即 `required`”只对空白的串成立（整分支审查观察 3）；“保存后你成为所有者”的提示连同当前的地址一起显示——另一位管理员把地址改成他的接收端之后，任何一次真改动都把这个带着他的地址的 Webhook 接回自己的可见之下，回答里能看的只有 `url` 与 `owner_id`（观察 4）。去处：P4。
 15. **表单的说明**：地址只含 ASCII，路径与查询里的空格、非 ASCII 等要百分号编码；主机名含 `_` 或第 3、4 位为 `--` 的不收（第 13 条）。去处：P4。
 
 **给 P7b（README）**：
 
-16. **`webhook.allow_cidrs` 与地址**：只收网络写法的 CIDR，拒 IPv4 映射与含未指定地址的前缀；本机地址只认恰好的 `/32`、`/128`；与固定拒绝表重叠即 `serve` 不启动——别的子命令照常、链接预览不受影响；含固定表地址的段如 `100.64.0.0/10`、`fd00::/8` 不能整段列；接口地址是启动时的快照，容器里的“本机”只是容器自己（re-105 o5、m6）；地址只含 ASCII、严格的 RFC 3986，要百分号编码；dev、test 的签名密钥是临时的，重启之后全部 Webhook 显示密钥不可用、要换密钥（`D:140`）；签名密钥从此是备份的一部分（`D:141`）。去处：P7b。
+16. **`webhook.allow_cidrs` 与地址**：只收网络写法的 CIDR，拒 IPv4 映射与含未指定地址的前缀；本机地址只认恰好的 `/32`、`/128`；与固定拒绝表重叠即 `serve` 不启动——别的子命令照常、链接预览不受影响；含固定表地址的段如 `100.64.0.0/10`、`fd00::/8` 不能整段列；接口地址是启动时的快照，容器里的“本机”只是容器自己（re-105 o5、m6）；地址只含 ASCII、严格的 RFC 3986，要百分号编码；dev、test 的签名密钥是临时的，重启之后全部 Webhook 显示密钥不可用、要换密钥（`D:140`）；签名密钥从此是备份的一部分（`D:141`）；NAT64 的本地段 `64:ff9b:1::/48` 或自定的 NAT64 前缀列进 `webhook.allow_cidrs` 时，内嵌的 IPv4 不再检查（策略不猜它的位置，`policy.go:93-95`），固定表与特殊地址段都管不到它（整分支审查观察 1）；接收端的名字可以由 hosts 文件给出（修复轮起映射写法解开再判）。去处：P7b。
 
 **给 P8**：
 
@@ -366,7 +383,7 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
 
 **给整分支审查**：
 
-18. **`identity/adapter/signing/keys.go:1-5` 的包说明**只说签名与 MAC，没提本段加的封存器（T5 的名单之外，主控 `PR:202`）。去处：本段的整分支审查与修复轮（§9）。
+18. **`identity/adapter/signing/keys.go:1-5` 的包说明**只说签名与 MAC，没提本段加的封存器（T5 的名单之外，主控 `PR:202`）。去处：本段的整分支审查与修复轮（§9）；修复轮已改（`ca39d7e0`，次要 2）。
 
 **给 P2–P8 各段**：
 
@@ -386,12 +403,40 @@ T11 的七个新文件（`BS/`，都在 400 行以内：352、101、114、78、8
   - 本记录的状态行、`:8` 与 §1–§8；§5 的分支 CI 1、检查点 1、分支 CI 2，§6 的分支 CI 一栏与 §9 留作待回填。
   - 设计：`:256` 的 “（422 字段错误）” 行内改为 “（422，带模块码的问题）”（re-105 o3）；§14 的 P2b 一行（`:516`）照进度改，仍是“进行中”，指向本记录；都是行内改，设计仍 766 行。
   - P2a 阶段记录（`SRa`）：§1 的 Task 表末行与 §9 第 2 条的“修复轮的文档提交（SHA 见台账）”改为 `2faee4f0`（`git rev-parse 2faee4f0` = `2faee4f0a4332313fbf1cecd781a965443e09091`，“docs(M8/P2): P2a 修复轮——阶段记录补整分支审查、修复轮与交替的写入基准，回填的几处理齐”，父 `08f7e514`，即修复轮三个代码提交之后的文档提交）；P2b 的 T1 写手的偏离 3（`PR:74`、`:82`），在 plan 的 3 个文件之外，主控准；行内改，仍 428 行。
+- **修复轮**（修复轮的文档提交，§9 第 2 条）：
+  - 本记录：状态行、`:9` 的缩写（`SRb`）、§1 的改了什么、做法第 2 条、测试的数与 Task 表、§3 的 T8 与整分支审查之后的两条、§4.2、§4.4、§4.5、§4.7、§5 的三行与作业表两行与核、§6 的分支 CI 一栏与余量、§7 第 5、9、10、13、14、16、18 条、本条、§9；整分支审查次要 3 的五处事实与观察 2 的话都改实。
+  - 设计：`:148` 的固定拒绝表加第九项 `::ffff:0:0:0/96`，`:516` 写九项与 CI、审查、修复轮的进度；行内改，仍 766 行。
+  - spec（主控准，派单点名）：状态行加一句、§2.3 的 `:71` 加第九项、`:75` 的证明与 §4 的 A3 写九项；行内改，仍 278 行。
+  - 差异清单：四·行为差异“Webhook 的管理”一行的“固定拒绝表八项”改为九项（加 RFC 2765 的 `::ffff:0:0:0/96`），行内改，仍 742 行（派单没有点名，事实跟着代码改）。
+  - 代码里的说明随各自的提交：`signing/keys.go` 的包说明、`config.yaml` 的一句、契约 `WebhookURL` 的主机名规则（`ca39d7e0`），`url.go`、`client.go`、`fixed_deny.go` 的新说明（`9c0c4a16`、`f7a31cf2`）。
 - **没有改的**：
-  - spec、plan 的正文：§3 记下的出入（T2 的“任一项不过即退”、T4 的 `t4-mut-prod`、T5 的两个变异、T7 的 `purge_scale_test.go`、T8 的 `ForgetStore`、T9 的 5 个文件、T11 的 IP 字面量、spec §6 的 Plane 一句等）照留，是计划原文；
+  - spec、plan 的正文（修复轮主控准改的 spec 三处见上）：§3 记下的出入（T2 的“任一项不过即退”、T4 的 `t4-mut-prod`、T5 的两个变异、T7 的 `purge_scale_test.go`、T8 的 `ForgetStore`、T9 的 5 个文件、T11 的 IP 字面量、spec §6 的 Plane 一句等）照留，是计划原文；
   - `docs/v0/frontend-changes.md`：页面不变（R14）；
   - `v0-design.md:515-519`：P8 的文档同步（§7 第 17 条）。
-- **检查**：`t12-doc-links`（`doc-links.py`）、`t12-keywords`（`node tools/keywords.mjs`）、`git diff --check`，结果见台账。
+- **检查**：`t12-doc-links`（`doc-links.py`）、`t12-keywords`（`node tools/keywords.mjs`）、`git diff --check`，结果见台账；修复轮的文档提交之前 `fx-doc-links`、`fx-keywords`、`fx-diff-check`。
 
 ## 9. 审查与集成
 
-待回填（主控）：整分支审查（`fable`，只读，原文在 `L/review-whole-branch.md`）与同时的 `gates.sh rv-gate`、修复轮与限定复审、终检（`final.sh fin`、`fin-e2e-scope`、`fin-web-scope`、`fin-ci-scope`）与最终分支 CI 在本段写；合并、main CI 与归档由 P2c 的 T1 回填（plan “之后”第 4 条）。
+整分支审查与修复轮（第 1、2 条）在本段写；限定复审、终检与最终分支 CI（第 3–5 条）由主控回填；合并、main CI 与归档（第 6–8 条）由 P2c 的 T1 回填（plan “之后”第 4 条）。
+
+1. **整分支审查**（`fable`，只读，2026-12-06；范围 `43e2f6c1..93f86398`，14 个提交、128 个文件 +11842 −138）：**修正后可合并**，严重 0、重要 1、次要 3、观察 6。原文在台账的 `review-whole-branch.md`。
+   - 重要 1：主机名的 IDNA 转换在任何长度检查之前（`WH/domain/url.go` 的 `normalHost` 先于 `NormalizeURL` 的长度检查，`WH/adapter/idna/idna.go` 的 `Lookup.ToASCII` 先于标签与总长的检查），punycode 的代价是不同码点数 × 码点总数；审查者的探针（`L/probes/review-wb-url/big/`）：约 1 MB 的主机（2 万个不同的汉字、共 34 万个码点）占一个核 22.957 秒，取消不了；能建工作区的账户都发得出。
+   - 次要 1：Go 的解析器读 hosts 文件时把 IPv4 名字答成映射地址，`Admit` 与链接预览的拨号一律拒、白名单也救不了（拒得多了，不是口子）。次要 2：`signing` 的包说明没有跟上封存器（§7 第 18 条交来）。次要 3：本记录的五处事实（§1 做法第 2 条、§7 第 9 条与 §4.4 的行号、§3 的 T8 的数、`SRb` 没有定义）。
+   - 观察 1：`::ffff:0:0:0/96`（RFC 2765）既不在特殊地址段与固定表、也不解开，没有白名单时 `::ffff:0:7f00:1` 过得了策略；`64:ff9b:1::/48` 列进白名单时内嵌的 IPv4 不解开。观察 2：T6 的 47 个与 T8 的 22 个变异跑在定稿之前的字节上；T3、T4、T5、T6、T6b、T9 的驱动不在台账。观察 3：主机名的严格与请求体的结构在契约里查不到。观察 4：接管的固有性质，给 P4 的提示用。观察 5：未指定地址“恰好的 /32”在配置里写不出来。观察 6：测试里可以顺手理齐的小处（`hookAnswer` 与 `webhookAnswer`、`seeded` 的折行、`lock-order` 只红一格、K1 在组合一级的层次）。
+   - 核过而没有问题的（原文 §3）：简报点名的绕法（大小写、尾点、端口、用户信息、IDN、全角、数字写法的 IP、`::/96`、映射前缀）以探针试过都越不过；179 个算数的变异逐个核过（被改的都只是点名的文件，红的都是所守性质的测试，还原属实）；封存器、密钥只此一次、权限与接管、锁序、删除图与清理、契约与矩阵、文档的事实。
+   - 主控（台账的“Ruling（主控，修复轮）”，`PR:476`）：见 §3 的修复轮一条。代价：修复轮多几处，T12 之后多一轮检查。
+   - 门禁：检查点 1 已在同一 HEAD `93f86398` 全合（§5），即审查的门禁，不另跑 `rv-gate`（主控，`PR:474`）。
+2. **修复轮**（实现者，起点 `93f86398`；代码四个提交 `9c0c4a16`、`f7a31cf2`、`ca39d7e0`、`6aedcf29`，加修复轮的文档提交；没有推送）：
+   - 重要 1（`9c0c4a16`）：`WH/domain/url.go` 的 `normalHost` 在调 `asciiHost` 之前拒原样超过 `maxRawHostBytes`（1024）字节的主机名，答 `ErrURLNotAllowed`（同适配器今天对过长名字的回答），IP 字面量那一支在前，拒的次序别处不变；常量的说明写 253 × 4 ≈ 1012 的理由。`url_test.go` 的 `TestNormalizeURLRefusesALongHostBeforeIDNA` 两格，不靠计时：1025 字节时假的 `asciiHost` 一次没被调用、答 `url_not_allowed`，1024 字节时被调用一次、照常存。RED `fx-red-host-cap` → GREEN `fx-domain`（webhook 五个包 261 个 PASS）；探针 `fx-probe-host-cap`：真的适配器下，审查者那个约 1 MB 的主机 2.46 毫秒答 `url_not_allowed`。
+   - 次要 1 与观察 1（`f7a31cf2`）：`PF/outbound/client.go` 的新帮手 `lookupHost` 把解析器的回答逐个 `Unmap()`（带 zone 的不动，照旧被拒），`Admit`（`admit.go`）与 `resolve`（`Get` 的拨号）都经它，判的与拨的都是解开后的 IPv4；固定表加 `::ffff:0:0:0/96`（九项）。新测试 `mapped_answer_test.go` 的 `TestAResolvedMappedAddressIsJudgedAndDialedAsIPv4`（注入的解析器，`Admit` 与 `Get` 各一格）：`::ffff:10.1.2.4`、白名单 `10.1.0.0/16` → 放、拨 `10.1.2.4:80`；`::ffff:169.254.169.254` → 拒；`::ffff:127.0.0.1`、Webhook 实例白名单 `127.0.0.1/32` → 放、拨 `127.0.0.1:80`，`127.0.0.0/8` → 拒；`::ffff:10.1.2.4%eth0` → 拒、不拨。`fixed_deny_test.go` 加第九行（两个实例与绕过构造的格）、重叠的 `::ffff:0:a00:0/104`、不重叠的 `::fffe:0:0:0/96` 与 `Get` 的字面量一格。RED `fx-red-outbound` → GREEN `fx-outbound`；名单比较与扫查见 §4.2。
+   - 次要 2、观察 3、观察 5（`ca39d7e0`，只动说明与由契约生成的文件）：`signing/keys.go` 的包说明补封存与“Keys、MAC 或 Sealer”；契约 `WebhookURL` 加主机名标签的规则，`make gen` 重生成 `api/dist/openapi.yaml`、`WH/adapter/http/gen/server.gen.go`（类型说明的注释）与 `schema.gen.ts`；`config.yaml` 写明未指定地址没有写得出的恰好前缀。`fx-gen-check` 在提交之后过。
+   - 观察 6（`6aedcf29`）：`hookAnswer` 加 `WorkspaceID`，矩阵的 `webhookOf` 改用它，`webhookAnswer` 删去（读者 3 → 0 行）；`fx-matrix` 仍 3757 格（3758 行含 `prepare`），格名与 `t10-matrix` 逐个相同（`fx-matrix-compare`）；用 `hookAnswer` 的四个组合测试 `fx-hook-tests` 都过。
+   - 次要 3、观察 2 的话、观察 1 后半与观察 3、4 的交接：本记录与设计、spec、差异清单，见 §8 的修复轮一条；三份驱动找回进 `L`（§4.7 的合计）。
+   - 变异 7 个都被杀、`restored=yes`（§4.7 的修复轮一行）。
+   - 检查（台账，标签都以 `fx-` 起头）：`fx-red-host-cap`、`fx-red-outbound` exit 1 是 RED；其余都 exit 0：`fx-domain`、`fx-probe-host-cap`、`fx-lint-go-1`、`fx-outbound`、`fx-outbound-compare`、`fx-scan-outbound`、`fx-lint-go-2`、`fx-gen`（生成器，`inputs_unchanged` 为假）、`fx-apitest`、`fx-gen-check`、`fx-matrix`、`fx-matrix-compare`、`fx-hook-tests`、`fx-lint-go-4`、`fx-ci-numbers`、`fx-matrix-wall`；文档提交之前的 `fx-lint-go-5`、`fx-doc-links`、`fx-keywords`、`fx-diff-check`。
+3. **限定复审**：待回填（主控）。
+4. **终检**（`final.sh fin`）：待回填（主控）。
+5. **最终分支 CI**：待回填（主控）。
+6. **合并**：待回填（P2c 的 T1）。
+7. **main CI**：待回填（P2c 的 T1）。
+8. **归档**：待回填（P2c 的 T1）。
