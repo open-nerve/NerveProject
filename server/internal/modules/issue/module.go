@@ -16,7 +16,8 @@
 // guest rule the fan-out's recheck applies; its IssueRefs answers which of
 // the work items a notification names a reader sees now, and its
 // NavigationIssues where the work items a recent visit names are and which
-// of them a caller sees now.
+// of them a caller sees now. Its WebhookRenderer renders a work item and a
+// comment for a webhook's delivery, as the webhook's owner reads them.
 package issue
 
 import (
@@ -227,6 +228,7 @@ type Module struct {
 	crawlLink            *app.CrawlLink
 	autoArchiveInterval  time.Duration
 	planningTransfer     *app.CycleTransfers
+	webhookRenderer      httpadapter.WebhookRenderer
 }
 
 // New wires the module's use cases and its HTTP side from d; nothing is
@@ -254,6 +256,8 @@ func New(d Deps) *Module {
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
 		crawlLink: app.NewCrawlLink(app.CrawlLinkDeps{Crawler: d.LinkCrawler, Links: store}), autoArchive: app.NewAutoArchive(app.AutoArchiveDeps{Policies: d.ArchivePolicies, Projects: d.Projects, States: d.Projects, Planning: d.Planning, Issues: store, Tx: d.JobTx, Clock: d.Clock, Events: d.BatchEvents}), autoArchiveInterval: d.AutoArchiveInterval,
 		planningTransfer: app.NewCycleTransfers(store, d.BatchEvents),
+		webhookRenderer: httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Issues: store, Comments: store,
+			Attachments: d.AttachmentCounter, Auth: d.Authorizer, Clock: d.Clock})),
 		uc: httpadapter.UseCases{
 			GetIssueAttachments:     app.NewGetAttachments("issue", attachments),
 			GetCommentAttachments:   app.NewGetAttachments("comment", attachments),
@@ -324,6 +328,21 @@ func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 // IssueTransfer.
 func (m *Module) PlanningTransfer() PlanningTransfer {
 	return m.planningTransfer
+}
+
+// WebhookRenderer renders a work item and a comment for a webhook's
+// delivery as reader reads them, without a credential, in the transaction
+// ctx carries, which the caller gives (M8 P2c spec 2.9, R6): issue's render
+// port, which bootstrap dispatches to by the resource's kind.
+type WebhookRenderer interface {
+	RenderIssue(ctx context.Context, reader, id uuid.UUID) (shared.Rendering, error)
+	RenderComment(ctx context.Context, reader, id uuid.UUID) (shared.Rendering, error)
+}
+
+// WebhookRenderer is the module's render port: New builds it, over the
+// Authorizer, which Provide comes before (as PlanningTransfer).
+func (m *Module) WebhookRenderer() WebhookRenderer {
+	return m.webhookRenderer
 }
 
 // Actions lists the module's actions: bootstrap's test holds the union of
