@@ -21,6 +21,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/buildinfo"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
@@ -104,6 +105,7 @@ type wiring struct {
 	planningPorts     planning.Provided
 	notificationPorts notification.Provided
 	navigationPorts   navigation.Provided
+	webhookPorts      webhook.Provided
 	imageBindings     asset.ImageBindings
 	imageReader       asset.ImageReader
 	assetPurger       *assetapp.Purger

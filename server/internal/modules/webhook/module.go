@@ -13,12 +13,40 @@
 // renders and signs the events, posts them through the outbound client,
 // retries, records and turns off, and adds the delivery log and the test
 // delivery.
+//
+// It owns the webhooks table (M8 P2b spec §2.7): a workspace's deletion
+// deletes, in its transaction, the workspace's webhooks (Subscribers), and
+// the 60-day purge removes the deleted ones (Provide).
 package webhook
 
 import (
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
+
+// Provided are the adapters bootstrap builds before wiring the modules.
+type Provided struct {
+	Purger *purge.Purger
+	store  *postgresadapter.Store
+}
+
+// Provide builds, over pool, the webhook module's purge, its one step: no
+// other table references webhooks before P2c's delivery log, which goes
+// with them, so the module purges after navigation and before the issue
+// module, its parents workspaces and users later still (M8 design 4.3, M8
+// P2b spec R13). And the store its subscriber writes through in the
+// publishing transaction (Subscribers).
+func Provide(pool *pgxpool.Pool) Provided {
+	store := postgresadapter.New(pool)
+	return Provided{
+		Purger: purge.New([]purge.Step{{Table: "webhooks", Delete: store.PurgeWebhooks}}),
+		store:  store,
+	}
+}
 
 // Actions lists the module's actions: bootstrap's test holds the union of
 // every module's actions equal to access's rule table (M3 design 3.4).

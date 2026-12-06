@@ -48,7 +48,7 @@ func TestPurgeScale(t *testing.T) {
 	}
 	retained := purgeRetentionSnapshot(t, roles.owner, f.Scopes[1:])
 	want := maps.Clone(before[0])
-	for _, table := range []string{"file_assets", "workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"} {
+	for _, table := range []string{"file_assets", "webhooks", "workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"} {
 		want[table] = 0
 	}
 	// The runs' account proves no cascade did a table's work only if nothing
