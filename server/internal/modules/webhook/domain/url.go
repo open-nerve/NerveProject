@@ -16,11 +16,15 @@ const maxURLBytes = 1024
 // maxRawHostBytes bounds a host name as given, before asciiHost converts
 // it: IDNA's punycode costs its distinct code points times their count,
 // and nothing else bounds it before the conversion (the whole-branch
-// review of M8 P2b, Important 1). A valid DNS name is at most 253 ASCII
-// bytes after IDNA, each code point it keeps gives at least one of them,
-// and UTF-8 spends at most four bytes on one, so a valid host as given
-// fits in about 1012 bytes; a longer one is padded with code points IDNA
-// drops, or invalid.
+// review of M8 P2b, Important 1). It bounds that cost, not what is valid:
+// a valid DNS name is at most 253 ASCII bytes after IDNA, but IDNA
+// composes a decomposed spelling (a letter and its marks, Hangul jamo)
+// into single code points, so a valid host can be longer as given. Real
+// names reach this bound very rarely (one near DNS's limit stays near 700
+// bytes; past 1024 takes almost one repeated character), and one that
+// does answers url_not_allowed (the limited re-review of M8 P2b, Minor 1).
+// It is outbound's maxHostBytes (platform/outbound/client.go), the same
+// number for the same reason (M8 P2c spec R1).
 const maxRawHostBytes = 1024
 
 // defaultPorts are the ports a URL of each scheme names by naming none.

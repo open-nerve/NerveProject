@@ -384,10 +384,10 @@ components:
         a host name in lower-case ASCII, its Unicode labels in punycode, an
         IPv6 literal in its canonical form, never a zone. Each label of a
         host name holds only letters, digits and hyphens, does not start or
-        end with a hyphen and has no hyphens in both its third and fourth
-        positions (a punycode label, xn--, is checked once decoded); in
-        ASCII a label is at most 63 bytes and the name at most 253, a
-        trailing dot aside; any other host name answers
+        end with a hyphen and has no hyphens as both its third and fourth
+        bytes, counted in UTF-8 (a punycode label, xn--, is checked once
+        decoded); in ASCII a label is at most 63 bytes and the name at most
+        253, a trailing dot aside; any other host name answers
         webhook.url_not_allowed. A port of 1 to 65535 as a plain number,
         none for the scheme's default (80, 443); the path and the query
         byte for byte, never decoded, re-cased or sorted. The path and the
