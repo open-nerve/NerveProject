@@ -113,7 +113,7 @@ func TestUpdateModule(t *testing.T) {
 // The lead set to another is read, the lead cleared or kept is not; a change that adds and removes no member writes
 // no member row; one that removes alone, or adds alone, writes that alone.
 func TestUpdateModuleLeadAndMembers(t *testing.T) {
-	const published = "Publish planning.module_updated" // the change's event, after its writes (P2a spec R14)
+	const published = "Publish planning.module_updated" // the change's event, after its writes (M8 P2a spec R14)
 	for _, tt := range []struct {
 		name   string
 		p      domain.ModulePatch

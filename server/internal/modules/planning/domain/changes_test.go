@@ -37,7 +37,7 @@ func changesText(changes []shared.Change) string {
 // A cycle's change is one change for each field it changes, by its key in the cycle's read shape and in that order —
 // name, description, start_date, end_date, sort_order — with its values as stored: a day as YYYY-MM-DD, nil for none;
 // a description as it is, empty too; a sort order as the shortest decimal that reads back as it. A change of nothing
-// is none, and a cycle's other columns are no field of a change (P2a spec 2.2, 2.5, R5).
+// is none, and a cycle's other columns are no field of a change (M8 P2a spec 2.2, 2.5, R5).
 func TestCycleChanges(t *testing.T) {
 	before := domain.Cycle{ID: uuid.NewV7(), Name: "Sprint", Dates: domain.Dates{Start: day(t, "2026-11-02"), End: day(t, "2026-11-13")}, SortOrder: 65535}
 	at := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
@@ -75,7 +75,7 @@ func TestCycleChanges(t *testing.T) {
 }
 
 // A module's change is one change for each field it changes, by its key in the module's read shape and in that order —
-// name, description, start_date, target_date, status, lead_id, member_ids, sort_order (P2a spec 2.2, 2.5, R5): a day
+// name, description, start_date, target_date, status, lead_id, member_ids, sort_order (M8 P2a spec 2.2, 2.5, R5): a day
 // as YYYY-MM-DD, nil for none; the status by its name; the lead, set, another or cleared, by its ids alone; each member
 // it adds, then each it removes, one change each, in id order, by its id alone (DiffMembers). A change of nothing is
 // none, and a module's other columns are no field of a change.

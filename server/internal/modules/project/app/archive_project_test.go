@@ -27,7 +27,7 @@ func newArchive(archive bool) (*app.ArchiveProject, *writeFixture) {
 
 // archived are the calls of bob's archive of project, or unarchive: the
 // locks, the decision, the clock, the change, the event (an archive's, or
-// the unarchive of ops, which newWrites stores archived; P2a spec 2.6, R4),
+// the unarchive of ops, which newWrites stores archived; M8 P2a spec 2.6, R4),
 // the answer.
 func archived(project uuid.UUID, archive bool) []string {
 	action := domain.ActionUnarchive
@@ -49,7 +49,7 @@ func archived(project uuid.UUID, archive bool) []string {
 // takes the project's locks, decides, reads the clock and archives it, by the
 // caller, then publishes the archive at that moment (M7 P3c spec 2.6, R3);
 // UnarchiveProject the same, and clears the time, and publishes the
-// unarchive of an archived project alone (P2a spec 2.6, R4). An archived
+// unarchive of an archived project alone (M8 P2a spec 2.6, R4). An archived
 // project archives again, and an unarchived one unarchives: each is the same
 // change, as Plane's, so an archive again publishes again, and an unarchive
 // of one not archived publishes nothing. The answer is the project read back

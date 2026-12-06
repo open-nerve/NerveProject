@@ -8,7 +8,7 @@ import (
 
 // issueEvents is the publisher the test-side issue module entry
 // (newIssueModuleWithConfig) and its helpers take, the module's two in
-// one: Events and BatchEvents (P2a spec 2.7, R13). The app's dispatcher,
+// one: Events and BatchEvents (M8 P2a spec 2.7, R13). The app's dispatcher,
 // discardIssueEvents and the tests' own publishers are both.
 type issueEvents interface {
 	shared.EventPublisher

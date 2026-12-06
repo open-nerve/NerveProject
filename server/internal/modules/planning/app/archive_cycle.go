@@ -15,7 +15,7 @@ type CycleArchiver interface {
 }
 
 // ArchiveCycleDeps are ArchiveCycle's ports: Events publishes an archive or
-// an unarchive in its transaction (M7 P3c spec 2.6, P2a spec 2.5).
+// an unarchive in its transaction (M7 P3c spec 2.6, M8 P2a spec 2.5).
 type ArchiveCycleDeps struct {
 	Locks  Locks
 	Cycles CycleArchiver
@@ -48,7 +48,7 @@ func NewUnarchiveCycle(d ArchiveCycleDeps) *ArchiveCycle {
 // archived_at is that moment, or none, and its last change the caller's at
 // that moment; the archive, or the unarchive, is then published in the
 // write's transaction, by the caller at that moment (writeEvent; M7 P3c spec
-// 2.6, P2a spec 2.5), whose failure fails it. The answer is the cycle as
+// 2.6, M8 P2a spec 2.5), whose failure fails it. The answer is the cycle as
 // stored, with its status.
 func (u *ArchiveCycle) Execute(ctx context.Context, id uuid.UUID) (domain.ReadCycle, error) {
 	actor, err := shared.RequireActor(ctx)

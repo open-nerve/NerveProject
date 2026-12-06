@@ -16,7 +16,7 @@ type CycleUpdater interface {
 }
 
 // UpdateCycleDeps are UpdateCycle's ports: Events publishes the change in
-// its transaction (P2a spec 2.5).
+// its transaction (M8 P2a spec 2.5).
 type UpdateCycleDeps struct {
 	Locks  Locks
 	Cycles CycleUpdater
@@ -36,12 +36,12 @@ func NewUpdateCycle(d UpdateCycleDeps) *UpdateCycle { return &UpdateCycle{d: d} 
 // clock; a cycle completed on that moment's day in its project's time zone
 // refuses any field but the sort order, even given as it is
 // (planning.cycle_completed); the dates p gives merged with the cycle's
-// (422); a change of nothing writes nothing, so publishes nothing (P2a spec
+// (422); a change of nothing writes nothing, so publishes nothing (M8 P2a spec
 // R4), and answers the cycle as read; dates that change are held to the
 // other cycles' (planning.cycle_dates_overlap), the cycle itself left out;
 // then the cycle is written, last changed by the caller at that moment, and
 // the change published in the write's transaction, by the caller at that
-// moment, with the fields it changes (writeEvent, domain.CycleChanges; P2a
+// moment, with the fields it changes (writeEvent, domain.CycleChanges; M8 P2a
 // spec 2.5), whose failure fails it. The answer is the cycle as stored, with
 // its status.
 func (u *UpdateCycle) Execute(ctx context.Context, id uuid.UUID, p domain.CyclePatch) (domain.ReadCycle, error) {

@@ -103,7 +103,7 @@ func TestArchiveCycleRefusesAndRepeats(t *testing.T) {
 }
 
 // Unarchiving clears the archive, whatever the cycle's status, last changed by the caller at the moment read after
-// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (P2a spec 2.5).
+// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (M8 P2a spec 2.5).
 func TestUnarchiveCycle(t *testing.T) {
 	w := sprintWorld(t)
 	archived := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)

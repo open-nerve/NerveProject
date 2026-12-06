@@ -18,9 +18,9 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// planningProbe subscribes to the events of a cycle's and a module's writes on a planning route's dispatcher (P2a spec
-// 2.5): it takes each in the request's transaction, where it reads the row the event tells of, which must be as this
-// write left it, last changed at the event's moment by its actor; keeps it; and answers fail, which a test sets to
+// planningProbe subscribes to the events of a cycle's and a module's writes on a planning route's dispatcher (M8 P2a
+// spec 2.5): it takes each in the request's transaction, where it reads the row the event tells of, which must be as
+// this write left it, last changed at the event's moment by its actor; keeps it; and answers fail, which a test sets to
 // make the write fail.
 type planningProbe struct {
 	t      *testing.T
@@ -113,7 +113,7 @@ func (w issueWorld) probedPlanning(t *testing.T) (*planningProbe, func(method, p
 	}
 }
 
-// The app's writes of a cycle publish their events in their transactions, after their writes (P2a spec 2.2, 2.5,
+// The app's writes of a cycle publish their events in their transactions, after their writes (M8 P2a spec 2.2, 2.5,
 // R3–R5): alice creates the draft Sprint (planning.cycle_created); changes nothing — none given, then its name as it
 // is — which publishes nothing; changes its name, description and dates (planning.cycle_updated: the fields it changes,
 // by their keys and in the read shape's order, the dates it had none of nil; the description it had none of empty);
@@ -152,7 +152,7 @@ func TestCycleWritesPublishTheirEvents(t *testing.T) {
 }
 
 // The app's writes of a module publish their events in their transactions, after their writes, its lead and members
-// in its change (P2a spec 2.2, 2.5, R3–R5): alice creates Auth, led by bob, its member (planning.module_created);
+// in its change (M8 P2a spec 2.2, 2.5, R3–R5): alice creates Auth, led by bob, its member (planning.module_created);
 // changes nothing — none given, then its name and members as they are; changes its name, description, dates, status,
 // lead and members (planning.module_updated: the fields it changes, by their keys and in the read shape's order — the
 // lead by its ids, alice added then bob removed, each by its id); its sort order alone; archives it, now completed,

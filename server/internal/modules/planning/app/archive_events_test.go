@@ -15,7 +15,7 @@ import (
 
 // wantArchive checks that published is one event, the archive or the unarchive of kind, of entity of the lock world's
 // project, by the editor at at, the moment its write stamped (an archive's into the entity's archived_at); with no
-// changes (M7 P3c spec 2.6, R3; P2a spec 2.5, R3).
+// changes (M7 P3c spec 2.6, R3; M8 P2a spec 2.5, R3).
 func wantArchive(t *testing.T, published []shared.Event, kind string, entity shared.EntityRef, at time.Time) {
 	t.Helper()
 	if len(published) != 1 {

@@ -15,7 +15,7 @@ type ModuleArchiver interface {
 }
 
 // ArchiveModuleDeps are ArchiveModule's ports: Events publishes an archive
-// or an unarchive in its transaction (M7 P3c spec 2.6, P2a spec 2.5).
+// or an unarchive in its transaction (M7 P3c spec 2.6, M8 P2a spec 2.5).
 type ArchiveModuleDeps struct {
 	Locks   Locks
 	Modules ModuleArchiver
@@ -49,7 +49,7 @@ func NewUnarchiveModule(d ArchiveModuleDeps) *ArchiveModule {
 // archived_at is that moment, or none, and its last change the caller's at
 // that moment; the archive, or the unarchive, is then published in the
 // write's transaction, by the caller at that moment (writeEvent; M7 P3c spec
-// 2.6, P2a spec 2.5), whose failure fails it. The answer is the module as
+// 2.6, M8 P2a spec 2.5), whose failure fails it. The answer is the module as
 // stored.
 func (u *ArchiveModule) Execute(ctx context.Context, id uuid.UUID) (domain.Module, error) {
 	actor, err := shared.RequireActor(ctx)

@@ -242,8 +242,8 @@ func TestIssueEventDirectory(t *testing.T) {
 }
 
 // planning declares its cycle's and module's deletions (M6 P3a spec R6) and archives (M7 P3c spec 2.6), then their
-// creations, changes and unarchives, which no subscriber takes (P2a spec 2.5); the app's directory declares them all,
-// so that the publication of the first four reaches the subscribers of the issue module and of the navigation
+// creations, changes and unarchives, which no subscriber takes (M8 P2a spec 2.5); the app's directory declares them
+// all, so that the publication of the first four reaches the subscribers of the issue module and of the navigation
 // module, which the app's dispatcher takes with the rest of theirs: a subscription to an undeclared type is refused at
 // its construction. Both validate an event whole before any write (M7 P3c R13): a malformed deletion is refused by
 // issue's subscriber, the first to take it, or by navigation's cascade; a malformed archive, which issue does not take,

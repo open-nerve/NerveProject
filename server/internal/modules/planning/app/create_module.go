@@ -32,7 +32,7 @@ type ModuleCreator interface {
 }
 
 // CreateModuleDeps are what CreateModule needs: Events publishes the
-// creation in its transaction (P2a spec 2.5).
+// creation in its transaction (M8 P2a spec 2.5).
 type CreateModuleDeps struct {
 	Locks   Locks
 	Roles   RoleReader

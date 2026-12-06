@@ -23,7 +23,7 @@ type ModuleUpdater interface {
 }
 
 // UpdateModuleDeps are what UpdateModule needs: Events publishes the change
-// in its transaction (P2a spec 2.5).
+// in its transaction (M8 P2a spec 2.5).
 type UpdateModuleDeps struct {
 	Locks   Locks
 	Roles   RoleReader
@@ -47,13 +47,13 @@ func NewUpdateModule(d UpdateModuleDeps) *UpdateModule { return &UpdateModule{d:
 // (R5); p applied to the module, every problem of its merged dates and of
 // its newcomers at once (R4, R5); a change of nothing, member_ids naming the
 // module's members in any order too, writes nothing, so publishes nothing
-// (P2a spec R4), and answers the module as the lock read it. Else, at the
+// (M8 P2a spec R4), and answers the module as the lock read it. Else, at the
 // moment read then and by the caller, the module is written, last changed by
 // them, the rows of the members it removes soft-deleted and rows written for
 // those it adds, in account order, each with an id of its own; a member it
 // keeps keeps its row; then the change is published in the write's
 // transaction, by the caller at that moment, with the fields it changes, its
-// lead and members among them (writeEvent, domain.ModuleChanges; P2a spec
+// lead and members among them (writeEvent, domain.ModuleChanges; M8 P2a spec
 // 2.5), whose failure fails it. The name is the store's to refuse
 // (ModuleUpdater). The answer is the module as stored, its members in id
 // order.

@@ -17,7 +17,7 @@ import (
 // recordedEvents records the events published to it, each checked in the
 // business transaction and handed to before first, and answers fail;
 // batches counts its PublishAll, which records each of its events as
-// Publish does, in their order, and stops at the first failure (P2a spec
+// Publish does, in their order, and stops at the first failure (M8 P2a spec
 // 2.9, R14).
 type recordedEvents struct {
 	t       *testing.T

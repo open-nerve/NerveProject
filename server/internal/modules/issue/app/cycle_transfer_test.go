@@ -159,8 +159,8 @@ func TestTransferStopsAtAFailure(t *testing.T) {
 	}
 }
 
-// A transfer that moves work items publishes, after all its writes, in its transaction, once (P2a spec 2.2, 2.7): one
-// issue.updated for each work item it moved, in the order the removal answers them, each of the work item, in the
+// A transfer that moves work items publishes, after all its writes, in its transaction, once (M8 P2a spec 2.2, 2.7):
+// one issue.updated for each work item it moved, in the order the removal answers them, each of the work item, in the
 // transfer's workspace and project, by its account at its moment, a fresh id each, its one change its activity's row,
 // cycles from the left cycle's name and id to the joined one's. None to move publishes nothing. Its publication's
 // failure is the transfer's, which answers no count; a write's failure publishes nothing.

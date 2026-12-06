@@ -18,7 +18,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// projectProbe subscribes to the events of a project's writes on a project route's dispatcher (P2a spec 2.6): it
+// projectProbe subscribes to the events of a project's writes on a project route's dispatcher (M8 P2a spec 2.6): it
 // takes each in the request's transaction, where it reads the project, which must be as this write left it, last
 // changed at the event's moment by its actor; keeps it; and answers fail, which a test sets to make the write fail.
 type projectProbe struct {
@@ -58,7 +58,7 @@ func (w issueWorld) projectRow(t *testing.T, id uuid.UUID) (string, time.Time) {
 	return name + " " + identifier + " " + at.String(), at
 }
 
-// The project module's writes publish their events in their transactions, after their writes (P2a spec 2.2, 2.6,
+// The project module's writes publish their events in their transactions, after their writes (M8 P2a spec 2.2, 2.6,
 // R3–R5): alice creates Site in Acme, led by bob (project.created); changes nothing — none given, then its name as it
 // is — which writes Site, its last change stamped, and publishes nothing (R4); changes fifteen of its sixteen fields,
 // all but its uploaded cover (project.updated: the fields it changes, by their keys and in the read shape's order —

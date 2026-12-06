@@ -14,7 +14,7 @@ import (
 // wantProjectArchive checks that published is one event, bob's archive or
 // unarchive of project, of kind, of acme, at at, the moment its write
 // stamped (an archive's into its archived_at); with no changes (M7 P3c spec
-// 2.6, R3; P2a spec 2.6, R3).
+// 2.6, R3; M8 P2a spec 2.6, R3).
 func wantProjectArchive(t *testing.T, published []shared.Event, kind string, project uuid.UUID, at time.Time) {
 	t.Helper()
 	if len(published) != 1 {

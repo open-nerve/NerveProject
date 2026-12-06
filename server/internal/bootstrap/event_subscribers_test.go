@@ -12,7 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// The app's dispatcher has thirteen subscribers (P2a spec 2.10), in their registration order, which is the order of
+// The app's dispatcher has thirteen subscribers (M8 P2a spec 2.10), in their registration order, which is the order of
 // their delivery (eventSubscribers): each by its name, whether it takes the events one at a time (Handle) or a
 // publication's at once (HandleAll), and the types it takes, as its module declares them. P2a adds nine event types
 // and no subscriber, and none of the thirteen takes any of the nine: the notification, navigation and asset

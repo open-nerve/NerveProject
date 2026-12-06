@@ -56,7 +56,7 @@ func ptr[T any](v T) *T { return &v }
 
 // created are the calls of a creation of the project id in w by user, lead
 // the other admin or none: its locks and decision, then the inserts, then
-// its event, before it is read back (P2a spec 2.6, R14).
+// its event, before it is read back (M8 P2a spec 2.6, R14).
 func created(id uuid.UUID, w app.Workspace, user uuid.UUID, lead *uuid.UUID, row string, sortOrders map[uuid.UUID]string) []string {
 	at := clockNow.Format(timeFormat)
 	admins := []uuid.UUID{user}

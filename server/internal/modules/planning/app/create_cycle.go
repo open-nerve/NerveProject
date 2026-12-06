@@ -26,7 +26,7 @@ type CycleStore interface {
 }
 
 // CreateCycleDeps are what CreateCycle needs: Events publishes the creation
-// in its transaction (P2a spec 2.5).
+// in its transaction (M8 P2a spec 2.5).
 type CreateCycleDeps struct {
 	Locks  Locks
 	Cycles CycleStore

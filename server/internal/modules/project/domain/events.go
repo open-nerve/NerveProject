@@ -10,12 +10,12 @@ package domain
 // the other.
 const EventArchived = "project.archived"
 
-// The event types of a project's creation, change and unarchive (P2a spec
+// The event types of a project's creation, change and unarchive (M8 P2a spec
 // 2.6), each published in its write's transaction after the write: the
 // project, its workspace, the account that wrote it and the moment the write
 // stamped. Only a change carries changes, the fields it changes
 // (ProjectChanges); a change of nothing publishes nothing, nor does an
-// unarchive of a project not archived (P2a spec R3, R4).
+// unarchive of a project not archived (M8 P2a spec R3, R4).
 const (
 	EventCreated    = "project.created"
 	EventUpdated    = "project.updated"

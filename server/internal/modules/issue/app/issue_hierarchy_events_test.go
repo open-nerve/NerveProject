@@ -157,7 +157,7 @@ func TestRelationEvents(t *testing.T) {
 	}
 }
 
-// Relating a work item to three others publishes their three issue.relation_added once, at once (P2a spec 2.9, R6,
+// Relating a work item to three others publishes their three issue.relation_added once, at once (M8 P2a spec 2.9, R6,
 // R14): one PublishAll, after every write, of the events TestRelationEvents holds one at a time, in the others' id
 // order — each its relation's, stored from the work item, of web, its changes relation_type, issue, related_issue and
 // requested_on, the work item reading relates_to, alice's at the clock's one reading, a new id each.

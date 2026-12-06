@@ -104,7 +104,7 @@ func TestArchiveModuleRefusesAndRepeats(t *testing.T) {
 }
 
 // Unarchiving clears the archive, whatever the module's status, last changed by the caller at the moment read after
-// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (P2a spec 2.5).
+// the lock; then the unarchive is published in the write's transaction, by the caller at that moment (M8 P2a spec 2.5).
 func TestUnarchiveModule(t *testing.T) {
 	for _, status := range []domain.ModuleStatus{domain.ModuleCompleted, domain.ModuleCancelled, domain.ModulePlanned} {
 		w := archiveWorld(status, true)

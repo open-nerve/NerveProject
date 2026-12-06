@@ -43,7 +43,7 @@ func changesText(changes []shared.Change) string {
 // too; the network and archive_in in decimal; a switch true or false; logo_props its JSON; the built-in cover nil for
 // none. The lead, the default assignee and the uploaded cover, an account or an asset, are given by their ids alone,
 // nil for none. A change of nothing is none; the project's other columns and the caller's view of it are no field of
-// a change (P2a spec 2.2, 2.6, R5).
+// a change (M8 P2a spec 2.2, 2.6, R5).
 func TestProjectChanges(t *testing.T) {
 	lead, assignee, other, cover := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	emoji := shared.LogoProps{InUse: ptr(shared.LogoInUseEmoji), Emoji: &shared.LogoEmoji{Value: ptr("128640")}}

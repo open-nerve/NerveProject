@@ -56,7 +56,7 @@ type CycleTransferRows interface {
 // of a cycle that has ended to another cycle of its project (M6 P4 spec
 // 2.6, R8), in the transfer's transaction, which ctx carries, under the
 // project's row lock planning holds; planning rules on the cycles and on
-// which states move (R7). Each publishes its moves at once to events (P2a
+// which states move (R7). Each publishes its moves at once to events (M8 P2a
 // spec 2.7).
 type CycleTransfers struct {
 	rows   CycleTransferRows
@@ -76,7 +76,7 @@ func NewCycleTransfers(rows CycleTransferRows, events shared.EventBatchPublisher
 // from t.From to t.To (domain.CycleMoved); then those work items last
 // changed by the transfer (MarkChanged), all by t.By at t.At. Then it
 // publishes, once, one issue.updated for each, in the same order, by t.By
-// at t.At, its one change that row of activity's (P2a spec 2.2, 2.7): the
+// at t.At, its one change that row of activity's (M8 P2a spec 2.2, 2.7): the
 // publication's failure is the transfer's. None to move writes and
 // publishes nothing past the removal and answers 0.
 func (c *CycleTransfers) TransferCycleIssues(ctx context.Context, t CycleTransfer) (int, error) {

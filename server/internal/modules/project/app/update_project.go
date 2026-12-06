@@ -9,7 +9,7 @@ import (
 )
 
 // UpdateProject changes a project: PATCH /api/v0/projects/{project_id} (M3
-// design 3.19). Events publishes the change in its transaction (P2a spec
+// design 3.19). Events publishes the change in its transaction (M8 P2a spec
 // 2.6).
 type UpdateProjectDeps struct {
 	Projects ProjectUpdater
@@ -37,9 +37,9 @@ func NewUpdateProject(d UpdateProjectDeps) *UpdateProject { return &UpdateProjec
 // a change that waited for another is not stamped earlier than it. The
 // project read again, the change is published at that moment, by the
 // caller, with the fields it changes as read before and after it
-// (domain.ProjectChanges; P2a spec 2.6), whose failure fails it; a change
+// (domain.ProjectChanges; M8 P2a spec 2.6), whose failure fails it; a change
 // of nothing is written as before, its last change stamped, and publishes
-// nothing (P2a spec R4). The answer is the project as stored, as the caller
+// nothing (M8 P2a spec R4). The answer is the project as stored, as the caller
 // sees it.
 func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.ProjectPatch) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)

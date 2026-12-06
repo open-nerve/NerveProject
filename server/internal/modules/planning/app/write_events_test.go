@@ -24,10 +24,10 @@ func archivedSprint(t *testing.T) *lockWorld {
 }
 
 // A write of a cycle or a module publishes its one event in the write's transaction, after its last write and before
-// the transaction ends (P2a spec 2.5, R14): its creation, its change, its unarchive. The event names the cycle or the
-// module, its workspace and project, the caller, and the moment the write read once and stamped, on a clock that moves
-// at each read (ticking); a change carries the fields it changes (CycleChanges, ModuleChanges), the others none (R3).
-// A publication that fails fails the write: the transaction ends with its error, which rolls the write back.
+// the transaction ends (M8 P2a spec 2.5, R14): its creation, its change, its unarchive. The event names the cycle or
+// the module, its workspace and project, the caller, and the moment the write read once and stamped, on a clock that
+// moves at each read (ticking); a change carries the fields it changes (CycleChanges, ModuleChanges), the others none
+// (R3). A publication that fails fails the write: the transaction ends with its error, which rolls the write back.
 func TestCycleAndModuleWritesPublish(t *testing.T) {
 	editor := shared.WithActor(context.Background(), shared.Actor{UserID: lockEditor})
 	type written struct {
@@ -107,7 +107,7 @@ func TestCycleAndModuleWritesPublish(t *testing.T) {
 	}
 }
 
-// A change of nothing writes nothing and so publishes nothing: it returns before its write (P2a spec 2.5, R4) — a
+// A change of nothing writes nothing and so publishes nothing: it returns before its write (M8 P2a spec 2.5, R4) — a
 // cycle's fields given as they are, a module's members named in another order. An unarchive of one not archived is
 // the same (TestArchiveCycleRefusesAndRepeats, TestArchiveModuleRefusesAndRepeats).
 func TestAChangeOfNothingPublishesNothing(t *testing.T) {

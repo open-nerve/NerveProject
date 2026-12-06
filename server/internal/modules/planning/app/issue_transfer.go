@@ -20,7 +20,7 @@ type IssueTransfer interface {
 	// of t.StateIDs to t.To, each with one row of activity, its moving from
 	// t.From to t.To by their names and ids, and each last changed by t.By
 	// at t.At; then it publishes, at once, one issue.updated for each, its
-	// change cycles (P2a spec 2.7), in the write's transaction too. It
+	// change cycles (M8 P2a spec 2.7), in the write's transaction too. It
 	// answers how many it moved; none writes and publishes nothing.
 	TransferCycleIssues(ctx context.Context, t Transfer) (int, error)
 }

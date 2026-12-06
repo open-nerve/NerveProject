@@ -26,7 +26,7 @@ func newUpdate() (*app.UpdateProject, *writeFixture) {
 // decision, the assignees' memberships when it names any, the clock, the
 // change, the answer, then the change's event, its fields as read before
 // and after it, when p changes web, whose columns newWrites leaves none,
-// false and zero (P2a spec 2.6, R4, R14).
+// false and zero (M8 P2a spec 2.6, R4, R14).
 func updated(p domain.ProjectPatch, assignees ...uuid.UUID) []string {
 	patch, _ := json.Marshal(p)
 	calls := imageWriteCalls(bob, webID, lockedDecision(bob, webID, domain.ActionUpdate))

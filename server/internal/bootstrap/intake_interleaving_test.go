@@ -129,7 +129,7 @@ func updatesOf(events *archiveRaceEvents, item uuid.UUID) int {
 // issue.intake_transition_not_allowed, and she writes nothing. Whatever
 // the two ask, a decline each, or an accept and a decline either way
 // round, only alice's moves the item: one intake activity, the item as
-// she left it, and one issue.updated, hers (P2a spec 2.8: a decline
+// she left it, and one issue.updated, hers (M8 P2a spec 2.8: a decline
 // publishes one too).
 func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 	w := newIssueWorld(t)

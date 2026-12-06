@@ -55,15 +55,15 @@ func NewTriageIntakeIssue(d TriageIntakeIssueDeps) *TriageIntakeIssue {
 // anything is written; the intake row
 // (IntakeWriter.TriageIntake); its activity, from the effective status to
 // the new one, naming no duplicate's target (domain.TriageActivity, R7),
-// whose change of intake, as an activity's row becomes one (P2a spec 2.2),
+// whose change of intake, as an activity's row becomes one (M8 P2a spec 2.2),
 // each triage's issue.updated carries. An accept then moves the work item
 // to its state through the update core at the same moment (updateLocked,
 // R6): the state's activity after the triage's, its completion,
 // issue.updated, the change of intake first in it, before the state's
-// (P2a spec 2.8), and the work item read back as the caller sees it. Any
+// (M8 P2a spec 2.8), and the work item read back as the caller sees it. Any
 // other triage changes no work item and notifies no one: it publishes
 // issue.updated, its one change that of intake, by the caller at the
-// moment (P2a spec 2.8); then the work item is read back and answered as
+// moment (M8 P2a spec 2.8); then the work item is read back and answered as
 // the caller sees it at the triage's moment (Locks.seenAt), as an
 // accept's is.
 func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.Triage) (domain.Issue, error) {

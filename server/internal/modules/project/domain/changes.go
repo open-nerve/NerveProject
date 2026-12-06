@@ -9,7 +9,7 @@ import (
 )
 
 // ProjectChanges are the changes a change of a project makes of before into
-// after (P2a spec 2.2, 2.6): one for each of the sixteen fields a
+// after (M8 P2a spec 2.2, 2.6): one for each of the sixteen fields a
 // ProjectPatch writes that it changes, by the field's key in the project's
 // read shape (R5) and in that order — name, description, identifier,
 // network, project_lead_id, default_assignee_id, cycle_view, module_view,

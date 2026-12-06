@@ -31,7 +31,7 @@ func newWritten(err error, f *writeFixture, project uuid.UUID) projectWritten {
 }
 
 // A creation of a project, a change of one and an unarchive of an archived one each publish its one event in the
-// write's transaction, after the write (P2a spec 2.6, R14): the creation's after its rows and its cover's binding,
+// write's transaction, after the write (M8 P2a spec 2.6, R14): the creation's after its rows and its cover's binding,
 // before it is read back; the change's once it is read back, its fields as read before and after it in the
 // transaction (domain.ProjectChanges), web's none, false and zero before; the unarchive's after archived_at is
 // cleared. The event names the project, its workspace, the caller and the moment the write stamped: on a clock that
@@ -121,7 +121,7 @@ func hasPrefixes(calls, prefixes []string) bool {
 }
 
 // A change of a project that changes none of its fields still writes it, its last change stamped, but publishes
-// nothing (P2a spec 2.6, R4): none given; web's lead cleared, which it has none of, and its cycles turned off, off
+// nothing (M8 P2a spec 2.6, R4): none given; web's lead cleared, which it has none of, and its cycles turned off, off
 // already. So does an unarchive of a project not archived: web is written unarchived, and nothing is published.
 func TestAProjectWriteOfNothingPublishesNothing(t *testing.T) {
 	for _, p := range []domain.ProjectPatch{{}, {SetLead: true, CycleView: ptr(false)}} {

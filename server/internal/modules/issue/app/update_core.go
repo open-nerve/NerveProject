@@ -73,7 +73,7 @@ type named struct {
 // accounts it adds subscribed; its activity (domain.UpdateActivity), each
 // account by his display name, each parent by its identifier; issue.updated,
 // lead first in it: the changes of what its caller wrote before it, a
-// triage's intake for an accept, none for an update (P2a spec 2.8, R7).
+// triage's intake for an accept, none for an update (M8 P2a spec 2.8, R7).
 // All of it is the caller's at that moment. An update passes its use
 // case's clock; a triage's accept, whose patch binds no content, passes
 // the triage's one moment (moment), so that the whole request writes at

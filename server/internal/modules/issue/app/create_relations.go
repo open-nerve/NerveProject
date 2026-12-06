@@ -22,7 +22,7 @@ type IssueRelation struct {
 }
 
 // CreateIssueRelationsDeps are what createIssueRelations reads and writes
-// through: Events takes an addition's events at once (P2a spec 2.9, R6).
+// through: Events takes an addition's events at once (M8 P2a spec 2.9, R6).
 type CreateIssueRelationsDeps struct {
 	Events    shared.EventBatchPublisher
 	Locks     Locks
@@ -66,7 +66,7 @@ func NewCreateIssueRelations(d CreateIssueRelationsDeps) *CreateIssueRelations {
 // answer is the relations as the work item reads them, in the others' id
 // order, each other read back in the transaction, as the caller sees it
 // (Locks.seen). Then it publishes, once, an issue.relation_added for each
-// relation, in the same order (P2a spec 2.9): the publication's failure is
+// relation, in the same order (M8 P2a spec 2.9): the publication's failure is
 // the addition's.
 func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t domain.RelationType, ids []uuid.UUID) ([]IssueRelation, error) {
 	actor, err := shared.RequireActor(ctx)

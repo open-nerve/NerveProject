@@ -23,10 +23,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// relationProbe takes the issue.relation_added events of a publication at once on an issue route's dispatcher (P2a spec
-// 2.9), as a batch subscriber does: in the request's transaction, where it reads each one's relation, which must be as
-// the request left it — there, made at the event's moment by its actor; keeps each batch; and answers fail, which a test
-// sets to make the request fail.
+// relationProbe takes the issue.relation_added events of a publication at once on an issue route's dispatcher (M8 P2a
+// spec 2.9), as a batch subscriber does: in the request's transaction, where it reads each one's relation, which must be
+// as the request left it — there, made at the event's moment by its actor; keeps each batch; and answers fail, which a
+// test sets to make the request fail.
 type relationProbe struct {
 	t       *testing.T
 	pool    *pgxpool.Pool
@@ -89,14 +89,15 @@ func relationFanouts(t *testing.T, pool *pgxpool.Pool, relations []answeredRelat
 }
 
 // One request relating a work item to three others publishes their three issue.relation_added at once, and notification
-// enqueues and sends them as it did one at a time (P2a spec 2.2, 2.9, R6): in Web, From assigned to bob, alice relates
-// From to T1, T2 and T3 as relates_to through the issue module's route, whose dispatcher hands a batch probe, then
-// notification's subscribers, its events. The probe takes one publication of the three, in the request's transaction,
-// after the relations are written: in the others' id order, each its relation's, in Acme's Web, by alice at one moment,
-// a new id each, its changes as TestRelationEventsComposition has them of one — relation_type, issue From, related_issue
-// the other, requested_on From reading relates_to. Notification enqueues three fan-outs, one for each event, each that
-// event as it is; once they run, bob, From's assignee, has a notification of From's relates_to each of T1, T2 and T3, at
-// the position of requested_on. Before them, a probe's failure fails the request: 500, From related to none.
+// enqueues and sends them as it did one at a time (M8 P2a spec 2.2, 2.9, R6): in Web, From assigned to bob, alice
+// relates From to T1, T2 and T3 as relates_to through the issue module's route, whose dispatcher hands a batch probe,
+// then notification's subscribers, its events. The probe takes one publication of the three, in the request's
+// transaction, after the relations are written: in the others' id order, each its relation's, in Acme's Web, by alice at
+// one moment, a new id each, its changes as TestRelationEventsComposition has them of one — relation_type, issue From,
+// related_issue the other, requested_on From reading relates_to. Notification enqueues three fan-outs, one for each
+// event, each that event as it is; once they run, bob, From's assignee, has a notification of From's relates_to each of
+// T1, T2 and T3, at the position of requested_on. Before them, a probe's failure fails the request: 500, From related to
+// none.
 func TestRelatingThreeWorkItemsPublishesThemAtOnce(t *testing.T) {
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]

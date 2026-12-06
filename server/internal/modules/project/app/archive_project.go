@@ -20,7 +20,7 @@ type ArchiveProjectDeps struct {
 	Tx       shared.TxManager
 	Clock    Clock
 	// Events publishes an archive in its transaction (M7 P3c spec 2.6), and
-	// an unarchive (P2a spec 2.6).
+	// an unarchive (M8 P2a spec 2.6).
 	Events shared.EventPublisher
 }
 
@@ -42,10 +42,10 @@ func NewUnarchiveProject(d ArchiveProjectDeps) *ArchiveProject { return &Archive
 // the locks: archived_at set to that moment, or cleared, by the caller at
 // it. An archive is then published at that same moment, of the workspace
 // the project's lock read (M7 P3c spec 2.6, R3), and so is an unarchive of
-// an archived project (P2a spec 2.6), each of whose failure fails it. An
+// an archived project (M8 P2a spec 2.6), each of whose failure fails it. An
 // archived project archived again takes the new time, as Plane's does, and
 // publishes it again; a project not archived unarchived is written as
-// before and publishes nothing (P2a spec R4). The answer is the project as
+// before and publishes nothing (M8 P2a spec R4). The answer is the project as
 // stored, as the caller sees it.
 func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)
@@ -93,9 +93,9 @@ func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Proj
 
 // projectEvent is the event kind of a write of the project id of workspace,
 // which by made at at, the moment the write stamped (archived_at's for an
-// archive): its creation, change, archive or unarchive (P2a spec 2.6; M7 P3c
+// archive): its creation, change, archive or unarchive (M8 P2a spec 2.6; M7 P3c
 // spec 2.6, R3). Only a change carries changes, the fields it changes
-// (domain.ProjectChanges); the others carry none (P2a spec R3).
+// (domain.ProjectChanges); the others carry none (M8 P2a spec R3).
 func projectEvent(kind string, workspace, id, by uuid.UUID, at time.Time, changes ...shared.Change) shared.Event {
 	return shared.Event{ID: uuid.NewV7(), Type: kind, OccurredAt: at, WorkspaceID: workspace, ProjectID: id, ActorID: &by,
 		Entity: shared.EntityRef{Kind: "project", ID: id}, Changes: changes}

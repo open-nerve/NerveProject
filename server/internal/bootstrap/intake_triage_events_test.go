@@ -19,7 +19,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// triageProbe takes the issue.updated events on an issue route's dispatcher (P2a spec 2.8), one at a time: in the
+// triageProbe takes the issue.updated events on an issue route's dispatcher (M8 P2a spec 2.8), one at a time: in the
 // request's transaction, where it reads the work item's intake row and its last activity of intake, which must be as
 // the triage left them — the activity the event's first change, the row in its new status, both at the event's moment,
 // by its actor; keeps each event; and answers fail, which a test sets to make the triage fail.
@@ -56,14 +56,14 @@ func (p *triageProbe) subscriber() shared.EventSubscriber {
 	}}
 }
 
-// Each triage publishes one issue.updated, in its transaction, after its activity (P2a spec 2.2, 2.8): in Web, its intake
-// on, bob submits Declined, Snoozed, Duplicate, Accepted and Kept; through the issue module's route, whose dispatcher
-// hands a probe each event, alice declines Declined, snoozes Snoozed, snoozes it again and ends its snooze, marks
-// Duplicate a duplicate of Target and accepts Accepted. Each is one event of its work item, in Acme's Web, by alice at
-// the moment its intake row is changed at, a new id each, its first change intake from the row's effective status to the
-// new one by their names, no ids, none of a snooze's time or a duplicate's target; the accept's then the state's, Triage
-// to Backlog, Web's default, by their names and ids. Before them, a probe's failure fails alice's decline of Kept: 500,
-// Kept still pending, no activity of intake.
+// Each triage publishes one issue.updated, in its transaction, after its activity (M8 P2a spec 2.2, 2.8): in Web, its
+// intake on, bob submits Declined, Snoozed, Duplicate, Accepted and Kept; through the issue module's route, whose
+// dispatcher hands a probe each event, alice declines Declined, snoozes Snoozed, snoozes it again and ends its snooze,
+// marks Duplicate a duplicate of Target and accepts Accepted. Each is one event of its work item, in Acme's Web, by alice
+// at the moment its intake row is changed at, a new id each, its first change intake from the row's effective status to
+// the new one by their names, no ids, none of a snooze's time or a duplicate's target; the accept's then the state's,
+// Triage to Backlog, Web's default, by their names and ids. Before them, a probe's failure fails alice's decline of Kept:
+// 500, Kept still pending, no activity of intake.
 func TestEachTriagePublishesItsIntakeChange(t *testing.T) {
 	w := newIssueWorld(t)
 	w.intakeOn(t)

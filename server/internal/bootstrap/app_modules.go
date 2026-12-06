@@ -23,7 +23,7 @@ import (
 // it is built.
 func (w *wiring) modules() error {
 	w.issues = w.issueModule()
-	// planning after issue: its transfers take issue's (P2a spec R2).
+	// planning after issue: its transfers take issue's (M8 P2a spec R2).
 	w.plans = w.planningModule()
 	w.notes = w.notificationModule()
 	w.views = w.navigationModule()

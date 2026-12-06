@@ -159,7 +159,7 @@ type Deps struct {
 	// transaction: bootstrap's dispatcher, whose issue subscriber takes the
 	// work items out of the deleted cycle or module (M6 P3a spec R6); their
 	// archive in the archiving one (M7 P3c spec 2.6); and their creation,
-	// change and unarchive in each of theirs (P2a spec 2.5).
+	// change and unarchive in each of theirs (M8 P2a spec 2.5).
 	Events shared.EventPublisher
 	// Projects are project's PlanningProjects, converted (bootstrap/ports.go).
 	Projects app.Projects

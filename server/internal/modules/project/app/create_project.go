@@ -17,7 +17,7 @@ type CreateProject struct {
 }
 
 // CreateProjectDeps are the use case's ports: Events publishes the
-// creation in its transaction (P2a spec 2.6).
+// creation in its transaction (M8 P2a spec 2.6).
 type CreateProjectDeps struct {
 	Caller     CallerLock
 	Bindings   ImageBindings
@@ -48,7 +48,7 @@ func NewCreateProject(d CreateProjectDeps) *CreateProject {
 // precedes all owner locks. Cover candidates are locked before INSERT; every
 // new row and the asset binding use the returned last-lock time. The
 // creation is then published at that time, by the caller, before the
-// project is read back (P2a spec 2.6). Signing, binding and publishing
+// project is read back (M8 P2a spec 2.6). Signing, binding and publishing
 // belong to this same transaction, so any failure rolls it all back.
 func (u *CreateProject) Execute(ctx context.Context, slug string, in domain.NewProject) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)

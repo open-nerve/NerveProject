@@ -210,7 +210,7 @@ func newPlanningRouteWith(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager,
 // newPlanningRouteWithSubscribers is newPlanningRoute whose business clock is
 // c and whose dispatcher hands the events of the app's directory to
 // subscribers too, after the issue module's: each in the request's context,
-// so in its transaction, and its error the write's (P2a spec 2.5).
+// so in its transaction, and its error the write's (M8 P2a spec 2.5).
 func newPlanningRouteWithSubscribers(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, c interface{ Now() time.Time },
 	subscribers ...shared.EventSubscriber) moduleRoute {
 	t.Helper()

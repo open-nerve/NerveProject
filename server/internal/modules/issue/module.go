@@ -172,9 +172,9 @@ type Deps struct {
 	Events      shared.EventPublisher
 	// BatchEvents publishes the events of one write at once: each
 	// project's round of the automatic archival's (M7 P1b spec R12), a
-	// cycle transfer's, one issue.updated for each work item it moves (P2a
+	// cycle transfer's, one issue.updated for each work item it moves (M8 P2a
 	// spec 2.7, R6), and a creation of relations', one
-	// issue.relation_added for each relation (P2a spec 2.9). The app's
+	// issue.relation_added for each relation (M8 P2a spec 2.9). The app's
 	// dispatcher, which Events also is.
 	BatchEvents shared.EventBatchPublisher
 	Pool        *pgxpool.Pool
@@ -320,7 +320,7 @@ func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 
 // PlanningTransfer is the module's transfer for planning, which publishes
 // to Deps.BatchEvents: New builds it, not Provide, which comes before the
-// dispatcher (P2a spec R2); bootstrap converts it into planning's
+// dispatcher (M8 P2a spec R2); bootstrap converts it into planning's
 // IssueTransfer.
 func (m *Module) PlanningTransfer() PlanningTransfer {
 	return m.planningTransfer

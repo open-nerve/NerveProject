@@ -75,7 +75,7 @@ func intakeMoved(from, to domain.IntakeStatus) domain.Activity {
 	return domain.Activity{Field: &field, Verb: domain.Verb(to), OldValue: &old, NewValue: &new, Comment: "updated the intake status"}
 }
 
-// intakeChange is that row as a change of issue.updated (P2a spec 2.2):
+// intakeChange is that row as a change of issue.updated (M8 P2a spec 2.2):
 // intake, the two statuses' names its values, no ids.
 func intakeChange(from, to domain.IntakeStatus) shared.Change {
 	return shared.Change{Field: "intake", Old: evptr(string(from)), New: evptr(string(to))}
@@ -115,7 +115,7 @@ func wantAnswer(t *testing.T, w *triageWorld, got domain.Issue, facts domain.Int
 // same moment: the state read again and checked, the work item moved from
 // Triage to Backlog, not completed, its activity after the triage's,
 // issue.updated with the triage's change of intake first, then the
-// state's, as the activity has them (P2a spec 2.2, 2.8), the work item
+// state's, as the activity has them (M8 P2a spec 2.2, 2.8), the work item
 // read back as alice sees it. The clock is read once, after the lock.
 func TestTriageIntakeIssueAcceptsIntoTheDefaultState(t *testing.T) {
 	for _, tt := range []struct {
@@ -264,7 +264,7 @@ func TestTriageIntakeIssueAcceptNeedsADefaultStateOtherThanItsOwn(t *testing.T) 
 // duplicate's target read again for the answer. The work item is not
 // changed; one issue.updated is published, alice's at that moment, its one
 // change the activity's: intake, from the effective status to the new one
-// (P2a spec 2.2, 2.8).
+// (M8 P2a spec 2.2, 2.8).
 func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 	pending, snoozed := domain.IntakeFacts{Status: domain.IntakePending}, domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &soon}
 	runOut, atTheMoment := domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &gone}, domain.IntakeFacts{Status: domain.IntakeSnoozed, SnoozedTill: &clockNow}
@@ -326,7 +326,7 @@ func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 }
 
 // A triage publishes in its transaction (recordedEvents), after its writes
-// and before it reads the work item back (P2a spec 2.8): a decline's
+// and before it reads the work item back (M8 P2a spec 2.8): a decline's
 // issue.updated once its activity is written, an accept's once the update
 // core has written the state's. Its publisher's failure is the triage's:
 // Execute answers it and reads nothing back.

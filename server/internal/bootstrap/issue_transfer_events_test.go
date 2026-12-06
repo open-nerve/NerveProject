@@ -19,7 +19,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// transferProbe takes the issue.updated events of a publication at once on a planning route's dispatcher (P2a spec
+// transferProbe takes the issue.updated events of a publication at once on a planning route's dispatcher (M8 P2a spec
 // 2.7), as a batch subscriber does: in the request's transaction, where it reads each one's work item, which must be as
 // the transfer left it — in the cycle it joined, last changed at the event's moment by its actor; keeps each batch; and
 // answers fail, which a test sets to make the transfer fail.
@@ -68,7 +68,7 @@ func (w issueWorld) cyclesOf(t *testing.T, items []uuid.UUID) []uuid.UUID {
 }
 
 // A transfer publishes, in its transaction and after its writes, once, one issue.updated for each work item it moves
-// (P2a spec 2.2, 2.7): Sprint, ended two days ago, has a, b and c in Todo; alice transfers them to Next through
+// (M8 P2a spec 2.2, 2.7): Sprint, ended two days ago, has a, b and c in Todo; alice transfers them to Next through
 // planning's route, whose dispatcher hands a batch probe the three at once — each of its work item, in id order, in
 // Acme's Web, by alice at the transfer's moment, a new id each, its one change cycles from Sprint to Next by their names
 // and ids. A transfer that finds none to move publishes nothing. Before them, a probe's failure fails the transfer: 500,

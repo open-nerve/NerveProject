@@ -7,7 +7,7 @@ import (
 )
 
 // CycleChanges are the changes a change of a cycle makes of before into after
-// (P2a spec 2.2, 2.5): one for each field it changes, by the field's key in
+// (M8 P2a spec 2.2, 2.5): one for each field it changes, by the field's key in
 // the cycle's read shape (R5) and in that order — name, description,
 // start_date, end_date, sort_order — with its values as stored (a day as
 // YYYY-MM-DD, nil for none). Nil when it changes none.
@@ -20,7 +20,7 @@ func CycleChanges(before, after Cycle) []shared.Change {
 }
 
 // ModuleChanges are the changes a change of a module makes of before into
-// after (P2a spec 2.2, 2.5), its lead and members among them: one for each
+// after (M8 P2a spec 2.2, 2.5), its lead and members among them: one for each
 // field it changes, by the field's key in the module's read shape (R5) and in
 // that order — name, description, start_date, target_date, status, lead_id,
 // member_ids, sort_order — with its values as stored (a day as YYYY-MM-DD,
