@@ -24,6 +24,10 @@ func fixedDeny() []fixedEntry {
 		// Deprecated IPv4-compatible IPv6; :: and ::1 stay with the special
 		// ranges and the local rule.
 		{prefix: netip.MustParsePrefix("::/96"), except: netip.MustParsePrefix("::/127")},
+		// IPv4-translated IPv6 (RFC 2765), of the same kind: checkAddr does not
+		// decode the IPv4 address it embeds (the whole-branch review of M8
+		// P2b, Observation 1).
+		{prefix: netip.MustParsePrefix("::ffff:0:0:0/96")},
 	}
 }
 

@@ -25,6 +25,7 @@ var wantFixed = []struct {
 	{"fd20:ce::254/128", "", []string{"fd20:ce::254"}},
 	{"168.63.129.16/32", "", []string{"168.63.129.16"}},
 	{"::/96", "::/127", []string{"::2", "::7f00:1", "::a9fe:a9fe", "::ffff:ffff"}},
+	{"::ffff:0:0:0/96", "", []string{"::ffff:0:0:0", "::ffff:0:7f00:1", "::ffff:0:a9fe:a9fe", "::ffff:0:ffff:ffff"}},
 }
 
 func TestFixedDenyTable(t *testing.T) {
@@ -37,7 +38,7 @@ func TestFixedDenyTable(t *testing.T) {
 		want = append(want, entry)
 	}
 	if got := fixedDeny(); !slices.Equal(got, want) {
-		t.Fatalf("fixedDeny() = %v, want the eight entries %v", got, want)
+		t.Fatalf("fixedDeny() = %v, want the nine entries %v", got, want)
 	}
 }
 
@@ -115,14 +116,14 @@ func TestFixedDenyEmbedded(t *testing.T) {
 func TestFixedDenyOverlapFailsConstruction(t *testing.T) {
 	overlapping := []string{
 		"169.254.169.0/24", "fe80::/64", "168.63.0.0/16", "fd00::/8", "fd20::/16", "::/64",
-		"100.100.0.0/16", "0.0.0.0/0", "::/0", "::2/128", "168.63.129.16/24",
+		"100.100.0.0/16", "0.0.0.0/0", "::/0", "::2/128", "168.63.129.16/24", "::ffff:0:a00:0/104",
 	}
 	for _, row := range wantFixed {
 		overlapping = append(overlapping, row.prefix)
 	}
 	separate := []string{
 		"10.1.0.0/16", "2000::/3", "::1/128", "127.0.0.1/32", "::/128", "::/127",
-		"168.63.129.17/32", "fd00:ec2::22/128", "::1:0:0/96", "::ffff:0:0/96",
+		"168.63.129.17/32", "fd00:ec2::22/128", "::1:0:0/96", "::ffff:0:0/96", "::fffe:0:0:0/96",
 	}
 	for _, exact := range []bool{false, true} {
 		t.Run(instanceName(exact), func(t *testing.T) {
@@ -157,6 +158,7 @@ func TestFixedDenyAppliesToGet(t *testing.T) {
 		{"resolved_azure", "http://preview.test/", "168.63.129.16"},
 		{"literal_ipv4_compatible", "http://[::7f00:1]/", ""},
 		{"literal_gcp_ipv6", "http://[fd20:ce::254]/computeMetadata/v1/", ""},
+		{"literal_ipv4_translated", "http://[::ffff:0:a9fe:a9fe]/latest/meta-data/", ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			deps := fixtureDeps(t, "")
