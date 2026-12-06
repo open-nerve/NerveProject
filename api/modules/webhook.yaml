@@ -382,11 +382,17 @@ components:
         two spellings of one URL are one. Surrounding white space dropped;
         http or https, the scheme lower case; no credentials and no fragment;
         a host name in lower-case ASCII, its Unicode labels in punycode, an
-        IPv6 literal in its canonical form, never a zone; a port of 1 to
-        65535 as a plain number, none for the scheme's default (80, 443);
-        the path and the query byte for byte, never decoded, re-cased or
-        sorted. The path and the query hold only what RFC 3986 lets them
-        hold as they are, and well-formed percent escapes: a space or a
+        IPv6 literal in its canonical form, never a zone. Each label of a
+        host name holds only letters, digits and hyphens, does not start or
+        end with a hyphen and has no hyphens in both its third and fourth
+        positions (a punycode label, xn--, is checked once decoded); in
+        ASCII a label is at most 63 bytes and the name at most 253, a
+        trailing dot aside; any other host name answers
+        webhook.url_not_allowed. A port of 1 to 65535 as a plain number,
+        none for the scheme's default (80, 443); the path and the query
+        byte for byte, never decoded, re-cased or sorted. The path and the
+        query hold only what RFC 3986 lets them hold as they are, and
+        well-formed percent escapes: a space or a
         character that is not ASCII must be percent-encoded, or the URL
         answers webhook.url_not_allowed. At most 1024 bytes once normalized.
         Every address its host resolves to must be one this instance posts
