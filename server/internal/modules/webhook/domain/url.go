@@ -13,6 +13,16 @@ import (
 // normalized form, all ASCII (M8 design 3.5, M8 P2b spec R4).
 const maxURLBytes = 1024
 
+// maxRawHostBytes bounds a host name as given, before asciiHost converts
+// it: IDNA's punycode costs its distinct code points times their count,
+// and nothing else bounds it before the conversion (the whole-branch
+// review of M8 P2b, Important 1). A valid DNS name is at most 253 ASCII
+// bytes after IDNA, each code point it keeps gives at least one of them,
+// and UTF-8 spends at most four bytes on one, so a valid host as given
+// fits in about 1012 bytes; a longer one is padded with code points IDNA
+// drops, or invalid.
+const maxRawHostBytes = 1024
+
 // defaultPorts are the ports a URL of each scheme names by naming none.
 var defaultPorts = map[string]string{"http": "80", "https": "443"}
 
@@ -74,7 +84,9 @@ func NormalizeURL(raw string, asciiHost func(string) (string, error)) (string, e
 // normalHost is the host name or IP literal name as stored, and whether
 // it is one. An IP literal never goes through asciiHost; url.Parse takes
 // an IPv6 one only in brackets and an IPv4 one only out of them. An opaque
-// URL has no host.
+// URL has no host. A name longer than maxRawHostBytes never goes through
+// asciiHost either: it is refused, as the adapter refuses a name too long
+// for DNS.
 func normalHost(name string, asciiHost func(string) (string, error)) (string, bool) {
 	if ip, err := netip.ParseAddr(name); err == nil {
 		switch {
@@ -84,6 +96,9 @@ func normalHost(name string, asciiHost func(string) (string, error)) (string, bo
 			return "[" + ip.String() + "]", true
 		}
 		return ip.String(), true
+	}
+	if len(name) > maxRawHostBytes {
+		return "", false
 	}
 	ascii, err := asciiHost(name)
 	if err != nil {

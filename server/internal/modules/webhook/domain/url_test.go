@@ -173,6 +173,32 @@ func TestNormalizeURLRefusesWhatRFC3986DoesNotAllowInThePathOrQuery(t *testing.T
 	}
 }
 
+// A host name longer than 1024 bytes as given never reaches asciiHost, whose cost grows with its distinct
+// code points times their count: it is webhook.url_not_allowed, as the real adapter answers a name too long
+// for DNS. One of 1024 bytes still goes through it.
+func TestNormalizeURLRefusesALongHostBeforeIDNA(t *testing.T) {
+	for _, tt := range []struct {
+		name, host, want string
+		bytes, calls     int
+	}{
+		{"1024 bytes", strings.Repeat("ü", 508) + ".example", "https://xn--long.example/hook", 1024, 1},
+		{"1025 bytes", "a" + strings.Repeat("ü", 508) + ".example", "", 1025, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if len(tt.host) != tt.bytes {
+				t.Fatalf("the host is %d bytes, want %d", len(tt.host), tt.bytes)
+			}
+			calls := 0
+			asciiHost := func(string) (string, error) { calls++; return "xn--long.example", nil }
+			got, err := domain.NormalizeURL("https://"+tt.host+"/hook", asciiHost)
+			if calls != tt.calls || got != tt.want || (tt.want == "") != errors.Is(err, domain.ErrURLNotAllowed) {
+				t.Errorf("NormalizeURL(a %d-byte host) = %q, %v after %d calls of asciiHost; want %q after %d", len(tt.host), got, err,
+					calls, tt.want, tt.calls)
+			}
+		})
+	}
+}
+
 // A URL that is missing, or longer than 1024 bytes once normalized, is a validation_failed on url:
 // required or too_long (M8 P2b spec §2.6, R3); the longest one through IDNA too, a refusal and never an
 // oversize result (re-105 I3).
