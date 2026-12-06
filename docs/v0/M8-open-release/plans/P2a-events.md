@@ -1,6 +1,6 @@
 # M8 / P2a plan：事件
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a、P1b 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-06）；预检 [re-104](../../../reviews/re-104-M8P2a预检.md) 结论“修正后可执行”，修正已改入（2026-12-06，逐条见 re-104 §6）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a、P1b 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：已完成（2026-12-06：合并 `43e2f6c1`（`--no-ff`），main CI 47592263330 attempt 1 全绿；10 个 Task，照本 plan，不拆，见[阶段记录](../reviews/P2a-events-review.md) §1、§3、§9；逐 Task 的审查由主控读收据与 diff；步骤不勾，同 P1a、P1b）。起草（2026-12-06）；预检 [re-104](../../../reviews/re-104-M8P2a预检.md) 结论“修正后可执行”，修正已改入（2026-12-06，逐条见 re-104 §6）。
 
 **Goal：** 抽出共用的清理分页器（M6-M8-02、M7-M8-09.1 的清理一半），照 `D` §6.1 加新的发布点——迭代、模块、项目的 created、updated、unarchived，迭代转移，分诊，接受带 `intake`，关联的一次发布——定下逐类型的变化清单（spec §2.2），以测试钉住通知、导航、资产的订阅者不多做事，测写入基准前后；4 行交接各有处理结果，P1b 的文档回填完。
 
