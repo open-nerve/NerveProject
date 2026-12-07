@@ -5183,7 +5183,7 @@ export interface components {
             snoozed_till: string | null;
             /**
              * Format: uuid
-             * @description The work item it duplicates; null unless its status is duplicate, and null when that work item is deleted or the caller does not see it.
+             * @description The work item it duplicates; null unless its status is duplicate. The read API answers null too when that work item is deleted or the caller does not see it; a webhook delivery's data (WebhookIssue) gives the stored id, hidden from no reader.
              */
             duplicate_to_id: string | null;
         };

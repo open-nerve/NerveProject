@@ -734,7 +734,7 @@ type IssueDraftPayload struct {
 
 // IssueIntake A work item's intake row, as its detail and its project's intake list show it.
 type IssueIntake struct {
-	// DuplicateToID The work item it duplicates; null unless its status is duplicate, and null when that work item is deleted or the caller does not see it.
+	// DuplicateToID The work item it duplicates; null unless its status is duplicate. The read API answers null too when that work item is deleted or the caller does not see it; a webhook delivery's data (WebhookIssue) gives the stored id, hidden from no reader.
 	DuplicateToID nullable.Nullable[uuid.UUID] `json:"duplicate_to_id"`
 
 	// SnoozedTill Till when the work item is snoozed; null unless its status is snoozed, a snooze whose time has come showing as pending.
