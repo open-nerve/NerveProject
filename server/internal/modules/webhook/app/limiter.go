@@ -9,9 +9,13 @@ import (
 // design 3.3, M8 P2c spec §2.10 step 2, R12, re-106 I2 (a)): at most one a
 // webhook, so that a receiver that never answers holds one of the webhook
 // queue's workers alone; and at most perWorkspace a workspace, the queue's
-// workers less one, so that one workspace's black holes leave a worker to
-// the others. A delivery it refuses snoozes; none waits on it. One nerve
-// process to a database is v0's premise: more would each hold their own.
+// workers less one. That keeps a worker for other workspaces only while
+// the due backlog is small: a delivery it refuses snoozes, and River takes
+// due jobs in order (priority, scheduled_at, id), a fetch at most every
+// 100 ms, so refused ones are taken and put back one by one and a later
+// delivery waits about due backlog × 0.1 s ÷ free workers. A known limit,
+// replaced in M8 P2d (M8 P2c stage record §7). One nerve process to a
+// database is v0's premise: more would each hold their own.
 type Limiter struct {
 	perWorkspace int
 	mu           sync.Mutex

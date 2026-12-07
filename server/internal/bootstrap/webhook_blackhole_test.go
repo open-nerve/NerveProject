@@ -219,7 +219,9 @@ func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
 // ② (re-106 I2 (a), (d)): five webhooks of acme, the test profile's most, all with a black hole for receiver, are due
 // alice's PATCH of a work item of Web: four of the five workers of the webhook queue take theirs, the fifth's is
 // refused acme's place and snoozes. A webhook of another workspace of hers, Beta, is delivered her PATCH of a work item
-// there within workspacePlaceLimit: a workspace's deliveries in flight leave a worker to the others.
+// there within workspacePlaceLimit: a workspace's deliveries in flight leave a worker to the others. It covers a backlog
+// of five alone, not a large one fresh and due ahead of the other delivery, which then waits about 0.1 s per due job ÷
+// the free workers (M8 P2c stage record §7, a known limit that M8 P2d replaces).
 func TestWebhookAWorkspacesBlackHolesLeaveAWorkerToTheOthers(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
@@ -246,7 +248,9 @@ func TestWebhookAWorkspacesBlackHolesLeaveAWorkerToTheOthers(t *testing.T) {
 // twice its first, so the backlog comes back ever more seldom, not every few seconds all at once. No moment of the
 // test's is compared, so a slower runner changes nothing. alice's other webhook of acme is then delivered her renaming
 // of Web; how soon is logged, not bounded: a bound would hold only while the write fell between one round's last
-// refusal and the next round's first due jobs, a window a slower runner shifts.
+// refusal and the next round's first due jobs, a window a slower runner shifts. It shows the backoff, not that another
+// webhook is spared a backlog that is due: a large one fresh ahead of it delays it (M8 P2c stage record §7, replaced in
+// M8 P2d).
 func TestWebhookABlackHolesBacklogLeavesTheQueueToTheOthers(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
