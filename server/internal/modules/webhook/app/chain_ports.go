@@ -99,7 +99,8 @@ const (
 // HeadRow is a chain's head as Head reads it (M8 P2d spec §2.4, §2.7): the delivery's id; whether it is a test
 // delivery; its external event's id, type, moment, actor, nil for nerve's own write, and resource, none for a test
 // delivery; its changes as the row keeps them, JSON, which the drain reads back, a row that does not read ending
-// (R12, re-107 I3); and the attempts made of it.
+// (R12, re-107 I3); the attempts made of it; and the errors of steps recorded on it, from which the next one's
+// backoff counts (R12).
 type HeadRow struct {
 	ID         uuid.UUID
 	Ping       bool
@@ -110,4 +111,38 @@ type HeadRow struct {
 	Resource   domain.Resource
 	Changes    []byte
 	Attempts   int
+	Errors     int
 }
+
+// DrainStore is what a step of a chain reads and writes (M8 P2d spec §2.7): its webhook and the log, as a delivery's
+// attempt does, and the chain.
+type DrainStore interface {
+	DeliveryStore
+	Chains
+}
+
+// WorkspaceSlots are the chains in flight in this process, in two layers (M8 P2d spec §2.7 step 3, R5): at most c a
+// workspace, c the webhook queue's workers less one, at least one; and the slow chains, those whose webhook had an
+// attempt of a second or more within the last SlowHold, at most W − 1 in all and c − 1 a workspace, each at least
+// one. A slot refused is no attempt.
+type WorkspaceSlots interface {
+	// Take takes a slot for the chain of the webhook webhookID, of the workspace workspaceID, or answers why not,
+	// with no release. release gives it back, once; the caller defers it, so that an error, a timeout or a panic
+	// gives it back too (re-106 m4), telling whether the slice ended on a slow attempt: false, after none or only
+	// fast ones, leaves the webhook's mark as it is (re-108 m5).
+	Take(workspaceID, webhookID uuid.UUID) (release func(slow bool), refusal Refusal)
+}
+
+// Refusal is why WorkspaceSlots took no slot.
+type Refusal int
+
+// The refusals of a slot (M8 P2d spec R5).
+const (
+	// NotRefused: the slot is taken.
+	NotRefused Refusal = iota
+	// RefusedWorkspace: the workspace's chains in flight are at its cap.
+	RefusedWorkspace
+	// RefusedSlow: the webhook is slow, and the slow chains in flight, the instance's or the workspace's, are at
+	// their cap.
+	RefusedSlow
+)
