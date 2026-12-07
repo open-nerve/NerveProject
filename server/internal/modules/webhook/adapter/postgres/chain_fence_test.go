@@ -6,12 +6,14 @@ package postgresadapter
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 // The fence (M8 P2d spec §2.5, R2): EndIfIdle's FOR UPDATE waits for a write that inserted a row of the webhook and
@@ -155,5 +157,69 @@ func TestAWriterWaitsForAnotherWritersChainAndStartsNone(t *testing.T) {
 	if got := f.state(h); len(first) != 1 || len(second) != 0 || !strings.HasPrefix(got, "chain="+first[0].ChainID.String()+" ") ||
 		!strings.Contains(got, " rows=2 ") {
 		t.Errorf("A opened %+v, B %+v; %s; want A's chain alone over both rows", first, second, got)
+	}
+}
+
+// The chains of a write's publications start once, just before it commits (M8 P2d spec R17, the controller's ruling on
+// T8's lock sweep): two publications of one transaction insert rows of C and A, then of B and A, and add their
+// webhooks; nothing is started and no chain is read in the transaction until it commits, when one start runs in it over
+// A, B and C, in id order, and opens their chains.
+func TestTheChainsOfAWritesPublicationsStartOnceInIDOrderAtItsCommit(t *testing.T) {
+	f := newFence(t)
+	a, b, c := f.hook(1, nil, fenceAt, 0), f.hook(2, nil, fenceAt, 0), f.hook(3, nil, fenceAt, 0)
+	var starts [][]uuid.UUID
+	start := func(ctx context.Context, ids []uuid.UUID) error {
+		starts = append(starts, slices.Clone(ids))
+		_, err := f.store.StartChains(ctx, ids, fenceAt)
+		return err
+	}
+	w := f.begin("writer")
+	var chained int
+	for _, ids := range [][]uuid.UUID{{c, a}, {b, a}} {
+		w.do(func(ctx context.Context) error {
+			for _, id := range ids {
+				if err := f.insert(ctx, id); err != nil {
+					return err
+				}
+			}
+			if err := f.store.StartAtCommit(ctx, ids, start); err != nil {
+				return err
+			}
+			tx, _ := postgres.Tx(ctx)
+			return tx.QueryRow(ctx, "SELECT count(*) FROM webhooks WHERE chain_id IS NOT NULL").Scan(&chained)
+		})
+	}
+	before := len(starts)
+	w.end(nil)
+	if before != 0 || chained != 0 || len(starts) != 1 || !slices.Equal(starts[0], []uuid.UUID{a, b, c}) {
+		t.Fatalf("starts %v (%d before the commit, %d chains read in the transaction); want one of A, B and C at the commit alone", starts,
+			before, chained)
+	}
+	for _, h := range []uuid.UUID{a, b, c} {
+		if got := f.state(h); strings.HasPrefix(got, "chain=- ") {
+			t.Errorf("%s: %s; want its chain opened", h, got)
+		}
+	}
+}
+
+// A write that rolls back starts no chain: the start it added never runs, and its row goes with it.
+func TestAWriteThatRollsBackStartsNoChain(t *testing.T) {
+	f := newFence(t)
+	h := f.hook(1, nil, fenceAt, 0)
+	ran := 0
+	w := f.begin("writer")
+	w.do(func(ctx context.Context) error {
+		if err := f.insert(ctx, h); err != nil {
+			return err
+		}
+		return f.store.StartAtCommit(ctx, []uuid.UUID{h}, func(ctx context.Context, ids []uuid.UUID) error {
+			ran++
+			_, err := f.store.StartChains(ctx, ids, fenceAt)
+			return err
+		})
+	})
+	w.end(errRollBack)
+	if got := f.state(h); ran != 0 || !strings.HasPrefix(got, "chain=- ") || !strings.Contains(got, " rows=0 ") {
+		t.Errorf("the start ran %d times; %s; want none, no chain and no row", ran, got)
 	}
 }

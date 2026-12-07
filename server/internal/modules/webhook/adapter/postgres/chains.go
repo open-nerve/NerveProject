@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"time"
 	"uuid"
 
@@ -19,6 +21,33 @@ import (
 
 // The store keeps the webhooks' chains of pending deliveries (chains.sql, app.Chains, M8 P2d spec §2.5): the rows of
 // webhook_deliveries and the chain's three columns of webhooks, chain_id, chain_beat_at and wake_at (00058).
+
+// chainStarts is a write transaction's set of webhooks whose chains start just before it commits, and the start its
+// first StartAtCommit registered (app.ChainsAtCommit).
+type chainStarts struct {
+	ids   map[uuid.UUID]bool
+	start func(ctx context.Context, webhookIDs []uuid.UUID) error
+}
+
+// BeforeCommit runs the start once over the set, sorted by id, in the transaction (postgres.CommitHook).
+func (c *chainStarts) BeforeCommit(ctx context.Context) error {
+	return c.start(ctx, slices.SortedFunc(maps.Keys(c.ids), uuid.UUID.Compare))
+}
+
+type chainStartsKey struct{}
+
+// StartAtCommit adds webhookIDs to the write transaction's set of chains to start, registering start, once, as its
+// commit hook (app.ChainsAtCommit, M8 P2d spec R17).
+func (s *Store) StartAtCommit(ctx context.Context, webhookIDs []uuid.UUID, start func(ctx context.Context, webhookIDs []uuid.UUID) error) error {
+	set, err := postgres.BeforeCommit(ctx, chainStartsKey{}, func() *chainStarts { return &chainStarts{ids: map[uuid.UUID]bool{}, start: start} })
+	if err != nil {
+		return fmt.Errorf("start the chains of %d webhooks at the commit: %w", len(webhookIDs), err)
+	}
+	for _, id := range webhookIDs {
+		set.ids[id] = true
+	}
+	return nil
+}
 
 // InsertDeliveries inserts ds in one statement, none a test delivery (app.Chains): never tried, no step error, first
 // due at its Due, its changes JSON, an empty list for none. The foreign key's check holds each webhook's row FOR KEY

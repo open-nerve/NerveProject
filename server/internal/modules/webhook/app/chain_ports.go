@@ -62,6 +62,16 @@ type Chains interface {
 	DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error
 }
 
+// ChainsAtCommit starts the chains a write transaction's publications need once, just before it commits (M8 P2d spec
+// R17, the controller's ruling on T8's lock sweep): after every other lock the transaction takes, the webhooks' in id
+// order, so that two writes that start chains wait for each other in one order, whatever they published and when.
+type ChainsAtCommit interface {
+	// StartAtCommit adds webhookIDs to the set of the write transaction ctx carries; its first call in the transaction
+	// registers start, which runs once in it, just before it commits, over the set, sorted by id. start's error rolls
+	// the transaction back; a transaction that rolls back runs none. Outside a write transaction it is an error.
+	StartAtCommit(ctx context.Context, webhookIDs []uuid.UUID, start func(ctx context.Context, webhookIDs []uuid.UUID) error) error
+}
+
 // Drains enqueue the jobs that drain the chains (M8 P2d spec §2.6, R2): one webhook.drain each, carrying its chain's
 // token, in the transaction ctx carries, the one that opened them; none for none.
 type Drains interface {

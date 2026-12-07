@@ -110,9 +110,9 @@ func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) s
 	return d
 }
 
-// A write inserts its deliveries' rows and starts their chains in its transaction (M8 design 3.3, M8 P2d spec §2.4,
-// §2.8, R2, R6), with alice's webhook of acme taking the work items' events, its receiver on a 127.0.0.1 literal (M8
-// P2c spec R18) holding the first request it is sent:
+// A write inserts its deliveries' rows in its transaction and starts their chains just before it commits (M8 design
+// 3.3, M8 P2d spec §2.4, §2.8, R2, R6, R17), with alice's webhook of acme taking the work items' events, its receiver on
+// a 127.0.0.1 literal (M8 P2c spec R18) holding the first request it is sent:
 //   - alice's PATCH of a work item made before it is a row, sent and held; her second PATCH, made meanwhile, is a row
 //     readable in the table: its own id, the external event's id, type, moment, actor, the work item, the changes (the
 //     name's values, the description's name alone, never its HTML), not a test delivery, never tried, no step error,
@@ -120,8 +120,8 @@ func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) s
 //     first PATCH started is the one the second found, its one webhook.drain job carrying its token, in the webhook
 //     queue at River's default priority and attempts;
 //   - nerve's own write, an auto-archive with the app's subscribers, whose publication a subscriber after them refuses,
-//     is rolled back with the row it inserted, the chain it started and the job it enqueued in its transaction, which
-//     that subscriber reads there: the row issue.archived without an actor, the chain and its job of its token;
+//     is rolled back with the row it inserted in its transaction, which that subscriber reads there, the row
+//     issue.archived without an actor and no chain nor job yet, as they start at the commit; none is left after;
 //   - the same auto-archive, unrefused, is delivered without an actor, its chain's job at the same default priority as
 //     an account's write's: no priority of its own.
 func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
@@ -214,13 +214,13 @@ func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
 				return err
 			}
 			inTx = []string{fmt.Sprintf("%d rows, nerve's issue.archived %t", n, archived), fmt.Sprintf("chain %t", token != ""),
-				fmt.Sprintf("jobs %d, the last of the chain %t", len(jobs), len(jobs) > 0 && jobs[len(jobs)-1].Args["chain_id"] == token)}
+				fmt.Sprintf("jobs %d", len(jobs))}
 			return refused
 		}}
 		if n, err := autoArchiveOn(w, clocktest.At(at), appPublisher(t, w, refuse)).Execute(pgtest.Soon(t)); !errors.Is(err, refused) {
 			t.Fatalf("the refused archiving = %d, %v; want its refusal", n, err)
 		}
-		if want := []string{"1 rows, nerve's issue.archived true", "chain true", "jobs 2, the last of the chain true"}; !slices.Equal(inTx, want) {
+		if want := []string{"1 rows, nerve's issue.archived true", "chain false", "jobs 1"}; !slices.Equal(inTx, want) {
 			t.Fatalf("in the archiving's transaction %q; want %q", inTx, want)
 		}
 		rows, raw := pendingRows(t, w, hook.ID)
