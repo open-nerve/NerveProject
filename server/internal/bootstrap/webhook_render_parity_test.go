@@ -26,10 +26,10 @@ import (
 )
 
 // appRenderer is the render ports of issue, planning and project as the app gives them to the webhook module
-// (app_modules.go), and the read-only snapshot a delivery renders in (M8 P2c spec §2.10 step 4, R6): wired by
-// newAppWithFactories' own steps up to its modules, with cfg, on a pool of the app's (postgres.NewPool, which scans
-// times in UTC), so that a test calls the ports themselves, for a reader who is no admin too, whom no delivery renders
-// for.
+// (app_modules.go), and the read-only snapshot a delivery renders in (M8 P2c spec §2.10 step 4, R6): wired as
+// newAppWithFactories wires them, its steps before the modules and then the modules in their order (wiring.wire),
+// with cfg, on a pool of the app's (postgres.NewPool, which scans times in UTC), so that a test calls the ports
+// themselves, for a reader who is no admin too, whom no delivery renders for.
 func appRenderer(t *testing.T, cfg config.Config) (webhookRenderer, shared.TxManager) {
 	t.Helper()
 	must := func(err error) {
@@ -65,10 +65,7 @@ func appRenderer(t *testing.T, cfg config.Config) (webhookRenderer, shared.TxMan
 	must(err)
 	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: ratelimit.New(time.Now),
 		businessClock: newClock(cfg), tx: postgres.NewTxManager(pool, cfg.Database.CommitTimeout), webhookSealer: sealer, webhookOutbound: hooks}
-	w.provide()
-	must(w.dispatchEvents())
-	w.share(previews)
-	must(w.modules())
+	must(w.wire(previews))
 	return webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()}, w.readTx
 }
 

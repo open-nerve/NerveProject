@@ -141,14 +141,16 @@ type wiring struct {
 	files  *asset.Module
 }
 
-// newAppWithFactories builds the app step by step, keeping six orders:
-// (1) every module's Provide before any module's New (provide before
-// modules); (2) project before workspace, (3) workspace before identity and
-// (4) asset after issue, project and workspace (modules); (5) the order of
-// the purge's modules, of the jobs and their kinds (schedule) and of the
-// routes (route); (6) the cleanup of each failure: none before the pool,
-// the pool's close when the migrator fails, and once the app exists its
-// close, here, as soon as a step fails, so nothing after it is built.
+// newAppWithFactories builds the app step by step, keeping eight orders:
+// (1) every module's Provide before any module's New (wire: provide,
+// dispatchEvents and share before modules); (2) planning after issue, (3)
+// webhook after issue, planning and project, (4) project before
+// workspace, (5) workspace before identity and (6) asset after issue,
+// project and workspace (modules); (7) the order of the purge's modules,
+// of the jobs and their kinds (schedule) and of the routes (route); (8)
+// the cleanup of each failure: none before the pool, the pool's close when
+// the migrator fails, and once the app exists its close, here, as soon as
+// a step fails, so nothing after it is built.
 func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Logger, migrationFiles, webFiles fs.FS, factories appFactories) (*app, error) {
 	signingKey, err := readSigningKey(cfg.Auth.JWT.PrivateKeyFile)
 	if err != nil {
@@ -215,13 +217,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	// with every port it needs, so no construction waits on another.
 	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: limiter, businessClock: businessClock, tx: tx,
 		webhookSealer: webhookSealer, webhookOutbound: webhookOutbound}
-	w.provide()
-	if err = w.dispatchEvents(); err != nil {
-		a.close()
-		return nil, err
-	}
-	w.share(outboundClient)
-	if err = w.modules(); err != nil {
+	if err = w.wire(outboundClient); err != nil {
 		a.close()
 		return nil, err
 	}

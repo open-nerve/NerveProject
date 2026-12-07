@@ -16,6 +16,20 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
+// wire runs the two steps (M3 design 6.6) in their order, the first of
+// newAppWithFactories': every module's Provide (provide), the dispatcher
+// on their subscribers (dispatchEvents) and what more than one module
+// takes (share), then each module's New (modules). The first failure
+// stops it; nothing after it is built.
+func (w *wiring) wire(outboundClient *outbound.Client) error {
+	w.provide()
+	if err := w.dispatchEvents(); err != nil {
+		return err
+	}
+	w.share(outboundClient)
+	return w.modules()
+}
+
 // provide is the first of the two steps (M3 design 6.6): every module's
 // Provide, from the pool alone, then what is built from their ports and
 // the pool before any module's New: the image bindings and reader, the
