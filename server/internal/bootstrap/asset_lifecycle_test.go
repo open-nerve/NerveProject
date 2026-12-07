@@ -98,6 +98,14 @@ func assetLifetimeFollowsApp(t *testing.T, configure func(*config.Config)) {
 				t.Cleanup(a.close)
 				var stop func()
 				base, stop = runBuiltAppWithStop(t, a)
+				// The app answers /healthz while River still starts in the
+				// background; stopped before it has started, the jobs log
+				// no "jobs stopped" for the storage's close to follow.
+				for deadline := time.Now().Add(10 * time.Second); !strings.Contains(logs.String(), `msg="jobs started"`); time.Sleep(10 * time.Millisecond) {
+					if time.Now().After(deadline) {
+						t.Fatalf("jobs did not start within 10s:\n%s", logs.String())
+					}
+				}
 				stop()
 				a.close()
 				a.close()
