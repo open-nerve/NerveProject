@@ -1,10 +1,10 @@
 # M8 / P2d plan：Webhook 投递的调度
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2c 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-07），经预检 [re-107](../../../reviews/re-107-M8P2d预检.md) 照改；spec §7 的两问待负责人，暂按推荐写（〔Q1〕〔Q2〕）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2c 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-07），经预检 [re-107](../../../reviews/re-107-M8P2d预检.md) 照改；spec §7 的两问负责人 2026-12-07 已答（Q1 取 A、Q2 取 A′，与起草的推荐相同）。
 
 **Goal：** 把 P2c 的“每个投递一个 River 任务、进程内取不到位即 snooze”换成每个 Webhook 一条串行的链（`D` §15 G 选定的 C）：待投的投递落成 `webhook_deliveries` 的行；River 里每个有链的 Webhook 一个带令牌的排干任务 `webhook.drain`，每次被取到先报到、取在途位，在 2 秒的时间片里一行接一行地做，片完或一次尝试失败、变慢即 `JobSnooze(0)` 轮转，没有到期的行就以行锁的栅栏收尾；周期任务 `webhook.relink` 开到点的链、收回租约过期的链；进程内是按工作区与慢链两层在途上限；一步的错记在行上；按经过的时间停用（只在一个投递用尽重试时判）；ping 插队并合并；另做 P2c 交来的 T1。
 
-**Architecture：** `webhook` 模块：`app` 加 `Drain`（`drain.go` 的时间片与各种结束、`drain_attempt.go` 的三段）、`Relink`、`chain_ports.go`（`Chains`、`Drains`、`DrainStore`、`WorkspaceSlots`），`EnqueueDeliveries` 与 `Ping` 改为先插行、后开链，`Limiter` 换成按工作区与慢链两层；`adapter/postgres` 加 `queries/chains.sql`；`adapter/river` 换成 `DrainArgs` 与它的 worker、`RelinkArgs` 与周期任务；`domain` 去掉 snooze 的退避。迁移 `00057`（`failing_since`）、`00058`（待投表与 `chain_id`、`chain_beat_at`、`wake_at`）。bootstrap 只改接线与测试；契约改几句说明，〔Q1〕加 `failing_since`、〔Q2〕加 `backlog`。
+**Architecture：** `webhook` 模块：`app` 加 `Drain`（`drain.go` 的时间片与各种结束、`drain_attempt.go` 的三段）、`Relink`、`chain_ports.go`（`Chains`、`Drains`、`DrainStore`、`WorkspaceSlots`），`EnqueueDeliveries` 与 `Ping` 改为先插行、后开链，`Limiter` 换成按工作区与慢链两层；`adapter/postgres` 加 `queries/chains.sql`；`adapter/river` 换成 `DrainArgs` 与它的 worker、`RelinkArgs` 与周期任务；`domain` 去掉 snooze 的退避。迁移 `00057`（`failing_since`）、`00058`（待投表与 `chain_id`、`chain_beat_at`、`wake_at`）。bootstrap 只改接线与测试；契约改几句说明，加只读的 `failing_since` 与停用原因 `backlog`。
 
 **Tech Stack：** Go 1.27、River v0.47.0（`JobSnooze`、`NextRetry`、`Timeout`、周期任务、`InsertManyFastTx`）、PostgreSQL 18 的 testcontainers（行锁 `FOR KEY SHARE`/`FOR UPDATE`/`FOR NO KEY UPDATE`/`SKIP LOCKED`、`pg_stat_activity`、`EXPLAIN ANALYZE`）、sqlc、oapi-codegen v2.8.0、redocly、openapi-typescript。
 
@@ -22,7 +22,7 @@
 
 **负责人的规矩**（主控的简报 `L/spec-brief.md`）：不改 CI 的预算、超时或作业结构，要动就写成 spec §7 的问题；安全与数据正确性按设计做全，可见性照 P2c（§15 A：只投所有者读得到的，记录只归渲染时的所有者）；每个守卫要有能让它失败的变异，接线一级的性质要有接线一级的守卫；合并用 `--no-ff`；一次只跑一套起容器的测试；不碰别的项目的容器；不 stash、clean、reset --hard、force push、checkout/restore 文件；实现代理不带 `model`，审查者是只读的 `fable`；每段至多 16 个 Task。
 
-**主控的裁定**（re-107，`PR`）：I1 取时间片（一次 `Work` 在片里连做几行再 `JobSnooze(0)`，片由起草定为 2 秒）；I4 / Q3 取 B（慢链的全局上限，健康的链总留一个工位）；Q4 取链的令牌与租约；I5 取 (a)（只在一个投递的最后一次尝试失败或被挡时判窗口）；I2、I3、I6、I7、I8 与次要全照预检改。Q1、Q2 待负责人，暂取 Q1 = 24 小时加 `failing_since`、Q2 = A′（阈值即 `disable_after`）。
+**主控的裁定**（re-107，`PR`）：I1 取时间片（一次 `Work` 在片里连做几行再 `JobSnooze(0)`，片由起草定为 2 秒）；I4 / Q3 取 B（慢链的全局上限，健康的链总留一个工位）；Q4 取链的令牌与租约；I5 取 (a)（只在一个投递的最后一次尝试失败或被挡时判窗口）；I2、I3、I6、I7、I8 与次要全照预检改。**负责人的答复**（2026-12-07，spec §7）：Q1 取 A——`webhook.disable_after` 默认 24 小时，契约加只读的 `failing_since`，`consecutive_failures` 是连续失败的请求数，窗口照 I5 的 (a)；Q2 取 A′——头一行 `attempts = 0` 而 `occurred_at` 早过 `disable_after` 即停用为 `backlog`，待投的行随之结束。
 
 **硬规则**（`R03` §3）：`plane/`、`refer/` 只读、不在其内跑 git；不停、不重建、不重启已有的容器，自己起的临时容器用可识别的名字（`p2d-probe-…`）、用完删掉；不全局安装、不加 Go 模块或 npm 包；主目录 HEAD 永远是 `main`；还原变异只经 `mutate.py`；要全 SHA 用 `git rev-parse`；`gh` 只做只读的调用，推送与等 CI 是主控的。
 
@@ -44,7 +44,7 @@
 4. **按时间停用**（R7、R13；T3、T7、T9）：每一次真实请求的失败都计、ping 不计；只在最后一次尝试或被挡时判窗口（稀疏不误停）；`failing_since` 取业务时钟、一条 UPDATE 里判与停；成功、PATCH 打开、换密钥之后（两处）清零；CHECK。钉：`failures_test.go`、`deliver_test.go`/`drain_test.go`、`BS/webhook_retry_test.go`、`BS/webhook_disable_test.go` 与 `t3-mut-*`、`t9-mut-window-any`、`t9-mut-count-exhausted`、`t9-mut-by-count`。
 5. **安全与可见不退**（P2c 的三段照搬；T7、T8）：复核的短事务、只读快照里的渲染、事务外的 POST、记录的短事务；所有者降级与解不开即停用；记录归渲染时的所有者；请求期间不持事务与连接；总开关关着时待投的行不读、不发、不写即删；**接线一级的五条变异在新代码上重证**（re-107 I7）。钉：`drain_test.go` 的调用序列、`BS/webhook_blackhole_test.go` ①、`webhook_outbound_wiring_test.go`、`webhook_delivery_test.go` 的只读快照一格、`webhook_visibility_test.go`、`webhook_takeover_test.go` 与 `t7-mut-post-in-tx`、`t7-mut-owner`、`t7-mut-log-owner`、`t8-mut-post-in-tx`、`t8-mut-off-sends`、`t8-mut-render-readtx-wiring`、`-module`、`t8-mut-poster-instance`、`t8-mut-delivery-id`、`t8-mut-rollback`。
 6. **ping**（R10；T5、T7、T8、T9）：排在最前、只一次、不计、停用着照发、每个 Webhook 至多一个待投、再测答同一个 id、执行者是先点的那位；总开关关着答 409。钉：`chains_test.go` 的合并、`drain_test.go` 的 ping 格、`BS/webhook_ping_test.go`、`BS/webhook_due_test.go` 与 `t5-mut-ping-coalesce`、`t7-mut-disabled-ping`、`t9-mut-ping-last`、`t9-mut-ping-dup`。
-7. **删除、停用、落后与清理**（R8、R9、R11、R15；T4、T6、T7、T9）：停用或删除之后这条链的行结束、留 ping；〔Q2〕头一行落后过 `disable_after` 即停用为 `backlog`；删除守卫的例外恰好两张表；外键连带；授权；总开关关着补链删行。钉：`webhook_deliveries_schema_test.go`、`TestKeysRequireExactWebhookLogEndpoints`、`relink_test.go`、`drain_test.go`、`BS/webhook_backlog_test.go` 与 `t4-mut-*`、`t6-mut-relink-switch`、`t7-mut-deleted`、`t9-mut-backlog`。
+7. **删除、停用、落后与清理**（R8、R9、R11、R15；T4、T6、T7、T9）：停用或删除之后这条链的行结束、留 ping；头一行落后过 `disable_after` 即停用为 `backlog`；删除守卫的例外恰好两张表；外键连带；授权；总开关关着补链删行。钉：`webhook_deliveries_schema_test.go`、`TestKeysRequireExactWebhookLogEndpoints`、`relink_test.go`、`drain_test.go`、`BS/webhook_backlog_test.go` 与 `t4-mut-*`、`t6-mut-relink-switch`、`t7-mut-deleted`、`t9-mut-backlog`。
 8. **写的路上的代价与删干净**（R1、R14、R16、R17；T5、T8、T10）：一次批量插入、只在没有链时开链、`ActiveHooks` 不加锁；写与写在开链处的等待（T5 的一格）；写入基准两对（没有 Webhook 的写）与池的等待里 PATCH 的 p95（有 Webhook 的写）；删去的名字读者为 0（`t8-dead`，只认任务种类的名字，`webhook.ping` 是留下的外部事件类型）。
 
 ## 性质与变异
@@ -62,9 +62,9 @@
 | 收尾的栅栏（三向与 m1 两格） | `t5-fence`（RED `t5-red`） | `t5-mut-fence-lock`（`FOR UPDATE` 改 `FOR NO KEY UPDATE`）→ 写先、ping 先、收尾先三格与非键更新一格；`t5-mut-fence-order`（先看行、后取锁）→ 写先一格 | `WH/adapter/postgres/gen/chains.sql.go`、`chains.go` | T5 |
 | 只开一次、写与写、锁序 | `t5-fence`、`t5-adapter` | `t5-mut-start-guard`（去掉 `chain_id IS NULL`）→ 只开一次与写与写两格；`t5-mut-start-order`（`ORDER BY id DESC`）→ 锁序的 `EXPLAIN` 一格 | `WH/adapter/postgres/gen/chains.sql.go` | T5 |
 | 令牌与租约的查询 | `t5-adapter` | `t5-mut-beat-token`（`Beat` 不看 `chain_id`）→ 令牌一格；`t5-mut-end-token`（`EndIfIdle` 不看 `chain_id`）→ 令牌一格；`t5-mut-reclaim-cutoff`（去掉 `chain_beat_at < $cutoff`）→ 收回只取过期的一格；`t5-mut-wake-chained`（`WakeChains` 去掉 `chain_id IS NULL`）→ 一格；`t5-mut-relink-skip`（去掉 `SKIP LOCKED`，以 `lock_timeout` 判）→ 锁着的跳过一格 | `WH/adapter/postgres/gen/chains.sql.go` | T5 |
-| 选头与收尾的查询 | `t5-adapter`、`t5-explain` | `t5-mut-head-ping`（去掉 ping 那一支）→ 选头一格；`t5-mut-head-due`（去掉到期的条件）→ 未到期不选一格；`t5-mut-head-filter`（两支并成一条带 `OR` 的查询）→ `EXPLAIN ANALYZE` 一格（re-107 m3）；`t5-mut-wake-null`（收尾恒记 `wake_at` 为空）→ 只有未来的行一格；`t5-mut-end-ping`（`EndDeliveries` 不看 `withPing`）→ 留 ping 一格；`t5-mut-ping-coalesce`（冲突时答新 id）→ 合并一格；〔Q2〕`t5-mut-backlog-active`（去掉 `AND is_active`）→ 一格 | `WH/adapter/postgres/gen/chains.sql.go`、`chains.go` | T5 |
+| 选头与收尾的查询 | `t5-adapter`、`t5-explain` | `t5-mut-head-ping`（去掉 ping 那一支）→ 选头一格；`t5-mut-head-due`（去掉到期的条件）→ 未到期不选一格；`t5-mut-head-filter`（两支并成一条带 `OR` 的查询）→ `EXPLAIN ANALYZE` 一格（re-107 m3）；`t5-mut-wake-null`（收尾恒记 `wake_at` 为空）→ 只有未来的行一格；`t5-mut-end-ping`（`EndDeliveries` 不看 `withPing`）→ 留 ping 一格；`t5-mut-ping-coalesce`（冲突时答新 id）→ 合并一格；`t5-mut-backlog-active`（去掉 `AND is_active`）→ 一格 | `WH/adapter/postgres/gen/chains.sql.go`、`chains.go` | T5 |
 | 补链：开关、收回、一个事务、周期任务 | `t6-app`（RED `t6-red`）、`t6-river`、`t6-boot` | `t6-mut-relink-switch`（关着时也开到点的链）→ 一格；`t6-mut-reclaim-off`（不调 `ReclaimChains`）→ 一格；`t6-mut-lease`（截止取 now）→ 一格；`t6-mut-relink-tx`（排任务在事务之外）→ 一格；`t6-mut-periodic-job`（`Jobs()` 去掉它）→ `TestAllPeriodicJobsRun` 的 relink 一行与启动名单；`t6-mut-relink-queue`（默认队列）→ `TestAllPeriodicJobsRun` 的“queue other than periodic” | `WH/app/relink.go`、`WH/module.go`、`WH/adapter/river/relink.go` | T6 |
-| 排干：三段与各种结束 | `t7-app`（RED `t7-red`） | `t7-mut-post-in-tx`（`Post` 挪进事务①）→ 调用序列一格；`t7-mut-owner`（不核所有者）→ 降级一格；`t7-mut-kind`（不看这一类的开关）→ 一格；`t7-mut-deleted`（已删的照发）→ 一格；`t7-mut-disabled-ping`（停用着也结束 ping）→ 一格；`t7-mut-hidden-log`（读不到也写记录）→ 一格；`t7-mut-log-owner`（事务③重读所有者）→ re-106 I1 一格；`t7-mut-switch`（不看开关）→ 一格；`t7-mut-stale-token`（不看 `Beat` 的回答）→ 令牌不符一格；〔Q2〕`t7-mut-backlog`（不查落后）→ 一格 | `WH/app/drain.go`、`drain_attempt.go` | T7 |
+| 排干：三段与各种结束 | `t7-app`（RED `t7-red`） | `t7-mut-post-in-tx`（`Post` 挪进事务①）→ 调用序列一格；`t7-mut-owner`（不核所有者）→ 降级一格；`t7-mut-kind`（不看这一类的开关）→ 一格；`t7-mut-deleted`（已删的照发）→ 一格；`t7-mut-disabled-ping`（停用着也结束 ping）→ 一格；`t7-mut-hidden-log`（读不到也写记录）→ 一格；`t7-mut-log-owner`（事务③重读所有者）→ re-106 I1 一格；`t7-mut-switch`（不看开关）→ 一格；`t7-mut-stale-token`（不看 `Beat` 的回答）→ 令牌不符一格；`t7-mut-backlog`（不查落后）→ 一格 | `WH/app/drain.go`、`drain_attempt.go` | T7 |
 | 排干：每一步必有进展、行上的错 | `t7-app` | `t7-mut-ping-spin`（判定不过时不结束 ping）→ ping 三格与性质一格（re-107 I2）；`t7-mut-poison`（错不记在行上、原样还给调用者）→ 坏行之后那一行送到一格；`t7-mut-poison-limit`（`>= 5` 改为永不）→ 第 5 次结束一格；`t7-mut-undecodable`（解不出即还错）→ 一格（re-107 I3） | `WH/app/drain.go` | T7 |
 | 排干：时间片、让出、重试、计数与收尾 | `t7-app` | `t7-mut-one-row`（每做一行即答 `DrainMore`）→ 一个片里连做几行一格（re-107 I1）；`t7-mut-no-yield-slow`（失败或慢的尝试之后不让出）→ 一格；`t7-mut-last`（`>=` 改 `>`）→ 第 `MaxAttempts` 次一格；`t7-mut-blocked-retry`（被挡改期）→ 一格；`t7-mut-ping-counts`（ping 也计）→ 一格；`t7-mut-final`（`final` 恒真）→ 500 改期一格；`t7-mut-no-fence`（没有到期的行即答 `DrainDone`、不调 `EndIfIdle`）→ 收尾一格 | `WH/app/drain.go`、`drain_attempt.go` | T7 |
 | 在途位 | `t7-app` | `t7-mut-slot`（恒取到位）→ 两种 `Later` 各一格；`t7-mut-release`（去掉 `defer`）→ panic 之后再取一格 | `WH/app/drain.go` | T7 |
@@ -79,7 +79,7 @@
 | 繁忙时按时间停用 | `t9-boot` | `t9-mut-window-any`（同 `t3-mut-window-any`）→ `TestWebhookFailingForTheWindowTurnsItOffWhileBusy`（停在非最后一次）；`t9-mut-count-exhausted`（只在用尽时计）→ 同一测试（`failing_since` 不是第一次失败）；`t9-mut-by-count`（失败 3 次即停）→ 同一测试（停得太早） | `WH/adapter/postgres/gen/deliveries.sql.go`、`WH/app/drain_attempt.go` | T9 |
 | 等重试不挡、补链开链 | `t9-boot` | `t9-mut-head-due`（同 `t5-mut-head-due`）→ `TestWebhookARetryWaitsWithoutHoldingTheDueOnes`（一小时后的那一行被提前再试、链不收尾）；`t9-mut-relink-none`（`Relink` 什么也不开）→ 同一测试的第二段 | `WH/adapter/postgres/gen/chains.sql.go`、`WH/app/relink.go` | T9 |
 | ping 插队与合并 | `t9-boot` | `t9-mut-ping-last`（同 `t5-mut-head-ping`）→ `TestWebhookPingGoesFirstAndOnce`；`t9-mut-ping-dup`（合并时答新 id）→ 同一测试 | `WH/adapter/postgres/gen/chains.sql.go`、`chains.go` | T9 |
-| 〔Q2〕落后太久即停用 | `t9-boot` | `t9-mut-backlog`（同 `t7-mut-backlog`）→ `TestWebhookBacklogFallingBehindTurnsItOff` | `WH/app/drain.go` | T9 |
+| 落后太久即停用 | `t9-boot` | `t9-mut-backlog`（同 `t7-mut-backlog`）→ `TestWebhookBacklogFallingBehindTurnsItOff` | `WH/app/drain.go` | T9 |
 
 T1、T2、T10 不加守卫，没有变异。
 
@@ -127,12 +127,12 @@ T1、T2、T10 不加守卫，没有变异。
   - 迁移与生成（8）：`server/sqlc.yaml`；`MIG/webhook_schema_test.go`（含 `:151`）、`trigram_schema_test.go`；`WH/adapter/postgres/queries/deliveries.sql`、`webhooks.sql`；`WH/adapter/postgres/gen/deliveries.sql.go`、`webhooks.sql.go`、`models.go`
   - 配置（7）：`PF/config/webhook_test.go`、`validate_test.go`、`load_test.go`（461 行，净 0）；`server/configs/config.yaml`、`config.test.yaml`、`embed_test.go`；`BS/app_test.go`
   - 领域、存储与用例（16）：`WH/domain/webhook.go`、`webhook_test.go`；`WH/adapter/postgres/deliveries.go`、`webhooks.go`、`deliveries_test.go`、`webhooks_test.go`；`WH/app/ports.go`、`deliver.go`、`deliver_test.go`、`deliver_fakes_test.go`、`update_webhook.go`、`update_webhook_test.go`、`regenerate_secret.go`、`regenerate_secret_test.go`、`fakes_test.go`、`ping_test.go`
-  - 模块、契约与生成物（7）：`WH/module.go`（`Deps.DisableAfter` 的类型）；`WH/adapter/http/convert.go`、`handler_test.go`、`gen/server.gen.go`；`api/modules/webhook.yaml`（两句说明、〔Q1〕`failing_since`、〔Q2〕`backlog`、ping 的两句）、`api/dist/openapi.yaml`；`web/packages/api-client/src/schema.gen.ts`
+  - 模块、契约与生成物（7）：`WH/module.go`（`Deps.DisableAfter` 的类型）；`WH/adapter/http/convert.go`、`handler_test.go`、`gen/server.gen.go`；`api/modules/webhook.yaml`（两句说明、`failing_since`、`backlog`、ping 的两句）、`api/dist/openapi.yaml`；`web/packages/api-client/src/schema.gen.ts`
   - 组合测试与 e2e（5）：`BS/webhook_retry_test.go`、`webhook_delivery_test.go`（`:170`、`:192`、`:283`）、`webhook_management_test.go`（`:221`、`:269`）、`webhook_ping_test.go`（`:38`）；`e2e/stories/webhook/k2-webhook-delivery.spec.ts`（两处说明）
 
 **Interfaces：**
 - Consumes：P2c 的 `RecordFailure`、`ClearFailures`、`count()`、`WebhookConfig`。
-- Produces：`config.WebhookConfig{DisableAfter time.Duration; RelinkInterval time.Duration}`；`domain.Webhook.FailingSince *time.Time`、〔Q2〕`domain.DisabledBacklog`；`app.DeliveryStore.RecordFailure(ctx, id uuid.UUID, at time.Time, after time.Duration, final bool) error`（T7 用）。
+- Produces：`config.WebhookConfig{DisableAfter time.Duration; RelinkInterval time.Duration}`；`domain.Webhook.FailingSince *time.Time`、`domain.DisabledBacklog`；`app.DeliveryStore.RecordFailure(ctx, id uuid.UUID, at time.Time, after time.Duration, final bool) error`（T7 用）。
 
 - [ ] **Step 1 读者**：`git grep -n "DisableAfter\|RecordFailure\|ClearFailures\|ConsecutiveFailures\|consecutive_failures"` 写台账；`wc -l` 本 Task 的近 400 行文件。
 - [ ] **Step 2 提交 1（纯搬移）**：照 spec §2.3 第 1 项；`t3-move`（`sh -c 'cd server && go test -count=1 -v ./internal/platform/config/... ./configs/...'` 的名单与 `t2-config` 相同、全过）；`t3-move-scope`（`sh -c '! git diff HEAD --name-only -- server | grep -v "platform/config/config.go\|platform/config/validate.go\|platform/config/webhook.go"'`）；`t3-lint-go-1`；提交 `refactor(M8/P2): WebhookConfig 与它的校验挪进 platform/config/webhook.go（纯搬移，config.go 恰 400 行，P2d 要加键）`。
@@ -140,7 +140,7 @@ T1、T2、T10 不加守卫，没有变异。
 - [ ] **Step 4 改**：照 spec §2.3 第 2 项；`make gen`（`t3-gen`）。
 - [ ] **Step 5 GREEN**：`t3-config`（`./internal/platform/config/... ./configs/...`）；`t3-migrations`（`go test -count=1 ./migrations/...`）；`t3-domain`、`t3-app`、`t3-adapter`（`./internal/modules/webhook/...`）；`t3-boot`（`-run 'WebhookRetries|WebhookManagement|WebhookPing|WebhookDelivery|Webhook.*Contract' ./internal/bootstrap`）；`t3-scan`（`-run 'Webhook|Config|Profile|Grant|SQLC' ./internal/bootstrap`）；`t3-e2e-comment-only`（`sh -c '! git diff -U0 HEAD -- e2e | grep "^[-+][^-+]" | grep -v "^[-+][[:space:]]*//"'`）。
 - [ ] **Step 6 变异**：`t3-mut-disable-after-min`、`-relink-min`、`-failing-check`、`-window`、`-window-any`、`-since-moves`、`-disabled-reason`、`-clear-always`、`-clear-since`、`-count-last`、`-final-never`、`-ping-counts`、`-runtime-clock`、`-apply-since`、`-regenerated-since`。
-- [ ] **Step 7**：`t3-lint-go-2`；提交 `feat(M8/P2): 按经过的时间停用——webhook.disable_after 改为时长（暂取 24h，待负责人），00057 加 failing_since（有失败必有时刻的 CHECK），每次真实请求的失败计一次、只在一个投递的最后一次尝试失败或被挡时按业务时钟判窗口并在同一条 UPDATE 里停用，成功、PATCH 打开、换密钥之后清零；P2c 的 worker 先照新规则计；新键 webhook.relink_interval；契约的说明（与暂取的 failing_since、backlog）`；之后 `t3-gen-check`（`make gen-check`）。
+- [ ] **Step 7**：`t3-lint-go-2`；提交 `feat(M8/P2): 按经过的时间停用——webhook.disable_after 改为时长（默认 24h），00057 加 failing_since（有失败必有时刻的 CHECK），每次真实请求的失败计一次、只在一个投递的最后一次尝试失败或被挡时按业务时钟判窗口并在同一条 UPDATE 里停用，成功、PATCH 打开、换密钥之后清零；P2c 的 worker 先照新规则计；新键 webhook.relink_interval；契约的说明、只读的 failing_since 与停用原因 backlog`；之后 `t3-gen-check`（`make gen-check`）。
 
 ### T4 待投表与链的三列（spec §2.4）
 
@@ -164,12 +164,12 @@ T1、T2、T10 不加守卫，没有变异。
 - Modify：`WH/adapter/postgres/store.go`（编译期断言 `_ app.Chains = (*Store)(nil)`）
 
 **Interfaces：**
-- Produces：`app.Chains`（`InsertDeliveries`、`StartChains`、`Beat`、`EnqueuePing`、`Head`、`Finish`、`Reschedule`、`RecordStepError`、`EndDeliveries`、`EndIfIdle`、`WakeChains`、`ReclaimChains`、`DropDeliveries`、〔Q2〕`DisableForBacklog`），都在调用方给的事务里（`EndIfIdle` 必须）或池上。
+- Produces：`app.Chains`（`InsertDeliveries`、`StartChains`、`Beat`、`EnqueuePing`、`Head`、`Finish`、`Reschedule`、`RecordStepError`、`EndDeliveries`、`EndIfIdle`、`WakeChains`、`ReclaimChains`、`DropDeliveries`、`DisableForBacklog`），都在调用方给的事务里（`EndIfIdle` 必须）或池上。
 
 - [ ] **Step 1 RED**：`chains_test.go`、`chain_fence_test.go`（spec §2.5 的“格”）；`t5-red`。
 - [ ] **Step 2 改**：照 spec §2.5；`make gen-go`。
 - [ ] **Step 3 GREEN**：`t5-adapter`（`go test -count=1 -v ./internal/modules/webhook/adapter/postgres/...`）；`t5-fence`（`-run 'Fence|Once|WriterWaits'` 那几格，`-count=20`，全过）；`t5-explain`（`EXPLAIN` 与 `EXPLAIN ANALYZE` 的行进台账：选头与收尾第 ③ 步走选头的索引、`Rows Removed by Filter` 为 0，补链与收回各走自己的部分索引，开链的 `LockRows` 之下按 `id` 有序）；`t5-scan`（`-run 'Webhook' ./internal/bootstrap`）。
-- [ ] **Step 4 变异**：`t5-mut-fence-lock`、`-fence-order`、`-start-guard`、`-start-order`、`-beat-token`、`-end-token`、`-reclaim-cutoff`、`-wake-chained`、`-relink-skip`、`-head-ping`、`-head-due`、`-head-filter`、`-wake-null`、`-end-ping`、`-ping-coalesce`、〔Q2〕`-backlog-active`。
+- [ ] **Step 4 变异**：`t5-mut-fence-lock`、`-fence-order`、`-start-guard`、`-start-order`、`-beat-token`、`-end-token`、`-reclaim-cutoff`、`-wake-chained`、`-relink-skip`、`-head-ping`、`-head-due`、`-head-filter`、`-wake-null`、`-end-ping`、`-ping-coalesce`、`-backlog-active`。
 - [ ] **Step 5**：`t5-lint-go`；提交 `feat(M8/P2): 链的存储——插待投的行、按 id 次序开链并发令牌（只开一次）、报到、选头（ping 先、按到期，两支各带索引条件）、结束、改期与行上的错、收尾的栅栏（先取 Webhook 行的 FOR UPDATE、等插了行而未提交的写，再看行）、补链与收回过期的租约（SKIP LOCKED）、ping 的合并`；之后 `t5-gen-check`。
 
 ### T6 补链（spec §2.6）
@@ -201,7 +201,7 @@ T1、T2、T10 不加守卫，没有变异。
 - [ ] **Step 1 RED**：`drain_test.go`（spec §2.7 的“格”）；`t7-red`。
 - [ ] **Step 2 改**：照 spec §2.7；三段的几步照搬进 `drain_attempt.go`（`deliver.go` 到 T8 才删，R16）；`wc -l` 两个文件各不过约 400 行。
 - [ ] **Step 3 GREEN**：`t7-app`（`go test -count=1 -v ./internal/modules/webhook/app/...`）；`t7-unit`（`./internal/modules/webhook/...` 全过）。
-- [ ] **Step 4 变异**：`t7-mut-post-in-tx`、`-owner`、`-kind`、`-deleted`、`-disabled-ping`、`-hidden-log`、`-log-owner`、`-switch`、`-stale-token`、〔Q2〕`-backlog`、`-ping-spin`、`-poison`、`-poison-limit`、`-undecodable`、`-one-row`、`-no-yield-slow`、`-last`、`-blocked-retry`、`-ping-counts`、`-final`、`-no-fence`、`-slot`、`-release`。
+- [ ] **Step 4 变异**：`t7-mut-post-in-tx`、`-owner`、`-kind`、`-deleted`、`-disabled-ping`、`-hidden-log`、`-log-owner`、`-switch`、`-stale-token`、`-backlog`、`-ping-spin`、`-poison`、`-poison-limit`、`-undecodable`、`-one-row`、`-no-yield-slow`、`-last`、`-blocked-retry`、`-ping-counts`、`-final`、`-no-fence`、`-slot`、`-release`。
 - [ ] **Step 5**：`t7-lint-go`；提交 `feat(M8/P2): 排干的一步——以令牌报到，取在途位，在 2 秒的片里一行接一行：复核并取链的头一行（停用或删除即结束这条链的行、停用着照发 ping、降级或解不开即结束 ping 或停用之后的行，每一步必有进展），只读快照里以所有者渲染，事务外 POST，记录归渲染时的所有者；成功结束、失败按配置改期或放弃、每次失败计一次并在最后一次判停用；失败或慢的尝试当次让出；一步的错记在行上、5 次结束；没有到期的行在栅栏下收尾`。
 
 ### T8 换上链（spec §2.8）
@@ -237,9 +237,9 @@ T1、T2、T10 不加守卫，没有变异。
 - Consumes：T8 之后的整条链与 `seedPending`。
 
 - [ ] **Step 1 写**：照 spec §2.9（各世界的 `webhook.relink_interval`、`retry_delays`、`disable_after` 自己设；`127.0.0.1` 的接收端；拨时刻用测试进程的 `time.Now()`；轮询带时限，不 sleep 等结果）；`t9-boot`（`-v -run 'WebhookABacklog|WebhookSlowChains|WebhookBacklogFalling|WebhookChain|WebhookAStuckChain|WebhookAPoisonRow|WebhookFailingForTheWindow|WebhookARetryWaits|WebhookPingGoesFirst' ./internal/bootstrap`）；`t9-repeat`（同一命令 `-count=5`，全过；墙钟进台账）。
-- [ ] **Step 2 变异**：`t9-mut-workspace-cap`、`-slow-cap`、`-start-guard`、`-wake-lost`、`-reclaim-none`、`-token-ignored`、`-poison`、`-window-any`、`-count-exhausted`、`-by-count`、`-head-due`、`-relink-none`、`-ping-last`、`-ping-dup`、〔Q2〕`-backlog`。
+- [ ] **Step 2 变异**：`t9-mut-workspace-cap`、`-slow-cap`、`-start-guard`、`-wake-lost`、`-reclaim-none`、`-token-ignored`、`-poison`、`-window-any`、`-count-exhausted`、`-by-count`、`-head-due`、`-relink-none`、`-ping-last`、`-ping-dup`、`-backlog`。
 - [ ] **Step 3 落路与余量**：`t9-go-list`（顶层名）；`t9-webhook-json`（同 `t2-webhook-json` 的命令）；`L/t9-buckets.md`（新名字的桶与路，对 spec §2.11）；`t9-margin`（`python3 L/t12-margin.py L/t2-webhook-json.log L/t9-webhook-json.log`）：任一路过八成即停下报告主控。
-- [ ] **Step 4**：`t9-lint-go`；提交 `test(M8/P2): 链的组合测试——一个工作区与几个工作区的慢链合起来时另一个工作区的投递与系统事件在上界之内送到，链只一条且不留行，丢了的链由补链接上、旧令牌的任务不发，坏行不卡链，繁忙时只在用尽重试时按经过的时间停用，等重试的投递不挡后面已到期的，ping 排在最前且合并，投递落后太久即停用（暂取）`。
+- [ ] **Step 4**：`t9-lint-go`；提交 `test(M8/P2): 链的组合测试——一个工作区与几个工作区的慢链合起来时另一个工作区的投递与系统事件在上界之内送到，链只一条且不留行，丢了的链由补链接上、旧令牌的任务不发，坏行不卡链，繁忙时只在用尽重试时按经过的时间停用，等重试的投递不挡后面已到期的，ping 排在最前且合并，投递落后太久即停用`。
 
 ### 分支 CI 1（主控，T9 之后）
 
