@@ -171,3 +171,92 @@ func TestAuthoringRulesReportViolations(t *testing.T) {
 		})
 	}
 }
+
+// outboundCasesBase is ruleCasesBase with an item of the webhooks: root, a
+// request nerve posts to a receiver, that follows every outbound rule; each
+// case of TestOutboundItemsFollowTheirRules changes it once.
+const outboundCasesBase = ruleCasesBase + `
+webhooks:
+  thing.created:
+    post:
+      tags: [webhook]
+      summary: A thing was created
+      security: []
+      parameters:
+        - {name: X-Nerve-Event, in: header, required: true, schema: {type: string}}
+        - {name: X-Nerve-Delivery, in: header, required: true, schema: {type: string, format: uuid}}
+        - {name: X-Nerve-Signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Thing'
+      responses:
+        '2XX':
+          description: Received.
+`
+
+// TestOutboundItemsFollowTheirRules proves each outbound rule of
+// authoringViolations (M8 P2c spec §2.6, R3) on a hand-built item: security
+// left out passes as [] does, a receiver being asked for no credential
+// either way (re-106 m8); every other case breaks one rule.
+func TestOutboundItemsFollowTheirRules(t *testing.T) {
+	if got := authoringViolations(parse(t, outboundCasesBase), ruleCasesModules); len(got) != 0 {
+		t.Fatalf("the base document breaks rules: %q", got)
+	}
+	const (
+		item     = "webhooks/thing.created: "
+		security = item + "declares security; a delivery asks for no credential: write [] or leave it out"
+		body     = item + "has no required requestBody of application/json alone whose schema is a $ref to its envelope"
+	)
+	tests := []struct {
+		name, old, new, want string
+	}{
+		{"security left out", "      security: []\n", "", ""},
+		{"a scheme", "security: []", "security: [{bearer: []}]", security},
+		{"a requirement of no scheme", "security: []", "security: [{}]", security},
+		{"a get besides the post", "    post:\n      tags: [webhook]", "    get:\n      responses: {'2XX': {description: Received.}}\n    post:\n      tags: [webhook]",
+			item + `has ["GET" "POST"]; want a post alone`},
+		{"a put instead of the post", "    post:\n      tags: [webhook]", "    put:\n      tags: [webhook]", item + `has ["PUT"]; want a post alone`},
+		{"problem codes", "      security: []\n", "      security: []\n      x-problem-codes: []\n",
+			item + "has x-problem-codes, which only nerve's operations answer"},
+		{"an operationId", "      security: []\n", "      security: []\n      operationId: thingCreated\n",
+			item + `has operationId "thingCreated", which only nerve's operations have`},
+		{"another tag", "tags: [webhook]", "tags: [things]", item + `tags = ["things"], want [webhook]`},
+		{"no tag", "      tags: [webhook]\n", "", item + "tags = [], want [webhook]"},
+		{"a header missing", "        - {name: X-Nerve-Signature, in: header, required: true, schema: {type: string}}\n", "",
+			item + "does not require the header X-Nerve-Signature"},
+		{"a header not required", "X-Nerve-Event, in: header, required: true", "X-Nerve-Event, in: header, required: false",
+			item + "does not require the header X-Nerve-Event"},
+		{"a header in the query", "X-Nerve-Delivery, in: header", "X-Nerve-Delivery, in: query", item + "does not require the header X-Nerve-Delivery"},
+		{"a header's schema", "X-Nerve-Event, in: header, required: true, schema: {type: string}",
+			"X-Nerve-Event, in: header, required: true, schema: {type: string, nullable: true}",
+			"webhooks/thing.created parameters/X-Nerve-Event: uses nullable, the OpenAPI 3.0 keyword; write type: [T, 'null']"},
+		{"a body not required", "        required: true\n        content:", "        required: false\n        content:", body},
+		{"no body", "      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n" +
+			"              $ref: '#/components/schemas/Thing'\n", "", body},
+		{"another media type", "              $ref: '#/components/schemas/Thing'\n",
+			"              $ref: '#/components/schemas/Thing'\n          application/xml:\n            schema:\n" +
+				"              $ref: '#/components/schemas/Thing'\n", body},
+		{"an inline body", "              $ref: '#/components/schemas/Thing'\n",
+			"              type: object\n              additionalProperties: false\n", body},
+		{"another answer", "        '2XX':\n", "        default:\n          description: Refused.\n        '2XX':\n",
+			item + `answers ["2XX" "default"]; want 2XX alone`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if n := strings.Count(outboundCasesBase, tt.old); n != 1 {
+				t.Fatalf("the base document has %q %d times, want once", tt.old, n)
+			}
+			var want []string
+			if tt.want != "" {
+				want = []string{tt.want}
+			}
+			doc := parse(t, strings.Replace(outboundCasesBase, tt.old, tt.new, 1))
+			if got := authoringViolations(doc, ruleCasesModules); !slices.Equal(got, want) {
+				t.Errorf("violations = %q, want %q", got, want)
+			}
+		})
+	}
+}

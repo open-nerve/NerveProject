@@ -734,7 +734,7 @@ type IssueDraftPayload struct {
 
 // IssueIntake A work item's intake row, as its detail and its project's intake list show it.
 type IssueIntake struct {
-	// DuplicateToID The work item it duplicates; null unless its status is duplicate, and null when that work item is deleted or the caller does not see it.
+	// DuplicateToID The work item it duplicates; null unless its status is duplicate. The read API answers null too when that work item is deleted or the caller does not see it; a webhook delivery's data (WebhookIssue) gives the stored id, hidden from no reader.
 	DuplicateToID nullable.Nullable[uuid.UUID] `json:"duplicate_to_id"`
 
 	// SnoozedTill Till when the work item is snoozed; null unless its status is snoozed, a snooze whose time has come showing as pending.
@@ -915,6 +915,70 @@ type ReactionCreate struct {
 type SubIssuesAdd struct {
 	// SubIssueIds 1–100 work items of the project, each named once, to put under the work item.
 	SubIssueIds []uuid.UUID `json:"sub_issue_ids"`
+}
+
+// WebhookIssue A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader.
+type WebhookIssue struct {
+	// ArchivedAt When it was archived; null when it is not.
+	ArchivedAt nullable.Nullable[time.Time] `json:"archived_at"`
+
+	// AssigneeIds The accounts it is assigned to, by id; one who has left the project since is still one.
+	AssigneeIds []uuid.UUID `json:"assignee_ids"`
+
+	// AttachmentCount Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+	AttachmentCount int64 `json:"attachment_count"`
+
+	// CompletedAt When it was put in a state of the completed group; null in any other state.
+	CompletedAt nullable.Nullable[time.Time] `json:"completed_at"`
+	CreatedAt   time.Time                    `json:"created_at"`
+
+	// CreatedByID The account that created it; null for none.
+	CreatedByID nullable.Nullable[uuid.UUID] `json:"created_by_id"`
+
+	// CycleID The cycle it is in, an archived one too; null for none. A work item is in one cycle at most.
+	CycleID nullable.Nullable[uuid.UUID] `json:"cycle_id"`
+
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	DescriptionHTML string    `json:"description_html"`
+	ID              uuid.UUID `json:"id"`
+
+	// Intake The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader.
+	Intake nullable.Nullable[IssueIntake] `json:"intake"`
+
+	// LabelIds Its labels, by id.
+	LabelIds []uuid.UUID `json:"label_ids"`
+
+	// LinkCount The number of undeleted links, regardless of creator or metadata state.
+	LinkCount int64 `json:"link_count"`
+
+	// ModuleIds The modules it is in, archived ones too, by id, in id order.
+	ModuleIds []uuid.UUID `json:"module_ids"`
+	Name      string      `json:"name"`
+
+	// ParentID The work item it is under, in the same project, by its stored id; null for none.
+	ParentID nullable.Nullable[uuid.UUID] `json:"parent_id"`
+
+	// Priority A work item's priority, from the most to the least urgent.
+	Priority  externalRef0.IssuePriority `json:"priority"`
+	ProjectID uuid.UUID                  `json:"project_id"`
+
+	// SequenceID Its number in its project, from 1; with the project's identifier, as in WEB-12.
+	SequenceID int `json:"sequence_id"`
+
+	// SortOrder Its place among its state's work items, the lowest first.
+	SortOrder float64 `json:"sort_order"`
+
+	// StartDate The day it starts; null for none.
+	StartDate nullable.Nullable[shared.Date] `json:"start_date"`
+	StateID   uuid.UUID                      `json:"state_id"`
+
+	// TargetDate The day it is due, not before its start date; null for none.
+	TargetDate nullable.Nullable[shared.Date] `json:"target_date"`
+	UpdatedAt  time.Time                      `json:"updated_at"`
+
+	// UpdatedByID The account that changed it last; null for none.
+	UpdatedByID nullable.Nullable[uuid.UUID] `json:"updated_by_id"`
+	WorkspaceID uuid.UUID                    `json:"workspace_id"`
 }
 
 // DraftID defines model for DraftID.

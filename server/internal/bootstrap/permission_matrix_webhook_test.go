@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -10,7 +12,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -28,11 +33,17 @@ import (
 // and a workspace admin; gone's admin's, deleted with gone; and other's
 // admin's, never's, which acme's list must not show. A change and a new
 // secret take a webhook over from its owner, so each has a row on the
-// admin's own and one on the other admin's (M8 design 3.6).
+// admin's own and one on the other admin's (M8 design 3.6); a test
+// delivery and the delivery log do not, and each has the two rows too (M8
+// P2c spec §2.11). The decision comes before the master switch and the
+// limit: only the admin learns of either.
 
 var (
 	cellWebhookNotFound = cell{http.StatusNotFound, "webhook.not_found"}
 	cellURLTaken        = cell{http.StatusConflict, "webhook.url_taken"}
+	cellAccepted        = cell{status: http.StatusAccepted}
+	cellLimitReached    = cell{http.StatusConflict, "webhook.limit_reached"}
+	cellDeliveryOff     = cell{http.StatusConflict, "webhook.delivery_disabled"}
 )
 
 // matrixWebhooks are the webhooks seedMatrixWebhooks writes, by their
@@ -261,5 +272,129 @@ func webhookMatrixRows() []matrixRow {
 		{op: "regenerateWebhookSecret", variant: "another admin's, taken over", write: true, prepare: seedMatrixWebhooks,
 			request: toWebhook(http.MethodPost, "/regenerate-secret", "", anotherAdminsWebhook), cells: ofAWebhook(cellOK),
 			check: answersTheWebhook(anotherAdminsWebhook, itself, true)},
+		{op: "createWebhook", variant: "at the limit", write: true, prepare: atTheLimit, request: created, cells: ofTheWorkspace(cellLimitReached)},
+		{op: "pingWebhook", variant: "his own", write: true, prepare: pingedAsItWas, request: toWebhook(http.MethodPost, "/ping", "", ownWebhook),
+			cells: ofAWebhook(cellAccepted), check: answersADeliveryID},
+		{op: "pingWebhook", variant: "another admin's, not taken over", write: true, prepare: pingedAsItWas,
+			request: toWebhook(http.MethodPost, "/ping", "", anotherAdminsWebhook), cells: ofAWebhook(cellAccepted), check: answersADeliveryID},
+		{op: "pingWebhook", variant: "with deliveries off", write: true, config: func(c *config.Config) { c.Webhook.DeliveryEnabled = false },
+			prepare: seedMatrixWebhooks, request: toWebhook(http.MethodPost, "/ping", "", ownWebhook), cells: ofAWebhook(cellDeliveryOff)},
+		{op: "listWebhookDeliveries", variant: "his own", write: true, prepare: seedMatrixLogs,
+			request: toWebhook(http.MethodGet, "/deliveries", "", ownWebhook), cells: ofAWebhook(cellOK), check: listsTheCallersLogs},
+		{op: "listWebhookDeliveries", variant: "another admin's", write: true, prepare: seedMatrixLogs,
+			request: toWebhook(http.MethodGet, "/deliveries", "", anotherAdminsWebhook), cells: ofAWebhook(cellOK), check: listsTheCallersLogs},
+	}
+}
+
+// afterTheCell runs check on the cell's copy at url once the cell's app has
+// closed, before the copy is dropped (its cleanups run last first): what
+// the cell left in the database, which a check of the answer cannot read.
+func afterTheCell(t *testing.T, url string, check func(ctx context.Context, pool *pgxpool.Pool)) {
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		pool, err := pgxpool.New(ctx, url)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer pool.Close()
+		check(ctx, pool)
+	})
+}
+
+// atTheLimit is the limit's prepare (M8 P2c spec R23): seedMatrixWebhooks
+// and three more of acme's, so that acme has the test profile's
+// webhook.max_per_workspace, five, undeleted; after the cell it has those
+// five still: a creation refused writes nothing.
+func atTheLimit(t *testing.T, c caller, s seeded, url string) {
+	seedMatrixWebhooks(t, c, s, url)
+	acme, pool := s.workspace("acme"), openPool(t, url)
+	defer pool.Close()
+	for range 3 {
+		seedWebhook(t, pool, acme, s.account(callerAdmin))
+	}
+	afterTheCell(t, url, func(ctx context.Context, pool *pgxpool.Pool) {
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM webhooks WHERE workspace_id = $1 AND deleted_at IS NULL", acme).Scan(&n); err != nil || n != 5 {
+			t.Errorf("%s's creation at the limit left acme %d webhooks, %v; want its five", c, n, err)
+		}
+	})
+}
+
+// pingedAsItWas is the test deliveries' prepare: seedMatrixWebhooks; after
+// the cell, each of acme's two webhooks is its owner's still and last
+// changed when it was created, as a test delivery writes no webhook and
+// takes none over (M8 design 3.7, M8 P2c spec §2.11); and the admin's
+// alone enqueued a webhook.ping, tried once.
+func pingedAsItWas(t *testing.T, c caller, s seeded, url string) {
+	seedMatrixWebhooks(t, c, s, url)
+	owners := map[uuid.UUID]uuid.UUID{s.webhook("acme", callerAdmin): s.account(callerAdmin),
+		s.webhook("acme", callerMemberAndAdmin): s.account(callerMemberAndAdmin)}
+	pings := map[bool]int{true: 1}[c == callerAdmin]
+	afterTheCell(t, url, func(ctx context.Context, pool *pgxpool.Pool) {
+		for id, owner := range owners {
+			var got uuid.UUID
+			var changed bool
+			if err := pool.QueryRow(ctx, "SELECT owner_id, updated_at <> created_at FROM webhooks WHERE id = $1", id).Scan(&got, &changed); err != nil ||
+				got != owner || changed {
+				t.Errorf("after %s's test delivery the webhook %s is %s's, changed %t, %v; want %s's, unchanged", c, id, got, changed, err, owner)
+			}
+		}
+		var n int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM river_job WHERE kind = 'webhook.ping' AND max_attempts = 1").Scan(&n); err != nil || n != pings {
+			t.Errorf("%s's test delivery enqueued %d webhook.ping jobs tried once, %v; want %d", c, n, err, pings)
+		}
+	})
+}
+
+// answersADeliveryID: a test delivery answers its delivery's id, a UUIDv7.
+func answersADeliveryID(t *testing.T, c caller, _ seeded, answer string) {
+	var accepted struct {
+		DeliveryID uuid.UUID `json:"delivery_id"`
+	}
+	if decodeAnswer(t, answer, &accepted); accepted.DeliveryID[6]>>4 != 7 {
+		t.Errorf("%s's test delivery answered %s; want its delivery's id, a UUIDv7", c, answer)
+	}
+}
+
+// seedMatrixLogs is the delivery logs' prepare: seedMatrixWebhooks, then on
+// each of acme's two webhooks a log row rendered for each of acme's two
+// admins, its request body naming him (renderedFor).
+func seedMatrixLogs(t *testing.T, c caller, s seeded, url string) {
+	seedMatrixWebhooks(t, c, s, url)
+	pool := openPool(t, url)
+	defer pool.Close()
+	for _, hook := range []caller{callerAdmin, callerMemberAndAdmin} {
+		for _, owner := range []caller{callerAdmin, callerMemberAndAdmin} {
+			delivery := uuid.NewV7()
+			headers := fmt.Sprintf(`{"Content-Type":"application/json","User-Agent":"Nerve-Webhook/0.1.0","X-Nerve-Event":"issue.updated",`+
+				`"X-Nerve-Delivery":"%s","X-Nerve-Signature":"t=1767225600,v1=%s"}`, delivery, strings.Repeat("0", 64))
+			if _, err := pool.Exec(pgtest.Soon(t), `INSERT INTO webhook_logs (id, webhook_id, owner_id, delivery_id, event_id, event_type, attempt,
+					request_url, request_headers, request_body, request_truncated, response_status, response_body, duration_ms, created_at)
+				VALUES ($1, $2, $3, $4, $5, 'issue.updated', 1, $6, $7, $8, false, 200, '', 12, now())`, uuid.NewV7(), s.webhook("acme", hook),
+				s.account(owner), delivery, uuid.NewV7(), matrixWebhookURL("acme", hook), headers, renderedFor(owner)); err != nil {
+				t.Fatalf("seeding %s's log of %s's webhook: %v", owner, hook, err)
+			}
+		}
+	}
+}
+
+// renderedFor is the body of the log rows rendered for owner.
+func renderedFor(owner caller) string { return `{"rendered_for":"` + string(owner) + `"}` }
+
+// listsTheCallersLogs: the caller's page of either webhook's log is the one
+// row rendered for him, never the other admin's, and the last page (M8
+// design 3.7, re-101 S2 ②).
+func listsTheCallersLogs(t *testing.T, c caller, _ seeded, answer string) {
+	var page struct {
+		Data []struct {
+			RequestBody string `json:"request_body"`
+		} `json:"data"`
+		NextCursor *string `json:"next_cursor"`
+	}
+	decodeAnswer(t, answer, &page)
+	if len(page.Data) != 1 || page.Data[0].RequestBody != renderedFor(c) || page.NextCursor != nil {
+		t.Errorf("%s's delivery log = %s; want the one row rendered for him, the last page", c, answer)
 	}
 }

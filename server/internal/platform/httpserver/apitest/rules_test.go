@@ -95,6 +95,9 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 	for _, path := range slices.Sorted(maps.Keys(doc.Paths.Map())) {
 		r.path(path, doc.Paths.Value(path))
 	}
+	for _, name := range slices.Sorted(maps.Keys(doc.Webhooks)) {
+		r.outbound("webhooks/"+name, doc.Webhooks[name])
+	}
 	if doc.Components != nil {
 		r.components(doc.Components)
 	}
@@ -103,9 +106,10 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 
 // ruleCheck walks one document and collects its violations: path checks the
 // /api/v0/ prefix, operation the operationId, tags, default problem,
-// security and problem codes, parameter and requestBody the shapes the
-// whole-program tests build, and schema the keywords that oapi-codegen
-// mistranslates and, through closedObject, additionalProperties.
+// security and problem codes, outbound the webhooks: root's items,
+// parameter and requestBody the shapes the whole-program tests build, and
+// schema the keywords that oapi-codegen mistranslates and, through
+// closedObject, additionalProperties.
 type ruleCheck struct {
 	doc        *openapi3.T
 	modules    []string

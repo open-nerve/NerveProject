@@ -252,7 +252,7 @@ func TestIssueDeletionEventsCascade(t *testing.T) {
 				t.Fatal("event observer did not see the positive control")
 			}
 			runner, err := jobs.New(pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout,
-				Logger: slog.New(slog.DiscardHandler), DefaultWorkers: cfg.Jobs.DefaultWorkers, PeriodicWorkers: cfg.Jobs.PeriodicWorkers}, slices.Concat(module.Jobs(), []jobs.Job{assetDeletionJobForTest(pool, cfg)}, planningDeletionJobsForTest(pool, cfg), notificationJobsForTest(pool, cfg),
+				Logger: slog.New(slog.DiscardHandler), Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, slices.Concat(module.Jobs(), []jobs.Job{assetDeletionJobForTest(pool, cfg)}, planningDeletionJobsForTest(pool, cfg), notificationJobsForTest(pool, cfg),
 				navigationDeletionJobsForTest(pool, cfg)), slices.Concat(issue.EnqueuedKinds(), []string{"asset.delete_scope"}, planning.EnqueuedKinds(), notification.EnqueuedKinds(),
 				navigation.EnqueuedKinds()))
 			if err != nil {

@@ -11,6 +11,7 @@ import (
 	navigationriver "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
 	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
+	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
@@ -30,6 +31,7 @@ var (
 	_ assetriver.Inserter        = jobInserter{}
 	_ notificationriver.Inserter = jobInserter{}
 	_ navigationriver.Inserter   = jobInserter{}
+	_ webhookriver.Inserter      = jobInserter{}
 )
 
 func (i jobInserter) InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {

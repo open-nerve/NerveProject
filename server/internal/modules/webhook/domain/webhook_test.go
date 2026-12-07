@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 var (
@@ -159,5 +160,36 @@ func TestSecretAvailableComparesTheKeyID(t *testing.T) {
 	if !w.SecretAvailable(keyOld) || w.SecretAvailable(keyNew) {
 		t.Errorf("SecretAvailable(its key id) = %v, SecretAvailable(another) = %v; want true, false",
 			w.SecretAvailable(keyOld), w.SecretAvailable(keyNew))
+	}
+}
+
+// A webhook takes the events of each kind whose switch is on, Plane's five (M8 design 3.1, M8 P2c spec §2.5):
+// each switch alone takes its kind alone; a test delivery's type is of no kind, which no switch takes.
+func TestSubscribesReadsTheKindsSwitch(t *testing.T) {
+	kinds := []domain.Kind{domain.KindProject, domain.KindIssue, domain.KindCycle, domain.KindModule, domain.KindIssueComment}
+	for i, on := range []func(*domain.Webhook){
+		func(w *domain.Webhook) { w.Project = true }, func(w *domain.Webhook) { w.Issue = true }, func(w *domain.Webhook) { w.Cycle = true },
+		func(w *domain.Webhook) { w.Module = true }, func(w *domain.Webhook) { w.IssueComment = true },
+	} {
+		var w domain.Webhook
+		on(&w)
+		for j, kind := range kinds {
+			if got := w.Subscribes(kind); got != (i == j) {
+				t.Errorf("a webhook taking %s alone: Subscribes(%s) = %v, want %v", kinds[i], kind, got, i == j)
+			}
+		}
+		if w.Subscribes(domain.KindOf(domain.TypePing)) {
+			t.Errorf("a webhook taking %s alone: Subscribes(the test delivery's kind) = true, want false", kinds[i])
+		}
+	}
+}
+
+// A test delivery while the instance's deliveries are off, and a creation in a workspace at its limit of
+// webhooks, are conflicts with codes of their own (M8 design 3.3, M8 P2c spec §2.5, R23).
+func TestTheDeliveryAndTheLimitRefusalsAreConflicts(t *testing.T) {
+	for err, code := range map[*shared.Error]string{domain.ErrDeliveryDisabled: "webhook.delivery_disabled", domain.ErrLimitReached: "webhook.limit_reached"} {
+		if err.Kind != shared.KindConflict || err.Code != code || err.Detail == "" {
+			t.Errorf("%s: %+v, want a conflict with its words", code, err)
+		}
 	}
 }

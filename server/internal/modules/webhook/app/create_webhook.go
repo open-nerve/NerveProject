@@ -24,15 +24,17 @@ type CreateWebhook struct{ d Deps }
 func NewCreateWebhook(d Deps) *CreateWebhook { return &CreateWebhook{d: d} }
 
 // Execute creates the webhook n in the workspace slug names (M8 P2b spec
-// §2.8, R3, R11), through its decision, its URL's check and its locks
-// (Deps.run): workspace.not_found for a workspace the caller cannot have,
-// 403 for a role the rule refuses, then the URL's problems, a 422, then
-// its address refused or unresolved, a 422 too, all before any lock. Under
-// the workspace's lock, at the moment read after it, the webhook is the
-// caller's, its owner, created and last changed by him, its new secret
-// sealed with its id under the sealer's key. A URL the workspace has on
-// another undeleted webhook is webhook.url_taken, the store's. It answers
-// the webhook and, this once, its secret.
+// §2.8, R3, R11), through its decision, its URL's check, its count and its
+// locks (Deps.run): workspace.not_found for a workspace the caller cannot
+// have, 403 for a role the rule refuses, then the URL's problems, a 422,
+// then webhook.limit_reached for a workspace at its limit (M8 P2c spec
+// R23), then its address refused or unresolved, a 422 too, all before any
+// lock; under the workspace's lock, the limit again. Under that lock, at
+// the moment read after it, the webhook is the caller's, its owner,
+// created and last changed by him, its new secret sealed with its id under
+// the sealer's key. A URL the workspace has on another undeleted webhook is
+// webhook.url_taken, the store's. It answers the webhook and, this once,
+// its secret.
 func (u *CreateWebhook) Execute(ctx context.Context, slug string, n NewWebhook) (WithSecret, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
@@ -56,4 +58,19 @@ func (u *CreateWebhook) Execute(ctx context.Context, slug string, n NewWebhook) 
 		return WithSecret{}, err
 	}
 	return out, nil
+}
+
+// belowLimit refuses a creation in the workspace workspaceID, read in the
+// transaction ctx carries, if any, when it has Deps.MaxPerWorkspace
+// undeleted webhooks or more, those off among them (M8 P2c spec R23):
+// domain.ErrLimitReached.
+func (d Deps) belowLimit(ctx context.Context, workspaceID uuid.UUID) error {
+	n, err := d.Store.CountWebhooks(ctx, workspaceID)
+	switch {
+	case err != nil:
+		return err
+	case n >= d.MaxPerWorkspace:
+		return domain.ErrLimitReached
+	}
+	return nil
 }

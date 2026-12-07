@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -18,6 +19,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 	externalRef0 "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
+
+// Defines values for WebhookDeliveryError.
+const (
+	WebhookDeliveryErrorBlocked     WebhookDeliveryError = "blocked"
+	WebhookDeliveryErrorTimeout     WebhookDeliveryError = "timeout"
+	WebhookDeliveryErrorUnreachable WebhookDeliveryError = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the WebhookDeliveryError enum.
+func (e WebhookDeliveryError) Valid() bool {
+	switch e {
+	case WebhookDeliveryErrorBlocked:
+		return true
+	case WebhookDeliveryErrorTimeout:
+		return true
+	case WebhookDeliveryErrorUnreachable:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for WebhookDisabledReason.
 const (
@@ -77,7 +99,7 @@ type Webhook struct {
 	// UpdatedAt When the webhook was last changed; a change of nothing keeps it.
 	UpdatedAt time.Time `json:"updated_at"`
 
-	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens in both its third and fourth positions (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
+	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
 	URL         WebhookURL `json:"url"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
 }
@@ -91,8 +113,71 @@ type WebhookCreate struct {
 	Module       *bool `json:"module,omitempty"`
 	Project      *bool `json:"project,omitempty"`
 
-	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens in both its third and fourth positions (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
+	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
 	URL WebhookURL `json:"url"`
+}
+
+// WebhookDelivery A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller.
+type WebhookDelivery struct {
+	// Attempt Which attempt of the delivery it was, from 1.
+	Attempt int `json:"attempt"`
+
+	// CreatedAt When the request was sent, by the instance's business clock.
+	CreatedAt time.Time `json:"created_at"`
+
+	// DeliveryID The delivery's id, the same on each of its attempts (X-Nerve-Delivery).
+	DeliveryID uuid.UUID `json:"delivery_id"`
+
+	// DurationMs How long the request took, in milliseconds.
+	DurationMs int `json:"duration_ms"`
+
+	// ErrorKind Why no status came; null when one did.
+	ErrorKind nullable.Nullable[WebhookDeliveryError] `json:"error_kind"`
+
+	// EventID The event's id, the body's id.
+	EventID uuid.UUID `json:"event_id"`
+
+	// EventType The event's type (X-Nerve-Event); webhook.ping for a test delivery.
+	EventType string    `json:"event_type"`
+	ID        uuid.UUID `json:"id"`
+
+	// RequestBody The body sent, its first 64 KiB.
+	RequestBody string `json:"request_body"`
+
+	// RequestHeaders The five headers the request was sent with, each as sent, the signature among them.
+	RequestHeaders WebhookDeliveryHeaders `json:"request_headers"`
+
+	// RequestTruncated Whether the body sent was longer than request_body.
+	RequestTruncated bool `json:"request_truncated"`
+
+	// RequestURL The URL the request was sent to, the webhook's then.
+	RequestURL string `json:"request_url"`
+
+	// ResponseBody The first 4 KiB of the body the receiver answered, as text, NUL and bytes that are no UTF-8 replaced; null when no status came.
+	ResponseBody nullable.Nullable[string] `json:"response_body"`
+
+	// ResponseStatus The status the receiver answered, from 0 to 999 as it came, a success from 200 to 299 alone; null when none came (error_kind).
+	ResponseStatus nullable.Nullable[int] `json:"response_status"`
+}
+
+// WebhookDeliveryError Why a request has no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed.
+type WebhookDeliveryError string
+
+// WebhookDeliveryHeaders The five headers the request was sent with, each as sent, the signature among them.
+type WebhookDeliveryHeaders struct {
+	ContentType     string `json:"Content-Type"`
+	UserAgent       string `json:"User-Agent"`
+	XNerveDelivery  string `json:"X-Nerve-Delivery"`
+	XNerveEvent     string `json:"X-Nerve-Event"`
+	XNerveSignature string `json:"X-Nerve-Signature"`
+}
+
+// WebhookDeliveryPage One page of a webhook's delivery log, its caller's rows alone.
+type WebhookDeliveryPage struct {
+	Data []WebhookDelivery `json:"data"`
+
+	// NextCursor The cursor of the next page; null on the last page.
+	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
 // WebhookDisabledReason Why a webhook is off: failures, its deliveries failed too many times in a row; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
@@ -103,7 +188,13 @@ type WebhookList struct {
 	Data []Webhook `json:"data"`
 }
 
-// WebhookURL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens in both its third and fourth positions (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
+// WebhookPingAccepted A test delivery, enqueued.
+type WebhookPingAccepted struct {
+	// DeliveryID The test delivery's id, as its request's X-Nerve-Delivery header and its owner's log row (WebhookDelivery.delivery_id) give it.
+	DeliveryID uuid.UUID `json:"delivery_id"`
+}
+
+// WebhookURL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
 type WebhookURL = string
 
 // WebhookUpdate A change of a webhook: each field given replaces that field, by WebhookCreate's rules; each left out is kept; none may be null.
@@ -115,7 +206,7 @@ type WebhookUpdate struct {
 	Module       *bool `json:"module,omitempty"`
 	Project      *bool `json:"project,omitempty"`
 
-	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens in both its third and fourth positions (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
+	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
 	URL *WebhookURL `json:"url,omitempty"`
 }
 
@@ -144,7 +235,7 @@ type WebhookWithSecret struct {
 	SecretAvailable bool      `json:"secret_available"`
 	UpdatedAt       time.Time `json:"updated_at"`
 
-	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens in both its third and fourth positions (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
+	// URL A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL.
 	URL         WebhookURL `json:"url"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
 }
@@ -157,6 +248,15 @@ type WebhookID = uuid.UUID
 
 // Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
 type Problem = externalRef0.Problem
+
+// ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
+type ListWebhookDeliveriesParams struct {
+	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
+	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor.
+	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
 
 // UpdateWebhookJSONRequestBody defines body for UpdateWebhook for application/json ContentType.
 type UpdateWebhookJSONRequestBody = WebhookUpdate
@@ -175,6 +275,12 @@ type ServerInterface interface {
 	// UpdateWebhook Change a webhook
 	// (PATCH /api/v0/webhooks/{webhook_id})
 	UpdateWebhook(w http.ResponseWriter, r *http.Request, webhookID WebhookID)
+	// ListWebhookDeliveries List a webhook's delivery log
+	// (GET /api/v0/webhooks/{webhook_id}/deliveries)
+	ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, webhookID WebhookID, params ListWebhookDeliveriesParams)
+	// PingWebhook Send a webhook a test delivery
+	// (POST /api/v0/webhooks/{webhook_id}/ping)
+	PingWebhook(w http.ResponseWriter, r *http.Request, webhookID WebhookID)
 	// RegenerateWebhookSecret Give a webhook a new secret
 	// (POST /api/v0/webhooks/{webhook_id}/regenerate-secret)
 	RegenerateWebhookSecret(w http.ResponseWriter, r *http.Request, webhookID WebhookID)
@@ -264,6 +370,87 @@ func (siw *ServerInterfaceWrapper) UpdateWebhook(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateWebhook(w, r, webhookID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWebhookDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookID WebhookID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWebhookDeliveriesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWebhookDeliveries(w, r, webhookID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PingWebhook operation middleware
+func (siw *ServerInterfaceWrapper) PingWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookID WebhookID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PingWebhook(w, r, webhookID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -477,6 +664,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/webhooks/{webhook_id}", wrapper.GetWebhook)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v0/webhooks/{webhook_id}", wrapper.UpdateWebhook)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/webhooks/{webhook_id}/regenerate-secret", wrapper.RegenerateWebhookSecret)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/webhooks/{webhook_id}/ping", wrapper.PingWebhook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/webhooks/{webhook_id}/deliveries", wrapper.ListWebhookDeliveries)
 
 	return m
 }
@@ -607,6 +796,99 @@ type UpdateWebhookdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateWebhookdefaultApplicationProblemPlusJSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookDeliveriesRequestObject struct {
+	WebhookID WebhookID `json:"webhook_id"`
+	Params    ListWebhookDeliveriesParams
+}
+
+type ListWebhookDeliveriesResponseObject interface {
+	VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error
+}
+
+type ListWebhookDeliveries200JSONResponse WebhookDeliveryPage
+
+func (response ListWebhookDeliveries200JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PingWebhookRequestObject struct {
+	WebhookID WebhookID `json:"webhook_id"`
+}
+
+type PingWebhookResponseObject interface {
+	VisitPingWebhookResponse(w http.ResponseWriter) error
+}
+
+type PingWebhook202JSONResponse WebhookPingAccepted
+
+func (response PingWebhook202JSONResponse) VisitPingWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PingWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PingWebhookdefaultApplicationProblemPlusJSONResponse) VisitPingWebhookResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -774,6 +1056,12 @@ type StrictServerInterface interface {
 	// UpdateWebhook Change a webhook
 	// (PATCH /api/v0/webhooks/{webhook_id})
 	UpdateWebhook(ctx context.Context, request UpdateWebhookRequestObject) (UpdateWebhookResponseObject, error)
+	// ListWebhookDeliveries List a webhook's delivery log
+	// (GET /api/v0/webhooks/{webhook_id}/deliveries)
+	ListWebhookDeliveries(ctx context.Context, request ListWebhookDeliveriesRequestObject) (ListWebhookDeliveriesResponseObject, error)
+	// PingWebhook Send a webhook a test delivery
+	// (POST /api/v0/webhooks/{webhook_id}/ping)
+	PingWebhook(ctx context.Context, request PingWebhookRequestObject) (PingWebhookResponseObject, error)
 	// RegenerateWebhookSecret Give a webhook a new secret
 	// (POST /api/v0/webhooks/{webhook_id}/regenerate-secret)
 	RegenerateWebhookSecret(ctx context.Context, request RegenerateWebhookSecretRequestObject) (RegenerateWebhookSecretResponseObject, error)
@@ -902,6 +1190,59 @@ func (sh *strictHandler) UpdateWebhook(w http.ResponseWriter, r *http.Request, w
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateWebhookResponseObject); ok {
 		if err := validResponse.VisitUpdateWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWebhookDeliveries operation middleware
+func (sh *strictHandler) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, webhookID WebhookID, params ListWebhookDeliveriesParams) {
+	var request ListWebhookDeliveriesRequestObject
+
+	request.WebhookID = webhookID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListWebhookDeliveries(ctx, request.(ListWebhookDeliveriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWebhookDeliveries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWebhookDeliveriesResponseObject); ok {
+		if err := validResponse.VisitListWebhookDeliveriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PingWebhook operation middleware
+func (sh *strictHandler) PingWebhook(w http.ResponseWriter, r *http.Request, webhookID WebhookID) {
+	var request PingWebhookRequestObject
+
+	request.WebhookID = webhookID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PingWebhook(ctx, request.(PingWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PingWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PingWebhookResponseObject); ok {
+		if err := validResponse.VisitPingWebhookResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

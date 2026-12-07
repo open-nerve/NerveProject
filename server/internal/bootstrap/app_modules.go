@@ -13,24 +13,28 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/buildinfo"
 )
 
 // modules is the second of the two steps (M3 design 6.6): each module's New,
-// with every port it needs, after every Provide (provide). Four of the
+// with every port it needs, after every Provide (provide). Five of the
 // modules take another's use cases, which orders them: planning takes
-// issue's transfer, workspace project's cascade, identity workspace's
-// signup invitations and deactivator, and asset the AssetAccess of issue,
-// project and workspace. The first failure stops the step; nothing after
-// it is built.
+// issue's transfer, webhook the render ports of issue, planning and
+// project, workspace project's cascade, identity workspace's signup
+// invitations and deactivator, and asset the AssetAccess of issue, project
+// and workspace. The first failure stops the step; nothing after it is
+// built.
 func (w *wiring) modules() error {
 	w.issues = w.issueModule()
 	// planning after issue: its transfers take issue's (M8 P2a spec R2).
 	w.plans = w.planningModule()
 	w.notes = w.notificationModule()
 	w.views = w.navigationModule()
-	w.hooks = w.webhookModule()
 	// project before workspace: workspace's writes take its cascade.
 	w.proj = w.projectModule()
+	// webhook after issue, planning and project: its deliveries render
+	// through their render ports (M8 P2c spec §2.10).
+	w.hooks = w.webhookModule()
 	// workspace before identity: identity's signup and deactivation take
 	// workspace's invitations and deactivator.
 	w.ws = w.workspaceModule()
@@ -106,11 +110,20 @@ func (w *wiring) navigationModule() *navigation.Module {
 		Issues:          navigationIssues{issues: w.issuePorts.NavigationIssues}})
 }
 
+// webhookModule takes the render ports of issue, planning and project
+// (w.issues, w.plans, w.proj).
 func (w *wiring) webhookModule() *webhook.Module {
-	// A webhook's write enters no write gate and answers no server_busy (M8 P2b spec R11): tx.
+	// A webhook's write enters no write gate and answers no server_busy (M8 P2b spec R11): tx. A delivery rechecks and
+	// logs in tx and renders in readTx (M8 P2c spec R6, R10); at most the webhook queue's workers less one of a workspace's
+	// are in flight, at least one (R12, re-106 I2 (a)). A test delivery's job is inserted in its write's tx (§2.11); a
+	// creation locks its workspace FOR NO KEY UPDATE and counts to webhook.max_per_workspace (R23).
 	return webhook.New(webhook.Deps{Pool: w.pool, Tx: w.tx, ReadTx: w.readTx, Clock: w.businessClock, Authorizer: w.authorizer,
-		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory}, Sealer: webhookSealer{sealer: w.webhookSealer},
-		Addresses: webhookAddresses{client: w.webhookOutbound}})
+		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory, locks: w.workspacePorts.WorkspaceLocks},
+		Sealer:     webhookSealer{sealer: w.webhookSealer}, Addresses: webhookAddresses{client: w.webhookOutbound},
+		Renderer: webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()},
+		Poster:   webhookPoster{client: w.webhookOutbound}, DeliveryEnabled: w.cfg.Webhook.DeliveryEnabled, RetryDelays: w.cfg.Webhook.RetryDelays,
+		DisableAfter: w.cfg.Webhook.DisableAfter, WorkspaceInFlight: max(1, w.cfg.Jobs.WebhookWorkers-1), Version: buildinfo.Get().Version,
+		Inserter: w.inserter, MaxPerWorkspace: w.cfg.Webhook.MaxPerWorkspace})
 }
 
 func (w *wiring) projectModule() *project.Module {

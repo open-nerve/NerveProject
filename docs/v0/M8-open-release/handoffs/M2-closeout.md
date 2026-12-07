@@ -46,6 +46,7 @@ M8 做 Go 进程的内存实测（总体设计 9.2：空闲时低于 50 MB）时
 
 - **做什么**：本地的 Webhook 接收端，按 M0/P6 定下的 fixture 写法加 `e2e/fixtures/webhook.ts`：普通函数，再由 `e2e/fixtures/test.ts` 接成 Playwright fixture，全局准备也能直接调用普通函数（[M0-P6 的交接](../../M2-auth/handoffs/M0-P6-e2e-notes.md)"fixture 模式的延伸"）。
 - **关闭条件**：`webhook.ts` 照这个写法加入，Webhook 的故事用它核对收到的负载和签名。
+- **处理结果（M8/P2c）：** `e2e/fixtures/webhook.ts` 照这个写法加入（M8/P2c 的 T14，`18a51444`）：普通函数 `startWebhookReceiver()`（Node 的 `http` 听 `127.0.0.1:0`，记下每个请求的头与原始正文的字节，`answerNext` 给之后几次的回答状态，`received(n)` 等到至少 n 个、15 秒为限，`close()` 先断开全部连接）与 `verifyWebhookSignature(secret, header, body, now)`（`node:crypto`；头按逗号分成 `键=值`，恰一个 `t`、至少一个 `v1`、任一个对即过，`|now − t|` 超过 300 秒不过，先比长度再 `crypto.timingSafeEqual`），另导出 [P2c spec](../specs/P2c-webhook-delivery.md) §2.5 的测试向量 `webhookTestVector`；`e2e/fixtures/test.ts` 把接收端接成测试级的 fixture `webhookReceiver`（起、用、关）。Webhook 的故事 `e2e/stories/webhook/k2-webhook-delivery.spec.ts` 用它核负载与签名，三条 API 故事以 chromium 过（`t14-story`）：① 测试向量与 14 格的验签表，ping 收到 `webhook.ping`、以建时答的密钥验得过，记录接口与库里各一行；② 建、改、删一个工作项各收一次，三个签名都验得过，`data` 没有 `is_subscribed`、`sub_issues_count` 与邮箱，删除的 `data` 恰是 `{id, project_id}`；③ 接收端先答 500 再答 200：同一个投递 id 重新签名再来一次，记录两行。默认套件 605 → 608 条（`t14-list`）。验签恒真、接收端记重新序列化的正文、不比时刻三个变异各让故事红（`t14-mut-verify`、`-receiver`、`-skew`，另 6 个见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.8）；常量时间的比较测不出来，交整分支审查。本节关闭。
 
 ## 6. stores 按会话分代（规则在总体设计 7.7）
 

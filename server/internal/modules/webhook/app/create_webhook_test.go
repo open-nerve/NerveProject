@@ -20,9 +20,10 @@ func create(t *testing.T, w *world, slug string, n app.NewWebhook) (app.WithSecr
 }
 
 // A creation reads the workspace its slug names without a lock and decides webhook.write on it; then normalizes the
-// URL its body gives, its host through HostNames, and has Addresses admit it, outside any transaction; then, in its
-// transaction, takes the workspace's row FOR SHARE as its slug names it now, decides again, and only then reads the
-// clock, seals a new secret with the new webhook's id as its additional data and inserts the webhook: the caller's,
+// URL its body gives, its host through HostNames, counts the workspace's webhooks and has Addresses admit the URL,
+// outside any transaction; then, in its transaction, takes the workspace's row FOR NO KEY UPDATE as its slug names it
+// now, decides again, counts again, and only then reads the clock, seals a new secret with the new webhook's id as its
+// additional data and inserts the webhook (M8 P2c spec R23): the caller's,
 // created and last changed by him at that moment, under the sealer's key id (M8 P2b spec §2.8, R3, R11). It
 // answers the webhook, its secret available, and its secret, the one time it is shown: the plaintext Seal sealed,
 // which the store never gets, only what Seal answered.
@@ -32,8 +33,8 @@ func TestCreatingAWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCalls(t, w, "slug acme", "authorize alice webhook.write acme", "ascii Example.COM", "admit https://example.com/h?x=1",
-		"begin write", "share slug acme", "authorize alice webhook.write acme", "now", "seal new", "insert new", "end write")
+	wantCalls(t, w, "slug acme", "authorize alice webhook.write acme", "ascii Example.COM", "count acme", "admit https://example.com/h?x=1",
+		"begin write", "lock slug acme", "authorize alice webhook.write acme", "count acme", "now", "seal new", "insert new", "end write")
 	by := alice
 	want := domain.Webhook{ID: got.ID, WorkspaceID: acme, URL: "https://example.com/h?x=1", OwnerID: alice, Cycle: true, IssueComment: true,
 		Active: true, SecretKeyID: keyNow, CreatedAt: moment, UpdatedAt: moment, CreatedByID: &by, UpdatedByID: &by}
@@ -160,7 +161,7 @@ func TestACreationDecidesAgainUnderItsLock(t *testing.T) {
 			_, err := create(t, w, "acme", app.NewWebhook{URL: "https://example.com/new", Active: true})
 			tt.want(t, err)
 			wroteNothing(t, w)
-			if !called(w, "admit https://example.com/new") || !called(w, "share slug acme") {
+			if !called(w, "admit https://example.com/new") || !called(w, "lock slug acme") {
 				t.Errorf("calls %q; want the URL admitted and the lock taken", w.calls)
 			}
 		})
@@ -203,4 +204,78 @@ func TestReadsNeverAnswerACreatedSecret(t *testing.T) {
 	}
 	holdsNoSecret(t, views, []byte(created.Secret))
 	holdsNoSecret(t, view, []byte(created.Secret))
+}
+
+// addHooks gives the workspace n more of bob's webhooks, each to a URL of its own, deleted or not.
+func addHooks(w *world, workspace uuid.UUID, n int, deleted bool) {
+	for range n {
+		h := bobsHook()
+		h.ID, h.WorkspaceID = uuid.NewV7(), workspace
+		h.URL = "https://example.com/" + h.ID.String()
+		w.rows[h.ID] = &row{webhook: h, sealed: bobsSealed, deleted: deleted}
+	}
+}
+
+// A workspace has at most webhook.max_per_workspace undeleted webhooks, those off among them (M8 P2c spec R23, re-106
+// I2 (c)): a creation in acme with as many is webhook.limit_reached once its URL is checked and before its address is
+// resolved, taking no lock and writing nothing. A role refused, a workspace not seen and a URL refused are answered
+// before the count: only an admin learns of the limit, and the limit's answer never hides a bad URL.
+func TestACreationAtTheLimit(t *testing.T) {
+	full := func(w *world) { addHooks(w, acme, limit-1, false) }
+	for _, tt := range []struct {
+		name    string
+		world   []func(*world)
+		url     string
+		want    func(*testing.T, error)
+		counted bool
+	}{
+		{"at the limit", []func(*world){full}, "https://example.com/new", same(domain.ErrLimitReached), true},
+		{"at the limit, one of them off", []func(*world){full, func(w *world) { w.rows[hook].webhook.Active = false }}, "https://example.com/new",
+			same(domain.ErrLimitReached), true},
+		{"a role refused", []func(*world){full, decides(shared.Grant{WorkspaceRole: shared.RoleMember}, shared.Forbidden())},
+			"https://example.com/new", forbidden, false},
+		{"a workspace not seen", []func(*world){full, decides(shared.Grant{}, shared.ErrNotVisible)}, "https://example.com/new",
+			same(domain.ErrWorkspaceNotFound), false},
+		{"a URL refused", []func(*world){full}, "ftp://example.com/", same(domain.ErrURLNotAllowed), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld()
+			for _, set := range tt.world {
+				set(w)
+			}
+			_, err := create(t, w, "acme", app.NewWebhook{URL: tt.url, Active: true})
+			tt.want(t, err)
+			wroteNothing(t, w)
+			if called(w, "count ") != tt.counted || called(w, "admit ") || called(w, "begin ") {
+				t.Errorf("calls %q; want counted %v, nothing admitted, no transaction", w.calls, tt.counted)
+			}
+		})
+	}
+}
+
+// Deleted webhooks and another workspace's are not counted: acme, with one webhook fewer than the limit undeleted,
+// creates its last.
+func TestACreationBelowTheLimit(t *testing.T) {
+	w := newWorld()
+	addHooks(w, acme, limit-2, false)
+	addHooks(w, acme, limit, true)
+	addHooks(w, uuid.NewV7(), limit, false)
+	got, err := create(t, w, "acme", app.NewWebhook{URL: "https://example.com/last", Active: true})
+	if err != nil || w.rows[got.ID] == nil {
+		t.Fatalf("created %+v, %v; want the fifth webhook of acme", got, err)
+	}
+}
+
+// The count under the lock is the one that decides (M8 P2c spec R23): another creation committed while this one
+// resolved its address gives acme its fifth webhook, so this one, counting again under acme's row, after its decision,
+// is webhook.limit_reached, sealing and writing nothing.
+func TestACreationCountsAgainUnderItsLock(t *testing.T) {
+	w := newWorld()
+	addHooks(w, acme, limit-2, false)
+	w.admit = func(string) error { addHooks(w, acme, 1, false); return nil }
+	_, err := create(t, w, "acme", app.NewWebhook{URL: "https://example.com/new", Active: true})
+	same(domain.ErrLimitReached)(t, err)
+	wantCalls(t, w, "slug acme", "authorize alice webhook.write acme", "ascii example.com", "count acme", "admit https://example.com/new",
+		"begin write", "lock slug acme", "authorize alice webhook.write acme", "count acme", "end write")
+	wroteNothing(t, w)
 }

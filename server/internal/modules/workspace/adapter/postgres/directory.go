@@ -18,9 +18,10 @@ import (
 // 6.5): WorkspaceDirectory, the undeleted workspace a slug names, or its
 // row locked by its id for a write on a project of it, and
 // WorkspaceMembers, the memberships a project write makes members from,
-// locked (3.6 convention 3). It reads the store's tables under names of its
-// own: the store's WorkspaceBySlug and ShareWorkspaceBySlug answer the
-// workspace module's use cases.
+// locked (3.6 convention 3); and the webhook module WorkspaceLocks, the
+// row locked FOR NO KEY UPDATE for a creation (M8 P2c spec R23). It reads
+// the store's tables under names of its own: the store's WorkspaceBySlug
+// and ShareWorkspaceBySlug answer the workspace module's use cases.
 type Directory struct {
 	store *Store
 }
@@ -54,6 +55,18 @@ func (d *Directory) ShareWorkspaceBySlug(ctx context.Context, slug string) (w ap
 func (d *Directory) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (w app.DirectoryEntry, found bool, err error) {
 	r, err := d.store.queries(ctx).ShareDirectoryWorkspaceByID(ctx, id)
 	return directoryEntry(r.ID, r.Timezone, err)
+}
+
+// LockWorkspaceBySlug locks the undeleted workspace with slug FOR NO KEY
+// UPDATE until the transaction ctx carries ends, with the store's lock of
+// a write of the workspace row itself or of a membership, and returns its
+// id: the lock of another module's write that must run alone in the
+// workspace (M8 P2c spec R23). found is false when there is none, also
+// when it was deleted while the lock waited.
+func (d *Directory) LockWorkspaceBySlug(ctx context.Context, slug string) (uuid.UUID, bool, error) {
+	id, err := d.store.queries(ctx).LockWorkspaceBySlug(ctx, slug)
+	w, found, err := directoryEntry(id, "", err)
+	return w.ID, found, err
 }
 
 func directoryEntry(id uuid.UUID, timezone string, err error) (app.DirectoryEntry, bool, error) {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
 	navigationriver "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/river"
@@ -201,7 +202,7 @@ func TestNewAppNavigationJobCatalog(t *testing.T) {
 	if len(definitions) != 1 || definitions[0].Worker == nil || definitions[0].Periodic != nil {
 		t.Fatalf("navigation jobs=%+v; want the deletion's worker alone", definitions)
 	}
-	cfg := jobs.Config{DefaultWorkers: 1, PeriodicWorkers: 1, Logger: slog.New(slog.DiscardHandler)}
+	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
 	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
 		t.Fatalf("module request worker registration: %v", err)
 	}

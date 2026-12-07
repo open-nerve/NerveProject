@@ -13,7 +13,12 @@ import (
 // spec §2.7), owned, created and last changed by owner, to a URL of its
 // own, its secret any 80 bytes, as long as the module seals one, under any
 // 16-byte key id: the deletion and purge guards write the webhook module's
-// rows as fixtures, whose deletion with the workspace stamps them (R12).
+// rows as fixtures, whose deletion with the workspace stamps them (R12). It
+// is on and takes the work items' events, so a work item's write through
+// the app's publisher after it enqueues a delivery to it (M8 P2c spec
+// §2.8); the guards' writes after the seed enqueue none: seedWorkspace's go
+// through a route that discards its events, the others write no work item
+// (re-106 o7).
 func seedWebhook(t *testing.T, pool *pgxpool.Pool, workspace, owner uuid.UUID) {
 	t.Helper()
 	id := uuid.NewV7()

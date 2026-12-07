@@ -255,6 +255,523 @@ paths:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}'
   /api/v0/webhooks/{webhook_id}/regenerate-secret:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1regenerate-secret'
+  /api/v0/webhooks/{webhook_id}/ping:
+    $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1ping'
+  /api/v0/webhooks/{webhook_id}/deliveries:
+    $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1deliveries'
+# Webhook 发给接收端的请求（M8 P2c spec §2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml
+webhooks:
+  issue.created:
+    post:
+      tags: [webhook]
+      summary: A work item was created
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue.updated:
+    post:
+      tags: [webhook]
+      summary: A work item changed
+      description: >-
+        One write, one event for each work item it changed: its own fields,
+        a relation added or removed (each end has its own event), a link
+        created, changed or deleted, an attachment added or deleted, a move
+        to another cycle, a triage.
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue.deleted:
+    post:
+      tags: [webhook]
+      summary: A work item was deleted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue.archived:
+    post:
+      tags: [webhook]
+      summary: A work item was archived
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue.unarchived:
+    post:
+      tags: [webhook]
+      summary: A work item was restored from the archive
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue_comment.created:
+    post:
+      tags: [webhook]
+      summary: A comment on a work item was posted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue_comment.updated:
+    post:
+      tags: [webhook]
+      summary: A comment on a work item was edited
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  issue_comment.deleted:
+    post:
+      tags: [webhook]
+      summary: A comment on a work item was deleted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookIssueCommentEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  cycle.created:
+    post:
+      tags: [webhook]
+      summary: A cycle was created
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookCycleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  cycle.updated:
+    post:
+      tags: [webhook]
+      summary: A cycle changed
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookCycleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  cycle.deleted:
+    post:
+      tags: [webhook]
+      summary: A cycle was deleted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookCycleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  cycle.archived:
+    post:
+      tags: [webhook]
+      summary: A cycle was archived
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookCycleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  cycle.unarchived:
+    post:
+      tags: [webhook]
+      summary: A cycle was restored from the archive
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookCycleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  module.created:
+    post:
+      tags: [webhook]
+      summary: A module was created
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookModuleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  module.updated:
+    post:
+      tags: [webhook]
+      summary: A module changed
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookModuleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  module.deleted:
+    post:
+      tags: [webhook]
+      summary: A module was deleted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookModuleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  module.archived:
+    post:
+      tags: [webhook]
+      summary: A module was archived
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookModuleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  module.unarchived:
+    post:
+      tags: [webhook]
+      summary: A module was restored from the archive
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookModuleEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  project.created:
+    post:
+      tags: [webhook]
+      summary: A project was created
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookProjectEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  project.updated:
+    post:
+      tags: [webhook]
+      summary: A project changed
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookProjectEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  project.deleted:
+    post:
+      tags: [webhook]
+      summary: A project was deleted
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookProjectEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  project.archived:
+    post:
+      tags: [webhook]
+      summary: A project was archived
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookProjectEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  project.unarchived:
+    post:
+      tags: [webhook]
+      summary: A project was restored from the archive
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookProjectEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails the attempt; the delivery is tried again till
+            its last attempt.
+  webhook.ping:
+    post:
+      tags: [webhook]
+      summary: A test delivery
+      description: >-
+        Asked for by an admin of the workspace to try the webhook's URL; it
+        reports nothing that happened.
+      security: []
+      parameters:
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveDelivery'
+        - $ref: 'modules/webhook.yaml#/components/parameters/XNerveSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'modules/webhook.yaml#/components/schemas/WebhookPingEvent'
+      responses:
+        '2XX':
+          description: >-
+            Received. Any other status, a redirect too, or no answer within
+            10 seconds fails it; a test delivery is not tried again.
 components:
   # 模块文件的 securitySchemes 在打包时被丢掉，操作引用的 scheme 写在这里（M0-P3 交接 3）
   securitySchemes:

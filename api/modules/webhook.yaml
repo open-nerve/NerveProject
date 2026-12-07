@@ -1,7 +1,9 @@
 # webhook 模块的接口（M8 设计 §3.4–§3.6、§5，M8 P2b spec §2.10）。生成的 Go 代码在
 # server/internal/modules/webhook/adapter/http/gen（make gen-go）。
-# P2b 只有管理的六个操作：列、建、取、改、删、换密钥，都只许工作区的管理员（webhook.read、webhook.write）；
-# 投递、负载的形状（webhooks: 根，T2 的结论）、投递记录与测试投递都在 P2c。
+# P2b 的六个管理操作：列、建、取、改、删、换密钥，都只许工作区的管理员（webhook.read、webhook.write）；
+# P2c 加测试投递（pingWebhook，总开关关着 409 webhook.delivery_disabled）、投递记录（listWebhookDeliveries，
+# 只列调用者是所有者的行）与每个工作区的 Webhook 数上限（建到上限 409 webhook.limit_reached，M8 P2c spec R23），
+# 负载的形状在 components 与 api/openapi.yaml 的 webhooks: 根。
 # 回答带 owner_id 与 secret_available；密钥只在建与换密钥的回答里出现一次（WebhookWithSecret），读的回答没有 secret。
 # 地址的四个模块码：webhook.not_found（404）、webhook.url_taken（409）、webhook.url_not_allowed 与
 # webhook.url_unresolvable（带模块码的 422，不带字段表，文字不说原因，R3）；缺与过长是 validation_failed。
@@ -57,9 +59,15 @@ paths:
         undeleted webhook of the workspace has, once normalized, answers
         webhook.url_taken. The caller owns the new webhook, and creates it
         at one moment. Its secret is answered this once and cannot be read
-        again: only its sealed form is stored.
+        again: only its sealed form is stored. A workspace has at most as
+        many undeleted webhooks as the instance lets it have
+        (webhook.max_per_workspace), those off among them: a creation in
+        one that has as many answers webhook.limit_reached, once its URL's
+        syntax is checked and before its host is resolved, and again under
+        the lock of the workspace's row, which another creation in it waits
+        for.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden, webhook.url_not_allowed, webhook.url_unresolvable, webhook.url_taken]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, webhook.url_not_allowed, webhook.url_unresolvable, webhook.url_taken, webhook.limit_reached]
       requestBody:
         required: true
         content:
@@ -191,6 +199,72 @@ paths:
                 $ref: '#/components/schemas/WebhookWithSecret'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/webhooks/{webhook_id}/ping:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    post:
+      operationId: pingWebhook
+      tags: [webhook]
+      summary: Send a webhook a test delivery
+      description: >-
+        For its workspace's admins alone, its owner or not, of a webhook on
+        or off. A webhook getWebhook would answer webhook.not_found answers
+        it here too; one of his workspace while he is its member or guest,
+        forbidden; then, while the instance's deliveries are off,
+        webhook.delivery_disabled. Then, under the locks of its workspace's
+        row and its own, the decision is made again, and a test delivery is
+        enqueued: an event of type webhook.ping, whose actor is the caller
+        and whose data is the webhook's id (WebhookPingEvent), signed with
+        the webhook's secret and logged for its owner as any delivery is.
+        It is attempted once, never retried, and counts in none of the
+        webhook's consecutive failures, succeeding or failing. The webhook
+        is neither changed nor taken over. The answer is the delivery's id:
+        the caller's one receipt when he is not the owner, as only the
+        owner's log has its row.
+      security: [{bearer: []}]
+      x-problem-codes: [webhook.not_found, forbidden, webhook.delivery_disabled]
+      responses:
+        '202':
+          description: The test delivery is enqueued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookPingAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/webhooks/{webhook_id}/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/WebhookID'
+    get:
+      operationId: listWebhookDeliveries
+      tags: [webhook]
+      summary: List a webhook's delivery log
+      description: >-
+        For its workspace's admins alone: the requests sent to the webhook
+        whose events were rendered for the caller, newest first by
+        created_at, then by id, both descending, a page at a time. Each row
+        is the owner's the event was rendered for alone, as it holds what
+        that owner reads: another admin never reads it, and an admin who
+        takes the webhook over reads only the rows rendered for him since.
+        An attempt that sent no request has no row. A row is kept for the
+        instance's webhook.log_retention, 30 days by default. A webhook
+        getWebhook would answer webhook.not_found answers it here too; one
+        of his workspace while he is its member or guest, forbidden. Read in
+        one snapshot, without a lock.
+      security: [{bearer: []}]
+      x-problem-codes: [validation_failed, webhook.not_found, forbidden]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/Limit'
+        - $ref: '../common.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the caller's rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryPage'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   # 与 api/openapi.yaml 的相同：打包时丢掉模块文件的 securitySchemes，oapi-codegen 读这一份（M0-P3 交接 3）
   securitySchemes:
@@ -213,6 +287,46 @@ components:
       schema:
         type: string
         format: uuid
+    XNerveEvent:
+      name: X-Nerve-Event
+      in: header
+      required: true
+      description: The event's type, the body's type.
+      schema:
+        type: string
+    XNerveDelivery:
+      name: X-Nerve-Delivery
+      in: header
+      required: true
+      description: >-
+        The delivery's id: one event to one webhook, the same on each of its
+        attempts. Deliveries are at least once and in no order, so a
+        receiver drops one whose id it has had.
+      schema:
+        type: string
+        format: uuid
+    XNerveSignature:
+      name: X-Nerve-Signature
+      in: header
+      required: true
+      description: |-
+        t=<unix seconds>,v1=<hex>: v1 is the lower-case hex of the
+        HMAC-SHA256 whose key is the ASCII bytes of the webhook's whole
+        secret, nrv_whs_ included, and whose message is "<t>.<body>", the
+        body's exact bytes. t is when the attempt was signed, by the
+        instance's clock; each attempt signs anew. A receiver computes v1
+        over the raw body and compares it in constant time. Later schemes
+        will join this header after a comma (t=…,v1=…,v2=…); a receiver
+        ignores the ones it does not know.
+
+        Test vector: secret
+        `nrv_whs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`, t `1767225600`
+        and the body below, 269 bytes, sign as
+        `t=1767225600,v1=4cd58b56a5ccfcaba0c30b715649c881283e6f4f09fb62571889df81b6b5ed09`.
+
+            {"id":"0193e4c2-7a00-7000-8000-000000000001","type":"webhook.ping","occurred_at":"2026-01-01T00:00:00Z","workspace_id":"0193e4c2-7a00-7000-8000-000000000002","actor_id":"0193e4c2-7a00-7000-8000-000000000003","data":{"webhook_id":"0193e4c2-7a00-7000-8000-000000000004"}}
+      schema:
+        type: string
   responses:
     Problem:
       description: Error (RFC 9457 problem details).
@@ -376,6 +490,116 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Webhook'
+    WebhookPingAccepted:
+      description: A test delivery, enqueued.
+      type: object
+      additionalProperties: false
+      required: [delivery_id]
+      properties:
+        delivery_id:
+          description: >-
+            The test delivery's id, as its request's X-Nerve-Delivery header
+            and its owner's log row (WebhookDelivery.delivery_id) give it.
+          type: string
+          format: uuid
+    WebhookDeliveryPage:
+      description: One page of a webhook's delivery log, its caller's rows alone.
+      type: object
+      additionalProperties: false
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookDelivery'
+        next_cursor:
+          $ref: '../common.yaml#/components/schemas/NextCursor'
+    WebhookDelivery:
+      description: >-
+        A request sent to a webhook: which attempt of which delivery, the
+        event it carried, the request as sent and what came back. Its webhook
+        is the one listed, and its owner the caller.
+      type: object
+      additionalProperties: false
+      required: [id, delivery_id, event_id, event_type, attempt, request_url, request_headers, request_body, request_truncated, response_status, error_kind, response_body, duration_ms, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        delivery_id:
+          description: The delivery's id, the same on each of its attempts (X-Nerve-Delivery).
+          type: string
+          format: uuid
+        event_id:
+          description: The event's id, the body's id.
+          type: string
+          format: uuid
+        event_type:
+          description: The event's type (X-Nerve-Event); webhook.ping for a test delivery.
+          type: string
+        attempt:
+          description: Which attempt of the delivery it was, from 1.
+          type: integer
+          minimum: 1
+        request_url:
+          description: The URL the request was sent to, the webhook's then.
+          type: string
+        request_headers:
+          $ref: '#/components/schemas/WebhookDeliveryHeaders'
+        request_body:
+          description: The body sent, its first 64 KiB.
+          type: string
+        request_truncated:
+          description: Whether the body sent was longer than request_body.
+          type: boolean
+        response_status:
+          description: >-
+            The status the receiver answered, from 0 to 999 as it came, a
+            success from 200 to 299 alone; null when none came (error_kind).
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 999
+        error_kind:
+          description: Why no status came; null when one did.
+          oneOf:
+            - $ref: '#/components/schemas/WebhookDeliveryError'
+            - type: 'null'
+        response_body:
+          description: >-
+            The first 4 KiB of the body the receiver answered, as text, NUL
+            and bytes that are no UTF-8 replaced; null when no status came.
+          type: [string, 'null']
+        duration_ms:
+          description: How long the request took, in milliseconds.
+          type: integer
+          minimum: 0
+        created_at:
+          description: When the request was sent, by the instance's business clock.
+          type: string
+          format: date-time
+    WebhookDeliveryHeaders:
+      description: The five headers the request was sent with, each as sent, the signature among them.
+      type: object
+      additionalProperties: false
+      required: [Content-Type, User-Agent, X-Nerve-Event, X-Nerve-Delivery, X-Nerve-Signature]
+      properties:
+        Content-Type:
+          type: string
+        User-Agent:
+          type: string
+        X-Nerve-Event:
+          type: string
+        X-Nerve-Delivery:
+          type: string
+        X-Nerve-Signature:
+          type: string
+    WebhookDeliveryError:
+      description: >-
+        Why a request has no status: timeout, the receiver did not answer in
+        10 s; unreachable, it could not be reached; blocked, its address was
+        one this instance does not post to when the request was dialed.
+      type: string
+      enum: [timeout, unreachable, blocked]
     WebhookURL:
       description: >-
         A webhook's URL, as it is stored and answered: normalized, so that
@@ -384,10 +608,11 @@ components:
         a host name in lower-case ASCII, its Unicode labels in punycode, an
         IPv6 literal in its canonical form, never a zone. Each label of a
         host name holds only letters, digits and hyphens, does not start or
-        end with a hyphen and has no hyphens in both its third and fourth
-        positions (a punycode label, xn--, is checked once decoded); in
-        ASCII a label is at most 63 bytes and the name at most 253, a
-        trailing dot aside; any other host name answers
+        end with a hyphen and has no hyphens as both its third and fourth
+        bytes, counted in UTF-8 (a punycode label, xn--, is checked once
+        decoded); in ASCII a label is at most 63 bytes and the name at most
+        253, a trailing dot aside, and as given, before it is converted,
+        at most 1024 bytes; any other host name answers
         webhook.url_not_allowed. A port of 1 to 65535 as a plain number,
         none for the scheme's default (80, 443); the path and the query
         byte for byte, never decoded, re-cased or sorted. The path and the
@@ -443,3 +668,321 @@ components:
           type: boolean
         is_active:
           type: boolean
+    WebhookChange:
+      description: >-
+        One change of a write, by its field: old_value and new_value for one
+        of the resource's own one-line values, as written; old_id and new_id
+        alone for a reference to another resource (a state, a label, an
+        assignee, the parent, a cycle, a module, a lead, a member, a
+        relation's other end, an attachment), never its name, which the
+        webhook's owner may not read; neither for a long text or an object
+        (a description, a comment's HTML, a logo), whose whole is in data. A
+        side that is none is left out.
+      type: object
+      additionalProperties: false
+      required: [field]
+      properties:
+        field:
+          description: >-
+            The field as the work item's activity names it (a relation by
+            its type as this work item reads it, a link as link, an
+            attachment as attachment), or as the resource's shape does.
+          type: string
+        old_value:
+          type: [string, 'null']
+        new_value:
+          type: [string, 'null']
+        old_id:
+          type: [string, 'null']
+          format: uuid
+        new_id:
+          type: [string, 'null']
+          format: uuid
+    WebhookGone:
+      description: A work item, a cycle or a module deleted by the delivery's attempt, by its id and its project's.
+      type: object
+      additionalProperties: false
+      required: [id, project_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+    WebhookCommentGone:
+      description: >-
+        A comment deleted, or under a work item deleted, by the delivery's
+        attempt, by its id, its project's and its work item's.
+      type: object
+      additionalProperties: false
+      required: [id, project_id, issue_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        issue_id:
+          type: string
+          format: uuid
+    WebhookProjectGone:
+      description: A project deleted by the delivery's attempt, by its id.
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+    WebhookIssueEvent:
+      description: The body of a delivery of an event of a work item.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data, changes]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [issue.created, issue.updated, issue.deleted, issue.archived, issue.unarchived]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type: [string, 'null']
+          format: uuid
+        data:
+          description: >-
+            The work item as it is at the attempt, read anew on each, whatever its
+            reader (WebhookIssue); or, deleted by then, its id and its project's
+            (WebhookGone). Its updated_at tells an older snapshot from a newer.
+          oneOf:
+            - $ref: 'issue.yaml#/components/schemas/WebhookIssue'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: >-
+            What the write changed, in its order; empty for a creation, a
+            deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookIssueCommentEvent:
+      description: The body of a delivery of an event of a comment on a work item.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data, changes]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [issue_comment.created, issue_comment.updated, issue_comment.deleted]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type: [string, 'null']
+          format: uuid
+        data:
+          description: >-
+            The comment as it is at the attempt, read anew on each (IssueComment);
+            or, it or its work item deleted by then, its id, its project's and its
+            work item's (WebhookCommentGone).
+          oneOf:
+            - $ref: 'issue.yaml#/components/schemas/IssueComment'
+            - $ref: '#/components/schemas/WebhookCommentGone'
+        changes:
+          description: >-
+            What the write changed, in its order; empty for a creation, a
+            deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookCycleEvent:
+      description: The body of a delivery of an event of a cycle.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data, changes]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [cycle.created, cycle.updated, cycle.deleted, cycle.archived, cycle.unarchived]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type: [string, 'null']
+          format: uuid
+        data:
+          description: >-
+            The cycle as it is at the attempt, read anew on each (Cycle); or,
+            deleted by then, its id and its project's (WebhookGone).
+          oneOf:
+            - $ref: 'planning.yaml#/components/schemas/Cycle'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: >-
+            What the write changed, in its order; empty for a creation, a
+            deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookModuleEvent:
+      description: The body of a delivery of an event of a module.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data, changes]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [module.created, module.updated, module.deleted, module.archived, module.unarchived]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type: [string, 'null']
+          format: uuid
+        data:
+          description: >-
+            The module as it is at the attempt, read anew on each (Module); or,
+            deleted by then, its id and its project's (WebhookGone).
+          oneOf:
+            - $ref: 'planning.yaml#/components/schemas/Module'
+            - $ref: '#/components/schemas/WebhookGone'
+        changes:
+          description: >-
+            What the write changed, in its order; empty for a creation, a
+            deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookProjectEvent:
+      description: The body of a delivery of an event of a project.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data, changes]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [project.created, project.updated, project.deleted, project.archived, project.unarchived]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account whose write it was; null for the system's, as an automatic archive.
+          type: [string, 'null']
+          format: uuid
+        data:
+          description: >-
+            The project as it is at the attempt, read anew on each, whatever its
+            reader (WebhookProject); or, deleted by then, its id
+            (WebhookProjectGone).
+          oneOf:
+            - $ref: 'project.yaml#/components/schemas/WebhookProject'
+            - $ref: '#/components/schemas/WebhookProjectGone'
+        changes:
+          description: >-
+            What the write changed, in its order; empty for a creation, a
+            deletion, an archive and an unarchive.
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookChange'
+    WebhookPingEvent:
+      description: The body of a test delivery, which no write made and has no changes.
+      type: object
+      additionalProperties: false
+      required: [id, type, occurred_at, workspace_id, actor_id, data]
+      properties:
+        id:
+          description: >-
+            The event's id, a UUIDv7: the same for each webhook it is
+            delivered to and each attempt.
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [webhook.ping]
+        occurred_at:
+          description: >-
+            When it happened, by the instance's business clock. Deliveries
+            come in no order: sort events by it, then by id.
+          type: string
+          format: date-time
+        workspace_id:
+          type: string
+          format: uuid
+        actor_id:
+          description: The account that asked for the test delivery; a test delivery always has one.
+          type: string
+          format: uuid
+        data:
+          type: object
+          additionalProperties: false
+          required: [webhook_id]
+          properties:
+            webhook_id:
+              description: The webhook the test delivery was asked for.
+              type: string
+              format: uuid

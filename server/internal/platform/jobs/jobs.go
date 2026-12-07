@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,8 +23,11 @@ type Config struct {
 	// it cancels their contexts: jobs.shutdown_timeout.
 	ShutdownTimeout time.Duration
 	Logger          *slog.Logger
-	DefaultWorkers  int
-	PeriodicWorkers int
+	// Queues are the queues River works, each with its number of workers.
+	// Every worker's and every schedule's jobs must land in one of them: New
+	// refuses the others, whose jobs no worker would ever fetch (M8 P2c spec
+	// §2.3, R22).
+	Queues map[string]int
 }
 
 const (
@@ -58,19 +63,23 @@ type Runner struct {
 
 // New builds the client on pool for jobs; Start runs it.
 func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []string) (*Runner, error) {
-	if cfg.DefaultWorkers < 1 {
-		return nil, errors.New("default workers must be positive")
+	if len(cfg.Queues) == 0 {
+		return nil, errors.New("no queues configured")
 	}
-	if cfg.PeriodicWorkers < 1 {
-		return nil, errors.New("periodic workers must be positive")
+	queues := make(map[string]river.QueueConfig, len(cfg.Queues))
+	for _, name := range slices.Sorted(maps.Keys(cfg.Queues)) {
+		if cfg.Queues[name] < 1 {
+			return nil, fmt.Errorf("queue %s workers must be positive", name)
+		}
+		queues[name] = river.QueueConfig{MaxWorkers: cfg.Queues[name]}
 	}
-	workers, periodic, err := registerJobs(definitions, enqueuedKinds)
+	workers, periodic, err := registerJobs(definitions, enqueuedKinds, cfg.Queues)
 	if err != nil {
 		return nil, err
 	}
 	c, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Logger:       cfg.Logger,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: cfg.DefaultWorkers}, "periodic": {MaxWorkers: cfg.PeriodicWorkers}},
+		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,
 		// Stopping lets the running jobs finish for this long, then cancels

@@ -16,21 +16,31 @@
 //
 // It owns the webhooks table (M8 P2b spec §2.7): a workspace's deletion
 // deletes, in its transaction, the workspace's webhooks (Subscribers), and
-// the 60-day purge removes the deleted ones (Provide). Its API
+// the 60-day purge removes the deleted ones (Provide). And the delivery
+// log, webhook_logs (M8 P2c spec §2.7), whose rows go with their webhook's
+// purge or, past webhook.log_retention, by cleanup.expire_logs (Provided's
+// Logs). Its API
 // (api/modules/webhook.yaml) lists a workspace's webhooks, creates them, and
 // reads, changes and deletes one by its id and gives it a new secret (M8
-// P2b spec §2.10).
+// P2b spec §2.10); sends one a test delivery and lists its delivery log
+// (M8 P2c spec §2.11).
 package webhook
 
 import (
+	"context"
+	"time"
+	"uuid"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/idna"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
+	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -44,36 +54,53 @@ const SecretSealerPurpose = "webhook-secret"
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
 	Purger *purge.Purger
-	store  *postgresadapter.Store
+	// Logs expire the delivery log: bootstrap's cleanup.expire_logs (M8
+	// P2c spec §2.7, R16).
+	Logs  ExpiringLogs
+	store *postgresadapter.Store
+}
+
+// ExpiringLogs deletes the delivery log's rows past their retention (M8
+// design 4.3, M8 P2c spec §2.7): in one statement committed on its own,
+// at most batch of the rows created before before, the oldest first,
+// passing over a row another transaction holds; it answers how many.
+type ExpiringLogs interface {
+	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
 
 // Provide builds, over pool, the webhook module's purge, its one step: no
-// other table references webhooks before P2c's delivery log, which goes
-// with them, so the module purges after navigation and before the issue
-// module, its parents workspaces and users later still (M8 design 4.3, M8
-// P2b spec R13). And the store its subscriber writes through in the
-// publishing transaction (Subscribers).
+// other table references webhooks but the delivery log, whose rows go with
+// them by its cascade, so the module purges after navigation and before
+// the issue module, its parents workspaces and users later still (M8
+// design 4.3, M8 P2b spec R13). The delivery log's expiry (M8 P2c spec
+// §2.7). And the store its two subscribers read and write through in the
+// publishing transaction (Subscribers): the deletion of a deleted
+// workspace's webhooks and the enqueueing of a publication's deliveries.
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		Purger: purge.New([]purge.Step{{Table: "webhooks", Delete: store.PurgeWebhooks}}),
+		Logs:   store,
 		store:  store,
 	}
 }
 
-// Deps are what the module needs (M8 P2b spec §2.10).
+// Deps are what the module needs (M8 P2b spec §2.10, M8 P2c spec §2.10).
 type Deps struct {
 	Pool *pgxpool.Pool
 	// Tx are the transactions of the webhooks' writes, which enter no write
-	// gate, answer no server_busy and take no credential lock (spec R11).
+	// gate, answer no server_busy and take no credential lock (spec R11),
+	// and of a delivery's recheck and log (M8 P2c spec R10).
 	Tx shared.TxManager
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
-	// own.
+	// own, a delivery's render's too (M8 P2c spec R6).
 	ReadTx     shared.TxManager
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Workspaces are workspace's WorkspaceDirectory, converted
-	// (bootstrap/webhook_ports.go): its locks are FOR SHARE.
+	// Workspaces are workspace's WorkspaceDirectory and WorkspaceLocks,
+	// converted (bootstrap/webhook_ports.go): a write's lock of its
+	// workspace's row is FOR SHARE, a creation's FOR NO KEY UPDATE, under
+	// which it counts the workspace's webhooks (M8 P2c spec R23).
 	Workspaces app.Workspaces
 	// Sealer is identity's sealer of SecretSealerPurpose, converted
 	// (bootstrap/webhook_ports.go).
@@ -81,23 +108,70 @@ type Deps struct {
 	// Addresses are the webhook instance of the outbound client's Admit,
 	// its refusals converted (bootstrap/webhook_ports.go).
 	Addresses app.Addresses
+	// Renderer renders a delivery's resource as the webhook's owner reads
+	// it: the render ports of issue, planning and project, by its kind
+	// (bootstrap/webhook_renderer.go).
+	Renderer app.Renderer
+	// Poster is the webhook instance of the outbound client's Post, what
+	// came converted (bootstrap/webhook_ports.go).
+	Poster app.Poster
+	// DeliveryEnabled is webhook.delivery_enabled; RetryDelays
+	// webhook.retry_delays; DisableAfter webhook.disable_after.
+	DeliveryEnabled bool
+	RetryDelays     []time.Duration
+	DisableAfter    int
+	// WorkspaceInFlight is how many deliveries of a workspace may be in
+	// flight at once: jobs.webhook_workers less one, at least one (M8 P2c
+	// spec R12, re-106 I2 (a)).
+	WorkspaceInFlight int
+	// Version is the release's, which the deliveries' User-Agent names.
+	Version string
+	// Inserter inserts the test deliveries' jobs in pingWebhook's
+	// transaction (M8 P2c spec §2.11).
+	Inserter riveradapter.Inserter
+	// MaxPerWorkspace is webhook.max_per_workspace, the undeleted webhooks
+	// a workspace may have (M8 P2c spec R23).
+	MaxPerWorkspace int
 }
 
 // Module is the webhook module.
 type Module struct {
-	uc httpadapter.UseCases
+	uc          httpadapter.UseCases
+	deliver     *app.Deliver
+	retryDelays []time.Duration
 }
 
-// New builds the module from d: the six use cases over the store, with
-// the host names converted by the module's own IDNA adapter (spec R4).
+// New builds the module from d: the eight use cases over the store, with
+// the host names converted by the module's own IDNA adapter (spec R4); and
+// the attempts of the deliveries and the test deliveries, which hold their
+// places on one limiter of this process (M8 P2c spec §2.10, R12), sign on
+// the runtime clock and log on the business one.
 func New(d Deps) *Module {
-	deps := app.Deps{Workspaces: d.Workspaces, Store: postgresadapter.New(d.Pool), HostNames: hostNames{}, Addresses: d.Addresses,
-		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx}
+	store := postgresadapter.New(d.Pool)
+	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
+		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
+	deliver := app.NewDeliver(app.DeliverDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
+		Limiter: app.NewLimiter(d.WorkspaceInFlight), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now, NewID: uuid.NewV7,
+		Enabled: d.DeliveryEnabled, DisableAfter: d.DisableAfter, Version: d.Version})
 	return &Module{uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),
-	}}
+		PingWebhook:             app.NewPing(deps, riveradapter.NewPings(d.Inserter), d.DeliveryEnabled),
+		ListWebhookDeliveries:   app.NewListDeliveries(deps, store),
+	}, deliver: deliver, retryDelays: d.RetryDelays}
+}
+
+// Jobs declares the workers of the deliveries' attempts and of the test
+// deliveries', in the webhook queue (M8 P2c spec §2.10, §2.11).
+func (m *Module) Jobs() []jobs.Job {
+	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays), riveradapter.PingJob(m.deliver)}
+}
+
+// EnqueuedKinds declares the kinds the module enqueues, each of which needs
+// its worker: a delivery's and a test delivery's.
+func EnqueuedKinds() []string {
+	return []string{riveradapter.DeliverKind, riveradapter.PingKind}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.
@@ -109,6 +183,13 @@ func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 // every module's actions equal to access's rule table (M3 design 3.4).
 func Actions() []shared.Action {
 	return domain.Actions()
+}
+
+// ExternalTypes are the types of the external events the module delivers
+// (M8 design 3.1, M8 P2c spec §2.6): bootstrap's test holds the contract's
+// webhooks: root equal to them and the test delivery's.
+func ExternalTypes() []string {
+	return domain.ExternalTypes()
 }
 
 // hostNames is the IDNA adapter as the use cases' HostNames: idna.ASCII is

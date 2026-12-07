@@ -59,6 +59,17 @@ type WorkspaceDirectory interface {
 	ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (w DirectoryEntry, found bool, err error)
 }
 
+// WorkspaceLocks locks a workspace's row for another module's write that
+// must run alone in the workspace: a webhook's creation, which counts the
+// workspace's webhooks under the lock (M8 P2c spec R23).
+type WorkspaceLocks interface {
+	// LockWorkspaceBySlug locks the undeleted workspace slug names FOR NO
+	// KEY UPDATE until the transaction ctx carries ends, as a change of a
+	// role in it and its deletion do. found is false when there is none,
+	// also when it was deleted while the lock waited.
+	LockWorkspaceBySlug(ctx context.Context, slug string) (id uuid.UUID, found bool, err error)
+}
+
 // WorkspaceMembers locks the memberships that a write of the project
 // module makes project members from (M3 design 3.6 convention 3).
 type WorkspaceMembers interface {
@@ -87,6 +98,7 @@ type Provided struct {
 	WorkspaceRoles           WorkspaceRoles
 	WorkspaceRolesMany       WorkspaceRolesMany
 	WorkspaceDirectory       WorkspaceDirectory
+	WorkspaceLocks           WorkspaceLocks
 	WorkspaceMembers         WorkspaceMembers
 	WorkspaceMemberDirectory WorkspaceMemberDirectory
 }
@@ -104,7 +116,7 @@ func Provide(pool *pgxpool.Pool, protected []postgres.ProtectedReference) Provid
 			{Table: "workspaces", Protected: true, Delete: store.PurgeWorkspaces},
 		}),
 		AssetParents: store, WorkspaceRoles: store, WorkspaceRolesMany: store, WorkspaceDirectory: directory,
-		WorkspaceMembers: directory, WorkspaceMemberDirectory: directory,
+		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory,
 	}
 }
 

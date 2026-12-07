@@ -12,6 +12,22 @@ import (
 	"uuid"
 )
 
+const countWebhooks = `-- name: CountWebhooks :one
+SELECT count(*)
+FROM webhooks
+WHERE workspace_id = $1 AND deleted_at IS NULL
+`
+
+// How many undeleted webhooks the workspace has, on or off: a creation is refused at webhook.max_per_workspace (M8 P2c
+// spec R23), counted once before its address is resolved and again under its workspace's FOR NO KEY UPDATE, which
+// another creation waits for, so the second count is final. An index on workspace_id finds them.
+func (q *Queries) CountWebhooks(ctx context.Context, workspaceID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countWebhooks, workspaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteWebhook = `-- name: DeleteWebhook :exec
 UPDATE webhooks
 SET deleted_at    = $1::timestamptz,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
@@ -165,7 +166,7 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 		!p.RunOnStart || p.InsertOpts == nil || p.InsertOpts.Queue != "periodic" {
 		t.Fatalf("the freeze's schedule = %+v; want planning.freeze_cycles every planning.freeze_interval on the periodic queue, at start too", p)
 	}
-	cfg := jobs.Config{DefaultWorkers: 1, PeriodicWorkers: 1, Logger: slog.New(slog.DiscardHandler)}
+	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
 	if _, err := jobs.New(pool, cfg, definitions, kinds); err != nil {
 		t.Fatalf("module request worker registration: %v", err)
 	}

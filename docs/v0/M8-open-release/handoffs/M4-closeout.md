@@ -39,6 +39,16 @@ M4 的最终 C12、准确分支 CI 和未来 main 集成分别由[验收台账](
 - 标签的事件不在 M8，已登记进 v0 之后（[M8 设计](../M8-design.md) §11.3 `:436`）。
 - 继续（P2c）：本条在“第一个 Webhook producer/consumer 合入时”验收，那是 P2c（[M8 设计](../M8-design.md) §12 的 P2c 一行，P2a spec R11）；外部 `changes` 照 P2a spec §2.2 的八条映射，由 P2c 关。
 
+**处理结果（M8/P2c）：** 第一个 Webhook 的生产者（订阅者 `webhook_enqueue_deliveries`）与消费者（`webhook.deliver`、`webhook.ping` 两个 worker）做完（[P2c spec](../specs/P2c-webhook-delivery.md) §2.5、§2.8、§2.10、§2.11；证据见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.3、§4.5、§4.6）。验收的六项：
+- **kind/args 登记**：外部事件是 Webhook 自己的目录（23 种外部类型、五类开关，由 30 种内部类型映射），不把内部 `shared.Event` 冒称外部协议（T5，`98167a7e`）。订阅者是第 15 个、收这 30 种，目录守卫 `TestTheAppsEventSubscribers` 第 15 行（T8，`97b6640a`；`t8-mut-not-registered` 红）；任务参数 `DeliverArgs` 带投递 id、外部事件 id、类型、时刻、工作区、执行者、资源的类与 id 和变化，不带 HTML 与项目（R4），队列 `webhook`，任务的队列不在配置里则 `jobs.New` 拒（T3，`f71c133d`）；两个 worker 与 `EnqueuedKinds` 在 `app_serve.go` 登记（T10、T11），不登记则第一个组合测试红（`t10-mut-no-worker`）。
+- **提交与回滚**：订阅者在写的事务里以一次 `InsertManyFastTx` 排任务，回滚的写不留任务（`TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction` 的回滚一格，T8；`TestWebhookDeliveryOfEachExternalTypeOnce` 里被后面的订阅者拒掉的自动归档连同它排的任务一起回滚、一个也没投，`t12-mut-rollback` 让它红，T12）；总开关关着不排（`t8-mut-switch`、`t8-mut-switch-wiring`）。
+- **批量删除入口只发父事件**：迭代、模块连同其下的删除只投 `cycle.deleted`、`module.deleted`（`TestWebhookCascadesAreTheirWorkItemsUpdates`，T12）；项目删除时排着的工作项、评论、迭代、模块的事件不投，`project.deleted` 只投给删除之前读得到它的所有者（组合测试 `TestWebhookAProjectsDeletionEndsItsQueuedEvents`（T13）核读得到的两格；读不到的不投由 T9 的端口单测 `TestADeletedProjectIsGoneForWhoReadItBeforeItsDeletion`（`MOD/project/app/webhook_render_test.go`）钉住）。
+- **系统 actor**：nerve 自己的写（自动归档）`actor_id` 为 `null`（K2 一格，T12），它的任务以最低优先级 4 排（T8 的 nerve 自己的写一格，`t8-mut-priority`）。
+- **权限信息泄漏边界**：只投所有者此刻读得到的，由三个模块不带凭据的渲染端口以所有者判（T9 的三个提交）；§3.6 的三类负例——只看自己的访客、读不到的父项与关联的另一端只给 id、项目删除时排着的不投（`TestWebhookDeliversOnlyWhatItsOwnerReads`、`TestWebhookAProjectsDeletionEndsItsQueuedEvents`，T13）；渲染与读接口逐个读者对照（`TestWebhookRenderIsTheReadAPIsReaderByReader`）；负载里没有签名地址、邮箱与读者专有的字段（`TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField`）；投递记录只给渲染时的所有者读，POST 在途时被接管的那一行也归渲染时的所有者（`TestWebhookLogsAreTheRenderingOwnersAndATakeoverStartsAnew`，re-106 I1）。
+- **重试与重复投递**：500、3xx、连不上按 `webhook.retry_delays` 重试，各次同一个 `X-Nerve-Delivery` 与外部事件 id、`attempt` 1、2，用尽计数，连续 `webhook.disable_after` 次即停用（`TestWebhookRetriesAFailureThenCountsAndTurnsItOff`，T12；`t12-mut-retry-delivery-id` 红）；e2e 的 ③ 同核（T14）。投递是至少一次，接收端以 `X-Nerve-Delivery` 去重，写进 README（P7b）。
+
+外部 `changes` 照 P2a spec §2.2 的八条映射：`WH/domain/changes.go` 的规则表，八条各有格与变异（T5），四个导出的生产者能发的每个字段都有规则（`TestWebhookRulesCoverEveryFieldOfTheExportedProducers`，T8 `0729cf67`），未导出的由组合测试覆盖 23 种。本条关闭。
+
 <a id="M8-02"></a>
 ## M8-02 出站安全与部署环境
 
@@ -47,6 +57,15 @@ Webhook 复用 `platform/outbound`：IANA 两张地址登记表、本机接口�
 P7 元数据读取有 1 MiB 响应、64 KiB HTML 扫描、5 秒/5 跳预算与位图图片边界、不接 SVG；这些是已有用途限制，不自动成为 Webhook 的产品预算。`outbound.allow_cidrs` 仅供测试，生产不能配置为绕过规则。
 
 **何时验收：** Webhook 可用前；部署说明和运行配置同时落地，独立危险地址/全部 DNS/每跳/无危险 dial 反例通过。
+
+**处理结果（M8/P2c，继续 P7b）：** 反例与运行配置做完，部署说明随 P7b 的 README。Webhook 的 POST 是 `platform/outbound` 同一个 `Client` 的 `Post`（T4，`bad2832c`），经 Webhook 自己的出站实例（P2b 的 `newWebhookOutbound`，白名单是 `webhook.allow_cidrs`）发出，没有另起 `http.Client`（`t12-mut-poster-instance` 让投递换成不认 `webhook.allow_cidrs`、与链接预览同一判法的实例即红）；证据见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.1、§4.6 与 [P2b 阶段记录](../reviews/P2b-webhook-management-review.md) §4.2：
+- **独立危险地址**：固定拒绝表九项先于白名单查、嵌入的地址也查，本机地址只认白名单里恰好的 `/32`、`/128`（P2b）；投递时把库里的地址改成固定表里的字面量（绕过 `Admit`，模拟 DNS 改指之后），那一次尝试记 `blocked`、没有请求到达任何接收端、任务取消、计数加一（`TestWebhookDeliveriesGoThroughTheWebhookInstance`，T12；`t12-mut-rebind` 红）。
+- **全部 DNS 候选与重绑定**：`Admit` 查每个候选（P2b）；`Post` 在拨号时以同一策略再判，第二次解析答私网即拒、0 次拨号（`TestPostRefusesBeforeConnecting` 的 DNS 改指一格，T4；`t4-mut-rebind` 红）。
+- **每跳**：`Post` 不跟随重定向，301、302、303、307、308 都照答到的记、算失败、按间隔重试（T4 五格、T12 的重试一格；`t4-mut-follow`、`t12-mut-redirect` 红）；`Get` 每跳重检照旧。
+- **无危险 dial**：只拨判过的地址；主机在 IDNA 之前封 1024 字节、回答头限 32 KiB，链接、链接预览的重定向与图标、`Admit`、`Post` 同走一处（T1，`11454828`；`t1-mut-*` 四个红）。代理：出站的传输不读代理的环境变量（`Proxy: nil`），经代理的出站在 v0 之后（[M8 设计](../M8-design.md) §11.3 `:436`）；多网卡：接口地址在启动时快照（P2b 的 `ExactLocal`）。
+- **运行配置**：`webhook.allow_cidrs` 任何环境可设、默认空，test 是 `127.0.0.1/32`，组合测试只用 IP 字面量（P2c spec R18）；`outbound.allow_cidrs` 仍只给链接预览。
+
+继续（P7b）：部署说明——`webhook.allow_cidrs` 放行的段等于让每个工作区管理员能向其中任何主机与端口 POST，并经记录接口读回状态、错误类与回答的前 4 KiB；网络出口的端口探测等范围由部署层约束（[P2c spec](../specs/P2c-webhook-delivery.md) §5 的给 P7b 一条）。
 
 <a id="M8-03"></a>
 ## M8-03 pg_trgm 原部署要求与 locale

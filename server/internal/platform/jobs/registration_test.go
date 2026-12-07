@@ -32,7 +32,7 @@ type otherWorker struct {
 func (*otherWorker) Work(context.Context, *river.Job[otherArgs]) error { return nil }
 
 func runnerConfig() Config {
-	return Config{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: time.Second, Logger: slog.New(slog.DiscardHandler)}
+	return Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: time.Second, Logger: slog.New(slog.DiscardHandler)}
 }
 
 // Missing worker checks must be independent: removing either check must let
@@ -79,13 +79,37 @@ func TestJobRegistration(t *testing.T) {
 		for _, n := range []int{0, -1} {
 			tests = append(tests, registrationCase{name: fmt.Sprintf("%s_%d", key, n), jobs: []Job{valid()}, change: func(c *Config) {
 				if key == "default" {
-					c.DefaultWorkers = n
+					c.Queues[river.QueueDefault] = n
 				} else {
-					c.PeriodicWorkers = n
+					c.Queues["periodic"] = n
 				}
 			}, want: key + " workers must be positive"})
 		}
 	}
+	// The queues are the config's, a table River's are built from (M8 P2c
+	// spec §2.3, R22): an empty one is refused, a third queue's count is
+	// checked as the two others', and so is a worker or a schedule whose jobs
+	// would land in a queue the table does not give, where no worker would
+	// ever fetch them. A worker's queue is its args type's (queuedArgs names
+	// webhook); a schedule's options name its queue before that type does.
+	elsewhere := func(args river.JobArgs, queue string) *PeriodicSpec {
+		return &PeriodicSpec{Args: args, Interval: time.Second, ID: "elsewhere", InsertOpts: &river.InsertOpts{Queue: queue}}
+	}
+	withWebhook := func(c *Config) { c.Queues["webhook"] = 1 }
+	tests = append(tests,
+		registrationCase{name: "no queues", jobs: []Job{valid()}, change: func(c *Config) { c.Queues = nil }, want: "no queues"},
+		registrationCase{name: "empty queues", jobs: []Job{valid()}, change: func(c *Config) { c.Queues = map[string]int{} }, want: "no queues"},
+		registrationCase{name: "webhook_0", jobs: []Job{valid()}, change: func(c *Config) { c.Queues["webhook"] = 0 }, want: "queue webhook workers must be positive"},
+		registrationCase{name: "webhook_-1", jobs: []Job{valid()}, change: func(c *Config) { c.Queues["webhook"] = -1 }, want: "queue webhook workers must be positive"},
+		registrationCase{name: "worker queue not given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"},
+			want: "kind jobs_test.queued works in queue webhook, which the config does not give"},
+		registrationCase{name: "worker queue given", jobs: []Job{{Worker: Register(&queuedWorker{})}}, kinds: []string{"jobs_test.queued"}, change: withWebhook},
+		registrationCase{name: "periodic queue not given", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: elsewhere(otherArgs{}, "webhook")}},
+			want: "periodic kind jobs_test.other works in queue webhook, which the config does not give"},
+		registrationCase{name: "periodic queue given", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: elsewhere(otherArgs{}, "webhook")}}, change: withWebhook},
+		registrationCase{name: "periodic options before the args type", jobs: []Job{{Worker: Register(&queuedWorker{}), Periodic: elsewhere(queuedArgs{}, "periodic")}},
+			change: func(c *Config) { c.Queues = map[string]int{river.QueueDefault: 1, "webhook": 1} }, want: "periodic kind jobs_test.queued works in queue periodic"},
+	)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := runnerConfig()

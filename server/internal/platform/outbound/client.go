@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -51,7 +52,8 @@ type dependencies struct {
 	roots          *x509.CertPool
 }
 
-// Client performs credential-free GET requests to policy-approved addresses.
+// Client performs requests to policy-approved addresses and adds no
+// credential: Get for the link preview, Post with its caller's header.
 type Client struct {
 	policy    policy
 	deps      dependencies
@@ -103,7 +105,7 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 			return Response{}, err
 		}
 		transport, closeTransport := c.transport(ctx, limits.ConnectTimeout)
-		response, err := c.request(ctx, transport, target)
+		response, err := c.request(ctx, transport, http.MethodGet, target, http.Header{"User-Agent": {c.userAgent}}, nil)
 		if err != nil {
 			closeTransport()
 			return Response{}, classify(err)
@@ -135,15 +137,32 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 	}
 }
 
-func (c *Client) request(ctx context.Context, transport *http.Transport, target *url.URL) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+// request sends one request on the transport with the header given and adds
+// none of its own: Get gives the link preview's user agent, Post its
+// caller's header (M8 P2c spec §2.4).
+func (c *Client) request(ctx context.Context, transport *http.Transport, method string, target *url.URL, header http.Header, body io.Reader) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, method, target.String(), body)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", c.userAgent)
+	maps.Copy(request.Header, header)
 	return transport.RoundTrip(request)
 }
 
+// maxHostBytes bounds a URL's host as given, in bytes, once url.Parse has
+// decoded it and before anything converts it: net/http converts a host
+// that is not ASCII with IDNA right before it dials, a conversion that
+// ignores the request's deadline and costs the host's distinct code points
+// times their count (the limited re-review of M8 P2b, outside its scope
+// 1). It is the webhook domain's maxRawHostBytes (webhook/domain/url.go),
+// the same number for the same reason (M8 P2c spec R1); a platform package
+// imports no module, so the two are not one constant.
+const maxHostBytes = 1024
+
+// parseTarget is the syntax check of every hop of Get, of Admit and of
+// Post, so its bound on the host holds for a link, a redirect's Location, a
+// link preview's icon and a webhook's delivery alike: a refusal is
+// ErrBlocked, before any lookup or dial.
 func parseTarget(raw string) (*url.URL, error) {
 	target, err := url.Parse(raw)
 	if err != nil {
@@ -151,6 +170,9 @@ func parseTarget(raw string) (*url.URL, error) {
 	}
 	target.Scheme = strings.ToLower(target.Scheme)
 	host := target.Hostname()
+	if len(host) > maxHostBytes {
+		return nil, ErrBlocked
+	}
 	if (target.Scheme != "http" && target.Scheme != "https") || host == "" || target.User != nil || target.Opaque != "" || strings.Contains(host, "%") {
 		return nil, ErrBlocked
 	}

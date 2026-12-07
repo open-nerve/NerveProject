@@ -105,7 +105,8 @@ func newIssueWorldOnRequests(t *testing.T, dbURL string, pool *pgxpool.Pool, con
 func waitForStartupRuns(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	waitForCompletedKinds(t, pool, map[string]int{identityriver.CleanupKind: 1, issueriver.AutoArchiveKind: 1,
-		issueriver.TrimVersionsKind: 1, (purgeArgs{}).Kind(): 1, assetriver.CleanupKind: 1, planningriver.FreezeCyclesKind: 1}, &lockedBuffer{})
+		issueriver.TrimVersionsKind: 1, (purgeArgs{}).Kind(): 1, assetriver.CleanupKind: 1, planningriver.FreezeCyclesKind: 1, (expireLogsArgs{}).Kind(): 1},
+		&lockedBuffer{})
 }
 
 // prepareIssueWorld shares the original API and membership-store fixture with

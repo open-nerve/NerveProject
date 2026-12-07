@@ -111,6 +111,9 @@ func (c Config) validate() error {
 	if c.Jobs.PeriodicWorkers < 1 {
 		fail("jobs.periodic_workers", "must be at least 1, got %d", c.Jobs.PeriodicWorkers)
 	}
+	if c.Jobs.WebhookWorkers < 1 {
+		fail("jobs.webhook_workers", "must be at least 1, got %d", c.Jobs.WebhookWorkers)
+	}
 	c.Files.validate(fail)
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(c.Log.Level)); err != nil {
@@ -122,6 +125,10 @@ func (c Config) validate() error {
 	return errors.Join(errs...)
 }
 
+// maxRetryDelays bounds webhook.retry_delays: a delivery is tried at most
+// once more than there are delays.
+const maxRetryDelays = 10
+
 // validate checks webhook.allow_cidrs, which every profile may set (M8
 // design §15 F (1)): each entry is a CIDR prefix written as its network. An
 // IPv4-mapped prefix is refused as in server.trusted_proxies: the policy
@@ -131,7 +138,8 @@ func (c Config) validate() error {
 // table. A prefix holding the unspecified address (0.0.0.0/0 and ::/0 among
 // them) would let a receiver be this host. The prefixes that overlap the
 // fixed deny table are refused by outbound.New at startup: this package
-// cannot see the table (M8 P2b spec §2.4, R9).
+// cannot see the table (M8 P2b spec §2.4, R9). Then the delivery's keys, in
+// the bounds of M8 P2c spec §2.3.
 func (w WebhookConfig) validate(fail func(key, format string, args ...any)) {
 	for i, value := range w.AllowCIDRs {
 		prefix, err := netip.ParsePrefix(value)
@@ -145,6 +153,23 @@ func (w WebhookConfig) validate(fail func(key, format string, args ...any)) {
 		case prefix.Contains(netip.IPv4Unspecified()) || prefix.Contains(netip.IPv6Unspecified()):
 			fail("webhook.allow_cidrs", "entry %d, %s, holds the unspecified address, which reaches this host: list only the receivers' networks", i+1, prefix)
 		}
+	}
+	if n := len(w.RetryDelays); n < 1 || n > maxRetryDelays {
+		fail("webhook.retry_delays", "must list from 1 to %d delays, got %d", maxRetryDelays, n)
+	}
+	for i, delay := range w.RetryDelays {
+		if delay < time.Second {
+			fail("webhook.retry_delays", "entry %d must be at least 1s, got %s", i+1, delay)
+		}
+	}
+	if w.DisableAfter < 1 {
+		fail("webhook.disable_after", "must be at least 1, got %d", w.DisableAfter)
+	}
+	if w.LogRetention < time.Hour {
+		fail("webhook.log_retention", "must be at least 1h, got %s", w.LogRetention)
+	}
+	if w.MaxPerWorkspace < 1 || w.MaxPerWorkspace > 1000 {
+		fail("webhook.max_per_workspace", "must be from 1 to 1000, got %d", w.MaxPerWorkspace)
 	}
 }
 
@@ -196,6 +221,16 @@ func (c CleanupConfig) validate(fail func(key, format string, args ...any)) {
 	}
 	if c.PurgeBatch < 1 || c.PurgeBatch > math.MaxInt32 {
 		fail("cleanup.purge_batch", "must be from 1 to 2147483647, got %d", c.PurgeBatch)
+	}
+	if c.ExpireLogsInterval < time.Second {
+		fail("cleanup.expire_logs_interval", "must be at least 1s, got %s", c.ExpireLogsInterval)
+	}
+	if c.ExpireLogsBatch < 1 || c.ExpireLogsBatch > 10000 {
+		fail("cleanup.expire_logs_batch", "must be from 1 to 10000, got %d", c.ExpireLogsBatch)
+	}
+	// The job's timeout is the budget plus 5s (M8 P2c spec §2.7).
+	if c.ExpireLogsBudget <= 0 || c.ExpireLogsBudget > math.MaxInt64-5*time.Second {
+		fail("cleanup.expire_logs_budget", "must be positive and leave 5s before duration overflow, got %s", c.ExpireLogsBudget)
 	}
 }
 

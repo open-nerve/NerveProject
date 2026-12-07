@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
@@ -119,7 +120,7 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 	if extra != nil {
 		definitions = append(definitions, extra(a.pool)...)
 	}
-	runner, err := jobs.New(a.pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout, Logger: logger, DefaultWorkers: cfg.Jobs.DefaultWorkers, PeriodicWorkers: cfg.Jobs.PeriodicWorkers}, definitions, slices.Concat([]string{issueriver.DeleteRowsKind, "asset.delete_scope"}, planning.EnqueuedKinds(), notification.EnqueuedKinds(),
+	runner, err := jobs.New(a.pool, jobs.Config{ShutdownTimeout: cfg.Jobs.ShutdownTimeout, Logger: logger, Queues: map[string]int{river.QueueDefault: cfg.Jobs.DefaultWorkers, "periodic": cfg.Jobs.PeriodicWorkers}}, definitions, slices.Concat([]string{issueriver.DeleteRowsKind, "asset.delete_scope"}, planning.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds()))
 	if err != nil {
 		t.Fatal(err)

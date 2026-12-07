@@ -136,7 +136,7 @@ func TestRunnerWorksAPeriodicJobUntilStopped(t *testing.T) {
 	t.Parallel()
 	runs := make(chan time.Time, 100)
 	var logs logBuffer
-	r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
+	r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
 		[]Job{probeJob(time.Second, func(_ context.Context, job *river.Job[probeArgs]) error { runs <- job.ScheduledAt; return nil })}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestStopCancelsARunningJobAfterTheShutdownTimeout(t *testing.T) {
 			t.Parallel()
 			running, cancelled := make(chan struct{}, 1), make(chan time.Time, 1)
 			var logs logBuffer
-			r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: timeout, Logger: newLogger(&logs)},
+			r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: timeout, Logger: newLogger(&logs)},
 				[]Job{probeJob(time.Hour, func(ctx context.Context, _ *river.Job[probeArgs]) error {
 					running <- struct{}{}
 					select {
@@ -221,7 +221,7 @@ func TestStopGivesUpOnAJobThatIgnoresCancellation(t *testing.T) {
 	t.Parallel()
 	running, release := make(chan struct{}, 1), make(chan struct{})
 	var logs logBuffer
-	r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: time.Second, Logger: newLogger(&logs)},
+	r, err := New(newPool(t, pgtest.NewDatabase(t)), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: time.Second, Logger: newLogger(&logs)},
 		[]Job{probeJob(time.Hour, func(context.Context, *river.Job[probeArgs]) error {
 			running <- struct{}{}
 			<-release
@@ -250,7 +250,7 @@ func TestStopGivesUpOnAJobThatIgnoresCancellation(t *testing.T) {
 // keeps trying in the background, and Stop ends that at once.
 func TestStartWithoutADatabase(t *testing.T) {
 	var logs logBuffer
-	r, err := New(newPool(t, "postgres://nobody@127.0.0.1:1/nowhere"), Config{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
+	r, err := New(newPool(t, "postgres://nobody@127.0.0.1:1/nowhere"), Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: 5 * time.Second, Logger: newLogger(&logs)},
 		[]Job{probeJob(time.Hour, func(context.Context, *river.Job[probeArgs]) error { return nil })}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -63,6 +63,10 @@ func (c *Client) transport(requestContext context.Context, timeout time.Duration
 		DisableKeepAlives: true,
 		DialContext:       func(_ context.Context, _, address string) (net.Conn, error) { return connect(address, false) },
 		DialTLSContext:    func(_ context.Context, _, address string) (net.Conn, error) { return connect(address, true) },
+		// A response's headers are read up to 32 KiB, the S3 transport's
+		// bound, not net/http's 10 MiB; more fails the request (M8 P2c
+		// spec §2.1).
+		MaxResponseHeaderBytes: 32 << 10,
 	}
 	closeTransport := func() {
 		mutex.Lock()

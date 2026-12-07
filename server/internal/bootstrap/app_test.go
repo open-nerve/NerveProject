@@ -17,6 +17,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
@@ -53,7 +55,9 @@ var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
 // testConfig listens on a port the system picks and reports it through
 // server.addr_file. Password hashing is cheap: the tests hash many times.
 // The session cleanup runs when the app starts and then hourly: only the
-// test of the cleanup waits for a second run.
+// test of the cleanup waits for a second run. cleanup.expire_logs_interval
+// is an hour too, as every periodic interval here; the webhook keys take the
+// test profile's values (M8 P2c spec §2.3, re-106 I4).
 func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 	t.Helper()
 	return config.Config{
@@ -88,14 +92,14 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			Anonymous:     roomy, AuthFailure: roomy, Authenticated: roomy,
 			LoginIP: roomy, LoginIPEmail: roomy, RegisterIP: roomy, PasswordUser: roomy,
 		},
-		Cleanup:      config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000},
-		Jobs:         config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, ShutdownTimeout: 5 * time.Second},
+		Cleanup:      config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
+		Jobs:         config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
 		Workspace:    config.WorkspaceConfig{CreationEnabled: true},
 		Issue:        testIssueConfig,
 		Planning:     config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
 		Notification: config.NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
 		Navigation:   config.NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
-		Webhook:      config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}},
+		Webhook:      config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}, DeliveryEnabled: true, RetryDelays: slices.Repeat([]time.Duration{time.Second}, 5), DisableAfter: 3, LogRetention: 720 * time.Hour, MaxPerWorkspace: 5},
 		Files:        testFilesConfig(t),
 		Log:          config.LogConfig{Level: "error", Format: "text"},
 	}
@@ -282,7 +286,7 @@ func TestNewAppCrawlJobCatalog(t *testing.T) {
 	if periodic != 2 {
 		t.Fatalf("periodic jobs=%d; want archival and retention", periodic)
 	}
-	_, err = jobs.New(pool, jobs.Config{DefaultWorkers: 1, PeriodicWorkers: 1, Logger: slog.New(slog.DiscardHandler)}, definitions, []string{"issue.crawl_link", "issue.delete_rows"})
+	_, err = jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}, definitions, []string{"issue.crawl_link", "issue.delete_rows"})
 	if err != nil {
 		t.Fatalf("module request worker registration: %v", err)
 	}

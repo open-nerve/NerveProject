@@ -75,3 +75,11 @@ SET deleted_at    = sqlc.arg(at)::timestamptz,
     updated_at    = sqlc.arg(at),
     updated_by_id = sqlc.arg(by)::uuid
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- name: CountWebhooks :one
+-- How many undeleted webhooks the workspace has, on or off: a creation is refused at webhook.max_per_workspace (M8 P2c
+-- spec R23), counted once before its address is resolved and again under its workspace's FOR NO KEY UPDATE, which
+-- another creation waits for, so the second count is final. An index on workspace_id finds them.
+SELECT count(*)
+FROM webhooks
+WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL;

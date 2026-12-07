@@ -1,6 +1,6 @@
 # M8 / P2b plan：Webhook 的管理
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2a 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-06）；预检 [re-105](../../../reviews/re-105-M8P2b预检.md) 结论“修正后可执行”，重要 5 条、次要 13 条照主控的裁定改入，观察择廉者改（2026-12-06，逐条见 re-105 §6）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2a 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：已完成（2026-12-06：合并 `d1db1682`（`--no-ff`），main CI 47646342444 attempt 1 全绿；12 个 Task，照本 plan，不拆（T6 另有主控追加的 T6b），见[阶段记录](../reviews/P2b-webhook-management-review.md) §1、§3、§9；逐 Task 的审查由主控读收据与 diff；步骤不勾，同 P1a–P2a）。起草（2026-12-06）；预检 [re-105](../../../reviews/re-105-M8P2b预检.md) 结论“修正后可执行”，重要 5 条、次要 13 条照主控的裁定改入，观察择廉者改（2026-12-06，逐条见 re-105 §6）。
 
 **Goal：** 建 `webhook` 模块的管理一半：`webhooks` 表与运行角色的授权、六个管理接口、identity 的封存器与换密钥、`secret_available`、地址的规则与规范化、`outbound` 的固定拒绝表与 Webhook 实例的本机规则、配置 `webhook.allow_cidrs`、所有者与接管、权限矩阵、删工作区的连带与 60 天清理；第一个技术 Task 试 `webhooks:` 根；P2a 留下的文档回填完。
 

@@ -13,9 +13,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
-// Store implements the webhook repository ports of app: the use cases'
-// Store and the workspace deletion's ForgetStore, which app keeps apart
-// (M8 P2b spec §2.7–§2.9).
+// Store implements the webhook repository ports of app, which app keeps
+// apart: the use cases' Store and the workspace deletion's ForgetStore (M8
+// P2b spec §2.7–§2.9); and the deliveries' ActiveHooks, DeliveryStore and
+// DeliveryLogs (deliveries.go, M8 P2c spec §2.7).
 type Store struct{ pool *pgxpool.Pool }
 
 var (

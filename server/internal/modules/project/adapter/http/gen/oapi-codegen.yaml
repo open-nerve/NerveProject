@@ -11,6 +11,9 @@ compatibility:
   always-prefix-enum-values: true
 # output-options 是每个模块照抄的模板（M2 设计 3.12），bodyshapegen 读同一份 type-mapping
 output-options:
+  # 不修剪：WebhookProject 是 Webhook 负载里的形状，没有路径引用它，照样生成为类型供渲染端口映射（M8 P2c spec R2）；
+  # webhook 模块的配置照旧修剪（它的信封跨文件引用这里的形状，不修剪则 oapi-codegen 要 import-mapping）
+  skip-prune: true
   name-normalizer: ToCamelCaseWithInitialisms
   # 可为空又可省略的字段生成 nullable.Nullable[T]：PATCH 能区分"没传"和"传 null"
   nullable-type: true

@@ -147,17 +147,29 @@ type OutboundConfig struct {
 	AllowCIDRs []string `koanf:"allow_cidrs"`
 }
 
-// WebhookConfig is the webhook instance's own allow list: the operator's
-// networks where receivers live, off (empty) by default and settable in every
-// profile (M8 design §3.5, §15 F (1)). Link preview never reads it.
+// WebhookConfig configures webhooks. AllowCIDRs is their own allow list: the
+// operator's receiver networks, off (empty) by default and settable in every
+// profile (M8 design §3.5, §15 F (1)); link preview never reads it.
 type WebhookConfig struct {
 	AllowCIDRs []string `koanf:"allow_cidrs"`
+	// DeliveryEnabled off: nothing is enqueued or sent (M8 design §3.3).
+	DeliveryEnabled bool `koanf:"delivery_enabled"`
+	// RetryDelays are the waits between a delivery's attempts.
+	RetryDelays []time.Duration `koanf:"retry_delays"`
+	// DisableAfter failed deliveries in a row disable the webhook.
+	DisableAfter int `koanf:"disable_after"`
+	// LogRetention is how long a delivery's log row is kept.
+	LogRetention time.Duration `koanf:"log_retention"`
+	// MaxPerWorkspace caps a workspace's webhooks not deleted (M8 P2c spec R23).
+	MaxPerWorkspace int `koanf:"max_per_workspace"`
 }
 
 // JobsConfig configures the background jobs (M2 design 3.15).
 type JobsConfig struct {
 	DefaultWorkers  int `koanf:"default_workers"`
 	PeriodicWorkers int `koanf:"periodic_workers"`
+	// WebhookWorkers work the deliveries' own queue (M8 design §3.3).
+	WebhookWorkers int `koanf:"webhook_workers"`
 	// ShutdownTimeout is how long nerve waits at shutdown for the running
 	// jobs, after the HTTP server has stopped; then their contexts are
 	// cancelled.
@@ -172,11 +184,14 @@ type WorkspaceConfig struct {
 	CreationEnabled bool `koanf:"creation_enabled"`
 }
 
-// CleanupConfig controls physical deletion of soft-deleted business rows.
+// CleanupConfig controls physical deletion of soft-deleted rows and old logs.
 type CleanupConfig struct {
-	PurgeAfter    time.Duration `koanf:"purge_after"`
-	PurgeInterval time.Duration `koanf:"purge_interval"`
-	PurgeBatch    int           `koanf:"purge_batch"`
+	PurgeAfter         time.Duration `koanf:"purge_after"`
+	PurgeInterval      time.Duration `koanf:"purge_interval"`
+	PurgeBatch         int           `koanf:"purge_batch"`
+	ExpireLogsInterval time.Duration `koanf:"expire_logs_interval"`
+	ExpireLogsBatch    int           `koanf:"expire_logs_batch"`
+	ExpireLogsBudget   time.Duration `koanf:"expire_logs_budget"`
 }
 
 // IssueConfig configures work-item writes and maintenance.
@@ -296,11 +311,19 @@ func (c Config) LogValue() slog.Value {
 		),
 		slog.Group("clock", slog.Duration("offset", c.Clock.Offset)),
 		slog.Group("outbound", slog.String("allow_cidrs", strings.Join(c.Outbound.AllowCIDRs, ","))),
-		slog.Group("webhook", slog.String("allow_cidrs", strings.Join(c.Webhook.AllowCIDRs, ","))),
+		slog.Group("webhook",
+			slog.String("allow_cidrs", strings.Join(c.Webhook.AllowCIDRs, ",")),
+			slog.Bool("delivery_enabled", c.Webhook.DeliveryEnabled),
+			slog.String("retry_delays", joinDurations(c.Webhook.RetryDelays)),
+			slog.Int("disable_after", c.Webhook.DisableAfter),
+			slog.Duration("log_retention", c.Webhook.LogRetention),
+			slog.Int("max_per_workspace", c.Webhook.MaxPerWorkspace),
+		),
 		slog.Group("jobs",
 			slog.Duration("shutdown_timeout", c.Jobs.ShutdownTimeout),
 			slog.Int("default_workers", c.Jobs.DefaultWorkers),
 			slog.Int("periodic_workers", c.Jobs.PeriodicWorkers),
+			slog.Int("webhook_workers", c.Jobs.WebhookWorkers),
 		),
 		slog.Group("workspace",
 			slog.Bool("creation_enabled", c.Workspace.CreationEnabled),
@@ -309,6 +332,9 @@ func (c Config) LogValue() slog.Value {
 			slog.Duration("purge_after", c.Cleanup.PurgeAfter),
 			slog.Duration("purge_interval", c.Cleanup.PurgeInterval),
 			slog.Int("purge_batch", c.Cleanup.PurgeBatch),
+			slog.Duration("expire_logs_interval", c.Cleanup.ExpireLogsInterval),
+			slog.Int("expire_logs_batch", c.Cleanup.ExpireLogsBatch),
+			slog.Duration("expire_logs_budget", c.Cleanup.ExpireLogsBudget),
 		),
 		slog.Group("issue",
 			slog.Duration("trim_versions_interval", c.Issue.TrimVersionsInterval),
@@ -341,6 +367,15 @@ func (c Config) LogValue() slog.Value {
 			slog.String("format", c.Log.Format),
 		),
 	)
+}
+
+// joinDurations writes durations as one comma list, e.g. "1m0s,5m0s".
+func joinDurations(durations []time.Duration) string {
+	texts := make([]string, len(durations))
+	for i, d := range durations {
+		texts[i] = d.String()
+	}
+	return strings.Join(texts, ",")
 }
 
 // redacted stands in for a secret in log output.

@@ -361,3 +361,21 @@ type ProjectsDeleter interface {
 	DeleteStates(ctx context.Context, d Deletion) error
 	DeleteLabels(ctx context.Context, d Deletion) error
 }
+
+// WebhookRows reads the project a webhook render decides on (M8 P2c spec
+// 2.9, R7), deleted or not, archived or not, without a lock, in the
+// transaction ctx carries; found is false for one that is not there,
+// purged too.
+type WebhookRows interface {
+	WebhookProjectRow(ctx context.Context, id, reader uuid.UUID) (r WebhookRow, found bool, err error)
+}
+
+// WebhookRow is a project as WebhookRows reads it for a reader: its
+// workspace, whether it is public and whether it is deleted; and, deleted,
+// whether the reader was its active member at the deletion: his row active
+// and deleted with it, at its moment (M8 P2c spec R7).
+type WebhookRow struct {
+	WorkspaceID      uuid.UUID
+	Public, Deleted  bool
+	MemberAtDeletion bool
+}
