@@ -9,6 +9,7 @@ import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
+import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 
 export { expect } from "@playwright/test";
 
@@ -36,6 +37,8 @@ interface TestFixtures {
   signedInPage: (tokens: AuthTokens, baseURL?: string) => Promise<Page>;
   /** When the test fails, a pg_dump of the worker's database joins its trace, screenshot and nerve log. */
   databaseSnapshot: void;
+  /** A webhook receiver of the test's own on 127.0.0.1 (startWebhookReceiver), closed when the test ends. */
+  webhookReceiver: WebhookReceiver;
 }
 
 /** Stories import test from here: every worker runs its own nerve on its own database. */
@@ -97,6 +100,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { auto: true },
   ],
+  // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+  webhookReceiver: async ({}, use) => {
+    const receiver = await startWebhookReceiver();
+    await use(receiver);
+    await receiver.close();
+  },
 });
 
 /** Clock stories own their database, process generations and failure artifacts. */
