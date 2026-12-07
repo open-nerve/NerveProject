@@ -5,10 +5,13 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
 // noting is a commit hook that records its name in ran when it runs and inserts the note id in the transaction it is
@@ -102,6 +105,55 @@ func TestACommitHooksErrorRollsTheTransactionBack(t *testing.T) {
 	})
 	if !errors.Is(err, boom) || !slices.Equal(ran, []string{"a", "b"}) || countNotes(t, pool) != 0 {
 		t.Errorf("WithinTx() = %v, ran %q, %d notes; want boom, a and b alone, and 0", err, ran, countNotes(t, pool))
+	}
+}
+
+// panicking is a commit hook that inserts the note id in the transaction it is given, on pool's, then panics.
+type panicking struct {
+	pool *pgxpool.Pool
+	id   int
+}
+
+func (p *panicking) BeforeCommit(ctx context.Context) error {
+	if err := insertNote(ctx, p.pool, p.id); err != nil {
+		return err
+	}
+	panic("boom in the hook")
+}
+
+// A hook's panic rolls the transaction back, fn's writes and its own, and goes on to the caller, as fn's does
+// (TestWithinTxRollsBackOnPanic; the whole-branch review of M8 P2d, minor 2). The pool has one connection, so the count
+// after reads only once the rollback gave it back; it waits 5 s at most, and the pool closes only with its connection
+// back: a transaction left open would keep it, and Close wait for it, for good.
+func TestACommitHooksPanicRollsTheTransactionBack(t *testing.T) {
+	pool, err := postgres.NewPool(context.Background(), config.DatabaseConfig{URL: pgtest.NewEmptyDatabase(t), MaxConns: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if pool.Stat().AcquiredConns() == 0 {
+			pool.Close()
+		}
+	})
+	if _, err := pool.Exec(context.Background(), "CREATE TABLE notes (id int PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_ = postgres.NewTxManager(pool, commitTimeout).WithinTx(context.Background(), func(ctx context.Context) error {
+			if _, err := postgres.BeforeCommit(ctx, "p", func() *panicking { return &panicking{pool: pool, id: 10} }); err != nil {
+				return err
+			}
+			return insertNote(ctx, pool, 1)
+		})
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var notes int
+	err = pool.QueryRow(ctx, "SELECT count(*) FROM notes").Scan(&notes)
+	if recovered != "boom in the hook" || err != nil || notes != 0 {
+		t.Errorf("recovered %v; %d notes, %v; want the hook's panic, and 0 notes on the connection given back", recovered, notes, err)
 	}
 }
 
