@@ -116,7 +116,10 @@ func LockNotAvailable(err error) bool {
 
 // WithinTx runs fn in a transaction and commits it when fn returns nil. The
 // context fn receives carries the transaction; a nested WithinTx on it runs
-// fn in the same transaction. fn's error, or a panic, rolls it back.
+// fn in the same transaction. Once fn has returned nil, the commit hooks
+// registered in the transaction (BeforeCommit) run in it; a read-only
+// snapshot transaction begun here takes none. fn's error, a hook's, or a
+// panic rolls it back.
 func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	if _, ok := Tx(ctx); ok {
 		return fn(ctx)
@@ -127,11 +130,20 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 	}
 	returned := false
 	defer func() {
-		if !returned { // fn panicked: roll back, then let the panic go on
+		if !returned { // fn or a hook panicked: roll back, then let the panic go on
 			_ = m.end(ctx, tx.Rollback)
 		}
 	}()
-	err = fn(context.WithValue(ctx, txKey{}, tx))
+	txCtx := context.WithValue(ctx, txKey{}, tx)
+	var hooks *commitHooks
+	if !m.readOnlySnapshot {
+		hooks = &commitHooks{byKey: map[any]CommitHook{}}
+		txCtx = context.WithValue(txCtx, hooksKey{}, hooks)
+	}
+	err = fn(txCtx)
+	if err == nil && hooks != nil {
+		err = hooks.run(txCtx)
+	}
 	returned = true
 	if err != nil {
 		if rbErr := m.end(ctx, tx.Rollback); rbErr != nil {
@@ -153,4 +165,64 @@ func (m *TxManager) end(ctx context.Context, finish func(context.Context) error)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.commitTimeout)
 	defer cancel()
 	return finish(ctx)
+}
+
+// CommitHook is work a write transaction does once, just before it commits
+// (BeforeCommit).
+type CommitHook interface {
+	BeforeCommit(ctx context.Context) error
+}
+
+// ErrNoCommitHooks is BeforeCommit's answer outside a write transaction:
+// without a transaction, or in a read-only snapshot one begun on its own,
+// there is no commit to run a hook before, and the work would be lost.
+var ErrNoCommitHooks = errors.New("no write transaction to run the hook before its commit")
+
+type hooksKey struct{}
+
+// commitHooks are a write transaction's hooks, in the order they were
+// registered, each under its key once.
+type commitHooks struct {
+	byKey map[any]CommitHook
+	order []CommitHook
+}
+
+// run runs the hooks in their order; the first error stops them. A hook may
+// register another, which runs after it.
+func (h *commitHooks) run(ctx context.Context) error {
+	for i := 0; i < len(h.order); i++ {
+		if err := h.order[i].BeforeCommit(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// BeforeCommit is the hook registered under key in the write transaction
+// ctx carries, registering newHook's first: the outermost WithinTx runs the
+// transaction's hooks in it, in the order they were registered, once fn
+// has returned nil and just before COMMIT, and a hook's error rolls the
+// transaction back and is WithinTx's. A nested WithinTx, of any manager,
+// registers on the outermost. Its purpose is narrow: work that must take
+// its locks once in a transaction, in a fixed order, after everything else
+// the transaction does, as starting the webhooks' chains (M8 P2d spec R17).
+// Outside a write transaction it is ErrNoCommitHooks; a key holding a hook
+// of another type is an error too.
+func BeforeCommit[H CommitHook](ctx context.Context, key any, newHook func() H) (H, error) {
+	var none H
+	hooks, ok := ctx.Value(hooksKey{}).(*commitHooks)
+	if !ok {
+		return none, ErrNoCommitHooks
+	}
+	if registered, found := hooks.byKey[key]; found {
+		h, same := registered.(H)
+		if !same {
+			return none, fmt.Errorf("the commit hook under %v is a %T", key, registered)
+		}
+		return h, nil
+	}
+	h := newHook()
+	hooks.byKey[key] = h
+	hooks.order = append(hooks.order, h)
+	return h, nil
 }
