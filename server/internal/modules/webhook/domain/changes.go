@@ -81,6 +81,9 @@ func whole(e shared.Event, to string) ([]External, error) {
 
 // fields is the external event of a change of the resource: one change for
 // each of the write's that its kind's rule gives, in their order (rule 1).
+// A value that is empty is none and left out, as a work item's activity
+// writes a date that is none (issue's dayText) and a cycle's and a module's
+// changes give none as nil, so that the three kinds give it alike.
 func fields(e shared.Event, to string) ([]External, error) {
 	r, err := own(e, to)
 	if err != nil {
@@ -94,7 +97,7 @@ func fields(e shared.Event, to string) ([]External, error) {
 		}
 		switch rule {
 		case givesValues:
-			changes = append(changes, Change{Field: c.Field, OldValue: c.Old, NewValue: c.New})
+			changes = append(changes, Change{Field: c.Field, OldValue: some(c.Old), NewValue: some(c.New)})
 		case givesIDs:
 			changes = append(changes, Change{Field: c.Field, OldID: c.OldID, NewID: c.NewID})
 		case givesName:
@@ -102,6 +105,14 @@ func fields(e shared.Event, to string) ([]External, error) {
 		}
 	}
 	return []External{about(e, to, r, changes)}, nil
+}
+
+// some is the value v, nil for none: nil or empty.
+func some(v *string) *string {
+	if v == nil || *v == "" {
+		return nil
+	}
+	return v
 }
 
 // relation is a relation's addition or removal as its two work items'

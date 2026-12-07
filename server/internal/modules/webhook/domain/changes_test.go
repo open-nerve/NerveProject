@@ -51,15 +51,16 @@ func ids(field string, from, to *uuid.UUID) domain.Change {
 
 // Rules 1 and 2: one change for each change of the write, by its field (the activity's field for a work item,
 // the read shape's key for the others), in the write's order; the resource's own one-line scalars give their
-// old and new values as written, empty and none as they are.
+// old and new values as written, but a side that is none is left out: a cycle's and a module's none, and a work
+// item's empty value, as its activity writes a date that is none.
 func TestScalarsGiveTheirValues(t *testing.T) {
 	text := func(field, from, to string) shared.Change {
 		return shared.Change{Field: field, Old: ptr(from), New: ptr(to)}
 	}
 	sameChanges(t, "work item", changesOf(t, published("issue.updated", "issue", item, text("name", "a", "b"), text("priority", "low", "high"),
 		text("start_date", "2026-03-01", ""), text("target_date", "", "2026-03-09"), text("intake", "pending", "accepted"))),
-		values("name", ptr("a"), ptr("b")), values("priority", ptr("low"), ptr("high")), values("start_date", ptr("2026-03-01"), ptr("")),
-		values("target_date", ptr(""), ptr("2026-03-09")), values("intake", ptr("pending"), ptr("accepted")))
+		values("name", ptr("a"), ptr("b")), values("priority", ptr("low"), ptr("high")), values("start_date", ptr("2026-03-01"), nil),
+		values("target_date", nil, ptr("2026-03-09")), values("intake", ptr("pending"), ptr("accepted")))
 	sameChanges(t, "cycle", changesOf(t, published("planning.cycle_updated", "cycle", cycle, text("name", "a", "b"),
 		shared.Change{Field: "start_date", New: ptr("2026-03-01")}, shared.Change{Field: "end_date", Old: ptr("2026-03-09")})),
 		values("name", ptr("a"), ptr("b")), values("start_date", nil, ptr("2026-03-01")), values("end_date", ptr("2026-03-09"), nil))
