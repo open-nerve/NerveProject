@@ -51,6 +51,9 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
   api,
   signedInPage,
 }, testInfo) => {
+  // the hundred archives below, sent one at a time by the page, each with a read of the counts and the list drawn
+  // again, have thirty seconds of their own (M8 P2c branch CI 47719701388: 14 of the story's 33 seconds)
+  test.setTimeout(60_000);
   const { alice, bob, walt, slug, web } = await notificationWorld(api, testInfo);
   // Fix, alice's, assigned to bob: two notifications of his, as its assignee.
   const fix = await createIssue(api, alice.token, web.id, { name: "Fix", assignee_ids: [bob.id] });
