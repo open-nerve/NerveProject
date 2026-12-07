@@ -14,6 +14,7 @@ import (
 	identityriver "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/river"
 	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
 	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
+	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -155,7 +156,7 @@ func publishSnapshot(t *testing.T, w issueWorld) map[string]string {
 		t.Fatal(err)
 	}
 	periodic := []string{assetriver.CleanupKind, identityriver.CleanupKind, issueriver.AutoArchiveKind, issueriver.TrimVersionsKind, (purgeArgs{}).Kind(),
-		planningriver.FreezeCyclesKind, (expireLogsArgs{}).Kind()}
+		planningriver.FreezeCyclesKind, (expireLogsArgs{}).Kind(), webhookriver.RelinkKind}
 	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY id),'[]'::jsonb)::text
  FROM (SELECT id,kind,args,queue,max_attempts,priority,tags,created_at FROM river_job
  WHERE NOT coalesce(kind=ANY($1::text[]) AND queue='periodic' AND args='{}'::jsonb

@@ -62,6 +62,12 @@ type Chains interface {
 	DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error
 }
 
+// Drains enqueue the jobs that drain the chains (M8 P2d spec §2.6, R2): one webhook.drain each, carrying its chain's
+// token, in the transaction ctx carries, the one that opened them; none for none.
+type Drains interface {
+	Enqueue(ctx context.Context, chains []Chain) error
+}
+
 // PendingDelivery is a delivery as it waits in its webhook's chain (M8 design 3.3, M8 P2d spec §2.4): its own id,
 // which each attempt of it shares (X-Nerve-Delivery); its webhook's; the external event, of which the row keeps the
 // facts but the workspace, the chain's job's; and when it is first due, on the runtime clock (R13).

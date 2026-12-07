@@ -28,6 +28,10 @@ type Config struct {
 	// refuses the others, whose jobs no worker would ever fetch (M8 P2c spec
 	// §2.3, R22).
 	Queues map[string]int
+	// PollIntervals are, by queue, how long the queue's producer waits for
+	// due jobs when no insert's notice comes: River's FetchPollInterval of
+	// that queue. A queue not named keeps River's, 1 s.
+	PollIntervals map[string]time.Duration
 }
 
 const (
@@ -63,15 +67,9 @@ type Runner struct {
 
 // New builds the client on pool for jobs; Start runs it.
 func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []string) (*Runner, error) {
-	if len(cfg.Queues) == 0 {
-		return nil, errors.New("no queues configured")
-	}
-	queues := make(map[string]river.QueueConfig, len(cfg.Queues))
-	for _, name := range slices.Sorted(maps.Keys(cfg.Queues)) {
-		if cfg.Queues[name] < 1 {
-			return nil, fmt.Errorf("queue %s workers must be positive", name)
-		}
-		queues[name] = river.QueueConfig{MaxWorkers: cfg.Queues[name]}
+	queues, err := queueConfigs(cfg)
+	if err != nil {
+		return nil, err
 	}
 	workers, periodic, err := registerJobs(definitions, enqueuedKinds, cfg.Queues)
 	if err != nil {
@@ -90,6 +88,22 @@ func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []stri
 		return nil, fmt.Errorf("create the jobs client: %w", err)
 	}
 	return newRunner(c, cfg), nil
+}
+
+// queueConfigs are River's configs of cfg's queues: each one's workers and
+// its poll interval, if cfg gives one.
+func queueConfigs(cfg Config) (map[string]river.QueueConfig, error) {
+	if len(cfg.Queues) == 0 {
+		return nil, errors.New("no queues configured")
+	}
+	queues := make(map[string]river.QueueConfig, len(cfg.Queues))
+	for _, name := range slices.Sorted(maps.Keys(cfg.Queues)) {
+		if cfg.Queues[name] < 1 {
+			return nil, fmt.Errorf("queue %s workers must be positive", name)
+		}
+		queues[name] = river.QueueConfig{MaxWorkers: cfg.Queues[name], FetchPollInterval: cfg.PollIntervals[name]}
+	}
+	return queues, nil
 }
 
 func newRunner(c client, cfg Config) *Runner {

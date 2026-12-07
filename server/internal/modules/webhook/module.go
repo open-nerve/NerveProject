@@ -51,6 +51,13 @@ import (
 // §2.5, R7).
 const SecretSealerPurpose = "webhook-secret"
 
+// lease is how long a chain's job may go without its beat before the relink
+// gives the chain a new token and job (M8 P2d spec R12): a live job beats at
+// most about 73 s apart, a Work's 30 s and a snooze's 36 s or a retry's
+// 10 s; a lost job's chain is back within the lease and a relink's
+// interval.
+const lease = 2 * time.Minute
+
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
 	Purger *purge.Purger
@@ -128,25 +135,32 @@ type Deps struct {
 	// Version is the release's, which the deliveries' User-Agent names.
 	Version string
 	// Inserter inserts the test deliveries' jobs in pingWebhook's
-	// transaction (M8 P2c spec §2.11).
+	// transaction (M8 P2c spec §2.11), and the chains' drains in the
+	// relink's (M8 P2d spec §2.6).
 	Inserter riveradapter.Inserter
 	// MaxPerWorkspace is webhook.max_per_workspace, the undeleted webhooks
 	// a workspace may have (M8 P2c spec R23).
 	MaxPerWorkspace int
+	// RelinkInterval is webhook.relink_interval, how often webhook.relink
+	// runs (M8 P2d spec R11).
+	RelinkInterval time.Duration
 }
 
 // Module is the webhook module.
 type Module struct {
-	uc          httpadapter.UseCases
-	deliver     *app.Deliver
-	retryDelays []time.Duration
+	uc             httpadapter.UseCases
+	deliver        *app.Deliver
+	retryDelays    []time.Duration
+	relink         *app.Relink
+	relinkInterval time.Duration
 }
 
 // New builds the module from d: the eight use cases over the store, with
 // the host names converted by the module's own IDNA adapter (spec R4); and
 // the attempts of the deliveries and the test deliveries, which hold their
 // places on one limiter of this process (M8 P2c spec §2.10, R12), sign on
-// the runtime clock and log on the business one.
+// the runtime clock and log on the business one; and the relink of the
+// chains, on the runtime clock with the module's lease (M8 P2d spec §2.6).
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
@@ -154,19 +168,23 @@ func New(d Deps) *Module {
 	deliver := app.NewDeliver(app.DeliverDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
 		Limiter: app.NewLimiter(d.WorkspaceInFlight), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now, NewID: uuid.NewV7,
 		Enabled: d.DeliveryEnabled, DisableAfter: d.DisableAfter, Version: d.Version})
+	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: riveradapter.NewDrains(d.Inserter), Tx: d.Tx, RuntimeNow: time.Now,
+		Lease: lease, Enabled: d.DeliveryEnabled})
 	return &Module{uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),
 		PingWebhook:             app.NewPing(deps, riveradapter.NewPings(d.Inserter), d.DeliveryEnabled),
 		ListWebhookDeliveries:   app.NewListDeliveries(deps, store),
-	}, deliver: deliver, retryDelays: d.RetryDelays}
+	}, deliver: deliver, retryDelays: d.RetryDelays, relink: relink, relinkInterval: d.RelinkInterval}
 }
 
 // Jobs declares the workers of the deliveries' attempts and of the test
-// deliveries', in the webhook queue (M8 P2c spec §2.10, §2.11).
+// deliveries', in the webhook queue (M8 P2c spec §2.10, §2.11), and the
+// relink, periodic, which runs when the server starts (M8 P2d spec §2.6).
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays), riveradapter.PingJob(m.deliver)}
+	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays), riveradapter.PingJob(m.deliver),
+		riveradapter.RelinkJob(m.relink, m.relinkInterval)}
 }
 
 // EnqueuedKinds declares the kinds the module enqueues, each of which needs

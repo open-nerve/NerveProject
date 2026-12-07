@@ -16,6 +16,7 @@ import (
 	identityriver "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/river"
 	issueriver "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/river"
 	planningriver "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/river"
+	webhookriver "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -105,7 +106,8 @@ func newIssueWorldOnRequests(t *testing.T, dbURL string, pool *pgxpool.Pool, con
 func waitForStartupRuns(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	waitForCompletedKinds(t, pool, map[string]int{identityriver.CleanupKind: 1, issueriver.AutoArchiveKind: 1,
-		issueriver.TrimVersionsKind: 1, (purgeArgs{}).Kind(): 1, assetriver.CleanupKind: 1, planningriver.FreezeCyclesKind: 1, (expireLogsArgs{}).Kind(): 1},
+		issueriver.TrimVersionsKind: 1, (purgeArgs{}).Kind(): 1, assetriver.CleanupKind: 1, planningriver.FreezeCyclesKind: 1, (expireLogsArgs{}).Kind(): 1,
+		webhookriver.RelinkKind: 1},
 		&lockedBuffer{})
 }
 

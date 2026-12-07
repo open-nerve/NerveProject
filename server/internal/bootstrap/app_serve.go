@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"io/fs"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -33,16 +34,28 @@ func (a *app) schedule(w *wiring) error {
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),
 		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
 	var err error
-	a.jobs, err = jobs.New(w.pool, jobs.Config{ShutdownTimeout: w.cfg.Jobs.ShutdownTimeout, Logger: w.logger, Queues: jobQueues(w.cfg.Jobs)}, definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
+	a.jobs, err = jobs.New(w.pool, jobsConfig(w.cfg.Jobs, w.logger), definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds(), webhook.EnqueuedKinds()))
 	return err
 }
 
-// jobQueues are the queues River works and their workers, from jobs.*:
-// River's default queue, the periodic housekeeping's, and the webhook
-// deliveries', so that slow receivers hold no other job (M8 P2c spec §2.3).
-func jobQueues(c config.JobsConfig) map[string]int {
-	return map[string]int{river.QueueDefault: c.DefaultWorkers, "periodic": c.PeriodicWorkers, "webhook": c.WebhookWorkers}
+// webhookPollInterval is how often River looks for the webhook queue's due
+// jobs when no insert's notice comes, against its 1 s: a chain's drain
+// yields with JobSnooze(0), which no notice follows, so at River's poll a
+// chain, or W of them, idled about 1.15 s after each slice (M8 P2d spec R3;
+// its T2's probe and the controller's ruling). It costs each instance about
+// five light fetches a second.
+const webhookPollInterval = 200 * time.Millisecond
+
+// jobsConfig is the jobs runner's config, from jobs.*: the shutdown timeout,
+// and the queues River works and their workers: River's default queue, the
+// periodic housekeeping's, and the webhook deliveries', so that slow
+// receivers hold no other job (M8 P2c spec §2.3), which alone River polls
+// every webhookPollInterval; the other two at River's 1 s.
+func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
+	return jobs.Config{ShutdownTimeout: c.ShutdownTimeout, Logger: logger,
+		Queues:        map[string]int{river.QueueDefault: c.DefaultWorkers, "periodic": c.PeriodicWorkers, "webhook": c.WebhookWorkers},
+		PollIntervals: map[string]time.Duration{"webhook": webhookPollInterval}}
 }
 
 // route builds the instance module, then gives the app its router: the
