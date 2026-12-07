@@ -61,6 +61,14 @@ created: 2026-11-06
 
 **何时验收：** Webhook 开放附件事件时：增删各一次投递、回滚不投递、重试幂等（事件 `ID` 为 UUIDv7）、载荷不含签名地址。
 
+**处理结果（M8/P2c）：** Webhook 开放附件事件（M8/P2c）：`asset.attachment_added`、`asset.attachment_deleted` 映射为所属工作项的 `issue.updated`，变化 `attachment` 只给附件的 id（外部目录，T5，`98167a7e`）；订阅者在写的同一事务里以 `InsertManyFastTx` 排 `webhook.deliver`，任务在事务之外发请求（T8、T10）。证据见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.6。验收的四项：
+- **增删各一次投递**：`TestWebhookCascadesAreTheirWorkItemsUpdates`（T12，`9bc3f701`）给工作项加一个附件再删去，订阅工作项的 Webhook 各收一次那个工作项的 `issue.updated`，变化是附件的 id，没有签名地址。
+- **回滚不投递**：投递任务与写在同一事务，回滚的写不留任务（`TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction` 的回滚一格，T8；K2 的回滚一格，`t12-mut-rollback` 红）。
+- **重试幂等**：一个投递的各次尝试同一个 `X-Nerve-Delivery`、同一个外部事件 id（UUIDv7，排任务时定下、存在任务参数里），`attempt` 1、2（`TestWebhookRetriesAFailureThenCountsAndTurnsItOff`，T12，`t12-mut-retry-delivery-id` 红；e2e 的 ③，T14）。
+- **载荷不含签名地址**：附件的变化只给 id；`TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField`（T13，`ae586dbf`）以带附件、描述里有图片的工作项与带封面的项目核每个请求的 `data` 与 `webhook_logs.request_body` 都没有签名的查询参数与邮箱；同一个检查先对读接口给的封面（签名地址）抓得到，作正的对照；项目按读形状渲染（带签名封面地址的那几个字段）的变异 `t13-mut-cover-url` 让它红。
+
+本条关闭。
+
 <a id="M5-M8-05"></a>
 ## M5-M8-05 发布前运行、不在默认 CI 中的验收
 
@@ -83,6 +91,7 @@ created: 2026-11-06
 - 五个项目同时软删时，邻项目写延迟上升（M4 记最大 576ms，P8 在 M5 代码上最大 68ms）；多热项目、多进程的全局公平未证明（M4 交接原样保留）。
 - WebKit 的 F8 页面故事偶发“点击选择文件后没有 filechooser 事件”（P7b 与 P8 各一次，隔离重复从未复现，判为自动化层间歇）；默认 CI 不跑 WebKit。
 - `TestAllPeriodicJobsRun` 的独立清单未含 `asset.cleanup`（其启动运行由十余个默认测试覆盖）。
+  - **处理结果（M8/P2c）：** 清单补上 `asset.cleanup`（M8/P2c 的 T7，`15ac3501`）：`server/internal/bootstrap/all_periodic_jobs_test.go` 的表加 `files repeats`（`asset.cleanup`，`cfg.Files.CleanupInterval` 一秒）与本段新的 `expire repeats`（`cleanup.expire_logs`）两行、两列，5 → 7 行；每行先等七种周期任务各完成启动的那一次，再等它那一种完成第二次，其余六种只许那一次。`t7-boot` 里七行都过（files repeats 3.61 秒）；去掉 `cleanup.expire_logs` 的登记，七行都红（`t7-mut-expire-job`）。证据见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.4。本条关闭。
 - 启动时运行的周期任务与锁测试：服务启动时运行的五个周期任务通常在应用启动后1–3秒才完成，晚于测试世界建好，可能插到测试自己持有的锁后面（`issue.trim_description_versions` 逐个锁住所有项目，`asset.cleanup` 的清点阶段锁住存储中每个对象的资产行）。P8 在 CI 上遇到三次，现在观察型世界（`newObservedIssueWorld*` 等带请求追踪的 `newIssueWorldOnRequests`）交出前等这些任务各完成一次，另两项测试各自等待；其他世界构造仍靠各测试自己的等待（让所有世界都等会使 bootstrap 包的时间翻倍）。若再出现锁测试的阻塞者不是测试自己的夹具，先查是不是启动任务；缩短启动任务的延迟需要调 River 的取任务间隔，属平台配置。
   - **处理结果（M8/P1）：** 普查做完、逐个补了等待或写了理由（M8/P1a 的 T3、T4；与 [M7-M8-07](M7-closeout.md#M7-M8-07) 的启动任务一行是同一件）。先读六个启动任务的足迹，再逐个核 `server/internal/bootstrap` 的 38 个世界构造函数等不等：会等的只有 `newObservedIssueWorld*`、`newPoolWorld` 与带 `&requestQueries{}` 的 `newIssueWorldOnRequests`。候选 104 个文件、213 个顶层测试逐个判，要等的只有 2 个，都在新分出的“墓碑（清除）”一类；项目锁、资产行、单连接三类都是 0。`TestAssetParentLocksAndFacts` 在第一把锁之前补了 `waitForStartupRuns`（`asset_parent_ports_test.go:36`，`a1f547fd`）。`TestLiveIssueDeletionLeavesRelationToEarlierProject` 要等只因写死的 2026-10-28 墓碑，那是日期炸弹：2026-12-27 起早于清除界限。墓碑改取业务时钟的相对时刻（`f29420a2`）之后就不再要等（`t4-ctl-relation-no-wait` 10/10）。外来 River 领导者的探针验证了修法：修前 5/5 失败，修后 5/5 过，去掉等待的变异 5/5 失败（`t4-red-tombstone`、`t4-green-tombstone`、`t4-mut-tombstone`）。本机 bootstrap 第 1 路 636.958 秒，检查点 0 是 649.236 秒。名单与判据见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guards-review.md) §4.1。本节“何时验收”的发布说明一半是 M5-06a，属 P7b。本段关闭。
 - CI 上的 Chromium 网络变化：P8 的四次完整 e2e 运行中有三次，一个 [s3] 页面故事的浏览器里所有在途请求（包括发往 127.0.0.1 的页面脚本和 API）同时以 `net::ERR_NETWORK_CHANGED` 失败。推断原因是每个 [s3] 故事自起自停 SeaweedFS 容器，Linux 运行器上的容器启停增删宿主网络接口。P8 按负责人决定改为整次运行共用一个在浏览器之前启动的 S3 服务、每个故事一个桶，S3 夹具自身的生命周期测试在浏览器之前跑完（见 P8 阶段记录 T14）。仍开放：页面脚本加载失败后应用停在启动画面，既不提示也不重试；若以后再出现这一错误，先查运行期间是否有容器启停。
