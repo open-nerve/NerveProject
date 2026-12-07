@@ -29,6 +29,9 @@ import (
 // fenceAt is the runtime moment of these tests: every moment is a parameter, compared with no clock.
 var fenceAt = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 
+// fenceNow is the runtime clock EndIfIdle reads in these tests: fenceAt, whenever it reads it.
+func fenceNow() time.Time { return fenceAt }
+
 // fence is a database of its own with an owner and a workspace, and the store over a pool of 8 connections: enough for
 // three sessions and the probes.
 type fence struct {

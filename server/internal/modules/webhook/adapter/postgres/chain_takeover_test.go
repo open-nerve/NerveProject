@@ -29,7 +29,7 @@ func TestChainTakeoverLeavesTheOldTokenStale(t *testing.T) {
 		step func(f *fence, ctx context.Context, h, old uuid.UUID) (held bool, err error)
 	}{
 		{"EndIfIdle", func(f *fence, ctx context.Context, h, old uuid.UUID) (bool, error) {
-			more, stale, err := f.store.EndIfIdle(ctx, h, old, fenceAt)
+			more, stale, err := f.store.EndIfIdle(ctx, h, old, fenceNow)
 			return more || !stale, err
 		}},
 		{"Beat", func(f *fence, ctx context.Context, h, old uuid.UUID) (bool, error) {
@@ -94,7 +94,7 @@ func TestChainTakeoverAndWakePassOverARowAnotherHolds(t *testing.T) {
 			if err := f.insert(ctx, h); err != nil {
 				return err
 			}
-			if more, _, err := f.store.EndIfIdle(ctx, h, ending, fenceAt); err != nil || !more {
+			if more, _, err := f.store.EndIfIdle(ctx, h, ending, fenceNow); err != nil || !more {
 				return fmt.Errorf("EndIfIdle with a due row: more %v, %v", more, err)
 			}
 			return nil

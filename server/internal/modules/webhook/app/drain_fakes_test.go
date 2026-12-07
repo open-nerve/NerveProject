@@ -210,7 +210,7 @@ func (w *drainWorld) Head(_ context.Context, _, chain uuid.UUID, now time.Time) 
 }
 
 // EndIfIdle refuses to run outside a write transaction, as the store does.
-func (w *drainWorld) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now time.Time) (bool, bool, error) {
+func (w *drainWorld) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now func() time.Time) (bool, bool, error) {
 	w.log("end-if-idle")
 	if ctx.Value(inDrainTx{}) != "write" {
 		return false, false, errors.New("ending a chain requires a transaction")
@@ -221,7 +221,7 @@ func (w *drainWorld) EndIfIdle(ctx context.Context, _, chain uuid.UUID, now time
 	switch {
 	case chain != w.token:
 		return false, true, nil
-	case w.head(now) != nil:
+	case w.head(now()) != nil:
 		return true, false, nil
 	}
 	w.token, w.wake = uuid.Nil(), nil

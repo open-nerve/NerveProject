@@ -11,7 +11,7 @@ import (
 // Chains keeps the webhooks' chains of pending deliveries (M8 design 3.3, M8 P2d spec §2.4, §2.5, R2): a webhook with
 // a pending row either has a chain, its token chain_id, which one webhook.drain job carries, or none and a wake_at no
 // later than its earliest row's moment. Each method runs in the transaction ctx carries, or on the pool; EndIfIdle in
-// one only. Every moment is the caller's, the runtime clock's (R13).
+// one only. Every moment is the caller's, the runtime clock's (R13); EndIfIdle's is the clock, which it reads itself.
 type Chains interface {
 	// InsertDeliveries inserts ds, none of them a test delivery, in one statement: never tried, no step error, each
 	// first due at its Due. Its foreign key's check holds each webhook's row FOR KEY SHARE until the transaction ends,
@@ -42,12 +42,14 @@ type Chains interface {
 	// EndDeliveries deletes at most batch of the webhook's rows, its pending test delivery only when withPing, and
 	// answers how many (R8).
 	EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing bool, batch int) (int, error)
-	// EndIfIdle ends the chain chainID of the webhook unless something is due by now, in the transaction ctx must
-	// carry (R2): it locks the webhook's row FOR UPDATE, so it waits for every write that inserted a row of it, or
-	// holds it, and has not committed; then, in a statement after, more tells whether a test delivery or a row is due,
-	// which keeps the chain; else it clears the chain and its beat and sets wake_at to the earliest row's moment, none
-	// without a row. stale: chainID is not the token, or the webhook's row is gone; it writes nothing (R12).
-	EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (more, stale bool, err error)
+	// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx must carry
+	// (R2): it locks the webhook's row FOR UPDATE, so it waits for every write that inserted a row of it, or holds it,
+	// and has not committed; then it reads now, the runtime clock, once it holds the lock, so that a row such a write
+	// made due at its own moment is due by it (the whole-branch review's minor 1); then, in a statement after, more
+	// tells whether a test delivery or a row due by that moment is there, which keeps the chain; else it clears the
+	// chain and its beat and sets wake_at to the earliest row's moment, none without a row. stale: chainID is not the
+	// token, or the webhook's row is gone; it writes nothing (R12).
+	EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now func() time.Time) (more, stale bool, err error)
 	// WakeChains opens a chain, as StartChains, for at most batch of the webhooks without one whose wake_at is by now,
 	// the earliest first, passing over a webhook another transaction holds (R11).
 	WakeChains(ctx context.Context, now time.Time, batch int) ([]Chain, error)

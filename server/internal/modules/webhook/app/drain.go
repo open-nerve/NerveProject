@@ -115,7 +115,7 @@ func (u *Drain) drop(ctx context.Context, c Chain) (DrainOutcome, error) {
 	var more bool
 	if err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		var err error
-		more, _, err = u.d.Store.EndIfIdle(ctx, c.WebhookID, c.ChainID, u.d.RuntimeNow())
+		more, _, err = u.d.Store.EndIfIdle(ctx, c.WebhookID, c.ChainID, u.d.RuntimeNow)
 		return err
 	}); err != nil {
 		return 0, err

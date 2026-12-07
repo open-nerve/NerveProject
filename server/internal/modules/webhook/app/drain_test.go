@@ -200,6 +200,22 @@ func TestNothingDueEndsTheChainUnderItsFence(t *testing.T) {
 		[]string{"release slow=false"})...)
 }
 
+// A row a write made due at its own moment while the fence waited is due by the moment the end reads once it holds the
+// lock (M8 P2d spec R2; the whole-branch review's minor 1): the step read the runtime clock before the head's probes,
+// the writer after it, and the step goes on to the writer's row rather than end the chain over it.
+func TestARowDueAtItsWritersMomentAtTheFenceKeepsTheChain(t *testing.T) {
+	w := newDrainWorld(0)
+	w.atFence = func() {
+		w.atFence = nil
+		w.add(1)[0].due = w.now()
+	}
+	if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.sent) != 1 || len(w.rows) != 0 {
+		t.Errorf("Work = %v, %v, sent %d, rows %d; want DrainDone after sending the writer's row", outcome, err, len(w.sent), len(w.rows))
+	}
+	wantDrainCalls(t, w, slices.Concat([]string{"beat", "take acme hook"}, drainIdle, drainDelivered("r1"), drainIdle,
+		[]string{"release slow=false"})...)
+}
+
 // What the receiver answered decides the row (M8 design 3.3, M8 P2d spec §2.7 step 4 d, R7, re-107 I5): a 2xx ends it
 // and clears the failures; any other answer fails, counted at the business clock's moment with the window
 // webhook.disable_after, final when the address was blocked or on the row's last attempt, its attempts plus one

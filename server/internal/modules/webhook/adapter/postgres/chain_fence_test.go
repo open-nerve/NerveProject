@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -50,7 +51,7 @@ func TestChainFenceKeepsTheChainOfARowAWriteHasNotCommitted(t *testing.T) {
 			}
 			var more, stale bool
 			f.waitsOut(f.begin("B (EndIfIdle)"), a, nil, func(ctx context.Context) (err error) {
-				more, stale, err = f.store.EndIfIdle(ctx, h, token, fenceAt)
+				more, stale, err = f.store.EndIfIdle(ctx, h, token, fenceNow)
 				return err
 			})
 			if got := f.state(h); !more || stale || !strings.HasPrefix(got, "chain="+token.String()+" ") ||
@@ -58,6 +59,54 @@ func TestChainFenceKeepsTheChainOfARowAWriteHasNotCommitted(t *testing.T) {
 				t.Errorf("more %v, stale %v; %s; want more, the chain kept over the row and no failure", more, stale, got)
 			}
 		})
+	}
+}
+
+// The fence judges what is due by a moment read once its lock is held (M8 P2d spec §2.5, R2; the whole-branch review's
+// minor 1). The drain read its runtime clock, fenceAt, before its head's probes, which found nothing due; a writer read
+// its own a millisecond later and inserted a row due then, which holds the webhook's row FOR KEY SHARE, and at its
+// commit its start finds the chain there and opens none. EndIfIdle waits for the writer. The clock reads fenceAt until
+// the writer commits and the writer's moment from then on, the earliest a real clock can read after a commit that
+// followed that moment's read: so the statement after the fence sees the row due, and the chain stays over it.
+func TestChainFenceJudgesTheRowsDueByAMomentReadOnceItsLockIsHeld(t *testing.T) {
+	f := newFence(t)
+	token := uuid.NewV7()
+	h := f.hook(1, &token, fenceAt, 0)
+	written := fenceAt.Add(time.Millisecond)
+	var committing atomic.Bool
+	a := f.begin("A (writer, its clock a millisecond after the drain's)")
+	a.do(func(ctx context.Context) error {
+		d := f.pending(h, false)
+		d.Due = written
+		if err := f.store.InsertDeliveries(ctx, []app.PendingDelivery{d}); err != nil {
+			return err
+		}
+		return f.store.StartAtCommit(ctx, []uuid.UUID{h}, func(ctx context.Context, ids []uuid.UUID) error {
+			committing.Store(true)
+			started, err := f.store.StartChains(ctx, ids, written)
+			if err == nil && len(started) != 0 {
+				err = fmt.Errorf("the writer opened %+v; want none, the chain %s lives", started, token)
+			}
+			return err
+		})
+	})
+	clock := func() time.Time {
+		if committing.Load() {
+			return written
+		}
+		return fenceAt
+	}
+	var more, stale bool
+	f.waitsOut(f.begin("B (the drain's recheck: Head, then EndIfIdle)"), a, nil, func(ctx context.Context) (err error) {
+		if _, state, err := f.store.Head(ctx, h, token, fenceAt); err != nil || state != app.HeadNone {
+			return fmt.Errorf("Head %v, %v; want nothing due, the writer's row not committed", state, err)
+		}
+		more, stale, err = f.store.EndIfIdle(ctx, h, token, clock)
+		return err
+	})
+	if got := f.state(h); !more || stale || !strings.HasPrefix(got, "chain="+token.String()+" beat=00:00:00 wake=- ") ||
+		!strings.Contains(got, " rows=1 ") {
+		t.Errorf("more %v, stale %v; %s; want more, the chain kept over the writer's row", more, stale, got)
 	}
 }
 
@@ -70,7 +119,7 @@ func TestChainFenceMakesAWriterWaitForAnEndThenStartTheChain(t *testing.T) {
 	h := f.hook(1, &token, fenceAt, 0)
 	b := f.begin("B (EndIfIdle)")
 	b.do(func(ctx context.Context) error {
-		if more, stale, err := f.store.EndIfIdle(ctx, h, token, fenceAt); err != nil || more || stale {
+		if more, stale, err := f.store.EndIfIdle(ctx, h, token, fenceNow); err != nil || more || stale {
 			return fmt.Errorf("more %v, stale %v, %v; want the chain ended", more, stale, err)
 		}
 		return nil

@@ -47,7 +47,8 @@ type posting struct {
 
 // recheck reads the webhook and the chain's head in a short write transaction (tx①, M8 P2d spec §2.7 step 4 a): the
 // webhook's row purged is done; a token no longer the webhook's is done; nothing due ends the chain under its fence,
-// in this transaction, unless a row came meanwhile (R2). A head found is judged (judge).
+// in this transaction, unless a row came meanwhile (R2), judged by the runtime clock read once the fence's lock is
+// held, not by now. A head found is judged (judge).
 func (u *Drain) recheck(ctx context.Context, c Chain) (verdict, error) {
 	var v verdict
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -69,7 +70,7 @@ func (u *Drain) recheck(ctx context.Context, c Chain) (verdict, error) {
 			v.done = true
 			return nil
 		case state == HeadNone:
-			more, _, err := u.d.Store.EndIfIdle(ctx, c.WebhookID, c.ChainID, now)
+			more, _, err := u.d.Store.EndIfIdle(ctx, c.WebhookID, c.ChainID, u.d.RuntimeNow)
 			v.done = !more
 			return err
 		}

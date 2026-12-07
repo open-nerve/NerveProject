@@ -90,7 +90,7 @@ func pendingIDs(t *testing.T, pool *pgxpool.Pool, hookID uuid.UUID) (ids []uuid.
 // endIfIdle is EndIfIdle in a transaction of its own, the app's kind.
 func endIfIdle(s *postgresadapter.Store, pool *pgxpool.Pool, hookID, token uuid.UUID) (more, stale bool, err error) {
 	err = postgres.NewTxManager(pool, 5*time.Second).WithinTx(context.Background(), func(ctx context.Context) (err error) {
-		more, stale, err = s.EndIfIdle(ctx, hookID, token, now)
+		more, stale, err = s.EndIfIdle(ctx, hookID, token, func() time.Time { return now })
 		return err
 	})
 	return more, stale, err
@@ -199,7 +199,7 @@ func TestOnlyTheTokenHoldsTheChain(t *testing.T) {
 				errors.Join(errBeat, errHeld, errHead, errEnd))
 		}
 	}
-	if _, _, err := s.EndIfIdle(ctx, idle, idleToken, now); err == nil {
+	if _, _, err := s.EndIfIdle(ctx, idle, idleToken, func() time.Time { return now }); err == nil {
 		t.Error("EndIfIdle outside a transaction succeeded")
 	}
 	for h, was := range before {
