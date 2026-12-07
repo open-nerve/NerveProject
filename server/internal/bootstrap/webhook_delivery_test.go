@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	webhookpg "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
 	webhookapp "github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -65,22 +67,24 @@ func awaitLogs(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID, n int) []hookLo
 	}
 }
 
-// awaitCompleted returns once every webhook.deliver job to the webhook hook is completed, failing the test when one is
-// not within 15 s. River's completer writes a job's state every 250 ms or so.
+// awaitCompleted returns once the webhook hook has no pending row and no chain, failing the test when it has either
+// within 15 s: its deliveries made, given up or ended, and its chain ended (M8 P2d spec §2.8, re-107 I8 ③). A write
+// that answered committed its rows and their chain, so none of its deliveries is missed; none needs a log row.
 func awaitCompleted(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
-		var states []string
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(array_agg(state::text ORDER BY id), '{}') FROM river_job
-			WHERE kind = 'webhook.deliver' AND args->>'webhook_id' = $1`, hook.String()).Scan(&states); err != nil {
+		var pending int
+		var chained bool
+		if err := pool.QueryRow(pgtest.Soon(t), `SELECT (SELECT count(*) FROM webhook_deliveries WHERE webhook_id = $1),
+			coalesce((SELECT chain_id IS NOT NULL FROM webhooks WHERE id = $1), false)`, hook).Scan(&pending, &chained); err != nil {
 			t.Fatal(err)
 		}
-		if len(states) > 0 && !slices.ContainsFunc(states, func(s string) bool { return s != "completed" }) {
+		if pending == 0 && !chained {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the deliveries to webhook %s are %v within 15s; want all completed", hook, states)
+			t.Fatalf("webhook %s has %d pending rows, a chain %t, after 15s; want none of either", hook, pending, chained)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -104,7 +108,7 @@ func (w issueWorld) hookTo(t *testing.T, slug, kinds string, r *receiver) hookAn
 // request at the receiver: its body the envelope of the change and of the work item as she reads it, its five headers
 // and no other but those net/http adds (§2.12), and its signature, which the secret her creation of the webhook
 // answered verifies here by HMAC-SHA256 over "<t>.<body>". It is logged once, hers, with the request's headers and
-// body and the receiver's 200 and body, and its job completes.
+// body and the receiver's 200 and body, and its row and its chain end.
 func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
@@ -157,12 +161,13 @@ func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 
 // What a receiver answers never fails the log's transaction (M8 P2c spec §2.10, §2.12, R15, re-106 I3). One answering
 // 200 with NULs and invalid UTF-8 in its body is sent the delivery once, and its row logs the 200 and the body as text,
-// U+FFFD in their place; its job completes, a success, which clears its webhook's two failures in a row. One answering
-// 999 has the status logged as it came, a failure as any non-2xx: River tries the delivery again, the same
-// X-Nerve-Delivery, its second attempt logged too, and its webhook's failures grow with each attempt, cleared by no
-// success (M8 P2d spec §2.3, re-107 I8 ①).
+// U+FFFD in their place; its row ends, a success, which clears its webhook's two failures in a row. One answering 999
+// has the status logged as it came, a failure as any non-2xx: the delivery is tried again a second later, its chain
+// started again by the relink, every second in this world (M8 P2d spec R4, R11), the same X-Nerve-Delivery, its second
+// attempt logged too, and its webhook's failures grow with each attempt, cleared by no success (M8 P2d spec §2.3,
+// re-107 I8 ①).
 func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
-	w := newIssueWorld(t)
+	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.RelinkInterval = time.Second })
 	item := w.newWorkItem(t)
 	nul, odd := newReceiver(t, answers(http.StatusOK, "ok\x00\xff")), newReceiver(t, answers(999, "odd\x00"))
 	nulHook := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"issue":true}`, nul.url("/nul")))
@@ -246,12 +251,13 @@ func (a *okPoster) Post(context.Context, string, map[string]string, []byte) webh
 }
 
 // An attempt's render sees one snapshot after its recheck, on one connection at a time (M8 P2c spec §2.10 step 4, R6,
-// R10, re-106 m6). The attempt runs over the webhook module's store and two transaction managers as bootstrap builds
-// them, the writes' READ COMMITTED one and the reads' REPEATABLE READ, READ ONLY one, on a pool of a single
-// connection; the render, a probe, reads the workspace's name twice while another connection renames it in between.
-// Both readings are the first name, in a read-only repeatable-read transaction, so the reads of a render never mix two
-// moments; and the attempt delivers and logs: had the recheck's transaction still held the connection when the render
-// began its own, the render would have waited for it until the deadline.
+// R10, re-106 m6, M8 P2d spec §2.7 step 4). A step of a chain seeded with one row runs over the webhook module's store
+// and two transaction managers as bootstrap builds them, the writes' READ COMMITTED one and the reads' REPEATABLE
+// READ, READ ONLY one, on a pool of a single connection; the render, a probe, reads the workspace's name twice while
+// another connection renames it in between. Both readings are the first name, in a read-only repeatable-read
+// transaction, so the reads of a render never mix two moments; and the step delivers, logs and ends the chain: had the
+// recheck's transaction still held the connection when the render began its own, the render would have waited for it
+// until the deadline.
 func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	dbURL := pgtest.NewDatabase(t)
 	beside := openPool(t, dbURL)
@@ -278,18 +284,17 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	if err := beside.QueryRow(pgtest.Soon(t), "SELECT id FROM webhooks").Scan(&hook); err != nil {
 		t.Fatal(err)
 	}
+	chain := seedPending(t, beside, hook, uuid.NewV7(), owner, 1)
 	probe, poster := &snapshotProbe{pool: one, beside: beside, workspace: workspace}, &okPoster{}
-	deliver := webhookapp.NewDeliver(webhookapp.DeliverDeps{Store: webhookpg.New(one), Authorizer: allowing{}, Sealer: opening{}, Renderer: probe,
-		Poster: poster, Limiter: webhookapp.NewLimiter(4), Tx: postgres.NewTxManager(one, 2*time.Second),
+	drain := webhookapp.NewDrain(webhookapp.DrainDeps{Store: webhookpg.New(one), Authorizer: allowing{}, Sealer: opening{}, Renderer: probe,
+		Poster: poster, Slots: webhookapp.NewLimiter(4, time.Minute, time.Now), Tx: postgres.NewTxManager(one, 2*time.Second),
 		ReadTx: postgres.NewTxManager(one, 2*time.Second, postgres.ReadOnlySnapshot()), Clock: stoppedClock{time.Now()}, RuntimeNow: time.Now,
-		NewID: uuid.NewV7, Enabled: true, DisableAfter: time.Minute, Version: "test"})
-	a := webhookapp.Attempt{Delivery: webhookapp.Delivery{ID: uuid.NewV7(), WebhookID: hook, Event: webhookdomain.External{ID: uuid.NewV7(),
-		Type: "issue.updated", OccurredAt: time.Now(), WorkspaceID: workspace, ActorID: &owner,
-		Resource: webhookdomain.Resource{Kind: webhookdomain.KindIssue, ID: uuid.NewV7()}}}, Number: 1, MaxAttempts: 6}
+		NewID: uuid.NewV7, Enabled: true, DisableAfter: time.Minute, Version: "test", Slice: 2 * time.Second, SlowAttempt: time.Second,
+		StartedAt: time.Now(), Logger: slog.New(slog.DiscardHandler)})
 
-	outcome, err := deliver.Execute(pgtest.Soon(t), a)
-	if outcome != webhookapp.Ended || err != nil || poster.n != 1 {
-		t.Fatalf("Execute = %v, %v, posted %d; want Ended, nil, posted once", outcome, err, poster.n)
+	outcome, err := drain.Work(pgtest.Soon(t), hook, workspace, chain.ChainID)
+	if outcome != webhookapp.DrainDone || err != nil || poster.n != 1 {
+		t.Fatalf("Work = %v, %v, posted %d; want DrainDone, nil, posted once", outcome, err, poster.n)
 	}
 	if !slices.Equal(probe.names, []string{"Acme", "Acme"}) || probe.isolation != "repeatable read" || probe.readOnly != "on" {
 		t.Errorf("the render read %q in a %s transaction, read-only %s; want Acme twice, repeatable read, read-only on", probe.names,
@@ -344,7 +349,7 @@ func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
 	if _, err := beside.Exec(pgtest.Soon(t), "LOCK TABLE issue_labels IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatal(err)
 	}
-	enqueueDirectly(t, w.pool, issueUpdate(hook.ID, w.acme, item, w.ids["alice"]))
+	seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 1)
 	awaitLockWait(t, w.pool)
 	if _, err := beside.Exec(pgtest.Soon(t), "UPDATE issue_labels SET deleted_at = now() WHERE issue_id = $1", item); err != nil {
 		t.Fatal(err)

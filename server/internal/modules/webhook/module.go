@@ -12,7 +12,8 @@
 // deletion with a workspace and the 60-day purge. M8 P2c delivers: it
 // renders and signs the events, posts them through the outbound client,
 // retries, records and turns off, and adds the delivery log and the test
-// delivery.
+// delivery. M8 P2d schedules the deliveries: each webhook's pending ones
+// wait in its chain, which one job drains, a slice at a time.
 //
 // It owns the webhooks table (M8 P2b spec §2.7): a workspace's deletion
 // deletes, in its transaction, the workspace's webhooks (Subscribers), and
@@ -28,6 +29,7 @@ package webhook
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -51,12 +53,24 @@ import (
 // §2.5, R7).
 const SecretSealerPurpose = "webhook-secret"
 
-// lease is how long a chain's job may go without its beat before the relink
-// gives the chain a new token and job (M8 P2d spec R12): a live job beats at
-// most about 73 s apart, a Work's 30 s and a snooze's 36 s or a retry's
-// 10 s; a lost job's chain is back within the lease and a relink's
-// interval.
-const lease = 2 * time.Minute
+// The chains' timings, the module's constants (M8 P2d spec §2.8):
+//   - lease is how long a chain's job may go without its beat before the
+//     relink gives the chain a new token and job (R12): a live job beats at
+//     most about 73 s apart, a Work's 30 s and a snooze's 36 s or a retry's
+//     10 s; a lost job's chain is back within the lease and a relink's
+//     interval;
+//   - slice is how long a step of a chain goes on, row after row, from its
+//     slot (R3);
+//   - slowAttempt is how long an attempt takes to be slow, which yields the
+//     slice and marks its webhook (R5);
+//   - slowHold is how long a webhook stays slow after its last slow attempt
+//     (R5, re-108 I1 H).
+const (
+	lease       = 2 * time.Minute
+	slice       = 2 * time.Second
+	slowAttempt = time.Second
+	slowHold    = 10 * time.Minute
+)
 
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
@@ -82,7 +96,8 @@ type ExpiringLogs interface {
 // design 4.3, M8 P2b spec R13). The delivery log's expiry (M8 P2c spec
 // §2.7). And the store its two subscribers read and write through in the
 // publishing transaction (Subscribers): the deletion of a deleted
-// workspace's webhooks and the enqueueing of a publication's deliveries.
+// workspace's webhooks and the pending rows of a publication's deliveries
+// with their chains (M8 P2d spec §2.8).
 func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
@@ -128,16 +143,20 @@ type Deps struct {
 	DeliveryEnabled bool
 	RetryDelays     []time.Duration
 	DisableAfter    time.Duration
-	// WorkspaceInFlight is how many deliveries of a workspace may be in
-	// flight at once: jobs.webhook_workers less one, at least one (M8 P2c
-	// spec R12, re-106 I2 (a)).
+	// WorkspaceInFlight is c, how many chains of a workspace may be in
+	// flight at once: jobs.webhook_workers less one, at least one; the slow
+	// chains at most c in all and c − 1 of a workspace, at least one (M8
+	// P2d spec R5, re-106 I2 (a)).
 	WorkspaceInFlight int
 	// Version is the release's, which the deliveries' User-Agent names.
 	Version string
-	// Inserter inserts the test deliveries' jobs in pingWebhook's
-	// transaction (M8 P2c spec §2.11), and the chains' drains in the
-	// relink's (M8 P2d spec §2.6).
+	// Inserter inserts the drains of the chains a test delivery starts in
+	// pingWebhook's transaction and of those the relink starts in its own
+	// (M8 P2d spec §2.6, §2.8); Subscribers takes a write's.
 	Inserter riveradapter.Inserter
+	// Logger logs the deliveries given up for a step's error and the rows
+	// that do not read (M8 P2d spec R12).
+	Logger *slog.Logger
 	// MaxPerWorkspace is webhook.max_per_workspace, the undeleted webhooks
 	// a workspace may have (M8 P2c spec R23).
 	MaxPerWorkspace int
@@ -149,48 +168,50 @@ type Deps struct {
 // Module is the webhook module.
 type Module struct {
 	uc             httpadapter.UseCases
-	deliver        *app.Deliver
-	retryDelays    []time.Duration
+	drain          *app.Drain
 	relink         *app.Relink
 	relinkInterval time.Duration
 }
 
 // New builds the module from d: the eight use cases over the store, with
-// the host names converted by the module's own IDNA adapter (spec R4); and
-// the attempts of the deliveries and the test deliveries, which hold their
-// places on one limiter of this process (M8 P2c spec §2.10, R12), sign on
-// the runtime clock and log on the business one; and the relink of the
-// chains, on the runtime clock with the module's lease (M8 P2d spec §2.6).
+// the host names converted by the module's own IDNA adapter (spec R4); the
+// steps of the chains, which hold their slots on one limiter of this
+// process, sign and schedule on the runtime clock and log and judge on the
+// business one, from the business moment this process started at (M8 P2d
+// spec §2.7, §2.8, R5, R9, R13); a test delivery at the head of its
+// webhook's chain; and the relink of the chains, on the runtime clock with
+// the module's lease (§2.6).
 func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
 		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
-	deliver := app.NewDeliver(app.DeliverDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
-		Limiter: app.NewLimiter(d.WorkspaceInFlight), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now, NewID: uuid.NewV7,
-		Enabled: d.DeliveryEnabled, DisableAfter: d.DisableAfter, Version: d.Version})
-	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: riveradapter.NewDrains(d.Inserter), Tx: d.Tx, RuntimeNow: time.Now,
-		Lease: lease, Enabled: d.DeliveryEnabled})
+	drains := riveradapter.NewDrains(d.Inserter)
+	drain := app.NewDrain(app.DrainDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
+		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, time.Now), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now,
+		NewID: uuid.NewV7, Enabled: d.DeliveryEnabled, RetryDelays: d.RetryDelays, DisableAfter: d.DisableAfter, Version: d.Version,
+		Slice: slice, SlowAttempt: slowAttempt, StartedAt: d.Clock.Now(), Logger: d.Logger})
+	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.Tx, RuntimeNow: time.Now, Lease: lease,
+		Enabled: d.DeliveryEnabled})
 	return &Module{uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),
-		PingWebhook:             app.NewPing(deps, riveradapter.NewPings(d.Inserter), d.DeliveryEnabled),
+		PingWebhook:             app.NewPing(deps, store, drains, d.DeliveryEnabled, time.Now),
 		ListWebhookDeliveries:   app.NewListDeliveries(deps, store),
-	}, deliver: deliver, retryDelays: d.RetryDelays, relink: relink, relinkInterval: d.RelinkInterval}
+	}, drain: drain, relink: relink, relinkInterval: d.RelinkInterval}
 }
 
-// Jobs declares the workers of the deliveries' attempts and of the test
-// deliveries', in the webhook queue (M8 P2c spec §2.10, §2.11), and the
-// relink, periodic, which runs when the server starts (M8 P2d spec §2.6).
+// Jobs declares the worker of the chains' drains, in the webhook queue (M8
+// P2d spec §2.8), and the relink, periodic, which runs when the server
+// starts (§2.6).
 func (m *Module) Jobs() []jobs.Job {
-	return []jobs.Job{riveradapter.DeliverJob(m.deliver, m.retryDelays), riveradapter.PingJob(m.deliver),
-		riveradapter.RelinkJob(m.relink, m.relinkInterval)}
+	return []jobs.Job{riveradapter.DrainJob(m.drain), riveradapter.RelinkJob(m.relink, m.relinkInterval)}
 }
 
 // EnqueuedKinds declares the kinds the module enqueues, each of which needs
-// its worker: a delivery's and a test delivery's.
+// its worker: the chains' drains.
 func EnqueuedKinds() []string {
-	return []string{riveradapter.DeliverKind, riveradapter.PingKind}
+	return []string{riveradapter.DrainKind}
 }
 
 // Register mounts the module's routes on router behind api's middlewares.

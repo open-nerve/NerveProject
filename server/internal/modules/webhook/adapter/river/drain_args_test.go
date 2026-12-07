@@ -13,12 +13,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
 )
 
-// drainInserts is an Inserter that answers InsertManyTx with itself; a drain is never inserted alone.
+// drainInserts is an Inserter that answers InsertManyTx with itself.
 type drainInserts func(context.Context, []river.InsertManyParams) error
-
-func (f drainInserts) InsertTx(context.Context, river.JobArgs, *river.InsertOpts) error {
-	return errors.New("a drain inserted alone")
-}
 
 func (f drainInserts) InsertManyTx(ctx context.Context, params []river.InsertManyParams) error {
 	return f(ctx, params)

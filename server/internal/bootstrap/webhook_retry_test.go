@@ -18,60 +18,50 @@ import (
 )
 
 // retryWorld is an issue world whose deliveries are tried twice, a second after the first fails: the test profile's
-// one-second delay, once (webhook.retry_delays), so that a delivery is used up within two seconds; its webhooks are
-// turned off only once they have failed for a minute (testConfig's webhook.disable_after), which its tests never
-// reach; the webhook queue has one worker, so that a write's deliveries to one webhook are worked in turn, not snoozed
-// (M8 P2c spec R12).
+// one-second delay, once (webhook.retry_delays), so that a delivery is used up within two seconds or so, its chain,
+// ended while its row waits, started again by the relink every second (webhook.relink_interval, M8 P2d spec R4, R11);
+// its webhooks are turned off only once they have failed for a minute (testConfig's webhook.disable_after), which its
+// tests never reach.
 func retryWorld(t *testing.T) issueWorld {
 	t.Helper()
 	return newIssueWorldWith(t, func(c *config.Config) {
-		c.Webhook.RetryDelays, c.Jobs.WebhookWorkers = []time.Duration{time.Second}, 1
+		c.Webhook.RetryDelays, c.Webhook.RelinkInterval = []time.Duration{time.Second}, time.Second
 	})
 }
 
-// hookJob is a job of a webhook's, webhook.deliver or webhook.ping, as river_job holds it: its type, webhook.ping for
-// a test delivery, the delivery's id and the resource's, none for a test delivery.
-type hookJob struct {
-	ID          int64
-	Kind, State string
-	Type        string
-	Delivery    uuid.UUID
-	Resource    *uuid.UUID
-	Attempt     int
+// queuedRow is a pending row of a webhook's, as webhook_deliveries holds it (M8 P2d spec §2.4): its delivery's id and
+// the attempts made of it.
+type queuedRow struct {
+	ID       uuid.UUID
+	Attempts int
 }
 
-// hookJobs are the jobs of the webhook hook with an id above after, by id.
-func hookJobs(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID, after int64) []hookJob {
+// queuedRows are the pending rows of the webhook hook, by id.
+func queuedRows(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) []queuedRow {
 	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), `SELECT id, kind, state::text, coalesce(args->>'type', kind), (args->>'delivery_id')::uuid,
-		(args->>'resource_id')::uuid, attempt FROM river_job WHERE kind IN ('webhook.deliver', 'webhook.ping') AND args->>'webhook_id' = $1
-		AND id > $2 ORDER BY id`, hook.String(), after)
+	rows, err := pool.Query(pgtest.Soon(t), "SELECT id, attempts FROM webhook_deliveries WHERE webhook_id = $1 ORDER BY id", hook)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (j hookJob, err error) {
-		return j, row.Scan(&j.ID, &j.Kind, &j.State, &j.Type, &j.Delivery, &j.Resource, &j.Attempt)
-	})
+	got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (r queuedRow, err error) { return r, row.Scan(&r.ID, &r.Attempts) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	return got
 }
 
-// awaitJobs returns the jobs of the webhook hook (hookJobs) once settled says they are, failing the test with what
-// when they are not within 15 s.
-func awaitJobs(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID, what string, settled func([]hookJob) bool) []hookJob {
+// usedUp returns once the webhook hook has no pending row, failing the test when it has one within 15 s: each of its
+// deliveries delivered, given up after its last attempt or ended, and logged in the transaction that ended it.
+func usedUp(t *testing.T, w issueWorld, hook uuid.UUID) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		got := hookJobs(t, pool, hook, 0)
-		if settled(got) {
-			return got
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+		left := queuedRows(t, w.pool, hook)
+		if len(left) == 0 {
+			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the jobs of webhook %s are %+v within 15s; want %s", hook, got, what)
+			t.Fatalf("webhook %s has pending rows %+v after 15s; want none", hook, left)
 		}
-		time.Sleep(25 * time.Millisecond)
 	}
 }
 
@@ -90,12 +80,6 @@ func newRedirect(t *testing.T, location string) *receiver {
 	return r
 }
 
-// usedUp returns once the one job of the webhook hook is discarded, after its last attempt.
-func usedUp(t *testing.T, w issueWorld, hook uuid.UUID) {
-	t.Helper()
-	awaitJobs(t, w.pool, hook, "one discarded", func(jobs []hookJob) bool { return len(jobs) == 1 && jobs[0].State == "discarded" })
-}
-
 // triedTwice checks the requests a receiver was sent for one delivery and its log rows: two, a second apart give or
 // take the jitter, the same X-Nerve-Delivery, attempts 1 and 2, each logged as check says.
 func triedTwice(t *testing.T, name string, got []received, logs []hookLog, check func(hookLog) bool) {
@@ -110,7 +94,8 @@ func triedTwice(t *testing.T, name string, got []received, logs []hookLog, check
 
 // K5 (M8 design 3.3, 3.7, M8 P2c spec §2.12; a timeout's retry is the black hole's, webhook_blackhole_test.go):
 //   - a receiver answering 500 is sent a delivery twice, a second apart, the same X-Nerve-Delivery, logged as attempts 1
-//     and 2; each failure counts, two in a row once the delivery is used up, failing since the first, and the webhook
+//     and 2, its row ended after the second; each failure counts, two in a row once the delivery is used up, failing
+//     since the first, and the webhook
 //     stays on, its minute not passed (M8 P2d spec §2.3, R7); one answering 302 is a failure the same way, its Location
 //     never requested; one that cannot be reached too, logged unreachable;
 //   - a delivery then answered 200 clears the failures and their moment;
@@ -159,7 +144,8 @@ func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
 
 	status.Store(http.StatusOK)
 	rename("Two")
-	awaitJobs(t, w.pool, hook.ID, "the second completed", func(jobs []hookJob) bool { return len(jobs) == 2 && jobs[1].State == "completed" })
+	awaitLogs(t, w.pool, hook.ID, 3)
+	usedUp(t, w, hook.ID)
 	if h := storedHook(t, w.pool, hook.ID); h.Failures != 0 || h.FailingSince != nil {
 		t.Errorf("failures %d since %v after a 200; want them cleared", h.Failures, h.FailingSince)
 	}
@@ -197,10 +183,10 @@ func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
 }
 
 // An attempt due after its webhook was turned off or deleted sends nothing and ends; one turned off and on again
-// before it is sent (M8 design 3.3, M8 P2c spec §2.10 step 3, §2.12). Each receiver acts on a delivery's first attempt
-// through the API before it answers 500: one turns its webhook off and on again, and the second attempt is sent; then,
-// for the next delivery, off alone, and that one's second attempt sends nothing, logs nothing, and its job completes;
-// another deletes its webhook, and the same.
+// before it is sent (M8 design 3.3, M8 P2c spec §2.10 step 3, §2.12, M8 P2d spec R8). Each receiver acts on a
+// delivery's first attempt through the API before it answers 500: one turns its webhook off and on again, and the
+// second attempt is sent; then, for the next delivery, off alone, and that one's row ends at its second turn, which
+// sends nothing and logs nothing; another deletes its webhook, and the same.
 func TestWebhookAttemptsAfterAWebhookIsTurnedOffOrDeletedSendNothing(t *testing.T) {
 	w := retryWorld(t)
 	item := w.newWorkItem(t)
@@ -230,18 +216,15 @@ func TestWebhookAttemptsAfterAWebhookIsTurnedOffOrDeletedSendNothing(t *testing.
 
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"One"}`, http.StatusOK)
 	usedUp(t, w, toggled.ID)
-	ended := awaitJobs(t, w.pool, deleted.ID, "one completed", func(jobs []hookJob) bool { return len(jobs) == 1 && jobs[0].State == "completed" })
+	usedUp(t, w, deleted.ID)
 	time.Sleep(insertNotifyGap)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Two"}`, http.StatusOK)
-	off := awaitJobs(t, w.pool, toggled.ID, "the second completed", func(jobs []hookJob) bool { return len(jobs) == 2 && jobs[1].State == "completed" })
+	usedUp(t, w, toggled.ID)
 
 	if n := len(toggling.requests()); n != 3 || len(awaitLogs(t, w.pool, toggled.ID, 3)) != 3 {
 		t.Errorf("the webhook turned off and on was sent %d requests; want both attempts of the first delivery and the second's first", n)
 	}
-	if n := len(deleting.requests()); n != 1 || len(awaitLogs(t, w.pool, deleted.ID, 1)) != 1 || ended[0].Attempt != 2 {
-		t.Errorf("the deleted webhook: %d requests, its job %+v; want the first attempt alone, the second made and ended", n, ended[0])
-	}
-	if off[1].Attempt != 2 {
-		t.Errorf("the second delivery to the webhook turned off: %+v; want its second attempt made and ended", off[1])
+	if n := len(deleting.requests()); n != 1 || len(awaitLogs(t, w.pool, deleted.ID, 1)) != 1 {
+		t.Errorf("the deleted webhook: %d requests; want the first attempt alone, its row ended at its second turn", n)
 	}
 }

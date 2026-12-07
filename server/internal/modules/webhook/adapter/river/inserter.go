@@ -10,10 +10,8 @@ import (
 // Inserter inserts in the transaction already carried by ctx. Bootstrap
 // supplies the bridge to the platform's transaction and jobs client.
 type Inserter interface {
-	// InsertTx inserts one job: a test delivery's, in its write's
-	// transaction (M8 P2c spec §2.11).
-	InsertTx(context.Context, river.JobArgs, *river.InsertOpts) error
-	// InsertManyTx inserts the jobs at once, each with its own options: a
-	// publication's deliveries (M8 P2c spec §2.8).
+	// InsertManyTx inserts the jobs at once, each with its own options: the
+	// drains of the chains a write, a test delivery or a relink started, in
+	// its transaction (M8 P2d spec §2.6, §2.8).
 	InsertManyTx(context.Context, []river.InsertManyParams) error
 }

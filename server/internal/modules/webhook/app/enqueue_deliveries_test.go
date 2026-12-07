@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
@@ -28,17 +29,63 @@ func (h *hooksRead) ActiveHooks(ctx context.Context, workspace uuid.UUID) ([]dom
 	return h.on[workspace], h.err
 }
 
-// enqueued is the subscriber's Deliveries: each Enqueue's deliveries and context; err answers every call.
-type enqueued struct {
-	calls [][]app.Delivery
-	ctxs  []context.Context
-	err   error
+// chained is the subscriber's Chains and Drains: it logs each call in turn, with its context, and keeps the rows
+// InsertDeliveries was given, the webhooks StartChains was asked to start and its moment, and the chains Enqueue was
+// given. StartChains answers a chain, a token of its own, for each webhook asked that is in free, in the order asked;
+// insert, start and enqueue answer their calls. Any other method of Chains panics.
+type chained struct {
+	app.Chains
+	calls                  []string
+	ctxs                   []context.Context
+	rows                   []app.PendingDelivery
+	asked                  []uuid.UUID
+	at                     time.Time
+	free                   map[uuid.UUID]bool
+	enqueued               []app.Chain
+	insert, start, enqueue error
 }
 
-func (q *enqueued) Enqueue(ctx context.Context, deliveries []app.Delivery) error {
-	q.calls, q.ctxs = append(q.calls, slices.Clone(deliveries)), append(q.ctxs, ctx)
-	return q.err
+func (c *chained) InsertDeliveries(ctx context.Context, ds []app.PendingDelivery) error {
+	c.calls, c.ctxs, c.rows = append(c.calls, "insert"), append(c.ctxs, ctx), append(c.rows, ds...)
+	return c.insert
 }
+
+func (c *chained) StartChains(ctx context.Context, webhookIDs []uuid.UUID, now time.Time) ([]app.Chain, error) {
+	c.calls, c.ctxs, c.asked, c.at = append(c.calls, "start"), append(c.ctxs, ctx), slices.Clone(webhookIDs), now
+	var out []app.Chain
+	for _, id := range webhookIDs {
+		if c.free[id] {
+			out = append(out, app.Chain{WebhookID: id, WorkspaceID: acme, ChainID: tokenOf(id)})
+		}
+	}
+	return out, c.start
+}
+
+func (c *chained) Enqueue(ctx context.Context, chains []app.Chain) error {
+	c.calls, c.ctxs, c.enqueued = append(c.calls, "enqueue"), append(c.ctxs, ctx), append(c.enqueued, chains...)
+	return c.enqueue
+}
+
+// tokenOf is the token StartChains gives the chain of the webhook id: id's bytes reversed.
+func tokenOf(id uuid.UUID) uuid.UUID {
+	var token uuid.UUID
+	for i := range id {
+		token[i] = id[len(id)-1-i]
+	}
+	return token
+}
+
+// freeOf is the set of the webhooks without a chain.
+func freeOf(hooks ...domain.Webhook) map[uuid.UUID]bool {
+	free := map[uuid.UUID]bool{}
+	for _, h := range hooks {
+		free[h.ID] = true
+	}
+	return free
+}
+
+// due is the runtime clock's moment the subscriber reads, at which its rows are first due (M8 P2d spec R13).
+var due = time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 
 // ids stands in for newID: 0193e4c2-7a00-7000-8000-000000000001, …0002, … in turn.
 func ids() func() uuid.UUID {
@@ -96,15 +143,16 @@ func takes(workspace uuid.UUID, kinds ...domain.Kind) domain.Webhook {
 	return w
 }
 
-// handle runs the subscriber, on or off as given, over hooks and q, of the events of one publication, in ctx.
-func handle(ctx context.Context, hooks *hooksRead, q *enqueued, on bool, events ...shared.Event) error {
-	return app.NewEnqueueDeliveries(hooks, q, on, ids()).HandleAll(ctx, events)
+// handle runs the subscriber, on or off as given, over hooks and c, of the events of one publication, in ctx, the
+// runtime clock at due.
+func handle(ctx context.Context, hooks *hooksRead, c *chained, on bool, events ...shared.Event) error {
+	return app.NewEnqueueDeliveries(hooks, c, c, on, ids(), func() time.Time { return due }).HandleAll(ctx, events)
 }
 
 // The subscriber is webhook_enqueue_deliveries, takes a publication's events at once, and takes the 30 internal types
 // the catalog maps (M8 design 6.2, M8 P2c spec §2.8).
 func TestTheSubscriberOfTheDeliveriesTakesThePublicationsOfTheCatalogsTypes(t *testing.T) {
-	s := app.NewEnqueueDeliveries(&hooksRead{}, &enqueued{}, true, ids())
+	s := app.NewEnqueueDeliveries(&hooksRead{}, &chained{}, &chained{}, true, ids(), func() time.Time { return due })
 	if s.Name != "webhook_enqueue_deliveries" || s.Handle != nil || s.HandleAll == nil || !slices.Equal(s.Types, domain.InternalTypes()) ||
 		len(s.Types) != 30 {
 		t.Fatalf("subscriber %s, Handle %t, HandleAll %t, %d types %q; want webhook_enqueue_deliveries taking the catalog's 30 at once",
@@ -114,13 +162,16 @@ func TestTheSubscriberOfTheDeliveriesTakesThePublicationsOfTheCatalogsTypes(t *t
 
 // One publication's events are mapped to their external events, then the workspace's webhooks that are on are read
 // once, in the publishing transaction (its context), whatever the number of events; each external event goes to each
-// of them that takes its kind, a delivery each, in the external events' order, then the webhooks' as read: its own id,
-// new, after the external events' ids; one Enqueue of them all, in the same context (M8 design 3.3, M8 P2c spec §2.8).
-func TestAPublicationsDeliveriesAreEnqueuedAtOnceAfterOneRead(t *testing.T) {
+// of them that takes its kind, a pending row each, in the external events' order, then the webhooks' as read: its own
+// id, new, after the external events' ids, first due at the runtime clock's moment (M8 P2d spec §2.8, R13). In the
+// same context, in this order, which the fence needs (re-107 I6): one InsertDeliveries of them all; then one
+// StartChains of their webhooks, each once, in the order they first came, at the same moment; then one Enqueue of the
+// chains it started, and of no other: all's webhook has a chain already, so it is started and enqueued none.
+func TestAPublicationsRowsAreInsertedThenTheirChainsStarted(t *testing.T) {
 	ctx := t.Context()
 	issues, all, projects := takes(acme, domain.KindIssue), takes(acme, domain.KindProject, domain.KindIssue, domain.KindCycle, domain.KindModule,
 		domain.KindIssueComment), takes(acme, domain.KindProject)
-	hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {issues, all, projects}}}, &enqueued{}
+	hooks, c := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {issues, all, projects}}}, &chained{free: freeOf(issues, projects)}
 	events := []shared.Event{
 		event(acme, "issue.created", "issue", item), renamed(acme, item), sorted(acme, other),
 		event(acme, "issue.comment_created", "issue_comment", note, shared.Change{Field: "comment_html", New: text("<p>hi</p>")},
@@ -128,7 +179,7 @@ func TestAPublicationsDeliveriesAreEnqueuedAtOnceAfterOneRead(t *testing.T) {
 		event(acme, "project.updated", "project", project, shared.Change{Field: "name", Old: text("Web"), New: text("Site")}),
 		renamed(acme, other),
 	}
-	if err := handle(ctx, hooks, q, true, events...); err != nil {
+	if err := handle(ctx, hooks, c, true, events...); err != nil {
 		t.Fatalf("HandleAll = %v", err)
 	}
 	if !slices.Equal(hooks.reads, []uuid.UUID{acme}) || hooks.ctxs[0] != ctx {
@@ -140,107 +191,125 @@ func TestAPublicationsDeliveriesAreEnqueuedAtOnceAfterOneRead(t *testing.T) {
 			len(externals), err)
 	}
 	n := len(externals)
-	delivery := func(x domain.External, w domain.Webhook) app.Delivery {
+	row := func(x domain.External, w domain.Webhook) app.PendingDelivery {
 		n++
-		return app.Delivery{ID: id(n), WebhookID: w.ID, Event: x}
+		return app.PendingDelivery{ID: id(n), WebhookID: w.ID, Event: x, Due: due}
 	}
-	want := []app.Delivery{
-		delivery(externals[0], issues), delivery(externals[0], all), delivery(externals[1], issues), delivery(externals[1], all),
-		delivery(externals[2], all), delivery(externals[3], all), delivery(externals[3], projects), delivery(externals[4], issues),
-		delivery(externals[4], all),
+	want := []app.PendingDelivery{
+		row(externals[0], issues), row(externals[0], all), row(externals[1], issues), row(externals[1], all), row(externals[2], all),
+		row(externals[3], all), row(externals[3], projects), row(externals[4], issues), row(externals[4], all),
 	}
-	if len(q.calls) != 1 || q.ctxs[0] != ctx || !reflect.DeepEqual(q.calls[0], want) {
-		t.Fatalf("Enqueue calls %d, deliveries\n%+v\nwant one, in the publication's context, of\n%+v", len(q.calls), q.calls, want)
+	if !slices.Equal(c.calls, []string{"insert", "start", "enqueue"}) || slices.ContainsFunc(c.ctxs, func(got context.Context) bool { return got != ctx }) {
+		t.Fatalf("calls %q; want insert, start and enqueue, in turn, each in the publication's context", c.calls)
+	}
+	if !reflect.DeepEqual(c.rows, want) {
+		t.Errorf("rows inserted\n%+v\nwant\n%+v", c.rows, want)
+	}
+	if !slices.Equal(c.asked, []uuid.UUID{issues.ID, all.ID, projects.ID}) || !c.at.Equal(due) {
+		t.Errorf("chains started of %v at %s; want issues', all's and projects', each once, at %s", c.asked, c.at, due)
+	}
+	if want := []app.Chain{{WebhookID: issues.ID, WorkspaceID: acme, ChainID: tokenOf(issues.ID)}, {WebhookID: projects.ID, WorkspaceID: acme,
+		ChainID: tokenOf(projects.ID)}}; !slices.Equal(c.enqueued, want) {
+		t.Errorf("drains enqueued %+v; want those of the two chains started, %+v", c.enqueued, want)
 	}
 }
 
-// A publication of two workspaces reads each one's webhooks once, in the order they come, and enqueues them all at
-// once: the read is per workspace, never per event.
+// A publication of two workspaces reads each one's webhooks once, in the order they come, and inserts its rows at
+// once: the read is per workspace, never per event; the chains of both workspaces' webhooks are started at once.
 func TestEachWorkspaceOfAPublicationIsReadOnce(t *testing.T) {
 	acmes, globexes := takes(acme, domain.KindIssue), takes(globex, domain.KindIssue)
-	hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {acmes}, globex: {globexes}}}, &enqueued{}
-	if err := handle(t.Context(), hooks, q, true, renamed(globex, other), renamed(acme, item), renamed(globex, uuid.NewV7()),
+	hooks, c := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {acmes}, globex: {globexes}}}, &chained{}
+	if err := handle(t.Context(), hooks, c, true, renamed(globex, other), renamed(acme, item), renamed(globex, uuid.NewV7()),
 		renamed(acme, uuid.NewV7())); err != nil {
 		t.Fatalf("HandleAll = %v", err)
 	}
 	if !slices.Equal(hooks.reads, []uuid.UUID{globex, acme}) {
 		t.Fatalf("reads %v; want globex's, then acme's, once each", hooks.reads)
 	}
-	if len(q.calls) != 1 || len(q.calls[0]) != 4 {
-		t.Fatalf("Enqueue calls %+v; want one of four deliveries", q.calls)
+	if !slices.Equal(c.calls, []string{"insert", "start", "enqueue"}) || len(c.rows) != 4 || !slices.Equal(c.asked, []uuid.UUID{globexes.ID, acmes.ID}) {
+		t.Fatalf("calls %q, %d rows, chains of %v; want one insert of four rows, then globex's and acme's chains started", c.calls, len(c.rows),
+			c.asked)
 	}
-	for i, d := range q.calls[0] {
+	for i, d := range c.rows {
 		if want := []domain.Webhook{globexes, acmes}[i%2]; d.WebhookID != want.ID || d.Event.WorkspaceID != want.WorkspaceID {
-			t.Errorf("delivery %d to %s of %s; want to its workspace's webhook %s", i, d.WebhookID, d.Event.WorkspaceID, want.ID)
+			t.Errorf("row %d to %s of %s; want to its workspace's webhook %s", i, d.WebhookID, d.Event.WorkspaceID, want.ID)
 		}
 	}
 }
 
 // Nothing to deliver reads nothing: a publication whose events the rules leave no change of, a sorting and a mention
-// alone, is no external event, and no webhook is read (M8 design 3.3: "no external type or no change to deliver, it
-// does nothing").
+// alone, is no external event, and no webhook is read, no row inserted, no chain started (M8 design 3.3: "no external
+// type or no change to deliver, it does nothing").
 func TestNoExternalEventReadsNothing(t *testing.T) {
-	hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue, domain.KindIssueComment)}}}, &enqueued{}
+	hooks, c := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue, domain.KindIssueComment)}}}, &chained{}
 	mentioned := event(acme, "issue.comment_updated", "issue_comment", note, shared.Change{Field: "mention", NewID: &bob},
 		shared.Change{Field: "issue", NewID: &item})
-	if err := handle(t.Context(), hooks, q, true, sorted(acme, item), sorted(acme, other), mentioned); err != nil {
+	if err := handle(t.Context(), hooks, c, true, sorted(acme, item), sorted(acme, other), mentioned); err != nil {
 		t.Fatalf("HandleAll = %v", err)
 	}
-	if len(hooks.reads) != 0 || len(q.calls) != 0 {
-		t.Fatalf("reads %v, Enqueue calls %d; want none of either", hooks.reads, len(q.calls))
+	if len(hooks.reads) != 0 || len(c.calls) != 0 {
+		t.Fatalf("reads %v, calls %q; want none of either", hooks.reads, c.calls)
 	}
 }
 
-// A workspace without a webhook on, or none taking the events' kind, is the one read, and nothing is enqueued.
-func TestNoWebhookTakingThemEnqueuesNothingAfterTheOneRead(t *testing.T) {
+// A workspace without a webhook on, or none taking the events' kind, is the one read, and nothing is inserted or
+// started.
+func TestNoWebhookTakingThemInsertsNothingAfterTheOneRead(t *testing.T) {
 	for name, on := range map[string][]domain.Webhook{"none on": nil, "none taking work items": {takes(acme, domain.KindProject,
 		domain.KindCycle, domain.KindModule, domain.KindIssueComment)}} {
 		t.Run(name, func(t *testing.T) {
-			hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: on}}, &enqueued{}
-			if err := handle(t.Context(), hooks, q, true, renamed(acme, item), renamed(acme, other)); err != nil {
+			hooks, c := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: on}}, &chained{}
+			if err := handle(t.Context(), hooks, c, true, renamed(acme, item), renamed(acme, other)); err != nil {
 				t.Fatalf("HandleAll = %v", err)
 			}
-			if !slices.Equal(hooks.reads, []uuid.UUID{acme}) || len(q.calls) != 0 {
-				t.Fatalf("reads %v, Enqueue calls %d; want acme's once and none", hooks.reads, len(q.calls))
+			if !slices.Equal(hooks.reads, []uuid.UUID{acme}) || len(c.calls) != 0 {
+				t.Fatalf("reads %v, calls %q; want acme's once and none", hooks.reads, c.calls)
 			}
 		})
 	}
 }
 
 // With the master switch off (webhook.delivery_enabled), the subscriber does nothing: no event is mapped, no webhook
-// read, nothing enqueued (M8 design 3.3).
-func TestTheSwitchOffEnqueuesNothing(t *testing.T) {
-	hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue)}}}, &enqueued{}
-	if err := handle(t.Context(), hooks, q, false, event(acme, "issue.created", "issue", item), renamed(acme, item)); err != nil {
+// read, no row inserted, no chain started (M8 design 3.3).
+func TestTheSwitchOffInsertsNothing(t *testing.T) {
+	hooks, c := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue)}}}, &chained{}
+	if err := handle(t.Context(), hooks, c, false, event(acme, "issue.created", "issue", item), renamed(acme, item)); err != nil {
 		t.Fatalf("HandleAll = %v", err)
 	}
-	if len(hooks.reads) != 0 || len(q.calls) != 0 {
-		t.Fatalf("reads %v, Enqueue calls %d; want none of either", hooks.reads, len(q.calls))
+	if len(hooks.reads) != 0 || len(c.calls) != 0 {
+		t.Fatalf("reads %v, calls %q; want none of either", hooks.reads, c.calls)
 	}
 }
 
-// An error fails the write, which its transaction rolls back with what it enqueued (M8 design 3.3): an event the
-// catalog cannot read, a field without a rule, before any read; the read's, before any enqueue; the enqueue's.
+// An error fails the write, which its transaction rolls back with the rows it inserted and the chains it started (M8
+// design 3.3, M8 P2d spec R2): an event the catalog cannot read, a field without a rule, before any read; the read's,
+// before any insert; the insert's, before any chain is started; the start's, before any drain is enqueued; the
+// enqueue's.
 func TestAnErrorIsTheWrites(t *testing.T) {
 	failure := errors.New("failed")
 	unruled := event(acme, "issue.updated", "issue", item, shared.Change{Field: "estimate", Old: text("1"), New: text("2")})
 	for _, tt := range []struct {
-		name         string
-		event        shared.Event
-		read, insert error
-		reads, calls int
-		want         func(error) bool
+		name  string
+		event shared.Event
+		read  error
+		c     *chained
+		reads int
+		calls []string
+		want  func(error) bool
 	}{
-		{"a field without a rule", unruled, nil, nil, 0, 0, func(err error) bool { return err != nil && !errors.Is(err, failure) }},
-		{"the read's", renamed(acme, item), failure, nil, 1, 0, func(err error) bool { return errors.Is(err, failure) }},
-		{"the enqueue's", renamed(acme, item), nil, failure, 1, 1, func(err error) bool { return errors.Is(err, failure) }},
+		{"a field without a rule", unruled, nil, &chained{}, 0, nil, func(err error) bool { return err != nil && !errors.Is(err, failure) }},
+		{"the read's", renamed(acme, item), failure, &chained{}, 1, nil, func(err error) bool { return errors.Is(err, failure) }},
+		{"the insert's", renamed(acme, item), nil, &chained{insert: failure}, 1, []string{"insert"}, func(err error) bool { return errors.Is(err, failure) }},
+		{"the start's", renamed(acme, item), nil, &chained{start: failure}, 1, []string{"insert", "start"},
+			func(err error) bool { return errors.Is(err, failure) }},
+		{"the enqueue's", renamed(acme, item), nil, &chained{enqueue: failure}, 1, []string{"insert", "start", "enqueue"},
+			func(err error) bool { return errors.Is(err, failure) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			hooks, q := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue)}}, err: tt.read}, &enqueued{err: tt.insert}
-			err := handle(t.Context(), hooks, q, true, tt.event)
-			if !tt.want(err) || len(hooks.reads) != tt.reads || len(q.calls) != tt.calls {
-				t.Fatalf("HandleAll = %v after %d reads, %d Enqueue calls; want %d, %d and the error", err, len(hooks.reads), len(q.calls),
-					tt.reads, tt.calls)
+			hooks := &hooksRead{on: map[uuid.UUID][]domain.Webhook{acme: {takes(acme, domain.KindIssue)}}, err: tt.read}
+			err := handle(t.Context(), hooks, tt.c, true, tt.event)
+			if !tt.want(err) || len(hooks.reads) != tt.reads || !slices.Equal(tt.c.calls, tt.calls) {
+				t.Fatalf("HandleAll = %v after %d reads, calls %q; want %d, %q and the error", err, len(hooks.reads), tt.c.calls, tt.reads, tt.calls)
 			}
 		})
 	}

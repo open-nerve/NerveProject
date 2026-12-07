@@ -136,7 +136,8 @@ func (s *Store) Head(ctx context.Context, webhookID, chainID uuid.UUID, now time
 }
 
 // pending reads the webhook's pending test delivery, else its row due by now earliest, then by id: two probes of the
-// head index, each by its own condition (re-107 m3). found is false for neither.
+// head index, each by its own condition (re-107 m3), with its attempts and its steps' errors, from which the drain
+// counts the next one's backoff (R12). found is false for neither.
 func pending(ctx context.Context, q *gen.Queries, webhookID uuid.UUID, now time.Time) (app.HeadRow, bool, error) {
 	r, err := q.HeadPing(ctx, webhookID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -149,7 +150,7 @@ func pending(ctx context.Context, q *gen.Queries, webhookID uuid.UUID, now time.
 		return app.HeadRow{}, false, fmt.Errorf("read the head of the chain of webhook %s: %w", webhookID, err)
 	}
 	head := app.HeadRow{ID: r.ID, Ping: r.Ping, EventID: r.EventID, EventType: r.EventType, OccurredAt: r.OccurredAt, ActorID: r.ActorID,
-		Changes: r.Changes, Attempts: int(r.Attempts)}
+		Changes: r.Changes, Attempts: int(r.Attempts), Errors: int(r.Errors)}
 	if r.ResourceKind != nil && r.ResourceID != nil {
 		head.Resource = domain.Resource{Kind: domain.Kind(*r.ResourceKind), ID: *r.ResourceID}
 	}

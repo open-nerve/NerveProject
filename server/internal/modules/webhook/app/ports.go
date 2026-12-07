@@ -162,36 +162,14 @@ type ForgetStore interface {
 }
 
 // ActiveHooks reads, in the transaction ctx carries, the webhooks a
-// publication's deliveries go to (M8 design 3.1, M8 P2c spec §2.7, §2.8):
-// the subscriber of the deliveries asks it once per workspace.
+// publication's deliveries go to (M8 design 3.1, M8 P2c spec §2.7, M8 P2d
+// spec §2.8): the subscriber of the deliveries asks it once per workspace,
+// without a lock (R2).
 type ActiveHooks interface {
 	// ActiveHooks reads the workspace's undeleted webhooks that are on, by
 	// the partial index of those, each with its id, its workspace, its
 	// five kinds and on: no other field.
 	ActiveHooks(ctx context.Context, workspaceID uuid.UUID) ([]domain.Webhook, error)
-}
-
-// Deliveries enqueues deliveries in the transaction ctx carries, all at
-// once, in their order (M8 design 3.3, M8 P2c spec §2.8): the module's
-// adapter/river, one batch insert of a webhook.deliver job each; nothing
-// for none.
-type Deliveries interface {
-	Enqueue(ctx context.Context, deliveries []Delivery) error
-}
-
-// Pings enqueues a test delivery in the transaction ctx carries (M8 design
-// 3.7, M8 P2c spec §2.11): the module's adapter/river, one webhook.ping job,
-// tried once.
-type Pings interface {
-	Enqueue(ctx context.Context, d Delivery) error
-}
-
-// Delivery is an external event's delivery to a webhook (M8 design 3.3,
-// M8 P2c spec §2.8): its own id, a new UUIDv7 that each attempt of it
-// shares (X-Nerve-Delivery); the webhook's; and the event.
-type Delivery struct {
-	ID, WebhookID uuid.UUID
-	Event         domain.External
 }
 
 // DeliveryStore is what an attempt of a delivery reads and writes of its

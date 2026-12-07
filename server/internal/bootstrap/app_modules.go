@@ -115,16 +115,16 @@ func (w *wiring) navigationModule() *navigation.Module {
 func (w *wiring) webhookModule() *webhook.Module {
 	// A webhook's write enters no write gate and answers no server_busy (M8 P2b spec R11): tx. A delivery rechecks and
 	// logs in tx and renders in readTx (M8 P2c spec R6, R10); at most the webhook queue's workers less one of a workspace's
-	// are in flight, at least one (R12, re-106 I2 (a)). A test delivery's job is inserted in its write's tx (§2.11); a
-	// creation locks its workspace FOR NO KEY UPDATE and counts to webhook.max_per_workspace (R23). webhook.relink runs
-	// every webhook.relink_interval (M8 P2d spec §2.6).
+	// chains are in flight, at least one (M8 P2d spec R5, re-106 I2 (a)). A test delivery's chain's drain is inserted in
+	// its write's tx (M8 P2d spec §2.8); a creation locks its workspace FOR NO KEY UPDATE and counts to
+	// webhook.max_per_workspace (M8 P2c spec R23). webhook.relink runs every webhook.relink_interval (M8 P2d spec §2.6).
 	return webhook.New(webhook.Deps{Pool: w.pool, Tx: w.tx, ReadTx: w.readTx, Clock: w.businessClock, Authorizer: w.authorizer,
 		Workspaces: webhookWorkspaces{directory: w.workspacePorts.WorkspaceDirectory, locks: w.workspacePorts.WorkspaceLocks},
 		Sealer:     webhookSealer{sealer: w.webhookSealer}, Addresses: webhookAddresses{client: w.webhookOutbound},
 		Renderer: webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()},
 		Poster:   webhookPoster{client: w.webhookOutbound}, DeliveryEnabled: w.cfg.Webhook.DeliveryEnabled, RetryDelays: w.cfg.Webhook.RetryDelays,
 		DisableAfter: w.cfg.Webhook.DisableAfter, WorkspaceInFlight: max(1, w.cfg.Jobs.WebhookWorkers-1), Version: buildinfo.Get().Version,
-		Inserter: w.inserter, MaxPerWorkspace: w.cfg.Webhook.MaxPerWorkspace, RelinkInterval: w.cfg.Webhook.RelinkInterval})
+		Inserter: w.inserter, MaxPerWorkspace: w.cfg.Webhook.MaxPerWorkspace, RelinkInterval: w.cfg.Webhook.RelinkInterval, Logger: w.logger})
 }
 
 func (w *wiring) projectModule() *project.Module {

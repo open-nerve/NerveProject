@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -22,10 +21,11 @@ func (w issueWorld) pinged(t *testing.T, name string, hook uuid.UUID) uuid.UUID 
 	return accepted.DeliveryID
 }
 
-// A test delivery (M8 design 3.7, M8 P2c spec §2.11, §2.12, R13; T11's ruling: it counts nothing, a success neither)
-// of alice's webhook of acme, one failure in a row on it:
-//   - hers, answered 500, is one webhook.ping request, its X-Nerve-Delivery the id her 202 answered; its job is tried
-//     once and discarded, and the failure stays one;
+// A test delivery (M8 design 3.7, M8 P2c spec §2.11, §2.12, R13; T11's ruling: it counts nothing, a success neither;
+// M8 P2d spec R10: the head of its webhook's chain, which it starts) of alice's webhook of acme, one failure in a row on
+// it:
+//   - hers, answered 500, is one webhook.ping request, its X-Nerve-Delivery the id her 202 answered; its row ends after
+//     its one attempt, logged once, and the failure stays one;
 //   - wanda's, acme's other admin, answered 200, is sent as wanda's (its actor_id) and logged as alice's, the webhook's
 //     owner, which it stays; the failure stays one;
 //   - alice's, the webhook turned off, is sent.
@@ -38,17 +38,17 @@ func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 1, failing_since = now() WHERE id = $1", hook.ID); err != nil {
 		t.Fatal(err)
 	}
-	ended := func(n int, state string) []hookJob {
-		return awaitJobs(t, w.pool, hook.ID, fmt.Sprintf("%d, the last %s", n, state), func(jobs []hookJob) bool {
-			return len(jobs) == n && jobs[n-1].State == state
-		})
+	ended := func(n int) []hookLog {
+		logs := awaitLogs(t, w.pool, hook.ID, n)
+		usedUp(t, w, hook.ID)
+		return logs
 	}
 
 	hers := w.pinged(t, "alice", hook.ID)
-	jobs := ended(1, "discarded")
+	logged := ended(1)
 	if got := r.requests(); len(got) != 1 || got[0].Header.Get("X-Nerve-Event") != "webhook.ping" ||
-		got[0].Header.Get("X-Nerve-Delivery") != hers.String() || jobs[0].Kind != "webhook.ping" || jobs[0].Attempt != 1 {
-		t.Errorf("alice's test delivery %s: requests %d, jobs %+v; want one webhook.ping request of it, tried once", hers, len(got), jobs)
+		got[0].Header.Get("X-Nerve-Delivery") != hers.String() || len(logged) != 1 || logged[0].DeliveryID != hers || logged[0].Attempt != 1 {
+		t.Errorf("alice's test delivery %s: requests %d, logged %+v; want one webhook.ping request of it, tried once", hers, len(got), logged)
 	}
 	if h := storedHook(t, w.pool, hook.ID); h.Failures != 1 {
 		t.Errorf("failures %d after a test delivery answered 500; want the one before, counted by nothing", h.Failures)
@@ -56,8 +56,7 @@ func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
 
 	status.Store(http.StatusOK)
 	wandas := w.pinged(t, "wanda", hook.ID)
-	ended(2, "completed")
-	logs := awaitLogs(t, w.pool, hook.ID, 2)
+	logs := ended(2)
 	var sent struct {
 		ActorID uuid.UUID `json:"actor_id"`
 	}
@@ -76,7 +75,7 @@ func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
 
 	w.send(t, "alice", http.MethodPatch, hookPath(hook.ID), `{"is_active":false}`, http.StatusOK)
 	off := w.pinged(t, "alice", hook.ID)
-	ended(3, "completed")
+	ended(3)
 	if got := r.requests(); len(got) != 3 || got[2].Header.Get("X-Nerve-Delivery") != off.String() {
 		t.Errorf("the test delivery of the webhook turned off was not sent: %d requests", len(got))
 	}

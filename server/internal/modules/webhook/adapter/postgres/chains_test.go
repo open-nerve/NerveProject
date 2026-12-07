@@ -134,6 +134,26 @@ func TestInsertDeliveriesStoresTheFactsAndHeadReadsThemBack(t *testing.T) {
 	}
 }
 
+// Head reads a row back with its attempts and the errors of steps recorded on it, from which the drain counts the
+// next one's backoff (M8 P2d spec §2.5, R12; T7's ruling): one attempt and three errors, the row due at now still.
+func TestHeadReadsARowsAttemptsAndStepErrors(t *testing.T) {
+	s, pool := newStore(t)
+	ctx := context.Background()
+	w := newWorld(t, pool)
+	h, token := withChain(t, s, w, 1)
+	d := pendingOf(1, h, w.owner, now)
+	insertPending(t, s, []app.PendingDelivery{d})
+	errs := []error{s.Reschedule(ctx, d.ID, now)}
+	for range 3 {
+		_, err := s.RecordStepError(ctx, d.ID, now)
+		errs = append(errs, err)
+	}
+	got, state, err := s.Head(ctx, h, token, now)
+	if errors.Join(append(errs, err)...) != nil || state != app.HeadFound || got.ID != d.ID || got.Attempts != 1 || got.Errors != 3 {
+		t.Errorf("head %+v, %v, %v; want %v with one attempt and three errors", got, state, errors.Join(append(errs, err)...), d.ID)
+	}
+}
+
 // The head is the pending test delivery, then the due rows by their moment, then by id; a row due later is not the
 // head until it is due (M8 P2d spec §2.5, R4, R10).
 func TestHeadIsThePingThenTheDueRowsByMomentAndID(t *testing.T) {

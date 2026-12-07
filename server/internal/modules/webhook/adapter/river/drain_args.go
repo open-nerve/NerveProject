@@ -12,6 +12,10 @@ import (
 // DrainKind identifies the job that drains a webhook's chain of pending deliveries (M8 design 3.3, M8 P2d spec §2.6).
 const DrainKind = "webhook.drain"
 
+// Queue is the queue the drains work in, its workers jobs.webhook_workers (M8 design 3.3): a slow receiver takes them
+// alone, not the default queue's notifications and deletions.
+const Queue = "webhook"
+
 // DrainArgs are a chain as its job carries it (M8 P2d spec §2.6, R2, R12): the webhook's id; its workspace's, whose
 // places in flight its steps take; and the chain's token, which every step checks, a job whose token is no longer the
 // webhook's doing nothing more.
