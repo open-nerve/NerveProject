@@ -3,6 +3,7 @@ package app_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -221,6 +222,26 @@ func TestRelationEventsFailures(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A move of sub-items publishes their issue.updated at once, in id order (M8 P2d spec R17): one PublishAll, so that the
+// webhooks' subscriber starts their chains once in the transaction.
+func TestAMoveOfSubItemsPublishesItsEventsAtOnce(t *testing.T) {
+	_, w, id := newUpdate()
+	k := withKin(w)
+	putUnder(w, k.top, k.up.ID)
+	p := &recordedEvents{t: t}
+	uc := app.NewAddSubIssues(app.AddSubIssuesDeps{Events: p, Locks: w.locks, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+	if _, err := uc.Execute(as(alice), id, []uuid.UUID{k.top.ID, k.up.ID}); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]uuid.UUID, len(p.rows))
+	for i, e := range p.rows {
+		got[i] = e.Entity.ID
+	}
+	if want := sorted([]uuid.UUID{k.top.ID, k.up.ID}); p.batches != 1 || !slices.Equal(got, want) {
+		t.Errorf("%d publications of %v; want one of %v, in id order", p.batches, got, want)
 	}
 }
 

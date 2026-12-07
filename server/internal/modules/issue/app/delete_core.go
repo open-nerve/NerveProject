@@ -10,9 +10,10 @@ import (
 
 // IssueRemovalDeps are the ports the deletion core writes through while
 // its caller holds the work item's write lock. They carry no clock: each
-// caller gives deleteLocked its own.
+// caller gives deleteLocked its own. Events takes a deletion's events at
+// once (M8 P2d spec R17).
 type IssueRemovalDeps struct {
-	Events    shared.EventPublisher
+	Events    shared.EventBatchPublisher
 	Rows      IssueRowsDeleter
 	Relations *RelationDeletions
 }
@@ -36,10 +37,12 @@ func NewIssueRemoval(d IssueRemovalDeps) *IssueRemoval { return &IssueRemoval{d:
 // which every write of a parent holds; the moment, read once from clock;
 // the subtree's work items and each row under them soft-deleted, their
 // intake rows among them, table by table in the global order
-// (issueRowSteps); issue.deleted for each of them. All of it is the
-// caller's at that moment. An archived work item is deleted as any other
-// (3.8). A failing statement ends it with its failure, and none after it
-// runs.
+// (issueRowSteps); issue.deleted for each of them, in the subtree's order,
+// published at once, so that the webhooks' subscriber starts their chains
+// once in the transaction, each webhook's lock taken in id order (M8 P2d
+// spec R17). All of it is the caller's at that moment. An archived work
+// item is deleted as any other (3.8). A failing statement ends it with its
+// failure, and none after it runs.
 func (u *IssueRemoval) deleteLocked(ctx context.Context, actorID uuid.UUID, h held, clock Clock) error {
 	id := h.issue.ID
 	if h.project.Archived {
@@ -57,11 +60,10 @@ func (u *IssueRemoval) deleteLocked(ctx context.Context, actorID uuid.UUID, h he
 			return err
 		}
 	}
-	for _, issueID := range subtree {
+	events := make([]shared.Event, len(subtree))
+	for i, issueID := range subtree {
 		s := stamp{workspace: h.issue.WorkspaceID, project: h.issue.ProjectID, issue: issueID, by: d.By, at: d.At}
-		if err := u.d.Events.Publish(ctx, s.event(domain.EventIssueDeleted, nil)); err != nil {
-			return err
-		}
+		events[i] = s.event(domain.EventIssueDeleted, nil)
 	}
-	return nil
+	return u.d.Events.PublishAll(ctx, events)
 }

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -48,6 +49,25 @@ func TestIssueDeletionEvents(t *testing.T) {
 				t.Fatal("deletion must share one business clock reading")
 			}
 		})
+	}
+}
+
+// A deletion publishes its subtree's issue.deleted at once, in the subtree's order (M8 P2d spec R17): one PublishAll,
+// so that the webhooks' subscriber starts their chains once in the transaction.
+func TestADeletionPublishesItsSubtreesEventsAtOnce(t *testing.T) {
+	_, w, id := newDelete()
+	w.issues.subtree = []uuid.UUID{uuid.NewV7(), id, uuid.NewV7()}
+	p := &recordedEvents{t: t}
+	uc := app.NewDeleteIssue(app.DeleteIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Delete: app.NewIssueRemoval(app.IssueRemovalDeps{Events: p, Rows: w.issues, Relations: app.NewRelationDeletions(w.issues, w.project)})})
+	if err := uc.Execute(as(alice), id); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]uuid.UUID, len(p.rows))
+	for i, e := range p.rows {
+		got[i] = e.Entity.ID
+	}
+	if p.batches != 1 || !slices.Equal(got, w.issues.subtree) {
+		t.Errorf("%d publications of %v; want one of the subtree's %v, in its order", p.batches, got, w.issues.subtree)
 	}
 }
 
