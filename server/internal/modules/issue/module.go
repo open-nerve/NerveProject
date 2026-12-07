@@ -174,11 +174,9 @@ type Deps struct {
 	// BatchEvents publishes the events of one write at once: each
 	// project's round of the automatic archival's (M7 P1b spec R12), a
 	// cycle transfer's, one issue.updated for each work item it moves (M8 P2a
-	// spec 2.7, R6), a creation of relations', one issue.relation_added
-	// for each relation (M8 P2a spec 2.9), a deletion's, one issue.deleted
-	// for each work item of its subtree, and a move of sub-items', one
-	// issue.updated for each (M8 P2d spec R17). The app's dispatcher, which
-	// Events also is.
+	// spec 2.7, R6), and a creation of relations', one
+	// issue.relation_added for each relation (M8 P2a spec 2.9). The app's
+	// dispatcher, which Events also is.
 	BatchEvents shared.EventBatchPublisher
 	Pool        *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
@@ -252,7 +250,7 @@ func New(d Deps) *Module {
 	update := app.NewIssueUpdate(app.IssueUpdateDeps{Events: d.Events,
 		Locks: locks, Issues: store, States: d.Projects, Labels: d.Projects, Members: d.Projects, Planning: d.Planning, Profiles: d.Profiles, Sanitizer: sanitizer, ContentBindings: d.ContentBindings,
 	})
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.BatchEvents, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
+	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: app.NewRelationDeletions(store, d.Projects)})
 	return &Module{
 		assets: assetAccess, deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Rows: store, Relations: app.NewRelationDeletions(store, d.Projects), Remaining: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}), deleteBudget: d.DeleteBudget, logger: d.Logger,
 		trimVersions: app.NewTrimVersions(app.TrimVersionsDeps{Projects: d.Projects, Gate: d.Projects, Rows: store, Tx: d.JobTx}), trimVersionsInterval: d.TrimVersionsInterval,
@@ -308,7 +306,7 @@ func New(d Deps) *Module {
 			SubscribeIssue:     app.NewSubscribeIssue(subscriptions),
 			UnsubscribeIssue:   app.NewUnsubscribeIssue(subscriptions),
 			ListSubIssues:      app.NewListSubIssues(locks, store, d.ReadTx),
-			AddSubIssues:       app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.BatchEvents, Locks: locks, Issues: store, Clock: d.Clock}),
+			AddSubIssues:       app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Issues: store, Clock: d.Clock}),
 			ListIssueRelations: app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
 			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
 				Locks: locks, Relations: store, Clock: d.Clock,

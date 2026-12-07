@@ -62,10 +62,9 @@ func (u *ListSubIssues) read(ctx context.Context, actor shared.Actor, id uuid.UU
 	return u.locks.seen(ctx, actor.UserID, grants{i.ProjectID: grant}, subItems...)
 }
 
-// AddSubIssuesDeps are what addSubIssues reads and writes through: Events
-// takes a write's events at once (M8 P2d spec R17).
+// AddSubIssuesDeps are what addSubIssues reads and writes through.
 type AddSubIssuesDeps struct {
-	Events shared.EventBatchPublisher
+	Events shared.EventPublisher
 	Locks  Locks
 	Issues SubIssueAdder
 	Clock  Clock
@@ -97,10 +96,7 @@ func NewAddSubIssues(d AddSubIssuesDeps) *AddSubIssues {
 // when any is not under the parent yet, the clock; those work items under
 // the parent, in id order, each changed last by the caller; for each of
 // them a row of its activity, from its parent before, by its identifier,
-// to this one (row 5 of 3.13); their issue.updated, in id order, published
-// at once, so that the webhooks' subscriber starts their chains once in
-// the transaction (M8 P2d spec R17). All of it is the caller's at that
-// moment.
+// to this one (row 5 of 3.13). All of it is the caller's at that moment.
 // The answer is those work items as stored, read back in the transaction,
 // in id order, as the caller sees them (Locks.seen); none, and nothing
 // written, when each is under the parent already.
@@ -153,13 +149,15 @@ func (u *AddSubIssues) Execute(ctx context.Context, id uuid.UUID, ids []uuid.UUI
 		if err != nil {
 			return err
 		}
-		events := make([]shared.Event, len(moved))
-		for i, m := range moved {
+		for _, m := range moved {
 			under := s
 			under.issue = m.item.ID
-			events[i] = under.event(domain.EventIssueUpdated, updatedChanges(domain.Update{Parent: &m.parent}, nil, nil))
+			changes := updatedChanges(domain.Update{Parent: &m.parent}, nil, nil)
+			if err := u.d.Events.Publish(ctx, under.event(domain.EventIssueUpdated, changes)); err != nil {
+				return err
+			}
 		}
-		return u.d.Events.PublishAll(ctx, events)
+		return nil
 	})
 	if err != nil {
 		return nil, err
