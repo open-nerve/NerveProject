@@ -47,9 +47,9 @@ type deliverJob struct {
 	MaxAttempts int
 }
 
-// deliverJobs are the webhook.deliver jobs in river_job, by id. No worker takes them before T10 (M8 P2c spec §2.8,
-// re-106 o8): River fetching one logs "Unhandled job kind" and retries it, which changes neither its arguments, its
-// queue, its priority nor its attempts.
+// deliverJobs are the webhook.deliver jobs in river_job, by id. The app's worker attempts them meanwhile (M8 P2c spec
+// §2.10): sent to a port of 127.0.0.1 nothing answers, an attempt fails and is retried, which changes neither a job's
+// arguments, its queue, its priority nor its max attempts, and keeps its row.
 func deliverJobs(t *testing.T, w issueWorld) []deliverJob {
 	t.Helper()
 	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT args::text, queue, priority, max_attempts FROM river_job WHERE kind = 'webhook.deliver'

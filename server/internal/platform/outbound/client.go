@@ -159,9 +159,10 @@ func (c *Client) request(ctx context.Context, transport *http.Transport, method 
 // imports no module, so the two are not one constant.
 const maxHostBytes = 1024
 
-// parseTarget is the syntax check of every hop of Get and of Admit, so its
-// bound on the host holds for a link, a redirect's Location and a link
-// preview's icon alike: a refusal is ErrBlocked, before any lookup or dial.
+// parseTarget is the syntax check of every hop of Get, of Admit and of
+// Post, so its bound on the host holds for a link, a redirect's Location, a
+// link preview's icon and a webhook's delivery alike: a refusal is
+// ErrBlocked, before any lookup or dial.
 func parseTarget(raw string) (*url.URL, error) {
 	target, err := url.Parse(raw)
 	if err != nil {

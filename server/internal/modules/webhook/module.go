@@ -97,8 +97,10 @@ type Deps struct {
 	ReadTx     shared.TxManager
 	Clock      app.Clock
 	Authorizer shared.Authorizer
-	// Workspaces are workspace's WorkspaceDirectory, converted
-	// (bootstrap/webhook_ports.go): its locks are FOR SHARE.
+	// Workspaces are workspace's WorkspaceDirectory and WorkspaceLocks,
+	// converted (bootstrap/webhook_ports.go): a write's lock of its
+	// workspace's row is FOR SHARE, a creation's FOR NO KEY UPDATE, under
+	// which it counts the workspace's webhooks (M8 P2c spec R23).
 	Workspaces app.Workspaces
 	// Sealer is identity's sealer of SecretSealerPurpose, converted
 	// (bootstrap/webhook_ports.go).
