@@ -23,16 +23,17 @@ import (
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
-// The time limits of the black holes' cells (M8 P2c spec §2.12, re-106 I2 (d)): how soon another webhook's delivery
-// arrives once its write is made. ② and ③'s were measured three times with the layer each guards and three times
-// without (Task 12's Ruling in the ledger): ② 65–67 ms with the workspace's layer, 9.88 s without; ③ 16–19 ms with the
-// backoff, 1.66–1.80 s without. Each is far above twice the slowest with, River's fetch cooldown of 100 ms and a
-// slower runner's margin, and below the fastest without. ①'s is below the first snooze, 3 s, which a delivery
-// refused its workspace's place waits.
+// The limits of the black holes' cells (M8 P2c spec §2.12, re-106 I2 (d)). ① and ②'s are how soon another webhook's
+// delivery arrives once its write is made. ②'s was measured three times with the workspace's layer and three times
+// without (Task 12's Ruling in the ledger): 65–67 ms with, 9.88 s without; it is far above twice the slowest with,
+// River's fetch cooldown of 100 ms and a slower runner's margin, and below the fastest without. ①'s is below the first
+// snooze, 3 s, which a delivery refused its workspace's place waits. ③'s is no time the test measures but how far
+// River put a waiting delivery off at its second snooze: above the first snooze's most, 3.6 s, with the moments
+// between its fetch and its snooze, and below the second's least, 6 s.
 const (
 	ownPlaceLimit       = 2 * time.Second
 	workspacePlaceLimit = 3 * time.Second
-	backlogLimit        = time.Second
+	backedOff           = 5 * time.Second
 )
 
 // blackHole is a receiver on a 127.0.0.1 literal (R18) that takes every connection and reads its request, keeping its
@@ -141,28 +142,35 @@ func enqueueDirectly(t *testing.T, pool *pgxpool.Pool, deliveries ...webhookrive
 	}
 }
 
-// arrivedWithin makes write, then returns how long r took to be sent its first request since, failing the test when
-// that was more than limit. It logs the time, which the limits were measured by.
-func arrivedWithin(t *testing.T, r *receiver, limit time.Duration, write func()) time.Duration {
+// arrivedAfter makes write, then returns how long r took to be sent its first request since, failing the test when
+// none came within r.await's 15 s. It logs the time, which the limits were measured by.
+func arrivedAfter(t *testing.T, r *receiver, write func()) time.Duration {
 	t.Helper()
 	time.Sleep(insertNotifyGap)
 	began := time.Now()
 	write()
 	took := r.await(t, 1)[0].At.Sub(began)
 	t.Logf("the other webhook's delivery arrived %s after its write", took)
-	if took > limit {
+	return took
+}
+
+// arrivedWithin is arrivedAfter, failing the test when the request took more than limit.
+func arrivedWithin(t *testing.T, r *receiver, limit time.Duration, write func()) {
+	t.Helper()
+	if took := arrivedAfter(t, r, write); took > limit {
 		t.Errorf("the other webhook's delivery arrived %s after its write; want within %s", took, limit)
 	}
-	return took
 }
 
 // ① (M8 design 3.3, M8 P2c spec §2.12, R12): a webhook of acme whose receiver is a black hole is due five deliveries,
 // five renamings of Web; its first holds its place, and the others snooze. alice's other webhook of acme is delivered
 // her PATCH of a work item within ownPlaceLimit: the black hole holds one of the webhook queue's workers alone. While
 // the black hole's request is in flight the app holds no transaction nor its connection (`D:128`, re-106 m18 ②):
-// sampled again and again, no backend of the database is idle in a transaction for 250 ms or more, and the app's pool
-// reads fewer connections out than it has. Post gives the black hole's first attempt up after its 10 s, logged as a
-// timeout, and River tries it again: the one cell that waits for it.
+// sampled again and again, no backend of the database is idle in a transaction for 250 ms or more, which a request
+// made in a transaction would be. The app's pool reads fewer connections out than it has at least once: that guards
+// the pool not drained while the request is in flight, not one connection held, which River's own fetches and
+// listener blur. Post gives the black hole's first attempt up after its 10 s, logged as a timeout, and River tries it
+// again: the one cell that waits for it.
 func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
 	dbURL := pgtest.NewDatabase(t)
 	a := buildApp(t, testConfig(t, dbURL, false), migrations.FS())
@@ -195,7 +203,7 @@ func TestWebhookABlackHoleHoldsOneWorkerAlone(t *testing.T) {
 	}
 	if limit := a.pool.Stat().MaxConns(); idle != 0 || slices.Min(out) >= limit {
 		t.Errorf("while the black hole's request was in flight: %d backends idle in a transaction, the pool's out %v of %d; want none, "+
-			"and a reading below %d", idle, out, limit, limit)
+			"and the pool not drained: a reading below %d", idle, out, limit, limit)
 	}
 	logs := awaitLogs(t, w.pool, held.ID, 1)
 	retried := hookJobs(t, w.pool, held.ID, 0)
@@ -232,9 +240,13 @@ func TestWebhookAWorkspacesBlackHolesLeaveAWorkerToTheOthers(t *testing.T) {
 }
 
 // ③ (re-106 I2 (b), (d)): a webhook of acme whose receiver is a black hole has a backlog of 200 deliveries, inserted
-// at once; the first holds its place, each of the others is refused it and snoozes, backing off by its snoozes.
-// Once each but those in flight has snoozed twice, alice's other webhook of acme is delivered her renaming of Web
-// within backlogLimit: the backlog comes back ever more seldom, not every few seconds all at once ahead of it.
+// at once; the first holds its place, each of the others is refused it and snoozes, backing off by the snoozes River
+// counts in its metadata. Once each but those in flight has snoozed twice, each waiting is put off at least backedOff
+// past its last fetch (river_job's scheduled_at against its attempted_at, both River's): its second snooze, 6 s, is
+// twice its first, so the backlog comes back ever more seldom, not every few seconds all at once. No moment of the
+// test's is compared, so a slower runner changes nothing. alice's other webhook of acme is then delivered her renaming
+// of Web; how soon is logged, not bounded: a bound would hold only while the write fell between one round's last
+// refusal and the next round's first due jobs, a window a slower runner shifts.
 func TestWebhookABlackHolesBacklogLeavesTheQueueToTheOthers(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
@@ -247,10 +259,13 @@ func TestWebhookABlackHolesBacklogLeavesTheQueueToTheOthers(t *testing.T) {
 	}
 	enqueueDirectly(t, w.pool, backlog...)
 	hole.await(t, 1)
+	var waiting int
+	var least float64
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		var early int
-		if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM river_job WHERE kind = 'webhook.deliver' AND args->>'webhook_id' = $1
-			AND attempt = 0 AND coalesce((metadata->>'snoozes')::int, 0) < 2`, held.ID.String()).Scan(&early); err != nil {
+		if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FILTER (WHERE coalesce((metadata->>'snoozes')::int, 0) < 2), count(*),
+			coalesce(extract(epoch FROM min(scheduled_at - attempted_at)), 0)::float8 FROM river_job WHERE kind = 'webhook.deliver'
+			AND args->>'webhook_id' = $1 AND attempt = 0`, held.ID.String()).Scan(&early, &waiting, &least); err != nil {
 			t.Fatal(err)
 		}
 		if early == 0 {
@@ -260,7 +275,13 @@ func TestWebhookABlackHolesBacklogLeavesTheQueueToTheOthers(t *testing.T) {
 			t.Fatalf("%d of the backlog snoozed less than twice within 30s", early)
 		}
 	}
-	arrivedWithin(t, r, backlogLimit, func() {
+	put := time.Duration(least * float64(time.Second))
+	t.Logf("%d of the backlog waiting, each snoozed twice, the least put off %s past its last fetch", waiting, put)
+	if waiting == 0 || put < backedOff {
+		t.Errorf("%d of the backlog waiting, the least put off %s past its last fetch; want some, each put off %s or more", waiting, put,
+			backedOff)
+	}
+	arrivedAfter(t, r, func() {
 		w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"name":"Delivered"}`, http.StatusOK)
 	})
 	hole.close()

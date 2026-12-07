@@ -101,9 +101,10 @@ func dataOf(t *testing.T, e sentEvent) map[string]any {
 // No payload holds a signed URL, an e-mail address or a field M8 design 3.2 leaves out (M8 P2c spec §2.13, M5-M8-04),
 // nor does its row of webhook_logs. alice's webhook of acme taking the work items, their comments and the projects is
 // sent, one at a time, alice's work item of Web made, its description given an image, an attachment, bob's comment on
-// it, and Web given a cover. The read API answers Web with its cover's signed URL; the delivery gives the cover's
-// asset id alone, and neither member_role nor sort_order; the work item neither is_subscribed nor sub_issues_count,
-// its image by its asset id in its description, its attachment counted.
+// it, and Web given a cover. The read API answers Web with its cover's signed URL, and acme's members with their
+// addresses, which the two checks find; the delivery gives the cover's asset id alone, and neither member_role nor
+// sort_order; the work item neither is_subscribed nor sub_issues_count, its image by its asset id in its description,
+// its attachment counted.
 func TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField(t *testing.T) {
 	w := oneWorkerWorld(t)
 	r := newReceiver(t, answers(http.StatusOK, ""))
@@ -138,6 +139,12 @@ func TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField(t *testing.T) {
 	decodeAnswer(t, w.send(t, "alice", http.MethodGet, "/api/v0/projects/"+w.web.String(), "", http.StatusOK), &read)
 	if read.CoverImageURL == nil || !signedURL.MatchString(*read.CoverImageURL) {
 		t.Fatalf("the read API answers Web's cover %v; want its signed URL, which the check here would find", read.CoverImageURL)
+	}
+	addresses := emailAddress.FindAllString(w.send(t, "alice", http.MethodGet, "/api/v0/workspaces/acme/members", "", http.StatusOK), -1)
+	for _, name := range []string{"alice", "bob"} {
+		if !slices.Contains(addresses, name+"@example.com") {
+			t.Fatalf("the check finds the addresses %q in the read API's members of acme; want %s's", addresses, name)
+		}
 	}
 	events := eventsOf(t, r)
 	if types := []string{"issue.created", "issue.updated", "issue.updated", "issue_comment.created", "project.updated"}; len(events) != len(types) ||

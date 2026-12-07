@@ -87,10 +87,10 @@ func awaitCompleted(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) {
 }
 
 // sentHeaders are the headers a delivery's request may carry (M8 P2c spec §2.12, re-106 o2): its five and those
-// net/http adds itself, Connection among them, as the outbound transport keeps no connection alive; no Cookie, no
-// Authorization, nothing of the app's.
+// net/http adds itself, Connection among them, as the outbound transport keeps no connection alive, but no
+// Accept-Encoding, as Post turns compression off; no Cookie, no Authorization, nothing of the app's.
 var sentHeaders = []string{"Content-Type", "User-Agent", "X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Signature", "Host",
-	"Content-Length", "Accept-Encoding", "Connection"}
+	"Content-Length", "Connection"}
 
 // hookTo is the webhook alice makes in the workspace slug taking kinds, the members of its body's object, as
 // `"issue":true`, its URL r's (M8 P2c spec R18).
