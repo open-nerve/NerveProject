@@ -116,7 +116,8 @@ func TestATestDeliveryIsAnAttemptThatCountsNothing(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c := newCourier()
-			c.hook.Active, c.hook.DisabledReason, c.hook.ConsecutiveFailures, c.hook.Project, c.hook.Issue = false, domain.DisabledFailures, 2, false, false
+			c.hook.Active, c.hook.DisabledReason, c.hook.ConsecutiveFailures, c.hook.FailingSince = false, domain.DisabledFailures, 2, &created
+			c.hook.Project, c.hook.Issue = false, false
 			c.answer = tt.answer
 			a := pingAttempt()
 			outcome, err := run(t, c, a)

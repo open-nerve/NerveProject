@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -51,8 +51,8 @@ func (s *Store) HookForDelivery(ctx context.Context, id uuid.UUID) (app.Delivery
 	}
 	w := webhookOf(gen.FindWebhookRow{ID: r.ID, WorkspaceID: r.WorkspaceID, Url: r.Url, SecretKeyID: r.SecretKeyID, OwnerID: r.OwnerID,
 		Project: r.Project, Issue: r.Issue, Cycle: r.Cycle, Module: r.Module, IssueComment: r.IssueComment, IsActive: r.IsActive,
-		DisabledReason: r.DisabledReason, ConsecutiveFailures: r.ConsecutiveFailures, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt})
+		DisabledReason: r.DisabledReason, ConsecutiveFailures: r.ConsecutiveFailures, FailingSince: r.FailingSince, CreatedByID: r.CreatedByID,
+		UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt})
 	return app.DeliveryHook{Webhook: w, Sealed: r.SecretCiphertext, DeletedAt: r.DeletedAt}, true, nil
 }
 
@@ -60,38 +60,41 @@ func (s *Store) HookForDelivery(ctx context.Context, id uuid.UUID) (app.Delivery
 // the fact the attempt judged on stands: its owner owner for
 // domain.DisabledOwnerNotAdmin, its key id keyID for
 // domain.DisabledSecretUnavailable; otherwise it writes nothing
-// (app.DeliveryStore, re-106 m5). Another reason is an error.
-func (s *Store) Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) error {
+// (app.DeliveryStore, re-106 m5). written is whether it wrote, by the rows
+// the statement wrote (M8 P2d spec §2.3, re-108 m3). Another reason is an
+// error.
+func (s *Store) Disable(ctx context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (bool, error) {
+	var n int64
 	var err error
 	switch reason {
 	case domain.DisabledOwnerNotAdmin:
-		err = s.queries(ctx).DisableForOwner(ctx, gen.DisableForOwnerParams{ID: id, OwnerID: owner})
+		n, err = s.queries(ctx).DisableForOwner(ctx, gen.DisableForOwnerParams{ID: id, OwnerID: owner})
 	case domain.DisabledSecretUnavailable:
-		err = s.queries(ctx).DisableForSecret(ctx, gen.DisableForSecretParams{ID: id, SecretKeyID: keyID[:]})
+		n, err = s.queries(ctx).DisableForSecret(ctx, gen.DisableForSecretParams{ID: id, SecretKeyID: keyID[:]})
 	default:
-		return fmt.Errorf("turn webhook %s off: an attempt turns a webhook off for its owner or its secret, not for %q", id, reason)
+		return false, fmt.Errorf("turn webhook %s off: an attempt turns a webhook off for its owner or its secret, not for %q", id, reason)
 	}
 	if err != nil {
-		return fmt.Errorf("turn webhook %s off for %s: %w", id, reason, err)
+		return false, fmt.Errorf("turn webhook %s off for %s: %w", id, reason, err)
 	}
-	return nil
+	return n > 0, nil
 }
 
-// RecordFailure counts one more failure in a row of the undeleted webhook
-// id, the one reaching limit turning it off for failures when it is on
-// (app.DeliveryStore). limit is webhook.disable_after, from 1.
-func (s *Store) RecordFailure(ctx context.Context, id uuid.UUID, limit int) error {
-	if limit < 1 || limit > math.MaxInt32 {
-		return fmt.Errorf("count a failure of webhook %s: the limit must be from 1 to 2147483647, got %d", id, limit)
-	}
-	if err := s.queries(ctx).RecordFailure(ctx, gen.RecordFailureParams{ID: id, DisableAfter: int32(limit)}); err != nil {
+// RecordFailure counts a failed request of the undeleted webhook id at at,
+// on the business clock, the first of its failures in a row keeping its
+// moment; when final it turns one that is on off for failures once the
+// first is after or more before at (app.DeliveryStore, M8 P2d spec §2.3).
+// after is webhook.disable_after, which the configuration holds to 1s–720h.
+func (s *Store) RecordFailure(ctx context.Context, id uuid.UUID, at time.Time, after time.Duration, final bool) error {
+	if err := s.queries(ctx).RecordFailure(ctx, gen.RecordFailureParams{ID: id, At: at, Final: final, Cutoff: at.Add(-after)}); err != nil {
 		return fmt.Errorf("count a failure of webhook %s: %w", id, err)
 	}
 	return nil
 }
 
-// ClearFailures clears the failures in a row of the undeleted webhook id,
-// writing nothing when it has none (app.DeliveryStore).
+// ClearFailures clears the failures in a row of the undeleted webhook id
+// and the moment of the first, writing nothing when it has none
+// (app.DeliveryStore).
 func (s *Store) ClearFailures(ctx context.Context, id uuid.UUID) error {
 	if err := s.queries(ctx).ClearFailures(ctx, id); err != nil {
 		return fmt.Errorf("clear the failures of webhook %s: %w", id, err)

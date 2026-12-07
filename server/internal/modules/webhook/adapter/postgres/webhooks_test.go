@@ -69,7 +69,8 @@ func hookIDs(ws []domain.Webhook) []uuid.UUID {
 
 // A webhook is stored and read back as written, every column (M8 P2b spec
 // §2.9): its URL, owner, five kinds, whether it is on, why not and its
-// failures, its key id, its creation and last change by their writers; its
+// failures and the moment of the first (M8 P2d spec §2.3), its key id, its
+// creation and last change by their writers; its
 // secret stored sealed as given, which no read answers, and no deletion.
 // A plain creation's and one with every column set apart from the default
 // read back alike.
@@ -79,7 +80,7 @@ func TestAWebhookRoundTrips(t *testing.T) {
 	w := newWorld(t, pool)
 	plain := hook(1, w.workspace, w.owner, now.Add(-time.Hour))
 	every := domain.Webhook{ID: numberedID(2), WorkspaceID: w.workspace, URL: "http://10.0.0.7:8080/in/hooks?x=%2F&y=1", OwnerID: w.deleter,
-		Project: true, Cycle: true, IssueComment: true, DisabledReason: domain.DisabledFailures, ConsecutiveFailures: 7,
+		Project: true, Cycle: true, IssueComment: true, DisabledReason: domain.DisabledFailures, ConsecutiveFailures: 7, FailingSince: new(now.Add(-time.Minute)),
 		SecretKeyID: [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-time.Minute),
 		CreatedByID: &w.owner, UpdatedByID: &w.deleter}
 	everySealed := bytes.Repeat([]byte{0x5a}, 29)
@@ -232,7 +233,8 @@ func TestAURLIsTakenByAnUndeletedWebhookOfTheWorkspaceOnly(t *testing.T) {
 
 // A change writes its columns of that one undeleted webhook (M8 P2b spec
 // §2.9, re-105 I4): its URL, five kinds, whether it is on, why not and its
-// failures, its owner and its last change. Its sealed secret and key id
+// failures and their moment (M8 P2d spec §2.3), its owner and its last
+// change. Its sealed secret and key id
 // stay byte for byte, and so do its creation, its neighbour and a deleted
 // one, which a change of it leaves as it was.
 func TestAChangeWritesItsColumnsAndNeverTheSecret(t *testing.T) {
@@ -248,13 +250,14 @@ func TestAChangeWritesItsColumnsAndNeverTheSecret(t *testing.T) {
 	ciphertext, key := secretOf(t, pool, target.ID)
 	others := rowsOf(t, pool, nil, neighbour.ID, gone.ID)
 	change := app.Change{ID: target.ID, URL: "https://hooks.example:8443/changed?x=1", Project: true, Cycle: true, Module: true, IssueComment: true,
-		DisabledReason: domain.DisabledOwnerNotAdmin, ConsecutiveFailures: 4, OwnerID: w.deleter, UpdatedAt: now, UpdatedByID: &w.deleter}
+		DisabledReason: domain.DisabledOwnerNotAdmin, ConsecutiveFailures: 4, FailingSince: new(now.Add(-time.Minute)), OwnerID: w.deleter, UpdatedAt: now,
+		UpdatedByID: &w.deleter}
 	if err := s.UpdateWebhook(ctx, change); err != nil {
 		t.Fatal(err)
 	}
 	want := target
 	want.URL, want.Project, want.Issue, want.Cycle, want.Module, want.IssueComment = change.URL, true, false, true, true, true
-	want.Active, want.DisabledReason, want.ConsecutiveFailures = false, change.DisabledReason, change.ConsecutiveFailures
+	want.Active, want.DisabledReason, want.ConsecutiveFailures, want.FailingSince = false, change.DisabledReason, change.ConsecutiveFailures, change.FailingSince
 	want.OwnerID, want.UpdatedAt, want.UpdatedByID = w.deleter, now, &w.deleter
 	if got := found(t, s, target.ID); !reflect.DeepEqual(got, want) {
 		t.Errorf("changed %+v\nwant %+v", got, want)
@@ -273,7 +276,8 @@ func TestAChangeWritesItsColumnsAndNeverTheSecret(t *testing.T) {
 
 // A new secret writes its columns of that one undeleted webhook (M8 P2b
 // spec §2.9, re-105 I4): its sealed secret and key id, both new, its
-// owner, whether it is on, why not and its failures, and its last change.
+// owner, whether it is on, why not and its failures and their moment (M8
+// P2d spec §2.3), and its last change.
 // Its URL, its kinds and its creation stay, and so do its neighbour and a
 // deleted one, which a new secret of it leaves as it was.
 func TestANewSecretWritesItsColumnsOnly(t *testing.T) {
@@ -283,6 +287,7 @@ func TestANewSecretWritesItsColumnsOnly(t *testing.T) {
 	target, neighbour, gone := hook(1, w.workspace, w.owner, now.Add(-time.Hour)), hook(2, w.workspace, w.owner, now.Add(-time.Hour)),
 		hook(3, w.workspace, w.owner, now.Add(-time.Hour))
 	target.Project, target.Module, target.Active, target.DisabledReason, target.ConsecutiveFailures = true, true, false, domain.DisabledSecretUnavailable, 3
+	target.FailingSince = new(now.Add(-time.Minute))
 	insertHooks(t, s, target, neighbour, gone)
 	if err := s.DeleteWebhook(ctx, gone.ID, now.Add(-time.Minute), w.owner); err != nil {
 		t.Fatal(err)
@@ -294,7 +299,7 @@ func TestANewSecretWritesItsColumnsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := target
-	want.SecretKeyID, want.OwnerID, want.Active, want.DisabledReason, want.ConsecutiveFailures = renewed.KeyID, w.deleter, true, "", 0
+	want.SecretKeyID, want.OwnerID, want.Active, want.DisabledReason, want.ConsecutiveFailures, want.FailingSince = renewed.KeyID, w.deleter, true, "", 0, nil
 	want.UpdatedAt, want.UpdatedByID = now, &w.deleter
 	if got := found(t, s, target.ID); !reflect.DeepEqual(got, want) {
 		t.Errorf("renewed %+v\nwant %+v", got, want)

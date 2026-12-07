@@ -19,8 +19,9 @@ import (
 
 // retryWorld is an issue world whose deliveries are tried twice, a second after the first fails: the test profile's
 // one-second delay, once (webhook.retry_delays), so that a delivery is used up within two seconds; its webhooks are
-// turned off after three in a row (webhook.disable_after); the webhook queue has one worker, so that a write's
-// deliveries to one webhook are worked in turn, not snoozed (M8 P2c spec R12).
+// turned off only once they have failed for a minute (testConfig's webhook.disable_after), which its tests never
+// reach; the webhook queue has one worker, so that a write's deliveries to one webhook are worked in turn, not snoozed
+// (M8 P2c spec R12).
 func retryWorld(t *testing.T) issueWorld {
 	t.Helper()
 	return newIssueWorldWith(t, func(c *config.Config) {
@@ -109,10 +110,15 @@ func triedTwice(t *testing.T, name string, got []received, logs []hookLog, check
 
 // K5 (M8 design 3.3, 3.7, M8 P2c spec §2.12; a timeout's retry is the black hole's, webhook_blackhole_test.go):
 //   - a receiver answering 500 is sent a delivery twice, a second apart, the same X-Nerve-Delivery, logged as attempts 1
-//     and 2; its webhook counts one failure once the delivery is used up; one answering 302 is a failure the same way,
-//     its Location never requested; one that cannot be reached too, logged unreachable;
-//   - a delivery then answered 200 clears the failures; three deliveries used up in a row turn the webhook off for
-//     failures, at the third; alice turning it on again (P2b's PATCH) clears them.
+//     and 2; each failure counts, two in a row once the delivery is used up, failing since the first, and the webhook
+//     stays on, its minute not passed (M8 P2d spec §2.3, R7); one answering 302 is a failure the same way, its Location
+//     never requested; one that cannot be reached too, logged unreachable;
+//   - a delivery then answered 200 clears the failures and their moment;
+//   - turned off by elapsed time (re-107 I5, I8 ④): in a world whose webhooks are turned off once they have failed for
+//     3 s (webhook.disable_after), each delivery tried six times a second apart, every attempt of a delivery to a
+//     receiver answering 500 is made and counts, and the last, final and 3 s or more after the first, turns the
+//     webhook off for failures, failing since the moment of the first attempt's log row; alice turning it on again
+//     (P2b's PATCH) clears them.
 func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
 	w := retryWorld(t)
 	item := w.newWorkItem(t)
@@ -145,31 +151,48 @@ func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
 		t.Errorf("the 302's Location was requested %d times; want none", n)
 	}
 	for _, id := range []uuid.UUID{hook.ID, redirected.ID, down.ID} {
-		if h := storedHook(t, w.pool, id); h.Failures != 1 || !h.Active {
-			t.Errorf("webhook %s: failures %d, on %t once its delivery is used up; want 1, on", id, h.Failures, h.Active)
+		if h := storedHook(t, w.pool, id); h.Failures != 2 || h.FailingSince == nil || !h.Active {
+			t.Errorf("webhook %s: failures %d since %v, on %t once its delivery is used up; want 2, since the first, on", id, h.Failures,
+				h.FailingSince, h.Active)
 		}
 	}
 
 	status.Store(http.StatusOK)
 	rename("Two")
 	awaitJobs(t, w.pool, hook.ID, "the second completed", func(jobs []hookJob) bool { return len(jobs) == 2 && jobs[1].State == "completed" })
-	if h := storedHook(t, w.pool, hook.ID); h.Failures != 0 {
-		t.Errorf("failures %d after a 200; want it cleared", h.Failures)
+	if h := storedHook(t, w.pool, hook.ID); h.Failures != 0 || h.FailingSince != nil {
+		t.Errorf("failures %d since %v after a 200; want them cleared", h.Failures, h.FailingSince)
 	}
 
-	status.Store(http.StatusInternalServerError)
-	for _, name := range []string{"Three", "Four", "Five"} {
-		rename(name)
-	}
-	awaitJobs(t, w.pool, hook.ID, "three more discarded", func(jobs []hookJob) bool {
-		return len(jobs) == 5 && !slices.ContainsFunc(jobs[2:], func(j hookJob) bool { return j.State != "discarded" })
+	timed := newIssueWorldWith(t, func(c *config.Config) {
+		c.Webhook.DisableAfter, c.Webhook.RetryDelays, c.Webhook.RelinkInterval = 3*time.Second, slices.Repeat([]time.Duration{time.Second}, 5), time.Second
 	})
-	if h := storedHook(t, w.pool, hook.ID); h.Failures != 3 || h.Active || h.Reason == nil || *h.Reason != "failures" {
-		t.Errorf("after three deliveries used up: failures %d, on %t, reason %v; want 3, off for failures", h.Failures, h.Active, h.Reason)
+	dying := timed.newWorkItem(t)
+	dead := timed.hookTo(t, "acme", `"issue":true`, newReceiver(t, answers(http.StatusInternalServerError, "")))
+	time.Sleep(insertNotifyGap)
+	timed.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+dying.String(), `{"name":"Six"}`, http.StatusOK)
+	for deadline := time.Now().Add(30 * time.Second); storedHook(t, timed.pool, dead.ID).Active; time.Sleep(25 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("webhook %s still on 30s after its delivery's first failure; want it turned off", dead.ID)
+		}
 	}
-	on := hookOf(t, w.send(t, "alice", http.MethodPatch, hookPath(hook.ID), `{"is_active":true}`, http.StatusOK))
-	if h := storedHook(t, w.pool, hook.ID); !on.IsActive || on.ConsecutiveFailures != 0 || on.DisabledReason != nil || h.Failures != 0 || h.Reason != nil {
-		t.Errorf("turned on again: %+v, failures stored %d; want on, none, no reason", on, h.Failures)
+	var failures, logged int
+	var reason string
+	var sinceFirst, windowPassed bool
+	if err := timed.pool.QueryRow(pgtest.Soon(t), `SELECT h.consecutive_failures, h.disabled_reason, count(l.id),
+			h.failing_since = min(l.created_at) FILTER (WHERE l.attempt = 1), max(l.created_at) - min(l.created_at) >= interval '3 seconds'
+		FROM webhooks h JOIN webhook_logs l ON l.webhook_id = h.id WHERE h.id = $1 GROUP BY h.id`, dead.ID).Scan(&failures, &reason, &logged,
+		&sinceFirst, &windowPassed); err != nil {
+		t.Fatal(err)
+	}
+	if failures != 6 || reason != "failures" || logged != 6 || !sinceFirst || !windowPassed {
+		t.Errorf("turned off: failures %d, reason %s, %d attempts logged, failing since the first's row %t, the last 3s or more after it %t; "+
+			"want 6, failures, all six, true, true", failures, reason, logged, sinceFirst, windowPassed)
+	}
+	on := hookOf(t, timed.send(t, "alice", http.MethodPatch, hookPath(dead.ID), `{"is_active":true}`, http.StatusOK))
+	if h := storedHook(t, timed.pool, dead.ID); !on.IsActive || on.ConsecutiveFailures != 0 || on.FailingSince != nil || on.DisabledReason != nil ||
+		h.Failures != 0 || h.FailingSince != nil || h.Reason != nil {
+		t.Errorf("turned on again: %+v, failures stored %d since %v; want on, none, no reason", on, h.Failures, h.FailingSince)
 	}
 }
 

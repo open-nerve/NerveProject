@@ -21,7 +21,8 @@ func regenerate(t *testing.T, w *world, id uuid.UUID) (app.WithSecret, error) {
 // newSecretOf is what RegenerateSecret writes of wh, its secret sealed as sealed.
 func newSecretOf(wh domain.Webhook, sealed []byte) app.NewSecret {
 	return app.NewSecret{ID: wh.ID, Sealed: sealed, KeyID: wh.SecretKeyID, OwnerID: wh.OwnerID, Active: wh.Active,
-		DisabledReason: wh.DisabledReason, ConsecutiveFailures: wh.ConsecutiveFailures, UpdatedAt: wh.UpdatedAt, UpdatedByID: wh.UpdatedByID}
+		DisabledReason: wh.DisabledReason, ConsecutiveFailures: wh.ConsecutiveFailures, FailingSince: wh.FailingSince, UpdatedAt: wh.UpdatedAt,
+		UpdatedByID: wh.UpdatedByID}
 }
 
 // A new secret reads the webhook by its id without a lock and decides webhook.write on its workspace; then, in its
@@ -72,8 +73,9 @@ func TestANewSecretAfterTheSigningKeyChanged(t *testing.T) {
 	}
 }
 
-// A new secret turns on a webhook that was off because its secret no longer opened, its failures cleared; one off
-// for another reason, or turned off, stays off as it was (M8 design 3.4, M8 P2b spec R6). The state written is it.
+// A new secret turns on a webhook that was off because its secret no longer opened, its failures and the moment of
+// the first cleared (M8 P2d spec §2.3); one off for another reason, or turned off, stays off as it was (M8 design 3.4,
+// M8 P2b spec R6). The state written is it.
 func TestANewSecretAndAWebhookOff(t *testing.T) {
 	for _, tt := range []struct {
 		reason domain.DisabledReason
@@ -87,17 +89,19 @@ func TestANewSecretAndAWebhookOff(t *testing.T) {
 		t.Run(cmp.Or(string(tt.reason), "turned off"), func(t *testing.T) {
 			w := newWorld()
 			stored := &w.rows[hook].webhook
-			stored.Active, stored.DisabledReason, stored.ConsecutiveFailures = false, tt.reason, 4
+			stored.Active, stored.DisabledReason, stored.ConsecutiveFailures, stored.FailingSince = false, tt.reason, 4, &created
 			if _, err := regenerate(t, w, hook); err != nil {
 				t.Fatal(err)
 			}
-			want := app.NewSecret{Active: false, DisabledReason: tt.reason, ConsecutiveFailures: 4}
+			want := app.NewSecret{Active: false, DisabledReason: tt.reason, ConsecutiveFailures: 4, FailingSince: &created}
 			if tt.wantOn {
 				want = app.NewSecret{Active: true}
 			}
 			got := w.secrets[0]
-			if got.Active != want.Active || got.DisabledReason != want.DisabledReason || got.ConsecutiveFailures != want.ConsecutiveFailures {
-				t.Errorf("wrote %+v; want on %v, reason %q, failures %d", got, want.Active, want.DisabledReason, want.ConsecutiveFailures)
+			if got.Active != want.Active || got.DisabledReason != want.DisabledReason || got.ConsecutiveFailures != want.ConsecutiveFailures ||
+				got.FailingSince != want.FailingSince {
+				t.Errorf("wrote %+v; want on %v, reason %q, failures %d since %v", got, want.Active, want.DisabledReason, want.ConsecutiveFailures,
+					want.FailingSince)
 			}
 		})
 	}

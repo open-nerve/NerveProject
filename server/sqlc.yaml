@@ -232,6 +232,7 @@ sql:
     schema:
       - migrations/sql/00055_webhook_webhooks.sql
       - migrations/sql/00056_webhook_webhook_logs.sql
+      - migrations/sql/00057_webhook_webhooks_failing_since.sql
     queries: internal/modules/webhook/adapter/postgres/queries
     gen:
       go:

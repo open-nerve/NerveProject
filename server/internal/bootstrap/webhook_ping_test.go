@@ -35,7 +35,7 @@ func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
 	status.Store(http.StatusInternalServerError)
 	r := newReceiver(t, func(received, int) (int, []byte) { return int(status.Load()), nil })
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
-	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 1 WHERE id = $1", hook.ID); err != nil {
+	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 1, failing_since = now() WHERE id = $1", hook.ID); err != nil {
 		t.Fatal(err)
 	}
 	ended := func(n int, state string) []hookJob {

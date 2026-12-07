@@ -7,6 +7,7 @@ package gen
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
@@ -58,18 +59,19 @@ func (q *Queries) ActiveHooks(ctx context.Context, workspaceID uuid.UUID) ([]Act
 
 const clearFailures = `-- name: ClearFailures :exec
 UPDATE webhooks
-SET consecutive_failures = 0
+SET consecutive_failures = 0, failing_since = NULL
 WHERE id = $1 AND deleted_at IS NULL AND consecutive_failures <> 0
 `
 
-// The failures in a row of the undeleted webhook id cleared after a success (M8 P2c spec §2.5, §2.7): no write when it
-// has none, so a healthy webhook's deliveries cost none. The admin's last write stays (R9).
+// The failures in a row of the undeleted webhook id and the moment of the first cleared after a success (M8 P2c spec
+// §2.7, M8 P2d spec §2.3): no write when it has none, so a healthy webhook's deliveries cost none. The admin's last
+// write stays (R9).
 func (q *Queries) ClearFailures(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearFailures, id)
 	return err
 }
 
-const disableForOwner = `-- name: DisableForOwner :exec
+const disableForOwner = `-- name: DisableForOwner :execrows
 UPDATE webhooks
 SET is_active = false, disabled_reason = 'owner_not_admin'
 WHERE id = $1 AND deleted_at IS NULL AND is_active AND owner_id = $2
@@ -81,14 +83,17 @@ type DisableForOwnerParams struct {
 }
 
 // The undeleted webhook id, on, turned off because its owner, as the attempt read him, is no longer an admin (M8 P2c
-// spec §2.7, re-106 m5): only while he still owns it, as the attempt read the row without a lock. The admin's last
-// write stays (R9).
-func (q *Queries) DisableForOwner(ctx context.Context, arg DisableForOwnerParams) error {
-	_, err := q.db.Exec(ctx, disableForOwner, arg.ID, arg.OwnerID)
-	return err
+// spec §2.7, re-106 m5): only while he still owns it, as the attempt read the row without a lock; the rows it wrote
+// tell whether it did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+func (q *Queries) DisableForOwner(ctx context.Context, arg DisableForOwnerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, disableForOwner, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const disableForSecret = `-- name: DisableForSecret :exec
+const disableForSecret = `-- name: DisableForSecret :execrows
 UPDATE webhooks
 SET is_active = false, disabled_reason = 'secret_unavailable'
 WHERE id = $1 AND deleted_at IS NULL AND is_active AND secret_key_id = $2
@@ -100,24 +105,51 @@ type DisableForSecretParams struct {
 }
 
 // The undeleted webhook id, on, turned off because its secret, sealed under the key id the attempt read, no longer
-// opens (M8 P2c spec §2.7, re-106 m5): only while it is still sealed under that key. The admin's last write stays (R9).
-func (q *Queries) DisableForSecret(ctx context.Context, arg DisableForSecretParams) error {
-	_, err := q.db.Exec(ctx, disableForSecret, arg.ID, arg.SecretKeyID)
-	return err
+// opens (M8 P2c spec §2.7, re-106 m5): only while it is still sealed under that key; the rows it wrote tell whether it
+// did (M8 P2d spec §2.3, re-108 m3). The admin's last write stays (R9).
+func (q *Queries) DisableForSecret(ctx context.Context, arg DisableForSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, disableForSecret, arg.ID, arg.SecretKeyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const hookForDelivery = `-- name: HookForDelivery :one
 SELECT id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at, deleted_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at, deleted_at
 FROM webhooks
 WHERE id = $1
 `
 
+type HookForDeliveryRow struct {
+	ID                  uuid.UUID
+	WorkspaceID         uuid.UUID
+	Url                 string
+	SecretCiphertext    []byte
+	SecretKeyID         []byte
+	OwnerID             uuid.UUID
+	Project             bool
+	Issue               bool
+	Cycle               bool
+	Module              bool
+	IssueComment        bool
+	IsActive            bool
+	DisabledReason      *string
+	ConsecutiveFailures int32
+	FailingSince        *time.Time
+	CreatedByID         *uuid.UUID
+	UpdatedByID         *uuid.UUID
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           *time.Time
+}
+
 // The webhook id as an attempt reads it (M8 P2c spec §2.7, §2.10 step 3), deleted or not: every column, its sealed
 // secret and its deletion. No row only once the purge took it.
-func (q *Queries) HookForDelivery(ctx context.Context, id uuid.UUID) (Webhook, error) {
+func (q *Queries) HookForDelivery(ctx context.Context, id uuid.UUID) (HookForDeliveryRow, error) {
 	row := q.db.QueryRow(ctx, hookForDelivery, id)
-	var i Webhook
+	var i HookForDeliveryRow
 	err := row.Scan(
 		&i.ID,
 		&i.WorkspaceID,
@@ -133,6 +165,7 @@ func (q *Queries) HookForDelivery(ctx context.Context, id uuid.UUID) (Webhook, e
 		&i.IsActive,
 		&i.DisabledReason,
 		&i.ConsecutiveFailures,
+		&i.FailingSince,
 		&i.CreatedByID,
 		&i.UpdatedByID,
 		&i.CreatedAt,
@@ -145,22 +178,32 @@ func (q *Queries) HookForDelivery(ctx context.Context, id uuid.UUID) (Webhook, e
 const recordFailure = `-- name: RecordFailure :exec
 UPDATE webhooks
 SET consecutive_failures = consecutive_failures + 1,
-    is_active            = is_active AND consecutive_failures + 1 < $1::integer,
-    disabled_reason      = CASE WHEN is_active AND consecutive_failures + 1 >= $1::integer THEN 'failures'
-                                ELSE disabled_reason END
-WHERE id = $2 AND deleted_at IS NULL
+    failing_since        = coalesce(failing_since, $1::timestamptz),
+    is_active            = is_active AND NOT ($2::boolean AND coalesce(failing_since, $1) <= $3::timestamptz),
+    disabled_reason      = CASE WHEN is_active AND $2 AND coalesce(failing_since, $1) <= $3
+                                THEN 'failures' ELSE disabled_reason END
+WHERE id = $4 AND deleted_at IS NULL
 `
 
 type RecordFailureParams struct {
-	DisableAfter int32
-	ID           uuid.UUID
+	At     time.Time
+	Final  bool
+	Cutoff time.Time
+	ID     uuid.UUID
 }
 
-// One more failure in a row of the undeleted webhook id, its deliveries exhausted or blocked (M8 P2c spec §2.5, §2.7):
-// the one reaching the limit (webhook.disable_after) turns one that is on off for failures; one off already keeps its
-// reason, none or another (R9). One statement, so failures at once count each, the later judging the limit on the
-// earlier's count. The admin's last write stays.
+// One more failed request of the undeleted webhook id at at, on the business clock (M8 P2d spec §2.3, R7, R13): every
+// one counts in its failures in a row, and the first keeps its moment (failing_since), which no later one moves. Only a
+// final one, a delivery's last attempt or one blocked, judges the window (re-107 I5): one on whose first failure was at
+// or before cutoff, at less webhook.disable_after, is turned off for failures in this statement; one off already keeps
+// its reason, none or another (M8 P2c spec R9). One statement, so failures at once count each, the later judging on
+// the earlier's moment. The admin's last write stays.
 func (q *Queries) RecordFailure(ctx context.Context, arg RecordFailureParams) error {
-	_, err := q.db.Exec(ctx, recordFailure, arg.DisableAfter, arg.ID)
+	_, err := q.db.Exec(ctx, recordFailure,
+		arg.At,
+		arg.Final,
+		arg.Cutoff,
+		arg.ID,
+	)
 	return err
 }

@@ -51,7 +51,7 @@ func (q *Queries) DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) er
 
 const findWebhook = `-- name: FindWebhook :one
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE id = $1 AND deleted_at IS NULL
 `
@@ -70,6 +70,7 @@ type FindWebhookRow struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	CreatedByID         *uuid.UUID
 	UpdatedByID         *uuid.UUID
 	CreatedAt           time.Time
@@ -94,6 +95,7 @@ func (q *Queries) FindWebhook(ctx context.Context, id uuid.UUID) (FindWebhookRow
 		&i.IsActive,
 		&i.DisabledReason,
 		&i.ConsecutiveFailures,
+		&i.FailingSince,
 		&i.CreatedByID,
 		&i.UpdatedByID,
 		&i.CreatedAt,
@@ -104,12 +106,12 @@ func (q *Queries) FindWebhook(ctx context.Context, id uuid.UUID) (FindWebhookRow
 
 const insertWebhook = `-- name: InsertWebhook :exec
 INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, project, issue, cycle, module,
-                      issue_comment, is_active, disabled_reason, consecutive_failures, created_by_id, updated_by_id,
-                      created_at, updated_at)
+                      issue_comment, is_active, disabled_reason, consecutive_failures, failing_since, created_by_id,
+                      updated_by_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10, $11,
         $12, $13, $14, $15,
-        $16, $17, $18)
+        $16, $17, $18, $19)
 `
 
 type InsertWebhookParams struct {
@@ -127,6 +129,7 @@ type InsertWebhookParams struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	CreatedByID         *uuid.UUID
 	UpdatedByID         *uuid.UUID
 	CreatedAt           time.Time
@@ -151,6 +154,7 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) er
 		arg.IsActive,
 		arg.DisabledReason,
 		arg.ConsecutiveFailures,
+		arg.FailingSince,
 		arg.CreatedByID,
 		arg.UpdatedByID,
 		arg.CreatedAt,
@@ -161,7 +165,7 @@ func (q *Queries) InsertWebhook(ctx context.Context, arg InsertWebhookParams) er
 
 const listWebhooks = `-- name: ListWebhooks :many
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE workspace_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC
@@ -181,6 +185,7 @@ type ListWebhooksRow struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	CreatedByID         *uuid.UUID
 	UpdatedByID         *uuid.UUID
 	CreatedAt           time.Time
@@ -212,6 +217,7 @@ func (q *Queries) ListWebhooks(ctx context.Context, workspaceID uuid.UUID) ([]Li
 			&i.IsActive,
 			&i.DisabledReason,
 			&i.ConsecutiveFailures,
+			&i.FailingSince,
 			&i.CreatedByID,
 			&i.UpdatedByID,
 			&i.CreatedAt,
@@ -229,7 +235,7 @@ func (q *Queries) ListWebhooks(ctx context.Context, workspaceID uuid.UUID) ([]Li
 
 const lockWebhook = `-- name: LockWebhook :one
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
@@ -249,6 +255,7 @@ type LockWebhookRow struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	CreatedByID         *uuid.UUID
 	UpdatedByID         *uuid.UUID
 	CreatedAt           time.Time
@@ -275,6 +282,7 @@ func (q *Queries) LockWebhook(ctx context.Context, id uuid.UUID) (LockWebhookRow
 		&i.IsActive,
 		&i.DisabledReason,
 		&i.ConsecutiveFailures,
+		&i.FailingSince,
 		&i.CreatedByID,
 		&i.UpdatedByID,
 		&i.CreatedAt,
@@ -291,9 +299,10 @@ SET secret_ciphertext    = $1,
     is_active            = $4,
     disabled_reason      = $5,
     consecutive_failures = $6,
-    updated_at           = $7,
-    updated_by_id        = $8
-WHERE id = $9 AND deleted_at IS NULL
+    failing_since        = $7,
+    updated_at           = $8,
+    updated_by_id        = $9
+WHERE id = $10 AND deleted_at IS NULL
 `
 
 type RegenerateWebhookSecretParams struct {
@@ -303,13 +312,15 @@ type RegenerateWebhookSecretParams struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	UpdatedAt           time.Time
 	UpdatedByID         *uuid.UUID
 	ID                  uuid.UUID
 }
 
 // A new secret of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its sealed secret and the key id it is sealed
-// under, its owner, whether it is on, why not and its failures, and its last change. Never its URL or its kinds.
+// under, its owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last
+// change. Never its URL or its kinds.
 func (q *Queries) RegenerateWebhookSecret(ctx context.Context, arg RegenerateWebhookSecretParams) error {
 	_, err := q.db.Exec(ctx, regenerateWebhookSecret,
 		arg.SecretCiphertext,
@@ -318,6 +329,7 @@ func (q *Queries) RegenerateWebhookSecret(ctx context.Context, arg RegenerateWeb
 		arg.IsActive,
 		arg.DisabledReason,
 		arg.ConsecutiveFailures,
+		arg.FailingSince,
 		arg.UpdatedAt,
 		arg.UpdatedByID,
 		arg.ID,
@@ -336,10 +348,11 @@ SET url                  = $1,
     is_active            = $7,
     disabled_reason      = $8,
     consecutive_failures = $9,
-    owner_id             = $10,
-    updated_at           = $11,
-    updated_by_id        = $12
-WHERE id = $13 AND deleted_at IS NULL
+    failing_since        = $10,
+    owner_id             = $11,
+    updated_at           = $12,
+    updated_by_id        = $13
+WHERE id = $14 AND deleted_at IS NULL
 `
 
 type UpdateWebhookParams struct {
@@ -352,6 +365,7 @@ type UpdateWebhookParams struct {
 	IsActive            bool
 	DisabledReason      *string
 	ConsecutiveFailures int32
+	FailingSince        *time.Time
 	OwnerID             uuid.UUID
 	UpdatedAt           time.Time
 	UpdatedByID         *uuid.UUID
@@ -359,7 +373,8 @@ type UpdateWebhookParams struct {
 }
 
 // A change of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its URL, its five kinds, whether it is on, why not
-// and its failures, its owner and its last change. Never its sealed secret or its key id, which only a new secret writes.
+// and its failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its
+// key id, which only a new secret writes.
 func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) error {
 	_, err := q.db.Exec(ctx, updateWebhook,
 		arg.Url,
@@ -371,6 +386,7 @@ func (q *Queries) UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) er
 		arg.IsActive,
 		arg.DisabledReason,
 		arg.ConsecutiveFailures,
+		arg.FailingSince,
 		arg.OwnerID,
 		arg.UpdatedAt,
 		arg.UpdatedByID,

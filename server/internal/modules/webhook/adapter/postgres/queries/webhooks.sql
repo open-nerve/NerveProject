@@ -2,7 +2,7 @@
 -- The workspace's undeleted webhooks, the newest created first, then by id (M8 P2b spec §2.8, §2.9): every column but
 -- the sealed secret, which no read answers, and the deletion. An index on workspace_id finds them.
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL
 ORDER BY created_at DESC, id DESC;
@@ -10,7 +10,7 @@ ORDER BY created_at DESC, id DESC;
 -- name: FindWebhook :one
 -- The undeleted webhook id, read without a lock: a call by its id reads it first to decide (M8 P2b spec §2.8 step 1).
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 
@@ -19,7 +19,7 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 -- under its locks. After a wait Postgres evaluates deleted_at IS NULL again on the row's newest version, so one deleted
 -- meanwhile reads no row.
 SELECT id, workspace_id, url, secret_key_id, owner_id, project, issue, cycle, module, issue_comment, is_active,
-       disabled_reason, consecutive_failures, created_by_id, updated_by_id, created_at, updated_at
+       disabled_reason, consecutive_failures, failing_since, created_by_id, updated_by_id, created_at, updated_at
 FROM webhooks
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 FOR UPDATE;
@@ -28,16 +28,17 @@ FOR UPDATE;
 -- A new webhook, every column but its deletion; its secret sealed, with the key id it is sealed under (M8 P2b spec
 -- §2.8 step 5).
 INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, project, issue, cycle, module,
-                      issue_comment, is_active, disabled_reason, consecutive_failures, created_by_id, updated_by_id,
-                      created_at, updated_at)
+                      issue_comment, is_active, disabled_reason, consecutive_failures, failing_since, created_by_id,
+                      updated_by_id, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(url), sqlc.arg(secret_ciphertext), sqlc.arg(secret_key_id),
         sqlc.arg(owner_id), sqlc.arg(project), sqlc.arg(issue), sqlc.arg(cycle), sqlc.arg(module), sqlc.arg(issue_comment),
-        sqlc.arg(is_active), sqlc.narg(disabled_reason), sqlc.arg(consecutive_failures), sqlc.narg(created_by_id),
-        sqlc.narg(updated_by_id), sqlc.arg(created_at), sqlc.arg(updated_at));
+        sqlc.arg(is_active), sqlc.narg(disabled_reason), sqlc.arg(consecutive_failures), sqlc.narg(failing_since),
+        sqlc.narg(created_by_id), sqlc.narg(updated_by_id), sqlc.arg(created_at), sqlc.arg(updated_at));
 
 -- name: UpdateWebhook :exec
 -- A change of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its URL, its five kinds, whether it is on, why not
--- and its failures, its owner and its last change. Never its sealed secret or its key id, which only a new secret writes.
+-- and its failures and their moment (M8 P2d spec §2.3), its owner and its last change. Never its sealed secret or its
+-- key id, which only a new secret writes.
 UPDATE webhooks
 SET url                  = sqlc.arg(url),
     project              = sqlc.arg(project),
@@ -48,6 +49,7 @@ SET url                  = sqlc.arg(url),
     is_active            = sqlc.arg(is_active),
     disabled_reason      = sqlc.narg(disabled_reason),
     consecutive_failures = sqlc.arg(consecutive_failures),
+    failing_since        = sqlc.narg(failing_since),
     owner_id             = sqlc.arg(owner_id),
     updated_at           = sqlc.arg(updated_at),
     updated_by_id        = sqlc.narg(updated_by_id)
@@ -55,7 +57,8 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 
 -- name: RegenerateWebhookSecret :exec
 -- A new secret of the undeleted webhook id (M8 P2b spec §2.9, re-105 I4): its sealed secret and the key id it is sealed
--- under, its owner, whether it is on, why not and its failures, and its last change. Never its URL or its kinds.
+-- under, its owner, whether it is on, why not and its failures and their moment (M8 P2d spec §2.3), and its last
+-- change. Never its URL or its kinds.
 UPDATE webhooks
 SET secret_ciphertext    = sqlc.arg(secret_ciphertext),
     secret_key_id        = sqlc.arg(secret_key_id),
@@ -63,6 +66,7 @@ SET secret_ciphertext    = sqlc.arg(secret_ciphertext),
     is_active            = sqlc.arg(is_active),
     disabled_reason      = sqlc.narg(disabled_reason),
     consecutive_failures = sqlc.arg(consecutive_failures),
+    failing_since        = sqlc.narg(failing_since),
     updated_at           = sqlc.arg(updated_at),
     updated_by_id        = sqlc.narg(updated_by_id)
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;

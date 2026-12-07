@@ -14,8 +14,15 @@ type WebhookConfig struct {
 	DeliveryEnabled bool `koanf:"delivery_enabled"`
 	// RetryDelays are the waits between a delivery's attempts.
 	RetryDelays []time.Duration `koanf:"retry_delays"`
-	// DisableAfter failed deliveries in a row disable the webhook.
-	DisableAfter int `koanf:"disable_after"`
+	// DisableAfter is how long a webhook may fail, from the first of its
+	// failed requests in a row, before a delivery that used up its attempts,
+	// or was blocked, turns it off; and how far behind its event the head of
+	// its chain, never tried, may fall (M8 P2d spec R7, R9).
+	DisableAfter time.Duration `koanf:"disable_after"`
+	// RelinkInterval is how often webhook.relink opens the chains whose rows
+	// are due again and takes back those whose lease ran out (M8 P2d spec
+	// R11).
+	RelinkInterval time.Duration `koanf:"relink_interval"`
 	// LogRetention is how long a delivery's log row is kept.
 	LogRetention time.Duration `koanf:"log_retention"`
 	// MaxPerWorkspace caps a workspace's webhooks not deleted (M8 P2c spec R23).
@@ -36,7 +43,7 @@ const maxRetryDelays = 10
 // them) would let a receiver be this host. The prefixes that overlap the
 // fixed deny table are refused by outbound.New at startup: this package
 // cannot see the table (M8 P2b spec §2.4, R9). Then the delivery's keys, in
-// the bounds of M8 P2c spec §2.3.
+// the bounds of M8 P2c spec §2.3 and M8 P2d spec §2.3.
 func (w WebhookConfig) validate(fail func(key, format string, args ...any)) {
 	for i, value := range w.AllowCIDRs {
 		prefix, err := netip.ParsePrefix(value)
@@ -59,8 +66,16 @@ func (w WebhookConfig) validate(fail func(key, format string, args ...any)) {
 			fail("webhook.retry_delays", "entry %d must be at least 1s, got %s", i+1, delay)
 		}
 	}
-	if w.DisableAfter < 1 {
-		fail("webhook.disable_after", "must be at least 1, got %d", w.DisableAfter)
+	for _, bound := range []struct {
+		key                 string
+		value, lower, upper time.Duration
+	}{
+		{"disable_after", w.DisableAfter, time.Second, 720 * time.Hour},
+		{"relink_interval", w.RelinkInterval, time.Second, time.Hour},
+	} {
+		if bound.value < bound.lower || bound.value > bound.upper {
+			fail("webhook."+bound.key, "must be from %s to %s, got %s", bound.lower, bound.upper, bound.value)
+		}
 	}
 	if w.LogRetention < time.Hour {
 		fail("webhook.log_retention", "must be at least 1h, got %s", w.LogRetention)

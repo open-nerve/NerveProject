@@ -236,7 +236,7 @@ func (w *world) UpdateWebhook(_ context.Context, c app.Change) error {
 	r := w.rows[c.ID]
 	r.webhook.URL, r.webhook.Project, r.webhook.Issue, r.webhook.Cycle = c.URL, c.Project, c.Issue, c.Cycle
 	r.webhook.Module, r.webhook.IssueComment, r.webhook.Active = c.Module, c.IssueComment, c.Active
-	r.webhook.DisabledReason, r.webhook.ConsecutiveFailures, r.webhook.OwnerID = c.DisabledReason, c.ConsecutiveFailures, c.OwnerID
+	r.webhook.DisabledReason, r.webhook.ConsecutiveFailures, r.webhook.FailingSince, r.webhook.OwnerID = c.DisabledReason, c.ConsecutiveFailures, c.FailingSince, c.OwnerID
 	r.webhook.UpdatedAt, r.webhook.UpdatedByID = c.UpdatedAt, c.UpdatedByID
 	return nil
 }
@@ -250,7 +250,7 @@ func (w *world) RegenerateSecret(_ context.Context, s app.NewSecret) error {
 	}
 	r := w.rows[s.ID]
 	r.sealed, r.webhook.SecretKeyID, r.webhook.OwnerID = slices.Clone(s.Sealed), s.KeyID, s.OwnerID
-	r.webhook.Active, r.webhook.DisabledReason, r.webhook.ConsecutiveFailures = s.Active, s.DisabledReason, s.ConsecutiveFailures
+	r.webhook.Active, r.webhook.DisabledReason, r.webhook.ConsecutiveFailures, r.webhook.FailingSince = s.Active, s.DisabledReason, s.ConsecutiveFailures, s.FailingSince
 	r.webhook.UpdatedAt, r.webhook.UpdatedByID = s.UpdatedAt, s.UpdatedByID
 	return nil
 }

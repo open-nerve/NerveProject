@@ -159,15 +159,15 @@ func TestWebhookDeliveryPostsAWritesEventSignedAndLogsIt(t *testing.T) {
 // 200 with NULs and invalid UTF-8 in its body is sent the delivery once, and its row logs the 200 and the body as text,
 // U+FFFD in their place; its job completes, a success, which clears its webhook's two failures in a row. One answering
 // 999 has the status logged as it came, a failure as any non-2xx: River tries the delivery again, the same
-// X-Nerve-Delivery, its second attempt logged too, and its webhook's two failures stay, cleared by no success and
-// counted only after the last attempt.
+// X-Nerve-Delivery, its second attempt logged too, and its webhook's failures grow with each attempt, cleared by no
+// success (M8 P2d spec §2.3, re-107 I8 ①).
 func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	nul, odd := newReceiver(t, answers(http.StatusOK, "ok\x00\xff")), newReceiver(t, answers(999, "odd\x00"))
 	nulHook := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"issue":true}`, nul.url("/nul")))
 	oddHook := w.newHook(t, "alice", "acme", fmt.Sprintf(`{"url":%q,"issue":true}`, odd.url("/odd")))
-	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 2"); err != nil {
+	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET consecutive_failures = 2, failing_since = now()"); err != nil {
 		t.Fatal(err)
 	}
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed"}`, http.StatusOK)
@@ -189,8 +189,10 @@ func TestWebhookDeliveryLogsWhatTheReceiverAnswers(t *testing.T) {
 	if n := len(nul.requests()); n != 1 {
 		t.Errorf("the NULs' receiver was sent %d requests; want 1", n)
 	}
-	if cleared, kept := storedHook(t, w.pool, nulHook.ID).Failures, storedHook(t, w.pool, oddHook.ID).Failures; cleared != 0 || kept != 2 {
-		t.Errorf("failures in a row %d after the 200 with NULs, %d after the 999's two attempts; want 0, a success, and 2", cleared, kept)
+	if cleared, kept := storedHook(t, w.pool, nulHook.ID), storedHook(t, w.pool, oddHook.ID); cleared.Failures != 0 || cleared.FailingSince != nil ||
+		kept.Failures < 4 || kept.FailingSince == nil {
+		t.Errorf("failures in a row %d after the 200 with NULs, %d after the 999's two attempts; want 0, a success, and 4 or more", cleared.Failures,
+			kept.Failures)
 	}
 }
 
@@ -280,7 +282,7 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	deliver := webhookapp.NewDeliver(webhookapp.DeliverDeps{Store: webhookpg.New(one), Authorizer: allowing{}, Sealer: opening{}, Renderer: probe,
 		Poster: poster, Limiter: webhookapp.NewLimiter(4), Tx: postgres.NewTxManager(one, 2*time.Second),
 		ReadTx: postgres.NewTxManager(one, 2*time.Second, postgres.ReadOnlySnapshot()), Clock: stoppedClock{time.Now()}, RuntimeNow: time.Now,
-		NewID: uuid.NewV7, Enabled: true, DisableAfter: 3, Version: "test"})
+		NewID: uuid.NewV7, Enabled: true, DisableAfter: time.Minute, Version: "test"})
 	a := webhookapp.Attempt{Delivery: webhookapp.Delivery{ID: uuid.NewV7(), WebhookID: hook, Event: webhookdomain.External{ID: uuid.NewV7(),
 		Type: "issue.updated", OccurredAt: time.Now(), WorkspaceID: workspace, ActorID: &owner,
 		Resource: webhookdomain.Resource{Kind: webhookdomain.KindIssue, ID: uuid.NewV7()}}}, Number: 1, MaxAttempts: 6}

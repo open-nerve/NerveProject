@@ -30,6 +30,7 @@ type Webhook struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time
+	FailingSince        *time.Time
 }
 
 type WebhookLog struct {

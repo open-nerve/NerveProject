@@ -62,7 +62,7 @@ cleanup:
   expire_logs_interval: 1h
   expire_logs_batch: 1000
   expire_logs_budget: 30s
-webhook: {delivery_enabled: true, retry_delays: [1m, 5m, 30m, 2h, 6h], disable_after: 10, log_retention: 720h, max_per_workspace: 20}
+webhook: {delivery_enabled: true, retry_delays: [1m, 5m, 30m, 2h, 6h], disable_after: 24h, relink_interval: 10s, log_retention: 720h, max_per_workspace: 20}
 issue:
   trim_versions_interval: 24h
   delete_batch: 1000
@@ -192,7 +192,7 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 			RegisterIP:    BucketConfig{PerMinute: 10, Burst: 5},
 			PasswordUser:  BucketConfig{PerMinute: 7, Burst: 5}, // environment
 		},
-		Outbound: OutboundConfig{AllowCIDRs: []string{}}, Webhook: WebhookConfig{DeliveryEnabled: true, RetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}, DisableAfter: 10, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20},
+		Outbound: OutboundConfig{AllowCIDRs: []string{}}, Webhook: WebhookConfig{DeliveryEnabled: true, RetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}, DisableAfter: 24 * time.Hour, RelinkInterval: 10 * time.Second, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20},
 		Jobs:      JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 7 * time.Second}, // environment
 		Workspace: WorkspaceConfig{CreationEnabled: false},                                                                 // environment
 		Cleanup:   CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},

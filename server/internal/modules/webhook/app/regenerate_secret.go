@@ -53,5 +53,5 @@ func (u *RegenerateWebhookSecret) Execute(ctx context.Context, id uuid.UUID) (Wi
 // secret's columns, its owner, its state and its last change.
 func newSecretOf(w domain.Webhook, sealed []byte) NewSecret {
 	return NewSecret{ID: w.ID, Sealed: sealed, KeyID: w.SecretKeyID, OwnerID: w.OwnerID, Active: w.Active, DisabledReason: w.DisabledReason,
-		ConsecutiveFailures: w.ConsecutiveFailures, UpdatedAt: w.UpdatedAt, UpdatedByID: w.UpdatedByID}
+		ConsecutiveFailures: w.ConsecutiveFailures, FailingSince: w.FailingSince, UpdatedAt: w.UpdatedAt, UpdatedByID: w.UpdatedByID}
 }

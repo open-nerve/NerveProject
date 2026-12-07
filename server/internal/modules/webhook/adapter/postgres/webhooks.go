@@ -70,7 +70,7 @@ func (s *Store) InsertWebhook(ctx context.Context, w domain.Webhook, sealed []by
 	err := s.queries(ctx).InsertWebhook(ctx, gen.InsertWebhookParams{ID: w.ID, WorkspaceID: w.WorkspaceID, Url: w.URL, SecretCiphertext: sealed,
 		SecretKeyID: w.SecretKeyID[:], OwnerID: w.OwnerID, Project: w.Project, Issue: w.Issue, Cycle: w.Cycle, Module: w.Module,
 		IssueComment: w.IssueComment, IsActive: w.Active, DisabledReason: reasonColumn(w.DisabledReason),
-		ConsecutiveFailures: int32(w.ConsecutiveFailures), CreatedByID: w.CreatedByID, UpdatedByID: w.UpdatedByID,
+		ConsecutiveFailures: int32(w.ConsecutiveFailures), FailingSince: w.FailingSince, CreatedByID: w.CreatedByID, UpdatedByID: w.UpdatedByID,
 		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt})
 	if err != nil {
 		return urlTaken(fmt.Sprintf("create webhook %s", w.ID), err)
@@ -84,7 +84,8 @@ func (s *Store) InsertWebhook(ctx context.Context, w domain.Webhook, sealed []by
 func (s *Store) UpdateWebhook(ctx context.Context, c app.Change) error {
 	err := s.queries(ctx).UpdateWebhook(ctx, gen.UpdateWebhookParams{ID: c.ID, Url: c.URL, Project: c.Project, Issue: c.Issue, Cycle: c.Cycle,
 		Module: c.Module, IssueComment: c.IssueComment, IsActive: c.Active, DisabledReason: reasonColumn(c.DisabledReason),
-		ConsecutiveFailures: int32(c.ConsecutiveFailures), OwnerID: c.OwnerID, UpdatedAt: c.UpdatedAt, UpdatedByID: c.UpdatedByID})
+		ConsecutiveFailures: int32(c.ConsecutiveFailures), FailingSince: c.FailingSince, OwnerID: c.OwnerID, UpdatedAt: c.UpdatedAt,
+		UpdatedByID: c.UpdatedByID})
 	if err != nil {
 		return urlTaken(fmt.Sprintf("change webhook %s", c.ID), err)
 	}
@@ -97,7 +98,7 @@ func (s *Store) UpdateWebhook(ctx context.Context, c app.Change) error {
 func (s *Store) RegenerateSecret(ctx context.Context, n app.NewSecret) error {
 	err := s.queries(ctx).RegenerateWebhookSecret(ctx, gen.RegenerateWebhookSecretParams{ID: n.ID, SecretCiphertext: n.Sealed,
 		SecretKeyID: n.KeyID[:], OwnerID: n.OwnerID, IsActive: n.Active, DisabledReason: reasonColumn(n.DisabledReason),
-		ConsecutiveFailures: int32(n.ConsecutiveFailures), UpdatedAt: n.UpdatedAt, UpdatedByID: n.UpdatedByID})
+		ConsecutiveFailures: int32(n.ConsecutiveFailures), FailingSince: n.FailingSince, UpdatedAt: n.UpdatedAt, UpdatedByID: n.UpdatedByID})
 	if err != nil {
 		return fmt.Errorf("give webhook %s a new secret: %w", n.ID, err)
 	}
@@ -140,7 +141,7 @@ func foundWebhook(r gen.FindWebhookRow, err error, what string, id uuid.UUID) (d
 func webhookOf(r gen.FindWebhookRow) domain.Webhook {
 	w := domain.Webhook{ID: r.ID, WorkspaceID: r.WorkspaceID, URL: r.Url, OwnerID: r.OwnerID, Project: r.Project, Issue: r.Issue, Cycle: r.Cycle,
 		Module: r.Module, IssueComment: r.IssueComment, Active: r.IsActive, ConsecutiveFailures: int(r.ConsecutiveFailures),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID}
+		FailingSince: r.FailingSince, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID}
 	copy(w.SecretKeyID[:], r.SecretKeyID)
 	if r.DisabledReason != nil {
 		w.DisabledReason = domain.DisabledReason(*r.DisabledReason)

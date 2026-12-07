@@ -53,9 +53,10 @@ const (
 // the webhook module's transactions, Tx the writes', READ COMMITTED, that
 // the recheck and the log run in, ReadTx the reads' read-only snapshots,
 // REPEATABLE READ, that the render runs in (R6, R10); the business clock a
-// log row's moment is read on and the runtime clock the signature's t and
-// the request's duration are (R17); the log rows' ids; and
-// webhook.delivery_enabled, webhook.disable_after and the release's
+// log row's moment and a failure's are read on and the runtime clock the
+// signature's t and the request's duration are (R17, M8 P2d spec R13); the
+// log rows' ids; and webhook.delivery_enabled, webhook.disable_after, the
+// window of a webhook's failures (M8 P2d spec R7), and the release's
 // version, which the User-Agent names.
 type DeliverDeps struct {
 	Store        DeliveryStore
@@ -69,7 +70,7 @@ type DeliverDeps struct {
 	RuntimeNow   func() time.Time
 	NewID        func() uuid.UUID
 	Enabled      bool
-	DisableAfter int
+	DisableAfter time.Duration
 	Version      string
 }
 
@@ -161,13 +162,15 @@ func (u *Deliver) recheck(ctx context.Context, a Attempt) (target, bool, error) 
 		_, err = u.d.Authorizer.Authorize(ctx, shared.Actor{UserID: h.OwnerID}, domain.ActionWrite, shared.Target{WorkspaceID: h.WorkspaceID})
 		switch {
 		case errors.Is(err, shared.ErrNotVisible) || errors.Is(err, shared.Forbidden()):
-			return u.d.Store.Disable(ctx, h.ID, domain.DisabledOwnerNotAdmin, h.OwnerID, h.SecretKeyID)
+			_, err := u.d.Store.Disable(ctx, h.ID, domain.DisabledOwnerNotAdmin, h.OwnerID, h.SecretKeyID)
+			return err
 		case err != nil:
 			return err
 		}
 		secret, err := u.d.Sealer.Open(h.Sealed, h.ID)
 		if err != nil {
-			return u.d.Store.Disable(ctx, h.ID, domain.DisabledSecretUnavailable, h.OwnerID, h.SecretKeyID)
+			_, err := u.d.Store.Disable(ctx, h.ID, domain.DisabledSecretUnavailable, h.OwnerID, h.SecretKeyID)
+			return err
 		}
 		to, deliver = target{owner: h.OwnerID, url: h.URL, secret: string(secret)}, true
 		return nil
@@ -233,13 +236,15 @@ func (u *Deliver) send(ctx context.Context, a Attempt, to target, data []byte) (
 // who took the webhook over while the request was in flight reads neither
 // (re-106 I1); what came back is normalized into the columns first, so that
 // no answer fails the transaction (re-106 I3). A 2xx ends; an address
-// blocked when dialed stops; any other answer fails (count).
+// blocked when dialed stops; any other answer fails (count). The row and a
+// failure take one moment of the business clock.
 func (u *Deliver) record(ctx context.Context, a Attempt, to target, s sending) (Outcome, error) {
 	outcome, failure := Ended, error(nil)
 	err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		at := u.d.Clock.Now()
 		l := DeliveryLog{ID: u.d.NewID(), WebhookID: a.WebhookID, OwnerID: to.owner, DeliveryID: a.ID, EventID: a.Event.ID,
 			EventType: a.Event.Type, Attempt: a.Number, RequestURL: to.url, RequestHeaders: s.header, ErrorKind: s.answer.Error,
-			DurationMS: int(max(s.duration, 0).Milliseconds()), CreatedAt: u.d.Clock.Now()}
+			DurationMS: int(max(s.duration, 0).Milliseconds()), CreatedAt: at}
 		l.RequestBody, l.RequestTruncated = domain.LogRequestBody(s.body)
 		if s.answer.Error == "" {
 			status, body := s.answer.Status, domain.LogResponseBody(s.answer.Body)
@@ -258,7 +263,7 @@ func (u *Deliver) record(ctx context.Context, a Attempt, to target, s sending) (
 		default:
 			outcome, failure = Retry, fmt.Errorf("webhook %s: delivery %s: answered %d", a.WebhookID, a.ID, s.answer.Status)
 		}
-		return u.count(ctx, a, succeeded, outcome == Stop)
+		return u.count(ctx, a, at, succeeded, outcome == Stop)
 	})
 	if err != nil {
 		return Retry, err
@@ -267,19 +272,18 @@ func (u *Deliver) record(ctx context.Context, a Attempt, to target, s sending) (
 }
 
 // count counts how a's request ended in its webhook's failures in a row, in
-// the transaction ctx carries (M8 P2c spec §2.5, §2.10 step 6): a success
-// clears them; an address blocked counts a failure, and so does any other
-// failure on the job's last attempt alone. A test delivery counts nothing,
-// a success or a failure, though its one attempt is its last (M8 design
-// 3.7, §2.11).
-func (u *Deliver) count(ctx context.Context, a Attempt, succeeded, blocked bool) error {
+// the transaction ctx carries, at at on the business clock (M8 P2d spec
+// §2.3, R7, R13): a success clears them; every failure counts one, final,
+// which alone judges the window, when its address was blocked or on the
+// job's last attempt (re-107 I5). A test delivery counts nothing, a success
+// or a failure, though its one attempt is its last (M8 design 3.7, M8 P2c
+// spec §2.11).
+func (u *Deliver) count(ctx context.Context, a Attempt, at time.Time, succeeded, blocked bool) error {
 	switch {
 	case a.ping():
 		return nil
 	case succeeded:
 		return u.d.Store.ClearFailures(ctx, a.WebhookID)
-	case blocked || a.Number >= a.MaxAttempts:
-		return u.d.Store.RecordFailure(ctx, a.WebhookID, u.d.DisableAfter)
 	}
-	return nil
+	return u.d.Store.RecordFailure(ctx, a.WebhookID, at, u.d.DisableAfter, blocked || a.Number >= a.MaxAttempts)
 }

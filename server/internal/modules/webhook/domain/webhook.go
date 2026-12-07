@@ -9,11 +9,12 @@ import (
 // value is none, for one that is on or that an admin turned off.
 type DisabledReason string
 
-// The three reasons. P2c's deliveries set them; turning the webhook on
-// clears each, and a new secret the last (Apply, Regenerated).
+// The four reasons. The deliveries set them; turning the webhook on clears
+// each, and a new secret secret_unavailable (Apply, Regenerated).
 const (
-	// DisabledFailures: its deliveries failed webhook.disable_after times
-	// in a row.
+	// DisabledFailures: a delivery of it used up its attempts, or was
+	// blocked, webhook.disable_after or more after the first of its failed
+	// requests in a row, with no success since (M8 P2d spec R7).
 	DisabledFailures DisabledReason = "failures"
 	// DisabledOwnerNotAdmin: its owner was no longer an active admin of
 	// the workspace when it delivered.
@@ -21,14 +22,17 @@ const (
 	// DisabledSecretUnavailable: its secret no longer opens under the
 	// instance's signing key.
 	DisabledSecretUnavailable DisabledReason = "secret_unavailable"
+	// DisabledBacklog: the head of its chain, never tried, fell behind its
+	// event by webhook.disable_after (M8 P2d spec R9).
+	DisabledBacklog DisabledReason = "backlog"
 )
 
 // Webhook is a workspace's webhook as the module stores and answers it (M8
 // design 3.6, 4.2, M8 P2b spec §2.6): its normalized URL; its owner, whose
 // reads decide what it delivers; the five kinds of events it takes, by
-// Plane's names; whether it is on, why not, and its failures in a row; the
-// key id of the key its secret is sealed under (never the secret); and
-// when and by whom it was created and last changed.
+// Plane's names; whether it is on, why not, its failures in a row and the
+// moment of the first; the key id of the key its secret is sealed under
+// (never the secret); and when and by whom it was created and last changed.
 type Webhook struct {
 	ID, WorkspaceID uuid.UUID
 	URL             string
@@ -40,8 +44,11 @@ type Webhook struct {
 	IssueComment    bool
 	Active          bool
 	DisabledReason  DisabledReason
-	// ConsecutiveFailures are its deliveries that failed in a row (P2c).
+	// ConsecutiveFailures are its requests that failed in a row, a test
+	// delivery's never; FailingSince is when the first of them failed, on
+	// the business clock, nil while there is none (M8 P2d spec R7).
 	ConsecutiveFailures      int
+	FailingSince             *time.Time
 	SecretKeyID              [16]byte
 	CreatedAt, UpdatedAt     time.Time
 	CreatedByID, UpdatedByID *uuid.UUID
@@ -61,8 +68,9 @@ type Patch struct {
 // nothing, nor does {}: then w and false, which the use case does not
 // write, and no one takes it over. A change makes by its owner, the
 // owner's own changes leaving it his and another admin's taking it over
-// (M8 design 3.6). Turning it on clears its failures and the reason it was
-// off; turning it off leaves no reason, as an active webhook has none.
+// (M8 design 3.6). Turning it on clears its failures, the moment of the
+// first (M8 P2d spec §2.3) and the reason it was off; turning it off leaves
+// no reason, as an active webhook has none.
 func (w Webhook) Apply(p Patch, by uuid.UUID, at time.Time) (Webhook, bool) {
 	next := w
 	give(&next.URL, p.URL)
@@ -76,20 +84,21 @@ func (w Webhook) Apply(p Patch, by uuid.UUID, at time.Time) (Webhook, bool) {
 		return w, false
 	}
 	if next.Active && !w.Active {
-		next.ConsecutiveFailures, next.DisabledReason = 0, ""
+		next.ConsecutiveFailures, next.FailingSince, next.DisabledReason = 0, nil, ""
 	}
 	return next.changedBy(by, at), true
 }
 
 // Regenerated is w with a new secret sealed under keyID, which makes by its
 // owner (M8 design 3.6). A webhook off for its secret is on again, its
-// reason and failures cleared (M8 design 3.4); one off for another reason,
-// or turned off, stays so (M8 P2b spec R6).
+// reason, failures and their moment cleared (M8 design 3.4, M8 P2d spec
+// §2.3); one off for another reason, or turned off, stays so (M8 P2b spec
+// R6).
 func (w Webhook) Regenerated(keyID [16]byte, by uuid.UUID, at time.Time) Webhook {
 	next := w
 	next.SecretKeyID = keyID
 	if w.DisabledReason == DisabledSecretUnavailable {
-		next.Active, next.DisabledReason, next.ConsecutiveFailures = true, "", 0
+		next.Active, next.DisabledReason, next.ConsecutiveFailures, next.FailingSince = true, "", 0, nil
 	}
 	return next.changedBy(by, at)
 }

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/app"
@@ -40,7 +41,7 @@ func changedByAlice(wh domain.Webhook) domain.Webhook {
 func changeOf(wh domain.Webhook) app.Change {
 	return app.Change{ID: wh.ID, URL: wh.URL, Project: wh.Project, Issue: wh.Issue, Cycle: wh.Cycle, Module: wh.Module,
 		IssueComment: wh.IssueComment, Active: wh.Active, DisabledReason: wh.DisabledReason, ConsecutiveFailures: wh.ConsecutiveFailures,
-		OwnerID: wh.OwnerID, UpdatedAt: wh.UpdatedAt, UpdatedByID: wh.UpdatedByID}
+		FailingSince: wh.FailingSince, OwnerID: wh.OwnerID, UpdatedAt: wh.UpdatedAt, UpdatedByID: wh.UpdatedByID}
 }
 
 // A change reads the webhook by its id without a lock and decides webhook.write on its workspace; then normalizes
@@ -179,13 +180,14 @@ func TestAChangeAppliesToTheWebhookAsItsLockReadsIt(t *testing.T) {
 	})
 }
 
-// Turning a webhook on clears its failures and the reason it was off; turning it off leaves no reason (M8 design
-// 3.6, M8 P2b spec R6): the change written carries both.
+// Turning a webhook on clears its failures, the moment of the first (M8 P2d spec §2.3) and the reason it was off;
+// turning it off leaves no reason and keeps its failures (M8 design 3.6, M8 P2b spec R6): the change written carries
+// them.
 func TestTurningAWebhookOnAndOff(t *testing.T) {
 	off := bobsHook()
-	off.Active, off.DisabledReason, off.ConsecutiveFailures = false, domain.DisabledFailures, 3
+	off.Active, off.DisabledReason, off.ConsecutiveFailures, off.FailingSince = false, domain.DisabledFailures, 3, &created
 	failing := bobsHook()
-	failing.ConsecutiveFailures = 2
+	failing.ConsecutiveFailures, failing.FailingSince = 2, &created
 	for _, tt := range []struct {
 		name       string
 		stored     domain.Webhook
@@ -193,9 +195,10 @@ func TestTurningAWebhookOnAndOff(t *testing.T) {
 		wantOn     bool
 		wantReason domain.DisabledReason
 		wantFails  int
+		wantSince  *time.Time
 	}{
-		{"on", off, true, true, "", 0},
-		{"off", failing, false, false, "", 2},
+		{"on", off, true, true, "", 0, nil},
+		{"off", failing, false, false, "", 2, &created},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld()
@@ -207,8 +210,8 @@ func TestTurningAWebhookOnAndOff(t *testing.T) {
 				t.Fatalf("wrote %+v; want one change", w.changes)
 			}
 			c := w.changes[0]
-			if c.Active != tt.wantOn || c.DisabledReason != tt.wantReason || c.ConsecutiveFailures != tt.wantFails {
-				t.Errorf("wrote %+v; want on %v, reason %q, failures %d", c, tt.wantOn, tt.wantReason, tt.wantFails)
+			if c.Active != tt.wantOn || c.DisabledReason != tt.wantReason || c.ConsecutiveFailures != tt.wantFails || c.FailingSince != tt.wantSince {
+				t.Errorf("wrote %+v; want on %v, reason %q, failures %d since %v", c, tt.wantOn, tt.wantReason, tt.wantFails, tt.wantSince)
 			}
 		})
 	}

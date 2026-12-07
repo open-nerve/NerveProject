@@ -116,10 +116,11 @@ type Deps struct {
 	// came converted (bootstrap/webhook_ports.go).
 	Poster app.Poster
 	// DeliveryEnabled is webhook.delivery_enabled; RetryDelays
-	// webhook.retry_delays; DisableAfter webhook.disable_after.
+	// webhook.retry_delays; DisableAfter webhook.disable_after, how long a
+	// webhook fails before a delivery used up turns it off (M8 P2d spec R7).
 	DeliveryEnabled bool
 	RetryDelays     []time.Duration
-	DisableAfter    int
+	DisableAfter    time.Duration
 	// WorkspaceInFlight is how many deliveries of a workspace may be in
 	// flight at once: jobs.webhook_workers less one, at least one (M8 P2c
 	// spec R12, re-106 I2 (a)).

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 	"uuid"
 
@@ -225,30 +226,32 @@ func TestAFailedPhaseIsTheAttemptsError(t *testing.T) {
 
 // What the receiver answered decides the attempt (M8 design 3.3, M8 P2c spec §2.10 step 6, R11, re-106 I3): a 2xx
 // succeeds and clears the failures; any other status, a 3xx not followed, a 5xx, one past 599 as net/http hands it
-// back, and a timeout or an unreachable receiver fail, River tries again, and only the job's last attempt (its row's
-// Attempt reaching its MaxAttempts, not the config's, re-106 m3) counts a failure; an address blocked when dialed counts
-// one at once and stops. Each is logged first, its status as it came or its kind of error.
+// back, and a timeout or an unreachable receiver fail and River tries again; an address blocked when dialed stops.
+// Every failure counts one, at the business clock's moment, with webhook.disable_after; it is final, which alone
+// judges the window, on the job's last attempt (its row's Attempt reaching its MaxAttempts, not the config's, re-106
+// m3) or when blocked (M8 P2d spec §2.3, R7, R13, re-107 I5). Each is logged first, its status as it came or its kind
+// of error.
 func TestTheAnswerDecidesTheOutcome(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		answer  app.Answer
 		attempt app.Attempt
 		outcome app.Outcome
-		after   []string
+		final   bool
 	}{
-		{"200", app.Answer{Status: 200}, attempt(1, 6), app.Ended, []string{"clear hook"}},
-		{"299 at the last attempt", app.Answer{Status: 299}, attempt(6, 6), app.Ended, []string{"clear hook"}},
-		{"302", app.Answer{Status: 302}, attempt(1, 6), app.Retry, nil},
-		{"500", app.Answer{Status: 500}, attempt(2, 6), app.Retry, nil},
-		{"500, the third of six", app.Answer{Status: 500}, attempt(3, 6), app.Retry, nil},
-		{"999", app.Answer{Status: 999}, attempt(1, 6), app.Retry, nil},
-		{"199", app.Answer{Status: 199}, attempt(1, 6), app.Retry, nil},
-		{"a timeout", app.Answer{Error: app.ErrorTimeout}, attempt(1, 6), app.Retry, nil},
-		{"unreachable", app.Answer{Error: app.ErrorUnreachable}, attempt(5, 6), app.Retry, nil},
-		{"500 at the last attempt", app.Answer{Status: 500}, attempt(6, 6), app.Retry, []string{"fail hook"}},
-		{"unreachable at the last attempt", app.Answer{Error: app.ErrorUnreachable}, attempt(6, 6), app.Retry, []string{"fail hook"}},
-		{"blocked", app.Answer{Error: app.ErrorBlocked}, attempt(1, 6), app.Stop, []string{"fail hook"}},
-		{"blocked at the last attempt", app.Answer{Error: app.ErrorBlocked}, attempt(6, 6), app.Stop, []string{"fail hook"}},
+		{"200", app.Answer{Status: 200}, attempt(1, 6), app.Ended, false},
+		{"299 at the last attempt", app.Answer{Status: 299}, attempt(6, 6), app.Ended, false},
+		{"302", app.Answer{Status: 302}, attempt(1, 6), app.Retry, false},
+		{"500", app.Answer{Status: 500}, attempt(2, 6), app.Retry, false},
+		{"500, the third of six", app.Answer{Status: 500}, attempt(3, 6), app.Retry, false},
+		{"999", app.Answer{Status: 999}, attempt(1, 6), app.Retry, false},
+		{"199", app.Answer{Status: 199}, attempt(1, 6), app.Retry, false},
+		{"a timeout", app.Answer{Error: app.ErrorTimeout}, attempt(1, 6), app.Retry, false},
+		{"unreachable", app.Answer{Error: app.ErrorUnreachable}, attempt(5, 6), app.Retry, false},
+		{"500 at the last attempt", app.Answer{Status: 500}, attempt(6, 6), app.Retry, true},
+		{"unreachable at the last attempt", app.Answer{Error: app.ErrorUnreachable}, attempt(6, 6), app.Retry, true},
+		{"blocked", app.Answer{Error: app.ErrorBlocked}, attempt(1, 6), app.Stop, true},
+		{"blocked at the last attempt", app.Answer{Error: app.ErrorBlocked}, attempt(6, 6), app.Stop, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			c := newCourier()
@@ -257,13 +260,13 @@ func TestTheAnswerDecidesTheOutcome(t *testing.T) {
 			if outcome != tt.outcome || (err == nil) != (outcome == app.Ended) {
 				t.Errorf("Execute = %v, %v; want %v, an error unless it ended", outcome, err, tt.outcome)
 			}
-			wantPhases(t, c, slices.Concat(recheck, rendering, []string{"post", "begin write", "log bob"}, tt.after, []string{"end write"})...)
-			var counted []int
-			if slices.Contains(tt.after, "fail hook") {
-				counted = []int{3} // towards webhook.disable_after
+			after, counted := []string{"clear hook"}, []failure(nil)
+			if tt.outcome != app.Ended {
+				after, counted = []string{"fail hook"}, []failure{{moment, time.Hour, tt.final}}
 			}
+			wantPhases(t, c, slices.Concat(recheck, rendering, []string{"post", "begin write", "log bob"}, after, []string{"end write"})...)
 			if !slices.Equal(c.failures, counted) {
-				t.Errorf("counted %v; want %v", c.failures, counted)
+				t.Errorf("counted %+v; want %+v", c.failures, counted)
 			}
 			l := c.logs[0]
 			if tt.answer.Error != "" {

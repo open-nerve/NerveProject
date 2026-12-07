@@ -15,7 +15,8 @@ import {
 
 // K2, K4, K5 and K7, a webhook's deliveries (M8 design 2; M8 P2c spec §2.14): the API version, to a receiver of the
 // test's own on 127.0.0.1 (fixtures/webhook.ts), which the e2e server's test profile admits (webhook.allow_cidrs) and
-// retries after 1 s (webhook.retry_delays). The pages are P4's.
+// retries after 1 s (webhook.retry_delays), the relink opening its chain within 1 s more (M8 P2d spec §2.3). The
+// pages are P4's.
 
 type WebhookCreate = components["schemas"]["WebhookCreate"];
 type WebhookDelivery = components["schemas"]["WebhookDelivery"];
@@ -246,7 +247,8 @@ test("K5 (API): a receiver that answers 500 is sent the delivery again a second 
     [deliveryIds[0], eventId, "issue.created", 2, 200, null],
     [deliveryIds[0], eventId, "issue.created", 1, 500, null],
   ]);
-  // A delivery that succeeded on a retry failed nothing: the webhook stays on, no failure counted.
+  // A delivery that succeeded on a retry: its first attempt's failure counted and the success cleared it (M8 P2d spec
+  // §2.3), so the webhook stays on, no failure in a row.
   const read = await api.GET("/api/v0/webhooks/{webhook_id}", {
     params: { path: { webhook_id: hook.id } },
     headers: bearer(admin.token),

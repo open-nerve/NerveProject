@@ -44,7 +44,7 @@ type courier struct {
 	off              bool   // the master switch
 	runtimeNow       time.Time
 	disabled         []disabled
-	failures         []int // RecordFailure's limits
+	failures         []failure
 	logs             []app.DeliveryLog
 	sent             []request
 }
@@ -54,6 +54,13 @@ type disabled struct {
 	reason domain.DisabledReason
 	owner  uuid.UUID
 	keyID  [16]byte
+}
+
+// failure is a call of RecordFailure: its moment, the window and whether the attempt was final.
+type failure struct {
+	at    time.Time
+	after time.Duration
+	final bool
 }
 
 // request is a call of Post.
@@ -77,12 +84,12 @@ func attempt(number, max int) app.Attempt {
 		Changes: []domain.Change{{Field: "name", OldValue: text("Old"), NewValue: text("New")}}}}, Number: number, MaxAttempts: max}
 }
 
-// deliver is the attempt over c's ports and limiter, three failures in a row turning a webhook off, the release
-// "1.2.3".
+// deliver is the attempt over c's ports and limiter, its webhook turned off once it has failed for an hour
+// (webhook.disable_after), the release "1.2.3".
 func (c *courier) deliver(limiter *app.Limiter) *app.Deliver {
 	return app.NewDeliver(app.DeliverDeps{Store: c, Authorizer: c, Sealer: c, Renderer: c, Poster: c, Limiter: limiter,
 		Tx: phase{c, "write"}, ReadTx: phase{c, "read"}, Clock: c, RuntimeNow: func() time.Time { return c.runtimeNow },
-		NewID: func() uuid.UUID { return logID }, Enabled: !c.off, DisableAfter: 3, Version: "1.2.3"})
+		NewID: func() uuid.UUID { return logID }, Enabled: !c.off, DisableAfter: time.Hour, Version: "1.2.3"})
 }
 
 // run is an attempt a over c's ports, its places free (four a workspace).
@@ -104,15 +111,15 @@ func (c *courier) HookForDelivery(_ context.Context, id uuid.UUID) (app.Delivery
 	return c.hook, c.found, c.hookErr
 }
 
-func (c *courier) Disable(_ context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) error {
+func (c *courier) Disable(_ context.Context, id uuid.UUID, reason domain.DisabledReason, owner uuid.UUID, keyID [16]byte) (bool, error) {
 	c.log("disable %s %s", c.name(id), reason)
 	c.disabled = append(c.disabled, disabled{reason, owner, keyID})
-	return nil
+	return true, nil
 }
 
-func (c *courier) RecordFailure(_ context.Context, id uuid.UUID, limit int) error {
+func (c *courier) RecordFailure(_ context.Context, id uuid.UUID, at time.Time, after time.Duration, final bool) error {
 	c.log("fail %s", c.name(id))
-	c.failures = append(c.failures, limit)
+	c.failures = append(c.failures, failure{at, after, final})
 	return nil
 }
 
