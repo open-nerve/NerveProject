@@ -1,0 +1,107 @@
+package app
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+)
+
+// Chains keeps the webhooks' chains of pending deliveries (M8 design 3.3, M8 P2d spec §2.4, §2.5, R2): a webhook with
+// a pending row either has a chain, its token chain_id, which one webhook.drain job carries, or none and a wake_at no
+// later than its earliest row's moment. Each method runs in the transaction ctx carries, or on the pool; EndIfIdle in
+// one only. Every moment is the caller's, the runtime clock's (R13).
+type Chains interface {
+	// InsertDeliveries inserts ds, none of them a test delivery, in one statement: never tried, no step error, each
+	// first due at its Due. Its foreign key's check holds each webhook's row FOR KEY SHARE until the transaction ends,
+	// which EndIfIdle's fence waits for (R2): so a write inserts its rows before it starts their chains (re-107 I6).
+	InsertDeliveries(ctx context.Context, ds []PendingDelivery) error
+	// StartChains opens a chain, a new token and its beat at now, for each of webhookIDs that has none, locking them
+	// FOR NO KEY UPDATE in id order (R17), and answers those it opened: one another transaction opens meanwhile is
+	// waited for, then left out (R2).
+	StartChains(ctx context.Context, webhookIDs []uuid.UUID, now time.Time) ([]Chain, error)
+	// Beat records the chain's check-in at now while chainID is the webhook's token; held is false otherwise (R12).
+	Beat(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (held bool, err error)
+	// HoldsChain tells, without a lock, whether chainID is the webhook's token (R12, re-108 m1).
+	HoldsChain(ctx context.Context, webhookID, chainID uuid.UUID) (bool, error)
+	// EnqueuePing inserts d, a test delivery, at the head of its webhook's chain and answers its id; while one is
+	// pending, that one's id, d left out (R10, re-108 m8).
+	EnqueuePing(ctx context.Context, d PendingDelivery) (uuid.UUID, error)
+	// Head reads the chain's head while chainID is the webhook's token, else HeadStale: its pending test delivery,
+	// else the row due by now earliest, then by id (R4), else HeadNone. Two probes of the head index, each by its own
+	// condition (re-107 m3).
+	Head(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (HeadRow, HeadState, error)
+	// Finish deletes the row id: delivered, given up or ended.
+	Finish(ctx context.Context, id uuid.UUID) error
+	// Reschedule counts an attempt of the row id and makes it due at at.
+	Reschedule(ctx context.Context, id uuid.UUID, at time.Time) error
+	// RecordStepError counts an error of a step on the row id, which is no attempt, makes it due at at and answers
+	// how many it has had; 0 for a row that is gone (R12).
+	RecordStepError(ctx context.Context, id uuid.UUID, at time.Time) (stepErrors int, err error)
+	// EndDeliveries deletes at most batch of the webhook's rows, its pending test delivery only when withPing, and
+	// answers how many (R8).
+	EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing bool, batch int) (int, error)
+	// EndIfIdle ends the chain chainID of the webhook unless something is due by now, in the transaction ctx must
+	// carry (R2): it locks the webhook's row FOR UPDATE, so it waits for every write that inserted a row of it, or
+	// holds it, and has not committed; then, in a statement after, more tells whether a test delivery or a row is due,
+	// which keeps the chain; else it clears the chain and its beat and sets wake_at to the earliest row's moment, none
+	// without a row. stale: chainID is not the token, or the webhook's row is gone; it writes nothing (R12).
+	EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (more, stale bool, err error)
+	// WakeChains opens a chain, as StartChains, for at most batch of the webhooks without one whose wake_at is by now,
+	// the earliest first, passing over a webhook another transaction holds (R11).
+	WakeChains(ctx context.Context, now time.Time, batch int) ([]Chain, error)
+	// ReclaimChains gives at most batch of the chains whose beat is before cutoff a new token and a beat at now, the
+	// oldest beat first, passing over a webhook another transaction holds: the old token then holds nothing (R12).
+	ReclaimChains(ctx context.Context, now, cutoff time.Time, batch int) ([]Chain, error)
+	// DropDeliveries deletes at most batch of all the pending rows, passing over those another transaction holds,
+	// and answers how many: deliveries are off (R11).
+	DropDeliveries(ctx context.Context, batch int) (int, error)
+	// DisableForBacklog turns the webhook, while it is on and undeleted, off for domain.DisabledBacklog (R9, re-108
+	// m10 ②). The admin's last write stays.
+	DisableForBacklog(ctx context.Context, webhookID uuid.UUID) error
+}
+
+// PendingDelivery is a delivery as it waits in its webhook's chain (M8 design 3.3, M8 P2d spec §2.4): its own id,
+// which each attempt of it shares (X-Nerve-Delivery); its webhook's; the external event, of which the row keeps the
+// facts but the workspace, the chain's job's; and when it is first due, on the runtime clock (R13).
+type PendingDelivery struct {
+	ID, WebhookID uuid.UUID
+	Event         domain.External
+	Due           time.Time
+}
+
+// Chain is a chain StartChains, WakeChains or ReclaimChains opened (M8 P2d spec R2, R12): its webhook, the webhook's
+// workspace and its token, which the job that drains it carries.
+type Chain struct {
+	WebhookID, WorkspaceID, ChainID uuid.UUID
+}
+
+// HeadState is what Head found.
+type HeadState int
+
+// The three states of a chain's head (M8 P2d spec §2.5).
+const (
+	// HeadFound: the head row.
+	HeadFound HeadState = iota + 1
+	// HeadNone: no test delivery and no row due; the chain may end.
+	HeadNone
+	// HeadStale: the token is not the webhook's; its job does nothing more (R12).
+	HeadStale
+)
+
+// HeadRow is a chain's head as Head reads it (M8 P2d spec §2.4, §2.7): the delivery's id; whether it is a test
+// delivery; its external event's id, type, moment, actor, nil for nerve's own write, and resource, none for a test
+// delivery; its changes as the row keeps them, JSON, which the drain reads back, a row that does not read ending
+// (R12, re-107 I3); and the attempts made of it.
+type HeadRow struct {
+	ID         uuid.UUID
+	Ping       bool
+	EventID    uuid.UUID
+	EventType  string
+	OccurredAt time.Time
+	ActorID    *uuid.UUID
+	Resource   domain.Resource
+	Changes    []byte
+	Attempts   int
+}

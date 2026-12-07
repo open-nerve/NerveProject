@@ -15,13 +15,15 @@ import (
 
 // Store implements the webhook repository ports of app, which app keeps
 // apart: the use cases' Store and the workspace deletion's ForgetStore (M8
-// P2b spec §2.7–§2.9); and the deliveries' ActiveHooks, DeliveryStore and
-// DeliveryLogs (deliveries.go, M8 P2c spec §2.7).
+// P2b spec §2.7–§2.9); the deliveries' ActiveHooks, DeliveryStore and
+// DeliveryLogs (deliveries.go, M8 P2c spec §2.7); and the chains of pending
+// deliveries' Chains (chains.go, M8 P2d spec §2.5).
 type Store struct{ pool *pgxpool.Pool }
 
 var (
 	_ app.Store       = (*Store)(nil)
 	_ app.ForgetStore = (*Store)(nil)
+	_ app.Chains      = (*Store)(nil)
 )
 
 // New returns the store over pool.
