@@ -147,23 +147,6 @@ type OutboundConfig struct {
 	AllowCIDRs []string `koanf:"allow_cidrs"`
 }
 
-// WebhookConfig configures webhooks. AllowCIDRs is their own allow list: the
-// operator's receiver networks, off (empty) by default and settable in every
-// profile (M8 design §3.5, §15 F (1)); link preview never reads it.
-type WebhookConfig struct {
-	AllowCIDRs []string `koanf:"allow_cidrs"`
-	// DeliveryEnabled off: nothing is enqueued or sent (M8 design §3.3).
-	DeliveryEnabled bool `koanf:"delivery_enabled"`
-	// RetryDelays are the waits between a delivery's attempts.
-	RetryDelays []time.Duration `koanf:"retry_delays"`
-	// DisableAfter failed deliveries in a row disable the webhook.
-	DisableAfter int `koanf:"disable_after"`
-	// LogRetention is how long a delivery's log row is kept.
-	LogRetention time.Duration `koanf:"log_retention"`
-	// MaxPerWorkspace caps a workspace's webhooks not deleted (M8 P2c spec R23).
-	MaxPerWorkspace int `koanf:"max_per_workspace"`
-}
-
 // JobsConfig configures the background jobs (M2 design 3.15).
 type JobsConfig struct {
 	DefaultWorkers  int `koanf:"default_workers"`
