@@ -67,10 +67,11 @@ func highEntropyURL(n int) string {
 // URL is http or https and ASCII only, as NormalizeURL stores it (R4), so
 // the longest, 1024 bytes of it, fits the unique index however random, and
 // a longer one is refused; a sealed secret is at least a version, a nonce
-// and a tag long and its key id 16 bytes; the three reasons and none; a
-// reason only on a webhook that is off; no negative count of failures, and
-// failures in a row exactly when they have the moment of the first (00057,
-// M8 P2d spec §2.3).
+// and a tag long and its key id 16 bytes; the four reasons and none, backlog
+// the fourth (00058); a reason only on a webhook that is off; no negative
+// count of failures, and failures in a row exactly when they have the moment
+// of the first (00057, M8 P2d spec §2.3); a chain's token exactly with its
+// beat, and a wake-up time only with no chain (00058, M8 P2d spec §2.4).
 // Among the undeleted rows a workspace has a URL once; once the webhook is
 // soft deleted the URL is free again; another workspace has its own. Each
 // CHECK's counterexample breaks that CHECK alone: PostgreSQL tests a
@@ -85,13 +86,16 @@ func TestWebhooksSchema(t *testing.T) {
 		"issue_comment boolean NO false", "is_active boolean NO true", "disabled_reason text YES -", "consecutive_failures integer NO 0",
 		"created_by_id uuid YES -", "updated_by_id uuid YES -", "created_at timestamp with time zone NO -",
 		"updated_at timestamp with time zone NO -", "deleted_at timestamp with time zone YES -", "failing_since timestamp with time zone YES -",
+		"chain_id uuid YES -", "chain_beat_at timestamp with time zone YES -", "wake_at timestamp with time zone YES -",
 	}; !slices.Equal(got, want) {
 		t.Fatalf("webhooks columns\n%q\nwant\n%q", got, want)
 	}
 	if got, want := indexesOf(t, pool, "webhooks"), []string{
+		"CREATE INDEX webhooks_chain_id_idx ON public.webhooks USING btree (chain_id) WHERE (chain_id IS NOT NULL)",
 		"CREATE INDEX webhooks_deleted_at_idx ON public.webhooks USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)",
 		"CREATE INDEX webhooks_owner_id_idx ON public.webhooks USING btree (owner_id)",
 		"CREATE UNIQUE INDEX webhooks_pkey ON public.webhooks USING btree (id)",
+		"CREATE INDEX webhooks_wake_at_idx ON public.webhooks USING btree (wake_at) WHERE (wake_at IS NOT NULL)",
 		"CREATE INDEX webhooks_workspace_id_active_idx ON public.webhooks USING btree (workspace_id) WHERE (is_active AND (deleted_at IS NULL))",
 		"CREATE INDEX webhooks_workspace_id_idx ON public.webhooks USING btree (workspace_id)",
 		"CREATE UNIQUE INDEX webhooks_workspace_id_url_key ON public.webhooks USING btree (workspace_id, url) WHERE (deleted_at IS NULL)",
@@ -139,13 +143,14 @@ func TestWebhooksSchema(t *testing.T) {
 	for _, id := range []string{"''::bytea", hexBytes("ab", 15), hexBytes("ab", 17)} {
 		refusedBy(t, pool, set("secret_key_id="+id), "23514", "webhooks_secret_key_id_check")
 	}
-	// The three reasons and none, on a webhook that is off; a reason only
-	// on one that is off, so turning one on clears it.
-	for _, reason := range []string{"'paused'", "'Failures'", "''"} {
+	// The four reasons and none, on a webhook that is off, backlog the
+	// fourth (M8 P2d spec §2.4, R9); a reason only on one that is off, so
+	// turning one on clears it.
+	for _, reason := range []string{"'paused'", "'Failures'", "'Backlog'", "''"} {
 		refusedBy(t, pool, set("is_active=false, disabled_reason="+reason), "23514", "webhooks_disabled_reason_check")
 	}
 	accepted(t, pool, set("is_active=false, disabled_reason='owner_not_admin'"), set("disabled_reason='secret_unavailable'"),
-		set("disabled_reason=NULL"), set("disabled_reason='failures'"))
+		set("disabled_reason=NULL"), set("disabled_reason='backlog'"), set("disabled_reason='failures'"))
 	for _, stmt := range []string{
 		set("is_active=true"),
 		"INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, disabled_reason, created_at, updated_at) " +
@@ -160,6 +165,13 @@ func TestWebhooksSchema(t *testing.T) {
 	refusedBy(t, pool, set("consecutive_failures=1"), "23514", "webhooks_failing_since_check")
 	refusedBy(t, pool, set("failing_since=now()"), "23514", "webhooks_failing_since_check")
 	accepted(t, pool, set("consecutive_failures=2147483647, failing_since=now()"), set("consecutive_failures=0, failing_since=NULL"))
+	// A chain's token comes and goes with its beat; a webhook waits to be
+	// woken only with no chain (M8 P2d spec §2.4, R2, R12).
+	refusedBy(t, pool, set("chain_id=gen_random_uuid()"), "23514", "webhooks_chain_check")
+	refusedBy(t, pool, set("chain_beat_at=now()"), "23514", "webhooks_chain_check")
+	accepted(t, pool, set("wake_at=now()"), set("chain_id=gen_random_uuid(), chain_beat_at=now(), wake_at=NULL"))
+	refusedBy(t, pool, set("wake_at=now()"), "23514", "webhooks_wake_at_check")
+	accepted(t, pool, set("chain_id=NULL, chain_beat_at=NULL, wake_at=now()"), set("wake_at=NULL"))
 	for _, column := range []string{"workspace_id", "url", "secret_ciphertext", "secret_key_id", "owner_id", "project", "issue", "cycle", "module",
 		"issue_comment", "is_active", "consecutive_failures", "created_at", "updated_at"} {
 		nullRefused(t, pool, set(column+"=NULL"), column)
@@ -203,6 +215,8 @@ func TestWebhooksSchema(t *testing.T) {
 // what each is (TestConstraintAndIndexNames).
 var webhookNames = []string{
 	"webhooks_active_reason_check c",
+	"webhooks_chain_check c",
+	"webhooks_chain_id_idx iw",
 	"webhooks_consecutive_failures_check c",
 	"webhooks_created_by_id_fkey f n",
 	"webhooks_deleted_at_idx iw",
@@ -216,6 +230,8 @@ var webhookNames = []string{
 	"webhooks_secret_key_id_check c",
 	"webhooks_updated_by_id_fkey f n",
 	"webhooks_url_check c",
+	"webhooks_wake_at_check c",
+	"webhooks_wake_at_idx iw",
 	"webhooks_workspace_id_active_idx iw",
 	"webhooks_workspace_id_fkey f c",
 	"webhooks_workspace_id_idx i",

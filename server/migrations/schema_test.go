@@ -102,8 +102,9 @@ func TestConstraintAndIndexNames(t *testing.T) {
 	// planningNames (planning_schema_test.go), the notification module's in
 	// notificationNames (notification_schema_test.go), the navigation
 	// module's in navigationNames (navigation_schema_test.go), the webhook
-	// module's in webhookNames (webhook_schema_test.go) and webhookLogNames
-	// (webhook_logs_schema_test.go).
+	// module's in webhookNames (webhook_schema_test.go), webhookLogNames
+	// (webhook_logs_schema_test.go) and webhookDeliveryNames
+	// (webhook_deliveries_schema_test.go).
 	want := slices.Concat([]string{
 		"api_tokens_deleted_at_idx iw",
 		"api_tokens_created_by_id_fkey f n",
@@ -183,7 +184,7 @@ func TestConstraintAndIndexNames(t *testing.T) {
 		"workspaces_slug_check c",
 		"workspaces_slug_key iuw",
 		"workspaces_updated_by_id_fkey f n",
-	}, projectNames, issueNames, assetNames, profileImageNames, planningNames, notificationNames, navigationNames, webhookNames, webhookLogNames)
+	}, projectNames, issueNames, assetNames, profileImageNames, planningNames, notificationNames, navigationNames, webhookNames, webhookLogNames, webhookDeliveryNames)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("constraints and indexes =\n%q\nwant\n%q", got, want)

@@ -31,6 +31,25 @@ type Webhook struct {
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time
 	FailingSince        *time.Time
+	ChainID             *uuid.UUID
+	ChainBeatAt         *time.Time
+	WakeAt              *time.Time
+}
+
+type WebhookDelivery struct {
+	ID            uuid.UUID
+	WebhookID     uuid.UUID
+	EventID       uuid.UUID
+	EventType     string
+	OccurredAt    time.Time
+	ActorID       *uuid.UUID
+	ResourceKind  *string
+	ResourceID    *uuid.UUID
+	Changes       []byte
+	Ping          bool
+	Attempts      int32
+	Errors        int16
+	NextAttemptAt time.Time
 }
 
 type WebhookLog struct {
