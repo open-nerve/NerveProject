@@ -62,7 +62,7 @@ created: 2026-11-06
 **何时验收：** Webhook 开放附件事件时：增删各一次投递、回滚不投递、重试幂等（事件 `ID` 为 UUIDv7）、载荷不含签名地址。
 
 **处理结果（M8/P2c）：** Webhook 开放附件事件（M8/P2c）：`asset.attachment_added`、`asset.attachment_deleted` 映射为所属工作项的 `issue.updated`，变化 `attachment` 只给附件的 id（外部目录，T5，`98167a7e`）；订阅者在写的同一事务里以 `InsertManyFastTx` 排 `webhook.deliver`，任务在事务之外发请求（T8、T10）。证据见 [P2c 阶段记录](../reviews/P2c-webhook-delivery-review.md) §4.6。验收的四项：
-- **增删各一次投递**：`TestWebhookCascadesAreTheirWorkItemsUpdates`（T12，`9bc3f701`）给工作项加一个附件再删去，订阅工作项的 Webhook 各收一次那个工作项的 `issue.updated`，变化是附件的 id，没有签名地址。
+- **增删各一次投递**：`TestWebhookCascadesAreTheirWorkItemsUpdates`（T12，`9bc3f701`）给工作项加一个附件再删去，订阅工作项的 Webhook 各收一次那个工作项的 `issue.updated`，变化的字段是 `attachment`，没有签名地址（组合测试核的是字段名；变化带附件的 id 由领域单测 `TestCascadesAreTheirWorkItemsUpdates`（`WH/domain/changes_test.go`，T5）钉住）。
 - **回滚不投递**：投递任务与写在同一事务，回滚的写不留任务（`TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction` 的回滚一格，T8；K2 的回滚一格，`t12-mut-rollback` 红）。
 - **重试幂等**：一个投递的各次尝试同一个 `X-Nerve-Delivery`、同一个外部事件 id（UUIDv7，排任务时定下、存在任务参数里），`attempt` 1、2（`TestWebhookRetriesAFailureThenCountsAndTurnsItOff`，T12，`t12-mut-retry-delivery-id` 红；e2e 的 ③，T14）。
 - **载荷不含签名地址**：附件的变化只给 id；`TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField`（T13，`ae586dbf`）以带附件、描述里有图片的工作项与带封面的项目核每个请求的 `data` 与 `webhook_logs.request_body` 都没有签名的查询参数与邮箱；同一个检查先对读接口给的封面（签名地址）抓得到，作正的对照；项目按读形状渲染（带签名封面地址的那几个字段）的变异 `t13-mut-cover-url` 让它红。
