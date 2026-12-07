@@ -1,6 +1,6 @@
 # M8 / P2c plan：Webhook 的投递
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2b 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-06）；预检 [re-106](../../../reviews/re-106-M8P2c预检.md) 结论“修正后可执行”，重要 4 条、次要 18 条照主控的裁定改入，观察择廉者改（2026-12-06，逐条见 re-106 §6）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P2b 的做法；全部 Task 之后一次只读的整分支审查，审查者是 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：已完成（2026-12-07：合并 `40e67537`（`--no-ff`），main CI 47775870642 attempt 1 全绿；15 个 Task，照本 plan，不拆（T6、T8 各两个提交，T9 逐模块三个；T15 的 Step 1–2 由写手做、Step 3–4 是主控的；分支 CI 1 之后主控另给 H5 (page) 改了期限 `c20122e3`；整审之后的修复轮七个提交），见[阶段记录](../reviews/P2c-webhook-delivery-review.md) §1、§3、§9；逐 Task 的审查由主控读收据与 diff；步骤不勾，同 P1a–P2b）。起草（2026-12-06）；预检 [re-106](../../../reviews/re-106-M8P2c预检.md) 结论“修正后可执行”，重要 4 条、次要 18 条照主控的裁定改入，观察择廉者改（2026-12-06，逐条见 re-106 §6）。
 
 **Goal：** 把 P2b 管理着的 Webhook 接上投递：外部事件的目录与合并、写的事务里排任务的订阅者、issue/planning/project 三个不带凭据的渲染端口与 §3.6 的判定表、`webhook.deliver` 的三段尝试（按 Webhook 与按工作区的在途限流与 snooze 的退避、总开关、签名、经 Webhook 的出站实例 POST、重试与停用）、`webhook_logs` 与按所有者读的记录接口、ping、每个工作区的 Webhook 数上限、`cleanup.expire_logs`、负载的契约与 `webhooks:` 根、e2e 的接收端；T1 做完 P2b 交来的出站主机上界（安全）与文档回填。
 

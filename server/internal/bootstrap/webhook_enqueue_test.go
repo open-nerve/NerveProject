@@ -29,45 +29,68 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// testEnqueueing is the app's enqueueing of the deliveries under testConfig, as app_ports.go gives it: on, each
-// delivery tried once and after each of the test profile's five retry delays.
+// testEnqueueing is the app's enqueueing of the deliveries under testConfig, as app_ports.go gives it: on, on the
+// runtime clock.
 func testEnqueueing(t *testing.T) webhook.Enqueueing {
 	t.Helper()
-	c := testConfig(t, "", false).Webhook
-	return webhook.Enqueueing{Enabled: c.DeliveryEnabled, MaxAttempts: webhook.MaxAttempts(c.RetryDelays)}
+	return webhook.Enqueueing{Enabled: testConfig(t, "", false).Webhook.DeliveryEnabled, RuntimeNow: time.Now}
 }
 
-// deliverJob is a webhook.deliver job as river_job holds it: its arguments, decoded, and its queue, priority and
-// attempts.
-type deliverJob struct {
+// pendingRows are the webhook hook's pending rows as webhook_deliveries holds them, every column, by id: each decoded
+// and as JSON.
+func pendingRows(t *testing.T, w issueWorld, hook uuid.UUID) (rows []map[string]any, raw []string) {
+	t.Helper()
+	got, err := w.pool.Query(pgtest.Soon(t), "SELECT to_jsonb(d)::text FROM webhook_deliveries AS d WHERE webhook_id = $1 ORDER BY id", hook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = pgx.CollectRows(got, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range raw {
+		var row map[string]any
+		if err := json.Unmarshal([]byte(r), &row); err != nil {
+			t.Fatal(err)
+		}
+		rows = append(rows, row)
+	}
+	return rows, raw
+}
+
+// drainJob is a webhook.drain job as river_job holds it: its args, decoded, and its queue, priority and attempts.
+type drainJob struct {
 	Args        map[string]any
-	Raw         string
 	Queue       string
 	Priority    int
 	MaxAttempts int
 }
 
-// deliverJobs are the webhook.deliver jobs in river_job, by id. The app's worker attempts them meanwhile (M8 P2c spec
-// §2.10): sent to a port of 127.0.0.1 nothing answers, an attempt fails and is retried, which changes neither a job's
-// arguments, its queue, its priority nor its max attempts, and keeps its row.
-func deliverJobs(t *testing.T, w issueWorld) []deliverJob {
-	t.Helper()
-	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT args::text, queue, priority, max_attempts FROM river_job WHERE kind = 'webhook.deliver'
-		ORDER BY id`)
+// drainJobs are the webhook.drain jobs of the webhook hook, by id, whatever their state, read in ctx's transaction if
+// it carries one.
+func drainJobs(ctx context.Context, w issueWorld, hook uuid.UUID) ([]drainJob, error) {
+	rows, err := postgres.DB(ctx, w.pool).Query(ctx, `SELECT args::text, queue, priority, max_attempts FROM river_job WHERE kind = 'webhook.drain'
+		AND args->>'webhook_id' = $1 ORDER BY id`, hook.String())
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (deliverJob, error) {
-		var j deliverJob
-		if err := row.Scan(&j.Raw, &j.Queue, &j.Priority, &j.MaxAttempts); err != nil {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (j drainJob, err error) {
+		var args string
+		if err := row.Scan(&args, &j.Queue, &j.Priority, &j.MaxAttempts); err != nil {
 			return j, err
 		}
-		return j, json.Unmarshal([]byte(j.Raw), &j.Args)
+		return j, json.Unmarshal([]byte(args), &j.Args)
 	})
-	if err != nil {
-		t.Fatal(err)
+}
+
+// chainOf is the token of the webhook hook's chain, "" for none, read in ctx's transaction if it carries one.
+func chainOf(ctx context.Context, w issueWorld, hook uuid.UUID) (string, error) {
+	var token *string
+	err := postgres.DB(ctx, w.pool).QueryRow(ctx, "SELECT chain_id::text FROM webhooks WHERE id = $1", hook).Scan(&token)
+	if token == nil {
+		return "", err
 	}
-	return got
+	return *token, err
 }
 
 // appPublisher is the app's dispatcher over the world's pool, its subscribers as newApp registers them
@@ -87,60 +110,80 @@ func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) s
 	return d
 }
 
-// A write enqueues its deliveries in its transaction (M8 design 3.3, M8 P2c spec §2.8), with alice's webhook of acme
-// taking the work items' events, its URL a 127.0.0.1 literal (spec R18):
-//   - alice's PATCH of a work item made before it is exactly one webhook.deliver job: in the webhook queue, at River's
-//     default priority, tried six times (the test profile's five delays and one), carrying the delivery's own id, the
-//     external event's id, type, moment, workspace and actor, the work item, the changes (the name's values, the
-//     description's name alone, never its HTML) and the webhook, and no project (R4);
+// A write inserts its deliveries' rows in its transaction and starts their chains just before it commits (M8 design
+// 3.3, M8 P2d spec §2.4, §2.8, R2, R6, R17), with alice's webhook of acme taking the work items' events, its receiver on
+// a 127.0.0.1 literal (M8 P2c spec R18) holding the first request it is sent:
+//   - alice's PATCH of a work item made before it is a row, sent and held; her second PATCH, made meanwhile, is a row
+//     readable in the table: its own id, the external event's id, type, moment, actor, the work item, the changes (the
+//     name's values, the description's name alone, never its HTML), not a test delivery, never tried, no step error,
+//     first due at the runtime moment of the write, every column of §2.4 and no other, no project (R4); the chain the
+//     first PATCH started is the one the second found, its one webhook.drain job carrying its token, in the webhook
+//     queue at River's default priority and attempts;
 //   - nerve's own write, an auto-archive with the app's subscribers, whose publication a subscriber after them refuses,
-//     is rolled back with the job it enqueued in its transaction, which that subscriber counts there;
-//   - the same auto-archive, unrefused, is one job of issue.archived without an actor, at the lowest priority, 4.
-func TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction(t *testing.T) {
+//     is rolled back with the row it inserted in its transaction, which that subscriber reads there, the row
+//     issue.archived without an actor and no chain nor job yet, as they start at the commit; none is left after;
+//   - the same auto-archive, unrefused, is delivered without an actor, its chain's job at the same default priority as
+//     an account's write's: no priority of its own.
+func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
-	hook := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/enqueue","issue":true}`)
+	r, release := heldReceiver(t)
+	hook := w.hookTo(t, "acme", `"issue":true`, r)
+	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Held"}`, http.StatusOK)
+	r.await(t, 1)
+	before := time.Now()
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed","description_html":"<p>Secret plan</p>"}`,
 		http.StatusOK)
+	after := time.Now()
 	var updated time.Time
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT updated_at FROM issues WHERE id = $1", item).Scan(&updated); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Run("an account's write", func(t *testing.T) {
-		got := deliverJobs(t, w)
-		if len(got) != 1 {
-			t.Fatalf("%d webhook.deliver jobs; want one: %+v", len(got), got)
+		rows, raw := pendingRows(t, w, hook.ID)
+		if len(rows) != 2 {
+			t.Fatalf("%d pending rows %q; want the one held and the second PATCH's", len(rows), raw)
 		}
-		j := got[0]
-		if j.Queue != "webhook" || j.Priority != 1 || j.MaxAttempts != 6 {
-			t.Errorf("job in %s at priority %d, %d attempts; want webhook, 1, 6", j.Queue, j.Priority, j.MaxAttempts)
+		row := rows[1]
+		if keys, want := slices.Sorted(maps.Keys(row)), []string{"actor_id", "attempts", "changes", "errors", "event_id", "event_type", "id",
+			"next_attempt_at", "occurred_at", "ping", "resource_id", "resource_kind", "webhook_id"}; !slices.Equal(keys, want) {
+			t.Errorf("columns %q; want %q: no project, no workspace (R4)", keys, want)
 		}
-		keys := slices.Sorted(maps.Keys(j.Args))
-		if want := []string{"actor_id", "changes", "delivery_id", "event_id", "occurred_at", "resource_id", "resource_kind", "type",
-			"webhook_id", "workspace_id"}; !slices.Equal(keys, want) {
-			t.Errorf("args' keys %q; want %q: no project (R4)", keys, want)
+		occurred, errOccurred := time.Parse(time.RFC3339Nano, fmt.Sprint(row["occurred_at"]))
+		due, errDue := time.Parse(time.RFC3339Nano, fmt.Sprint(row["next_attempt_at"]))
+		if errOccurred != nil || !occurred.Equal(updated) || errDue != nil || due.Before(before.Truncate(time.Microsecond)) || due.After(after) {
+			t.Errorf("occurred at %v, due at %v; want the write's moment %s, and due between %s and %s", row["occurred_at"], row["next_attempt_at"],
+				updated, before, after)
 		}
-		occurred, err := time.Parse(time.RFC3339Nano, fmt.Sprint(j.Args["occurred_at"]))
-		if err != nil || !occurred.Equal(updated) {
-			t.Errorf("occurred_at %v, %v; want the write's moment %s", j.Args["occurred_at"], err, updated)
+		changes := []any{map[string]any{"field": "name", "old_value": "Held", "new_value": "Renamed"}, map[string]any{"field": "description"}}
+		if row["event_type"] != "issue.updated" || row["actor_id"] != w.ids["alice"].String() || row["resource_kind"] != "issue" ||
+			row["resource_id"] != item.String() || row["webhook_id"] != hook.ID.String() || row["ping"] != false || row["attempts"] != 0.0 ||
+			row["errors"] != 0.0 || !reflect.DeepEqual(row["changes"], changes) {
+			t.Errorf("row %s; want alice's issue.updated of %s to %s, its changes %v, never tried", raw[1], item, hook.ID, changes)
 		}
-		changes := []any{map[string]any{"field": "name", "old_value": "Fix", "new_value": "Renamed"}, map[string]any{"field": "description"}}
-		if j.Args["type"] != "issue.updated" || j.Args["workspace_id"] != w.acme.String() || j.Args["actor_id"] != w.ids["alice"].String() ||
-			j.Args["resource_kind"] != "issue" || j.Args["resource_id"] != item.String() || j.Args["webhook_id"] != hook.ID.String() ||
-			!reflect.DeepEqual(j.Args["changes"], changes) {
-			t.Errorf("args %s; want alice's issue.updated of %s in acme to %s, its changes %v", j.Raw, item, hook.ID, changes)
-		}
-		delivery, errDelivery := uuid.Parse(fmt.Sprint(j.Args["delivery_id"]))
-		event, errEvent := uuid.Parse(fmt.Sprint(j.Args["event_id"]))
+		delivery, errDelivery := uuid.Parse(fmt.Sprint(row["id"]))
+		event, errEvent := uuid.Parse(fmt.Sprint(row["event_id"]))
 		if errDelivery != nil || errEvent != nil || delivery == uuid.Nil() || event == uuid.Nil() || delivery == event {
-			t.Errorf("delivery %v, event %v; want two ids of their own", j.Args["delivery_id"], j.Args["event_id"])
+			t.Errorf("delivery %v, event %v; want two ids of their own", row["id"], row["event_id"])
 		}
-		if strings.Contains(j.Raw, "Secret plan") || strings.Contains(j.Raw, "<p>") {
-			t.Errorf("args %s carry the description's HTML", j.Raw)
+		if strings.Contains(raw[1], "Secret plan") || strings.Contains(raw[1], "<p>") {
+			t.Errorf("row %s carries the description's HTML", raw[1])
+		}
+		token, err := chainOf(t.Context(), w, hook.ID)
+		jobs, errJobs := drainJobs(t.Context(), w, hook.ID)
+		if err != nil || errJobs != nil || token == "" || len(jobs) != 1 {
+			t.Fatalf("chain %q, %v; drain jobs %+v, %v; want a chain and its one job", token, err, jobs, errJobs)
+		}
+		if j := jobs[0]; j.Args["chain_id"] != token || j.Args["workspace_id"] != w.acme.String() || j.Queue != "webhook" || j.Priority != 1 ||
+			j.MaxAttempts != 25 {
+			t.Errorf("drain job %+v; want the chain %s of acme, in webhook, at 1, 25 attempts", j, token)
 		}
 	})
 
+	release()
+	r.await(t, 2)
+	awaitCompleted(t, w.pool, hook.ID)
 	// nerve's own archiving of item, done 40 days before a business moment 20 days ahead and due then; on the real
 	// clock, which the app's start-time run reads, it is not due.
 	at := time.Now().Add(20 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
@@ -154,19 +197,38 @@ func TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction(t *testing.T) {
 
 	t.Run("a write rolled back", func(t *testing.T) {
 		refused := errors.New("refused after the subscribers")
-		inTx := -1
+		var inTx []string
 		refuse := shared.EventSubscriber{Name: "refuse", Types: []string{"issue.archived"}, Handle: func(ctx context.Context, e shared.Event) error {
-			if err := postgres.DB(ctx, w.pool).QueryRow(ctx, "SELECT count(*) FROM river_job WHERE kind = 'webhook.deliver' AND args->>'type' = $1",
-				e.Type).Scan(&inTx); err != nil {
+			var n int
+			var archived bool
+			if err := postgres.DB(ctx, w.pool).QueryRow(ctx, `SELECT count(*), coalesce(bool_and(event_type = $2 AND actor_id IS NULL), false)
+				FROM webhook_deliveries WHERE webhook_id = $1`, hook.ID, e.Type).Scan(&n, &archived); err != nil {
 				return err
 			}
+			token, err := chainOf(ctx, w, hook.ID)
+			if err != nil {
+				return err
+			}
+			jobs, err := drainJobs(ctx, w, hook.ID)
+			if err != nil {
+				return err
+			}
+			inTx = []string{fmt.Sprintf("%d rows, nerve's issue.archived %t", n, archived), fmt.Sprintf("chain %t", token != ""),
+				fmt.Sprintf("jobs %d", len(jobs))}
 			return refused
 		}}
 		if n, err := autoArchiveOn(w, clocktest.At(at), appPublisher(t, w, refuse)).Execute(pgtest.Soon(t)); !errors.Is(err, refused) {
 			t.Fatalf("the refused archiving = %d, %v; want its refusal", n, err)
 		}
-		if got := deliverJobs(t, w); inTx != 1 || len(got) != 1 {
-			t.Fatalf("%d jobs of issue.archived in the transaction, %d webhook.deliver jobs after; want 1, then the PATCH's alone", inTx, len(got))
+		if want := []string{"1 rows, nerve's issue.archived true", "chain false", "jobs 1"}; !slices.Equal(inTx, want) {
+			t.Fatalf("in the archiving's transaction %q; want %q", inTx, want)
+		}
+		rows, raw := pendingRows(t, w, hook.ID)
+		token, err := chainOf(t.Context(), w, hook.ID)
+		jobs, errJobs := drainJobs(t.Context(), w, hook.ID)
+		if len(rows) != 0 || token != "" || len(jobs) != 1 || errors.Join(err, errJobs) != nil {
+			t.Fatalf("after the rollback: rows %q, chain %q, drain jobs %d, %v; want none, none and the first chain's alone", raw, token, len(jobs),
+				errors.Join(err, errJobs))
 		}
 	})
 
@@ -174,27 +236,27 @@ func TestWebhookEnqueueOneJobPerDeliveryInTheWritesTransaction(t *testing.T) {
 		if n, err := autoArchiveOn(w, clocktest.At(at), appPublisher(t, w)).Execute(pgtest.Soon(t)); err != nil || n != 1 {
 			t.Fatalf("nerve's archiving = %d, %v; want the work item alone", n, err)
 		}
-		got := deliverJobs(t, w)
-		if len(got) != 2 {
-			t.Fatalf("%d webhook.deliver jobs; want the PATCH's and the archive's", len(got))
-		}
-		j := got[1]
-		if j.Args["type"] != "issue.archived" || j.Args["actor_id"] != nil || j.Args["resource_id"] != item.String() ||
-			j.Args["webhook_id"] != hook.ID.String() || j.Queue != "webhook" || j.Priority != 4 || j.MaxAttempts != 6 {
-			t.Errorf("job %s in %s at priority %d, %d attempts; want nerve's issue.archived of %s to %s in webhook, at 4, 6", j.Raw, j.Queue,
-				j.Priority, j.MaxAttempts, item, hook.ID)
+		var sent sentEnvelope
+		got := r.await(t, 3)[2]
+		jobs, err := drainJobs(t.Context(), w, hook.ID)
+		if json.Unmarshal(got.Body, &sent) != nil || sent.Type != "issue.archived" || sent.ActorID != nil || err != nil || len(jobs) != 2 ||
+			jobs[1].Priority != jobs[0].Priority {
+			t.Errorf("sent %s, drain jobs %+v, %v; want nerve's issue.archived, its chain's job at the account's write's priority", got.Body, jobs, err)
 		}
 	})
 }
 
-// With webhook.delivery_enabled off, as the app wires it (M8 design 3.3), the same PATCH enqueues no job though the
-// webhook takes it: a restored database's instance sends nothing until the switch is turned on.
+// With webhook.delivery_enabled off, as the app wires it (M8 design 3.3), the same PATCH inserts no row and starts no
+// chain though the webhook takes it: a restored database's instance sends nothing until the switch is turned on.
 func TestWebhookEnqueueNothingWithTheSwitchOff(t *testing.T) {
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
 	item := w.newWorkItem(t)
-	w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/enqueue","issue":true}`)
+	hook := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/enqueue","issue":true}`)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed"}`, http.StatusOK)
-	if got := deliverJobs(t, w); len(got) != 0 {
-		t.Fatalf("%d webhook.deliver jobs with the switch off: %+v", len(got), got)
+	rows, raw := pendingRows(t, w, hook.ID)
+	token, err := chainOf(t.Context(), w, hook.ID)
+	jobs, errJobs := drainJobs(t.Context(), w, hook.ID)
+	if len(rows) != 0 || token != "" || len(jobs) != 0 || errors.Join(err, errJobs) != nil {
+		t.Fatalf("with the switch off: rows %q, chain %q, drain jobs %d, %v; want none", raw, token, len(jobs), errors.Join(err, errJobs))
 	}
 }

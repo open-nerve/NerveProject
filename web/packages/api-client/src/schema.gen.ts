@@ -2642,7 +2642,7 @@ export interface paths {
         head?: never;
         /**
          * Change a webhook
-         * @description For its workspace's admins alone, its owner or not. Each field given replaces that field, each left out is kept; null is no value of any. A webhook getWebhook would answer webhook.not_found answers it here too; then a caller whose role may not change it, forbidden; both before the body is looked at. Then a URL given, even the webhook's own, as createWebhook checks it: validation_failed, webhook.url_not_allowed or webhook.url_unresolvable, resolved before any lock. Then, under the locks of its workspace's row and its own, it is read again and the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. A change that leaves the webhook as it is, {} and fields given as they are among them, writes nothing, takes nothing over and answers the webhook, its updated_at kept. Any other is written at one moment by the caller, who owns the webhook from then on: another admin's change takes it over from its owner. Turning it on clears its consecutive failures and the reason it was off; turning it off leaves no reason. Its secret is never changed here, nor answered.
+         * @description For its workspace's admins alone, its owner or not. Each field given replaces that field, each left out is kept; null is no value of any. A webhook getWebhook would answer webhook.not_found answers it here too; then a caller whose role may not change it, forbidden; both before the body is looked at. Then a URL given, even the webhook's own, as createWebhook checks it: validation_failed, webhook.url_not_allowed or webhook.url_unresolvable, resolved before any lock. Then, under the locks of its workspace's row and its own, it is read again and the decision is made again; a URL another undeleted webhook of the workspace has, once normalized, answers webhook.url_taken. A change that leaves the webhook as it is, {} and fields given as they are among them, writes nothing, takes nothing over and answers the webhook, its updated_at kept. Any other is written at one moment by the caller, who owns the webhook from then on: another admin's change takes it over from its owner. Turning it on clears its consecutive failures, failing_since and the reason it was off; turning it off leaves no reason. Its secret is never changed here, nor answered.
          */
         patch: operations["updateWebhook"];
         trace?: never;
@@ -2661,7 +2661,7 @@ export interface paths {
         put?: never;
         /**
          * Give a webhook a new secret
-         * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason and failures cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
+         * @description For its workspace's admins alone, its owner or not. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Then, under the locks of its workspace's row and its own, the decision is made again, and the webhook gets a new secret at one moment by the caller, who owns it from then on. The old secret stops at once. The new one is sealed under the instance's signing key now, so secret_available is true; a webhook off because its secret was unavailable is on again, its reason, failures and failing_since cleared, while one off for another reason stays off. Its URL and its kinds stay. The new secret is answered this once and cannot be read again.
          */
         post: operations["regenerateWebhookSecret"];
         delete?: never;
@@ -2684,7 +2684,7 @@ export interface paths {
         put?: never;
         /**
          * Send a webhook a test delivery
-         * @description For its workspace's admins alone, its owner or not, of a webhook on or off. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden; then, while the instance's deliveries are off, webhook.delivery_disabled. Then, under the locks of its workspace's row and its own, the decision is made again, and a test delivery is enqueued: an event of type webhook.ping, whose actor is the caller and whose data is the webhook's id (WebhookPingEvent), signed with the webhook's secret and logged for its owner as any delivery is. It is attempted once, never retried, and counts in none of the webhook's consecutive failures, succeeding or failing. The webhook is neither changed nor taken over. The answer is the delivery's id: the caller's one receipt when he is not the owner, as only the owner's log has its row.
+         * @description For its workspace's admins alone, its owner or not, of a webhook on or off. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden; then, while the instance's deliveries are off, webhook.delivery_disabled. Then, under the locks of its workspace's row and its own, the decision is made again, and a test delivery is enqueued: an event of type webhook.ping, whose actor is the caller and whose data is the webhook's id (WebhookPingEvent), signed with the webhook's secret and logged for its owner as any delivery is. It is attempted once, never retried, and counts in none of the webhook's consecutive failures, succeeding or failing. The webhook is neither changed nor taken over. The answer is the delivery's id: the caller's one receipt when he is not the owner, as only the owner's log has its row. A webhook has at most one test delivery not yet sent: asked again before it is, this answers that delivery's id and enqueues no other, and its actor stays the admin who asked first.
          */
         post: operations["pingWebhook"];
         delete?: never;
@@ -6795,10 +6795,10 @@ export interface components {
         /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
         WebhookURL: string;
         /**
-         * @description Why a webhook is off: failures, its deliveries failed too many times in a row; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
+         * @description Why a webhook is off: failures, a delivery of it used up its attempts with no success since its first failure, which was webhook.disable_after or more before; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key; backlog, the first delivery in its queue, never attempted, fell behind its event by webhook.disable_after. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
          * @enum {string}
          */
-        WebhookDisabledReason: "failures" | "owner_not_admin" | "secret_unavailable";
+        WebhookDisabledReason: "failures" | "owner_not_admin" | "secret_unavailable" | "backlog";
         /** @description A workspace's webhook: the URL its events are posted to, the kinds of events it takes, whether it is on, and its owner, the admin whose reads decide what it delivers. Its owner is the admin who created it, or who last changed it or gave it a new secret: another admin's change takes it over, a deletion and a change of nothing do not. Its secret, which signs its deliveries, is never answered here: createWebhook and regenerateWebhookSecret answer it, once. */
         Webhook: {
             /** Format: uuid */
@@ -6825,8 +6825,13 @@ export interface components {
             is_active: boolean;
             /** @description Why it is off; null while it is on, and when an admin turned it off. */
             disabled_reason: components["schemas"]["WebhookDisabledReason"] | null;
-            /** @description Its deliveries that failed in a row; turning it on clears them. */
+            /** @description Its requests that failed in a row, a test delivery's aside: any other success clears them, and so does turning it on. */
             consecutive_failures: number;
+            /**
+             * Format: date-time
+             * @description Since when it has had no success: the moment of the first of its consecutive failures; null while it has none.
+             */
+            failing_since: string | null;
             /** @description Whether its secret opens under the instance's signing key now: false once the signing key changed, until regenerateWebhookSecret gives it a new secret. */
             secret_available: boolean;
             /** Format: date-time */
@@ -6871,6 +6876,8 @@ export interface components {
             /** @description Why it is off; null while it is on, and when an admin turned it off. */
             disabled_reason: components["schemas"]["WebhookDisabledReason"] | null;
             consecutive_failures: number;
+            /** Format: date-time */
+            failing_since: string | null;
             /** @description True, as the secret is sealed under the instance's signing key now. */
             secret_available: boolean;
             /** Format: date-time */
@@ -11913,7 +11920,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The test delivery is enqueued. */
+            /** @description The test delivery is enqueued, or the one not yet sent is answered again: its actor is the admin who asked first. */
             202: {
                 headers: {
                     [name: string]: unknown;

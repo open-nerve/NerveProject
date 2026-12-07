@@ -96,11 +96,15 @@ webhook:
   # 一次投递失败之后各次重试之前的等待（各加减 10% 的抖动），至少 1 个、至多 10 个，每个至少 1s；一次投递至多尝试“个数加 1”次。
   # 环境变量用逗号列表，例如 NERVE_WEBHOOK__RETRY_DELAYS=1m,5m,30m。
   retry_delays: [1m, 5m, 30m, 2h, 6h]
-  # 连续这么多次投递用尽重试（或被地址规则挡下）即停用这个 Webhook，原因 failures；任一投递成功清零。至少 1
-  disable_after: 10
+  # 一个 Webhook 自连续失败的第一次请求起已失败这么久、而它的一个投递又用尽重试（或被地址规则挡下）时停用它，原因 failures；
+  # 任一次成功清零。它的链的头一个投递一次没试过、而落后它的事件已这么久时也停用它，原因 backlog，待投的投递随之结束。1s–720h
+  disable_after: 24h
+  # 补链的周期任务 webhook.relink 启动时与此后每隔这么久运行一次：为等重试到期的 Webhook 开链，收回两分钟没报到的链。1s–1h
+  relink_interval: 10s
   # 投递记录保留多久，到期由 cleanup.expire_logs 删除。至少 1h
   log_retention: 720h
-  # 每个工作区至多多少个未删的 Webhook（停用着的也算）；建到上限答 409 webhook.limit_reached。1–1000
+  # 每个工作区至多多少个未删的 Webhook（停用着的也算）；建到上限答 409 webhook.limit_reached。它也定一个工作区的链占满
+  # 在途的位时别的工作区多等多久，随它线性（M8 P2d spec R5）。1–1000
   max_per_workspace: 20
 
 # 后台任务（River）

@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"time"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
@@ -68,16 +70,16 @@ func (w *wiring) provide() {
 
 // dispatchEvents builds the job inserter, then on it the dispatcher every
 // module publishes to, with every module's subscribers (eventSubscribers):
-// the webhooks' deliveries enqueued while webhook.delivery_enabled is on,
-// each tried once and after each of webhook.retry_delays (M8 P2c spec
-// §2.8, R21).
+// the webhooks' deliveries inserted, and their chains started, while
+// webhook.delivery_enabled is on, on the runtime clock (M8 P2d spec §2.8,
+// R13).
 func (w *wiring) dispatchEvents() error {
 	client, err := jobs.NewInserter(w.pool)
 	if err != nil {
 		return err
 	}
 	w.inserter = jobInserter{client: client}
-	enqueueing := webhook.Enqueueing{Enabled: w.cfg.Webhook.DeliveryEnabled, MaxAttempts: webhook.MaxAttempts(w.cfg.Webhook.RetryDelays)}
+	enqueueing := webhook.Enqueueing{Enabled: w.cfg.Webhook.DeliveryEnabled, RuntimeNow: time.Now}
 	w.events, err = newDispatcher(eventTypes(), eventSubscribers(w.issuePorts, w.assetPorts, w.notificationPorts, w.navigationPorts, w.webhookPorts,
 		w.inserter, enqueueing))
 	return err

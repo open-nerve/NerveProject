@@ -134,8 +134,8 @@ type wiring struct {
 	plans  *planning.Module
 	notes  *notification.Module
 	views  *navigation.Module
-	hooks  *webhook.Module
 	proj   *project.Module
+	hooks  *webhook.Module
 	ws     *workspace.Module
 	ident  *identity.Module
 	files  *asset.Module

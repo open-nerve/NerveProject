@@ -15,8 +15,9 @@ import (
 )
 
 // oneWorkerWorld is an issue world whose webhook queue has one worker (jobs.webhook_workers), so that its deliveries
-// are attempted one at a time, in turn, never snoozed (M8 P2c spec R12), and one held at its receiver holds the
-// others, enqueued meanwhile, unattempted.
+// are attempted one at a time, and one held at its receiver holds the others, inserted meanwhile, unattempted: those
+// of its webhook behind it in its chain, the other webhooks' chains refused their workspace's one slot (M8 P2d spec
+// R2, R5).
 func oneWorkerWorld(t *testing.T) issueWorld {
 	t.Helper()
 	return newIssueWorldWith(t, func(c *config.Config) { c.Jobs.WebhookWorkers = 1 })
@@ -79,7 +80,7 @@ func goneAs(t *testing.T, e sentEvent, want map[string]uuid.UUID) {
 //     he is none of: his work item's two issue.updated name the parent and the other end by their ids alone, no
 //     name and no number; the other end's issue.updated is not delivered.
 //
-// Every job completes; his receiver is sent his work item's four, each logged, his, and nothing of the others.
+// Every row ends; his receiver is sent his work item's four, each logged, his, and nothing of the others.
 func TestWebhookDeliversOnlyWhatItsOwnerReads(t *testing.T) {
 	w := oneWorkerWorld(t)
 	w.adminGuest(t)
@@ -147,7 +148,7 @@ func TestWebhookDeliversOnlyWhatItsOwnerReads(t *testing.T) {
 // acme taking every kind has its receiver hold her test delivery while the writes below are made, so that the queue's
 // one worker attempts none of their deliveries before all are made; wanda's takes the projects.
 //   - Web's work item, comment, cycle and module changed, then Web deleted: none of the four is delivered, nor
-//     logged, though each was enqueued, unattempted, before Web's deletion. Web's project.deleted is delivered,
+//     logged, though each was inserted, unattempted, before Web's deletion. Web's project.deleted is delivered,
 //     {id}, to alice, its member, and to wanda, an admin of acme who is none of its members, Web public; so is Lab's,
 //     private, to alice, its member, and to wanda, by her workspace role alone (R7).
 //   - In Ops, a work item changed and then deleted, and its comment changed and then deleted, before their attempts,
@@ -186,9 +187,9 @@ func TestWebhookAProjectsDeletionEndsItsQueuedEvents(t *testing.T) {
 	alice(http.MethodPatch, "/api/v0/cycles/"+opsCycle.ID.String(), `{"name":"Ops sprint 2"}`, http.StatusOK)
 	alice(http.MethodDelete, "/api/v0/projects/"+w.web.String(), "", http.StatusNoContent)
 	alice(http.MethodDelete, "/api/v0/projects/"+lab.String(), "", http.StatusNoContent)
-	queued := hookJobs(t, w.pool, hook.ID, 0)
-	if len(r.requests()) != 1 || len(queued) != 12 || slices.ContainsFunc(queued[1:], func(j hookJob) bool { return j.Attempt != 0 }) {
-		t.Fatalf("while the test delivery is held: %d requests, jobs %+v; want the test delivery's alone, then eleven unattempted",
+	queued := queuedRows(t, w.pool, hook.ID)
+	if len(r.requests()) != 1 || len(queued) != 12 || slices.ContainsFunc(queued, func(row queuedRow) bool { return row.Attempts != 0 }) {
+		t.Fatalf("while the test delivery is held: %d requests, rows %+v; want the test delivery's alone, its row and eleven, none tried yet",
 			len(r.requests()), queued)
 	}
 	release()

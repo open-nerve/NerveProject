@@ -10,27 +10,52 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// enqueued are the jobs of the webhook hook a write after the job last enqueued, *last, enqueued in its transaction,
-// which has committed once the API answered; *last moves past them.
-func enqueued(t *testing.T, w issueWorld, hook uuid.UUID, last *int64) []hookJob {
+// hookDelivery is a delivery of a webhook's, pending or logged: its id, its event's type and its resource's id, none
+// for a test delivery.
+type hookDelivery struct {
+	ID       uuid.UUID
+	Type     string
+	Resource *uuid.UUID
+}
+
+// enqueued are the deliveries of the webhook hook not in seen, which takes them in: those its rows hold and those its
+// log holds, read in one statement, one snapshot, so that a delivery made and ended meanwhile is in the one or the
+// other (M8 P2d spec §2.8); a write's, inserted in its transaction, which has committed once the API answered. A
+// logged delivery's resource is its request's data's id.
+func enqueued(t *testing.T, w issueWorld, hook uuid.UUID, seen map[uuid.UUID]bool) []hookDelivery {
 	t.Helper()
-	got := hookJobs(t, w.pool, hook, *last)
-	if len(got) > 0 {
-		*last = got[len(got)-1].ID
+	rows, err := w.pool.Query(pgtest.Soon(t), `SELECT id, event_type, resource_id FROM webhook_deliveries WHERE webhook_id = $1
+		UNION SELECT delivery_id, event_type, (request_body::jsonb #>> '{data,id}')::uuid FROM webhook_logs WHERE webhook_id = $1 ORDER BY 1`, hook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d hookDelivery, err error) {
+		return d, row.Scan(&d.ID, &d.Type, &d.Resource)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []hookDelivery
+	for _, d := range all {
+		if !seen[d.ID] {
+			seen[d.ID], got = true, append(got, d)
+		}
 	}
 	return got
 }
 
-// about is the jobs' types and resources, sorted: "issue.updated <id>".
-func about(jobs []hookJob) []string {
-	out := make([]string, len(jobs))
-	for i, j := range jobs {
-		out[i] = fmt.Sprintf("%s %s", j.Type, *j.Resource)
+// about is the deliveries' types and resources, sorted: "issue.updated <id>".
+func about(deliveries []hookDelivery) []string {
+	out := make([]string, len(deliveries))
+	for i, d := range deliveries {
+		out[i] = fmt.Sprintf("%s %s", d.Type, *d.Resource)
 	}
 	slices.Sort(out)
 	return out
@@ -58,9 +83,8 @@ func (w issueWorld) readings(t *testing.T, item uuid.UUID) map[uuid.UUID]string 
 
 // K3 (M8 design 3.1, M8 P2a spec §2.2, M8 P2c spec §2.12): alice's webhook of acme takes the work items, the cycles
 // and the modules, made once Web is set up: Sprint, ended yesterday, with a and b, Next ahead, Old with o, Launch with
-// f, a submission to the intake, c, d and e, g of Bug. Each write below enqueues, in its transaction, the jobs it
-// says, and each is delivered once (the webhook queue has one worker here, so that one write's deliveries to the
-// webhook are worked in turn, not snoozed, R12):
+// f, a submission to the intake, c, d and e, g of Bug. Each write below inserts, in its transaction, the deliveries it
+// says, and each is delivered once (the webhook's chain works them in turn, M8 P2d spec R2):
 //   - Sprint's transfer to Next: a's and b's issue.updated, their cycles' ids; the submission accepted: its
 //     issue.updated with intake and its state; a link made on c: c's, its URL; an attachment added to c and deleted: c's twice, the
 //     attachment's id, no signed URL (M5-M8-04);
@@ -91,8 +115,8 @@ func TestWebhookCascadesAreTheirWorkItemsUpdates(t *testing.T) {
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"issue":true,"cycle":true,"module":true`, r)
 
-	var last int64
-	var all []hookJob
+	seen := map[uuid.UUID]bool{}
+	var all []hookDelivery
 	var attachment uuid.UUID
 	updated := func(items ...uuid.UUID) []string {
 		var want []string
@@ -140,20 +164,20 @@ func TestWebhookCascadesAreTheirWorkItemsUpdates(t *testing.T) {
 		}, nil},
 	}
 	for _, s := range steps {
-		got := enqueued(t, w, hook.ID, &last)
+		got := enqueued(t, w, hook.ID, seen)
 		if len(got) != 0 {
-			t.Fatalf("before %s, jobs %+v; want none", s.name, got)
+			t.Fatalf("before %s, deliveries %+v; want none", s.name, got)
 		}
 		s.write()
-		got = enqueued(t, w, hook.ID, &last)
+		got = enqueued(t, w, hook.ID, seen)
 		if !slices.Equal(about(got), s.want) {
 			t.Errorf("%s enqueued %q; want %q", s.name, about(got), s.want)
 		}
 		all = append(all, got...)
 	}
 	awaitSettled(t, w, "planning.delete_rows", "issue.crawl_link", "planning.crawl_link")
-	if got := enqueued(t, w, hook.ID, &last); len(got) != 0 {
-		t.Errorf("once the deletions' rows and the links' previews are done, jobs %q; want none", about(got))
+	if got := enqueued(t, w, hook.ID, seen); len(got) != 0 {
+		t.Errorf("once the deletions' rows and the links' previews are done, deliveries %q; want none", about(got))
 	}
 
 	sent := map[string]received{}
@@ -163,21 +187,21 @@ func TestWebhookCascadesAreTheirWorkItemsUpdates(t *testing.T) {
 	awaitCompleted(t, w.pool, hook.ID)
 	changes := map[string][]webhookdomain.Change{} // each delivery's, by its resource's id
 	for _, j := range all {
-		got, ok := sent[j.Delivery.String()]
+		got, ok := sent[j.ID.String()]
 		var body struct {
 			Changes []webhookdomain.Change `json:"changes"`
 		}
 		if !ok || json.Unmarshal(got.Body, &body) != nil {
-			t.Errorf("job %+v: no request, or not JSON; want one sent", j)
+			t.Errorf("delivery %+v: no request, or not JSON; want one sent", j)
 			continue
 		}
 		if strings.Contains(string(got.Body), "tag=") || strings.Contains(string(got.Body), "X-Amz-") {
-			t.Errorf("job %+v sent a signed URL: %s", j, got.Body)
+			t.Errorf("delivery %+v sent a signed URL: %s", j, got.Body)
 		}
 		changes[j.Resource.String()] = append(changes[j.Resource.String()], body.Changes...)
 	}
 	if len(sent) != len(all) || len(r.requests()) != len(all) {
-		t.Errorf("%d requests, %d deliveries; want one of each of the %d jobs", len(r.requests()), len(sent), len(all))
+		t.Errorf("%d requests, %d deliveries; want one of each of the %d inserted", len(r.requests()), len(sent), len(all))
 	}
 	field := func(item uuid.UUID) []string {
 		var out []string

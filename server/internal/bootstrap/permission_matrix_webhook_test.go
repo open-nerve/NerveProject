@@ -322,11 +322,10 @@ func atTheLimit(t *testing.T, c caller, s seeded, url string) {
 	})
 }
 
-// pingedAsItWas is the test deliveries' prepare: seedMatrixWebhooks; after
-// the cell, each of acme's two webhooks is its owner's still and last
-// changed when it was created, as a test delivery writes no webhook and
-// takes none over (M8 design 3.7, M8 P2c spec §2.11); and the admin's
-// alone enqueued a webhook.ping, tried once.
+// pingedAsItWas is the test deliveries' prepare: seedMatrixWebhooks; after the cell,
+// each of acme's two webhooks is its owner's still and last changed when it was created,
+// as a test delivery writes no webhook and takes none over (M8 design 3.7, M8 P2c spec
+// §2.11); and the admin's alone made a test delivery, pending or logged (M8 P2d spec R10).
 func pingedAsItWas(t *testing.T, c caller, s seeded, url string) {
 	seedMatrixWebhooks(t, c, s, url)
 	owners := map[uuid.UUID]uuid.UUID{s.webhook("acme", callerAdmin): s.account(callerAdmin),
@@ -342,8 +341,9 @@ func pingedAsItWas(t *testing.T, c caller, s seeded, url string) {
 			}
 		}
 		var n int
-		if err := pool.QueryRow(ctx, "SELECT count(*) FROM river_job WHERE kind = 'webhook.ping' AND max_attempts = 1").Scan(&n); err != nil || n != pings {
-			t.Errorf("%s's test delivery enqueued %d webhook.ping jobs tried once, %v; want %d", c, n, err, pings)
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT id FROM webhook_deliveries WHERE ping
+			UNION SELECT delivery_id FROM webhook_logs WHERE event_type = 'webhook.ping') AS d`).Scan(&n); err != nil || n != pings {
+			t.Errorf("%s's test delivery made %d test deliveries, pending or logged, %v; want %d", c, n, err, pings)
 		}
 	})
 }

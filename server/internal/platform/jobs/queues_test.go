@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -125,5 +126,21 @@ func TestJobQueues(t *testing.T) {
 			assertHeld(river.QueueDefault)
 			assertHeld("periodic")
 		})
+	}
+}
+
+// A queue's poll interval, when the config gives one, is River's FetchPollInterval of that queue alone, how long its
+// producer waits for due jobs when no insert's notice comes; every other queue keeps River's, 1 s (a zero
+// FetchPollInterval): the webhook queue's drains yield with JobSnooze(0) and are fetched again at its poll (M8 P2d
+// spec R3, its T2's ruling).
+func TestAQueuesPollIntervalIsItsOwn(t *testing.T) {
+	cfg := runnerConfig()
+	cfg.Queues = map[string]int{river.QueueDefault: 10, "periodic": 2, "webhook": 5}
+	cfg.PollIntervals = map[string]time.Duration{"webhook": 200 * time.Millisecond}
+	got, err := queueConfigs(cfg)
+	want := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}, "periodic": {MaxWorkers: 2},
+		"webhook": {MaxWorkers: 5, FetchPollInterval: 200 * time.Millisecond}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("queues = %+v, %v; want %+v", got, err, want)
 	}
 }

@@ -274,7 +274,7 @@ func assertRuntimeAutoArchive(t *testing.T, roles splitRoles, base string, logs 
 	versions := seedTrimVersions(t, roles.owner, id, "")
 	awaitTrimVersions(t, roles.owner, map[uuid.UUID][]uuid.UUID{id: versions[3:]})
 	waitForCompletedKinds(t, roles.owner, map[string]int{"identity.cleanup_expired_sessions": 1, "issue.auto_archive": 1, "cleanup.purge_deleted": 1, "issue.trim_description_versions": 1, "planning.freeze_cycles": 1,
-		"cleanup.expire_logs": 1}, logs)
+		"cleanup.expire_logs": 1, "webhook.relink": 1}, logs)
 }
 
 // A zero-project workspace still enqueues its draft task. The deployed role

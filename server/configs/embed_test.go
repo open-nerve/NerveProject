@@ -51,15 +51,16 @@ func TestBuiltInProfiles(t *testing.T) {
 		allowCIDRs  []string
 		webhook     []string        // webhook.allow_cidrs: off (empty) by default, settable in every profile (M8 P2b spec §2.4)
 		delays      []time.Duration // webhook.retry_delays (M8 P2c spec §2.3)
-		disable     int             // webhook.disable_after
+		disable     time.Duration   // webhook.disable_after (M8 P2d spec §2.3)
+		relink      time.Duration   // webhook.relink_interval (M8 P2d spec §2.3)
 		hooks       int             // webhook.max_per_workspace (M8 P2c spec R23)
 		expireLogs  time.Duration   // cleanup.expire_logs_interval
 		level       string
 		format      string
 	}{
-		{env: "dev", addr: "127.0.0.1:8080", url: devURL, autoMigrate: true, signup: true, argon2: 19456, iterations: 2, cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 10, hooks: 20, expireLogs: time.Hour, level: "debug", format: "text"},
-		{env: "test", addr: ":8080", url: "postgres://from-env", autoMigrate: true, signup: true, argon2: 64, iterations: 1, cleanup: 2 * time.Second, limits: testLimits, allowCIDRs: []string{"127.0.0.1/32"}, webhook: []string{"127.0.0.1/32"}, delays: testDelays, disable: 3, hooks: 5, expireLogs: 2 * time.Second, level: "warn", format: "text"},
-		{env: "prod", addr: ":8080", url: "postgres://from-env", autoMigrate: false, signup: false, argon2: 19456, iterations: 2, keyFile: "/etc/nerve/jwt.pem", cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 10, hooks: 20, expireLogs: time.Hour, level: "info", format: "json"},
+		{env: "dev", addr: "127.0.0.1:8080", url: devURL, autoMigrate: true, signup: true, argon2: 19456, iterations: 2, cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 24 * time.Hour, relink: 10 * time.Second, hooks: 20, expireLogs: time.Hour, level: "debug", format: "text"},
+		{env: "test", addr: ":8080", url: "postgres://from-env", autoMigrate: true, signup: true, argon2: 64, iterations: 1, cleanup: 2 * time.Second, limits: testLimits, allowCIDRs: []string{"127.0.0.1/32"}, webhook: []string{"127.0.0.1/32"}, delays: testDelays, disable: time.Minute, relink: time.Second, hooks: 5, expireLogs: 2 * time.Second, level: "warn", format: "text"},
+		{env: "prod", addr: ":8080", url: "postgres://from-env", autoMigrate: false, signup: false, argon2: 19456, iterations: 2, keyFile: "/etc/nerve/jwt.pem", cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 24 * time.Hour, relink: 10 * time.Second, hooks: 20, expireLogs: time.Hour, level: "info", format: "json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.env, func(t *testing.T) {
@@ -104,7 +105,7 @@ func TestBuiltInProfiles(t *testing.T) {
 				},
 				RateLimit: tt.limits,
 				Outbound:  config.OutboundConfig{AllowCIDRs: tt.allowCIDRs},
-				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
+				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, RelinkInterval: tt.relink, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
 				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
 				Workspace: config.WorkspaceConfig{CreationEnabled: true},
 				Cleanup: config.CleanupConfig{

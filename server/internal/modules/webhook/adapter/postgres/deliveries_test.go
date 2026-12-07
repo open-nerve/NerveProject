@@ -2,7 +2,6 @@ package postgresadapter_test
 
 import (
 	"context"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -152,15 +151,16 @@ func TestActiveHooksReadTheWorkspacesWebhooksThatAreOnByTheirIndex(t *testing.T)
 }
 
 // HookForDelivery reads a webhook as an attempt needs it (M8 P2c spec
-// §2.7): every column, its secret sealed, and its deletion, a deleted
-// webhook too; a row that is gone, purged, is not found, which ends the
-// attempt (re-106 m18 ④).
+// §2.7): every column, the moment of its first failure among them (M8 P2d
+// spec §2.3), its secret sealed, and its deletion, a deleted webhook too; a
+// row that is gone, purged, is not found, which ends the attempt (re-106
+// m18 ④).
 func TestHookForDeliveryReadsTheWebhookDeletedOrNot(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
 	w := newWorld(t, pool)
 	live, gone := hook(1, w.workspace, w.owner, now), hook(2, w.workspace, w.owner, now)
-	live.Project, live.DisabledReason, live.Active, live.ConsecutiveFailures = true, domain.DisabledOwnerNotAdmin, false, 4
+	live.Project, live.DisabledReason, live.Active, live.ConsecutiveFailures, live.FailingSince = true, domain.DisabledOwnerNotAdmin, false, 4, &now
 	insertHooks(t, s, live, gone)
 	deletedAt := now.Add(time.Hour)
 	set(t, pool, gone.ID, "secret_ciphertext = '\\x0203'::bytea || secret_ciphertext, deleted_at = '"+deletedAt.Format(time.RFC3339Nano)+"'")
@@ -192,8 +192,8 @@ func equalTimes(a, b *time.Time) bool {
 // owner_not_admin the owner it read, for secret_unavailable the key id it
 // read. A webhook taken over, given a new secret, turned off already or
 // deleted since keeps its row, version and all: the next attempt judges
-// again. It never writes the admin's last write (R9); another reason is an
-// error.
+// again. It answers whether it wrote (M8 P2d spec §2.3, re-108 m3). It
+// never writes the admin's last write (R9); another reason is an error.
 func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 	s, pool := newStore(t)
 	ctx := context.Background()
@@ -205,7 +205,7 @@ func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 	insertHooks(t, s, hooks...)
 	set(t, pool, hooks[4].ID, "is_active = false")
 	set(t, pool, hooks[5].ID, "deleted_at = updated_at")
-	set(t, pool, hooks[6].ID, "consecutive_failures = 2")
+	set(t, pool, hooks[6].ID, "consecutive_failures = 2, failing_since = updated_at")
 	other := [16]byte{9}
 	before := map[uuid.UUID]string{}
 	for _, h := range hooks {
@@ -231,8 +231,9 @@ func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 		{"its failures kept", hooks[6], domain.DisabledOwnerNotAdmin, w.owner, hooks[6].SecretKeyID, turnedOff(hooks[6], "owner_not_admin")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if err := s.Disable(ctx, c.hook.ID, c.reason, c.owner, c.keyID); err != nil {
-				t.Fatal(err)
+			written, err := s.Disable(ctx, c.hook.ID, c.reason, c.owner, c.keyID)
+			if err != nil || written != (c.want != "") {
+				t.Fatalf("Disable = %v, %v; want written %v", written, err, c.want != "")
 			}
 			got := row(t, pool, c.hook.ID)
 			if c.want == "" {
@@ -247,116 +248,11 @@ func TestDisableWritesOnlyWhileTheFactItJudgedStands(t *testing.T) {
 		})
 	}
 	for _, reason := range []domain.DisabledReason{domain.DisabledFailures, ""} {
-		if err := s.Disable(ctx, hooks[1].ID, reason, w.owner, hooks[1].SecretKeyID); err == nil {
-			t.Errorf("Disable for %q accepted", reason)
+		if written, err := s.Disable(ctx, hooks[1].ID, reason, w.owner, hooks[1].SecretKeyID); err == nil || written {
+			t.Errorf("Disable for %q accepted, written %v", reason, written)
 		}
 	}
 	if got := row(t, pool, hooks[1].ID); got != before[hooks[1].ID] {
 		t.Errorf("after the refused reasons, row = %q; want %q", got, before[hooks[1].ID])
-	}
-}
-
-// RecordFailure counts a failure in one statement (M8 P2c spec §2.5,
-// §2.7): one before the limit counts and stays on; the one reaching it
-// turns the webhook off for failures; one off already counts and keeps its
-// reason, none or another (R9). A deleted webhook is not written, nor is
-// the admin's last write. Two failures at once both count, the second
-// judging the limit on the first's count: the second waits for the row.
-func TestRecordFailureCountsAndTurnsOffAtTheLimit(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
-	w := newWorld(t, pool)
-	var hooks []domain.Webhook
-	for n := 1; n <= 5; n++ {
-		hooks = append(hooks, hook(n, w.workspace, w.owner, now))
-	}
-	insertHooks(t, s, hooks...)
-	set(t, pool, hooks[0].ID, "consecutive_failures = 1")
-	set(t, pool, hooks[1].ID, "is_active = false, disabled_reason = 'owner_not_admin', consecutive_failures = 5")
-	set(t, pool, hooks[2].ID, "is_active = false, consecutive_failures = 2")
-	set(t, pool, hooks[3].ID, "deleted_at = updated_at")
-	set(t, pool, hooks[4].ID, "consecutive_failures = 1")
-	state := func(id uuid.UUID) string { return strings.Join(strings.Fields(row(t, pool, id))[:5], " ") }
-	stamp := "2026-12-06 " + w.owner.String()
-	for _, c := range []struct {
-		name string
-		hook domain.Webhook
-		want string
-	}{
-		{"the one before the limit", hooks[0], "true - 2 " + stamp},
-		{"the one at the limit", hooks[0], "false failures 3 " + stamp},
-		{"one off for another reason", hooks[1], "false owner_not_admin 6 " + stamp},
-		{"one an admin turned off", hooks[2], "false - 3 " + stamp},
-	} {
-		if err := s.RecordFailure(ctx, c.hook.ID, 3); err != nil {
-			t.Fatal(err)
-		}
-		if got := state(c.hook.ID); got != c.want {
-			t.Errorf("%s: %q; want %q", c.name, got, c.want)
-		}
-	}
-	deleted := row(t, pool, hooks[3].ID)
-	if err := s.RecordFailure(ctx, hooks[3].ID, 3); err != nil {
-		t.Fatal(err)
-	}
-	if got := row(t, pool, hooks[3].ID); got != deleted {
-		t.Errorf("a deleted webhook: %q; want it unwritten, %q", got, deleted)
-	}
-
-	tx := postgres.NewTxManager(pool, time.Second)
-	held, release, first := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	go func() {
-		first <- tx.WithinTx(ctx, func(ctx context.Context) error {
-			if err := s.RecordFailure(ctx, hooks[4].ID, 3); err != nil {
-				return err
-			}
-			close(held)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-held:
-	case err := <-first:
-		t.Fatalf("the first of two failures: %v", err)
-	}
-	second := make(chan error, 1)
-	go func() { second <- s.RecordFailure(ctx, hooks[4].ID, 3) }()
-	pgtest.WaitForLockWaitOn(t, pool, "webhooks", 5*time.Second)
-	close(release)
-	if err := <-first; err != nil {
-		t.Fatalf("the first of two failures: %v", err)
-	}
-	if err := <-second; err != nil {
-		t.Fatalf("the second of two failures: %v", err)
-	}
-	if got := state(hooks[4].ID); got != "false failures 3 "+stamp {
-		t.Errorf("two failures at once from 1: %q; want both counted and the second turning it off", got)
-	}
-}
-
-// ClearFailures zeroes the failures of a webhook after a success and writes
-// nothing when there are none (M8 P2c spec §2.7): the row's version stays,
-// so a delivery's success costs no write on a healthy webhook. It never
-// writes the admin's last write (R9).
-func TestClearFailuresWritesOnlyWhenThereAreSome(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
-	w := newWorld(t, pool)
-	healthy, failing := hook(1, w.workspace, w.owner, now), hook(2, w.workspace, w.owner, now)
-	insertHooks(t, s, healthy, failing)
-	set(t, pool, failing.ID, "consecutive_failures = 2")
-	before, failed := row(t, pool, healthy.ID), row(t, pool, failing.ID)
-	for _, h := range []domain.Webhook{healthy, failing} {
-		if err := s.ClearFailures(ctx, h.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got := row(t, pool, healthy.ID); got != before {
-		t.Errorf("no failures: %q; want it unwritten, %q", got, before)
-	}
-	got, was := strings.Fields(row(t, pool, failing.ID)), strings.Fields(failed)
-	if fmt.Sprint(got[:2], got[3:5]) != fmt.Sprint(was[:2], was[3:5]) || got[2] != "0" || got[5] == was[5] {
-		t.Errorf("two failures: %q; want them cleared, the rest as it was, %q", got, was)
 	}
 }

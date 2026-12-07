@@ -16,8 +16,8 @@ import (
 // list, has none, and webhook.allow_cidrs admits 127.0.0.1 alone, alice's two receivers. Her PATCH of a work item is
 // delivered to the one. The other's webhook has its URL changed in the database to 169.254.169.254 at the same port, a
 // literal of the fixed deny table, as a host whose name came to answer that address would be dialed after Admit took
-// it: its attempt dials nothing and logs blocked, no request of it arrives at either receiver, its job is cancelled,
-// and the webhook counts a failure.
+// it: its attempt dials nothing and logs blocked, no request of it arrives at either receiver, its row ends at that
+// one attempt, final, not tried again (M8 P2d spec §2.7 step 4 d), and the webhook counts a failure.
 func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Outbound.AllowCIDRs = nil })
 	item := w.newWorkItem(t)
@@ -36,12 +36,11 @@ func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
 	if l := awaitLogs(t, w.pool, hook.ID, 1)[0]; l.Status == nil || *l.Status != http.StatusOK {
 		t.Errorf("the webhook of the 127.0.0.1 receiver logged %+v; want its 200", l)
 	}
-	cancelled := awaitJobs(t, w.pool, moved.ID, "its one job cancelled", func(jobs []hookJob) bool {
-		return len(jobs) == 1 && jobs[0].State == "cancelled"
-	})
-	l := awaitLogs(t, w.pool, moved.ID, 1)[0]
-	if l.ErrorKind == nil || *l.ErrorKind != "blocked" || l.Status != nil || l.DeliveryID != cancelled[0].Delivery {
-		t.Errorf("the rebound webhook logged %+v; want its delivery blocked, no status", l)
+	usedUp(t, w, moved.ID)
+	blocked := awaitLogs(t, w.pool, moved.ID, 1)
+	l := blocked[0]
+	if len(blocked) != 1 || l.ErrorKind == nil || *l.ErrorKind != "blocked" || l.Status != nil || l.Attempt != 1 {
+		t.Errorf("the rebound webhook logged %+v; want its delivery's one attempt blocked, no status", blocked)
 	}
 	if got, other := r.requests(), rebound.requests(); len(got) != 1 || got[0].Header.Get("X-Nerve-Delivery") == l.DeliveryID.String() ||
 		len(other) != 0 {
@@ -53,32 +52,37 @@ func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
 	}
 }
 
-// With webhook.delivery_enabled off (M8 design 3.3, M8 P2c spec §2.10 step 1, §2.12), as app_modules.go wires it: a
-// delivery already queued, inserted beside any write, completes without reading its webhook, sending or logging,
-// though a transaction beside it holds the webhooks table, which a read of it would wait for; its receiver is sent
-// nothing and nothing is logged. A PATCH of the work item, the table still held, enqueues nothing: nothing read it.
+// With webhook.delivery_enabled off (M8 design 3.3, M8 P2c spec §2.10 step 1, §2.12, M8 P2d spec §2.7 step 2, R11), as
+// app_modules.go wires it: a pending row, seeded beside any write with its chain and its drain (seedPending), is ended
+// with its chain without being rendered, sent or logged, though a transaction beside it holds the work items' table,
+// which a render would wait for. A PATCH of the work item while another transaction holds the webhooks table inserts
+// no row: nothing read the table. Its receiver is sent nothing and nothing is logged.
 func TestWebhookDeliveriesOffEndQueuedOnesUnread(t *testing.T) {
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
 	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItem(t)
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
-	beside, err := w.pool.Begin(pgtest.Soon(t))
-	if err != nil {
-		t.Fatal(err)
+	holding := func(table string, while func()) {
+		beside, err := w.pool.Begin(pgtest.Soon(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = beside.Rollback(context.Background()) }()
+		if _, err := beside.Exec(pgtest.Soon(t), "LOCK TABLE "+table+" IN ACCESS EXCLUSIVE MODE"); err != nil {
+			t.Fatal(err)
+		}
+		while()
 	}
-	defer func() { _ = beside.Rollback(context.Background()) }()
-	if _, err := beside.Exec(pgtest.Soon(t), "LOCK TABLE webhooks IN ACCESS EXCLUSIVE MODE"); err != nil {
-		t.Fatal(err)
-	}
-	enqueueDirectly(t, w.pool, issueUpdate(hook.ID, w.acme, item, w.ids["alice"]))
-	awaitCompleted(t, w.pool, hook.ID)
-	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed"}`, http.StatusOK)
-	if jobs := hookJobs(t, w.pool, hook.ID, 0); len(jobs) != 1 {
-		t.Errorf("jobs %+v with deliveries off; want the queued one alone", jobs)
-	}
-	if err := beside.Rollback(pgtest.Soon(t)); err != nil {
-		t.Fatal(err)
+	holding("issues", func() {
+		seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 1)
+		awaitCompleted(t, w.pool, hook.ID)
+	})
+	holding("webhooks", func() {
+		w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"Renamed"}`, http.StatusOK)
+	})
+	if rows := queuedRows(t, w.pool, hook.ID); len(rows) != 0 {
+		t.Errorf("rows %+v with deliveries off; want none", rows)
 	}
 	var logged int
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM webhook_logs").Scan(&logged); err != nil || logged != 0 {

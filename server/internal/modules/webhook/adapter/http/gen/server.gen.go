@@ -43,6 +43,7 @@ func (e WebhookDeliveryError) Valid() bool {
 
 // Defines values for WebhookDisabledReason.
 const (
+	WebhookDisabledReasonBacklog           WebhookDisabledReason = "backlog"
 	WebhookDisabledReasonFailures          WebhookDisabledReason = "failures"
 	WebhookDisabledReasonOwnerNotAdmin     WebhookDisabledReason = "owner_not_admin"
 	WebhookDisabledReasonSecretUnavailable WebhookDisabledReason = "secret_unavailable"
@@ -51,6 +52,8 @@ const (
 // Valid indicates whether the value is a known member of the WebhookDisabledReason enum.
 func (e WebhookDisabledReason) Valid() bool {
 	switch e {
+	case WebhookDisabledReasonBacklog:
+		return true
 	case WebhookDisabledReasonFailures:
 		return true
 	case WebhookDisabledReasonOwnerNotAdmin:
@@ -64,7 +67,7 @@ func (e WebhookDisabledReason) Valid() bool {
 
 // Webhook A workspace's webhook: the URL its events are posted to, the kinds of events it takes, whether it is on, and its owner, the admin whose reads decide what it delivers. Its owner is the admin who created it, or who last changed it or gave it a new secret: another admin's change takes it over, a deletion and a change of nothing do not. Its secret, which signs its deliveries, is never answered here: createWebhook and regenerateWebhookSecret answer it, once.
 type Webhook struct {
-	// ConsecutiveFailures Its deliveries that failed in a row; turning it on clears them.
+	// ConsecutiveFailures Its requests that failed in a row, a test delivery's aside: any other success clears them, and so does turning it on.
 	ConsecutiveFailures int       `json:"consecutive_failures"`
 	CreatedAt           time.Time `json:"created_at"`
 
@@ -73,7 +76,10 @@ type Webhook struct {
 
 	// DisabledReason Why it is off; null while it is on, and when an admin turned it off.
 	DisabledReason nullable.Nullable[WebhookDisabledReason] `json:"disabled_reason"`
-	ID             uuid.UUID                                `json:"id"`
+
+	// FailingSince Since when it has had no success: the moment of the first of its consecutive failures; null while it has none.
+	FailingSince nullable.Nullable[time.Time] `json:"failing_since"`
+	ID           uuid.UUID                    `json:"id"`
 
 	// IsActive Whether it is on; off, it delivers nothing.
 	IsActive bool `json:"is_active"`
@@ -180,7 +186,7 @@ type WebhookDeliveryPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
-// WebhookDisabledReason Why a webhook is off: failures, its deliveries failed too many times in a row; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
+// WebhookDisabledReason Why a webhook is off: failures, a delivery of it used up its attempts with no success since its first failure, which was webhook.disable_after or more before; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key; backlog, the first delivery in its queue, never attempted, fell behind its event by webhook.disable_after. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
 type WebhookDisabledReason string
 
 // WebhookList defines model for WebhookList.
@@ -218,6 +224,7 @@ type WebhookWithSecret struct {
 
 	// DisabledReason Why it is off; null while it is on, and when an admin turned it off.
 	DisabledReason nullable.Nullable[WebhookDisabledReason] `json:"disabled_reason"`
+	FailingSince   nullable.Nullable[time.Time]             `json:"failing_since"`
 	ID             uuid.UUID                                `json:"id"`
 	IsActive       bool                                     `json:"is_active"`
 	Issue          bool                                     `json:"issue"`

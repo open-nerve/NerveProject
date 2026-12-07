@@ -1,12 +1,17 @@
 package migrations_test
 
 import (
+	"context"
+	"io/fs"
 	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 // The ids the webhooks table's tests write, as SQL literals: the owner of
@@ -62,8 +67,11 @@ func highEntropyURL(n int) string {
 // URL is http or https and ASCII only, as NormalizeURL stores it (R4), so
 // the longest, 1024 bytes of it, fits the unique index however random, and
 // a longer one is refused; a sealed secret is at least a version, a nonce
-// and a tag long and its key id 16 bytes; the three reasons and none; a
-// reason only on a webhook that is off; no negative count of failures.
+// and a tag long and its key id 16 bytes; the four reasons and none, backlog
+// the fourth (00058); a reason only on a webhook that is off; no negative
+// count of failures, and failures in a row exactly when they have the moment
+// of the first (00057, M8 P2d spec §2.3); a chain's token exactly with its
+// beat, and a wake-up time only with no chain (00058, M8 P2d spec §2.4).
 // Among the undeleted rows a workspace has a URL once; once the webhook is
 // soft deleted the URL is free again; another workspace has its own. Each
 // CHECK's counterexample breaks that CHECK alone: PostgreSQL tests a
@@ -77,14 +85,17 @@ func TestWebhooksSchema(t *testing.T) {
 		"owner_id uuid NO -", "project boolean NO false", "issue boolean NO false", "cycle boolean NO false", "module boolean NO false",
 		"issue_comment boolean NO false", "is_active boolean NO true", "disabled_reason text YES -", "consecutive_failures integer NO 0",
 		"created_by_id uuid YES -", "updated_by_id uuid YES -", "created_at timestamp with time zone NO -",
-		"updated_at timestamp with time zone NO -", "deleted_at timestamp with time zone YES -",
+		"updated_at timestamp with time zone NO -", "deleted_at timestamp with time zone YES -", "failing_since timestamp with time zone YES -",
+		"chain_id uuid YES -", "chain_beat_at timestamp with time zone YES -", "wake_at timestamp with time zone YES -",
 	}; !slices.Equal(got, want) {
 		t.Fatalf("webhooks columns\n%q\nwant\n%q", got, want)
 	}
 	if got, want := indexesOf(t, pool, "webhooks"), []string{
+		"CREATE INDEX webhooks_chain_id_idx ON public.webhooks USING btree (chain_id) WHERE (chain_id IS NOT NULL)",
 		"CREATE INDEX webhooks_deleted_at_idx ON public.webhooks USING btree (deleted_at) WHERE (deleted_at IS NOT NULL)",
 		"CREATE INDEX webhooks_owner_id_idx ON public.webhooks USING btree (owner_id)",
 		"CREATE UNIQUE INDEX webhooks_pkey ON public.webhooks USING btree (id)",
+		"CREATE INDEX webhooks_wake_at_idx ON public.webhooks USING btree (wake_at) WHERE (wake_at IS NOT NULL)",
 		"CREATE INDEX webhooks_workspace_id_active_idx ON public.webhooks USING btree (workspace_id) WHERE (is_active AND (deleted_at IS NULL))",
 		"CREATE INDEX webhooks_workspace_id_idx ON public.webhooks USING btree (workspace_id)",
 		"CREATE UNIQUE INDEX webhooks_workspace_id_url_key ON public.webhooks USING btree (workspace_id, url) WHERE (deleted_at IS NULL)",
@@ -104,7 +115,7 @@ func TestWebhooksSchema(t *testing.T) {
 		"INSERT INTO workspaces (id, name, slug) VALUES ("+hookAcme+", 'Acme', 'acme'), ("+hookBeta+", 'Beta', 'beta')",
 		hookRow(acmeHook, hookAcme, hookOwner, "'https://hooks.example/acme'", leastSealed, keyID))
 	if got, want := names(t, pool, "SELECT concat_ws(' ', project, issue, cycle, module, issue_comment, is_active, coalesce(disabled_reason, '-'), "+
-		"consecutive_failures) FROM webhooks WHERE id="+acmeHook), []string{"f f f f f t - 0"}; !slices.Equal(got, want) {
+		"consecutive_failures, coalesce(failing_since::text, '-')) FROM webhooks WHERE id="+acmeHook), []string{"f f f f f t - 0 -"}; !slices.Equal(got, want) {
 		t.Errorf("a new webhook's kinds, state and failures = %q, want %q", got, want)
 	}
 
@@ -132,13 +143,14 @@ func TestWebhooksSchema(t *testing.T) {
 	for _, id := range []string{"''::bytea", hexBytes("ab", 15), hexBytes("ab", 17)} {
 		refusedBy(t, pool, set("secret_key_id="+id), "23514", "webhooks_secret_key_id_check")
 	}
-	// The three reasons and none, on a webhook that is off; a reason only
-	// on one that is off, so turning one on clears it.
-	for _, reason := range []string{"'paused'", "'Failures'", "''"} {
+	// The four reasons and none, on a webhook that is off, backlog the
+	// fourth (M8 P2d spec §2.4, R9); a reason only on one that is off, so
+	// turning one on clears it.
+	for _, reason := range []string{"'paused'", "'Failures'", "'Backlog'", "''"} {
 		refusedBy(t, pool, set("is_active=false, disabled_reason="+reason), "23514", "webhooks_disabled_reason_check")
 	}
 	accepted(t, pool, set("is_active=false, disabled_reason='owner_not_admin'"), set("disabled_reason='secret_unavailable'"),
-		set("disabled_reason=NULL"), set("disabled_reason='failures'"))
+		set("disabled_reason=NULL"), set("disabled_reason='backlog'"), set("disabled_reason='failures'"))
 	for _, stmt := range []string{
 		set("is_active=true"),
 		"INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, disabled_reason, created_at, updated_at) " +
@@ -148,7 +160,18 @@ func TestWebhooksSchema(t *testing.T) {
 	}
 	accepted(t, pool, set("is_active=true, disabled_reason=NULL"))
 	refusedBy(t, pool, set("consecutive_failures=-1"), "23514", "webhooks_consecutive_failures_check")
-	accepted(t, pool, set("consecutive_failures=2147483647"), set("consecutive_failures=0"))
+	// Failures in a row without the moment of the first, and the moment
+	// without failures, are refused (M8 P2d spec §2.3).
+	refusedBy(t, pool, set("consecutive_failures=1"), "23514", "webhooks_failing_since_check")
+	refusedBy(t, pool, set("failing_since=now()"), "23514", "webhooks_failing_since_check")
+	accepted(t, pool, set("consecutive_failures=2147483647, failing_since=now()"), set("consecutive_failures=0, failing_since=NULL"))
+	// A chain's token comes and goes with its beat; a webhook waits to be
+	// woken only with no chain (M8 P2d spec §2.4, R2, R12).
+	refusedBy(t, pool, set("chain_id=gen_random_uuid()"), "23514", "webhooks_chain_check")
+	refusedBy(t, pool, set("chain_beat_at=now()"), "23514", "webhooks_chain_check")
+	accepted(t, pool, set("wake_at=now()"), set("chain_id=gen_random_uuid(), chain_beat_at=now(), wake_at=NULL"))
+	refusedBy(t, pool, set("wake_at=now()"), "23514", "webhooks_wake_at_check")
+	accepted(t, pool, set("chain_id=NULL, chain_beat_at=NULL, wake_at=now()"), set("wake_at=NULL"))
 	for _, column := range []string{"workspace_id", "url", "secret_ciphertext", "secret_key_id", "owner_id", "project", "issue", "cycle", "module",
 		"issue_comment", "is_active", "consecutive_failures", "created_at", "updated_at"} {
 		nullRefused(t, pool, set(column+"=NULL"), column)
@@ -192,10 +215,13 @@ func TestWebhooksSchema(t *testing.T) {
 // what each is (TestConstraintAndIndexNames).
 var webhookNames = []string{
 	"webhooks_active_reason_check c",
+	"webhooks_chain_check c",
+	"webhooks_chain_id_idx iw",
 	"webhooks_consecutive_failures_check c",
 	"webhooks_created_by_id_fkey f n",
 	"webhooks_deleted_at_idx iw",
 	"webhooks_disabled_reason_check c",
+	"webhooks_failing_since_check c",
 	"webhooks_owner_id_fkey f c",
 	"webhooks_owner_id_idx i",
 	"webhooks_pkey iu",
@@ -204,8 +230,75 @@ var webhookNames = []string{
 	"webhooks_secret_key_id_check c",
 	"webhooks_updated_by_id_fkey f n",
 	"webhooks_url_check c",
+	"webhooks_wake_at_check c",
+	"webhooks_wake_at_idx iw",
 	"webhooks_workspace_id_active_idx iw",
 	"webhooks_workspace_id_fkey f c",
 	"webhooks_workspace_id_idx i",
 	"webhooks_workspace_id_url_key iuw",
+}
+
+// 00057 on a database with webhooks (M8 P2d spec §2.3): Up gives one with
+// failures in a row the moment it ran as the first's, and none to one
+// without, before its CHECK; Down drops the column and the CHECK and keeps
+// the failures; Up works once more.
+func TestWebhooksFailingSinceMigration(t *testing.T) {
+	ctx := context.Background()
+	pool := newPool(t, pgtest.NewEmptyDatabase(t))
+	before, through := fstest.MapFS{}, fstest.MapFS{}
+	entries, err := fs.ReadDir(migrations.FS(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		data, err := fs.ReadFile(migrations.FS(), e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Name() <= "00057_z" {
+			through[e.Name()] = &fstest.MapFile{Data: data}
+		}
+		if e.Name() <= "00056_z" {
+			before[e.Name()] = &fstest.MapFile{Data: data}
+		}
+	}
+	migrate := func(fsys fs.FS, step func(*postgres.Migrator)) {
+		m, err := postgres.NewMigrator(pool, fsys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = m.Close() }()
+		step(m)
+	}
+	migrate(before, func(m *postgres.Migrator) {
+		if up, err := m.Up(ctx); err != nil || len(up) != 56 {
+			t.Fatalf("Up through 00056 = %d migrations, %v; want 56", len(up), err)
+		}
+	})
+	accepted(t, pool, "INSERT INTO users (id, email, password, display_name) VALUES ("+hookOwner+", 'carol@corp.com', 'x', 'carol'), ("+
+		hookWriter+", 'erin@corp.com', 'x', 'erin')",
+		"INSERT INTO workspaces (id, name, slug) VALUES ("+hookAcme+", 'Acme', 'acme')",
+		hookRow(acmeHook, hookAcme, hookOwner, "'https://hooks.example/failing'", leastSealed, keyID),
+		hookRow("gen_random_uuid()", hookAcme, hookOwner, "'https://hooks.example/healthy'", leastSealed, keyID),
+		"UPDATE webhooks SET consecutive_failures = 3 WHERE id = "+acmeHook)
+	state := "SELECT concat_ws(' ', url, consecutive_failures, CASE WHEN failing_since IS NULL THEN 'none' WHEN failing_since <= now() " +
+		"THEN 'since' END) FROM webhooks ORDER BY url"
+	migrate(through, func(m *postgres.Migrator) {
+		for pass := range 2 {
+			if up, err := m.Up(ctx); err != nil || len(up) != 1 || up[0].Version != 57 {
+				t.Fatalf("Up %d = %v, %v; want only 57", pass, up, err)
+			}
+			if got, want := names(t, pool, state), []string{"https://hooks.example/failing 3 since", "https://hooks.example/healthy 0 none"}; !slices.Equal(got, want) {
+				t.Errorf("after Up %d the webhooks = %q, want %q", pass, got, want)
+			}
+			refusedBy(t, pool, "UPDATE webhooks SET failing_since = NULL WHERE id = "+acmeHook, "23514", "webhooks_failing_since_check")
+			if down, err := m.Down(ctx); err != nil || down == nil || down.Version != 57 {
+				t.Fatalf("Down %d = %v, %v; want 57", pass, down, err)
+			}
+			if got := names(t, pool, "SELECT concat_ws(' ', url, consecutive_failures) FROM webhooks ORDER BY url"); !slices.Equal(got,
+				[]string{"https://hooks.example/failing 3", "https://hooks.example/healthy 0"}) {
+				t.Errorf("after Down %d the webhooks = %q, want their failures kept", pass, got)
+			}
+		}
+	})
 }

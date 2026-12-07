@@ -16,17 +16,18 @@ import (
 func TestAllPeriodicJobsRun(t *testing.T) {
 	h := time.Hour
 	for _, tt := range []struct {
-		name                                                 string
-		cleanup, archive, purge, trim, freeze, files, expire time.Duration
-		fast                                                 string
+		name                                                         string
+		cleanup, archive, purge, trim, freeze, files, expire, relink time.Duration
+		fast                                                         string
 	}{
-		{"cleanup repeats", time.Second, h, h, h, h, h, h, "identity.cleanup_expired_sessions"},
-		{"archive repeats", h, time.Second, h, h, h, h, h, "issue.auto_archive"},
-		{"purge repeats", h, h, time.Second, h, h, h, h, "cleanup.purge_deleted"},
-		{"trim repeats", h, h, h, time.Second, h, h, h, "issue.trim_description_versions"},
-		{"freeze repeats", h, h, h, h, time.Second, h, h, "planning.freeze_cycles"},
-		{"files repeats", h, h, h, h, h, time.Second, h, "asset.cleanup"},
-		{"expire repeats", h, h, h, h, h, h, time.Second, "cleanup.expire_logs"},
+		{"cleanup repeats", time.Second, h, h, h, h, h, h, h, "identity.cleanup_expired_sessions"},
+		{"archive repeats", h, time.Second, h, h, h, h, h, h, "issue.auto_archive"},
+		{"purge repeats", h, h, time.Second, h, h, h, h, h, "cleanup.purge_deleted"},
+		{"trim repeats", h, h, h, time.Second, h, h, h, h, "issue.trim_description_versions"},
+		{"freeze repeats", h, h, h, h, time.Second, h, h, h, "planning.freeze_cycles"},
+		{"files repeats", h, h, h, h, h, time.Second, h, h, "asset.cleanup"},
+		{"expire repeats", h, h, h, h, h, h, time.Second, h, "cleanup.expire_logs"},
+		{"relink repeats", h, h, h, h, h, h, h, time.Second, "webhook.relink"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dbURL := pgtest.NewDatabase(t)
@@ -39,16 +40,17 @@ func TestAllPeriodicJobsRun(t *testing.T) {
 			cfg.Planning.FreezeInterval = tt.freeze
 			cfg.Files.CleanupInterval = tt.files
 			cfg.Cleanup.ExpireLogsInterval = tt.expire
+			cfg.Webhook.RelinkInterval = tt.relink
 			var logs lockedBuffer
 			base := startAppLogging(t, cfg, migrations.FS(), slog.New(slog.NewTextHandler(&logs, nil)))
 			if status, p := getReadyz(t, base); status != 200 {
 				t.Fatalf("/readyz = %d %+v", status, p)
 			}
 			waitForCompletedKinds(t, pool, map[string]int{"identity.cleanup_expired_sessions": 1, "issue.auto_archive": 1, "cleanup.purge_deleted": 1,
-				"issue.trim_description_versions": 1, "planning.freeze_cycles": 1, "asset.cleanup": 1, "cleanup.expire_logs": 1}, &logs)
+				"issue.trim_description_versions": 1, "planning.freeze_cycles": 1, "asset.cleanup": 1, "cleanup.expire_logs": 1, "webhook.relink": 1}, &logs)
 			waitForCompletedKinds(t, pool, map[string]int{tt.fast: 2}, &logs)
 			for _, slow := range []string{"identity.cleanup_expired_sessions", "issue.auto_archive", "cleanup.purge_deleted", "issue.trim_description_versions",
-				"planning.freeze_cycles", "asset.cleanup", "cleanup.expire_logs"} {
+				"planning.freeze_cycles", "asset.cleanup", "cleanup.expire_logs", "webhook.relink"} {
 				if slow != tt.fast {
 					if n := completedKind(t, pool, slow); n != 1 {
 						t.Errorf("hourly %s completed %d times, want only its startup run", slow, n)
@@ -58,7 +60,7 @@ func TestAllPeriodicJobsRun(t *testing.T) {
 			var wrong int
 			if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM river_job
 				WHERE kind IN ('identity.cleanup_expired_sessions', 'issue.auto_archive', 'cleanup.purge_deleted','issue.trim_description_versions', 'planning.freeze_cycles',
-				'asset.cleanup', 'cleanup.expire_logs') AND queue <> 'periodic'`).Scan(&wrong); err != nil {
+				'asset.cleanup', 'cleanup.expire_logs', 'webhook.relink') AND queue <> 'periodic'`).Scan(&wrong); err != nil {
 				t.Fatal(err)
 			}
 			if wrong != 0 {

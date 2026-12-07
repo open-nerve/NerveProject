@@ -41,8 +41,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 	t.Cleanup(func() { _ = m.Close() })
 
 	up, err := m.Up(ctx)
-	if err != nil || len(up) != 56 {
-		t.Fatalf("Up() = %d migrations, %v; want 56", len(up), err)
+	if err != nil || len(up) != 58 {
+		t.Fatalf("Up() = %d migrations, %v; want 58", len(up), err)
 	}
 	wantSchema := []struct {
 		query string
@@ -50,8 +50,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 	}{
 		{tablesQuery, []string{"api_tokens", "auth_sessions", "comment_reactions", "cycle_issues", "cycle_user_properties", "cycles", "draft_issues", "file_assets", "intake_issues", "issue_activities", "issue_assignees", "issue_comments", "issue_description_versions", "issue_labels", "issue_links", "issue_mentions", "issue_reactions", "issue_relations",
 			"issue_subscribers", "issue_views", "issues", "labels", "module_issues", "module_links", "module_members", "module_user_properties", "modules", "notifications", "profiles", "project_members",
-			"project_user_properties", "projects", "river_job", "river_leader", "river_notification", "river_queue", "states", "user_favorites", "user_recent_visits", "users", "webhook_logs", "webhooks",
-			"workspace_member_invites", "workspace_members", "workspace_user_properties", "workspaces"}},
+			"project_user_properties", "projects", "river_job", "river_leader", "river_notification", "river_queue", "states", "user_favorites", "user_recent_visits", "users",
+			"webhook_deliveries", "webhook_logs", "webhooks", "workspace_member_invites", "workspace_members", "workspace_user_properties", "workspaces"}},
 		{enumsQuery, []string{"river_job_state"}},
 		{functionsQuery, []string{"river_job_state_in_bitmask"}},
 	}
@@ -81,7 +81,7 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 		t.Fatal(err)
 	}
 	// Roll back the later migrations before checking migration 29.
-	for version := int64(56); version >= 29; version-- {
+	for version := int64(58); version >= 29; version-- {
 		down, err := m.Down(ctx)
 		if err != nil || down == nil || down.Version != version {
 			t.Fatalf("Down version %d = %+v, %v", version, down, err)
@@ -103,8 +103,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 			t.Errorf("after every Down, %s = %q, want none", query, got)
 		}
 	}
-	if again, err := m.Up(ctx); err != nil || len(again) != 56 {
-		t.Errorf("Up() again = %d migrations, %v; want 56", len(again), err)
+	if again, err := m.Up(ctx); err != nil || len(again) != 58 {
+		t.Errorf("Up() again = %d migrations, %v; want 58", len(again), err)
 	}
 	checkSchema("Up again")
 	assertTrigramIndex(t, pool)

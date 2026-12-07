@@ -214,7 +214,7 @@ func hook() app.View {
 // hookJSON is hook as the API shows it.
 const hookJSON = `{"id":"0199a2b4-0000-7000-8000-0000000000c1","workspace_id":"0199a2b4-0000-7000-8000-00000000000a",` +
 	`"url":"https://example.com/hooks?x=1","owner_id":"0199a2b4-0000-7000-8000-000000000001","project":false,"issue":true,` +
-	`"cycle":false,"module":false,"issue_comment":true,"is_active":true,"disabled_reason":null,"consecutive_failures":0,` +
+	`"cycle":false,"module":false,"issue_comment":true,"is_active":true,"disabled_reason":null,"consecutive_failures":0,"failing_since":null,` +
 	`"secret_available":true,"created_at":"2026-11-20T10:00:00.123456Z","updated_at":"2026-11-20T11:00:00.123456Z"}`
 
 // withSecret is hookJSON with the secret aSecret.
@@ -240,14 +240,14 @@ func noSecret(t *testing.T, body string) {
 // reason null while on and named while off, and [] for none.
 func TestListingTheWebhooks(t *testing.T) {
 	off := hook()
-	off.ID, off.URL, off.OwnerID, off.Active, off.DisabledReason, off.ConsecutiveFailures = otherID, "http://[::1]:8080/", bobID, false,
-		domain.DisabledFailures, 15
+	off.ID, off.URL, off.OwnerID, off.Active, off.DisabledReason, off.ConsecutiveFailures, off.FailingSince = otherID, "http://[::1]:8080/", bobID,
+		false, domain.DisabledFailures, 15, &created
 	off.SecretAvailable = false
 	f := &fakes{list: []app.View{hook(), off}}
 	res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath, ""))
 	offJSON := `{"id":"0199a2b4-0000-7000-8000-0000000000c2","workspace_id":"0199a2b4-0000-7000-8000-00000000000a","url":"http://[::1]:8080/",` +
 		`"owner_id":"0199a2b4-0000-7000-8000-000000000002","project":false,"issue":true,"cycle":false,"module":false,"issue_comment":true,` +
-		`"is_active":false,"disabled_reason":"failures","consecutive_failures":15,"secret_available":false,` +
+		`"is_active":false,"disabled_reason":"failures","consecutive_failures":15,"failing_since":"2026-11-20T10:00:00.123456Z","secret_available":false,` +
 		`"created_at":"2026-11-20T10:00:00.123456Z","updated_at":"2026-11-20T11:00:00.123456Z"}`
 	if res.StatusCode != http.StatusOK || !sameJSON(t, body, `{"data":[`+hookJSON+`,`+offJSON+`]}`) {
 		t.Errorf("GET %s = %d %s", listPath, res.StatusCode, body)
@@ -264,7 +264,7 @@ func TestListingTheWebhooks(t *testing.T) {
 
 // A webhook is read by its id, without its secret, each reason named.
 func TestReadingAWebhook(t *testing.T) {
-	for _, reason := range []domain.DisabledReason{domain.DisabledFailures, domain.DisabledOwnerNotAdmin, domain.DisabledSecretUnavailable} {
+	for _, reason := range []domain.DisabledReason{domain.DisabledFailures, domain.DisabledOwnerNotAdmin, domain.DisabledSecretUnavailable, domain.DisabledBacklog} {
 		v := hook()
 		v.Active, v.DisabledReason = false, reason
 		f := &fakes{view: v}

@@ -89,26 +89,31 @@ func keysTo(t testing.TB, pool *pgxpool.Pool, parent string) []foreignKey {
 			unkeyed = append(unkeyed[:n], unkeyed[n+1:]...)
 		}
 	}
-	// webhook_logs has no workspace_id and no deleted_at (M8 design 4.2): a
-	// workspace's deletion stamps none of its rows, which go with their
-	// webhook's purge or expire first (M8 P2c spec §2.7, R15). Leave it out
-	// of the keys through the exact cascading webhook FK and the webhook's
-	// workspace FK alone; any other path to it still fails.
+	// webhook_logs and webhook_deliveries have no workspace_id and no
+	// deleted_at (M8 design 4.2): a workspace's deletion stamps none of their
+	// rows, which go with their webhook's purge, or expire or end first (M8
+	// P2c spec §2.7, R15; M8 P2d spec §2.4, R15). Leave exactly these two
+	// out of the keys, each through its exact cascading webhook FK and the
+	// webhook's workspace FK alone; any other path to either still fails.
 	if parent == "workspaces" {
-		if n := slices.Index(unkeyed, "webhook_logs (through webhooks)"); n >= 0 {
+		for _, table := range []string{"webhook_logs", "webhook_deliveries"} {
+			n := slices.Index(unkeyed, table+" (through webhooks)")
+			if n < 0 {
+				continue
+			}
 			var endpoints, exact int
 			if err := pool.QueryRow(context.Background(), `
  SELECT count(*), count(*) FILTER (WHERE cardinality(c.conkey)=1 AND cardinality(c.confkey)=1 AND b.attname='id' AND
- ((c.conrelid='webhook_logs'::regclass AND a.attname='webhook_id' AND c.confdeltype='c') OR (c.conrelid='webhooks'::regclass AND a.attname='workspace_id')))
+ ((c.conrelid=$1::text::regclass AND a.attname='webhook_id' AND c.confdeltype='c') OR (c.conrelid='webhooks'::regclass AND a.attname='workspace_id')))
  FROM pg_constraint c
  JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]
  JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
- WHERE c.contype='f' AND ((c.conrelid='webhook_logs'::regclass AND c.confrelid='webhooks'::regclass)
- OR (c.conrelid='webhooks'::regclass AND c.confrelid='workspaces'::regclass))`).Scan(&endpoints, &exact); err != nil {
+ WHERE c.contype='f' AND ((c.conrelid=$1::text::regclass AND c.confrelid='webhooks'::regclass)
+ OR (c.conrelid='webhooks'::regclass AND c.confrelid='workspaces'::regclass))`, table).Scan(&endpoints, &exact); err != nil {
 				t.Fatal(err)
 			}
 			if endpoints != 2 || exact != 2 {
-				t.Fatalf("webhook_logs: unsupported FK endpoints; require webhook_id -> webhooks.id ON DELETE CASCADE -> workspace_id -> workspaces.id")
+				t.Fatalf("%s: unsupported FK endpoints; require webhook_id -> webhooks.id ON DELETE CASCADE -> workspace_id -> workspaces.id", table)
 			}
 			unkeyed = append(unkeyed[:n], unkeyed[n+1:]...)
 		}
@@ -253,42 +258,48 @@ func TestKeysRequireExactCommentReactionEndpoints(t *testing.T) {
 	}
 }
 
-// keysTo leaves webhook_logs out of a workspace's keys only through its
-// exact endpoints (M8 P2c spec §2.7, R15): webhook_logs.webhook_id ->
-// webhooks.id ON DELETE CASCADE and webhooks.workspace_id -> workspaces.id,
-// one each. Another column on either end, SET NULL, a second key to
-// webhooks, or another path to the workspace fails; the schema as it is
-// passes, with no key of webhook_logs.
+// keysTo leaves webhook_logs and webhook_deliveries out of a workspace's
+// keys only through each one's exact endpoints (M8 P2c spec §2.7, R15; M8
+// P2d spec §2.4, R15): <table>.webhook_id -> webhooks.id ON DELETE CASCADE
+// and webhooks.workspace_id -> workspaces.id, one each. For either table,
+// another column on either end, SET NULL, a second key to webhooks, or
+// another path to the workspace fails; the schema as it is passes, with no
+// key of either.
 func TestKeysRequireExactWebhookLogEndpoints(t *testing.T) {
-	for _, c := range []struct{ name, stmt, want string }{
-		{"another column of webhooks", "ALTER TABLE webhooks ADD UNIQUE(owner_id); ALTER TABLE webhook_logs DROP CONSTRAINT webhook_logs_webhook_id_fkey; " +
-			"ALTER TABLE webhook_logs ADD FOREIGN KEY(webhook_id) REFERENCES webhooks(owner_id) ON DELETE CASCADE", "unsupported FK endpoints"},
-		{"SET NULL", "ALTER TABLE webhook_logs DROP CONSTRAINT webhook_logs_webhook_id_fkey; " +
-			"ALTER TABLE webhook_logs ADD FOREIGN KEY(webhook_id) REFERENCES webhooks ON DELETE SET NULL", "unsupported FK endpoints"},
-		{"another column of workspaces", "ALTER TABLE workspaces ADD UNIQUE(created_by_id); ALTER TABLE webhooks DROP CONSTRAINT webhooks_workspace_id_fkey; " +
-			"ALTER TABLE webhooks ADD FOREIGN KEY(workspace_id) REFERENCES workspaces(created_by_id) ON DELETE CASCADE", "unsupported FK endpoints"},
-		{"a second key to webhooks", "ALTER TABLE webhook_logs ADD COLUMN mirror_id uuid REFERENCES webhooks ON DELETE CASCADE", "unsupported FK endpoints"},
-		{"another path", "ALTER TABLE webhook_logs ADD COLUMN project_id uuid REFERENCES projects ON DELETE CASCADE",
-			"webhook_logs (through projects, webhooks): under workspaces with no foreign key to workspaces of its own, so no check here sees its rows: " +
-				"add workspace_id, or extend the guard"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			pool := openPool(t, pgtest.NewDatabase(t))
-			if _, err := pool.Exec(context.Background(), c.stmt); err != nil {
-				t.Fatal(err)
+	for _, table := range []string{"webhook_logs", "webhook_deliveries"} {
+		t.Run(table, func(t *testing.T) {
+			fkey := table + "_webhook_id_fkey"
+			for _, c := range []struct{ name, stmt, want string }{
+				{"another column of webhooks", "ALTER TABLE webhooks ADD UNIQUE(owner_id); ALTER TABLE " + table + " DROP CONSTRAINT " + fkey + "; " +
+					"ALTER TABLE " + table + " ADD FOREIGN KEY(webhook_id) REFERENCES webhooks(owner_id) ON DELETE CASCADE", "unsupported FK endpoints"},
+				{"SET NULL", "ALTER TABLE " + table + " DROP CONSTRAINT " + fkey + "; " +
+					"ALTER TABLE " + table + " ADD FOREIGN KEY(webhook_id) REFERENCES webhooks ON DELETE SET NULL", "unsupported FK endpoints"},
+				{"another column of workspaces", "ALTER TABLE workspaces ADD UNIQUE(created_by_id); ALTER TABLE webhooks DROP CONSTRAINT webhooks_workspace_id_fkey; " +
+					"ALTER TABLE webhooks ADD FOREIGN KEY(workspace_id) REFERENCES workspaces(created_by_id) ON DELETE CASCADE", "unsupported FK endpoints"},
+				{"a second key to webhooks", "ALTER TABLE " + table + " ADD COLUMN mirror_id uuid REFERENCES webhooks ON DELETE CASCADE", "unsupported FK endpoints"},
+				{"another path", "ALTER TABLE " + table + " ADD COLUMN project_id uuid REFERENCES projects ON DELETE CASCADE",
+					table + " (through projects, webhooks): under workspaces with no foreign key to workspaces of its own, so no check here sees its rows: " +
+						"add workspace_id, or extend the guard"},
+			} {
+				t.Run(c.name, func(t *testing.T) {
+					pool := openPool(t, pgtest.NewDatabase(t))
+					if _, err := pool.Exec(context.Background(), c.stmt); err != nil {
+						t.Fatal(err)
+					}
+					if failed := fatalOf(func(tb testing.TB) { keysTo(tb, pool, "workspaces") }); !strings.Contains(failed, c.want) {
+						t.Fatalf("keysTo(workspaces) failed with %q, want %q", failed, c.want)
+					}
+				})
 			}
-			if failed := fatalOf(func(tb testing.TB) { keysTo(tb, pool, "workspaces") }); !strings.Contains(failed, c.want) {
-				t.Fatalf("keysTo(workspaces) failed with %q, want %q", failed, c.want)
-			}
+			t.Run("the schema", func(t *testing.T) {
+				keys := keysTo(t, openPool(t, pgtest.NewDatabase(t)), "workspaces")
+				if !slices.Contains(keys, foreignKey{"workspaces", "webhooks", "workspace_id"}) ||
+					slices.ContainsFunc(keys, func(k foreignKey) bool { return k.table == table }) {
+					t.Fatalf("keys = %v; want webhooks.workspace_id and nothing of %s", keys, table)
+				}
+			})
 		})
 	}
-	t.Run("the schema", func(t *testing.T) {
-		keys := keysTo(t, openPool(t, pgtest.NewDatabase(t)), "workspaces")
-		if !slices.Contains(keys, foreignKey{"workspaces", "webhooks", "workspace_id"}) ||
-			slices.ContainsFunc(keys, func(k foreignKey) bool { return k.table == "webhook_logs" }) {
-			t.Fatalf("keys = %v; want webhooks.workspace_id and nothing of webhook_logs", keys)
-		}
-	})
 }
 
 // seedIssueLinks fills the deletion catalog until link creation is available

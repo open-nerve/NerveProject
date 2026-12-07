@@ -22,8 +22,8 @@ func fixed(j float64) func() float64 { return func() float64 { return j } }
 
 // The delay after the n-th failed attempt is the n-th configured delay, give or take 10%, the caller's jitter in
 // [-1, 1] deciding where (M8 design 3.3, M8 P2c spec §2.5): both ends and the middle. An attempt past the
-// configured delays, the config shortened between the enqueue and the attempt, takes the last; one before the
-// first the first; neither panics, as River calls NextRetry outside its recover (re-106 m3).
+// configured delays, the config shortened since the row's earlier attempts, takes the last; one before the first
+// the first; neither panics (re-106 m3).
 func TestRetryDelayIsTheConfiguredDelayGiveOrTakeTenPercent(t *testing.T) {
 	delays := []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour}
 	for attempt, d := range delays {
@@ -47,21 +47,4 @@ func TestMaxAttemptsIsOneAndTheDelays(t *testing.T) {
 			t.Errorf("MaxAttempts(%d delays) = %d, want %d", delays, got, want)
 		}
 	}
-}
-
-// A delivery that cannot take its webhook's or its workspace's place snoozes 3 seconds, doubling with each
-// snooze River counted, at most 60, plus 0 to 20% (M8 P2c spec §2.5, R12, re-106 I2 (b)): the cap compared
-// before multiplying, so a hundred snoozes is 60 seconds, not an overflow; the jitter's two ends.
-func TestSnoozeDelayDoublesFromThreeSecondsToAMinute(t *testing.T) {
-	top := math.Nextafter(1, 0)
-	for snoozes, want := range map[int]time.Duration{-1: 3 * time.Second, 0: 3 * time.Second, 1: 6 * time.Second, 2: 12 * time.Second,
-		4: 48 * time.Second, 5: time.Minute, 100: time.Minute, math.MaxInt: time.Minute} {
-		if got := domain.SnoozeDelay(snoozes, 0); got != want {
-			t.Errorf("SnoozeDelay(%d, 0) = %v, want %v", snoozes, got, want)
-		}
-		if got, most := domain.SnoozeDelay(snoozes, top), want*6/5; got > most || got < most-time.Microsecond {
-			t.Errorf("SnoozeDelay(%d, just under 1) = %v, want just under %v", snoozes, got, most)
-		}
-	}
-	within(t, "SnoozeDelay(1, 0.5)", domain.SnoozeDelay(1, 0.5), 6600*time.Millisecond)
 }

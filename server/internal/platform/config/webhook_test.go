@@ -106,7 +106,7 @@ func TestWebhookConfigLogValue(t *testing.T) {
 	cfg.Webhook.AllowCIDRs = []string{"10.77.0.0/16", "fd12:3456::/48"}
 	for format, want := range map[string][]string{
 		"text": {"config.webhook.allow_cidrs=10.77.0.0/16,fd12:3456::/48", "config.outbound.allow_cidrs=127.0.0.1/32"},
-		"json": {`"webhook":{"allow_cidrs":"10.77.0.0/16,fd12:3456::/48","delivery_enabled":false,"retry_delays":"2s,13m0s,7h0m0s","disable_after":17,"log_retention":2588400000000000,"max_per_workspace":29}`,
+		"json": {`"webhook":{"allow_cidrs":"10.77.0.0/16,fd12:3456::/48","delivery_enabled":false,"retry_delays":"2s,13m0s,7h0m0s","disable_after":61200000000000,"relink_interval":19000000000,"log_retention":2588400000000000,"max_per_workspace":29}`,
 			`"outbound":{"allow_cidrs":"127.0.0.1/32"}`},
 	} {
 		t.Run(format, func(t *testing.T) {
@@ -133,9 +133,10 @@ func loadDelivery(profile, file string, values ...string) (Config, error) {
 	}, values...)})
 }
 
-// The delivery's keys (M8 P2c spec §2.3) load from YAML and from the
-// environment, each into its own field, in every profile: webhook.retry_delays
-// is a list, a comma list in the environment (re-106 o9), and
+// The delivery's keys (M8 P2c spec §2.3; M8 P2d spec §2.3) load from YAML and
+// from the environment, each into its own field, in every profile:
+// webhook.retry_delays is a list, a comma list in the environment (re-106
+// o9), webhook.disable_after and webhook.relink_interval durations, and
 // NERVE_WEBHOOK__DELIVERY_ENABLED=false turns delivery off in prod too (M8
 // design §3.3, K15). The base is testBase, config.yaml's defaults.
 func TestDeliveryKeysLoad(t *testing.T) {
@@ -160,7 +161,9 @@ func TestDeliveryKeysLoad(t *testing.T) {
 				c.Webhook.RetryDelays = append(c.Webhook.RetryDelays, time.Duration(i+1)*time.Second)
 			}
 		}},
-		{name: "disable after", env: []string{"NERVE_WEBHOOK__DISABLE_AFTER=1"}, change: func(c *Config) { c.Webhook.DisableAfter = 1 }},
+		{name: "disable after", env: []string{"NERVE_WEBHOOK__DISABLE_AFTER=1s"}, change: func(c *Config) { c.Webhook.DisableAfter = time.Second }},
+		{name: "disable after in YAML", file: "webhook:\n  disable_after: 720h\n", change: func(c *Config) { c.Webhook.DisableAfter = 720 * time.Hour }},
+		{name: "relink interval", env: []string{"NERVE_WEBHOOK__RELINK_INTERVAL=1h"}, change: func(c *Config) { c.Webhook.RelinkInterval = time.Hour }},
 		{name: "log retention", env: []string{"NERVE_WEBHOOK__LOG_RETENTION=1h"}, change: func(c *Config) { c.Webhook.LogRetention = time.Hour }},
 		{name: "max per workspace", env: []string{"NERVE_WEBHOOK__MAX_PER_WORKSPACE=1000"}, change: func(c *Config) { c.Webhook.MaxPerWorkspace = 1000 }},
 		{name: "webhook workers", env: []string{"NERVE_JOBS__WEBHOOK_WORKERS=1"}, change: func(c *Config) { c.Jobs.WebhookWorkers = 1 }},
@@ -173,7 +176,7 @@ func TestDeliveryKeysLoad(t *testing.T) {
 			t.Run(profile+"/"+tt.name, func(t *testing.T) {
 				var want Config
 				want.Webhook = WebhookConfig{DeliveryEnabled: true, RetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour},
-					DisableAfter: 10, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20}
+					DisableAfter: 24 * time.Hour, RelinkInterval: 10 * time.Second, LogRetention: 720 * time.Hour, MaxPerWorkspace: 20}
 				want.Jobs.WebhookWorkers = 5
 				want.Cleanup = CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000,
 					ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second}
@@ -194,7 +197,9 @@ func TestDeliveryKeysLoad(t *testing.T) {
 }
 
 // A malformed value of a delivery key fails the load, and the error names the
-// key: an empty or malformed list, a delay under a second, an empty switch.
+// key: an empty or malformed list, a delay under a second, an empty switch, a
+// bare number for a duration, P2c's count of webhook.disable_after among them
+// (M8 P2d spec §2.3).
 func TestDeliveryKeysRefuseMalformedValues(t *testing.T) {
 	for _, tt := range []struct {
 		name, file string
@@ -208,6 +213,8 @@ func TestDeliveryKeysRefuseMalformedValues(t *testing.T) {
 		{name: "retry delay under a second", env: []string{"NERVE_WEBHOOK__RETRY_DELAYS=1s,500ms"}, says: "webhook.retry_delays: entry 2 must be at least 1s, got 500ms"},
 		{name: "empty switch", env: []string{"NERVE_WEBHOOK__DELIVERY_ENABLED="}, says: "webhook.delivery_enabled"},
 		{name: "malformed switch", env: []string{"NERVE_WEBHOOK__DELIVERY_ENABLED=sometimes"}, says: "webhook.delivery_enabled"},
+		{name: "a count as disable after", file: "webhook:\n  disable_after: 10\n", says: "webhook.disable_after"},
+		{name: "a bare number as the relink interval", env: []string{"NERVE_WEBHOOK__RELINK_INTERVAL=10"}, says: "webhook.relink_interval"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := loadDelivery(EnvProd, tt.file, tt.env...)
@@ -218,9 +225,10 @@ func TestDeliveryKeysRefuseMalformedValues(t *testing.T) {
 	}
 }
 
-// Each delivery key is checked under its own name (M8 P2c spec §2.3): the
-// bounds are refused one past and accepted at, and the refusal names this key
-// alone.
+// Each delivery key is checked under its own name (M8 P2c spec §2.3; M8 P2d
+// spec §2.3: webhook.disable_after from 1s to 720h, webhook.relink_interval
+// from 1s to 1h): the bounds are refused one past and accepted at, and the
+// refusal names this key alone.
 func TestDeliveryKeysValidate(t *testing.T) {
 	seconds := func(n int) []time.Duration { return slices.Repeat([]time.Duration{time.Second}, n) }
 	for _, tt := range []struct {
@@ -240,9 +248,16 @@ func TestDeliveryKeysValidate(t *testing.T) {
 		{"webhook.retry_delays", "999ms", func(c *Config) { c.Webhook.RetryDelays = []time.Duration{time.Second, 999 * time.Millisecond} }, false},
 		{"webhook.retry_delays", "0s", func(c *Config) { c.Webhook.RetryDelays = []time.Duration{0} }, false},
 		{"webhook.retry_delays", "-1s", func(c *Config) { c.Webhook.RetryDelays = []time.Duration{-time.Second} }, false},
-		{"webhook.disable_after", "0", func(c *Config) { c.Webhook.DisableAfter = 0 }, false},
-		{"webhook.disable_after", "-1", func(c *Config) { c.Webhook.DisableAfter = -1 }, false},
-		{"webhook.disable_after", "1", func(c *Config) { c.Webhook.DisableAfter = 1 }, true},
+		{"webhook.disable_after", "0s", func(c *Config) { c.Webhook.DisableAfter = 0 }, false},
+		{"webhook.disable_after", "999ms", func(c *Config) { c.Webhook.DisableAfter = 999 * time.Millisecond }, false},
+		{"webhook.disable_after", "1s", func(c *Config) { c.Webhook.DisableAfter = time.Second }, true},
+		{"webhook.disable_after", "720h", func(c *Config) { c.Webhook.DisableAfter = 720 * time.Hour }, true},
+		{"webhook.disable_after", "720h1ns", func(c *Config) { c.Webhook.DisableAfter = 720*time.Hour + 1 }, false},
+		{"webhook.relink_interval", "0s", func(c *Config) { c.Webhook.RelinkInterval = 0 }, false},
+		{"webhook.relink_interval", "999ms", func(c *Config) { c.Webhook.RelinkInterval = 999 * time.Millisecond }, false},
+		{"webhook.relink_interval", "1s", func(c *Config) { c.Webhook.RelinkInterval = time.Second }, true},
+		{"webhook.relink_interval", "1h", func(c *Config) { c.Webhook.RelinkInterval = time.Hour }, true},
+		{"webhook.relink_interval", "1h1ns", func(c *Config) { c.Webhook.RelinkInterval = time.Hour + 1 }, false},
 		{"webhook.log_retention", "0s", func(c *Config) { c.Webhook.LogRetention = 0 }, false},
 		{"webhook.log_retention", "1h-1ns", func(c *Config) { c.Webhook.LogRetention = time.Hour - time.Nanosecond }, false},
 		{"webhook.log_retention", "1h", func(c *Config) { c.Webhook.LogRetention = time.Hour }, true},
@@ -281,13 +296,15 @@ func TestDeliveryKeysValidate(t *testing.T) {
 }
 
 // The configuration log carries each delivery key from its own field,
-// webhook.retry_delays as a comma list (M8 P2c spec §2.3); validConfig's
-// values are each unlike the others.
+// webhook.retry_delays as a comma list (M8 P2c spec §2.3), the durations as
+// durations (M8 P2d spec §2.3); validConfig's values are each unlike the
+// others.
 func TestDeliveryKeysLogValue(t *testing.T) {
 	var buf bytes.Buffer
 	slog.New(slog.NewTextHandler(&buf, nil)).Info("configuration", "config", validConfig())
 	for _, want := range []string{
-		"config.webhook.delivery_enabled=false", "config.webhook.retry_delays=2s,13m0s,7h0m0s", "config.webhook.disable_after=17",
+		"config.webhook.delivery_enabled=false", "config.webhook.retry_delays=2s,13m0s,7h0m0s", "config.webhook.disable_after=17h0m0s",
+		"config.webhook.relink_interval=19s",
 		"config.webhook.log_retention=719h0m0s", "config.webhook.max_per_workspace=29", "config.jobs.webhook_workers=7",
 		"config.cleanup.expire_logs_interval=47m0s", "config.cleanup.expire_logs_batch=971", "config.cleanup.expire_logs_budget=37s",
 	} {

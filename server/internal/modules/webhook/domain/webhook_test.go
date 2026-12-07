@@ -14,18 +14,19 @@ var (
 	owner   = uuid.MustParse("019a0000-0000-7000-8000-00000000000a")
 	another = uuid.MustParse("019a0000-0000-7000-8000-00000000000b")
 	created = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	failing = time.Date(2026, 1, 2, 9, 4, 5, 0, time.UTC)
 	changed = time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
 	keyOld  = [16]byte{1, 2, 3}
 	keyNew  = [16]byte{4, 5, 6}
 )
 
-// aWebhook is a webhook its owner created and last changed: on, two of its five kinds on, two failures.
+// aWebhook is a webhook its owner created and last changed: on, two of its five kinds on, two failures, the first at failing.
 func aWebhook() domain.Webhook {
 	by := owner
 	return domain.Webhook{
 		ID: uuid.MustParse("019a0000-0000-7000-8000-000000000001"), WorkspaceID: uuid.MustParse("019a0000-0000-7000-8000-000000000002"),
 		URL: "https://example.com/hook", OwnerID: owner, Project: true, Issue: false, Cycle: true, Module: false, IssueComment: false,
-		Active: true, ConsecutiveFailures: 2, SecretKeyID: keyOld,
+		Active: true, ConsecutiveFailures: 2, FailingSince: &failing, SecretKeyID: keyOld,
 		CreatedAt: created, UpdatedAt: created, CreatedByID: &by, UpdatedByID: &by,
 	}
 }
@@ -89,14 +90,15 @@ func TestApplyTakesOverOnARealChangeOnly(t *testing.T) {
 	}
 }
 
-// Turning a webhook on clears its failures and the reason it was off, whatever the reason; turning it
-// off leaves no reason and keeps its failures (M8 design 3.6, M8 P2b spec R6).
+// Turning a webhook on clears its failures, the moment of the first (M8 P2d spec §2.3, re-107 m7 ①) and the
+// reason it was off, whatever the reason; turning it off leaves no reason and keeps its failures (M8 design 3.6,
+// M8 P2b spec R6).
 func TestApplyTurnsAWebhookOnAndOff(t *testing.T) {
 	for _, reason := range []domain.DisabledReason{"", domain.DisabledFailures, domain.DisabledOwnerNotAdmin, domain.DisabledSecretUnavailable} {
 		was := off(aWebhook(), reason, 10)
 		got, ok := was.Apply(domain.Patch{Active: ptr(true)}, owner, changed)
 		want := changedBy(aWebhook(), owner)
-		want.ConsecutiveFailures = 0
+		want.ConsecutiveFailures, want.FailingSince = 0, nil
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("turned on when off for %q: Apply = %+v, %v; want %+v, true", reason, got, ok, want)
 		}
@@ -127,8 +129,8 @@ func TestATakeoverLeavesTheReasonItWasOff(t *testing.T) {
 }
 
 // A new secret takes the webhook over and holds the new key id; it turns back on a webhook that was off
-// for its secret, clearing the reason and the failures, and leaves on or off any other (M8 design 3.4,
-// M8 P2b spec §2.6, R6).
+// for its secret, clearing the reason, the failures and the moment of the first (M8 P2d spec §2.3, re-107
+// m7 ①), and leaves on or off any other (M8 design 3.4, M8 P2b spec §2.6, R6).
 func TestRegeneratedTurnsOnOnlyAWebhookOffForItsSecret(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
@@ -140,7 +142,7 @@ func TestRegeneratedTurnsOnOnlyAWebhookOffForItsSecret(t *testing.T) {
 		{"off for its owner", off(aWebhook(), domain.DisabledOwnerNotAdmin, 0), off(aWebhook(), domain.DisabledOwnerNotAdmin, 0)},
 		{"off for its secret", off(aWebhook(), domain.DisabledSecretUnavailable, 3), func() domain.Webhook {
 			w := aWebhook()
-			w.ConsecutiveFailures = 0
+			w.ConsecutiveFailures, w.FailingSince = 0, nil
 			return w
 		}()},
 	} {

@@ -58,7 +58,8 @@ outbound:
 # Webhook 也只放行本地接收端的这一个 IPv4 地址（恰好的 /32，本机地址只认它）。
 webhook:
   allow_cidrs: [127.0.0.1/32]
-  # 重试各等 1 秒、连续 3 次用尽即停用、每个工作区至多 5 个，让投递的测试在几秒之内走完一轮
+  # 重试各等 1 秒、持续失败 1 分钟即可停用、补链每秒一次、每个工作区至多 5 个，让投递的测试在几秒之内走完一轮
   retry_delays: [1s, 1s, 1s, 1s, 1s]
-  disable_after: 3
+  disable_after: 1m
+  relink_interval: 1s
   max_per_workspace: 5

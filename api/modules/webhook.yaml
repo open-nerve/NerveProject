@@ -129,9 +129,9 @@ paths:
         nothing over and answers the webhook, its updated_at kept. Any other
         is written at one moment by the caller, who owns the webhook from
         then on: another admin's change takes it over from its owner.
-        Turning it on clears its consecutive failures and the reason it was
-        off; turning it off leaves no reason. Its secret is never changed
-        here, nor answered.
+        Turning it on clears its consecutive failures, failing_since and the
+        reason it was off; turning it off leaves no reason. Its secret is
+        never changed here, nor answered.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, webhook.not_found, forbidden, webhook.url_not_allowed, webhook.url_unresolvable, webhook.url_taken]
       requestBody:
@@ -185,9 +185,10 @@ paths:
         caller, who owns it from then on. The old secret stops at once. The
         new one is sealed under the instance's signing key now, so
         secret_available is true; a webhook off because its secret was
-        unavailable is on again, its reason and failures cleared, while one
-        off for another reason stays off. Its URL and its kinds stay. The
-        new secret is answered this once and cannot be read again.
+        unavailable is on again, its reason, failures and failing_since
+        cleared, while one off for another reason stays off. Its URL and
+        its kinds stay. The new secret is answered this once and cannot be
+        read again.
       security: [{bearer: []}]
       x-problem-codes: [webhook.not_found, forbidden]
       responses:
@@ -220,12 +221,17 @@ paths:
         webhook's consecutive failures, succeeding or failing. The webhook
         is neither changed nor taken over. The answer is the delivery's id:
         the caller's one receipt when he is not the owner, as only the
-        owner's log has its row.
+        owner's log has its row. A webhook has at most one test delivery
+        not yet sent: asked again before it is, this answers that
+        delivery's id and enqueues no other, and its actor stays the admin
+        who asked first.
       security: [{bearer: []}]
       x-problem-codes: [webhook.not_found, forbidden, webhook.delivery_disabled]
       responses:
         '202':
-          description: The test delivery is enqueued.
+          description: >-
+            The test delivery is enqueued, or the one not yet sent is
+            answered again: its actor is the admin who asked first.
           content:
             application/json:
               schema:
@@ -354,14 +360,17 @@ components:
   schemas:
     WebhookDisabledReason:
       description: >-
-        Why a webhook is off: failures, its deliveries failed too many times
-        in a row; owner_not_admin, its owner was no longer an active admin
-        of the workspace when it delivered; secret_unavailable, its secret
-        no longer opened under the instance's signing key. It tells why it
-        was turned off, and only turning it on clears it: a takeover keeps
-        it.
+        Why a webhook is off: failures, a delivery of it used up its
+        attempts with no success since its first failure, which was
+        webhook.disable_after or more before; owner_not_admin, its owner was
+        no longer an active admin of the workspace when it delivered;
+        secret_unavailable, its secret no longer opened under the
+        instance's signing key; backlog, the first delivery in its queue,
+        never attempted, fell behind its event by webhook.disable_after. It
+        tells why it was turned off, and only turning it on clears it: a
+        takeover keeps it.
       type: string
-      enum: [failures, owner_not_admin, secret_unavailable]
+      enum: [failures, owner_not_admin, secret_unavailable, backlog]
     Webhook:
       description: >-
         A workspace's webhook: the URL its events are posted to, the kinds
@@ -373,7 +382,7 @@ components:
         createWebhook and regenerateWebhookSecret answer it, once.
       type: object
       additionalProperties: false
-      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, secret_available, created_at, updated_at]
+      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, failing_since, secret_available, created_at, updated_at]
       properties:
         id:
           type: string
@@ -411,9 +420,17 @@ components:
             - $ref: '#/components/schemas/WebhookDisabledReason'
             - type: 'null'
         consecutive_failures:
-          description: Its deliveries that failed in a row; turning it on clears them.
+          description: >-
+            Its requests that failed in a row, a test delivery's aside: any
+            other success clears them, and so does turning it on.
           type: integer
           minimum: 0
+        failing_since:
+          description: >-
+            Since when it has had no success: the moment of the first of its
+            consecutive failures; null while it has none.
+          type: [string, 'null']
+          format: date-time
         secret_available:
           description: >-
             Whether its secret opens under the instance's signing key now:
@@ -433,7 +450,7 @@ components:
         regenerateWebhookSecret answer this once: it cannot be read again.
       type: object
       additionalProperties: false
-      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, secret_available, created_at, updated_at, secret]
+      required: [id, workspace_id, url, owner_id, project, issue, cycle, module, issue_comment, is_active, disabled_reason, consecutive_failures, failing_since, secret_available, created_at, updated_at, secret]
       properties:
         id:
           type: string
@@ -467,6 +484,9 @@ components:
         consecutive_failures:
           type: integer
           minimum: 0
+        failing_since:
+          type: [string, 'null']
+          format: date-time
         secret_available:
           description: True, as the secret is sealed under the instance's signing key now.
           type: boolean

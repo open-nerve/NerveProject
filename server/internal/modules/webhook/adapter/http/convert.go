@@ -1,6 +1,8 @@
 package httpadapter
 
 import (
+	"time"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/http/gen"
@@ -29,7 +31,8 @@ func webhookOf(v app.View) gen.Webhook {
 	w := v.Webhook
 	return gen.Webhook{ID: w.ID, WorkspaceID: w.WorkspaceID, URL: w.URL, OwnerID: w.OwnerID, Project: w.Project, Issue: w.Issue,
 		Cycle: w.Cycle, Module: w.Module, IssueComment: w.IssueComment, IsActive: w.Active, DisabledReason: reasonOf(w.DisabledReason),
-		ConsecutiveFailures: w.ConsecutiveFailures, SecretAvailable: v.SecretAvailable, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		ConsecutiveFailures: w.ConsecutiveFailures, FailingSince: sinceOf(w.FailingSince), SecretAvailable: v.SecretAvailable,
+		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 // withSecretOf is s as a creation and a new secret show it: the webhook and
@@ -38,8 +41,8 @@ func withSecretOf(s app.WithSecret) gen.WebhookWithSecret {
 	w := webhookOf(s.View)
 	return gen.WebhookWithSecret{ID: w.ID, WorkspaceID: w.WorkspaceID, URL: w.URL, OwnerID: w.OwnerID, Project: w.Project, Issue: w.Issue,
 		Cycle: w.Cycle, Module: w.Module, IssueComment: w.IssueComment, IsActive: w.IsActive, DisabledReason: w.DisabledReason,
-		ConsecutiveFailures: w.ConsecutiveFailures, SecretAvailable: w.SecretAvailable, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
-		Secret: s.Secret}
+		ConsecutiveFailures: w.ConsecutiveFailures, FailingSince: w.FailingSince, SecretAvailable: w.SecretAvailable, CreatedAt: w.CreatedAt,
+		UpdatedAt: w.UpdatedAt, Secret: s.Secret}
 }
 
 // webhookList is list as the API shows it: [] for none, never null.
@@ -57,6 +60,15 @@ func reasonOf(r domain.DisabledReason) nullable.Nullable[gen.WebhookDisabledReas
 		return nullable.NewNullNullable[gen.WebhookDisabledReason]()
 	}
 	return nullable.NewNullableWithValue(gen.WebhookDisabledReason(r))
+}
+
+// sinceOf is the moment of a webhook's first failure in a row as the API
+// shows it: null for none (M8 P2d spec §2.3).
+func sinceOf(at *time.Time) nullable.Nullable[time.Time] {
+	if at == nil {
+		return nullable.NewNullNullable[time.Time]()
+	}
+	return nullable.NewNullableWithValue(*at)
 }
 
 // given is *v, or otherwise when v is left out.

@@ -54,6 +54,6 @@ func (u *UpdateWebhook) Execute(ctx context.Context, id uuid.UUID, p domain.Patc
 // secret's.
 func changeOf(w domain.Webhook) Change {
 	return Change{ID: w.ID, URL: w.URL, Project: w.Project, Issue: w.Issue, Cycle: w.Cycle, Module: w.Module, IssueComment: w.IssueComment,
-		Active: w.Active, DisabledReason: w.DisabledReason, ConsecutiveFailures: w.ConsecutiveFailures, OwnerID: w.OwnerID,
-		UpdatedAt: w.UpdatedAt, UpdatedByID: w.UpdatedByID}
+		Active: w.Active, DisabledReason: w.DisabledReason, ConsecutiveFailures: w.ConsecutiveFailures, FailingSince: w.FailingSince,
+		OwnerID: w.OwnerID, UpdatedAt: w.UpdatedAt, UpdatedByID: w.UpdatedByID}
 }

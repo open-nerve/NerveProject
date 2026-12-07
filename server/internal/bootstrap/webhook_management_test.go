@@ -23,20 +23,21 @@ import (
 // hookAnswer is a webhook as the API answers it; Secret is nil when the
 // answer has no secret.
 type hookAnswer struct {
-	ID                  uuid.UUID `json:"id"`
-	WorkspaceID         uuid.UUID `json:"workspace_id"`
-	URL                 string    `json:"url"`
-	OwnerID             uuid.UUID `json:"owner_id"`
-	Project             bool      `json:"project"`
-	Issue               bool      `json:"issue"`
-	Cycle               bool      `json:"cycle"`
-	Module              bool      `json:"module"`
-	IssueComment        bool      `json:"issue_comment"`
-	IsActive            bool      `json:"is_active"`
-	DisabledReason      *string   `json:"disabled_reason"`
-	ConsecutiveFailures int       `json:"consecutive_failures"`
-	SecretAvailable     bool      `json:"secret_available"`
-	Secret              *string   `json:"secret"`
+	ID                  uuid.UUID  `json:"id"`
+	WorkspaceID         uuid.UUID  `json:"workspace_id"`
+	URL                 string     `json:"url"`
+	OwnerID             uuid.UUID  `json:"owner_id"`
+	Project             bool       `json:"project"`
+	Issue               bool       `json:"issue"`
+	Cycle               bool       `json:"cycle"`
+	Module              bool       `json:"module"`
+	IssueComment        bool       `json:"issue_comment"`
+	IsActive            bool       `json:"is_active"`
+	DisabledReason      *string    `json:"disabled_reason"`
+	ConsecutiveFailures int        `json:"consecutive_failures"`
+	FailingSince        *time.Time `json:"failing_since"`
+	SecretAvailable     bool       `json:"secret_available"`
+	Secret              *string    `json:"secret"`
 }
 
 func hooksOf(slug string) string                        { return "/api/v0/workspaces/" + slug + "/webhooks" }
@@ -80,6 +81,7 @@ type hookRow struct {
 	Active        bool
 	Reason        *string
 	Failures      int
+	FailingSince  *time.Time
 	UpdatedAt     time.Time
 	UpdatedBy     *uuid.UUID
 	DeletedAt     *time.Time
@@ -90,8 +92,8 @@ func storedHook(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) hookRow {
 	t.Helper()
 	var r hookRow
 	if err := pool.QueryRow(pgtest.Soon(t), `SELECT url, owner_id, secret_ciphertext, secret_key_id, is_active, disabled_reason,
-			consecutive_failures, updated_at, updated_by_id, deleted_at, h::text FROM webhooks h WHERE id = $1`, id).Scan(&r.URL, &r.OwnerID,
-		&r.Sealed, &r.KeyID, &r.Active, &r.Reason, &r.Failures, &r.UpdatedAt, &r.UpdatedBy, &r.DeletedAt, &r.Text); err != nil {
+			consecutive_failures, failing_since, updated_at, updated_by_id, deleted_at, h::text FROM webhooks h WHERE id = $1`, id).Scan(&r.URL,
+		&r.OwnerID, &r.Sealed, &r.KeyID, &r.Active, &r.Reason, &r.Failures, &r.FailingSince, &r.UpdatedAt, &r.UpdatedBy, &r.DeletedAt, &r.Text); err != nil {
 		t.Fatalf("reading the webhook %s: %v", id, err)
 	}
 	return r
@@ -217,8 +219,9 @@ func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
 		{"module", `{"module":true}`, func(h hookAnswer) bool { return h.Module }, ""},
 		{"issue_comment", `{"issue_comment":true}`, func(h hookAnswer) bool { return h.IssueComment }, ""},
 		{"off", `{"is_active":false}`, func(h hookAnswer) bool { return !h.IsActive && h.DisabledReason == nil }, ""},
-		{"on", `{"is_active":true}`, func(h hookAnswer) bool { return h.IsActive && h.DisabledReason == nil && h.ConsecutiveFailures == 0 },
-			"UPDATE webhooks SET consecutive_failures = 3, disabled_reason = 'failures' WHERE id = $1"},
+		{"on", `{"is_active":true}`, func(h hookAnswer) bool {
+			return h.IsActive && h.DisabledReason == nil && h.ConsecutiveFailures == 0 && h.FailingSince == nil
+		}, "UPDATE webhooks SET consecutive_failures = 3, failing_since = now(), disabled_reason = 'failures' WHERE id = $1"},
 	} {
 		t.Run("changing "+change.name, func(t *testing.T) {
 			if change.before != "" {
@@ -229,7 +232,7 @@ func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
 			h := hookOf(t, w.send(t, "alice", http.MethodPatch, hookPath(session.ID), change.body, http.StatusOK))
 			row := storedHook(t, w.pool, session.ID)
 			if !change.answers(h) || h.Secret != nil || h.OwnerID != alice || row.URL != h.URL || row.Active != h.IsActive ||
-				row.Failures != h.ConsecutiveFailures || (row.Reason == nil) != (h.DisabledReason == nil) {
+				row.Failures != h.ConsecutiveFailures || (row.FailingSince == nil) != (h.FailingSince == nil) || (row.Reason == nil) != (h.DisabledReason == nil) {
 				t.Errorf("answered %+v, stored %+v; want the change, no secret, alice its owner, the row as answered", h, row)
 			}
 			if !bytes.Equal(row.Sealed, created.Sealed) || !bytes.Equal(row.KeyID, created.KeyID) ||
@@ -266,8 +269,8 @@ func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
 		reason string
 		on     bool
 	}{{"secret_unavailable", true}, {"owner_not_admin", false}} {
-		if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE webhooks SET is_active = false, disabled_reason = $2, consecutive_failures = 2 WHERE id = $1",
-			session.ID, off.reason); err != nil {
+		if _, err := w.pool.Exec(pgtest.Soon(t), `UPDATE webhooks SET is_active = false, disabled_reason = $2, consecutive_failures = 2,
+				failing_since = now() WHERE id = $1`, session.ID, off.reason); err != nil {
 			t.Fatal(err)
 		}
 		h := hookOf(t, w.send(t, "alice", http.MethodPost, hookRegeneration(session.ID), "", http.StatusOK))
@@ -276,8 +279,10 @@ func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
 		}
 		answered = append(answered, *h.Secret)
 		row := storedHook(t, w.pool, session.ID)
-		cleared := h.IsActive && h.DisabledReason == nil && h.ConsecutiveFailures == 0 && row.Active && row.Reason == nil && row.Failures == 0
-		kept := !h.IsActive && h.DisabledReason != nil && *h.DisabledReason == off.reason && !row.Active && row.Reason != nil && *row.Reason == off.reason
+		cleared := h.IsActive && h.DisabledReason == nil && h.ConsecutiveFailures == 0 && h.FailingSince == nil && row.Active && row.Reason == nil &&
+			row.Failures == 0 && row.FailingSince == nil
+		kept := !h.IsActive && h.DisabledReason != nil && *h.DisabledReason == off.reason && h.FailingSince != nil && !row.Active && row.Reason != nil &&
+			*row.Reason == off.reason && row.FailingSince != nil
 		if (off.on && !cleared) || (!off.on && !kept) {
 			t.Errorf("a new secret of one off for %s answered %+v, stored %+v; want it on again %t", off.reason, h, row, off.on)
 		}
