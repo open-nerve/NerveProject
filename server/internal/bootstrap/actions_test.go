@@ -48,6 +48,9 @@ var actionlessModules = []string{
 	// authorization to workspace/project/issue facades, and lock the caller's
 	// credential before signing a capability. Raw transfers use their signatures.
 	"asset",
+	// Account-level (M8 P3a spec §2.4, re-109 I1): a caller reads his own call
+	// log only, and no rule decides it, as identity.
+	"audit",
 }
 
 // moduleViolations reports where the module directories and the two lists
