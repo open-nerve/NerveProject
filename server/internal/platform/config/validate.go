@@ -86,6 +86,7 @@ func (c Config) validate() error {
 		}
 	}
 	c.Webhook.validate(fail)
+	c.Audit.validate(fail)
 	c.Auth.validate(c.Env, fail)
 	switch {
 	case c.Auth.RefreshDeadline <= 0:

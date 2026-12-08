@@ -5,6 +5,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
@@ -47,6 +48,7 @@ func (w *wiring) provide() {
 	w.notificationPorts = notification.Provide(w.pool)
 	w.navigationPorts = navigation.Provide(w.pool)
 	w.webhookPorts = webhook.Provide(w.pool)
+	w.auditPorts = audit.Provide(w.pool)
 	w.imageBindings = asset.NewImageBindings(w.assetPorts, w.businessClock)
 	w.imageReader = asset.NewImageReader(w.assetPorts, w.assets.store, w.assets.runtimeNow)
 	w.assetPurger = asset.NewPurger(w.assetPorts, assetImageReferences{w.identityPorts.ImageReferences, w.workspacePorts.ImageReferences, w.projectPorts.ImageReferences}, w.tx)

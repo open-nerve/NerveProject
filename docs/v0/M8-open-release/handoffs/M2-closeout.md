@@ -15,6 +15,7 @@ created: 2026-09-28
 - **代码在哪**：`server/internal/platform/httpserver/api.go:121` 的 `Middlewares` 按顺序组装按路由的中间件；`httpserver.RequestID(ctx)`（`server/internal/platform/httpserver/middleware.go:62`）已导出，日志可以带上请求 ID。
 - **M2 做了什么**：认证（P1）、失败闸门和限流（P2）都挂好了；这一项是 [M0-P2 交接](../../M2-auth/handoffs/M0-P2-platform-notes.md)第 2 条剩下的最后一件。
 - **关闭条件**：中间件在限流之后，`API.Middlewares` 的顺序测试核对；被限流、认证失败的请求在它之前就结束、不进日志，M8 设计写明这与差异清单的"记录所有写请求"怎样对上。
+- **处理结果（M8/P3a）：** 接口调用日志挂在限流之后、请求体结构检查之前：`server/internal/platform/httpserver/api.go` 的 `inOrder` 是 requestMeta → deadline → bodyLimit → authenticate → rateLimit → **recordCall** → bodyshape，`Middlewares` 的注释图随之（M8/P3a 的 T6，`c6f30f22`）；平台只交它自己知道的各项（`httpserver.Call`：方法、路由模式、转义后的路径、状态、耗时、IP、UA、请求 id，没有放体与头的字段），记不记由新模块 `audit` 定（只记有执行者的写），`bootstrap` 把它接进 `APIConfig.Calls`（T8，`56d14a55`）。顺序以行为核对：`httpserver/calls_test.go` 的 `TestTheCallLogSeesWhatPassesTheRateLimit`（没有令牌的 401、认证失败闸门的 429、平台限流的 429 都不交，请求体结构检查的 400 交），每个位置一个变异（`t6-mut-before-auth`、`-before-ratelimit`、`-after-bodyshape`，都红）；接线一级在真实的应用上再核一次（`bootstrap/call_log_test.go` 的 `TestTheCallLogSkipsWhatItCannotSee` 与 `TestAPICallsOfSessionsAndTokensAreLogged`，负例按各个请求自己的 `X-Request-Id` 断言，变异 `t9-mut-before-ratelimit`、`t9-mut-after-bodyshape`、`t9-mut-skip-429`，T9，`7e48f354`）。准确的说法（[P3a spec](../specs/P3a-api-call-log.md) R2）：在认证或平台限流处结束的 401 与 429 看不到；处理器自己答的 401（请求中途凭据失效）与模块自己的限流答的 429（改密码）在挂点之内，照记；另外看不到的是路径参数格式错的 400、未知的 `/api/` 路径、原始文件传输与没有执行者的公开写。与差异清单怎样对上：[差异清单](../../plane-diff.md)四·行为的“接口调用日志”一行改为“记会话与 PAT 的每个通过认证的写”，看不到的几类照上面写；公开写不记是对总体设计 §6.6“记录所有写请求”的偏离，写在 [M8 设计](../M8-design.md) 3.8（已告知负责人）。证据见 [P3a 阶段记录](../reviews/P3a-api-call-log-review.md) §4.3、§4.6。本条关闭。
 
 ## 2. 性能和内存的实测
 
@@ -32,7 +33,7 @@ M8 做 Go 进程的内存实测（总体设计 9.2：空闲时低于 50 MB）时
 ## 3. 部署
 
 - **镜像设 `NERVE_ENV=prod`**（M2 设计决策点 2 的缓解，6.1）：不设时 nerve 按 dev 的默认值运行，注册开放，签名密钥是临时的（README"部署"一节的第一条）。
-- **容器的停止宽限期**：默认配置下停机最坏约 36 秒（HTTP 20、任务 10+1、连接池 5，M2/P3b spec 第 3 节第 7 条），超过 Docker 默认的 10 秒。部署文件要设 `stop_grace_period`（或调小这几个期限），否则进程在收尾中被 SIGKILL。
+- **容器的停止宽限期**：默认配置下停机最坏约 41 秒（HTTP 20、调用日志 5、任务 10+1、连接池 5；M2/P3b spec 第 3 节第 7 条，调用日志 5，M8/P3a），超过 Docker 默认的 10 秒。部署文件要设 `stop_grace_period`（或调小这几个期限），否则进程在收尾中被 SIGKILL。
 - **数据库恢复之后 River 能重新启动**：M2 只读过代码（M2/P3b spec 附录 A 的 E1）并用假客户端测了重试；真实的客户端只测了"数据库不可达时启动失败、`Stop` 立即结束重试"（M2/P3b 评审第 7 节）。部署核对中停一次数据库、再恢复，看定时任务恢复运行（清理任务的日志，或 `river_job` 的新行）。
 - **迁移和服务分用两个数据库角色**（M2 codex-fixes，M2 设计 6.1）：部署文件这样做时，每次 `nerve migrate up` 之后以表的所有者执行 `deploy/runtime-grants.sql`（README"部署"的"迁移"一条）。部署核对在这样的环境里看：`/readyz` 200；清理任务的日志，或 `river_job` 里 `identity.cleanup_expired_sessions` 的 `completed` 行；以服务角色执行一次 `REINDEX INDEX CONCURRENTLY river_job_pkey` 成功（River 每天 00:00 UTC 的索引重建要 `MAINTAIN`）；日志里没有 `permission denied`。自动化的证明是 `server/internal/bootstrap/runtime_role_test.go`。
 - **关闭条件**：镜像的环境里有 `NERVE_ENV=prod`；部署文件的停止宽限期不短于停机的最坏时间（或写明调小了哪些期限）；数据库重启的核对结果写进 M8 的 review；分用两个角色的部署按 `deploy/runtime-grants.sql` 授权，核对结果写进 M8 的 review。

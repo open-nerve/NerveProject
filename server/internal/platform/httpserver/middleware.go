@@ -148,13 +148,7 @@ func withAccessLog(logger *slog.Logger, next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w}
 		completed := false
 		defer func() {
-			status := rec.status
-			switch {
-			case !completed:
-				status = http.StatusInternalServerError
-			case status == 0:
-				status = http.StatusOK
-			}
+			status := finalStatus(rec.status, completed)
 			level := slog.LevelInfo
 			if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 				level = slog.LevelDebug
@@ -170,6 +164,20 @@ func withAccessLog(logger *slog.Logger, next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		completed = true
 	})
+}
+
+// finalStatus is the status the access log and the call log give a request
+// (M8 P3a spec R3): 500 when its handler did not return normally, the
+// answer of the recover middleware (or a response cut off), 200 when
+// nothing was written, else the status written.
+func finalStatus(written int, completed bool) int {
+	switch {
+	case !completed:
+		return http.StatusInternalServerError
+	case written == 0:
+		return http.StatusOK
+	}
+	return written
 }
 
 // statusRecorder remembers the final status code written through it.

@@ -47,6 +47,9 @@ type APIConfig struct {
 	Anonymous     Limiter // ratelimit.anonymous: public operations, by client IP
 	Authenticated Limiter // ratelimit.authenticated: the rest, by credential
 	AuthFailure   Limiter // ratelimit.auth_failure: the gate before authentication, by client IP
+	// Calls takes every call that reaches the call log's hook; optional:
+	// nil, and the hook is not there (M8 P3a spec R10).
+	Calls CallRecorder
 }
 
 // API is what the platform hands to every module's HTTP adapter: the error
@@ -62,10 +65,12 @@ type API struct {
 	anonymous      Limiter
 	authenticated  Limiter
 	authFailure    Limiter
+	calls          CallRecorder
 }
 
-// NewAPI returns the API value for cfg; every dependency of cfg is required,
-// and IPv6PrefixLen is from 1 to 128. The error names every problem at once.
+// NewAPI returns the API value for cfg; every dependency of cfg is required
+// but Calls, and IPv6PrefixLen is from 1 to 128. The error names every
+// problem at once.
 func NewAPI(cfg APIConfig) (*API, error) {
 	var missing, problems []string
 	for _, dep := range []struct {
@@ -106,15 +111,17 @@ func NewAPI(cfg APIConfig) (*API, error) {
 		anonymous:      cfg.Anonymous,
 		authenticated:  cfg.Authenticated,
 		authFailure:    cfg.AuthFailure,
+		calls:          cfg.Calls,
 	}, nil
 }
 
 // Middlewares returns the per-route middlewares for a module's generated
 // StdHTTPServerOptions.Middlewares; bodies is the module's generated
-// bodyshape table. They run in this order (M2 design 3.6):
+// bodyshape table. They run in this order (M2 design 3.6; the call log's
+// hook right after the rate limit, M8 P3a spec R2):
 //
 //	request meta → request deadline → body limit → failure gate and
-//	authentication → rate limit → body structure
+//	authentication → rate limit → call log → body structure
 //
 // The generated code wraps the last middleware of its list outermost, so
 // the list is in reverse.
@@ -125,6 +132,7 @@ func (a *API) Middlewares(bodies *bodyshape.Table) []func(http.Handler) http.Han
 		a.bodyLimit,
 		a.authenticate,
 		a.rateLimit,
+		a.recordCall,
 		bodyshape.Middleware(bodies, a.Errors.BodyError),
 	}
 	slices.Reverse(inOrder)

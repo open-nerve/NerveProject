@@ -5,6 +5,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
@@ -43,8 +44,11 @@ func (w *wiring) modules() error {
 		return err
 	}
 	// asset after issue, project and workspace: it takes their AssetAccess.
-	w.files, err = w.assetModule()
-	return err
+	if w.files, err = w.assetModule(); err != nil {
+		return err
+	}
+	w.calls = w.auditModule()
+	return nil
 }
 
 func (w *wiring) issueModule() *issue.Module {
@@ -181,6 +185,13 @@ func (w *wiring) identityModule() (*identity.Module, error) {
 			PasswordUser: bucket(w.limiter, "password_user", w.cfg.RateLimit.PasswordUser),
 		},
 	})
+}
+
+// auditModule takes no other module's: the call log, which stamps each
+// call with the business clock's moment and writes it on a goroutine of its
+// own, apart from any business transaction (M8 P3a spec §2.7, R5).
+func (w *wiring) auditModule() *audit.Module {
+	return audit.New(audit.Deps{Pool: w.pool, Clock: w.businessClock, Logger: w.logger})
 }
 
 // assetModule takes the AssetAccess of workspace, project and issue (w.ws,

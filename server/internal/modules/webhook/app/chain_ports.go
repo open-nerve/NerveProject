@@ -45,7 +45,10 @@ type Chains interface {
 	// EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx must carry
 	// (R2): it locks the webhook's row FOR UPDATE, so it waits for every write that inserted a row of it, or holds it,
 	// and has not committed; then it reads now, the runtime clock, once it holds the lock, so that a row such a write
-	// made due at its own moment is due by it (the whole-branch review's minor 1); then, in a statement after, more
+	// made due at its own moment is due by it (the whole-branch review's minor 1) when the writer's moment and now come
+	// from one clock that never goes back, a single process's; with more processes, a row made due within the δ by
+	// which this process's clock is behind the writer's is not yet due by it: the chain ends and the row waits for a
+	// relink, nothing lost or sent twice (P2d's limited review, minor 2); then, in a statement after, more
 	// tells whether a test delivery or a row due by that moment is there, which keeps the chain; else it clears the
 	// chain and its beat and sets wake_at to the earliest row's moment, none without a row. stale: chainID is not the
 	// token, or the webhook's row is gone; it writes nothing (R12).

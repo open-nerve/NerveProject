@@ -213,7 +213,7 @@ func TestEachLockOfAReactivationIsItsStrength(t *testing.T) {
 func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
-	before := tableRows(t, pool, riversOwn)
+	before := tableRows(t, pool, writtenInTheBackground)
 	holdsAcme := holding(t, pool, "SELECT 1 FROM workspaces WHERE slug = 'acme' FOR NO KEY UPDATE")
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
@@ -234,7 +234,7 @@ func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
 	if err := holdsAcme.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if after := tableRows(t, pool, riversOwn); !maps.Equal(after, before) {
+	if after := tableRows(t, pool, writtenInTheBackground); !maps.Equal(after, before) {
 		t.Errorf("the tables after the interrupted reactivation changed:\n%v\nwant them as they were:\n%v", after, before)
 	}
 	again, cancel := context.WithTimeout(context.Background(), 10*time.Second)

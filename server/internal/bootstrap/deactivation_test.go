@@ -55,11 +55,11 @@ func TestARefusedDeactivationChangesNothing(t *testing.T) {
 				if tt.before != nil {
 					tt.before(w, t)
 				}
-				before := tableRows(t, w.pool, riversOwn)
+				before := tableRows(t, w.pool, writtenInTheBackground)
 				if got := p.deactivate(w, t, tt.who); got != tt.want {
 					t.Errorf("deactivating %s = %q, want %q", tt.who, got, tt.want)
 				}
-				if after := tableRows(t, w.pool, riversOwn); !maps.Equal(after, before) {
+				if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
 					t.Errorf("the tables after %s's refused deactivation changed:\n%v\nwant them as they were:\n%v", tt.who, after, before)
 				}
 			})
@@ -77,12 +77,12 @@ func TestADeactivationRefusedAtItsCommitChangesNothing(t *testing.T) {
 		t.Run(p.name, func(t *testing.T) {
 			w := newDeactivationWorld(t)
 			w.clears(t, w.ops, w.lab)
-			before := tableRows(t, w.pool, riversOwn)
+			before := tableRows(t, w.pool, writtenInTheBackground)
 			for _, table := range []string{"users", "profiles", "auth_sessions", "workspace_member_invites", "workspace_members", "project_members"} {
 				restore := refusingCommits(t, w.pool, table)
 				got := p.deactivate(w, t, "bob")
 				restore()
-				if after := tableRows(t, w.pool, riversOwn); got != "500" || !maps.Equal(after, before) {
+				if after := tableRows(t, w.pool, writtenInTheBackground); got != "500" || !maps.Equal(after, before) {
 					t.Errorf("the deactivation refused at its commit for %s = %q; want a failure and every table as it was", table, got)
 				}
 			}

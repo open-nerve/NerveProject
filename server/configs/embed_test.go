@@ -106,6 +106,7 @@ func TestBuiltInProfiles(t *testing.T) {
 				RateLimit: tt.limits,
 				Outbound:  config.OutboundConfig{AllowCIDRs: tt.allowCIDRs},
 				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, RelinkInterval: tt.relink, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
+				Audit:     config.AuditConfig{Retention: 720 * time.Hour},
 				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
 				Workspace: config.WorkspaceConfig{CreationEnabled: true},
 				Cleanup: config.CleanupConfig{

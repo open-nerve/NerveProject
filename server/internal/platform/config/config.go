@@ -27,6 +27,7 @@ type Config struct {
 	Clock        ClockConfig        `koanf:"clock"`
 	Outbound     OutboundConfig     `koanf:"outbound"`
 	Webhook      WebhookConfig      `koanf:"webhook"`
+	Audit        AuditConfig        `koanf:"audit"`
 	Jobs         JobsConfig         `koanf:"jobs"`
 	Workspace    WorkspaceConfig    `koanf:"workspace"`
 	Issue        IssueConfig        `koanf:"issue"`
@@ -303,6 +304,7 @@ func (c Config) LogValue() slog.Value {
 			slog.Duration("log_retention", c.Webhook.LogRetention),
 			slog.Int("max_per_workspace", c.Webhook.MaxPerWorkspace),
 		),
+		slog.Group("audit", slog.Duration("retention", c.Audit.Retention)),
 		slog.Group("jobs",
 			slog.Duration("shutdown_timeout", c.Jobs.ShutdownTimeout),
 			slog.Int("default_workers", c.Jobs.DefaultWorkers),
