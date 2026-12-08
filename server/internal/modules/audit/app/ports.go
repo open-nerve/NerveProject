@@ -15,6 +15,8 @@ type CallStore interface {
 	// InsertCalls stores calls in one statement. A call whose id is there
 	// already is passed over, so writing a batch again is no error and adds
 	// nothing: the retry of a batch whose first try did commit (re-109 m5).
+	// It returns, with an error, once ctx is done: the writer's bounds, 2
+	// seconds a statement and Stop's deadline, rest on that (§2.5).
 	InsertCalls(ctx context.Context, calls []domain.Call) error
 }
 
@@ -29,7 +31,7 @@ type CallLog interface {
 }
 
 // CallCursor is the place of a call in its list: its created_at and id,
-// the list's order.
+// the list's order, spelled [created_at, id] in a page cursor (list_calls.go).
 type CallCursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID

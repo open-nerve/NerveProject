@@ -1,0 +1,221 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit/domain"
+)
+
+// The writer's bounds (M8 design 3.8, M8 P3a spec R5).
+const (
+	// maxBuffered is the most calls the buffer holds; a call added beyond is
+	// dropped.
+	maxBuffered = 10_000
+	// maxBatch is the most calls a statement writes, and the calls in the
+	// buffer that kick a write before the tick.
+	maxBatch = 500
+	// writeTimeout bounds each statement.
+	writeTimeout = 2 * time.Second
+	// warnEvery is the least time between two WARNs of calls dropped, on the
+	// runtime clock.
+	warnEvery = time.Minute
+)
+
+// Writer writes the call log in the background (M8 design 3.8, M8 P3a spec
+// §2.5, R5). A request's call goes into a buffer in memory, Add touching
+// neither the database nor anything that waits; one goroutine takes the
+// buffer whole every tick, or as soon as it holds 500 calls, and writes it,
+// 500 calls a statement, on a context of its own, apart from any business
+// transaction. A process that crashes loses the calls in the buffer, about
+// a second's.
+//
+// The calls it drops are counted two ways: the buffer full (or the writer
+// stopped), and a batch failed twice (or cut short by Stop's deadline).
+// Each tick, whether or not it wrote, logs those counted in a WARN, api
+// call log dropped, at most once a minute on the runtime clock, and zeroes
+// them; Stop logs those left in a WARN of its own, whatever the minute.
+type Writer struct {
+	store      CallStore
+	logger     *slog.Logger
+	runtimeNow func() time.Time
+	kick       chan struct{}
+	stop       chan stopping
+	done       chan struct{}
+	// base is the context of the ticks' writes: neither a request's, whose
+	// id would put the statement on the request (re-109 o10), nor run's.
+	// Stop's deadline cancels it.
+	base   context.Context
+	cancel context.CancelFunc
+	// warnedAt is the runtime clock's reading at the last WARN, the writing
+	// goroutine's alone.
+	warnedAt time.Time
+
+	mu      sync.Mutex
+	calls   []domain.Call
+	stopped bool
+	// The calls dropped since the last WARN: those the buffer could not
+	// take, and those whose batch was not written.
+	bufferFull, writeFailed int
+}
+
+// stopping is what Stop hands the writing goroutine: its context and the
+// last calls.
+type stopping struct {
+	ctx   context.Context
+	calls []domain.Call
+}
+
+// NewWriter returns a writer to store, logging to logger, its ticks and the
+// minute between WARNs on the runtime clock runtimeNow (M8 P3a spec R13).
+// Calls added before Start wait in the buffer. Start it, then Stop it, once
+// each.
+func NewWriter(store CallStore, logger *slog.Logger, runtimeNow func() time.Time) *Writer {
+	base, cancel := context.WithCancel(context.Background())
+	return &Writer{store: store, logger: logger, runtimeNow: runtimeNow, kick: make(chan struct{}, 1), stop: make(chan stopping),
+		done: make(chan struct{}), base: base, cancel: cancel}
+}
+
+// Add puts c in the buffer, or counts it as the buffer full when the buffer
+// holds 10 000 calls already or the writer has stopped. Stop's WARN tells
+// the calls added after Stop began that come before it, and nothing tells
+// those after, as only a handler the HTTP drain gave up on adds one then
+// (§2.5). The buffer grows as calls come, nothing allocated ahead; at 500
+// calls Add kicks a write. It only takes the lock, which no write holds: a
+// request's path never waits for the call log.
+func (w *Writer) Add(c domain.Call) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped || len(w.calls) == maxBuffered {
+		w.bufferFull++
+		return
+	}
+	w.calls = append(w.calls, c)
+	if len(w.calls) >= maxBatch {
+		select {
+		case w.kick <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Start starts the writing goroutine, ticking every every, and returns.
+func (w *Writer) Start(every time.Duration) {
+	go w.loop(every)
+}
+
+// Stop writes the calls the buffer holds and ends the writing goroutine
+// (M8 P3a spec §2.5, R6, re-109 m3, m4). In one locked section it marks the
+// writer stopped and takes the last calls, so that an Add racing it is
+// either among them or counted as after it. The last calls are written in
+// batches on contexts of ctx, each still at most 2 seconds; once ctx is done
+// the write in flight, one of the last batches or a tick's, is cancelled,
+// the calls not written are counted as failed, and the goroutine ends. Stop
+// returns once it has ended: no statement of the writer's runs after, and
+// its last lines are logged. It answers no error: what it could not write
+// is dropped and counted.
+func (w *Writer) Stop(ctx context.Context) {
+	w.mu.Lock()
+	w.stopped = true
+	last := w.calls
+	w.calls = nil
+	w.mu.Unlock()
+	unwatch := context.AfterFunc(ctx, w.cancel) // a tick's write in flight ends with ctx too
+	w.stop <- stopping{ctx: ctx, calls: last}
+	<-w.done
+	unwatch()
+	w.cancel()
+}
+
+// loop is the writing goroutine. A tick reads the runtime clock as it
+// begins, takes the buffer whole, its array too, so that a peak's memory
+// goes with it, writes it, then logs a WARN if one is due, whether or not it
+// wrote (re-109 m3 ③). On Stop it writes the last calls on Stop's context,
+// logs a WARN of the drops not yet told, then api call log stopped, and
+// ends.
+func (w *Writer) loop(every time.Duration) {
+	defer close(w.done)
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-tick.C:
+		case <-w.kick:
+		case s := <-w.stop:
+			w.write(s.ctx, s.calls)
+			w.warn(w.runtimeNow(), true)
+			w.logger.Info("api call log stopped")
+			return
+		}
+		now := w.runtimeNow()
+		w.mu.Lock()
+		calls := w.calls
+		w.calls = nil
+		w.mu.Unlock()
+		w.write(w.base, calls)
+		w.warn(now, false)
+	}
+}
+
+// write writes calls, at most 500 a statement, each on a context of ctx that
+// ends after 2 seconds (R5). A statement that fails is tried once more at
+// once: a second failure is mostly the database away, which waiting for the
+// next tick would not bring back, and keeping the batch would hold the
+// buffer up; then the batch is dropped and counted as failed. A retry is no
+// harm when the first try did commit, as InsertCalls passes over the calls
+// it holds already (re-109 m5). Once ctx is done, the batch it cut short and
+// those after it are counted as failed, unwritten.
+func (w *Writer) write(ctx context.Context, calls []domain.Call) {
+	for i := 0; i < len(calls); i += maxBatch {
+		batch := calls[i:min(i+maxBatch, len(calls))]
+		err := w.insert(ctx, batch)
+		if err != nil && ctx.Err() == nil {
+			err = w.insert(ctx, batch)
+		}
+		switch {
+		case err == nil:
+		case ctx.Err() != nil:
+			w.failed(len(calls) - i)
+			return
+		default:
+			w.failed(len(batch))
+		}
+	}
+}
+
+// insert writes batch in one statement on a context of ctx that ends after
+// 2 seconds; none once ctx is done.
+func (w *Writer) insert(ctx context.Context, batch []domain.Call) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
+	return w.store.InsertCalls(ctx, batch)
+}
+
+// failed counts n calls whose batch was not written.
+func (w *Writer) failed(n int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.writeFailed += n
+}
+
+// warn logs the calls dropped since the last WARN, and zeroes the counts,
+// when any were and, unless at stop, a minute has passed since that WARN on
+// the runtime clock, now its reading (R5).
+func (w *Writer) warn(now time.Time, stop bool) {
+	w.mu.Lock()
+	full, failed := w.bufferFull, w.writeFailed
+	due := full+failed > 0 && (stop || w.warnedAt.IsZero() || now.Sub(w.warnedAt) >= warnEvery)
+	if due {
+		w.bufferFull, w.writeFailed = 0, 0
+	}
+	w.mu.Unlock()
+	if due {
+		w.warnedAt = now
+		w.logger.Warn("api call log dropped", slog.Int("buffer_full", full), slog.Int("write_failed", failed))
+	}
+}
