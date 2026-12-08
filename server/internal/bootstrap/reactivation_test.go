@@ -165,12 +165,12 @@ func TestWorkspacesReactivateMember(t *testing.T) {
 	if after := rowsBut(t, pool, []uuid.UUID{bobs}); !maps.Equal(after, others) {
 		t.Errorf("every other row after bob's reactivation:\n%v\nwant them as they were:\n%v", after, others)
 	}
-	before := tableRows(t, pool, riversOwn)
+	before := tableRows(t, pool, writtenInTheBackground)
 	if out, _, err := runWorkspaces(t, url, ReactivateMember("acme", "bob@corp.com")); err != nil ||
 		out != "bob@corp.com is an active member of acme already; nothing changed\n" {
 		t.Errorf("reactivate-member again = %q, %v; want the membership reported active", out, err)
 	}
-	if after := tableRows(t, pool, riversOwn); !maps.Equal(after, before) {
+	if after := tableRows(t, pool, writtenInTheBackground); !maps.Equal(after, before) {
 		t.Errorf("the tables after reactivating an active membership changed:\n%v\nwant them as they were:\n%v", after, before)
 	}
 	others = rowsBut(t, pool, []uuid.UUID{carols})
@@ -203,7 +203,7 @@ func TestWorkspacesReactivateMember(t *testing.T) {
 func TestWorkspacesReactivateMemberErrors(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
-	before := tableRows(t, pool, riversOwn)
+	before := tableRows(t, pool, writtenInTheBackground)
 	tests := []struct {
 		name, slug, email string
 		refuse            bool // the commit of a write of workspace_members
@@ -224,7 +224,7 @@ func TestWorkspacesReactivateMemberErrors(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.want) || out != "" {
 				t.Errorf("= %q, %v; want no line and %q", out, err, tt.want)
 			}
-			if after := tableRows(t, pool, riversOwn); !maps.Equal(after, before) {
+			if after := tableRows(t, pool, writtenInTheBackground); !maps.Equal(after, before) {
 				t.Errorf("the tables changed:\n%v\nwant them as they were:\n%v", after, before)
 			}
 		})

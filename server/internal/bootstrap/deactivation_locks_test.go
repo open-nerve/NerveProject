@@ -276,7 +276,7 @@ func (w deactivationWorld) carolsWithBob(t *testing.T, slug string, removed bool
 func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
 	w := newDeactivationWorld(t)
 	w.clears(t, w.ops, w.lab)
-	before := tableRows(t, w.pool, riversOwn)
+	before := tableRows(t, w.pool, writtenInTheBackground)
 	holdsLab := holding(t, w.pool, "SELECT 1 FROM project_members WHERE id = $1 FOR SHARE", projectMemberships(t, w.pool, w.ids["bob"], w.lab)[0])
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
@@ -297,7 +297,7 @@ func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
 	if err := holdsLab.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if after := tableRows(t, w.pool, riversOwn); !maps.Equal(after, before) {
+	if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
 		t.Errorf("the tables after the interrupted deactivation changed:\n%v\nwant them as they were:\n%v", after, before)
 	}
 	if got := byCommand.deactivate(w, t, "bob"); got != "" {

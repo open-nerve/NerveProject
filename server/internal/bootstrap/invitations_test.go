@@ -243,7 +243,7 @@ func tokensIn(t *testing.T, tables map[string]string, links []invitationLink) []
 func registrationRows(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	waitForFanouts(t, pool)
-	tables := tableRows(t, pool, riversOwn)
+	tables := tableRows(t, pool, writtenInTheBackground)
 	kinds := slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), asset.EnqueuedKinds())
 	var requests string
 	if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(row_to_json(j)::text, E'\n' ORDER BY id), '')

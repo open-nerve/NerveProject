@@ -46,6 +46,10 @@ var (
 // a handler that ignores its context may still hold one (M2 design 3.15).
 const poolCloseTimeout = 5 * time.Second
 
+// callLogStopTimeout bounds the call log's last writes at shutdown (M8 P3a
+// spec R6): the calls the buffer holds once HTTP has drained.
+const callLogStopTimeout = 5 * time.Second
+
 // app is a fully wired nerve server.
 type app struct {
 	cfg        config.Config
@@ -58,6 +62,10 @@ type app struct {
 	closeOnce  sync.Once
 	// poolCloseTimeout is the package's, but for tests.
 	poolCloseTimeout time.Duration
+	// callLog is the audit module, whose writer run starts and stops.
+	callLog *audit.Module
+	// callFlushEvery is audit.FlushInterval, but for tests.
+	callFlushEvery time.Duration
 	// publicOperations are the routes that need no token: the union of what
 	// the modules declare, checked against the contract by a test.
 	publicOperations []string
@@ -224,6 +232,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 		a.close()
 		return nil, err
 	}
+	a.callLog, a.callFlushEvery = w.calls, audit.FlushInterval
 	if err = a.schedule(w); err != nil {
 		a.close()
 		return nil, err
@@ -236,10 +245,16 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 }
 
 // run applies pending migrations when database.auto_migrate is on, then
-// runs the jobs and serves HTTP on server.addr until ctx is done. It stops
-// in the order of M2 design 3.15: HTTP first (see httpserver.Server.Serve),
-// so no request is left to enqueue work, then the jobs; close then releases
-// storage, the migrator and the pool.
+// runs the call log's writer and the jobs and serves HTTP on server.addr
+// until ctx is done. It stops in the order of M2 design 3.15 with the call
+// log's step (M8 P3a spec R6), one after the other: HTTP first (see
+// httpserver.Server.Serve), so no request is left to enqueue work or log a
+// call; then the call log's writer, which writes what its buffer holds
+// within callLogStopTimeout and only counts what it could not as dropped;
+// then the jobs; close then releases storage, the migrator and the pool.
+// The writer is started and stopped here alone, with nothing between that
+// returns: run returning before it starts, close, and an app that is never
+// run leave it alone, as its Stop waits for the Start before it.
 func (a *app) run(ctx context.Context) error {
 	warnIfExposed(ctx, a.logger, a.cfg)
 	if a.cfg.Database.AutoMigrate {
@@ -252,14 +267,25 @@ func (a *app) run(ctx context.Context) error {
 			return err
 		}
 	}
+	a.callLog.Start(a.callFlushEvery)
 	a.jobs.Start(ctx)
 	served := httpserver.NewServer(a.cfg.Server, a.router, a.logger).ListenAndServe(ctx)
+	a.stopCallLog(ctx)
 	return errors.Join(served, a.jobs.Stop(ctx))
+}
+
+// stopCallLog stops the call log's writer, its last writes bounded by
+// callLogStopTimeout from now: ctx, run's, is done by then.
+func (a *app) stopCallLog(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callLogStopTimeout)
+	defer cancel()
+	a.callLog.Stop(ctx)
 }
 
 // close releases storage, the migrator, then the pool, whose
 // wait for connections still in use is bounded. Call it after run has
-// returned.
+// returned: the call log's writer has stopped by then, its last statement
+// done. close never stops the writer itself, which run alone starts.
 func (a *app) close() {
 	a.closeOnce.Do(func() {
 		if a.assetClose != nil {

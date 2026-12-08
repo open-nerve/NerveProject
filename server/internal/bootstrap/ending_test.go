@@ -44,7 +44,7 @@ func rowJSON(t *testing.T, q querier, table string, id uuid.UUID) map[string]any
 func rowsBut(t *testing.T, pool *pgxpool.Pool, ids []uuid.UUID) map[string]string {
 	t.Helper()
 	all := map[string]string{}
-	for table := range tableRows(t, pool, riversOwn) {
+	for table := range tableRows(t, pool, writtenInTheBackground) {
 		var text string
 		if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(t, E'\n' ORDER BY t), '') FROM (SELECT row_to_json(r)::text AS t
 			FROM `+table+` r WHERE NOT to_jsonb(r) ? 'id' OR (to_jsonb(r)->>'id') <> ALL ($1::text[])) s`, uuidTexts(ids)).Scan(&text); err != nil {
@@ -144,20 +144,20 @@ func TestAnEndingEndsTheMembershipsAndLeavesNoInvitation(t *testing.T) {
 	for _, e := range endings {
 		t.Run(e.name, func(t *testing.T) {
 			w := newEndingWorld(t)
-			before := tableRows(t, w.pool, riversOwn)
+			before := tableRows(t, w.pool, writtenInTheBackground)
 			if status, body := e.end(w, t, "bob"); status != http.StatusConflict || problemCode(t, []byte(body)) != "project.sole_admin" {
 				t.Fatalf("ending bob's membership, Ops's only admin = %d %s, want 409 project.sole_admin", status, body)
 			}
-			if after := tableRows(t, w.pool, riversOwn); !maps.Equal(after, before) {
+			if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
 				t.Errorf("the tables after the refused ending changed:\n%v\nwant them as they were:\n%v", after, before)
 			}
 			w.joinsOps(t)
-			before = tableRows(t, w.pool, riversOwn)
+			before = tableRows(t, w.pool, writtenInTheBackground)
 			for _, table := range []string{"workspace_member_invites", "workspace_members", "project_members"} {
 				restore := refusingCommits(t, w.pool, table)
 				status, body := e.end(w, t, "bob")
 				restore()
-				if after := tableRows(t, w.pool, riversOwn); status != http.StatusInternalServerError || !maps.Equal(after, before) {
+				if after := tableRows(t, w.pool, writtenInTheBackground); status != http.StatusInternalServerError || !maps.Equal(after, before) {
 					t.Errorf("the ending refused at its commit for %s = %d %s; want 500 and every table as it was", table, status, body)
 				}
 			}
@@ -236,13 +236,13 @@ func TestTheOnlyAdminCannotLeave(t *testing.T) {
 		role != int(shared.RoleAdmin) || active {
 		t.Fatalf("dave's membership of acme: role %d, active %v, %v; want an admin's, ended", role, active, err)
 	}
-	before := tableRows(t, w.pool, riversOwn)
+	before := tableRows(t, w.pool, writtenInTheBackground)
 	for _, slug := range []string{"lone", "acme"} {
 		if status, body := w.leave(t, slug, "alice"); status != http.StatusConflict || problemCode(t, []byte(body)) != "workspace.sole_admin" {
 			t.Errorf("alice's leaving %s, its only admin = %d %s, want 409 workspace.sole_admin", slug, status, body)
 		}
 	}
-	if after := tableRows(t, w.pool, riversOwn); !maps.Equal(after, before) {
+	if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
 		t.Errorf("the tables after the refused leavings changed:\n%v\nwant them as they were:\n%v", after, before)
 	}
 	if status, body := call(t, w.contract, http.MethodPatch, w.base+"/api/v0/workspace-members/"+w.membership(t, "carol").String(),

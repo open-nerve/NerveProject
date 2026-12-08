@@ -20,13 +20,14 @@ const expireLogsKind = "cleanup.expire_logs"
 
 // logExpirer deletes, in one statement committed on its own, at most batch
 // of a module's log rows created before before, and answers how many:
-// webhook.Provided's Logs (P3a adds audit's).
+// webhook.Provided's Logs and audit.Provided's.
 type logExpirer interface {
 	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
 
 // expiringLogs are a module's logs and how long they are kept: the
-// webhook module's delivery log, webhook.log_retention.
+// webhook module's delivery log, webhook.log_retention, and the audit
+// module's call log, audit.retention.
 type expiringLogs struct {
 	name      string
 	logs      logExpirer
@@ -53,21 +54,42 @@ func newExpireLogs(modules []expiringLogs, clock interface{ Now() time.Time }, r
 
 // Execute deletes, module by module in their order, each one's rows created
 // before the business clock's now, read once, less its retention: batch
-// after batch until one comes short of its size or the budget is used up,
-// and the next run deletes on. It answers how many rows it deleted. A
-// batch the budget's end cuts rolls back and ends the run as the budget
-// does.
+// after batch until one comes short of its size, its share of the budget is
+// used up or the budget is, and the next run deletes on. It answers how
+// many rows it deleted.
+//
+// Each module has a share of the budget (M8 P3a spec §2.8, R8), so that one
+// with many rows to delete leaves the others time: the share ends at the
+// runtime clock's latest reading plus what is left of the budget after it,
+// divided by the modules not done yet, this one among them. The first
+// module's reading is the one before the modules, a later one's the last
+// its predecessor took, before a batch: no reading is taken for a share, so
+// a run of one module reads the clock as it did before shares were, and
+// what a module leaves of its share flows to those after it. A share is
+// soft, looked at before each batch as the budget is: a batch past it
+// finishes, and the modules after it have that much less. The budget alone
+// is hard: a batch its end cuts rolls back and ends the run. With two
+// modules the second's share always ends at the budget's end; a third
+// module would need this rule looked at again (re-110 o3), as a first one
+// ending on a short batch that took long could leave the second no batch,
+// its share reckoned from the reading before that batch.
 func (e *expireLogs) Execute(ctx context.Context) (int, error) {
 	now := e.clock.Now()
-	until := e.runtimeNow().Add(e.budget)
+	read := e.runtimeNow()
+	until := read.Add(e.budget)
 	work, cancel := context.WithTimeout(ctx, e.budget)
 	defer cancel()
 	deleted := 0
-	for _, m := range e.modules {
+	for i, m := range e.modules {
+		share := read.Add(until.Sub(read) / time.Duration(len(e.modules)-i))
 		before := now.Add(-m.retention)
 		for {
-			if !e.runtimeNow().Before(until) {
+			read = e.runtimeNow()
+			if !read.Before(until) {
 				return deleted, nil
+			}
+			if !read.Before(share) {
+				break
 			}
 			n, err := m.logs.ExpireLogs(work, before, e.batch)
 			deleted += n

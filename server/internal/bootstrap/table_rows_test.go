@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -49,12 +50,15 @@ func tableRows(t *testing.T, pool *pgxpool.Pool, skip func(table string) bool) m
 	return all
 }
 
-// riversOwn reports whether table is one of River's own (river_job,
-// river_leader, …): the running apps' job clients write them on their own
-// schedule. registrationRows separately includes the stable identity and
-// payload of declared request jobs without this scheduling/progress noise.
-func riversOwn(table string) bool {
-	return strings.HasPrefix(table, "public.river_")
+// writtenInTheBackground reports whether table is written on a schedule of
+// its own: one of River's (river_job, river_leader, …), which the running
+// apps' job clients write, or the call log, which the writer fills about a
+// second after a request (M8 P3a spec R11), by its full name, as a prefix
+// public.api_ would take api_tokens too. registrationRows separately
+// includes the stable identity and payload of declared request jobs
+// without this scheduling/progress noise.
+func writtenInTheBackground(table string) bool {
+	return strings.HasPrefix(table, "public.river_") || table == "public.api_activity_logs"
 }
 
 // The two checks over tableRows see a table no list names. In a table the
@@ -110,5 +114,30 @@ func TestTheRowChecksSeeEveryTable(t *testing.T) {
 	exec("INSERT INTO scratch (note) VALUES ('a row')")
 	if registrationRows(t, pool) == before {
 		t.Error("a row written into scratch leaves registrationRows as it was")
+	}
+}
+
+// The tables written in the background (M8 P3a spec §2.8, R11): River's, by
+// their prefix, and the call log by its full name, which the writer fills
+// about a second after the request. api_tokens, which a prefix public.api_
+// would leave out too, and every other table are compared.
+func TestTheBackgroundTablesAreRiversAndTheCallLog(t *testing.T) {
+	pool := openPool(t, pgtest.NewDatabase(t))
+	var rivers []string
+	if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(array_agg(format('%I.%I', schemaname, tablename) ORDER BY tablename), '{}')
+		FROM pg_tables WHERE schemaname = 'public' AND starts_with(tablename, 'river_')`).Scan(&rivers); err != nil {
+		t.Fatal(err)
+	}
+	all := tableRows(t, pool, nil)
+	var got []string
+	for table := range all {
+		if writtenInTheBackground(table) {
+			got = append(got, table)
+		}
+	}
+	slices.Sort(got)
+	want := slices.Sorted(slices.Values(append(rivers, "public.api_activity_logs")))
+	if _, ok := all["public.api_tokens"]; !ok || !slices.Contains(rivers, "public.river_job") || !slices.Equal(got, want) {
+		t.Errorf("written in the background: %v; want River's tables and the call log, %v (api_tokens a table: %v)", got, want, ok)
 	}
 }
