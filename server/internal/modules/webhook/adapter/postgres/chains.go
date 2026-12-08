@@ -232,8 +232,11 @@ func (s *Store) EndDeliveries(ctx context.Context, webhookID uuid.UUID, withPing
 // EndIfIdle ends the chain chainID of the webhook unless something is due, in the transaction ctx carries
 // (app.Chains, R2): ① the fence, the webhook's row FOR UPDATE; ② a statement after, the head's two probes, by now read
 // once the lock is held: a write the fence waited for made its row due at a moment it read before it committed, so no
-// later than this one (the whole-branch review's minor 1); ③ the end. Without a transaction the fence's lock would end
-// with its statement, before the look: an error.
+// later than this one (the whole-branch review's minor 1) as long as both moments come from one clock that never goes
+// back, this process's runtime clock; ③ the end. With more processes, an ending process whose clock is δ behind the
+// writer's judges a row made due within δ not yet due: the chain ends and the row waits for a relink, the behaviour
+// before that fix, nothing lost or sent twice (P2d's limited review, minor 2). Without a transaction the fence's lock
+// would end with its statement, before the look: an error.
 func (s *Store) EndIfIdle(ctx context.Context, webhookID, chainID uuid.UUID, now func() time.Time) (more, stale bool, err error) {
 	if _, ok := postgres.Tx(ctx); !ok {
 		return false, false, fmt.Errorf("end the chain of webhook %s: ending a chain requires a transaction", webhookID)
