@@ -105,34 +105,51 @@ func TestExpireLogsGiveEachModuleItsShare(t *testing.T) {
 
 // A module's error does not end the run (M8 P3a whole-branch review,
 // observation 3): cleanup.expire_logs keeps it, goes on to the next module,
-// and answers the errors joined at the end, so the job still fails and
-// River logs it, and one table failing keeps no other past its retention.
-// The first module's batch fails: the second still deletes its rows. Both
-// fail: both errors come back.
+// and answers the errors joined at the end, so the job fails, River keeps
+// the error in its row and the ERROR tells it (expireLogsWorker.Work); the
+// job tried once, the next interval's run goes ahead (M8 P3b spec §2.2), so
+// one table failing slows no other's expiry. The first module's batch
+// fails: the second still deletes its rows. Both fail: both errors come
+// back. The budget's two ends keep the first's error too (M8 P3a limited
+// review, minor 2): the second always full uses the budget up, the run
+// ending as it reads the clock; the second's batch cut by the budget's
+// context, 50 ms that this one waits, ends the run with that batch.
 func TestExpireLogsGoOnPastAModulesError(t *testing.T) {
 	first, second := errors.New("the first's batch failed"), errors.New("the second's batch failed")
 	failing := func(err error) *scriptedLogs {
 		return &scriptedLogs{answer: func(context.Context, int) (int, error) { return 0, err }}
 	}
+	cut := func(ctx context.Context, _ int) (int, error) {
+		<-ctx.Done()
+		return 0, ctx.Err()
+	}
 	for _, tt := range []struct {
 		name          string
 		first, second *scriptedLogs
-		deleted       int
-		errs          []error
+		// step is the runtime clock's at each reading, budget the run's, and
+		// batches the two modules' each.
+		step, budget time.Duration
+		batches      [2]int
+		deleted      int
+		errs         []error
 	}{
-		{"the first failing", failing(first), &scriptedLogs{answer: shortBatch}, 500, []error{first}},
-		{"both failing", failing(first), failing(second), 0, []error{first, second}},
+		{"the first failing", failing(first), &scriptedLogs{answer: shortBatch}, time.Millisecond, time.Second, [2]int{1, 1}, 500, []error{first}},
+		{"both failing", failing(first), failing(second), time.Millisecond, time.Second, [2]int{1, 1}, 0, []error{first, second}},
+		{"the first failing, the second full to the budget's end", failing(first), &scriptedLogs{answer: fullBatch}, 100 * time.Millisecond,
+			time.Second, [2]int{1, 8}, 8000, []error{first}},
+		{"the first failing, the second's batch cut by the budget", failing(first), &scriptedLogs{answer: cut}, time.Millisecond,
+			50 * time.Millisecond, [2]int{1, 1}, 0, []error{first}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			deleted, err := newExpireLogs([]expiringLogs{{"first", tt.first, time.Hour}, {"second", tt.second, time.Hour}}, stoppedClock{},
-				stepping(time.Millisecond), 1000, time.Second).Execute(t.Context())
+				stepping(tt.step), 1000, tt.budget).Execute(t.Context())
 			told := err != nil
 			for _, want := range tt.errs {
 				told = told && errors.Is(err, want)
 			}
-			if !told || deleted != tt.deleted || tt.first.batches != 1 || tt.second.batches != 1 {
-				t.Errorf("deleted %d, %v, in %d and %d batches; want %d in 1 and 1, telling %v", deleted, err, tt.first.batches, tt.second.batches,
-					tt.deleted, tt.errs)
+			if batches := [2]int{tt.first.batches, tt.second.batches}; !told || deleted != tt.deleted || batches != tt.batches {
+				t.Errorf("deleted %d, %v, in %d and %d batches; want %d in %d and %d, telling %v", deleted, err, batches[0], batches[1],
+					tt.deleted, tt.batches[0], tt.batches[1], tt.errs)
 			}
 		})
 	}

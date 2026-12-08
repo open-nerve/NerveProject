@@ -33,7 +33,7 @@ func (a *app) schedule(w *wiring) error {
 	expire := newExpireLogs([]expiringLogs{{"webhook", w.webhookPorts.Logs, w.cfg.Webhook.LogRetention}, {"audit", w.auditPorts.Logs, w.cfg.Audit.Retention}},
 		w.businessClock, time.Now, w.cfg.Cleanup.ExpireLogsBatch, w.cfg.Cleanup.ExpireLogsBudget)
 	definitions := append(slices.Concat(w.ident.Jobs(), w.issues.Jobs(), w.plans.Jobs(), w.files.Jobs(), w.notes.Jobs(), w.views.Jobs(), w.hooks.Jobs()),
-		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval))
+		purgeJob(purge, w.cfg.Cleanup.PurgeInterval), expireLogsJob(expire, w.cfg.Cleanup.ExpireLogsInterval, w.logger))
 	var err error
 	a.jobs, err = jobs.New(w.pool, jobsConfig(w.cfg.Jobs, w.logger), definitions, slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), asset.EnqueuedKinds(), notification.EnqueuedKinds(),
 		navigation.EnqueuedKinds(), webhook.EnqueuedKinds()))
