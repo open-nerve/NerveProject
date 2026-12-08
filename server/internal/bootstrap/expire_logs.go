@@ -56,7 +56,10 @@ func newExpireLogs(modules []expiringLogs, clock interface{ Now() time.Time }, r
 // before the business clock's now, read once, less its retention: batch
 // after batch until one comes short of its size, its share of the budget is
 // used up or the budget is, and the next run deletes on. It answers how
-// many rows it deleted.
+// many rows it deleted. A module whose batch fails is done for this run:
+// its error is kept and the next module goes on, so that one table failing
+// keeps no other past its retention; the errors come back joined at the
+// end, failing the job (M8 P3a whole-branch review, observation 3).
 //
 // Each module has a share of the budget (M8 P3a spec §2.8, R8), so that one
 // with many rows to delete leaves the others time: the share ends at the
@@ -80,13 +83,14 @@ func (e *expireLogs) Execute(ctx context.Context) (int, error) {
 	work, cancel := context.WithTimeout(ctx, e.budget)
 	defer cancel()
 	deleted := 0
+	var errs []error
 	for i, m := range e.modules {
 		share := read.Add(until.Sub(read) / time.Duration(len(e.modules)-i))
 		before := now.Add(-m.retention)
 		for {
 			read = e.runtimeNow()
 			if !read.Before(until) {
-				return deleted, nil
+				return deleted, errors.Join(errs...)
 			}
 			if !read.Before(share) {
 				break
@@ -95,16 +99,17 @@ func (e *expireLogs) Execute(ctx context.Context) (int, error) {
 			deleted += n
 			if err != nil {
 				if errors.Is(err, context.DeadlineExceeded) && work.Err() == context.DeadlineExceeded && ctx.Err() == nil {
-					return deleted, nil
+					return deleted, errors.Join(errs...)
 				}
-				return deleted, fmt.Errorf("expire the %s logs: %w", m.name, err)
+				errs = append(errs, fmt.Errorf("expire the %s logs: %w", m.name, err))
+				break
 			}
 			if n < e.batch {
 				break
 			}
 		}
 	}
-	return deleted, nil
+	return deleted, errors.Join(errs...)
 }
 
 type expireLogsArgs struct{}

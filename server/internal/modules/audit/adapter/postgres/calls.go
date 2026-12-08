@@ -2,10 +2,13 @@ package postgresadapter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit/app"
@@ -18,8 +21,9 @@ import (
 // NULL in the row; an address becomes text only when it IsValid, as the
 // zero netip.Addr's String is "invalid IP", which inet refuses, failing the
 // whole batch (re-109 o3). The domain trimmed each call to the table's
-// checks (M8 P3a spec R4), so a violation is a bug, an error. A call whose
-// id is there already is passed over (re-109 m5).
+// checks (M8 P3a spec R4), so a violation is a bug, an error, whose text
+// the writer's WARN tells (reason). A call whose id is there already is
+// passed over (re-109 m5).
 func (s *Store) InsertCalls(ctx context.Context, calls []domain.Call) error {
 	n := len(calls)
 	p := gen.InsertCallsParams{Ids: make([]uuid.UUID, n), ActorIds: make([]uuid.UUID, n), CredentialKinds: make([]string, n),
@@ -36,9 +40,21 @@ func (s *Store) InsertCalls(ctx context.Context, calls []domain.Call) error {
 		p.UserAgents[i], p.RequestIds[i], p.CreatedAts[i] = c.UserAgent, c.RequestID, c.CreatedAt
 	}
 	if err := s.q.InsertCalls(ctx, p); err != nil {
-		return fmt.Errorf("insert %d api calls: %w", n, err)
+		return fmt.Errorf("insert %d api calls: %w", n, reason(err))
 	}
 	return nil
+}
+
+// reason is err as a log line may tell it (app.CallStore): the database's
+// error by its message and SQLSTATE alone, never its detail, as a CHECK
+// violation's detail holds the whole row it failed on (M8 P3a whole-branch
+// review, minor 1); any other error as it is.
+func reason(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return fmt.Errorf("%s (SQLSTATE %s)", pgErr.Message, pgErr.Code)
+	}
+	return err
 }
 
 // ListCalls reads up to limit of the actor's calls, by the token alone when

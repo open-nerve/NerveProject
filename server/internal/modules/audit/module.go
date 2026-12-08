@@ -103,15 +103,15 @@ func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 }
 
 // Start starts the writer, which writes its buffer every every,
-// FlushInterval but in tests. Start it once, then Stop it once.
+// FlushInterval but in tests. Start it at most once, before Stop.
 func (m *Module) Start(every time.Duration) {
 	m.writer.Start(every)
 }
 
-// Stop writes the calls the buffer holds, within ctx, and ends the writer;
-// it answers no error, what it could not write is dropped and counted
-// (app.Writer.Stop). Its place at shutdown is after the HTTP server has
-// drained and before River and the pool stop (M8 P3a spec R6).
+// Stop writes the calls the buffer holds, within ctx, and ends the writer,
+// started or not; it answers no error, what it could not write is dropped
+// and counted (app.Writer.Stop). Its place at shutdown is after the HTTP
+// server has drained and before River and the pool stop (M8 P3a spec R6).
 func (m *Module) Stop(ctx context.Context) {
 	m.writer.Stop(ctx)
 }

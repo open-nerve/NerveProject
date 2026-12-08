@@ -47,7 +47,8 @@ var (
 const poolCloseTimeout = 5 * time.Second
 
 // callLogStopTimeout bounds the call log's last writes at shutdown (M8 P3a
-// spec R6): the calls the buffer holds once HTTP has drained.
+// spec R6): the calls the buffer holds once HTTP has drained. It is the
+// call log's 5 s of the 41 s a shutdown takes at worst (README's shutdown).
 const callLogStopTimeout = 5 * time.Second
 
 // app is a fully wired nerve server.
@@ -60,8 +61,9 @@ type app struct {
 	router     *httpserver.Router
 	assetClose func() error
 	closeOnce  sync.Once
-	// poolCloseTimeout is the package's, but for tests.
-	poolCloseTimeout time.Duration
+	// poolCloseTimeout and callLogStopTimeout are the package's, but for
+	// tests.
+	poolCloseTimeout, callLogStopTimeout time.Duration
 	// callLog is the audit module, whose writer run starts and stops.
 	callLog *audit.Module
 	// callFlushEvery is audit.FlushInterval, but for tests.
@@ -196,7 +198,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 		pool.Close()
 		return nil, err
 	}
-	a := &app{cfg: cfg, logger: logger, pool: pool, migrator: migrator, poolCloseTimeout: poolCloseTimeout}
+	a := &app{cfg: cfg, logger: logger, pool: pool, migrator: migrator, poolCloseTimeout: poolCloseTimeout, callLogStopTimeout: callLogStopTimeout}
 	assets, err := factories.assets(ctx, cfg.Files, keys, logger)
 	a.assetClose = assets.close
 	if err != nil {
@@ -254,7 +256,8 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 // then the jobs; close then releases storage, the migrator and the pool.
 // The writer is started and stopped here alone, with nothing between that
 // returns: run returning before it starts, close, and an app that is never
-// run leave it alone, as its Stop waits for the Start before it.
+// run leave it alone, its calls in the buffer. Its Stop would be safe
+// without the Start too, writing the buffer itself.
 func (a *app) run(ctx context.Context) error {
 	warnIfExposed(ctx, a.logger, a.cfg)
 	if a.cfg.Database.AutoMigrate {
@@ -275,9 +278,9 @@ func (a *app) run(ctx context.Context) error {
 }
 
 // stopCallLog stops the call log's writer, its last writes bounded by
-// callLogStopTimeout from now: ctx, run's, is done by then.
+// a.callLogStopTimeout from now: ctx, run's, is done by then.
 func (a *app) stopCallLog(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callLogStopTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.callLogStopTimeout)
 	defer cancel()
 	a.callLog.Stop(ctx)
 }

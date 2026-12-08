@@ -158,6 +158,22 @@ func TestInsertCallsWritesABatchInOneStatementOnce(t *testing.T) {
 	}
 }
 
+// A batch the table refuses fails whole, its error telling the violation by
+// its message and SQLSTATE alone (M8 P3a whole-branch review, minor 1): the
+// writer's WARN logs that text, and a CHECK violation's detail holds the
+// failing row's values.
+func TestInsertCallsTellAViolationWithoutTheRow(t *testing.T) {
+	s, pool, _ := open(t, pgtest.NewDatabase(t))
+	bad := call(1, id(1), id(2), now)
+	bad.Kind = domain.Session // a session's call with a token's id
+	err := s.InsertCalls(context.Background(), []domain.Call{call(2, id(1), uuid.Nil(), now), bad})
+	want := `insert 2 api calls: new row for relation "api_activity_logs" violates check constraint "api_activity_logs_api_token_id_check" (SQLSTATE 23514)`
+	var rows int
+	if qerr := pool.QueryRow(context.Background(), "SELECT count(*) FROM api_activity_logs").Scan(&rows); err == nil || err.Error() != want || qerr != nil || rows != 0 {
+		t.Errorf("a session's call with a token's id: %v, %d rows (%v); want %s, none", err, rows, qerr, want)
+	}
+}
+
 // ListCalls reads up to limit of the actor's calls, newest first and then
 // by id descending (two at one moment by their ids), after the cursor's
 // row when there is one: page after page neither repeats nor skips one.

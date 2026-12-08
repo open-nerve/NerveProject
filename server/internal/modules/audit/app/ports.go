@@ -16,7 +16,11 @@ type CallStore interface {
 	// already is passed over, so writing a batch again is no error and adds
 	// nothing: the retry of a batch whose first try did commit (re-109 m5).
 	// It returns, with an error, once ctx is done: the writer's bounds, 2
-	// seconds a statement and Stop's deadline, rest on that (§2.5).
+	// seconds a statement and Stop's deadline, rest on that (§2.5). The
+	// error's text is what the writer's WARN tells: for the database's
+	// error, its message and SQLSTATE alone, never its detail, which holds
+	// the values of the row it failed on (M8 P3a whole-branch review, minor
+	// 1).
 	InsertCalls(ctx context.Context, calls []domain.Call) error
 }
 

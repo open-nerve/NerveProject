@@ -111,3 +111,77 @@ func TestRunWritesTheCallLogAfterHTTP(t *testing.T) {
 			stoppedEarly, status, order, out)
 	}
 }
+
+// run's stop of the call log's writer keeps to callLogStopTimeout, 5 s, the
+// call log's part of the 41 s a shutdown takes at worst (M8 P3a spec R6;
+// whole-branch review, minor 4): a session's PATCH /me waits in the buffer,
+// the tick an hour away, and the test's transaction holds api_activity_logs
+// in ACCESS EXCLUSIVE mode, so the writer's last INSERT waits on it. With
+// the bound at 300 ms, the writer has stopped within 2 s of ctx's end: the
+// INSERT cancelled at the bound and not tried again, its call told dropped
+// in the WARN before api call log stopped, and the jobs stopped after. With
+// no bound, the INSERT's own 2 s and its retry's hold the stop about 4 s.
+func TestRunStopsTheCallLogWithinItsBound(t *testing.T) {
+	var logs lockedBuffer
+	url := pgtest.NewDatabase(t)
+	cfg := testConfig(t, url, false)
+	a := buildAppLogging(t, cfg, migrations.FS(), slog.New(slog.NewTextHandler(&logs, nil)))
+	if a.callLogStopTimeout != 5*time.Second {
+		t.Errorf("newApp bounds the call log's stop by %s, want 5s", a.callLogStopTimeout)
+	}
+	a.callLogStopTimeout, a.callFlushEvery = 300*time.Millisecond, time.Hour
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- a.run(ctx) }()
+	waitForLog := func(want string) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); !strings.Contains(logs.String(), want); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("logs lack %s:\n%s", want, logs.String())
+			}
+		}
+	}
+	waitForLog(`msg="jobs started"`)
+	waitForLog(`msg="http server listening"`)
+	addr, err := os.ReadFile(cfg.Server.AddrFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "http://" + string(addr)
+	tokens := registerAccount(t, apitest.Load(t), base, "bound@example.com")
+	req := newRequest(t, http.MethodPatch, base+"/api/v0/me", tokens.AccessToken, []byte(`{"first_name":"Ann"}`))
+	if res, out := send(t, req); res.StatusCode != http.StatusOK {
+		t.Fatalf("PATCH /me = %d %s", res.StatusCode, out)
+	}
+	pool := openPool(t, url)
+	// The expiry at start deletes from the table too: done before the lock.
+	waitForCompletedKinds(t, pool, map[string]int{expireLogsKind: 1}, &logs)
+	holder, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	if _, err := holder.Exec(context.Background(), "LOCK TABLE api_activity_logs IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+
+	cancel()
+	stopping := time.Now()
+	waitForLog(`msg="api call log stopped"`)
+	took := time.Since(stopping)
+	t.Logf("the writer stopped %s after ctx's end", took)
+	if err := holder.Rollback(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := receiveWithin(t, done, 10*time.Second, "return from run"); err != nil {
+		t.Fatalf("run() = %v", err)
+	}
+	out := logs.String()
+	dropped := strings.Index(out, `msg="api call log dropped" buffer_full=0 write_failed=1`)
+	stopped := strings.Index(out, `msg="api call log stopped"`)
+	if took >= 2*time.Second || dropped < 0 || dropped > stopped || stopped > strings.Index(out, `msg="jobs stopped"`) {
+		t.Errorf("the writer stopped %s after ctx's end; want within 2s, the call told dropped before api call log stopped, then the jobs:\n%s",
+			took, out)
+	}
+}

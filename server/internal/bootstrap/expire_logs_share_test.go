@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -100,6 +101,41 @@ func TestExpireLogsGiveEachModuleItsShare(t *testing.T) {
 				first.batches, second.batches)
 		}
 	})
+}
+
+// A module's error does not end the run (M8 P3a whole-branch review,
+// observation 3): cleanup.expire_logs keeps it, goes on to the next module,
+// and answers the errors joined at the end, so the job still fails and
+// River logs it, and one table failing keeps no other past its retention.
+// The first module's batch fails: the second still deletes its rows. Both
+// fail: both errors come back.
+func TestExpireLogsGoOnPastAModulesError(t *testing.T) {
+	first, second := errors.New("the first's batch failed"), errors.New("the second's batch failed")
+	failing := func(err error) *scriptedLogs {
+		return &scriptedLogs{answer: func(context.Context, int) (int, error) { return 0, err }}
+	}
+	for _, tt := range []struct {
+		name          string
+		first, second *scriptedLogs
+		deleted       int
+		errs          []error
+	}{
+		{"the first failing", failing(first), &scriptedLogs{answer: shortBatch}, 500, []error{first}},
+		{"both failing", failing(first), failing(second), 0, []error{first, second}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			deleted, err := newExpireLogs([]expiringLogs{{"first", tt.first, time.Hour}, {"second", tt.second, time.Hour}}, stoppedClock{},
+				stepping(time.Millisecond), 1000, time.Second).Execute(t.Context())
+			told := err != nil
+			for _, want := range tt.errs {
+				told = told && errors.Is(err, want)
+			}
+			if !told || deleted != tt.deleted || tt.first.batches != 1 || tt.second.batches != 1 {
+				t.Errorf("deleted %d, %v, in %d and %d batches; want %d in 1 and 1, telling %v", deleted, err, tt.first.batches, tt.second.batches,
+					tt.deleted, tt.errs)
+			}
+		})
+	}
 }
 
 // cleanup.expire_logs deletes the call log's rows past audit.retention on

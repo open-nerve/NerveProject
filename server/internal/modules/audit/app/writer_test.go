@@ -289,6 +289,36 @@ func TestStopKeepsToItsContext(t *testing.T) {
 	}
 }
 
+// Stop is safe without Start (M8 P3a whole-branch review, minor 2): a writer
+// never started has no writing goroutine to wait for, so Stop writes the
+// last calls itself, in its caller's goroutine, as that goroutine would: on
+// contexts of ctx, a batch that fails twice counted and told in a WARN, then
+// api call log stopped. On a context already done it writes none.
+func TestStopWithoutStartWritesTheBufferItself(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		done    bool
+		written []domain.Call
+		lines   []entry
+	}{{"its context live", false, calls(0, 500), []entry{dropped(0, 1), stopped}}, {"its context done", true, nil, []entry{dropped(0, 501), stopped}}} {
+		t.Run(tt.name, func(t *testing.T) {
+			x := newWorld(t)
+			x.store.answer = refuse
+			x.add(0, 500)
+			x.w.Add(failing(500))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.done {
+				cancel()
+			}
+			x.stop(ctx, 2*time.Second)
+			if got := x.store.written(); !slices.Equal(got, tt.written) || !slices.Equal(x.lines(), tt.lines) {
+				t.Errorf("written %d calls, logged %v; want %d, %v", len(got), x.lines(), len(tt.written), tt.lines)
+			}
+		})
+	}
+}
+
 // awaitEntered returns once the store has entered a write.
 func awaitEntered(t *testing.T, entered <-chan struct{}) {
 	t.Helper()

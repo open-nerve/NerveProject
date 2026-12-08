@@ -36,7 +36,10 @@ const (
 // stopped), and a batch failed twice (or cut short by Stop's deadline).
 // Each tick, whether or not it wrote, logs those counted in a WARN, api
 // call log dropped, at most once a minute on the runtime clock, and zeroes
-// them; Stop logs those left in a WARN of its own, whatever the minute.
+// them; Stop logs those left in a WARN of its own, whatever the minute. A
+// WARN that counts a batch failed tells the text of the last failure since
+// the WARN before it (M8 P3a whole-branch review, minor 1): the store's
+// error, for the database's its message and SQLSTATE alone (CallStore).
 type Writer struct {
 	store      CallStore
 	logger     *slog.Logger
@@ -50,15 +53,17 @@ type Writer struct {
 	base   context.Context
 	cancel context.CancelFunc
 	// warnedAt is the runtime clock's reading at the last WARN, the writing
-	// goroutine's alone.
+	// goroutine's alone: Stop's, when the writer never started.
 	warnedAt time.Time
 
-	mu      sync.Mutex
-	calls   []domain.Call
-	stopped bool
+	mu               sync.Mutex
+	calls            []domain.Call
+	started, stopped bool
 	// The calls dropped since the last WARN: those the buffer could not
-	// take, and those whose batch was not written.
+	// take, and those whose batch was not written, the last failure's
+	// error with them.
 	bufferFull, writeFailed int
+	lastFailure             error
 }
 
 // stopping is what Stop hands the writing goroutine: its context and the
@@ -70,8 +75,8 @@ type stopping struct {
 
 // NewWriter returns a writer to store, logging to logger, its ticks and the
 // minute between WARNs on the runtime clock runtimeNow (M8 P3a spec R13).
-// Calls added before Start wait in the buffer. Start it, then Stop it, once
-// each.
+// Calls added before Start wait in the buffer. Stop it once, started or not;
+// Start it at most once, before.
 func NewWriter(store CallStore, logger *slog.Logger, runtimeNow func() time.Time) *Writer {
 	base, cancel := context.WithCancel(context.Background())
 	return &Writer{store: store, logger: logger, runtimeNow: runtimeNow, kick: make(chan struct{}, 1), stop: make(chan stopping),
@@ -103,6 +108,9 @@ func (w *Writer) Add(c domain.Call) {
 
 // Start starts the writing goroutine, ticking every every, and returns.
 func (w *Writer) Start(every time.Duration) {
+	w.mu.Lock()
+	w.started = true
+	w.mu.Unlock()
 	go w.loop(every)
 }
 
@@ -115,18 +123,32 @@ func (w *Writer) Start(every time.Duration) {
 // the calls not written are counted as failed, and the goroutine ends. Stop
 // returns once it has ended: no statement of the writer's runs after, and
 // its last lines are logged. It answers no error: what it could not write
-// is dropped and counted.
+// is dropped and counted. A writer never started has no goroutine to end
+// (M8 P3a whole-branch review, minor 2): Stop writes the last calls itself,
+// in its caller's goroutine, the same way, and returns.
 func (w *Writer) Stop(ctx context.Context) {
 	w.mu.Lock()
 	w.stopped = true
-	last := w.calls
+	started, last := w.started, w.calls
 	w.calls = nil
 	w.mu.Unlock()
+	defer w.cancel()
+	if !started {
+		w.finish(ctx, last)
+		return
+	}
 	unwatch := context.AfterFunc(ctx, w.cancel) // a tick's write in flight ends with ctx too
+	defer unwatch()
 	w.stop <- stopping{ctx: ctx, calls: last}
 	<-w.done
-	unwatch()
-	w.cancel()
+}
+
+// finish writes the last calls on contexts of ctx, logs a WARN of the drops
+// not yet told, then api call log stopped.
+func (w *Writer) finish(ctx context.Context, last []domain.Call) {
+	w.write(ctx, last)
+	w.warn(w.runtimeNow(), true)
+	w.logger.Info("api call log stopped")
 }
 
 // loop is the writing goroutine. A tick reads the runtime clock as it
@@ -144,9 +166,7 @@ func (w *Writer) loop(every time.Duration) {
 		case <-tick.C:
 		case <-w.kick:
 		case s := <-w.stop:
-			w.write(s.ctx, s.calls)
-			w.warn(w.runtimeNow(), true)
-			w.logger.Info("api call log stopped")
+			w.finish(s.ctx, s.calls)
 			return
 		}
 		now := w.runtimeNow()
@@ -177,10 +197,10 @@ func (w *Writer) write(ctx context.Context, calls []domain.Call) {
 		switch {
 		case err == nil:
 		case ctx.Err() != nil:
-			w.failed(len(calls) - i)
+			w.failed(len(calls)-i, err)
 			return
 		default:
-			w.failed(len(batch))
+			w.failed(len(batch), err)
 		}
 	}
 }
@@ -196,26 +216,33 @@ func (w *Writer) insert(ctx context.Context, batch []domain.Call) error {
 	return w.store.InsertCalls(ctx, batch)
 }
 
-// failed counts n calls whose batch was not written.
-func (w *Writer) failed(n int) {
+// failed counts n calls whose batch was not written, err the last failure.
+func (w *Writer) failed(n int, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.writeFailed += n
+	w.lastFailure = err
 }
 
-// warn logs the calls dropped since the last WARN, and zeroes the counts,
-// when any were and, unless at stop, a minute has passed since that WARN on
-// the runtime clock, now its reading (R5).
+// warn logs the calls dropped since the last WARN, and the text of the last
+// failure among them if a batch failed, and zeroes the counts, when any
+// were and, unless at stop, a minute has passed since that WARN on the
+// runtime clock, now its reading (R5).
 func (w *Writer) warn(now time.Time, stop bool) {
 	w.mu.Lock()
-	full, failed := w.bufferFull, w.writeFailed
+	full, failed, reason := w.bufferFull, w.writeFailed, w.lastFailure
 	due := full+failed > 0 && (stop || w.warnedAt.IsZero() || now.Sub(w.warnedAt) >= warnEvery)
 	if due {
-		w.bufferFull, w.writeFailed = 0, 0
+		w.bufferFull, w.writeFailed, w.lastFailure = 0, 0, nil
 	}
 	w.mu.Unlock()
-	if due {
-		w.warnedAt = now
-		w.logger.Warn("api call log dropped", slog.Int("buffer_full", full), slog.Int("write_failed", failed))
+	if !due {
+		return
 	}
+	w.warnedAt = now
+	attrs := []any{slog.Int("buffer_full", full), slog.Int("write_failed", failed)}
+	if reason != nil {
+		attrs = append(attrs, slog.String("error", reason.Error()))
+	}
+	w.logger.Warn("api call log dropped", attrs...)
 }
