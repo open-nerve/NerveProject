@@ -50,7 +50,7 @@ func validConfig() Config {
 		Jobs: JobsConfig{DefaultWorkers: 11, PeriodicWorkers: 3, WebhookWorkers: 7, ShutdownTimeout: 12 * time.Second},
 		// Each unlike its default and every other key's value, and delivery off
 		// unlike the default, so that a key logged from the wrong field shows.
-		Webhook: WebhookConfig{DeliveryEnabled: false, RetryDelays: []time.Duration{2 * time.Second, 13 * time.Minute, 7 * time.Hour}, DisableAfter: 17 * time.Hour, RelinkInterval: 19 * time.Second, LogRetention: 719 * time.Hour, MaxPerWorkspace: 29},
+		Webhook: WebhookConfig{DeliveryEnabled: false, RetryDelays: []time.Duration{2 * time.Second, 13 * time.Minute, 7 * time.Hour}, DisableAfter: 17 * time.Hour, RelinkInterval: 19 * time.Second, LogRetention: 719 * time.Hour, MaxPerWorkspace: 29}, Audit: AuditConfig{Retention: 701 * time.Hour},
 		// Unlike the defaults and unlike auth.signup_enabled, so that a key
 		// logged from the wrong field shows.
 		Workspace: WorkspaceConfig{CreationEnabled: false},
@@ -104,6 +104,7 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"webhook.relink_interval: must be from 1s to 1h0m0s, got 0s",
 		"webhook.log_retention: must be at least 1h, got 0s",
 		"webhook.max_per_workspace: must be from 1 to 1000, got 0",
+		"audit.retention: must be at least 1h, got 0s",
 		"auth.access_token_ttl: must be positive, got 0s",
 		"auth.session_ttl: must be positive, got 0s",
 		"auth.session_cleanup_interval: must be at least 1s, got 0s",

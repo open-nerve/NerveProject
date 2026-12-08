@@ -36,6 +36,8 @@ tags:
     description: Saved views of a project's or a workspace's work items, and the caller's own favorites in a workspace and his recent visits.
   - name: webhook
     description: A workspace's webhooks, which post its events to the URLs its admins register.
+  - name: audit
+    description: The caller's own log of API calls.
 paths:
   /api/v0/drafts/{draft_id}/asset-preparations:
     $ref: 'modules/asset.yaml#/paths/~1api~1v0~1drafts~1{draft_id}~1asset-preparations'
@@ -259,6 +261,8 @@ paths:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1ping'
   /api/v0/webhooks/{webhook_id}/deliveries:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1deliveries'
+  /api/v0/me/api-calls:
+    $ref: 'modules/audit.yaml#/paths/~1api~1v0~1me~1api-calls'
 # Webhook 发给接收端的请求（M8 P2c spec §2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml
 webhooks:
   issue.created:

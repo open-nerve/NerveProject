@@ -17,19 +17,19 @@ import (
 )
 
 // The permission matrix (M3 design 9.2): each operation of the contract but
-// the exempt modules' below, called over HTTP on the wired app and a real
-// database by each kind of caller, its status and problem code asserted cell
-// by cell, and where a row says so, what the answer holds. The data is
-// prepared once: the accounts through the API, the workspaces and
+// those permission_matrix_exempt_test.go exempts, called over HTTP on the
+// wired app and a real database by each kind of caller, its status and problem
+// code asserted cell by cell, and where a row says so, what the answer holds.
+// The data is prepared once: the accounts through the API, the workspaces and
 // memberships through the workspace store, the projects, their memberships,
-// states and labels through the project store, their work items through
-// the issue store, the deleted workspace through the API, and the
-// membership states no store makes alone through SQL (prepareMatrix).
-// The cells that only read share one copy of it, and each cell that writes
-// gets a copy of its own (pgtest.NewDatabaseFrom), so no cell sees
-// another's writes. Each module's rows are in a file of their own
-// (permission_matrix_<module>_test.go): a phase that adds an operation adds
-// its row there, and what the row needs prepared here and in
+// states and labels through the project store, their work items through the
+// issue store, the deleted workspace through the API, and the membership
+// states no store makes alone through SQL (prepareMatrix). The cells that only
+// read share one copy of it, and each cell that writes gets a copy of its own
+// (pgtest.NewDatabaseFrom), so no cell sees another's writes. Each module's
+// rows are in a file of their own (permission_matrix_<module>_test.go): a
+// phase that adds an operation adds its row there, and what the row needs
+// prepared in permission_matrix_prepare_test.go and
 // permission_matrix_seeded_test.go; the labels' writer and check are beside
 // their rows, the work items' in permission_matrix_seed_issues_test.go.
 

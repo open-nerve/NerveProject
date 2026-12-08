@@ -100,6 +100,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 		Notification: config.NotificationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
 		Navigation:   config.NavigationConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second},
 		Webhook:      config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}, DeliveryEnabled: true, RetryDelays: slices.Repeat([]time.Duration{time.Second}, 5), DisableAfter: time.Minute, RelinkInterval: time.Hour, LogRetention: 720 * time.Hour, MaxPerWorkspace: 5},
+		Audit:        config.AuditConfig{Retention: 720 * time.Hour},
 		Files:        testFilesConfig(t),
 		Log:          config.LogConfig{Level: "error", Format: "text"},
 	}

@@ -53,6 +53,7 @@ func TestLogValueMasksDatabaseURL(t *testing.T) {
 		"config.ratelimit.register_ip.per_minute=10",
 		"config.ratelimit.password_user.per_minute=7",
 		"config.ratelimit.password_user.burst=3",
+		"config.audit.retention=701h0m0s",
 		"config.jobs.shutdown_timeout=12s",
 		"config.jobs.default_workers=11",
 		"config.jobs.periodic_workers=3",

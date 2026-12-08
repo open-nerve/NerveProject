@@ -1,0 +1,172 @@
+# audit 模块的接口（M8 设计 §3.8、§3.10，M8 P3a spec §2.7）：每个账户读自己的接口调用日志。生成的 Go 代码在
+# server/internal/modules/audit/adapter/http/gen（make gen-go）。
+# 日志记的是会话与 PAT 的每个通过认证的写（网页自己发的也记，负责人 2026-12-08），不记体、查询串与 UA、X-Request-Id 之外的任何头；
+# 看不到的请求照 spec R2 写在说明里（处理器自己答的 401 与模块限流的 429 照记，re-109 I3），499 与 200 照 R3（re-109 o4）。
+# 账户级：没有工作区或项目的角色决定它，权限矩阵照 identity 豁免整个模块。
+openapi: 3.1.0
+info:
+  title: Nerve audit API
+  version: v0
+paths:
+  /api/v0/me/api-calls:
+    get:
+      operationId: listApiCalls
+      tags: [audit]
+      summary: List the caller's own API calls
+      description: >-
+        The caller's own log of API calls, newest first by created_at, then by
+        id, both descending, a page at a time. Every authenticated write
+        (POST, PUT, PATCH or DELETE) of the caller's sessions and personal
+        access tokens has a row, the web app's own writes among them: its
+        method, route and path, its status, how long it took, the credential,
+        the client's address and user agent, and its request id. No request
+        or response body is kept, no request header but User-Agent and
+        X-Request-Id, and no query string. Some calls are not seen: those that
+        end at authentication or at the instance's rate limit (a 401 for a
+        missing, invalid or expired token, a 429 of the failed-authentication
+        gate or of the rate limit), a 400 for a path parameter that does not
+        parse, a path that is no operation's, a file's content transferred,
+        and a public write, such as login, which has no caller. A 401 the
+        operation answers itself, for a credential revoked or an account
+        deactivated while the call ran, and a 429 of an operation's own
+        limit, such as changePassword's, have their rows. A status of 499 is
+        a client that went away before the answer, which was never sent; 200
+        a call that wrote no answer; 500 one that failed while answering.
+        Rows are written about a second after their calls: a server that
+        stops abruptly loses at most its last second's, and one that cannot
+        keep up drops calls and logs how many. A row is kept for the
+        instance's audit.retention, 30 days by default.
+      security: [{bearer: []}]
+      x-problem-codes: [validation_failed]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/Limit'
+        - $ref: '../common.yaml#/components/parameters/Cursor'
+        - name: api_token_id
+          in: query
+          description: >-
+            Lists only the calls made with the personal access token of this id
+            (ApiToken.id), a revoked one's too; a token of another account
+            gives an empty page. A value that is not a UUID is 400 bad_request
+            on api_token_id.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: One page of the caller's calls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiCallPage'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  # 与 api/openapi.yaml 的相同：打包时丢掉模块文件的 securitySchemes，oapi-codegen 读这一份（M0-P3 交接 3）
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  responses:
+    Problem:
+      description: Error (RFC 9457 problem details).
+      headers:
+        Retry-After:
+          description: >-
+            Whole seconds to wait before trying again, rounded up; sent with
+            rate_limited and server_busy.
+          schema:
+            type: integer
+            minimum: 1
+        WWW-Authenticate:
+          description: >-
+            Sent with every 401 (RFC 9110 15.5.2): Bearer error="invalid_token"
+            (RFC 6750 3) when the bearer token sent is refused before the
+            operation runs, being invalid or expired; plain Bearer for every
+            other 401, including a credential that the operation finds revoked
+            while it runs.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../common.yaml#/components/schemas/Problem'
+  schemas:
+    ApiCallPage:
+      description: One page of the caller's API calls.
+      type: object
+      additionalProperties: false
+      required: [data, next_cursor]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiCall'
+        next_cursor:
+          $ref: '../common.yaml#/components/schemas/NextCursor'
+    ApiCall:
+      description: >-
+        An authenticated write of the caller's: what the instance knew of it,
+        never its body, its query or a header but User-Agent and X-Request-Id.
+      type: object
+      additionalProperties: false
+      required: [id, method, route, path, status, duration_ms, credential_kind, api_token_id, ip, user_agent, request_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          description: PUT is for later operations; none has it today.
+          type: string
+          enum: [POST, PUT, PATCH, DELETE]
+        route:
+          description: The operation's route, its path parameters by name, e.g. /api/v0/issues/{issue_id}.
+          type: string
+        path:
+          description: The path called, escaped, without its query; at most 2048 bytes.
+          type: string
+          maxLength: 2048
+        status:
+          description: >-
+            The status answered: 499 when the client went away before the
+            answer, which was never sent; 200 when the call wrote no answer;
+            500 when it failed while answering.
+          type: integer
+          minimum: 100
+          maximum: 999
+        duration_ms:
+          description: >-
+            How long the call took, in milliseconds, from after
+            authentication and the rate limit to the end of the answer.
+          type: integer
+          minimum: 0
+        credential_kind:
+          description: The credential that authenticated the call, a login session or a personal access token.
+          type: string
+          enum: [session, pat]
+        api_token_id:
+          description: The personal access token's id (ApiToken.id); null for a session.
+          type: [string, 'null']
+          format: uuid
+        ip:
+          description: >-
+            The client's address, as the instance's trusted proxies tell it;
+            null when it was not known.
+          type: [string, 'null']
+        user_agent:
+          description: >-
+            The User-Agent sent, its bytes that are no UTF-8 replaced by U+FFFD
+            and its NULs removed, then cut to 512 characters; empty when none
+            was sent.
+          type: string
+          maxLength: 512
+        request_id:
+          description: >-
+            The call's X-Request-Id: the client's when it sent a safe one, at
+            most 128 characters of letters, digits and . _ : -, else the one the
+            instance gave it, which its answer carried.
+          type: string
+          maxLength: 128
+        created_at:
+          description: When the call was logged, by the instance's clock.
+          type: string
+          format: date-time

@@ -104,6 +104,7 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 	w.notes.Register(a.router, api)
 	w.views.Register(a.router, api)
 	w.hooks.Register(a.router, api)
+	w.calls.Register(a.router, api)
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
 	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: w.assets.origin})

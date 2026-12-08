@@ -107,6 +107,12 @@ webhook:
   # 在途的位时别的工作区多等多久，随它线性（M8 P2d spec R5）。1–1000
   max_per_workspace: 20
 
+# 接口调用日志（M8 设计 §3.8，M8 P3a spec §2.7）：会话与 PAT 的每个通过认证的写请求（网页自己发的也记）一行，连同客户端 IP 与 UA；
+# 不存请求体、回答体、查询串与 UA、X-Request-Id 之外的任何请求头。每个账户经 GET /api/v0/me/api-calls 读自己的。
+audit:
+  # 每个账户的写请求连同 IP 与 UA 存多久，到期由 cleanup.expire_logs 删除。至少 1h
+  retention: 720h
+
 # 后台任务（River）
 jobs:
   # Concurrent jobs per queue; periodic housekeeping has its own capacity.
@@ -128,7 +134,7 @@ cleanup:
   purge_after: 1440h
   purge_interval: 24h
   purge_batch: 1000
-  # 删除过了保留期的记录（Webhook 的投递记录，webhook.log_retention）的周期任务 cleanup.expire_logs：
+  # 删除过了保留期的记录（Webhook 的投递记录，webhook.log_retention；接口调用日志，audit.retention）的周期任务 cleanup.expire_logs：
   # 启动时与此后每 expire_logs_interval 运行一次（至少 1s），每批至多 expire_logs_batch 行（1–10000），每次运行至多 expire_logs_budget
   expire_logs_interval: 1h
   expire_logs_batch: 1000

@@ -2716,6 +2716,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/api-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's own API calls
+         * @description The caller's own log of API calls, newest first by created_at, then by id, both descending, a page at a time. Every authenticated write (POST, PUT, PATCH or DELETE) of the caller's sessions and personal access tokens has a row, the web app's own writes among them: its method, route and path, its status, how long it took, the credential, the client's address and user agent, and its request id. No request or response body is kept, no request header but User-Agent and X-Request-Id, and no query string. Some calls are not seen: those that end at authentication or at the instance's rate limit (a 401 for a missing, invalid or expired token, a 429 of the failed-authentication gate or of the rate limit), a 400 for a path parameter that does not parse, a path that is no operation's, a file's content transferred, and a public write, such as login, which has no caller. A 401 the operation answers itself, for a credential revoked or an account deactivated while the call ran, and a 429 of an operation's own limit, such as changePassword's, have their rows. A status of 499 is a client that went away before the answer, which was never sent; 200 a call that wrote no answer; 500 one that failed while answering. Rows are written about a second after their calls: a server that stops abruptly loses at most its last second's, and one that cannot keep up drops calls and logs how many. A row is kept for the instance's audit.retention, 30 days by default.
+         */
+        get: operations["listApiCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     "issue.created": {
@@ -6962,6 +6982,50 @@ export interface components {
             data: components["schemas"]["WebhookDelivery"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        /** @description An authenticated write of the caller's: what the instance knew of it, never its body, its query or a header but User-Agent and X-Request-Id. */
+        ApiCall: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description PUT is for later operations; none has it today.
+             * @enum {string}
+             */
+            method: "POST" | "PUT" | "PATCH" | "DELETE";
+            /** @description The operation's route, its path parameters by name, e.g. /api/v0/issues/{issue_id}. */
+            route: string;
+            /** @description The path called, escaped, without its query; at most 2048 bytes. */
+            path: string;
+            /** @description The status answered: 499 when the client went away before the answer, which was never sent; 200 when the call wrote no answer; 500 when it failed while answering. */
+            status: number;
+            /** @description How long the call took, in milliseconds, from after authentication and the rate limit to the end of the answer. */
+            duration_ms: number;
+            /**
+             * @description The credential that authenticated the call, a login session or a personal access token.
+             * @enum {string}
+             */
+            credential_kind: "session" | "pat";
+            /**
+             * Format: uuid
+             * @description The personal access token's id (ApiToken.id); null for a session.
+             */
+            api_token_id: string | null;
+            /** @description The client's address, as the instance's trusted proxies tell it; null when it was not known. */
+            ip: string | null;
+            /** @description The User-Agent sent, its bytes that are no UTF-8 replaced by U+FFFD and its NULs removed, then cut to 512 characters; empty when none was sent. */
+            user_agent: string;
+            /** @description The call's X-Request-Id: the client's when it sent a safe one, at most 128 characters of letters, digits and . _ : -, else the one the instance gave it, which its answer carried. */
+            request_id: string;
+            /**
+             * Format: date-time
+             * @description When the call was logged, by the instance's clock.
+             */
+            created_at: string;
+        };
+        /** @description One page of the caller's API calls. */
+        ApiCallPage: {
+            data: components["schemas"]["ApiCall"][];
+            next_cursor: components["schemas"]["NextCursor"];
+        };
         /** @description A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader. */
         WebhookIssue: {
             /** @description Sanitized rich text HTML; at most 500000 characters on input. */
@@ -7581,6 +7645,8 @@ export type WebhookDeliveryHeaders = components['schemas']['WebhookDeliveryHeade
 export type WebhookDeliveryError = components['schemas']['WebhookDeliveryError'];
 export type WebhookDelivery = components['schemas']['WebhookDelivery'];
 export type WebhookDeliveryPage = components['schemas']['WebhookDeliveryPage'];
+export type ApiCall = components['schemas']['ApiCall'];
+export type ApiCallPage = components['schemas']['ApiCallPage'];
 export type WebhookIssue = components['schemas']['WebhookIssue'];
 export type WebhookGone = components['schemas']['WebhookGone'];
 export type WebhookChange = components['schemas']['WebhookChange'];
@@ -11956,6 +12022,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookDeliveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listApiCalls: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Lists only the calls made with the personal access token of this id (ApiToken.id), a revoked one's too; a token of another account gives an empty page. A value that is not a UUID is 400 bad_request on api_token_id. */
+                api_token_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the caller's calls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiCallPage"];
                 };
             };
             default: components["responses"]["Problem"];

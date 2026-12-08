@@ -15,6 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	assetapp "github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
@@ -112,6 +113,7 @@ type wiring struct {
 	notificationPorts notification.Provided
 	navigationPorts   navigation.Provided
 	webhookPorts      webhook.Provided
+	auditPorts        audit.Provided
 	imageBindings     asset.ImageBindings
 	imageReader       asset.ImageReader
 	assetPurger       *assetapp.Purger
@@ -139,6 +141,7 @@ type wiring struct {
 	ws     *workspace.Module
 	ident  *identity.Module
 	files  *asset.Module
+	calls  *audit.Module
 }
 
 // newAppWithFactories builds the app step by step, keeping eight orders:

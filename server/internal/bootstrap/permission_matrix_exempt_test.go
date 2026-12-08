@@ -11,6 +11,9 @@ var matrixExempt = matrixExemptions{
 		// Public: it describes this instance to anyone, with a token or
 		// without.
 		"instance",
+		// Account-level, as identity (M8 design 3.10): the caller reads his
+		// own call log, which no workspace or project role decides.
+		"audit",
 	},
 	public: map[string]string{
 		// The link's token stands for a credential (M3 design 3.8).
