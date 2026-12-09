@@ -28,15 +28,11 @@ type inboxPage struct {
 }
 
 // inbox is the page of the account name's notifications in acme that
-// query asks for: its two keys and no other. The request is checked
-// against the contract on a copy, as kin-openapi's check writes the
-// contract's defaults into the query it checks (tab, archived, snoozed,
-// limit): sent so, a request would never leave a parameter to the
-// server's own default, which this test holds.
+// query asks for: its two keys and no other.
 func (w issueWorld) inbox(t *testing.T, name, query string) inboxPage {
 	t.Helper()
 	req := newRequest(t, http.MethodGet, w.base+inboxPath+query, w.tokens[name], nil)
-	w.contract.CheckRequest(t, req.Clone(req.Context()))
+	w.contract.CheckRequest(t, req)
 	res, raw := send(t, req)
 	w.contract.CheckResponse(t, req, res)
 	if res.StatusCode != http.StatusOK {

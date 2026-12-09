@@ -294,6 +294,8 @@
   "views_description": "保存自定义排序、筛选和显示选项，或与团队共享。",
   "intake_description": "在将工作项加入项目之前，先进行审议和讨论。",
   "documentation": "文档",
+  "api_documentation": "API 文档",
+  "back_to_nerve": "返回 Nerve",
   "keyboard_shortcuts": "键盘快捷键",
   "version": "版本",
   "deactivate_your_account": "停用您的账户",

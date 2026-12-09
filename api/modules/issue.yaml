@@ -10,6 +10,7 @@ paths:
       - name: issue_id
         in: path
         required: true
+        description: A work item's id (IssueDetail.id).
         schema: {type: string, format: uuid}
     get:
       operationId: getIssueAttachments
@@ -40,6 +41,7 @@ paths:
       - name: comment_id
         in: path
         required: true
+        description: A comment's id (IssueComment.id).
         schema: {type: string, format: uuid}
     get:
       operationId: getCommentAttachments
@@ -70,6 +72,7 @@ paths:
       - name: draft_id
         in: path
         required: true
+        description: The id of one of the caller's issue drafts (Draft.id).
         schema: {type: string, format: uuid}
     get:
       operationId: getDraftAttachments
@@ -122,6 +125,11 @@ paths:
       parameters:
         - name: q
           in: query
+          description: >-
+            The text to search for, trimmed, at most 100 Unicode characters: it
+            matches identifiers, sequence numbers and literal parts of titles.
+            Empty or left out, every visible work item matches, the latest
+            updated first.
           schema: {type: string}
         - name: project_id
           in: query
@@ -208,6 +216,11 @@ paths:
       operationId: getDraft
       tags: [issue]
       summary: Read your issue draft
+      description: >-
+        Reads one of the caller's own drafts; workspace admins and members
+        have drafts, and a guest is forbidden. A draft that does not exist,
+        is deleted, is another account's or is in a workspace the caller no
+        longer sees answers issue.draft_not_found.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden]
       responses:
@@ -222,6 +235,12 @@ paths:
       operationId: updateDraft
       tags: [issue]
       summary: Replace fields of your issue draft
+      description: >-
+        Changes one of the caller's own drafts, those getDraft reads: an
+        omitted field keeps its value, a project_id of null clears the
+        project, and payload replaces the whole payload, whose structure
+        alone is checked, as createDraft saves it. A project changed while
+        the request waited answers issue.draft_changed: try again.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden, validation_failed, issue.draft_changed, server_busy, asset.not_found, asset.not_uploaded]
       requestBody:
@@ -241,6 +260,10 @@ paths:
       operationId: deleteDraft
       tags: [issue]
       summary: Delete your issue draft
+      description: >-
+        Deletes one of the caller's own drafts, those getDraft reads, and
+        the files prepared for it. A project changed while the request
+        waited answers issue.draft_changed: try again.
       security: [{bearer: []}]
       x-problem-codes: [issue.draft_not_found, forbidden, issue.draft_changed, server_busy]
       responses:
@@ -360,10 +383,16 @@ paths:
           schema: {type: string, default: 'true'}
         - name: group_by
           in: query
+          description: >-
+            Groups the work items by this field: the answer has groups
+            (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
+          description: >-
+            The order of the work items (IssueListOrder); -created_at, the
+            newest first, when left out.
           schema:
             $ref: '#/components/schemas/IssueListOrder'
         - name: group_key
@@ -497,6 +526,9 @@ paths:
           schema: {type: string, default: 'true'}
         - name: order_by
           in: query
+          description: >-
+            The order of the work items (IssueListOrder); -created_at, the
+            newest first, when left out.
           schema:
             $ref: '#/components/schemas/IssueListOrder'
         - $ref: '../common.yaml#/components/parameters/Limit'
@@ -646,14 +678,24 @@ paths:
           schema: {type: string, default: 'false'}
         - name: group_by
           in: query
+          description: >-
+            Groups the work items by this field: the answer has groups
+            (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: sub_group_by
           in: query
+          description: >-
+            Splits each group by a second field, not group_by's, into lanes
+            (IssueListPage's subgroup_totals); it needs group_by. Left out, no
+            lanes.
           schema:
             $ref: '#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
+          description: >-
+            The order of the work items (IssueListOrder); -created_at, the
+            newest first, when left out.
           schema:
             $ref: '#/components/schemas/IssueListOrder'
         - name: group_key
@@ -1623,6 +1665,9 @@ paths:
       - name: reaction
         in: path
         required: true
+        description: >-
+          The caller's reaction as it was added (ReactionCreate.reaction): one
+          to sixteen decimal codes joined by hyphens.
         schema:
           type: string
           pattern: '^[0-9]{1,7}(-[0-9]{1,7}){0,15}$'
@@ -1649,6 +1694,7 @@ paths:
       - name: comment_id
         in: path
         required: true
+        description: A comment's id (IssueComment.id).
         schema:
           type: string
           format: uuid
@@ -1684,12 +1730,16 @@ paths:
       - name: comment_id
         in: path
         required: true
+        description: A comment's id (IssueComment.id).
         schema:
           type: string
           format: uuid
       - name: reaction
         in: path
         required: true
+        description: >-
+          The caller's reaction as it was added (ReactionCreate.reaction): one
+          to sixteen decimal codes joined by hyphens.
         schema:
           type: string
           pattern: '^[0-9]{1,7}(-[0-9]{1,7}){0,15}$'
@@ -1769,6 +1819,7 @@ paths:
       - name: link_id
         in: path
         required: true
+        description: A link's id (IssueLink.id).
         schema:
           type: string
           format: uuid
@@ -1889,6 +1940,7 @@ paths:
       - name: comment_id
         in: path
         required: true
+        description: A comment's id (IssueComment.id).
         schema:
           type: string
           format: uuid
@@ -2015,6 +2067,7 @@ paths:
       - name: version_id
         in: path
         required: true
+        description: A saved description's id (DescriptionVersion.id).
         schema:
           type: string
           format: uuid
@@ -2050,6 +2103,7 @@ components:
       name: draft_id
       in: path
       required: true
+      description: The id of one of the caller's issue drafts (Draft.id).
       schema: {type: string, format: uuid}
     Slug:
       name: slug

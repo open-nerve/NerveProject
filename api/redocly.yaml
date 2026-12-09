@@ -1,7 +1,36 @@
-# Redocly CLI 配置：make gen-web 执行 redocly bundle --config api/redocly.yaml。
-# 路径相对于本文件所在的目录。
+# Redocly CLI 配置：make gen-web 执行 redocly bundle --config api/redocly.yaml；make lint-api 以这里的规则
+# lint 打包之后的 api/dist/openapi.yaml（客户端与文档页看到的那一份）。路径相对于本文件所在的目录。
 telemetry: off
 apis:
   nerve:
     root: openapi.yaml
     output: dist/openapi.yaml
+# lint 的规则（M8 P3b spec §2.5、R2）：以 all 起——对 OpenAPI 3.1 共 63 条，redocly 由锁文件钉在 2.53.3，
+# 升级时新加的规则在 make lint-api 里显出来、当场定，不悄悄缺席；与 nerve 的惯例冲突的逐条关掉，每条一句理由。
+# 命中的位置是 dist 的行列与 JSON 指针，怎样对回模块文件见 README 的“接口与代码生成”。
+extends:
+  - all
+rules:
+  # 契约以类型与说明定值，不写例子：例子会与说明走散
+  scalar-property-missing-example: off
+  # 必有的串可以是空串（如 description）；该有下界的已写 minLength
+  required-string-property-missing-min-length: off
+  # /me、/api/v0、/archive 一类的段不是集合
+  path-segment-plural: off
+  # 错误一律是 default 的 problem 加 x-problem-codes（M2 设计 3.11），apitest 核每个操作的码
+  operation-4xx-response: off
+  # 命中全是 webhooks: 的项：它们是 nerve 发出的请求，出站的写作规则不许有 operationId（M8 P2c spec §2.6）；
+  # nerve 自己的操作都有 operationId，由 apitest 的写作规则守
+  operation-operationId: off
+  # 标签的次序是文档页的目录次序，按模块讲述的先后排
+  tags-alphabetical: off
+  # archived 沿用 Plane 与别的列表的名字
+  boolean-parameter-prefixes: off
+  # 命中是 issue_comment.* 三项：名字即事件类型（Plane 的五类资源名，X-Nerve-Event 的值）
+  paths-kebab-case: off
+  # 自托管：联系的是运维这个实例的人，不是一个厂商
+  info-contact: off
+  # 开着，另许 problem 的媒体类型：错误的回答是 application/problem+json（RFC 9457）
+  response-mime-type:
+    severity: error
+    allowedValues: [application/json, application/problem+json]

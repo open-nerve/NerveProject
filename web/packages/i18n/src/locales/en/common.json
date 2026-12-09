@@ -294,6 +294,8 @@
   "views_description": "Save custom sorts, filters, and display options or share them with your team.",
   "intake_description": "Consider and discuss work items before you add them to your project.",
   "documentation": "Documentation",
+  "api_documentation": "API documentation",
+  "back_to_nerve": "Back to Nerve",
   "keyboard_shortcuts": "Keyboard shortcuts",
   "version": "Version",
   "deactivate_your_account": "Deactivate your account",

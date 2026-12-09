@@ -42,6 +42,7 @@ M8 做 Go 进程的内存实测（总体设计 9.2：空闲时低于 50 MB）时
 
 - **做什么**：对外接口文档页的脚本和样式从本站提供，不从 CDN 加载（M2 设计 8.3：自托管的 Nerve 在没有外网时也能用，不把使用情况告诉第三方）。同一个页面的其他事项见 [M0-P3 的交接](M0-P3-public-api-docs.md)。
 - **关闭条件**：文档页不请求第三方的来源；页面带 CSP 时没有违规。
+- **处理结果（M8/P3b）：** 文档页 `/api-docs` 的渲染器 RapiDoc 15.0.0 从 npm 打进构建（`catalog` 钉准确版本），只在这一页懒加载，脚本、样式与字体都不从 CDN 取（M8/P3b 的 T10，`e49da734`）；它是在三个引擎里以八条出口条件、构建块的静态扫描与两层许可证选出的（T3，[P3b 阶段记录](../reviews/P3b-api-docs-review.md) §4.2）。证据是 K11 (page)（T11，`0a663ce3`）：默认配置（chromium）与 `m8-pages` 的 chromium、firefox、webkit 里，带 `webui` 的 CSP 时违规 0、到别的来源的请求 0、本机计数服务收到 0，未登录时接口请求恰 `GET /api/v0/instance` 与 `GET /api/v0/openapi.json` 各一次。离页之后（`visibilitychange`、`pagehide`、再 6 秒）的一段照 T3 的正对照写：firefox 与 webkit 的 context 监听看得见 `pagehide` 里发的请求，那一段照断言核了；chromium 的看不见（同源的 beacon 与 keepalive 都到了 nerve，监听记 0），那里只是负例的等待，防线是 CSP（`connect-src 'self'` 在 `pagehide` 里照样挡跨源）与构建块的静态扫描（文档页多出的块里 22 个地址与主机名的字面量，0 个会被请求的，`t10-static-scan`）。在 `pagehide` 里发同源请求的变异 `t11-mut-beacon` 在 firefox、webkit 失败、在 chromium 存活，与此一致。本节关闭。
 
 ## 5. e2e 的 `webhook.ts`（M0-P6 交接剩下的一项）
 

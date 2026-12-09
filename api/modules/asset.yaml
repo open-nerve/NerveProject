@@ -9,6 +9,7 @@ paths:
       - name: draft_id
         in: path
         required: true
+        description: The id of one of the caller's issue drafts (Draft.id).
         schema: {type: string, format: uuid}
     get:
       operationId: listDraftAssetPreparations
@@ -242,6 +243,7 @@ components:
       name: id
       in: path
       required: true
+      description: An asset's id (Asset.id).
       schema:
         type: string
         format: uuid

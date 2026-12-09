@@ -633,7 +633,11 @@ components:
         decoded); in ASCII a label is at most 63 bytes and the name at most
         253, a trailing dot aside, and as given, before it is converted,
         at most 1024 bytes; any other host name answers
-        webhook.url_not_allowed. A port of 1 to 65535 as a plain number,
+        webhook.url_not_allowed. So does a host name with an underscore (a
+        Compose service's name, say) or with -- as its third and fourth
+        characters (r3---sn-abcd, say), even where an HTTP client could dial
+        it: register a receiver on the local network by a name that keeps
+        these rules or by its IP address. A port of 1 to 65535 as a plain number,
         none for the scheme's default (80, 443); the path and the query
         byte for byte, never decoded, re-cased or sorted. The path and the
         query hold only what RFC 3986 lets them hold as they are, and

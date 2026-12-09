@@ -21,11 +21,13 @@ OAPI_CODEGEN := go tool -modfile=tools/go.mod oapi-codegen
 BODYSHAPEGEN := go -C server/tools run ./bodyshapegen
 # sqlc 一律不用 cgo 运行：它改用编译成 wasm 的 libpg_query，不需要 C 编译器（M2 设计 3.14，M0-P1 交接 1）
 SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
-REDOCLY := REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
+# redocly 不上报使用数据、不向 npm 查新版本；api/redocly.yaml 的 telemetry: off 只在配置载得进来时生效，
+# 配置写坏或找不到时 CLI 照样上报，环境变量在每条路上都关（M8 P3b 整分支审查，观察 3）
+REDOCLY := REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
 GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen
-GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts
+GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts server/internal/platform/apidoc/openapi.json
 # 生成物必须已提交且没有差异；$(1) 是生成物的路径
 check-committed = test -z "$$(git status --porcelain -- $(1))" || { git status --short -- $(1); git --no-pager diff -- $(1); echo "生成物与接口描述不一致：执行 make gen，并提交生成的文件"; exit 1; }
 
@@ -117,8 +119,9 @@ gen-go: ## 由 api/ 生成 Go 接口层和请求体结构表，由 server/sqlc.y
 	cd server && $(SQLC) generate
 
 .PHONY: gen-web
-gen-web: ## 打包 api/dist/openapi.yaml，生成 TS 客户端的类型（需要 Node）
+gen-web: ## 打包 api/dist/openapi.yaml，把它转成 JSON 的 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
 	$(REDOCLY) bundle --config api/redocly.yaml
+	$(REDOCLY) bundle api/dist/openapi.yaml -o server/internal/platform/apidoc/openapi.json --config api/redocly.yaml
 	pnpm --filter @nerve/api-client gen
 
 .PHONY: gen-check
@@ -129,8 +132,13 @@ gen-check-go: gen-go ## 重新生成 Go 接口层并检查（持续集成 server
 	@$(call check-committed,$(GEN_GO_OUT))
 
 .PHONY: gen-check-web
-gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型并检查（持续集成 web 任务）
+gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
+	$(MAKE) lint-api
 	@$(call check-committed,$(GEN_WEB_OUT))
+
+.PHONY: lint-api
+lint-api: ## 以 api/redocly.yaml 的规则 lint 打包后的 api/dist/openapi.yaml（不先打包：改了接口描述先 make gen-web）
+	$(REDOCLY) lint api/dist/openapi.yaml --config api/redocly.yaml
 
 .PHONY: lint
 lint: lint-go lint-web ## 运行全部静态检查

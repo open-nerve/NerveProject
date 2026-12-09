@@ -13,11 +13,12 @@ var deliveryHeaders = []string{"X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Sig
 
 // outbound checks an item of the webhooks: root, a request nerve posts to
 // a receiver and no operation of nerve's (M8 P2c spec §2.6, R3): a post
-// alone, tagged webhook; security left out or exactly [], as nerve asks for
-// no credential (re-106 m8); neither problem codes nor an operationId; the
-// delivery headers, each required; a required body of application/json
-// alone whose schema is a $ref to its envelope, a component closedObject
-// checks; and a 2XX answer alone.
+// alone, tagged webhook; security written as [], as nerve asks for no
+// credential: under the root's default bearer an item that left it out
+// would ask for a token (M8 P3b spec §2.5); neither problem codes nor an
+// operationId; the delivery headers, each required; a required body of
+// application/json alone whose schema is a $ref to its envelope, a component
+// closedObject checks; and a 2XX answer alone.
 func (r *ruleCheck) outbound(where string, item *openapi3.PathItem) {
 	op := item.Post
 	if ops := item.Operations(); op == nil || len(ops) != 1 {
@@ -26,8 +27,10 @@ func (r *ruleCheck) outbound(where string, item *openapi3.PathItem) {
 	if op == nil {
 		return
 	}
-	if op.Security != nil && len(*op.Security) > 0 {
-		r.report(where, "declares security; a delivery asks for no credential: write [] or leave it out")
+	if op.Security == nil {
+		r.report(where, "declares no security; a delivery asks for no credential: write []")
+	} else if len(*op.Security) > 0 {
+		r.report(where, "declares security; a delivery asks for no credential: write []")
 	}
 	if _, present := op.Extensions[problemCodesKey]; present {
 		r.report(where, "has %s, which only nerve's operations answer", problemCodesKey)

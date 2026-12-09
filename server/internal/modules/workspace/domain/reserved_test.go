@@ -82,7 +82,7 @@ func TestReservedReturnsACopy(t *testing.T) {
 func TestFileNamespacePreservesReservedNames(t *testing.T) {
 	got := Reserved().All()
 	slices.Sort(got)
-	want := []string{"admin", "api", "assets", "create-workspace", "docs", "healthz", "help", "icons", "onboarding", "readyz", "settings", "sign-up", "static", "workspace-invitations"}
+	want := []string{"admin", "api", "api-docs", "assets", "create-workspace", "docs", "healthz", "help", "icons", "onboarding", "readyz", "settings", "sign-up", "static", "workspace-invitations"}
 	if !slices.Equal(got, want) || CheckSlug("storage") != "" || CheckSlug("static") != SlugReserved {
 		t.Fatalf("reserved names=%v; storage=%q static=%q", got, CheckSlug("storage"), CheckSlug("static"))
 	}

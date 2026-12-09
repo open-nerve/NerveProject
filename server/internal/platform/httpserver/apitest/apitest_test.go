@@ -150,22 +150,25 @@ func TestCheckResponseLeavesTheBodyReadable(t *testing.T) {
 }
 
 // With servers in the contract, the router would also match each request's
-// scheme and host against them, which no test host does.
+// scheme and host against them, which no test host does. The contract's root
+// has servers already, [{url: /}] (M8 P3b spec R1), which any host matches:
+// it is replaced by an absolute host, and servers are inserted at a path and
+// an operation.
 func TestLoadIgnoresServers(t *testing.T) {
 	dist, err := os.ReadFile(contractPath())
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(dist)
-	for _, edit := range []struct{ before, insert string }{
-		{"paths:\n", "servers:\n  - url: https://nerve.example.org\n"},
-		{"    get:\n", "    servers:\n      - url: https://path.example.org\n"},
-		{"      responses:\n", "      servers:\n        - url: https://operation.example.org\n"},
+	for _, edit := range []struct{ old, new string }{
+		{"servers:\n  - url: /\n", "servers:\n  - url: https://nerve.example.org\n"},
+		{"    get:\n", "    servers:\n      - url: https://path.example.org\n    get:\n"},
+		{"      responses:\n", "      servers:\n        - url: https://operation.example.org\n      responses:\n"},
 	} {
-		if !strings.Contains(text, edit.before) {
-			t.Fatalf("api/dist/openapi.yaml has no %q to insert servers before", edit.before)
+		if !strings.Contains(text, edit.old) {
+			t.Fatalf("api/dist/openapi.yaml has no %q to put servers at", edit.old)
 		}
-		text = strings.Replace(text, edit.before, edit.insert+edit.before, 1)
+		text = strings.Replace(text, edit.old, edit.new, 1)
 	}
 	path := filepath.Join(t.TempDir(), "openapi.yaml")
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {

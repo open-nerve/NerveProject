@@ -13,7 +13,8 @@ import (
 
 // TestContractFollowsAuthoringRules holds api/dist/openapi.yaml to the
 // authoring rules of spec P3 2.4. Generated Go code and the TS client rely
-// on them, but neither the bundler nor doc.Validate enforces them.
+// on them, but neither the bundler nor doc.Validate enforces them. Its root
+// is held to topLevelViolations on an unstripped load: Load drops servers.
 func TestContractFollowsAuthoringRules(t *testing.T) {
 	c := Load(t)
 	if c.doc.Paths.Len() == 0 {
@@ -23,7 +24,11 @@ func TestContractFollowsAuthoringRules(t *testing.T) {
 	if err != nil || len(modules) == 0 {
 		t.Fatalf("module files = %q, %v; want at least one", modules, err)
 	}
-	for _, v := range authoringViolations(c.doc, modules) {
+	top, err := newLoader().LoadFromFile(contractPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range slices.Concat(authoringViolations(c.doc, modules), topLevelViolations(top)) {
 		t.Error(v)
 	}
 }
@@ -154,7 +159,8 @@ func (r *ruleCheck) topCodes() {
 // security: every operation declares its own security, [{bearer: []}] or []
 // for a public one (M0-P3 handoff 3): the bundler drops a module file's
 // top-level security, and doc.Validate accepts a reference to a scheme the
-// bundle lacks.
+// bundle lacks. The root's [{bearer: []}] (topLevelViolations, M8 P3b spec
+// R1) is the document's default for its readers; this rule stands under it.
 func (r *ruleCheck) security(where string, op *openapi3.Operation) {
 	if op.Security == nil {
 		r.report(where, "declares no security; write [{bearer: []}], or [] for a public operation")

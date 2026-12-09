@@ -46,7 +46,9 @@ type Writer struct {
 	runtimeNow func() time.Time
 	kick       chan struct{}
 	stop       chan stopping
-	done       chan struct{}
+	// done closes once the first Stop's last lines are logged: as the
+	// writing goroutine ends, or in Stop on a writer never started.
+	done chan struct{}
 	// base is the context of the ticks' writes: neither a request's, whose
 	// id would put the statement on the request (re-109 o10), nor run's.
 	// Stop's deadline cancels it.
@@ -75,8 +77,10 @@ type stopping struct {
 
 // NewWriter returns a writer to store, logging to logger, its ticks and the
 // minute between WARNs on the runtime clock runtimeNow (M8 P3a spec R13).
-// Calls added before Start wait in the buffer. Stop it once, started or not;
-// Start it at most once, before.
+// Calls added before Start wait in the buffer. Stop it, started or not, once
+// or more: a second Stop waits for the first to have finished, or for its
+// own context to end. Start it at most once; a Start after Stop does nothing
+// (M8 P3b spec §2.2, R11).
 func NewWriter(store CallStore, logger *slog.Logger, runtimeNow func() time.Time) *Writer {
 	base, cancel := context.WithCancel(context.Background())
 	return &Writer{store: store, logger: logger, runtimeNow: runtimeNow, kick: make(chan struct{}, 1), stop: make(chan stopping),
@@ -106,11 +110,17 @@ func (w *Writer) Add(c domain.Call) {
 	}
 }
 
-// Start starts the writing goroutine, ticking every every, and returns.
+// Start starts the writing goroutine, ticking every every, and returns. On
+// a writer stopped it does nothing (M8 P3b spec §2.2): a goroutine started
+// then would have nobody to stop it, and the calls added after Stop are
+// counted as the buffer full with no tick to tell them.
 func (w *Writer) Start(every time.Duration) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped {
+		return
+	}
 	w.started = true
-	w.mu.Unlock()
 	go w.loop(every)
 }
 
@@ -125,9 +135,20 @@ func (w *Writer) Start(every time.Duration) {
 // its last lines are logged. It answers no error: what it could not write
 // is dropped and counted. A writer never started has no goroutine to end
 // (M8 P3a whole-branch review, minor 2): Stop writes the last calls itself,
-// in its caller's goroutine, the same way, and returns.
+// in its caller's goroutine, the same way, and returns. A second Stop finds
+// the writer stopped in that locked section (M8 P3a limited review, minor
+// 1; M8 P3b spec §2.2, R11): it takes nothing and writes nothing, and only
+// waits for the first to have finished, or for its own ctx to end.
 func (w *Writer) Stop(ctx context.Context) {
 	w.mu.Lock()
+	if w.stopped {
+		w.mu.Unlock()
+		select {
+		case <-w.done:
+		case <-ctx.Done():
+		}
+		return
+	}
 	w.stopped = true
 	started, last := w.started, w.calls
 	w.calls = nil
@@ -135,6 +156,7 @@ func (w *Writer) Stop(ctx context.Context) {
 	defer w.cancel()
 	if !started {
 		w.finish(ctx, last)
+		close(w.done)
 		return
 	}
 	unwatch := context.AfterFunc(ctx, w.cancel) // a tick's write in flight ends with ctx too

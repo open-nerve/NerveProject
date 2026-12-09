@@ -8,6 +8,7 @@
 # [reserved]：以后最可能加的顶层页面先占住的名字，与另两段不重复。
 
 [app]
+api-docs
 create-workspace
 onboarding
 settings

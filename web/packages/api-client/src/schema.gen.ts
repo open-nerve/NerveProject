@@ -9,6 +9,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: string;
             };
             cookie?: never;
@@ -51,6 +52,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -77,6 +79,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -99,6 +102,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -121,6 +125,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -225,7 +230,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the caller's account */
+        /**
+         * Read the caller's account
+         * @description The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.
+         */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -286,7 +294,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the caller's preferences */
+        /**
+         * Read the caller's preferences
+         * @description The caller's preferences in the web app: theme, language, first day of the week, onboarding and the workspace it opened last. Every account has them from its registration on.
+         */
         get: operations["getProfile"];
         put?: never;
         post?: never;
@@ -329,6 +340,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's personal access tokens (ApiToken.id). */
                 token_id: string;
             };
             cookie?: never;
@@ -378,6 +390,26 @@ export interface paths {
          * @description The time zones the web app offers, each with its offset at the time of the request, sorted by offset and then by label. user_timezone takes any IANA name, not only these. Public: needs no authentication.
          */
         get: operations["listTimezones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the OpenAPI document of this API
+         * @description The OpenAPI 3.1 document of the API this instance runs, as JSON: every operation, the requests that webhooks deliver, and the problem codes. Public: needs no authentication. Sent as it is, uncompressed. Its ETag is the SHA-256 of its bytes, and the answer carries Cache-Control: no-cache, so a browser keeps a copy and revalidates it each time with If-None-Match; while the document is unchanged the answer is 304, without it. Write If-None-Match on one line, its entity tags separated by commas: the header sent on more than one line answers 400.
+         */
+        get: operations["getOpenApiDocument"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1102,6 +1134,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A work item's id (IssueDetail.id). */
                 issue_id: string;
             };
             cookie?: never;
@@ -1124,6 +1157,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -1146,6 +1180,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: string;
             };
             cookie?: never;
@@ -1195,19 +1230,29 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
         };
-        /** Read your issue draft */
+        /**
+         * Read your issue draft
+         * @description Reads one of the caller's own drafts; workspace admins and members have drafts, and a guest is forbidden. A draft that does not exist, is deleted, is another account's or is in a workspace the caller no longer sees answers issue.draft_not_found.
+         */
         get: operations["getDraft"];
         put?: never;
         post?: never;
-        /** Delete your issue draft */
+        /**
+         * Delete your issue draft
+         * @description Deletes one of the caller's own drafts, those getDraft reads, and the files prepared for it. A project changed while the request waited answers issue.draft_changed: try again.
+         */
         delete: operations["deleteDraft"];
         options?: never;
         head?: never;
-        /** Replace fields of your issue draft */
+        /**
+         * Replace fields of your issue draft
+         * @description Changes one of the caller's own drafts, those getDraft reads: an omitted field keeps its value, a project_id of null clears the project, and payload replaces the whole payload, whose structure alone is checked, as createDraft saves it. A project changed while the request waited answers issue.draft_changed: try again.
+         */
         patch: operations["updateDraft"];
         trace?: never;
     };
@@ -1216,6 +1261,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
@@ -1563,6 +1609,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -1589,6 +1636,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -1611,7 +1659,9 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
+                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -1663,6 +1713,7 @@ export interface paths {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
+                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -1731,6 +1782,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A saved description's id (DescriptionVersion.id). */
                 version_id: string;
             };
             cookie?: never;
@@ -1753,6 +1805,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description A link's id (IssueLink.id). */
                 link_id: string;
             };
             cookie?: never;
@@ -2747,7 +2800,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A work item was created */
+        /**
+         * A work item was created
+         * @description A new work item of a project, sent to each webhook that takes work items' events and whose owner reads it (see Webhook); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2872,7 +2928,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A work item was deleted */
+        /**
+         * A work item was deleted
+         * @description A deleted work item, sent to each webhook that takes work items' events and whose owner reads its row; data is its id and its project's (WebhookGone), and changes is empty. A deleted project sends project.deleted alone, none of this for its work items.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2933,7 +2992,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A work item was archived */
+        /**
+         * A work item was archived
+         * @description A work item moved to its project's archive, by an account or by the project's automatic archive (actor_id null); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2994,7 +3056,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A work item was restored from the archive */
+        /**
+         * A work item was restored from the archive
+         * @description A work item brought back from its project's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3055,7 +3120,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A comment on a work item was posted */
+        /**
+         * A comment on a work item was posted
+         * @description A new comment on a work item, sent to each webhook that takes comments' events and whose owner reads the work item (see Webhook); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3116,7 +3184,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A comment on a work item was edited */
+        /**
+         * A comment on a work item was edited
+         * @description A comment edited by its author; changes holds what the edit changed.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3177,7 +3248,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A comment on a work item was deleted */
+        /**
+         * A comment on a work item was deleted
+         * @description A deleted comment; data is its id, its project's and its work item's (WebhookCommentGone), and changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3238,7 +3312,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A cycle was created */
+        /**
+         * A cycle was created
+         * @description A new cycle of a project, sent to each webhook that takes cycles' events and whose owner reads it (see Webhook); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3299,7 +3376,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A cycle changed */
+        /**
+         * A cycle changed
+         * @description A cycle's own fields changed; changes holds what changed. Work items that join or leave it send issue.updated, with cycles among their changes.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3360,7 +3440,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A cycle was deleted */
+        /**
+         * A cycle was deleted
+         * @description A deleted cycle; data is its id and its project's (WebhookGone), and changes is empty. Its work items leave it without an issue.updated each: this event stands for them.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3421,7 +3504,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A cycle was archived */
+        /**
+         * A cycle was archived
+         * @description A cycle moved to its project's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3482,7 +3568,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A cycle was restored from the archive */
+        /**
+         * A cycle was restored from the archive
+         * @description A cycle brought back from its project's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3543,7 +3632,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A module was created */
+        /**
+         * A module was created
+         * @description A new module of a project, sent to each webhook that takes modules' events and whose owner reads it (see Webhook); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3604,7 +3696,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A module changed */
+        /**
+         * A module changed
+         * @description A module's own fields changed, its lead and members too; changes holds what changed. Work items that join or leave it send issue.updated, with modules among their changes; a module's links send nothing.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3665,7 +3760,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A module was deleted */
+        /**
+         * A module was deleted
+         * @description A deleted module; data is its id and its project's (WebhookGone), and changes is empty. Its work items leave it without an issue.updated each: this event stands for them.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3726,7 +3824,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A module was archived */
+        /**
+         * A module was archived
+         * @description A module moved to its project's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3787,7 +3888,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A module was restored from the archive */
+        /**
+         * A module was restored from the archive
+         * @description A module brought back from its project's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3848,7 +3952,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A project was created */
+        /**
+         * A project was created
+         * @description A new project of the workspace, sent to each webhook that takes projects' events and whose owner reads it (see Webhook); changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3909,7 +4016,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A project changed */
+        /**
+         * A project changed
+         * @description A project's own fields changed; changes holds what changed.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3970,7 +4080,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A project was deleted */
+        /**
+         * A project was deleted
+         * @description A deleted project, sent to each webhook that takes projects' events and whose owner read it before the deletion; data is its id alone (WebhookProjectGone), and changes is empty. It stands for everything in the project: its work items, comments, cycles and modules send no event of their own, and those still on their way are not delivered.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4031,7 +4144,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A project was archived */
+        /**
+         * A project was archived
+         * @description A project moved to its workspace's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4092,7 +4208,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** A project was restored from the archive */
+        /**
+         * A project was restored from the archive
+         * @description A project brought back from its workspace's archive; changes is empty.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6812,7 +6931,7 @@ export interface components {
         RecentVisitList: {
             data: components["schemas"]["RecentVisit"][];
         };
-        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
+        /** @description A webhook's URL, as it is stored and answered: normalized, so that two spellings of one URL are one. Surrounding white space dropped; http or https, the scheme lower case; no credentials and no fragment; a host name in lower-case ASCII, its Unicode labels in punycode, an IPv6 literal in its canonical form, never a zone. Each label of a host name holds only letters, digits and hyphens, does not start or end with a hyphen and has no hyphens as both its third and fourth bytes, counted in UTF-8 (a punycode label, xn--, is checked once decoded); in ASCII a label is at most 63 bytes and the name at most 253, a trailing dot aside, and as given, before it is converted, at most 1024 bytes; any other host name answers webhook.url_not_allowed. So does a host name with an underscore (a Compose service's name, say) or with -- as its third and fourth characters (r3---sn-abcd, say), even where an HTTP client could dial it: register a receiver on the local network by a name that keeps these rules or by its IP address. A port of 1 to 65535 as a plain number, none for the scheme's default (80, 443); the path and the query byte for byte, never decoded, re-cased or sorted. The path and the query hold only what RFC 3986 lets them hold as they are, and well-formed percent escapes: a space or a character that is not ASCII must be percent-encoded, or the URL answers webhook.url_not_allowed. At most 1024 bytes once normalized. Every address its host resolves to must be one this instance posts to: a public address, or one of a range the instance's configuration allows (webhook.allow_cidrs); never a link-local address or a cloud's metadata service. Within a workspace no two undeleted webhooks have one URL. */
         WebhookURL: string;
         /**
          * @description Why a webhook is off: failures, a delivery of it used up its attempts with no success since its first failure, which was webhook.disable_after or more before; owner_not_admin, its owner was no longer an active admin of the workspace when it delivered; secret_unavailable, its secret no longer opened under the instance's signing key; backlog, the first delivery in its queue, never attempted, fell behind its event by webhook.disable_after. It tells why it was turned off, and only turning it on clears it: a takeover keeps it.
@@ -7368,6 +7487,7 @@ export interface components {
         Limit: number;
         /** @description The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor. */
         Cursor: string;
+        /** @description An asset's id (Asset.id). */
         AssetID: string;
         /** @description A workspace's slug, as in the web app's address. */
         Slug: string;
@@ -7381,6 +7501,7 @@ export interface components {
         StateID: string;
         /** @description A label's id (Label.id). */
         LabelID: string;
+        /** @description The id of one of the caller's issue drafts (Draft.id). */
         DraftID: string;
         /** @description A work item's id (IssueDetail.id). */
         IssueID: string;
@@ -7695,6 +7816,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: string;
             };
             cookie?: never;
@@ -7743,6 +7865,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -7766,6 +7889,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -7787,6 +7911,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -7814,6 +7939,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -7841,6 +7967,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description An asset's id (Asset.id). */
                 id: components["parameters"]["AssetID"];
             };
             cookie?: never;
@@ -8147,6 +8274,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's personal access tokens (ApiToken.id). */
                 token_id: string;
             };
             cookie?: never;
@@ -8201,6 +8329,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimezoneList"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOpenApiDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The entity tags of the copies the client holds, separated by commas, or * for any (RFC 9110 13.1.2). Tags are compared weakly, W/ ignored, and a member that is not an entity tag is skipped. One that matches answers 304. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    /** @description The SHA-256 of the document's bytes in hex, in double quotes; a strong validator. */
+                    ETag: string;
+                    /** @description no-cache: a cache may keep the document but revalidates it before each use. */
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Not modified; the copy the client holds is the document. */
+            304: {
+                headers: {
+                    /** @description The SHA-256 of the document's bytes in hex, in double quotes; a strong validator. */
+                    ETag: string;
+                    /** @description no-cache: a cache may keep the document but revalidates it before each use. */
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
@@ -9308,6 +9475,7 @@ export interface operations {
     searchIssues: {
         parameters: {
             query?: {
+                /** @description The text to search for, trimmed, at most 100 Unicode characters: it matches identifiers, sequence numbers and literal parts of titles. Empty or left out, every visible work item matches, the latest updated first. */
                 q?: string;
                 /** @description A project UUID intersecting the caller's visible project scope. */
                 project_id?: string;
@@ -9353,6 +9521,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description A work item's id (IssueDetail.id). */
                 issue_id: string;
             };
             cookie?: never;
@@ -9381,6 +9550,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -9409,6 +9579,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: string;
             };
             cookie?: never;
@@ -9489,6 +9660,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
@@ -9512,6 +9684,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
@@ -9533,6 +9706,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
@@ -9560,6 +9734,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The id of one of the caller's issue drafts (Draft.id). */
                 draft_id: components["parameters"]["DraftID"];
             };
             cookie?: never;
@@ -9597,7 +9772,9 @@ export interface operations {
                 target_date?: string[];
                 /** @description Whether to include child work items. Only the strings true and false are allowed. */
                 sub_issue?: string;
+                /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
+                /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
                 /** @description The selected group key; checked against its grouping field. */
                 group_key?: string;
@@ -9656,6 +9833,7 @@ export interface operations {
                 target_date?: string[];
                 /** @description Whether to include child work items. Only the strings true and false are allowed. */
                 sub_issue?: string;
+                /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];
@@ -9714,8 +9892,11 @@ export interface operations {
                 sub_issue?: string;
                 /** @description Select only archived work items when true. Only the strings true and false are allowed. */
                 archived?: string;
+                /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
+                /** @description Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes. */
                 sub_group_by?: components["schemas"]["IssueListGroupField"];
+                /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
                 /** @description The selected group key; checked against its grouping field. */
                 group_key?: string;
@@ -10173,6 +10354,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -10194,6 +10376,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -10221,6 +10404,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
             };
             cookie?: never;
@@ -10248,7 +10432,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A comment's id (IssueComment.id). */
                 comment_id: string;
+                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -10324,6 +10510,7 @@ export interface operations {
             path: {
                 /** @description A work item's id (IssueDetail.id). */
                 issue_id: components["parameters"]["IssueID"];
+                /** @description The caller's reaction as it was added (ReactionCreate.reaction): one to sixteen decimal codes joined by hyphens. */
                 reaction: string;
             };
             cookie?: never;
@@ -10403,6 +10590,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A saved description's id (DescriptionVersion.id). */
                 version_id: string;
             };
             cookie?: never;
@@ -10426,6 +10614,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A link's id (IssueLink.id). */
                 link_id: string;
             };
             cookie?: never;
@@ -10447,6 +10636,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description A link's id (IssueLink.id). */
                 link_id: string;
             };
             cookie?: never;

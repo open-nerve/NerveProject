@@ -13,14 +13,16 @@ import (
 
 // UseCases are the use cases behind the module's operations.
 type UseCases struct {
-	GetInfo       *app.GetInfo
-	ListTimezones *app.ListTimezones
+	GetInfo        *app.GetInfo
+	ListTimezones  *app.ListTimezones
+	GetAPIDocument *app.GetAPIDocument
 }
 
 // PublicOperations are the module's routes that need no token (M2 design
-// 3.6), as the generated code registers them.
+// 3.6; the API document, M8 P3b spec §2.7), as the generated code registers
+// them.
 func PublicOperations() []string {
-	return []string{"GET /api/v0/instance", "GET /api/v0/timezones"}
+	return []string{"GET /api/v0/instance", "GET /api/v0/timezones", "GET /api/v0/openapi.json"}
 }
 
 // Register mounts the module's routes on router, the root router from
