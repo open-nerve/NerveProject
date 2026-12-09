@@ -74,6 +74,51 @@
         "description": "Automate notifications to external services when project events occur.",
         "title": "Webhooks",
         "add_webhook": "Add webhook",
+        "load_failed": "The webhooks could not be loaded.",
+        "form": {
+          "active": "Active",
+          "url_hint": "Only http and https URLs, in ASCII alone: percent-encode spaces and other characters in the path and query. Host names with an underscore, or with -- as their third and fourth characters, are refused. Some addresses are refused as well: private and local ones unless this instance allows its network, cloud metadata addresses always. A refusal does not say which rule it broke."
+        },
+        "events": {
+          "project": {
+            "label": "Projects",
+            "description": "A project is created, changed, archived, restored or deleted."
+          },
+          "issue": {
+            "label": "Work items",
+            "description": "A work item is created, changed, archived, restored or deleted."
+          },
+          "cycle": {
+            "label": "Cycles",
+            "description": "A cycle is created, changed, archived, restored or deleted."
+          },
+          "module": {
+            "label": "Modules",
+            "description": "A module is created, changed, archived, restored or deleted."
+          },
+          "issue_comment": {
+            "label": "Work item comments",
+            "description": "A comment on a work item is added, changed or deleted."
+          }
+        },
+        "created": {
+          "title": "Webhook created",
+          "once": "This secret signs the webhook's deliveries. It shows this once: once you close this, it cannot be seen again. Lost, it can only be replaced by a new one.",
+          "copy": "Copy"
+        },
+        "status": {
+          "on": "Active",
+          "off": "Turned off",
+          "failures": "Off: its deliveries kept failing",
+          "owner_not_admin": "Off: its owner is no longer an admin",
+          "secret_unavailable": "Off: its secret cannot be used",
+          "backlog": "Off: its deliveries fell behind"
+        },
+        "owner": {
+          "you": "Owner: you",
+          "named": "Owner: {name}",
+          "left": "Owner: no longer in this workspace"
+        },
         "modal": {
           "title": "Create webhook",
           "details": "Webhook details",
@@ -90,14 +135,6 @@
           "individual": "Select individual events"
         },
         "toasts": {
-          "created": {
-            "title": "Webhook created",
-            "message": "The webhook has been successfully created"
-          },
-          "not_created": {
-            "title": "Webhook not created",
-            "message": "The webhook could not be created"
-          },
           "secret_key_copied": {
             "message": "Secret key copied to clipboard."
           },

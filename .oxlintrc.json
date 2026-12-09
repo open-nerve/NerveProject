@@ -123,6 +123,7 @@
         "web/apps/web/core/store/member/workspace/**",
         "web/apps/web/core/store/member/project/**",
         "web/apps/web/core/components/workspace/settings/**",
+        "web/apps/web/core/components/web-hooks/**",
         "web/apps/web/core/components/profile/use-profile-member.ts",
         "web/apps/web/core/layouts/auth-layout/use-workspace-fetch.ts",
         "web/apps/web/core/components/projects/use-archived-projects-fetch.ts",

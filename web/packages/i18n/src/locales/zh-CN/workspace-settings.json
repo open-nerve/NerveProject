@@ -74,6 +74,51 @@
         "description": "在项目事件发生时自动向外部服务发送通知。",
         "title": "Webhooks",
         "add_webhook": "添加 webhook",
+        "load_failed": "无法加载 webhook。",
+        "form": {
+          "active": "启用",
+          "url_hint": "只收 http 与 https 的地址，且只含 ASCII：路径与查询里的空格和其他字符要百分号编码。主机名里有下划线、或第 3、4 位是 -- 的不收。有些地址也不收：私有与本机地址默认不收（除非本实例放行了它的网络），云的元数据地址一律不收。被拒时不说是哪一条。"
+        },
+        "events": {
+          "project": {
+            "label": "项目",
+            "description": "项目被创建、修改、归档、恢复或删除。"
+          },
+          "issue": {
+            "label": "工作项",
+            "description": "工作项被创建、修改、归档、恢复或删除。"
+          },
+          "cycle": {
+            "label": "周期",
+            "description": "周期被创建、修改、归档、恢复或删除。"
+          },
+          "module": {
+            "label": "模块",
+            "description": "模块被创建、修改、归档、恢复或删除。"
+          },
+          "issue_comment": {
+            "label": "工作项评论",
+            "description": "工作项的评论被添加、修改或删除。"
+          }
+        },
+        "created": {
+          "title": "Webhook 已创建",
+          "once": "这个密钥为 webhook 的投递签名。它只显示这一次：关掉之后再也看不到；丢了只能换一个新的。",
+          "copy": "复制"
+        },
+        "status": {
+          "on": "已启用",
+          "off": "已停用",
+          "failures": "已停用：投递一直失败",
+          "owner_not_admin": "已停用：所有者已不是管理员",
+          "secret_unavailable": "已停用：密钥不可用",
+          "backlog": "已停用：投递落后太多"
+        },
+        "owner": {
+          "you": "所有者：你",
+          "named": "所有者：{name}",
+          "left": "所有者：已不在这个工作区"
+        },
         "modal": {
           "title": "创建 webhook",
           "details": "Webhook 详情",
@@ -90,14 +135,6 @@
           "individual": "选择单个事件"
         },
         "toasts": {
-          "created": {
-            "title": "Webhook 已创建",
-            "message": "Webhook 已成功创建"
-          },
-          "not_created": {
-            "title": "Webhook 未创建",
-            "message": "无法创建 webhook"
-          },
           "secret_key_copied": {
             "message": "密钥已复制到剪贴板。"
           },

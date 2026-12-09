@@ -4,55 +4,54 @@
  * See the LICENSE file for details.
  */
 
-import { useParams, Link } from "react-router";
-// Nerve imports
-import type { IWebhook } from "@nerve/types";
-import { Switch } from "@makeplane/propel/components/switch";
+import { observer } from "mobx-react";
+import { Link } from "react-router";
+// nerve imports
+import type { Webhook } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
 // hooks
-import { useWebhook } from "@/hooks/store/use-webhook";
+import { useMember } from "@/hooks/store/use-member";
+import { useUser } from "@/hooks/store/user";
 
-interface IWebhookListItem {
-  webhook: IWebhook;
-}
+type Props = {
+  /** The slug of the workspace the route names, whose webhook this is. */
+  workspaceSlug: string;
+  webhook: Webhook;
+};
 
-export function WebhooksListItem(props: IWebhookListItem) {
-  const { webhook } = props;
-  // router
-  const { workspaceSlug } = useParams();
-  // store hooks
-  const { updateWebhook } = useWebhook();
+/**
+ * A webhook's row (M8 P4 spec 2.4): its URL, which opens its page; whether it is on, or off and why, in short (its page
+ * says it whole); and its owner, the admin whose reads decide what it delivers: you, the caller, or a member of the
+ * workspace by name, or an account no longer in it.
+ */
+export const WebhooksListItem = observer(function WebhooksListItem(props: Props) {
+  const { workspaceSlug, webhook } = props;
+  const { t } = useTranslation();
+  const { data: user } = useUser();
+  const {
+    workspace: { getMemberships },
+  } = useMember();
 
-  const handleToggle = async () => {
-    if (!workspaceSlug || !webhook.id) return;
-    await updateWebhook(workspaceSlug, webhook.id, { is_active: !webhook.is_active });
-  };
+  const memberships = getMemberships(workspaceSlug);
+  const owner = memberships?.[webhook.owner_id];
+  let ownerText: string | null = null;
+  if (webhook.owner_id === user?.id) ownerText = t("workspace_settings.settings.webhooks.owner.you");
+  else if (owner?.is_active)
+    ownerText = t("workspace_settings.settings.webhooks.owner.named", { name: owner.member.display_name });
+  else if (memberships) ownerText = t("workspace_settings.settings.webhooks.owner.left");
+  const status = webhook.is_active ? "on" : (webhook.disabled_reason ?? "off");
 
   return (
-    <div className="rounded-lg border border-subtle bg-layer-2 px-4 py-3">
-      <Link
-        to={`/${workspaceSlug}/settings/webhooks/${webhook?.id}`}
-        className="flex items-center justify-between gap-4"
-      >
-        <h5 className="truncate text-body-sm-medium">{webhook.url}</h5>
-        <div
-          className="shrink-0"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onKeyDown={(e) => e.stopPropagation()}
-          role="presentation"
-        >
-          <Switch
-            size="sm"
-            checked={webhook.is_active}
-            onCheckedChange={() => {
-              void handleToggle();
-            }}
-            aria-label="Toggle webhook"
-          />
-        </div>
-      </Link>
-    </div>
+    <li className="space-y-1 rounded-lg border border-subtle bg-layer-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <Link to={`/${workspaceSlug}/settings/webhooks/${webhook.id}`} className="truncate text-body-sm-medium">
+          {webhook.url}
+        </Link>
+        <span className="shrink-0 text-11 text-secondary">
+          {t(`workspace_settings.settings.webhooks.status.${status}`)}
+        </span>
+      </div>
+      {ownerText && <p className="text-11 text-tertiary">{ownerText}</p>}
+    </li>
   );
-}
+});

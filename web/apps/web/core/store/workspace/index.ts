@@ -19,6 +19,8 @@ import type { IWorkspacePreferencesStore } from "./preferences.store";
 import { WorkspacePreferencesStore } from "./preferences.store";
 import type { IWebhookStore } from "./webhook.store";
 import { WebhookStore } from "./webhook.store";
+import type { IWebhooksStore } from "./webhooks.store";
+import { WebhooksStore } from "./webhooks.store";
 
 /** Capture a monotonic permission lifetime. The composition root supplies the existing permission owner. */
 export type WorkspaceWriteScope = (workspaceID: string) => () => boolean;
@@ -46,6 +48,7 @@ export interface IWorkspaceRootStore {
   // sub-stores
   preferences: IWorkspacePreferencesStore;
   webhook: IWebhookStore;
+  webhooks: IWebhooksStore;
 }
 
 /**
@@ -64,6 +67,7 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
   // sub-stores
   preferences: IWorkspacePreferencesStore;
   webhook: IWebhookStore;
+  webhooks: IWebhooksStore;
 
   constructor(
     private readonly _rootStore: RootStore,
@@ -90,6 +94,7 @@ export class WorkspaceRootStore implements IWorkspaceRootStore {
     // sub-stores
     this.preferences = new WorkspacePreferencesStore(this.getWorkspaceBySlug, api);
     this.webhook = new WebhookStore(_rootStore);
+    this.webhooks = new WebhooksStore(this, api);
   }
 
   get workspaces(): Workspace[] | undefined {

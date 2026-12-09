@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient, Workspace } from "@nerve/api-client";
+import type { ApiClient, Webhook, Workspace } from "@nerve/api-client";
 import { authMiddleware } from "@/lib/auth/auth-middleware";
 import { RecordingLock, SharedStorage } from "@/lib/auth/fake-browser";
 import { FakeNerve, answered, json, noContent } from "@/lib/auth/fake-nerve";
@@ -277,4 +277,78 @@ describe("RootStore", () => {
     expect(root.issue.stateMap).toEqual({});
     expect(root.issue.labelMap).toEqual({});
   });
+
+  it("builds a session's webhooks anew: Y's start without what X read and read as Y; X's send nothing", async () => {
+    // M8 P4 spec 2.4: the property e2e cannot see (an admin of the workspace reads the same list as any other)
+    const { nerve, apiFor, followY } = await setUp();
+    const WEBHOOKS = "/api/v0/workspaces/acme/webhooks";
+    const hookOf = (n: number, owner: string): Webhook => ({
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      workspace_id: acme.id,
+      url: `http://127.0.0.1:9/hook-${n}`,
+      owner_id: owner,
+      project: false,
+      issue: true,
+      cycle: false,
+      module: false,
+      issue_comment: false,
+      is_active: true,
+      disabled_reason: null,
+      consecutive_failures: 0,
+      failing_since: null,
+      secret_available: true,
+      created_at: "2026-11-30T09:00:00Z",
+      updated_at: "2026-11-30T09:00:00Z",
+    });
+    const x = new RootStore(apiFor(X));
+    await answeredAs(nerve, () => x.workspaceRoot.fetchWorkspaces(), [WORKSPACES, "at-1"], { data: [acme] });
+    const ofX = hookOf(1, "u-x");
+    await answeredAs(nerve, () => x.workspaceRoot.webhooks.fetchWebhooks(acme), [WEBHOOKS, "at-1"], { data: [ofX] });
+    expect(x.workspaceRoot.webhooks.webhooksOf("acme")).toEqual([ofX]);
+
+    await followY();
+    const y = new RootStore(apiFor(Y), x);
+    // compared as a boolean: a failure printing the stores would read the page's stores this file mocks
+    expect(y.workspaceRoot.webhooks === x.workspaceRoot.webhooks, "Y's webhooks' store is X's").toBe(false);
+    const yListed = track(y.workspaceRoot.fetchWorkspaces());
+    await until(() => nerve.calls.length === 3, "Y's refresh");
+    expect(nerve.calls[2]).toMatchObject({ path: REFRESH, body: { refresh_token: "rt-y" } });
+    nerve.calls[2]?.answer(json(200, nerve.tokens()));
+    await until(() => nerve.calls.length === 4, "Y's list");
+    expect(nerve.calls[3]).toMatchObject({ method: "GET", path: WORKSPACES, authorization: "Bearer at-2" });
+    nerve.calls[3]?.answer(json(200, { data: [acme] }));
+    await until(() => yListed.settled, "Y's list");
+    // nothing X read shows to Y, of a workspace on Y's list too; Y reads with his own token
+    expect(y.workspaceRoot.webhooks.webhooksOf("acme")).toBeUndefined();
+    expect(y.workspaceRoot.webhooks.webhookById(ofX.id)).toBeUndefined();
+    const ofY = hookOf(2, "u-y");
+    await answeredAs(nerve, () => y.workspaceRoot.webhooks.fetchWebhooks(acme), [WEBHOOKS, "at-2"], { data: [ofY] });
+    expect(y.workspaceRoot.webhooks.webhooksOf("acme")).toEqual([ofY]);
+
+    // X's sends nothing now: its read gives nothing (Reconciled.fetch), its create fails as the session changed
+    const xRead = track(x.workspaceRoot.webhooks.fetchWebhooks(acme));
+    await until(() => xRead.settled || nerve.calls.length > 5, "X's read, or a request");
+    expect(xRead).toEqual({ settled: true, value: undefined });
+    const xCreated = track(x.workspaceRoot.webhooks.createWebhook("acme", { url: "http://127.0.0.1:9/x" }));
+    await until(() => xCreated.settled || nerve.calls.length > 5, "X's create, or a request");
+    expect(xCreated.error).toBeInstanceOf(SessionChangedError);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(nerve.calls).toHaveLength(5);
+  });
 });
+
+/** A read nerve answers with body (200), once it is checked to be a GET of path with token: what the read gave. */
+async function answeredAs(
+  nerve: FakeNerve,
+  read: () => Promise<unknown>,
+  [path, token]: [path: string, token: string],
+  body: unknown
+) {
+  const at = nerve.calls.length;
+  const reading = track(read());
+  await until(() => nerve.calls.length === at + 1, path);
+  expect(nerve.calls[at]).toMatchObject({ method: "GET", path, authorization: `Bearer ${token}` });
+  nerve.calls[at]?.answer(json(200, body));
+  await until(() => reading.settled, path);
+  expect(reading.error).toBeUndefined();
+}
