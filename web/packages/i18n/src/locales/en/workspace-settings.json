@@ -172,6 +172,34 @@
           "body": "Its events are no longer delivered to its URL. This cannot be undone.",
           "description": "Deleting it stops its deliveries for good.",
           "done": "The webhook is deleted."
+        },
+        "deliveries": {
+          "title": "Deliveries",
+          "open": "See its delivery log",
+          "back": "Back to the webhook",
+          "description": "The requests sent to {url} with your events, the newest first, each kept 30 days. A rare delivery given up after it erred again and again has no record here: the instance's log has it.",
+          "not_owner": "The delivery log is only for the webhook's owner: here are only the records of the times you owned it.",
+          "empty": "No deliveries yet.",
+          "older": "Older records",
+          "refresh": "Refresh",
+          "ping": "Test delivery",
+          "attempt": "Attempt {attempt}",
+          "duration": "{ms} ms",
+          "failed": {
+            "timeout": "Timed out (10 s)",
+            "unreachable": "Could not connect",
+            "blocked": "Address blocked"
+          },
+          "request_body": "Request body",
+          "truncated": "Only its first 64 KiB is kept.",
+          "response_body": "Response body (its first 4 KiB)",
+          "no_response": "No answer came."
+        },
+        "ping": {
+          "description": "A test delivery sends its URL one webhook.ping event, whether it is on or off; its record is in the owner's delivery log.",
+          "action": "Send test delivery",
+          "queued": "A test delivery is queued.",
+          "queued_not_owner": "A test delivery is queued. Its record is only for the webhook's owner."
         }
       },
       "api_tokens": {

@@ -172,6 +172,34 @@
           "body": "它的事件不再投递到它的地址。删除不能撤销。",
           "description": "删除即永久停止它的投递。",
           "done": "Webhook 已删除。"
+        },
+        "deliveries": {
+          "title": "投递记录",
+          "open": "查看投递记录",
+          "back": "回到这个 Webhook",
+          "description": "按你的事件发往 {url} 的请求，新的在前，每条保留 30 天。极少数投递因反复出错被放弃时这里没有记录，见运维日志。",
+          "not_owner": "投递记录只给所有者看：这里只有你是所有者时的记录。",
+          "empty": "还没有投递记录。",
+          "older": "更早的记录",
+          "refresh": "刷新",
+          "ping": "测试投递",
+          "attempt": "第 {attempt} 次",
+          "duration": "{ms} 毫秒",
+          "failed": {
+            "timeout": "超时（10 秒）",
+            "unreachable": "连不上",
+            "blocked": "地址被挡下"
+          },
+          "request_body": "请求体",
+          "truncated": "只留下了前 64 KiB。",
+          "response_body": "回答体（前 4 KiB）",
+          "no_response": "没有回答。"
+        },
+        "ping": {
+          "description": "测试投递向它的地址发一个 webhook.ping 事件，启用与否都可以测；它的记录在所有者的投递记录里。",
+          "action": "发一次测试投递",
+          "queued": "已排入一次测试投递。",
+          "queued_not_owner": "已排入一次测试投递。它的记录只给这个 Webhook 的所有者看。"
         }
       },
       "api_tokens": {

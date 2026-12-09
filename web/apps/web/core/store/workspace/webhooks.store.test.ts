@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Webhook, WebhookWithSecret } from "@nerve/api-client";
+import type { Webhook, WebhookDelivery, WebhookWithSecret } from "@nerve/api-client";
 import { FakeNerve, answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -18,8 +18,9 @@ import type { IWebhooksStore } from "@/store/workspace/webhooks.store";
 // A workspace's webhooks as the stores of a session keep them (M8 P4 spec 2.4, 2.5, v0 design 7.7), against a fake
 // nerve that answers each request when the test says: the lists by the workspace's id, a webhook's own read by its id,
 // the changes one at a time, written into each copy that holds the webhook, and never the secret nerve answers a create
-// or a new secret with (R3). The store is the workspaces root's, whose caller's list nerve gave. That each session
-// builds its own is root.store.test.ts.
+// or a new secret with (R3); a webhook's delivery log a page at a time, each older page by the cursor nerve answered
+// last as its read goes out (2.6, R7), and its test delivery, a change. The store is the workspaces root's, whose
+// caller's list nerve gave. That each session builds its own is root.store.test.ts.
 
 const ACME = "/api/v0/workspaces/acme/webhooks";
 const acme = workspaceOf("acme", { role: 20 });
@@ -74,6 +75,31 @@ function load(nerve: FakeNerve, store: IWebhooksStore, webhooks: Webhook[]) {
 const created = (webhook: Webhook): WebhookWithSecret => ({ ...webhook, secret: SECRET });
 /** The path of a webhook of its own. */
 const own = (webhook: Webhook) => `/api/v0/webhooks/${webhook.id}`;
+/** The path of a webhook's delivery log. */
+const log = (webhook: Webhook) => `${own(webhook)}/deliveries`;
+/** The n-th request sent to a webhook, as its log lists it, the newest first. */
+const deliveryOf = (n: number): WebhookDelivery => ({
+  id: `00000000-0000-4000-9000-00000000000${n}`,
+  delivery_id: `00000000-0000-4000-a000-00000000000${n}`,
+  event_id: `00000000-0000-4000-b000-00000000000${n}`,
+  event_type: "issue.updated",
+  attempt: 1,
+  request_url: one.url,
+  request_headers: {
+    "Content-Type": "application/json",
+    "User-Agent": "Nerve-Webhook/0.1.0",
+    "X-Nerve-Event": "issue.updated",
+    "X-Nerve-Delivery": `00000000-0000-4000-a000-00000000000${n}`,
+    "X-Nerve-Signature": "t=1764561600,v1=00",
+  },
+  request_body: "{}",
+  request_truncated: false,
+  response_status: 200,
+  error_kind: null,
+  response_body: "",
+  duration_ms: 12,
+  created_at: "2026-11-30T10:00:00Z",
+});
 
 /** The store holds acme's list of webhooks and each one's own read, nerve's answer the list's, answered after it. */
 async function bothCopies(nerve: FakeNerve, store: IWebhooksStore, webhooks: Webhook[]) {
@@ -249,5 +275,71 @@ describe("WebhooksStore", () => {
     expect([store.webhooksOf("acme"), store.webhookById(one.id)]).toEqual([[renewed], renewed]);
     const kept = JSON.stringify([store.webhooksOf("acme"), store.webhookById(one.id)]);
     expect(kept).not.toContain(SECRET.slice("nrv_whs_".length));
+  });
+
+  it("reads a webhook's log a page at a time: each older page by the cursor nerve answered last, read as its read goes out", async () => {
+    const { nerve, store } = await webhooksStore();
+    const [r1, r2, r3] = [1, 2, 3].map(deliveryOf);
+    // nothing held yet: there is no older page to ask for
+    expect(await settle(store.fetchMoreDeliveries(one.id), "no log yet")).toEqual({ settled: true, value: undefined });
+    const first = { data: [r1], next_cursor: "c-1" };
+    expect(await answered(nerve, () => store.fetchDeliveries(one.id), ["GET", log(one)], first, "the log")).toEqual({
+      settled: true,
+      value: first,
+    });
+    // asked twice before nerve answers: the second goes out once it has, with the cursor of that answer
+    const second = track(store.fetchMoreDeliveries(one.id));
+    const third = track(store.fetchMoreDeliveries(one.id));
+    await inTurn(nerve, 1, ["GET", log(one)], json(200, { data: [r2], next_cursor: "c-2" }));
+    await until(() => second.settled, "the second page");
+    await inTurn(nerve, 2, ["GET", log(one)], json(200, { data: [r3], next_cursor: null }));
+    await until(() => third.settled, "the third page");
+    expect(nerve.calls.map((call) => call.query)).toEqual([{}, { cursor: "c-1" }, { cursor: "c-2" }]);
+    expect(store.deliveriesOf(one.id)).toEqual({ data: [r1, r2, r3], next_cursor: null });
+    expect(store.deliveriesOf(two.id)).toBeUndefined();
+    // past the last page nerve is asked nothing
+    expect(await settle(store.fetchMoreDeliveries(one.id), "past the last")).toEqual({
+      settled: true,
+      value: undefined,
+    });
+    expect(nerve.calls).toHaveLength(3);
+  });
+
+  it("writes only the newest read of a log: the read it overtook gives nothing, an older page read before it neither", async () => {
+    const { nerve, store } = await webhooksStore();
+    const [r1, r2, r3] = [1, 2, 3].map(deliveryOf);
+    const first = { data: [r1], next_cursor: "c-1" };
+    await answered(nerve, () => store.fetchDeliveries(one.id), ["GET", log(one)], first, "the log");
+    const older = track(store.fetchMoreDeliveries(one.id));
+    await until(() => nerve.calls.length === 2, "an older page");
+    const overtaken = track(store.fetchDeliveries(one.id));
+    await until(() => nerve.calls.length === 3, "a refresh");
+    const newest = track(store.fetchDeliveries(one.id));
+    await until(() => nerve.calls.length === 4, "another");
+    nerve.calls[3]?.answer(json(200, { data: [r3, r1], next_cursor: "c-3" }));
+    await until(() => newest.settled, "the newest");
+    // answered last, as nerve read them before r3 was sent
+    nerve.calls[2]?.answer(json(200, { data: [r1], next_cursor: "c-1" }));
+    nerve.calls[1]?.answer(json(200, { data: [r2], next_cursor: null }));
+    await until(() => overtaken.settled && older.settled, "the reads overtaken");
+    expect([overtaken.value, older.value]).toEqual([undefined, undefined]);
+    expect(store.deliveriesOf(one.id)).toEqual({ data: [r3, r1], next_cursor: "c-3" });
+  });
+
+  it("sends a test delivery as a change, after the one before it, and gives nerve's answer; nothing once the session ended", async () => {
+    const { nerve, api, store } = await webhooksStore();
+    const accepted = { delivery_id: "00000000-0000-4000-a000-000000000009" };
+    const turningOff = track(store.updateWebhook(one.id, { is_active: false }));
+    const pinging = track(store.pingWebhook(one.id));
+    await inTurn(nerve, 0, ["PATCH", own(one)], json(200, { ...one, is_active: false }));
+    await until(() => turningOff.settled, "the change");
+    await inTurn(nerve, 1, ["POST", `${own(one)}/ping`], json(202, accepted));
+    await until(() => pinging.settled, "the test delivery");
+    expect([pinging.value, nerve.calls[1]?.body]).toEqual([accepted, undefined]);
+    // another tab signed another account in: this store reads no log and sends no test delivery
+    FakeNerve.replaceSession(api);
+    expect(await settle(store.fetchDeliveries(one.id), "a read")).toEqual({ settled: true, value: undefined });
+    expect((await settle(store.pingWebhook(one.id), "a test delivery")).error).toBeInstanceOf(SessionChangedError);
+    expect(nerve.calls).toHaveLength(2);
   });
 });

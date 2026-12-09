@@ -6,7 +6,15 @@
 import { maxBy } from "lodash-es";
 import { action, makeObservable } from "mobx";
 // nerve imports
-import type { ApiClient, Webhook, WebhookCreate, WebhookUpdate, Workspace } from "@nerve/api-client";
+import type {
+  ApiClient,
+  Webhook,
+  WebhookCreate,
+  WebhookDeliveryPage,
+  WebhookPingAccepted,
+  WebhookUpdate,
+  Workspace,
+} from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { ReconciledByKey, dropped, prepended, replaced } from "@/lib/reconciled";
@@ -19,6 +27,15 @@ import { WebhooksService } from "@/services/webhooks.service";
  */
 export type CreatedWebhook = { webhook: Webhook; secret: string };
 
+/**
+ * The held page of a delivery log followed by the rows of the next page it does not hold yet, with the next page's
+ * cursor as nerve answered it.
+ */
+function followed(held: WebhookDeliveryPage, next: WebhookDeliveryPage): WebhookDeliveryPage {
+  const heldIds = new Set(held.data.map((row) => row.id));
+  return { data: [...held.data, ...next.data.filter((row) => !heldIds.has(row.id))], next_cursor: next.next_cursor };
+}
+
 export interface IWebhooksStore {
   /** The webhooks of the caller's workspace slug names, the newest first, once fetched; never a secret. */
   webhooksOf: (workspaceSlug: string) => Webhook[] | undefined;
@@ -30,6 +47,11 @@ export interface IWebhooksStore {
   updateWebhook: (webhookId: string, change: WebhookUpdate) => Promise<Webhook>;
   regenerateSecret: (webhookId: string) => Promise<CreatedWebhook>;
   deleteWebhook: (webhook: Pick<Webhook, "id" | "workspace_id">) => Promise<void>;
+  /** A webhook's delivery log as the caller reads it, its rows alone: the pages read, the next one's cursor. */
+  deliveriesOf: (webhookId: string) => WebhookDeliveryPage | undefined;
+  fetchDeliveries: (webhookId: string) => Promise<WebhookDeliveryPage | undefined>;
+  fetchMoreDeliveries: (webhookId: string) => Promise<WebhookDeliveryPage | undefined>;
+  pingWebhook: (webhookId: string) => Promise<WebhookPingAccepted>;
 }
 
 /** The caller's workspaces as nerve lists them, and the one a slug names (WorkspaceRootStore). */
@@ -44,7 +66,8 @@ type CallersWorkspaces = {
  * one's. A workspace's list is kept by its id and read by the slug of a workspace on the caller's list, so nothing of a
  * workspace he left or deleted shows, nor of one deleted whose slug names another now; a webhook's own read by its id.
  * Changes go one at a time, and write nerve's answer into each copy that holds the webhook; fetches do not queue. A
- * webhook's secret is never kept (R3).
+ * webhook's secret is never kept (R3). A webhook's delivery log, the caller's rows of it, is kept by its id, its older
+ * pages read after its first (2.6, R7).
  */
 export class WebhooksStore implements IWebhooksStore {
   /** Each workspace's webhooks, reconciled between their fetches and the creates nerve confirmed (reconciled.ts). */
@@ -54,6 +77,14 @@ export class WebhooksStore implements IWebhooksStore {
   private readonly service: WebhooksService;
   /** The changes of the webhooks, sent one at a time. */
   private readonly changes = oneAtATime();
+  /** Each webhook's delivery log: its first page, refreshed by each fetch, and the older pages read after it. */
+  private readonly deliveries = new ReconciledByKey<WebhookDeliveryPage>();
+  /**
+   * The reads of the older pages of the logs, one at a time, so that each reads, as it goes out, the cursor of the page
+   * the one before it brought (M8 P4 spec R7, v0 design 7.7): a read asked for while another is out is never of the
+   * same page. They queue behind no change, nor a change behind them.
+   */
+  private readonly olderPages = oneAtATime();
 
   /** callers: the caller's workspaces (WorkspaceRootStore), by which a slug finds the id a list is kept by. */
   constructor(
@@ -67,6 +98,9 @@ export class WebhooksStore implements IWebhooksStore {
       updateWebhook: action,
       regenerateSecret: action,
       deleteWebhook: action,
+      fetchDeliveries: action,
+      fetchMoreDeliveries: action,
+      pingWebhook: action,
     });
     this.service = new WebhooksService(api);
   }
@@ -153,6 +187,41 @@ export class WebhooksStore implements IWebhooksStore {
       this.lists.confirm(webhook.workspace_id, dropped(webhook.id));
       this.reads.confirm(webhook.id, () => null);
     });
+
+  deliveriesOf = (webhookId: string): WebhookDeliveryPage | undefined => this.deliveries.get(webhookId);
+
+  /**
+   * @description fetches the first page of a webhook's delivery log, in place of every page held of it (a refresh): an
+   * older page's read out then adds nothing. Gives the page, or undefined for a fetch a newer one overtook or a change
+   * of session cut (Reconciled.fetch)
+   * @returns {Promise<WebhookDeliveryPage | undefined>}
+   */
+  fetchDeliveries = (webhookId: string): Promise<WebhookDeliveryPage | undefined> =>
+    this.deliveries.fetch(webhookId, () => this.service.listDeliveries(webhookId));
+
+  /**
+   * @description reads the page of a webhook's delivery log after the held one, in its turn (olderPages), by the cursor
+   * nerve answered last, read as the read goes out; adds it if the held log still ends there as nerve answers (a
+   * refresh answered meanwhile ends elsewhere). Asks nerve nothing past the last page or of a log not fetched; gives
+   * the log, or undefined as fetchDeliveries
+   * @returns {Promise<WebhookDeliveryPage | undefined>}
+   */
+  fetchMoreDeliveries = (webhookId: string): Promise<WebhookDeliveryPage | undefined> =>
+    this.olderPages(() => {
+      const cursor = this.deliveries.get(webhookId)?.next_cursor;
+      if (!cursor) return Promise.resolve(undefined);
+      const read = () => this.service.listDeliveries(webhookId, cursor);
+      const merge = (held: WebhookDeliveryPage, next: WebhookDeliveryPage) =>
+        held.next_cursor === cursor ? followed(held, next) : held;
+      return this.deliveries.fetchPart(webhookId, cursor, read, merge);
+    });
+
+  /**
+   * @description sends a webhook a test delivery, a change in its turn, which takes nothing over and changes nothing
+   * the store holds; gives nerve's answer, the delivery's id. Fails when nerve refuses
+   * @returns {Promise<WebhookPingAccepted>}
+   */
+  pingWebhook = (webhookId: string): Promise<WebhookPingAccepted> => this.changes(() => this.service.ping(webhookId));
 
   /** nerve's answer to a change of a webhook, into each copy the store holds of it: its workspace's list, its read. */
   private confirmed(webhook: Webhook): void {

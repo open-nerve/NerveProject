@@ -230,6 +230,11 @@ export const coreRoutes: RouteConfigEntry[] = [
             ":workspaceSlug/settings/webhooks/:webhookId",
             "./(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page.tsx"
           ),
+          // A webhook's delivery log (M8 P4 spec 2.6): under the webhooks' gate, its admins alone
+          route(
+            ":workspaceSlug/settings/webhooks/:webhookId/deliveries",
+            "./(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page.tsx"
+          ),
         ]),
 
         // --------------------------------------------------------------------

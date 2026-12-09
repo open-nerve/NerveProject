@@ -19,9 +19,36 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { DeleteWebhookModal } from "../delete-webhook-modal";
 import { RegenerateSecretModal } from "../regenerate-secret-modal";
 import { useRouteWebhook } from "../use-route-webhook";
+import type { RouteWebhook } from "../use-route-webhook";
+import { WebhookPingButton } from "./ping-button";
 import { WebhookEditForm } from "./webhook-edit-form";
 import { WebhookOwner } from "./webhook-owner";
 import { WebhookStatus } from "./webhook-status";
+
+/**
+ * What a page of the route's webhook (its page, its delivery log's) shows until it has the webhook to show (M8 P4 spec
+ * 2.5, R10): a wait while nerve has not answered; "not found", with the way back to the list, which says nothing of
+ * where it is; why nerve could not read it, with a retry. None has an action.
+ */
+export function RouteWebhookFallback(props: { route: RouteWebhook; workspaceSlug: string | undefined }) {
+  const { route, workspaceSlug } = props;
+  const { t } = useTranslation();
+  if (route.status === "failed") return <ReadFailure error={route.error} onRetry={route.retry} />;
+  if (route.status === "not-found" && workspaceSlug !== undefined)
+    return (
+      <div className="flex flex-col items-start gap-2 py-8">
+        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.detail.not_found")}</p>
+        <Link to={`/${workspaceSlug}/settings/webhooks`} className="text-13 text-accent-primary">
+          {t("workspace_settings.settings.webhooks.detail.back")}
+        </Link>
+      </div>
+    );
+  return (
+    <div className="grid h-full w-full place-items-center p-4">
+      <LogoSpinner />
+    </div>
+  );
+}
 
 type Props = {
   /** The webhook the route names. */
@@ -29,11 +56,11 @@ type Props = {
 };
 
 /**
- * A webhook's page (M8 P4 spec 2.5, R1, R10), of the route's workspace's webhook alone (useRouteWebhook): its owner,
- * and for a caller who is not, what a change of his does to it, before anything he may change; whether it is on, and
- * the switch; its form; a new secret; its deletion. Its dialogs are its own state, so that another webhook's page
- * (the route's key) opens with none. A webhook it cannot show is "not found", with the way back to the list and no
- * action; a wait while nerve has not answered, and why it could not with a retry, have no action either.
+ * A webhook's page (M8 P4 spec 2.5, 2.6, R1, R10), of the route's workspace's webhook alone (useRouteWebhook): its
+ * owner, and for a caller who is not, what a change of his does to it, before anything he may change; whether it is
+ * on, and the switch; its form; its test delivery and the way to its delivery log; a new secret; its deletion. Its
+ * dialogs are its own state, so that another webhook's page (the route's key) opens with none. Until it has the
+ * webhook, RouteWebhookFallback's, with no action.
  */
 export const WebhookDetail = observer(function WebhookDetail(props: Props) {
   const { webhookId } = props;
@@ -42,22 +69,8 @@ export const WebhookDetail = observer(function WebhookDetail(props: Props) {
   const route = useRouteWebhook(webhookId);
   const [dialog, setDialog] = useState<"regenerate" | "delete" | null>(null);
 
-  if (!workspace || route.status === "loading")
-    return (
-      <div className="grid h-full w-full place-items-center p-4">
-        <LogoSpinner />
-      </div>
-    );
-  if (route.status === "not-found")
-    return (
-      <div className="flex flex-col items-start gap-2 py-8">
-        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.detail.not_found")}</p>
-        <Link to={`/${workspace.slug}/settings/webhooks`} className="text-13 text-accent-primary">
-          {t("workspace_settings.settings.webhooks.detail.back")}
-        </Link>
-      </div>
-    );
-  if (route.status === "failed") return <ReadFailure error={route.error} onRetry={route.retry} />;
+  if (!workspace || route.status !== "found")
+    return <RouteWebhookFallback route={route} workspaceSlug={workspace?.slug} />;
 
   const { webhook } = route;
   return (
@@ -69,6 +82,19 @@ export const WebhookDetail = observer(function WebhookDetail(props: Props) {
       <WebhookOwner webhook={webhook} workspaceSlug={workspace.slug} />
       <WebhookStatus webhook={webhook} onRegenerate={() => setDialog("regenerate")} />
       <WebhookEditForm webhook={webhook} />
+      <section className="flex flex-col items-start gap-2">
+        <h4 className="text-h6-medium text-primary">{t("workspace_settings.settings.webhooks.deliveries.title")}</h4>
+        <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.ping.description")}</p>
+        <div className="flex items-center gap-4">
+          <WebhookPingButton webhook={webhook} />
+          <Link
+            to={`/${workspace.slug}/settings/webhooks/${webhook.id}/deliveries`}
+            className="text-13 text-accent-primary"
+          >
+            {t("workspace_settings.settings.webhooks.deliveries.open")}
+          </Link>
+        </div>
+      </section>
       <section className="flex flex-col items-start gap-2">
         <h4 className="text-h6-medium text-primary">{t("workspace_settings.settings.webhooks.detail.secret_title")}</h4>
         <p className="text-13 text-secondary">{t("workspace_settings.settings.webhooks.detail.secret_description")}</p>
