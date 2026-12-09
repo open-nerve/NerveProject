@@ -82,6 +82,8 @@ paths:
     $ref: 'modules/instance.yaml#/paths/~1api~1v0~1instance'
   /api/v0/timezones:
     $ref: 'modules/instance.yaml#/paths/~1api~1v0~1timezones'
+  /api/v0/openapi.json:
+    $ref: 'modules/instance.yaml#/paths/~1api~1v0~1openapi.json'
   /api/v0/workspaces:
     $ref: 'modules/workspace.yaml#/paths/~1api~1v0~1workspaces'
   /api/v0/workspaces/{slug}:

@@ -398,6 +398,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the OpenAPI document of this API
+         * @description The OpenAPI 3.1 document of the API this instance runs, as JSON: every operation, the requests that webhooks deliver, and the problem codes. Public: needs no authentication. Sent as it is, uncompressed. Its ETag is the SHA-256 of its bytes, and the answer carries Cache-Control: no-cache, so a browser keeps a copy and revalidates it each time with If-None-Match; while the document is unchanged the answer is 304, without it. Write If-None-Match on one line, its entity tags separated by commas: the header sent on more than one line answers 400.
+         */
+        get: operations["getOpenApiDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/workspaces": {
         parameters: {
             query?: never;
@@ -8309,6 +8329,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimezoneList"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOpenApiDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The entity tags of the copies the client holds, separated by commas, or * for any (RFC 9110 13.1.2). Tags are compared weakly, W/ ignored, and a member that is not an entity tag is skipped. One that matches answers 304. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    /** @description The SHA-256 of the document's bytes in hex, in double quotes; a strong validator. */
+                    ETag: string;
+                    /** @description no-cache: a cache may keep the document but revalidates it before each use. */
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Not modified; the copy the client holds is the document. */
+            304: {
+                headers: {
+                    /** @description The SHA-256 of the document's bytes in hex, in double quotes; a strong validator. */
+                    ETag: string;
+                    /** @description no-cache: a cache may keep the document but revalidates it before each use. */
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

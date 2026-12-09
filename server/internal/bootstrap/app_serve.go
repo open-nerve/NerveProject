@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
+	"github.com/open-nerve/NerveProject/server/internal/platform/apidoc"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
@@ -59,8 +60,9 @@ func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 		PollIntervals: map[string]time.Duration{"webhook": webhookPollInterval}}
 }
 
-// route builds the instance module, then gives the app its router: the
-// health checks, the public operations, the API, which hands the calls
+// route builds the instance module, handing it the API document that
+// platform/apidoc embeds (M8 P3b spec R6), then gives the app its router:
+// the health checks, the public operations, the API, which hands the calls
 // that reach its hook to the call log (M8 P3a spec §2.8), each module's
 // routes in the order here, and last the web UI.
 func (a *app) route(w *wiring, webFiles fs.FS) error {
@@ -69,6 +71,7 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 		WorkspaceCreationEnabled: w.cfg.Workspace.CreationEnabled,
 		FileSizeLimit:            w.cfg.Files.SizeLimit,
 		Clock:                    w.businessClock,
+		APIDocument:              apidoc.OpenAPI(),
 	})
 	if err != nil {
 		return err

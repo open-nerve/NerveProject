@@ -56,14 +56,17 @@ func TestOnlyPagesHaveAContentSecurityPolicy(t *testing.T) {
 }
 
 // No cache may store an API response (M2 design 8.3): an answer, the /api/
-// fallback's 404 and a 401 alike. The web UI's files keep their own
-// caching: index.html is revalidated, a hashed asset kept for good.
+// fallback's 404 and a 401 alike, except the public API document, which a
+// cache keeps and revalidates (owner, 2026-12-09; M8 P3b spec R4). The web
+// UI's files keep their own caching: index.html is revalidated, a hashed
+// asset kept for good.
 func TestOnlyAPIResponsesAreNotStored(t *testing.T) {
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	for _, tt := range []struct{ path, want string }{
 		{"/api/v0/instance", "no-store"},
 		{"/api/v0/nope", "no-store"},
 		{"/api/v0/me", "no-store"},
+		{"/api/v0/openapi.json", "no-cache"},
 		{"/", "no-cache"},
 		{"/" + testAsset, "public, max-age=31536000, immutable"},
 		{"/healthz", ""},

@@ -958,6 +958,79 @@
         }
       }
     },
+    "/api/v0/openapi.json": {
+      "get": {
+        "operationId": "getOpenApiDocument",
+        "tags": [
+          "instance"
+        ],
+        "summary": "Get the OpenAPI document of this API",
+        "description": "The OpenAPI 3.1 document of the API this instance runs, as JSON: every operation, the requests that webhooks deliver, and the problem codes. Public: needs no authentication. Sent as it is, uncompressed. Its ETag is the SHA-256 of its bytes, and the answer carries Cache-Control: no-cache, so a browser keeps a copy and revalidates it each time with If-None-Match; while the document is unchanged the answer is 304, without it. Write If-None-Match on one line, its entity tags separated by commas: the header sent on more than one line answers 400.",
+        "security": [],
+        "x-problem-codes": [],
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The entity tags of the copies the client holds, separated by commas, or * for any (RFC 9110 13.1.2). Tags are compared weakly, W/ ignored, and a member that is not an entity tag is skipped. One that matches answers 304.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document.",
+            "headers": {
+              "ETag": {
+                "description": "The SHA-256 of the document's bytes in hex, in double quotes; a strong validator.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "no-cache: a cache may keep the document but revalidates it before each use.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "An OpenAPI 3.1 document, the bytes of api/dist/openapi.yaml converted to JSON. Any JSON: the document is an open object."
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified; the copy the client holds is the document.",
+            "headers": {
+              "ETag": {
+                "description": "The SHA-256 of the document's bytes in hex, in double quotes; a strong validator.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "no-cache: a cache may keep the document but revalidates it before each use.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v0/workspaces": {
       "get": {
         "operationId": "listWorkspaces",

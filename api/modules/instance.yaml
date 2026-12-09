@@ -46,6 +46,74 @@ paths:
                 $ref: '#/components/schemas/TimezoneList'
         default:
           $ref: '#/components/responses/Problem'
+  # 这份文档本身（M8 P3b spec §2.7、R4、R5）：字节由 bootstrap 从 platform/apidoc 交来、原样写出；
+  # 200 与 304 都带 no-cache，是 /api/ 一律 no-store 的特意例外（负责人 2026-12-09）
+  /api/v0/openapi.json:
+    get:
+      operationId: getOpenApiDocument
+      tags: [instance]
+      summary: Get the OpenAPI document of this API
+      description: >-
+        The OpenAPI 3.1 document of the API this instance runs, as JSON: every
+        operation, the requests that webhooks deliver, and the problem codes.
+        Public: needs no authentication. Sent as it is, uncompressed. Its ETag
+        is the SHA-256 of its bytes, and the answer carries Cache-Control:
+        no-cache, so a browser keeps a copy and revalidates it each time with
+        If-None-Match; while the document is unchanged the answer is 304,
+        without it. Write If-None-Match on one line, its entity tags separated
+        by commas: the header sent on more than one line answers 400.
+      security: []
+      x-problem-codes: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: >-
+            The entity tags of the copies the client holds, separated by
+            commas, or * for any (RFC 9110 13.1.2). Tags are compared weakly,
+            W/ ignored, and a member that is not an entity tag is skipped. One
+            that matches answers 304.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The document.
+          headers:
+            ETag:
+              description: The SHA-256 of the document's bytes in hex, in double quotes; a strong validator.
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              description: >-
+                no-cache: a cache may keep the document but revalidates it
+                before each use.
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                description: >-
+                  An OpenAPI 3.1 document, the bytes of api/dist/openapi.yaml
+                  converted to JSON. Any JSON: the document is an open object.
+        '304':
+          description: Not modified; the copy the client holds is the document.
+          headers:
+            ETag:
+              description: The SHA-256 of the document's bytes in hex, in double quotes; a strong validator.
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              description: >-
+                no-cache: a cache may keep the document but revalidates it
+                before each use.
+              required: true
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   # 与 api/openapi.yaml 的相同：打包时丢掉模块文件的 securitySchemes，oapi-codegen 读这一份（M0-P3 交接 3）
   securitySchemes:
