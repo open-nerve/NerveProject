@@ -209,6 +209,19 @@ async function openDrafts(page: Page, slug: string, email: string) {
   return watch;
 }
 
+// A payload no project would accept as it is: references to nothing, an unknown priority and an unfinished body.
+const unresolved = (name: string, description_html: string) => ({
+  name,
+  description_html,
+  priority: "future-invalid-priority",
+  state_id: randomUUID(),
+  parent_id: randomUUID(),
+  assignee_ids: [randomUUID()],
+  label_ids: [randomUUID()],
+  start_date: "2026-10-01",
+  target_date: "2026-10-30",
+});
+
 test("I14 (page): personal unassigned drafts paginate with server totals, preserve unresolved fields through real editing, and delete once from a keyboard or pointer menu", async ({
   api,
   page,
@@ -221,18 +234,9 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   await Promise.all(
     Array.from({ length: 50 }, (_, index) => createDraft(api, token, slug, { payload: { name: `Saved ${index}` } }))
   );
-  const payload = {
-    name: "Unassigned original",
-    description_html: "<p>Keep unfinished content</p>",
-    priority: "future-invalid-priority",
-    state_id: randomUUID(),
-    parent_id: randomUUID(),
-    assignee_ids: [randomUUID()],
-    label_ids: [randomUUID()],
-    start_date: "2026-10-01",
-    target_date: "2026-10-30",
-  };
+  const payload = unresolved("Unassigned original", "<p>Keep unfinished content</p>");
   const draft = await createDraft(api, token, slug, { payload });
+  const files = `/api/v0/drafts/${draft.id}/attachments`;
   const watch = await openDrafts(page, slug, email);
   await expect(page.locator('[id^="issue-"]')).toHaveCount(50);
   await expect(page.getByText("51", { exact: true })).toBeVisible();
@@ -255,7 +259,8 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
       .evaluateAll((menus) => menus.every((menu) => !!menu.closest('[inert][aria-hidden="true"]')))
   ).toBe(true);
   await trigger.press("Shift+F10");
-  await page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter");
+  // The modal reads the draft's attachments as it opens; closing it before nerve answers aborts that read (its signal).
+  await answerTo(page, "GET", files, () => page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter"));
   const modal = modalDialog(page);
   await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(payload.name);
   await c12Evidence(page, "B18", "unassigned-draft-edit");
@@ -278,7 +283,7 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   expect(await focusInDialog(page)).toBe(true);
   expect((await save.release()).status()).toBe(200);
   await expect(modal).toHaveCount(0);
-  await row.getByText("Unassigned edited", { exact: true }).dblclick();
+  await answerTo(page, "GET", files, () => row.getByText("Unassigned edited", { exact: true }).dblclick());
   await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Unassigned edited");
   await expect(modal.locator('[contenteditable="true"]')).toContainText("Keep unfinished content");
   await page.keyboard.press("Escape");
@@ -330,10 +335,13 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   const path = `/api/v0/drafts/${draft.id}`;
   const publishPath = `${path}/publish`;
   const listPath = `/api/v0/workspaces/${seed.slug}/drafts`;
+  const files = `${path}/attachments`;
   const watch = await openDrafts(page, seed.slug, seed.member.email);
   const row = page.locator(`[id="issue-${draft.id}"]`);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
-  await page.getByRole("menuitem", { name: "Move to project", exact: true }).press("Enter");
+  // Publishing retires the modal's files and aborts the attachments read they start on opening and after a refusal.
+  const move = page.getByRole("menuitem", { name: "Move to project", exact: true });
+  await answerTo(page, "GET", files, () => move.press("Enter"));
   const modal = modalDialog(page);
   await expect(modal.locator('[contenteditable="true"]')).toContainText("Published content");
   await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Latest published");
@@ -352,11 +360,13 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   );
   const publish = modal.getByRole("button", { name: "Add to project", exact: true });
   const refused = page.waitForResponse((response) => new URL(response.url()).pathname === publishPath);
+  const reread = page.waitForResponse((response) => new URL(response.url()).pathname === files);
   const saved = await sentHeld(page, "PATCH", path, () => publish.dblclick());
   expect(saved.body).toMatchObject({ project_id: seed.project.id, payload: { name: "Latest published" } });
   expect(watch.apiRequests.filter((request) => request === `POST ${publishPath}`)).toHaveLength(0);
   expect((await saved.release()).status()).toBe(200);
   expect((await refused).status()).toBe(409);
+  await reread;
   await expect(publish).toBeEnabled();
   await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Latest published");
   await c12Evidence(page, "B18", "publication-conflict-keeps-input");
@@ -443,17 +453,7 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   const { access_token: token } = await registerOnboarded(api, email);
   const slug = slugFor(info);
   await createWorkspace(api, token, { name: "Unassigned copies", slug });
-  const payload = {
-    name: "Original copy source",
-    description_html: "<p>Preserve unfinished content</p>",
-    priority: "future-invalid-priority",
-    state_id: randomUUID(),
-    parent_id: randomUUID(),
-    assignee_ids: [randomUUID()],
-    label_ids: [randomUUID()],
-    start_date: "2026-10-01",
-    target_date: "2026-10-30",
-  };
+  const payload = unresolved("Original copy source", "<p>Preserve unfinished content</p>");
   const original = await createDraft(api, token, slug, { payload });
   const watch = await openDrafts(page, slug, email);
   await page.locator(`[id="issue-${original.id}"] button[aria-haspopup="menu"]:visible`).last().click();
