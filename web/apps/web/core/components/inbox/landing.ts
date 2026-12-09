@@ -15,9 +15,9 @@ export type IntakeLanding = {
   /** The narrow page's button that shows the list, drawn while nothing is selected: its place then, the list hidden. */
   toggle: RefObject<HTMLButtonElement | null>;
   /**
-   * Selects the work item to in place of from, or none (undefined), by a replace, while the address still selects
-   * from; the focus then lands on to's row in the list, or on the list, while the page shows the list, else on what
-   * the page shows instead (useIntakeLanding).
+   * Selects the work item to in place of from, or none (undefined), by a replace, while the address, as the window has
+   * it then, still selects from; the focus then lands on to's row in the list, or on the list, while the page shows
+   * the list, else on what the page shows instead (useIntakeLanding).
    */
   leave: (from: string, to: string | undefined) => void;
   /**
@@ -38,14 +38,17 @@ export type IntakeShown = { list: boolean; first: string | undefined };
  * The selection's leaving a work item, as an action on it ends (P5a spec 2.6, 2.8, R14, R35): a triage nerve confirmed
  * (to the row after the one triaged, else before, as the triage began), a deletion, or a work item the page cannot show
  * (to none). Each is the page's own doing, not the user's: a replace, so that Back never returns to a work item the tab
- * no longer lists; and only while the address still selects the work item left, never over a selection the user
- * changed meanwhile. The focus goes with the selection, never to the page's body nor to anything the screen does not
- * show: once the page shows the selection, while the list is on the screen, to its row (the list's link of the work
- * item selected), else to the list's region (land); while the list is hidden (a narrow screen, a row pressed), its row
- * and its region off the screen, to the detail's region around the work item selected, else, nothing selected nor to
- * be, to the list's toggle; nothing selected but a first row the page selects next, to that one's detail once shown,
- * never to the toggle that selection removes. It lands a microtask after the commit that shows it, after Headless UI
- * gives the focus back to what had it as a dialog unmounts (a microtask after that unmount's effects).
+ * no longer lists; and only while the address still selects the work item left, never over a selection the user changed
+ * meanwhile. The address is the window's as the action ends, not the one the page drew last: the router draws a change
+ * of the address (Back, a row's press, ↑ or ↓) in a transition, after the change is made, and an action's end can come
+ * between the two (H20 (page)); a replace then would overwrite the entry the user went to. The focus goes with the
+ * selection, never to the page's body nor to anything the screen does not show: once the page shows the selection,
+ * while the list is on the screen, to its row (the list's link of the work item selected), else to the list's region
+ * (land); while the list is hidden (a narrow screen, a row pressed), its row and its region off the screen, to the
+ * detail's region around the work item selected, else, nothing selected nor to be, to the list's toggle; nothing
+ * selected but a first row the page selects next, to that one's detail once shown, never to the toggle that selection
+ * removes. It lands a microtask after the commit that shows it, after Headless UI gives the focus back to what had it
+ * as a dialog unmounts (a microtask after that unmount's effects).
  */
 export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
   const [params, setParams] = useSearchParams();
@@ -53,12 +56,10 @@ export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
   const list = useRef<HTMLElement>(null);
   const detail = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  // the address's selection and what the page showed, as last shown, and the selection a leaving waits for
-  const addressed = useRef(selected);
+  // what the page showed, as last shown, and the selection a leaving waits for
   const page = useRef(shown);
   const landing = useRef<{ to: string | undefined }>(undefined);
   useLayoutEffect(() => {
-    addressed.current = selected;
     page.current = shown;
   });
   const land = useCallback((id: string | undefined) => {
@@ -82,7 +83,8 @@ export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
   }, [selected, land]);
   const leave = useCallback(
     (from: string, to: string | undefined) => {
-      if (addressed.current !== from) return;
+      // the address now, the window's: the page may not have drawn the user's change of it yet
+      if (new URLSearchParams(window.location.search).get("inboxIssueId") !== from) return;
       landing.current = { to };
       setParams(
         (current) => {

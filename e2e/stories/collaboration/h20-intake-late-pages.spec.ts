@@ -99,6 +99,8 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
   );
   await page.goBack();
   await expect(page).toHaveURL(selecting(a4));
+  // A4 drawn (A2's modal gone with its detail) before the answer, as by the keyboard; one before it: triage.test.tsx
+  await expect(declining(page)).toHaveCount(0);
   expect((await byPointer.release()).status()).toBe(200);
   await expect.poll(() => shownRows(page)).toEqual([a5, a3, a1].map(rowName));
   const [name, landing] =

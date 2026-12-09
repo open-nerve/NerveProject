@@ -4,7 +4,7 @@ import { act, createContext, useContext, type ComponentProps, type ReactNode } f
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import {
-  MemoryRouter,
+  BrowserRouter,
   Route,
   Routes,
   useLocation,
@@ -36,7 +36,7 @@ import { InboxContentRoot } from "./root";
 // the selected work item, which each selection reads by a read of its own; nerve refusing it, or answering one not in
 // the intake, clears the selection (replace) and says why once; any other failure keeps it, with a retry. The header,
 // the detail and the modals are stand-ins here, the action model, the detail host, the stores and SWR are real; the
-// work item's read (useIssueOperations' fetch) is held until a test answers it.
+// work item's read (useIssueOperations' fetch) is held until a test answers it. The router is the browser's (jsdom's).
 
 type Read = { id: string; answer: (detail: IssueDetail) => void; fail: (error: unknown) => void };
 const fixture = vi.hoisted(() => ({
@@ -190,10 +190,11 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  window.history.replaceState(null, "", address("i-x"));
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache as never }}>
-        <MemoryRouter initialEntries={[address("i-x")]}>
+        <BrowserRouter>
           <Routes>
             <Route
               path="/:workspaceSlug/projects/:projectId/intake"
@@ -204,7 +205,7 @@ beforeEach(async () => {
               }
             />
           </Routes>
-        </MemoryRouter>
+        </BrowserRouter>
       </SWRConfig>
     )
   );

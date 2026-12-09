@@ -5,14 +5,16 @@
 
 // The intake page in a test of its triage (P5a spec 2.6–2.8): the page at /acme/projects/p-web/intake, under its
 // layout's state, in a session whose caller (u-me) is an admin of p-web, its stores, SWR, router and HTTP real (a fake
-// nerve; the test's SWR cache), its stores given through the store context. A test file mocks the session's modules
-// and the selection's read (useIssueOperations' fetch, which page.reads holds until the test answers it), and draws the
-// detail's body as a stand-in; the headers, the sidebar's list, the modals and the action model are real. @nerve/i18n's
-// text is its key.
+// nerve; the test's SWR cache), its stores given through the store context. The router is the browser's, on jsdom's
+// history, so that the address is the window's (window.location), as in a browser: what the page has drawn may lag
+// it; jsdom goes Back in a task of its own, which the fake timers run. A test file mocks the session's modules and the
+// selection's read (useIssueOperations' fetch, which page.reads holds until the test answers it), and draws the
+// detail's body as a stand-in; the headers, the sidebar's list, the modals and the action model are real.
+// @nerve/i18n's text is its key.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IntakeIssue, IssueDetail, Project } from "@nerve/api-client";
@@ -140,14 +142,17 @@ export async function answer(call: Call | Promise<Call>, response: Response) {
 
 /**
  * Opens the intake page on its open tab (its address before it the project's work items), its list read as rows,
- * the first of them selected by the page and shown as first.
+ * the first of them selected by the page and shown as first. The tab's history is set first: whatever an earlier test
+ * left before it, the entry Back goes to is the project's work items, and none comes after the intake page's.
  */
 export async function opened(rows: IntakeIssue[], first: IssueDetail) {
+  window.history.replaceState(null, "", BEFORE);
+  window.history.pushState(null, "", `${INTAKE}?currentTab=open`);
   await act(async () =>
     page.root.render(
       <StoreContext.Provider value={page.tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
-          <MemoryRouter initialEntries={[BEFORE, `${INTAKE}?currentTab=open`]} initialIndex={1}>
+          <BrowserRouter>
             <Routes>
               <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Where />} />
               <Route
@@ -160,7 +165,7 @@ export async function opened(rows: IntakeIssue[], first: IssueDetail) {
                 }
               />
             </Routes>
-          </MemoryRouter>
+          </BrowserRouter>
         </SWRConfig>
       </StoreContext.Provider>
     )
