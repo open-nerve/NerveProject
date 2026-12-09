@@ -8,7 +8,6 @@ import type { IntakeIssueCreate } from "@nerve/api-client";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { StoreContext } from "@/lib/store-context";
-import { APIService } from "@/services/api.service";
 import { detailOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -93,9 +92,6 @@ async function pasteImage() {
 }
 
 it("the unopened intake form keeps a pasted image out and sends no file request of any kind", async () => {
-  const calls = (["get", "post", "put", "patch", "delete", "request"] as const).map((method) =>
-    vi.spyOn(APIService.prototype, method)
-  );
   await act(async () =>
     root.render(
       <StoreContext.Provider value={app}>
@@ -132,8 +128,7 @@ it("the unopened intake form keeps a pasted image out and sends no file request 
     nerve.calls[0]!.answer(json(201, detailOf("new", { project_id: project.id, workspace_id: ws.id })));
     await vi.advanceTimersByTimeAsync(1_000);
   });
-  // No old-service call, no generated-client request but the submission and no raw transfer happened at any point.
-  for (const spy of calls) expect(spy).not.toHaveBeenCalled();
+  // Both channels a page has: no generated-client request but the submission and no raw transfer at any point.
   expect(nerve.calls.map((call) => `${call.method} ${call.path}`)).toEqual([`POST ${submission}`]);
   expect(raw).toEqual([]);
 });

@@ -35,7 +35,6 @@
     "@nerve/utils": "workspace:*",
     "@popperjs/core": "catalog:",
     "@react-router/node": "catalog:",
-    "axios": "catalog:",
     "cmdk": "catalog:",
     "date-fns": "catalog:",
     "isbot": "catalog:",
