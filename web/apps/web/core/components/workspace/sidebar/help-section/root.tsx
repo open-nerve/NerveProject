@@ -6,7 +6,7 @@
 
 import React, { useState } from "react";
 import { observer } from "mobx-react";
-import { HelpOutline, PagesOutline } from "@makeplane/propel/icons";
+import { CodeOutline, HelpOutline, PagesOutline } from "@makeplane/propel/icons";
 import { REPOSITORY_URL } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // ui
@@ -46,6 +46,12 @@ export const HelpMenuRoot = observer(function HelpMenuRoot() {
         <div className="flex items-center gap-x-2 rounded-sm text-11">
           <PagesOutline className="h-3.5 w-3.5 text-secondary" height={14} width={14} />
           <span className="text-11">{t("documentation")}</span>
+        </div>
+      </CustomMenu.MenuItem>
+      <CustomMenu.MenuItem onClick={() => window.open("/api-docs", "_blank", "noopener,noreferrer")}>
+        <div className="flex items-center gap-x-2 rounded-sm text-11">
+          <CodeOutline className="h-3.5 w-3.5 text-secondary" height={14} width={14} />
+          <span className="text-11">{t("api_documentation")}</span>
         </div>
       </CustomMenu.MenuItem>
       <div className="my-1 border-t border-subtle" />
