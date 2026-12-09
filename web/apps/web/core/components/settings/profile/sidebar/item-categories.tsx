@@ -6,7 +6,7 @@
 
 import type React from "react";
 import type { LucideIcon } from "lucide-react";
-import { KeyOutline, LockOutline, SettingsOutline, UserOutline } from "@makeplane/propel/icons";
+import { HistoryOutline, KeyOutline, LockOutline, SettingsOutline, UserOutline } from "@makeplane/propel/icons";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
@@ -27,6 +27,7 @@ const ICONS: Record<TProfileSettingsTabs, LucideIcon | React.FC<ISvgIcons>> = {
   security: LockOutline,
   preferences: SettingsOutline,
   "api-tokens": KeyOutline,
+  "api-calls": HistoryOutline,
 };
 
 type Props = {

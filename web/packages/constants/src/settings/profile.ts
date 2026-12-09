@@ -45,6 +45,10 @@ const PROFILE_SETTINGS: Record<TProfileSettingsTabs, TProfileSettingsTab> = {
     key: "api-tokens",
     i18n_label: "profile.actions.api-tokens",
   },
+  "api-calls": {
+    key: "api-calls",
+    i18n_label: "profile.actions.api-calls",
+  },
 };
 
 export const PROFILE_SETTINGS_TABS: TProfileSettingsTabs[] = Object.keys(PROFILE_SETTINGS) as TProfileSettingsTabs[];
@@ -55,5 +59,6 @@ export const GROUPED_PROFILE_SETTINGS: Record<PROFILE_SETTINGS_CATEGORY, TProfil
     PROFILE_SETTINGS["preferences"],
     PROFILE_SETTINGS["security"],
   ],
-  [PROFILE_SETTINGS_CATEGORY.DEVELOPER]: [PROFILE_SETTINGS["api-tokens"]],
+  // the account's API call log next to its tokens (M8 P4 spec 2.8)
+  [PROFILE_SETTINGS_CATEGORY.DEVELOPER]: [PROFILE_SETTINGS["api-tokens"], PROFILE_SETTINGS["api-calls"]],
 };

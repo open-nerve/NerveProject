@@ -31,6 +31,8 @@ import { UserService } from "@/services/user.service";
 import type { IUserProfileStore } from "@/store/user/profile.store";
 import { ProfileStore } from "@/store/user/profile.store";
 // local imports
+import type { IApiCallStore } from "./api-call.store";
+import { ApiCallStore } from "./api-call.store";
 import type { IApiTokenStore } from "./api-token.store";
 import { ApiTokenStore } from "./api-token.store";
 
@@ -41,6 +43,7 @@ export interface IUserStore {
   userProfile: IUserProfileStore;
   permission: IUserPermissionStore;
   apiTokens: IApiTokenStore;
+  apiCalls: IApiCallStore;
   // actions
   fetchCurrentUser: () => Promise<User | undefined>;
   updateCurrentUser: (data: UserUpdate) => Promise<User>;
@@ -63,6 +66,7 @@ export class UserStore implements IUserStore {
   userProfile: IUserProfileStore;
   permission: IUserPermissionStore;
   apiTokens: IApiTokenStore;
+  apiCalls: IApiCallStore;
   // service
   userService: UserService;
   authService: AuthService;
@@ -77,6 +81,7 @@ export class UserStore implements IUserStore {
     this.userProfile = new ProfileStore(api);
     this.permission = new UserPermissionStore(store);
     this.apiTokens = new ApiTokenStore(api);
+    this.apiCalls = new ApiCallStore(api);
     // service
     this.userService = new UserService(api);
     this.authService = new AuthService();
@@ -87,6 +92,7 @@ export class UserStore implements IUserStore {
       userProfile: observable,
       permission: observable,
       apiTokens: observable,
+      apiCalls: observable,
       // actions
       fetchCurrentUser: action,
       updateCurrentUser: action,

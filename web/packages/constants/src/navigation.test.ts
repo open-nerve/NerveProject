@@ -53,11 +53,12 @@ describe("the profile page", () => {
   });
 });
 
-// The profile settings are the only way to the password change (security) and to the personal access
-// tokens (api-tokens); the email notification preferences left with all email sending (M1 design 2.2).
+// The profile settings are the only way to the password change (security), to the personal access tokens
+// (api-tokens) and to the account's API call log next to them (api-calls, M8 P4 spec 2.8); the email notification
+// preferences left with all email sending (M1 design 2.2).
 describe("the profile settings", () => {
   it("keeps exactly these tabs", () => {
-    expect(PROFILE_SETTINGS_TABS).toEqual(["general", "security", "preferences", "api-tokens"]);
+    expect(PROFILE_SETTINGS_TABS).toEqual(["general", "security", "preferences", "api-tokens", "api-calls"]);
   });
 
   it("shows every tab in exactly one sidebar group", () => {

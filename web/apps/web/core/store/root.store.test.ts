@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApiClient, Webhook, Workspace } from "@nerve/api-client";
+import type { ApiCall, ApiClient, Webhook, Workspace } from "@nerve/api-client";
 import { authMiddleware } from "@/lib/auth/auth-middleware";
 import { RecordingLock, SharedStorage } from "@/lib/auth/fake-browser";
 import { FakeNerve, answered, json, noContent } from "@/lib/auth/fake-nerve";
@@ -36,6 +36,7 @@ const { RootStore } = await import("@/store/root.store");
 const { invitationOf, membershipOf } = await import("@/store/member/workspace/fake-members");
 const { loadWorkspaces, workspaceOf } = await import("@/store/workspace/fake-workspaces");
 const { labelOf, loadProjects, projectOf, stateOf } = await import("@/store/project/fake-projects");
+const { ALL_CALLS } = await import("@/store/user/api-call.store");
 
 const REFRESH = "/api/v0/auth/refresh";
 const ME = "/api/v0/me";
@@ -278,10 +279,26 @@ describe("RootStore", () => {
     expect(root.issue.labelMap).toEqual({});
   });
 
-  it("builds a session's webhooks anew: Y's start without what X read and read as Y; X's send nothing", async () => {
-    // M8 P4 spec 2.4: the property e2e cannot see (an admin of the workspace reads the same list as any other)
+  it("builds a session's webhooks and API calls anew: Y's start without what X read and read as Y; X's send nothing", async () => {
+    // M8 P4 spec 2.4, 2.8: the property e2e cannot see (an admin of the workspace reads the same list as any other)
     const { nerve, apiFor, followY } = await setUp();
     const WEBHOOKS = "/api/v0/workspaces/acme/webhooks";
+    const LOG = "/api/v0/me/api-calls";
+    /** The n-th write of an account's, as its log lists it. */
+    const callOf = (n: number): ApiCall => ({
+      id: `00000000-0000-4000-9000-00000000000${n}`,
+      method: "POST",
+      route: "/api/v0/workspaces/{slug}/webhooks",
+      path: WEBHOOKS,
+      status: 201,
+      duration_ms: 12,
+      credential_kind: "session",
+      api_token_id: null,
+      ip: "127.0.0.1",
+      user_agent: "Mozilla/5.0",
+      request_id: `req-${n}`,
+      created_at: "2026-11-30T09:00:00Z",
+    });
     const hookOf = (n: number, owner: string): Webhook => ({
       id: `00000000-0000-4000-8000-00000000000${n}`,
       workspace_id: acme.id,
@@ -305,18 +322,22 @@ describe("RootStore", () => {
     const ofX = hookOf(1, "u-x");
     await answeredAs(nerve, () => x.workspaceRoot.webhooks.fetchWebhooks(acme), [WEBHOOKS, "at-1"], { data: [ofX] });
     expect(x.workspaceRoot.webhooks.webhooksOf("acme")).toEqual([ofX]);
+    const xLog = { data: [callOf(1)], next_cursor: null };
+    await answeredAs(nerve, () => x.user.apiCalls.fetchCalls(ALL_CALLS), [LOG, "at-1"], xLog);
+    expect(x.user.apiCalls.callsOf(ALL_CALLS)).toEqual(xLog);
 
     await followY();
     const y = new RootStore(apiFor(Y), x);
     // compared as a boolean: a failure printing the stores would read the page's stores this file mocks
     expect(y.workspaceRoot.webhooks === x.workspaceRoot.webhooks, "Y's webhooks' store is X's").toBe(false);
+    expect(y.user.apiCalls === x.user.apiCalls, "Y's API calls' store is X's").toBe(false);
     const yListed = track(y.workspaceRoot.fetchWorkspaces());
-    await until(() => nerve.calls.length === 3, "Y's refresh");
-    expect(nerve.calls[2]).toMatchObject({ path: REFRESH, body: { refresh_token: "rt-y" } });
-    nerve.calls[2]?.answer(json(200, nerve.tokens()));
-    await until(() => nerve.calls.length === 4, "Y's list");
-    expect(nerve.calls[3]).toMatchObject({ method: "GET", path: WORKSPACES, authorization: "Bearer at-2" });
-    nerve.calls[3]?.answer(json(200, { data: [acme] }));
+    await until(() => nerve.calls.length === 4, "Y's refresh");
+    expect(nerve.calls[3]).toMatchObject({ path: REFRESH, body: { refresh_token: "rt-y" } });
+    nerve.calls[3]?.answer(json(200, nerve.tokens()));
+    await until(() => nerve.calls.length === 5, "Y's list");
+    expect(nerve.calls[4]).toMatchObject({ method: "GET", path: WORKSPACES, authorization: "Bearer at-2" });
+    nerve.calls[4]?.answer(json(200, { data: [acme] }));
     await until(() => yListed.settled, "Y's list");
     // nothing X read shows to Y, of a workspace on Y's list too; Y reads with his own token
     expect(y.workspaceRoot.webhooks.webhooksOf("acme")).toBeUndefined();
@@ -324,16 +345,24 @@ describe("RootStore", () => {
     const ofY = hookOf(2, "u-y");
     await answeredAs(nerve, () => y.workspaceRoot.webhooks.fetchWebhooks(acme), [WEBHOOKS, "at-2"], { data: [ofY] });
     expect(y.workspaceRoot.webhooks.webhooksOf("acme")).toEqual([ofY]);
+    // nor of X's log of API calls; Y reads his own with his own token
+    expect(y.user.apiCalls.callsOf(ALL_CALLS)).toBeUndefined();
+    const yLog = { data: [callOf(2)], next_cursor: null };
+    await answeredAs(nerve, () => y.user.apiCalls.fetchCalls(ALL_CALLS), [LOG, "at-2"], yLog);
+    expect(y.user.apiCalls.callsOf(ALL_CALLS)).toEqual(yLog);
 
     // X's sends nothing now: its read gives nothing (Reconciled.fetch), its create fails as the session changed
     const xRead = track(x.workspaceRoot.webhooks.fetchWebhooks(acme));
-    await until(() => xRead.settled || nerve.calls.length > 5, "X's read, or a request");
+    await until(() => xRead.settled || nerve.calls.length > 7, "X's read, or a request");
     expect(xRead).toEqual({ settled: true, value: undefined });
     const xCreated = track(x.workspaceRoot.webhooks.createWebhook("acme", { url: "http://127.0.0.1:9/x" }));
-    await until(() => xCreated.settled || nerve.calls.length > 5, "X's create, or a request");
+    await until(() => xCreated.settled || nerve.calls.length > 7, "X's create, or a request");
     expect(xCreated.error).toBeInstanceOf(SessionChangedError);
+    const xLogRead = track(x.user.apiCalls.fetchCalls(ALL_CALLS));
+    await until(() => xLogRead.settled || nerve.calls.length > 7, "X's log, or a request");
+    expect(xLogRead).toEqual({ settled: true, value: undefined });
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(nerve.calls).toHaveLength(5);
+    expect(nerve.calls).toHaveLength(7);
   });
 });
 

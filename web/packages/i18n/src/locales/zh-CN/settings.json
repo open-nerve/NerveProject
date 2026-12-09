@@ -32,6 +32,42 @@
         "required": "请选择令牌何时过期，或设为永不过期。"
       }
     },
+    "api_calls": {
+      "title": "调用日志",
+      "description": "这里记下您的账户每一个通过认证的写请求（新建、修改、删除），会话与令牌一样。",
+      "web_writes": "包括网页自己在后台的写——打开页面记的最近访问、显示偏好、编辑描述时的自动保存。",
+      "kept": "只记方法、地址、结果、耗时、IP 与客户端，不记请求与回答的内容；保留 30 天。",
+      "not_recorded": "不在这里的：在登录与平台限流处就被拒的请求（处理器自己答的 401、429 在）、路径参数格式错的 400、不存在的接口地址、文件内容的上传与下载（不经这条链）、注册与登录等不带账户的写。",
+      "delay": "记录约一秒之后才出现，过载时极少数会被丢弃。",
+      "filter": {
+        "label": "令牌",
+        "all": "全部"
+      },
+      "columns": {
+        "time": "时刻",
+        "request": "请求",
+        "status": "状态",
+        "duration": "耗时",
+        "credential": "凭据",
+        "ip": "IP",
+        "client": "客户端",
+        "request_id": "请求 ID"
+      },
+      "credential": {
+        "session": "会话",
+        "token": "令牌",
+        "revoked": "已撤销的令牌"
+      },
+      "client_gone": "499 客户端中途断开",
+      "duration": "{ms} 毫秒",
+      "copy_request_id": "复制请求 ID",
+      "request_id_copied": "请求 ID 已复制。",
+      "older": "更早的记录",
+      "empty": {
+        "all": "还没有写请求。",
+        "token": "这个令牌还没有写请求。"
+      }
+    },
     "security": {
       "api_tokens": {
         "title": "个人访问令牌",
@@ -53,7 +89,8 @@
       "profile": "个人资料",
       "security": "安全",
       "preferences": "偏好设置",
-      "api-tokens": "个人访问令牌"
+      "api-tokens": "个人访问令牌",
+      "api-calls": "调用日志"
     },
     "tabs": {
       "assigned": "已分配",
