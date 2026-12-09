@@ -114,6 +114,29 @@ func (o Operation) without(name string) string {
 	return path + "?" + values.Encode()
 }
 
+// Default is a parameter's default as the contract documents it: where
+// the parameter goes (query, header, path or cookie), its name, and the
+// value its schema declares.
+type Default struct {
+	In, Name string
+	Value    any
+}
+
+// Defaults are the defaults the contract documents for the operation's
+// parameters, in its order (M8 P3b spec §2.8): a check no longer writes
+// them into a request, so each must be the server's own, which the
+// whole-program tests hold a cell for.
+func (o Operation) Defaults() []Default {
+	var defaults []Default
+	for _, ref := range o.params {
+		p := ref.Value
+		if s := p.Schema; s != nil && s.Value != nil && s.Value.Default != nil {
+			defaults = append(defaults, Default{In: p.In, Name: p.Name, Value: s.Value.Default})
+		}
+	}
+	return defaults
+}
+
 // Operations lists every operation of the contract, sorted by pattern.
 func (c *Contract) Operations() []Operation {
 	var ops []Operation
