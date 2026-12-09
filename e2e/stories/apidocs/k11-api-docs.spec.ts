@@ -208,6 +208,15 @@ async function leave(page: Page): Promise<void> {
   await page.waitForTimeout(exitWindow);
 }
 
+/**
+ * The names RapiDoc's navigation lists the webhooks: items by (use-path-in-nav-bar), sorted: a name listed twice is
+ * there twice. Each entry's own, not the page's text, where a webhook's name is also in its family's payload type enum.
+ */
+const webhooksListed = async (page: Page) =>
+  (await page.locator("a.nav-bar-path:has(.nav-bar-webhook) .mono-font").allTextContents())
+    .map((name) => name.replace(/[\u200B\u00AD\u2060]/g, "").trim())
+    .toSorted();
+
 /** The heading of the section RapiDoc draws for an operation or a webhooks: item, found within that section alone. */
 const heading = (page: Page, section: string, name: string) => page.locator(section).getByRole("heading", { name });
 /** The heading of the document's first operation: RapiDoc has drawn the document. */
@@ -252,18 +261,19 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   await expect.soft(docs, "signed out, the page stays").toHaveURL(`${origin}/api-docs?p3b-probe=${port}`);
   await expect(drawn(docs)).toBeVisible({ timeout: 30_000 });
 
-  // Every operation's path and summary and every webhooks: item's name, in the page's text at once; a few of them seen.
+  // Every operation's path and summary, in the page's text at once; every webhooks: item, in the navigation by its
+  // name, each once; a few of them seen.
   const shown = await shownText(docs);
   const leftOut = {
     paths: [...new Set(operations.map(({ route }) => route.toLowerCase()))].filter(
       (route) => !shown.replaceAll(" ", "").includes(route)
     ),
     summaries: operations.map(({ summary }) => summary).filter((summary) => !shown.includes(squash(summary))),
-    webhooks: webhookNames.filter((name) => !shown.includes(name.toLowerCase())),
+    webhooks: await webhooksListed(docs),
   };
   expect
-    .soft(leftOut, `what the page leaves out of ${operations.length} operations and ${webhookNames.length} webhooks`)
-    .toEqual({ paths: [], summaries: [], webhooks: [] });
+    .soft(leftOut, `what the page leaves out of ${operations.length} operations; the webhooks its navigation lists`)
+    .toEqual({ paths: [], summaries: [], webhooks: webhookNames.toSorted() });
   await Promise.all(
     [operations[0]?.summary ?? "", operations.at(-1)?.summary ?? "", "issue.updated"].map((text) =>
       expect.soft(docs.getByText(text).first(), `${text} shown`).toBeVisible()
