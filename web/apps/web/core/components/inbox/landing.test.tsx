@@ -138,3 +138,21 @@ describe("useIntakeLanding, the list hidden (a narrow screen)", () => {
     expect([selected(), focused()]).toEqual([null, "toggle"]);
   });
 });
+
+describe("useIntakeLanding, the address changed before the page drew it", () => {
+  // the user's Back or press changes the window's address first, the router drawing it later, in a transition (H20
+  // (page)): here a change of the window's address the router does not hear, the page drawing i-b still. The landing
+  // moves nothing unless the window's whole address is the one the page drew (M8 P4 spec §2.2, R9).
+  it.each([
+    { by: "another work item selected", address: "/acme/projects/p-web/intake?inboxIssueId=i-c" },
+    { by: "the same one, in another tab", address: "/acme/projects/p-web/intake?currentTab=closed&inboxIssueId=i-b" },
+  ])("moves nothing once the window has $by, the focus kept", async ({ address }) => {
+    await render("i-b");
+    await act(async () => host.querySelector<HTMLElement>('[data-intake-row="i-c"]')!.focus());
+    window.history.pushState(null, "", address);
+    const entries = window.history.length;
+    await leave("i-b", "i-a");
+    expect([window.location.pathname + window.location.search, window.history.length]).toEqual([address, entries]);
+    expect([held.where, focused()]).toEqual([{ search: "?inboxIssueId=i-b", type: "POP" }, "i-c"]);
+  });
+});

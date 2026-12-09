@@ -4,7 +4,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
+import { drawnIsTheWindows } from "./address";
 
 /** Where the intake page's selection leaves a work item for, and where the focus then lands (useIntakeLanding). */
 export type IntakeLanding = {
@@ -15,9 +16,9 @@ export type IntakeLanding = {
   /** The narrow page's button that shows the list, drawn while nothing is selected: its place then, the list hidden. */
   toggle: RefObject<HTMLButtonElement | null>;
   /**
-   * Selects the work item to in place of from, or none (undefined), by a replace, while the address, as the window has
-   * it then, still selects from; the focus then lands on to's row in the list, or on the list, while the page shows
-   * the list, else on what the page shows instead (useIntakeLanding).
+   * Selects the work item to in place of from, or none (undefined), by a replace, while the window's address is still
+   * the one the page drew as it gave this leave, and that one selects from; the focus then lands on to's row in the
+   * list, or on the list, while the page shows the list, else on what the page shows instead (useIntakeLanding).
    */
   leave: (from: string, to: string | undefined) => void;
   /**
@@ -38,20 +39,25 @@ export type IntakeShown = { list: boolean; first: string | undefined };
  * The selection's leaving a work item, as an action on it ends (P5a spec 2.6, 2.8, R14, R35): a triage nerve confirmed
  * (to the row after the one triaged, else before, as the triage began), a deletion, or a work item the page cannot show
  * (to none). Each is the page's own doing, not the user's: a replace, so that Back never returns to a work item the tab
- * no longer lists; and only while the address still selects the work item left, never over a selection the user changed
- * meanwhile. The address is the window's as the action ends, not the one the page drew last: the router draws a change
- * of the address (Back, a row's press, ↑ or ↓) in a transition, after the change is made, and an action's end can come
- * between the two (H20 (page)); a replace then would overwrite the entry the user went to. The focus goes with the
- * selection, never to the page's body nor to anything the screen does not show: once the page shows the selection,
- * while the list is on the screen, to its row (the list's link of the work item selected), else to the list's region
- * (land); while the list is hidden (a narrow screen, a row pressed), its row and its region off the screen, to the
- * detail's region around the work item selected, else, nothing selected nor to be, to the list's toggle; nothing
- * selected but a first row the page selects next, to that one's detail once shown, never to the toggle that selection
- * removes. It lands a microtask after the commit that shows it, after Headless UI gives the focus back to what had it
- * as a dialog unmounts (a microtask after that unmount's effects).
+ * no longer lists; and only while the address still selects the work item left, never over an address the user changed
+ * meanwhile: the window's whole address, as the action ends, is still the one the page drew, and that one selects the
+ * work item left (drawnIsTheWindows, M8 P4 spec §2.2, R9). The router draws a change of the address (Back, a row's
+ * press, ↑ or ↓, a tab, a link) in a transition, after the window has it, and an action's end can come between the two
+ * (H20 (page)); a replace then would overwrite the entry the user went to. The address drawn is the one of the render
+ * that gave the leave, whose search the replace's parameters start from (setSearchParams's, the same render's), never
+ * one a later render left in a ref: the replace writes the parameters the page drew, proved the window's. A memory
+ * router's address is never the window's: there it moves nothing. The focus goes with the selection, never to the
+ * page's body nor to anything the screen does not show: once the page shows the selection, while the list is on the
+ * screen, to its row (the list's link of the work item selected), else to the list's region (land); while the list is
+ * hidden (a narrow screen, a row pressed), its row and its region off the screen, to the detail's region around the
+ * work item selected, else, nothing selected nor to be, to the list's toggle; nothing selected but a first row the
+ * page selects next, to that one's detail once shown, never to the toggle that selection removes. It lands a microtask
+ * after the commit that shows it, after Headless UI gives the focus back to what had it as a dialog unmounts (a
+ * microtask after that unmount's effects).
  */
 export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
   const [params, setParams] = useSearchParams();
+  const { pathname, search } = useLocation();
   const selected = params.get("inboxIssueId") ?? undefined;
   const list = useRef<HTMLElement>(null);
   const detail = useRef<HTMLElement>(null);
@@ -83,8 +89,8 @@ export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
   }, [selected, land]);
   const leave = useCallback(
     (from: string, to: string | undefined) => {
-      // the address now, the window's: the page may not have drawn the user's change of it yet
-      if (new URLSearchParams(window.location.search).get("inboxIssueId") !== from) return;
+      // the address this render drew, the window's still and selecting from: else the user changed it, undrawn yet
+      if (!drawnIsTheWindows({ pathname, search }) || selected !== from) return;
       landing.current = { to };
       setParams(
         (current) => {
@@ -96,7 +102,7 @@ export function useIntakeLanding(shown: IntakeShown): IntakeLanding {
         { replace: true }
       );
     },
-    [setParams]
+    [pathname, search, selected, setParams]
   );
   return { list, detail, toggle, leave, land };
 }
