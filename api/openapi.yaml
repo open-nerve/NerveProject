@@ -13,6 +13,13 @@ info:
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
+# 提供这份文档的实例本身：相对的 /，路径都以 /api/v0 起头，不需要配置（M8 P3b spec §2.5、R1）。
+# 只写在根：模块文件是 oapi-codegen 的输入，apitest 的 load 为路由剥掉它
+servers:
+  - url: /
+# 文档对读者说的默认；每个操作照旧写自己的 security，webhooks: 的项一律写 []（apitest 的写作规则）
+security:
+  - bearer: []
 # 所有操作都可能返回的平台错误码，只写在这里（M2 设计 3.11）
 x-problem-codes: [bad_request, payload_too_large, rate_limited, internal_error]
 tags:
@@ -269,6 +276,9 @@ webhooks:
     post:
       tags: [webhook]
       summary: A work item was created
+      description: >-
+        A new work item of a project, sent to each webhook that takes work
+        items' events and whose owner reads it (see Webhook); changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -316,6 +326,11 @@ webhooks:
     post:
       tags: [webhook]
       summary: A work item was deleted
+      description: >-
+        A deleted work item, sent to each webhook that takes work items' events
+        and whose owner reads its row; data is its id and its project's
+        (WebhookGone), and changes is empty. A deleted project sends
+        project.deleted alone, none of this for its work items.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -337,6 +352,9 @@ webhooks:
     post:
       tags: [webhook]
       summary: A work item was archived
+      description: >-
+        A work item moved to its project's archive, by an account or by the
+        project's automatic archive (actor_id null); changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -358,6 +376,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A work item was restored from the archive
+      description: >-
+        A work item brought back from its project's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -379,6 +399,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A comment on a work item was posted
+      description: >-
+        A new comment on a work item, sent to each webhook that takes comments'
+        events and whose owner reads the work item (see Webhook); changes is
+        empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -400,6 +424,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A comment on a work item was edited
+      description: >-
+        A comment edited by its author; changes holds what the edit changed.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -421,6 +447,9 @@ webhooks:
     post:
       tags: [webhook]
       summary: A comment on a work item was deleted
+      description: >-
+        A deleted comment; data is its id, its project's and its work item's
+        (WebhookCommentGone), and changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -442,6 +471,9 @@ webhooks:
     post:
       tags: [webhook]
       summary: A cycle was created
+      description: >-
+        A new cycle of a project, sent to each webhook that takes cycles' events
+        and whose owner reads it (see Webhook); changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -463,6 +495,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A cycle changed
+      description: >-
+        A cycle's own fields changed; changes holds what changed. Work items
+        that join or leave it send issue.updated, with cycles among their
+        changes.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -484,6 +520,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A cycle was deleted
+      description: >-
+        A deleted cycle; data is its id and its project's (WebhookGone), and
+        changes is empty. Its work items leave it without an issue.updated each:
+        this event stands for them.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -505,6 +545,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A cycle was archived
+      description: >-
+        A cycle moved to its project's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -526,6 +568,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A cycle was restored from the archive
+      description: >-
+        A cycle brought back from its project's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -547,6 +591,9 @@ webhooks:
     post:
       tags: [webhook]
       summary: A module was created
+      description: >-
+        A new module of a project, sent to each webhook that takes modules'
+        events and whose owner reads it (see Webhook); changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -568,6 +615,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A module changed
+      description: >-
+        A module's own fields changed, its lead and members too; changes holds
+        what changed. Work items that join or leave it send issue.updated, with
+        modules among their changes; a module's links send nothing.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -589,6 +640,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A module was deleted
+      description: >-
+        A deleted module; data is its id and its project's (WebhookGone), and
+        changes is empty. Its work items leave it without an issue.updated each:
+        this event stands for them.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -610,6 +665,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A module was archived
+      description: >-
+        A module moved to its project's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -631,6 +688,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A module was restored from the archive
+      description: >-
+        A module brought back from its project's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -652,6 +711,10 @@ webhooks:
     post:
       tags: [webhook]
       summary: A project was created
+      description: >-
+        A new project of the workspace, sent to each webhook that takes
+        projects' events and whose owner reads it (see Webhook); changes is
+        empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -673,6 +736,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A project changed
+      description: >-
+        A project's own fields changed; changes holds what changed.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -694,6 +759,12 @@ webhooks:
     post:
       tags: [webhook]
       summary: A project was deleted
+      description: >-
+        A deleted project, sent to each webhook that takes projects' events and
+        whose owner read it before the deletion; data is its id alone
+        (WebhookProjectGone), and changes is empty. It stands for everything in
+        the project: its work items, comments, cycles and modules send no event
+        of their own, and those still on their way are not delivered.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -715,6 +786,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A project was archived
+      description: >-
+        A project moved to its workspace's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'
@@ -736,6 +809,8 @@ webhooks:
     post:
       tags: [webhook]
       summary: A project was restored from the archive
+      description: >-
+        A project brought back from its workspace's archive; changes is empty.
       security: []
       parameters:
         - $ref: 'modules/webhook.yaml#/components/parameters/XNerveEvent'

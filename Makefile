@@ -129,8 +129,13 @@ gen-check-go: gen-go ## 重新生成 Go 接口层并检查（持续集成 server
 	@$(call check-committed,$(GEN_GO_OUT))
 
 .PHONY: gen-check-web
-gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型并检查（持续集成 web 任务）
+gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
+	$(MAKE) lint-api
 	@$(call check-committed,$(GEN_WEB_OUT))
+
+.PHONY: lint-api
+lint-api: ## 以 api/redocly.yaml 的规则 lint 打包后的 api/dist/openapi.yaml（不先打包：改了接口描述先 make gen-web）
+	$(REDOCLY) lint api/dist/openapi.yaml --config api/redocly.yaml
 
 .PHONY: lint
 lint: lint-go lint-web ## 运行全部静态检查

@@ -198,22 +198,24 @@ webhooks:
 `
 
 // TestOutboundItemsFollowTheirRules proves each outbound rule of
-// authoringViolations (M8 P2c spec §2.6, R3) on a hand-built item: security
-// left out passes as [] does, a receiver being asked for no credential
-// either way (re-106 m8); every other case breaks one rule.
+// authoringViolations (M8 P2c spec §2.6, R3) on a hand-built item; each case
+// breaks one rule. security is written as []: under the root's default
+// bearer, an item that left it out would ask the receiver for a token (M8
+// P3b spec §2.5).
 func TestOutboundItemsFollowTheirRules(t *testing.T) {
 	if got := authoringViolations(parse(t, outboundCasesBase), ruleCasesModules); len(got) != 0 {
 		t.Fatalf("the base document breaks rules: %q", got)
 	}
 	const (
-		item     = "webhooks/thing.created: "
-		security = item + "declares security; a delivery asks for no credential: write [] or leave it out"
-		body     = item + "has no required requestBody of application/json alone whose schema is a $ref to its envelope"
+		item       = "webhooks/thing.created: "
+		security   = item + "declares security; a delivery asks for no credential: write []"
+		noSecurity = item + "declares no security; a delivery asks for no credential: write []"
+		body       = item + "has no required requestBody of application/json alone whose schema is a $ref to its envelope"
 	)
 	tests := []struct {
 		name, old, new, want string
 	}{
-		{"security left out", "      security: []\n", "", ""},
+		{"security left out", "      security: []\n", "", noSecurity},
 		{"a scheme", "security: []", "security: [{bearer: []}]", security},
 		{"a requirement of no scheme", "security: []", "security: [{}]", security},
 		{"a get besides the post", "    post:\n      tags: [webhook]", "    get:\n      responses: {'2XX': {description: Received.}}\n    post:\n      tags: [webhook]",

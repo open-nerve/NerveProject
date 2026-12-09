@@ -1134,10 +1134,16 @@ type ListIssuesParams struct {
 	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// Archived Select only archived work items when true. Only the strings true and false are allowed.
-	Archived   *string              `form:"archived,omitempty" json:"archived,omitempty"`
-	GroupBy    *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
+	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+
+	// SubGroupBy Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes.
 	SubGroupBy *IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
-	OrderBy    *IssueListOrder      `form:"order_by,omitempty" json:"order_by,omitempty"`
+
+	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
+	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// GroupKey The selected group key; checked against its grouping field.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`
@@ -1163,6 +1169,7 @@ type ListDraftsParams struct {
 
 // SearchIssuesParams defines parameters for SearchIssues.
 type SearchIssuesParams struct {
+	// Q The text to search for, trimmed, at most 100 Unicode characters: it matches identifiers, sequence numbers and literal parts of titles. Empty or left out, every visible work item matches, the latest updated first.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// ProjectID A project UUID intersecting the caller's visible project scope.
@@ -1220,8 +1227,10 @@ type ListWorkspaceIssuesParams struct {
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string         `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
-	OrderBy  *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+
+	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
+	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1254,9 +1263,13 @@ type ListMemberIssuesParams struct {
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string              `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
-	GroupBy  *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
-	OrderBy  *IssueListOrder      `form:"order_by,omitempty" json:"order_by,omitempty"`
+	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+
+	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
+	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+
+	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
+	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// GroupKey The selected group key; checked against its grouping field.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`
