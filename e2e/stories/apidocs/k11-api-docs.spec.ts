@@ -264,7 +264,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   // Every operation's path and summary, in the page's text at once; every webhooks: item, in the navigation by its
   // name, each once; a few of them seen.
   const shown = await shownText(docs);
-  const leftOut = {
+  const seen = {
     paths: [...new Set(operations.map(({ route }) => route.toLowerCase()))].filter(
       (route) => !shown.replaceAll(" ", "").includes(route)
     ),
@@ -272,7 +272,10 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
     webhooks: await webhooksListed(docs),
   };
   expect
-    .soft(leftOut, `what the page leaves out of ${operations.length} operations; the webhooks its navigation lists`)
+    .soft(
+      seen,
+      `what the page leaves out of ${operations.length} operations, and the ${webhookNames.length} webhooks its navigation lists`
+    )
     .toEqual({ paths: [], summaries: [], webhooks: webhookNames.toSorted() });
   await Promise.all(
     [operations[0]?.summary ?? "", operations.at(-1)?.summary ?? "", "issue.updated"].map((text) =>
