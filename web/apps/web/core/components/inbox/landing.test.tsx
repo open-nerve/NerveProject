@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useIntakeLanding, type IntakeLanding } from "./landing";
 
@@ -11,7 +11,8 @@ import { useIntakeLanding, type IntakeLanding } from "./landing";
 // on what the screen shows instead, never on a row or a list it does not: the detail's region around the work item
 // selected, else, nothing selected nor to be, the list's toggle; nothing selected but a first row the page selects
 // next, on that one's detail once it shows it. The page here is a stand-in: the list's rows, the detail's region while
-// a work item is selected, the toggle while none is, and the page's own selection of its first row.
+// a work item is selected, the toggle while none is, and the page's own selection of its first row; its router the
+// browser's, on jsdom's history, the address the landing reads being the window's.
 
 const held = {
   landing: undefined as IntakeLanding | undefined,
@@ -68,13 +69,14 @@ afterEach(async () => {
 });
 
 async function render(selected: string) {
+  window.history.replaceState(null, "", `/acme/projects/p-web/intake?inboxIssueId=${selected}`);
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={[`/acme/projects/p-web/intake?inboxIssueId=${selected}`]}>
+      <BrowserRouter>
         <Routes>
           <Route path="/:workspaceSlug/projects/:projectId/intake" element={<Page />} />
         </Routes>
-      </MemoryRouter>
+      </BrowserRouter>
     )
   );
 }

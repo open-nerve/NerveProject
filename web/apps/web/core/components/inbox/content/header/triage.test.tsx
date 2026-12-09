@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
+import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import { issueOf } from "@/store/issue/fake-issues";
@@ -119,6 +120,8 @@ describe("the selection after a triage (R14)", () => {
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-y"));
     await act(async () => void page.navigate(-1));
+    // jsdom goes Back in a task of its own
+    await settled();
     expect(page.where?.search).toBe("");
   });
 
@@ -219,6 +222,47 @@ describe("the selection after a triage (R14)", () => {
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-z", type: "PUSH" });
     expect(document.activeElement).toBe(rowOf("i-z"));
   });
+
+  // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act
+  // holds React's drawing until it ends, the address the user went to the window's alone meanwhile
+  it.each([
+    {
+      by: "Back",
+      change: () => void page.navigate(-1),
+      where: { search: "?currentTab=open&inboxIssueId=i-x", type: "POP" },
+    },
+    {
+      by: "another row's press",
+      change: () => rowOf("i-z")!.click(),
+      where: { search: "?currentTab=open&inboxIssueId=i-z", type: "PUSH" },
+    },
+  ])(
+    "is left as the user changed it by $by while the triage was out, the page not showing it yet",
+    async ({ change, where }) => {
+      await opened([x, y, z], detailOf("x"));
+      await act(async () => rowOf("i-y")!.click());
+      await shown(detailOf("y"));
+      await pressByKeyboard(buttonSaying("inbox_issue.actions.decline", detailRegion()!));
+      await decline();
+      const triage = await callTo("POST", TRIAGE("i-y"));
+      await act(async () => {
+        change();
+        // jsdom goes Back in a task of its own
+        await vi.advanceTimersByTimeAsync(50);
+        // the window has the address the user went to; the page still draws the one before
+        expect([window.location.search, selected()]).toEqual([where.search, "i-y"]);
+        const declined = detailOf("y", { intake: intakeOf("declined") });
+        triage.answer(json(200, declined));
+        await until(() => callsTo("GET", ISSUE("i-y")).length === 1, "the read again");
+        callsTo("GET", ISSUE("i-y"))[0]!.answer(json(200, declined));
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      await settled();
+      // nerve's decline was followed, its modal closed, and the address is the user's
+      expect(dialogNamed("inbox_issue.modals.decline.title")).toBeUndefined();
+      expect(page.where).toEqual(where);
+    }
+  );
 
   it("is cleared once nerve has deleted it, by a replace, the focus on the list", async () => {
     await opened([x, y], detailOf("x"));
