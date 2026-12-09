@@ -121,26 +121,57 @@
         },
         "modal": {
           "title": "创建 webhook",
-          "details": "Webhook 详情",
           "payload": "负载 URL",
           "question": "您希望触发此 webhook 的事件有哪些？",
           "error": "URL 为必填项"
         },
-        "secret_key": {
-          "title": "密钥",
-          "message": "生成令牌以登录 webhook 负载"
-        },
-        "options": {
-          "all": "发送所有内容",
-          "individual": "选择单个事件"
-        },
         "toasts": {
           "secret_key_copied": {
             "message": "密钥已复制到剪贴板。"
-          },
-          "secret_key_not_copied": {
-            "message": "复制密钥时出错。"
           }
+        },
+        "detail": {
+          "title": "Webhook",
+          "not_found": "找不到这个 Webhook。",
+          "back": "回到 Webhook 列表",
+          "status": "状态",
+          "failing": "自 {date} {time} 起没有成功过的投递，已连续失败 {count} 次。",
+          "off": {
+            "failures": "已停用：自 {date} {time} 起没有成功过的投递，已连续失败 {count} 次。",
+            "owner_not_admin": "已停用：所有者已不是这个工作区的管理员。",
+            "secret_unavailable": "已停用：密钥解不开了（本实例的签名密钥换过）。换一个新密钥即重新启用。",
+            "backlog": "已停用：投递落后于事件的时长超过了本实例的上限。",
+            "admin": "已由管理员停用。"
+          },
+          "off_queued": "停用期间排着的投递轮到时即结束；重新启用不补投。",
+          "secret_unavailable": "它的密钥已不能用：本实例的签名密钥在它建好之后换过。换一个新密钥才能再投递。",
+          "secret_new": "换一个新密钥",
+          "switch": "启用：{url}",
+          "saved": "Webhook 已保存。",
+          "secret_title": "密钥",
+          "secret_description": "它为每次投递签名。它不能再显示：换一个新的即立刻代替它。"
+        },
+        "takeover": {
+          "note": "你不是这个 Webhook 的所有者。保存改动、启用或停用、换密钥之后你成为所有者：之后它按你看得到的项目投递，之前的投递记录你看不到。现在的地址：{url}",
+          "title": "接管这个 Webhook？",
+          "confirm": "接管",
+          "confirming": "正在接管",
+          "done": "你现在是这个 Webhook 的所有者：它按你看得到的项目投递，之前的投递记录你看不到。"
+        },
+        "regenerate": {
+          "action": "换密钥",
+          "title": "给这个 Webhook 换一个新密钥？",
+          "body": "旧密钥立即失效；排着的重试按新密钥签名。",
+          "confirm": "换密钥",
+          "confirming": "正在换密钥",
+          "done": "新的密钥"
+        },
+        "delete": {
+          "action": "删除 Webhook",
+          "title": "删除这个 Webhook？",
+          "body": "它的事件不再投递到它的地址。删除不能撤销。",
+          "description": "删除即永久停止它的投递。",
+          "done": "Webhook 已删除。"
         }
       },
       "api_tokens": {

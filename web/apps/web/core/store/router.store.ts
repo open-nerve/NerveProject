@@ -21,7 +21,6 @@ export interface IRouterStore {
   viewId: string | undefined;
   globalViewId: string | undefined;
   userId: string | undefined;
-  webhookId: string | undefined;
 }
 
 export class RouterStore implements IRouterStore {
@@ -41,7 +40,6 @@ export class RouterStore implements IRouterStore {
       viewId: computed,
       globalViewId: computed,
       userId: computed,
-      webhookId: computed,
     });
   }
 
@@ -101,13 +99,5 @@ export class RouterStore implements IRouterStore {
    */
   get userId() {
     return this.query.userId;
-  }
-
-  /**
-   * Returns the webhook id from the query
-   * @returns string|undefined
-   */
-  get webhookId() {
-    return this.query.webhookId;
   }
 }

@@ -5,20 +5,21 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Webhook, WebhookWithSecret } from "@nerve/api-client";
-import { FakeNerve, answered, json } from "@/lib/auth/fake-nerve";
+import { FakeNerve, answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { inTurn } from "@/store/fake-queue";
+import { inTurn, sent } from "@/store/fake-queue";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { RouterStore } from "@/store/router.store";
 import { WorkspaceRootStore } from "@/store/workspace";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import type { IWebhooksStore } from "@/store/workspace/webhooks.store";
 
-// A workspace's webhooks as the stores of a session keep them (M8 P4 spec 2.4, v0 design 7.7), against a fake nerve
-// that answers each request when the test says: the lists by the workspace's id, a webhook's own read by its id, the
-// creates one at a time, and never the secret nerve answers a create with (R3). The store is the workspaces root's,
-// whose caller's list nerve gave. That each session builds its own is root.store.test.ts.
+// A workspace's webhooks as the stores of a session keep them (M8 P4 spec 2.4, 2.5, v0 design 7.7), against a fake
+// nerve that answers each request when the test says: the lists by the workspace's id, a webhook's own read by its id,
+// the changes one at a time, written into each copy that holds the webhook, and never the secret nerve answers a create
+// or a new secret with (R3). The store is the workspaces root's, whose caller's list nerve gave. That each session
+// builds its own is root.store.test.ts.
 
 const ACME = "/api/v0/workspaces/acme/webhooks";
 const acme = workspaceOf("acme", { role: 20 });
@@ -71,6 +72,19 @@ function load(nerve: FakeNerve, store: IWebhooksStore, webhooks: Webhook[]) {
 
 /** nerve's answer to a create of webhook: it, with its secret. */
 const created = (webhook: Webhook): WebhookWithSecret => ({ ...webhook, secret: SECRET });
+/** The path of a webhook of its own. */
+const own = (webhook: Webhook) => `/api/v0/webhooks/${webhook.id}`;
+
+/** The store holds acme's list of webhooks and each one's own read, nerve's answer the list's, answered after it. */
+async function bothCopies(nerve: FakeNerve, store: IWebhooksStore, webhooks: Webhook[]) {
+  await load(nerve, store, webhooks);
+  const at = nerve.calls.length;
+  const reading = webhooks.map((webhook) => track(store.fetchWebhook(webhook.id)));
+  await until(() => nerve.calls.length === at + webhooks.length, "the reads");
+  expect(nerve.calls.slice(at).map((call) => call.path)).toEqual(webhooks.map(own));
+  webhooks.forEach((webhook, k) => nerve.calls[at + k]?.answer(json(200, webhook)));
+  await until(() => reading.every((read) => read.settled), "the reads");
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
@@ -184,5 +198,56 @@ describe("WebhooksStore", () => {
     const refused = await settle(x.store.createWebhook("acme", { url: two.url }), "x's create");
     expect(refused.error).toBeInstanceOf(SessionChangedError);
     expect(x.nerve.calls).toHaveLength(1);
+  });
+
+  it("changes one at a time, writing nerve's answer into the webhook's list and its own read", async () => {
+    const { nerve, store } = await webhooksStore();
+    await bothCopies(nerve, store, [two, one]);
+    const k = nerve.calls.length;
+    // another admin owned it: the change is the caller's, who owns it from then on
+    const changed = { ...one, url: "http://127.0.0.1:9/changed", owner_id: "u-me" };
+    const changing = track(store.updateWebhook(one.id, { url: changed.url }));
+    const turningOff = track(store.updateWebhook(two.id, { is_active: false }));
+    await inTurn(nerve, k, ["PATCH", own(one)], json(200, changed));
+    await until(() => changing.settled, "the first change");
+    await inTurn(nerve, k + 1, ["PATCH", own(two)], json(200, { ...two, is_active: false }));
+    await until(() => turningOff.settled, "the second change");
+    expect(nerve.calls.slice(k).map((call) => call.body)).toEqual([{ url: changed.url }, { is_active: false }]);
+    expect(changing.value).toEqual(changed);
+    // the list shows its copy, the read (answered last) its own: both are nerve's answers
+    expect(store.webhooksOf("acme")).toEqual([{ ...two, is_active: false }, changed]);
+    expect([store.webhookById(one.id), store.webhookById(two.id)]).toEqual([changed, { ...two, is_active: false }]);
+  });
+
+  it("drops a webhook nerve deleted from its list and its own read: neither shows it, a read out meanwhile neither", async () => {
+    const { nerve, store } = await webhooksStore();
+    await bothCopies(nerve, store, [two, one]);
+    const late = track(store.fetchWebhook(two.id));
+    await until(() => nerve.calls.length === 4, "a read out");
+    await sent(nerve, () => store.deleteWebhook(two), ["DELETE", own(two)], noContent());
+    expect(store.webhooksOf("acme")).toEqual([one]);
+    expect(store.webhookById(two.id)).toBeUndefined();
+    // nerve read it before it deleted it
+    nerve.calls[3]?.answer(json(200, two));
+    await until(() => late.settled, "the read out");
+    expect([late.value, store.webhookById(two.id), store.webhookById(one.id)]).toEqual([null, undefined, one]);
+  });
+
+  it("gives a new secret to the one who asked for it alone: the webhook nerve answered shows without it", async () => {
+    const { nerve, store } = await webhooksStore();
+    await bothCopies(nerve, store, [one]);
+    // the new secret is the caller's: he owns the webhook from then on
+    const renewed = { ...one, owner_id: "u-me", updated_at: "2026-12-01T04:00:00Z" };
+    const regenerating = await sent(
+      nerve,
+      () => store.regenerateSecret(one.id),
+      ["POST", `${own(one)}/regenerate-secret`],
+      json(200, created(renewed))
+    );
+    // toEqual fails on a field more: the webhook it gives and shows has no secret
+    expect(regenerating.value).toEqual({ webhook: renewed, secret: SECRET });
+    expect([store.webhooksOf("acme"), store.webhookById(one.id)]).toEqual([[renewed], renewed]);
+    const kept = JSON.stringify([store.webhooksOf("acme"), store.webhookById(one.id)]);
+    expect(kept).not.toContain(SECRET.slice("nrv_whs_".length));
   });
 });

@@ -3412,6 +3412,42 @@
       }
     },
     {
+      "id": "old-webhook-urls",
+      "phase": "M8/P4",
+      "why": "M8 的网页 Webhook 页面改调 /api/v0（M8 设计 §7 的“删除的连带”、M8/P4 spec 2.5、2.7）：Plane 的 Webhook 管理地址（工作区的列表与新建 /api/workspaces/{slug}/webhooks/，单个的取、改、删 …/webhooks/{pk}/，换密钥 …/webhooks/{pk}/regenerate/）与投递记录地址（/api/workspaces/{slug}/webhook-logs/{webhook_id}/）nerve 都不提供（docs/v0/plane-diff.md 的 Webhook 两行）。旧 service（services/webhook.service.ts）、旧 store（webhook.store.ts）与它的 hook 已删除，web 的源文件（测试也算）不得再出现。webhooks、webhook-logs 之后不接字母、数字、下划线或连字符，在 /api/workspaces/{slug}/ 之后的一段或几段之后都算；照 old-favorite-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/webhooks、/api/v0/webhooks/{webhook_id} 与它下面的 deliveries、regenerate-secret、ping）不碰",
+      "files": {
+        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
+        "flags": ""
+      },
+      "content": {
+        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:webhooks|webhook-logs)(?![\\w-])[^\"'`\\s]*",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "/api/workspaces/${workspaceSlug}/webhooks/",
+          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/",
+          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/regenerate/",
+          "/api/workspaces/${slug}/webhook-logs/${webhookId}/"
+        ],
+        "miss": [
+          "/api/v0/workspaces/{slug}/webhooks",
+          "/api/v0/webhooks/{webhook_id}",
+          "/api/v0/webhooks/{webhook_id}/deliveries",
+          "/api/v0/webhooks/{webhook_id}/regenerate-secret"
+        ],
+        "files": {
+          "hit": ["web/apps/web/core/services/webhook.service.ts"],
+          "miss": [
+            "docs/v0/M8-open-release/specs/P4-web-pages.md",
+            "tools/keywords.json",
+            "server/main.go",
+            "web/apps/web/app/assets/brand/mark.svg"
+          ]
+        }
+      }
+    },
+    {
       "id": "negation-filters",
       "phase": "M4/P10",
       "why": "M4/P10b 列表只支持正向 AND；删除否定 API、恒等显示别名和占位 hook，防止重新引入。",
@@ -3529,13 +3565,6 @@
       "count": 3,
       "reason": "三行中文注释记录这份配置的来源：文件开头说 catalog 等各节来自 Plane 提交 02c19e1 的 pnpm-workspace.yaml、英文注释是 Plane 的原文（M0/P5 spec 2.4），allowBuilds 里说最后三项不来自 Plane（M0/P6）。来源说明随文件长期存在，在 v0 内不会消失",
       "until": "M9"
-    },
-    {
-      "rule": "copy-hook",
-      "path": "web/apps/web/core/components/web-hooks/form/secret-key.tsx",
-      "match": "copyTextToClipboard(",
-      "reason": "M8 的 Webhook 页面自己复制密钥，成功和失败各自说；M8 改这个页面时改用 useCopyText（web/apps/web/core/hooks/use-copy-link.ts），删除本例外（M3 收尾）",
-      "until": "M8/closeout"
     }
   ]
 }

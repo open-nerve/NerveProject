@@ -22,5 +22,4 @@ export * from "./users";
 export * from "./utils";
 export * from "./view-props";
 export * from "./views";
-export * from "./webhook";
 export * from "./workspace";

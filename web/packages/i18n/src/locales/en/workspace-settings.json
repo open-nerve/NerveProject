@@ -121,26 +121,57 @@
         },
         "modal": {
           "title": "Create webhook",
-          "details": "Webhook details",
           "payload": "Payload URL",
           "question": "Which events would you like to trigger this webhook?",
           "error": "URL is required"
         },
-        "secret_key": {
-          "title": "Secret key",
-          "message": "Generate a token to sign-in to the webhook payload"
-        },
-        "options": {
-          "all": "Send me everything",
-          "individual": "Select individual events"
-        },
         "toasts": {
           "secret_key_copied": {
             "message": "Secret key copied to clipboard."
-          },
-          "secret_key_not_copied": {
-            "message": "Error occurred while copying secret key."
           }
+        },
+        "detail": {
+          "title": "Webhook",
+          "not_found": "This webhook could not be found.",
+          "back": "Back to webhooks",
+          "status": "Status",
+          "failing": "No delivery has succeeded since {date} at {time}; {count} failed in a row.",
+          "off": {
+            "failures": "Turned off: no delivery has succeeded since {date} at {time}, and {count} failed in a row.",
+            "owner_not_admin": "Turned off: its owner is no longer an admin of this workspace.",
+            "secret_unavailable": "Turned off: its secret can no longer be opened, as this instance's signing key changed. A new secret turns it on again.",
+            "backlog": "Turned off: its deliveries fell behind their events by more than this instance allows.",
+            "admin": "Turned off by an admin."
+          },
+          "off_queued": "The deliveries queued for it end as their turn comes while it is off; turning it on again does not send them.",
+          "secret_unavailable": "Its secret can no longer be used: this instance's signing key changed since it was made. Give it a new secret to deliver again.",
+          "secret_new": "Give it a new secret",
+          "switch": "Active: {url}",
+          "saved": "The webhook is saved.",
+          "secret_title": "Secret",
+          "secret_description": "It signs each delivery. It cannot be shown again: a new one replaces it at once."
+        },
+        "takeover": {
+          "note": "You are not this webhook's owner. Once you save a change, turn it on or off, or give it a new secret, you become its owner: from then on it delivers what the projects you can see hold, and you cannot see its earlier deliveries. Its URL now: {url}",
+          "title": "Take this webhook over?",
+          "confirm": "Take over",
+          "confirming": "Taking over",
+          "done": "You own this webhook now: it delivers what the projects you can see hold, and its earlier deliveries are not yours to see."
+        },
+        "regenerate": {
+          "action": "Regenerate secret",
+          "title": "Give this webhook a new secret?",
+          "body": "Its old secret stops at once; the retries already queued are signed with the new one.",
+          "confirm": "Regenerate",
+          "confirming": "Regenerating",
+          "done": "New secret"
+        },
+        "delete": {
+          "action": "Delete webhook",
+          "title": "Delete this webhook?",
+          "body": "Its events are no longer delivered to its URL. This cannot be undone.",
+          "description": "Deleting it stops its deliveries for good.",
+          "done": "The webhook is deleted."
         }
       },
       "api_tokens": {

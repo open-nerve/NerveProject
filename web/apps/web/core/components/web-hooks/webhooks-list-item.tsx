@@ -9,9 +9,9 @@ import { Link } from "react-router";
 // nerve imports
 import type { Webhook } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-// hooks
-import { useMember } from "@/hooks/store/use-member";
-import { useUser } from "@/hooks/store/user";
+// local imports
+import { WebhookActiveSwitch } from "./detail/active-switch";
+import { useWebhookOwnerLine } from "./detail/webhook-owner";
 
 type Props = {
   /** The slug of the workspace the route names, whose webhook this is. */
@@ -20,25 +20,15 @@ type Props = {
 };
 
 /**
- * A webhook's row (M8 P4 spec 2.4): its URL, which opens its page; whether it is on, or off and why, in short (its page
- * says it whole); and its owner, the admin whose reads decide what it delivers: you, the caller, or a member of the
- * workspace by name, or an account no longer in it.
+ * A webhook's row (M8 P4 spec 2.4, 2.5): its URL, which opens its page; whether it is on, or off and why, in short (its
+ * page says it whole), and the switch that turns it on or off, which asks a caller who does not own it first (R1); and
+ * its owner, the admin whose reads decide what it delivers: you, the caller, or a member of the workspace by name, or
+ * an account no longer in it.
  */
 export const WebhooksListItem = observer(function WebhooksListItem(props: Props) {
   const { workspaceSlug, webhook } = props;
   const { t } = useTranslation();
-  const { data: user } = useUser();
-  const {
-    workspace: { getMemberships },
-  } = useMember();
-
-  const memberships = getMemberships(workspaceSlug);
-  const owner = memberships?.[webhook.owner_id];
-  let ownerText: string | null = null;
-  if (webhook.owner_id === user?.id) ownerText = t("workspace_settings.settings.webhooks.owner.you");
-  else if (owner?.is_active)
-    ownerText = t("workspace_settings.settings.webhooks.owner.named", { name: owner.member.display_name });
-  else if (memberships) ownerText = t("workspace_settings.settings.webhooks.owner.left");
+  const ownerLine = useWebhookOwnerLine(webhook, workspaceSlug);
   const status = webhook.is_active ? "on" : (webhook.disabled_reason ?? "off");
 
   return (
@@ -47,11 +37,12 @@ export const WebhooksListItem = observer(function WebhooksListItem(props: Props)
         <Link to={`/${workspaceSlug}/settings/webhooks/${webhook.id}`} className="truncate text-body-sm-medium">
           {webhook.url}
         </Link>
-        <span className="shrink-0 text-11 text-secondary">
-          {t(`workspace_settings.settings.webhooks.status.${status}`)}
-        </span>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-11 text-secondary">{t(`workspace_settings.settings.webhooks.status.${status}`)}</span>
+          <WebhookActiveSwitch webhook={webhook} askFirst />
+        </div>
       </div>
-      {ownerText && <p className="text-11 text-tertiary">{ownerText}</p>}
+      {ownerLine && <p className="text-11 text-tertiary">{ownerLine}</p>}
     </li>
   );
 });
