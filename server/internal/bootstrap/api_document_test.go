@@ -18,7 +18,11 @@ import (
 // no-cache over the platform's no-store for /api/. The tag holds from one
 // request to the next; sent back in If-None-Match, strong or weak, it
 // answers 304 without a body and with the same two headers, and another tag
-// gets the document again. Every answer follows the contract.
+// gets the document again. If-None-Match sent on two lines, which the
+// contract says to write on one, answers 400 bad_request naming it, under
+// the platform's no-store (the generated binding; M8 P3b whole-branch
+// review, observation 6), whatever tags the lines hold. Every answer follows
+// the contract.
 func TestServesTheAPIDocumentPublicly(t *testing.T) {
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
@@ -66,4 +70,20 @@ func TestServesTheAPIDocumentPublicly(t *testing.T) {
 	t.Run("holding the tag", func(t *testing.T) { notModified(t, etag) })
 	t.Run("holding the weak tag", func(t *testing.T) { notModified(t, "W/"+etag) })
 	t.Run("holding another tag", func(t *testing.T) { document(t, `"0123abcd"`) })
+	t.Run("holding the tag on a second line", func(t *testing.T) {
+		req := newRequest(t, http.MethodGet, base+"/api/v0/openapi.json", "", nil)
+		req.Header.Add("If-None-Match", `"0123abcd"`)
+		req.Header.Add("If-None-Match", etag)
+		res, body := send(t, req)
+		contract.CheckResponse(t, req, res)
+		if res.StatusCode != http.StatusBadRequest || refusalOf(t, body, false) != "bad_request If-None-Match invalid_format" {
+			t.Errorf("If-None-Match on two lines: answer = %d %s, want 400 bad_request naming If-None-Match", res.StatusCode, body)
+		}
+		if got := res.Header.Values("Cache-Control"); len(got) != 1 || got[0] != "no-store" {
+			t.Errorf("Cache-Control = %q, want just the platform's no-store", got)
+		}
+		if got := res.Header.Get("ETag"); got != "" {
+			t.Errorf("ETag = %q, want none on a refusal", got)
+		}
+	})
 }

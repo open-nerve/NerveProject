@@ -21,7 +21,9 @@ OAPI_CODEGEN := go tool -modfile=tools/go.mod oapi-codegen
 BODYSHAPEGEN := go -C server/tools run ./bodyshapegen
 # sqlc 一律不用 cgo 运行：它改用编译成 wasm 的 libpg_query，不需要 C 编译器（M2 设计 3.14，M0-P1 交接 1）
 SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
-REDOCLY := REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
+# redocly 不上报使用数据、不向 npm 查新版本；api/redocly.yaml 的 telemetry: off 只在配置载得进来时生效，
+# 配置写坏或找不到时 CLI 照样上报，环境变量在每条路上都关（M8 P3b 整分支审查，观察 3）
+REDOCLY := REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
 GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen
