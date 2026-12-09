@@ -168,11 +168,18 @@ func (c *Contract) validateRequest(req *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("no documented operation: %w", err)
 	}
+	// SkipSettingDefaults: a checked request is sent as the test wrote it,
+	// so that a parameter left out reaches the server's own default
+	// (M7-M8-06.1; M8 P3b spec R10). Unset, kin-openapi writes a
+	// parameter's documented default into the request, re-encoding the
+	// whole query for one, and a body property's into the body wherever
+	// it validates the body itself.
 	return openapi3filter.ValidateRequest(context.Background(), &openapi3filter.RequestValidationInput{
 		Request:    req,
 		PathParams: pathParams,
 		Route:      route,
-		Options:    &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, MultiError: true},
+		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, MultiError: true,
+			SkipSettingDefaults: true},
 	})
 }
 
