@@ -31,18 +31,20 @@ const NOT_FOUND: RouteWebhook = { status: "not-found" };
  * webhook of one under the other's address; so the page hands it out only when its workspace_id is the route's
  * workspace's id. One of another workspace, one nerve does not find (deleted, or one the caller may not see) and one
  * of a workspace where the caller is only a member or a guest (nerve's forbidden: there is no workspace_id to compare)
- * are all the same: not found, which says nothing of where it is. It is read (useSessionSWR) for the route's
- * workspace's admin alone, as the list is; the store's copy, its list's or its own read, is shown as nerve last
- * answered it, and while nerve has not answered and the store holds none, the page waits.
+ * are all the same: not found, which says nothing of where it is; so is one this page's store deleted (its null),
+ * whose page then shows it no more and never waits for it, though SWR still holds what nerve answered before. It is
+ * read (useSessionSWR) for the route's workspace's admin alone, as the list is; the store's copy, its list's or its
+ * own read, is shown as nerve last answered it, and while nerve has not answered and the store holds none, the page
+ * waits.
  */
 export function useRouteWebhook(webhookId: string): RouteWebhook {
   const workspace = useRouteWorkspace();
-  const { webhookById, fetchWebhook } = useWebhooks();
+  const { webhookById, deletedHere, fetchWebhook } = useWebhooks();
   const read = useSessionSWR(workspace?.role === EUserWorkspaceRoles.ADMIN ? ["WEBHOOK", webhookId] : null, (id) =>
     fetchWebhook(id)
   );
   const code = problemCode(read.error);
-  if (code === "webhook.not_found" || code === "forbidden" || read.data === null) return NOT_FOUND;
+  if (code === "webhook.not_found" || code === "forbidden" || deletedHere(webhookId)) return NOT_FOUND;
   const held = webhookById(webhookId);
   // one of another workspace than the route's is not this page's to show (R10)
   if (held && held.workspace_id !== workspace?.id) return NOT_FOUND;

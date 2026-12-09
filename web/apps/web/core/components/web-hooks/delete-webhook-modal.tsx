@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { Webhook } from "@nerve/api-client";
@@ -29,8 +29,11 @@ type Props = {
  * The dialog that deletes a webhook (M8 P4 spec 2.5): it takes nothing over, and says nothing of it. Once nerve has
  * deleted it, the page says so and goes back to the webhooks' list in its place (replace), so that Back does not open
  * the deleted one; refused, it stays and says nerve's reason. While the deletion is out nothing closes it. Its
- * follow-ups are those of the session it was sent in (followInSession) and of its page: once the page has gone (Back,
- * another webhook), nerve's late answer reaches the store alone.
+ * follow-ups are those of the session it was sent in (followInSession) and of the webhook's page, not of this dialog:
+ * the deletion takes the webhook out of the store, and its page, this dialog with it, shows it no more before nerve's
+ * answer is followed (K12 (page) caught it). They are made while the window's address is still the webhook's page:
+ * once its user has left it (Back, another webhook), nerve's late answer reaches the store alone, and nothing pulls
+ * him back.
  */
 export function DeleteWebhookModal(props: Props) {
   const { isOpen, onClose, webhook, workspaceSlug } = props;
@@ -40,13 +43,9 @@ export function DeleteWebhookModal(props: Props) {
   const toastRefusal = useRefusalToast();
   const [busy, setBusy] = useState(false);
   const out = useRef(false);
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const list = `/${workspaceSlug}/settings/webhooks`;
+  // whether the window still shows the webhook's page, whatever the page has drawn since
+  const onItsPage = () => window.location.pathname === `${list}/${webhook.id}`;
 
   const submit = async () => {
     if (out.current) return;
@@ -54,20 +53,20 @@ export function DeleteWebhookModal(props: Props) {
     setBusy(true);
     await followInSession(() => deleteWebhook(webhook), {
       done: () => {
-        if (!mounted.current) return;
+        if (!onItsPage()) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("toast.success"),
           message: t("workspace_settings.settings.webhooks.delete.done"),
         });
-        return navigate(`/${workspaceSlug}/settings/webhooks`, { replace: true });
+        return navigate(list, { replace: true });
       },
       failed: (error) => {
-        if (mounted.current) toastRefusal(error);
+        if (onItsPage()) toastRefusal(error);
       },
     });
     out.current = false;
-    if (mounted.current) setBusy(false);
+    setBusy(false);
   };
 
   return (

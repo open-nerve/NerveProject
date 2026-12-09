@@ -41,6 +41,8 @@ export interface IWebhooksStore {
   webhooksOf: (workspaceSlug: string) => Webhook[] | undefined;
   /** A webhook, as nerve last answered it, of its workspace's list or its own read; once fetched. */
   webhookById: (webhookId: string) => Webhook | undefined;
+  /** Whether nerve deleted the webhook as this store asked it to (its own read is null then). */
+  deletedHere: (webhookId: string) => boolean;
   fetchWebhooks: (workspace: Pick<Workspace, "id" | "slug">) => Promise<Webhook[] | undefined>;
   fetchWebhook: (webhookId: string) => Promise<Webhook | null | undefined>;
   createWebhook: (workspaceSlug: string, data: WebhookCreate) => Promise<CreatedWebhook>;
@@ -119,6 +121,8 @@ export class WebhooksStore implements IWebhooksStore {
     }
     return maxBy(copies, "answeredAt")?.webhook;
   };
+
+  deletedHere = (webhookId: string): boolean => this.reads.get(webhookId) === null;
 
   /**
    * @description fetches a workspace's webhooks and shows them with the creates nerve confirmed meanwhile; gives what
