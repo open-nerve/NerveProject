@@ -2,5 +2,7 @@
 tools/plane-schema/*.sql -text linguist-generated=true
 # River 导出的迁移：按 SHA-256 核对，不做换行符转换，在 GitHub 上按生成物折叠
 server/migrations/sql/00005_river_main_v2_to_v7.sql -text linguist-generated=true
+# 接口文档（make gen-web 由 api/dist 转成）：它的字节就是 ETag，也是 K11 (API) 逐字节比的对象，不做换行符转换，在 GitHub 上按生成物折叠
+server/internal/platform/apidoc/openapi.json -text linguist-generated=true
 # IANA 官方 CSV 按原始 CRLF 字节核 SHA；保留其余默认空白检查
 server/internal/platform/outbound/testdata/iana-*-special-registry-1.csv -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

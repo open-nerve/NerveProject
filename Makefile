@@ -25,7 +25,7 @@ REDOCLY := REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
 GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen
-GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts
+GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts server/internal/platform/apidoc/openapi.json
 # 生成物必须已提交且没有差异；$(1) 是生成物的路径
 check-committed = test -z "$$(git status --porcelain -- $(1))" || { git status --short -- $(1); git --no-pager diff -- $(1); echo "生成物与接口描述不一致：执行 make gen，并提交生成的文件"; exit 1; }
 
@@ -117,8 +117,9 @@ gen-go: ## 由 api/ 生成 Go 接口层和请求体结构表，由 server/sqlc.y
 	cd server && $(SQLC) generate
 
 .PHONY: gen-web
-gen-web: ## 打包 api/dist/openapi.yaml，生成 TS 客户端的类型（需要 Node）
+gen-web: ## 打包 api/dist/openapi.yaml，把它转成 JSON 的 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
 	$(REDOCLY) bundle --config api/redocly.yaml
+	$(REDOCLY) bundle api/dist/openapi.yaml -o server/internal/platform/apidoc/openapi.json --config api/redocly.yaml
 	pnpm --filter @nerve/api-client gen
 
 .PHONY: gen-check

@@ -57,7 +57,7 @@ make          # 查看所有命令
 - `api/openapi.yaml` 是入口，列出所有路径；各模块的描述在 `api/modules/<模块>.yaml`，公共组件在 `api/common.yaml`。
 - 改完描述后执行 `make gen`，把生成的文件和描述一起提交：
   - `make gen-go`：只需要 Go。生成 Go 接口层（`server/internal/modules/<模块>/adapter/http/gen/server.gen.go`、`server/internal/platform/httpserver/apigen/`）；每个模块的请求体结构表（同一目录的 `bodyshape.gen.go`，由 `server/tools/bodyshapegen` 读同一份接口描述生成，服务端据此在 handler 之前拒绝不合契约的请求体）；以及 sqlc 按 `server/sqlc.yaml` 从 `server/internal/modules/<模块>/adapter/postgres/queries/*.sql` 生成的查询代码（`adapter/postgres/gen/`；sqlc 以 `CGO_ENABLED=0` 运行，不需要 C 编译器）。
-  - `make gen-web`：打包好的 `api/dist/openapi.yaml`，以及 TS 客户端 `web/packages/api-client` 的类型，需要 Node（先执行 `pnpm install`）。
+  - `make gen-web`：打包好的 `api/dist/openapi.yaml`，以及 TS 客户端 `web/packages/api-client` 的类型，需要 Node（先执行 `pnpm install`）。它还以 redocly 把 `api/dist/openapi.yaml` 转成 JSON 的 `server/internal/platform/apidoc/openapi.json`（与 dist 同义、键序相同，两次生成逐字节相同）：这是 nerve 以 `go:embed` 编进程序的接口文档，字节入库，`make gen-check` 一并核对；`platform/apidoc` 的测试另以 kin-openapi 把它与 dist 各载一次、比两者写出的 JSON，手改在 server 的测试里也会红。
 - 生成的文件不要手改。`make gen-check` 会重新生成一遍，检查生成物已经提交、没有差异；持续集成也执行这项检查。
 - `make gen-check` 的 web 一半（`make gen-check-web`）先执行 `make lint-api`：以 `api/redocly.yaml` 的规则 lint 打包后的 `api/dist/openapi.yaml`。规则以 `all` 起、全开，与惯例冲突的逐条关掉，理由写在那个文件的注释里；redocly 升级时新加的规则会在这里显出来，当场决定开或关。`make lint-api` 不先打包：改了接口描述，先 `make gen-web`。它报的位置是 dist 的行列与 JSON 指针（如 `#/paths/~1api~1v0~1me/get`）：路径在 `api/openapi.yaml` 的 `paths` 里查到它所在的模块文件（`modules/<模块>.yaml#/paths/…`），`#/components/…` 是模块文件或 `api/common.yaml` 里同名的组件，`#/webhooks/…` 与根的各项在 `api/openapi.yaml` 本身。
 - `api/openapi.yaml` 的根写 `servers: [{url: /}]`（提供这份文档的实例本身，路径都以 `/api/v0` 起头）与 `security: [{bearer: []}]`（文档对读者说的默认）；模块文件不写这两项（它们是 oapi-codegen 的输入）。
