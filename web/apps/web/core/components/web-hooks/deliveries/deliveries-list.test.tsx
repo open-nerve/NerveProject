@@ -215,6 +215,12 @@ it.each([
   expect([said(), rows()]).toEqual([lines, []]);
 });
 
+it("says above the rows what the log keeps (deliveries.description): the requests sent to its URL, for 30 days", async () => {
+  await shown({ data: [deliveryOf(1)], next_cursor: null });
+  const lines = [...host.querySelectorAll("p")].map((line) => line.textContent);
+  expect(lines.filter((text) => text!.startsWith(`${D}.description`))).toEqual([`${D}.description ${hook.url}`]);
+});
+
 it("says to a caller who is not its owner that the log is the owner's, above the rows nerve gives him", async () => {
   await shown({ data: [deliveryOf(1)], next_cursor: null }, { ...hook, owner_id: "u-ann" });
   expect([said(), rows().length]).toEqual([[`${D}.not_owner`], 1]);

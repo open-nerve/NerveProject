@@ -116,6 +116,11 @@ it("has none of the browser's constraints: a text field, a URL keyboard alone, n
   expect(input().validity.valid).toBe(true);
 });
 
+it("explains under it what nerve takes, as far as the page may say it (form.url_hint): the field's one description", async () => {
+  await opened();
+  expect(described()).toEqual(["workspace_settings.settings.webhooks.form.url_hint"]);
+});
+
 it("says the page's one rule of a URL left blank under it, at Enter only: invalid and described exactly while it shows", async () => {
   await opened();
   expect([invalid(), said("workspace_settings.settings.webhooks.modal.error")]).toEqual([false, 0]);
