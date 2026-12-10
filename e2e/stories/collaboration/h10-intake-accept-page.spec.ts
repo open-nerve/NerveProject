@@ -4,6 +4,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { triageIntakeIssue } from "../../fixtures/intake";
 import {
+  descriptionReady,
   expectHeaderOf,
   identifierOf,
   intakeDetail,
@@ -67,6 +68,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expect(moving.getByRole("button", { name: "State: Backlog", exact: true })).toBeVisible();
   await moving.getByRole("button", { name: "Priority: None", exact: true }).click();
   await page.getByRole("option", { name: "High", exact: true }).click();
+  await descriptionReady(moving);
   const update = await sentHeld(page, "PATCH", `/api/v0/issues/${crash.id}`, () =>
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );
@@ -90,6 +92,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expectHeaderOf(page, slow);
   await intakeDetail(page).getByRole("button", { name: "Accept", exact: true }).click();
   const unchanged = page.getByRole("dialog", { name: `Move ${identifierOf(slow)} to project work items`, exact: true });
+  await descriptionReady(unchanged);
   await unchanged.getByRole("button", { name: "Add to project", exact: true }).click();
   await expect(intakeRow(page, dark)).toBeFocused();
   await expect(page).toHaveURL(selecting(dark));
@@ -167,6 +170,7 @@ test("H10 (page): alice's acceptance through the modal, open while odo, Web's ot
   await triageIntakeIssue(api, odo.token, crash.id, { status: "accepted" });
   const updates = await bodiesSentTo(page, "PATCH", `/api/v0/issues/${crash.id}`);
   const sent = recordApi(page);
+  await descriptionReady(moving);
   const refused = await answerTo(page, "POST", triagePath(crash), () =>
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );
