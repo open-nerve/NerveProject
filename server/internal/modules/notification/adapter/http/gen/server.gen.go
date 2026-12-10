@@ -201,7 +201,7 @@ type NotificationIssueRef struct {
 	SequenceID int `json:"sequence_id"`
 }
 
-// NotificationMarkAllRead Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out. {} marks the unread ones of the all tab that are neither archived nor snoozed.
+// NotificationMarkAllRead Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed.
 type NotificationMarkAllRead struct {
 	Archived *bool `json:"archived,omitempty"`
 	Snoozed  *bool `json:"snoozed,omitempty"`
@@ -275,10 +275,10 @@ type ListNotificationsParams struct {
 	// Read false lists the unread notifications alone, true the read ones alone; absent, both. Only the strings true and false are allowed.
 	Read *string `form:"read,omitempty" json:"read,omitempty"`
 
-	// Archived false, the default, lists the notifications that are not archived, true the archived ones alone. Only the strings true and false are allowed.
+	// Archived false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. Only the strings true and false are allowed.
 	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
 
-	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. false, the default, lists the notifications that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. Only the strings true and false are allowed.
+	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. Only the strings true and false are allowed.
 	Snoozed *string `form:"snoozed,omitempty" json:"snoozed,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.

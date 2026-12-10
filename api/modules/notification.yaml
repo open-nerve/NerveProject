@@ -23,10 +23,13 @@ paths:
         change, then by id, both descending. A notification sent late keeps
         the moment of its change, so it can land on a page already read: the
         first page's cursor does not tell whether there are new ones. The
-        filters are ANDed. Each is a string the server parses: a value that
-        is none of those listed, an empty type member or one given twice
-        answers 422 validation_failed, invalid_format on that parameter, and
-        type with tab=mentions not_allowed on type. An unknown parameter
+        filters are ANDed, but snoozed applies to the notifications not
+        archived: archived=true lists every archived one, snoozed or not.
+        Each is a string the server parses: a value that is none of those
+        listed, an empty type member or one given twice answers 422
+        validation_failed, invalid_format on that parameter; type with
+        tab=mentions, not_allowed on type; and snoozed=true with
+        archived=true, not_allowed on snoozed. An unknown parameter
         answers 422 not_allowed on it, and a parameter given more than once
         invalid_format. A cursor that does not decode answers 400 bad_request
         on cursor; a limit that is not an integer, 400, and one outside
@@ -62,17 +65,18 @@ paths:
           in: query
           description: >-
             false, the default, lists the notifications that are not
-            archived, true the archived ones alone. Only the strings true and
-            false are allowed.
+            archived, true every archived one, snoozed or not. Only the
+            strings true and false are allowed.
           schema: {type: string, default: 'false'}
         - name: snoozed
           in: query
           description: >-
             A notification is snoozed while its snoozed_till is after the
-            moment of the read. false, the default, lists the notifications
-            that are not snoozed, those whose snooze is over among them; true
-            the snoozed ones alone. Only the strings true and false are
-            allowed.
+            moment of the read. Of the notifications not archived, false, the
+            default, lists those that are not snoozed, those whose snooze is
+            over among them; true the snoozed ones alone. With archived=true
+            it applies to nothing: false is taken, true answers 422
+            not_allowed. Only the strings true and false are allowed.
           schema: {type: string, default: 'false'}
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
@@ -132,8 +136,9 @@ paths:
         sent while it runs may be marked. When a batch fails it answers that
         error, and the batches before it stay marked: asking again marks the
         rest. A tab or a type that listNotifications would refuse answers 422
-        validation_failed on it, and any query parameter 422 not_allowed on
-        it. A workspace that does not exist, is deleted,
+        validation_failed on it, snoozed true with archived true not_allowed
+        on snoozed, and any query parameter 422 not_allowed on it. A
+        workspace that does not exist, is deleted,
         or of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]
@@ -463,8 +468,10 @@ components:
         filters of the same names select them: tab, all when left out; type,
         only in the all tab, one or more of its senders, each once, every
         sender of the tab when left out; archived and snoozed, false when
-        left out. {} marks the unread ones of the all tab that are neither
-        archived nor snoozed.
+        left out, snoozed applying to the notifications not archived alone:
+        archived true marks the archived ones, snoozed or not, and both true
+        answers 422 validation_failed, not_allowed on snoozed. {} marks the
+        unread ones of the all tab that are neither archived nor snoozed.
       type: object
       additionalProperties: false
       properties:

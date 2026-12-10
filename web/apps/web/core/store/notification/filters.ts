@@ -91,8 +91,9 @@ export const snoozedNow = (notification: Pick<Notification, "snoozed_till">, now
 
 /**
  * @description whether a list of the filters lists the notification at now, as nerve would: its tab (the mentions are
- * those sent as mentioned), the senders its types select, archived, and snoozed now (snoozedNow); never its read state,
- * so that one read where the unread are listed stays in place (R8)
+ * those sent as mentioned), the senders its types select, archived, and, of those not archived, snoozed now
+ * (snoozedNow): the archived are listed snoozed or not, so that a snoozed one read in the archived view stays there
+ * (M8 P5 spec §2.7); never its read state, so that one read where the unread are listed stays in place (R8)
  */
 export function matches(notification: Notification, filters: NotificationFilters, now: Date): boolean {
   const types = typesOf(filters);
@@ -100,7 +101,7 @@ export function matches(notification: Notification, filters: NotificationFilters
     (filters.tab === "mentions") === (notification.sender === "mentioned") &&
     (types.length === 0 || types.some((type) => type === notification.sender)) &&
     (notification.archived_at !== null) === filters.archived &&
-    snoozedNow(notification, now) === filters.snoozed
+    (filters.archived || snoozedNow(notification, now) === filters.snoozed)
   );
 }
 
@@ -121,9 +122,9 @@ export function markAllBody(filters: NotificationFilters): NotificationMarkAllRe
 
 /**
  * @description the changes a card offers in a list of the filters (R25): archive (or unarchive) unless the snoozed are
- * listed, snooze (its menu) unless the archived are. nerve takes archived and snoozed as equalities, ANDed, and the two
- * toggles exclude each other, so that a notification both archived and snoozed is listed in no view: the page never
- * makes one
+ * listed, snooze (its menu) unless the archived are, so that the page never makes a notification both archived and
+ * snoozed. nerve lists one made so elsewhere in the archived view, its snoozed applying to those not archived alone;
+ * there it can be unarchived, back into the snoozed view (M8 P5 spec §2.7)
  */
 export const viewOffers = (filters: NotificationFilters): { archive: boolean; snooze: boolean } => ({
   archive: !filters.snoozed,

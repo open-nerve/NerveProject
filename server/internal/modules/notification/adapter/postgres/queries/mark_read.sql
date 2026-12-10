@@ -3,7 +3,8 @@
 -- notifications after the id `after`, in id order, that the locked subquery selects: undeleted and unread, of an
 -- event at or before now (the bound is the event's moment, created_at, which the request reads once; a fan-out late
 -- for an earlier event may write a row a later batch marks, pre-flight re-84 I2), of the projects he reads, own-only
--- as the list (R2), of the senders, archived or not and snoozed at now or not as the filter says. Every condition is
+-- as the list (R2), of the senders, archived or not and, the ones not archived, snoozed at now or not as the filter
+-- says, the archived ones snoozed or not (M8 P5 spec §2.7). Every condition is
 -- in the locked subquery, which rechecks a row changed since the statement's snapshot as its lock reads it.
 -- Mark-all-read never waits for a row lock: SKIP LOCKED passes over a row another transaction holds, which is only
 -- one being soft-deleted, that needs no mark, or one a single change or another mark-all-read holds, for
@@ -22,7 +23,7 @@ WITH locked AS MATERIALIZED (
                   WHERE g.project_id = r.project_id AND (NOT g.own_only OR r.issue_created_by_id = sqlc.arg(receiver_id)::uuid))
       AND r.sender = ANY(sqlc.arg(senders)::text[])
       AND (r.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-      AND coalesce(r.snoozed_till > sqlc.arg(now), false) = sqlc.arg(snoozed)::boolean
+      AND (sqlc.arg(archived)::boolean OR coalesce(r.snoozed_till > sqlc.arg(now)::timestamptz, false) = sqlc.arg(snoozed)::boolean)
       AND r.id > sqlc.arg(after)::uuid
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE SKIP LOCKED
 )

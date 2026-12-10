@@ -21,7 +21,7 @@ WITH locked AS MATERIALIZED (
                   WHERE g.project_id = r.project_id AND (NOT g.own_only OR r.issue_created_by_id = $2::uuid))
       AND r.sender = ANY($6::text[])
       AND (r.archived_at IS NOT NULL) = $7::boolean
-      AND coalesce(r.snoozed_till > $1, false) = $8::boolean
+      AND ($7::boolean OR coalesce(r.snoozed_till > $1::timestamptz, false) = $8::boolean)
       AND r.id > $9::uuid
     ORDER BY r.id LIMIT $10 FOR NO KEY UPDATE SKIP LOCKED
 )
@@ -49,7 +49,8 @@ type MarkNotificationsReadParams struct {
 // notifications after the id `after`, in id order, that the locked subquery selects: undeleted and unread, of an
 // event at or before now (the bound is the event's moment, created_at, which the request reads once; a fan-out late
 // for an earlier event may write a row a later batch marks, pre-flight re-84 I2), of the projects he reads, own-only
-// as the list (R2), of the senders, archived or not and snoozed at now or not as the filter says. Every condition is
+// as the list (R2), of the senders, archived or not and, the ones not archived, snoozed at now or not as the filter
+// says, the archived ones snoozed or not (M8 P5 spec §2.7). Every condition is
 // in the locked subquery, which rechecks a row changed since the statement's snapshot as its lock reads it.
 // Mark-all-read never waits for a row lock: SKIP LOCKED passes over a row another transaction holds, which is only
 // one being soft-deleted, that needs no mark, or one a single change or another mark-all-read holds, for

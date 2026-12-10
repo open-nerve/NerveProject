@@ -33,13 +33,13 @@ type Props = {
 /**
  * A card's actions (P4 spec 2.6, R16, R25), beside its main button: mark read or unread; archive or unarchive, unless
  * the snoozed are listed; the snooze menu (snooze-menu.tsx), unless the archived are (viewOffers: the page never makes
- * a notification both archived and snoozed, which nerve lists in no view), whose custom time opens the dialog the card
- * holds open (snooze-modal.tsx) while it is open. Each is a button named by its row, its work
- * item's reference and name, in the Tab order after the main button; they show as the card is hovered or holds the
- * focus, never hidden from the keyboard until then. Each sends its change through the store (update: one change at a
- * time, nerve's answer written into every list held), all of them out of use meanwhile; says it once nerve has made
- * it, or why not (useNotificationRefusal), never both. What follows nerve's answer is done only in the session the
- * change was sent in (followInSession).
+ * a notification both archived and snoozed; nerve lists one made so elsewhere in the archived view, M8 P5 spec §2.7),
+ * whose custom time opens the dialog the card holds open (snooze-modal.tsx) while it is open. Each is a button named by
+ * its row, its work item's reference and name, in the Tab order after the main button; they show as the card is
+ * hovered or holds the focus, never hidden from the keyboard until then. Each sends its change through the store
+ * (update: one change at a time, nerve's answer written into every list held), all of them out of use meanwhile; says
+ * it once nerve has made it, or why not (useNotificationRefusal), never both. What follows nerve's answer is done only
+ * in the session the change was sent in (followInSession).
  */
 export const NotificationActions = observer(function NotificationActions({ notification }: Props) {
   const { t } = useTranslation();

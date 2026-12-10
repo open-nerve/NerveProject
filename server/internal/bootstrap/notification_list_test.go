@@ -161,7 +161,9 @@ func issueRefOf(s notificationdomain.IssueSnapshot) map[string]any {
 // that, only bob's comment on her Fix, and bob nothing of that comment nor
 // of his creation of Talk. The tab, type, read, archived and snoozed
 // filters select as the spec says, those left out by the server's
-// defaults; a query it does not take is refused; and pages of three walk
+// defaults, archived=true an archived one snoozed too and snoozed only
+// those not archived (M8 P5 spec §2.7); a query it does not take is
+// refused, archived=true&snoozed=true among them; and pages of three walk
 // the list as one page, ties of one moment by id across the pages' edges.
 func TestNotificationsListedThroughTheApp(t *testing.T) {
 	w := newIssueWorld(t)
@@ -362,7 +364,7 @@ func TestNotificationsListedThroughTheApp(t *testing.T) {
 			}
 		}
 	}
-	// Each of the three below changes one of bob's notifications, which the next keeps.
+	// Each of the four below changes one of bob's notifications, which the next keeps.
 	t.Run("read", func(t *testing.T) {
 		w.send(t, "bob", http.MethodPatch, "/api/v0/notifications/"+link, `{"read":true}`, http.StatusOK)
 		listsAs(t, map[string][]string{"": noteIDs(all.rows), "?read=true": {link}, "?read=false": without(link),
@@ -378,5 +380,14 @@ func TestNotificationsListedThroughTheApp(t *testing.T) {
 		w.send(t, "bob", http.MethodPatch, "/api/v0/notifications/"+comment, `{"snoozed_till":"`+till+`"}`, http.StatusOK)
 		listsAs(t, map[string][]string{"": without(relation, comment), "?snoozed=false": without(relation, comment), "?snoozed=true": {comment},
 			"?snoozed=true&type=subscribed": {}, "?archived=true": {relation}, "?tab=mentions": noteIDs(mentions.rows)})
+	})
+	t.Run("archived and snoozed", func(t *testing.T) {
+		till := time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)
+		w.send(t, "bob", http.MethodPatch, "/api/v0/notifications/"+relation, `{"snoozed_till":"`+till+`"}`, http.StatusOK)
+		listsAs(t, map[string][]string{"": without(relation, comment), "?archived=true": {relation}, "?archived=true&snoozed=false": {relation},
+			"?snoozed=true": {comment}})
+		if status, got := w.refusedList(t, "?archived=true&snoozed=true"); status != http.StatusUnprocessableEntity || got != "validation_failed snoozed not_allowed" {
+			t.Errorf("bob's ?archived=true&snoozed=true = %d %s; want 422 validation_failed snoozed not_allowed", status, got)
+		}
 	})
 }

@@ -159,9 +159,10 @@ func senders(s ...domain.Sender) []domain.Sender { return s }
 
 // The list answers bob's undeleted notifications in the workspace, newest first, of the projects he reads and, in
 // an own-only one, only of the work items he created, an unknown creator's not; of the filter's senders, so the all
-// tab has no mention; read, unread or both; archived or not; snoozed at now or not, a snooze till now itself
-// being over and one a microsecond later not (M7 P1c spec 2.3, 2.5, R2, R6). Carol's, another workspace's, a
-// deleted one and one of a project he does not read never show.
+// tab has no mention; read, unread or both; archived or not; those not archived snoozed at now or not, a snooze
+// till now itself being over and one a microsecond later not, and the archived ones snoozed or not, whatever
+// Snoozed says (M7 P1c spec 2.3, 2.5, R2, R6; M8 P5 spec §2.7). Carol's, another workspace's, a deleted one and one
+// of a project he does not read never show.
 func TestListNotifications(t *testing.T) {
 	s, pool := newStore(t)
 	w := newReadWorld(t, pool)
@@ -179,11 +180,11 @@ func TestListNotifications(t *testing.T) {
 		{"created and subscribed", domain.ListFilter{Filter: domain.Filter{Senders: senders(domain.SenderCreated, domain.SenderSubscribed)}}, []int{2, 6, 8}},
 		{"read", domain.ListFilter{Filter: domain.Filter{Senders: all}, Read: &yes}, []int{2, 12}},
 		{"unread", domain.ListFilter{Filter: domain.Filter{Senders: all}, Read: &no}, []int{1, 6, 8, 9}},
-		{"archived", domain.ListFilter{Filter: domain.Filter{Senders: all, Archived: true}}, []int{3}},
+		{"archived", domain.ListFilter{Filter: domain.Filter{Senders: all, Archived: true}}, []int{3, 18}},
 		{"snoozed", domain.ListFilter{Filter: domain.Filter{Senders: all, Snoozed: true}}, []int{5, 7}},
 		{"assigned and unread", domain.ListFilter{Filter: domain.Filter{Senders: senders(domain.SenderAssigned)}, Read: &no}, []int{1, 9}},
-		{"archived and snoozed", domain.ListFilter{Filter: domain.Filter{Senders: all, Archived: true, Snoozed: true}}, []int{18}},
-		{"mentions read, archived and snoozed", domain.ListFilter{Filter: domain.Filter{Senders: mentions, Archived: true, Snoozed: true}, Read: &yes}, []int{17}},
+		{"archived and snoozed", domain.ListFilter{Filter: domain.Filter{Senders: all, Archived: true, Snoozed: true}}, []int{3, 18}},
+		{"mentions read and archived", domain.ListFilter{Filter: domain.Filter{Senders: mentions, Archived: true}, Read: &yes}, []int{17}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := listed(t, s, app.ListRead{Inbox: w.inbox(), Filter: tt.filter, Limit: 50}); !slices.Equal(got, noteIDs(tt.want...)) {

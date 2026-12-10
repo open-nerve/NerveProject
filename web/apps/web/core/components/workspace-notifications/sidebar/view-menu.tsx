@@ -16,7 +16,8 @@ import { NotificationMenuToggle } from "./menu-toggle";
 /**
  * The view menu of the notifications page (P4 spec 2.5, 2.6, R16, R25, re-93 I3): the unread alone, the archived alone,
  * the snoozed alone, in either tab. The archived and the snoozed exclude each other (the page's state turns one off as
- * the other goes on), since nerve takes both as equalities and the page never asks for both. A menu (PopoverMenu)
+ * the other goes on): nerve's archived lists the snoozed among the archived, its snoozed applies to those not archived
+ * alone, and it refuses both at once (M8 P5 spec §2.7), so the page never asks for both. A menu (PopoverMenu)
  * whose button is an icon and its name for a screen reader, with no button inside it (W7); its items toggle the views
  * (NotificationMenuToggle: Tab between them, Enter and Space once each); Escape closes it and gives the focus back to
  * its button.

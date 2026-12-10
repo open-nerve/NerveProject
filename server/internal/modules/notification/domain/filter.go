@@ -39,8 +39,10 @@ func TabSenders(t Tab) []Sender {
 // Filter is which of a receiver's notifications a list and mark-all-read
 // select (spec 2.3, 2.7), besides those he may see (spec 2.5): those of
 // one of Senders, never empty, in their canonical order, as the SQL takes
-// them; archived ones when Archived, else ones not archived; ones snoozed
-// at the moment of the read when Snoozed, else ones not snoozed (R6).
+// them; when Archived, the archived ones, snoozed or not; else the ones
+// not archived, of them those snoozed at the moment of the read when
+// Snoozed, else those not snoozed (R6; M8 P5 spec §2.7). NewFilter never
+// makes both true.
 type Filter struct {
 	Senders  []Sender
 	Archived bool
@@ -71,11 +73,12 @@ type FilterValues struct {
 // default; in the all tab, of type's when it gives them, one or more of
 // assigned, created and subscribed, each once; not archived and not
 // snoozed by default. A tab that is not one, and a type that is not such
-// a set, are invalid_format; a type with tab=mentions is not_allowed.
-// Every problem is reported at once, as one 422 validation_failed.
+// a set, are invalid_format; a type with tab=mentions is not_allowed, and
+// so is snoozed true with archived true (archivedAndSnoozed). Every
+// problem is reported at once, as one 422 validation_failed.
 func NewFilter(v FilterValues) (Filter, error) {
 	f, problems := newFilter(v)
-	if len(problems) > 0 {
+	if problems = append(problems, archivedAndSnoozed(v)...); len(problems) > 0 {
 		return Filter{}, shared.Invalid(problems...)
 	}
 	return f, nil
@@ -107,6 +110,21 @@ func newFilter(v FilterValues) (Filter, []shared.FieldError) {
 	return Filter{Senders: senders, Archived: v.Archived != nil && *v.Archived, Snoozed: v.Snoozed != nil && *v.Snoozed}, problems
 }
 
+// archivedAndSnoozed is the problem of v's archived and snoozed both
+// true, not_allowed on snoozed (M8 P5 spec §2.7, R5): archived lists the
+// archived ones snoozed or not, and snoozed applies to the ones not
+// archived alone, so it would select nothing it says. Its own function,
+// not newFilter's, so that it comes after the booleans' problems, which
+// ParseListFilter reports after newFilter's: the order tab, type, read,
+// archived, snoozed (re-115 m11). A boolean not given, or one that is no
+// boolean, is not true.
+func archivedAndSnoozed(v FilterValues) []shared.FieldError {
+	if v.Archived == nil || !*v.Archived || v.Snoozed == nil || !*v.Snoozed {
+		return nil
+	}
+	return []shared.FieldError{{Field: "snoozed", Code: shared.FieldNotAllowed, Message: "is not allowed with archived=true, which lists the snoozed too"}}
+}
+
 // isTypeSet tells whether types is a filter's type: one or more of
 // typeSenders, each once.
 func isTypeSet(types []Sender) bool {
@@ -130,7 +148,8 @@ type ListQuery struct {
 // on its tab, its type, split at each comma, and its archived and
 // snoozed; and its read. A boolean is true or false. Every problem is
 // reported at once, as one 422 validation_failed, in the order tab, type,
-// read, archived, snoozed.
+// read, archived, snoozed: newFilter's, the booleans', then
+// archivedAndSnoozed's.
 func ParseListFilter(q ListQuery) (ListFilter, error) {
 	var problems []shared.FieldError
 	boolean := func(field string, value *string) *bool {
@@ -156,7 +175,7 @@ func ParseListFilter(q ListQuery) (ListFilter, error) {
 		v.Type = &types
 	}
 	f, invalid := newFilter(v)
-	if invalid = append(invalid, problems...); len(invalid) > 0 {
+	if invalid = append(append(invalid, problems...), archivedAndSnoozed(v)...); len(invalid) > 0 {
 		return ListFilter{}, shared.Invalid(invalid...)
 	}
 	return ListFilter{Filter: f, Read: read}, nil

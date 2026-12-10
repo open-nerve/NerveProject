@@ -66,7 +66,7 @@ WHERE n.receiver_id = $1::uuid AND n.workspace_id = $2 AND n.deleted_at IS NULL
   AND n.sender = ANY($5::text[])
   AND ($6::boolean IS NULL OR (n.read_at IS NOT NULL) = $6::boolean)
   AND (n.archived_at IS NOT NULL) = $7::boolean
-  AND coalesce(n.snoozed_till > $8::timestamptz, false) = $9::boolean
+  AND ($7::boolean OR coalesce(n.snoozed_till > $8::timestamptz, false) = $9::boolean)
   AND (NOT $10::boolean OR (n.created_at, n.id) < ($11::timestamptz, $12::uuid))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT $13
@@ -107,7 +107,8 @@ type ListNotificationsRow struct {
 // project ids and own-only flags, in an own-only project only those of the work items he created, so one of an
 // unknown creator is not selected (R2: the guest rule's SQL copy, here, in the unread counts and in mark-all-read's
 // batch alone, which the six-cell test holds to issue's HiddenFrom); of one of the senders; read, unread or both;
-// archived or not; snoozed at now or not, snoozed_till after now being snoozed (R6; the statement reads no clock).
+// archived ones, snoozed or not, or ones not archived, snoozed at now or not, snoozed_till after now being snoozed (R6;
+// M8 P5 spec §2.7: snoozed applies to the ones not archived alone; the statement reads no clock).
 // Every condition precedes the LIMIT, which includes the caller's lookahead. The list index (receiver_id,
 // workspace_id, created_at DESC, id DESC) WHERE deleted_at IS NULL is walked in its order, each row's project looked
 // up in the arrays, so nothing is sorted. The row comparison casts both parameters, or sqlc types the id as a time.

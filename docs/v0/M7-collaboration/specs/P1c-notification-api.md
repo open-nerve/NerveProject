@@ -45,11 +45,11 @@ P1c 不做：网页（P4，旧的 8 个 Plane 地址与 `TNotification` 随 P4 �
 | `tab` | `all`（默认）、`mentions` | `all` 列 `sender` 不是 `mentioned` 的；`mentions` 只列 `mentioned` 的（照 Plane 的两个页签，R3） |
 | `type` | `assigned`、`created`、`subscribed` 的非空子集，逗号分隔、成员不重复 | 只在 `tab=all` 用：只列 `sender` 在其中的；`tab=mentions` 给了它 422 `not_allowed`（字段 `type`） |
 | `read` | `true`、`false` | `false` 只列未读，`true` 只列已读；省略两者都列 |
-| `archived` | `true`、`false`（默认） | `false` 只列未归档的，`true` 只列已归档的 |
-| `snoozed` | `true`、`false`（默认） | 按读那一刻的业务时钟 `now`：`snoozed_till > now` 为暂缓中；`false` 只列不在暂缓中的（含已到期的），`true` 只列暂缓中的 |
+| `archived` | `true`、`false`（默认） | `false` 只列未归档的，`true` 只列已归档的（M8/P5 起：`archived=true` 也列暂缓中的，`snoozed` 只对未归档的起作用，两者同真 422；[M8 设计](../../M8-open-release/M8-design.md#15-决定记录) §15 D2） |
+| `snoozed` | `true`、`false`（默认） | 按读那一刻的业务时钟 `now`：`snoozed_till > now` 为暂缓中；`false` 只列不在暂缓中的（含已到期的），`true` 只列暂缓中的（M8/P5 起只对未归档的起作用，见上一行） |
 | `cursor`、`limit` | `shared` 的游标与页长（默认 50，最多 100） | 按 `(created_at DESC, id DESC)`；游标是这一页最后一行的 `[created_at, id]`（模块自己的游标类型，`shared.EncodeCursor`） |
 
-- 各条件合取，另加 §2.5 的可见过滤（在 SQL 的 `LIMIT` 之前）。
+- 各条件合取（M8/P5 起 `archived=true` 时 `snoozed` 不起作用、给 `true` 即 422，见上表），另加 §2.5 的可见过滤（在 SQL 的 `LIMIT` 之前）。
 - 参数的值不合法（非法值、重复的 `type` 成员）422（字段错误 `invalid_format` 或 `not_allowed`）；未知参数、重复的标量参数照草稿列表的口径 422；游标不合法 400（`shared.InvalidCursor`）；`limit` 越界 422。
 - 一次请求之内，可见的集合与行在同一个只读快照里取（`ReadTx`，`listDrafts` 的先例）。跨页是键集分页：行的 `created_at` 是事件的时刻，迟到的分发写出的行可能落在已翻过的位置（交给 P4：不能靠第一页的游标判断有没有新通知）。同一事件的几条 `created_at` 相同，彼此按 id 稳定排序，不保证按变化的位置。
 
