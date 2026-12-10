@@ -17,9 +17,9 @@ import { NotificationViewMenu } from "./view-menu";
 // The view menu of the notifications page (P4 spec 2.5, 2.6, R16, R25, re-93 I3): a menu (PopoverMenu) whose button is
 // an icon and its name for a screen reader, with no button inside it; its items show the unread alone, the archived
 // alone, the snoozed alone, each a button that says whether it is pressed, reached by Tab, toggled once by Enter and
-// once by Space, never submitting the form around it; the archived and the snoozed exclude each other, as nerve takes
-// both as equalities and the page never asks for both. Escape closes it and gives the focus back to its button. In
-// both tabs. @nerve/i18n's text is its key.
+// once by Space, never submitting the form around it; the archived and the snoozed exclude each other, as nerve's
+// archived takes in the snoozed and it refuses both at once (M8 P5 spec §2.7), so the page never asks for both. Escape
+// closes it and gives the focus back to its button. In both tabs. @nerve/i18n's text is its key.
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 

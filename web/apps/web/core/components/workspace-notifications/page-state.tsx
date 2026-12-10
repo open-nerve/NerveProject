@@ -48,9 +48,10 @@ const toggled = (filters: NotificationFilters, type: NotificationType): Notifica
  * the page's alone, never a store's: the page's layout holds them, under the layout of the route's workspace, which is
  * keyed by its slug, so that they end as the page is left or the workspace changes (W6), a Back or a Forward too, and
  * the page opens again on DEFAULT_FILTERS with nothing selected. The archived and the snoozed are never both listed:
- * nerve takes both as equalities (R25), so the page never asks for both. The selection holds its own work item and
- * project, so that it stays as the tab and the filters change; only the notification it names clears it, as the preview
- * closes, its project's read is refused, or the notification leaves the lists (notification.not_found).
+ * nerve's archived takes in the snoozed and it refuses both at once (M8 P5 spec §2.7), so the page never asks for both.
+ * The selection holds its own work item and project, so that it stays as the tab and the filters change; only the
+ * notification it names clears it, as the preview closes, its project's read is refused, or the notification leaves the
+ * lists (notification.not_found).
  */
 export function NotificationPageStateProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<NotificationFilters>(DEFAULT_FILTERS);
