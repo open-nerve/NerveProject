@@ -308,25 +308,18 @@ func writesOn(ops []apitest.Operation, tag string) []string {
 }
 
 // ownLockOrder are the tags whose writes take a lock order of their own, not
-// the workspace's row first (writesOnAProject leaves them out), each with its
-// catalog's rows, which a catalog-driven test observes: the work-item side's
-// four directories (TestEachIssueWriteLocksItsProjectFirst), the planning
-// side's (TestEachPlanningWriteLocksItsProjectFirst) and the asset module's
-// (TestEachAssetWriteTakesTheAccessLockOrder). Each value is a catalog's rows,
-// never a list read from the contract, of writesOnIssues' type (M8 P5 spec
-// §2.4, R2).
-var ownLockOrder = map[string]func([]apitest.Operation) []string{
-	"issue": func([]apitest.Operation) []string {
-		return slices.Concat(catalogOps(issueWrites, func(r issueWrite) string { return r.op }),
-			catalogOps(slices.Concat(draftCRUDWrites, draftPublishWrites), func(r draftWriteLock) string { return r.op }),
-			catalogOps(subscriptionWrites, func(r subscriptionWriteLock) string { return r.op }))
-	},
-	"planning": func([]apitest.Operation) []string {
-		return catalogOps(planningWrites, func(r planningWrite) string { return r.op })
-	},
-	"asset": func([]apitest.Operation) []string {
-		return catalogOps(assetWrites, func(r assetWrite) string { return r.op })
-	},
+// the workspace's row first (writesOnAProject leaves them out), each with the
+// operations of its catalog's rows, which a catalog-driven test observes: the
+// work-item side's four directories (TestEachIssueWriteLocksItsProjectFirst),
+// the planning side's (TestEachPlanningWriteLocksItsProjectFirst) and the
+// asset module's (TestEachAssetWriteTakesTheAccessLockOrder). Each is read
+// from the rows, never from the contract (M8 P5 spec §2.4, R2).
+var ownLockOrder = map[string][]string{
+	"issue": slices.Concat(catalogOps(issueWrites, func(r issueWrite) string { return r.op }),
+		catalogOps(slices.Concat(draftCRUDWrites, draftPublishWrites), func(r draftWriteLock) string { return r.op }),
+		catalogOps(subscriptionWrites, func(r subscriptionWriteLock) string { return r.op })),
+	"planning": catalogOps(planningWrites, func(r planningWrite) string { return r.op }),
+	"asset":    catalogOps(assetWrites, func(r assetWrite) string { return r.op }),
 }
 
 // catalogOps are the operations of a catalog's rows, each row's op.
@@ -363,8 +356,13 @@ func landsOnAProject(op apitest.Operation, rows []matrixRow) bool {
 // issue, planning and asset; ② each one's catalog is every write of the
 // contract tagged so (writesOn), no more, no less; ③ every other write that
 // lands on a project (landsOnAProject) is a write on a project
-// (writesOnAProject), which excludes nothing but those tags; ④ no catalog's
-// write is among them (M7-M8-07.4; M8 P5 spec §2.4 item 3, R2).
+// (writesOnAProject); ④ no catalog's write is among them (M7-M8-07.4; M8 P5
+// spec §2.4 item 3, R2). Only ① and ② can fail on today's code:
+// writesOnAProject keeps each write landsOnAProject takes but those of
+// ownLockOrder's tags, so ③ holds as it is written, and ④ follows from ② (a
+// catalog's writes carry its tag). ③ and ④ guard a later edit of
+// writesOnAProject: ③ one that leaves out a write of its own accord, ④ one
+// that no longer leaves a tag out.
 func TestEachTagLeftOutOfTheWorkspaceFirstLocksHasItsCatalog(t *testing.T) {
 	ops, rows := apitest.Load(t).Operations(), matrixRows()
 	if got, want := slices.Sorted(maps.Keys(ownLockOrder)), []string{"asset", "issue", "planning"}; !slices.Equal(got, want) {
@@ -372,10 +370,10 @@ func TestEachTagLeftOutOfTheWorkspaceFirstLocksHasItsCatalog(t *testing.T) {
 	}
 	onAProject := writesOnAProject(ops, rows)
 	for tag, catalog := range ownLockOrder {
-		if got, want := slices.Sorted(slices.Values(catalog(ops))), writesOn(ops, tag); !slices.Equal(got, want) {
+		if got, want := slices.Sorted(slices.Values(catalog)), writesOn(ops, tag); !slices.Equal(got, want) {
 			t.Errorf("the catalog of %s has %q, want every tagged non-GET %s write %q", tag, got, tag, want)
 		}
-		for _, op := range catalog(ops) {
+		for _, op := range catalog {
 			if slices.Contains(onAProject, op) {
 				t.Errorf("%s, in the catalog of %s, is a write on a project too", op, tag)
 			}
