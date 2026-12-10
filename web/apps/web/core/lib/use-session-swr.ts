@@ -16,26 +16,59 @@ export type SessionFetch = readonly [name: string, ...args: (string | undefined)
  * The one SWR configuration of every session fetch, over the app's (WEB_SWR_CONFIG): a fetch is made as a page mounts
  * (the app's revalidateOnMount: true) and as its key changes (the app's revalidateIfStale: true, for a key SWR has an
  * answer of), not when the tab regains focus, and a refusal is not retried: the page shows it, with its own retry
- * where it has one. A list may shorten only the deduping interval: a restored permission needs a new read even
- * immediately after an invalidated one, while requests still in flight remain deduplicated. Capability owners may
- * disable SWR's reconnect read: their image lifetime refreshes on expiry, preserving the explicit retry budget. A read
- * each of whose mounts makes its own (the browse detail's route, the intake's selection: each owns the detail host and
- * the input it keeps, M5 design §9) disables it too, and SWR's mount read as well, and makes that read with mutate, so
- * that an answer SWR keeps from an earlier mount is never taken for its own.
+ * where it has one. A caller may pass the narrow options alone (v0 design §7.7). A list may shorten the deduping
+ * interval: a restored permission needs a new read even immediately after an invalidated one, while requests still in
+ * flight remain deduplicated. Capability owners may disable SWR's reconnect read: their image lifetime refreshes on
+ * expiry, preserving the explicit retry budget. A read each of whose mounts makes its own (the browse detail's route,
+ * the intake's selection: each owns the detail host and the input it keeps, M5 design §9) disables it too, and SWR's
+ * mount read as well, and makes that read with mutate, so that an answer SWR keeps from an earlier mount is never taken
+ * for its own. The two counts of FOCUS_READS alone may ask to be fetched again as the tab regains focus.
  */
 const SESSION_FETCH: SWRConfiguration = { revalidateOnFocus: false, shouldRetryOnError: false };
+
+/**
+ * The reads fetched again as the tab regains focus, SWR's focus read (revalidateOnFocus: true), past its 5 seconds
+ * since the read: the unread counts and the intake's pending counts, so that another's change is shown as the caller
+ * comes back to the tab (the owner's decision of 2026-12-03, M8 design §15 D1; v0 design §7.7; M8 P5 spec §2.10). The
+ * list is closed: the types refuse the option to another fetch's name given as an object literal, and the runtime
+ * drops it from any other name, which a variable or a cast gets past the types with.
+ */
+const FOCUS_READS = ["NOTIFICATION_UNREAD_COUNT", "INTAKE_COUNTS"] as const;
+type FocusRead = (typeof FOCUS_READS)[number];
+/** FOCUS_READS as the runtime checks a fetch's name, any string, against it. */
+const FOCUS = new Set<string>(FOCUS_READS);
+
+/** The narrow options of every session fetch: none of them turns the session rules of SESSION_FETCH off. */
+type NarrowOptions = Pick<SWRConfiguration, "dedupingInterval"> & {
+  revalidateOnMount?: false;
+  revalidateOnReconnect?: false;
+};
+
+/** Every option a session fetch may pass: the narrow ones, and the focus read, which only FOCUS_READS keep. */
+export type SessionFetchOptions = NarrowOptions & { revalidateOnFocus?: true };
 
 /**
  * SWR for a fetch the tab's session makes into its stores (M3 design 7.1), the one way a component makes one: the
  * key is sessionKey's, so it carries the session's loginId; null fetches nothing, which is how a page leaves out
  * what its role may not read. The fetcher is given the fetch's arguments, every one known by then, so that what it
  * fetches is what the key names; it gives the store's Promise, so that a failure is the error SWR returns, never an
- * unhandled rejection. Every session fetch has the one configuration, SESSION_FETCH.
+ * unhandled rejection. Every session fetch has the one configuration, SESSION_FETCH, with the narrow options it
+ * passes; a count of FOCUS_READS may pass the focus read, as the literal { revalidateOnFocus: true }.
  */
+export function useSessionSWR<T>(
+  fetch: readonly [name: FocusRead, ...args: (string | undefined)[]] | null,
+  fetcher: (...args: string[]) => Promise<T>,
+  config: NarrowOptions & { revalidateOnFocus: true }
+): SWRResponse<T>;
 export function useSessionSWR<T>(
   fetch: SessionFetch | null,
   fetcher: (...args: string[]) => Promise<T>,
-  config?: Pick<SWRConfiguration, "dedupingInterval"> & { revalidateOnMount?: false; revalidateOnReconnect?: false }
+  config?: NarrowOptions
+): SWRResponse<T>;
+export function useSessionSWR<T>(
+  fetch: SessionFetch | null,
+  fetcher: (...args: string[]) => Promise<T>,
+  config?: SessionFetchOptions
 ): SWRResponse<T> {
   const session = useSession();
   return useSWR(fetch && sessionKey(session, ...fetch), ([, , ...args]: SessionKey) => fetcher(...args), {
@@ -43,5 +76,6 @@ export function useSessionSWR<T>(
     ...(config?.dedupingInterval === undefined ? {} : { dedupingInterval: config.dedupingInterval }),
     ...(config?.revalidateOnMount === false ? { revalidateOnMount: false } : {}),
     ...(config?.revalidateOnReconnect === false ? { revalidateOnReconnect: false } : {}),
+    ...(config?.revalidateOnFocus === true && fetch !== null && FOCUS.has(fetch[0]) ? { revalidateOnFocus: true } : {}),
   });
 }
