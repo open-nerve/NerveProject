@@ -4,7 +4,13 @@
  */
 
 import { useCallback, useContext, useSyncExternalStore } from "react";
-import { UNSAFE_DataRouterContext, type Location, type Navigation, type RouterState } from "react-router";
+import {
+  UNSAFE_DataRouterContext,
+  type DataRouteObject,
+  type Location,
+  type Navigation,
+  type RouterState,
+} from "react-router";
 
 // The data router a page is drawn under, as it is now rather than as the page last drew it (M8 P5 spec §2.11, R8). A
 // page that moves the address on its own once an answer comes (the intake page's first row and its leave, the
@@ -16,7 +22,8 @@ import { UNSAFE_DataRouterContext, type Location, type Navigation, type RouterSt
 // is checked here first): the app's HydratedRouter draws the same RouterProvider through the bare "react-router".
 // Outside a data router the hooks throw, as useNavigation does. The router's location has its basename in its
 // pathname, useLocation()'s has not (react-router's stripBasename): the app's basename is "/", the two the same; a
-// basename would change what settledAt and the deletion's match compare.
+// basename would change what settledAt and the deletion's match compare. The router's routes are the app's whole route
+// table (ssr: false, no lazy discovery), which tells a workspace's page from another (M8 P5 spec §2.13).
 
 /**
  * Whether no navigation is pending: the router at rest on its location. The one test of it, settledAt's and the
@@ -70,4 +77,12 @@ export function useRouterChange(): Location | Navigation {
     return idle(state) ? state.location : state.navigation;
   }, [router]);
   return useSyncExternalStore(router.subscribe, snapshot);
+}
+
+/**
+ * The app's routes, as the router matches an address against them: what tells, after a sign-in, whether a next_path
+ * is a workspace's page (workspaceSlugIn, M8 P5 spec §2.13). They do not change: the component is not drawn again.
+ */
+export function useRouteTable(): DataRouteObject[] {
+  return useDataRouter("useRouteTable").routes;
 }

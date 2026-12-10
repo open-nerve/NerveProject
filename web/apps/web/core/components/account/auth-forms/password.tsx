@@ -18,7 +18,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { RegisterInvitation } from "@nerve/api-client";
 import { PasswordStrengthIndicator, Spinner } from "@nerve/ui";
-import { checkEmailValidity, getPasswordStrength } from "@nerve/utils";
+import { checkEmailValidity, getPasswordStrength, trimEmail } from "@nerve/utils";
 // helpers
 import { EAuthModes } from "@/helpers/authentication.helper";
 // hooks
@@ -161,7 +161,9 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
             >
               {/* text with an email keypad, so that the form's rule (checkEmailValidity) is the field's only one: an
               email input's own would be taken by Base UI on Enter and read the field invalid with no message; the
-              spaces around the address dropped, as an email input drops them */}
+              ASCII white space around the address dropped, as an email input drops it (trimEmail, never trim(),
+              which would drop a U+00A0 or a U+FEFF too): what is checked and sent is what was typed but that, as
+              in the invitation form, under rule P, the pages' and nerve's one rule (M8 P5 spec §2.6) */}
               <Input
                 size="2xl"
                 id="email"
@@ -169,7 +171,7 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
                 type="text"
                 inputMode="email"
                 value={passwordFormData.email}
-                onChange={(e) => handleFormChange("email", e.target.value.trim())}
+                onChange={(e) => handleFormChange("email", trimEmail(e.target.value))}
                 placeholder={t("auth.common.email.placeholder")}
                 autoComplete="email"
                 ref={emailInputRef}

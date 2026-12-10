@@ -767,6 +767,7 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
   - 校验只看开头：以单个 `/` 开头，不是 `//`、`/\`。
   - 查询和片段在浏览器里只作用于本站的页面，不影响跳转目标的主机。
   - 现在 401 拦截器拼出的地址既不编码也丢掉查询参数（`web/apps/web/core/services/api.service.ts:42`），随令牌管理器一起重写。
+- **登录之后不跟随新账户进不去的工作区**（M8/P5，负责人 2026-12-10，P5 spec §2.13）：退出照旧带 `next_path`；登录之后，`next_path` 是新账户进不去的工作区的页时不跟随，照没有 `next_path` 落地（完成新手引导的去落地页，没完成的去 `/onboarding`）。“是不是工作区的页”由应用的路由判（`matchRoutes` 末项的 `params.workspaceSlug`），“进不进得去”看新账户自己的工作区列表；不属于任何工作区的页照旧跟随。
 
 ### 3.19 新手引导的"角色""用途"两步：删除（决策点 4 已裁定为 A）
 - **事实**：
@@ -1318,7 +1319,7 @@ files:
   - 没有刷新令牌时，401 原样交给调用方。
 - **结束会话**：
   - 清掉内存和 `nerve.auth`。令牌管理器不认识 stores：`store-context.tsx` 订阅着它，会话一变（这里是变成没有会话）就为新的会话建一个新的 `RootStore`，沿用页面的 `instance`、`router`、`theme`，换进它导出的 `rootStore`，`StoreProvider` 随之提供新的一代；旧的 stores 留着旧的 `RootStore` 和绑定旧会话的客户端（P4 spec 2.8，第 3 节第 17 条）。P4 在那一条记下的已知局限（旧一代的 `ProfileStore` 迟到的应答仍改界面语言）已由 P5 关闭：界面语言由 `StoreWrapper` 按当前一代资料的 `language` 设置，stores 不再设它，旧的一代够不到页面（P5 spec 第 3 节第 16 条）。
-  - 当前账户变为空，`AuthenticationWrapper` 渲染 `<Navigate to="/?next_path=…" replace />`（3.18）。
+  - 当前账户变为空，`AuthenticationWrapper` 渲染 `<Navigate to="/?next_path=…" replace />`（3.18）。登录之后，`next_path` 是新账户进不去的工作区的页时不跟随，照没有 `next_path` 落地（M8/P5，负责人 2026-12-10）。
   - 跳转只在包装层这一处发生；现在的 `window.location.replace` 删除。
 - **退出**（评审 M7）：
   - 在续期用的同一把锁（或租约）下，读出当前的刷新令牌，用不挂认证中间件的客户端调用 `POST /auth/logout`。
