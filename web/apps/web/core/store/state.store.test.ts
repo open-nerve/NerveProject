@@ -213,8 +213,9 @@ describe("StateStore, the changes", () => {
   });
 
   it("deletes a state, and makes another its project's default, the one that was no longer", async () => {
-    const { nerve, store } = await loadedStates(listed);
+    const { nerve, store } = await listTab(StateStore);
     await answered(nerve, () => store.fetchWorkspaceStates(acme), ["GET", ACME], { data: [opsBacklog] }, "acme");
+    await loadStates(nerve, store, listed);
     const deleted = await sent(nerve, () => store.deleteState(review.id), ["DELETE", at(review)], noContent());
     expect(deleted.error).toBeUndefined();
     expect(store.getProjectStateIds(web.id)).toEqual(ids([backlog, todo, doing, done]));

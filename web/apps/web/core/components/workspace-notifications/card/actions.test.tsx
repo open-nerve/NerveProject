@@ -15,10 +15,11 @@ import { press } from "../sidebar/fake-header-menus";
 // A card's actions (P4 spec 2.6, R16, R25): beside its one main button, each named by its row and reached by the
 // keyboard, shown as the card is hovered or holds the focus: mark read or unread; archive or unarchive, unless the
 // snoozed are listed; the snooze menu, unless the archived are (viewOffers: the page never makes a notification both
-// archived and snoozed, which nerve lists in no view). Each sends its change through the store, one at a time, out of
-// use meanwhile; says it once nerve has made it, or why not, never both; for notification.not_found the card is gone
-// and its selection with it. What follows nerve's answer is done only in the session it was sent in. The store and
-// HTTP are real; SWR is, with the test's cache. @nerve/i18n's text is its key, then the values it was given.
+// archived and snoozed; nerve lists one made so elsewhere in the archived view, M8 P5 spec §2.7). Each sends its change
+// through the store, one at a time, out of use meanwhile; says it once nerve has made it, or why not, never both; for
+// notification.not_found the card is gone and its selection with it. What follows nerve's answer is done only in the
+// session it was sent in. The store and HTTP are real; SWR is, with the test's cache. @nerve/i18n's text is its key,
+// then the values it was given.
 
 const fixture = vi.hoisted(() => ({
   session: { loginId: "one" },

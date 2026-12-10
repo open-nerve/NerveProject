@@ -31,10 +31,11 @@ import { switchWorkspace } from "../../fixtures/workspace-pages";
 // of the route's workspace, as the top navigation's inbox shows them on every page of it, a dot and its link's name,
 // and as the notifications page's two tabs say them: the all tab's and the mentions tab's, neither counting the
 // archived nor the snoozed. Every page of a workspace reads them once as it opens; the notifications page reads them
-// again as it mounts, the same read; each of the caller's own changes, Refresh and Mark all read read them again. Nothing
-// else does: the browser's tab regaining focus or showing again reads nothing (R6), so another's change is shown only
-// then. Each workspace has its own; a guest sees his. After a move within the app the story waits for what the page
-// shows, not counting the reads, which SWR's deduping decides (m12). The API version is h5-h7-notification-inbox.spec.ts.
+// again as it mounts, the same read; each of the caller's own changes, Refresh and Mark all read read them again; and
+// the browser's tab regaining focus or showing again reads them again too, past SWR's 5 seconds since the read (M8 P5
+// spec §2.10, M8 design §15 D1), so another's change is shown then. Each workspace has its own; a guest sees his. After
+// a move within the app the story waits for what the page shows, not counting the reads, which SWR's deduping decides
+// (m12). The API version is h5-h7-notification-inbox.spec.ts.
 
 /** The inbox's link of the top navigation, which says the unread of the route's workspace in its name. */
 function inbox(page: Page, unread: number): Locator {
@@ -46,7 +47,7 @@ function dotOf(link: Locator): Locator {
   return link.locator("[data-unread-dot]");
 }
 
-test("H7 (page): bob's inbox dot and the notifications page's tabs say his unread in Acme, the archived and the snoozed left out, read once as a page opens and again as the notifications page mounts, after each of his changes, Refresh and Mark all read, never as the browser's tab regains focus; Beta has its own; gus, a guest, sees his", async ({
+test("H7 (page): bob's inbox dot and the notifications page's tabs say his unread in Acme, the archived and the snoozed left out, read once as a page opens and again as the notifications page mounts, after each of his changes, Refresh and Mark all read, and as the browser's tab regains focus; Beta has its own; gus, a guest, sees his", async ({
   api,
   baseURL,
   browser,
@@ -77,7 +78,7 @@ test("H7 (page): bob's inbox dot and the notifications page's tabs say his unrea
   await unreadReach(api, bob.token, beta.slug, { all: 2, mentions: 0 });
 
   // Web's list, opened anew: one read of the counts among the page's; the dot, and the link's name, say three. The
-  // page's clock is its own, so that the story can let SWR's deduping interval pass without waiting it out.
+  // page's clock is its own, so that the story can let SWR's 5 seconds of focus pass without waiting them out.
   const page = await signedInPage(bob.tokens);
   await page.clock.install();
   const watch = await watchPage(page);
@@ -87,22 +88,22 @@ test("H7 (page): bob's inbox dot and the notifications page's tabs say his unrea
   await expect(dotOf(inbox(page, 3))).toBeVisible();
   expect(opened().requests.filter((request) => request === countRead(slug))).toEqual([countRead(slug)]);
 
-  // alice changes Fix's state: four for nerve, still three on the page, its tab regaining focus and showing again
-  // reading nothing, SWR's deduping interval long past.
+  // alice changes Fix's state: four for nerve, still three on the page until its tab regains focus and shows again,
+  // SWR's 5 seconds since the read long past (it compares with a strict >): the counts are read again, four.
   await updateIssue(api, alice.token, fix.id, { state_id: (await stateIds(api, alice.token, web.id)).Todo });
   await unreadReach(api, bob.token, slug, { all: 3, mentions: 1 });
-  await page.clock.fastForward("00:05");
+  await page.clock.fastForward("00:10");
   const focused = await sentWithin(page, "GET", `/api/v0/workspaces/${slug}/notifications/unread-count`, () =>
     page.evaluate(() => {
       window.dispatchEvent(new Event("focus"));
       document.dispatchEvent(new Event("visibilitychange"));
     })
   );
-  expect(focused).toBe(false);
-  await expect(inbox(page, 3)).toBeVisible();
+  expect(focused).toBe(true);
+  await expect(inbox(page, 4)).toBeVisible();
 
-  // The inbox's link: the notifications page, its tabs read the counts as they mount, four now.
-  await inbox(page, 3).click();
+  // The inbox's link: the notifications page, its tabs read the counts again as they mount, still four.
+  await inbox(page, 4).click();
   const tabs = page.getByRole("tab");
   await expect(tabs.nth(0)).toHaveAccessibleName("All, 3 unread");
   await expect(tabs.nth(1)).toHaveAccessibleName("Mentions, 1 unread");

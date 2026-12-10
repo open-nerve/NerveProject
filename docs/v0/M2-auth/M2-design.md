@@ -767,6 +767,7 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
   - 校验只看开头：以单个 `/` 开头，不是 `//`、`/\`。
   - 查询和片段在浏览器里只作用于本站的页面，不影响跳转目标的主机。
   - 现在 401 拦截器拼出的地址既不编码也丢掉查询参数（`web/apps/web/core/services/api.service.ts:42`），随令牌管理器一起重写。
+- **登录之后不跟随新账户进不去的工作区**（M8/P5，负责人 2026-12-10，P5 spec §2.13）：退出照旧带 `next_path`；登录之后，`next_path` 是新账户进不去的工作区的页时不跟随，照没有 `next_path` 落地（完成新手引导的去落地页，没完成的去 `/onboarding`）。“是不是工作区的页”由应用的路由判（`matchRoutes` 末项的 `params.workspaceSlug`），“进不进得去”看新账户自己的工作区列表；不属于任何工作区的页照旧跟随。
 
 ### 3.19 新手引导的"角色""用途"两步：删除（决策点 4 已裁定为 A）
 - **事实**：
@@ -858,9 +859,9 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
 | `created_at`、`updated_at` | `timestamptz NOT NULL DEFAULT now()` | 类型照搬；由应用按时钟写入，`DEFAULT now()` 是新加的兜底（3.13） |
 
 **邮箱的 CHECK 保证什么**（Codex M-3）：
-- 领域层的规范化是 `strings.ToLower(strings.TrimSpace(s))`；格式按 Plane 使用的 Django `validate_email` 的规则（`plane/apps/api/plane/authentication/adapter/base.py:79`），不允许任何空白和控制字符，长度不超过 255。
+- 领域层的规范化是 `strings.ToLower(strings.TrimSpace(s))`；格式按 Plane 使用的 Django `validate_email` 的规则（`plane/apps/api/plane/authentication/adapter/base.py:79`），不允许任何空白和控制字符，长度不超过 255。M8 P5 起是规则 P（M8 P5 spec §2.6，M3-08）：规范化只去掉首尾的 ASCII 空白、只把 `A–Z` 折成小写（Unicode 的小写会先把 `İ`、`K` 折成 ASCII），格式是上面的规则去掉 Unicode——整个地址须是可打印的 ASCII，国际化域名只以 `xn--` 的写法来；网页的 `checkEmailValidity` 是同一个规则，`api/testdata/email-address.json` 钉住两边。
 - CHECK 保证：在数据库的排序规则下已是小写（`lower(email) = email`；开发库和 Postgres 官方镜像是 `en_US.utf8`，`lower` 按 Unicode 转换）；不含任何被数据库的字符类别认作空白的字符（`[[:space:]]`：ASCII 的空格、`\t`、`\n`、`\v`、`\f`、`\r`，以及 U+3000、U+2028 这类 Unicode 空白），首尾和中间都不行。第二稿只有 `email = lower(email)`，挡不住首尾空白；`btrim` 默认只去空格，挡不住制表符和换行，所以不用它。
-- 领域层写入的值总能通过 CHECK；CHECK 挡住的是绕过应用直接写库的大写和空白。唯一的出入是 U+00A0（不换行空格）：glibc 不把它算作 `[[:space:]]`，而 Go 的 `TrimSpace` 会去掉它、格式校验也拒绝它，所以只影响绕过应用的写入。
+- 领域层写入的值总能通过 CHECK；CHECK 挡住的是绕过应用直接写库的大写和空白。唯一的出入是 U+00A0（不换行空格）：glibc 不把它算作 `[[:space:]]`，规则 P 的修剪不去掉它、格式校验（只收可打印的 ASCII）拒绝它，所以只影响绕过应用的写入。
 - spike 在开发库（PG 18.6，`en_US.utf8`）的回滚事务中实测：`alice@corp.com`、`élodie@exämple.com` 通过；大写的 ASCII 和非 ASCII、首尾的空格、制表符、换行、回车、中间的空格、开头的 U+3000、结尾的 U+2028 都得到 `check_violation`。约束名是默认的 `users_email_check`。
 
 删除的 30 列：
@@ -1318,7 +1319,7 @@ files:
   - 没有刷新令牌时，401 原样交给调用方。
 - **结束会话**：
   - 清掉内存和 `nerve.auth`。令牌管理器不认识 stores：`store-context.tsx` 订阅着它，会话一变（这里是变成没有会话）就为新的会话建一个新的 `RootStore`，沿用页面的 `instance`、`router`、`theme`，换进它导出的 `rootStore`，`StoreProvider` 随之提供新的一代；旧的 stores 留着旧的 `RootStore` 和绑定旧会话的客户端（P4 spec 2.8，第 3 节第 17 条）。P4 在那一条记下的已知局限（旧一代的 `ProfileStore` 迟到的应答仍改界面语言）已由 P5 关闭：界面语言由 `StoreWrapper` 按当前一代资料的 `language` 设置，stores 不再设它，旧的一代够不到页面（P5 spec 第 3 节第 16 条）。
-  - 当前账户变为空，`AuthenticationWrapper` 渲染 `<Navigate to="/?next_path=…" replace />`（3.18）。
+  - 当前账户变为空，`AuthenticationWrapper` 渲染 `<Navigate to="/?next_path=…" replace />`（3.18）。登录之后，`next_path` 是新账户进不去的工作区的页时不跟随，照没有 `next_path` 落地（M8/P5，负责人 2026-12-10）。
   - 跳转只在包装层这一处发生；现在的 `window.location.replace` 删除。
 - **退出**（评审 M7）：
   - 在续期用的同一把锁（或租约）下，读出当前的刷新令牌，用不挂认证中间件的客户端调用 `POST /auth/logout`。

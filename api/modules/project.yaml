@@ -448,10 +448,11 @@ paths:
       description: >-
         For the project's active members: its states, by sequence, the
         lowest first, then by id. The intake's triage state is none of
-        them. An archived project lists none. A project that does not exist,
-        is deleted, or that the caller does not see answers
-        project.not_found; one he sees but is not a member of, forbidden.
-        The whole collection at once: collections are not paginated.
+        them. An archived project's states are listed as any other's, to
+        its active members (M8 §15 D3). A project that does not exist, is
+        deleted, or that the caller does not see answers project.not_found;
+        one he sees but is not a member of, forbidden. The whole collection
+        at once: collections are not paginated.
       security: [{bearer: []}]
       x-problem-codes: [project.not_found, forbidden]
       responses:
@@ -603,10 +604,11 @@ paths:
       summary: List the states of the projects the caller is a member of
       description: >-
         For the workspace's active members: the states of its projects that
-        the caller is an active member of, the archived ones left out, by
-        project id, then by sequence, the lowest first, then by id; each
-        project's as listStates lists them, the intake's triage state none of
-        them. A project the caller sees but is not a member of adds none. A
+        the caller is an active member of, the archived ones left out
+        (archived projects' are listed by listStates alone), by project id,
+        then by sequence, the lowest first, then by id; each project's as
+        listStates lists them, the intake's triage state none of them. A
+        project the caller sees but is not a member of adds none. A
         workspace that does not exist, is deleted, or of which the caller is
         not an active member answers workspace.not_found. The whole
         collection at once: collections are not paginated.

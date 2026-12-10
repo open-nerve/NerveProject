@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useNavigate, useParams, type NavigateFunction } from "react-router";
+import { createMemoryRouter, RouterProvider, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
@@ -17,7 +17,9 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // route's workspace has alone (use-route-webhook.ts), so that one nerve finds not, will not show the caller, or shows
 // of another workspace, is the same "not found" with the way back to the list, nothing of it and no action; a wait
 // while nerve has not answered, and why it could not with a retry, neither with an action. What it says of the webhook:
-// on, or off and why, failing since when, a secret it can no longer use. The real store and SWR, against a fake nerve.
+// on, or off and why, failing since when, a secret it can no longer use. The real store and SWR, against a fake nerve;
+// the router a data router in memory (its deletion's dialog reads the router's state, M8 P5 spec §2.11), disposed of
+// after each test.
 
 const held = vi.hoisted(() => ({
   session: { status: "signed-out" } as SessionState,
@@ -72,6 +74,7 @@ const W = "workspace_settings.settings.webhooks";
 let logins = 0;
 let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+let router: ReturnType<typeof createMemoryRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -88,6 +91,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router?.dispose();
+  router = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -99,18 +104,17 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={useParams()} />;
 }
 async function render(webhookId: string) {
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={[`/acme/settings/webhooks/${webhookId}`]}>
-        <Routes>
-          <Route
-            path=":workspaceSlug/settings/webhooks/:webhookId"
-            element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
-          />
-        </Routes>
-      </MemoryRouter>
-    )
+  const made = createMemoryRouter(
+    [
+      {
+        path: ":workspaceSlug/settings/webhooks/:webhookId",
+        element: <RouteOf Component={Page as unknown as ComponentType<RouteProps>} />,
+      },
+    ],
+    { initialEntries: [`/acme/settings/webhooks/${webhookId}`] }
   );
+  router = made;
+  await act(async () => root.render(<RouterProvider router={made} />));
   await settle();
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

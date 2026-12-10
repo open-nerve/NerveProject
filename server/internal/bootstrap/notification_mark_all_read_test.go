@@ -73,8 +73,10 @@ func sortedIDs(ids ...string) []string { return slices.Sorted(slices.Values(ids)
 //
 // mark-all-read marks his unread notifications of the tab and the
 // filters it is given, and only those: the mentions; the comment, of the
-// type created; the archived one; the snoozed one; the rest of the all
-// tab, leaving the mention, unread again, as it is; and then none. A
+// type created; the archived one, snoozed by then too, which archived
+// marks snoozed or not, archived and snoozed both true being refused (M8
+// P5 spec §2.7); the snoozed one; the rest of the all tab, leaving the
+// mention, unread again, as it is; and then none. A
 // comment of alice's made through the later app is of an event after the
 // moment of bob's mark-all-read, which leaves it; through the later app,
 // it is marked. A notification of an event before that moment that is
@@ -157,6 +159,11 @@ func TestMarkingAllReadAndTheUnreadCountsThroughTheApp(t *testing.T) {
 		}
 		marks(t, w, "bob", `{"tab":"mentions"}`, mention)
 		marks(t, w, "bob", `{"type":["created"]}`, commented)
+		w.changeNote(t, "bob", assigned, snoozing(time.Now().Add(time.Hour)))
+		both := w.send(t, "bob", http.MethodPost, inboxPath+"/mark-all-read", `{"archived":true,"snoozed":true}`, http.StatusUnprocessableEntity)
+		if got := refusalOf(t, []byte(both), false); got != "validation_failed snoozed not_allowed" {
+			t.Errorf("bob's mark-all-read of the archived and snoozed = %s; want validation_failed snoozed not_allowed", got)
+		}
 		marks(t, w, "bob", `{"archived":true}`, assigned)
 		marks(t, w, "bob", `{"snoozed":true}`, renamed)
 		w.changeNote(t, "bob", mention, `{"read":false}`)

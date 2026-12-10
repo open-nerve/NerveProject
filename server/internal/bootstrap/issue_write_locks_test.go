@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"net/http"
-	"slices"
 	"testing"
 	"time"
 
@@ -41,7 +40,7 @@ type issueWrite struct {
 
 // issueWrites are ordinary issue writes, explicitly P(N) without a W lock.
 // Their union with draft CRUD, draft publish and subscriptions covers
-// writesOnIssues.
+// writesOn(ops, "issue").
 var issueWrites = []issueWrite{
 	{workspaceLock: "no lock", projectLock: "FOR NO KEY UPDATE", op: "updateIssueLink", method: http.MethodPatch, path: "/api/v0/issue-links/{link_id}", target: func(t *testing.T, w issueWorld) string {
 		link := createLink(t, w, "bob", w.newWorkItem(t), "http://169.254.169.254/locks")
@@ -190,17 +189,6 @@ var issueWrites = []issueWrite{
 const issueTables = "workspaces, workspace_members, projects, project_members, states, labels, issues, issue_assignees, issue_labels, " +
 	"draft_issues, issue_links, issue_relations, issue_subscribers, issue_mentions, issue_comments, issue_reactions, comment_reactions, issue_activities, issue_description_versions, " +
 	"intake_issues"
-
-// writesOnIssues lists the operations of ops tagged issue, but GET, sorted.
-func writesOnIssues(ops []apitest.Operation) []string {
-	var writes []string
-	for _, op := range ops {
-		if op.Method != http.MethodGet && slices.Contains(op.Tags, "issue") {
-			writes = append(writes, op.ID)
-		}
-	}
-	return slices.Sorted(slices.Values(writes))
-}
 
 // Each write on the work-item side, as bootstrap wires it, takes its
 // project's row FOR NO KEY UPDATE as its first lock, and its workspace's

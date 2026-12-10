@@ -941,7 +941,7 @@ export interface paths {
         };
         /**
          * List a project's states
-         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project lists none. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project's states are listed as any other's, to its active members (M8 §15 D3). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listStates"];
         put?: never;
@@ -1018,7 +1018,7 @@ export interface paths {
         };
         /**
          * List the states of the projects the caller is a member of
-         * @description For the workspace's active members: the states of its projects that the caller is an active member of, the archived ones left out, by project id, then by sequence, the lowest first, then by id; each project's as listStates lists them, the intake's triage state none of them. A project the caller sees but is not a member of adds none. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
+         * @description For the workspace's active members: the states of its projects that the caller is an active member of, the archived ones left out (archived projects' are listed by listStates alone), by project id, then by sequence, the lowest first, then by id; each project's as listStates lists them, the intake's triage state none of them. A project the caller sees but is not a member of adds none. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.
          */
         get: operations["listWorkspaceStates"];
         put?: never;
@@ -2380,7 +2380,7 @@ export interface paths {
         };
         /**
          * List the caller's notifications in a workspace
-         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed. Each is a string the server parses: a value that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter, and type with tab=mentions not_allowed on type. An unknown parameter answers 422 not_allowed on it, and a parameter given more than once invalid_format. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. What he reads and the page are read in one snapshot. data is each notification's snapshot as it was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
+         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. Each is a string the server parses: a value that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. An unknown parameter answers 422 not_allowed on it, and a parameter given more than once invalid_format. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. What he reads and the page are read in one snapshot. data is each notification's snapshot as it was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -2428,7 +2428,7 @@ export interface paths {
         put?: never;
         /**
          * Mark the caller's unread notifications in a workspace read
-         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those he sees as it lists them. When it starts it reads its moment and what he sees, once: a notification of a change after that moment is not marked, nor one of a project he no longer reads, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, and any query parameter 422 not_allowed on it. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
+         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those he sees as it lists them. When it starts it reads its moment and what he sees, once: a notification of a change after that moment is not marked, nor one of a project he no longer reads, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, snoozed true with archived true not_allowed on snoozed, and any query parameter 422 not_allowed on it. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
          */
         post: operations["markAllNotificationsRead"];
         delete?: never;
@@ -4443,7 +4443,7 @@ export interface components {
         RegisterRequest: {
             /**
              * Format: email
-             * @description The sign-in address; stored trimmed and in lower case.
+             * @description The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
              */
             email: string;
             password: string;
@@ -4467,7 +4467,7 @@ export interface components {
         LoginRequest: {
             /**
              * Format: email
-             * @description The sign-in address, in any case, with or without surrounding blanks.
+             * @description The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
              */
             email: string;
             password: string;
@@ -4483,7 +4483,10 @@ export interface components {
         User: {
             /** Format: uuid */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+             */
             email: string;
             first_name: string;
             last_name: string;
@@ -4807,7 +4810,7 @@ export interface components {
             data: components["schemas"]["WorkspaceInvitation"][];
         };
         InvitationCreate: {
-            /** @description An e-mail address; it is normalized as at registration. */
+            /** @description An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14). */
             email: string;
             role: components["schemas"]["WorkspaceRole"];
         };
@@ -6707,7 +6710,7 @@ export interface components {
          * @enum {string}
          */
         NotificationType: "assigned" | "created" | "subscribed";
-        /** @description Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out. {} marks the unread ones of the all tab that are neither archived nor snoozed. */
+        /** @description Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed. */
         NotificationMarkAllRead: {
             tab?: components["schemas"]["NotificationTab"];
             type?: components["schemas"]["NotificationType"][];
@@ -11565,9 +11568,9 @@ export interface operations {
                 type?: string;
                 /** @description false lists the unread notifications alone, true the read ones alone; absent, both. Only the strings true and false are allowed. */
                 read?: string;
-                /** @description false, the default, lists the notifications that are not archived, true the archived ones alone. Only the strings true and false are allowed. */
+                /** @description false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. Only the strings true and false are allowed. */
                 archived?: string;
-                /** @description A notification is snoozed while its snoozed_till is after the moment of the read. false, the default, lists the notifications that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. Only the strings true and false are allowed. */
+                /** @description A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. Only the strings true and false are allowed. */
                 snoozed?: string;
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];

@@ -27,11 +27,11 @@ func fieldsOf(err error) []string {
 // A valid batch comes back in the request's order, each address
 // normalized as registration does it (M3 design 3.13), each role as sent.
 func TestCheckInvitationsNormalizes(t *testing.T) {
-	batch := []domain.NewInvitation{{" Zoe@Corp.COM\t", shared.RoleAdmin}, {"elodie@exämple.com", shared.RoleGuest}, {"bob@corp.com", shared.RoleMember}}
+	batch := []domain.NewInvitation{{" Zoe@Corp.COM\t", shared.RoleAdmin}, {"Elodie@XN--EXMPLE-CUA.com", shared.RoleGuest}, {"bob@corp.com", shared.RoleMember}}
 
 	got, err := domain.CheckInvitations(batch)
 
-	want := []domain.NewInvitation{{"zoe@corp.com", shared.RoleAdmin}, {"elodie@exämple.com", shared.RoleGuest}, {"bob@corp.com", shared.RoleMember}}
+	want := []domain.NewInvitation{{"zoe@corp.com", shared.RoleAdmin}, {"elodie@xn--exmple-cua.com", shared.RoleGuest}, {"bob@corp.com", shared.RoleMember}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("CheckInvitations() = %+v, %v; want %+v", got, err, want)
 	}
@@ -59,6 +59,7 @@ func TestCheckInvitationsRefuses(t *testing.T) {
 		{"an invalid address", []domain.NewInvitation{{"bob@corp.com", 5}, {"not an address", 5}}, []string{"invitations[1].email invalid_format"}},
 		{"an empty address", []domain.NewInvitation{{" ", 15}}, []string{"invitations[0].email invalid_format"}},
 		{"an address too long", []domain.NewInvitation{{strings.Repeat("a", 250) + "@corp.com", 15}}, []string{"invitations[0].email invalid_format"}},
+		{"a Unicode domain (M8 P5 spec §2.6)", []domain.NewInvitation{{"bob@corp.com", 5}, {"ab@bücher.de", 5}}, []string{"invitations[1].email invalid_format"}},
 		{"an address twice, once in upper case", []domain.NewInvitation{{"bob@corp.com", 5}, {"carol@corp.com", 5}, {" BOB@corp.com", 15},
 			{"bob@corp.com", 20}}, []string{"invitations[2].email duplicate", "invitations[3].email duplicate"}},
 		{"role 10, between two roles", []domain.NewInvitation{{"bob@corp.com", 10}}, []string{"invitations[0].role invalid_format"}},

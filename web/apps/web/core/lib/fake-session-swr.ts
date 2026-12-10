@@ -8,10 +8,14 @@
 // reads what its hook handed over. The hooks then run as plain functions, outside React. How a fetch is keyed, and
 // SWR's configuration of every session fetch, are use-session-swr.test.ts.
 
-import type { SessionFetch } from "./use-session-swr";
+import type { SessionFetch, SessionFetchOptions } from "./use-session-swr";
 
-/** What a hook handed useSessionSWR: the fetch, and the fetcher of its arguments. */
-export type HandedFetch = [fetch: SessionFetch | null, fetcher: (...args: string[]) => Promise<unknown>];
+/** What a hook handed useSessionSWR: the fetch, the fetcher of its arguments, and the options it passed, if any. */
+export type HandedFetch = [
+  fetch: SessionFetch | null,
+  fetcher: (...args: string[]) => Promise<unknown>,
+  config?: SessionFetchOptions,
+];
 
 /** Every fetch handed over so far, in order; a test empties it before each case. */
 export const handed: HandedFetch[] = [];

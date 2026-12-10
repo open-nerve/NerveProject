@@ -155,6 +155,9 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     canSave: (input) => !contentImageIDs(input.description_html).incomplete,
     // Retained image identities are resent only after the current view verifies them (recover below).
     resumesOnEdit: (input) => contentImageIDs(input.description_html).ids.length === 0,
+    // The block identities the editor gives a stored body as it builds its view, which it gives again once rebuilt;
+    // anything typed after them is no migration (M8 P5 spec §2.12).
+    transient: (input) => input.isMigrationUpdate,
   });
   const [verifying, setVerifying] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);

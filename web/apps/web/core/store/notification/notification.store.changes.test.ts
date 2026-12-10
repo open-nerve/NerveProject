@@ -168,6 +168,20 @@ describe("NotificationStore, the changes", () => {
     });
   });
 
+  it("keeps an archived notification snoozed too in the archived list once read: that list takes them snoozed or not", async () => {
+    // nerve's archived=true lists the archived whether snoozed or not, its snoozed only those not archived (M8 P5 spec §2.7)
+    const { nerve, store } = await notificationTab();
+    const asleep = notificationOf("asleep", { archived_at: "2026-11-02T10:00:00Z", snoozed_till: TOMORROW });
+    await loadList(nerve, store, acme, archive, pageOf([asleep, shelved]));
+    await loadList(nerve, store, acme, snoozes, pageOf([dozing]));
+    await loadUnreadCount(nerve, store, acme, countOf(3, 0));
+    const read: Notification = { ...asleep, read_at: LATER };
+    const reading = () => store.update(acme, asleep.id, { read: true });
+    await confirmed(nerve, store, reading, ["PATCH", at(asleep)], json(200, read), countOf(3, 0));
+    expect(store.getList(acme.slug, archive)).toEqual(pageOf([read, shelved]));
+    expect(store.getList(acme.slug, snoozes)).toEqual(pageOf([dozing]));
+  });
+
   it("drops a notification nerve no longer gives from every list of the workspace, fetches the count, hands the refusal on", async () => {
     const { nerve, store } = await heldLists();
     const others = store.getList(beta.slug, first);

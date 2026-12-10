@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate } from "@nerve/api-client";
-import type { GroupByColumnTypes, TSubIssueOperations } from "@nerve/types";
+import type { TIssueGroupByOptions, TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -13,6 +13,8 @@ import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issu
 import { labelOf, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { KanBan } from "./kanban/default";
+import { KanBanSwimLanes } from "./kanban/swimlanes";
+import { List } from "./list/default";
 import { ListGroup } from "./list/list-group";
 import { getGroupByColumns } from "./group-columns";
 import { SubIssuesListGroup } from "../issue-detail-widgets/sub-issues/issues-list/list-group";
@@ -112,7 +114,7 @@ const more = (group?: string, subgroup?: string) => {
 };
 const create = (project: string | null | undefined, body: IssueCreate) =>
   project ? tab.app.issue.projectIssues.createIssue("ws", project, body) : Promise.resolve(undefined);
-const columns = (groupBy: GroupByColumnTypes | null) =>
+const columns = (groupBy: TIssueGroupByOptions) =>
   getGroupByColumns({ groupBy, includeNone: true, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" })!;
 
 it("hidden kanban columns render without React key warnings", async () => {
@@ -329,6 +331,33 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
     }
   }
 );
+
+// A grouping nerve keeps that the web has no columns for, target_date saved through the API (M8 P5 spec §2.13, M6-14):
+// the list, the board and the board's lanes, a work item in its group, draw no group rather than throw.
+it.each(["list", "kanban", "swimlane"] as const)("%s draws no group of a grouping out of the table", async (layout) => {
+  const row = listIssue("dated", 10, { target_date: "2026-12-08" });
+  await answered(
+    tab.nerve,
+    () =>
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+        limit: 10,
+        query: { order_by: "sort_order", group_by: "target_date" },
+      }),
+    ["GET", "/api/v0/projects/A/issues"],
+    { total: 1, groups: [{ key: "2026-12-08", total: 1, data: [row], next_cursor: null }] },
+    "dated"
+  );
+  const { groups, getGroupIssueCount } = tab.app.issue.projectIssues;
+  const board = { ...common, issuesMap: { dated: row }, groups: groups!, showEmptyGroup: true, loadMoreIssues: more };
+  const kanban = { ...board, getGroupIssueCount, group_by: "target_date" as const };
+  const shown = {
+    list: <List {...board} group_by="target_date" enableIssueQuickAdd />,
+    kanban: <KanBan {...kanban} sub_group_by={undefined} />,
+    swimlane: <KanBanSwimLanes {...kanban} sub_group_by="priority" enableQuickIssueCreate />,
+  }[layout];
+  await act(async () => view.render(shown));
+  expect(container.textContent).toBe("");
+});
 
 it.each([0, 24])(
   "ungrouped sub-issues at nesting offset %s render without an extra group header",

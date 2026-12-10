@@ -1,6 +1,8 @@
 package shared_test
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -10,8 +12,8 @@ import (
 func TestNormalizeEmail(t *testing.T) {
 	for in, want := range map[string]string{
 		"  Alice@Corp.COM\t\n": "alice@corp.com",
-		"ÉLODIE@EXÄMPLE.COM":   "élodie@exämple.com",
-		"\xc2\xa0bob@corp.com": "bob@corp.com", // U+00A0: TrimSpace takes it too
+		"ÉLODIE@EXÄMPLE.COM":   "Élodie@exÄmple.com",   // A-Z only (M8 P5 spec §2.6)
+		"\xc2\xa0bob@corp.com": "\xc2\xa0bob@corp.com", // U+00A0 is no ASCII white space: kept, and ValidEmail refuses it
 	} {
 		if got := shared.NormalizeEmail(in); got != want {
 			t.Errorf("NormalizeEmail(%q) = %q, want %q", in, got, want)
@@ -20,7 +22,8 @@ func TestNormalizeEmail(t *testing.T) {
 }
 
 // The cases follow Django 5.2's own tests of EmailValidator
-// (tests/validators/tests.py) where they apply to normalized addresses.
+// (tests/validators/tests.py) where they apply to normalized addresses, less
+// what rule P refuses: anything that is not printable ASCII (M8 P5 spec §2.6).
 var (
 	validEmails = []string{
 		"email@here.com",
@@ -31,7 +34,6 @@ var (
 		"email@[::fffF:127.0.0.1]",
 		"example@valid-----hyphens.com",
 		"example@valid-with-hyphens.com",
-		"test@domain.with.idn.tld.उदाहरण.परीक्षा",
 		"email@localhost",
 		`"test@test"@example.com`,
 		"example@atm." + strings.Repeat("a", 63),
@@ -39,8 +41,6 @@ var (
 		"example@" + strings.Repeat("a", 63) + "." + strings.Repeat("b", 10) + ".atm",
 		"a.b+c@sub.example.co.uk",
 		"x@xn--80ak6aa92e.xn--p1ai",
-		"elodie@exämple.com",
-		"ıſ@example.com", // Python's IGNORECASE matches ı and ſ with [A-Z]
 	}
 	invalidEmails = []string{
 		"",
@@ -64,7 +64,7 @@ var (
 		"example@inv-.alid-.com",
 		"example@inv-.-alid.com",
 		"test@example.com\n\n<script src=\"x.js\">",
-		"\"\\\t\"@here.com", // an escaped tab: Django accepts it, control characters are refused first
+		"\"\\\t\"@here.com", // an escaped tab: Django accepts it, rule P refuses what is not printable ASCII
 		"trailingdot@shouldfail.com.",
 		"a@b.com\n",
 		"a\n@b.com",
@@ -79,14 +79,31 @@ var (
 		"a..b@c.com",
 		".a@c.com",
 		"a.@c.com",
+		"test@domain.with.idn.tld.उदाहरण.परीक्षा", // an internationalised domain only in its xn-- form
+		"elodie@exämple.com",
+		"ıſ@example.com",     // Python's IGNORECASE matched ı and ſ with [A-Z]
 		"élodie@exämple.com", // Django's local part is ASCII
 		"é@x.com",
 		"a@😀.com",
 		`"a b"@example.com`,
-		"a@ex\xe3\x80\x80ample.com", // U+3000: Django accepts it in a domain; white space is refused first
+		"a@ex\xe3\x80\x80ample.com", // U+3000: Django accepts it in a domain; rule P refuses what is not printable ASCII
 		strings.Repeat("a", 64) + "@" + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 60) + ".com",
 	}
 )
+
+// An address is storable when it is UTF-8 without a NUL, whatever rule P
+// says of it: a Unicode domain is, a byte that is not UTF-8 or a NUL is not
+// (M8 P5 whole-branch review, M3).
+func TestStorableEmail(t *testing.T) {
+	for email, want := range map[string]bool{
+		"alice@corp.com": true, "ab@bücher.de": true, "ıſ@example.com": true,
+		"ab@b\xfccher.de": false, "alice@corp.com\x00": false, "\xff": false,
+	} {
+		if got := shared.StorableEmail(email); got != want {
+			t.Errorf("StorableEmail(%q) = %v, want %v", email, got, want)
+		}
+	}
+}
 
 func TestValidEmail(t *testing.T) {
 	for _, e := range validEmails {
@@ -97,6 +114,52 @@ func TestValidEmail(t *testing.T) {
 	for _, e := range invalidEmails {
 		if shared.ValidEmail(e) {
 			t.Errorf("ValidEmail(%q) = true, want false", e)
+		}
+	}
+}
+
+// Rule P on the raw input (M8 P5 spec §2.6, R4): every address of
+// api/testdata/email-address.json is valid or not, by
+// ValidEmail(NormalizeEmail(raw)), as the file says; the web's
+// checkEmailValidity reads the same file (web/packages/utils/src/
+// string.test.ts). Each pair is what NormalizeEmail makes of a raw input,
+// which it keeps as it is.
+func TestEmailAddressVectors(t *testing.T) {
+	data, err := os.ReadFile("../../../api/testdata/email-address.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		Name string `json:"name"`
+		Raw  string `json:"raw"`
+	}
+	var vectors struct {
+		Valid      []row `json:"valid"`
+		Invalid    []row `json:"invalid"`
+		Normalized []struct {
+			Raw        string `json:"raw"`
+			Normalized string `json:"normalized"`
+		} `json:"normalized"`
+	}
+	if err := json.Unmarshal(data, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Valid) == 0 || len(vectors.Invalid) == 0 || len(vectors.Normalized) == 0 {
+		t.Fatal("email-address.json lacks a list")
+	}
+	for _, list := range []struct {
+		want bool
+		rows []row
+	}{{true, vectors.Valid}, {false, vectors.Invalid}} {
+		for _, r := range list.rows {
+			if got := shared.ValidEmail(shared.NormalizeEmail(r.Raw)); got != list.want {
+				t.Errorf("%s: ValidEmail(NormalizeEmail(%+q)) = %v, want %v", r.Name, r.Raw, got, list.want)
+			}
+		}
+	}
+	for _, p := range vectors.Normalized {
+		if got := shared.NormalizeEmail(p.Raw); got != p.Normalized || shared.NormalizeEmail(got) != got {
+			t.Errorf("NormalizeEmail(%+q) = %+q, want %+q, kept by a second NormalizeEmail", p.Raw, got, p.Normalized)
 		}
 	}
 }

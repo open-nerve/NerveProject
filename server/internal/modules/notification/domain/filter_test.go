@@ -53,7 +53,8 @@ func TestTabSenders(t *testing.T) {
 // all by default, archived and snoozed false; read absent lists read and
 // unread alike. type, only with tab=all, is a comma-separated non-empty
 // set of assigned, created and subscribed, each once, and names exactly
-// the senders listed, in the canonical order.
+// the senders listed, in the canonical order. snoozed=false is taken with
+// archived=true, the archived view's query (M8 P5 spec §2.7).
 func TestParseListFilter(t *testing.T) {
 	all := []Sender{SenderCreated, SenderAssigned, SenderSubscribed}
 	tests := []struct {
@@ -75,10 +76,10 @@ func TestParseListFilter(t *testing.T) {
 		{"not archived", ListQuery{Archived: ptr("false")}, ListFilter{Filter: Filter{Senders: all}}},
 		{"snoozed", ListQuery{Snoozed: ptr("true")}, ListFilter{Filter: Filter{Senders: all, Snoozed: true}}},
 		{"not snoozed", ListQuery{Snoozed: ptr("false")}, ListFilter{Filter: Filter{Senders: all}}},
-		{"everything", ListQuery{Tab: ptr("all"), Type: ptr("subscribed"), Read: ptr("false"), Archived: ptr("true"), Snoozed: ptr("true")},
-			ListFilter{Filter: Filter{Senders: []Sender{SenderSubscribed}, Archived: true, Snoozed: true}, Read: ptr(false)}},
-		{"mentions, read, archived, snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr("true"), Archived: ptr("true"), Snoozed: ptr("true")},
-			ListFilter{Filter: Filter{Senders: []Sender{SenderMentioned}, Archived: true, Snoozed: true}, Read: ptr(true)}},
+		{"everything", ListQuery{Tab: ptr("all"), Type: ptr("subscribed"), Read: ptr("false"), Archived: ptr("true"), Snoozed: ptr("false")},
+			ListFilter{Filter: Filter{Senders: []Sender{SenderSubscribed}, Archived: true}, Read: ptr(false)}},
+		{"mentions, read, not archived, snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr("true"), Archived: ptr("false"), Snoozed: ptr("true")},
+			ListFilter{Filter: Filter{Senders: []Sender{SenderMentioned}, Snoozed: true}, Read: ptr(true)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,8 +94,11 @@ func TestParseListFilter(t *testing.T) {
 // A bad value is a 422 (spec 2.3): invalid_format for a tab or a boolean
 // that is not one, and for a type with an empty, an unknown or a repeated
 // member (mentioned is no type); not_allowed for any type with
-// tab=mentions. Every bad parameter is in the one 422, in the order tab,
-// type, read, archived, snoozed.
+// tab=mentions, and for snoozed=true with archived=true, which lists the
+// snoozed among the archived (M8 P5 spec §2.7, R5). Every bad parameter is
+// in the one 422, in the order tab, type, read, archived, snoozed: the
+// refusal of both after read's (re-115 m11); an archived that is no
+// boolean is not true.
 func TestParseListFilterRefuses(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -127,6 +131,14 @@ func TestParseListFilterRefuses(t *testing.T) {
 			[]string{"type:not_allowed", "read:invalid_format", "archived:invalid_format", "snoozed:invalid_format"}},
 		{"all at once", ListQuery{Tab: ptr("x"), Type: ptr(","), Read: ptr("x"), Archived: ptr("x"), Snoozed: ptr("x")},
 			[]string{"tab:invalid_format", "type:invalid_format", "read:invalid_format", "archived:invalid_format", "snoozed:invalid_format"}},
+		{"archived and snoozed", ListQuery{Archived: ptr("true"), Snoozed: ptr("true")}, []string{"snoozed:not_allowed"}},
+		{"mentions, read, archived and snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr("true"), Archived: ptr("true"), Snoozed: ptr("true")},
+			[]string{"snoozed:not_allowed"}},
+		{"a bad read, archived and snoozed", ListQuery{Read: ptr("x"), Archived: ptr("true"), Snoozed: ptr("true")},
+			[]string{"read:invalid_format", "snoozed:not_allowed"}},
+		{"a type with mentions, archived and snoozed", ListQuery{Tab: ptr("mentions"), Type: ptr("x"), Archived: ptr("true"), Snoozed: ptr("true")},
+			[]string{"type:not_allowed", "snoozed:not_allowed"}},
+		{"a bad archived and snoozed", ListQuery{Archived: ptr("x"), Snoozed: ptr("true")}, []string{"archived:invalid_format"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,7 +151,8 @@ func TestParseListFilterRefuses(t *testing.T) {
 }
 
 // Mark-all-read's body (spec 2.7) carries the list's filter but read,
-// typed: the same rules, the same defaults and the same 422s.
+// typed: the same rules, the same defaults and the same 422s, archived and
+// snoozed both true among them, after tab's and type's (M8 P5 spec §2.7).
 func TestNewFilter(t *testing.T) {
 	all := []Sender{SenderCreated, SenderAssigned, SenderSubscribed}
 	mentions := Tab("mentions")
@@ -154,7 +167,8 @@ func TestNewFilter(t *testing.T) {
 		{"one type", FilterValues{Type: &[]Sender{SenderSubscribed}}, Filter{Senders: []Sender{SenderSubscribed}}},
 		{"two types in canonical order", FilterValues{Tab: ptr(TabAll), Type: &[]Sender{SenderSubscribed, SenderAssigned}},
 			Filter{Senders: []Sender{SenderAssigned, SenderSubscribed}}},
-		{"archived and snoozed", FilterValues{Archived: ptr(true), Snoozed: ptr(true)}, Filter{Senders: all, Archived: true, Snoozed: true}},
+		{"archived, not snoozed", FilterValues{Archived: ptr(true), Snoozed: ptr(false)}, Filter{Senders: all, Archived: true}},
+		{"snoozed, not archived", FilterValues{Archived: ptr(false), Snoozed: ptr(true)}, Filter{Senders: all, Snoozed: true}},
 		{"neither", FilterValues{Archived: ptr(false), Snoozed: ptr(false)}, Filter{Senders: all}},
 	}
 	for _, tt := range tests {
@@ -179,6 +193,9 @@ func TestNewFilter(t *testing.T) {
 		{"mentioned is no type", FilterValues{Type: &[]Sender{SenderMentioned}}, []string{"type:invalid_format"}},
 		{"unknown sender", FilterValues{Type: &[]Sender{"watching"}}, []string{"type:invalid_format"}},
 		{"both", FilterValues{Tab: ptr(Tab("x")), Type: &[]Sender{SenderMentioned}}, []string{"tab:invalid_format", "type:invalid_format"}},
+		{"archived and snoozed", FilterValues{Archived: ptr(true), Snoozed: ptr(true)}, []string{"snoozed:not_allowed"}},
+		{"a bad tab, archived and snoozed", FilterValues{Tab: ptr(Tab("x")), Archived: ptr(true), Snoozed: ptr(true)},
+			[]string{"tab:invalid_format", "snoozed:not_allowed"}},
 	}
 	for _, tt := range refused {
 		t.Run(tt.name, func(t *testing.T) {

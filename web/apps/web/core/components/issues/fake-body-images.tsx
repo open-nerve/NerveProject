@@ -24,6 +24,9 @@ import { StoreContext } from "@/lib/store-context";
 import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { loadProjects } from "@/store/project/fake-projects";
+import { InboxContentRoot } from "@/components/inbox/content/root";
+import type { IntakeSelectionPort } from "@/components/inbox/content/selection-port";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
 export async function bodyImagesTab() {
@@ -67,6 +70,8 @@ export async function bodyImagesTab() {
     if (call.path === `/api/v0/issues/${issue.id}`) {
       if (call.method === "GET") control.core(call);
       else if (call.method === "PATCH") control.patch(call);
+    } else if (call.path === `/api/v0/intake-issues/${issue.id}` && call.method === "PATCH") {
+      control.patch(call);
     } else if (call.path === `/api/v0/issues/${issue.id}/comments` && call.method === "GET") {
       call.answer(json(200, { data: comments, next_cursor: null }));
     } else if (
@@ -121,7 +126,15 @@ export async function bodyImagesTab() {
       control.asset(call, tab.assets.get(call.path.split("/").at(-1)!));
     } else if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
-  type Kind = "detail" | "peek" | "new-comment" | "edit-comment" | "read-comment" | "history";
+  type Kind = "detail" | "peek" | "intake" | "new-comment" | "edit-comment" | "read-comment" | "history";
+  /** The intake page's selection of the work item, which leaves it for nothing (M8 P5 spec §2.12). */
+  const intakePage: IntakeSelectionPort = {
+    kind: "page",
+    leave: () => {},
+    region: { current: null },
+    neighbour: () => undefined,
+    navigation: () => null,
+  };
   const History = observer(function History() {
     const { images } = useIssueImages("ws", "A", issue.id, true);
     control.historyImages = images;
@@ -177,6 +190,8 @@ export async function bodyImagesTab() {
                 <IssueDetailRoot workspaceSlug="ws" projectId="A" issueId={issue.id} />
               ) : kind === "peek" ? (
                 <IssuePeekOverview hostScope="body-images" />
+              ) : kind === "intake" ? (
+                <InboxContentRoot workspaceSlug="ws" projectId="A" inboxIssueId={issue.id} selection={intakePage} />
               ) : kind === "history" ? (
                 <History />
               ) : (
@@ -194,13 +209,31 @@ export async function bodyImagesTab() {
       "real issue editor"
     );
   };
-  const patches = () => tab.nerve.to(`/api/v0/issues/${issue.id}`).filter((call) => call.method === "PATCH");
+  const patches = () =>
+    tab.nerve.calls.filter(
+      (call) =>
+        call.method === "PATCH" &&
+        [`/api/v0/issues/${issue.id}`, `/api/v0/intake-issues/${issue.id}`].includes(call.path)
+    );
   /** Another writer changed the stored body; the owner reads it like any later canonical update. */
   const setBody = async (html: string) => {
     issue = { ...issue, description_html: html };
     await act(async () => {
       await tab.app.issue.issues.refreshAuthoritative(issue.id);
     });
+  };
+  /** The work item pending in its project's intake, submitted by the caller, whose project takes an intake. */
+  const toIntake = async () => {
+    const { respond } = tab.nerve;
+    tab.nerve.respond = undefined;
+    await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, intake_view: true }]);
+    tab.nerve.respond = respond;
+    issue = {
+      ...issue,
+      created_by_id: tab.app.issue.currentUserId!,
+      intake: { status: "pending", snoozed_till: null, duplicate_to_id: null },
+    };
+    await setBody(issue.description_html);
   };
   return {
     ...tab,
@@ -211,6 +244,8 @@ export async function bodyImagesTab() {
     debounce,
     patches,
     setBody,
+    toIntake,
+    replaceBody,
     titleField,
     typeTitle,
     removeImage,
@@ -263,6 +298,10 @@ const removeImage = async (assetID: string) => {
   const { node, pos } = imageNode(assetID);
   await act(async () => view.view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize)));
 };
+/** The user's edit that leaves the body exactly html (block identities given), as typing it would. */
+const replaceBody = async (html: string) => {
+  await act(async () => void mounted()!.commands.setContent(html, true));
+};
 const moveImageBefore = async (assetID: string, beforeID: string) => {
   const view = mounted()!;
   const moved = imageNode(assetID);
@@ -279,6 +318,7 @@ type DocTransaction = {
 };
 /** The structural part of the mounted Tiptap editor these image edits use. */
 type MountedEditor = {
+  commands: { setContent(html: string, emitUpdate: boolean): boolean };
   state: { doc: { descendants(visit: (node: DocNode, pos: number) => void): void }; tr: DocTransaction };
   view: { dispatch(tr: DocTransaction): void };
 };

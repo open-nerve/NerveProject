@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -130,5 +131,35 @@ func TestTrimVersionsPropagatesFailures(t *testing.T) {
 				t.Fatalf("Execute=%d,%v want 0,%v", n, err, want)
 			}
 		})
+	}
+}
+
+// A project's failure does not stop the run (M8 P5 spec §2.5): of web, acme and mobile, the middle one's trim fails; it
+// is rolled back alone, the first and the last are committed and counted, and the run answers its error whole, with
+// its id.
+func TestTrimVersionsGoesOnPastAFailedProject(t *testing.T) {
+	f, d := trimSetup()
+	f.projects = append(f.projects, mobile)
+	f.locked[mobile], f.counts[mobile] = app.LockedProject{}, 7
+	ids := slices.Clone(f.projects)
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	f.fail = ids[1]
+	n, err := app.NewTrimVersions(d).Execute(context.Background())
+	if want := f.counts[ids[0]] + f.counts[ids[2]]; n != want || !errors.Is(err, errDisk) || !strings.Contains(err.Error(), ids[1].String()) {
+		t.Fatalf("Execute = %d, %v; want %d, and the failure of %s with its id", n, err, want, ids[1])
+	}
+	if want := []uuid.UUID{ids[0], ids[2]}; !slices.Equal(f.committed, want) {
+		t.Errorf("committed = %v; want %v", f.committed, want)
+	}
+	calls := []string{"Scan outside tx"}
+	for i, id := range ids {
+		end := "Commit"
+		if i == 1 {
+			end = "Rollback"
+		}
+		calls = append(calls, "Begin", line("Lock", id), line("Trim", id), end)
+	}
+	if !slices.Equal(f.log.calls, calls) {
+		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, calls)
 	}
 }

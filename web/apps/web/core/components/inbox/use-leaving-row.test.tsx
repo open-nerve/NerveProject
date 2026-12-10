@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useIntakeLanding } from "./landing";
 import { useLeavingRow } from "./use-leaving-row";
@@ -12,7 +12,8 @@ import { useLeavingRow } from "./use-leaving-row";
 // the detail's region while it is hidden (useIntakeLanding's land); never to the page's body. A row that had the focus
 // and lost it to something else moves it not as it leaves, nor one that lost it to nothing once something else has
 // it; nor does a row that never had it. The page here is a
-// stand-in: the list's rows, which the test changes, beside the detail's region and a button outside the list.
+// stand-in: the list's rows, which the test changes, beside the detail's region and a button outside the list, under a
+// data router in memory (the landing reads the router's state, M8 P5 spec §2.11), disposed of after each test.
 
 const held = { list: true, setRows: undefined as ((rows: string[]) => void) | undefined };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,25 +40,21 @@ function Page() {
   );
 }
 
-let host: HTMLDivElement, root: Root;
+let host: HTMLDivElement, root: Root, router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
   held.list = true;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <MemoryRouter initialEntries={["/acme/projects/p-web/intake?inboxIssueId=i-a"]}>
-        <Routes>
-          <Route path="/:workspaceSlug/projects/:projectId/intake" element={<Page />} />
-        </Routes>
-      </MemoryRouter>
-    )
-  );
+  router = createMemoryRouter([{ path: "/:workspaceSlug/projects/:projectId/intake", element: <Page /> }], {
+    initialEntries: ["/acme/projects/p-web/intake?inboxIssueId=i-a"],
+  });
+  await act(async () => root.render(<RouterProvider router={router} />));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router.dispose();
 });
 
 const element = (name: string) => host.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;

@@ -67,26 +67,42 @@ func TestListingProjectsIsReadingEach(t *testing.T) {
 // The workspace's list of states and each project's agree (M3 design 3.4,
 // 9.3): for every account of the matrix, the states listWorkspaceStates
 // lists of acme are exactly those listStates lists of each of acme's
-// projects, by project in the order of their ids: the projects whose states
-// state.list lets him list, partingStates' memberships among them, the
-// archived one's none. The workspace's list reads the membership in its
-// query, each project's list in access's rule: here the two cannot part.
-// Some accounts list no state, some both unarchived projects'.
+// unarchived projects, by project in the order of their ids: the projects
+// whose states state.list lets him list, partingStates' memberships among
+// them. listStates lists an archived project's states as any other's, to
+// its active members alone (M8 P5 spec §2.8), and the workspace's list
+// leaves them out: PA lists the archived project's states and finds none
+// of them in acme's list, and each account lists them exactly when
+// getProject answers him a role in it. The workspace's list reads the
+// membership in its query, each project's list in access's rule: here the
+// two cannot part. Some accounts list no state, some both unarchived
+// projects'.
 func TestListingWorkspaceStatesIsListingEachProjects(t *testing.T) {
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	base := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())
 	s := d.seeded.in(t)
+	archived := base + "/api/v0/projects/" + s.project("acme/archived").String()
+	if got := stateIDs(t, contract, archived+"/states", d.tokens[callerProjectAdmin]); len(got) != len(listedStates) {
+		t.Fatalf("PA lists %v of the archived project; the test needs its states listed", got)
+	}
 	var sizes []int
 	for _, account := range matrixAccounts {
 		token := d.tokens[account]
 		listed := stateIDs(t, contract, base+"/api/v0/workspaces/acme/states", token)
 		var each []uuid.UUID
-		for _, key := range byProjectID(s, "acme/public", "acme/private", "acme/archived") {
+		for _, key := range byProjectID(s, "acme/public", "acme/private") {
 			each = append(each, stateIDs(t, contract, base+"/api/v0/projects/"+s.project(key).String()+"/states", token)...)
 		}
 		if !slices.Equal(listed, each) {
-			t.Errorf("%s: acme's list %v, each project's %v", account, listed, each)
+			t.Errorf("%s: acme's list %v, each unarchived project's %v", account, listed, each)
+		}
+		want := 0
+		if isMember(t, contract, archived, token) {
+			want = len(listedStates)
+		}
+		if got := stateIDs(t, contract, archived+"/states", token); len(got) != want {
+			t.Errorf("%s lists %d of the archived project's states, want %d: its members' alone", account, len(got), want)
 		}
 		sizes = append(sizes, len(each))
 	}
@@ -162,4 +178,19 @@ func stateIDs(t *testing.T, contract *apitest.Contract, url, token string) []uui
 		ids[i] = st.ID
 	}
 	return ids
+}
+
+// isMember is whether getProject, GET url, answers token a role in the
+// project: whether he is one of its active members.
+func isMember(t *testing.T, contract *apitest.Contract, url, token string) bool {
+	t.Helper()
+	status, body := call(t, contract, http.MethodGet, url, token, "")
+	if status != http.StatusOK {
+		return false
+	}
+	var p struct {
+		MemberRole *int `json:"member_role"`
+	}
+	decodeAnswer(t, body, &p)
+	return p.MemberRole != nil
 }

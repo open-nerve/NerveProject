@@ -99,7 +99,7 @@ func TestDeletionWindowCoversEveryIssueOperation(t *testing.T) {
 	}
 	checkIssueWriteDirectories(t, contract)
 	slices.Sort(writes)
-	if !slices.Equal(writes, writesOnIssues(contract.Operations())) {
+	if !slices.Equal(writes, writesOn(contract.Operations(), "issue")) {
 		t.Fatal("window writes lost the ordinary/draft/subscription lock directory union")
 	}
 }

@@ -2,7 +2,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation, useNavigationType, useSearchParams } from "react-router";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+  type DataStrategyFunction,
+  type DataStrategyResult,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useIntakeLanding, type IntakeLanding } from "./landing";
 
@@ -11,8 +19,9 @@ import { useIntakeLanding, type IntakeLanding } from "./landing";
 // on what the screen shows instead, never on a row or a list it does not: the detail's region around the work item
 // selected, else, nothing selected nor to be, the list's toggle; nothing selected but a first row the page selects
 // next, on that one's detail once it shows it. The page here is a stand-in: the list's rows, the detail's region while
-// a work item is selected, the toggle while none is, and the page's own selection of its first row; its router the
-// browser's, on jsdom's history, the address the landing reads being the window's.
+// a work item is selected, the toggle while none is, and the page's own selection of its first row; its router a data
+// router on the browser's history (createBrowserRouter, on jsdom's), as the app's is, made once the window has the
+// page's address and disposed of after each test (M8 P5 spec §2.11).
 
 const held = {
   landing: undefined as IntakeLanding | undefined,
@@ -56,6 +65,7 @@ function Page() {
 }
 
 let host: HTMLDivElement, root: Root;
+let router: ReturnType<typeof createBrowserRouter> | undefined;
 beforeEach(() => {
   held.list = true;
   held.first = undefined;
@@ -66,19 +76,17 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router?.dispose();
+  router = undefined;
 });
 
-async function render(selected: string) {
+async function render(selected: string, dataStrategy?: DataStrategyFunction) {
   window.history.replaceState(null, "", `/acme/projects/p-web/intake?inboxIssueId=${selected}`);
-  await act(async () =>
-    root.render(
-      <BrowserRouter>
-        <Routes>
-          <Route path="/:workspaceSlug/projects/:projectId/intake" element={<Page />} />
-        </Routes>
-      </BrowserRouter>
-    )
-  );
+  const made = createBrowserRouter([{ path: "/:workspaceSlug/projects/:projectId/intake", element: <Page /> }], {
+    dataStrategy,
+  });
+  router = made;
+  await act(async () => root.render(<RouterProvider router={made} />));
 }
 /** Leaves from for to, as an action's end does, and lets the page settle: its microtasks, then its selection of a row. */
 async function leave(from: string, to: string | undefined) {
@@ -139,20 +147,57 @@ describe("useIntakeLanding, the list hidden (a narrow screen)", () => {
   });
 });
 
+/**
+ * A data strategy that holds the navigation started once holdNext is called, the user's, until the test releases it;
+ * any other it loads at once. The addresses share the intake's route with the page's own: a loader held throughout
+ * would hold the first drawing and the page's replaces too.
+ */
+function holdingOne() {
+  let hold: Promise<void> | undefined;
+  let release: (() => void) | undefined;
+  const dataStrategy: DataStrategyFunction = async ({ matches }) => {
+    const waiting = hold;
+    hold = undefined;
+    await waiting;
+    const loading = matches.filter((match) => match.shouldLoad);
+    const results = await Promise.all(loading.map((match) => match.resolve()));
+    return Object.fromEntries(loading.map((match, i): [string, DataStrategyResult] => [match.route.id, results[i]!]));
+  };
+  const holdNext = () => void (hold = new Promise((done) => (release = done)));
+  return { dataStrategy, holdNext, release: () => release?.() };
+}
+
 describe("useIntakeLanding, the address changed before the page drew it", () => {
-  // the user's Back or press changes the window's address first, the router drawing it later, in a transition (H20
-  // (page)): here a change of the window's address the router does not hear, the page drawing i-b still. The landing
-  // moves nothing unless the window's whole address is the one the page drew (M8 P4 spec §2.2, R9).
+  // the user's Back or press moves the router before the page draws it, a navigation to a route whose loader or module
+  // is not in yet pending meanwhile, the window and the drawing both still i-b's: here a press whose navigation the
+  // router's data strategy holds. The landing moves nothing unless the router is at rest on the address the page drew
+  // (M8 P5 spec §2.11, R8; M8 P4 spec §2.2, R9): the user's navigation is not cancelled, and lands once released.
   it.each([
     { by: "another work item selected", address: "/acme/projects/p-web/intake?inboxIssueId=i-c" },
     { by: "the same one, in another tab", address: "/acme/projects/p-web/intake?currentTab=closed&inboxIssueId=i-b" },
-  ])("moves nothing once the window has $by, the focus kept", async ({ address }) => {
-    await render("i-b");
+  ])("moves nothing while the user's press for $by is pending, the focus kept", async ({ address }) => {
+    const pending = holdingOne();
+    await render("i-b", pending.dataStrategy);
     await act(async () => host.querySelector<HTMLElement>('[data-intake-row="i-c"]')!.focus());
-    window.history.pushState(null, "", address);
     const entries = window.history.length;
+    pending.holdNext();
+    // the user's press, never awaited: a data router's navigation settles once it completes
+    void router!.navigate(address);
     await leave("i-b", "i-a");
-    expect([window.location.pathname + window.location.search, window.history.length]).toEqual([address, entries]);
+    expect([window.location.pathname + window.location.search, window.history.length]).toEqual([
+      "/acme/projects/p-web/intake?inboxIssueId=i-b",
+      entries,
+    ]);
     expect([held.where, focused()]).toEqual([{ search: "?inboxIssueId=i-b", type: "POP" }, "i-c"]);
+    // released: his navigation completes (after the strategy's microtasks) and the router draws it
+    await act(async () => {
+      pending.release();
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect([window.location.pathname + window.location.search, window.history.length, held.where]).toEqual([
+      address,
+      entries + 1,
+      { search: address.slice(address.indexOf("?")), type: "PUSH" },
+    ]);
   });
 });

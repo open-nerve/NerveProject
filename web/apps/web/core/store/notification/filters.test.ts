@@ -197,6 +197,11 @@ describe("matches", () => {
   /** Unread, neither archived nor snoozed, sent to its subscriber. */
   const subscribed = notificationOf("subscribed");
   const mentioned = notificationOf("mentioned", { sender: "mentioned" });
+  /** Archived, and snoozed till a day after now (M8 P5 spec §2.7). */
+  const asleep = notificationOf("asleep", {
+    archived_at: "2026-11-09T10:00:00Z",
+    snoozed_till: "2026-11-11T09:00:00Z",
+  });
 
   it("lists a mention in the mentions tab alone, and every other notification in the all tab alone", () => {
     expect(matches(subscribed, all, now)).toBe(true);
@@ -211,20 +216,22 @@ describe("matches", () => {
     expect(matches(mentioned, withFilters({ tab: "mentions", types: ["assigned"] }), now)).toBe(true);
   });
 
-  it("lists the archived alone with archived, and only those not archived without", () => {
+  it("lists the archived alone with archived, snoozed or not, and only those not archived without (M8 P5 spec §2.7)", () => {
     const archived = notificationOf("archived", { archived_at: "2026-11-09T10:00:00Z" });
     expect(matches(archived, withFilters({ archived: true }), now)).toBe(true);
     expect(matches(archived, all, now)).toBe(false);
     expect(matches(subscribed, withFilters({ archived: true }), now)).toBe(false);
+    expect(matches(asleep, withFilters({ archived: true }), now)).toBe(true);
   });
 
-  it("lists those snoozed now alone with snoozed, and the others without: a snooze past among them (T6)", () => {
+  it("lists, of those not archived, the ones snoozed now alone with snoozed and the others without: a snooze past among them (T6)", () => {
     const snoozed = notificationOf("snoozed", { snoozed_till: "2026-11-11T09:00:00Z" });
     const over = notificationOf("over", { snoozed_till: "2026-11-09T09:00:00Z" });
     expect(matches(snoozed, withFilters({ snoozed: true }), now)).toBe(true);
     expect(matches(snoozed, all, now)).toBe(false);
     expect(matches(over, all, now)).toBe(true);
     expect(matches(over, withFilters({ snoozed: true }), now)).toBe(false);
+    expect(matches(asleep, withFilters({ snoozed: true }), now)).toBe(false);
   });
 
   it("never looks at its read state: a read notification stays in the list of the unread (R8)", () => {
@@ -241,7 +248,8 @@ describe("viewOffers", () => {
   });
 
   it("offers no archive where the snoozed are listed, nor snooze where the archived are (R25)", () => {
-    // nerve takes archived and snoozed as equalities, ANDed: one both archived and snoozed is listed in no view
+    // the page makes none both archived and snoozed; one made so elsewhere is listed in the archived view, which offers
+    // to unarchive it alone, back into the snoozed view (M8 P5 spec §2.7)
     expect(viewOffers(withFilters({ snoozed: true }))).toEqual({ archive: false, snooze: true });
     expect(viewOffers(withFilters({ archived: true }))).toEqual({ archive: true, snooze: false });
     expect(viewOffers(withFilters({ tab: "mentions", unread: true, snoozed: true }))).toEqual({

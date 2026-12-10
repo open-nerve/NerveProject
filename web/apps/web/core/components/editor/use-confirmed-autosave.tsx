@@ -17,6 +17,7 @@ export function useConfirmedAutosave<T>({
   retention,
   canSave,
   resumesOnEdit,
+  transient,
 }: {
   initial: T;
   same: (left: T, right: T) => boolean;
@@ -28,6 +29,11 @@ export function useConfirmedAutosave<T>({
   canSave?: (value: T) => boolean;
   /** False keeps preserved input paused while editing; only an explicit resume may send it. */
   resumesOnEdit?: (value: T) => boolean;
+  /**
+   * True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no input of the
+   * user's, so an owner that disappears without its flush keeps the clean base, not it, and has nothing pending.
+   */
+  transient?: (value: T) => boolean;
 }) {
   const [owner] = useState(() => {
     const kept = retention?.read();
@@ -56,10 +62,10 @@ export function useConfirmedAutosave<T>({
   const [failure, setFailure] = useState(owner.failure);
   const [conflict, setConflict] = useState(owner.conflict);
   const [needsResume, setNeedsResume] = useState(owner.paused);
-  const latest = useRef({ save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit });
+  const latest = useRef({ save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient });
   useLayoutEffect(() => {
-    latest.current = { save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit };
-  }, [save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit]);
+    latest.current = { save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient };
+  }, [save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient]);
   const remember = useCallback(() => {
     latest.current.retention?.store({
       value: owner.value,
@@ -91,6 +97,7 @@ export function useConfirmedAutosave<T>({
     return () => {
       owner.active = false;
       clearTimeout(owner.timer);
+      const canFlush = latest.current.retention?.canFlushOnUnmount ?? true;
       // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
       if (
         !owner.replacing &&
@@ -99,19 +106,33 @@ export function useConfirmedAutosave<T>({
         owner.eligible &&
         owner.attempted !== owner.revision &&
         !latest.current.disabled &&
-        (latest.current.retention?.canFlushOnUnmount ?? true)
+        canFlush
       ) {
         owner.attempted = owner.revision;
         void Promise.resolve()
           .then(() => (owner.prepared ?? latest.current.save)(owner.value))
           .catch(() => undefined);
+      } else if (!canFlush && owner.dirty && latest.current.transient?.(owner.value)) {
+        // The editor's own value, made again once mounted again, is no input to keep: the clean base is kept and
+        // nothing is pending (M8 P5 spec §2.12, M7-M8-19.1).
+        owner.value = owner.confirmed;
+        owner.dirty = false;
+        latest.current.status("saved");
       }
       remember();
     };
   }, [owner, remember]);
+  // A new canonical base: the echo of one of this owner's writes, or another writer's change (M8 P5 spec §2.12, R10).
+  // Ordering invariant: a write's echo is drawn, and this effect runs on it, before send's finally takes that write out
+  // of owner.writing. The store takes nerve's answer synchronously, the MobX observer has React render it in the
+  // microtask that schedules (SyncLane), and the write's promise reaches send only after the write's follow-up reads.
+  // Both branches below rely on it. Clean: the value is the base and no write still out differs from it (that write
+  // would overwrite the base as it answers, M7-M8-19.2). Conflict: the base is no echo of a write still out. At the
+  // first of two writes' answers the first is still out, so an edit back to it is neither clean nor a conflict: it
+  // stays unsaved and its timer sends it after the second (autosave-races.test.tsx).
   useLayoutEffect(() => {
     owner.latestBase = initial;
-    if (!owner.dirty || same(owner.value, initial)) {
+    if (!owner.dirty || (same(owner.value, initial) && owner.writing.every((input) => same(input, initial)))) {
       owner.confirmed = initial;
       owner.value = initial;
       owner.dirty = false;
@@ -152,7 +173,8 @@ export function useConfirmedAutosave<T>({
       if (!owner.active) return;
       // The answer saved `input`. Edits made while it was out leave the value unsaved, unless they brought it back to
       // `input` and no other write is out (a later one would still overwrite it): their timer would only resend it.
-      // This assumes one work item's writes answer in the order sent (FIFO: IssueWrites.enqueueIssueChanges).
+      // This assumes one work item's writes answer in the order sent (FIFO: IssueWrites.enqueueIssueChanges)
+      // (callers: M8 P5 spec §2.12).
       if (revision === owner.revision || (owner.inFlight === 1 && latest.current.same(owner.value, input))) {
         owner.confirmed = input;
         owner.dirty = false;

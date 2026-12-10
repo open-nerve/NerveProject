@@ -85,7 +85,7 @@ M7 让五件协作功能经真实接口工作：站内通知（关注工作项�
 ### 3.4 通知的状态、列表、未读与全部已读
 
 - 三个状态独立：`read_at`、`archived_at`、`snoozed_till`。暂缓按读那一刻的业务时钟算：`snoozed_till` 在将来为“暂缓中”，已过即回到收件箱（Plane 方向反了且永不到期，D1、D2）。不设定时任务。
-- 列表 `GET /workspaces/{slug}/notifications`：页签 `tab=all|mentions`；`type` 为 `assigned,created,subscribed` 的子集（`all` 页签用）；`read=false` 只看未读；`archived=true` 只看已归档（默认不含）；`snoozed=true` 只看暂缓中（默认不含）。按 `(created_at, id)` 倒序游标分页。只列收件人此刻是有效成员的项目里的通知；只看自己的项目里只列他建的工作项的通知（读时过滤，通知行存工作项的创建者）。项目归档不影响（项目照样读得到）。
+- 列表 `GET /workspaces/{slug}/notifications`：页签 `tab=all|mentions`；`type` 为 `assigned,created,subscribed` 的子集（`all` 页签用）；`read=false` 只看未读；`archived=true` 只看已归档（默认不含）；`snoozed=true` 只看暂缓中（默认不含）（M8/P5 起：`archived=true` 也列暂缓中的，`snoozed` 只对未归档的起作用，两者同真 422；[M8 设计](../M8-open-release/M8-design.md#15-决定记录) §15 D2）。按 `(created_at, id)` 倒序游标分页。只列收件人此刻是有效成员的项目里的通知；只看自己的项目里只列他建的工作项的通知（读时过滤，通知行存工作项的创建者）。项目归档不影响（项目照样读得到）。
 - 未读数 `GET /workspaces/{slug}/notifications/unread-count`：`{all, mentions}`（P1c R3 由 `total` 改名：两个页签各自的数，“全部”不含提及，照 Plane），不计已归档、暂缓中的，同样按可见过滤；有一个只含未读、未归档行的部分索引。
 - 全部已读 `POST /workspaces/{slug}/notifications/mark-all-read`：请求体与列表的筛选同一组（`tab`、`type`、`archived`、`snoozed`），只作用于那组筛选选中的未读通知（Plane 的参数与列表对不上、“全部”页签会连提及一起标掉，D5）；分批更新，回答标了几条。
 - 单条 `PATCH /notifications/{id}`：`read`、`archived`（布尔）、`snoozed_till`（将来的时刻或 `null`）。只有收件人自己，别人的 404。

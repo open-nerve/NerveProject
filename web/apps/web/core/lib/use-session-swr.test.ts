@@ -110,3 +110,28 @@ it("does not allow the narrow option to override the session refusal rules", () 
   } as { dedupingInterval: number });
   expect(swr.calls[0]?.[2]).toEqual({ revalidateOnFocus: false, shouldRetryOnError: false, dedupingInterval: 0 });
 });
+
+// The two counts alone may be fetched again as the tab regains focus (M8 P5 spec §2.10; M8 design §15 D1): the option
+// reaches SWR for their names only; a refusal is still not retried. The types refuse it to another read as an object
+// literal (use-session-swr.types.test.ts); a variable or a cast gets through them, and is dropped here.
+describe("the focus read", () => {
+  it("lets the unread counts and the intake's pending counts be fetched again as the tab regains focus", () => {
+    useSessionSWR(["NOTIFICATION_UNREAD_COUNT", "id-acme", "acme"], fetchList, { revalidateOnFocus: true });
+    useSessionSWR(["INTAKE_COUNTS", "id-acme", "acme", "p-web"], fetchList, { revalidateOnFocus: true });
+    const focused = { revalidateOnFocus: true, shouldRetryOnError: false };
+    expect(swr.calls.map(([, , config]) => config)).toEqual([focused, focused]);
+  });
+
+  it("fetches a count that does not ask for it as every session fetch: not on focus", () => {
+    useSessionSWR(["NOTIFICATION_UNREAD_COUNT", "id-acme", "acme"], fetchList);
+    useSessionSWR(["INTAKE_COUNTS", "id-acme", "acme", "p-web"], fetchList);
+    const unfocused = { revalidateOnFocus: false, shouldRetryOnError: false };
+    expect(swr.calls.map(([, , config]) => config)).toEqual([unfocused, unfocused]);
+  });
+
+  it("drops it from another read that hands it over in a variable, which the types let through", () => {
+    const shared = { dedupingInterval: 0, revalidateOnFocus: true };
+    useSessionSWR(["ISSUE_LIST", "ws", "A"], fetchList, shared);
+    expect(swr.calls[0]?.[2]).toEqual({ revalidateOnFocus: false, shouldRetryOnError: false, dedupingInterval: 0 });
+  });
+});

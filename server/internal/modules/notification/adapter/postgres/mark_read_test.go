@@ -38,9 +38,10 @@ func marks(t *testing.T, s *postgresadapter.Store, ctx context.Context, b app.Re
 }
 
 // A batch marks read, at now by bob, his unread, undeleted notifications of the projects he reads, own-only as the
-// list, of an event at or before now, of the filter's senders, archived or not and snoozed at now or not as it says
-// (M7 P1c spec 2.7, R2): one of an event a microsecond after now, carol's, another workspace's, a deleted one, one
-// he may not see and one read before are not marked, nor is any written.
+// list, of an event at or before now, of the filter's senders, archived or not and, those not archived, snoozed at
+// now or not as it says, the archived ones snoozed or not (M7 P1c spec 2.7, R2; M8 P5 spec §2.7): one of an event a
+// microsecond after now, carol's, another workspace's, a deleted one, one he may not see and one read before are not
+// marked, nor is any written.
 func TestMarkReadBatchMarksTheMatchingRows(t *testing.T) {
 	s, pool := newStore(t)
 	w := newReadWorld(t, pool)
@@ -50,7 +51,7 @@ func TestMarkReadBatchMarksTheMatchingRows(t *testing.T) {
 	all := domain.TabSenders(domain.TabAll)
 	var untouched []uuid.UUID
 	for n := 1; n <= 21; n++ {
-		if !slices.Contains([]int{1, 3, 4, 5, 6, 7, 8, 9, 21}, n) {
+		if !slices.Contains([]int{1, 3, 4, 5, 6, 7, 8, 9, 18, 21}, n) {
 			untouched = append(untouched, purgeID(n))
 		}
 	}
@@ -63,7 +64,7 @@ func TestMarkReadBatchMarksTheMatchingRows(t *testing.T) {
 		want   []int
 	}{
 		{"the mentions tab", domain.Filter{Senders: domain.TabSenders(domain.TabMentions)}, []int{4}},
-		{"archived", domain.Filter{Senders: all, Archived: true}, []int{3}},
+		{"archived", domain.Filter{Senders: all, Archived: true}, []int{3, 18}},
 		{"snoozed", domain.Filter{Senders: all, Snoozed: true}, []int{5, 7}},
 		{"assigned", domain.Filter{Senders: senders(domain.SenderAssigned)}, []int{1, 9, 21}},
 		{"the all tab", domain.Filter{Senders: all}, []int{6, 8}},

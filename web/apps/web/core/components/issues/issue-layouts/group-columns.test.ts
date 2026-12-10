@@ -173,3 +173,11 @@ it("gives no cycle or module columns to a list of several projects", async () =>
   expect(columns("cycle", ["none"], true)).toBeUndefined();
   expect(columns("module", ["none"], true)).toBeUndefined();
 });
+
+// A grouping nerve keeps that the web has no columns for, target_date saved through the API, has none: the layouts
+// draw no group rather than throw (M8 P5 spec §2.13, M6-14).
+it("gives no columns to a grouping nerve keeps that the web has none for, target_date, where it gives a priority's", () => {
+  const scope = { includeNone: true, isWorkspaceLevel: false, groupIds: ["none"], workspaceSlug: "ws", projectId: "A" };
+  expect(getGroupByColumns({ ...scope, groupBy: "priority" })).toBeDefined();
+  expect(getGroupByColumns({ ...scope, groupBy: "target_date" })).toBeUndefined();
+});

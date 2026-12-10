@@ -7,7 +7,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, RecentVisit } from "@nerve/api-client";
-import { answered } from "@/lib/auth/fake-nerve";
+import { answered, json } from "@/lib/auth/fake-nerve";
 import type { RootStore } from "@/store/root.store";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { loadArchivedProjects, loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
@@ -16,8 +16,8 @@ import { RecentsWidget } from ".";
 
 // The home's Recents' rows (M7/P7 spec 2.9, R13, R14, re-98 m4), in the widget, real over the session's real stores
 // and a fake nerve (fake-recents-page.tsx); the peek a stand-in, the peek's selection the store's. A work item's row:
-// its number, its name, how long ago, its state when the state store gives it (none for an archived project's, whose
-// states no catalog holds), its priority, its assignees; its link the work item's page. A click (ControlLink) peeks at
+// its number, its name, how long ago, its state when the state store gives it (an archived project's once the widget
+// read it, M8 P5 spec §2.9), its priority, its assignees; its link the work item's page. A click (ControlLink) peeks at
 // it when the project store gives its project, unarchived, the caller its member; else it follows the link, an archived
 // project's that the store holds too. Ctrl/⌘ and the middle button are the browser's: the link, in a new tab. A
 // project's row: its icon, identifier, name and how long ago, its members when the store gives the project; its link
@@ -117,9 +117,24 @@ describe("a work item's row", () => {
     ]);
   });
 
-  it("draws no state when the state store does not give it: an archived project's work item", async () => {
+  it("draws an archived project's work item's state once its archived list and its states are read", async () => {
     await shown([issueVisitOf(old, 3, { state_id: "s-OLD-Todo", priority: "none" })]);
     expect(labelsIn(browse(old, 3))).toEqual(["priority: none"]);
+    // nerve answers the read of acme's archived projects, then that of OLD's states
+    await act(async () => {
+      page.nerve
+        .to("/api/v0/workspaces/acme/projects")
+        .at(-1)
+        ?.answer(json(200, { data: [old] }));
+      await vi.advanceTimersByTimeAsync(20);
+      const todo = stateOf(old, "Todo", "unstarted", 1);
+      page.nerve
+        .to(`/api/v0/projects/${old.id}/states`)
+        .at(-1)
+        ?.answer(json(200, { data: [todo] }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(labelsIn(browse(old, 3))).toEqual(["state: Todo", "priority: none"]);
   });
 
   it("peeks at the work item of a project the caller is a member of, not archived: the link is not followed", async () => {

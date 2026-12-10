@@ -115,6 +115,19 @@ func TestUsersCommands(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM river_job").Scan(&jobs); err != nil || jobs != 0 {
 		t.Errorf("river_job holds %d rows (%v), want none: the commands have no jobs client", jobs, err)
 	}
+	// An account registered with a Unicode domain before rule P cannot sign in
+	// any more; set-email finds it by its address as stored and moves it to the
+	// xn-- form (M8 P5 spec §2.6 item 7).
+	var legacy string
+	if err := pool.QueryRow(context.Background(), `INSERT INTO users (id, email, password, display_name)
+		VALUES (uuidv7(), 'ab@bücher.de', 'x', 'ab') RETURNING id`).Scan(&legacy); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = runUsers(t, url, SetEmail("ab@bücher.de", "ab@xn--bcher-kva.de"))
+	if got := stateOf(t, pool, legacy); err != nil || out != "email changed from ab@bücher.de to ab@xn--bcher-kva.de: revoked 0 sessions\n" ||
+		got.email != "ab@xn--bcher-kva.de" {
+		t.Errorf("set-email from a Unicode domain = %q, %v leaving %+v; want it moved to the xn-- form", out, err, got)
+	}
 }
 
 // createdAccount creates email through the command and returns its id.
@@ -171,7 +184,10 @@ func TestUsersCommandErrors(t *testing.T) {
 		{"a common password", ResetPassword("erin@corp.com", "Password1!"), "the password is too common"},
 		{"another account's address", SetEmail("erin@corp.com", "frank@corp.com"), "An account with this e-mail address already exists."},
 		{"the same address", SetEmail("erin@corp.com", "ERIN@corp.com"), "The new e-mail address is the account's current one."},
+		{"a Unicode domain (M8 P5 spec §2.6)", CreateUser("ab@bücher.de", "Tr0ub4dor&3"), "--email is not a valid e-mail address"},
 		{"a bad new address", SetEmail("erin@corp.com", "erin"), "--new-email is not a valid e-mail address"},
+		{"an old address that is not UTF-8 (M8 P5 whole-branch review, M3)", SetEmail("ab@b\xfccher.de", "ab@xn--bcher-kva.de"),
+			"No account has this e-mail address."},
 		{"deactivating nobody", DeactivateUser("nobody@corp.com"), "No account has this e-mail address."},
 		{"activating nobody", ActivateUser("nobody@corp.com"), "No account has this e-mail address."},
 	}

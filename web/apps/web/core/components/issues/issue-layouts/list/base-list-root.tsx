@@ -13,7 +13,7 @@ import { useParams } from "react-router";
 // nerve constants
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 // types
-import type { EIssuesStoreType, GroupByColumnTypes, TIssueKanbanFilters } from "@nerve/types";
+import type { EIssuesStoreType, TIssueKanbanFilters } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
@@ -75,7 +75,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   const displayProperties = localFilters?.displayProperties;
   const orderBy = displayFilters?.order_by || undefined;
 
-  const group_by = (displayFilters?.group_by || null) as GroupByColumnTypes | null;
+  const group_by = displayFilters?.group_by || null;
   const showEmptyGroup = displayFilters?.show_empty_groups ?? false;
 
   const { updateFilters } = useIssuesActions(storeType);

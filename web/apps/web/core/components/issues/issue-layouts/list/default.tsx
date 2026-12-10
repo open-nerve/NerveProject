@@ -19,7 +19,6 @@ import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-sc
 import { observer } from "mobx-react";
 // types
 import type {
-  GroupByColumnTypes,
   IIssueDisplayProperties,
   TIssueGroupByOptions,
   TIssueOrderByOptions,
@@ -87,7 +86,7 @@ export const List = observer(function List(props: IList) {
 
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groups?.keys());
   const columns = getGroupByColumns({
-    groupBy: group_by as GroupByColumnTypes,
+    groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     groupIds: groups?.keys(),

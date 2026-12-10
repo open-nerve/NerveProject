@@ -110,8 +110,9 @@ export const RecentIssueRow = observer(function RecentIssueRow({ workspaceSlug, 
 });
 
 /**
- * The work item's state, as the state store gives it: none for a work item of an archived project, whose states the
- * workspace's catalog does not hold (its unarchived projects the caller is a member of, use-workspace-fetch.ts).
+ * The work item's state, as the state store gives it: of a project the caller is a member of, not archived, from the
+ * workspace's catalog (use-workspace-fetch.ts); of an archived one of his, from its own list, which the Recents read
+ * (ArchivedProjectStates; M8 P5 spec §2.9); none until then, nor for a project he is no member of.
  */
 const IssueState = observer(function IssueState({ stateId }: { stateId: string }) {
   const { getStateById } = useProjectState();

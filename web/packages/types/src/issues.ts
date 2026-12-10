@@ -17,17 +17,6 @@ import type {
 
 export type TIssuePriorities = "urgent" | "high" | "medium" | "low" | "none";
 
-export type GroupByColumnTypes =
-  | "project"
-  | "state"
-  | "state_detail.group"
-  | "priority"
-  | "labels"
-  | "assignees"
-  | "created_by"
-  | "cycle"
-  | "module";
-
 /**
  * nerve's problem code refusing a work item's joining a group's cycle or module (P7b spec 2.4, R4): an ended cycle, an
  * archived cycle or module, and either of a project that has the domain turned off.

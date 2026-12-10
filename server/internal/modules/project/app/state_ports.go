@@ -16,7 +16,7 @@ import (
 type StateLister interface {
 	ProjectFinder
 	// ListStates lists projectID's undeleted states but its triage state, by
-	// sequence, then id; none while the project is archived.
+	// sequence, then id; an archived project's too (M8 P5 spec §2.8).
 	ListStates(ctx context.Context, projectID uuid.UUID) ([]domain.State, error)
 }
 

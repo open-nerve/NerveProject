@@ -60,7 +60,7 @@ function changed(rows: StateRow[], name: string, to: Partial<StateRow>): StateRo
   return rows.map((s) => (s.name === name ? { ...s, ...to } : s));
 }
 
-test("P6 (API): an admin of a project creates Review in the started group at 70000, after its states but the triage state; another admin changes its color and moves it before In Progress, and the first makes it the default, Backlog the default no longer; deleting the default, deleting the only state of a group or moving it to another, a triage state and a member's change are refused, each changing nothing; In Progress is deleted, Review left in its group; In Progress is found no more, and the triage state is not found; a member lists the states but the triage state, an archived project lists none, and the workspace's list leaves out the triage states and the archived project's", async ({
+test("P6 (API): an admin of a project creates Review in the started group at 70000, after its states but the triage state; another admin changes its color and moves it before In Progress, and the first makes it the default, Backlog the default no longer; deleting the default, deleting the only state of a group or moving it to another, a triage state and a member's change are refused, each changing nothing; In Progress is deleted, Review left in its group; In Progress is found no more, and the triage state is not found; a member lists the states but the triage state, an archived project's are listed to its member as any other's, and the workspace's list leaves out the triage states and the archived project's", async ({
   api,
   db,
 }, testInfo) => {
@@ -196,7 +196,7 @@ test("P6 (API): an admin of a project creates Review in the started group at 700
   ]);
 
   // Ops, ann's project of acme: acme's states as she lists them are Web's and Ops's, by project id, no triage state
-  // among them, until she archives Ops; then Ops lists none, and acme's are Web's.
+  // among them, until she archives Ops; then Ops lists its states still (M8 P5 spec §2.8), and acme's are Web's.
   const ops = await createProject(api, ann.token, slug, { name: "Ops", identifier: "OPS" });
   const webStates = ["Backlog", "Todo", "Review", "Done", "Cancelled"].map((name): [string, string] => [web.id, name]);
   const opsStates = ["Backlog", "Todo", "In Progress", "Done", "Cancelled"].map((name): [string, string] => [
@@ -211,7 +211,10 @@ test("P6 (API): an admin of a project creates Review in the started group at 700
     headers: bearer(ann.token),
   });
   expect(archived.response.status, `ann archives Ops: ${JSON.stringify(archived.error)}`).toBe(200);
-  expect(await listStates(api, ann.token, ops.id), "the states of Ops, archived").toEqual([]);
+  expect(
+    (await listStates(api, ann.token, ops.id)).map((s): [string, string] => [s.project_id, s.name]),
+    "the states of Ops, archived"
+  ).toEqual(opsStates);
   expect(await listWorkspaceStates(api, ann.token, slug), "acme's states, Ops archived").toEqual(webStates);
 
   // The admin's projects of Elsewhere, made around Web, have their states as they were made: no write on Web's

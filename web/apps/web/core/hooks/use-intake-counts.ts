@@ -24,7 +24,8 @@ const counted = (project: Project | undefined): boolean =>
  * Its gate: the route names a workspace of the caller's, and at least one of its projects the project store holds
  * (knownProjectIds) is one nerve counts for him (counted); none otherwise. Its key names those projects, their ids
  * sorted and joined, so that turning a project's intake on or off, archiving one or leaving one reads again. SWR
- * fetches it as a page mounts and as its key changes, never as the tab regains focus (R8).
+ * fetches it as a page mounts, as its key changes, and as the tab regains focus, so that another's submission is shown
+ * as the caller comes back (one of useSessionSWR's FOCUS_READS: M8 design §15 D1, M8 P5 spec §2.10).
  */
 export function useIntakeCounts(): void {
   const workspace = useRouteWorkspace();
@@ -38,6 +39,7 @@ export function useIntakeCounts(): void {
     : "";
   useSessionSWR(
     workspace && projectIds ? ["INTAKE_COUNTS", workspace.id, workspace.slug, projectIds] : null,
-    (id, slug) => fetchCounts({ id, slug })
+    (id, slug) => fetchCounts({ id, slug }),
+    { revalidateOnFocus: true }
   );
 }

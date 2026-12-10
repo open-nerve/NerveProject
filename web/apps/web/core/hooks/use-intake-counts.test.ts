@@ -127,4 +127,10 @@ describe("useIntakeCounts", () => {
     await fetchHanded();
     expect(held.fetched).toEqual(["the counts of acme (id-acme)"]);
   });
+
+  it("asks SWR to fetch the counts again as the tab regains focus (M8 P5 spec §2.10)", async () => {
+    await callerOf([projectIn("WEB")]);
+    useIntakeCounts();
+    expect(handed.at(-1)?.[2]).toEqual({ revalidateOnFocus: true });
+  });
 });

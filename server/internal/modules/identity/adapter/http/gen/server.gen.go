@@ -192,7 +192,7 @@ type Language string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
-	// Email The sign-in address, in any case, with or without surrounding blanks.
+	// Email The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
@@ -273,7 +273,7 @@ type RegisterInvitation struct {
 
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
-	// Email The sign-in address; stored trimmed and in lower case.
+	// Email The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
 	Email string `json:"email"`
 
 	// Invitation The invitation a registration names, from its link (/workspace-invitations?invitation_id=…&token=…): while sign-up is off, it lets the address it was sent to register.
@@ -301,10 +301,12 @@ type User struct {
 	CoverImageURLExpiresAt nullable.Nullable[time.Time] `json:"cover_image_url_expires_at"`
 	CreatedAt              time.Time                    `json:"created_at"`
 	DisplayName            string                       `json:"display_name"`
-	Email                  string                       `json:"email"`
-	FirstName              string                       `json:"first_name"`
-	ID                     uuid.UUID                    `json:"id"`
-	LastName               string                       `json:"last_name"`
+
+	// Email ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	ID        uuid.UUID `json:"id"`
+	LastName  string    `json:"last_name"`
 
 	// UserTimezone An IANA time zone name.
 	UserTimezone string `json:"user_timezone"`

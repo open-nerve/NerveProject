@@ -64,6 +64,7 @@ export interface IProjectStore {
   getProjectById: (projectId: string | undefined | null) => Project | undefined;
   answeredAtOf: (projectId: string) => number;
   knownProjectIds: (workspaceId: string) => string[];
+  unarchivedProjectIdsOf: (workspaceId?: string) => string[] | undefined;
   getProjectIdentifierById: (projectId: string | undefined | null) => string | undefined;
   getProjectByIdentifier: (projectIdentifier: string) => Project | undefined;
   // fetch actions
@@ -152,11 +153,8 @@ export class ProjectStore implements IProjectStore {
 
   /** The current workspace's two lists, each undefined until fetched. */
   private get currentLists() {
-    const workspace = this.rootStore.workspaceRoot.currentWorkspace;
-    return {
-      unarchived: this.visibleDirectory(workspace?.id, false),
-      archived: this.visibleDirectory(workspace?.id, true),
-    };
+    const id = this.rootStore.workspaceRoot.currentWorkspace?.id;
+    return { unarchived: this.visibleDirectory(id, false), archived: this.visibleDirectory(id, true) };
   }
 
   /** Every public directory projection uses the same current facts as permissions and project details. */
@@ -174,7 +172,7 @@ export class ProjectStore implements IProjectStore {
   }
 
   get workspaceProjectIds() {
-    return this.currentLists.unarchived?.map((project) => project.id);
+    return this.unarchivedProjectIdsOf(this.rootStore.workspaceRoot.currentWorkspace?.id);
   }
 
   get totalProjectIds() {
@@ -252,6 +250,8 @@ export class ProjectStore implements IProjectStore {
       ...[...this.latestPresence].flatMap(([id, presence]) => (presence.workspaceId === workspaceId ? [id] : [])),
     ]),
   ];
+
+  unarchivedProjectIdsOf = (workspaceId?: string) => this.visibleDirectory(workspaceId, false)?.map(({ id }) => id);
 
   getProjectIdentifierById = computedFn(
     (projectId: string | undefined | null): string | undefined => this.getProjectById(projectId)?.identifier

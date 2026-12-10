@@ -330,6 +330,8 @@ F11 不在偶发清单。见 [P1a 阶段记录](../reviews/P1a-flaky-tests-guard
 
 **何时验收：** M8 定下其一并在浏览器里核对：网页学会这一分组（`GroupByColumnTypes` 与 `getGroupByColumns` 给按日子的列与“无”，分组面板给出它，或至少照 P7b 的 F1 在存下时列出并勾着）；或 nerve 不再为这三种页的列表偏好接受它（`ListSettings` 拒绝它，已存下的偏好随之处理；这是 `server/`、`api/` 的变化）；或保持现状，并在此写明理由（只能经接口存下、选任一分组即恢复）。不论哪一种，表外的分组都不应让版式在渲染时抛错（例如 `getGroupByColumns` 对表外的分组回答 `undefined`，同 Plane），这一点随之定下。
 
+**处理结果（M8/P5）：** 取第三种，维持这一分组只能经接口存下，并定下表外的分组不让版式抛错（[M8 设计](../M8-design.md) §14 的裁定 `:562`，[P5 spec](../specs/P5-correctness.md) §2.13）。维持的理由：网页自己的面板从不写它，经接口存下之后选任一分组即改写存下的、列表随之恢复；Plane 的分组选项同样没有 `target_date`。不抛错：`getGroupByColumns`（`web/apps/web/core/components/issues/issue-layouts/group-columns.tsx`）收 `TIssueGroupByOptions`，表是 `Partial<Record<…>>`，以 `columns[groupBy]?.(scope)` 取，表外答 `undefined`，照 Plane 什么都不画；七处 `as GroupByColumnTypes` 与 `@nerve/types` 的 `GroupByColumnTypes` 删去，tsc 从此看得见宿主与表之差（M8/P5 的 T13，`f5f46662`）。单测：`group-columns.test.ts` 的 “target_date 无列、priority 有列” 与 `group-consumers.test.tsx` 的列表、看板、泳道三格在旧代码上都是 `TypeError: columns[groupBy] is not a function`，去掉 `?.` 的变异让这四格都失败。浏览器里的核对是 K18 (page) 的版式一条（`e2e/stories/issue/k18-layouts-pages.spec.ts`，`bdc515b7`，`m8-pages` 三个引擎）：Web 的列表、看板与看板的子分组各经接口存为按截止日期分组，都画出而没有 “Something went wrong”、控制台没有 “Issue layout crashed”；在显示面板的 Group by 选 “States” 即回到分组、nerve 存下它；e2e 的同一个变异让三种各两句失败。见 [P5 阶段记录](../reviews/P5-correctness-review.md) §4.10、§4.11。本条关闭。
+
 <a id="M6-M8-15"></a>
 ## M6-M8-15 项目地址的守卫只按变量名认 router store；列表的正文经 router store 读项目页的偏好
 
@@ -396,6 +398,8 @@ M6 的页面在三种引擎上的对等、矩阵专用的核对与规模，持�
 观察（M6/P8，[P8 spec](../../M6-cycles-modules/specs/P8-final-acceptance.md) §2.6、§3 第 4 条）：M4 的自动归档 `server/internal/modules/issue/app/auto_archive.go` 的 `Execute` 每个项目一个事务，一个项目的事务失败即返回（`:103` 的 `return total, err`），id 在它之后的项目这一次轮不到，River 的每次重试都在同一处失败，直到那个项目恢复；`ctx` 结束时同样返回（`:46`）。P8 修了同形的冻结任务（`server/internal/modules/planning/app/freeze_cycles.go`，`c1c0fb55`）：一个项目失败只回滚它自己的事务、接着做后面的，跑完以 `errors.Join` 交回（只留前 5 个项目的错误、各带项目 id，其余只计个数），已提交的不再是候选，`ctx` 结束即停并交回此前的失败与 `ctx` 的错误；单测在 `planning/app/freeze_cycles_failures_test.go`。自动归档属 issue 模块，跨模块，P8 不改。
 
 **何时验收：** M8（或更早改 issue 模块自动归档的阶段）照冻结的做法改自动归档，并有同样的单测：中间一个项目失败时它前后的都提交，错误含它的原错误与 id；`ctx` 取消即停且不丢此前的失败；错误有上限。或负责人决定维持现状，并在此写明理由。
+
+**处理结果（M8/P5）：** 照冻结的做法改，并把那个做法抽成共用的帮手 `shared.EachProject`（`server/internal/shared/each_project.go`，M8/P5 的 T5，`111f763e`；[P5 spec](../specs/P5-correctness.md) §2.5、R3）：每个项目一个事务，一个失败只回滚它自己的、接着做后面的；交回的错误至多带前 5 个项目的原错误、各带项目 id，其余只计个数；`ctx` 结束即停，交回此前的失败并把 `ctx` 的错误接在最后；数只计提交了的。自动归档（`server/internal/modules/issue/app/auto_archive.go`）、冻结（纯搬移，`freeze_cycles_failures_test.go` 与 `freeze_cycles_test.go` 字节不变）与截断描述版本（`issue/app/trim_versions.go`）三个周期任务都经它。单测：`TestAutoArchiveGoesOnPastAFailedProject`（中间一个项目失败，它前后的都提交，错误含它的原错误与 id）、`TestAutoArchiveStopsAtItsContextsEndWithTheFailuresBefore`（`ctx` 取消即停，不丢此前的失败）与 `TestTrimVersionsGoesOnPastAFailedProject` 在旧代码上失败，`TestAutoArchivePropagatesEveryPortFailure` 的 Event 两格照“越过失败”改期望；错误的上限在帮手一级由 `each_project_test.go` 的三格证（`TestEachProjectGoesOnPastAFailedProject`、`TestEachProjectStopsAtItsContextsEnd`、`TestEachProjectBoundsItsError`；三个任务共用这一处，任务一级不再各证一次，预检 re-115 m8 ②；冻结原有的 `TestFreezeCyclesBoundsItsError` 照过）。七个变异各死在所指的格（帮手里“失败即停”的一处变异让三个任务各自的“越过”格都失败，即三个任务都经它）；bootstrap 的组合测试 `t5-bootstrap`、`t5-bootstrap-jobs` 照过。任务不进 e2e（spec §2.14）。见 [P5 阶段记录](../reviews/P5-correctness-review.md) §4.4。本条关闭。
 
 <a id="M6-M8-19"></a>
 ## M6-M8-19 访客在命令面板看到项目设置的命令

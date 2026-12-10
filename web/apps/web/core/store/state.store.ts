@@ -7,12 +7,13 @@
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { ApiClient, Project, State, StateCreate, StateGroup, StateUpdate, Workspace } from "@nerve/api-client";
+import type { ApiClient, State, StateCreate, StateGroup, StateUpdate, Workspace } from "@nerve/api-client";
 import { STATE_GROUPS } from "@nerve/constants";
 import { sortStates } from "@nerve/utils";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
+import { ProjectCopies } from "@/lib/project-copies";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, replaced, upserted } from "@/lib/reconciled";
 // services
@@ -51,11 +52,14 @@ export interface IStateStore {
 
 /**
  * The states of the projects of a session (M3 design 3.17, 7.3): each project's list, by its id, which its pages
- * fetch, and each workspace's, by its id, the states of its projects the caller is a member of. Their order is
- * sortStates' (group, then sequence), and a state's place in its group is computed from it: nerve gives no order. The
- * states of a project the project store no longer gives (deleted, left, or of a workspace no longer the caller's) do
- * not show. Its service sends with the session's client; changes go one at a time and the store writes nerve's
- * answers (v0 design 7.7); fetches do not queue.
+ * fetch (an archived project's too, to its members: M8 §15 D3), and each workspace's catalog, by its id, the states of
+ * its projects the caller is a member of, unarchived. A project's states are its own list or its part of the catalog
+ * when the catalog lists it (joinedAndUnarchived: the catalog leaves out any other project, which has states all the
+ * same; M8 P5 spec §2.9, M7-M8-27.1), of the two the one nerve answered last (project-copies.ts; v0 design 7.7; M8 P5
+ * spec R7). Their order is sortStates' (group, then sequence), and a state's place in its group is computed from it:
+ * nerve gives no order. The states of a project the project store no longer gives (deleted, left, or of a workspace no
+ * longer the caller's) do not show. Its service sends with the session's client; changes go one at a time and the
+ * store writes nerve's answers (7.7); fetches do not queue.
  */
 export class StateStore implements IStateStore {
   /** Each project's states, reconciled between fetches and changes (reconciled.ts). */
@@ -68,8 +72,8 @@ export class StateStore implements IStateStore {
   private readonly changes = oneAtATime();
   // stores
   private readonly router: IRouterStore;
-  /** The project as the caller sees it, by the project store (ProjectStore.getProjectById). */
-  private readonly projectOf: (projectId: string | undefined | null) => Project | undefined;
+  /** Each project's two lists, of which it shows the one nerve answered last (project-copies.ts). */
+  private readonly copies: ProjectCopies<State>;
 
   constructor(_rootStore: RootStore, api: ApiClient) {
     makeObservable(this, {
@@ -87,15 +91,12 @@ export class StateStore implements IStateStore {
     });
     this.service = new StatesService(api);
     this.router = _rootStore.router;
-    this.projectOf = _rootStore.projectRoot.project.getProjectById;
+    this.copies = new ProjectCopies(this.projects, this.workspaces, _rootStore.projectRoot.project.getProjectById);
   }
 
   get stateMap() {
-    // the projects' lists last: a state in both shows as its project's list has it, as getProjectStates gives it
-    const held = [...this.workspaces.values(), ...this.projects.values()].flat();
-    return Object.fromEntries(
-      held.filter((state) => this.projectOf(state.project_id)).map((state) => [state.id, state])
-    );
+    // a state in both of its project's lists shows as the one nerve answered last has it, as getProjectStates gives it
+    return this.copies.byId();
   }
 
   get projectStates() {
@@ -108,15 +109,12 @@ export class StateStore implements IStateStore {
   );
 
   /**
-   * @description the project's states, by group, then sequence: its own list, else its workspace's; undefined until
-   * fetched, or once the project store no longer gives the project
+   * @description the project's states, by group, then sequence: of its own list and its part of its workspace's
+   * catalog when the catalog lists it, the one nerve answered last; undefined until fetched, or once the project store
+   * no longer gives the project
    */
   getProjectStates = computedFn((projectId: string | null | undefined): State[] | undefined => {
-    const project = this.projectOf(projectId);
-    if (!project) return undefined;
-    const listed =
-      this.projects.get(project.id) ??
-      this.workspaces.get(project.workspace_id)?.filter((state) => state.project_id === project.id);
+    const listed = this.copies.newest(projectId);
     return listed && sortStates(listed);
   });
 

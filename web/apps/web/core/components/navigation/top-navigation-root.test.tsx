@@ -91,6 +91,12 @@ describe("TopNavigationRoot, the inbox link", () => {
     expect(link()?.getAttribute("aria-label")).toBe("notification.a11y.unread_count notification.label 4");
   });
 
+  it("asks SWR to fetch the counts again as the tab regains focus (M8 P5 spec §2.10)", async () => {
+    await render("/acme");
+    const [fetch, , config] = handed.at(-1) ?? [];
+    expect([fetch, config]).toEqual([["NOTIFICATION_UNREAD_COUNT", acme.id, acme.slug], { revalidateOnFocus: true }]);
+  });
+
   it.each([
     ["only the all tab", countOf(3, 0)],
     ["only the mentions tab", countOf(0, 2)],

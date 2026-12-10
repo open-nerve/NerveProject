@@ -17,7 +17,8 @@ import { labelOf, loadArchivedProjects, projectOf, projectTab } from "@/store/pr
 // request when the test says: acme's catalog, the labels of its projects the caller is a member of, unarchived, which
 // gives each such project its part until its own list is fetched. The tab's address is web's, a project of acme; ops
 // is acme's other; open is acme's public project the caller sees but is no member of; shelf is acme's archived one;
-// his other workspace, beta, has lab.
+// his other workspace, beta, has lab. Of a project's two lists, its own and its part of the catalog, the store shows the
+// one nerve answered last (M8 P5 spec §2.9, R7; M7-M8-17.2).
 
 const ACME = "/api/v0/workspaces/acme/labels";
 const { at } = labelRequests;
@@ -115,6 +116,27 @@ describe("LabelStore, the workspace's catalog", () => {
     expect(cut).toEqual({ settled: true, value: undefined });
     expect(nerve.calls).toHaveLength(1);
     expect(store.getProjectLabels(web.id)).toEqual(listed);
+  });
+});
+
+describe("LabelStore, the newest of a project's two lists (R7)", () => {
+  it("shows the catalog, read just now, over the project's own list, read before it", async () => {
+    const { nerve, store } = await catalogTab();
+    const renamed = changed(bug, { name: "defect" });
+    await loadLabels(nerve, store, [bug, feature, created]);
+    await loadCatalog(nerve, store, [opsBug, renamed, feature]);
+    expect(store.getProjectLabels(web.id)).toEqual([renamed, feature]);
+    expect([store.getLabelById(bug.id), store.getLabelById(created.id)]).toEqual([renamed, created]);
+  });
+
+  it("shows the project's own list, read just now, over the catalog, read before it", async () => {
+    const { nerve, store } = await catalogTab();
+    const renamed = changed(bug, { name: "defect" });
+    await loadCatalog(nerve, store, [opsBug, bug, feature, created]);
+    await loadLabels(nerve, store, [renamed, feature]);
+    expect(store.getProjectLabels(web.id)).toEqual([renamed, feature]);
+    expect([store.getLabelById(bug.id), store.getLabelById(created.id)]).toEqual([renamed, created]);
+    expect(store.getProjectLabels(ops.id)).toEqual([opsBug]);
   });
 });
 

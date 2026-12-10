@@ -2,7 +2,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useParams,
+} from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
@@ -18,11 +25,13 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // A webhook's deletion as its page follows it (M8 P4 spec 2.5; K12 (page) #5 caught it on the page). Once nerve has
 // deleted it, the store holds it no more and its page shows it no more, the dialog that sent the deletion with it: the
 // page says so and puts the webhook list in its own place (a replace), while the window's address is still the
-// webhook's page (a trailing slash too) and the tab still in the session the deletion was sent in; else nothing is said
-// and nothing moves. nerve's refusal is said in that session wherever its user went, as a toast moves no one. One
-// deleted here is not found on its address at once (use-route-webhook.ts), never waited for. The router is the
-// browser's, on jsdom's history, so that the address is the window's; each test sets it first. The real store and SWR,
-// against a fake nerve; @nerve/i18n's text is its key.
+// webhook's page as the router matches it (a trailing slash too, any case, never a page under it) and the tab still in
+// the session the deletion was sent in; else nothing is said and nothing moves. nerve's refusal is said in that
+// session wherever its user went, as a toast moves no one. One deleted here is not found on its address at once
+// (use-route-webhook.ts), never waited for. The router is a data router on the browser's history (createBrowserRouter,
+// on jsdom's), as the app's is, so that the address is the window's; each test sets it first, the router made after it
+// and disposed of after the test (M8 P5 spec §2.11). The real store and SWR, against a fake nerve; @nerve/i18n's text
+// is its key.
 
 const held = vi.hoisted(() => ({
   session: { status: "signed-out" } as SessionState,
@@ -71,6 +80,7 @@ const PAGE = `${LIST}/${webhook.id}`;
 let logins = 0;
 let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+let router: ReturnType<typeof createBrowserRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -89,6 +99,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router?.dispose();
+  router = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -113,19 +125,16 @@ const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
 /** The webhook's page, at the window's address (at), which shows it once nerve has answered its read. */
 async function shown(at = PAGE) {
   window.history.replaceState(null, "", at);
-  await act(async () =>
-    root.render(
-      <BrowserRouter>
-        <Routes>
-          <Route path=":workspaceSlug/settings/webhooks" element={<Where />} />
-          <Route
-            path=":workspaceSlug/settings/webhooks/:webhookId"
-            element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
-          />
-        </Routes>
-      </BrowserRouter>
-    )
-  );
+  const made = createBrowserRouter([
+    { path: ":workspaceSlug/settings/webhooks", element: <Where /> },
+    {
+      path: ":workspaceSlug/settings/webhooks/:webhookId",
+      element: <RouteOf Component={Page as unknown as ComponentType<RouteProps>} />,
+    },
+    { path: ":workspaceSlug/settings/webhooks/:webhookId/deliveries", element: <Where /> },
+  ]);
+  router = made;
+  await act(async () => root.render(<RouterProvider router={made} />));
   await settle();
   await answered(nerve.to(`/api/v0/webhooks/${webhook.id}`)[0], json(200, webhook));
 }
@@ -182,6 +191,29 @@ it("follows a deletion nerve made on its page's address with a trailing slash as
   await answered(deletion, noContent());
   expect(said()).toEqual([`success ${W}.delete.done`]);
   expect([held.where, window.location.pathname]).toEqual([{ path: LIST, type: "REPLACE" }, LIST]);
+});
+
+// The router matches its address in any case (M8 P5 spec §2.2, the limited re-review's O1): so does the follow-up.
+it("follows a deletion nerve made on its page's address in another case as on the one the router names", async () => {
+  await shown(`/acme/Settings/Webhooks/${webhook.id}`);
+  const deletion = await confirmed();
+  await answered(deletion, noContent());
+  expect(said()).toEqual([`success ${W}.delete.done`]);
+  expect([held.where, window.location.pathname]).toEqual([{ path: LIST, type: "REPLACE" }, LIST]);
+});
+
+// A page under the webhook's is not its page (M8 P5 spec §2.2): its user went on, and stays there.
+it("follows nothing of a deletion nerve made after its user went on to the webhook's deliveries", async () => {
+  await shown();
+  const deletion = await confirmed();
+  await act(async () => held.navigate(`${PAGE}/deliveries`));
+  await settle();
+  await answered(deletion, noContent());
+  expect([said(), held.where, window.location.pathname]).toEqual([
+    [],
+    { path: `${PAGE}/deliveries`, type: "PUSH" },
+    `${PAGE}/deliveries`,
+  ]);
 });
 
 it("says nerve's refusal of a deletion after its user left the page, moving nothing: a toast takes no one anywhere", async () => {

@@ -21,8 +21,9 @@ func NewListStates(states StateLister, auth shared.Authorizer) *ListStates {
 }
 
 // Execute lists the project's states but its triage state, by sequence,
-// none while it is archived (M3 design 3.12, 3.17), after the decision on
-// state.list. A read opens no transaction.
+// an archived project's too (M3 design 3.12, 3.17; M8 P5 spec §2.8), after
+// the decision on state.list, which an archived project does not change.
+// A read opens no transaction.
 func (u *ListStates) Execute(ctx context.Context, projectID uuid.UUID) ([]domain.State, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {

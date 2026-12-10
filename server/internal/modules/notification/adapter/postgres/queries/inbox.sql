@@ -4,7 +4,8 @@
 -- project ids and own-only flags, in an own-only project only those of the work items he created, so one of an
 -- unknown creator is not selected (R2: the guest rule's SQL copy, here, in the unread counts and in mark-all-read's
 -- batch alone, which the six-cell test holds to issue's HiddenFrom); of one of the senders; read, unread or both;
--- archived or not; snoozed at now or not, snoozed_till after now being snoozed (R6; the statement reads no clock).
+-- archived ones, snoozed or not, or ones not archived, snoozed at now or not, snoozed_till after now being snoozed (R6;
+-- M8 P5 spec §2.7: snoozed applies to the ones not archived alone; the statement reads no clock).
 -- Every condition precedes the LIMIT, which includes the caller's lookahead. The list index (receiver_id,
 -- workspace_id, created_at DESC, id DESC) WHERE deleted_at IS NULL is walked in its order, each row's project looked
 -- up in the arrays, so nothing is sorted. The row comparison casts both parameters, or sqlc types the id as a time.
@@ -17,7 +18,7 @@ WHERE n.receiver_id = sqlc.arg(receiver_id)::uuid AND n.workspace_id = sqlc.arg(
   AND n.sender = ANY(sqlc.arg(senders)::text[])
   AND (sqlc.narg(read)::boolean IS NULL OR (n.read_at IS NOT NULL) = sqlc.narg(read)::boolean)
   AND (n.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-  AND coalesce(n.snoozed_till > sqlc.arg(now)::timestamptz, false) = sqlc.arg(snoozed)::boolean
+  AND (sqlc.arg(archived)::boolean OR coalesce(n.snoozed_till > sqlc.arg(now)::timestamptz, false) = sqlc.arg(snoozed)::boolean)
   AND (NOT sqlc.arg(has_after)::boolean OR (n.created_at, n.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT sqlc.arg(page_limit);

@@ -38,7 +38,8 @@ func stateMatrixRows() []matrixRow {
 		// member, and not WA-, who is none.
 		{op: "listStates", columns: projectColumns, request: toProject(http.MethodGet, "/states", ""),
 			cells: ofProject(cellOK, cellOK, cellOK, cellOK, cellForbidden, cellForbidden), check: listsTheStates},
-		// An archived project lists none (M3 design 3.17), to who may list.
+		// An archived project's states are listed as any other's, to its
+		// active members alone (M8 P5 spec §2.8; listLabels' row).
 		{op: "listStates", variant: "archived", columns: archivedColumns, request: toProject(http.MethodGet, "/states", ""),
 			cells: ofArchived(cellOK, cellForbidden), check: listsTheStates},
 		// The project's admins, and its members who are the workspace's
@@ -114,7 +115,8 @@ func stateMatrixRows() []matrixRow {
 }
 
 // listsTheStates: the column's project's states but its triage state, by
-// sequence: Review after In Progress; none of the archived project's.
+// sequence: Review after In Progress; the archived project's too (M8 P5
+// spec §2.8).
 func listsTheStates(t *testing.T, c caller, s seeded, answer string) {
 	var list struct {
 		Data []struct {
@@ -131,12 +133,8 @@ func listsTheStates(t *testing.T, c caller, s seeded, answer string) {
 		}
 		got = append(got, st.Name)
 	}
-	want := listedStates
-	if projectOf(c) == "acme/archived" {
-		want = nil
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("%s lists %q, want %q", c, got, want)
+	if !slices.Equal(got, listedStates) {
+		t.Errorf("%s lists %q, want %q", c, got, listedStates)
 	}
 }
 

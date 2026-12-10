@@ -19,6 +19,8 @@ import { useUser, useUserProfile } from "@/hooks/store/user";
 // lib
 import { tokenManager } from "@/lib/auth/api-client";
 import { useSession } from "@/lib/auth/use-session";
+import { workspaceSlugIn } from "@/lib/landing";
+import { useRouteTable } from "@/lib/router-now";
 import { isOnboarded, useLanding } from "@/lib/use-landing";
 import { useCurrentUserFetch } from "@/hooks/use-current-user-fetch";
 
@@ -40,8 +42,9 @@ function Loading() {
  * only, and is the one place that sends the user elsewhere (7.1): signed out on a page that needs an
  * account, to the sign-in page with the page as next_path (3.18); signed in on the sign-in or sign-up page,
  * to a valid next_path, else to /onboarding until onboarded, else to the landing (M3 design 3.14), as from
- * the onboarding page once onboarded: useLanding decides it, and the wrapper renders what it says. While nerve
- * cannot be reached the session is kept, and the page says so instead of moving.
+ * the onboarding page once onboarded: useLanding decides it, and the wrapper renders what it says. A next_path that
+ * is a workspace's page, by the app's routes, is followed only into a workspace of the account's (M8 P5 spec §2.13).
+ * While nerve cannot be reached the session is kept, and the page says so instead of moving.
  * A sign-in or an account switch passes through Loading and mounts the children again; a sign-out keeps a PUBLIC
  * page's children mounted, so what such a page holds of a session is read only in its signed-in views; state above
  * the wrapper outlives every change, and holds nothing a session owns (M3/P9 spec 3 #4).
@@ -64,7 +67,8 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
   // renders again for the new session, with its new stores. The workspaces are fetched the same way, when the
   // landing needs them (useLanding).
   const { error, mutate } = useCurrentUserFetch();
-  const landing = useLanding(pageType, validNextPath);
+  const routes = useRouteTable();
+  const landing = useLanding(pageType, validNextPath, workspaceSlugIn(routes));
 
   if (session.status === "starting") return <Loading />;
   if (session.status === "unavailable")

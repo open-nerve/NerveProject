@@ -89,8 +89,12 @@ func (u *ResetPassword) Execute(ctx context.Context, email, password string) (Re
 }
 
 // lockAccount takes the account row lock by address: identity.account_not_found
-// when no account has it. Call it first inside the transaction.
+// when no account has it, and without a lookup when none can
+// (shared.StorableEmail). Call it first inside the transaction.
 func lockAccount(ctx context.Context, accounts AccountLocker, email string) (uuid.UUID, error) {
+	if !shared.StorableEmail(email) {
+		return uuid.Nil(), domain.ErrAccountNotFound
+	}
 	id, err := accounts.LockAccount(ctx, email)
 	if errors.Is(err, ErrNotFound) {
 		return uuid.Nil(), domain.ErrAccountNotFound

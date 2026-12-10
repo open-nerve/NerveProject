@@ -13,7 +13,7 @@ import { observer } from "mobx-react";
 import { FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-import type { GroupByColumnTypes, TSubIssueOperations } from "@nerve/types";
+import type { TSubIssueOperations } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { SectionEmptyState } from "@/components/empty-state/section-empty-state-root";
@@ -61,7 +61,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   const filteredSubWorkItemsCount = (getFilteredSubWorkItems(rootIssueId, filters.filters ?? {}) ?? []).length;
 
   const groups = getGroupByColumns({
-    groupBy: group_by as GroupByColumnTypes,
+    groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     workspaceSlug,

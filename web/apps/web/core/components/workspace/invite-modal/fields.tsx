@@ -15,6 +15,7 @@ import { ROLE_DETAILS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { CloseOutline } from "@makeplane/propel/icons";
 import { CustomSelect } from "@nerve/ui";
+import { checkEmailValidity } from "@nerve/utils";
 // local imports
 import { WORKSPACE_ROLES } from "../workspace-roles";
 
@@ -55,12 +56,11 @@ export const InvitationFields = observer(function InvitationFields(props: TInvit
             <Controller
               control={control}
               name={`invitations.${index}.email`}
+              // rule P, the sign-up form's and nerve's one rule of addresses (M8 P5 spec §2.6), on the value as typed
               rules={{
                 required: t("workspace_settings.settings.members.modal.errors.required"),
-                pattern: {
-                  value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                  message: t("workspace_settings.settings.members.modal.errors.invalid"),
-                },
+                validate: (value) =>
+                  checkEmailValidity(value) || t("workspace_settings.settings.members.modal.errors.invalid"),
               }}
               render={({ field: { value, onChange, ref } }) => {
                 const message = errors.invitations?.[index]?.email?.message;
