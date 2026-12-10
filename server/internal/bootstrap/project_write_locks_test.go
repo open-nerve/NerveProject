@@ -126,42 +126,21 @@ var projectWrites = []projectWrite{
 	{op: "deleteProject", method: http.MethodDelete, path: "/api/v0/projects/%s", want: http.StatusNoContent},
 }
 
-// writesOnAProject are the writes on a project among ops, by operationId:
-// every operation but GET whose path names a project by its id
-// ({project_id}), or that has a row among rows with a column of the project
-// level (a column of a project table, projectTables, that is no column of
-// the workspace level). The second takes in a write on a project addressed
-// by a row under it (P5b's /project-members/{project_member_id}, P7a's
-// /states/{state_id}, P7b's /labels/{label_id}, M7 P3b's /views/{view_id})
-// whose row names a project table's columns; a column set of a row's own counts only once it is
-// listed in projectTables, so a new table of the project level goes there,
-// one of the workspace level in workspaceLevelTables, and neither into
-// matrixTables alone (TestEachMatrixTableIsOfOneLevel); not a workspace's
-// write that the only admin's table asks (leaveWorkspace); not a write on
-// the work-item side (tagged issue), which locks its project's row first
+// writesOnAProject are the writes on a project among ops (landsOnAProject),
+// by operationId, sorted, but those of a tag whose writes take a lock order
+// of their own, each pinned by its catalog's test (ownLockOrder): not a write
+// on the work-item side (tagged issue), which locks its project's row first
 // and its workspace's not at all (M4 design 3.5, decision point 1: B), nor
 // one on the planning side (tagged planning), which takes the same way (M6
-// design 6); nor an asset's write (tagged asset), whatever its host and
-// its row's columns: it takes the asset module's own lock order, its
-// caller, its hosts' workspaces FOR SHARE, their projects, its drafts
-// (M5 P2 spec 2), which assets_lock_order_test.go pins, and is no project
-// write of the project's lock table (M7 P2c's createAsset row on a work
-// item in the intake names the work items' columns).
+// design 6); nor an asset's write (tagged asset), whatever its host and its
+// row's columns: it takes the asset module's own lock order, its caller, its
+// hosts' workspaces FOR SHARE, their projects, its drafts (M5 P2 spec 2), and
+// is no project write of the project's lock table (M7 P2c's createAsset row
+// on a work item in the intake names the work items' columns).
 func writesOnAProject(ops []apitest.Operation, rows []matrixRow) []string {
-	ofTheProjectLevel := func(c caller) bool {
-		return !slices.Contains(workspaceColumns, c) && slices.ContainsFunc(projectTables, func(table []caller) bool { return slices.Contains(table, c) })
-	}
-	projectLevel := map[string]bool{}
-	for _, r := range rows {
-		if slices.ContainsFunc(r.columns, ofTheProjectLevel) {
-			projectLevel[r.op] = true
-		}
-	}
 	var writes []string
 	for _, op := range ops {
-		if op.Method != http.MethodGet && !slices.Contains(op.Tags, "issue") && !slices.Contains(op.Tags, "planning") &&
-			!slices.Contains(op.Tags, "asset") &&
-			(slices.Contains(strings.Split(op.Path, "/"), "{project_id}") || projectLevel[op.ID]) {
+		if landsOnAProject(op, rows) && !slices.ContainsFunc(op.Tags, func(tag string) bool { return ownLockOrder[tag] != nil }) {
 			writes = append(writes, op.ID)
 		}
 	}
