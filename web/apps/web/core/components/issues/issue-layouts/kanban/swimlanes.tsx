@@ -14,7 +14,6 @@ import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type {
-  GroupByColumnTypes,
   IGroupByColumn,
   IIssueDisplayProperties,
   TIssueKanbanFilters,
@@ -285,7 +284,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
   usePlanningGroupNames(workspaceSlug, projectId, sub_group_by, subgroupIds);
   const groupByList = getGroupByColumns({
-    groupBy: group_by as GroupByColumnTypes,
+    groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     groupIds: groups.keys(),
@@ -293,7 +292,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     projectId,
   });
   const subGroupByList = getGroupByColumns({
-    groupBy: sub_group_by as GroupByColumnTypes,
+    groupBy: sub_group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     groupIds: subgroupIds,

@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import type { GroupByColumnTypes } from "@nerve/types";
+import type { TIssueGroupByOptions } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { issueStoreTab } from "@/store/issue/fake-issues";
@@ -118,7 +118,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 const columns = (
-  groupBy: GroupByColumnTypes,
+  groupBy: TIssueGroupByOptions,
   projectId: string | undefined = "B",
   workspaceSlug = "ws",
   workspace = false

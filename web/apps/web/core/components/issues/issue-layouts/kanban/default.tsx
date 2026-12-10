@@ -13,7 +13,6 @@ import type { Issue, IssueDetail } from "@nerve/api-client";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 import type {
-  GroupByColumnTypes,
   IGroupByColumn,
   IIssueDisplayProperties,
   TIssueKanbanFilters,
@@ -99,7 +98,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
 
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
   const list = getGroupByColumns({
-    groupBy: group_by as GroupByColumnTypes,
+    groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
     groupIds: groups.keys(),
@@ -112,7 +111,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     sub_group_id === undefined
       ? undefined
       : getGroupByColumns({
-          groupBy: sub_group_by as GroupByColumnTypes,
+          groupBy: sub_group_by,
           includeNone: true,
           isWorkspaceLevel: isWorkspaceLevel(storeType),
           groupIds: [sub_group_id],

@@ -8,7 +8,7 @@ import { EIconSize, ISSUE_PRIORITIES, STATE_GROUPS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Logo } from "@nerve/propel/emoji-icon-picker";
 import { CycleGroupIcon, ModuleStatusIcon, PriorityIcon, StateGroupIcon } from "@nerve/propel/icons";
-import type { GroupByColumnTypes, GroupJoinRefusal, IGroupByColumn, TIssueGroupByOptions } from "@nerve/types";
+import type { GroupJoinRefusal, IGroupByColumn, TIssueGroupByOptions } from "@nerve/types";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { usePlanningNames } from "@/hooks/use-planning-names";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
@@ -21,13 +21,17 @@ type ColumnScope = {
   groupIds?: Iterable<string>;
 };
 
-/** Synchronous directory projection. The host supplies the address and owns any directory reads/errors. */
+/**
+ * Synchronous directory projection. The host supplies the address and owns any directory reads/errors. A grouping
+ * nerve keeps that the web has no columns for (target_date, which only the API saves) has none: the layouts draw no
+ * group rather than throw, and choosing another grouping brings them back (M8 P5 spec §2.13, M6-14).
+ */
 export function getGroupByColumns({
   groupBy,
   includeNone,
   ...scope
 }: ColumnScope & {
-  groupBy: GroupByColumnTypes | null;
+  groupBy: TIssueGroupByOptions | undefined;
   includeNone: boolean;
 }): IGroupByColumn[] | undefined {
   const workspace = scope.workspaceSlug ? rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug) : undefined;
@@ -42,7 +46,9 @@ export function getGroupByColumns({
       return undefined;
   }
   if (!groupBy) return includeNone ? [{ id: "", name: "All work items", payload: {} }] : undefined;
-  const columns: Record<GroupByColumnTypes, (scope: ColumnScope) => IGroupByColumn[] | undefined> = {
+  const columns: Partial<
+    Record<NonNullable<TIssueGroupByOptions>, (scope: ColumnScope) => IGroupByColumn[] | undefined>
+  > = {
     project: projectColumns,
     state: stateColumns,
     "state_detail.group": stateGroupColumns,
@@ -53,7 +59,7 @@ export function getGroupByColumns({
     cycle: (columnScope) => planningColumns("cycles", columnScope),
     module: (columnScope) => planningColumns("modules", columnScope),
   };
-  return columns[groupBy](scope);
+  return columns[groupBy]?.(scope);
 }
 
 /** The groupings by a domain of the project's planning: by its cycle, by its modules. */
