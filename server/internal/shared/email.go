@@ -4,8 +4,6 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 )
 
 // MaxEmailLength is the length of users.email, varchar(255), in characters.
@@ -13,73 +11,84 @@ import (
 // compare with an account's by the same rules (M3 design 3.13).
 const MaxEmailLength = 255
 
-// NormalizeEmail is what Plane does before it validates or looks up an
-// e-mail address (email.strip().lower(), plane/apps/api/plane/
-// authentication/views/app/email.py:73).
-func NormalizeEmail(s string) string {
-	return strings.ToLower(strings.TrimSpace(s))
-}
+// Rule P, the one rule of e-mail addresses of nerve and the pages (M8 P5 spec
+// §2.6, R4; M3-08), is three steps on the raw input: (1) trim ASCII white
+// space from both ends, nothing else; (2) require every character to be
+// printable ASCII, so that an internationalised domain comes only in its
+// xn-- form; (3) fold A–Z to a–z, nothing else. NormalizeEmail does (1) and
+// (3), ValidEmail (2) and the structure; the rule is
+// ValidEmail(NormalizeEmail(raw)). The web's checkEmailValidity
+// (web/packages/utils/src/string.ts) is the same rule, and
+// api/testdata/email-address.json pins the two to the same answers.
 
-// ValidEmail reports whether a normalized address is acceptable (M2 design
-// 4.2): at most 255 characters, no white space or control character
-// anywhere, and valid by Django's EmailValidator, which Plane uses
-// (plane/apps/api/plane/authentication/adapter/base.py:79).
-func ValidEmail(email string) bool {
-	if email == "" || utf8.RuneCountInString(email) > MaxEmailLength || !utf8.ValidString(email) {
-		return false
-	}
-	for _, r := range email {
-		if unicode.IsSpace(r) || unicode.IsControl(r) {
-			return false
+// asciiSpace is what rule P trims: the space, \t, \n, \v, \f and \r.
+const asciiSpace = " \t\n\v\f\r"
+
+// NormalizeEmail is how an address is compared and stored: trimmed of ASCII
+// white space, A–Z in lower case. Nothing else changes: a Unicode case
+// mapping would turn İ (U+0130) and K (U+212A) into ASCII before ValidEmail
+// sees them, and strings.TrimSpace would take U+0085 and U+00A0, which the
+// web does not (M8 P5 spec §2.6).
+func NormalizeEmail(s string) string {
+	b := []byte(strings.Trim(s, asciiSpace))
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
 		}
 	}
-	return djangoEmail(email)
+	return string(b)
 }
 
-// The regular expressions of Django 5.2's EmailValidator
-// (django/core/validators.py), with every look-around rewritten for RE2 into
-// the equivalent explicit form: a domain label of 1–63 characters neither
-// starts nor ends with a hyphen.
-//
-// Django compiles them with re.IGNORECASE on str patterns, under which
-// [A-Z] and [a-z] also match four non-ASCII letters (Python's re
-// documentation): İ, ı, ſ and K. After lower-casing only ı (U+0131) and
-// ſ (U+017F) are left, so the local part's classes add those two.
-const (
-	djangoUL          = `\x{00a1}-\x{ffff}` // Django's "Unicode letters" range
-	djangoLabelChar   = `[a-z` + djangoUL + `0-9]`
-	djangoLabel       = djangoLabelChar + `(?:[a-z` + djangoUL + `0-9-]{0,61}` + djangoLabelChar + `)?`
-	djangoTLDChar     = `[a-z` + djangoUL + `]`
-	djangoTLD         = `\.(?:` + djangoTLDChar + `[a-z` + djangoUL + `-]{0,61}` + djangoTLDChar + `|xn--[a-z0-9]{1,59})`
-	djangoAtom        = "[-!#$%&'*+/=?^_" + "`" + `{}|~0-9a-z\x{0131}\x{017f}]+`
-	djangoQuotedChars = `[\x01-\x08\x0b\x0c\x0e-\x1f!#-\[\]-\x7f\x{0131}\x{017f}]|\\[\x01-\x09\x0b\x0c\x0e-\x7f\x{0131}\x{017f}]`
-)
-
-var (
-	djangoUser    = regexp.MustCompile(`(?i)^(?:` + djangoAtom + `(?:\.` + djangoAtom + `)*|"(?:` + djangoQuotedChars + `)*")$`)
-	djangoDomain  = regexp.MustCompile(`(?i)^` + djangoLabel + `(?:\.` + djangoLabel + `)*` + djangoTLD + `$`)
-	djangoLiteral = regexp.MustCompile(`(?i)^\[([a-f0-9:.]+)\]$`)
-)
-
-// djangoEmail is EmailValidator.__call__ with the default allow list, except
-// for the length, which ValidEmail bounds more tightly.
-func djangoEmail(email string) bool {
+// ValidEmail reports whether an address NormalizeEmail gave is acceptable
+// (M2 design 4.2, M8 P5 spec §2.6): at most 255 characters, split at the
+// last @ into a local part and a domain, by Django 5.2's EmailValidator
+// (django/core/validators.py, which Plane uses: plane/apps/api/plane/
+// authentication/adapter/base.py:79) without its Unicode. Every class below
+// is printable ASCII, so an address that matches is printable ASCII: rule
+// P's second step. The classes take A–Z beside a–z, as Django's IGNORECASE
+// does for ASCII; NormalizeEmail's fold is what makes two spellings one
+// address.
+func ValidEmail(email string) bool {
+	// a byte a character: anything that is not ASCII is refused below
+	if len(email) > MaxEmailLength {
+		return false
+	}
 	at := strings.LastIndexByte(email, '@')
 	if at < 0 {
 		return false
 	}
 	user, domain := email[:at], email[at+1:]
-	if !djangoUser.MatchString(user) {
+	if !emailUser.MatchString(user) {
 		return false
 	}
-	if domain == "localhost" || djangoDomain.MatchString(domain) {
+	if domain == "localhost" || emailDomain.MatchString(domain) {
 		return true
 	}
-	// A literal address: validate_ipv46_address.
-	m := djangoLiteral.FindStringSubmatch(domain)
+	// A literal address, bracketed, as Django's validate_ipv46_address and
+	// Go's netip.ParseAddr read it; the class leaves out an IPv6 zone.
+	m := emailLiteral.FindStringSubmatch(domain)
 	if m == nil {
 		return false
 	}
 	_, err := netip.ParseAddr(m[1])
 	return err == nil
 }
+
+// The regular expressions of Django's EmailValidator, ASCII only, with every
+// look-around rewritten for RE2 into the equivalent explicit form: a domain
+// label of 1–63 letters, digits and hyphens neither starts nor ends with a
+// hyphen; a quoted local part holds printable ASCII, a quote or a backslash
+// escaped, never a space.
+const (
+	emailLetterDigit = `a-zA-Z0-9`
+	emailLabel       = `[` + emailLetterDigit + `](?:[` + emailLetterDigit + `-]{0,61}[` + emailLetterDigit + `])?`
+	emailTLD         = `\.(?:[a-zA-Z][a-zA-Z-]{0,61}[a-zA-Z]|[xX][nN]--[a-zA-Z0-9]{1,59})`
+	emailAtom        = "[-!#$%&'*+/=?^_`{|}~0-9a-zA-Z]+"
+	emailQuoted      = `"(?:[!#-\[\]-~]|\\[!-~])*"`
+)
+
+var (
+	emailUser    = regexp.MustCompile(`^(?:` + emailAtom + `(?:\.` + emailAtom + `)*|` + emailQuoted + `)$`)
+	emailDomain  = regexp.MustCompile(`^` + emailLabel + `(?:\.` + emailLabel + `)*` + emailTLD + `$`)
+	emailLiteral = regexp.MustCompile(`^\[([a-fA-F0-9:.]+)\]$`)
+)

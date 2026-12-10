@@ -824,7 +824,9 @@ components:
       required: [email, role]
       properties:
         email:
-          description: An e-mail address; it is normalized as at registration.
+          description: >-
+            An e-mail address; it is normalized as at registration. ASCII only;
+            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'

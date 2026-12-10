@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkEmailValidity, copyTextToClipboard, isCommentEmpty, isEmptyHtmlString } from "./string";
+import { checkEmailValidity, copyTextToClipboard, isCommentEmpty, isEmptyHtmlString, trimEmail } from "./string";
 
 // What the editor writes for a description that holds only an image, or only a mention. The draft modal asks
 // isEmptyHtmlString whether a new work item's description is empty (an empty one closes without asking), and
@@ -39,22 +40,18 @@ describe("isCommentEmpty", () => {
   });
 });
 
-// The sign-in and sign-up forms flag an address this check refuses. A local part is a run of dot-separated words
-// without a quote, a backslash, a space or one of <>()[],;:@, or anything between two quotes.
+// The sign-in and sign-up forms flag an address this check refuses: rule P (M8 P5 spec §2.6), nerve's. A local part
+// is a run of dot-separated words of letters, digits and !#$%&'*+/=?^_`{|}~-, or printable ASCII between two quotes
+// (a quote or a backslash escaped by a backslash); a space never.
 describe("checkEmailValidity", () => {
   it("takes a plain, a dotted or a quoted local part, and a name or an IP address for the domain", () => {
-    for (const email of [
-      "user@example.com",
-      "first.last@mail.example.org",
-      '"john doe"@example.com',
-      '"a@b"@example.com',
-      "user@[192.168.0.1]",
-    ])
+    for (const email of ["user@example.com", "first.last@mail.example.org", '"a@b"@example.com', "user@[192.168.0.1]"])
       expect(checkEmailValidity(email), email).toBe(true);
   });
 
-  it("refuses a quote, a backslash or a space outside quotes, an unclosed quote, and an address without a domain", () => {
+  it("refuses a quote or a backslash outside quotes, a space anywhere, an unclosed quote, and no domain", () => {
     for (const email of [
+      '"john doe"@example.com',
       'jo"hn@example.com',
       'john.do"e@example.com',
       '"john@example.com',
@@ -65,6 +62,31 @@ describe("checkEmailValidity", () => {
       "",
     ])
       expect(checkEmailValidity(email), email).toBe(false);
+  });
+});
+
+// Rule P (M8 P5 spec §2.6, R4): the addresses of api/testdata/email-address.json, each valid or not as the file says,
+// which nerve answers by ValidEmail(NormalizeEmail(raw)) (server/internal/shared/email_test.go reads the same file).
+// Each pair is a raw input and what nerve's NormalizeEmail makes of it: the page answers the two alike, and its trim,
+// which the invitation form sends with, is nerve's.
+type EmailRow = { name: string; raw: string };
+// read from the package's directory, where vitest runs (jsdom's URL is no file URL: the editor package's precedent)
+const vectors: { valid: EmailRow[]; invalid: EmailRow[]; normalized: { raw: string; normalized: string }[] } =
+  JSON.parse(readFileSync("../../../api/testdata/email-address.json", "utf8"));
+/** A-Z to a-z and nothing else, as NormalizeEmail folds. */
+const foldAZ = (s: string) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+
+describe("rule P on api/testdata/email-address.json", () => {
+  it("answers every address as nerve does", () => {
+    for (const { name, raw } of vectors.valid) expect.soft(checkEmailValidity(raw), name).toBe(true);
+    for (const { name, raw } of vectors.invalid) expect.soft(checkEmailValidity(raw), name).toBe(false);
+    for (const { raw, normalized } of vectors.normalized)
+      expect.soft(checkEmailValidity(raw), JSON.stringify(raw)).toBe(checkEmailValidity(normalized));
+  });
+
+  it("trims only ASCII white space, as nerve does", () => {
+    for (const { raw, normalized } of vectors.normalized)
+      expect.soft(foldAZ(trimEmail(raw)), JSON.stringify(raw)).toBe(normalized);
   });
 });
 

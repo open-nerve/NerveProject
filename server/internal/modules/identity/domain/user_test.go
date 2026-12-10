@@ -36,6 +36,9 @@ func TestNewAccountReportsEveryField(t *testing.T) {
 		{"common password", "bob@corp.com", "Password1!", []shared.FieldError{
 			{Field: "password", Code: "common_password", Message: "is too common"},
 		}},
+		{"a Unicode domain (M8 P5 spec §2.6)", "ab@bücher.de", "Tr0ub4dor&3", []shared.FieldError{
+			{Field: "email", Code: "invalid_format", Message: "is not a valid e-mail address"},
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -126,6 +129,7 @@ func TestNewEmail(t *testing.T) {
 		{" ", shared.FieldError{Field: "new_email", Code: "required", Message: "is required"}},
 		{"not-an-address", shared.FieldError{Field: "new_email", Code: "invalid_format", Message: "is not a valid e-mail address"}},
 		{strings.Repeat("a", 250) + "@x.com", shared.FieldError{Field: "new_email", Code: "too_long", Message: "must be at most 255 characters"}},
+		{"ab@bücher.de", shared.FieldError{Field: "new_email", Code: "invalid_format", Message: "is not a valid e-mail address"}},
 	}
 	for _, tt := range tests {
 		_, err := NewEmail("new_email", tt.email)

@@ -112,7 +112,7 @@ func (e WorkspaceRole) Valid() bool {
 
 // InvitationCreate defines model for InvitationCreate.
 type InvitationCreate struct {
-	// Email An e-mail address; it is normalized as at registration.
+	// Email An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
 	Email string `json:"email"`
 
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.

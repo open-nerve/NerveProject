@@ -4443,7 +4443,7 @@ export interface components {
         RegisterRequest: {
             /**
              * Format: email
-             * @description The sign-in address; stored trimmed and in lower case.
+             * @description The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
              */
             email: string;
             password: string;
@@ -4467,7 +4467,7 @@ export interface components {
         LoginRequest: {
             /**
              * Format: email
-             * @description The sign-in address, in any case, with or without surrounding blanks.
+             * @description The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
              */
             email: string;
             password: string;
@@ -4483,7 +4483,10 @@ export interface components {
         User: {
             /** Format: uuid */
             id: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @description ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+             */
             email: string;
             first_name: string;
             last_name: string;
@@ -4807,7 +4810,7 @@ export interface components {
             data: components["schemas"]["WorkspaceInvitation"][];
         };
         InvitationCreate: {
-            /** @description An e-mail address; it is normalized as at registration. */
+            /** @description An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14). */
             email: string;
             role: components["schemas"]["WorkspaceRole"];
         };

@@ -380,7 +380,9 @@ components:
       required: [email, password]
       properties:
         email:
-          description: The sign-in address; stored trimmed and in lower case.
+          description: >-
+            The sign-in address; stored trimmed and in lower case. ASCII only;
+            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
           type: string
           format: email
         password:
@@ -409,7 +411,10 @@ components:
       required: [email, password]
       properties:
         email:
-          description: The sign-in address, in any case, with or without surrounding blanks.
+          description: >-
+            The sign-in address, in any case, with or without surrounding blanks.
+            ASCII only; an internationalised domain in its xn-- form (M2 design
+            4.2, M8 §14).
           type: string
           format: email
         password:
@@ -463,6 +468,7 @@ components:
           type: string
           format: uuid
         email:
+          description: ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
           type: string
           format: email
         first_name:

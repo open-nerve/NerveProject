@@ -858,9 +858,9 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
 | `created_at`、`updated_at` | `timestamptz NOT NULL DEFAULT now()` | 类型照搬；由应用按时钟写入，`DEFAULT now()` 是新加的兜底（3.13） |
 
 **邮箱的 CHECK 保证什么**（Codex M-3）：
-- 领域层的规范化是 `strings.ToLower(strings.TrimSpace(s))`；格式按 Plane 使用的 Django `validate_email` 的规则（`plane/apps/api/plane/authentication/adapter/base.py:79`），不允许任何空白和控制字符，长度不超过 255。
+- 领域层的规范化是 `strings.ToLower(strings.TrimSpace(s))`；格式按 Plane 使用的 Django `validate_email` 的规则（`plane/apps/api/plane/authentication/adapter/base.py:79`），不允许任何空白和控制字符，长度不超过 255。M8 P5 起是规则 P（M8 P5 spec §2.6，M3-08）：规范化只去掉首尾的 ASCII 空白、只把 `A–Z` 折成小写（Unicode 的小写会先把 `İ`、`K` 折成 ASCII），格式是上面的规则去掉 Unicode——整个地址须是可打印的 ASCII，国际化域名只以 `xn--` 的写法来；网页的 `checkEmailValidity` 是同一个规则，`api/testdata/email-address.json` 钉住两边。
 - CHECK 保证：在数据库的排序规则下已是小写（`lower(email) = email`；开发库和 Postgres 官方镜像是 `en_US.utf8`，`lower` 按 Unicode 转换）；不含任何被数据库的字符类别认作空白的字符（`[[:space:]]`：ASCII 的空格、`\t`、`\n`、`\v`、`\f`、`\r`，以及 U+3000、U+2028 这类 Unicode 空白），首尾和中间都不行。第二稿只有 `email = lower(email)`，挡不住首尾空白；`btrim` 默认只去空格，挡不住制表符和换行，所以不用它。
-- 领域层写入的值总能通过 CHECK；CHECK 挡住的是绕过应用直接写库的大写和空白。唯一的出入是 U+00A0（不换行空格）：glibc 不把它算作 `[[:space:]]`，而 Go 的 `TrimSpace` 会去掉它、格式校验也拒绝它，所以只影响绕过应用的写入。
+- 领域层写入的值总能通过 CHECK；CHECK 挡住的是绕过应用直接写库的大写和空白。唯一的出入是 U+00A0（不换行空格）：glibc 不把它算作 `[[:space:]]`，规则 P 的修剪不去掉它、格式校验（只收可打印的 ASCII）拒绝它，所以只影响绕过应用的写入。
 - spike 在开发库（PG 18.6，`en_US.utf8`）的回滚事务中实测：`alice@corp.com`、`élodie@exämple.com` 通过；大写的 ASCII 和非 ASCII、首尾的空格、制表符、换行、回车、中间的空格、开头的 U+3000、结尾的 U+2028 都得到 `check_violation`。约束名是默认的 `users_email_check`。
 
 删除的 30 列：

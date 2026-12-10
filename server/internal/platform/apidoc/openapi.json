@@ -9413,7 +9413,7 @@
         ],
         "properties": {
           "email": {
-            "description": "The sign-in address; stored trimmed and in lower case.",
+            "description": "The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).",
             "type": "string",
             "format": "email"
           },
@@ -9470,7 +9470,7 @@
         ],
         "properties": {
           "email": {
-            "description": "The sign-in address, in any case, with or without surrounding blanks.",
+            "description": "The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).",
             "type": "string",
             "format": "email"
           },
@@ -9529,6 +9529,7 @@
             "format": "uuid"
           },
           "email": {
+            "description": "ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).",
             "type": "string",
             "format": "email"
           },
@@ -10396,7 +10397,7 @@
         ],
         "properties": {
           "email": {
-            "description": "An e-mail address; it is normalized as at registration.",
+            "description": "An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).",
             "type": "string"
           },
           "role": {

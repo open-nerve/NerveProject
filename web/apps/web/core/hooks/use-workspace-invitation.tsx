@@ -11,6 +11,7 @@ import { useFieldArray, useForm } from "react-hook-form";
 import type { InvitationCreate, WorkspaceInvitation, WorkspaceInvitationsCreate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+import { trimEmail } from "@nerve/utils";
 // components
 import { invitationRefusal } from "@/components/workspace/invite-modal/refusal";
 // hooks
@@ -24,6 +25,11 @@ const newRow = (): InvitationCreate => ({ email: "", role: 15 });
 
 /** The form as it opens: one row. */
 const opened = (): WorkspaceInvitationsCreate => ({ invitations: [newRow()] });
+
+/** The form's rows as they are sent: each address trimmed as nerve trims it (rule P, M8 P5 spec §2.6). */
+const trimmed = (data: WorkspaceInvitationsCreate): WorkspaceInvitationsCreate => ({
+  invitations: data.invitations.map((row) => ({ ...row, email: trimEmail(row.email) })),
+});
 
 type TUseWorkspaceInvitationProps = {
   /** Sends the invitations of the form, nerve's WorkspaceInvitationsCreate, and gives the invitations nerve made. */
@@ -72,7 +78,7 @@ export const useWorkspaceInvitationActions = (props: TUseWorkspaceInvitationProp
   };
 
   const onSubmitForm = (data: WorkspaceInvitationsCreate) =>
-    followInSession(() => invite(data), {
+    followInSession(() => invite(trimmed(data)), {
       done: (invitations) => {
         reset(opened());
         setToast({
