@@ -81,7 +81,7 @@ func checkIssueWriteDirectories(t *testing.T, contract *apitest.Contract) {
 		}
 	}
 	slices.Sort(ops)
-	if want := writesOnIssues(contract.Operations()); !slices.Equal(ops, want) {
+	if want := writesOn(contract.Operations(), "issue"); !slices.Equal(ops, want) {
 		t.Fatalf("ordinary issue / draft CRUD / draft publish / subscription union %q, want every tagged non-GET issue write %q", ops, want)
 	}
 }
