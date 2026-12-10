@@ -6,7 +6,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationTy
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
-import { FakeNerve, json, noContent, type Call } from "@/lib/auth/fake-nerve";
+import { FakeNerve, json, noContent, problem, type Call } from "@/lib/auth/fake-nerve";
 import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import type { SessionState } from "@/lib/auth/token-manager";
@@ -18,8 +18,9 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 // A webhook's deletion as its page follows it (M8 P4 spec 2.5; K12 (page) #5 caught it on the page). Once nerve has
 // deleted it, the store holds it no more and its page shows it no more, the dialog that sent the deletion with it: the
 // page says so and puts the webhook list in its own place (a replace), while the window's address is still the
-// webhook's page and the tab still in the session the deletion was sent in; else nothing is said and nothing moves.
-// One deleted here is not found on its address at once (use-route-webhook.ts), never waited for. The router is the
+// webhook's page (a trailing slash too) and the tab still in the session the deletion was sent in; else nothing is said
+// and nothing moves. nerve's refusal is said in that session wherever its user went, as a toast moves no one. One
+// deleted here is not found on its address at once (use-route-webhook.ts), never waited for. The router is the
 // browser's, on jsdom's history, so that the address is the window's; each test sets it first. The real store and SWR,
 // against a fake nerve; @nerve/i18n's text is its key.
 
@@ -109,9 +110,9 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   );
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
-/** The webhook's page, at the window's address, which shows it once nerve has answered its read. */
-async function shown() {
-  window.history.replaceState(null, "", PAGE);
+/** The webhook's page, at the window's address (at), which shows it once nerve has answered its read. */
+async function shown(at = PAGE) {
+  window.history.replaceState(null, "", at);
   await act(async () =>
     root.render(
       <BrowserRouter>
@@ -172,6 +173,27 @@ it("follows nothing of a deletion nerve made after its user left the page, and i
     PAGE,
     null,
     `${W}.detail.not_found${W}.detail.back`,
+  ]);
+});
+
+it("follows a deletion nerve made on its page's address with a trailing slash as on the one without", async () => {
+  await shown(`${PAGE}/`);
+  const deletion = await confirmed();
+  await answered(deletion, noContent());
+  expect(said()).toEqual([`success ${W}.delete.done`]);
+  expect([held.where, window.location.pathname]).toEqual([{ path: LIST, type: "REPLACE" }, LIST]);
+});
+
+it("says nerve's refusal of a deletion after its user left the page, moving nothing: a toast takes no one anywhere", async () => {
+  await shown();
+  const deletion = await confirmed();
+  await act(async () => held.navigate(LIST));
+  await settle();
+  await answered(deletion, problem(503, "server_busy"));
+  expect([said(), held.where, window.location.pathname]).toEqual([
+    ["error errors.server_busy"],
+    { path: LIST, type: "PUSH" },
+    LIST,
   ]);
 });
 

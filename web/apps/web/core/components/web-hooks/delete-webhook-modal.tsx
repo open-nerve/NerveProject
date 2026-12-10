@@ -31,9 +31,9 @@ type Props = {
  * the deleted one; refused, it stays and says nerve's reason. While the deletion is out nothing closes it. Its
  * follow-ups are those of the session it was sent in (followInSession) and of the webhook's page, not of this dialog:
  * the deletion takes the webhook out of the store, and its page, this dialog with it, shows it no more before nerve's
- * answer is followed (K12 (page) caught it). They are made while the window's address is still the webhook's page:
- * once its user has left it (Back, another webhook), nerve's late answer reaches the store alone, and nothing pulls
- * him back.
+ * answer is followed (K12 (page) caught it). Its success is followed while the window's address is still the webhook's
+ * page, a trailing slash too: once its user has left it (Back, another webhook), nerve's late answer reaches the store
+ * alone, and nothing pulls him back. Its refusal is said wherever he is, as a toast moves no one.
  */
 export function DeleteWebhookModal(props: Props) {
   const { isOpen, onClose, webhook, workspaceSlug } = props;
@@ -44,8 +44,9 @@ export function DeleteWebhookModal(props: Props) {
   const [busy, setBusy] = useState(false);
   const out = useRef(false);
   const list = `/${workspaceSlug}/settings/webhooks`;
-  // whether the window still shows the webhook's page, whatever the page has drawn since
-  const onItsPage = () => window.location.pathname === `${list}/${webhook.id}`;
+  // whether the window still shows the webhook's page, whatever the page has drawn since; the router matches its
+  // address with trailing slashes too
+  const onItsPage = () => window.location.pathname.replace(/\/+$/, "") === `${list}/${webhook.id}`;
 
   const submit = async () => {
     if (out.current) return;
@@ -61,9 +62,7 @@ export function DeleteWebhookModal(props: Props) {
         });
         return navigate(list, { replace: true });
       },
-      failed: (error) => {
-        if (onItsPage()) toastRefusal(error);
-      },
+      failed: toastRefusal,
     });
     out.current = false;
     setBusy(false);
