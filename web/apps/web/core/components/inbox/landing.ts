@@ -43,8 +43,9 @@ export type IntakeShown = { list: boolean; first: string | undefined };
  * meanwhile: the window's whole address, as the action ends, is still the one the page drew, and that one selects the
  * work item left (drawnIsTheWindows, M8 P4 spec §2.2, R9). The router draws a change of the address (Back, a row's
  * press, ↑ or ↓, a tab, a link) in a transition, after the window has it, and an action's end can come between the two
- * (H20 (page)); a replace then would overwrite the entry the user went to. One still pending (a lazy module, a
- * loader) is in neither, unseen by the guard (P5's, drawnIsTheWindows). The address drawn is the one of the render
+ * (H20 (page)); a replace then would overwrite the entry the user went to. A push or replace still pending (a link, a
+ * row's press, a tab, ↑ or ↓, to a route whose loader or lazy module is not in yet) is in neither, unseen by the guard
+ * (M8 P5 spec §2.11); a pending Back is in the window already. The address drawn is the one of the render
  * that gave the leave, whose search the replace's parameters start from (setSearchParams's, the same render's), never
  * one a later render left in a ref: the replace writes the parameters the page drew, proved the window's. A memory
  * router's address is never the window's: there it moves nothing. The focus goes with the selection, never to the

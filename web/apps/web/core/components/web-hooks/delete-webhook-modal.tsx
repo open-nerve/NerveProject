@@ -5,7 +5,7 @@
  */
 
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { matchPath, useNavigate } from "react-router";
 // nerve imports
 import type { Webhook } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
@@ -32,10 +32,11 @@ type Props = {
  * follow-ups are those of the session it was sent in (followInSession) and of the webhook's page, not of this dialog:
  * the deletion takes the webhook out of the store, and its page, this dialog with it, shows it no more before nerve's
  * answer is followed (K12 (page) caught it). Its success is followed while the window's address is still the webhook's
- * page, a trailing slash too: once its user has left it (Back, another webhook), nerve's late answer reaches the store
- * alone, and nothing pulls him back. Not while a link of his is still pending (a route's loader or lazy module): the
- * window is still the webhook's page then, and the replace cancels his navigation (P5's, as drawnIsTheWindows says,
- * inbox/address.ts). Its refusal is said wherever he is, as a toast moves no one.
+ * page as the router matches it (any case, a trailing slash too, never a page under it): once its user has left it
+ * (Back, another webhook, its deliveries), nerve's late answer reaches the store alone, and nothing pulls him back.
+ * That fails while a link of his is still pending (a route's loader or lazy module): the window is still the webhook's
+ * page, and the replace cancels his navigation (M8 P5 spec §2.11). Its refusal is said wherever he is, as a toast moves
+ * no one.
  */
 export function DeleteWebhookModal(props: Props) {
   const { isOpen, onClose, webhook, workspaceSlug } = props;
@@ -46,9 +47,12 @@ export function DeleteWebhookModal(props: Props) {
   const [busy, setBusy] = useState(false);
   const out = useRef(false);
   const list = `/${workspaceSlug}/settings/webhooks`;
-  // whether the window still shows the webhook's page, whatever the page has drawn since; the router matches its
-  // address with trailing slashes too
-  const onItsPage = () => window.location.pathname.replace(/\/+$/, "") === `${list}/${webhook.id}`;
+  // whether the window still shows the webhook's page, whatever the page has drawn since: by the router's own rule
+  // (matchPath, as its routes match), in any case and with any trailing slashes, never a page under it (end). The
+  // pattern is the workspace's slug the route named (a-z, 0-9, "_", "-") and the webhook's UUID, neither with a
+  // character matchPath reads (":", "*", "?"); M8 P5 spec §2.2
+  const onItsPage = () =>
+    matchPath({ path: `${list}/${webhook.id}`, caseSensitive: false, end: true }, window.location.pathname) !== null;
 
   const submit = async () => {
     if (out.current) return;
