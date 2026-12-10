@@ -54,6 +54,10 @@ test("I22 (page): a real creation is committed before another tab signs out and 
   const oldName = "Held creation belongs only to the former account";
   await form.getByRole("textbox", { name: "Title", exact: true }).fill(oldName);
   const path = `/api/v0/projects/${seed.project.id}/issues`;
+  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   const held = await sentHeld(page, "POST", path, () =>
     form.getByRole("button", { name: "Save", exact: true }).click()
   );

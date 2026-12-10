@@ -330,6 +330,10 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await expect(form.getByRole("button", { name: "Project: Web", exact: true })).toBeDisabled();
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in the header");
+  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   // A quick one at the list's end, by its name and Enter.
