@@ -7,7 +7,7 @@ import { computedFn } from "mobx-utils";
 // nerve imports
 import type { ApiClient, NotificationPage, NotificationUnreadCount, Workspace } from "@nerve/api-client";
 // lib
-import { ReconciledByKey } from "@/lib/reconciled";
+import { ReconciledByKey, followedPage } from "@/lib/reconciled";
 // services
 import { NotificationService } from "@/services/notification.service";
 // store
@@ -19,15 +19,6 @@ import { NotificationChanges } from "./notification-changes";
 
 /** The key of a workspace's list of the notifications some filters select: its id, and the filters' key (filterKey). */
 const listKey = (workspaceId: string, key: string) => `${workspaceId}|${key}`;
-
-/**
- * The held page, followed by the rows of the next page it does not have yet (a notification sent late lands on a page
- * read already, R7), and the next page's cursor, as nerve answered it (the contract's T4).
- */
-const followed = (held: NotificationPage, next: NotificationPage): NotificationPage => ({
-  data: [...held.data, ...next.data.filter((row) => !held.data.some((heldRow) => heldRow.id === row.id))],
-  next_cursor: next.next_cursor,
-});
 
 export interface INotificationStore extends INotificationChanges {
   // computed actions
@@ -105,7 +96,7 @@ export class NotificationStore implements INotificationStore {
 
   /**
    * @description reads the page after the held page of the workspace's notifications the filters select, by its cursor,
-   * and adds it (followed) if the held page still ends there as it answers: a refresh answered meanwhile ends
+   * and adds it (followedPage) if the held page still ends there as it answers: a refresh answered meanwhile ends
    * elsewhere, and the page read is not the one after it (whole-branch I1). A page of no rows that has a cursor reads
    * on (its rows were archived or snoozed away). Asks nerve nothing past the last page or for a list not fetched; gives
    * the list, or undefined as fetchList
@@ -117,7 +108,7 @@ export class NotificationStore implements INotificationStore {
     if (!cursor) return Promise.resolve(undefined);
     const read = () => this.service.list(workspace.slug, listQuery(filtersOf(key), cursor));
     const merge = (held: NotificationPage, next: NotificationPage) =>
-      held.next_cursor === cursor ? followed(held, next) : held;
+      held.next_cursor === cursor ? followedPage(held, next) : held;
     return this.lists.fetchPart(list, cursor, read, merge);
   };
 

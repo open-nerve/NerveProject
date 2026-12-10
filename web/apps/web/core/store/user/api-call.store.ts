@@ -8,7 +8,7 @@ import { action, makeObservable } from "mobx";
 import type { ApiCallPage, ApiClient } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { ReconciledByKey } from "@/lib/reconciled";
+import { ReconciledByKey, followedPage } from "@/lib/reconciled";
 // services
 import type { ApiCallQuery } from "@/services/api-call.service";
 import { ApiCallService } from "@/services/api-call.service";
@@ -22,15 +22,6 @@ export const ALL_CALLS = "all";
 /** What nerve is asked for a filter's log: a token's by its id, every credential's by none; the page after cursor. */
 function queryOf(filter: string, cursor?: string): ApiCallQuery {
   return { ...(filter === ALL_CALLS ? {} : { api_token_id: filter }), ...(cursor === undefined ? {} : { cursor }) };
-}
-
-/**
- * The held page of a log followed by the rows of the next page it does not hold yet, with the next page's cursor as
- * nerve answered it.
- */
-function followed(held: ApiCallPage, next: ApiCallPage): ApiCallPage {
-  const heldIds = new Set(held.data.map((call) => call.id));
-  return { data: [...held.data, ...next.data.filter((call) => !heldIds.has(call.id))], next_cursor: next.next_cursor };
 }
 
 export interface IApiCallStore {
@@ -89,7 +80,7 @@ export class ApiCallStore implements IApiCallStore {
       if (!cursor) return Promise.resolve(undefined);
       const read = () => this.service.list(queryOf(filter, cursor));
       const merge = (held: ApiCallPage, next: ApiCallPage) =>
-        held.next_cursor === cursor ? followed(held, next) : held;
+        held.next_cursor === cursor ? followedPage(held, next) : held;
       return this.logs.fetchPart(filter, cursor, read, merge);
     });
 }

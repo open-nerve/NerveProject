@@ -17,7 +17,7 @@ import type {
 } from "@nerve/api-client";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
-import { ReconciledByKey, dropped, prepended, replaced } from "@/lib/reconciled";
+import { ReconciledByKey, dropped, followedPage, prepended, replaced } from "@/lib/reconciled";
 // services
 import { WebhooksService } from "@/services/webhooks.service";
 
@@ -26,15 +26,6 @@ import { WebhooksService } from "@/services/webhooks.service";
  * store keeps the webhook alone, and gives the secret to the one who asked for it, for the one time it is shown.
  */
 export type CreatedWebhook = { webhook: Webhook; secret: string };
-
-/**
- * The held page of a delivery log followed by the rows of the next page it does not hold yet, with the next page's
- * cursor as nerve answered it.
- */
-function followed(held: WebhookDeliveryPage, next: WebhookDeliveryPage): WebhookDeliveryPage {
-  const heldIds = new Set(held.data.map((row) => row.id));
-  return { data: [...held.data, ...next.data.filter((row) => !heldIds.has(row.id))], next_cursor: next.next_cursor };
-}
 
 export interface IWebhooksStore {
   /** The webhooks of the caller's workspace slug names, the newest first, once fetched; never a secret. */
@@ -216,7 +207,7 @@ export class WebhooksStore implements IWebhooksStore {
       if (!cursor) return Promise.resolve(undefined);
       const read = () => this.service.listDeliveries(webhookId, cursor);
       const merge = (held: WebhookDeliveryPage, next: WebhookDeliveryPage) =>
-        held.next_cursor === cursor ? followed(held, next) : held;
+        held.next_cursor === cursor ? followedPage(held, next) : held;
       return this.deliveries.fetchPart(webhookId, cursor, read, merge);
     });
 
