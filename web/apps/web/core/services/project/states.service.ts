@@ -11,7 +11,7 @@ export class StatesService {
   /** api: the client bound to the session of the stores that build this service (RootStore). */
   constructor(private readonly api: ApiClient) {}
 
-  /** The project's states by sequence, the lowest first; none of an archived project. */
+  /** The project's states by sequence, the lowest first; an archived project's too, to its members (M8 §15 D3). */
   async list(projectId: string): Promise<State[]> {
     return unwrap(
       await this.api.GET("/api/v0/projects/{project_id}/states", { params: { path: { project_id: projectId } } })

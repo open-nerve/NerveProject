@@ -41,4 +41,10 @@ describe("useArchivedProjectsFetch", () => {
     useArchivedProjectsFetch(slug);
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
   });
+
+  it("fetches nothing while its caller does not want the list, by the same hook, and by the same key once it does", () => {
+    useArchivedProjectsFetch("beta", false);
+    useArchivedProjectsFetch("beta", true);
+    expect(handed.map(([fetch]) => fetch)).toEqual([null, ["ARCHIVED_PROJECTS", "id-beta", "beta"]]);
+  });
 });

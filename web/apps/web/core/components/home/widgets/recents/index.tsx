@@ -15,10 +15,12 @@ import { Loader } from "@nerve/ui";
 // services
 import type { RecentVisitsFilter } from "@/services/recent-visits/recent-visits.service";
 // local imports
+import { ArchivedProjectStates } from "./archived-project-states";
 import { RecentsFilters } from "./filters";
 import { HomePeek } from "./home-peek";
 import { RecentIssueRow } from "./issue-row";
 import { RecentProjectRow } from "./project-row";
+import { useArchivedMemberProjects } from "./use-archived-member-projects";
 import { useRecentsRead } from "./use-recents-read";
 
 /** What an empty list says, by the filter, and its picture. */
@@ -34,13 +36,15 @@ const EMPTY: Record<RecentVisitsFilter, { asset: CompactAssetType; i18n_key: str
  * greeting is the page's one h2) that names its region. A list held is drawn, a work item's visit and a project's each
  * its row, in nerve's order, while a read again is out and after it failed too (re-98 m3); an empty one says the
  * filter's own words. Nothing held: a skeleton while the read is out; why it failed, with a retry, once refused. It hosts
- * the home's peek, which a work item's row opens (spec 2.10).
+ * the home's peek, which a work item's row opens (spec 2.10), and the reads of the states of the archived projects of
+ * its rows the caller is a member of (useArchivedMemberProjects, ArchivedProjectStates; M8 P5 spec §2.9).
  */
 export const RecentsWidget = observer(function RecentsWidget() {
   // states
   const [filter, setFilter] = useState<RecentVisitsFilter>("all");
   // hooks
   const read = useRecentsRead(filter);
+  const archived = useArchivedMemberProjects(read?.workspace.slug, read?.visits);
   const { t } = useTranslation();
   const titleId = useId();
 
@@ -85,6 +89,9 @@ export const RecentsWidget = observer(function RecentsWidget() {
         <RecentsLoader />
       )}
       <HomePeek workspaceSlug={workspace.slug} />
+      {archived.map((projectId) => (
+        <ArchivedProjectStates key={projectId} projectId={projectId} />
+      ))}
     </section>
   );
 });

@@ -226,6 +226,8 @@
         "web/apps/web/core/hooks/use-workspace-label-catalog.ts",
         "web/apps/web/core/hooks/use-favorites-read.ts",
         "web/apps/web/core/components/home/widgets/recents/use-recents-read.ts",
+        "web/apps/web/core/components/home/widgets/recents/use-archived-member-projects.ts",
+        "web/apps/web/core/components/home/widgets/recents/archived-project-states.tsx",
         "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/workspace-views/(detail)/\\[globalViewId\\]/header.tsx",
         "web/apps/web/app/(all)/\\[workspaceSlug\\]/(projects)/workspace-views/(list)/page.tsx"
       ],

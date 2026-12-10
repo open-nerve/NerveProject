@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { orderBy } from "lodash-es";
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
@@ -69,13 +70,13 @@ const deleted =
 /**
  * The labels of the projects of a session (M3 design 3.16, 7.3): each project's list, by its id, which its pages
  * fetch, and each workspace's catalog, by its id, the labels of its projects the caller is a member of, unarchived,
- * which the pages listing work items across them fetch (M7/P6b spec 2.2). A project's labels are its own list, else
- * its part of its workspace's catalog when the catalog lists it (joinedAndUnarchived: the catalog leaves out any other
- * project, which has labels all the same). Their order is nerve's (sort order, then id), and the labels under a label
- * at the top come from parent_id. The labels of a project the project store no longer gives (deleted, left, or of a
- * workspace no longer the caller's) do not show. Its service sends with the session's client; changes go one at a
- * time and the store writes nerve's answers on the project's list and its workspace's catalog (v0 design 7.7); fetches
- * do not queue.
+ * which the pages listing work items across them fetch (M7/P6b spec 2.2). A project's labels are its own list or its
+ * part of its workspace's catalog when the catalog lists it (joinedAndUnarchived: the catalog leaves out any other
+ * project, which has labels all the same), of the two the one nerve answered last (v0 design 7.7; M8 P5 spec §2.9,
+ * R7). Their order is nerve's (sort order, then id), and the labels under a label at the top come from parent_id. The
+ * labels of a project the project store no longer gives (deleted, left, or of a workspace no longer the caller's) do
+ * not show. Its service sends with the session's client; changes go one at a time and the store writes nerve's
+ * answers on the project's list and its workspace's catalog (7.7); fetches do not queue.
  */
 export class LabelStore implements ILabelStore {
   /** Each project's labels, reconciled between fetches and changes (reconciled.ts). */
@@ -107,10 +108,15 @@ export class LabelStore implements ILabelStore {
   }
 
   get labelMap() {
-    // the projects' lists last: a label in both shows as its project's list has it, as getProjectLabels gives it
+    // a label in both of its project's lists shows as the one nerve answered last has it, as getProjectLabels gives it
     const held = [...this.workspaces.values(), ...this.projects.values()].flat();
     return Object.fromEntries(
-      held.filter((label) => this.projectOf(label.project_id)).map((label) => [label.id, label])
+      held.flatMap((label) => {
+        const shown = this.listsOf(label.project_id)
+          .flat()
+          .find((copy) => copy.id === label.id);
+        return shown ? [[label.id, shown]] : [];
+      })
     );
   }
 
@@ -120,18 +126,31 @@ export class LabelStore implements ILabelStore {
   );
 
   /**
-   * @description the project's labels, by sort order, then id: its own list, else its part of its workspace's catalog
-   * when the catalog lists it; undefined until fetched, or once the project store no longer gives the project
+   * @description the project's labels, by sort order, then id: of its own list and its part of its workspace's
+   * catalog when the catalog lists it, the one nerve answered last; undefined until fetched, or once the project store
+   * no longer gives the project
    */
   getProjectLabels = computedFn((projectId: string | null | undefined): Label[] | undefined => {
-    const project = this.projectOf(projectId);
-    if (!project) return undefined;
-    const labels =
-      this.projects.get(project.id) ??
-      (joinedAndUnarchived(project)
-        ? this.workspaces.get(project.workspace_id)?.filter((label) => label.project_id === project.id)
-        : undefined);
+    const [labels] = this.listsOf(projectId);
     return labels && inOrder(labels);
+  });
+
+  /**
+   * The project's lists the store holds, the one nerve answered last first: its own, and its part of its workspace's
+   * catalog while the catalog lists it (joinedAndUnarchived); none once the project store no longer gives the project.
+   */
+  private listsOf = computedFn((projectId: string | null | undefined): Label[][] => {
+    const project = this.projectOf(projectId);
+    if (!project) return [];
+    const catalog = joinedAndUnarchived(project) ? this.workspaces.get(project.workspace_id) : undefined;
+    const lists = [
+      { held: this.projects.get(project.id), answeredAt: this.projects.answeredAt(project.id) },
+      {
+        held: catalog?.filter((label) => label.project_id === project.id),
+        answeredAt: this.workspaces.answeredAt(project.workspace_id),
+      },
+    ];
+    return orderBy(lists, "answeredAt", "desc").flatMap(({ held }) => (held ? [held] : []));
   });
 
   /** @description the project's labels at the top, each with the labels under it; undefined as getProjectLabels */

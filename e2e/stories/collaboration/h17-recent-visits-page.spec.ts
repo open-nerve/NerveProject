@@ -243,7 +243,7 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   await expectQuietConsole(page, watch, { errors: [...loads, ...failedLoads(browserName, 403)] });
 });
 
-test("H17 (page): bob's home lists his recents under an h3, the greeting its one h2: Web, Fix with its state, App and Note, archived, without one, Gone, deleted, not; each filter reads by its own query, and the home writes nothing; Fix's row peeks at it there, Web's labels read, no visit; Note's follows its link once the projects page has read the archived ones; App's follows its link, and back home App and Note lead; Ctrl/⌘ and the middle button open Fix's in a tab of its own", async ({
+test("H17 (page): bob's home lists his recents under an h3, the greeting its one h2: Web, Fix with its state, App and Note, archived, with its own too (M8 P5 spec §2.9), Gone, deleted, not; each filter reads by its own query, and the home writes nothing; Fix's row peeks at it there, Web's labels read, no visit; Note's follows its link once the home has read the archived ones; App's follows its link, and back home App and Note lead; Ctrl/⌘ and the middle button open Fix's in a tab of its own", async ({
   api,
   db,
   signedInPage,
@@ -276,7 +276,11 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   await expect(recentLink(page, fixLink)).toHaveAccessibleName(new RegExp(`^WEB-${fix.sequence_id} Fix .+ ago$`));
   await expect(recentLink(page, webLink)).toHaveAccessibleName(/^WEB Web .+ ago$/);
   await expect.poll(() => rowImages(page, fixLink)).toEqual(["State: Backlog", "Priority: None"]);
-  expect(await rowImages(page, noteLink)).toEqual(["Priority: None"]);
+  await expect.poll(() => rowImages(page, noteLink)).toEqual(["State: Backlog", "Priority: None"]);
+  // Old held by then, by the home's one read of his archived projects (the projects page's key: M8 P5 spec §2.9).
+  const archived = `GET /api/v0/workspaces/${slug}/projects?archived=true`;
+  const archivedReads = recorded().requests.filter((request) => request === archived);
+  expect(archivedReads, "the home's read of his archived projects, once").toEqual([archived]);
   // Each filter reads by its own query; back to All, read again.
   expect((await chooseRecents(page, slug, "All", "Work items")).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([fixLink, noteLink]);
@@ -302,11 +306,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   await expect(closePeek(page)).toHaveCount(0);
   expect(visitsSent(watch)).toBe(0);
 
-  // The projects page reads his archived projects (Old held then); back home, Note's row follows its link, no peek.
-  const archived = page.waitForResponse((response) => response.url().endsWith("/projects?archived=true"));
-  await moveWithinApp(page, `/${slug}/projects`);
-  expect((await archived).status()).toBe(200);
-  await page.goBack();
+  // Old held since the home read his archived projects: Note's row follows its link, no peek.
   await expect.poll(() => recentLinks(page)).toEqual([webLink, fixLink, appLink, noteLink]);
   const noted = await answerTo(page, "POST", visitPath, () =>
     recentLink(page, noteLink).getByText("Note", { exact: true }).click()

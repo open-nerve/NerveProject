@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { orderBy } from "lodash-es";
 import { action, computed, makeObservable } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
@@ -13,6 +14,7 @@ import { sortStates } from "@nerve/utils";
 // lib
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { placeAt } from "@/lib/place-between";
+import { joinedAndUnarchived } from "@/lib/project-scope";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, replaced, upserted } from "@/lib/reconciled";
 // services
@@ -51,11 +53,14 @@ export interface IStateStore {
 
 /**
  * The states of the projects of a session (M3 design 3.17, 7.3): each project's list, by its id, which its pages
- * fetch, and each workspace's, by its id, the states of its projects the caller is a member of. Their order is
- * sortStates' (group, then sequence), and a state's place in its group is computed from it: nerve gives no order. The
- * states of a project the project store no longer gives (deleted, left, or of a workspace no longer the caller's) do
- * not show. Its service sends with the session's client; changes go one at a time and the store writes nerve's
- * answers (v0 design 7.7); fetches do not queue.
+ * fetch (an archived project's too, to its members: M8 §15 D3), and each workspace's catalog, by its id, the states of
+ * its projects the caller is a member of, unarchived. A project's states are its own list or its part of the catalog
+ * when the catalog lists it (joinedAndUnarchived: the catalog leaves out any other project, which has states all the
+ * same; M8 P5 spec §2.9, M7-M8-27.1), of the two the one nerve answered last (v0 design 7.7; M8 P5 spec R7). Their
+ * order is sortStates' (group, then sequence), and a state's place in its group is computed from it: nerve gives no
+ * order. The states of a project the project store no longer gives (deleted, left, or of a workspace no longer the
+ * caller's) do not show. Its service sends with the session's client; changes go one at a time and the store writes
+ * nerve's answers (7.7); fetches do not queue.
  */
 export class StateStore implements IStateStore {
   /** Each project's states, reconciled between fetches and changes (reconciled.ts). */
@@ -91,10 +96,15 @@ export class StateStore implements IStateStore {
   }
 
   get stateMap() {
-    // the projects' lists last: a state in both shows as its project's list has it, as getProjectStates gives it
+    // a state in both of its project's lists shows as the one nerve answered last has it, as getProjectStates gives it
     const held = [...this.workspaces.values(), ...this.projects.values()].flat();
     return Object.fromEntries(
-      held.filter((state) => this.projectOf(state.project_id)).map((state) => [state.id, state])
+      held.flatMap((state) => {
+        const shown = this.listsOf(state.project_id)
+          .flat()
+          .find((copy) => copy.id === state.id);
+        return shown ? [[state.id, shown]] : [];
+      })
     );
   }
 
@@ -108,16 +118,31 @@ export class StateStore implements IStateStore {
   );
 
   /**
-   * @description the project's states, by group, then sequence: its own list, else its workspace's; undefined until
-   * fetched, or once the project store no longer gives the project
+   * @description the project's states, by group, then sequence: of its own list and its part of its workspace's
+   * catalog when the catalog lists it, the one nerve answered last; undefined until fetched, or once the project store
+   * no longer gives the project
    */
   getProjectStates = computedFn((projectId: string | null | undefined): State[] | undefined => {
-    const project = this.projectOf(projectId);
-    if (!project) return undefined;
-    const listed =
-      this.projects.get(project.id) ??
-      this.workspaces.get(project.workspace_id)?.filter((state) => state.project_id === project.id);
+    const [listed] = this.listsOf(projectId);
     return listed && sortStates(listed);
+  });
+
+  /**
+   * The project's lists the store holds, the one nerve answered last first: its own, and its part of its workspace's
+   * catalog while the catalog lists it (joinedAndUnarchived); none once the project store no longer gives the project.
+   */
+  private listsOf = computedFn((projectId: string | null | undefined): State[][] => {
+    const project = this.projectOf(projectId);
+    if (!project) return [];
+    const catalog = joinedAndUnarchived(project) ? this.workspaces.get(project.workspace_id) : undefined;
+    const lists = [
+      { held: this.projects.get(project.id), answeredAt: this.projects.answeredAt(project.id) },
+      {
+        held: catalog?.filter((state) => state.project_id === project.id),
+        answeredAt: this.workspaces.answeredAt(project.workspace_id),
+      },
+    ];
+    return orderBy(lists, "answeredAt", "desc").flatMap(({ held }) => (held ? [held] : []));
   });
 
   /** @description the project's states in each group, every group there, in their order; undefined as getProjectStates */
