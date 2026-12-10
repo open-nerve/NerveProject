@@ -33,7 +33,9 @@ type Props = {
  * the deletion takes the webhook out of the store, and its page, this dialog with it, shows it no more before nerve's
  * answer is followed (K12 (page) caught it). Its success is followed while the window's address is still the webhook's
  * page, a trailing slash too: once its user has left it (Back, another webhook), nerve's late answer reaches the store
- * alone, and nothing pulls him back. Its refusal is said wherever he is, as a toast moves no one.
+ * alone, and nothing pulls him back. Not while a link of his is still pending (a route's loader or lazy module): the
+ * window is still the webhook's page then, and the replace cancels his navigation (P5's, as drawnIsTheWindows says,
+ * inbox/address.ts). Its refusal is said wherever he is, as a toast moves no one.
  */
 export function DeleteWebhookModal(props: Props) {
   const { isOpen, onClose, webhook, workspaceSlug } = props;

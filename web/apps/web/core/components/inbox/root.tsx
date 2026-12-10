@@ -43,7 +43,8 @@ type TInboxIssueRoot = {
  * row by a replace, its own doing, as after an action cleared the selection, and only while the window's address is
  * the one it drew (drawnIsTheWindows, M8 P4 spec R9): the router draws the user's Back or link in a transition, which
  * the list's answer can come before, and a replace then would overwrite the entry he went to; once the router draws
- * it, the page looks again. The whole layout waits for the page's first read (InboxLayoutLoader); a later one, of
+ * it, the page looks again. A link still pending (a route's loader or lazy module) the guard does not see (P5's,
+ * drawnIsTheWindows). The whole layout waits for the page's first read (InboxLayoutLoader); a later one, of
  * another tab or other filters, waits in the list alone, the tabs kept.
  * ↑ and ↓ step through the list (useIntakeArrowKeys). On a narrow screen, the list lies over the detail until a row is
  * pressed; a named button shows or hides it (IntakeListToggle): the page's bar's with nothing selected, else the
