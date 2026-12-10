@@ -5,16 +5,18 @@
 
 // The intake page in a test of its triage (P5a spec 2.6–2.8): the page at /acme/projects/p-web/intake, under its
 // layout's state, in a session whose caller (u-me) is an admin of p-web, its stores, SWR, router and HTTP real (a fake
-// nerve; the test's SWR cache), its stores given through the store context. The router is the browser's, on jsdom's
-// history, so that the address is the window's (window.location), as in a browser: what the page has drawn may lag
-// it; jsdom goes Back in a task of its own, which the fake timers run. A test file mocks the session's modules and the
+// nerve; the test's SWR cache), its stores given through the store context. The router is a data router on the
+// browser's history (createBrowserRouter, on jsdom's), as the app's is (HydratedRouter), so that the address is the
+// window's (window.location), as in a browser: what the page has drawn may lag it; jsdom goes Back in a task of its
+// own, which the fake timers run. The fixture disposes of the router it made: after each test, and before the next
+// opened() makes another (M8 P5 spec §2.11). A test file mocks the session's modules and the
 // selection's read (useIssueOperations' fetch, which page.reads holds until the test answers it), and draws the
 // detail's body as a stand-in; the headers, the sidebar's list, the modals and the action model are real.
 // @nerve/i18n's text is its key.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
+import { createBrowserRouter, RouterProvider, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IntakeIssue, IssueDetail, Project } from "@nerve/api-client";
@@ -44,6 +46,16 @@ export const page = {
 /** The page's address, and the one before it in the history, which Back goes to. */
 const BEFORE = "/acme/projects/p-web/issues";
 const INTAKE = "/acme/projects/p-web/intake";
+
+/** The router opened() made last, which listens to the window's history until it is disposed of. */
+let router: ReturnType<typeof createBrowserRouter> | undefined;
+/** Disposes of the router opened() made, if any. */
+function disposed() {
+  router?.dispose();
+  router = undefined;
+}
+// after each test, once its own fixture's afterEach (registered later, run first) has taken the page down
+afterEach(disposed);
 
 function Where() {
   const location = useLocation();
@@ -146,26 +158,28 @@ export async function answer(call: Call | Promise<Call>, response: Response) {
  * left before it, the entry Back goes to is the project's work items, and none comes after the intake page's.
  */
 export async function opened(rows: IntakeIssue[], first: IssueDetail) {
+  disposed();
   window.history.replaceState(null, "", BEFORE);
   window.history.pushState(null, "", `${INTAKE}?currentTab=open`);
+  // made once the window has the page's address, which the router starts at
+  const made = createBrowserRouter([
+    { path: "/:workspaceSlug/projects/:projectId/issues", element: <Where /> },
+    {
+      path: "/:workspaceSlug/projects/:projectId/intake",
+      element: (
+        <IntakePageStateProvider>
+          <Where />
+          <InboxIssueRoot workspaceSlug="acme" projectId="p-web" />
+        </IntakePageStateProvider>
+      ),
+    },
+  ]);
+  router = made;
   await act(async () =>
     page.root.render(
       <StoreContext.Provider value={page.tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Where />} />
-              <Route
-                path="/:workspaceSlug/projects/:projectId/intake"
-                element={
-                  <IntakePageStateProvider>
-                    <Where />
-                    <InboxIssueRoot workspaceSlug="acme" projectId="p-web" />
-                  </IntakePageStateProvider>
-                }
-              />
-            </Routes>
-          </BrowserRouter>
+          <RouterProvider router={made} />
         </SWRConfig>
       </StoreContext.Provider>
     )

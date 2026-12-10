@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, use, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
+import { createBrowserRouter, Link, RouterProvider, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
@@ -23,9 +23,11 @@ import type { IntakeSidebar } from "./sidebar/root";
 // own doing. The whole layout waits for the page's first read; a later read, of another tab or other filters, waits
 // in the list alone, the tabs kept. On a narrow screen with nothing selected, a named button shows or hides the list.
 // The sidebar and the detail are stand-ins here (the sidebar's rows links to their addresses); the list's read, the
-// stores, SWR and HTTP are real, with the test's cache. The router is the browser's, on jsdom's history, so that the
-// address is the window's, as in a browser, which what the page has drawn may lag; each test sets the window's address
-// first; jsdom goes Back in a task of its own, which the fake timers run. @nerve/i18n's text is its key.
+// stores, SWR and HTTP are real, with the test's cache. The router is a data router on the browser's history
+// (createBrowserRouter, on jsdom's), as the app's is, so that the address is the window's, as in a browser, which what
+// the page has drawn may lag; each test sets the window's address first, the router made after it and disposed of
+// after the test (M8 P5 spec §2.11); jsdom goes Back in a task of its own, which the fake timers run. @nerve/i18n's
+// text is its key.
 
 const held = vi.hoisted(() => ({
   where: undefined as { search: string; type: string } | undefined,
@@ -74,6 +76,7 @@ function Loading() {
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
+let router: ReturnType<typeof createBrowserRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -91,30 +94,32 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router?.dispose();
+  router = undefined;
   tab.app.dispose();
   vi.useRealTimers();
 });
 
 async function render(search = "?currentTab=open") {
   window.history.replaceState(null, "", `/acme/projects/p-web/intake${search}`);
+  const made = createBrowserRouter([
+    { path: "/:workspaceSlug/projects/:projectId/issues", element: <Where /> },
+    { path: "/:workspaceSlug/projects/:projectId/cycles", element: <Loading /> },
+    {
+      path: "/:workspaceSlug/projects/:projectId/intake",
+      element: (
+        <IntakePageStateProvider>
+          <Where />
+          <InboxIssueRoot workspaceSlug="acme" projectId="p-web" />
+        </IntakePageStateProvider>
+      ),
+    },
+  ]);
+  router = made;
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache as never }}>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Where />} />
-            <Route path="/:workspaceSlug/projects/:projectId/cycles" element={<Loading />} />
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Where />
-                  <InboxIssueRoot workspaceSlug="acme" projectId="p-web" />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
+        <RouterProvider router={made} />
       </SWRConfig>
     )
   );
@@ -168,7 +173,8 @@ describe("InboxIssueRoot", () => {
     await act(async () => link("Two").click());
     expect(held.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-Two", type: "PUSH" });
     expect(detail()).toBe("i-Two");
-    await act(async () => held.navigate(-1));
+    // not awaited: a data router's Back settles once its popstate is followed, in jsdom's task the fake timers run
+    await act(async () => void held.navigate(-1));
     // jsdom goes Back in a task of its own
     await settled();
     expect(held.where?.search).toBe("?currentTab=open&inboxIssueId=i-One");

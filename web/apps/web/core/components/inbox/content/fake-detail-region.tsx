@@ -5,8 +5,9 @@
 
 // The detail region of a project's intake page in a test of it (P5a spec 2.5–2.8; re-94 m4): a stand-in page that
 // selects the work item its address names (?inboxIssueId) and gives the detail region the landing's leave, under the
-// page's layout state, its stores, SWR and router real (a fake nerve; the test's SWR cache), the router the browser's,
-// on jsdom's history, the address set to i-x's before each test. The test file mocks the session's modules, the
+// page's layout state, its stores, SWR and router real (a fake nerve; the test's SWR cache), the router a data router
+// on the browser's history (createBrowserRouter, on jsdom's), as the app's is, made after the address is set to i-x's
+// before each test and disposed of after it (M8 P5 spec §2.11). The test file mocks the session's modules, the
 // header, the detail and the modals, whose stand-ins fixture.draw draws, and the work item's read (useIssueOperations'
 // fetch), which fixture.reads holds until the test answers it. Moved out of root.test.tsx (M8 P4 spec §2.2).
 
@@ -14,9 +15,8 @@ import { act, createContext, useContext, type ComponentProps, type ReactNode } f
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import {
-  BrowserRouter,
-  Route,
-  Routes,
+  createBrowserRouter,
+  RouterProvider,
   useLocation,
   useNavigate,
   useNavigationType,
@@ -89,7 +89,7 @@ fixture.draw = (name, issueId, actions, submit) => {
 
 export let tab: Awaited<ReturnType<typeof intakeTab>>;
 export let host: HTMLDivElement;
-let root: Root, cache: Map<string, unknown>;
+let root: Root, cache: Map<string, unknown>, router: ReturnType<typeof createBrowserRouter>;
 export const held: { where?: { search: string; type: string }; navigate?: ReturnType<typeof useNavigate> } = {};
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -129,21 +129,20 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   window.history.replaceState(null, "", address("i-x"));
+  router = createBrowserRouter([
+    {
+      path: "/:workspaceSlug/projects/:projectId/intake",
+      element: (
+        <IntakePageStateProvider>
+          <Page />
+        </IntakePageStateProvider>
+      ),
+    },
+  ]);
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache as never }}>
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/:workspaceSlug/projects/:projectId/intake"
-              element={
-                <IntakePageStateProvider>
-                  <Page />
-                </IntakePageStateProvider>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </SWRConfig>
     )
   );
@@ -151,6 +150,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router.dispose();
   tab.app.dispose();
   vi.useRealTimers();
 });

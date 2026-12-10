@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WorkspaceMember } from "@nerve/api-client";
 import { heldChange, signedIn, type HeldChange } from "@/lib/auth/fake-tab";
@@ -16,7 +16,8 @@ import { WebhookDetail } from "./webhook-detail";
 // who is not its owner reads, before anything he may change on its page, that a change of his makes him its owner, with
 // its URL now; once nerve's answer made him so, he is told once more. The list's switch asks him first; its owner's
 // sends at once. The page's webhook is the route's (use-route-webhook.ts, webhook-detail.test.tsx); the store is a
-// stand-in whose change nerve settles when the test says.
+// stand-in whose change nerve settles when the test says. What the test draws, under a data router in memory (the
+// page's deletion dialog reads the router's state, M8 P5 spec §2.11), disposed of after each test.
 
 const held = vi.hoisted(() => ({ webhook: undefined as unknown, members: {} as Record<string, unknown> }));
 const ui = vi.hoisted(() => ({ update: vi.fn() }));
@@ -55,6 +56,7 @@ const mine: Webhook = { ...theirs, owner_id: "u-me" };
 const NOTE = "workspace_settings.settings.webhooks.takeover.note";
 let sent: HeldChange<Webhook>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+let router: ReturnType<typeof createMemoryRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -71,34 +73,33 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  router?.dispose();
+  router = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
+/** Draws element as the router's one page, a router of its own disposed of with the one before. */
+async function drawn(element: ReactNode) {
+  router?.dispose();
+  const made = createMemoryRouter([{ path: "*", element }]);
+  router = made;
+  await act(async () => root.render(<RouterProvider router={made} />));
+}
 /** The page of webhook, mounted anew: the route's webhook is read as the page mounts. */
 async function detail(webhook: Webhook) {
   held.webhook = webhook;
   await act(async () => root.unmount());
   root = createRoot(host);
-  await act(async () =>
-    root.render(
-      <MemoryRouter>
-        <WebhookDetail webhookId={webhook.id} />
-      </MemoryRouter>
-    )
-  );
+  await drawn(<WebhookDetail webhookId={webhook.id} />);
   await settle();
 }
 async function listed(webhook: Webhook) {
-  await act(async () =>
-    root.render(
-      <MemoryRouter>
-        <ul>
-          <WebhooksListItem workspaceSlug="acme" webhook={webhook} />
-        </ul>
-      </MemoryRouter>
-    )
+  await drawn(
+    <ul>
+      <WebhooksListItem workspaceSlug="acme" webhook={webhook} />
+    </ul>
   );
   await settle();
 }
