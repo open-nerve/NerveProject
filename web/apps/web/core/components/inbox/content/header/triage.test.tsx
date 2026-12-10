@@ -224,21 +224,31 @@ describe("the selection after a triage (R14)", () => {
   });
 
   // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act
-  // holds React's drawing until it ends, the address the user went to the window's alone meanwhile
+  // holds React's drawing until it ends, the address the user went to the window's alone meanwhile. The user goes to
+  // x, the row before y, never to z, the row the triage leaves y for, which a replace would put in his place; the
+  // control changes nothing, and the selection leaves y for z, by a replace: the triage's end ran to its leave.
   it.each([
     {
       by: "Back",
       change: () => void page.navigate(-1),
+      window: "?currentTab=open&inboxIssueId=i-x",
       where: { search: "?currentTab=open&inboxIssueId=i-x", type: "POP" },
     },
     {
       by: "another row's press",
-      change: () => rowOf("i-z")!.click(),
-      where: { search: "?currentTab=open&inboxIssueId=i-z", type: "PUSH" },
+      change: () => rowOf("i-x")!.click(),
+      window: "?currentTab=open&inboxIssueId=i-x",
+      where: { search: "?currentTab=open&inboxIssueId=i-x", type: "PUSH" },
+    },
+    {
+      by: "nothing (the control)",
+      change: () => {},
+      window: "?currentTab=open&inboxIssueId=i-y",
+      where: { search: "?currentTab=open&inboxIssueId=i-z", type: "REPLACE" },
     },
   ])(
     "is left as the user changed it by $by while the triage was out, the page not showing it yet",
-    async ({ change, where }) => {
+    async ({ change, window: address, where }) => {
       await opened([x, y, z], detailOf("x"));
       await act(async () => rowOf("i-y")!.click());
       await shown(detailOf("y"));
@@ -250,7 +260,7 @@ describe("the selection after a triage (R14)", () => {
         // jsdom goes Back in a task of its own
         await vi.advanceTimersByTimeAsync(50);
         // the window has the address the user went to; the page still draws the one before
-        expect([window.location.search, selected()]).toEqual([where.search, "i-y"]);
+        expect([window.location.search, selected()]).toEqual([address, "i-y"]);
         const declined = detailOf("y", { intake: intakeOf("declined") });
         triage.answer(json(200, declined));
         await until(() => callsTo("GET", ISSUE("i-y")).length === 1, "the read again");
@@ -258,7 +268,8 @@ describe("the selection after a triage (R14)", () => {
         await vi.advanceTimersByTimeAsync(50);
       });
       await settled();
-      // nerve's decline was followed, its modal closed, and the address is the user's
+      // the decline's modal is gone (with y's detail, or closed as nerve's decline is followed), and the address is
+      // the user's; the control's, z's by a replace, shows the decline followed to the selection's leave
       expect(dialogNamed("inbox_issue.modals.decline.title")).toBeUndefined();
       expect(page.where).toEqual(where);
     }

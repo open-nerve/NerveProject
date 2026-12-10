@@ -74,36 +74,132 @@
         "description": "Automate notifications to external services when project events occur.",
         "title": "Webhooks",
         "add_webhook": "Add webhook",
+        "load_failed": "The webhooks could not be loaded.",
+        "form": {
+          "active": "Active",
+          "url_hint": "Only http and https URLs, in ASCII alone: percent-encode spaces and other characters in the path and query. Host names with an underscore, or with -- as their third and fourth characters, are refused. Some addresses are refused as well: private and local ones unless this instance allows its network, cloud metadata addresses always. A refusal does not say which rule it broke."
+        },
+        "events": {
+          "project": {
+            "label": "Projects",
+            "description": "A project is created, changed, archived, restored or deleted."
+          },
+          "issue": {
+            "label": "Work items",
+            "description": "A work item is created, changed, archived, restored or deleted."
+          },
+          "cycle": {
+            "label": "Cycles",
+            "description": "A cycle is created, changed, archived, restored or deleted."
+          },
+          "module": {
+            "label": "Modules",
+            "description": "A module is created, changed, archived, restored or deleted."
+          },
+          "issue_comment": {
+            "label": "Work item comments",
+            "description": "A comment on a work item is added, changed or deleted."
+          }
+        },
+        "created": {
+          "title": "Webhook created",
+          "once": "This secret signs the webhook's deliveries. It shows this once: once you close this, it cannot be seen again. Lost, it can only be replaced by a new one.",
+          "copy": "Copy"
+        },
+        "status": {
+          "on": "Active",
+          "off": "Turned off",
+          "failures": "Off: its deliveries kept failing",
+          "owner_not_admin": "Off: its owner is no longer an admin",
+          "secret_unavailable": "Off: its secret cannot be used",
+          "backlog": "Off: its deliveries fell behind"
+        },
+        "owner": {
+          "you": "Owner: you",
+          "named": "Owner: {name}",
+          "left": "Owner: no longer in this workspace"
+        },
         "modal": {
           "title": "Create webhook",
-          "details": "Webhook details",
           "payload": "Payload URL",
           "question": "Which events would you like to trigger this webhook?",
           "error": "URL is required"
         },
-        "secret_key": {
-          "title": "Secret key",
-          "message": "Generate a token to sign-in to the webhook payload"
-        },
-        "options": {
-          "all": "Send me everything",
-          "individual": "Select individual events"
-        },
         "toasts": {
-          "created": {
-            "title": "Webhook created",
-            "message": "The webhook has been successfully created"
-          },
-          "not_created": {
-            "title": "Webhook not created",
-            "message": "The webhook could not be created"
-          },
           "secret_key_copied": {
             "message": "Secret key copied to clipboard."
-          },
-          "secret_key_not_copied": {
-            "message": "Error occurred while copying secret key."
           }
+        },
+        "detail": {
+          "title": "Webhook",
+          "not_found": "This webhook could not be found.",
+          "back": "Back to webhooks",
+          "status": "Status",
+          "failing": "No delivery has succeeded since {date} at {time}; {count} failed in a row.",
+          "off": {
+            "failures": "Turned off: no delivery has succeeded since {date} at {time}, and {count} failed in a row.",
+            "owner_not_admin": "Turned off: its owner is no longer an admin of this workspace.",
+            "secret_unavailable": "Turned off: its secret can no longer be opened, as this instance's signing key changed. A new secret turns it on again.",
+            "backlog": "Turned off: its deliveries fell behind their events by more than this instance allows.",
+            "admin": "Turned off by an admin."
+          },
+          "off_queued": "The deliveries queued for it end as their turn comes while it is off; turning it on again does not send them.",
+          "secret_unavailable": "Its secret can no longer be used: this instance's signing key changed since it was made. Give it a new secret to deliver again.",
+          "secret_new": "Give it a new secret",
+          "switch": "Active: {url}",
+          "saved": "The webhook is saved.",
+          "secret_title": "Secret",
+          "secret_description": "It signs each delivery. It cannot be shown again: a new one replaces it at once."
+        },
+        "takeover": {
+          "note": "You are not this webhook's owner. Once you save a change, turn it on or off, or give it a new secret, you become its owner: from then on it delivers what the projects you can see hold, and you cannot see its earlier deliveries. Its URL now: {url}",
+          "title": "Take this webhook over?",
+          "confirm": "Take over",
+          "confirming": "Taking over",
+          "done": "You own this webhook now: it delivers what the projects you can see hold, and its earlier deliveries are not yours to see."
+        },
+        "regenerate": {
+          "action": "Regenerate secret",
+          "title": "Give this webhook a new secret?",
+          "body": "Its old secret stops at once; the retries already queued are signed with the new one.",
+          "confirm": "Regenerate",
+          "confirming": "Regenerating",
+          "done": "New secret"
+        },
+        "delete": {
+          "action": "Delete webhook",
+          "title": "Delete this webhook?",
+          "body": "Its events are no longer delivered to its URL. This cannot be undone.",
+          "description": "Deleting it stops its deliveries for good.",
+          "done": "The webhook is deleted."
+        },
+        "deliveries": {
+          "title": "Deliveries",
+          "open": "See its delivery log",
+          "back": "Back to the webhook",
+          "description": "The requests sent to {url} with your events, the newest first, each kept 30 days. A rare delivery given up after it erred again and again has no record here: the instance's log has it.",
+          "not_owner": "The delivery log is only for the webhook's owner: here are only the records of the times you owned it.",
+          "empty": "No deliveries yet.",
+          "older": "Older records",
+          "refresh": "Refresh",
+          "ping": "Test delivery",
+          "attempt": "Attempt {attempt}",
+          "duration": "{ms} ms",
+          "failed": {
+            "timeout": "Timed out (10 s)",
+            "unreachable": "Could not connect",
+            "blocked": "Address blocked"
+          },
+          "request_body": "Request body",
+          "truncated": "Only its first 64 KiB is kept.",
+          "response_body": "Response body (its first 4 KiB)",
+          "no_response": "No answer came."
+        },
+        "ping": {
+          "description": "A test delivery sends its URL one webhook.ping event, whether it is on or off; its record is in the owner's delivery log.",
+          "action": "Send test delivery",
+          "queued": "A test delivery is queued.",
+          "queued_not_owner": "A test delivery is queued. Its record is only for the webhook's owner."
         }
       },
       "api_tokens": {

@@ -7,8 +7,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { csvDownload, csvText } from "./file";
 
-// The CSV a new personal access token or webhook secret downloads with (M2 design 7.7): its fields are names,
-// descriptions and dates people write, so the text follows RFC 4180, and the file holds all of it.
+// The CSV a new personal access token downloads with (M2 design 7.7): its fields are names, descriptions and dates
+// people write, so the text follows RFC 4180, and the file holds all of it.
 
 describe("csvText", () => {
   it("writes a plain record as its fields apart by commas, ending with CRLF", () => {

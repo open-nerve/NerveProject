@@ -4,21 +4,25 @@
  * See the LICENSE file for details.
  */
 
-import { observer } from "mobx-react";
-// hooks
-import { useWebhook } from "@/hooks/store/use-webhook";
+import type { Webhook } from "@nerve/api-client";
 // components
 import { WebhooksListItem } from "./webhooks-list-item";
 
-export const WebhooksList = observer(function WebhooksList() {
-  // store hooks
-  const { webhooks } = useWebhook();
+type Props = {
+  /** The slug of the workspace the route names, whose webhooks these are. */
+  workspaceSlug: string;
+  /** Its webhooks, the newest first, as the store shows them. */
+  webhooks: Webhook[];
+};
 
+/** A workspace's webhooks, a row each (M8 P4 spec 2.4). */
+export function WebhooksList(props: Props) {
+  const { workspaceSlug, webhooks } = props;
   return (
-    <div className="flex size-full flex-col gap-y-2 overflow-y-auto rounded-lg border border-subtle bg-layer-1 p-3">
-      {Object.values(webhooks ?? {}).map((webhook) => (
-        <WebhooksListItem key={webhook.id} webhook={webhook} />
+    <ul className="flex size-full flex-col gap-y-2 overflow-y-auto rounded-lg border border-subtle bg-layer-1 p-3">
+      {webhooks.map((webhook) => (
+        <WebhooksListItem key={webhook.id} workspaceSlug={workspaceSlug} webhook={webhook} />
       ))}
-    </div>
+    </ul>
   );
-});
+}

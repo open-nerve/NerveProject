@@ -8,7 +8,7 @@
 import type { EUserProjectRoles } from ".";
 import type { EUserWorkspaceRoles } from "./workspace";
 
-export type TProfileSettingsTabs = "general" | "preferences" | "security" | "api-tokens";
+export type TProfileSettingsTabs = "general" | "preferences" | "security" | "api-tokens" | "api-calls";
 
 export type TWorkspaceSettingsTabs = "general" | "members" | "webhooks";
 export type TWorkspaceSettingsItem = {

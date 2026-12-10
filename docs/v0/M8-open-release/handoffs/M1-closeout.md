@@ -20,6 +20,7 @@ M1 没有删它们（[收尾 spec](../../M1-frontend-trim/specs/closeout.md) 第
 - **怎样列出**：在仓库根目录先 `pnpm --filter web exec react-router typegen`，再 `node deadsym.mjs --tsv > dead.tsv`、`node domains.mjs dead.tsv --rows M8`。三个脚本的全文在 [M1 收尾计划](../../M1-frontend-trim/plans/closeout.md)的附录 A（`lib/program.mjs` 放在 `deadsym.mjs` 旁边的 `lib/` 下）。每行是 `member` 或 `prop`、文件和行号、名称；领域按文件路径划分（附录 A 中 `domains.mjs` 的 `DOMAINS`，取第一个匹配）。
 - **怎样处理**：本 M 改到一个文件时，删掉其中列出的死成员和死 prop，连同只为它们存在的代码；确认是误报的不删。
 - **关闭条件**：本 M 合并时，`domains.mjs … --rows M8` 列出的每一行都已消失，或者写进本 M 的 review（文件、名称、谁在读或传它）。
+- **处理结果（M8/P4）：** Webhook 这一领域由 M8/P4 照总体设计 7.2、7.7 重写（T4–T6）。`--rows M8` 前 6 行（都是 `web/apps/web/core/store/workspace/webhook.store.ts` 的成员：`getWebhookById` 两处、`webHook` 两处、`secretKey` 两处，与 M7 收尾留下的逐行相同，P4 台账的 `t3-dead-m8`）随 T5 删去这个文件全部消失（`t7-dead-m8`）；之后列出 8 行，都在 P4 新写的文件里，逐行判为误报、不删，与各 M 已有的几类同一种——`vi.mock` 的替身的 props 类型（5 行）、测试里交给路由模块的 `RouteProps` 的 `params`（2 行）、交给 lodash 的 `maxBy` 以字符串键读的 `answeredAt`（1 行）；T12 在提交 `4809af5d` 上重跑（`t12-dead`、`t12-dead-m8`）仍是这 8 行。另：`domains.mjs` 的 M8 一式（`/webhook…`）不认 `web-hooks/` 这个目录名，P4 在 `core/components/web-hooks/` 与 `core/components/api-call/` 新写的测试与地址框另有 12 行被归到 `--rows shared`，同样都是误报（同上的替身与 `RouteProps`，以 `toEqual` 整个比或交给 `JSON.stringify` 的对象的键，交给 react-hook-form 的 `validate`）；`shared` 另少了旧 `api.service.ts` 的 2 行（`t12-dead-new`）。20 行都在 [P4 阶段记录](../reviews/P4-web-pages-review.md) §4.6 逐行写了文件、名称、谁在读或传它。本节的关闭条件在 P4 时满足；M8 之后的段再改这一领域时，收尾之前以同样的命令重核一次。
 
 ## 不属于某个领域的死成员和死 prop
 
@@ -41,6 +42,7 @@ M1 结束时 oxlint 警告共 694 个（web 565、editor 65、ui 25、utils 18�
 - **清零**：发布之前全部清零，然后 `.oxlintrc.json` 把警告改为错误、各包的上限删除（总体设计 7.6 的原始要求）；
 - 上限随之调低（`tools/lint-cap.mjs` 要求警告数等于上限）。
 - **关闭条件**：本 M 的 review 写明改到的文件的警告数（为 0）、清掉的规则和各包上限的变化；发布之前 oxlint 没有警告，警告即错误。
+- **处理结果（M8/P4，谁改谁清的一段）：** P4 改到的 90 个 web 文件没有 oxlint 警告——web 余下的 12 条都在 P4 没碰的文件里；Webhook 的两条（`core/store/workspace/webhook.store.ts:101` 的 `no-accumulating-spread`、`core/components/web-hooks/form/input.tsx:32` 的 `no-autofocus`）随 T5 删这两个文件清掉，新的地址框以 `data-autofocus` 代替 `autoFocus`；web 的上限 14 → 12（`web/apps/web/package.json` 的 `check:lint`，P4 台账的 `t3-oxlint-web`、`t5-oxlint-web`）。没有按规则清一类，也没有清零（不在 P4 的范围）。见 [P4 阶段记录](../reviews/P4-web-pages-review.md) §4.4。本节继续。
 
 ## AGPL 的三项义务和发往第三方的请求
 

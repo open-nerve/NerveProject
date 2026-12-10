@@ -46,7 +46,6 @@ catalog:
   "@types/react": "19.2.17"
   "@types/react-color": "^3.0.9"
   "@types/react-dom": "19.2.3"
-  "axios": "1.18.1"
   "class-variance-authority": "0.7.1"
   "clsx": "^2.1.1"
   "cmdk": "^1.1.1"
@@ -146,13 +145,10 @@ overrides:
   "router>path-to-regexp": "^8.4.2"
   defu: 6.1.5
   postcss: 8.5.25
-  axios: "catalog:"
-  follow-redirects: 1.16.0
   uuid: "catalog:"
   "js-yaml@4": 4.3.2
   linkify-it: 5.0.2
   body-parser: 1.20.6
-  form-data: 4.0.6
   morgan: 1.12.0
   # Prototype pollution and unbounded query-cache growth, both reachable as DoS
   # (CVE-2026-73088 / CVE-2026-73089).

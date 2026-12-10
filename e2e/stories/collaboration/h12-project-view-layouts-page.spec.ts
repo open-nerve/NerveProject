@@ -191,6 +191,10 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in Todo");
+  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect.poll(() => shownItems(page)).toEqual(["Made in Todo", "Plain"]);

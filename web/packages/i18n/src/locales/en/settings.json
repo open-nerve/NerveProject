@@ -32,6 +32,42 @@
         "required": "Choose when the token expires, or that it never does."
       }
     },
+    "api_calls": {
+      "title": "API Call Log",
+      "description": "Every authenticated write of your account (a create, a change, a delete) has a record here, made in a session or with a token alike.",
+      "web_writes": "The web app's own writes in the background are among them: the recent visits it records as you open a page, your display preferences, and the autosave as you edit a description.",
+      "kept": "A record holds the method, the address, the result, how long the call took, the IP and the client, never what the request or its answer carried. It is kept for 30 days.",
+      "not_recorded": "Not here: requests refused at sign-in or at the instance's rate limit (a 401 or a 429 an operation answers itself is here), a 400 for a malformed path parameter, addresses that are no API operation, a file's content uploaded or downloaded (it goes another way), and writes without an account, such as sign-up and sign-in.",
+      "delay": "A record shows about a second after its call; under heavy load a few may rarely be dropped.",
+      "filter": {
+        "label": "Token",
+        "all": "All"
+      },
+      "columns": {
+        "time": "Time",
+        "request": "Request",
+        "status": "Status",
+        "duration": "Duration",
+        "credential": "Credential",
+        "ip": "IP",
+        "client": "Client",
+        "request_id": "Request ID"
+      },
+      "credential": {
+        "session": "Session",
+        "token": "Token",
+        "revoked": "Revoked token"
+      },
+      "client_gone": "499 Client went away",
+      "duration": "{ms} ms",
+      "copy_request_id": "Copy the request ID",
+      "request_id_copied": "Request ID copied.",
+      "older": "Older records",
+      "empty": {
+        "all": "No write requests yet.",
+        "token": "This token has made no write requests yet."
+      }
+    },
     "security": {
       "api_tokens": {
         "title": "Personal access tokens",
@@ -53,7 +89,8 @@
       "profile": "Profile",
       "security": "Security",
       "preferences": "Preferences",
-      "api-tokens": "Personal Access Tokens"
+      "api-tokens": "Personal Access Tokens",
+      "api-calls": "API Call Log"
     },
     "tabs": {
       "assigned": "Assigned",

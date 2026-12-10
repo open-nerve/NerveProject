@@ -1,5 +1,5 @@
 {
-  "phase": "M8/P3",
+  "phase": "M8/P4",
   "rules": [
     {
       "id": "deploy-files",
@@ -150,7 +150,7 @@
     {
       "id": "services-files",
       "phase": "M5/P7b",
-      "why": "Plane 的服务包 packages/services 已在 M5/P7b 整包删除：接口调用用生成的客户端，旧 APIService 的地址规范化移到 web/apps/web/core/lib/api-request-url.ts，上传元数据工具随旧文件链删除。这个目录再出现任何文件都是旧包回流（M1/P1 起逐步收缩，M2/P5 删掉 axios 基类和令牌服务）",
+      "why": "Plane 的服务包 packages/services 已在 M5/P7b 整包删除：接口调用用生成的客户端，旧 APIService 的地址规范化移到 web/apps/web/core/lib/api-request-url.ts（两者连同 axios 已删（M8/P4），回流由 old-api-client 挡），上传元数据工具随旧文件链删除。这个目录再出现任何文件都是旧包回流（M1/P1 起逐步收缩，M2/P5 删掉 axios 基类和令牌服务）",
       "path": {
         "source": "^web/packages/services/",
         "flags": ""
@@ -1938,7 +1938,7 @@
     {
       "id": "with-credentials",
       "phase": "M2/P5",
-      "why": "Plane 靠 Cookie 认证，axios 实例都带 withCredentials: true；Nerve 的令牌在 Authorization 头里，不发 Cookie（M2 设计 7.2）。最后一处是 @nerve/services 的 api.service.ts，随 PAT 的重写删除（M2 设计 7.9）。上传到对象存储的 withCredentials: false 属于 M5，不命中",
+      "why": "Plane 靠 Cookie 认证，axios 实例都带 withCredentials: true；Nerve 的令牌在 Authorization 头里，不发 Cookie（M2 设计 7.2）。最后一处是 @nerve/services 的 api.service.ts，随 PAT 的重写删除（M2 设计 7.9）；web 自己的 axios 基类 APIService（core/services/api.service.ts）已删（M8/P4）。上传到对象存储的 withCredentials: false 属于 M5，不命中",
       "files": {
         "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
         "flags": ""
@@ -2852,9 +2852,9 @@
     {
       "id": "workspace-address-route",
       "phase": "M3/closeout",
-      "why": "工作区的页面从路由读工作区，不从 router store 读：workspace store 的 currentWorkspace 读 router store 的 workspaceSlug，工作区级的 allowPermissions 不传 slug 时也退回 router store（permissions.store.ts）。router store 由 StoreWrapper 的 effect 在渲染之后写入，换了工作区时晚一次提交，那一次页面按上一个工作区显示名称、判断权限（与 project-address-route 同理；M3 收尾，K12）。页面要的工作区是 useRouteWorkspace（web/apps/web/core/hooks/use-route-workspace.ts），工作区级的 allowPermissions 传路由的 slug。本规则只管收尾改过来的 20 个文件：工作区首页、个人主页的页头和布局、侧栏、项目列表页、工作区的常规和成员设置页、没有项目时的设置页、设置侧栏的头部；M4、M7、M8 的页面改它们的读法时，把那些文件加进本规则的 files。store 自己的 getter（如 joinedProjectIds、workspaceMemberIds）仍按 router store，同 project-address-route 留给 store 的那些。测试不算。M4/P15 将草稿 header/empty-state/root 与创建命令 command.ts 四处纳入，后缀同时覆盖 .ts/.tsx，content 不变。M7/P4 将通知页 page、预览 root、列表的读 use-notification-list、卡片 card/item 与顶栏 top-navigation-root、未读数 use-unread-notification-count 纳入（M3 交接 :53 的通知两个文件，P4 spec 2.10），T7 再纳入页头的全部已读与刷新 sidebar/header-options，T8 再纳入卡片的动作 card/actions，T9 再纳入自定义暂缓的弹窗 card/snooze-modal。M7/P5a 的 T2 纳入侧栏的收集箱待处理数 use-intake-counts（P5a spec 2.11），T6b 纳入收集箱页的页头 page-header、列表的读 use-intake-list 与路由的 intake/page。M7/P6b 的 T4 纳入工作区标签目录的读 use-workspace-label-catalog（P6b spec 2.2：工作区按路由的 slug 取），T7 纳入视图的权利 views/use-view-rights（M7/P6b spec 2.11、2.13：工作区的角色按路由的 slug 取，同时在 project-address-route），T8 纳入工作区视图页的列表命令 use-global-issue-actions 与偏好的跟随 use-global-preferences-follow（M7/P6b spec 2.3：工作区与视图按路由的 workspaceSlug、globalViewId 取），T9 纳入工作区视图页的两个布局与页头、视图页（workspace-views 的 (list)/{layout,header}、(detail)/{layout,[globalViewId]/{header,page}}）、布局根 workspace-view-layout-root、空态 global-view 与视图页的读 views/use-view-page-read（M7/P6b spec 2.8、2.13：工作区按路由的 slug 取；后者同时在 project-address-route）；(list)/page 是原样移过去的旧列表页，还读 currentWorkspace，T11 重写之后再收（预检 m5）。T10 纳入工作区的筛选 HOC filters-hoc/workspace-level 与工作区页的另存 filters-hoc/use-workspace-view-saving（M7/P6b spec 2.9、2.13：工作区与调用者在其中的角色按路由的 slug 取）；共用的“更新视图” use-view-update 不读工作区、不收。T11 重写列表页之后纳入 (list)/page（M7/P6b spec 2.10、2.13：工作区与调用者在其中的角色按路由的 slug 取，不再读 currentWorkspace；预检 m5 的窗口到此关上）；列表页的默认行 workspace/views/default-view-row 与页面状态 workspace/views/page-state 不读工作区、不收。M7/P7 的 T3 纳入侧栏收藏的读 use-favorites-read（工作区与调用者在其中的角色按路由的 slug 取，M7/P7 spec 2.2）与改写的收藏区 favorites/{favorites-menu,favorite-folder,favorite-folder-form,favorite-items/root}（工作区由侧栏按路由给，M7/P7 spec 2.3、2.12）；链接 favorite-link 与行的名字 use-favorite-item-details 只收调用方给的 slug 与收藏，不读工作区、不收。T5 纳入星的门 use-favorites-offered（调用者在路由的工作区里的角色按 slug 取、工作区按 slug 取，M7/P7 spec 2.2、2.5）与星 favorites/favorite-star（工作区取路由的 workspaceSlug）；星与命令共用的 favorites/use-favorite-toggle 只收调用方给的工作区，不读工作区、不收；项目卡片 project/card 读地址的方式没变（星自己按路由取工作区），不收。T6 纳入命令面板的收藏命令 power-k/ui/pages/context-based/use-favorite-command（工作区取路由的 workspaceSlug，M7/P7 spec 2.5）；迭代与模块的命令表 cycle/commands、module/commands，迭代行、模块行与卡片，模块筛选的菜单、已应用的一行、列表、页面与页头都已在 project-address-route，读地址的方式没变，不收。T7 纳入项目视图列表的筛选面板 views/filters/filter-selection（“收藏”选项的门按路由的 workspaceSlug 取，M7/P7 spec 2.6）；视图行的星在共用的 view-list-item-action（星自己按路由取工作区）、列表 views-list 与页面都已在 project-address-route，读地址的方式没变，不收；已应用的一行 views/applied-filters/root 与 view-list-order 不读地址，不收。T9 纳入首页的“最近” home/widgets/recents/{index,use-recents-read}（工作区取路由的 workspaceSlug，经 useRouteWorkspace，不看项目的 loader，M7/P7 spec 2.9、re-98 m5）；两种行 issue-row、project-row 与预览的宿主 home-peek 只收调用方给的 slug，筛选 filters 不读工作区，不收；首页的正文 home-body 只多画一个小部件，loader 是项目 store 自己的 getter（同上，留给 store），不收。",
+      "why": "工作区的页面从路由读工作区，不从 router store 读：workspace store 的 currentWorkspace 读 router store 的 workspaceSlug，工作区级的 allowPermissions 不传 slug 时也退回 router store（permissions.store.ts）。router store 由 StoreWrapper 的 effect 在渲染之后写入，换了工作区时晚一次提交，那一次页面按上一个工作区显示名称、判断权限（与 project-address-route 同理；M3 收尾，K12）。页面要的工作区是 useRouteWorkspace（web/apps/web/core/hooks/use-route-workspace.ts），工作区级的 allowPermissions 传路由的 slug。本规则只管收尾改过来的 20 个文件：工作区首页、个人主页的页头和布局、侧栏、项目列表页、工作区的常规和成员设置页、没有项目时的设置页、设置侧栏的头部；M4、M7、M8 的页面改它们的读法时，把那些文件加进本规则的 files。store 自己的 getter（如 joinedProjectIds、workspaceMemberIds）仍按 router store，同 project-address-route 留给 store 的那些。测试不算。M4/P15 将草稿 header/empty-state/root 与创建命令 command.ts 四处纳入，后缀同时覆盖 .ts/.tsx，content 不变。M7/P4 将通知页 page、预览 root、列表的读 use-notification-list、卡片 card/item 与顶栏 top-navigation-root、未读数 use-unread-notification-count 纳入（M3 交接 :53 的通知两个文件，P4 spec 2.10），T7 再纳入页头的全部已读与刷新 sidebar/header-options，T8 再纳入卡片的动作 card/actions，T9 再纳入自定义暂缓的弹窗 card/snooze-modal。M7/P5a 的 T2 纳入侧栏的收集箱待处理数 use-intake-counts（P5a spec 2.11），T6b 纳入收集箱页的页头 page-header、列表的读 use-intake-list 与路由的 intake/page。M7/P6b 的 T4 纳入工作区标签目录的读 use-workspace-label-catalog（P6b spec 2.2：工作区按路由的 slug 取），T7 纳入视图的权利 views/use-view-rights（M7/P6b spec 2.11、2.13：工作区的角色按路由的 slug 取，同时在 project-address-route），T8 纳入工作区视图页的列表命令 use-global-issue-actions 与偏好的跟随 use-global-preferences-follow（M7/P6b spec 2.3：工作区与视图按路由的 workspaceSlug、globalViewId 取），T9 纳入工作区视图页的两个布局与页头、视图页（workspace-views 的 (list)/{layout,header}、(detail)/{layout,[globalViewId]/{header,page}}）、布局根 workspace-view-layout-root、空态 global-view 与视图页的读 views/use-view-page-read（M7/P6b spec 2.8、2.13：工作区按路由的 slug 取；后者同时在 project-address-route）；(list)/page 是原样移过去的旧列表页，还读 currentWorkspace，T11 重写之后再收（预检 m5）。T10 纳入工作区的筛选 HOC filters-hoc/workspace-level 与工作区页的另存 filters-hoc/use-workspace-view-saving（M7/P6b spec 2.9、2.13：工作区与调用者在其中的角色按路由的 slug 取）；共用的“更新视图” use-view-update 不读工作区、不收。T11 重写列表页之后纳入 (list)/page（M7/P6b spec 2.10、2.13：工作区与调用者在其中的角色按路由的 slug 取，不再读 currentWorkspace；预检 m5 的窗口到此关上）；列表页的默认行 workspace/views/default-view-row 与页面状态 workspace/views/page-state 不读工作区、不收。M7/P7 的 T3 纳入侧栏收藏的读 use-favorites-read（工作区与调用者在其中的角色按路由的 slug 取，M7/P7 spec 2.2）与改写的收藏区 favorites/{favorites-menu,favorite-folder,favorite-folder-form,favorite-items/root}（工作区由侧栏按路由给，M7/P7 spec 2.3、2.12）；链接 favorite-link 与行的名字 use-favorite-item-details 只收调用方给的 slug 与收藏，不读工作区、不收。T5 纳入星的门 use-favorites-offered（调用者在路由的工作区里的角色按 slug 取、工作区按 slug 取，M7/P7 spec 2.2、2.5）与星 favorites/favorite-star（工作区取路由的 workspaceSlug）；星与命令共用的 favorites/use-favorite-toggle 只收调用方给的工作区，不读工作区、不收；项目卡片 project/card 读地址的方式没变（星自己按路由取工作区），不收。T6 纳入命令面板的收藏命令 power-k/ui/pages/context-based/use-favorite-command（工作区取路由的 workspaceSlug，M7/P7 spec 2.5）；迭代与模块的命令表 cycle/commands、module/commands，迭代行、模块行与卡片，模块筛选的菜单、已应用的一行、列表、页面与页头都已在 project-address-route，读地址的方式没变，不收。T7 纳入项目视图列表的筛选面板 views/filters/filter-selection（“收藏”选项的门按路由的 workspaceSlug 取，M7/P7 spec 2.6）；视图行的星在共用的 view-list-item-action（星自己按路由取工作区）、列表 views-list 与页面都已在 project-address-route，读地址的方式没变，不收；已应用的一行 views/applied-filters/root 与 view-list-order 不读地址，不收。T9 纳入首页的“最近” home/widgets/recents/{index,use-recents-read}（工作区取路由的 workspaceSlug，经 useRouteWorkspace，不看项目的 loader，M7/P7 spec 2.9、re-98 m5）；两种行 issue-row、project-row 与预览的宿主 home-peek 只收调用方给的 slug，筛选 filters 不读工作区，不收；首页的正文 home-body 只多画一个小部件，loader 是项目 store 自己的 getter（同上，留给 store），不收。M8/P4 加 Webhook 的页面（M3 交接 §1，M8/P4 spec 2.4–2.7）：工作区都经 useRouteWorkspace 取路由的——列表页 webhooks/page、详情页 [webhookId]/page、投递记录页 [webhookId]/deliveries/page、新建弹窗 web-hooks/create-webhook-modal、列表的读 use-webhooks-fetch、单个的读 use-route-webhook、详情 detail/webhook-detail 与投递记录 deliveries/deliveries-list；列表 webhooks-list、列表项 webhooks-list-item、删除弹窗 delete-webhook-modal 与所有者一行 detail/webhook-owner 只收调用方给的 slug，不读工作区、不收。",
       "files": {
-        "source": "^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/(?:page|sidebar|extended-project-sidebar|notifications/page|profile/\\[userId\\]/(?:header|layout))|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/(?:\\(workspace\\)/(?:page|members/page)|projects/page)|core/components/(?:home/widgets/(?:empty-states/no-projects|recents/(?:index|use-recents-read))|workspace-notifications/(?:root|use-notification-list|card/(?:item|actions|snooze-modal)|sidebar/header-options)|navigation/top-navigation-root|profile/sidebar|project/(?:card-list|header|root)|settings/workspace/sidebar/header|workspace/settings/(?:member-columns|useMemberColumns|workspace-details)|workspace/sidebar/(?:projects-list|quick-actions|workspace-menu-root|favorites/(?:favorites-menu|favorite-folder(?:-form)?|favorite-items/root)))|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/drafts/header|core/components/(?:issues/workspace-draft/(?:empty-state|root)|power-k/config/creation/command|power-k/ui/pages/context-based/use-favorite-command|favorites/favorite-star)|core/hooks/use-(?:unread-notification-count|intake-counts|workspace-label-catalog|global-issue-actions|global-preferences-follow|favorites-(?:read|offered))|core/components/views/(?:use-view-(?:rights|page-read)|filters/filter-selection)|core/components/inbox/(?:page-header|use-intake-list)|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/page|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/workspace-views/(?:\\(list\\)/(?:layout|header|page)|\\(detail\\)/(?:layout|\\[globalViewId\\]/(?:header|page)))|core/components/issues/issue-layouts/(?:roots/workspace-view-layout-root|empty-states/global-view)|core/components/work-item-filters/filters-hoc/(?:workspace-level|use-workspace-view-saving))\\.tsx?$",
+        "source": "^web/apps/web/(?:app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/(?:page|sidebar|extended-project-sidebar|notifications/page|profile/\\[userId\\]/(?:header|layout))|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/(?:\\(workspace\\)/(?:page|members/page)|projects/page)|core/components/(?:home/widgets/(?:empty-states/no-projects|recents/(?:index|use-recents-read))|workspace-notifications/(?:root|use-notification-list|card/(?:item|actions|snooze-modal)|sidebar/header-options)|navigation/top-navigation-root|profile/sidebar|project/(?:card-list|header|root)|settings/workspace/sidebar/header|workspace/settings/(?:member-columns|useMemberColumns|workspace-details)|workspace/sidebar/(?:projects-list|quick-actions|workspace-menu-root|favorites/(?:favorites-menu|favorite-folder(?:-form)?|favorite-items/root)))|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/drafts/header|core/components/(?:issues/workspace-draft/(?:empty-state|root)|power-k/config/creation/command|power-k/ui/pages/context-based/use-favorite-command|favorites/favorite-star)|core/hooks/use-(?:unread-notification-count|intake-counts|workspace-label-catalog|global-issue-actions|global-preferences-follow|favorites-(?:read|offered))|core/components/views/(?:use-view-(?:rights|page-read)|filters/filter-selection)|core/components/inbox/(?:page-header|use-intake-list)|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/projects/\\(detail\\)/\\[projectId\\]/intake/page|app/\\(all\\)/\\[workspaceSlug\\]/\\(projects\\)/workspace-views/(?:\\(list\\)/(?:layout|header|page)|\\(detail\\)/(?:layout|\\[globalViewId\\]/(?:header|page)))|core/components/issues/issue-layouts/(?:roots/workspace-view-layout-root|empty-states/global-view)|core/components/work-item-filters/filters-hoc/(?:workspace-level|use-workspace-view-saving)|app/\\(all\\)/\\[workspaceSlug\\]/\\(settings\\)/settings/\\(workspace\\)/webhooks/(?:page|\\[webhookId\\]/(?:deliveries/)?page)|core/components/web-hooks/(?:create-webhook-modal|use-webhooks-fetch|use-route-webhook|detail/webhook-detail|deliveries/deliveries-list))\\.tsx?$",
         "flags": ""
       },
       "content": {
@@ -2922,7 +2922,15 @@
             "web/apps/web/core/components/power-k/ui/pages/context-based/use-favorite-command.ts",
             "web/apps/web/core/components/views/filters/filter-selection.tsx",
             "web/apps/web/core/components/home/widgets/recents/index.tsx",
-            "web/apps/web/core/components/home/widgets/recents/use-recents-read.ts"
+            "web/apps/web/core/components/home/widgets/recents/use-recents-read.ts",
+            "web/apps/web/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/page.tsx",
+            "web/apps/web/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page.tsx",
+            "web/apps/web/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page.tsx",
+            "web/apps/web/core/components/web-hooks/create-webhook-modal.tsx",
+            "web/apps/web/core/components/web-hooks/use-webhooks-fetch.ts",
+            "web/apps/web/core/components/web-hooks/use-route-webhook.ts",
+            "web/apps/web/core/components/web-hooks/detail/webhook-detail.tsx",
+            "web/apps/web/core/components/web-hooks/deliveries/deliveries-list.tsx"
           ],
           "miss": [
             "web/apps/web/core/hooks/use-route-workspace.ts",
@@ -3412,6 +3420,85 @@
       }
     },
     {
+      "id": "old-webhook-urls",
+      "phase": "M8/P4",
+      "why": "M8 的网页 Webhook 页面改调 /api/v0（M8 设计 §7 的“删除的连带”、M8/P4 spec 2.5、2.7）：Plane 的 Webhook 管理地址（工作区的列表与新建 /api/workspaces/{slug}/webhooks/，单个的取、改、删 …/webhooks/{pk}/，换密钥 …/webhooks/{pk}/regenerate/）与投递记录地址（/api/workspaces/{slug}/webhook-logs/{webhook_id}/）nerve 都不提供（docs/v0/plane-diff.md 的 Webhook 两行）。旧 service（services/webhook.service.ts）、旧 store（webhook.store.ts）与它的 hook 已删除，web 的源文件（测试也算）不得再出现。webhooks、webhook-logs 之后不接字母、数字、下划线或连字符，在 /api/workspaces/{slug}/ 之后的一段或几段之后都算；照 old-favorite-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/webhooks、/api/v0/webhooks/{webhook_id} 与它下面的 deliveries、regenerate-secret、ping）不碰",
+      "files": {
+        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
+        "flags": ""
+      },
+      "content": {
+        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:webhooks|webhook-logs)(?![\\w-])[^\"'`\\s]*",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "/api/workspaces/${workspaceSlug}/webhooks/",
+          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/",
+          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/regenerate/",
+          "/api/workspaces/${slug}/webhook-logs/${webhookId}/"
+        ],
+        "miss": [
+          "/api/v0/workspaces/{slug}/webhooks",
+          "/api/v0/webhooks/{webhook_id}",
+          "/api/v0/webhooks/{webhook_id}/deliveries",
+          "/api/v0/webhooks/{webhook_id}/regenerate-secret"
+        ],
+        "files": {
+          "hit": ["web/apps/web/core/services/webhook.service.ts"],
+          "miss": [
+            "docs/v0/M8-open-release/specs/P4-web-pages.md",
+            "tools/keywords.json",
+            "server/main.go",
+            "web/apps/web/app/assets/brand/mark.svg"
+          ]
+        }
+      }
+    },
+    {
+      "id": "old-api-client",
+      "phase": "M8/P4",
+      "why": "网页只有一个接口客户端：@nerve/api-client 生成的，类型只来自 OpenAPI（v0 设计 7.2）。Plane 的 axios 基类 APIService（web/apps/web/core/services/api.service.ts）、它的地址规范化 normalizeAPIRequestURL 与 ensureAPITrailingSlash（core/lib/api-request-url.ts）与 axios 依赖随最后一个子类（旧的 Webhook service）删除（M8 设计 §7 的“删除的连带”与 K19“没有 APIService、axios”，M8/P4 spec 2.7、R5）。web 的源文件与 package.json（测试与注释也算）不得再出现这几个名字、带引号的包名 axios（import 与依赖表里都带引号），或裸的 XMLHttpRequest：网页没有 XHR 的客户端，两个测试探针为 axios 那一路监视的正是它，那一路删掉之后由本规则静态地挡。XMLHttpRequestUpload 之类更长的名字、不带引号的 axios 字样不碰；pnpm-workspace.yaml 的 catalog 与锁文件不在 web/ 之下，由 knip 的 catalog 一类与 M8/P4 的锁文件核对看",
+      "files": {
+        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\bAPIService\\b|[\"']axios[\"']|\\bnormalizeAPIRequestURL\\b|\\bensureAPITrailingSlash\\b|\\bXMLHttpRequest\\b",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "export abstract class APIService {",
+          "const xhr = new XMLHttpRequest();",
+          "import { create } from \"axios\";",
+          "\"axios\": \"catalog:\"",
+          "normalizeAPIRequestURL(url)"
+        ],
+        "miss": [
+          "this.api.GET(\"/api/v0/me/api-tokens\")",
+          "unwrap(await this.api.POST(…))",
+          "const myAxiosLike = 1;",
+          "XMLHttpRequestUpload",
+          "\"@nerve/api-client\": \"workspace:*\""
+        ],
+        "files": {
+          "hit": [
+            "web/apps/web/core/services/api.service.ts",
+            "web/apps/web/core/lib/api-request-url.ts",
+            "web/apps/web/package.json"
+          ],
+          "miss": [
+            "docs/v0/M8-open-release/specs/P4-web-pages.md",
+            "tools/keywords.json",
+            "pnpm-workspace.yaml",
+            "pnpm-lock.yaml",
+            "web/apps/web/app/assets/brand/mark.svg"
+          ]
+        }
+      }
+    },
+    {
       "id": "negation-filters",
       "phase": "M4/P10",
       "why": "M4/P10b 列表只支持正向 AND；删除否定 API、恒等显示别名和占位 hook，防止重新引入。",
@@ -3529,13 +3616,6 @@
       "count": 3,
       "reason": "三行中文注释记录这份配置的来源：文件开头说 catalog 等各节来自 Plane 提交 02c19e1 的 pnpm-workspace.yaml、英文注释是 Plane 的原文（M0/P5 spec 2.4），allowBuilds 里说最后三项不来自 Plane（M0/P6）。来源说明随文件长期存在，在 v0 内不会消失",
       "until": "M9"
-    },
-    {
-      "rule": "copy-hook",
-      "path": "web/apps/web/core/components/web-hooks/form/secret-key.tsx",
-      "match": "copyTextToClipboard(",
-      "reason": "M8 的 Webhook 页面自己复制密钥，成功和失败各自说；M8 改这个页面时改用 useCopyText（web/apps/web/core/hooks/use-copy-link.ts），删除本例外（M3 收尾）",
-      "until": "M8/closeout"
     }
   ]
 }

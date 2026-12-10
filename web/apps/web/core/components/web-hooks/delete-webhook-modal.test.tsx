@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act, type ComponentType } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ApiClient, Webhook } from "@nerve/api-client";
+import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
+import { FakeNerve, json, noContent, problem, type Call } from "@/lib/auth/fake-nerve";
+import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { until } from "@/lib/auth/fake-time";
+import type { SessionState } from "@/lib/auth/token-manager";
+import { toasts } from "@/lib/fake-toast";
+import { membershipOf } from "@/store/member/workspace/fake-members";
+import { WebhooksStore } from "@/store/workspace/webhooks.store";
+import { workspaceOf } from "@/store/workspace/fake-workspaces";
+
+// A webhook's deletion as its page follows it (M8 P4 spec 2.5; K12 (page) #5 caught it on the page). Once nerve has
+// deleted it, the store holds it no more and its page shows it no more, the dialog that sent the deletion with it: the
+// page says so and puts the webhook list in its own place (a replace), while the window's address is still the
+// webhook's page (a trailing slash too) and the tab still in the session the deletion was sent in; else nothing is said
+// and nothing moves. nerve's refusal is said in that session wherever its user went, as a toast moves no one. One
+// deleted here is not found on its address at once (use-route-webhook.ts), never waited for. The router is the
+// browser's, on jsdom's history, so that the address is the window's; each test sets it first. The real store and SWR,
+// against a fake nerve; @nerve/i18n's text is its key.
+
+const held = vi.hoisted(() => ({
+  session: { status: "signed-out" } as SessionState,
+  store: undefined as unknown,
+  where: undefined as { path: string; type: string } | undefined,
+  navigate: undefined as unknown as (to: string | number) => void,
+}));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
+vi.mock("@/lib/auth/use-session", () => ({ useSession: () => held.session }));
+vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
+vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
+vi.mock("@/hooks/store/use-member", () => ({
+  useMember: () => ({ workspace: { getMemberships: () => ({ "u-ann": membershipOf("ann") }) } }),
+}));
+vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
+vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
+vi.mock("@/components/settings/content-wrapper", () => ({
+  SettingsContentWrapper: ({ children }: { children: unknown }) => children,
+}));
+vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
+
+const W = "workspace_settings.settings.webhooks";
+const LIST = "/acme/settings/webhooks";
+const webhook: Webhook = {
+  id: "00000000-0000-4000-8000-000000000001",
+  workspace_id: "id-acme",
+  url: "http://127.0.0.1:9/hook-1",
+  owner_id: "u-me",
+  project: false,
+  issue: true,
+  cycle: false,
+  module: false,
+  issue_comment: false,
+  is_active: true,
+  disabled_reason: null,
+  consecutive_failures: 0,
+  failing_since: null,
+  secret_available: true,
+  created_at: "2026-11-30T09:00:00Z",
+  updated_at: "2026-11-30T09:00:00Z",
+};
+const PAGE = `${LIST}/${webhook.id}`;
+/** Each test signs in anew: SWR's cache is the module's, and a session's key names its login. */
+let logins = 0;
+let nerve: FakeNerve;
+let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
+  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+  signedIn();
+  toasts.length = 0;
+  nerve = new FakeNerve();
+  const api: ApiClient = nerve.client();
+  const acme = workspaceOf("acme", { role: 20 });
+  held.session = { status: "signed-in", loginId: `login-${++logins}` };
+  held.store = new WebhooksStore({ workspaces: [acme], getWorkspaceBySlug: () => acme }, api);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** Where the router is, as it draws it, and how it came there; the test's way to move. */
+function Where() {
+  held.where = { path: useLocation().pathname, type: useNavigationType() };
+  held.navigate = useNavigate() as never;
+  return null;
+}
+/** A route module's component, given its route's params as the router gives them. */
+type RouteProps = { params: Readonly<Record<string, string | undefined>> };
+function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
+  return (
+    <>
+      <Where />
+      <Component params={useParams()} />
+    </>
+  );
+}
+const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
+/** The webhook's page, at the window's address (at), which shows it once nerve has answered its read. */
+async function shown(at = PAGE) {
+  window.history.replaceState(null, "", at);
+  await act(async () =>
+    root.render(
+      <BrowserRouter>
+        <Routes>
+          <Route path=":workspaceSlug/settings/webhooks" element={<Where />} />
+          <Route
+            path=":workspaceSlug/settings/webhooks/:webhookId"
+            element={<RouteOf Component={Page as unknown as ComponentType<RouteProps>} />}
+          />
+        </Routes>
+      </BrowserRouter>
+    )
+  );
+  await settle();
+  await answered(nerve.to(`/api/v0/webhooks/${webhook.id}`)[0], json(200, webhook));
+}
+const press = async (name: string) => {
+  await act(async () => [...document.querySelectorAll("button")].find((one) => one.textContent === name)!.click());
+  await settle();
+};
+async function answered(call: Call | undefined, response: Response) {
+  await act(async () => call?.answer(response));
+  await settle();
+}
+/** The deletion confirmed in its dialog: nerve's DELETE, which it answers when the test says. */
+async function confirmed(): Promise<Call> {
+  await press(`${W}.delete.action`);
+  await press("delete");
+  await act(async () => until(() => nerve.calls.some((call) => call.method === "DELETE"), "the deletion"));
+  return nerve.calls.find((call) => call.method === "DELETE")!;
+}
+const said = () => toasts.map((toast) => `${toast.type} ${toast.message}`);
+
+it("says the deletion once nerve made it, and puts the list in the page's place (a replace), the webhook and its dialog gone from the page", async () => {
+  await shown();
+  const deletion = await confirmed();
+  expect([deletion.path, said(), held.where]).toEqual([
+    `/api/v0/webhooks/${webhook.id}`,
+    [],
+    { path: PAGE, type: "POP" },
+  ]);
+  await answered(deletion, noContent());
+  expect(said()).toEqual([`success ${W}.delete.done`]);
+  expect([held.where, window.location.pathname]).toEqual([{ path: LIST, type: "REPLACE" }, LIST]);
+});
+
+it("follows nothing of a deletion nerve made after its user left the page, and its address again says at once it is not found", async () => {
+  await shown();
+  const deletion = await confirmed();
+  await act(async () => held.navigate(LIST));
+  await settle();
+  await answered(deletion, noContent());
+  expect([said(), held.where, window.location.pathname]).toEqual([[], { path: LIST, type: "PUSH" }, LIST]);
+  // Back on its address: the store's "deleted here" is not found, before nerve is asked again
+  await act(async () => window.history.back());
+  await settle();
+  expect([window.location.pathname, host.querySelector('[role="status"]'), host.textContent]).toEqual([
+    PAGE,
+    null,
+    `${W}.detail.not_found${W}.detail.back`,
+  ]);
+});
+
+it("follows a deletion nerve made on its page's address with a trailing slash as on the one without", async () => {
+  await shown(`${PAGE}/`);
+  const deletion = await confirmed();
+  await answered(deletion, noContent());
+  expect(said()).toEqual([`success ${W}.delete.done`]);
+  expect([held.where, window.location.pathname]).toEqual([{ path: LIST, type: "REPLACE" }, LIST]);
+});
+
+it("says nerve's refusal of a deletion after its user left the page, moving nothing: a toast takes no one anywhere", async () => {
+  await shown();
+  const deletion = await confirmed();
+  await act(async () => held.navigate(LIST));
+  await settle();
+  await answered(deletion, problem(503, "server_busy"));
+  expect([said(), held.where, window.location.pathname]).toEqual([
+    ["error errors.server_busy"],
+    { path: LIST, type: "PUSH" },
+    LIST,
+  ]);
+});
+
+it("follows nothing of a deletion nerve made after another tab moved this one to another account", async () => {
+  await shown();
+  const deletion = await confirmed();
+  switchAccount();
+  await answered(deletion, noContent());
+  expect([said(), held.where, window.location.pathname]).toEqual([[], { path: PAGE, type: "POP" }, PAGE]);
+});

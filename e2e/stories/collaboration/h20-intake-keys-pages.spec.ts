@@ -13,6 +13,7 @@ import {
 } from "../../fixtures/dialogs";
 import { expectLanded, focusedName, optionsOf, tabTo } from "../../fixtures/intake-focus";
 import {
+  descriptionReady,
   expectHeaderOf,
   expectTabs,
   filterOption,
@@ -224,6 +225,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   await detail.getByRole("button", { name: "Accept", exact: true }).focus();
   await page.keyboard.press("Enter");
   const moving = page.getByRole("dialog", { name: `Move ${identifierOf(spam)} to project work items`, exact: true });
+  await descriptionReady(moving);
   const accepted = await sentHeld(page, "POST", triagePath(spam), () =>
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );

@@ -16,7 +16,7 @@ import type {
 } from "@nerve/api-client";
 // lib
 import type { Change } from "@/lib/reconciled";
-import { ReconciledByKey, dropped, replaced } from "@/lib/reconciled";
+import { ReconciledByKey, dropped, followedPage, replaced } from "@/lib/reconciled";
 // store
 import type { IssueRootStore, IssueWriteScope } from "@/store/issue/root.store";
 import type { IntakeFilters } from "./filters";
@@ -34,20 +34,6 @@ type FetchedList = { projectId: string; filters: IntakeFilters };
 
 /** The key of a project's list of the intake's work items some filters select: its id, and the filters' key. */
 const listKey = (projectId: string, filters: IntakeFilters) => `${projectId}|${filterKey(filters)}`;
-
-/**
- * The held page, followed by the rows of the next page it does not have yet (a work item submitted since pushes the
- * rows read down onto the next page), with the number the filters select and the next page's cursor as nerve answered
- * them (C6).
- */
-function followed(held: IntakeIssuePage, next: IntakeIssuePage): IntakeIssuePage {
-  const heldIds = new Set(held.data.map((row) => row.id));
-  return {
-    total: next.total,
-    data: [...held.data, ...next.data.filter((row) => !heldIds.has(row.id))],
-    next_cursor: next.next_cursor,
-  };
-}
 
 /** The page with the row nerve answered in its place, if it holds it; the number its filters select as it was (R31). */
 const rewritten =
@@ -146,7 +132,7 @@ export class IntakeStore implements IIntakeStore {
 
   /**
    * @description reads the page after the held page of the project's intake the filters select, by the cursor nerve
-   * answered (C6), and adds it (followed) if the held page still ends there as it answers: a refresh answered
+   * answered (C6), and adds it (followedPage) if the held page still ends there as it answers: a refresh answered
    * meanwhile ends elsewhere, and the page read is not the one after it (P4 whole-branch I1). Asks nerve nothing past
    * the last page or for a list not fetched; gives the list, or undefined as fetchList
    */
@@ -156,7 +142,7 @@ export class IntakeStore implements IIntakeStore {
     if (!cursor) return Promise.resolve(undefined);
     const read = () => this.root.intakeApi.list(projectId, listQuery(filters, cursor));
     const merge = (held: IntakeIssuePage, next: IntakeIssuePage) =>
-      held.next_cursor === cursor ? followed(held, next) : held;
+      held.next_cursor === cursor ? followedPage(held, next) : held;
     return this.lists.fetchPart(list, cursor, read, merge);
   };
 

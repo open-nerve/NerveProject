@@ -4,108 +4,78 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
-import useSWR from "swr";
 // nerve imports
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
-// components
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
-import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
+// components
 import { PageHead } from "@/components/core/page-title";
+import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 import { WebhookSettingsLoader } from "@/components/ui/loader/settings/web-hook";
-import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
-import { WebhooksList, CreateWebhookModal } from "@/components/web-hooks";
+import { CreateWebhookModal } from "@/components/web-hooks/create-webhook-modal";
+import { useWebhooksFetch } from "@/components/web-hooks/use-webhooks-fetch";
+import { WebhooksList } from "@/components/web-hooks/webhooks-list";
 // hooks
-import { useWebhook } from "@/hooks/store/use-webhook";
-import { useWorkspace } from "@/hooks/store/use-workspace";
-import { useUserPermissions } from "@/hooks/store/user";
+import { useWebhooks } from "@/hooks/store/use-webhooks";
+import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // local imports
-import type { Route } from "./+types/page";
 import { WebhooksWorkspaceSettingsHeader } from "./header";
 
-function WebhooksListPage({ params }: Route.ComponentProps) {
-  // states
-  const [showCreateWebhookModal, setShowCreateWebhookModal] = useState(false);
-  // router
-  const { workspaceSlug } = params;
-  // nerve hooks
+/**
+ * A workspace's webhooks (M8 P4 spec 2.4): the workspace is the route's (useRouteWorkspace), whose admin alone the
+ * settings' layout lets in (WORKSPACE_SETTINGS.webhooks) and the page fetches them for (useWebhooksFetch). A wait for
+ * them, why nerve could not read them with a retry, that there are none with the way to create one, or the list.
+ */
+function WebhooksListPage() {
+  const [creating, setCreating] = useState(false);
   const { t } = useTranslation();
-  // mobx store
-  const { allowPermissions } = useUserPermissions();
-  const { fetchWebhooks, webhooks, clearSecretKey, webhookSecretKey, createWebhook } = useWebhook();
-  const { currentWorkspace } = useWorkspace();
-  // derived values
-  const canPerformWorkspaceAdminActions = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE);
+  const workspace = useRouteWorkspace();
+  const { webhooksOf } = useWebhooks();
+  const { error, isValidating, mutate } = useWebhooksFetch();
+  const webhooks = workspace ? webhooksOf(workspace.slug) : undefined;
+  const failed = webhooks === undefined && error !== undefined && !isValidating;
 
-  useSWR(
-    canPerformWorkspaceAdminActions ? `WEBHOOKS_LIST_${workspaceSlug}` : null,
-    canPerformWorkspaceAdminActions ? () => fetchWebhooks(workspaceSlug) : null
-  );
+  if (webhooks === undefined && !failed) return <WebhookSettingsLoader />;
 
-  const pageTitle = currentWorkspace?.name
-    ? `${currentWorkspace.name} - ${t("workspace_settings.settings.webhooks.title")}`
-    : undefined;
-
-  // clear secret key when modal is closed.
-  useEffect(() => {
-    if (!showCreateWebhookModal && webhookSecretKey) clearSecretKey();
-  }, [showCreateWebhookModal, webhookSecretKey, clearSecretKey]);
-
-  if (!canPerformWorkspaceAdminActions) {
-    return <NotAuthorizedView section="settings" className="h-auto" />;
-  }
-
-  if (!webhooks) return <WebhookSettingsLoader />;
-
+  const pageTitle = workspace ? `${workspace.name} - ${t("workspace_settings.settings.webhooks.title")}` : undefined;
   return (
     <SettingsContentWrapper header={<WebhooksWorkspaceSettingsHeader />}>
       <PageHead title={pageTitle} />
       <div className="w-full">
-        <CreateWebhookModal
-          createWebhook={createWebhook}
-          clearSecretKey={clearSecretKey}
-          currentWorkspace={currentWorkspace}
-          isOpen={showCreateWebhookModal}
-          onClose={() => {
-            setShowCreateWebhookModal(false);
-          }}
-        />
+        <CreateWebhookModal isOpen={creating} onClose={() => setCreating(false)} />
         <SettingsHeading
           title={t("workspace_settings.settings.webhooks.title")}
           description={t("workspace_settings.settings.webhooks.description")}
           control={
-            <Button variant="primary" size="lg" onClick={() => setShowCreateWebhookModal(true)}>
+            <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
               {t("workspace_settings.settings.webhooks.add_webhook")}
             </Button>
           }
         />
-        {Object.keys(webhooks).length > 0 ? (
-          <div className="mt-4">
-            <WebhooksList />
+        {failed && (
+          <div className="mt-4 flex items-center gap-3 text-13 text-secondary">
+            <span role="alert">{t("workspace_settings.settings.webhooks.load_failed")}</span>
+            <Button variant="secondary" size="sm" onClick={() => void mutate()}>
+              {t("common.retry")}
+            </Button>
           </div>
-        ) : (
-          <div className="flex h-full w-full flex-col">
-            <div className="flex h-full w-full items-center justify-center">
-              <EmptyStateCompact
-                assetKey="webhook"
-                title={t("settings_empty_state.webhooks.title")}
-                description={t("settings_empty_state.webhooks.description")}
-                actions={[
-                  {
-                    label: t("settings_empty_state.webhooks.cta_primary"),
-                    onClick: () => {
-                      setShowCreateWebhookModal(true);
-                    },
-                  },
-                ]}
-                align="start"
-                rootClassName="py-20"
-              />
-            </div>
+        )}
+        {webhooks?.length === 0 && (
+          <EmptyStateCompact
+            assetKey="webhook"
+            title={t("settings_empty_state.webhooks.title")}
+            description={t("settings_empty_state.webhooks.description")}
+            actions={[{ label: t("settings_empty_state.webhooks.cta_primary"), onClick: () => setCreating(true) }]}
+            align="start"
+            rootClassName="py-20"
+          />
+        )}
+        {workspace && webhooks && webhooks.length > 0 && (
+          <div className="mt-4">
+            <WebhooksList workspaceSlug={workspace.slug} webhooks={webhooks} />
           </div>
         )}
       </div>

@@ -4,55 +4,45 @@
  * See the LICENSE file for details.
  */
 
-import { useParams, Link } from "react-router";
-// Nerve imports
-import type { IWebhook } from "@nerve/types";
-import { Switch } from "@makeplane/propel/components/switch";
-// hooks
-import { useWebhook } from "@/hooks/store/use-webhook";
+import { observer } from "mobx-react";
+import { Link } from "react-router";
+// nerve imports
+import type { Webhook } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
+// local imports
+import { WebhookActiveSwitch } from "./detail/active-switch";
+import { useWebhookOwnerLine } from "./detail/webhook-owner";
 
-interface IWebhookListItem {
-  webhook: IWebhook;
-}
+type Props = {
+  /** The slug of the workspace the route names, whose webhook this is. */
+  workspaceSlug: string;
+  webhook: Webhook;
+};
 
-export function WebhooksListItem(props: IWebhookListItem) {
-  const { webhook } = props;
-  // router
-  const { workspaceSlug } = useParams();
-  // store hooks
-  const { updateWebhook } = useWebhook();
-
-  const handleToggle = async () => {
-    if (!workspaceSlug || !webhook.id) return;
-    await updateWebhook(workspaceSlug, webhook.id, { is_active: !webhook.is_active });
-  };
+/**
+ * A webhook's row (M8 P4 spec 2.4, 2.5): its URL, which opens its page; whether it is on, or off and why, in short (its
+ * page says it whole), and the switch that turns it on or off, which asks a caller who does not own it first (R1); and
+ * its owner, the admin whose reads decide what it delivers: you, the caller, or a member of the workspace by name, or
+ * an account no longer in it.
+ */
+export const WebhooksListItem = observer(function WebhooksListItem(props: Props) {
+  const { workspaceSlug, webhook } = props;
+  const { t } = useTranslation();
+  const ownerLine = useWebhookOwnerLine(webhook, workspaceSlug);
+  const status = webhook.is_active ? "on" : (webhook.disabled_reason ?? "off");
 
   return (
-    <div className="rounded-lg border border-subtle bg-layer-2 px-4 py-3">
-      <Link
-        to={`/${workspaceSlug}/settings/webhooks/${webhook?.id}`}
-        className="flex items-center justify-between gap-4"
-      >
-        <h5 className="truncate text-body-sm-medium">{webhook.url}</h5>
-        <div
-          className="shrink-0"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onKeyDown={(e) => e.stopPropagation()}
-          role="presentation"
-        >
-          <Switch
-            size="sm"
-            checked={webhook.is_active}
-            onCheckedChange={() => {
-              void handleToggle();
-            }}
-            aria-label="Toggle webhook"
-          />
+    <li className="space-y-1 rounded-lg border border-subtle bg-layer-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <Link to={`/${workspaceSlug}/settings/webhooks/${webhook.id}`} className="truncate text-body-sm-medium">
+          {webhook.url}
+        </Link>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-11 text-secondary">{t(`workspace_settings.settings.webhooks.status.${status}`)}</span>
+          <WebhookActiveSwitch webhook={webhook} askFirst />
         </div>
-      </Link>
-    </div>
+      </div>
+      {ownerLine && <p className="text-11 text-tertiary">{ownerLine}</p>}
+    </li>
   );
-}
+});

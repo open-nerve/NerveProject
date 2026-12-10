@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type Ref } from "react";
 import { observer } from "mobx-react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { LeftSidePaneOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -18,6 +18,7 @@ import { InboxLayoutLoader } from "@/components/ui/loader/layouts/project-inbox/
 import { useIntake } from "@/hooks/store/use-intake";
 import useSize from "@/hooks/use-window-size";
 // local imports
+import { drawnIsTheWindows } from "./address";
 import { InboxContentRoot } from "./content";
 import { IntakeNavigation, useIntakeArrowKeys } from "./content/header/navigation";
 import type { IntakeSelectionPort } from "./content/selection-port";
@@ -39,8 +40,12 @@ type TInboxIssueRoot = {
  * The intake page's body (P5a spec 2.6, 2.7, R5, R14): the list of the tab the address names beside the detail of the
  * work item it selects (?inboxIssueId), the address's alone, so that Back and Forward go through the selections. A
  * row's press is the user's (a push); with nothing selected and the list read with rows, the page selects its first
- * row by a replace, its own doing, as after an action cleared the selection. The whole layout waits for the page's
- * first read (InboxLayoutLoader); a later one, of another tab or other filters, waits in the list alone, the tabs kept.
+ * row by a replace, its own doing, as after an action cleared the selection, and only while the window's address is
+ * the one it drew (drawnIsTheWindows, M8 P4 spec R9): the router draws the user's Back or link in a transition, which
+ * the list's answer can come before, and a replace then would overwrite the entry he went to; once the router draws
+ * it, the page looks again. A link still pending (a route's loader or lazy module) the guard does not see (P5's,
+ * drawnIsTheWindows). The whole layout waits for the page's first read (InboxLayoutLoader); a later one, of
+ * another tab or other filters, waits in the list alone, the tabs kept.
  * ↑ and ↓ step through the list (useIntakeArrowKeys). On a narrow screen, the list lies over the detail until a row is
  * pressed; a named button shows or hides it (IntakeListToggle): the page's bar's with nothing selected, else the
  * detail's narrow header's, which the page gives it through the selection's navigation. The landing of the focus as
@@ -60,6 +65,9 @@ export const InboxIssueRoot = observer(function InboxIssueRoot(props: TInboxIssu
   const { t } = useTranslation();
   // router
   const [params, setParams] = useSearchParams();
+  // the location drawn: another object when the router draws another address, entry or action (its Router memoizes
+  // the location on these)
+  const location = useLocation();
   const selectedId = params.get("inboxIssueId") ?? undefined;
   // hooks
   const { filters } = useIntakePageState();
@@ -78,6 +86,8 @@ export const InboxIssueRoot = observer(function InboxIssueRoot(props: TInboxIssu
   }, [answered]);
 
   useEffect(() => {
+    // the window's address the drawn one still: else the user changed it, the router drawing it next (M8 P4 spec R9)
+    if (!drawnIsTheWindows(location)) return;
     if (selectedId !== undefined || first === undefined) return;
     setParams(
       (current) => {
@@ -88,7 +98,10 @@ export const InboxIssueRoot = observer(function InboxIssueRoot(props: TInboxIssu
       },
       { replace: true }
     );
-  }, [selectedId, first, filters.tab, setParams]);
+    // on the location, not its strings: after the guard blocked, the router may draw the same address again (Back and
+    // Forward), another object when by another action, and the page looks again then (M8 P4 whole-branch M2); the same
+    // entry drawn again by the same action (a POP) is the same object, which P5's navigation state is to tell
+  }, [location, selectedId, first, filters.tab, setParams]);
 
   /** The selection of the work item selected, as the detail region is given it (R18). */
   const selectionOf = (selected: string): IntakeSelectionPort => ({

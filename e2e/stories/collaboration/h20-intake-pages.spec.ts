@@ -25,6 +25,7 @@ import {
 } from "../../fixtures/intake-focus";
 import {
   browserDay,
+  descriptionReady,
   expectHeaderOf,
   filterOption,
   identifierOf,
@@ -332,9 +333,9 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   // D3 accepted through the modal: D2 selected, the focus on its detail.
   await narrowOn(page, d3);
   await fromMenu(page, "narrow", "Accept");
-  await dialogNamed(page, `Move ${identifierOf(d3)} to project work items`)
-    .getByRole("button", { name: "Add to project", exact: true })
-    .click();
+  const accepting = dialogNamed(page, `Move ${identifierOf(d3)} to project work items`);
+  await descriptionReady(accepting);
+  await accepting.getByRole("button", { name: "Add to project", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
   await expect(page).toHaveURL(selecting(d2));
 

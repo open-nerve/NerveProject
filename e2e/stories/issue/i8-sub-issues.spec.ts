@@ -154,6 +154,10 @@ test("I8 (page): native searches add two existing children and create one; progr
   await page.getByRole("menuitem", { name: "Create new", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await form.getByRole("textbox", { name: "Title", exact: true }).fill("Draft notice");
+  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
+  await expect(
+    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
+  ).toBeVisible();
   const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
     form.getByRole("button", { name: "Save", exact: true }).click()
   );

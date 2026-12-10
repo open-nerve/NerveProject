@@ -9,6 +9,7 @@ import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import { cardButton, embedClose, listedIds, listRegion, opened, previewOf } from "../../fixtures/intake-embed";
 import { expectLanded, focusedName, NARROW, optionsOf, tabTo } from "../../fixtures/intake-focus";
 import {
+  descriptionReady,
   expectHeaderOf,
   expectTabs,
   identifierOf,
@@ -150,6 +151,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await page.getByRole("menuitem", { name: "Accept", exact: true }).click();
   const moving = page.getByRole("dialog", { name: `Move ${identifierOf(dark)} to project work items`, exact: true });
   await expect(moving.getByRole("button", { name: "State: Backlog", exact: true })).toBeVisible();
+  await descriptionReady(moving);
   const accepted = await answerTo(page, "POST", triagePath(dark), () =>
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );

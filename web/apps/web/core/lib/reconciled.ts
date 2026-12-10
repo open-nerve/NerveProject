@@ -219,3 +219,13 @@ export const dropped =
   <T extends Listed>(id: string): Change<T[]> =>
   (list) =>
     list.filter((listed) => listed.id !== id);
+
+/**
+ * A page nerve gives of a list it gives in pages, read after the held one: the held page followed by the rows of the
+ * next it does not hold yet (a row the list gained since the held page was read pushes rows read already onto the
+ * next), the rest as nerve answered the next page (its cursor; intake's number of the whole).
+ */
+export const followedPage = <P extends { data: Listed[] }>(held: P, next: P): P => {
+  const heldIds = new Set(held.data.map((row) => row.id));
+  return { ...next, data: [...held.data, ...next.data.filter((row) => !heldIds.has(row.id))] };
+};
