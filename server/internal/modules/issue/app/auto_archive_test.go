@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -214,7 +215,12 @@ func TestAutoArchivePropagatesEveryPortFailure(t *testing.T) {
 			f, d := archiveSetup()
 			f.log.fail = port
 			n, err := app.NewAutoArchive(d).Execute(context.Background())
-			if n != 0 || !errors.Is(err, errDisk) || len(f.committed) != 0 || len(f.activities) != 0 || len(f.events) != 0 {
+			// An event of web's fails web's round alone: acme's commits (M8 P5 spec §2.5).
+			var want []uuid.UUID
+			if strings.HasPrefix(port, "Event") {
+				want = []uuid.UUID{alice}
+			}
+			if n != len(want) || !errors.Is(err, errDisk) || !slices.Equal(f.committed, want) || len(f.activities) != len(want) || len(f.events) != len(want) {
 				t.Fatalf("failure = %d,%v, committed=%v activities=%v events=%v", n, err, f.committed, f.activities, f.events)
 			}
 		})
@@ -256,5 +262,72 @@ func TestAutoArchiveCancellation(t *testing.T) {
 				t.Fatal("cancelled next project still updated")
 			}
 		})
+	}
+}
+
+// mobile is a third candidate project, whose round archives its one work item, mobileItem.
+var mobile, mobileItem = uuid.NewV7(), uuid.NewV7()
+
+// withMobile adds mobile to f's candidates, after web and acme.
+func withMobile(f *archiveWorld) {
+	f.candidates = append(f.candidates, mobile)
+	f.lockedProjects[mobile] = app.LockedProject{WorkspaceID: acme, ArchiveIn: 1}
+	f.results[mobile] = []uuid.UUID{mobileItem}
+}
+
+// cancelAfter is tx, ending the run's context once the left-th of its transactions has ended.
+type cancelAfter struct {
+	tx     shared.TxManager
+	left   int
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfter) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	err := c.tx.WithinTx(ctx, fn)
+	if c.left--; c.left == 0 {
+		c.cancel()
+	}
+	return err
+}
+
+// A project's failure does not stop the run (M8 P5 spec §2.5, M6-18): web, acme, whose update fails, and mobile, each
+// in a transaction of its own; acme's is rolled back, web's and mobile's are committed and counted, and the run
+// answers acme's error whole, with acme's id.
+func TestAutoArchiveGoesOnPastAFailedProject(t *testing.T) {
+	f, d := archiveSetup()
+	withMobile(f)
+	f.failProject = acme
+	n, err := app.NewAutoArchive(d).Execute(context.Background())
+	if n != 3 || !errors.Is(err, errDisk) || !strings.Contains(err.Error(), acme.String()) {
+		t.Fatalf("Execute = %d, %v; want web's 2 and mobile's 1, and acme's failure with its id %s", n, err, acme)
+	}
+	round := func(id uuid.UUID, rest ...string) []string {
+		return append([]string{"Begin", "Tx", line("Lock", id), line("States", id), "Now", line("OpenTargets", id, archiveNow), line("Update", id)}, rest...)
+	}
+	want := slices.Concat([]string{"Scan outside tx"}, round(web, "Activities", line("Event", bob), line("Event", dave), "Commit"),
+		round(acme, "Rollback"), round(mobile, "Activities", line("Event", mobileItem), "Commit"))
+	if !slices.Equal(f.log.calls, want) {
+		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, want)
+	}
+	if !slices.Equal(f.committed, []uuid.UUID{dave, bob, mobileItem}) || len(f.activities) != 3 || len(f.events) != 3 {
+		t.Errorf("committed %v, activities/events %d/%d; want web's and mobile's, 3/3", f.committed, len(f.activities), len(f.events))
+	}
+}
+
+// The run stops as its context ends, before the next project, and answers the failures before it with the context's
+// error (M8 P5 spec §2.5, M6-18): web fails, acme commits, the context ends, and mobile is not locked.
+func TestAutoArchiveStopsAtItsContextsEndWithTheFailuresBefore(t *testing.T) {
+	f, d := archiveSetup()
+	withMobile(f)
+	f.failProject = web
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d.Tx = &cancelAfter{tx: f, left: 2, cancel: cancel}
+	n, err := app.NewAutoArchive(d).Execute(ctx)
+	if n != 1 || !errors.Is(err, errDisk) || !strings.Contains(err.Error(), web.String()) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %d, %v; want acme's 1, web's failure with its id %s and the context's end", n, err, web)
+	}
+	if slices.Contains(f.log.calls, line("Lock", mobile)) || !slices.Equal(f.committed, []uuid.UUID{alice}) {
+		t.Errorf("committed %v, calls %q; want acme's alice committed and mobile not locked", f.committed, f.log.calls)
 	}
 }

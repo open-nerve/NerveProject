@@ -32,7 +32,14 @@ type TrimVersions struct{ d TrimVersionsDeps }
 // NewTrimVersions constructs the per-project retention use case.
 func NewTrimVersions(d TrimVersionsDeps) *TrimVersions { return &TrimVersions{d: d} }
 
-// Execute returns only deletions whose project transaction committed.
+// Execute trims the description versions of every undeleted project, in id
+// order, and answers how many versions it deleted, committed: each project in
+// a transaction of its own (trimProject), through shared.EachProject (M8 P5
+// spec §2.5): a project's failure rolls back its own transaction alone and
+// the run goes on to the next; the run's error joins the failures, bounded,
+// each with its project's id and its chain whole, for River to retry. A
+// context that ends stops the run before the next project, with the failures
+// before it and its own error.
 func (u *TrimVersions) Execute(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
@@ -42,27 +49,16 @@ func (u *TrimVersions) Execute(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	slices.SortFunc(projects, uuid.UUID.Compare)
-	total := 0
-	for _, id := range projects {
-		if err := ctx.Err(); err != nil {
-			return total, err
-		}
-		count := 0
-		err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-			_, found, err := u.d.Gate.Lock(ctx, id)
-			if err != nil {
-				return err
-			}
-			if !found {
-				return nil
-			}
-			count, err = u.d.Rows.TrimDescriptionVersions(ctx, id)
-			return err
-		})
-		if err != nil {
-			return total, err
-		}
-		total += count
+	return shared.EachProject(ctx, u.d.Tx, projects, u.trimProject)
+}
+
+// trimProject trims, in the transaction ctx carries, the description versions
+// of the project id under its lock, and answers how many it deleted: a
+// project deleted while the lock waited is passed over.
+func (u *TrimVersions) trimProject(ctx context.Context, id uuid.UUID) (int, error) {
+	_, found, err := u.d.Gate.Lock(ctx, id)
+	if err != nil || !found {
+		return 0, err
 	}
-	return total, nil
+	return u.d.Rows.TrimDescriptionVersions(ctx, id)
 }
