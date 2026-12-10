@@ -39,10 +39,10 @@
 4. **通知的已归档**（T7，R5）：两条 SQL 的同一条规则（带类型转换）、拒的函数保住错误次序、网页的 `matches` 与说明；默认值的目录守卫不动；全部已读同义；契约的 422 清单。钉：单元（含次序一格）、组合与 store 的格、四个变异与 K18。
 5. **已归档项目的状态**（T8、T9，R6、R7）：`listStates` 只去掉过滤，授权不变；工作区的列表仍不含；回落只给已加入且未归档的；两份取新的；首页的 (c)：等工作区的项目列表、一次已归档列表（复用项目页的键与取数）、只对成员读状态，1 + N。钉：矩阵、可见、适配器、p6、两个 store 的格、浮层与首页的格、八个变异与 K18。
 6. **聚焦重取只给两个名字**（T10）：类型一层（对象字面量，`@ts-expect-error` 紧贴调用处）与运行时一层（`Set`）；两个 hook 传字面量；`V` §7.7 列全允许的选项与 `["PROJECT", id]` 的例外；别的读者不受影响（focus 文件里 `/me` 不多读）。钉：四个变异、真 SWR 的两个文件、H7 (page) 翻转。
-7. **路由此刻的状态**（T11，R8）：挪测试先提交；实证的五种情形在两种路由配置上先 RED 再 GREEN、判定照 spec §2.11 第 7 项；`useRouterNow` 不订阅、`useRouterChange` 订阅且快照收窄；不在订阅的回调里导航；选第一行依赖 `change`、`leave` 与删除读 `now()`；挪到数据路由的测试断言不改，`landing.test.tsx` 两格例外。请审查者对着 `RR` 的 `router.js`、`components.js`、`hooks.js` 核 `settledAt` 在 PUSH、REPLACE、POP 与“完成而未画”四种时刻的值，与 `UNSAFE_DataRouterContext` 的取用是否只此一处。
+7. **路由此刻的状态**（T11，R8）：挪测试先提交；实证的五种情形在两种路由配置上先 RED 再 GREEN、判定照 spec §2.11 第 7 项；`useRouterNow` 不订阅、`useRouterChange` 订阅且快照收窄；不在订阅的回调里导航；选第一行依赖 `change`、`leave` 与删除读 `now()`；挪到数据路由的测试断言不改，`landing.test.tsx` 两格例外。请审查者对着 `RR` 的 `router.js`、`components.js`、`hooks.js` 核 `settledAt` 在 PUSH、REPLACE、POP 与“完成而未画”四种时刻的值，与 `UNSAFE_DataRouterContext` 的取用是否只此一处。 真的应用上的证据在 T14：扣住路由模块的那一条 K18 (page) 两句（收集箱选第一行、Webhook 删除之后）——请审查者核夹具确从路由清单按 `path` 找模块、确在模块请求被扣住之后才放开别的回答、断言的是“落在点的地方、`history.length` 多一、没有 replace”，与 WebKit 跳过的理由。
 8. **自动保存的两种竞态**（T12，R10）：迁移不挂起、用户的输入照旧保留；干净的判断与它的次序不变量（第一笔答到时不出假的冲突）；19.3 的普查。钉：`autosave-races.test.tsx` 的格、对照与三个变异。
 9. **表外分组与 `next_path`**（T13，R9）：`getGroupByColumns` 不再需要断言、表外答 `undefined`；退出照旧带 `next_path`，登录之后它是新账户进不去的工作区的页时不跟随，“是不是工作区的页”由应用的路由判；a6、i22 照过。钉：四个变异与 K18。
-10. **页面故事三层断言与余量**（T14、T15）：K18 的每条照 P4 的收尾、数据库断言、相对时钟；十个 e2e 变异；余量按作业、按映像（至多约 68%–70%）。
+10. **页面故事三层断言与余量**（T14、T15）：K18 的每条照 P4 的收尾、数据库断言、相对时钟；在途导航的一条在真的应用上（`HydratedRouter`、懒加载的路由模块）扣住模块、确定性地在途；十二个 e2e 变异；余量按作业、按映像（至多约 68%–70%；e2e 至多约 62.5%）。
 
 ## 性质与变异
 
@@ -71,6 +71,7 @@
 | 两笔在外时改回不丢 | `t12-web` | `t12-mut-clean-any`（干净的判断改回只看 `same(value, initial)`）→ 19.2 两格 | 同上 | T12 |
 | 表外分组不抛 | `t13-web`（RED `t13-red-groups`） | `t13-mut-groups-call`（去掉 `?.`，加一个 `as` 编过）→ 三格 | `C/components/issues/issue-layouts/group-columns.tsx` | T13 |
 | 登录之后不跟随进不去的工作区的 `next_path`（负责人的 (c)） | `t13-web`（RED `t13-red-next`） | `t13-mut-follow-any` → “不在列表里”两格；`t13-mut-follow-none` → “在列表里”一格；`t13-mut-route-any`（任何第一段都当作工作区）→ `/settings/profile/general` 一格 | `C/lib/landing.ts` | T13 |
+| 真的应用上，在途的 PUSH 不被收集箱的选第一行与 Webhook 删除之后的 replace 中止（主控对 re-115 m4 ② 的 Ruling） | `t14-e2e`、`t14-m8-pages-cf`（WebKit 跳过，理由照 H8） | `t14-mut-pending-idle`（`settledAt` 不看 `navigation.state`）→ 两句（“地址恰是工作项列表页”“地址恰是成员页”）；`t14-mut-pending-delete-window`（删除的成功改回比窗口的路径）→ Webhook 那一句 | `C/lib/router-now.ts`、`C/components/web-hooks/delete-webhook-modal.tsx` | T14 |
 | K18 是活的 | `t14-e2e`、`t14-m8-pages-*` | `t14-mut-web-unicode`、`-invite-pattern`、`-follow-any`、`-follow-none`、`-matches`、`-focus-off`、`-row-no-read`、`-states-filter`、`-sql-and`、`-groups-call` → 各自那一句（spec §2.14） | 同 T6–T13 的对应文件 | T14 |
 
 T1、T3、T15 不加守卫，没有变异。变异的命令：Go `cd server && go test -count=1 -run '<名>' <包>`（bootstrap 的另以 `-run` 限到那几个顶层测试）；web 单测 `pnpm --filter <包> exec vitest run <文件…>`；lint 一级 `make lint-web`（期望 exit ≠ 0，输出里那条规则指着变异的文件）；e2e `sh -c 'make build && cd e2e && NERVE_VERSION=0.1.0-dev pnpm exec playwright test <文件> --project=chromium'`，每条之后 `make build` 回到入库的代码，确认 `restored=yes` 再下一条。
@@ -241,10 +242,10 @@ T1、T3、T15 不加守卫，没有变异。变异的命令：Go `cd server && g
 
 ### T14 K18 的故事（spec §2.14）
 
-**Files**（3 个）：Create：`E/stories/identity/k18-accounts.spec.ts`、`E/stories/collaboration/k18-notifications-pages.spec.ts`、`E/stories/issue/k18-layouts-pages.spec.ts`
+**Files**（5 个）：Create：`E/stories/collaboration/k18-pending-navigation-pages.spec.ts`、`E/fixtures/route-modules.ts`（`holdRouteModule`，读构建的路由清单，照 `editor-chunks.ts`）、`E/stories/identity/k18-accounts.spec.ts`、`E/stories/collaboration/k18-notifications-pages.spec.ts`、`E/stories/issue/k18-layouts-pages.spec.ts`
 
-- [ ] **Step 1 写**：spec §2.14 的各条（`watchPage` 在第一次导航之前，收尾照 P4，数据库断言，相对时钟，`127.0.0.1` 的字面量）；`t14-build`；`t14-e2e`（三个文件默认配置 chromium）；`t14-m8-pages-cf`、`t14-m8-pages-webkit`（`--config=playwright.m8-pages.config.ts`，webkit 单独 `--workers=2`）；`t14-lint-web`。
-- [ ] **Step 2 变异**：十条（spec §2.14；台账写明每条失败在哪一句）。
+- [ ] **Step 1 写**：spec §2.14 的各条（在途导航的一条照第 4 项：放在 T14 而不在 T11——它要 T11 的守卫已在、`make build` 出的真应用，变异与别的 e2e 变异同一种做法、同一组 `make build`；T11 已 16 个文件、只做单测一级）（`watchPage` 在第一次导航之前，收尾照 P4，数据库断言，相对时钟，`127.0.0.1` 的字面量）；`t14-build`；`t14-e2e`（三个文件默认配置 chromium）；`t14-m8-pages-cf`、`t14-m8-pages-webkit`（`--config=playwright.m8-pages.config.ts`，webkit 单独 `--workers=2`）；`t14-lint-web`。
+- [ ] **Step 2 变异**：十二条（spec §2.14；台账写明每条失败在哪一句）。
 - [ ] **Step 3 数与余量**：`t14-default-list`（末行，写进 `L/t14-default-total.txt`）；`t14-m8-pages-list`（每个引擎 K10 2、K11 1、K12 6、K18 照实）；`t14-e2e-json`（整套，同 `t3-e2e-json` 的式子）；`t14-margin`（`python3 -I L/p5-margin.py --server <mid 的> --web <t13 的> --e2e <按文件落片的两片增量>`），过八成即停、报告。
 - [ ] **Step 4**：提交 `test(M8/P5): K18 (API) 与 (page)——邮箱一种规则（注册与邀请）、登录之后不跟随新账户进不去的工作区的 next_path、已归档视图里暂缓中的通知、收集箱待处理数的聚焦重取、已归档项目的状态（浮层与首页最近）、表外的分组；页面、数据库两层断言，m8-pages 三个引擎`；之后 `t14-e2e-files`（`sh -c 'git diff --name-status 8308569d171e043eec91d1e7a3282aaba2399387..HEAD -- e2e | sort > .superpowers/sdd/M8-P5-correctness/t14-e2e-files.txt'`，主控核）。
 
@@ -269,4 +270,4 @@ T1、T3、T15 不加守卫，没有变异。变异的命令：Go `cd server && g
 3. 终检：`final.sh fin`、`sh L/extra-pages.sh fin <检查点 1 的 HEAD>`、`bash L/cp1-quick.sh fin`；最终分支 CI（照 T15 Step 5）；`git merge --no-ff codex/m8-p5`（主目录在 main），推送后 `git ls-remote` 核；main CI 照实核，各作业按映像记进 `SR` §9。
 4. 归档 `archive.py create`/`verify` 到 `/Users/xiaoruan/project/nerve-project/.superpowers/sdd/M8-P5-integration-<日期>`；删 worktree 与本地分支，远端分支核过已含于 main 之后删；设计 §14 的 P5 一行与 `SR` §9 合并之后的几项由下一段（P6）的 T1 回填。
 
-**超限时的拆法**：现在 15 个 Task（T1 7、T2 3、T3 0、T4 3–4、T5 7、T6 约 18、T7 约 25、T8 约 17、T9 约 16、T10 约 15、T11 16、T12 3–4、T13 约 18、T14 3、T15 7，都在 50 个的停线之内）。T7、T11 若一次做不完：T7 拆为服务端与契约（含生成的类型）、网页的 `matches` 与说明两个，前者的提交里网页的生成类型照编、行为不变；T11 的 Step 1（挪测试）已是单独的提交，必要时作 T11a、Step 2–5 作 T11b——都到 16。再多停下报告主控，届时照 spec 末的“P5a 后端与回填、P5b 网页”拆。
+**超限时的拆法**：现在 15 个 Task（T1 7、T2 3、T3 0、T4 3–4、T5 7、T6 约 18、T7 约 25、T8 约 17、T9 约 16、T10 约 15、T11 16、T12 3–4、T13 约 18、T14 5、T15 7，都在 50 个的停线之内）。T7、T11 若一次做不完：T7 拆为服务端与契约（含生成的类型）、网页的 `matches` 与说明两个，前者的提交里网页的生成类型照编、行为不变；T11 的 Step 1（挪测试）已是单独的提交，必要时作 T11a、Step 2–5 作 T11b——都到 16。再多停下报告主控，届时照 spec 末的“P5a 后端与回填、P5b 网页”拆。
