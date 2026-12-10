@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentProps } from "react";
+import { act, use, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
 import { SWRConfig } from "swr";
@@ -30,6 +30,8 @@ import type { IntakeSidebar } from "./sidebar/root";
 const held = vi.hoisted(() => ({
   where: undefined as { search: string; type: string } | undefined,
   navigate: undefined as unknown as (to: string | number) => void,
+  /** While set, the project's cycles page is still loading (its module, its data): the router cannot draw it yet. */
+  loading: undefined as Promise<void> | undefined,
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
@@ -64,12 +66,18 @@ function Where() {
   held.navigate = useNavigate() as never;
   return null;
 }
+/** A page the router draws once it has loaded (held.loading), as a data router waits for a route's module and data. */
+function Loading() {
+  if (held.loading) use(held.loading);
+  return <Where />;
+}
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
+  held.loading = undefined;
   tab = await intakeTab();
   await loadProjects(tab.nerve, tab.app.projectRoot.project, acme, [
     projectOf("WEB", acme.id, { intake_view: true, member_role: 20 }),
@@ -95,6 +103,7 @@ async function render(search = "?currentTab=open") {
         <BrowserRouter>
           <Routes>
             <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Where />} />
+            <Route path="/:workspaceSlug/projects/:projectId/cycles" element={<Loading />} />
             <Route
               path="/:workspaceSlug/projects/:projectId/intake"
               element={
@@ -194,6 +203,7 @@ describe("InboxIssueRoot", () => {
 // before's.
 const INTAKE = "/acme/projects/p-web/intake";
 const WORK_ITEMS = "/acme/projects/p-web/issues";
+const CYCLES = "/acme/projects/p-web/cycles";
 /** The window's address, its path and its query. */
 const address = () => window.location.pathname + window.location.search;
 /** Sets the tab's history: before, which Back goes to, then start, the page's. */
@@ -247,6 +257,42 @@ describe("InboxIssueRoot, its first row's selection as the user changes the addr
       expect([address(), held.where]).toEqual([landed, where]);
     }
   );
+
+  // Back, then Forward before the page Back went to is drawn (its module or data loading, as a data router's pending
+  // POP): the list's answer comes between, the guard blocks it, and the router then draws the intake's address again,
+  // its strings the same, by another action (a POP, the address reached by a push). The page looks again then, as the
+  // drawn location is another object (the router's is new only when one of its fields is).
+  it("selects the first row once the router draws the address again after Back and Forward, the guard having blocked", async () => {
+    await render();
+    await act(async () => held.navigate(CYCLES));
+    await act(async () => held.navigate(`${INTAKE}?currentTab=open`));
+    await settled();
+    const read = tab.nerve.to(listPath("p-web")).at(-1)!;
+    held.loading = new Promise<void>(() => {});
+    await act(async () => {
+      held.navigate(-1);
+      // jsdom goes Back in a task of its own
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    // the window has the cycles page, which the router cannot draw yet; the page still draws the intake
+    expect([address(), held.where]).toEqual([CYCLES, { search: "?currentTab=open", type: "PUSH" }]);
+    await answer(read, pageOf([one, two]));
+    // the guard blocked the page's replace: the window is not the address it drew
+    expect([address(), held.where, detail()]).toEqual([
+      CYCLES,
+      { search: "?currentTab=open", type: "PUSH" },
+      undefined,
+    ]);
+    await act(async () => {
+      held.navigate(1);
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    await settled();
+    expect([address(), held.where]).toEqual([
+      `${INTAKE}?currentTab=open&inboxIssueId=i-One`,
+      { search: "?currentTab=open&inboxIssueId=i-One", type: "REPLACE" },
+    ]);
+  });
 
   it("selects the first row of the intake address Back went to once it draws it, the one before left as it was", async () => {
     after(`${INTAKE}?currentTab=open`, `${INTAKE}?currentTab=closed`);
