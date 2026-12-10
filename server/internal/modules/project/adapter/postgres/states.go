@@ -62,7 +62,7 @@ func (s *Store) StateByID(ctx context.Context, id uuid.UUID) (st domain.State, f
 }
 
 // ListStates lists projectID's undeleted states but its triage state, by
-// sequence, then id; none while the project is archived (app.StateLister).
+// sequence, then id; an archived project's too (app.StateLister).
 func (s *Store) ListStates(ctx context.Context, projectID uuid.UUID) ([]domain.State, error) {
 	rows, err := s.queries(ctx).ListStates(ctx, projectID)
 	if err != nil {

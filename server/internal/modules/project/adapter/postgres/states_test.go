@@ -206,7 +206,8 @@ func TestStateByID(t *testing.T) {
 // sequence, then id: Review, added last at In Progress's sequence with an
 // id below its, comes before it and before Done, which the order the rows
 // lie in does not give; not Web's deleted Todo, nor another project's
-// states. An archived project has none: an empty list.
+// states. An archived project lists its states as any other (M8 P5 spec
+// §2.8): Ops's five, its triage state left out.
 func TestListStates(t *testing.T) {
 	w := newStateWorld(t)
 	w.addState(t, w.web, w.early, domain.NewState{Name: "Review", Color: "#111", Sequence: 35000, Group: domain.GroupStarted})
@@ -226,8 +227,14 @@ func TestListStates(t *testing.T) {
 		t.Errorf("Web's Backlog listed as %+v", got[0])
 	}
 	exec(t, w.pool, "UPDATE projects SET archived_at = $2 WHERE id = $1", w.ops, now)
-	if got, err := w.s.ListStates(context.Background(), w.ops); err != nil || got == nil || len(got) != 0 {
-		t.Errorf("ListStates(Ops, archived) = %+v, %v; want an empty list", got, err)
+	got, err = w.s.ListStates(context.Background(), w.ops)
+	if want := []string{"Backlog", "Todo", "In Progress", "Done", "Cancelled"}; err != nil || !slices.Equal(names(got), want) {
+		t.Errorf("ListStates(Ops, archived) = %q, %v; want %q", names(got), err, want)
+	}
+	for _, st := range got {
+		if st.ProjectID != w.ops || st.ID != w.states[w.ops][st.Name] {
+			t.Errorf("ListStates(Ops, archived) lists %+v, not Ops's", st)
+		}
 	}
 }
 

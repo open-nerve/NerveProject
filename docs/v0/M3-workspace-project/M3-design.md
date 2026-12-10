@@ -116,7 +116,7 @@ M3 是第一个有多个业务模块、第一次跨模块协作的里程碑，�
 | P3 | 项目设置 | 项目管理员在 general 页改名、标识、说明、可见性、时区、图标；在 features 页开关迭代、模块、视图、收集箱；在 members 页设负责人和默认负责人（从项目中不是访客的成员里选），打开"访客可见全部"；在 automations 页设自动归档 3 个月。项目成员打开 general 页，表单不可编辑 | `projects` 对应列、`updated_by_id` | `PATCH /api/v0/projects/{id}`；项目成员 403；`archive_in = 13` 422；负责人、默认负责人是项目访客或不是项目成员 422（`project_lead_id`、`default_assignee_id`，`not_allowed`） | P4b / P10 |
 | P4 | 归档与恢复 | 管理员在设置页归档项目：它从侧边栏消失，出现在"已归档的项目"；在那里恢复，再归档，然后删除 | 归档：`archived_at` 已填；恢复：为空；删除：项目及其成员、显示设置、状态、标签的 `deleted_at` 在同一时刻写入 | `POST /archive`、`/unarchive`、`DELETE /api/v0/projects/{id}`；已归档的项目 `PATCH` 409 `project.archived`；`GET /projects?archived=true` 只返回已归档的 | P4b / P10 |
 | P5 | 项目成员 | 管理员从工作区成员中添加两人（一个成员、一个访客），把成员改为访客，移出访客。成员点"离开项目"：先等接口成功，再回到项目列表（M1-P4 交接）。唯一的管理员离开：提示 | 添加：`project_members`、`project_user_properties` 各新增两行；改角色；移出：`is_active = false`；离开同 | `POST /api/v0/projects/{id}/members`（批量）、`PATCH`/`DELETE /api/v0/project-members/{project_member_id}`、`POST /leave`；添加不是工作区成员的人、把工作区访客加为成员 422；工作区管理员加为管理员以外的角色 422；项目成员改别人的角色 403；项目管理员（不是工作区管理员）改另一位管理员的角色 403 `project.role_too_high`；唯一管理员离开 409 `project.sole_admin`。一位项目管理员 `DELETE` 另一位项目管理员（工作区成员）的成员关系（3.5 只拒绝移出项目角色比自己高的人）；被移出的项目管理员（工作区成员）`POST /join` 公开项目：恢复原来那一行，角色是 15（原来那一行的 20 以他现在的工作区角色 15 为上限，3.5） | P5b / P10 |
-| P6 | 状态 | 管理员在状态设置里新建"Review"（进行中组），改颜色，拖到"In Progress"之前，设为默认；删除"In Progress"（进行中组还有"Review"，成功）。"Review"（默认）和"Backlog"（积压组唯一的状态）的删除按钮不可用，与 Plane 的页面相同 | `states` 对应列；新建的 `sequence` 等于非分诊状态的最大值加 15000（默认的 6 个之后是 70000）；拖动改 `sequence`；设为默认之后恰好一行 `default`；删除：`deleted_at` | `GET`/`POST /api/v0/projects/{id}/states`、`PATCH`/`DELETE /api/v0/states/{id}`、`POST /mark-default`；删除默认状态 409 `project.state_default`；删除一组中唯一的状态、把它改到别的组 409 `project.state_last_in_group`；`group = triage` 422；项目成员修改 403；已归档的项目 `GET /states` 返回空列表；`GET /api/v0/workspaces/{slug}/states` 不含分诊状态和已归档项目的状态 | P7a / P11 |
+| P6 | 状态 | 管理员在状态设置里新建"Review"（进行中组），改颜色，拖到"In Progress"之前，设为默认；删除"In Progress"（进行中组还有"Review"，成功）。"Review"（默认）和"Backlog"（积压组唯一的状态）的删除按钮不可用，与 Plane 的页面相同 | `states` 对应列；新建的 `sequence` 等于非分诊状态的最大值加 15000（默认的 6 个之后是 70000）；拖动改 `sequence`；设为默认之后恰好一行 `default`；删除：`deleted_at` | `GET`/`POST /api/v0/projects/{id}/states`、`PATCH`/`DELETE /api/v0/states/{id}`、`POST /mark-default`；删除默认状态 409 `project.state_default`；删除一组中唯一的状态、把它改到别的组 409 `project.state_last_in_group`；`group = triage` 422；项目成员修改 403；已归档的项目 `GET /states` 对它的有效成员照列它的状态（M8/P5 起，[M8 设计](../M8-open-release/M8-design.md#15-决定记录) §15 D3；此前返回空列表）；`GET /api/v0/workspaces/{slug}/states` 不含分诊状态和已归档项目的状态 | P7a / P11 |
 | P7 | 标签 | 管理员建标签"Bug""Feature"，把"UI"拖进"Bug"之下，改名，调顺序，删除"Bug"（其下的"UI"一起删除）。建"bug"（大小写不同）：提示已存在 | `labels`：`parent_id`、`sort_order`；删除时父子两行的 `deleted_at` 在同一时刻写入 | `GET`/`POST /api/v0/projects/{id}/labels`、`PATCH`/`DELETE /api/v0/labels/{id}`；同名（不区分大小写）409 `project.label_name_taken`；三层、父标签在别的项目、自己做自己的父标签 422（`parent_id`，`not_allowed`） | P7b / P11 |
 | P8 | 项目的个人显示设置 | 在项目页头的标签页导航里把"模块"设为默认标签页、隐藏"视图"；在侧边栏把第三个项目拖到最前。刷新后仍生效 | `project_user_properties.preferences`、`sort_order` | `GET`/`PATCH /api/v0/me/projects/{id}/preferences`；未知的标签页 422 | P4b / P10 |
 | P9 | 访客看别人的个人主页（决策点 3） | 负责人裁定 A：访客打开别的成员的个人主页，看到用户卡片，工作项区域显示"没有权限"，不请求工作项列表 | 数据库不变 | 卡片的数据来自成员列表（W11 的接口版本已覆盖）；工作项列表的接口在 M4，由 M4 按矩阵的这一格测试（13.2） | — / P11 |
@@ -535,7 +535,7 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
   - 删除：`UPDATE states SET deleted_at = $now WHERE id = $1 AND NOT "default" AND deleted_at IS NULL`，改了 0 行时重读这一行，按它的状态答 409 `project.state_default` 或 404；删了之后数它原来的组，组空了时 409 `project.state_last_in_group`、事务回滚。既是默认、又是组里唯一的状态答 `project.state_default`：默认是项目范围的约束，守卫先答；
   - 设为默认：第一条语句清掉原来的默认，第二条 `… SET "default" = true WHERE id = $1 AND deleted_at IS NULL`，改了 0 行时让事务失败（404），不留下没有默认状态的项目。
   - 第二稿 spike：设为默认持锁时，带守卫的删除等到它提交之后删除 0 行，恰好一个默认。
-- **已归档项目的状态不列出**：`listStates` 对已归档的项目返回空列表，工作区的状态列表也不含它们（Plane `views/state/base.py:37`，照搬）。
+- **已归档项目的状态对成员照列**（M8/P5 起，[M8 设计](../M8-open-release/M8-design.md#15-决定记录) §15 D3；M8 P5 spec §2.8）：`listStates` 对已归档项目的有效成员照列它的状态，与 `listLabels` 一样（3.19），授权不变；页面上只读，状态的写照旧（3.19）；工作区的状态列表仍不含已归档的项目。Plane 两处都不列（`views/state/base.py:37`），M3 原先照搬、对已归档的项目返回空列表。
 - **`order` 不进入接口**：它是状态在所属分组中的位置（Plane 在列表里现算，`views/workspace/state.py:30-38`），前端的状态图标拿它画进度。改由 state store 按 `sortStates` 的顺序算出，5 处读 `state.order` 的组件改读 store（7.3）。
 - 删除 `slug` 列：没有代码读它，Plane 自己的默认状态的 `slug` 都是空串（同样因为 `bulk_create`）。
 
@@ -910,7 +910,7 @@ labels
 | `POST /api/v0/projects/{project_id}/leave` | `leaveProject` | bearer | — | 204 | 404；403 F；409 `project.sole_admin` |
 | `GET /api/v0/me/projects/{project_id}/preferences` | `getProjectPreferences` | bearer | — | 200 `ProjectPreferences` | 404；403 F |
 | `PATCH /api/v0/me/projects/{project_id}/preferences` | `updateProjectPreferences` | bearer | `ProjectPreferencesUpdate {navigation?, sort_order?}` | 200 `ProjectPreferences` | 404；403 F；422 V |
-| `GET /api/v0/projects/{project_id}/states` | `listStates` | bearer | — | 200 `StateList`（已归档的项目为空） | 404；403 F |
+| `GET /api/v0/projects/{project_id}/states` | `listStates` | bearer | — | 200 `StateList`（已归档的项目照列，M8/P5 起；此前为空） | 404；403 F |
 | `POST /api/v0/projects/{project_id}/states` | `createState` | bearer | `StateCreate {name, color, group, description?}` | 201 `State` | 404；403 F；422 V；409 `project.state_name_taken` |
 | `PATCH /api/v0/states/{state_id}` | `updateState` | bearer | `StateUpdate {name?, color?, group?, description?, sequence?}` | 200 `State` | 404 `project.state_not_found`；403 F；422 V；409 `project.state_name_taken`、`project.state_last_in_group` |
 | `DELETE /api/v0/states/{state_id}` | `deleteState` | bearer | — | 204 | 404；403 F；409 `project.state_in_use`（M4/P1a 起）、`project.state_default`、`project.state_last_in_group` |
@@ -1521,7 +1521,7 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
 - `addProjectMembers` 的目标无效（不是工作区的有效成员，或把工作区访客加为成员）时，PM 那一格仍是 403、X 那一格仍是 404，只有能做的人得到 422：目标行先锁只为取锁的顺序，目标的 422 在判定之后给出（3.6 约定三）。矩阵为这两格各加一个无效目标的用例。
 - `updateProjectMember` 的规则行是项目管理员，加上同时是工作区管理员的项目成员（Plane `views/project/member.py:234-238` 先拒绝不是管理员的人），所以 PM、PG 得到 `forbidden`；`project.role_too_high` 只出现在管理员之间的相对规则里（3.5，单元测试和故事 P5 覆盖）。
 - P-前 这一列就是 3.4 表中"列出标签"的情形：Plane 给他 200，Nerve 答 404。以前是公开项目成员的人与 WM-公 相同（看得到、不是成员）。
-- **已归档的项目**：另一张小表。PA 对已归档项目：`getProject` ✓（带 `archived_at`）、`updateProject` 409 `project.archived`、`unarchiveProject` ✓、`listStates` ✓ 空列表（3.17）、`listWorkspaceStates` 不含它、`listLabels` 和状态、标签的写入 ✓（3.19）；`listProjects` 默认不含，`?archived=true` 只含。
+- **已归档的项目**：另一张小表。PA 对已归档项目：`getProject` ✓（带 `archived_at`）、`updateProject` 409 `project.archived`、`unarchiveProject` ✓、`listStates` ✓ 照列它的状态（3.17；M8/P5 起，[M8 设计](../M8-open-release/M8-design.md#15-决定记录) §15 D3；此前空列表）、`listWorkspaceStates` 不含它、`listLabels` 和状态、标签的写入 ✓（3.19）；`listProjects` 默认不含，`?archived=true` 只含。
 - **决策点 3 的一格**：访客看别人的个人主页。按裁定 A，页面只显示用户卡片（数据来自 `listWorkspaceMembers`，上表已覆盖），工作项区域"没有权限"；工作项列表的接口在 M4，它在规则表加这一行时按裁定写（13.2）。页面一侧由 P9 故事覆盖。
 
 ### 9.3 集成测试（`pgtest`）

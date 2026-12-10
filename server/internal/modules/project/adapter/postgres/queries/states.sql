@@ -15,14 +15,12 @@ FROM states
 WHERE id = sqlc.arg(id) AND "group" <> 'triage' AND deleted_at IS NULL;
 
 -- name: ListStates :many
--- listStates (M3 design 3.12, 3.17): the project's undeleted states but its triage state, by sequence, then id; none
--- while the project is archived (Plane's views/state/base.py:37).
-SELECT s.id, s.workspace_id, s.project_id, s.name, s.description, s.color, s."group", s."default", s.sequence, s.created_at,
-       s.updated_at
-FROM states s
-         JOIN projects p ON p.id = s.project_id
-WHERE s.project_id = sqlc.arg(project_id) AND s."group" <> 'triage' AND s.deleted_at IS NULL AND p.archived_at IS NULL
-ORDER BY s.sequence, s.id;
+-- listStates (M3 design 3.12, 3.17): the project's undeleted states but its triage state, by sequence, then id; an
+-- archived project's too (M8 P5 spec §2.8; Plane's views/state/base.py:37 lists none).
+SELECT id, workspace_id, project_id, name, description, color, "group", "default", sequence, created_at, updated_at
+FROM states
+WHERE project_id = sqlc.arg(project_id) AND "group" <> 'triage' AND deleted_at IS NULL
+ORDER BY sequence, id;
 
 -- name: GreatestSequence :one
 -- createState, under the project's FOR NO KEY UPDATE (M3 design 3.17): the greatest sequence of the project's undeleted

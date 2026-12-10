@@ -16,12 +16,13 @@ import (
 // lists of acme are exactly those listLabels lists of each of acme's
 // unarchived projects, by project in the order of their ids, a project that
 // answers him 403 or 404 adding none; partingStates' memberships among
-// them. Unlike listStates, listLabels lists an archived project's labels as
-// any other's (M3 design 3.19), and the workspace's list leaves them out:
-// the archived project is not joined, and PA, who lists its labels, finds
-// none of them in acme's list. The workspace's list reads the membership in
-// its query, each project's list in access's rule: here the two cannot
-// part. Some accounts list no label, some both unarchived projects'.
+// them. listLabels lists an archived project's labels as any other's (M3
+// design 3.19), as listStates its states (M8 P5 spec §2.8), and the
+// workspace's list leaves them out: the archived project is not joined,
+// and PA, who lists its labels, finds none of them in acme's list. The
+// workspace's list reads the membership in its query, each project's list
+// in access's rule: here the two cannot part. Some accounts list no label,
+// some both unarchived projects'.
 func TestListingWorkspaceLabelsListsEachProjects(t *testing.T) {
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
