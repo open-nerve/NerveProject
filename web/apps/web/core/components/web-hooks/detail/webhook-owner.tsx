@@ -11,11 +11,13 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
+// local imports
+import { ownedBy } from "../owned-by";
 
-/** Whether the caller owns the webhook: the admin whose reads decide what it delivers (M8 design 3.6). */
+/** Whether the caller owns the webhook (ownedBy). */
 function useOwnsWebhook(webhook: Pick<Webhook, "owner_id">): boolean {
   const { data: user } = useUser();
-  return webhook.owner_id === user?.id;
+  return ownedBy(webhook, user?.id);
 }
 
 /**
@@ -37,7 +39,7 @@ export function useTakeoverNotice(): (before: Pick<Webhook, "owner_id">, after: 
   const { t } = useTranslation();
   const { data: user } = useUser();
   return (before, after) => {
-    if (before.owner_id !== user?.id && after.owner_id === user?.id)
+    if (!ownedBy(before, user?.id) && ownedBy(after, user?.id))
       setToast({
         type: TOAST_TYPE.SUCCESS,
         title: t("toast.success"),

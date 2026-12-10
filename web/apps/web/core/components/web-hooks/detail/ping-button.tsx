@@ -16,6 +16,8 @@ import { useUser } from "@/hooks/store/user";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { followInSession } from "@/lib/in-session";
+// local imports
+import { ownedBy } from "../owned-by";
 
 type Props = {
   webhook: Webhook;
@@ -42,7 +44,7 @@ export const WebhookPingButton = observer(function WebhookPingButton(props: Prop
     out.current = true;
     setBusy(true);
     // the log, and the record of this test delivery in it, are the owner's alone (M8 design 3.7)
-    const owner = webhook.owner_id === user?.id;
+    const owner = ownedBy(webhook, user?.id);
     await followInSession(() => pingWebhook(webhook.id), {
       done: () =>
         setToast({

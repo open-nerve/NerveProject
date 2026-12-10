@@ -23,6 +23,7 @@ import { followInSession } from "@/lib/in-session";
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
 import { RouteWebhookFallback } from "../detail/webhook-detail";
+import { ownedBy } from "../owned-by";
 import { useRouteWebhook } from "../use-route-webhook";
 import { DeliveryRow } from "./delivery-row";
 
@@ -79,7 +80,7 @@ export const WebhookDeliveries = observer(function WebhookDeliveries(props: Prop
           </Button>
         }
       />
-      {webhook.owner_id !== user?.id && (
+      {!ownedBy(webhook, user?.id) && (
         <p className="rounded-md border-[0.5px] border-subtle bg-layer-1 px-3 py-2 text-13 text-primary">
           {t("workspace_settings.settings.webhooks.deliveries.not_owner")}
         </p>
