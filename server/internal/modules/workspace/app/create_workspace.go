@@ -68,7 +68,7 @@ func (u *CreateWorkspace) Execute(ctx context.Context, w domain.NewWorkspace) (d
 func (u *CreateWorkspace) ExecuteForAdmin(ctx context.Context, email string, w domain.NewWorkspace) (domain.Workspace, error) {
 	email = shared.NormalizeEmail(email)
 	return u.create(ctx, w, byCLI, func(ctx context.Context) (AccountState, error) {
-		state, found, err := u.d.Accounts.ShareAccountByEmail(ctx, email)
+		state, found, err := shareAccountByEmail(ctx, u.d.Accounts, email)
 		switch {
 		case err != nil:
 			return AccountState{}, err
@@ -79,6 +79,18 @@ func (u *CreateWorkspace) ExecuteForAdmin(ctx context.Context, email string, w d
 		}
 		return state, nil
 	})
+}
+
+// shareAccountByEmail is accounts.ShareAccountByEmail, but for an address no
+// account can have (shared.StorableEmail), which it does not look up: not
+// found. The administrator's commands look an address up checked no further
+// than normalized, so that an account made before rule P is found (M8 P5 spec
+// §2.6 item 7).
+func shareAccountByEmail(ctx context.Context, accounts Accounts, email string) (AccountState, bool, error) {
+	if !shared.StorableEmail(email) {
+		return AccountState{}, false, nil
+	}
+	return accounts.ShareAccountByEmail(ctx, email)
 }
 
 // The values of "by" in the logs: who asked.

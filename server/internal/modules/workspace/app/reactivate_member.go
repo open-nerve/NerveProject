@@ -61,7 +61,7 @@ func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Rea
 	r := Reactivation{Email: shared.NormalizeEmail(email)}
 	var workspaceID, userID uuid.UUID
 	err := u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		state, found, err := u.accounts.ShareAccountByEmail(ctx, r.Email)
+		state, found, err := shareAccountByEmail(ctx, u.accounts, r.Email)
 		switch {
 		case err != nil:
 			return err

@@ -91,6 +91,20 @@ var (
 	}
 )
 
+// An address is storable when it is UTF-8 without a NUL, whatever rule P
+// says of it: a Unicode domain is, a byte that is not UTF-8 or a NUL is not
+// (M8 P5 whole-branch review, M3).
+func TestStorableEmail(t *testing.T) {
+	for email, want := range map[string]bool{
+		"alice@corp.com": true, "ab@bücher.de": true, "ıſ@example.com": true,
+		"ab@b\xfccher.de": false, "alice@corp.com\x00": false, "\xff": false,
+	} {
+		if got := shared.StorableEmail(email); got != want {
+			t.Errorf("StorableEmail(%q) = %v, want %v", email, got, want)
+		}
+	}
+}
+
 func TestValidEmail(t *testing.T) {
 	for _, e := range validEmails {
 		if !shared.ValidEmail(e) {

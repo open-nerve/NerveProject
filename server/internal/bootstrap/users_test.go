@@ -186,6 +186,8 @@ func TestUsersCommandErrors(t *testing.T) {
 		{"the same address", SetEmail("erin@corp.com", "ERIN@corp.com"), "The new e-mail address is the account's current one."},
 		{"a Unicode domain (M8 P5 spec §2.6)", CreateUser("ab@bücher.de", "Tr0ub4dor&3"), "--email is not a valid e-mail address"},
 		{"a bad new address", SetEmail("erin@corp.com", "erin"), "--new-email is not a valid e-mail address"},
+		{"an old address that is not UTF-8 (M8 P5 whole-branch review, M3)", SetEmail("ab@b\xfccher.de", "ab@xn--bcher-kva.de"),
+			"No account has this e-mail address."},
 		{"deactivating nobody", DeactivateUser("nobody@corp.com"), "No account has this e-mail address."},
 		{"activating nobody", ActivateUser("nobody@corp.com"), "No account has this e-mail address."},
 	}

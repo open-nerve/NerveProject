@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxEmailLength is the length of users.email, varchar(255), in characters.
@@ -37,6 +38,17 @@ func NormalizeEmail(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// StorableEmail reports whether an address NormalizeEmail gave could be an
+// account's at all: UTF-8 without a NUL, the text users.email holds; the
+// database refuses to compare anything else (SQLSTATE 22021). A lookup that
+// must find an account made before rule P, by an address ValidEmail refuses
+// (the administrator's commands, M8 P5 spec §2.6 item 7), asks this instead,
+// and an address it refuses is no account's, not looked up. Login asks
+// ValidEmail, which implies it.
+func StorableEmail(email string) bool {
+	return utf8.ValidString(email) && strings.IndexByte(email, 0) < 0
 }
 
 // ValidEmail reports whether an address NormalizeEmail gave is acceptable
