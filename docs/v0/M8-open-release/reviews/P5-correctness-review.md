@@ -294,4 +294,33 @@
 
 ## 9. 审查与集成
 
-（整分支审查（2026-12-11 05:00 之前 Opus、之后 `fable`，负责人 2026-12-09）、修复轮与限定复审、终检与最终分支 CI 在本段写；合并、main CI 与归档照前几段的做法由下一段的 T1 回填，连同设计 §14 的 P5 一行。）
+整分支审查与修复轮（9.1、9.2）由本段写（修复轮的实现者照台账写）；限定复审、终检与最终分支 CI 在本段之后写，合并、main CI 与归档照前几段的做法由下一段的 T1 回填，连同设计 §14 的 P5 一行。
+
+### 9.1 整分支审查
+
+- **谁、什么**：Opus（2026-12-11 04:38 派、05:00 之前，负责人 2026-12-09），只读——git、`cat`、`sed`、`grep` 与 react-router 8.3.0 的 `dist` 源码，没有构建、测试与 lint；范围 `8308569d..248161ae`（检查点 1 的 HEAD），20 个提交、153 个文件；与检查点 1、分支 CI 2 并行。原文 `L/review-whole-branch.md`（PR:495）。
+- **结论**：可以合并；Critical 0、Important 0、Minor 4。逐项“查过、没有缺陷”的：T11（`navigation` 只在 `completeNavigation` 里回到 idle、每次完成都换 `location` 对象，选第一行的 effect 不会漏掉一次落定；`UNSAFE_DataRouterContext` 只在 `router-now.ts`）、T13（每次登录换新的 `RootStore`、键带 `loginId`，读不到上一个账户的列表；跟随仍经 `isValidNextPath`）、T6（Go 与 TS 在 `email-address.json` 的每一行上相同，含 IPv6 的边界）、T7（两条 SQL 同一个条件、拒的次序照合同）、T8（只去掉过滤、授权不变）、T9（首页的 hook 读地址的工作区、只交 `member_role` 不为空的已归档项目）、T10（两个计数各只一个读者）、T4（扣着 `planningTables` 的 EXCLUSIVE 时项目锁之前的任何行锁都会等错地方）、T5（每个项目一个事务、错误上限、`ctx` 的错误在最后）、T12（迁移只出在 `createIdsForView`）；测试强度：删去的断言都是有意的语义翻转，e2e 夹具没有放宽。
+- **四条 Minor 与主控的 Ruling**（PR:495：四条都在修复轮修；修复轮等检查点 1 完、分支 CI 2 推出之后在本地做，CI 2 在跑时不推）：
+
+| 条 | 类 | 在哪 | 缺陷 | 主控的 Ruling |
+|---|---|---|---|---|
+| M1 | 代码质量 | `BS/issue_write_locks_test.go:194-203`，调用 `issue_deletion_window_cases_test.go:102`、`issue_draft_write_locks_test.go:84` | `writesOnIssues` 与 T4 的 `writesOn(ops, "issue")` 逐字同义；文件 403 行，过 400 | 删去，两处改 `writesOn(…, "issue")`，文件回到 400 以下 |
+| M2 | 过度设计 | `BS/planning_write_locks_test.go:318-330`，`:375`、`:378` | `ownLockOrder` 的值收一个谁都不读的参数，纯单元一格对每个标签算两次；说明说四条都在核，③ 照 `writesOnAProject` 的写法即成立、④ 由 ② 推出 | 改 `map[string][]string`、每个标签算一次；说明照实：今天只有 ①② 能红，③④ 防以后的改动 |
+| M3 | 管理命令的报错 | `shared/email.go:32-40`；`identity/app/activate.go:45`、`deactivate.go:80`、`reset_password.go:58`、`set_email.go:54`（`from`），`workspace/app/create_workspace.go:69`、`reactivate_member.go:61` | 规则 P 的逐字节折叠不再像 `strings.ToLower` 那样把不是 UTF-8 的字节换成 U+FFFD；这六处只规范化就按地址查，命令行的参数在 Latin-1 的终端里到 Postgres 即 SQLSTATE 22021，命令报数据库错误而不是“没有这个账户”（NUL 本分支之前就到得了） | `shared` 一个小助手（与 `login.go:131-139` 同一道），不是 UTF-8 或含 NUL 即当作没有这个账户；合法的非 ASCII 地址照旧找得到（spec §2.6 第 7 项）；带 RED 格与变异 |
+| M4 | 重复与开销 | `WEB/core/store/state.store.ts:98-109`、`:134-146`，`label.store.ts:110-121`、`:142-154` | 两个 store 各一份“两份取新的”（`listsOf` 与 map 的建法），map 对每个实体做一次 `.flat().find(…)`，每个项目是平方的；R7 的取法以后要两处一起改 | 合成一个助手，返回最新的列表与一次建好的 id → 实体的映射 |
+
+- **审查另记、不是发现**（主控没有另裁，照录）：`TIMEZONES_LIST`（公开的、裸的 `useSWR`）仍随 `WEB_SWR_CONFIG` 在聚焦时重取，早于本分支、不在 `V` §7.7 的会话规则之内；T12：纯迁移的值在 1.5 秒的防抖里遇到别人的改动时出冲突横幅，本分支没碰、在 19.1 之外；T4 抓不到项目锁之前对两张表之外的表（如 `users`）的 `FOR UPDATE` 行锁，窄、不值一条；K18 里 walt 一段碰不到客户端的成员守卫（`listRecentVisits` 已对他藏起这次访问），守卫只由单测 ④ 钉；`useRouteTable` 在数据路由之外抛错没有测试。
+
+### 9.2 修复轮
+
+四个提交（PR:498 起），16 个文件 +336 −119：server 12 个（都在 `server/internal/`，产品 4 个、测试 8 个，新 2 个），web 4 个（产品 3 个、测试 1 个，新 2 个）；`api/`、`e2e/`、`tools/`、`.oxlintrc.json`、生成物、迁移与锁文件都没碰，没有新的 bootstrap 顶层测试。
+
+| 条 | 提交 | 改了什么 | RED（旧代码上） | 变异 |
+|---|---|---|---|---|
+| M1 | `53102492` | 删去 `writesOnIssues` 与不再用的 `slices` 导入；`checkIssueWriteDirectories` 与删除窗口的守卫改读 `writesOn(contract.Operations(), "issue")`；`issue_write_locks_test.go` 403 → 391 行 | —（只改测试；证据是两个守卫选中的写前后相同：收据测试只经 `go test -overlay`、不进工作树，`fx-m1-ids-before` 里两个函数各 28 个、逐个相同，`fx-m1-ids-after` 28 个，`fx-m1-ids-same` 的 `diff` 为空；三个调用测试都过） | — |
+| M2 | `d716546d` | `ownLockOrder` 改 `map[string][]string`（目录的行的 op，包级初始化时建一次），纯单元一格直接读它；说明照实：只有 ①② 今天能红，③ 照 `writesOnAProject` 的写法即成立、④ 由 ② 推出，③④ 防以后改 `writesOnAProject`；`planning_write_locks_test.go` 390 → 388 行 | —（只改测试） | T4 的两条在新写法上重跑、各死在原处：`fx-m2-mut-planning-row-missing`（完整性 `:165`、纯单元 ② `:371`）、`fx-m2-mut-tag-no-catalog`（纯单元 ① `:368`）；另三条：`-issue-catalog-short` 只 ②，`-onaproject-own-exclusion`（`writesOnAProject` 另排除 `project`）只 ③，`-onaproject-keeps-tags`（不再排除 `planning`）只 ④ |
+| M3 | `3fb3cc6a` | `shared.StorableEmail`（UTF-8 且无 NUL）；identity 的 `lockAccount`（activate、deactivate、reset-password、set-email 共用）与 workspace 新的私有 `shareAccountByEmail`（建工作区、重新启用成员共用）对它为假的地址答各自的 `account_not_found`、不查；新格 `TestStorableEmail`、两个 `lookup_email_test.go`、`TestUsersCommandErrors` 一行 | `fx-m3-red-app`：六个命令以 `ab@b\xfccher.de` 与 `alice@corp.com\x00` 把原字节交给仓库（12 处）；`fx-m3-red-pg`：`set-email --from ab@b\xfccher.de` 在 Postgres 上答 `invalid byte sequence for encoding "UTF8": 0xfc (SQLSTATE 22021)` | `fx-m3-mut-helper-passes`（恒真）：三个包的新格与 Postgres 的一行（`-pg`）都死；`fx-m3-mut-helper-is-rule-p`（加上 `ValidEmail`）：Unicode 地址两格与 `TestStorableEmail` 死 |
+| M4 | `0b162278` | 新 `WEB/core/lib/project-copies.ts` 的 `ProjectCopies<T>`：`newest(projectId)` 与 `byId()`（每个项目的列表只读一次、建一个 id → 实体的 `Map`，由新到旧、先到者胜，键照持有的次序）；两个 store 经它，删去各自的 `listsOf`、`projectOf`（223、228 行）；新格 `project-copies.test.ts` | —（行为不变：六个 store 测试文件 71 格改前改后一字不改都过，`fx-m4-stores-before`、`-after`） | `fx-m4-mut-older-copy`（取旧的一份）与 `fx-m4-mut-byid-older`（只让 `byId` 取旧的）各让 T9 的取新四格、label 的“its copy of a label the catalog has too”与助手一格失败（6 格） |
+
+- **偏离与裁定**（PR:509、:515）：M3 的守卫放在两处查找上，不放在六行 `NormalizeEmail` 上——六处都经这两个函数，各用例原有的次序（reset-password 先核口令、set-email 先核新地址、建工作区先核字段）不变，以后新的调用方也被盖住；助手是谓词 `StorableEmail(email) bool`，不是审查举例的 `LookupEmail(raw) (string, bool)`。登录的 `find` 先核 `ValidEmail`（规则 P 整条，蕴含 UTF-8 且无 NUL），比助手严，不能当它（旧的 Unicode 账户要经这六处找得到），也不必再加——没有第二份同样的判断。`git grep` 复核（`fx-m3-callers`）：`NormalizeEmail` 仍 13 处，按地址找账户的只有登录与这两处，与审查的六处相同。M4 的助手放新文件，不放 `reconciled.ts`（与项目无关的通用件）。
+- **门禁**（PR:519、:522，HEAD `248161ae` 上的工作树，跑时不改文件）：`fx-lint-go`（server 与 tools 各 0 issues）、`fx-lint-web-2`（第一遍 `fx-lint-web` 只有新测试文件的一行格式不合，`oxfmt` 折行之后重跑）、`fx-oxlint`（12 个警告 = 上限）、`fx-knip-2`、`fx-keywords-2`（84 条规则、无命中）、`fx-test-web-2`（turbo 16 个任务；日志只有 turbo 的汇总，不另记数）、`fx-build-web-2` 都 exit 0；Go 三路 `fx-shard0`、`fx-shard1`、`fx-shard2` 都 exit 0，0 个 `--- FAIL`，bootstrap 224 / 303 / 351 个、名单 cksum 与分支 CI 1 相同（`1373432518 8668`、`620350697 11564`、`119073986 13489`），本机 bootstrap 299.6 / 487.6 / 532.6 秒（第 0 路含 identity、workspace 与 shared 三个包）。`gen-check` 不跑：没有碰生成的代码。提交 `53102492f493ebb3e85599154dabf0812d88108b`、`d716546d97b37e81493bffb96d6080f6da92df99`、`3fb3cc6a7b2d38a9767a31f72e0e28def8be4ae3`、`0b1622789abd9f83f6fdf85a7cc227946553b600`（`git rev-parse`），未推送。
