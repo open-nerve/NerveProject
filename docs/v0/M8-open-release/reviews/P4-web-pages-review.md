@@ -322,6 +322,7 @@ T1、T3、T11、T12 不加守卫，没有变异。
 | 检查点 0（plan：T3 之后、T4 之前） | `aac2f578` | `sh L/gates.sh cp0` 九张收据都 exit 0、`inputs_unchanged`：`cp0-gen-check` 8.5 秒、`cp0-lint-go` 7.0、`cp0-test-shard0` 411.0、`-shard1` 467.5、`-shard2` 535.1、`cp0-lint-web` 3.5、`cp0-knip` 2.8、`cp0-test-web` 101.8、`cp0-build-e2e` 285.5（611 passed，4.7 分）；bootstrap 276.448 / 462.140 / 526.924 秒（`/usr/bin/grep -H` 逐个文件读）（PR:136） | — |
 | mid（主控，T8 之后、T9 之前） | `e26cce7c` | `mid-lint-web`、`mid-knip`、`mid-test-web` exit 0；本机 `make test-web` 98.5 秒（`t3-test-web` 108.8——新测试的几秒淹在漂移里，增量取 0）；`mid-margin-2`（`--web 0 --e2e 0,0`）web 至多 46.9%、e2e 至多 58.4%（PR:320） | — |
 | T11 之后（主控） | `4809af5d` | — | 分支 CI 1：48441204242 attempt 1，七个作业 success；bootstrap 343.318 / 781.344 / 661.325 秒；web 339 个文件 / 3854 条与 338 / 3557；e2e 313 passed（16.9 分）与 311 passed（13.8 分）（PR:417、430） |
+| 检查点 1（主控，T12 之后） | `77c6bbf8` | `sh L/final.sh cp1` 九项门禁都 exit 0（bootstrap 291.013 / 477.957 / 520.449 秒；`cp1-build-e2e` 619 passed，4.7 分），`m8-pages` 在 chromium 与 firefox、webkit 单独 `--workers=2` 都过；`sh L/extra-pages.sh cp1 7ca1fae2`（T2 的文件改了：`m7-pages` 收集箱 `h8`–`h11`、`h20`；T11 的五个故事所在的 `m7-pages`、`m6-pages`、`m4-detail`；各三个引擎）都过；`bash L/cp1-quick.sh cp1` 九项都 exit 0；32 张 `cp1-*` 收据 exit 0、`inputs_unchanged`、head 都是 `77c6bbf8`（PR:439） | 分支 CI 2：48452522690 attempt 1，七个作业 success；bootstrap 307.944 / 597.705 / 551.445 秒；web (1) 339 个文件；e2e 313 passed（12.6 分）与 311 passed（13.2 分） |
 
 各次 CI 的作业（秒）。每格末尾是该作业自己的映像（`ubuntu-24.04` 的版本号）；前三行照 `A/ci-ci1`、`H/ci-ci1`、`H/ci-main` 的 `summary.txt`（与 `SRb` §5 的同三行相同）——P3b 的分支 CI 1、H20 修复的分支 CI 与修复之后的 main CI（`a8c620db` 与本段的基线 `7ca1fae2` 同树），作本段的比较。
 
@@ -331,6 +332,7 @@ T1、T3、T11、T12 不加守卫，没有变异。
 | 48347915751（H20 修复的分支 CI，`a8c620db`） | 893 / 52 / 105 / 698 / 366.439，20261129.29.1 | 658 / 626 / 604.232，20261129.29.1 | 626 / 595 / 570.162，20261129.29.1 | 532 / 4 / 75 / 403 / 5 / 13，20261129.29.1 | 414 / 387，20261129.29.1 | 868 / 36 / 33 / 731，20261129.29.1 | 1007 / 26 / 38 / 899，20261129.29.1 |
 | 48354918600（H20 修复合入后的 main，`7ca1fae2`，本段的基线） | 678 / 37 / 72 / 525 / 313.040，20261129.29.1 | 652 / 617 / 593.618，20261129.29.1 | 703 / 668 / 635.422，20261129.29.1 | 596 / 4 / 86 / 463 / 6 / 14，20261129.29.1 | 425 / 395，20261129.29.1 | 1150 / 25 / 52 / 1028，20261129.29.1 | 917 / 43 / 34 / 793，20261129.29.1 |
 | 48441204242（分支 CI 1，T11 之后，`4809af5d`） | 831 / 51 / 101 / 651 / 343.318，20261129.29.1 | 849 / 814 / 781.344，20261129.29.1 | 727 / 694 / 661.325，20261129.29.1 | 539 / 4 / 78 / 413 / 4 / 13，20261129.29.1 | 472 / 448，20261129.29.1 | 1148 / 28 / 53 / 1016，20261129.29.1 | 964 / 48 / 33 / 831，20261129.29.1 |
+| 48452522690（分支 CI 2，检查点 1 之后，`77c6bbf8`） | 656 / 36 / 70 / 519 / 307.944，20261129.29.1 | 648 / 621 / 597.705，20261129.29.1 | 602 / 576 / 551.445，20261129.29.1 | 459 / 3 / 67 / 347 / 4 / 11，20261129.29.1 | 429 / 401，20261129.29.1 | 893 / 56 / 34 / 759，20261129.29.1 | 931 / 48 / 33 / 792，20261129.29.1 |
 
 - **出处**：分支 CI 1 是主控的 `ci1-fetch`（`L/ci-fetch.sh`，原件 `L/ci-ci1/` 的 `jobs.json`、七份作业日志与 `summary.txt`）；七个作业 `head_sha` 都是 `4809af5d…`、`run_attempt` 1、`conclusion` success（`jobs.json`）。前三行的原件在 P3b 与 H20 修复的归档台账（`A/ci-ci1/`、`H/ci-ci1/`、`H/ci-main/`）。
 - **映像**：分支 CI 1 的七个作业都是 20261129.29.1，与上面三行和余量的六个样本相同。
@@ -338,7 +340,9 @@ T1、T3、T11、T12 不加守卫，没有变异。
 - **占期限**：server 作业 831 / 849 / 727 秒占 25 分钟的 55.4% / 56.6% / 48.5%，bootstrap 占 `go test` 1200 秒的 28.6% / 65.1% / 55.1%，web 539 / 472 秒占 35.9% / 31.5%，e2e 1148 / 964 秒占 35 分钟的 54.7% / 45.9%。都在八成之下；最高是第 1 路的 bootstrap 65.1%（P3b 最终分支 CI 是 63.2%，本段不动 Go，见“判别”），作业里最高是 server (1) 的 56.6%。
 - **判别**（对 P3b 的分支 CI 1 与 H20 修复的分支 CI，同映像；括号里是基线 main）：web 的 Unit 一步 web (1) 413 秒对 304 / 403（463），web (2) 448 对 588 / 387（395），都在六个样本的 304–524 与 387–588 之内，本段多的 12 个测试文件在本机的漂移里看不出（§6）；e2e (1) 作业 1148 秒对 1013 / 868（1150），+135 / +280 秒（E2E 一步 1016 对 893 / 731（1028），+123 / +285 秒），新故事只有 K10 两条 8.1 秒，其余是 runner——与同树减去 P4 的基线 main（1150 / 1028）几乎相同，在六个样本的 868–1202 之内；e2e (2) 作业 964 秒对 1028 / 1007（917），E2E 831 对 919 / 899（793），加了 K12 六条 33.5 秒反而比两个分支 CI 1 快 64 / 43 秒，在 917–1227 之内；server 不动 Go、名单 cksum 相同，bootstrap 343.318 / 781.344 / 661.325 秒对 333.600 / 699.114 / 547.181 与 366.439 / 604.232 / 570.162（313.040 / 593.618 / 635.422），第 1 路 +82.2 / +177.1、第 2 路 +114.1 / +91.2 秒是同一份 Go 测试在不同 runner 上的差。结论：所有差都在 runner 的漂移之内，能归到 P4 的只有新故事的几秒。另：CI 上 K12 六条 33.5 秒是本机 18.8 秒的 1.78 倍，K10 两条 8.1 秒是本机 5.0 秒的 1.62 倍，都高于余量算法给增量的 1.30 倍——§6 以 CI 的实测再算一次。
 
-快核九项、`L/extra-pages.sh` 与 `m8-pages` 三个引擎在检查点 1（主控）。
+- **分支 CI 2**（主控，`L/ci-fetch.sh ci2`，原件 `L/ci-ci2/`）：七个作业 `head_sha` 都是 `77c6bbf8…`、`run_attempt` 1、success，映像都是 20261129.29.1；七份作业日志都没有 `--- FAIL`；e2e 313 + 311 = 624 = 619 + 5，与检查点 1 本机的 619 相符。占期限：server 作业 656 / 648 / 602 秒（43.7% / 43.2% / 40.1%），bootstrap 25.7% / 49.8% / 46.0%，web 459 / 429 秒（30.6% / 28.6%），e2e 893 / 931 秒（42.5% / 44.3%）。对分支 CI 1（同映像）：七个作业都更快（e2e (1) −255 秒、e2e (2) −33 秒、bootstrap 第 1 路 −183.6 秒），两次之间代码只差 T12 的文档——差是 runner 的漂移，再证上面“判别”的结论（PR:471）。
+
+快核九项、`L/extra-pages.sh` 与 `m8-pages` 三个引擎在检查点 1（主控），见上表。
 
 ## 6. 新测试的落路与余量
 
@@ -379,6 +383,7 @@ T1、T3、T11、T12 不加守卫，没有变异。
    - M7-M8-11.5（`H7`）：P4 的本机与 `t10-margin` 的数、分支 CI 1 的 e2e 54.7% / 45.9% 与 `t12-margin-ci`；负责人的决定由主控在收尾时问、之后补一句。另在 `H7` 的 M7-M8-20 的 Firefox scroll-linked 一行下补了 T9 的探针证据（补证据、不关闭）。
 2. **段间交来的各条的去处**：见 §2 的表末（P1b §7 第 4–6 条、P2b §7 第 14–15 条、P2c §7 第 3 条、P2d §7 第 2、10 条、P3a §7 第 3 条、P3b §7 第 2 条都在本段做了；P2c §7 第 10 条交 P8）。
 3. **给 P5**：收集箱的“整个地址”守卫只在两处（`inbox/address.ts` 的 `drawnIsTheWindows`，`root.tsx` 选第一行与 `landing.ts` 的 `leave`，R9）；P5 的自动保存竞态（M7-M8-19）若碰到收集箱的 replace，照它。Webhook 的删除框以窗口此刻的地址（`onItsPage()`）判要不要 replace，同一个道理。
+   - **整审 M1 与 M2 的余下（交 P5，主控的 Ruling，PR:438、476）**：数据路由下，链接到有 loader 或还没加载的 lazy 模块的路由时，导航在途的那段里窗口与画出的都还是旧地址（react-router 8.3.0 只在 `completeNavigation` 里写窗口）——`drawnIsTheWindows` 照过，页面自己的 replace（收集箱选第一行、`leave`，删除之后回列表）打断用户的导航，用户落在第一行或列表上，而不是他点的地方（看时机，源码读出、没有复现）。另：守卫拦下之后，同一条目以同一动作再画（POP → POP）时 `useLocation()` 的对象相同（`<Router>` 按 pathname、search、hash、state、key、navigationType 记住它），选第一行的 effect 不再跑，列表有行而无选中，直到别的东西变（修复轮的 M2 盖住了 PUSH/REPLACE 之后以 POP 再画的那一半）。修法：守卫另要 `useNavigation().state === "idle"`（回到 idle 也盖住 POP → POP），测试挪到数据路由上（`useNavigation` 在非数据路由里抛，收集箱与 Webhook 详情约十个测试文件）。本段只把 `address.ts`、`landing.ts`、`root.tsx`、`delete-webhook-modal.tsx` 里“链接先改窗口”的说明改实（修复轮 `dff103f1`、`cb63cf05`）。
 4. **给 P6**（对等）：K12 只有页面版，它的接口一面是 K1、K7 的 Go 组合测试与 K2、K4、K5 的 API 故事；K10 两版都有（K10 (API) 与 K10 (page)），数据库断言在各自的文件里，P6 判配对时可把 K10 的两份抽进 `E/fixtures/assert/`（本段不抽）。
 5. **给 P7c**（全应用的第三方核验）：本段的页面没有第三方请求（K10、K12 (page) 的每条以 `requestsElsewhere` 为空收尾，CSP 违规 0）。
 6. **给 P8**：H5 (page) 的归档慢（P2c §7 第 10 条，本段没碰 M7 的页面）；e2e 余量若负责人定了改作业结构，P8 的余量验收照新的结构；§6 的 web 与 e2e 实测作 P8 第一次余量验收的对照。`domains.mjs` 的 M8 一式不认 `web-hooks/` 目录（§4.6），发布前清 `--rows shared` 时其中 12 行是 P4 的误报，已逐行写明。
@@ -388,6 +393,7 @@ T1、T3、T11、T12 不加守卫，没有变异。
    - “调用者是不是这个 Webhook 的所有者”写在三处：`detail/webhook-owner.tsx` 的 `useOwnsWebhook`（为 knip 不导出）、`detail/ping-button.tsx` 与 `deliveries/deliveries-list.tsx` 各一句 `webhook.owner_id === user?.id`（T6 的 Ruling，主控收时交整审）。
    - `followed`（下一页接在已有的之后、按 id 去重）在 `webhooks.store.ts` 与 `api-call.store.ts` 各一份、同形（T8 的 Ruling），要不要收进 `core/lib/reconciled.ts`。
    - plan 的“之后”第 1 条：对着 `V` §7.7 逐条核两个 store（键、副本、写的顺序、被超过的读、换代、按权限取数），对着 `D:155` 核接管的前后与列表开关，对着 `D:139` 核密钥在页面与 store 的生命周期（弹窗面板里的组件状态、`followInSession` 与打开期、只有“关闭”能关、浏览器的存储），对着 `V:646` 核单个 Webhook 只认地址的工作区（R10，连同修复之后的 `deletedHere`），对着锁文件核删掉的包、override 与 21 行可选标，与 `drawnIsTheWindows` 在 React Router 的过渡里是否恒成立（数据路由的 push 在途时窗口仍是旧地址，`H` 观察 1 其一）；删除框的 `onItsPage()` 同样按窗口此刻的地址判。
+   - 整审的结论（§9）：前两条都在修复轮收成一处（M4 `ownedBy`、M5 `followedPage`，后者连 notification 与 intake 两份旧的一起）。
    - 超过 400 行的测试文件：`g15-module-list-page.spec.ts` 404（T11，主控接受；此后改它须先拆）、`i14-drafts.spec.ts` 486（净 0）、`k11-api-docs.spec.ts` 恰 400；`webhooks.store.test.ts` 345、`root.store.test.ts` 383 在线下。根的 `.oxlintrc.json` 414 行（JSON 的名单，主控接受）。
 10. **告知负责人**（spec §7 的起草人与主控的裁定，预检核过）：
     - **列表上的 Webhook 开关对非所有者先确认**（R1，在 `D:155` 的授权之内，re-113 o3；主控的 Ruling ③）：确认框（“Take this webhook over?”）写明之后他成为所有者、按他看得到的项目投递、之前的投递记录他看不到；所有者的开关直接发；详情页对非所有者一直显示同一段说明，写成功之后再说一次。**更省的另一种**：列表只显示状态、开关只在详情页（那里一直有接管一段）；负责人若取它，去掉 `webhooks-list-item.tsx` 的 `WebhookActiveSwitch askFirst` 与确认框即可（`takeover.test.tsx` 的列表开关一格、K12 第 2 条的列表一段与 `t5-mut-list-switch-direct`、`t9-mut-list-switch-direct` 随之去掉）。
@@ -423,4 +429,33 @@ T1、T3、T11、T12 不加守卫，没有变异。
 
 ## 9. 审查与集成
 
-（整分支审查（2026-12-11 05:00 之前 Opus、之后 `fable`，负责人 2026-12-09）、修复轮与限定复审、终检与最终分支 CI 在本段写；合并、main CI 与归档由下一段（P5）的 T1 回填，连同设计 §14 的 P4 一行。）
+（整分支审查与修复轮在本段写（9.1、9.2）；限定复审之后不再提交，限定复审、终检、最终分支 CI、合并、main CI 与归档由下一段（P5）的 T1 回填，连同设计 §14 的 P4 一行与负责人对 e2e 余量的决定。）
+
+### 9.1 整分支审查
+
+- **谁、什么**：Opus（2026-12-11 05:00 之前，负责人 2026-12-09），只读，`7ca1fae2..77c6bbf8`（检查点 1 的 HEAD，故不另跑 `rv-gate`），与检查点 1 并行；原文 `L/review-whole-branch.md`（PR:437–438）。清单是 plan 的 Review Focus 十条、“性质与变异”与 plan“之后”第 1 条的各项，另交它 §7 第 9 条的两处重复与收集箱守卫在数据路由过渡里的成立。
+- **结论**：可以合并；Critical 0、Important 0、Minor 6。两个 store 对 `V` §7.7 逐条成立（键是 id、显示最后回答的副本、写一个接一个、被超过的读不写、换代之后旧的不发不写、按权限取数、两处写把密钥解构出去）；接管的前后（`D:155`）四点成立、都有格钉住；密钥的生命周期（`D:139`）成立，含换密钥——另记一个观察：每次打开的 `phase` 在产品里走不到（回答在途时什么都关不了弹窗、卸下已丢掉状态），所以去掉它的变异杀不死，spec 要它所以留着；R10 四个原因一样的“找不到”、在失败分支之前，投递页“找到”之前不取；锁文件加的恰是 `L/t7-lock-added.txt` 的 21 行、没有版本行；`e2e/fixtures` 未改，除 K12 的两个视口（已接受）没有放宽。
+- **六条 Minor 与主控的 Ruling**（PR:438）：
+  - **M1** 收集箱的守卫看不见数据路由在途的导航（与删除之后的回列表同族）——交 P5（§7 第 3 条：正修要 `useNavigation`，十个左右的测试文件挪到数据路由，H20 一族、spec 已交 P5）；本段把四处“链接先改窗口”的说明改实。
+  - **M2** 守卫拦下之后选第一行的 effect 可能不再跑——本段修（依赖 `useLocation()` 的对象）；修复轮查明对象按六个字段记住、POP → POP 时相同，余下的一半随 M1 交 P5（PR:476 ①）。
+  - **M3** 删除之后：离开了页面时拒绝不提示；地址带尾斜杠时不提示、不回列表——本段修。
+  - **M4** “是不是所有者”写了四处——本段收成一处。
+  - **M5** `followed` 四份（P4 两份、notification 与 intake 两份旧的；`V` §7.7 只许一份实现）——本段收进 `core/lib/reconciled.ts`。
+  - **M6** spec 要的两句（地址框的提示、投递记录的说明）没有测试——本段加。
+
+### 9.2 修复轮
+
+六个提交，17 个文件都在 `web/`（PR:443–476）：
+
+| 条 | 提交 | 改了什么 | RED（旧代码上） | 变异 |
+|---|---|---|---|---|
+| M3 | `efb15ac3` | `delete-webhook-modal.tsx`：拒绝的提示不以地址为条件（`failed: toastRefusal`，仍经 `followInSession`）；`onItsPage` 去掉尾斜杠再比；成功的提示与 replace 仍守地址 | `fx-red-m3`：`PAGE/` 上删除成功而提示为空；推到列表之后 nerve 答 503 而提示为空 | `fx-mut-refusal-guarded`、`fx-mut-slash` 各在自己的格失败 |
+| M2 | `cb63cf05` | `inbox/root.tsx`：守卫与依赖都用 `useLocation()` 的对象 | `fx-red-m2`：PUSH 到收集箱、Back 到一个挂起的路由元素（代替数据路由等模块或 loader）、列表回答被拦下、Forward——旧代码停在 `currentTab=open` 的 POP，不选第一行；连跑 5 次确定 | `fx-mut-first-deps`（去掉 `location`）由 `oxlint --deny-warnings` 的 exhaustive-deps 打死 |
+| M1 | `dff103f1` | 只改说明：`address.ts`、`delete-webhook-modal.tsx`、`landing.ts`、`root.tsx` | — | — |
+| M4 | `b5808f5f` | 新的纯函数 `web-hooks/owned-by.ts` 的 `ownedBy`；`useOwnsWebhook`、`useTakeoverNotice`、`ping-button.tsx`、`deliveries-list.tsx` 改用（从 `webhook-owner.tsx` 导出会把 store 的依赖带进测投递按钮的测试） | — | `fx-mut-owner-one`（反过来）：17 格失败，接管、测试投递、投递记录、换密钥、列表页都在内 |
+| M5 | `4d9814ea` | `core/lib/reconciled.ts` 的 `followedPage`（`{ ...next, data: merged }`，展开保住 intake 的 `total`）；四个 store 只改 merge 一句 | — | `fx-mut-followed`（顺序反了）：四个 store 的测试 9 格失败；`fx-mut-followed-dedupe`：intake 与 notification 各 1 格（帮手只一份，两格钉住四处） |
+| M6 | `15b0cd1f` | `url-field.test.tsx` 与 `deliveries-list.test.tsx` 各一格 | — | `fx-mut-url-hint`、`fx-mut-deliveries-description` 各在新格失败 |
+
+门禁：`fx-lint-web`（oxlint 12 = 上限）、`fx-knip`、`fx-test-web`（677 个文件 7416 条 = 7411 + 5）、`fx-build-web`、`fx-keywords` 都 exit 0；e2e：`m8-pages` 在 chromium 与 firefox 18 passed、webkit 单独 9 passed；`m7-pages` 的收集箱 `h8`–`h11`、`h20` 与通知页带分页的 `h5-notification-list-page`、`h20-notification-late-pages`（M5 碰了 notification 与 intake 的 store）chromium 与 firefox 86 passed、webkit 单独 42 passed 1 skipped（`h8-intake-close-page.spec.ts:97` 在 WebKit 上自己跳过，同 T2）；0 flaky。`L/t8-web-files.txt` 90 → 94 行（`owned-by.ts`、`reconciled.ts`、两个旧 store），`bash L/cp1-quick.sh fx` 九项都 exit 0。
+
+（9.3 限定复审、9.4 终检与最终分支 CI、9.5 合并与 main CI 由 P5 的 T1 照归档台账回填。）
