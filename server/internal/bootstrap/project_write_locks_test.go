@@ -140,7 +140,7 @@ var projectWrites = []projectWrite{
 func writesOnAProject(ops []apitest.Operation, rows []matrixRow) []string {
 	var writes []string
 	for _, op := range ops {
-		if landsOnAProject(op, rows) && !slices.ContainsFunc(op.Tags, func(tag string) bool { return ownLockOrder[tag] != nil }) {
+		if landsOnAProject(op, rows) && !slices.ContainsFunc(op.Tags, func(tag string) bool { _, own := ownLockOrder[tag]; return own }) {
 			writes = append(writes, op.ID)
 		}
 	}
