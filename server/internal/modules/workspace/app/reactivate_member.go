@@ -69,6 +69,14 @@ func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Rea
 			return domain.ErrAccountNotFound
 		}
 		r.AccountActive, userID = state.Active, state.ID
+		// A slug not spelled as one, 1–48 of a-z, 0-9, - and _, is no
+		// workspace's (the column's CHECK, migration 00006) and is not looked
+		// up: the command line passes its bytes as given, which the database
+		// refuses to compare when they are not UTF-8 or hold a NUL (M8 P6 spec
+		// §2.2).
+		if domain.CheckSlug(slug) == domain.SlugInvalid {
+			return domain.ErrSlugNotFound
+		}
 		workspaceID, err = u.members.LockWorkspaceBySlug(ctx, slug)
 		switch {
 		case errors.Is(err, ErrNotFound):

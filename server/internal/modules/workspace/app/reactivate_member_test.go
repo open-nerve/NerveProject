@@ -103,7 +103,8 @@ func TestReactivateMemberLeavesAnActiveMembership(t *testing.T) {
 // lock waited, workspace.slug_not_found, an account with no membership of
 // it workspace.never_a_member, each as itself and as no other problem; a
 // failure is no problem at all. The clock logs its reads among the calls:
-// no refusal reads it.
+// no refusal reads it. A slug no workspace can have, not UTF-8 or with a
+// NUL, is workspace.slug_not_found without a lookup (M8 P6 spec §2.2).
 func TestReactivateMemberRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
 	at := clockNow.Format(time.RFC3339Nano)
@@ -117,6 +118,8 @@ func TestReactivateMemberRefusals(t *testing.T) {
 	}{
 		{"no such account", "acme", "nobody@corp.com", nil, domain.ErrAccountNotFound, []string{"ShareAccountByEmail nobody@corp.com"}},
 		{"no such workspace", "gone", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug gone"}},
+		{"a slug not UTF-8", "acm\xe9", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email}},
+		{"a slug with a NUL", "acme\x00", carol.Email, nil, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email}},
 		{"deleted while the lock waited", "acme", carol.Email, func(f *reactivateFixture) {
 			f.workspaces.lockErrs = map[string]error{"acme": app.ErrNotFound}
 		}, domain.ErrSlugNotFound, []string{"ShareAccountByEmail " + carol.Email, "LockWorkspaceBySlug acme"}},
