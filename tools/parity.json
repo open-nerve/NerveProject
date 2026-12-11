@@ -6,7 +6,9 @@
     { "id": "F4", "assert": "storage:assetRows" },
     { "id": "F1", "assert": "storage:expectStoredAsset" },
     { "id": "F3", "assert": "storage:assetRows" },
-    { "id": "F2", "assert": "storage:expectIssueAssets" }
+    { "id": "F2", "assert": "storage:expectIssueAssets" },
+    { "id": "F13", "assert": "storage:assetCountOf" },
+    { "id": "F14", "assert": "storage:expectCommentFileStamp" }
   ],
   "reasons": [
     {
@@ -164,18 +166,6 @@
       "class": "crosscut",
       "lacks": ["API", "page"],
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
-    },
-    {
-      "id": "F13",
-      "lacks": ["page"],
-      "until": "M8/P7",
-      "why": "P6 T8 补页面版，两版共用 `storage:assetCountOf`：降为访客之后上传被拒、不写行（M8 P6 spec §2.7）"
-    },
-    {
-      "id": "F14",
-      "lacks": ["page"],
-      "until": "M8/P7",
-      "why": "P6 T8 补页面版，两版共用 `storage:expectCommentFileStamp`（M8 P6 spec §2.7）"
     },
     {
       "id": "F18",

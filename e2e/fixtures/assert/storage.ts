@@ -56,6 +56,33 @@ export async function expectIssueAssets(
   ).toEqual(want);
 }
 
+/** F13: how many file rows nerve holds, of every kind and host; a refused write leaves it as it was (M8 P6 spec §2.7). */
+export async function assetCountOf(db: Database): Promise<number> {
+  const [row] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM file_assets");
+  return row!.n;
+}
+
+/**
+ * F14: the file assetId of a deleted comment, uploaded by authorId, carries the comment's own deletion stamp, at the
+ * same moment and by the same account, deleterId (M8 P6 spec §2.7).
+ */
+export async function expectCommentFileStamp(
+  db: Database,
+  assetId: string,
+  authorId: string,
+  deleterId: string
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT a.created_by_id=$2 AS original_author, a.deleted_at=c.deleted_at AND a.updated_at=c.deleted_at
+      AND a.deleted_by_id=c.updated_by_id AND a.updated_by_id=c.updated_by_id AS original_stamp,
+      a.updated_by_id=$3 AS by_deleter FROM file_assets a JOIN issue_comments c ON c.id=a.comment_id WHERE a.id=$1`,
+      [assetId, authorId, deleterId]
+    ),
+    `the deletion stamp of the comment's file ${assetId}`
+  ).toEqual([{ original_author: true, original_stamp: true, by_deleter: true }]);
+}
+
 export function imageHTML(...ids: string[]): string {
   return `<p>Body</p>${ids.map((id) => `<image-component src="${id}"></image-component>`).join("")}`;
 }

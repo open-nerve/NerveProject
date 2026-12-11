@@ -7,6 +7,7 @@ import {
   projectMemberWrites,
   projectMembershipOf,
 } from "../../fixtures/api";
+import { assetCountOf } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { createIssue } from "../../fixtures/issues";
@@ -42,7 +43,7 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   expect(hidden.response.status).toBe(404);
   expect(hidden.error).toEqual(absent.error);
   // Even the workspace/project admin cannot claim another applicant's preparation.
-  const before = await db.query("SELECT count(*)::int AS n FROM file_assets");
+  const before = await assetCountOf(db);
   const deniedCopy = await api.POST("/api/v0/assets/{id}/duplicate", {
     params: { path: { id: asset.id } },
     headers,
@@ -60,11 +61,28 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   expect(
     (await api.GET("/api/v0/assets/{id}/content", { params: { path: { id: asset.id } }, headers })).response.status
   ).toBe(404);
-  expect(await db.query("SELECT count(*)::int AS n FROM file_assets")).toEqual(before);
+  expect(await assetCountOf(db)).toEqual(before);
   const issued = await fileContent(api, w.other.token, asset.id);
   const membership = await projectMembershipOf(api, w.owner.token, w.project.id, w.other.id);
   expect(await projectMemberWrites(api, w.project.id).change(w.owner.token, membership, 5)).toEqual({ status: 200 });
   const memberHeaders = bearer(w.other.token);
+  // A guest may not write the work item: a new attachment on it is refused and stores no row, as in the page version.
+  // Soft: a guest let through still reaches the confirmation below (M8 P6 spec §2.7).
+  const guestBefore = await assetCountOf(db);
+  const guestFile = await api.POST("/api/v0/assets", {
+    headers: memberHeaders,
+    body: {
+      purpose: "ISSUE_ATTACHMENT",
+      scope: { kind: "issue", id: ownIssue.id },
+      name: "guest.txt",
+      size: 1,
+      content_type: "text/plain",
+    },
+  });
+  expect
+    .soft([guestFile.response.status, guestFile.error?.code], "the guest's new attachment")
+    .toEqual([403, "forbidden"]);
+  expect.soft(await assetCountOf(db), "the file rows after the guest's refused attachment").toBe(guestBefore);
   expect(
     (await api.GET("/api/v0/assets/{id}", { params: { path: { id: asset.id } }, headers: memberHeaders })).response
       .status
