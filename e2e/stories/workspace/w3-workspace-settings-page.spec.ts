@@ -11,7 +11,7 @@ import { anotherBrowser, confirmDeletion, deleteFromGeneralPage, pickTimeZone } 
 // W3, the workspace's settings (M3 design 2): the page versions, with the session switch of 7.1. The API version is
 // in w3-workspace-settings.spec.ts.
 
-test("W3 (page): the admin changes the name, size and time zone, which hold after a reload; a member sees them and can change nothing; demoted, the admin is refused and told why; the admin deletes the workspace by its name and lands on his other one", async ({
+test("W3, H18 (page): the admin changes the name, size and time zone, which hold after a reload; a member sees them and can change nothing; demoted, the admin is refused and told why; the admin deletes the workspace by its name and lands on his other one", async ({
   api,
   baseURL,
   browser,

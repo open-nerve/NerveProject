@@ -11,7 +11,7 @@ import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 pageFileStory(
-  "F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",
+  "F4, F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",
   async (world, info) => {
     info.setTimeout(180_000);
     const { api, page, baseURL, db } = world;

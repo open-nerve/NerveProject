@@ -1,5 +1,10 @@
 {
-  "pairs": [],
+  "pairs": [
+    { "id": "W9", "assert": "workspace:expectMembership" },
+    { "id": "G17", "assert": "progress:expectCountedInDatabase" },
+    { "id": "H18", "assert": "workspace:expectWorkspaceDeleted" },
+    { "id": "F4", "assert": "storage:assetRows" }
+  ],
   "reasons": [
     {
       "id": "A13",
@@ -156,30 +161,6 @@
       "class": "crosscut",
       "lacks": ["API", "page"],
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
-    },
-    {
-      "id": "W9",
-      "lacks": ["API"],
-      "until": "M8/P7",
-      "why": "P6 T5 改标签：`e2e/stories/workspace/w9-deactivation.spec.ts:30` 不带标签的那条就是接口版（“by the API and by the command”），标 `W9 (API)`；页面一格移到 `w9-deactivation-page.spec.ts`，两版共用 `workspace:expectMembership`（M8 P6 spec §2.6）"
-    },
-    {
-      "id": "G17",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T5 改标签：以 G5、G12 的两版里 walt（工作区管理员兼只看自己的访客）的计数成对，共用 `progress:expectCountedInDatabase`；整个矩阵仍由 Go 的 `TestPermissionMatrix` 核（负责人 2026-12-12，M8 P6 spec §2.6、R5）"
-    },
-    {
-      "id": "H18",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T5 改标签：以 W3 的两版里删除工作区的盖章成对，共用 `workspace:expectWorkspaceDeleted`；只核工作区的删除（负责人 2026-12-12，M8 P6 spec §2.6、R5）"
-    },
-    {
-      "id": "F4",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T5 改标签：以 F9 的两版（`[local]` 与 `[s3]` 各一份）成对，共用 `storage:assetRows`；`F4 (browser)` 不动（主控照 re-117 I6 (a)，M8 P6 spec §2.6、R11）"
     },
     {
       "id": "F1",

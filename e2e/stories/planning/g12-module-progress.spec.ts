@@ -18,7 +18,7 @@ import { expect, test } from "../../fixtures/test";
 // burndown from its start to its target day, and never frozen; a work item in several modules counts in each. Web
 // keeps the time of a zone where it is about noon as the story starts (noonZone).
 
-test("G12 (API): Core, from two days ago to two days ahead, has four work items, Fix also in Loose and Ship, done today, in Past: its progress counts them, by assignee and by label, the cancelled left out, and burns down from three to two today, nothing after; archived and removed ones are not counted; Loose, without a target day, and Bare, without days, have no burndown; Past, ended, counts live after a run of the periodic freeze as before it, archived too; the list's rows, and the archived catalog's, count as the progress; the database counts the same; walt, acme's admin and Web's guest, counts only his own until Web shows its guests every work item; mem reads alike with either token", async ({
+test("G12, G17 (API): Core, from two days ago to two days ahead, has four work items, Fix also in Loose and Ship, done today, in Past: its progress counts them, by assignee and by label, the cancelled left out, and burns down from three to two today, nothing after; archived and removed ones are not counted; Loose, without a target day, and Bare, without days, have no burndown; Past, ended, counts live after a run of the periodic freeze as before it, archived too; the list's rows, and the archived catalog's, count as the progress; the database counts the same; walt, acme's admin and Web's guest, counts only his own until Web shows its guests every work item; mem reads alike with either token", async ({
   api,
   db,
 }, testInfo) => {

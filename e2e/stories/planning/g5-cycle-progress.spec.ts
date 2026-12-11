@@ -35,7 +35,7 @@ function row(name: string, c: Counts, assignees: string[], frozen: unknown = nul
   return { name, counts: c, assignee_ids: assignees, progress_snapshot: frozen };
 }
 
-test("G5 (API): Sprint, from two days ago to two days ahead, has seven work items, a sub-item among them, of every group: its progress counts them, by assignee and by label each work item under each of its own, or none, the cancelled left out, and burns down from six, the cancelled out of the scope, by the two done today, with no number after today; archived, deleted and moved out ones are not counted, nor do Someday, a draft, and Other count Sprint's; the list's rows count as the progress, with the assignees of all the work items, the cancelled one's too; the database counts the same; walt, acme's admin and Web's guest, counts only his own two and sees no frozen progress until Web shows its guests every work item; mem reads alike with either token", async ({
+test("G5, G17 (API): Sprint, from two days ago to two days ahead, has seven work items, a sub-item among them, of every group: its progress counts them, by assignee and by label each work item under each of its own, or none, the cancelled left out, and burns down from six, the cancelled out of the scope, by the two done today, with no number after today; archived, deleted and moved out ones are not counted, nor do Someday, a draft, and Other count Sprint's; the list's rows count as the progress, with the assignees of all the work items, the cancelled one's too; the database counts the same; walt, acme's admin and Web's guest, counts only his own two and sees no frozen progress until Web shows its guests every work item; mem reads alike with either token", async ({
   api,
   db,
 }, testInfo) => {

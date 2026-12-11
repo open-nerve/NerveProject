@@ -29,7 +29,7 @@ import { createWorkspaceView } from "../../fixtures/views";
 // W3, the workspace's settings (M3 design 2): the API version. The page versions, with the session switch of 7.1,
 // are in w3-workspace-settings-page.spec.ts.
 
-test("W3 (API): the admin changes the workspace and deletes it with its members, invitations, settings and projects at one moment; a member may do neither, and the slug never changes", async ({
+test("W3, H18 (API): the admin changes the workspace and deletes it with its members, invitations, settings and projects at one moment; a member may do neither, and the slug never changes", async ({
   api,
   db,
 }, testInfo) => {

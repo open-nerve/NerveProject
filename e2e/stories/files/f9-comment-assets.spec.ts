@@ -11,7 +11,7 @@ import { filePixel, readFile, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 fileStory(
-  "F9 (API): failed comment sends preserve private preparations for retry; only the sent set acquires the final comment and host readers",
+  "F4, F9 (API): failed comment sends preserve private preparations for retry; only the sent set acquires the final comment and host readers",
   async ({ api, db, uploadStatus }, info) => {
     const w = await fileWorld(api, info);
     await inviteAndAccept(api, w.owner.token, w.workspace.slug, w.other, 15);
