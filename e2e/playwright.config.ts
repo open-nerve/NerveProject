@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // The default deployment demo migrates and runs a production nerve of its own in each browser; it runs through
 // playwright.m5-demo.config.ts, outside the default stories.
-const defaultDeployment = /files\/f18-default-deployment\.spec\.ts$/;
+const defaultDeployment = /files\/f18-default-deployment(?:-api)?\.spec\.ts$/;
 const s3Fixture = /smoke\/s3-lifecycle\.spec\.ts$/;
 
 export default defineConfig({

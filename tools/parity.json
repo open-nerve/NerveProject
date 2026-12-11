@@ -8,7 +8,8 @@
     { "id": "F3", "assert": "storage:assetRows" },
     { "id": "F2", "assert": "storage:expectIssueAssets" },
     { "id": "F13", "assert": "storage:assetCountOf" },
-    { "id": "F14", "assert": "storage:expectCommentFileStamp" }
+    { "id": "F14", "assert": "storage:expectCommentFileStamp" },
+    { "id": "F18", "assert": "storage:expectStoredFiles" }
   ],
   "reasons": [
     {
@@ -166,12 +167,6 @@
       "class": "crosscut",
       "lacks": ["API", "page"],
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
-    },
-    {
-      "id": "F18",
-      "lacks": ["API"],
-      "until": "M8/P7",
-      "why": "P6 T9 在 `m5-demo` 补接口版，两版共用 `storage:expectStoredFiles`（主控照 re-117 I8，M8 P6 spec §2.8）"
     },
     {
       "id": "G14",

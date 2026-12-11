@@ -83,6 +83,35 @@ export async function expectCommentFileStamp(
   ).toEqual([{ original_author: true, original_stamp: true, by_deleter: true }]);
 }
 
+type StoredFileRow = { id: string; key: string; sha: string; bound: boolean; deleted: boolean };
+
+/**
+ * F18: the files of a deployment by id, as nerve holds them: each final's key and sha256, bound to its host and not
+ * deleted, and the object under the storage root holding the same bytes. Returns the rows read, which a restart must
+ * leave as they were (M8 P6 spec §2.8).
+ */
+export async function expectStoredFiles(
+  db: Database,
+  root: string,
+  files: Map<string, Uint8Array>
+): Promise<StoredFileRow[]> {
+  const rows = await db.query<StoredFileRow>(
+    `SELECT id, storage_metadata->'final'->>'key' AS key, storage_metadata->'final'->>'sha256' AS sha,
+    bound_at IS NOT NULL AS bound, is_deleted AS deleted FROM file_assets WHERE id = ANY($1::uuid[]) ORDER BY id`,
+    [[...files.keys()]]
+  );
+  expect(rows).toHaveLength(files.size);
+  await Promise.all(
+    rows.map(async (row) => {
+      const bytes = files.get(row.id)!;
+      expect(row.sha, `the sha256 of the stored file ${row.id}`).toBe(createHash("sha256").update(bytes).digest("hex"));
+      expect(row, `the stored file ${row.id}`).toMatchObject({ bound: true, deleted: false });
+      expect(await readFile(path.join(root, "objects", row.key, "data")), `the object of ${row.id}`).toEqual(bytes);
+    })
+  );
+  return rows;
+}
+
 export function imageHTML(...ids: string[]): string {
   return `<p>Body</p>${ids.map((id) => `<image-component src="${id}"></image-component>`).join("")}`;
 }

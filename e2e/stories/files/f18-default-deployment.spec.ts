@@ -1,11 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { createHash } from "node:crypto";
-import { readFile as readDiskFile } from "node:fs/promises";
-import path from "node:path";
-
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { createProject, createWorkspace } from "../../fixtures/api";
+import { expectStoredFiles } from "../../fixtures/assert/storage";
 import { bearer, login, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
@@ -25,7 +22,6 @@ import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
 import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
 import { filePixel, readFile } from "../../fixtures/storage";
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const imageIDs = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].map((match) => match[1]!);
 
 /** The image dialog's chooser takes the file and the dialog shows it decoded before anything is sent. */
@@ -201,22 +197,11 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   ))
     files.set(row.id, row.name === report.name ? report : note);
   expect(files.size).toBe(6);
+  const root = deployment.variables.NERVE_FILES__LOCAL__ROOT!;
+  const bytes = new Map([...files].map(([id, file]) => [id, file.bytes] as const));
   const stored = async () => {
-    const rows = await db.query<{ id: string; key: string; sha: string; bound: boolean; deleted: boolean }>(
-      `SELECT id, storage_metadata->'final'->>'key' AS key, storage_metadata->'final'->>'sha256' AS sha,
-      bound_at IS NOT NULL AS bound, is_deleted AS deleted FROM file_assets WHERE id = ANY($1::uuid[]) ORDER BY id`,
-      [[...files.keys()]]
-    );
-    expect(rows).toHaveLength(files.size);
-    const root = deployment.variables.NERVE_FILES__LOCAL__ROOT!;
-    await Promise.all(
-      rows.map(async (row) => {
-        const file = files.get(row.id)!;
-        expect(row).toMatchObject({ sha: sha256(file.bytes), bound: true, deleted: false });
-        expect(await readDiskFile(path.join(root, "objects", row.key, "data"))).toEqual(file.bytes);
-        expect(await readFile(api, token, row.id)).toEqual(file.bytes);
-      })
-    );
+    const rows = await expectStoredFiles(db, root, bytes);
+    await Promise.all(rows.map(async (row) => expect(await readFile(api, token, row.id)).toEqual(bytes.get(row.id))));
     return rows;
   };
   const before = await stored();
