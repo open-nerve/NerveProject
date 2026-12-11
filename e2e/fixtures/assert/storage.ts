@@ -37,6 +37,25 @@ export async function expectStoredAsset(
   ).toEqual([want]);
 }
 
+/**
+ * F2: every file row whose host is the work item issueId or one of its comments, by name, with its size and whether it
+ * is uploaded; a refused file leaves no row, or a row never uploaded (M8 P6 spec §2.7).
+ */
+export async function expectIssueAssets(
+  db: Database,
+  issueId: string,
+  want: { name: string; size: number; uploaded: boolean }[]
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT attributes->>'name' AS name, size::int AS size, is_uploaded AS uploaded FROM file_assets
+      WHERE issue_id=$1 ORDER BY attributes->>'name', id`,
+      [issueId]
+    ),
+    `the files stored under the work item ${issueId}`
+  ).toEqual(want);
+}
+
 export function imageHTML(...ids: string[]): string {
   return `<p>Body</p>${ids.map((id) => `<image-component src="${id}"></image-component>`).join("")}`;
 }
