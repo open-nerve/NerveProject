@@ -18,6 +18,25 @@ export async function assetRows(db: Database, ids: string[]): Promise<StoredRow[
   return rows.map(({ row }) => row);
 }
 
+/**
+ * F1: the stored row of the file id, as an upload left it: its kind (entity_type), the chosen name and size, whether
+ * it is uploaded and whether it is bound to its host (M8 P6 spec §2.7).
+ */
+export async function expectStoredAsset(
+  db: Database,
+  id: string,
+  want: { kind: string; name: string; size: number; uploaded: boolean; bound: boolean }
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT entity_type AS kind, attributes->>'name' AS name, size::int AS size, is_uploaded AS uploaded,
+      bound_at IS NOT NULL AS bound FROM file_assets WHERE id=$1`,
+      [id]
+    ),
+    `the stored file ${id}`
+  ).toEqual([want]);
+}
+
 export function imageHTML(...ids: string[]): string {
   return `<p>Body</p>${ids.map((id) => `<image-component src="${id}"></image-component>`).join("")}`;
 }
