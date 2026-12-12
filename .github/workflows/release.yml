@@ -18,7 +18,7 @@
 # 架构的镜像之前读远端同名的标签，已是同一份构建即不再推，是另一份构建即停。
 # 权限：顶层只读；写权限只在 publish（contents、packages、id-token、attestations）与 rehearse（只有 contents）。每个 checkout
 # 都 persist-credentials: false。值的传法（re-119 I3，spec R13）：标签名、base、上游作业的输出、令牌只经 env 进脚本、在 shell
-# 里加双引号读；run 里的表达式只许白名单（tools/keywords.json 的 workflow-untrusted-inline）。结构由台账的 rl-triggers.rb 核。
+# 里加双引号读；run 里的表达式只许白名单（tools/keywords.json 的 workflow-untrusted-inline）。结构由 tools/workflows.mjs 核（make lint-web）。
 name: release
 
 on:

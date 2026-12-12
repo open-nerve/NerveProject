@@ -12,7 +12,8 @@
     "knip": "6.37.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "turbo": "catalog:"
+    "turbo": "catalog:",
+    "yaml": "2.8.3"
   },
   "engines": {
     "node": "^24"
