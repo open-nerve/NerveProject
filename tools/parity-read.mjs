@@ -1,5 +1,5 @@
 // The parity check's reading (M8 P6 spec §2.5, rules 1–3; tools/parity.mjs is the entry and holds rules 4–7). Like
-// tools/i18n-keys.mjs, the reading is first checked against its own SAMPLES (rule 1).
+// tools/i18n-keys.mjs, the reading is first checked against its own SAMPLES (rule 1; in tools/parity-samples.mjs).
 // - The denominator (rule 2): in each docs/v0/M<n>-*/M<n>-design.md, the one section "## 2. 用户故事…", the first cell
 //   of each table row that is a story number ([A-Z]\d+). At least seven designs have numbers (M2–M8), no number is in
 //   two designs, and a second-level heading that names 用户故事 outside §2 fails unless NOT_STORIES names it.
@@ -15,6 +15,7 @@
 // Anything it cannot read (an unclosed literal, comment or first argument; a test whose title is no literal) fails.
 import fs from "node:fs";
 import path from "node:path";
+import { SAMPLES } from "./parity-samples.mjs";
 
 const READ = new Set(["test", "s3Test", "clockTest", "deploymentTest", "pageFileStory", "fileStory"]);
 const MODIFIERS = new Set(["only", "skip", "fixme", "fail"]);
@@ -31,71 +32,6 @@ const TITLE = new RegExp(`^(${ID}(?:, ${ID})*)(?: \\(([^)]*)\\))?: `);
 const HEAD = /^[A-Z]\d+(?:\s*[–—-]\s*[A-Z]\d+)?(?:,\s*[A-Z]\d+(?:\s*[–—-]\s*[A-Z]\d+)?)*(?: \([^)]*\))?:(?: |$)/;
 const WORD = /[\w$]+/y;
 const KEYWORDS = new Set("return typeof case in of void delete throw new await yield else".split(" "));
-
-// Rule 1: a small design and a spec file with what reading them must give; each way of reading has a sample that
-// fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary, the comment, the title's head, the
-// type import).
-const SAMPLES = {
-  design: [
-    "## 1. 范围",
-    "| X90 | a table before §2 |",
-    "## 2. 用户故事（示例）",
-    "| 编号 | 故事 |",
-    "|---|---|",
-    "| X1 | the first story |",
-    "| X2 | the second story |",
-    "## 3. 别的",
-    "| X91 | another section's table |",
-    "## 9. 用户故事（示例的冒烟）",
-    "| X92 | a named section whose stories are no denominator |",
-  ],
-  named: ["## 9. 用户故事（示例的冒烟）"],
-  file: "e2e/stories/sample/x1-sample.spec.ts",
-  spec: [
-    "import {",
-    "  assetRows,",
-    "  imageHTML,",
-    '} from "../../fixtures/assert/storage";',
-    'import type { CycleRow } from "../../fixtures/assert/planning";',
-    'import { type PlanRow, expectCycles } from "../../fixtures/assert/planning";',
-    'import { chooseAttachment as choose, expectStoredAsset } from "../../fixtures/assert/storage";',
-    'test("X1 (page): one", async ({ db, browserName }) => {',
-    '  test.skip(browserName === "webkit", "not in WebKit");',
-    "  const rows: CycleRow[] = await assetRows(db, []);",
-    "  const plan: PlanRow = expectCycles(imageHTML(rows), choose);",
-    '  w.item("W1", plan);',
-    '  await page.keyboard.press("F6");',
-    '  await testInfo.attach("K11 (page)", { body: "S2 visible only with a grant" });',
-    "});",
-    "pageFileStory(",
-    '  "X2 (page): on the next line",',
-    "  async () => {}",
-    ");",
-    'test("X3, X4 (API): merged", async () => {});',
-    'test("X5–X7 (page): a range", async () => {});',
-    "for (const kind of kinds) test(`X8 (page, ${kind}): a template`, async () => {});",
-    "test(wide ? `X9 (API): wide` : `X10 (API): narrow`, async () => {});",
-    'test.describe("a group", () => {});',
-    'test.describe("X11 (page): a described title", () => {});',
-    's3Test("S3 fixture: the fixture\'s own test", async () => {});',
-    'test.skip("X12 (page): skipped", async () => {});',
-    '// test("X13 (page): commented out", async () => {});',
-    '/* clockTest("X14 (API): commented out", async () => {}); */',
-    'test("X15-X16 (API): a hyphen", async () => {});',
-    "test(title, async () => {});",
-  ],
-  want: {
-    design: ["X1", "X2"],
-    titles: ["X1 page", "X2 page", "X3,X4 API", "X5,X6,X7 page", "X8 page", "X9 API", "X10 API"],
-    problems: [
-      'a story title in a test that does not run "X12 (page): skipped"',
-      'a story title it cannot parse "X15-X16 (API): a hyphen"',
-      'a story title outside a test the tool reads "X11 (page): a described title"',
-      'a test whose title the tool cannot read "test"',
-    ],
-    uses: ["planning:expectCycles", "storage:assetRows", "storage:chooseAttachment", "storage:imageHTML"],
-  },
-};
 
 const lineOf = (src, at) => src.slice(0, at).split("\n").length;
 
