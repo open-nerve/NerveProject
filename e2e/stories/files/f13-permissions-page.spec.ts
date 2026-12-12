@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// F13's page version; f13-permissions.spec.ts is its API version. Both count nerve's file rows around the refused
-// attachment of a member turned guest with assetCountOf: the same refusal, the same unchanged count (M8 P6 spec §2.7,
-// R7).
+// F13's page version; f13-permissions.spec.ts is its API version. Both count the file rows of the story's accounts
+// around the refused attachment of a member turned guest with assetCountOf: the same refusal, the same unchanged count
+// (M8 P6 spec §2.7, R7).
 import type { components } from "@nerve/api-client";
 
 import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
@@ -49,14 +49,15 @@ test("F13 (page): a member made a guest, on the page that has not read his role 
   const membership = await projectMembershipOf(api, owner.token, project.id, other.id);
   const roles = projectMemberWrites(api, project.id);
   expect(await roles.change(owner.token, membership, 5)).toEqual({ status: 200 });
-  const before = await assetCountOf(db);
+  const accounts = [owner.id, other.id];
+  const before = await assetCountOf(db, accounts);
   const refusal = preparation();
   await chooseAttachment(page, widget, refused);
   const answer = await refusal;
   const { code } = (await answer.json()) as { code?: string };
   expect.soft([answer.status(), code], "nerve's answer to the guest's attachment").toEqual([403, "forbidden"]);
   await expect.soft(widget.getByRole("alert")).toHaveText("Your role does not allow this.");
-  expect.soft(await assetCountOf(db), "the file rows after the guest's refused attachment").toBe(before);
+  expect.soft(await assetCountOf(db, accounts), "the file rows after the guest's refused attachment").toBe(before);
 
   // The owner takes him out of the project. The page has not read the file before, so it holds no grant of it and
   // reads one as he downloads it.

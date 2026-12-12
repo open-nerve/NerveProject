@@ -56,9 +56,16 @@ export async function expectIssueAssets(
   ).toEqual(want);
 }
 
-/** F13: how many file rows nerve holds, of every kind and host; a refused write leaves it as it was (M8 P6 spec §2.7). */
-export async function assetCountOf(db: Database): Promise<number> {
-  const [row] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM file_assets");
+/**
+ * F13: how many file rows the accounts applied for (user_id), of every kind and host: every row a story's own accounts
+ * can make, and none of another story's, which the suite's parallel workers write meanwhile; a refused write leaves it
+ * as it was (M8 P6 spec §2.7; scoped by the whole-branch review M8).
+ */
+export async function assetCountOf(db: Database, accounts: string[]): Promise<number> {
+  const [row] = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM file_assets WHERE user_id = ANY($1::uuid[])",
+    [accounts]
+  );
   return row!.n;
 }
 

@@ -19,6 +19,8 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   db,
 }, info) => {
   const w = await fileWorld(api, info);
+  // Every file row this story's accounts make; another story's, written meanwhile by a parallel worker, is none of them.
+  const accounts = [w.owner.id, w.other.id];
   await inviteAndAccept(api, w.owner.token, w.workspace.slug, w.other, 15);
   await addProjectMembers(api, w.owner.token, w.project.id, [{ member_id: w.other.id, role: 15 }]);
   const ownIssue = await createIssue(api, w.other.token, w.project.id, { name: "Member's file" });
@@ -43,7 +45,7 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   expect(hidden.response.status).toBe(404);
   expect(hidden.error).toEqual(absent.error);
   // Even the workspace/project admin cannot claim another applicant's preparation.
-  const before = await assetCountOf(db);
+  const before = await assetCountOf(db, accounts);
   const deniedCopy = await api.POST("/api/v0/assets/{id}/duplicate", {
     params: { path: { id: asset.id } },
     headers,
@@ -61,14 +63,14 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   expect(
     (await api.GET("/api/v0/assets/{id}/content", { params: { path: { id: asset.id } }, headers })).response.status
   ).toBe(404);
-  expect(await assetCountOf(db)).toEqual(before);
+  expect(await assetCountOf(db, accounts)).toEqual(before);
   const issued = await fileContent(api, w.other.token, asset.id);
   const membership = await projectMembershipOf(api, w.owner.token, w.project.id, w.other.id);
   expect(await projectMemberWrites(api, w.project.id).change(w.owner.token, membership, 5)).toEqual({ status: 200 });
   const memberHeaders = bearer(w.other.token);
   // A guest may not write the work item: a new attachment on it is refused and stores no row, as in the page version.
   // Soft: a guest let through still reaches the confirmation below (M8 P6 spec §2.7).
-  const guestBefore = await assetCountOf(db);
+  const guestBefore = await assetCountOf(db, accounts);
   const guestFile = await api.POST("/api/v0/assets", {
     headers: memberHeaders,
     body: {
@@ -82,7 +84,7 @@ test("F13 (API): preparation ownership and current host rights govern every oper
   expect
     .soft([guestFile.response.status, guestFile.error?.code], "the guest's new attachment")
     .toEqual([403, "forbidden"]);
-  expect.soft(await assetCountOf(db), "the file rows after the guest's refused attachment").toBe(guestBefore);
+  expect.soft(await assetCountOf(db, accounts), "the file rows after the guest's refused attachment").toBe(guestBefore);
   expect(
     (await api.GET("/api/v0/assets/{id}", { params: { path: { id: asset.id } }, headers: memberHeaders })).response
       .status
