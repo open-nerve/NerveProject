@@ -11,7 +11,8 @@
 //   cannot parse" (a). Any other literal shaped like a title's head (numbers with an en dash, hyphen or em dash range
 //   or a ", " list, an optional "(label)", then ": ") is "a story title outside a test the tool reads" (b). A test that
 //   does not run is no version: a title with a modifier, a test object's .only, a group's .skip or .fixme, and any
-//   other .skip( or .fixme( that SKIPS does not know fail.
+//   other .skip(, .fixme( or .fail( that SKIPS does not know fail; one declares a titled test only when its first
+//   argument is one literal alone and a second argument follows (M8 P6 limited re-review R1, M8 P7a spec §2.1).
 //   Every test object a fixture exports (export const X = ….extend in e2e/fixtures/*.ts) must be in READ.
 // - The imports (for rule 6): the functions a spec file imports as values from e2e/fixtures/assert/<module> and uses
 //   beyond the import, by their local names, as "<module>:<name>" (an "import type" and an inline "type" bring none).
@@ -27,8 +28,8 @@ const SPEC_DIRS = ["e2e/stories", "e2e/acceptance", "e2e/drills"];
 // the files Playwright's default testMatch takes: e2e/playwright.config.ts sets testDir "stories" and no testMatch, the
 // drills and acceptance configs keep it (M8 P6 whole-branch review M2); the other configs narrow it to .spec.ts
 const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
-// The .skip( and .fixme( calls that are no titled test and may stay, each found exactly once, with its reason (M8 P6
-// whole-branch review I2); any other fails, so that a version that may not run is never counted as one.
+// The .skip(, .fixme( and .fail( calls that are no titled test and may stay, each found exactly once, with its reason
+// (M8 P6 whole-branch review I2); any other fails, so that a version that may not run is never counted as one.
 const SKIPS = [
   {
     file: "e2e/stories/collaboration/h8-intake-close-page.spec.ts",
@@ -66,6 +67,21 @@ function firstArgument(tokens, start) {
     else if (text === "," && depth === 0) return { literals, end: j };
   }
   return null;
+}
+
+// Whether the first argument from tokens[start] to its "," at tokens[end] is one literal alone (a template's
+// substitutions, which follow it between "{" and "}", aside) with a second argument after it: a titled test's
+// declaration. A condition that merely starts with a literal ("x" === y, "CI" in env) or a lone string is none (M8 P6
+// limited re-review R1).
+function declaresTitle(tokens, start, end) {
+  if (tokens[start]?.kind !== "str" || tokens[end]?.text !== ",") return false;
+  let depth = 0;
+  for (const { kind, text } of tokens.slice(start + 1, end)) {
+    if (kind === "punct" && text === "{") depth++;
+    else if (kind === "punct" && text === "}") depth--;
+    else if (depth === 0) return false;
+  }
+  return true;
 }
 
 // The numbers of a list such as "X1–X3, X5" (a title's, or tools/parity.json's "before"), or null if it is none.
@@ -122,10 +138,10 @@ function specOf(src, file) {
     } else for (const [, title] of parsed) titles.push({ file, ...title });
   });
   // tests that do not run (M8 P6 whole-branch review I2): a test object's .only, a group's .skip or .fixme, and every
-  // other .skip( or .fixme( that is no titled test (a condition, none, a TestInfo's), which SKIPS must know
+  // other .skip(, .fixme( or .fail( that is no titled test (a condition, none, a TestInfo's), which SKIPS must know
   const skips = [];
   tokens.forEach((token, k) => {
-    const named = token.kind === "word" && ["only", "skip", "fixme"].includes(token.text);
+    const named = token.kind === "word" && MODIFIERS.has(token.text);
     if (!named || tokens[k - 1]?.text !== "." || tokens[k + 1]?.text !== "(") return;
     const chain = [token.text];
     let j = k - 1;
@@ -141,7 +157,7 @@ function specOf(src, file) {
       if (ofTest) problems.push(`${where(token)} a .only, which runs only what it marks ${JSON.stringify(call)}`);
     } else if (ofTest && chain.includes("describe")) {
       problems.push(`${where(token)} a group of tests that does not run ${JSON.stringify(call)}`);
-    } else if (!(ofTest && chain.length === 2 && tokens[k + 2]?.kind === "str")) {
+    } else if (!(ofTest && chain.length === 2 && declaresTitle(tokens, k + 2, end))) {
       skips.push({ file, call, where: where(token) });
     }
   });
@@ -159,7 +175,7 @@ function unknownSkips(skips, known) {
     .filter((skip) => !known.some(sameCall(skip)))
     .map(
       ({ call, where }) =>
-        `${where} a .skip or .fixme the tool does not know ${JSON.stringify(call)} (a known one goes in SKIPS with its reason)`
+        `${where} a .skip, .fixme or .fail the tool does not know ${JSON.stringify(call)} (a known one goes in SKIPS with its reason)`
     );
   for (const entry of known) {
     const n = skips.filter(sameCall(entry)).length;
