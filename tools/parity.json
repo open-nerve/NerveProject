@@ -3,7 +3,7 @@
     { "id": "W9", "assert": "workspace:expectMembership" },
     { "id": "G17", "assert": "progress:expectCountedInDatabase" },
     { "id": "H18", "assert": "workspace:expectWorkspaceDeleted" },
-    { "id": "F4", "assert": "storage:assetRows" },
+    { "id": "F4", "assert": "storage:expectBoundToComment" },
     { "id": "F1", "assert": "storage:expectStoredAsset" },
     { "id": "F3", "assert": "storage:assetRows" },
     { "id": "F2", "assert": "storage:expectIssueAssets" },

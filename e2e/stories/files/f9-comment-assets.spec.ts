@@ -1,7 +1,9 @@
+// F4's and F9's API version; f9-comment-files-page.spec.ts is their page version. Both read which comment the files
+// are bound to with expectBoundToComment (M8 P6 spec §2.6, whole-branch review I5), each [local] and [s3] (F4).
 import { randomUUID } from "node:crypto";
 
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
-import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { assetRows, expectBoundToComment, imageHTML } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { fileStory } from "../../fixtures/file-story";
@@ -71,10 +73,16 @@ fileStory(
     expect(refused.response.status).toBe(404);
     expect(refused.error?.code).toBe("asset.not_found");
     expect(await assetRows(db, ids)).toEqual(origins);
+    // Binding as the page version reads it (F4): the refused send bound none, the sent set is the comment's, the spare
+    // none's.
+    await expectBoundToComment(db, attachment.id, null);
     expect(
       await db.query("SELECT to_jsonb(c) AS row FROM issue_comments c WHERE issue_id=$1 ORDER BY id", [w.issue.id])
     ).toEqual(beforeComments);
     const comment = await createIssueComment(api, w.owner.token, w.issue.id, imageHTML(image.id), [attachment.id]);
+    await expectBoundToComment(db, image.id, comment.id);
+    await expectBoundToComment(db, attachment.id, comment.id);
+    await expectBoundToComment(db, spare.id, null);
     const bound = await assetRows(db, [image.id, attachment.id]);
     for (const row of bound) {
       const old = origins.find(({ id }) => id === row.id)!;

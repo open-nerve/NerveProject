@@ -57,6 +57,17 @@ export async function expectIssueAssets(
 }
 
 /**
+ * F4, F9: the file id is bound to the comment commentId, or to none (null) while it is a preparation: a comment's sent
+ * files are bound to it, a refused send binds none (M8 P6 whole-branch review I5).
+ */
+export async function expectBoundToComment(db: Database, id: string, commentId: string | null): Promise<void> {
+  expect(
+    await db.query("SELECT comment_id FROM file_assets WHERE id=$1", [id]),
+    `the comment the file ${id} is bound to`
+  ).toEqual([{ comment_id: commentId }]);
+}
+
+/**
  * F13: how many file rows the accounts applied for (user_id), of every kind and host: every row a story's own accounts
  * can make, and none of another story's, which the suite's parallel workers write meanwhile; a refused write leaves it
  * as it was (M8 P6 spec §2.7; scoped by the whole-branch review M8).
