@@ -197,13 +197,21 @@ func TestWorkspacesReactivateMember(t *testing.T) {
 // every table as it was (M3 design 3.11): no such account, no such
 // workspace, a deleted one, a slug no workspace can have, which the
 // database would refuse to compare (not UTF-8, a NUL; M8 P6 spec §2.2), an
-// account never its member; and a reactivation refused at its commit, after
+// account never its member, of acme or of static, a workspace made before
+// its slug was reserved, which keeps it and is still looked up (M8 P6
+// whole-branch review M10); and a reactivation refused at its commit, after
 // every statement ran: the commit's failure is the answer, with no line and
 // nothing written. That every statement runs in the one transaction is
 // TestTheReactivationRunsOnItsTransactionsConnection.
 func TestWorkspacesReactivateMemberErrors(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
+	if _, _, err := runWorkspaces(t, url, CreateWorkspace("kept", "kept", "alice@corp.com")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE workspaces SET slug = 'static' WHERE slug = 'kept'`); err != nil {
+		t.Fatal(err)
+	}
 	before := tableRows(t, pool, writtenInTheBackground)
 	tests := []struct {
 		name, slug, email string
@@ -216,6 +224,8 @@ func TestWorkspacesReactivateMemberErrors(t *testing.T) {
 		{"a slug not UTF-8", "acm\xe9", "alice@corp.com", false, "No workspace has this slug."},
 		{"a slug with a NUL", "acme\x00", "alice@corp.com", false, "No workspace has this slug."},
 		{"never a member", "acme", "dave@corp.com", false, "The account has never been a member of this workspace."},
+		{"never a member of a workspace whose slug is reserved since", "static", "dave@corp.com", false,
+			"The account has never been a member of this workspace."},
 		{"the commit refused", "acme", "bob@corp.com", true, "the commit is refused"},
 	}
 	for _, tt := range tests {
