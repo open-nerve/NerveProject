@@ -1,8 +1,9 @@
 // The parity check's reading (M8 P6 spec §2.5, rules 1–3; tools/parity.mjs is the entry and holds rules 4–7). Like
 // tools/i18n-keys.mjs, the reading is first checked against its own SAMPLES (rule 1; in tools/parity-samples.mjs).
 // - The denominator (rule 2): in each docs/v0/M<n>-*/M<n>-design.md, the one section "## 2. 用户故事…", the first cell
-//   of each table row that is a story number ([A-Z]\d+). At least seven designs have numbers (M2–M8), no number is in
-//   two designs, and a second-level heading that names 用户故事 outside §2 fails unless NOT_STORIES names it.
+//   of each table row that is a story number ([A-Z]\d+); any other line of §2's tables but a header or a separator
+//   fails, and so does a design that gives no number but M0's and M1's (NO_STORIES). No number is in two designs, and a
+//   second-level heading that names 用户故事 outside §2 fails unless NOT_STORIES names it.
 // - The story titles (rule 3) of the files in e2e/{stories,acceptance,drills} Playwright runs (SPEC_FILE), comments
 //   dropped. A read call is one of READ, bare or with one of MODIFIERS; the string and template literals of its first
 //   argument (a ternary gives two, of one kind) that start with [A-Z]\d+ must parse as "<numbers>[ (<label>)]: …", the
@@ -37,11 +38,14 @@ const SKIPS = [
 ];
 const FIXTURES = "e2e/fixtures";
 const ASSERT = /^e2e\/fixtures\/assert\/([\w-]+)$/;
-const DESIGNS = 7;
+// the designs with no "## 2. 用户故事" (M8 P6 spec §2.4); every other one must give numbers (whole-branch review I4)
+const NO_STORIES = ["M0", "M1"];
 // second-level headings that name 用户故事 outside §2 and hold no denominator (M8 P6 spec R2)
 const NOT_STORIES = ["## 9. 用户故事（M0 冒烟）"];
 const SECTION = /^## 2\. 用户故事/;
 const ROW = /^\| ([A-Z]\d+) \|/;
+// a §2 table's header ("| 编号 | …") or separator, the lines of its tables besides the rows
+const NOT_ROW = /^\| 编号 \||^\|[\s|:-]+$/;
 const ID = "[A-Z]\\d+(?:–[A-Z]\\d+)?";
 const TITLE = new RegExp(`^(${ID}(?:, ${ID})*)(?: \\(([^)]*)\\))?: `);
 const HEAD = /^[A-Z]\d+(?:\s*[–—-]\s*[A-Z]\d+)?(?:,\s*[A-Z]\d+(?:\s*[–—-]\s*[A-Z]\d+)?)*(?: \([^)]*\))?:(?: |$)/;
@@ -204,10 +208,12 @@ function assertUses(tokens, file) {
   return uses;
 }
 
-// A design's table numbers ([id, line]), its §2 sections and its other second-level headings that name 用户故事.
+// A design's table numbers ([id, line]), its §2 sections, its other second-level headings that name 用户故事 and the
+// lines of §2's tables that are no row, header or separator ([line, text]).
 function designIds(text, notStories) {
   const ids = [];
   const strays = [];
+  const unread = [];
   let sections = 0;
   let inside = false;
   text.split("\n").forEach((line, i) => {
@@ -218,16 +224,44 @@ function designIds(text, notStories) {
     }
     const row = inside && ROW.exec(line);
     if (row) ids.push([row[1], i + 1]);
+    else if (inside && /^\s*\|/.test(line) && !NOT_ROW.test(line)) unread.push([i + 1, line]);
   });
-  return { ids, strays, sections };
+  return { ids, strays, sections, unread };
+}
+
+// Rule 2's problems of one design (designIds'), m its milestone ("M8").
+function designProblems(file, m, design) {
+  const problems = [];
+  if (design.sections > 1) problems.push(`${file}: ${design.sections} sections "## 2. 用户故事", at most one`);
+  for (const stray of design.strays) {
+    problems.push(`${file}:${stray}: a section of user stories the tool does not read (only §2, and NOT_STORIES)`);
+  }
+  for (const [line, text] of design.unread) {
+    problems.push(
+      `${file}:${line}: a line of a §2 table that is no story row ("| X12 | …"), header or separator: ${text}`
+    );
+  }
+  if (design.ids.length === 0 && !NO_STORIES.includes(m)) {
+    const none = NO_STORIES.join(" and ");
+    problems.push(
+      `${file} gives no story number: a design's stories are the rows of its "## 2. 用户故事" (only ${none} have none)`
+    );
+  }
+  return problems;
 }
 
 // Rule 1: what reading SAMPLES gives where it differs from SAMPLES.want, one line per kind of reading.
 export function misreadSamples() {
   const design = designIds(SAMPLES.design.join("\n"), SAMPLES.named);
+  const bare = designIds(SAMPLES.bare.join("\n"), SAMPLES.named);
   const spec = specOf(SAMPLES.spec.join("\n"), SAMPLES.file);
   const got = {
-    design: [...design.ids.map(([id]) => id), ...design.strays],
+    design: [
+      ...design.ids.map(([id]) => id),
+      ...designProblems("M2", "M2", design),
+      ...designProblems("M1", "M1", bare),
+      ...designProblems("M9", "M9", bare),
+    ],
     titles: spec.titles.map(({ ids, kind }) => `${ids.join(",")} ${kind}`),
     problems: [...spec.problems, ...unknownSkips(spec.skips, SAMPLES.skips)]
       .map((problem) => problem.replace(/^\S+ /, ""))
@@ -251,20 +285,12 @@ export function readDesigns(root) {
     const file = `docs/v0/${dir}/${m}-design.md`;
     if (!fs.existsSync(path.join(root, file))) continue;
     const design = designIds(fs.readFileSync(path.join(root, file), "utf8"), NOT_STORIES);
-    if (design.sections > 1) problems.push(`${file}: ${design.sections} sections "## 2. 用户故事", at most one`);
-    for (const stray of design.strays) {
-      problems.push(`${file}:${stray}: a section of user stories the tool does not read (only §2, and NOT_STORIES)`);
-    }
+    problems.push(...designProblems(file, m, design));
     for (const [id, line] of design.ids) {
       if (ids.has(id)) problems.push(`${id} is in two designs' tables: ${ids.get(id)} and ${file}:${line}`);
       else ids.set(id, `${file}:${line}`);
     }
     if (design.ids.length > 0) perDesign.set(m, design.ids.length);
-  }
-  if (perDesign.size < DESIGNS) {
-    problems.push(
-      `numbers come from ${perDesign.size} designs (${[...perDesign.keys()].join(", ")}), fewer than ${DESIGNS}`
-    );
   }
   return { ids, perDesign, problems };
 }

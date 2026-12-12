@@ -14,12 +14,14 @@ export const SAMPLES = {
     "|---|---|",
     "| X1 | the first story |",
     "| X2 | the second story |",
+    "| X3–X4 | a range is no row |",
     "## 3. 别的",
     "| X91 | another section's table |",
     "## 9. 用户故事（示例的冒烟）",
     "| X92 | a named section whose stories are no denominator |",
   ],
   named: ["## 9. 用户故事（示例的冒烟）"],
+  bare: ["# a design without stories", "## 1. 范围", "| X93 | a table outside §2 |"],
   file: FILE,
   spec: [
     "import {",
@@ -66,7 +68,12 @@ export const SAMPLES = {
   ],
   files: ["a.spec.ts", "b.test.ts", "c.spec.mjs", "d.test.js", "e.ts", "f.spec.ts.snap", "g.spec.tsx", "h.test.cjs"],
   want: {
-    design: ["X1", "X2"],
+    design: [
+      "X1",
+      "X2",
+      'M2:8: a line of a §2 table that is no story row ("| X12 | …"), header or separator: | X3–X4 | a range is no row |',
+      'M9 gives no story number: a design\'s stories are the rows of its "## 2. 用户故事" (only M0 and M1 have none)',
+    ],
     titles: ["X1 page", "X2 page", "X3,X4 API", "X5,X6,X7 page", "X8 page", "X9 API", "X10 API"],
     problems: [
       'SKIPS has "e2e/stories/sample/x1-sample.spec.ts: test.skip(true", which the tool finds 0 times, not once',
