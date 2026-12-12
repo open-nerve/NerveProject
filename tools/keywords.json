@@ -3627,13 +3627,13 @@
     {
       "id": "pinned-actions",
       "phase": "M8/P7",
-      "why": "工作流的每个 uses 按提交 SHA 固定、行尾写版本（M0 K1，M8 设计 :354；M8 P7a spec §2.15）：标签可以被移到别的提交，SHA 不会。只许 GitHub 自己的 actions/<名>[/<路径>]@<40 位十六进制> # vX.Y.Z，或恰是 release.yml 调的 ./.github/workflows/release-build.yml；别家的 Action（docker/login-action 一类）、docker://、流式的 { uses: … }、带引号的值都命中——用别家的 Action 先问负责人（spec R5）。只看非注释行（行首到 uses 之间没有 #）；(?!\\s) 让两个否定的前瞻不在空格的位置上成立（re-120 m1）。怎样更新 SHA 见 README“维护”",
+      "why": "工作流的每个 uses 按提交 SHA 固定、行尾写版本（M0 K1，M8 设计 :354；M8 P7a spec §2.15）：标签可以被移到别的提交，SHA 不会。只许 GitHub 自己的 actions/<名>[/<路径>]@<40 位十六进制> # vX.Y.Z，或恰是 release.yml 调的 ./.github/workflows/release-build.yml；别家的 Action（docker/login-action 一类）、docker://、流式的 { uses: … }、带引号的值都命中——用别家的 Action 先问负责人（spec R5）。只看非注释行（行首的空白之后不是 #：行里更早的 #，例如流式写法里 name 的值，挡不住它，整审 M6）；(?!\\s) 让两个否定的前瞻不在空格的位置上成立（re-120 m1）。规则只核形状：形状之外，SHA 与版本的对应只由审查与 README“维护”里 git ls-remote 那一步保证（整审 M7）。怎样更新 SHA 见 README“维护”",
       "files": {
         "source": "^\\.github/workflows/[^/]+\\.ya?ml$",
         "flags": ""
       },
       "content": {
-        "source": "^[^#\\n]*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!\\.\\/\\.github\\/workflows\\/release-build\\.yml\\s*$)(?!actions\\/[\\w.-]+(?:\\/[\\w./-]+)?@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
+        "source": "^(?!\\s*#).*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!\\.\\/\\.github\\/workflows\\/release-build\\.yml\\s*$)(?!actions\\/[\\w.-]+(?:\\/[\\w./-]+)?@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
         "flags": "m"
       },
       "samples": {
@@ -3645,6 +3645,7 @@
           "      - uses: ./.github/actions/publish",
           "    uses: ./.github/workflows/release.yml",
           "      - { uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 } # v7.0.1",
+          "      - { name: \"lint #2\", uses: docker/login-action@v3 }",
           "      - uses: \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\" # v7.0.1"
         ],
         "miss": [
@@ -3668,7 +3669,7 @@
         "flags": ""
       },
       "content": {
-        "source": "^[^#\\n]*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!actions\\/(?:checkout|setup-go|setup-node|cache|cache\\/restore|upload-artifact|download-artifact)@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
+        "source": "^(?!\\s*#).*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!actions\\/(?:checkout|setup-go|setup-node|cache|cache\\/restore|upload-artifact|download-artifact)@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
         "flags": "m"
       },
       "samples": {
@@ -3678,7 +3679,8 @@
           "    uses: ./.github/workflows/release-build.yml",
           "      - uses: ./.github/actions/publish",
           "        uses: docker/login-action@0123456789abcdef0123456789abcdef01234567 # v3.4.0",
-          "      - { uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 }"
+          "      - { uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 }",
+          "      - { name: \"lint #2\", uses: docker/login-action@v3 }"
         ],
         "miss": [
           "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
@@ -3698,13 +3700,13 @@
     {
       "id": "workflow-no-environment",
       "phase": "M8/P7",
-      "why": "release.yml 之外的工作流不引用任何 Environment（M8 P7a spec §2.12、§2.15，R3）：一次运行引用了还不存在的 Environment，GitHub 就把它建出来、没有任何保护；验证只跑 release-build.yml，所以它与 ci.yml 一个都不许有，发布与预演在 release.yml 的 environment: release 里。非注释行里的 environment 键都算：块式、流式（{ …, environment: release }）、带引号的键、冒号前有空格",
+      "why": "release.yml 之外的工作流不引用任何 Environment（M8 P7a spec §2.12、§2.15，R3）：一次运行引用了还不存在的 Environment，GitHub 就把它建出来、没有任何保护；验证只跑 release-build.yml，所以它与 ci.yml 一个都不许有，发布与预演在 release.yml 的 environment: release 里。非注释行（行首的空白之后不是 #，整审 M6）里的 environment 键都算：块式、流式（{ …, environment: release }）、带引号的键、冒号前有空格",
       "files": {
         "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
         "flags": ""
       },
       "content": {
-        "source": "^[^#\\n]*\\benvironment[\"']?\\s*:",
+        "source": "^(?!\\s*#).*\\benvironment[\"']?\\s*:",
         "flags": "m"
       },
       "samples": {
@@ -3712,6 +3714,7 @@
           "    environment: release",
           "    environment:",
           "  publish: { runs-on: ubuntu-24.04, environment: release }",
+          "  extra: { name: \"smoke #2\", runs-on: ubuntu-24.04, environment: release, steps: [ { run: \"true\" } ] }",
           "    \"environment\": release",
           "    environment : release",
           "    environment: { name: release }"
@@ -3726,13 +3729,13 @@
     {
       "id": "workflow-no-write",
       "phase": "M8/P7",
-      "why": "release.yml 之外的工作流只有读权限（M8 P7a spec §2.15，R3）：顶层 contents: read，没有一个作业写；写权限只在 release.yml 的 publish（四项）与 rehearse（只 contents: write）。非注释行里任何 <键>: write 都算：write-all、流式的 permissions: { contents: write }、带引号的 \"write\"；脚本里的 .write( 不算",
+      "why": "release.yml 之外的工作流只有读权限（M8 P7a spec §2.15，R3）：顶层 contents: read，没有一个作业写；写权限只在 release.yml 的 publish（四项）与 rehearse（只 contents: write）。非注释行（行首的空白之后不是 #，整审 M6）里任何 <键>: write 都算：write-all、流式的 permissions: { contents: write }、带引号的 \"write\"；脚本里的 .write( 不算",
       "files": {
         "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
         "flags": ""
       },
       "content": {
-        "source": "^[^#\\n]*[\\w-][\"']?\\s*:\\s*[\"']?write\\b",
+        "source": "^(?!\\s*#).*[\\w-][\"']?\\s*:\\s*[\"']?write\\b",
         "flags": "m"
       },
       "samples": {
@@ -3741,6 +3744,7 @@
           "permissions: write-all",
           "permissions: { contents: write }",
           "    permissions: {contents: write}",
+          "  extra: { name: \"smoke #2\", runs-on: ubuntu-24.04, permissions: { packages: write }, steps: [ { run: \"true\" } ] }",
           "      contents: \"write\"",
           "      \"contents\": 'write'",
           "      id-token: write"

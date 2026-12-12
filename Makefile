@@ -43,10 +43,14 @@ WEB_CLIENT := web/apps/web/build/client
 # 命令行与环境来的变量 Make 都按递归展开，导出时还要再展开：值里的 $(…) 会被悄悄展开、$(shell …) 会被执行。所以紧接默认值、
 # 在 export、任何 $(shell …) 与用到它们的 := 之前不展开地看（$(value …)），带 $ 即停：任何目标、任何次序都在第一个 shell
 # 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。make image 的 ARCH（没有默认值，
-# 配方只以 "$$ARCH" 读）同法核：命令行给的值导出时同样先被 Make 展开（M8 P7a T8 之后主控裁定）。
+# 配方只以 "$$ARCH" 读）同法核：命令行给的值导出时同样先被 Make 展开（M8 P7a T8 之后主控裁定）；它也在 COMMIT 的 $(shell …)
+# 之前核，Make 4.4 起 $(shell …) 把变量导出给那个 shell（M8 P7a 整分支审查第 2 节的次序注）。
 VERSION ?= 0.1.0-dev
 ifneq (,$(findstring $$,$(value VERSION)))
 $(error VERSION 里有 Make 的展开：$(value VERSION))
+endif
+ifneq (,$(findstring $$,$(value ARCH)))
+$(error ARCH 里有 Make 的展开：$(value ARCH))
 endif
 ifneq (undefined,$(origin COMMIT))
 ifneq (,$(findstring $$,$(value COMMIT)))
@@ -54,9 +58,6 @@ $(error COMMIT 里有 Make 的展开：$(value COMMIT))
 endif
 else
 COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
-endif
-ifneq (,$(findstring $$,$(value ARCH)))
-$(error ARCH 里有 Make 的展开：$(value ARCH))
 endif
 export VERSION COMMIT
 # 校验过的值只含 [0-9A-Za-z.+-]，这里的 $(VERSION)、$(COMMIT) 才无害（build 的配方在 check-version 之后才展开）。
