@@ -85,6 +85,7 @@ export const JUDGED = {
     uses: { "e2e/stories/f1.spec.ts": ["storage:f"], "e2e/stories/f1-page.spec.ts": ["storage:f"] },
     registry: {
       pairs: [{ id: "F1", assert: "storage:f" }],
+      before: ["A1"],
       reasons: [
         { id: "A14", class: "task", lacks: ["API", "page"], why: "a" },
         ...["G20", "H21", "K17", "K19"].map((id) => ({ id, class: "closeout", lacks: ["API", "page"], why: "c" })),
@@ -96,6 +97,48 @@ export const JUDGED = {
     phase: "M8/P6",
   },
   cases: [
+    [
+      "a pair in neither list",
+      (w) => (w.registry.before = []),
+      ['A1 has both versions but is in neither "pairs" nor "before": a new pair goes into "pairs"'],
+    ],
+    [
+      "before gains a number",
+      (w) => {
+        w.registry.before.push("F1");
+        w.registry.pairs = [];
+      },
+      ['F1 is in "before", which only shrinks: it takes only the 92 paired before P6'],
+    ],
+    [
+      "before keeps a number that lost a version",
+      (w) => (w.titles = w.titles.filter(([file]) => !file.endsWith("/a1-page.spec.ts"))),
+      ['A1 is in "before" but lacks page versions', "A1 lacks page versions and has no reason in tools/parity.json"],
+    ],
+    [
+      "before twice",
+      (w) => w.registry.before.push("A1"),
+      ["A1 is in tools/parity.json twice (before, before): once at most"],
+    ],
+    [
+      "before not a range",
+      (w) => w.registry.before.push("A2-A3"),
+      ['"A2-A3" in "before" is not a number or a range such as "A1–A12"'],
+    ],
+    [
+      "outside widened",
+      (w) => {
+        w.titles.push(["e2e/stories/s9.spec.ts", "S9", "page"]);
+        w.registry.outside.push({ id: "S9", class: "ui", source: "s", why: "o" });
+      },
+      [`S9 is in "outside", which takes only the 17 numbers of OUTSIDE: a story is a design's row`],
+    ],
+    [
+      "an until past the milestone",
+      (w) => (reason(w, "K13").until = "M9"),
+      ["K13: its until M9 is later than M8/closeout, the closeout of the phase's milestone"],
+    ],
+    ["an until at the closeout", (w) => (reason(w, "K13").until = "M8/closeout"), []],
     [
       "a class named after no class",
       (w) => (reason(w, "A14").class = "constructor"),

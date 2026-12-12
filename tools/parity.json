@@ -17,6 +17,21 @@
     { "id": "K7", "assert": "webhook:deliveryLogsOf" },
     { "id": "K9", "assert": "webhook:webhooksOf" }
   ],
+  "before": [
+    "A1–A12",
+    "A15",
+    "W1–W8",
+    "W11",
+    "P1–P8",
+    "I1–I20",
+    "F5–F12",
+    "G1–G13",
+    "G15",
+    "H1–H17",
+    "K10",
+    "K11",
+    "K18"
+  ],
   "reasons": [
     {
       "id": "A13",
@@ -76,7 +91,7 @@
       "id": "K2",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递（`webhook.drain`）核的是接收端收到的负载；投递由用户的写触发，但用户的写不是它的主体，投递本身没有页面或接口可调（M8 设计 `:470` 点了“投递”，告知负责人：M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:162`"
+      "why": "任务：投递（`webhook.drain`）核的是接收端收到的负载；投递由用户的写触发，但用户的写不是它的主体，投递本身没有页面或接口可调（M8 设计 `:470` 点了“投递”，告知负责人：M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:169`"
     },
     {
       "id": "K3",
@@ -88,13 +103,13 @@
       "id": "K4",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递的请求头与签名（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:85`"
+      "why": "任务：投递的请求头与签名（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:86`"
     },
     {
       "id": "K5",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递的重试与停用（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:218`；停用原因在页面上由 K12 的 `e2e/stories/webhook/k12-webhook-detail-pages.spec.ts:240` 核（re-117 o3）"
+      "why": "任务：投递的重试与停用（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts:225`；停用原因在页面上由 K12 的 `e2e/stories/webhook/k12-webhook-detail-pages.spec.ts:245` 核（re-117 o3）"
     },
     {
       "id": "K8",

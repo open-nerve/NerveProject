@@ -131,16 +131,23 @@ function firstArgument(tokens, start) {
   return null;
 }
 
+// The numbers of a list such as "X1–X3, X5" (a title's, or tools/parity.json's "before"), or null if it is none.
+export function parseIds(list) {
+  const ids = [];
+  for (const part of list.split(", ")) {
+    const match = /^([A-Z])(\d+)(?:–([A-Z])(\d+))?$/.exec(part);
+    const [, letter, from, end = letter, to = from] = match ?? [];
+    if (!match || end !== letter || Number(to) < Number(from)) return null;
+    for (let n = Number(from); n <= Number(to); n++) ids.push(`${letter}${n}`);
+  }
+  return ids;
+}
+
 // The numbers of a story title and its kind (a label that starts with "page" or "API"), or null if it does not parse.
 function parseTitle(text) {
   const match = TITLE.exec(text);
-  if (!match) return null;
-  const ids = [];
-  for (const part of match[1].split(", ")) {
-    const [, letter, from, end = letter, to = from] = /^([A-Z])(\d+)(?:–([A-Z])(\d+))?$/.exec(part);
-    if (end !== letter || Number(to) < Number(from)) return null;
-    for (let n = Number(from); n <= Number(to); n++) ids.push(`${letter}${n}`);
-  }
+  const ids = match && parseIds(match[1]);
+  if (!ids) return null;
   const label = match[2] ?? "";
   return { ids, kind: /^page\b/.test(label) ? "page" : /^API\b/.test(label) ? "API" : "other" };
 }

@@ -75,7 +75,7 @@ P6 是 M8 的第十一个实现段（`D:458`）。它把 K17（`D:48`）做全�
 | I21 | 接口（`i21-purge.spec.ts:289`） | 任务 | `cleanup.purge_deleted`（`M4-design:132`：“只有任务一条路”） | T4 |
 | F15 | 接口（`f15-cleanup.spec.ts:37`） | 任务 | 未完成的上传、未绑定的准备件、过期的墓碑由清理任务做（`M5-design:47`） | T4 |
 | G16 | 没有 | 任务 | 自动归档的周期任务跳过未结束的迭代与模块里的工作项（`BS/issue_auto_archive_planning_test.go:34`） | T4 |
-| K2、K4、K5 | 接口（`k2-webhook-delivery.spec.ts:162`、`:85`、`:218`） | 任务（告知负责人，§7） | 投递（`webhook.drain`）：核的是接收端收到的负载、头与签名、重试与停用；投递由用户的写触发，但用户的写不是它的主体（`D:470` 点了“投递”）；K5 的停用原因在页面上是 K12 的 `k12-webhook-detail-pages.spec.ts:240` | T4 |
+| K2、K4、K5 | 接口（`k2-webhook-delivery.spec.ts:169`、`:86`、`:225`） | 任务（告知负责人，§7） | 投递（`webhook.drain`）：核的是接收端收到的负载、头与签名、重试与停用；投递由用户的写触发，但用户的写不是它的主体（`D:470` 点了“投递”）；K5 的停用原因在页面上是 K12 的 `k12-webhook-detail-pages.spec.ts:245` | T4 |
 | K3、K8 | 没有 | 任务（同上） | 连带事件的投递（`BS/webhook_cascades_test.go`、`webhook_external_types_test.go`、`webhook_relation_readings_test.go`）；删除之后不投与 60 天清理（`BS/webhook_retry_test.go:190`、`webhook_purge_test.go:21`） | T4 |
 | P9 | 页面（`p9-guest-profile.spec.ts:11`） | 纯界面 | P9 自己的行为——卡片不发请求、写“没有权限”——只在页面上（`M3-design:122` 接口版本一格“—”）；它背后的拒，`I19 (API)` 与 `I19 (page)` 已核（`i19-member-issues.spec.ts:142-149`、`:497`：访客三种关系都答 403） | T4 |
 | I22 | 页面（`i22-session-switch.spec.ts:20`、`:118`） | 纯界面 | 另一个标签页换账户、后退前进之后迟到的回答不写进新页面（`M4-design:133` 接口版本一格“—”） | T4 |
