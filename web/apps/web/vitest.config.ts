@@ -26,6 +26,9 @@ export default defineConfig({
     // installing again without one goes back to it (fake-timers.test.ts). A number: the config reaches the workers.
     fakeTimers: { now: Date.UTC(2026, 11, 1, 4) },
     // Tiptap's ESM default-imports CommonJS tippy.js, and only vite's module runner unwraps that default.
-    server: { deps: { inline: [/@tiptap\//] } },
+    // i18next-icu's ES build default-imports intl-messageformat, which has no exports map and a CommonJS "main":
+    // Node hands it the whole module.exports, "IntlMessageFormat is not a constructor", and a text's {placeholders}
+    // stay unfilled. The browser is unaffected: Vite takes intl-messageformat's "module" (M8 P7a spec §2.4).
+    server: { deps: { inline: [/@tiptap\//, "i18next-icu"] } },
   },
 });

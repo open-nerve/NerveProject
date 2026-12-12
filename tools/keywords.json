@@ -3598,6 +3598,31 @@
           ]
         }
       }
+    },
+    {
+      "id": "web-package-json-import",
+      "phase": "M8/P7",
+      "why": "帮助菜单的版本读 /instance，是 nerve 运行的那个构建的版本与提交（M8 P7a spec §2.4，M1/P5 交接的 B5-2）；12 个来自 Plane 的 package.json 的 version 改为 0.0.0（私有、从不发布），网页读它只会显示一个不真的版本。web 应用的 app 与 core 的源文件（测试也算）不得再以 from \"…package.json\" 或 import(\"…package.json\") 导入任何 package.json；注释里的 package.json 字样、名字里带 package-json 的包不碰",
+      "files": {
+        "source": "^web/apps/web/(?:app|core)/.*\\.[jt]sx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "(?:\\bfrom|\\bimport\\s*\\()\\s*[\"'`](?:[^\"'`\\n]*/)?package\\.json[\"'`]",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "import packageJson from \"package.json\";",
+          "import { version } from \"../../package.json\";",
+          "await import(\"package.json\")"
+        ],
+        "miss": ["import { parse } from \"package-json-utils\";", "// the version once came from package.json"],
+        "files": {
+          "hit": ["web/apps/web/core/components/global/version-number.tsx"],
+          "miss": ["web/apps/web/vite.config.ts"]
+        }
+      }
     }
   ],
   "exceptions": [
