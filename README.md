@@ -50,6 +50,32 @@ make          # 查看所有命令
     url: postgres://nerve:nerve@localhost:55433/nerve?sslmode=disable
   ```
 
+## 维护
+
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有四样按 SHA、校验和或摘要钉住的东西，每样只写在一处；更新时改那一处，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
+
+- **GitHub Actions 的 SHA**：工作流里的每个 `uses:` 都按提交 SHA 固定、行尾注释写版本，例如 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`：标签可以被移到别的提交，SHA 不会。关键词守卫（`make lint-web`，`tools/keywords.json` 的 `pinned-actions` 与五条 `workflow-*`）只许这样写 GitHub 自己的 `actions/…`，本仓库的调用只许 `release.yml` 调 `./.github/workflows/release-build.yml` 那一处；`release.yml` 之外的工作流只许 checkout、setup-go、setup-node、cache（含 `cache/restore`）、upload-artifact、download-artifact，不许 `environment`、写权限与登录、推送、发布的命令；每个工作流 `run:` 里的 `${{ }}` 都只许 `github.sha`、`matrix.*` 这类几个值（别的经 `env:` 进来）。升级一个 Action：在它的发布页看同一大版本里最新的发布（换大版本先读它的变更说明），再取那个版本的提交：
+
+  ```bash
+  git ls-remote --tags https://github.com/actions/checkout 'v7.0.1*'
+  ```
+
+  附注标签印两行，取名字带 `^{}` 的那一行（标签指向的提交；不带的那一行是标签对象自己，不是提交）；轻量标签只印一行，取它。不带 `*` 只印标签本身那一行，附注标签就取错了；`*` 也会带出 `v7.0.10` 这样的名字，只看名字恰是这个版本的行。各工作流里这个 Action 的 SHA 与行尾注释一起改，推分支看持续集成；改到 `release-build.yml` 或 `release.yml` 时推送也起发布物的检查运行。
+
+- **golangci-lint**：版本只写在 `Makefile` 的 `GOLANGCI_LINT_VERSION`；四种平台（`darwin`、`linux` 的 `amd64`、`arm64`）的发布档案的 sha256 在 `tools/golangci-lint.sha256`，`make tools` 核过才解出。升级：改版本号，从那个版本的发布页取 `checksums.txt`，把这四个档案的行换进 `tools/golangci-lint.sha256`（格式不变：`<sha256>  <档案名>`），本机 `make lint-go`（它先跑 `make tools`，下载新档案、核过才解出），推分支看 `server (0)`。持续集成按这个文件的哈希缓存档案（`ci.yml` 的 “Cache the golangci-lint archive”）：命中主键时不重存，缓存里一份坏档案不会被换掉、不会自己好，此后读到它的每次 `server (0)` 都删掉、重下、核一次（日志多一行“已有的……不符”），不失败，只多一次下载，直到 `tools/golangci-lint.sha256` 变了、换了键；要早些换掉它只能删那一项缓存（要仓库的写权限）。这一点照 [P1b 记录](docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md)维持，不另改。
+
+- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看），各只写这一处：`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。更新（不用登录）：
+
+  ```bash
+  docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot
+  docker buildx imagetools inspect postgres:18 --format '{{json (index .Image "linux/amd64").Config.Env}}'
+  docker buildx imagetools inspect postgres:18.7
+  ```
+
+  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`，推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。e2e 与 Go 测试的 `postgres:18.6`、`testcontainers/ryuk` 不是发布物，仍按标签。
+
+- **第三方的登记**：`make dist` 以 `tools/notices.mjs` 写 `THIRD_PARTY_NOTICES`，对着 `tools/notices.json` 核：每个许可证都要在允许表（`allowed`，每个标识写着为什么可以随发布物发出）里；每个编进程序的 Go 模块都有一条登记（SPDX 表达式与许可证文件的 sha256，含编进去的包目录里的）；网页的生产依赖按 pnpm 读出的许可证核，没有许可证文件的包登记一行版权（`web.fallback`），捆进别的包里的第三方（`*.LICENSE.txt`）按 sha256 登记（`web.bundled`）。加或升依赖之后不合时 `make dist` 在这一步停下（工具退出 1、什么也不写），逐条点名：`… has no entry in tools/notices.json`、`… is not registered`、`… has sha256 …, registered …` 时，读那份许可证文件、核它的许可证，再在 `tools/notices.json` 写或改 SPDX 与 sha256；`… (stale)` 的登记已没有对象，删掉。`… is not allowed` 时不要顺手加进允许表：加一个允许的标识要写理由、经审查。
+
 ## 接口与代码生成
 
 接口先写描述（OpenAPI 3.1），再写实现：
