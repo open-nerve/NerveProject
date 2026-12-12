@@ -3,12 +3,14 @@
 // - The denominator (rule 2): in each docs/v0/M<n>-*/M<n>-design.md, the one section "## 2. 用户故事…", the first cell
 //   of each table row that is a story number ([A-Z]\d+). At least seven designs have numbers (M2–M8), no number is in
 //   two designs, and a second-level heading that names 用户故事 outside §2 fails unless NOT_STORIES names it.
-// - The story titles (rule 3) of e2e/{stories,acceptance,drills}/**/*.spec.ts, comments dropped. A read call is one of
-//   READ, bare or with one of MODIFIERS; the string and template literals of its first argument (a ternary gives two)
-//   that start with [A-Z]\d+ must parse as "<numbers>[ (<label>)]: …", the numbers "X1" or "X1–X3" joined by ", "
-//   ("S3 fixture: " aside: the S3 fixture's own tests), else "a story title it cannot parse" (a); a title with a
-//   modifier does not run. Any other literal shaped like a title's head (numbers with an en dash, hyphen or em dash
-//   range or a ", " list, an optional "(label)", then ": ") is "a story title outside a test the tool reads" (b).
+// - The story titles (rule 3) of the files in e2e/{stories,acceptance,drills} Playwright runs (SPEC_FILE), comments
+//   dropped. A read call is one of READ, bare or with one of MODIFIERS; the string and template literals of its first
+//   argument (a ternary gives two, of one kind) that start with [A-Z]\d+ must parse as "<numbers>[ (<label>)]: …", the
+//   numbers "X1" or "X1–X3" joined by ", " ("S3 fixture: " aside: the S3 fixture's own tests), else "a story title it
+//   cannot parse" (a). Any other literal shaped like a title's head (numbers with an en dash, hyphen or em dash range
+//   or a ", " list, an optional "(label)", then ": ") is "a story title outside a test the tool reads" (b). A test that
+//   does not run is no version: a title with a modifier, a test object's .only, a group's .skip or .fixme, and any
+//   other .skip( or .fixme( that SKIPS does not know fail.
 //   Every test object a fixture exports (export const X = ….extend in e2e/fixtures/*.ts) must be in READ.
 // - The imports (for rule 6): the functions a spec file imports as values from e2e/fixtures/assert/<module> and uses
 //   beyond the import, by their local names, as "<module>:<name>" (an "import type" and an inline "type" bring none).
@@ -20,6 +22,18 @@ import { SAMPLES } from "./parity-samples.mjs";
 const READ = new Set(["test", "s3Test", "clockTest", "deploymentTest", "pageFileStory", "fileStory"]);
 const MODIFIERS = new Set(["only", "skip", "fixme", "fail"]);
 const SPEC_DIRS = ["e2e/stories", "e2e/acceptance", "e2e/drills"];
+// the files Playwright's default testMatch takes: e2e/playwright.config.ts sets testDir "stories" and no testMatch, the
+// drills and acceptance configs keep it (M8 P6 whole-branch review M2); the other configs narrow it to .spec.ts
+const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
+// The .skip( and .fixme( calls that are no titled test and may stay, each found exactly once, with its reason (M8 P6
+// whole-branch review I2); any other fails, so that a version that may not run is never counted as one.
+const SKIPS = [
+  {
+    file: "e2e/stories/collaboration/h8-intake-close-page.spec.ts",
+    call: 'test.skip(browserName === "webkit"',
+    why: "H8 (page) holds the editor's chunk; in WebKit a page.route then makes it fetch its preloads again and warn ~3 s later, so its console cannot stay quiet; the close rule with the editor built is the next test's, in WebKit too",
+  },
+];
 const FIXTURES = "e2e/fixtures";
 const ASSERT = /^e2e\/fixtures\/assert\/([\w-]+)$/;
 const DESIGNS = 7;
@@ -34,6 +48,8 @@ const WORD = /[\w$]+/y;
 const KEYWORDS = new Set("return typeof case in of void delete throw new await yield else".split(" "));
 
 const lineOf = (src, at) => src.slice(0, at).split("\n").length;
+const shown = (literal) => JSON.stringify(literal.text.slice(0, 80));
+const sameCall = (a) => (b) => a.file === b.file && a.call === b.call;
 
 // The tokens of a TypeScript source, comments dropped: words, punctuation, regular expressions and literals ("str": a
 // string, or a template whose substitutions read "${…}", their own tokens following it between "{" and "}"). A "/"
@@ -117,7 +133,8 @@ function lex(src) {
   return tokens;
 }
 
-// The literals of a first argument that starts at tokens[start]: up to its "," or the call's ")"; null if it never ends.
+// A first argument that starts at tokens[start]: its literals and the index of its "," or the call's ")"; null if it
+// never ends.
 function firstArgument(tokens, start) {
   const literals = [];
   for (let j = start, depth = 0; j < tokens.length; j++) {
@@ -125,8 +142,8 @@ function firstArgument(tokens, start) {
     if (kind === "str") literals.push(tokens[j]);
     else if (kind !== "punct") continue;
     else if ("([{".includes(text)) depth++;
-    else if (")]}".includes(text) && depth-- === 0) return literals;
-    else if (text === "," && depth === 0) return literals;
+    else if (")]}".includes(text) && depth-- === 0) return { literals, end: j };
+    else if (text === "," && depth === 0) return { literals, end: j };
   }
   return null;
 }
@@ -152,8 +169,8 @@ function parseTitle(text) {
   return { ids, kind: /^page\b/.test(label) ? "page" : /^API\b/.test(label) ? "API" : "other" };
 }
 
-// One spec file: its story titles ({ file, ids, kind }), the problems of rule 3 ("<file>:<line>: <sentence> <text>")
-// and the "<module>:<name>" of the assertion functions it imports as values and uses.
+// One spec file: its story titles ({ file, ids, kind }), the problems of rule 3 ("<file>:<line>: <sentence> <text>"),
+// the "<module>:<name>" of the assertion functions it imports as values and uses, and its untitled skips.
 function specOf(src, file) {
   const tokens = lex(src);
   const titles = [];
@@ -165,28 +182,74 @@ function specOf(src, file) {
     const modifier = tokens[k + 1]?.text === "." && MODIFIERS.has(tokens[k + 2]?.text) ? tokens[k + 2].text : "";
     const open = k + (modifier ? 3 : 1);
     if (tokens[open]?.kind !== "punct" || tokens[open].text !== "(") return;
-    const literals = firstArgument(tokens, open + 1);
-    if (literals === null || (literals.length === 0 && !modifier)) {
+    const { literals = [], end } = firstArgument(tokens, open + 1) ?? {};
+    if (end === undefined || (literals.length === 0 && !modifier)) {
       problems.push(`${where(token)} a test whose title the tool cannot read ${JSON.stringify(token.text)}`);
     }
-    for (const literal of literals ?? []) {
+    const parsed = [];
+    for (const literal of literals) {
       firstArguments.add(literal);
       if (!/^[A-Z]\d+/.test(literal.text) || literal.text.startsWith("S3 fixture: ")) continue;
       const title = parseTitle(literal.text);
-      const text = JSON.stringify(literal.text.slice(0, 80));
-      if (!title) problems.push(`${where(literal)} a story title it cannot parse ${text}`);
-      else if (modifier) problems.push(`${where(literal)} a story title in a test that does not run ${text}`);
-      else titles.push({ file, ...title });
+      if (!title) problems.push(`${where(literal)} a story title it cannot parse ${shown(literal)}`);
+      else if (modifier) problems.push(`${where(literal)} a story title in a test that does not run ${shown(literal)}`);
+      else parsed.push([literal, title]);
+    }
+    // one test is one kind of version, whichever title a ternary gives it (M8 P6 whole-branch review M2)
+    if (new Set(parsed.map(([, { kind }]) => kind)).size > 1) {
+      const texts = parsed.map(([literal]) => shown(literal)).join(" / ");
+      problems.push(`${where(parsed[0][0])} one test titled as two kinds of version ${texts}`);
+    } else for (const [, title] of parsed) titles.push({ file, ...title });
+  });
+  // tests that do not run (M8 P6 whole-branch review I2): a test object's .only, a group's .skip or .fixme, and every
+  // other .skip( or .fixme( that is no titled test (a condition, none, a TestInfo's), which SKIPS must know
+  const skips = [];
+  tokens.forEach((token, k) => {
+    const named = token.kind === "word" && ["only", "skip", "fixme"].includes(token.text);
+    if (!named || tokens[k - 1]?.text !== "." || tokens[k + 1]?.text !== "(") return;
+    const chain = [token.text];
+    let j = k - 1;
+    for (; tokens[j]?.text === "." && tokens[j - 1]?.kind === "word"; j -= 2) chain.unshift(tokens[j - 1].text);
+    const ofTest = chain.length > 1 && READ.has(chain[0]) && tokens[j]?.text !== ".";
+    const { end = tokens.length - 1 } = firstArgument(tokens, k + 2) ?? {};
+    const argument = src
+      .slice(tokens[k + 2]?.at, tokens[end]?.at)
+      .replace(/\s+/g, " ")
+      .trim();
+    const call = `${chain.join(".")}(${argument}`;
+    if (token.text === "only") {
+      if (ofTest) problems.push(`${where(token)} a .only, which runs only what it marks ${JSON.stringify(call)}`);
+    } else if (ofTest && chain.includes("describe")) {
+      problems.push(`${where(token)} a group of tests that does not run ${JSON.stringify(call)}`);
+    } else if (!(ofTest && chain.length === 2 && tokens[k + 2]?.kind === "str")) {
+      skips.push({ file, call, where: where(token) });
     }
   });
   for (const token of tokens) {
     if (token.kind === "str" && !firstArguments.has(token) && HEAD.test(token.text)) {
+      problems.push(`${where(token)} a story title outside a test the tool reads ${shown(token)}`);
+    }
+  }
+  return { titles, problems, uses: assertUses(tokens, file), skips };
+}
+
+// Rule 3's untitled skips (specOf's) against the ones the tool knows: each unknown one, each known one not found once.
+function unknownSkips(skips, known) {
+  const problems = skips
+    .filter((skip) => !known.some(sameCall(skip)))
+    .map(
+      ({ call, where }) =>
+        `${where} a .skip or .fixme the tool does not know ${JSON.stringify(call)} (a known one goes in SKIPS with its reason)`
+    );
+  for (const entry of known) {
+    const n = skips.filter(sameCall(entry)).length;
+    if (n !== 1) {
       problems.push(
-        `${where(token)} a story title outside a test the tool reads ${JSON.stringify(token.text.slice(0, 80))}`
+        `tools/parity-read.mjs: SKIPS has ${JSON.stringify(`${entry.file}: ${entry.call}`)}, which the tool finds ${n} times, not once`
       );
     }
   }
-  return { titles, problems, uses: assertUses(tokens, file) };
+  return problems;
 }
 
 // The imports of a spec file's tokens, for rule 6 (see the head of this file).
@@ -250,8 +313,11 @@ export function misreadSamples() {
   const got = {
     design: [...design.ids.map(([id]) => id), ...design.strays],
     titles: spec.titles.map(({ ids, kind }) => `${ids.join(",")} ${kind}`),
-    problems: spec.problems.map((problem) => problem.replace(/^\S+ /, "")).toSorted(),
+    problems: [...spec.problems, ...unknownSkips(spec.skips, SAMPLES.skips)]
+      .map((problem) => problem.replace(/^\S+ /, ""))
+      .toSorted(),
     uses: [...spec.uses].toSorted(),
+    files: SAMPLES.files.filter((name) => SPEC_FILE.test(name)),
   };
   return Object.keys(got)
     .filter((kind) => JSON.stringify(got[kind]) !== JSON.stringify(SAMPLES.want[kind]))
@@ -292,8 +358,9 @@ export function readSpecs(root) {
   const titles = [];
   const uses = new Map();
   const problems = [];
+  const skips = [];
   for (const dir of SPEC_DIRS) {
-    const names = fs.readdirSync(path.join(root, dir), { recursive: true }).filter((name) => name.endsWith(".spec.ts"));
+    const names = fs.readdirSync(path.join(root, dir), { recursive: true }).filter((name) => SPEC_FILE.test(name));
     for (const name of names.toSorted()) {
       const file = `${dir}/${name.split(path.sep).join("/")}`;
       try {
@@ -301,6 +368,7 @@ export function readSpecs(root) {
         titles.push(...spec.titles);
         problems.push(...spec.problems);
         uses.set(file, spec.uses);
+        skips.push(...spec.skips);
       } catch (error) {
         problems.push(`${file}: the tool cannot read it: ${error.message}`);
       }
@@ -316,5 +384,6 @@ export function readSpecs(root) {
       }
     }
   }
+  problems.push(...unknownSkips(skips, SKIPS));
   return { titles, uses, problems };
 }

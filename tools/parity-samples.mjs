@@ -3,7 +3,8 @@
 // (tools/parity.mjs, review M4).
 // SAMPLES: a small design and a spec file with what reading them must give; each way of reading has a sample that
 // fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary, the comment, the title's head, the
-// type import).
+// type import; a test that does not run, a ternary of two kinds, the files read: whole-branch review I2, M2).
+const FILE = "e2e/stories/sample/x1-sample.spec.ts";
 export const SAMPLES = {
   design: [
     "## 1. 范围",
@@ -19,7 +20,7 @@ export const SAMPLES = {
     "| X92 | a named section whose stories are no denominator |",
   ],
   named: ["## 9. 用户故事（示例的冒烟）"],
-  file: "e2e/stories/sample/x1-sample.spec.ts",
+  file: FILE,
   spec: [
     "import {",
     "  assetRows,",
@@ -29,7 +30,9 @@ export const SAMPLES = {
     'import { type PlanRow, expectCycles } from "../../fixtures/assert/planning";',
     'import { chooseAttachment as choose, expectStoredAsset } from "../../fixtures/assert/storage";',
     'test("X1 (page): one", async ({ db, browserName }) => {',
-    '  test.skip(browserName === "webkit", "not in WebKit");',
+    '  test.fixme(browserName === "webkit", "not in WebKit");',
+    '  test.skip(browserName === "firefox", "a reason the tool knows");',
+    "  testInfo.skip();",
     "  const rows: CycleRow[] = await assetRows(db, []);",
     "  const plan: PlanRow = expectCycles(imageHTML(rows), choose);",
     '  w.item("W1", plan);',
@@ -52,17 +55,34 @@ export const SAMPLES = {
     '/* clockTest("X14 (API): commented out", async () => {}); */',
     'test("X15-X16 (API): a hyphen", async () => {});',
     "test(title, async () => {});",
+    'test.describe.skip("parked", () => {});',
+    'test.describe.only("a focused group", () => {});',
+    'test.only("a focused test", async () => {});',
+    'test(fast ? "X17 (page): fast" : "X17 (API): slow", async () => {});',
   ],
+  skips: [
+    { file: FILE, call: 'test.skip(browserName === "firefox"', why: "a skip the tool knows" },
+    { file: FILE, call: "test.skip(true", why: "a known skip found nowhere" },
+  ],
+  files: ["a.spec.ts", "b.test.ts", "c.spec.mjs", "d.test.js", "e.ts", "f.spec.ts.snap", "g.spec.tsx", "h.test.cjs"],
   want: {
     design: ["X1", "X2"],
     titles: ["X1 page", "X2 page", "X3,X4 API", "X5,X6,X7 page", "X8 page", "X9 API", "X10 API"],
     problems: [
+      'SKIPS has "e2e/stories/sample/x1-sample.spec.ts: test.skip(true", which the tool finds 0 times, not once',
+      'a .only, which runs only what it marks "test.describe.only(\\"a focused group\\""',
+      'a .only, which runs only what it marks "test.only(\\"a focused test\\""',
+      'a .skip or .fixme the tool does not know "test.fixme(browserName === \\"webkit\\"" (a known one goes in SKIPS with its reason)',
+      'a .skip or .fixme the tool does not know "testInfo.skip(" (a known one goes in SKIPS with its reason)',
+      'a group of tests that does not run "test.describe.skip(\\"parked\\""',
       'a story title in a test that does not run "X12 (page): skipped"',
       'a story title it cannot parse "X15-X16 (API): a hyphen"',
       'a story title outside a test the tool reads "X11 (page): a described title"',
       'a test whose title the tool cannot read "test"',
+      'one test titled as two kinds of version "X17 (page): fast" / "X17 (API): slow"',
     ],
     uses: ["planning:expectCycles", "storage:assetRows", "storage:chooseAttachment", "storage:imageHTML"],
+    files: ["a.spec.ts", "b.test.ts", "c.spec.mjs", "d.test.js", "g.spec.tsx", "h.test.cjs"],
   },
 };
 
