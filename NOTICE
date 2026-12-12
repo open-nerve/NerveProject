@@ -1,0 +1,56 @@
+Nerve
+Copyright © 2026 OpenNerve
+Licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only); see LICENSE.
+Source code: https://github.com/open-nerve/NerveProject
+
+Parts of Nerve's web application come from Plane (https://github.com/makeplane/plane):
+Copyright (c) 2023-present Plane Software, Inc. and contributors
+Licensed under the GNU Affero General Public License, version 3 (AGPL-3.0-only); LICENSE is the same text,
+byte for byte, as Plane's LICENSE.txt. The files taken from Plane keep their copyright notices. Nerve's
+changes to them are listed in docs/v0/frontend-changes.md of the source, and dated by its git history:
+https://github.com/open-nerve/NerveProject/blob/main/docs/v0/frontend-changes.md
+
+Nerve's brand files (the mark, the wordmark and the icons rendered from them) are original drawings; their
+sources are listed in
+https://github.com/open-nerve/NerveProject/blob/main/web/apps/web/app/assets/brand/SOURCES.md
+
+The common-password list compiled into nerve (server/internal/modules/identity/domain/common_passwords.txt) is
+filtered by tools/password-blocklist/build.mjs from PwnedPasswordsTop100k.txt, published by the UK National
+Cyber Security Centre (NCSC): the 100,000 passwords most often seen in breaches, from Have I Been Pwned's Pwned
+Passwords. The NCSC's address no longer works; SecLists holds the same file (same SHA-256):
+https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt
+Contains public sector information licensed under the Open Government Licence v3.0
+(https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+Pwned Passwords itself carries no license or attribution requirement.
+
+The third-party software in nerve (the Go modules compiled into it, the web application's dependencies and the
+code bundled in them), with their copyright notices and licenses in full, is listed in THIRD_PARTY_NOTICES. It is
+generated when a release is built (make dist) and ships next to this file; it is not part of the source.
+
+--------------------------------------------------------------------------------------------------------------
+
+Nerve
+Copyright © 2026 OpenNerve
+以 GNU Affero 通用公共许可证第 3 版（仅此版本，AGPL-3.0-only）发布，见 LICENSE。
+源码：https://github.com/open-nerve/NerveProject
+
+Nerve 的网页应用有一部分来自 Plane（https://github.com/makeplane/plane）：
+Copyright (c) 2023-present Plane Software, Inc. and contributors
+以 GNU Affero 通用公共许可证第 3 版（AGPL-3.0-only）发布；LICENSE 与 Plane 的 LICENSE.txt 逐字节相同。
+来自 Plane 的文件保留了原有的版权声明。Nerve 对它们的改动列在源码的 docs/v0/frontend-changes.md，日期见
+它的 git 历史：https://github.com/open-nerve/NerveProject/blob/main/docs/v0/frontend-changes.md
+
+Nerve 的品牌文件（标志、字标与由它们渲染的图标）是原创的绘制，来源列在
+https://github.com/open-nerve/NerveProject/blob/main/web/apps/web/app/assets/brand/SOURCES.md
+
+服务端的常见密码名单 server/internal/modules/identity/domain/common_passwords.txt 由
+tools/password-blocklist/build.mjs 从英国国家网络安全中心（NCSC）发布的 PwnedPasswordsTop100k.txt（泄露最多的
+前 10 万个密码，数据来自 Have I Been Pwned 的 Pwned Passwords）过滤生成。NCSC 的原地址已失效，SecLists 收录
+的是同一个文件（SHA-256 相同）：
+https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt
+Contains public sector information licensed under the Open Government Licence v3.0
+（https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/）。Pwned Passwords 本身没有许可和
+署名要求。
+
+nerve 里的第三方软件（编进程序的 Go 模块、网页应用的依赖与捆绑在其中的代码）的版权声明与许可证全文列在
+THIRD_PARTY_NOTICES：它在构建发布物时（make dist）生成，与本文件放在一起，不在源码里。

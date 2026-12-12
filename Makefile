@@ -233,6 +233,25 @@ build-web: ## 构建前端，产物在 web/apps/web/build/client（需要 Node�
 	rm -rf $(WEB_CLIENT)
 	$(TURBO) run build --filter=web $(TURBO_QUIET)
 
+# 发布物（M8 设计 §8.1，M8 P7a spec §2.8）：先 make build（一次前端构建、嵌入），再以同一条 GO_BUILD 交叉编译 linux 的两种
+# 架构，各放进 dist/nerve_<版本>_linux_<架构>/，与 LICENSE、NOTICE 和 tools/notices.mjs 写的 THIRD_PARTY_NOTICES 在一起
+# （make image 从这里拷）；tools/pack-release.py 把每个目录打成同名的 .tar.gz（成员属 0:0、用户名与组名为空、nerve 0755、
+# 其余 0644，与谁来打包无关）并写 dist/SHA256SUMS。dist/image-files 是镜像里文件目录的空模板。check-version 是第一个前置，
+# 版本不合即停，之后这里的 $(VERSION) 只含 [0-9A-Za-z.+-]。不宣称两次构建字节相同。
+DIST_ARCHS := amd64 arm64
+DIST_PREFIX = dist/nerve_$(VERSION)_linux_
+
+.PHONY: dist
+dist: check-version build ## 构建 linux amd64、arm64 的静态 nerve，打成带 LICENSE、NOTICE、THIRD_PARTY_NOTICES 的 tar.gz，写 SHA256SUMS，都在 dist/（需要 Node、Go 和 python3）
+	rm -rf dist
+	set -e; for arch in $(DIST_ARCHS); do \
+		(cd server && GOOS=linux GOARCH=$$arch $(GO_BUILD) -o ../$(DIST_PREFIX)$$arch/nerve ./cmd/nerve); \
+		cp LICENSE NOTICE $(DIST_PREFIX)$$arch/; \
+	done
+	node tools/notices.mjs $(foreach arch,$(DIST_ARCHS),$(DIST_PREFIX)$(arch)/nerve=$(DIST_PREFIX)$(arch)/THIRD_PARTY_NOTICES)
+	python3 tools/pack-release.py dist $(VERSION) $(DIST_ARCHS)
+	mkdir -p dist/image-files
+
 .PHONY: build-s3-fixture
 build-s3-fixture: ## 构建隔离 S3 端到端测试辅助程序（仅测试使用）
 	cd server/tools && go build -o ../../bin/nerve-s3-fixture ./s3fixture
