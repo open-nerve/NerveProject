@@ -37,10 +37,28 @@ TURBO_QUIET := --output-logs=errors-only
 # make build 把前端的构建产物复制到这里，由 go:embed 编进 nerve
 WEBUI_DIST := server/internal/platform/webui/dist
 WEB_CLIENT := web/apps/web/build/client
-# nerve 的版本号：make build 把它写进 bin/nerve，端到端测试 S3 核对它。
-# 默认值与 server/internal/platform/buildinfo 中的相同；发布时指定，例如 make build VERSION=0.1.0
+# nerve 的版本号与提交：make build 把两者写进 bin/nerve，端到端测试 S3、K13 (API) 核对它们。VERSION 的默认值只在这里
+# （buildinfo 没有默认值，没注入时报 unknown）；发布时指定，例如 make build VERSION=0.1.0。COMMIT 默认是 git rev-parse HEAD
+# （只求值一次；不在 git 的工作区里为空，buildinfo 退回 Go 记的 VCS 印记）。M8 P7a spec §2.3。
+# 命令行与环境来的变量 Make 都按递归展开，导出时还要再展开：值里的 $(…) 会被悄悄展开、$(shell …) 会被执行。所以紧接默认值、
+# 在 export、任何 $(shell …) 与用到它们的 := 之前不展开地看（$(value …)），带 $ 即停：任何目标、任何次序都在第一个 shell
+# 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。
 VERSION ?= 0.1.0-dev
-GO_LDFLAGS := -X github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.version=$(VERSION)
+ifneq (,$(findstring $$,$(value VERSION)))
+$(error VERSION 里有 Make 的展开：$(value VERSION))
+endif
+ifneq (undefined,$(origin COMMIT))
+ifneq (,$(findstring $$,$(value COMMIT)))
+$(error COMMIT 里有 Make 的展开：$(value COMMIT))
+endif
+else
+COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
+endif
+export VERSION COMMIT
+# 校验过的值只含 [0-9A-Za-z.+-]，这里的 $(VERSION)、$(COMMIT) 才无害（build 的配方在 check-version 之后才展开）。
+# 静态（不用 cgo）、去掉本机的路径（-trimpath）、不带符号表与调试信息（-s -w）：make build 编的就是发布的那种程序。
+GO_LDFLAGS = -s -w -X 'github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.version=$(VERSION)' -X 'github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.commit=$(COMMIT)'
+GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(GO_LDFLAGS)"
 
 .PHONY: help
 help: ## 列出所有命令
@@ -196,11 +214,19 @@ test-web-shard: ## 运行第 WEB_SHARD 路（<第几路>/<路数>）的前端单
 	$(if $(filter $(web-shard-count),$(web-shard-index)),$(TURBO) run test --filter='!web' --output-logs=full)
 	$(TURBO) run test --filter=web --output-logs=full -- --shard=$(WEB_SHARD)
 
+# 版本与提交的校验（M8 P7a spec §2.3）：build、dist、image 的第一个前置。两行以 + 开头，make -n 也执行（同 test-web-shard
+# 的核对）；只读导出的 shell 变量 "$$VERSION"、"$$COMMIT"，配方里不展开 $(VERSION)、$(COMMIT)，引号、反引号与分号都只是值里的字。
+# 正则放在 shell 变量里再 =~（bash 3.2 与 5 都认）：VERSION 照 SemVer 2.0.0，COMMIT 为空或 40 位小写十六进制；不合即退出 2。
+.PHONY: check-version
+check-version: ## 核对 VERSION（语义化版本）与 COMMIT（空或 40 位小写十六进制），不合即退出 2
+	+@re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$$'; [[ "$$VERSION" =~ $$re ]] || { echo "VERSION 不是语义化版本：$$VERSION" >&2; exit 2; }
+	+@re='^[0-9a-f]{40}$$'; [[ -z "$$COMMIT" || "$$COMMIT" =~ $$re ]] || { echo "COMMIT 不是 40 位小写十六进制：$$COMMIT" >&2; exit 2; }
+
 .PHONY: build
-build: build-web ## 构建前端并嵌入 Go 程序，编译出 bin/nerve（需要 Node 和 Go）
+build: check-version build-web ## 构建前端并嵌入 Go 程序，编译出静态的 bin/nerve，写进 VERSION 与 COMMIT（需要 Node 和 Go）
 	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
 	cp -R $(WEB_CLIENT)/. $(WEBUI_DIST)/
-	cd server && go build -ldflags "$(GO_LDFLAGS)" -o ../bin/nerve ./cmd/nerve
+	cd server && $(GO_BUILD) -o ../bin/nerve ./cmd/nerve
 
 .PHONY: build-web
 build-web: ## 构建前端，产物在 web/apps/web/build/client（需要 Node；持续集成 web 任务）
@@ -211,12 +237,13 @@ build-web: ## 构建前端，产物在 web/apps/web/build/client（需要 Node�
 build-s3-fixture: ## 构建隔离 S3 端到端测试辅助程序（仅测试使用）
 	cd server/tools && go build -o ../../bin/nerve-s3-fixture ./s3fixture
 
-# 端到端测试的分片（持续集成的 e2e 任务）：E2E_SHARD=<第几片>/<片数>，交给 Playwright 的 --shard；不给时跑全部
+# 端到端测试的分片（持续集成的 e2e 任务）：E2E_SHARD=<第几片>/<片数>，交给 Playwright 的 --shard；不给时跑全部。
+# 写进 bin/nerve 的版本与提交经环境变量 NERVE_VERSION、NERVE_COMMIT 交给故事（S3、K13 (API) 核对），读导出的 shell 变量。
 E2E_SHARD ?=
 
 .PHONY: e2e
 e2e: build build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
-	cd e2e && NERVE_VERSION=$(VERSION) pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
+	cd e2e && NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
 .PHONY: plane-schema
 plane-schema: ## 重新生成 Plane 表结构快照（需要 Docker，见 tools/plane-schema/README.md）
