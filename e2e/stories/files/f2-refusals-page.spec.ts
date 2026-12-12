@@ -4,7 +4,6 @@
 import { expectIssueAssets } from "../../fixtures/assert/storage";
 import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { chooseAttachment, contentFilesPage, textFile } from "../../fixtures/content-files-page";
-import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
@@ -12,17 +11,14 @@ test("F2 (page): an attachment over this server's size limit, chosen on the work
   imageWorld: world,
 }, info) => {
   info.setTimeout(60_000);
-  const { api, page, baseURL, db } = world;
+  const { api, page, db } = world;
   const files = await contentFilesPage(world, info);
-  const { workspace, issue } = files;
+  const { issue } = files;
   // This server's own limit, as the instance reports it to every client.
   const { data: instance } = await api.GET("/api/v0/instance");
   const over = textFile("over.txt", "a".repeat(instance!.file_size_limit + 1));
   const within = textFile("within.txt", "bytes of an attachment within the limit");
-  const trigger = page.getByRole("button", { name: /^Attachments \d+$/ });
-  const widget = trigger.locator("xpath=../following-sibling::*[1]");
-  await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  await expandBelowDescription(page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`), trigger);
+  const { widget } = await files.attachments(issue);
 
   // The page refuses the file as it is chosen; its one action stays disabled, so nothing is sent for it.
   const chooser = page.waitForEvent("filechooser");

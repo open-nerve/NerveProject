@@ -11,10 +11,12 @@ import { bearer, login, signInContext } from "./auth";
 import { watchPage } from "./browser";
 import type { PageFileStoryWorld } from "./file-story";
 import { fileWorld } from "./file-world";
+import { expandBelowDescription } from "./issue-detail-page";
+import type { Issue } from "./issues";
 import { bodiesSentTo } from "./settings-pages";
 import { filePixel, readFile } from "./storage";
 
-type Prepared = components["schemas"]["PreparedAsset"];
+export type Prepared = components["schemas"]["PreparedAsset"];
 type NewAsset = components["schemas"]["NewAsset"];
 export type ContentFile = { name: string; type: string; bytes: Buffer };
 
@@ -217,6 +219,22 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
     });
   };
   const downloaded = (control: Locator, file: ContentFile) => downloadedExactly(page, control, file);
+  /**
+   * Opens the page of the work item issue with its attachments' widget open below its description, and gives the
+   * widget and preparation(), which waits for the page's next preparation of a file (POST /api/v0/assets) and gives
+   * nerve's answer to it (M8 P6 whole-branch review M11).
+   */
+  const attachments = async (issue: Pick<Issue, "id" | "sequence_id">) => {
+    const trigger = page.getByRole("button", { name: /^Attachments \d+$/ });
+    const widget = trigger.locator("xpath=../following-sibling::*[1]");
+    await page.goto(`${baseURL}/${files.workspace.slug}/browse/${files.project.identifier}-${issue.sequence_id}`);
+    await expandBelowDescription(page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`), trigger);
+    const preparation = () =>
+      page.waitForResponse(
+        (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v0/assets"
+      );
+    return { widget, preparation };
+  };
   /** expected names the failures a story caused on purpose; every other API failure fails the story. */
   const finish = async (expected: (failure: string) => boolean = () => false) => {
     expect(watch.oldApiRequests).toEqual([]);
@@ -228,5 +246,5 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
       contentType: "application/json",
     });
   };
-  return { ...files, watch, requests, calls, quiet, transfer, persisted, downloaded, finish };
+  return { ...files, watch, requests, calls, quiet, transfer, persisted, downloaded, finish, attachments };
 }
