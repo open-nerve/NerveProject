@@ -1,7 +1,9 @@
-// The parity check's samples (M8 P6 spec §2.5 rule 1), kept apart from tools/parity-read.mjs, which reads them before
-// anything else (M8 P6 whole-branch review M12): a small design and a spec file with what reading them must give; each
-// way of reading has a sample that fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary,
-// the comment, the title's head, the type import).
+// The parity check's samples, checked before anything else and kept apart from the tool (M8 P6 whole-branch review
+// M12): SAMPLES for its reading (tools/parity-read.mjs, M8 P6 spec §2.5 rule 1), JUDGED for rules 4–7
+// (tools/parity.mjs, review M4).
+// SAMPLES: a small design and a spec file with what reading them must give; each way of reading has a sample that
+// fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary, the comment, the title's head, the
+// type import).
 export const SAMPLES = {
   design: [
     "## 1. 范围",
@@ -62,4 +64,86 @@ export const SAMPLES = {
     ],
     uses: ["planning:expectCycles", "storage:assetRows", "storage:chooseAttachment", "storage:imageHTML"],
   },
+};
+
+// Rules 4–7 (M8 P6 whole-branch review M4): a small world that judges clean — its designs' numbers, its story titles
+// ([file, number, kind]), the assertions each file imports and uses, a registry and a phase — and changes to it, each
+// with every problem it must give. The closed lists are the tool's own.
+const reason = (world, id) => world.registry.reasons.find((entry) => entry.id === id);
+const CLOSED_BY = "(owner 2026-12-12)";
+export const JUDGED = {
+  world: {
+    designs: ["A1", "F1", "A14", "G20", "H21", "K17", "K19", "H19", "K13"],
+    titles: [
+      ["e2e/stories/a1.spec.ts", "A1", "API"],
+      ["e2e/stories/a1-page.spec.ts", "A1", "page"],
+      ["e2e/stories/f1.spec.ts", "F1", "API"],
+      ["e2e/stories/f1-page.spec.ts", "F1", "page"],
+      ["e2e/stories/a14.spec.ts", "A14", "other"],
+      ["e2e/stories/s6.spec.ts", "S6", "page"],
+    ],
+    uses: { "e2e/stories/f1.spec.ts": ["storage:f"], "e2e/stories/f1-page.spec.ts": ["storage:f"] },
+    registry: {
+      pairs: [{ id: "F1", assert: "storage:f" }],
+      reasons: [
+        { id: "A14", class: "task", lacks: ["API", "page"], why: "a" },
+        ...["G20", "H21", "K17", "K19"].map((id) => ({ id, class: "closeout", lacks: ["API", "page"], why: "c" })),
+        { id: "H19", class: "crosscut", lacks: ["API", "page"], why: "x" },
+        { id: "K13", lacks: ["API", "page"], until: "M8/P8", why: "u" },
+      ],
+      outside: [{ id: "S6", class: "ui", source: "s", why: "o" }],
+    },
+    phase: "M8/P6",
+  },
+  cases: [
+    [
+      "a class named after no class",
+      (w) => (reason(w, "A14").class = "constructor"),
+      ["A14: its class is none of command, task, ui, closeout, crosscut"],
+    ],
+    [
+      "a class in a list",
+      (w) => (reason(w, "A14").class = ["closeout"]),
+      ["A14: its class is none of command, task, ui, closeout, crosscut"],
+    ],
+    [
+      "an assert in a list",
+      (w) => (w.registry.pairs[0].assert = ["storage:f"]),
+      [
+        'F1: its assert is not "<module>:<name>" (a function of e2e/fixtures/assert/<module>)',
+        "F1: no API version's file imports f from e2e/fixtures/assert/storage as a value and uses it",
+        "F1: no page version's file imports f from e2e/fixtures/assert/storage as a value and uses it",
+      ],
+    ],
+    [
+      "an until in a list",
+      (w) => (reason(w, "K13").until = ["M8/P8"]),
+      ['K13: its until is not a phase such as "M8/P7"'],
+    ],
+    [
+      "closeout taken by another",
+      (w) => (reason(w, "A14").class = "closeout"),
+      [`A14 is closeout, a closed class only G20, H21, K17, K19 may take ${CLOSED_BY}`],
+    ],
+    [
+      "closeout not taken by G20",
+      (w) => (reason(w, "G20").class = "task"),
+      [`G20 is not closeout, a closed class it takes ${CLOSED_BY}`],
+    ],
+    [
+      "crosscut taken by another",
+      (w) => (reason(w, "A14").class = "crosscut"),
+      [`A14 is crosscut, a closed class only H19 may take ${CLOSED_BY}`],
+    ],
+    [
+      "crosscut not taken by H19",
+      (w) => (reason(w, "H19").class = "task"),
+      [`H19 is not crosscut, a closed class it takes ${CLOSED_BY}`],
+    ],
+    [
+      "an until come due",
+      (w) => (reason(w, "K13").until = "M8/P6"),
+      ["K13: its reason is until M8/P6, no later than the phase M8/P6: it has expired"],
+    ],
+  ],
 };
