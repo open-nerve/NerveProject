@@ -12,7 +12,10 @@ ARG VERSION
 
 # 程序属 root、0755：以 nonroot 运行的进程改不了它
 COPY --chown=0:0 --chmod=0755 nerve_${VERSION}_linux_${TARGETARCH}/nerve /nerve
-COPY nerve_${VERSION}_linux_${TARGETARCH}/LICENSE nerve_${VERSION}_linux_${TARGETARCH}/NOTICE nerve_${VERSION}_linux_${TARGETARCH}/THIRD_PARTY_NOTICES /licenses/
+# 三份声明属 root、0644，在 0755 的 /licenses 里：与构建机的 umask 无关，nonroot 读得到（整审 M12）。COPY --chmod 把
+# 它新建的目录也设成那个模式（0644 的目录进不去），所以先以空的 image-files 建 0755 的 /licenses，再拷文件进去
+COPY --chmod=0755 image-files /licenses
+COPY --chmod=0644 nerve_${VERSION}_linux_${TARGETARCH}/LICENSE nerve_${VERSION}_linux_${TARGETARCH}/NOTICE nerve_${VERSION}_linux_${TARGETARCH}/THIRD_PARTY_NOTICES /licenses/
 # 本地文件存储的根目录（files.local.root）属 nonroot（65532），数据卷挂在这里
 COPY --chown=65532:65532 image-files /var/lib/nerve/files
 

@@ -15,12 +15,13 @@
 #             挂进 deploy/Dockerfile 的同一个基础镜像、接在冒烟的网络上跑（spec R9），打印走了哪一条。环境只给
 #             NERVE_ENV=prod、库地址、签名密钥（python3 写的 Ed25519 PKCS#8）、文件目录与 NERVE_SERVER__ADDR：nerve version
 #             以“nerve <v> commit=<commit>”开头；migrate up；users create（口令经 stdin）；serve 在 60 秒内 /readyz 200；
-#             /api/v0/instance 的 version、commit 恰是参数；nerve healthcheck exit 0；SIGTERM 之后 45 秒内退出 0。
-#   image     docker load 镜像档案；在跑任何容器之前核配置的 linux/<arch>，再核 User 65532:65532、NERVE_ENV=prod、有健康
-#             检查；/licenses 恰三个文件；签名密钥照 README 与 compose 的话 chown 65532:65532、600 后只读挂入（Linux 上
-#             sudo -n 可用时；Docker Desktop 的挂载不保留属主，改 0644 并打印，spec R9）；同一镜像跑 migrate up，再以
-#             镜像自己的 CMD 起 serve（端口只发布到 127.0.0.1）：120 秒内 healthy，/api/v0/instance 同上，docker stop -t 45
-#             之后退出码 0。
+#             /api/v0/instance 的 version、commit 恰是参数；GET / 200、text/html（网页嵌在程序里）；nerve healthcheck
+#             exit 0；SIGTERM 之后 45 秒内退出 0。
+#   image     docker load 镜像档案；在跑任何容器之前核配置的 linux/<arch> 与 OCI 标签（version、revision 恰是参数，有
+#             source），再核 User 65532:65532、NERVE_ENV=prod、有健康检查；/licenses（0755）恰三个文件、属 root、0644；
+#             签名密钥照 README 与 compose 的话 chown 65532:65532、600 后只读挂入（Linux 上 sudo -n 可用时；Docker Desktop
+#             的挂载不保留属主，改 0644 并打印，spec R9）；同一镜像跑 migrate up，再以镜像自己的 CMD 起 serve（端口只发
+#             布到 127.0.0.1）：120 秒内 healthy，/api/v0/instance 与 GET / 同上，docker stop -t 45 之后退出码 0。
 # 打印的每一行以“smoke: <步>: ”开头、接 ok 或 FAILED（检查运行的日志只摘这些行）。网络与容器都叫 nerve-smoke-<随机>[-…]，
 # trap 只删这些与自己的临时目录；载入的镜像留着（就是 make image 建的那一个）。
 # 要 docker、curl、tar、sha256sum、python3（两种 runner 与 macOS 都有；不用 file 与 openssl，re-119 o10）。
@@ -115,13 +116,17 @@ def licenses():
     want = ["licenses/LICENSE", "licenses/NOTICE", "licenses/THIRD_PARTY_NOTICES"]
     try:
         with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as tar:
-            members = [(m.name, m.isreg()) for m in tar]
+            members = [(m.name, m.isreg(), m.mode, m.uid, m.gid) for m in tar]
     except tarfile.TarError as err:
         return [f"FAILED licenses: no tar stream from docker cp ({err})"]
-    files = sorted(name for name, regular in members if regular)
-    if files != want or any(not regular and name != "licenses" for name, regular in members):
-        return [f"FAILED licenses: /licenses holds {sorted(name for name, _ in members)}, wanted exactly {want}"]
-    return ["ok licenses: /licenses holds exactly LICENSE, NOTICE and THIRD_PARTY_NOTICES"]
+    files = sorted(name for name, regular, *_ in members if regular)
+    if files != want or any(not regular and name != "licenses" for name, regular, *_ in members):
+        return [f"FAILED licenses: /licenses holds {sorted(name for name, *_ in members)}, wanted exactly {want}"]
+    bad = [f"{name} {mode:04o} {uid}:{gid}" for name, regular, mode, uid, gid in members
+           if (mode, uid, gid) != (0o644 if regular else 0o755, 0, 0)]
+    if bad:
+        return [f"FAILED licenses: wanted root's, the files 0644 in a 0755 directory: {', '.join(bad)}"]
+    return ["ok licenses: /licenses (0755) holds exactly LICENSE, NOTICE and THIRD_PARTY_NOTICES, root's, 0644"]
 
 
 def instance(body, version, commit):
@@ -175,8 +180,16 @@ pinned() {
   case $d in *[!0-9a-f]*) return 1 ;; esac
   [ ${#d} -eq 64 ]
 }
-p=nerve-smoke-$(py token 4) || exit 2
+# 先取随机串、不空才拼名字：取不到时 p 仍空，trap 不会按光秃秃的 nerve-smoke- 删别的冒烟的容器（整审 M1）
+t=$(py token 4) && [ -n "$t" ] || { say start FAILED "python3 gave no random name"; exit 2; }
+p=nerve-smoke-$t
 top=nerve_${v}_linux_$arch
+# GET / 答 200 与 text/html：网页嵌在程序里（没嵌时每个页面都答 404 与一句提示，/readyz 与 /instance 照过；整审 M2）
+page() {
+  got=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code} %{content_type}' --max-time 5 "http://$addr/" 2>&1)
+  case $got in '200 text/html' | '200 text/html;'*) ok "$1" "page: GET / -> $got" ;;
+    *) fail "$1" "page: GET / -> '$got', wanted 200 text/html" ;; esac
+}
 say start ok "nerve $v commit=$c, linux/$arch, from $dist; network and containers $p"
 
 # 1. package
@@ -287,6 +300,7 @@ ok program "readyz: 200 after $(($(date +%s) - t0)) s on $addr"
 body=$(curl --noproxy '*' -sS --max-time 5 "http://$addr/api/v0/instance" 2>&1) || fail program "instance: curl: $body"
 out=$(py instance "$body" "$v" "$c") || { emit program "$out"; exit 1; }
 emit program "$out"
+page program
 if [ "$route" = host ]; then out=$(prog healthcheck < /dev/null 2>&1); else
   out=$(docker exec "$p-program" /nerve healthcheck 2>&1); fi || fail program "healthcheck: exit $?: $out"
 ok program "healthcheck: nerve healthcheck exit 0"
@@ -317,6 +331,12 @@ ok image "load: $img from $top.image.tar"
 info=$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$img" 2>&1)
 [ "$info" = "linux/$arch" ] || fail image "platform: $info, wanted linux/$arch"
 ok image "platform: $info"
+# OCI 标签：version、revision 恰是参数（程序与 /instance 报的也是它们），source 在（GHCR 以它关联仓库；整审 M3）
+label() { docker image inspect -f "{{index .Config.Labels \"org.opencontainers.image.$1\"}}" "$img" 2>&1; }
+[ "$(label version)" = "$v" ] || fail image "labels: org.opencontainers.image.version is '$(label version)', wanted '$v'"
+[ "$(label revision)" = "$c" ] || fail image "labels: org.opencontainers.image.revision is '$(label revision)', wanted '$c'"
+src=$(label source) && [ -n "$src" ] || fail image "labels: no org.opencontainers.image.source"
+ok image "labels: org.opencontainers.image.version $v, revision $c, source $src"
 info=$(docker image inspect -f '{{.Config.User}}' "$img" 2>&1)
 [ "$info" = 65532:65532 ] || fail image "user: '$info', wanted 65532:65532"
 ok image "user: $info"
@@ -368,6 +388,7 @@ case $addr in 127.0.0.1:*) ;; *) fail image "serve: published on '$addr', wanted
 body=$(curl --noproxy '*' -sS --max-time 5 "http://$addr/api/v0/instance" 2>&1) || fail image "instance: curl: $body"
 out=$(py instance "$body" "$v" "$c") || { emit image "$out"; exit 1; }
 emit image "$out"
+page image
 t0=$(date +%s)
 out=$(docker stop -t 45 "$p-image" 2>&1) || fail image "stop: docker stop: $out"
 code=$(docker inspect -f '{{.State.ExitCode}}' "$p-image" 2>&1) took=$(($(date +%s) - t0))
