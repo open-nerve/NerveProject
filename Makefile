@@ -252,6 +252,17 @@ dist: check-version build ## 构建 linux amd64、arm64 的静态 nerve，打成
 	python3 tools/pack-release.py dist $(VERSION) $(DIST_ARCHS)
 	mkdir -p dist/image-files
 
+# 镜像（M8 设计 §8.2，M8 P7a spec §2.9、R11）：先 make dist。以 dist/ 为构建上下文（不是仓库根：.git、令牌与签名密钥进不了
+# 镜像的层），用 Docker 默认的构建器（不另建 docker-container 的）按 deploy/Dockerfile 建 ARCH 这一种架构的镜像
+# nerve:<版本>-<架构>，再 docker save 成 dist/nerve_<版本>_linux_<架构>.image.tar。Dockerfile 只有 COPY、没有 RUN，另一种
+# 架构不需模拟；基础镜像按摘要取自 gcr.io，不从 Docker Hub 拉。check-version 是第一个前置；核对 ARCH 的一行以 + 开头（make -n
+# 也执行）。配方只读导出的 shell 变量（ARCH 来自命令行或环境）。Docker 的标签不收 +，带构建元数据的版本在这里以 Docker 的话失败。
+.PHONY: image
+image: check-version ## 以 dist/ 为上下文建 ARCH（amd64 或 arm64）的镜像 nerve:<版本>-<架构>，存成 dist/ 里的 .image.tar（先 make dist；需要 Docker）
+	+@case "$$ARCH" in amd64|arm64) ;; *) echo "ARCH 只能是 amd64 或 arm64：$$ARCH" >&2; exit 2;; esac
+	docker build --platform "linux/$$ARCH" -f deploy/Dockerfile --build-arg VERSION="$$VERSION" --label org.opencontainers.image.revision="$$COMMIT" -t "nerve:$$VERSION-$$ARCH" dist
+	docker save -o "dist/nerve_$${VERSION}_linux_$$ARCH.image.tar" "nerve:$$VERSION-$$ARCH"
+
 .PHONY: build-s3-fixture
 build-s3-fixture: ## 构建隔离 S3 端到端测试辅助程序（仅测试使用）
 	cd server/tools && go build -o ../../bin/nerve-s3-fixture ./s3fixture
