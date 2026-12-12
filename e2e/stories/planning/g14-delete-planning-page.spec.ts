@@ -2,7 +2,9 @@
 // G14's page version; g14-delete-planning.spec.ts is its API version. Both read the rows of a deleted cycle's work
 // item with expectCycleRows, and its activity with expectPlanningActivity (M8 P6 spec §2.9, R7). Deleting a cycle on
 // the page is G3's (g3-change-cycle-page.spec.ts); what this version adds is what the deletion leaves in the database.
-// The modules' half of G14 is the API version's alone: G13's page version reads a deleted module's own row only.
+// The modules' half of G14 is the API version's alone: G13's page version reads a deleted module's own row only. As in
+// the API version, the admin deletes mem's Sprint: its work item's adder and its deleter differ, so the rows say whom
+// by (M8 P6 whole-branch review M6).
 import { cycleMoments } from "../../fixtures/assert/planning";
 import {
   cycleJoined,
@@ -22,7 +24,7 @@ import { cycleListWorld } from "../../fixtures/planning-list-pages";
 import { answerTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
-test("G14 (page): mem deletes Sprint, his, by its row's menu on Web's cycles list: Fix the login, in it, is still there, taken out of Sprint at its deletion's moment by him, with a row of activity his then, and changed last by that deletion, while Plan, in Next, is left as it is", async ({
+test("G14 (page): the admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there, taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that deletion, while Plan, in Next, is left as it is", async ({
   api,
   db,
   signedInPage,
@@ -39,8 +41,9 @@ test("G14 (page): mem deletes Sprint, his, by its row's menu on Web's cycles lis
   const fixActivity = wrote(mem.email, fixMade.at, cycleJoined("Sprint"));
   await expectPlanningActivity(db, fix.id, fixActivity);
 
-  // On Web's list, Sprint's row's menu deletes it by its dialog: nerve deletes it, the page says so and lists Next alone.
-  const page = await signedInPage(mem.tokens);
+  // On Web's list in the admin's browser, Sprint's row's menu deletes it by its dialog: nerve deletes it, the page says
+  // so and lists Next alone.
+  const page = await signedInPage(admin.tokens);
   const watch = await watchPage(page);
   await page.goto(cyclesPath(w.slug, web.id));
   await expect(itemMenu(page, "Next")).toBeVisible();
@@ -56,16 +59,17 @@ test("G14 (page): mem deletes Sprint, his, by its row's menu on Web's cycles lis
   await expect(itemMenu(page, "Sprint")).toHaveCount(0);
   await expect(itemMenu(page, "Next")).toBeVisible();
 
-  // Fix the login is taken out of Sprint at its deletion's moment, by mem, with a row of activity his then; he changed
-  // it last, then, and it is not deleted. Plan's row of Next and its last write are as they were.
+  // Fix the login is taken out of Sprint at its deletion's moment, by the admin, not by mem who put it there, with a row
+  // of activity the admin's then; he changed it last, then, and it is not deleted. Plan's row of Next and its last write
+  // are as they were.
   const sprintDeleted = (await cycleMoments(db, web.id))["Sprint"] ?? "";
   await expectCycleRows(db, fix.id, [
-    { target: "Sprint", added: fixMade.at, removed: sprintDeleted, adder: mem.email, by: mem.email },
+    { target: "Sprint", added: fixMade.at, removed: sprintDeleted, adder: mem.email, by: admin.email },
   ]);
-  await expectPlanningActivity(db, fix.id, [...fixActivity, ...wrote(mem.email, sprintDeleted, cycleLeft("Sprint"))]);
+  await expectPlanningActivity(db, fix.id, [...fixActivity, ...wrote(admin.email, sprintDeleted, cycleLeft("Sprint"))]);
   expect
     .soft(await lastWrite(db, fix.id), "Fix the login's last write")
-    .toEqual({ at: sprintDeleted, by: mem.email, deleted: null });
+    .toEqual({ at: sprintDeleted, by: admin.email, deleted: null });
   await expectCycleRows(db, plan.id, [
     { target: "Next", added: planMade.at, removed: null, adder: admin.email, by: admin.email },
   ]);
