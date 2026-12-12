@@ -18,6 +18,118 @@ export async function assetRows(db: Database, ids: string[]): Promise<StoredRow[
   return rows.map(({ row }) => row);
 }
 
+/**
+ * F1: the stored row of the file id, as an upload left it: its kind (entity_type), the chosen name and size, whether
+ * it is uploaded and whether it is bound to its host (M8 P6 spec §2.7).
+ */
+export async function expectStoredAsset(
+  db: Database,
+  id: string,
+  want: { kind: string; name: string; size: number; uploaded: boolean; bound: boolean }
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT entity_type AS kind, attributes->>'name' AS name, size::int AS size, is_uploaded AS uploaded,
+      bound_at IS NOT NULL AS bound FROM file_assets WHERE id=$1`,
+      [id]
+    ),
+    `the stored file ${id}`
+  ).toEqual([want]);
+}
+
+/**
+ * F2: every file row whose host is the work item issueId or one of its comments, by name, with its size and whether it
+ * is uploaded; a refused file leaves no row, or a row never uploaded (M8 P6 spec §2.7).
+ */
+export async function expectIssueAssets(
+  db: Database,
+  issueId: string,
+  want: { name: string; size: number; uploaded: boolean }[]
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT attributes->>'name' AS name, size::int AS size, is_uploaded AS uploaded FROM file_assets
+      WHERE issue_id=$1 ORDER BY attributes->>'name', id`,
+      [issueId]
+    ),
+    `the files stored under the work item ${issueId}`
+  ).toEqual(want);
+}
+
+/**
+ * F4, F9: the file id is bound to the comment commentId, or to none (null) while it is a preparation: a comment's sent
+ * files are bound to it, a refused send binds none (M8 P6 whole-branch review I5).
+ */
+export async function expectBoundToComment(db: Database, id: string, commentId: string | null): Promise<void> {
+  expect(
+    await db.query("SELECT comment_id FROM file_assets WHERE id=$1", [id]),
+    `the comment the file ${id} is bound to`
+  ).toEqual([{ comment_id: commentId }]);
+}
+
+/**
+ * F13: how many file rows the accounts applied for (user_id), of every kind and host: every row a story's own accounts
+ * can make, and none of another story's, which the suite's parallel workers write meanwhile; a refused write leaves it
+ * as it was (M8 P6 spec §2.7; scoped by the whole-branch review M8).
+ */
+export async function assetCountOf(db: Database, accounts: string[]): Promise<number> {
+  const [row] = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM file_assets WHERE user_id = ANY($1::uuid[])",
+    [accounts]
+  );
+  return row!.n;
+}
+
+/**
+ * F14: the file assetId of a deleted comment, uploaded by authorId, carries the comment's own deletion stamp, at the
+ * same moment and by the same account, deleterId (M8 P6 spec §2.7).
+ */
+export async function expectCommentFileStamp(
+  db: Database,
+  assetId: string,
+  authorId: string,
+  deleterId: string
+): Promise<void> {
+  expect(
+    await db.query(
+      `SELECT a.created_by_id=$2 AS original_author, a.deleted_at=c.deleted_at AND a.updated_at=c.deleted_at
+      AND a.deleted_by_id=c.updated_by_id AND a.updated_by_id=c.updated_by_id AS original_stamp,
+      a.updated_by_id=$3 AS by_deleter FROM file_assets a JOIN issue_comments c ON c.id=a.comment_id WHERE a.id=$1`,
+      [assetId, authorId, deleterId]
+    ),
+    `the deletion stamp of the comment's file ${assetId}`
+  ).toEqual([{ original_author: true, original_stamp: true, by_deleter: true }]);
+}
+
+type StoredFileRow = { id: string; key: string; sha: string; bound: boolean; deleted: boolean };
+
+/**
+ * F18: the files of a deployment by id, as nerve holds them: each final's key and sha256, bound to its host and not
+ * deleted, and the object under the storage root holding the same bytes. Returns the rows read, which a restart must
+ * leave as they were (M8 P6 spec §2.8).
+ */
+export async function expectStoredFiles(
+  db: Database,
+  root: string,
+  files: Map<string, Uint8Array>
+): Promise<StoredFileRow[]> {
+  const rows = await db.query<StoredFileRow>(
+    `SELECT id, storage_metadata->'final'->>'key' AS key, storage_metadata->'final'->>'sha256' AS sha,
+    bound_at IS NOT NULL AS bound, is_deleted AS deleted FROM file_assets WHERE id = ANY($1::uuid[]) ORDER BY id`,
+    [[...files.keys()]]
+  );
+  expect(rows).toHaveLength(files.size);
+  await Promise.all(
+    rows.map(async (row) => {
+      const bytes = files.get(row.id)!;
+      expect(row.sha, `the sha256 of the stored file ${row.id}`).toBe(createHash("sha256").update(bytes).digest("hex"));
+      expect(row, `the stored file ${row.id}`).toMatchObject({ bound: true, deleted: false });
+      expect(await readFile(path.join(root, "objects", row.key, "data")), `the object of ${row.id}`).toEqual(bytes);
+    })
+  );
+  return rows;
+}
+
 export function imageHTML(...ids: string[]): string {
   return `<p>Body</p>${ids.map((id) => `<image-component src="${id}"></image-component>`).join("")}`;
 }

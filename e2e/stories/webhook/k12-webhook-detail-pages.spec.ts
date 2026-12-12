@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
-import { emailFor } from "../../fixtures/auth";
+import { deliveryLogsOf } from "../../fixtures/assert/webhook";
+import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog, shownWithin } from "../../fixtures/dialogs";
@@ -47,7 +48,7 @@ async function actionsOn(page: Page): Promise<number> {
   return counts.reduce((sum, count) => sum + count, 0);
 }
 
-test("K12 (page): the owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log is the owner's and none of her rows, and his test delivery is said queued, its record the owner's", async ({
+test("K7, K12 (page): the owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log is the owner's and none of her rows, and his test delivery is said queued, its record the owner's", async ({
   api,
   baseURL,
   browser,
@@ -60,6 +61,7 @@ test("K12 (page): the owner's test delivery is said queued and reaches the recei
   const [aliceEmail, bobEmail] = [emailFor(testInfo, "alice"), emailFor(testInfo, "bob")];
   const alice = await registerOnboarded(api, aliceEmail);
   const bob = await registerOnboarded(api, bobEmail);
+  const aliceId = await accountId(api, alice.access_token);
   const slug = slugFor(testInfo);
   await createWorkspace(api, alice.access_token, { name: "Acme", slug });
   await inviteAndAccept(api, alice.access_token, slug, { email: bobEmail, token: bob.access_token }, 20);
@@ -79,6 +81,9 @@ test("K12 (page): the owner's test delivery is said queued and reaches the recei
   const [received] = await webhookReceiver.received(1);
   expect.soft(received?.headers["x-nerve-event"], "the receiver's request").toBe("webhook.ping");
   await expect.poll(logged, { message: "nerve logged the request", timeout: 10_000 }).toEqual([{ count: 1 }]);
+  expect
+    .soft(await deliveryLogsOf(db, hook.id), "its row: alice's, 200")
+    .toEqual([{ owner_id: aliceId, response_status: 200 }]);
   await dismissToasts(page);
   // Her delivery log by the keyboard: the test delivery, 200; opened, its five headers and its body as text.
   await ping.focus();

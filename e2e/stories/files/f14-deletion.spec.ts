@@ -1,4 +1,5 @@
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
+import { assetRows, expectCommentFileStamp } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { commentDeleted, createIssueComment } from "../../fixtures/comments";
 import { fileWorld } from "../../fixtures/file-world";
@@ -17,17 +18,12 @@ test("F14 (API): comment and draft deletion stamp their files without changing l
   const commentAsset = await storedFile(api, w.other.token, "COMMENT_ATTACHMENT", { kind: "comment", id: comment.id });
   const draftAsset = await storedFile(api, w.owner.token, "DRAFT_ISSUE_ATTACHMENT", { kind: "draft", id: w.draft.id });
   const neighbor = await storedFile(api, w.owner.token, "ISSUE_ATTACHMENT", { kind: "issue", id: w.issue.id });
-  const snapshot = () => db.query("SELECT to_jsonb(a) AS row FROM file_assets a WHERE id=$1", [neighbor.id]);
+  const snapshot = () => assetRows(db, [neighbor.id]);
   const before = await snapshot();
   const capability = await fileContent(api, w.other.token, commentAsset.id);
   expect(await commentDeleted(api, w.owner.token, comment.id)).toEqual({ status: 204 });
   expect(await draftDeleted(api, w.owner.token, w.draft.id)).toEqual({ status: 204 });
-  expect(
-    await db.query(
-      "SELECT a.created_by_id=$2 AS original_author, a.deleted_at=c.deleted_at AND a.updated_at=c.deleted_at AND a.deleted_by_id=c.updated_by_id AND a.updated_by_id=c.updated_by_id AS original_stamp, a.updated_by_id=$3 AS by_admin FROM file_assets a JOIN issue_comments c ON c.id=a.comment_id WHERE a.id=$1",
-      [commentAsset.id, w.other.id, w.owner.id]
-    )
-  ).toEqual([{ original_author: true, original_stamp: true, by_admin: true }]);
+  await expectCommentFileStamp(db, commentAsset.id, w.other.id, w.owner.id);
   expect(
     await db.query(
       "SELECT a.deleted_at=d.deleted_at AND a.updated_at=d.deleted_at AND a.updated_by_id=d.updated_by_id AS original_stamp FROM file_assets a JOIN draft_issues d ON d.id=a.draft_issue_id WHERE a.id=$1",

@@ -1,6 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+// F4's and F9's page version; f9-comment-assets.spec.ts is their API version. Both read which comment the files are
+// bound to with expectBoundToComment (M8 P6 spec §2.6, whole-branch review I5), each [local] and [s3] (F4).
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
-import { assetRows } from "../../fixtures/assert/storage";
+import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -11,7 +13,7 @@ import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 pageFileStory(
-  "F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",
+  "F4, F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",
   async (world, info) => {
     info.setTimeout(180_000);
     const { api, page, baseURL, db } = world;
@@ -41,9 +43,6 @@ pageFileStory(
       await page.keyboard.insertText(value);
       await expect(editor).toHaveText(value);
     };
-    const bound = async (id: string) =>
-      (await db.query<{ comment_id: string | null }>("SELECT comment_id FROM file_assets WHERE id=$1", [id]))[0]
-        ?.comment_id;
 
     // A: the preparation stays private and unbound until the one create binds exactly it.
     const first = text("first-comment.txt", "bytes of the first comment's file");
@@ -64,7 +63,7 @@ pageFileStory(
     });
     await expect(editor).toBeEmpty();
     await expect(composer.getByText(first.name, { exact: true })).toHaveCount(0);
-    expect(await bound(firstID)).toBe(commentA.id);
+    await expectBoundToComment(db, firstID, commentA.id);
     expect(await visibleTo(firstID)).toBe(200);
     expect(await readFile(api, other.token, firstID)).toEqual(first.bytes);
 
@@ -93,7 +92,7 @@ pageFileStory(
     await expect(editor).toHaveText("Second comment after a refusal");
     await expect(composer.getByText(second.name, { exact: true })).toBeVisible();
     expect(sent).toHaveLength(2);
-    expect(await bound(secondID)).toBeNull();
+    await expectBoundToComment(db, secondID, null);
     const createdB = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === path);
     await submit.click();
     expect((await createdB).status()).toBe(201);
@@ -104,8 +103,8 @@ pageFileStory(
       comment_html: expect.stringMatching(/Second comment after a refusal/),
       attachment_ids: [secondID],
     });
-    expect(await bound(secondID)).toBe(commentB.id);
-    expect(await bound(firstID)).toBe(commentA.id);
+    await expectBoundToComment(db, secondID, commentB.id);
+    await expectBoundToComment(db, firstID, commentA.id);
 
     // C: the answer is lost after the server created it; the page reads, and never sends it by itself.
     const third = text("third-comment.txt", "bytes of the third comment's file");
@@ -143,7 +142,7 @@ pageFileStory(
       "SELECT id FROM issue_comments WHERE issue_id=$1 AND comment_html LIKE '%answer is lost%'",
       [issue.id]
     );
-    expect(await bound(thirdID)).toBe(commentC!.id);
+    await expectBoundToComment(db, thirdID, commentC!.id);
 
     // Each created comment shows only its own file, read and downloaded through its own list. The comments' sections
     // are below the description, whose editor mounts late and moves them (M6-M8-13).
@@ -170,7 +169,7 @@ pageFileStory(
     const laterID = await files.transfer(3, "COMMENT_ATTACHMENT", { kind: "comment", id: commentA.id }, later);
     await expect(section.getByRole("button", { name: `Download ${later.name}`, exact: true })).toBeVisible();
     await expect(section.getByLabel("Choose or replace file", { exact: true })).toBeFocused();
-    expect(await bound(laterID)).toBe(commentA.id);
+    await expectBoundToComment(db, laterID, commentA.id);
     expect(files.calls("PATCH", `/api/v0/issue-comments/${commentA.id}`)).toHaveLength(0);
     // Its author deletes it after one explicit confirmation: exactly one DELETE, and only the comment's list is read.
     await section.getByRole("button", { name: `Delete file ${later.name}`, exact: true }).click();

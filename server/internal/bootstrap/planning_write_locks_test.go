@@ -380,7 +380,7 @@ func TestEachTagLeftOutOfTheWorkspaceFirstLocksHasItsCatalog(t *testing.T) {
 		}
 	}
 	for _, op := range ops {
-		own := slices.ContainsFunc(op.Tags, func(tag string) bool { return ownLockOrder[tag] != nil })
+		own := slices.ContainsFunc(op.Tags, func(tag string) bool { _, own := ownLockOrder[tag]; return own })
 		if landsOnAProject(op, rows) && !own && !slices.Contains(onAProject, op.ID) {
 			t.Errorf("%s lands on a project, has no tag of ownLockOrder and is no write on a project", op.ID)
 		}

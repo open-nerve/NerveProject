@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { assetRows } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import {
@@ -34,7 +35,7 @@ test("F3 (API): confirmation is idempotent, old PUT cannot replace a final, copi
   expect(pending.error?.code).toBe("asset.not_uploaded");
   await uploadFile(prepared.upload, bytes);
   const completed = await completeFile(api, w.owner.token, prepared.asset.id);
-  const rows = () => db.query("SELECT to_jsonb(a) AS row FROM file_assets a WHERE id=$1", [completed.id]);
+  const rows = () => assetRows(db, [completed.id]);
   const before = await rows();
   expect(await completeFile(api, w.owner.token, completed.id)).toEqual(completed);
   expect(await rows()).toEqual(before);

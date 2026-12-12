@@ -1,3 +1,4 @@
+import { expectStoredAsset } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { fileContent, filePixel, storedFile, type Asset } from "../../fixtures/storage";
@@ -5,6 +6,7 @@ import { expect, test } from "../../fixtures/test";
 
 test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and read actual bytes with truthful metadata and download disposition", async ({
   api,
+  db,
 }, info) => {
   const w = await fileWorld(api, info);
   const cases: [Asset["purpose"], Asset["scope"], boolean][] = [
@@ -35,6 +37,14 @@ test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and 
       width: dimension,
       height: dimension,
       is_bound: bound,
+    });
+    // eslint-disable-next-line no-await-in-loop
+    await expectStoredAsset(db, asset.id, {
+      kind: purpose,
+      name: "same.png",
+      size: filePixel.length,
+      uploaded: true,
+      bound,
     });
     // eslint-disable-next-line no-await-in-loop
     const content = await fileContent(api, w.owner.token, asset.id);

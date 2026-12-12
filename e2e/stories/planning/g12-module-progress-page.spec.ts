@@ -43,7 +43,7 @@ async function openModule(page: Page, slug: string, projectId: string, id: strin
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 
-test("G12 (page): Core, from two days ago to two days ahead, has six work items of every group, one cancelled; Web's modules list counts 2 of the 5 not cancelled, 40%, by Core's row's ring, and laid out as cards by its card's count and bar, as Core's sidebar counts them; its burndown draws the three days to today, none after; its tabs, each showing its own breakdown, count by state, the cancelled one said apart, by assignee ada, max, gil, who has left Web and is named a former member, and the work item without one, and by label Bug, UI and none; Loose, without a target day, has no burndown and its breakdowns all the same; walt, acme's admin and Web's guest, sees his own two alone, 1 of 2, 50%", async ({
+test("G12, G17 (page): Core, from two days ago to two days ahead, has six work items of every group, one cancelled; Web's modules list counts 2 of the 5 not cancelled, 40%, by Core's row's ring, and laid out as cards by its card's count and bar, as Core's sidebar counts them; its burndown draws the three days to today, none after; its tabs, each showing its own breakdown, count by state, the cancelled one said apart, by assignee ada, max, gil, who has left Web and is named a former member, and the work item without one, and by label Bug, UI and none; Loose, without a target day, has no burndown and its breakdowns all the same; walt, acme's admin and Web's guest, sees his own two alone, 1 of 2, 50%", async ({
   api,
   baseURL,
   browser,

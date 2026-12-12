@@ -1,7 +1,8 @@
 import type { components } from "@nerve/api-client";
 import type { TestInfo } from "@playwright/test";
 
-import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
+import { createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
+import { deliveryLogsOf } from "../../fixtures/assert/webhook";
 import { bearer, newAccount } from "../../fixtures/auth";
 import { createIssue, issueDeleted, updateIssue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
@@ -154,9 +155,15 @@ test("K4, K7 (API): the contract's test vector verifies, a changed body, t or a 
     error_kind: null,
   });
   expect(row?.request_headers["X-Nerve-Signature"]).toBe(headerOf(ping, "x-nerve-signature"));
-  expect(await db.query("SELECT owner_id, response_status FROM webhook_logs WHERE webhook_id = $1", [hook.id])).toEqual(
-    [{ owner_id: admin.id, response_status: 200 }]
-  );
+  expect(await deliveryLogsOf(db, hook.id)).toEqual([{ owner_id: admin.id, response_status: 200 }]);
+  // Another admin of the workspace reads none of it: each row is its owner's alone (M8 design 3.7; M8 P6 spec §2.10).
+  const other = await newAccount(api, testInfo, "other");
+  await inviteAndAccept(api, admin.token, workspace.slug, other, 20);
+  const read = await api.GET("/api/v0/webhooks/{webhook_id}/deliveries", {
+    params: { path: { webhook_id: hook.id } },
+    headers: bearer(other.token),
+  });
+  expect.soft([read.response.status, read.data?.data], "another admin's read of the log").toEqual([200, []]);
 });
 
 test("K2 (API): a webhook of work items is sent the creation, the change and the deletion of one, each once, signed, the work item in a shape of no reader's and no address, deleted its id and its project's", async ({

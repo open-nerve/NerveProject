@@ -38,7 +38,7 @@ import { expect, test } from "../../fixtures/test";
 // The API version is g5-cycle-progress.spec.ts; both assert the same counts in the database. Web keeps the time of a
 // zone where it is about noon as the story starts (noonZone), so today's completions fall on Web's today.
 
-test("G5 (page): Sprint, from two days ago to two days ahead, has six work items of every group, one cancelled; the card of the cycle in progress and Sprint's sidebar count 2 of the 5 not cancelled, 40%, each group's, the cancelled one said apart, and a burndown with no point after today; by assignee ada, max, gil, who has left Web and is named a former member, and the work item without one; by label Bug, UI and none; Day, of one day, draws its one point; walt, acme's admin and Web's guest, sees his own two alone, 50%", async ({
+test("G5, G17 (page): Sprint, from two days ago to two days ahead, has six work items of every group, one cancelled; the card of the cycle in progress and Sprint's sidebar count 2 of the 5 not cancelled, 40%, each group's, the cancelled one said apart, and a burndown with no point after today; by assignee ada, max, gil, who has left Web and is named a former member, and the work item without one; by label Bug, UI and none; Day, of one day, draws its one point; walt, acme's admin and Web's guest, sees his own two alone, 50%", async ({
   api,
   baseURL,
   browser,
