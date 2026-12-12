@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -14,18 +13,6 @@ import (
 // nerve healthcheck asks /readyz on this host once and is ready only on a
 // 200 from the server itself (M8 P7a spec §2.5, R8).
 func TestHealthcheck(t *testing.T) {
-	// Every cell runs with a proxy in the environment, one that answers 200
-	// to anything. net/http reads the proxy variables once per process, so
-	// they are set before the first request.
-	var proxied atomic.Int32
-	proxy := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { proxied.Add(1) }))
-	t.Cleanup(proxy.Close)
-	for _, name := range []string{"HTTP_PROXY", "http_proxy"} {
-		t.Setenv(name, proxy.URL)
-	}
-	for _, name := range []string{"NO_PROXY", "no_proxy"} {
-		t.Setenv(name, "")
-	}
 	ok := func(http.ResponseWriter, *http.Request) {}
 	serve := func(t *testing.T, readyz http.HandlerFunc) string {
 		mux := http.NewServeMux()
@@ -79,16 +66,16 @@ func TestHealthcheck(t *testing.T) {
 			t.Errorf("readyCheck(%s) = nil, want the dial error", addr)
 		}
 	})
-	t.Run("no proxy from the environment", func(t *testing.T) {
-		if err := readyCheck(t.Context(), serve(t, ok), time.Second); err != nil {
-			t.Errorf("readyCheck = %v, want nil straight from the server", err)
-		}
-		// net/http never hands a loopback address to a proxy, so a name shows
-		// it: nerve.invalid never resolves (RFC 6761), and a transport that
-		// read the environment would get the proxy's 200 instead.
-		err := readyCheck(t.Context(), "nerve.invalid:8080", time.Second)
-		if n := proxied.Load(); err == nil || n != 0 {
-			t.Errorf("readyCheck(nerve.invalid:8080) = %v and the proxy saw %d requests; want an error and none", err, n)
+	// The client is checked as built, not by a request through a proxy in the
+	// environment: net/http reads the proxy variables once per process, so a
+	// test that sets them depends on which test sent a request first.
+	t.Run("a client without proxy or redirects", func(t *testing.T) {
+		c := healthClient(time.Second)
+		tr, isTransport := c.Transport.(*http.Transport)
+		if !isTransport || tr.Proxy != nil || c.CheckRedirect == nil || c.Timeout != time.Second {
+			t.Errorf("healthClient(1s): transport %T (proxy set: %t), redirect check set: %t, timeout %v; "+
+				"want an *http.Transport without proxy, a redirect check and 1s", c.Transport, isTransport && tr.Proxy != nil,
+				c.CheckRedirect != nil, c.Timeout)
 		}
 	})
 	t.Run("no answer within the timeout", func(t *testing.T) {

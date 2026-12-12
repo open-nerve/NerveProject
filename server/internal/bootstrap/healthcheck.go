@@ -46,20 +46,14 @@ func localAddr(listen string) (string, error) {
 	return net.JoinHostPort(host, port), nil
 }
 
-// readyCheck sends one GET to http://addr/readyz and waits for the answer at
-// most timeout. It reads no proxy from the environment and follows no
-// redirect: only a 200 from addr itself is ready.
+// readyCheck sends one GET to http://addr/readyz with healthClient(timeout):
+// only a 200 from addr itself is ready.
 func readyCheck(ctx context.Context, addr string, timeout time.Duration) error {
-	client := &http.Client{
-		Timeout:       timeout,
-		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+"/readyz", nil)
 	if err != nil {
 		return err
 	}
-	resp, err := client.Do(req)
+	resp, err := healthClient(timeout).Do(req)
 	if err != nil {
 		return err
 	}
@@ -68,4 +62,15 @@ func readyCheck(ctx context.Context, addr string, timeout time.Duration) error {
 		return fmt.Errorf("GET %s: %s", req.URL, resp.Status)
 	}
 	return nil
+}
+
+// healthClient sends the health check's one request: it waits for the answer
+// at most timeout, reads no proxy from the environment and follows no
+// redirect.
+func healthClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:       timeout,
+		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
