@@ -1,6 +1,6 @@
 # M8 / P6 plan：完整的对等验收
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P5 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`（负责人 2026-12-09；fable 受限时主控问负责人））；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-11），经预检 [re-117](../../../reviews/re-117-M8P6预检.md) 与负责人 2026-12-12 的两问修订、再经限定复核 [re-118](../../../reviews/re-118-M8P6预检复核.md) 修订（2026-12-12）：可执行。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P5 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`（负责人 2026-12-09；fable 受限时主控问负责人））；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-11），经预检 [re-117](../../../reviews/re-117-M8P6预检.md) 与负责人 2026-12-12 的两问修订、再经限定复核 [re-118](../../../reviews/re-118-M8P6预检复核.md) 修订（2026-12-12）：可执行；实施之后 T12 照台账里主控的 Ruling 与各 Task 的偏离改实（2026-12-12，[阶段记录](../reviews/P6-parity-review.md) §8；步骤不勾，“性质与变异”表不改，实际的失败处在阶段记录 §4.8）。
 
 **Goal：** 把 K17（`D:48`）做全：分母（M2–M8 设计 §2 的故事表，138 个编号）的每个编号要么两版、调 `pairs` 点名的同一个断言函数，要么在 `tools/parity.json` 里写明理由；`tools/parity.mjs` 守住，放进 `make lint-web`。改标签成对 W9、G17、H18、F4；补 F1、F3、F13、F14、G14、G18 的页面版，F2 的两版，F18、K1、K6、K9 的接口版，K7 的页面一侧；另做 P5 交来的 T1（回填、N1）与 T2（N2、`reactivate-member --slug`）。
 
@@ -107,7 +107,7 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 - Produces：T4–T11 的“前”：628、`t3-census`、各配置的 `--list` 末行、`t3-lint-web` 的本机秒数、`t3-e2e-json` 的每条时长、余量的底。
 
 - [ ] **Step 1 名单**：`t3-default-list`（628 / 210）；`t3-census`（`node .superpowers/sdd/M8-P6-parity/census.mjs --json .superpowers/sdd/M8-P6-parity/t3-census.json`，与 `draft-census` 逐数相同）；`t3-configs-list`（默认、`m5-content`、`m5-demo`、`m6-pages`、`m8-pages` 各自 `--list` 的末行，写进 `L/t3-configs-list.txt`）；`t3-go-shards`（`python3 -I L/shard-of.py TestWorkspacesReactivateMemberErrors`）。
-- [ ] **Step 2 门禁与余量的前**：`t3-lint-web`（`make lint-web` 的本机秒数）；`t3-e2e-json`（`sh -c 'make build && cd e2e && PLAYWRIGHT_JSON_OUTPUT_NAME=$PWD/../.superpowers/sdd/M8-P6-parity/t3-e2e.json NERVE_VERSION=0.1.0-dev pnpm exec playwright test --reporter=list,json'`；一套容器，628 passed）；`t3-margin-dry`（`python3 -I L/p6-margin.py --server 0,0,0 --web 0 --e2e 0,0`）。
+- [ ] **Step 2 门禁与余量的前**：`t3-lint-web`（`make lint-web` 的本机秒数）；`t3-e2e-json`（`sh -c 'make build && cd e2e && PLAYWRIGHT_JSON_OUTPUT_NAME=$PWD/../.superpowers/sdd/M8-P6-parity/t3-e2e.json NERVE_VERSION=0.1.0-dev pnpm exec playwright test --reporter=list,json'`；一套容器，628 passed；实施：第一次 global setup 的 S3 起不来、疑似环境，以 `t3-e2e-json-2` 重跑一次）；`t3-margin-dry`（`python3 -I L/p6-margin.py --server 0,0,0 --web 0 --e2e 0,0`）。
 - [ ] **Step 3**：`Task 3: complete (no commits; L/t3-*)`。
 
 ### 检查点 0（主控，T3 之后、T4 之前）
@@ -119,7 +119,7 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 **Files**（7 个）：Create：`tools/parity.mjs`、`tools/parity-read.mjs`、`tools/parity.json`、`tools/phase.mjs`；Modify：`tools/keywords.mjs`（导入 `phase.mjs`，删去搬走的四个）、`Makefile`（`lint-web` 一行与说明）、`knip.jsonc`（`:10` 的 `entry` 一项与说明）
 
 **Interfaces：**
-- Produces：`tools/phase.mjs` 导出 `PHASE_RE`、`CLOSEOUT`、`parsePhase(spec)`、`comparePhase(a, b)`（与 `keywords.mjs:23-37` 逐字相同的语义）；`node tools/parity.mjs` exit 0 / 1 与汇总；`TP` 的形状（spec §2.5：`pairs` 每条 `{ id, assert }`，`reasons` 五个类与 `until`，`outside` 带 `source` 与可选的 `class`）。T5–T11 只改 `TP` 的 `pairs` 与 `reasons`。
+- Produces：`tools/phase.mjs` 有 `PHASE_RE`、`CLOSEOUT`、`parsePhase(spec)`、`comparePhase(a, b)`（与 `keywords.mjs:23-37` 逐字相同的语义），导出三个（实施：`CLOSEOUT` 只由 `parsePhase` 读，不导出——knip 不许未用的导出，`t4-probe-closeout-export`）；`node tools/parity.mjs` exit 0 / 1 与汇总；`TP` 的形状（spec §2.5：`pairs` 每条 `{ id, assert }`，`reasons` 五个类与 `until`，`outside` 带 `source` 与可选的 `class`）。T5–T11 只改 `TP` 的 `pairs` 与 `reasons`。
 
 - [ ] **Step 1 搬阶段的解析**：`phase.mjs`；`keywords.mjs` 改导入（`git grep -n` 记 `PHASE_RE`、`CLOSEOUT`、`parsePhase`、`comparePhase` 的读者前后）；`t4-keywords-before`（T3 的树上 `node tools/keywords.mjs`）、`t4-keywords`（照过，命中与例外的数相同）。
 - [ ] **Step 2 工具与登记**：两个文件照 spec §2.5 的七条与自检的样本（`wc -l` 各在 400 之内）；`TP` 照 spec §2.4 的表与 §2.5 的“T4 时的 `TP`”（`why` 写依据与出处，照 spec §2.4 的“依据”一列；表外 17 个的 `source` 与 `why`，C4、C10、C12、S6–S8 带 `"class": "ui"`；闭名单的 `why` 写由谁守）；`t4-parity`（`node tools/parity.mjs`：分母 138、表外 17、两版 92、`pairs` 0、“P6 之前已成对的 92 个不核”；与 `t3-census` 的数逐个相同）。
@@ -175,7 +175,7 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 
 ### mid（主控，T8 之后、T9 之前）
 
-- [ ] `sh L/gates.sh mid`；`mid-e2e-json`（同 `t3-e2e-json` 的式子）；F 的新故事的每条秒数对 `t3-e2e-json`，`mid-margin`（`python3 -I L/p6-margin.py --server 0.2,0.2,0 --web <t4-lint-web − t3-lint-web> --e2e <F 的合计>,<F 的合计>`）。
+- [ ] `sh L/gates.sh mid`；`mid-e2e-json`（同 `t3-e2e-json` 的式子）；F 的新故事的每条秒数对 `t3-e2e-json`，`mid-margin`（`python3 -I L/p6-margin.py --server 0.2,0.2,0 --web <t4-lint-web − t3-lint-web> --e2e <F 的合计>,<F 的合计>`；实施：这个差是负数（3.70 − 5.71，turbo 缓存的波动），主控的 Ruling 取对等工具自身的 0.4 秒，T11 之后同，`PR:228`）。
 
 ### T9 F18 的接口版（spec §2.8）
 
@@ -218,7 +218,7 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 
 ### T12 文档、检查点 1 与分支 CI 2（Step 1–3 实现代理，Step 4–5 主控）
 
-**Files**（2 个）：Modify：`D`（`:23`、`:458`、`:470`、`:525`）；`SR` §1–§8。
+**Files**（4 个；起草时 2 个，主控的派单另点名 spec 与 plan 的改实）：Modify：`D`（`:23`、`:458`、`:470`、`:525`）；`SR` §1–§8；spec 与本 plan（照台账改实）。
 
 - [ ] **Step 1 余量**：`t12-margin`（以分支 CI 1 与本机的实测跑 `L/p6-margin.py`），写进 `SR` §6。
 - [ ] **Step 2 文档**：spec §2.11 的各处；`SR` §1–§8（§4.2 写 `t3-census` 与 `t12-parity` 的输出；§4.4 写 H18 这一格的范围；§4.5、§4.7 写 F3、K7 的性质变异红的不是点名的函数、F3 的字节由 Go 核，K1 的访客 403 由 Go 核（spec §2.11）；§7 照 spec §5，含投递读作“任务”的告知、K12 归纯界面、`/workspaces/%FF` 一条与 v0 之后的 23 / 40 / 29）；`t12-parity`（`node tools/parity.mjs` 的汇总：两版 108、各类的数、`until` 只剩 K13–K16）；`t12-design-lines`（`sh -c 'wc -l < docs/v0/M8-open-release/M8-design.md | tr -d " " > .superpowers/sdd/M8-P6-parity/t12-design-lines.txt'`）。
@@ -233,4 +233,4 @@ T1、T3、T12 不加守卫，没有变异；T5 只改标签，没有性质一级
 3. 终检：`final.sh fin`、`sh L/extra-pages.sh fin <检查点 1 的 HEAD>`、`bash L/cp1-quick.sh fin`；最终分支 CI（照 T12 Step 5）；`git merge --no-ff codex/m8-p6`（主目录在 main），推送后 `git ls-remote` 核；main CI 照实核，各作业按映像记进 `SR` §9。
 4. 归档 `archive.py create`/`verify` 到 `/Users/xiaoruan/project/nerve-project/.superpowers/sdd/M8-P6-integration-<日期>`；删 worktree 与本地分支，远端分支核过已含于 main 之后删；设计 §14 的 P6 一行与 `SR` §9 合并之后的几项由下一段（P7a）的 T1 回填。
 
-**超限时的拆法**：现在 12 个 Task（T1 6、T2 5、T3 0、T4 7、T5 11、T6 7、T7 5、T8 7、T9 6、T10 3、T11 6、T12 2 个文件，都在 50 个的停线之内）。补的一版暴露页面与接口落库的差、要另插修根因的 Task 时，每一处一个 Task（插在发现它的 Task 之后）；到 16 为止；再多停下报告主控，届时照 spec 末的“P6a 工具与改标签（T1–T5）、P6b 补的版本（T6–T12）”拆。
+**超限时的拆法**：现在 12 个 Task（T1 6、T2 5、T3 0、T4 7、T5 11、T6 7、T7 5、T8 7、T9 6、T10 3、T11 6、T12 2 个文件，都在 50 个的停线之内；实施：T1 6、T2 5、T3 0、T4 7、T5 11、T6 7、T7 5、T8 7、T9 6、T10 3、T11 6、T12 4，没有另插修根因的 Task）。补的一版暴露页面与接口落库的差、要另插修根因的 Task 时，每一处一个 Task（插在发现它的 Task 之后）；到 16 为止；再多停下报告主控，届时照 spec 末的“P6a 工具与改标签（T1–T5）、P6b 补的版本（T6–T12）”拆。
