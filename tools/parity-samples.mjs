@@ -3,7 +3,8 @@
 // (tools/parity.mjs, review M4).
 // SAMPLES: a small design and a spec file with what reading them must give; each way of reading has a sample that
 // fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary, the comment, the title's head, the
-// type import; a test that does not run, a ternary of two kinds, the files read: whole-branch review I2, M2).
+// type import; a test that does not run, a ternary of two kinds, the files read: whole-branch review I2, M2; a
+// condition that starts with a literal, a lone string and a body-level test.fail(): limited re-review R1).
 const FILE = "e2e/stories/sample/x1-sample.spec.ts";
 export const SAMPLES = {
   design: [
@@ -35,6 +36,11 @@ export const SAMPLES = {
     '  test.fixme(browserName === "webkit", "not in WebKit");',
     '  test.skip(browserName === "firefox", "a reason the tool knows");',
     "  testInfo.skip();",
+    '  test.skip("chromium" === info.project.name, "parked");',
+    '  test.fixme(`${info.project.name}` === "chromium", "parked");',
+    '  test.skip("CI" in process.env, "parked");',
+    '  test.fixme("parked: flaky");',
+    "  test.fail();",
     "  const rows: CycleRow[] = await assetRows(db, []);",
     "  const plan: PlanRow = expectCycles(imageHTML(rows), choose);",
     '  w.item("W1", plan);',
@@ -53,6 +59,8 @@ export const SAMPLES = {
     'test.describe("X11 (page): a described title", () => {});',
     's3Test("S3 fixture: the fixture\'s own test", async () => {});',
     'test.skip("X12 (page): skipped", async () => {});',
+    'test.skip("not a story", async () => {});',
+    "test.skip(`X9 (page): parked ${why}`, async () => {});",
     '// test("X13 (page): commented out", async () => {});',
     '/* clockTest("X14 (API): commented out", async () => {}); */',
     'test("X15-X16 (API): a hyphen", async () => {});',
@@ -79,10 +87,16 @@ export const SAMPLES = {
       'SKIPS has "e2e/stories/sample/x1-sample.spec.ts: test.skip(true", which the tool finds 0 times, not once',
       'a .only, which runs only what it marks "test.describe.only(\\"a focused group\\""',
       'a .only, which runs only what it marks "test.only(\\"a focused test\\""',
-      'a .skip or .fixme the tool does not know "test.fixme(browserName === \\"webkit\\"" (a known one goes in SKIPS with its reason)',
-      'a .skip or .fixme the tool does not know "testInfo.skip(" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.fail(" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.fixme(\\"parked: flaky\\"" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.fixme(`${info.project.name}` === \\"chromium\\"" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.fixme(browserName === \\"webkit\\"" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.skip(\\"CI\\" in process.env" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "test.skip(\\"chromium\\" === info.project.name" (a known one goes in SKIPS with its reason)',
+      'a .skip, .fixme or .fail the tool does not know "testInfo.skip(" (a known one goes in SKIPS with its reason)',
       'a group of tests that does not run "test.describe.skip(\\"parked\\""',
       'a story title in a test that does not run "X12 (page): skipped"',
+      'a story title in a test that does not run "X9 (page): parked ${…}"',
       'a story title it cannot parse "X15-X16 (API): a hyphen"',
       'a story title outside a test the tool reads "X11 (page): a described title"',
       'a test whose title the tool cannot read "test"',
@@ -95,7 +109,8 @@ export const SAMPLES = {
 
 // Rules 4–7 (M8 P6 whole-branch review M4): a small world that judges clean — its designs' numbers, its story titles
 // ([file, number, kind]), the assertions each file imports and uses, a registry and a phase — and changes to it, each
-// with every problem it must give. The closed lists are the tool's own.
+// with every problem it must give, so that each check of rules 4–7 fails a case once it is gone (M8 P6 limited
+// re-review R3). The closed lists are the tool's own.
 const reason = (world, id) => world.registry.reasons.find((entry) => entry.id === id);
 const CLOSED_BY = "(owner 2026-12-12)";
 export const JUDGED = {
@@ -215,5 +230,85 @@ export const JUDGED = {
       (w) => (reason(w, "K13").until = "M8/P6"),
       ["K13: its reason is until M8/P6, no later than the phase M8/P6: it has expired"],
     ],
+    [
+      "a stray title and an outside number in a design",
+      (w) => {
+        w.titles.push(["e2e/stories/z9.spec.ts", "Z9", "page"]);
+        w.designs.push("S6");
+      },
+      [
+        `Z9 has a story title but is in no design's §2 table and not in "outside" of tools/parity.json`,
+        `S6 is in "outside" but in a design's §2 table`,
+        "S6 lacks API versions and has no reason in tools/parity.json",
+      ],
+    ],
+    [
+      "outside loses its title",
+      (w) => (w.titles = w.titles.filter(([, id]) => id !== "S6")),
+      [
+        'S6 is in "outside" but has no story title',
+        'S6 in "outside" lacks API and page versions: no class (only one kind of version takes one)',
+      ],
+    ],
+    [
+      "outside without a class",
+      (w) => delete w.registry.outside[0].class,
+      ['S6 in "outside" lacks API versions only and has no class'],
+    ],
+    [
+      "ui without a page version",
+      (w) => (reason(w, "A14").class = "ui"),
+      ["A14 is ui, which needs a page version and no API version; it lacks API and page versions"],
+    ],
+    [
+      "a reason with both versions",
+      (w) =>
+        w.titles.push(["e2e/stories/a14-api.spec.ts", "A14", "API"], ["e2e/stories/a14-page.spec.ts", "A14", "page"]),
+      [
+        "A14 has both versions: its reason is stale; delete it",
+        "A14 is task, which needs no page version; it has one",
+        'A14 has both versions but is in neither "pairs" nor "before": a new pair goes into "pairs"',
+      ],
+    ],
+    [
+      "a reason outside the denominator",
+      (w) => (w.designs = w.designs.filter((id) => id !== "K13")),
+      ["K13 has a reason but is in no design's §2 table"],
+    ],
+    [
+      "a pair that lost a version",
+      (w) => (w.titles = w.titles.filter(([file]) => !file.endsWith("/f1-page.spec.ts"))),
+      ["F1 lacks page versions and has no reason in tools/parity.json", 'F1 is in "pairs" but lacks page versions'],
+    ],
+    [
+      "a pair in one file",
+      (w) => (w.titles = w.titles.map(([file, id, kind]) => [id === "F1" ? "e2e/stories/f1.spec.ts" : file, id, kind])),
+      [
+        "F1: its API and page versions that use storage:f are in one file, e2e/stories/f1.spec.ts; a pair's are in two (M8 P6 spec R7)",
+      ],
+    ],
+    [
+      "an empty lacks",
+      (w) => (reason(w, "K13").lacks = []),
+      ['K13: its lacks is not a list of "API" and "page"', 'K13: its lacks is [], but it lacks ["API","page"]'],
+    ],
+    [
+      "an untidy registry",
+      (w) => {
+        w.registry.reasons.push({ ...reason(w, "H19") });
+        reason(w, "K13").note = "x";
+        delete reason(w, "K13").until;
+        reason(w, "A14").why = " ";
+        w.registry.outside[0].source = "";
+      },
+      [
+        "H19 is in tools/parity.json twice (reasons, reasons): once at most",
+        "K13: an entry of reasons takes no note",
+        "K13: a reason needs a class or an until",
+        "A14: its why is empty",
+        "S6: its source is empty",
+      ],
+    ],
+    ["a version outside e2e/stories", (w) => w.titles.push(["e2e/acceptance/a14-page.spec.ts", "A14", "page"]), []],
   ],
 };

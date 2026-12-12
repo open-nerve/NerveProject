@@ -36,7 +36,7 @@ type InstanceInfo struct {
 	// APIVersion Version of this HTTP API; every path starts with /api/{api_version}.
 	APIVersion InstanceInfoAPIVersion `json:"api_version"`
 
-	// Commit Git revision of the running build; "unknown" when the build carries no VCS stamp.
+	// Commit Git revision the build was given, else the VCS stamp; "unknown" when it has neither.
 	Commit string `json:"commit"`
 
 	// FileSizeLimit The largest file an upload may have, in bytes (files.size_limit).
@@ -50,7 +50,7 @@ type InstanceInfo struct {
 	// SignupEnabled Whether anyone may register (auth.signup_enabled).
 	SignupEnabled bool `json:"signup_enabled"`
 
-	// Version Product version of the running build.
+	// Version Product version of the running build; "unknown" when the build was given none (a go run).
 	//
 	// Examples: 0.1.0-dev
 	Version string `json:"version"`

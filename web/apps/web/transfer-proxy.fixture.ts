@@ -54,7 +54,10 @@ export async function devServer(target: string, plugins: Plugin[] = []) {
     customLogger: logger,
     plugins: [localTransfer(target), emojibase(), ...plugins],
     optimizeDeps: { noDiscovery: true, include: [] },
-    server: { middlewareMode: true, watch: null, hmr: false, preTransformRequests: false },
+    // hmr: false does not stop middleware mode's WebSocket server, which listens on the
+    // fixed port 24678: any other listener there (a parallel worker, another Vite on the
+    // machine) turned into an error in `logs`. These tests need no WebSocket.
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false, preTransformRequests: false },
   });
   onTestFinished(() => vite.close());
   // Vite treats port=0 as its default. A real HTTP listener around its supported

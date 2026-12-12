@@ -11,7 +11,7 @@ const APIVersion = "v0"
 // Build identifies the binary an instance runs.
 type Build struct {
 	Version string // product version, e.g. "0.1.0-dev"
-	Commit  string // git revision, "unknown" without a VCS stamp
+	Commit  string // git revision the build was given, else the VCS stamp; "unknown" with neither
 }
 
 // Settings are the configuration that an instance reports to clients, so

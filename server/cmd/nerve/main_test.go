@@ -138,11 +138,16 @@ func TestServeUntilCancelled(t *testing.T) {
 		// The jobs run: the session cleanup ran when nerve started.
 		_ = pool.QueryRow(context.Background(), "SELECT EXISTS (SELECT 1 FROM river_job WHERE state = 'completed')").Scan(&worked)
 	}
+	// nerve healthcheck, on the same configuration, finds it ready (M8 P7a spec §2.5).
+	healthCode, _, healthStderr := execute(context.Background(), environ, "healthcheck")
 	cancel()
 	r := <-done
 
 	if !ready || !worked {
 		t.Fatalf("nerve serve never became ready (%v) or never worked a job (%v); stderr:\n%s", ready, worked, r.stderr)
+	}
+	if healthCode != 0 {
+		t.Errorf("nerve healthcheck on the ready server = %d %q, want 0", healthCode, healthStderr)
 	}
 	if r.code != 0 {
 		t.Errorf("nerve serve exit code = %d, want 0; stderr:\n%s", r.code, r.stderr)
@@ -159,5 +164,24 @@ func TestServeUntilCancelled(t *testing.T) {
 			t.Errorf("stderr has %s at %d, want it after the step before (at %d):\n%s", step, at, last, r.stderr)
 		}
 		last = at
+	}
+}
+
+// nerve healthcheck exits 1 when nothing listens at the configured address
+// (M8 P7a spec §2.5).
+func TestHealthcheckNotReady(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+
+	code, stdout, stderr := execute(t.Context(), []string{
+		"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://127.0.0.1:1/unused", "NERVE_SERVER__ADDR=" + addr,
+	}, "healthcheck")
+
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "nerve: not ready: ") {
+		t.Errorf("nerve healthcheck = %d, stdout %q, stderr %q; want 1 and not ready", code, stdout, stderr)
 	}
 }

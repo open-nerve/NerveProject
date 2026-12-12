@@ -50,6 +50,32 @@ make          # 查看所有命令
     url: postgres://nerve:nerve@localhost:55433/nerve?sslmode=disable
   ```
 
+## 维护
+
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有四样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
+
+- **GitHub Actions 的 SHA**：工作流里的每个 `uses:` 都按提交 SHA 固定、行尾注释写版本，例如 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`：标签可以被移到别的提交，SHA 不会。关键词守卫（`make lint-web`，`tools/keywords.json` 的 `pinned-actions` 与五条 `workflow-*`）只许这样写 GitHub 自己的 `actions/…`，本仓库的调用只许 `release.yml` 调 `./.github/workflows/release-build.yml` 那一处；`release.yml` 之外的工作流只许 checkout、setup-go、setup-node、cache（含 `cache/restore`）、upload-artifact、download-artifact，不许 `environment`、写权限与登录、推送、发布的命令；每个工作流 `run:` 里的 `${{ }}` 都只许 `github.sha`、`matrix.*` 这类几个值（别的经 `env:` 进来）。关键词只看一行一行的写法；工作流的结构由 `tools/workflows.mjs`（也在 `make lint-web` 里，以 `yaml` 读）守：触发只许 push、pull_request、workflow_dispatch、workflow_call，顶层只读，矩阵写死在文件里，两个发布工作流的作业怎样连、各有什么权限与 `environment`。改工作流时它红了，照它点名的那一条改，或连同 `tools/workflows-samples.mjs` 的样本一起改规则。升级一个 Action：在它的发布页看同一大版本里最新的发布（换大版本先读它的变更说明），再取那个版本的提交：
+
+  ```bash
+  git ls-remote --tags https://github.com/actions/checkout 'v7.0.1*'
+  ```
+
+  附注标签印两行，取名字带 `^{}` 的那一行（标签指向的提交；不带的那一行是标签对象自己，不是提交）；轻量标签只印一行，取它。不带 `*` 只印标签本身那一行，附注标签就取错了；`*` 也会带出 `v7.0.10` 这样的名字，只看名字恰是这个版本的行。各工作流里这个 Action 的 SHA 与行尾注释一起改，推分支看持续集成；改到 `release-build.yml` 或 `release.yml` 时推送也起发布物的检查运行。
+
+- **golangci-lint**：版本只写在 `Makefile` 的 `GOLANGCI_LINT_VERSION`；四种平台（`darwin`、`linux` 的 `amd64`、`arm64`）的发布档案的 sha256 在 `tools/golangci-lint.sha256`，`make tools` 核过才解出。升级：改版本号，从那个版本的发布页取 `checksums.txt`，把这四个档案的行换进 `tools/golangci-lint.sha256`（格式不变：`<sha256>  <档案名>`），本机 `make lint-go`（它先跑 `make tools`，下载新档案、核过才解出），推分支看 `server (0)`。持续集成按这个文件的哈希缓存档案（`ci.yml` 的 “Cache the golangci-lint archive”）：命中主键时不重存，缓存里一份坏档案不会被换掉、不会自己好，此后读到它的每次 `server (0)` 都删掉、重下、核一次（日志多一行“已有的……不符”），不失败，只多一次下载，直到 `tools/golangci-lint.sha256` 变了、换了键；要早些换掉它只能删那一项缓存（要仓库的写权限）。这一点照 [P1b 记录](docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md)维持，不另改。
+
+- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看），各只写这一处：`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。更新（不用登录）：
+
+  ```bash
+  docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot
+  docker buildx imagetools inspect postgres:18 --format '{{json (index .Image "linux/amd64").Config.Env}}'
+  docker buildx imagetools inspect postgres:18.7
+  ```
+
+  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`，推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。e2e 与 Go 测试的 `postgres:18.6`、`testcontainers/ryuk` 不是发布物，仍按标签。
+
+- **第三方的登记**：`make dist` 以 `tools/notices.mjs` 写 `THIRD_PARTY_NOTICES`，对着 `tools/notices.json` 核：每个许可证都要在允许表（`allowed`，每个标识写着为什么可以随发布物发出）里；每个编进程序的 Go 模块都有一条登记（SPDX 表达式与许可证文件的 sha256，含编进去的包目录里的）；网页的生产依赖按 pnpm 读出的许可证核，没有许可证文件的包登记一行版权（`web.fallback`），捆进别的包里的第三方（`*.LICENSE.txt`）按 sha256 登记（`web.bundled`）。加或升依赖之后不合时 `make dist` 在这一步停下（工具退出 1、什么也不写），逐条点名：`… has no entry in tools/notices.json`、`… is not registered`、`… has sha256 …, registered …` 时，读那份许可证文件、核它的许可证，再在 `tools/notices.json` 写或改 SPDX 与 sha256；`… (stale)` 的登记已没有对象，删掉。`… is not allowed` 时不要顺手加进允许表：加一个允许的标识要写理由、经审查。
+
 ## 接口与代码生成
 
 接口先写描述（OpenAPI 3.1），再写实现：
@@ -107,15 +133,15 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 - **本机的 Docker**：e2e 的 Postgres、S3 与回收器的主机端口，Docker 超时与重跑的做法，见上文“开发环境”的“本机的测试容器与 Docker”一条。
 - **测试环境**：`e2e/global-setup.ts` 启动 Postgres，用 `bin/nerve migrate up` 迁移模板库 `nerve_template`。每个 Playwright worker 从模板复制出自己的库，用 test 配置启动自己的 `nerve serve`：nerve 在 `127.0.0.1:0` 上监听，把实际地址写进地址文件（`server.addr_file`），fixture 读出地址，`/readyz` 返回 200 之后才运行故事。故事从 `e2e/fixtures/test.ts` 导入 `test`：用 `api`（生成的 TS 客户端）、`request`、`page` 访问本 worker 的 nerve，用 `db` 查询它的数据库（每个 worker 一个连接池；断言函数按表放在 `e2e/fixtures/assert/`）。需要另一种配置的故事（例如关闭注册）用 `nerveWith` 在同一个库上另起一个 nerve。
 - **页面的登录状态**：`signedInPage(tokens)` 给出一个已经登录、还没有加载任何东西的页面，`tokens` 来自 `login` 或 `register`（`nerveWith` 另起的 nerve 把它的地址作为第二个参数）。页面第一次加载时，在它的任何脚本运行之前，一条新的 `nerve.auth` 记录写进 localStorage；之后的加载、刷新和同一上下文里的其他标签页不再写，看到的是页面自己续期或删除之后的记录，和真实的浏览器一样。`e2e/fixtures/browser.ts` 的 `watchPage` 记录页面的接口请求、失败的接口请求、发往旧接口（`/api/v0` 之外）的请求、未处理的异常、控制台的错误和警告、CSP 违规，要在页面第一次打开之前调用；同一文件的 `expectQuietConsole` 先让页面写一条探针错误和一条探针警告、要求收到，再断言控制台没有别的错误和警告（参数点名允许的第三方警告，以及浏览器对 401 这类回答的报错）。
-- **版本号**：`make build` 把 `VERSION`（默认 `0.1.0-dev`）写进 `bin/nerve`，例如 `make build VERSION=0.1.0`。`make e2e` 把同一个值放进环境变量 `NERVE_VERSION` 交给测试，S3 核对 `/api/v0/instance` 返回的版本号。
+- **版本号与提交**：`make build` 把 `VERSION`（默认 `0.1.0-dev`，默认值只在 `Makefile` 里）与 `COMMIT`（默认 `git rev-parse HEAD`）写进 `bin/nerve`，例如 `make build VERSION=0.1.0`；不经 `make` 的 `go build`（没有 `-X`）版本报 `unknown`、提交取 Go 记的 VCS 印记；`go run`（`make run`）与测试程序连印记也没有，两者都报 `unknown`。两者先校验、不合即停（退出 2）：`VERSION` 照语义化版本（SemVer 2.0.0），`COMMIT` 为空或 40 位小写十六进制，值里带 `$` 的在读 `Makefile` 时就停，引号与反引号只是值里的字。带 `+` 的构建元数据（如 `1.0.0+build.7`）合语义化版本、`make build` 照收，但 Docker 的标签不收 `+`，`make image` 会以 Docker 的话失败；发布的版本由 `release.yml` 限成 `X.Y.Z` 或 `<base>-rc.<n>`。`bin/nerve` 是静态的（`CGO_ENABLED=0`）、`-trimpath`、带 `-s -w`（没有符号表与调试信息）：要以调试器挂上，用 `go run` 或自己去掉 `-s -w`。`make e2e` 把同样的两个值放进环境变量 `NERVE_VERSION`、`NERVE_COMMIT` 交给测试，S3 与 K13 (API) 核对 `/api/v0/instance` 返回的版本与提交。
 - **同源**：S2 断言页面的所有请求都发往 nerve 自身（见"前端"一节的"没有前端环境变量"一条）；有请求发往别处时 S2 失败，失败信息列出这些请求。S2 还断言：未登录的页面只请求 `GET /api/v0/instance`，没有失败的请求、未处理的异常和 CSP 违规，控制台没有错误和警告（深链接点名允许一条第三方的警告：编辑器加载时 `is-emoji-supported` 反复读画布，Chromium 提示 `willReadFrequently`）；首页带 `Content-Security-Policy`。S2 等 `GET /api/v0/instance` 的回答和登录页的"Go to workspace"按钮出现，不等 `networkidle`：页面不读回答的请求一直算在途中，`networkidle` 会等到测试超时。
 - **M5 的验收运行**（都不在默认 `make e2e` 中，先 `make build`）：`pnpm --filter @nerve/e2e run test:m5-demo` 是默认部署演示（F18）：在一个空库上以 `NERVE_ENV=prod` 执行 `nerve migrate up` 和 `nerve users create`，用 Node `crypto` 生成的 Ed25519 私钥（`NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）和独占的 `NERVE_FILES__LOCAL__ROOT` 启动，不注入 test 配置和放宽的限速（`startNerve` 的 `deployment` 选项）；在 Chromium、Firefox、WebKit 中登录，上传头像、工作区图标、项目封面（预设与上传）、附件、粘贴的正文图片和评论文件，在同一地址重启后全部重读。`test:m5-slow` 在 Chromium 中把页面的上行限到 72 KiB/s，上传一个大于 1 MiB、超过 15 秒的附件（local 与 S3）。Go 的全链路清理演练在 `server/` 下运行：`NERVE_FILES_DRILL=1 go test -count=1 -run '^TestFilesCleanupDrill$' ./internal/bootstrap`（local 与 S3）。
 - **M6 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build`；追加 `--list` 先核条数，M6 收尾时每种引擎 45 条、11 条）：`pnpm --filter @nerve/e2e run test:m6-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/planning/` 的页面故事（标题为 `G<n> (page)`，`playwright.m6-pages.config.ts`；默认配置只在 Chromium 中跑它们）；`test:m6-acceptance` 在三种引擎中跑 `e2e/acceptance/` 的矩阵专用核对（标题为 `G<n> (acceptance)`：迭代页、模块页上的控件以键盘到达时焦点轮廓完整，命令面板选中的行，新建表单里换项目，归档页的迭代与模块词，模块的开关，迭代、模块的弹窗点外面关上、筛选按钮 Escape 之后的焦点与模块一行右键菜单的项；`playwright.m6-acceptance.config.ts`，默认配置的 `testDir` 是 `stories`，不跑这个目录）。WebKit 照上文 M4 一段安装。Go 的三个规模测试默认跳过（`make test` 不设它们的环境变量），在 `server/` 下一次只跑一个：`NERVE_PURGE_SCALE=1 go test -count=1 -timeout=30m -run '^TestPurgeScale$' ./internal/bootstrap`（物理清理；`NERVE_PURGE_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=60m -run '^TestTheDeletionsAtTheScaleTarget$' ./internal/bootstrap`（删除项目、工作区之后的分批软删，含迭代、模块与两张归属表；M7/P8 起另含通知、视图、收藏、最近访问与收集箱条目五张表，等 `notification.delete_rows`、`navigation.delete_rows` 完成，每个任务的每一步至少两批）；同样两个变量与 `-timeout=30m -run '^TestTheFreezeAtTheScaleTarget$'`（冻结任务，5000 个项目；不给证据目录即失败）。
 - **M7 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build build-s3-fixture`；追加 `--list` 先核条数，M7/P8 时每种引擎 101 条）：`pnpm --filter @nerve/e2e run test:m7-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/collaboration/` 的页面故事（标题为 `H<n> (page)`，`playwright.m7-pages.config.ts`；默认配置只在 Chromium 中跑它们），WebKit 里 H8 (page) 扣住编辑器代码块的一条以写明的原因跳过（100 条过、1 条跳过）。上一条的 `test:m6-acceptance` 另跑 M7 的一条 `H12 (acceptance)`：项目视图列表页 700 像素宽时窄页头的筛选按钮的名字、`aria-expanded` 与 Escape 之后的焦点（`e2e/acceptance/h12-narrow-view-filters.spec.ts`），M7/P8 起每种引擎 12 条。本机跑 WebKit 时与另两种引擎分开、只用两个 worker：先 `--project=chromium --project=firefox`，再 `--project=webkit --workers=2`（负责人 2026-11-28：WebKit 的 GPU 进程反复崩溃会耗尽内核给崩溃进程的配额，本机的登录会话随之注销）；持续集成不变。Go 的规模测试默认跳过，在 `server/` 下一次只跑一个：清理与删除见上一条（删除的已含 M7 的五张表）；`NERVE_LIST_SCALE=1 go test -count=1 -timeout=60m -run '^TestIssueListScale$' ./internal/bootstrap`（项目、成员与工作区跨项目列表；`NERVE_LIST_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=30m -run '^TestAFanoutToAThousandSubscribers$' ./internal/bootstrap`（一次分发到 1000 个关注者），同样两个变量而 `-run` 换成 `'^TestTheAutoArchiveRoundWithAndWithoutNotifications$'`（自动归档的一轮，带与不带通知的订阅者）、`'^TestRequestsWhileAFanoutBacklogDrains$'`（分发的积压排空时的请求与新的通知）、`'^TestThePatchBenchmark$'`（工作项 PATCH 的写入基准）；这四个不给证据目录即失败。
-- **只运行部分故事、打开浏览器调试**：先 `make build`，再直接运行 Playwright，`NERVE_VERSION` 要与构建时的 `VERSION` 相同：
+- **只运行部分故事、打开浏览器调试**：先 `make build`，再直接运行 Playwright，`NERVE_VERSION`、`NERVE_COMMIT` 要与构建时的 `VERSION`、`COMMIT` 相同：
 
   ```bash
-  cd e2e && NERVE_VERSION=0.1.0-dev pnpm exec playwright test s2 --headed
+  cd e2e && NERVE_VERSION=0.1.0-dev NERVE_COMMIT=$(git rev-parse HEAD) pnpm exec playwright test s2 --headed
   ```
 
 - **失败时**：报告在 `e2e/playwright-report/`（`cd e2e && pnpm exec playwright show-report` 打开），失败用例的操作记录（trace）、截图和数据库快照（`database.sql`，本 worker 数据库的 `pg_dump`，也是报告中的附件）在 `e2e/test-results/`，每个 worker 的 nerve 日志是 `e2e/test-results/nerve-w<编号>.log`。持续集成的 `e2e` 任务失败时，把这两个目录上传为 `playwright-report`。
@@ -232,8 +258,8 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 ## 版权
 
-Copyright © 2026 OpenNerve。以 [GNU AGPL-3.0](LICENSE) 协议发布。
+Copyright © 2026 OpenNerve。以 [GNU AGPL-3.0](LICENSE) 协议发布。版权与许可的声明（Plane 的版权、Nerve 的修改说明与品牌素材的来源、常见密码名单的 Open Government Licence v3.0 声明）见根目录的 [NOTICE](NOTICE)；发布包与镜像另带 `THIRD_PARTY_NOTICES`（`make dist` 生成，不入库），列出编进程序的第三方软件的版权与许可证全文。
 
 前端的部分代码来自 [Plane](https://github.com/makeplane/plane)（Copyright © Plane Software, Inc. and contributors，AGPL-3.0），相关文件保留了原有的版权声明。`web/apps` 和 `web/packages` 里与 Plane 的文件放在一起的 Nerve 文件带 `Copyright (c) 2026-present OpenNerve` 和 `SPDX-License-Identifier: AGPL-3.0-only`；放不下文件头的资源（例如 PNG）登记在 `web/apps/web/app/assets/brand/SOURCES.md` 里。`web/packages/api-client` 和 `web/` 以外 Nerve 自己的代码不加文件头，以本仓库的 [LICENSE](LICENSE) 为准。
 
-服务端的常见密码名单 `server/internal/modules/identity/domain/common_passwords.txt` 由 `tools/password-blocklist/build.mjs` 从英国国家网络安全中心（NCSC）发布的 `PwnedPasswordsTop100k.txt`（泄露最多的前 10 万个密码，数据来自 Have I Been Pwned 的 Pwned Passwords）过滤生成。NCSC 的原地址已失效，SecLists 收录的是同一个文件（SHA-256 相同）：[`Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`](https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt)。Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Pwned Passwords 本身没有许可和署名要求。
+服务端的常见密码名单 `server/internal/modules/identity/domain/common_passwords.txt` 由 `tools/password-blocklist/build.mjs` 生成；它的来源（英国国家网络安全中心的 `PwnedPasswordsTop100k.txt`）与 Open Government Licence v3.0 的声明在 [NOTICE](NOTICE)。

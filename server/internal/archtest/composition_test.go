@@ -23,6 +23,9 @@ import (
 // NewDeactivator and project's NewCascade (M4 design
 // 6.6), never workspace's NewAdmin; Workspaces, workspace's NewAdmin,
 // never the deactivation's three, whose cascade no command of it calls.
+// bootstrap.Healthcheck, `nerve healthcheck`, sends one request to /readyz
+// and builds none of these, nor a pool (M8 P7a spec §2.5, R8): it reaches
+// readyCheck, never the pool's constructor or a module.
 // The rule follows the static calls from each; the commands are func
 // values it calls dynamically, so they are not followed: they only
 // receive the composition. Reaching what each builds shows the walk sees
@@ -53,6 +56,7 @@ func TestCommandsComposeNoServerAndNoJobs(t *testing.T) {
 		{"Users", []string{identity + ".NewAdmin", workspace + ".NewDeactivator", project + ".NewCascade", m("internal/bootstrap") + ".newClock"},
 			[]string{workspace + ".NewAdmin", issue + ".Provide"}},
 		{"Workspaces", []string{workspace + ".NewAdmin", m("internal/bootstrap") + ".newClock"}, []string{workspace + ".NewDeactivator", project + ".NewCascade", issue + ".Provide"}},
+		{"Healthcheck", []string{m("internal/bootstrap") + ".readyCheck"}, []string{m("internal/platform/postgres") + ".NewPool", issue + ".Provide"}},
 	} {
 		root := built[0].Func(c.root)
 		if root == nil {

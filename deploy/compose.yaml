@@ -1,0 +1,85 @@
+# Nerve 的示例部署（M8 设计 §8.2，M8 P7a spec §2.10）：PostgreSQL 18 → 跑一次的迁移 → nerve。
+# 把本文件与签名密钥放在同一个目录，在那里 docker compose up -d；安装的步骤见 README。
+# - 签名密钥（Ed25519 私钥，PKCS#8 PEM）：openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
+#   镜像以 nonroot（uid 65532）运行，挂进去的文件保留主机上的属主与权限：挂入之前
+#   chown 65532:65532 nerve-jwt.pem，并保持 chmod 600（不然 nerve 读不了，拒绝启动）。
+# - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址，
+#   只用字母与数字，免得 @、/、: 要转义，例如 openssl rand -hex 24 的输出。
+# - 镜像：NERVE_IMAGE，默认下面的版本。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
+name: nerve
+
+# migrate 与 nerve 共用的一段。nerve 的配置以 NERVE_<节>__<键> 的环境变量加在这里的 environment：
+# 服务里另写 environment 会整个替换这一段（YAML 的 << 只合并一层）。
+x-nerve: &nerve
+  image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}
+  environment:
+    # 镜像里已设 NERVE_ENV=prod 与 NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files；库只在 compose 的内部网络上
+    NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}@db:5432/nerve?sslmode=disable
+    NERVE_AUTH__JWT__PRIVATE_KEY_FILE: /run/secrets/nerve-signing-key
+    # 前面有反向代理时，把代理的地址（nerve 看到的连接对端）写进可信代理（CIDR，逗号分隔；README“反向代理”），
+    # 不然按 IP 的限流把所有人算作代理一个：
+    # NERVE_SERVER__TRUSTED_PROXIES: <代理的 CIDR>
+  secrets:
+    # 只读挂到 /run/secrets/nerve-signing-key
+    - nerve-signing-key
+
+services:
+  db:
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: nerve
+      POSTGRES_DB: nerve
+      POSTGRES_PASSWORD: ${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+    volumes:
+      # PostgreSQL 18 的镜像把数据放在 /var/lib/postgresql/18/docker：卷挂在 /var/lib/postgresql，
+      # 挂在旧的 data 子目录上数据不进卷
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nerve", "-d", "nerve"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+    # 不对外开端口：只有同一网络里的 migrate 与 nerve 连它
+
+  # prod 不自动迁移：每次 up 先跑一次 migrate up（已是最新时什么也不做），成功之后 nerve 才起
+  migrate:
+    <<: *nerve
+    command: ["migrate", "up"]
+    restart: "no"
+    # 镜像的健康检查探的是 serve：跑一次的迁移不探（不然迁移久了被标成 unhealthy，退出之后也是）
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nerve:
+    <<: *nerve
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    ports:
+      # 只绑本机：前面的反向代理（例如 Caddy）终结 HTTPS 再转给 nerve，nerve 自己不对外。
+      # 要别的机器直接连，设 NERVE_BIND=0.0.0.0（或本机的某个地址）；放在公网上要 HTTPS（README“HTTPS”）
+      - "${NERVE_BIND:-127.0.0.1}:${NERVE_PORT:-8080}:8080"
+    volumes:
+      # 上传的文件；备份时与数据库、签名密钥一起（README“本地文件存储”）
+      - files:/var/lib/nerve/files
+    # 停机最坏约 41 秒（README“停机”），Compose 默认只等 10 秒
+    stop_grace_period: 45s
+    restart: unless-stopped
+
+secrets:
+  nerve-signing-key:
+    file: ./nerve-jwt.pem
+
+volumes:
+  db-data:
+  files:

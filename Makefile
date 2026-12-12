@@ -37,10 +37,35 @@ TURBO_QUIET := --output-logs=errors-only
 # make build 把前端的构建产物复制到这里，由 go:embed 编进 nerve
 WEBUI_DIST := server/internal/platform/webui/dist
 WEB_CLIENT := web/apps/web/build/client
-# nerve 的版本号：make build 把它写进 bin/nerve，端到端测试 S3 核对它。
-# 默认值与 server/internal/platform/buildinfo 中的相同；发布时指定，例如 make build VERSION=0.1.0
+# nerve 的版本号与提交：make build 把两者写进 bin/nerve，端到端测试 S3、K13 (API) 核对它们。VERSION 的默认值只在这里
+# （buildinfo 没有默认值，没注入时报 unknown）；发布时指定，例如 make build VERSION=0.1.0。COMMIT 默认是 git rev-parse HEAD
+# （只求值一次；不在 git 的工作区里为空，这时 go build 也没有 VCS 印记，buildinfo 报 unknown）。不经 make 的 go build
+# 提交取 Go 记的 VCS 印记；make run 的 go run 与测试程序既没有注入也没有印记，版本与提交都报 unknown（M8 P7a 整分支审查
+# M9）。M8 P7a spec §2.3。
+# 命令行与环境来的变量 Make 都按递归展开，导出时还要再展开：值里的 $(…) 会被悄悄展开、$(shell …) 会被执行。所以紧接默认值、
+# 在 export、任何 $(shell …) 与用到它们的 := 之前不展开地看（$(value …)），带 $ 即停：任何目标、任何次序都在第一个 shell
+# 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。make image 的 ARCH（没有默认值，
+# 配方只以 "$$ARCH" 读）同法核：命令行给的值导出时同样先被 Make 展开（M8 P7a T8 之后主控裁定）；它也在 COMMIT 的 $(shell …)
+# 之前核，Make 4.4 起 $(shell …) 把变量导出给那个 shell（M8 P7a 整分支审查第 2 节的次序注）。
 VERSION ?= 0.1.0-dev
-GO_LDFLAGS := -X github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.version=$(VERSION)
+ifneq (,$(findstring $$,$(value VERSION)))
+$(error VERSION 里有 Make 的展开：$(value VERSION))
+endif
+ifneq (,$(findstring $$,$(value ARCH)))
+$(error ARCH 里有 Make 的展开：$(value ARCH))
+endif
+ifneq (undefined,$(origin COMMIT))
+ifneq (,$(findstring $$,$(value COMMIT)))
+$(error COMMIT 里有 Make 的展开：$(value COMMIT))
+endif
+else
+COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
+endif
+export VERSION COMMIT
+# 校验过的值只含 [0-9A-Za-z.+-]，这里的 $(VERSION)、$(COMMIT) 才无害（build 的配方在 check-version 之后才展开）。
+# 静态（不用 cgo）、去掉本机的路径（-trimpath）、不带符号表与调试信息（-s -w）：make build 编的就是发布的那种程序。
+GO_LDFLAGS = -s -w -X 'github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.version=$(VERSION)' -X 'github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.commit=$(COMMIT)'
+GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(GO_LDFLAGS)"
 
 .PHONY: help
 help: ## 列出所有命令
@@ -149,13 +174,18 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 	cd server/tools && $(GOLANGCI_LINT) run --config ../.golangci.yml ./...
 
 # 关键词守卫（tools/keywords.mjs，规则在 tools/keywords.json）检查整个仓库，翻译键的检查（tools/i18n-keys.mjs）读 web
-# 应用和它的几个包，对等验收的检查（tools/parity.mjs，理由在 tools/parity.json）读各 M 设计与 e2e 的故事，
+# 应用和它的几个包，对等验收的检查（tools/parity.mjs，理由在 tools/parity.json）读各 M 设计与 e2e 的故事，发布闸
+# （tools/release-gate.mjs，release.yml 的 gate 作业跑它）在这里只判自己的样本、不发请求，工作流的结构核
+# （tools/workflows.mjs，以 yaml 读 .github/workflows，M8 P7a 整分支审查 I2）核真的工作流、再判它的样本，
 # 都不属于任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；发布闸的样本；工作流的结构与它的样本；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
+	node tools/release-gate.mjs --self-check
+	node tools/workflows.mjs
+	node tools/workflows.mjs --self-check
 	$(TURBO) run check:types check:lint check:format check:sync $(TURBO_QUIET) --continue
 
 # 门禁（M1/P3 起）：有未使用的文件、导出、依赖，或配置本身过时（例如不再需要的忽略项），都会失败。
@@ -196,27 +226,68 @@ test-web-shard: ## 运行第 WEB_SHARD 路（<第几路>/<路数>）的前端单
 	$(if $(filter $(web-shard-count),$(web-shard-index)),$(TURBO) run test --filter='!web' --output-logs=full)
 	$(TURBO) run test --filter=web --output-logs=full -- --shard=$(WEB_SHARD)
 
+# 版本与提交的校验（M8 P7a spec §2.3）：build、dist、image 的第一个前置。两行以 + 开头，make -n 也执行（同 test-web-shard
+# 的核对）；只读导出的 shell 变量 "$$VERSION"、"$$COMMIT"，配方里不展开 $(VERSION)、$(COMMIT)，引号、反引号与分号都只是值里的字。
+# 正则放在 shell 变量里再 =~（bash 3.2 与 5 都认）：VERSION 照 SemVer 2.0.0，COMMIT 为空或 40 位小写十六进制；不合即退出 2。
+.PHONY: check-version
+check-version: ## 核对 VERSION（语义化版本）与 COMMIT（空或 40 位小写十六进制），不合即退出 2
+	+@re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$$'; [[ "$$VERSION" =~ $$re ]] || { echo "VERSION 不是语义化版本：$$VERSION" >&2; exit 2; }
+	+@re='^[0-9a-f]{40}$$'; [[ -z "$$COMMIT" || "$$COMMIT" =~ $$re ]] || { echo "COMMIT 不是 40 位小写十六进制：$$COMMIT" >&2; exit 2; }
+
 .PHONY: build
-build: build-web ## 构建前端并嵌入 Go 程序，编译出 bin/nerve（需要 Node 和 Go）
+build: check-version build-web ## 构建前端并嵌入 Go 程序，编译出静态的 bin/nerve，写进 VERSION 与 COMMIT（需要 Node 和 Go）
 	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
 	cp -R $(WEB_CLIENT)/. $(WEBUI_DIST)/
-	cd server && go build -ldflags "$(GO_LDFLAGS)" -o ../bin/nerve ./cmd/nerve
+	cd server && $(GO_BUILD) -o ../bin/nerve ./cmd/nerve
 
 .PHONY: build-web
 build-web: ## 构建前端，产物在 web/apps/web/build/client（需要 Node；持续集成 web 任务）
 	rm -rf $(WEB_CLIENT)
 	$(TURBO) run build --filter=web $(TURBO_QUIET)
 
+# 发布物（M8 设计 §8.1，M8 P7a spec §2.8）：先 make build（一次前端构建、嵌入），再以同一条 GO_BUILD 交叉编译 linux 的两种
+# 架构，各放进 dist/nerve_<版本>_linux_<架构>/，与 LICENSE、NOTICE 和 tools/notices.mjs 写的 THIRD_PARTY_NOTICES 在一起
+# （make image 从这里拷）；tools/pack-release.py 把每个目录打成同名的 .tar.gz（成员属 0:0、用户名与组名为空、nerve 0755、
+# 其余 0644，与谁来打包无关）并写 dist/SHA256SUMS。dist/image-files 是镜像里文件目录的空模板。check-version 是第一个前置，
+# 版本不合即停，之后这里的 $(VERSION) 只含 [0-9A-Za-z.+-]。不宣称两次构建字节相同。
+DIST_ARCHS := amd64 arm64
+DIST_PREFIX = dist/nerve_$(VERSION)_linux_
+
+.PHONY: dist
+dist: check-version build ## 构建 linux amd64、arm64 的静态 nerve，打成带 LICENSE、NOTICE、THIRD_PARTY_NOTICES 的 tar.gz，写 SHA256SUMS，都在 dist/（需要 Node、Go 和 python3）
+	rm -rf dist
+	set -e; for arch in $(DIST_ARCHS); do \
+		(cd server && GOOS=linux GOARCH=$$arch $(GO_BUILD) -o ../$(DIST_PREFIX)$$arch/nerve ./cmd/nerve); \
+		cp LICENSE NOTICE $(DIST_PREFIX)$$arch/; \
+	done
+	node tools/notices.mjs $(foreach arch,$(DIST_ARCHS),$(DIST_PREFIX)$(arch)/nerve=$(DIST_PREFIX)$(arch)/THIRD_PARTY_NOTICES)
+	python3 tools/pack-release.py dist $(VERSION) $(DIST_ARCHS)
+	mkdir -p dist/image-files
+
+# 镜像（M8 设计 §8.2，M8 P7a spec §2.9、R11）：先 make dist。以 dist/ 为构建上下文（不是仓库根：.git、令牌与签名密钥进不了
+# 镜像的层），用 Docker 默认的构建器（不另建 docker-container 的）按 deploy/Dockerfile 建 ARCH 这一种架构的镜像
+# nerve:<版本>-<架构>，再 docker save 成 dist/nerve_<版本>_linux_<架构>.image.tar。Dockerfile 只有 COPY、没有 RUN，另一种
+# 架构不需模拟；基础镜像按摘要取自 gcr.io，不从 Docker Hub 拉。check-version 是第一个前置；核对 ARCH 的一行以 + 开头（make -n
+# 也执行）。配方只读导出的 shell 变量（ARCH 来自命令行或环境）。Docker 的标签不收 +，带构建元数据的版本在这里以 Docker 的话失败。
+# --provenance=false --sbom=false：不要构建器自带的来源证明与 SBOM（Docker Desktop 的 containerd 映像库下默认构建器会加），本机与
+# runner 的档案同形、恰一个 linux/<架构> 的清单；正式的来源证明在发布作业里由 attest-build-provenance 做（M8 设计 §8.7、§15 B5）。
+.PHONY: image
+image: check-version ## 以 dist/ 为上下文建 ARCH（amd64 或 arm64）的镜像 nerve:<版本>-<架构>，存成 dist/ 里的 .image.tar（先 make dist；需要 Docker）
+	+@case "$$ARCH" in amd64|arm64) ;; *) echo "ARCH 只能是 amd64 或 arm64：$$ARCH" >&2; exit 2;; esac
+	docker build --platform "linux/$$ARCH" -f deploy/Dockerfile --provenance=false --sbom=false --build-arg VERSION="$$VERSION" --label org.opencontainers.image.revision="$$COMMIT" -t "nerve:$$VERSION-$$ARCH" dist
+	docker save -o "dist/nerve_$${VERSION}_linux_$$ARCH.image.tar" "nerve:$$VERSION-$$ARCH"
+
 .PHONY: build-s3-fixture
 build-s3-fixture: ## 构建隔离 S3 端到端测试辅助程序（仅测试使用）
 	cd server/tools && go build -o ../../bin/nerve-s3-fixture ./s3fixture
 
-# 端到端测试的分片（持续集成的 e2e 任务）：E2E_SHARD=<第几片>/<片数>，交给 Playwright 的 --shard；不给时跑全部
+# 端到端测试的分片（持续集成的 e2e 任务）：E2E_SHARD=<第几片>/<片数>，交给 Playwright 的 --shard；不给时跑全部。
+# 写进 bin/nerve 的版本与提交经环境变量 NERVE_VERSION、NERVE_COMMIT 交给故事（S3、K13 (API) 核对），读导出的 shell 变量。
 E2E_SHARD ?=
 
 .PHONY: e2e
 e2e: build build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
-	cd e2e && NERVE_VERSION=$(VERSION) pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
+	cd e2e && NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
 .PHONY: plane-schema
 plane-schema: ## 重新生成 Plane 表结构快照（需要 Docker，见 tools/plane-schema/README.md）

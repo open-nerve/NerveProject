@@ -14,6 +14,10 @@ import { HelpMenuRoot } from "./root";
 // that a <button> is nested in a <button>: the menu's trigger, M3-17, left as it is in M8 (M8 design :296).
 
 vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => ({ toggleShortcutsListModal: () => {} }) }));
+// the menu's last line, the instance's version (M8 P7a spec §2.4), reads the instance store
+vi.mock("@/hooks/store/use-instance", () => ({
+  useInstance: () => ({ config: { version: "0.1.0", commit: "unknown" } }),
+}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;

@@ -31,8 +31,8 @@ func newRootCommand(environ []string, stdin io.Reader) *cobra.Command {
 	load := func() (config.Config, error) {
 		return config.Load(config.Sources{Embedded: configs.FS(), Environ: environ, LocalFile: localConfigFile})
 	}
-	root.AddCommand(newServeCommand(load), newMigrateCommand(load), newUsersCommand(load, stdin), newWorkspacesCommand(load),
-		newVersionCommand())
+	root.AddCommand(newServeCommand(load), newHealthcheckCommand(load), newMigrateCommand(load), newUsersCommand(load, stdin),
+		newWorkspacesCommand(load), newVersionCommand())
 	return root
 }
 
@@ -47,6 +47,24 @@ func newServeCommand(load configLoader) *cobra.Command {
 				return err
 			}
 			return bootstrap.Serve(cmd.Context(), cfg, cmd.ErrOrStderr())
+		},
+	}
+}
+
+// newHealthcheckCommand is the image's health probe (M8 P7a spec §2.5): exit
+// 0 once the server of the effective configuration answers /readyz on this
+// host with 200; otherwise "nerve: not ready: …" and exit 1.
+func newHealthcheckCommand(load configLoader) *cobra.Command {
+	return &cobra.Command{
+		Use:   "healthcheck",
+		Short: "Exit 0 when the server on this host is ready (GET /readyz answers 200)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := load()
+			if err != nil {
+				return err
+			}
+			return bootstrap.Healthcheck(cmd.Context(), cfg)
 		},
 	}
 }

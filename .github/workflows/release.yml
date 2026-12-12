@@ -1,0 +1,236 @@
+# 发布（M8 设计 §8.7 作业 4、预演与 Environment 的闸，§15 B、K；M8 P7a spec §2.13）。本段（P7a）不运行它：第一次运行是 P8
+# 在负责人冒烟与放行、设好 Environment release 的必须审批人之后的手动预演。
+# - 推 v*.*.* 标签（要在 main 的历史上，版本恰 X.Y.Z）：version → gate → build → publish。publish 建 GitHub 发布（两个
+#   tar.gz、SHA256SUMS、docs/release-notes/v<X.Y.Z>.md 的说明），推镜像（publish 的 IMAGE）的三个标签 X.Y.Z、X.Y.Z-amd64、
+#   X.Y.Z-arm64（没有 latest），对两个包与镜像做来源证明（attest-build-provenance）。
+# - 手动的预演（只在 main 上，base 必填、恰 X.Y.Z，版本 <base>-rc.<运行编号>）：version → gate → build → rehearse。rehearse
+#   只建草稿发布（不公开、预发布，附件同上，说明取 base 的那份）；它只有 contents: write，推不了镜像、做不了来源证明。
+# - gate 在构建之前（re-120 m9）：以只读的令牌读 Environment release，没有必须的审批人（不在、没有规则、审批人为空、读不到）
+#   即失败，什么也不构建、不上传。build 调 release-build.yml（upload: true）：一次构建、上传制品 release（留 35 天），两种
+#   runner 各冒烟上传的那一份；publish 与 rehearse 下载的就是它。publish、rehearse 在 environment: release 里，等负责人批准。
+# - 期限：GitHub 一次运行至多 35 天（含等待与批准），等 Environment 的批准至多 30 天——标签推出去或预演点下去之后 30 天内
+#   要批，过了那个作业失败、只能整次重来；制品留 35 天，比任何一次批准都活得久，批准之后取到的是等过批准的那一份
+#   （re-119 I5）。经这里的构建（预演与真发布，含被拒的）制品任何登录者都下载得到：核完或拒了，在运行页连制品一起删。
+# 失败的规则（M8 设计 §8.7，re-101 I11 ③）：标签推出去而工作流失败——环境原因（查明之后，例如拉取限流）可重跑同一次运行的
+# 失败作业：只重跑失败的作业，不重跑全部（重跑全部会重新构建，推的是另一份字节）；要改代码或工作流则修在 main 上、发下一个
+# 补丁版本（v0.1.1）。公开的标签不删、不移、不重打。publish 里不可重复的一步（gh release create）放在最后：之前任何一步失败，
+# 重跑这个作业时推送的是第一次构建的同一份档案、同样的标签。两道守卫（整分支审查 I1）：publish 先核这一版还没有发布；推每种
+# 架构的镜像之前读远端同名的标签，已是同一份构建即不再推，是另一份构建即停。
+# 权限：顶层只读；写权限只在 publish（contents、packages、id-token、attestations）与 rehearse（只有 contents）。每个 checkout
+# 都 persist-credentials: false。值的传法（re-119 I3，spec R13）：标签名、base、上游作业的输出、令牌只经 env 进脚本、在 shell
+# 里加双引号读；run 里的表达式只许白名单（tools/keywords.json 的 workflow-untrusted-inline）。结构由 tools/workflows.mjs 核（make lint-web）。
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 预演的发布版本 X.Y.Z（必填、没有默认）；预演的版本是 <base>-rc.<运行编号>，说明取 docs/release-notes/v<base>.md
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # 定版本：标签去掉 v、恰 X.Y.Z、提交在 main 的历史上；预演在 main 上、base 恰 X.Y.Z。make 在 release-build.yml 的各作业里再照
+  # 语义化版本核一次（spec R13）
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      base: ${{ steps.version.outputs.base }}
+    steps:
+      # 全历史：核标签的提交是 origin/main 的祖先
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          BASE: ${{ inputs.base }}
+        run: |
+          re='^[0-9]+\.[0-9]+\.[0-9]+$'
+          case "$GITHUB_EVENT_NAME" in
+            push)
+              base="${REF_NAME#v}"
+              [[ "$base" =~ $re ]] || { echo "release: the tag $REF_NAME is not vX.Y.Z" >&2; exit 1; }
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "release: $REF_NAME ($GITHUB_SHA) is not on main's history" >&2; exit 1; }
+              version="$base"
+              ;;
+            workflow_dispatch)
+              [ "$GITHUB_REF" = refs/heads/main ] || { echo "release: a rehearsal runs on main only, not $GITHUB_REF" >&2; exit 1; }
+              [[ "$BASE" =~ $re ]] || { echo "release: base $BASE is not X.Y.Z" >&2; exit 1; }
+              base="$BASE"
+              version="$BASE-rc.$GITHUB_RUN_NUMBER"
+              ;;
+            *)
+              echo "release: unexpected event $GITHUB_EVENT_NAME" >&2
+              exit 1
+              ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "release: version $version (base $base), commit $GITHUB_SHA"
+      # 发布说明由 P7b 写；没有即失败，在闸、构建与批准之前（整分支审查 M5）
+      - name: Release notes
+        env:
+          BASE: ${{ steps.version.outputs.base }}
+        run: |
+          test -f "docs/release-notes/v$BASE.md" || { echo "release: docs/release-notes/v$BASE.md is missing" >&2; exit 1; }
+
+  # 闸：Environment release 有必须的审批人才往下走（tools/release-gate.mjs，10 秒期限，网络错误也算失败）
+  gate:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # .node-version 的 Node 24，不靠 runner 默认的 Node 22（re-119 m17 e）
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Gate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release-gate.mjs
+
+  # 发布的全路的构建与冒烟（release-build.yml 的 build 与 smoke）；制品留 35 天（spec §2.13，re-119 I5）
+  build:
+    needs: [version, gate]
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      upload: true
+      retention-days: 35
+
+  # 真发布：只在标签推送时，经负责人在 Environment release 上批准
+  publish:
+    if: ${{ github.event_name == 'push' }}
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BASE: ${{ needs.version.outputs.base }}
+      # 镜像名只写在这里：写死本组织，fork 里的运行推不进来（re-119 o12）
+      IMAGE: ghcr.io/open-nerve/nerve
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # 已发布即停（整分支审查 I1）：只有答 “release not found” 才往下，别的错误也停
+      - name: Not yet released
+        run: |
+          if out=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" 2>&1); then
+            echo "release: v$VERSION is already released" >&2
+            exit 1
+          fi
+          case "$out" in
+            *"release not found"*) echo "release: v$VERSION is not released yet" ;;
+            *) echo "release: cannot tell whether v$VERSION is released: $out" >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      # 两个包各一行（M8 P7a T7 之后主控裁定 ①：sha256sum --strict -c 加行数）
+      - name: Checksums
+        run: |
+          [ "$(wc -l < dist/SHA256SUMS)" -eq 2 ] || { echo "release: dist/SHA256SUMS does not have 2 lines" >&2; exit 1; }
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+      - name: Log in to GHCR
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      # 每种架构的档案载入、按架构打标签推送，再合成多架构的 X.Y.Z；每版恰这三个标签，没有 latest（§15 K）。推之前读远端同名的
+      # 标签（整分支审查 I1）：配置摘要等于载入的镜像 Id 是同一份构建，不再推；不等是另一份构建，停；读不到（没有或出错）照推
+      - name: Push the images
+        id: images
+        run: |
+          for arch in amd64 arm64; do
+            ref="$IMAGE:$VERSION-$arch"
+            docker load -i "dist/nerve_${VERSION}_linux_${arch}.image.tar"
+            docker tag "nerve:$VERSION-$arch" "$ref"
+            id=$(docker image inspect -f '{{.Id}}' "$ref")
+            if raw=$(docker buildx imagetools inspect --raw "$ref" 2>/dev/null); then
+              pushed=$(printf '%s' "$raw" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("config", {}).get("digest", ""))')
+              if [ "$pushed" != "$id" ]; then
+                echo "release: $ref is already pushed from another build ($pushed, this one is $id); re-run only the failed jobs, never all jobs" >&2
+                exit 1
+              fi
+              echo "release: $ref is already pushed from this build ($id), not pushed again"
+            else
+              docker push "$ref"
+            fi
+          done
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "release: cannot read the digest of $IMAGE:$VERSION: $digest" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "release: $IMAGE:$VERSION is $digest"
+      - name: Provenance of the packages
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      # 存储记录（create-storage-record）另要 artifact-metadata 的写权限，不在本作业的四项里：不建
+      - name: Provenance of the image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.images.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: GitHub release
+        run: |
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "docs/release-notes/v$BASE.md" \
+            "dist/nerve_${VERSION}_linux_amd64.tar.gz" "dist/nerve_${VERSION}_linux_arm64.tar.gz" dist/SHA256SUMS
+
+  # 预演：只在手动时，经同一个批准建草稿发布；只有 contents: write（re-119 m17 b）
+  rehearse:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BASE: ${{ needs.version.outputs.base }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Checksums
+        run: |
+          [ "$(wc -l < dist/SHA256SUMS)" -eq 2 ] || { echo "release: dist/SHA256SUMS does not have 2 lines" >&2; exit 1; }
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+      # 草稿不建标签（发布时才建），不公开；P8 核完附件与校验和之后连这次运行的制品一起删
+      - name: Draft release
+        run: |
+          gh release create "v$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "v$VERSION" \
+            --notes-file "docs/release-notes/v$BASE.md" \
+            "dist/nerve_${VERSION}_linux_amd64.tar.gz" "dist/nerve_${VERSION}_linux_arm64.tar.gz" dist/SHA256SUMS

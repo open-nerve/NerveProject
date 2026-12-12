@@ -4646,11 +4646,11 @@ export interface components {
              */
             product: string;
             /**
-             * @description Product version of the running build.
+             * @description Product version of the running build; "unknown" when the build was given none (a go run).
              * @example 0.1.0-dev
              */
             version: string;
-            /** @description Git revision of the running build; "unknown" when the build carries no VCS stamp. */
+            /** @description Git revision the build was given, else the VCS stamp; "unknown" when it has neither. */
             commit: string;
             /**
              * @description Version of this HTTP API; every path starts with /api/{api_version}.

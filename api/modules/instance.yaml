@@ -155,11 +155,11 @@ components:
           type: string
           examples: [Nerve]
         version:
-          description: Product version of the running build.
+          description: Product version of the running build; "unknown" when the build was given none (a go run).
           type: string
           examples: [0.1.0-dev]
         commit:
-          description: Git revision of the running build; "unknown" when the build carries no VCS stamp.
+          description: Git revision the build was given, else the VCS stamp; "unknown" when it has neither.
           type: string
         api_version:
           description: Version of this HTTP API; every path starts with /api/{api_version}.
