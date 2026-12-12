@@ -1,0 +1,317 @@
+{
+  "allowed": {
+    "0BSD": "tslib (TypeScript's runtime helpers), in the web application",
+    "AGPL-3.0-only": "@makeplane/propel (Plane's UI components), in the web application; the license of Nerve itself",
+    "Apache-2.0": "permissive; Go modules compiled into nerve (the AWS SDK for S3, cobra, oapi-codegen, go-retry, yaml/v3's Apache part) and web packages (React Aria, pragmatic-drag-and-drop and others); their NOTICE files ship too",
+    "BSD-2-Clause": "entities (HTML entities), in the web application",
+    "BSD-3-Clause": "permissive; the Go standard library and Go modules compiled into nerve (golang.org/x, uuid, pflag and others), web packages, and Lit bundled in RapiDoc",
+    "ISC": "permissive; web packages (d3's, lucide-react and others), and yaml and github-slugger bundled in RapiDoc",
+    "MIT": "permissive; most of the Go modules compiled into nerve and of the web packages",
+    "MPL-2.0": "file-level copyleft: River (five modules) is compiled into nerve unmodified, its text ships with the release and each module's source line names where its source is; lightningcss on the web side is used only to build the CSS",
+    "OFL-1.1": "the three font packages (Inter, IBM Plex Mono, Material Symbols Rounded), shipped with the program as they are",
+    "Python-2.0": "argparse, required only by markdown-it's command line (bin/markdown-it.mjs), not by the library: not in the program",
+    "Unlicense": "isbot, used only to build the web application and in server-side rendering: not in the program"
+  },
+  "std": {
+    "license": "BSD-3-Clause",
+    "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+  },
+  "go": {
+    "github.com/apapsch/go-jsonmerge/v2": {
+      "license": "MIT",
+      "files": { "LICENSE": "80c0c1f258e2364312f46c5f6dc1a6ced27593f889d2146369e0b1ae033ecff6" }
+    },
+    "github.com/aws/aws-sdk-go-v2": {
+      "license": "Apache-2.0 AND BSD-3-Clause",
+      "files": {
+        "internal/sync/singleflight/LICENSE": "f5122de47ce62d57dcd3e57cdf778ceacc3a847645de3332fea58903def93ecb",
+        "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE.txt": "a6e830174d62dafad3a718384772ea1f4c0e27989f050932dc442a5e3ddad080"
+      }
+    },
+    "github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/credentials": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/internal/configsources": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/internal/endpoints/v2": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/internal/v4a": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/service/internal/checksum": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/service/internal/presigned-url": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/service/internal/s3shared": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/aws-sdk-go-v2/service/s3": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/aws/smithy-go": {
+      "license": "Apache-2.0 AND BSD-3-Clause",
+      "files": {
+        "internal/sync/singleflight/LICENSE": "f5122de47ce62d57dcd3e57cdf778ceacc3a847645de3332fea58903def93ecb",
+        "LICENSE": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b",
+        "NOTICE": "d4290ed64c2edd0fce1d84e3f9dfb2881240fe534def76b8cd29ed6af683e287"
+      }
+    },
+    "github.com/aymerick/douceur": {
+      "license": "MIT",
+      "files": { "LICENSE": "a91ec19456c4efb3d9fc22dc9c1ec60ec3701a9e8f4be511ebcf908c04288ffb" }
+    },
+    "github.com/go-viper/mapstructure/v2": {
+      "license": "MIT",
+      "files": { "LICENSE": "22adc4abdece712a737573672f082fd61ac2b21df878efb87ffcff4354a07f26" }
+    },
+    "github.com/golang-jwt/jwt/v5": {
+      "license": "MIT",
+      "files": { "LICENSE": "fe26ca41577b9b2b4448050a24b25e5753af66b5d5945d5d36094e7790bfcb2f" }
+    },
+    "github.com/google/uuid": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d" }
+    },
+    "github.com/gorilla/css": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "af11d643d903cb178a641d7512879285287844f7a6c0611e2d0c6b131e50188b" }
+    },
+    "github.com/jackc/pgpassfile": {
+      "license": "MIT",
+      "files": { "LICENSE": "adb1663fda031df8f4344aa68f299fd87d80353e31339406742ded21dae65702" }
+    },
+    "github.com/jackc/pgservicefile": {
+      "license": "MIT",
+      "files": { "LICENSE": "fc505773403fe869ed64cc2235cdd13988a427bb7e3a7e7004a3f4b27420f8fc" }
+    },
+    "github.com/jackc/pgx/v5": {
+      "license": "MIT",
+      "files": { "LICENSE": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507" }
+    },
+    "github.com/jackc/puddle/v2": {
+      "license": "MIT",
+      "files": { "LICENSE": "2d50e98a4900b4d6457a38d39c1432fdc156fc2f7b365f2e33ec9344acbb0057" }
+    },
+    "github.com/knadh/koanf/maps": {
+      "license": "MIT",
+      "files": { "LICENSE": "0c357461bc271757f92410aef4a6e7c5fa65493a94bea0c8136c1e7b6f79af9e" }
+    },
+    "github.com/knadh/koanf/parsers/yaml": {
+      "license": "MIT",
+      "files": { "LICENSE": "0c357461bc271757f92410aef4a6e7c5fa65493a94bea0c8136c1e7b6f79af9e" }
+    },
+    "github.com/knadh/koanf/providers/env/v2": {
+      "license": "MIT",
+      "files": { "LICENSE": "0c357461bc271757f92410aef4a6e7c5fa65493a94bea0c8136c1e7b6f79af9e" }
+    },
+    "github.com/knadh/koanf/providers/rawbytes": {
+      "license": "MIT",
+      "files": { "LICENSE": "0c357461bc271757f92410aef4a6e7c5fa65493a94bea0c8136c1e7b6f79af9e" }
+    },
+    "github.com/knadh/koanf/v2": {
+      "license": "MIT",
+      "files": { "LICENSE": "0c357461bc271757f92410aef4a6e7c5fa65493a94bea0c8136c1e7b6f79af9e" }
+    },
+    "github.com/mfridman/interpolate": {
+      "license": "MIT",
+      "files": { "LICENSE.txt": "21408182c12c98d402fa38a8b678560dc63fd6bada5a0017722883e4b79e6620" }
+    },
+    "github.com/microcosm-cc/bluemonday": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE.md": "a8e8489f1168b5f3e0ebb43d7fe1c78a2fd7db9939c1a6cb555940a4b631f8d2" }
+    },
+    "github.com/mitchellh/copystructure": {
+      "license": "MIT",
+      "files": { "LICENSE": "3c377fad2e5ae1d7081c7c2f16da867a87cca1d1f5f1aa7ed0b8a16bb553142a" }
+    },
+    "github.com/mitchellh/reflectwalk": {
+      "license": "MIT",
+      "files": { "LICENSE": "22adc4abdece712a737573672f082fd61ac2b21df878efb87ffcff4354a07f26" }
+    },
+    "github.com/oapi-codegen/nullable": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE": "d41218ff141de28756b85f79958bc33e077e9bfa6bd695b5e2b8736b779f5a9d" },
+      "texts": ["Apache-2.0"]
+    },
+    "github.com/oapi-codegen/runtime": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4" }
+    },
+    "github.com/pressly/goose/v3": {
+      "license": "MIT",
+      "files": { "LICENSE": "f23985556a879c0e68bb4e136ee4b88a550d26fa33db77a65d76b721c93093ef" }
+    },
+    "github.com/riverqueue/river": {
+      "license": "MPL-2.0",
+      "files": { "LICENSE": "393eaf2b92b3d49bea139e39b6fd205b6e99c499999986aec5554586a830dfdd" }
+    },
+    "github.com/riverqueue/river/riverdriver": {
+      "license": "MPL-2.0",
+      "files": { "LICENSE": "393eaf2b92b3d49bea139e39b6fd205b6e99c499999986aec5554586a830dfdd" }
+    },
+    "github.com/riverqueue/river/riverdriver/riverpgxv5": {
+      "license": "MPL-2.0",
+      "files": { "LICENSE": "393eaf2b92b3d49bea139e39b6fd205b6e99c499999986aec5554586a830dfdd" }
+    },
+    "github.com/riverqueue/river/rivershared": {
+      "license": "MPL-2.0",
+      "files": { "LICENSE": "393eaf2b92b3d49bea139e39b6fd205b6e99c499999986aec5554586a830dfdd" }
+    },
+    "github.com/riverqueue/river/rivertype": {
+      "license": "MPL-2.0",
+      "files": { "LICENSE": "393eaf2b92b3d49bea139e39b6fd205b6e99c499999986aec5554586a830dfdd" }
+    },
+    "github.com/sethvargo/go-retry": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+    },
+    "github.com/spf13/cobra": {
+      "license": "Apache-2.0",
+      "files": { "LICENSE.txt": "5e3400b93bbb099e83e52bab885e7441750673c21f97988ca3f1240639b63283" }
+    },
+    "github.com/spf13/pflag": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "b8514c577c1c4b46cee454d5a882b15fa411e72c5bd7f801f241591789fce61a" }
+    },
+    "github.com/tidwall/gjson": {
+      "license": "MIT",
+      "files": { "LICENSE": "be83ad53208d03a9fe08c7fac231cabf79422989ef5706bff217bd35104ebf07" }
+    },
+    "github.com/tidwall/match": {
+      "license": "MIT",
+      "files": { "LICENSE": "be83ad53208d03a9fe08c7fac231cabf79422989ef5706bff217bd35104ebf07" }
+    },
+    "github.com/tidwall/pretty": {
+      "license": "MIT",
+      "files": { "LICENSE": "0ca70311227fe097c662dece3f359e3317fa7f9d41f8d29eb45fc5135e216139" }
+    },
+    "github.com/tidwall/sjson": {
+      "license": "MIT",
+      "files": { "LICENSE": "dbf5e2aa91aee5f19a1ce2cc7891e2ac37204b6461c0adc539426636e27b208e" }
+    },
+    "go.uber.org/multierr": {
+      "license": "MIT",
+      "files": { "LICENSE.txt": "dcdabe03bef2382a130640d1c3a4cd5ec42aba1035095c38272fde694eb72405" }
+    },
+    "go.yaml.in/yaml/v3": {
+      "license": "MIT AND Apache-2.0",
+      "files": {
+        "LICENSE": "d18f6323b71b0b768bb5e9616e36da390fbd39369a81807cca352de4e4e6aa0b",
+        "NOTICE": "f6c2dd3a67b576eafb89b80200b8b1627230bf3821a0c14cb99a22ac19107d00"
+      },
+      "texts": ["Apache-2.0"]
+    },
+    "golang.org/x/crypto": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/image": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/net": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/sync": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/sys": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/term": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    },
+    "golang.org/x/text": {
+      "license": "BSD-3-Clause",
+      "files": { "LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad" }
+    }
+  },
+  "web": {
+    "fallback": {
+      "@icons/*": "Copyright (c) 2020 Case Sandberg",
+      "@radix-ui/*": "Copyright (c) 2022 WorkOS",
+      "@tiptap/*": "Copyright (c) 2025, Tiptap GmbH",
+      "hast": "Copyright (c) Titus Wormer",
+      "html-parse-stringify": "Copyright (c) 2025 Henrik Joreteg <henrik@joreteg.com>",
+      "mdast": "Copyright (c) Titus Wormer",
+      "prosemirror-codemark": "Copyright (c) 2022 Curvenote Inc.",
+      "react-remove-scroll-bar": "Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>",
+      "use-font-face-observer": "Copyright (c) Vladimir Skok"
+    },
+    "bundled": [
+      {
+        "host": "@tailwindcss/typography",
+        "from": "web/apps/web devDependencies",
+        "file": "LICENSE",
+        "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985",
+        "source": "the Tailwind CSS typography plugin, brought in by web/apps/web's styles/globals.css (@plugin): its style definitions are in the built CSS"
+      },
+      {
+        "host": "rapidoc",
+        "file": "dist/rapidoc-flow-min.js.LICENSE.txt",
+        "sha256": "f5e74711de95aa2ca3a360f47c0d1efee2f5f9b4b04cec271bffb410114f61d7",
+        "packages": [],
+        "source": "RapiDoc's flow build (export ./flow): the API documentation page imports rapidoc's main export, dist/rapidoc-min.js"
+      },
+      {
+        "host": "rapidoc",
+        "file": "dist/rapidoc-min.js.LICENSE.txt",
+        "sha256": "dd013786bf8d829b1c3f3abb00bca02c3b91fc625c2505d118cfcc882c1cb6b8",
+        "packages": [
+          { "name": "@lit/reactive-element", "version": "2.1.2", "license": "BSD-3-Clause" },
+          { "name": "@scalar/helpers", "version": "0.17.1", "license": "MIT" },
+          { "name": "@scalar/json-magic", "version": "0.19.0", "license": "MIT" },
+          { "name": "@scalar/openapi-parser", "version": "0.29.21", "license": "MIT" },
+          { "name": "@scalar/openapi-upgrader", "version": "0.4.8", "license": "MIT" },
+          { "name": "github-slugger", "version": "2.0.0", "license": "ISC" },
+          { "name": "lit", "version": "3.3.3", "license": "BSD-3-Clause" },
+          { "name": "lit-element", "version": "4.2.2", "license": "BSD-3-Clause" },
+          { "name": "lit-html", "version": "3.3.3", "license": "BSD-3-Clause" },
+          { "name": "marked", "version": "18.2.0", "license": "MIT" },
+          { "name": "microlighter", "version": "2.2.0", "license": "MIT" },
+          { "name": "yaml", "version": "2.9.1", "license": "ISC" }
+        ],
+        "source": "RapiDoc's main build, which the API documentation page imports; the code it bundles, as RapiDoc lists it"
+      },
+      {
+        "host": "recharts",
+        "file": "umd/Recharts.js.LICENSE.txt",
+        "sha256": "64a8b61ef7a17a8601263aa4e12363984c112748a82ebd121826d218f5c3c4f6",
+        "packages": [],
+        "source": "recharts' UMD build: the web application imports its modules, not the UMD bundle"
+      },
+      {
+        "host": "recharts-scale",
+        "file": "umd/RechartsScale.min.js.LICENSE.txt",
+        "sha256": "f6726d878b326c3aa1a2b3a16504f876a1904099c6dabb62a8dbb750e0ee6eff",
+        "packages": [],
+        "source": "recharts-scale's UMD build: the web application imports its modules, not the UMD bundle"
+      }
+    ]
+  }
+}
