@@ -42,7 +42,8 @@ WEB_CLIENT := web/apps/web/build/client
 # （只求值一次；不在 git 的工作区里为空，buildinfo 退回 Go 记的 VCS 印记）。M8 P7a spec §2.3。
 # 命令行与环境来的变量 Make 都按递归展开，导出时还要再展开：值里的 $(…) 会被悄悄展开、$(shell …) 会被执行。所以紧接默认值、
 # 在 export、任何 $(shell …) 与用到它们的 := 之前不展开地看（$(value …)），带 $ 即停：任何目标、任何次序都在第一个 shell
-# 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。
+# 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。make image 的 ARCH（没有默认值，
+# 配方只以 "$$ARCH" 读）同法核：命令行给的值导出时同样先被 Make 展开（M8 P7a T8 之后主控裁定）。
 VERSION ?= 0.1.0-dev
 ifneq (,$(findstring $$,$(value VERSION)))
 $(error VERSION 里有 Make 的展开：$(value VERSION))
@@ -53,6 +54,9 @@ $(error COMMIT 里有 Make 的展开：$(value COMMIT))
 endif
 else
 COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
+endif
+ifneq (,$(findstring $$,$(value ARCH)))
+$(error ARCH 里有 Make 的展开：$(value ARCH))
 endif
 export VERSION COMMIT
 # 校验过的值只含 [0-9A-Za-z.+-]，这里的 $(VERSION)、$(COMMIT) 才无害（build 的配方在 check-version 之后才展开）。
@@ -257,10 +261,12 @@ dist: check-version build ## 构建 linux amd64、arm64 的静态 nerve，打成
 # nerve:<版本>-<架构>，再 docker save 成 dist/nerve_<版本>_linux_<架构>.image.tar。Dockerfile 只有 COPY、没有 RUN，另一种
 # 架构不需模拟；基础镜像按摘要取自 gcr.io，不从 Docker Hub 拉。check-version 是第一个前置；核对 ARCH 的一行以 + 开头（make -n
 # 也执行）。配方只读导出的 shell 变量（ARCH 来自命令行或环境）。Docker 的标签不收 +，带构建元数据的版本在这里以 Docker 的话失败。
+# --provenance=false --sbom=false：不要构建器自带的来源证明与 SBOM（Docker Desktop 的 containerd 映像库下默认构建器会加），本机与
+# runner 的档案同形、恰一个 linux/<架构> 的清单；正式的来源证明在发布作业里由 attest-build-provenance 做（M8 设计 §8.7、§15 B5）。
 .PHONY: image
 image: check-version ## 以 dist/ 为上下文建 ARCH（amd64 或 arm64）的镜像 nerve:<版本>-<架构>，存成 dist/ 里的 .image.tar（先 make dist；需要 Docker）
 	+@case "$$ARCH" in amd64|arm64) ;; *) echo "ARCH 只能是 amd64 或 arm64：$$ARCH" >&2; exit 2;; esac
-	docker build --platform "linux/$$ARCH" -f deploy/Dockerfile --build-arg VERSION="$$VERSION" --label org.opencontainers.image.revision="$$COMMIT" -t "nerve:$$VERSION-$$ARCH" dist
+	docker build --platform "linux/$$ARCH" -f deploy/Dockerfile --provenance=false --sbom=false --build-arg VERSION="$$VERSION" --label org.opencontainers.image.revision="$$COMMIT" -t "nerve:$$VERSION-$$ARCH" dist
 	docker save -o "dist/nerve_$${VERSION}_linux_$$ARCH.image.tar" "nerve:$$VERSION-$$ARCH"
 
 .PHONY: build-s3-fixture
