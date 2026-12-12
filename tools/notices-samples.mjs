@@ -4,8 +4,10 @@
 // — a toolchain, four Go modules (one with a nested license file, two whose Apache-2.0 is a header only), four web
 // packages (a fallback, a deeper license file, RapiDoc's two bundled lists) and one by hand, with absolute paths as a
 // runner and a Mac give them — read and judged clean, then changed one way at a time: the registry's ten and
-// go version -m's two (spec §2.6), the RapiDoc flow build left unregistered (ruling ①). Its output holds no absolute
-// path, and the full Apache-2.0 text once, for the two modules that point to it (ruling ②).
+// go version -m's two (spec §2.6), the RapiDoc flow build left unregistered (ruling ①), a license id no printed text
+// covers (victory-vendor's MIT half, a header-only Apache-2.0 without its pointer) and a "covers" naming a file not
+// printed (the controller's ruling after T6, spec §2.6 item 5). Its output holds no absolute path, the full Apache-2.0
+// text once, for the two modules that point to it (ruling ②), and each fallback's copyright line once.
 import crypto from "node:crypto";
 
 const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
@@ -135,11 +137,18 @@ const WORLD = {
       "github.com/x/b": {
         license: "Apache-2.0 AND BSD-3-Clause",
         files: { "LICENSE.txt": sha(TEXT.b), "internal/sync/LICENSE": sha(TEXT.bSync) },
+        covers: { "Apache-2.0": ["LICENSE.txt"], "BSD-3-Clause": ["internal/sync/LICENSE"] },
       },
-      "go.yaml.in/y": { license: "MIT AND Apache-2.0", files: { LICENSE: sha(TEXT.y) }, texts: ["Apache-2.0"] },
+      "go.yaml.in/y": {
+        license: "MIT AND Apache-2.0",
+        files: { LICENSE: sha(TEXT.y) },
+        texts: ["Apache-2.0"],
+        covers: { MIT: ["LICENSE"] },
+      },
     },
     web: {
-      fallback: { "@tiptap/*": "Copyright (c) the sample's authors" },
+      fallback: { "@tiptap/*": "Copyright (c) the sample's authors", "victory-vendor": "Copyright (c) the vendor" },
+      covers: { "victory-vendor": { ISC: ["lib-vendor/d3-a/LICENSE"], MIT: ["fallback"] } },
       bundled: [
         {
           host: "rapidoc",
@@ -264,6 +273,24 @@ export const SAMPLES = {
       [`${PROGRAM}: built by go1.27.1, but go env GOVERSION is go1.27.2`],
     ],
     [
+      "an expression with one id uncovered: victory-vendor's MIT half",
+      (w) => {
+        delete w.registry.web.covers["victory-vendor"].MIT;
+        delete w.registry.web.fallback["victory-vendor"];
+      },
+      ['web: victory-vendor 36.9.2: no printed text covers MIT of "MIT AND ISC"'],
+    ],
+    [
+      "an expression with one id uncovered: a header-only Apache-2.0 without its pointer",
+      (w) => delete w.registry.go["go.yaml.in/y"].texts,
+      ['go: go.yaml.in/y v3.0.5: no printed text covers Apache-2.0 of "MIT AND Apache-2.0"'],
+    ],
+    [
+      "covers naming a file not printed",
+      (w) => (w.registry.go["github.com/x/b"].covers["BSD-3-Clause"] = ["internal/gone/LICENSE"]),
+      ["go: github.com/x/b v1.1.0: BSD-3-Clause is to be covered by internal/gone/LICENSE, which is not printed"],
+    ],
+    [
       "RapiDoc's flow build left unregistered (ruling ①)",
       (w) => w.registry.web.bundled.splice(1, 1),
       [
@@ -271,13 +298,14 @@ export const SAMPLES = {
       ],
     ],
   ],
-  // the clean world's output: none of these (spec §2.6 item 6), and each text the times given (ruling ②; the fallback)
+  // the clean world's output: none of these (spec §2.6 item 6), and each text the times given (ruling ②; the fallbacks)
   output: {
     absent: ["/Users/", "/home/", CACHE, GOROOT, REPO],
     counts: [
       [APACHE, 1],
       ['The full text of Apache-2.0 is under "Standard license texts" at the end.', 2],
       ["Copyright (c) the sample's authors", 1],
+      ["Copyright (c) the vendor", 1],
     ],
   },
 };

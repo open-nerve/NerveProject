@@ -2,12 +2,15 @@
 // standard library, the Go modules compiled in, the web's production dependencies and the code bundled in them, each
 // with its license and its license files in full, written to the output given. Fails closed: a module or package
 // without a registry entry or without an allowed license, a license file not registered or changed (sha256), an entry
-// that serves nothing (stale) — exit 1, each named, and nothing is written. The registry is tools/notices.json:
-// "allowed" (SPDX id → why it may ship), "std" and "go" (module path → its SPDX expression, its license files by path
-// relative to the module root with their sha256, and "texts": the standard texts of tools/notices-texts/ it points to,
-// as the two whose Apache-2.0 is a header only — ruling ② after T2), "web.fallback" (package name or "@scope/*" → the
-// copyright line for a package that holds no license file) and "web.bundled" (*.LICENSE.txt files of packages, with
-// the packages each lists; an entry "from" a workspace's devDependencies is resolved there). Prints no absolute path.
+// that serves nothing (stale), a license id of an expression that no printed text covers — exit 1, each named, and
+// nothing is written. The registry is tools/notices.json: "allowed" (SPDX id → why it may ship), "std" and "go" (module
+// path → its SPDX expression, its license files by path relative to the module root with their sha256, "texts": the
+// standard texts of tools/notices-texts/ it points to, as the two whose Apache-2.0 is a header only — ruling ② after
+// T2 — and, for an expression of more than one id, "covers": id → the printed files that hold its text),
+// "web.fallback" (package name or "@scope/*" → the copyright line for a package that holds no license file, or for the
+// ids its "web.covers" gives to "fallback"), "web.covers" (package name → id → its printed files or "fallback") and
+// "web.bundled" (*.LICENSE.txt files of packages, with the packages each lists; an entry "from" a workspace's
+// devDependencies is resolved there). Prints no absolute path.
 // Node's built-in modules only (spec R5). The samples (tools/notices-samples.mjs) are judged first.
 // usage: node tools/notices.mjs <program>=<output> [<program>=<output> …]   (make dist, from anywhere)
 //        node tools/notices.mjs --self-check                                (the samples only)
@@ -17,6 +20,7 @@ import path from "node:path";
 import {
   disallowed,
   escapeModulePath,
+  fallbackIds,
   fallbackKey,
   isLicenseName,
   judge,
@@ -29,7 +33,10 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const REGISTRY = "tools/notices.json";
 const TEXTS = "tools/notices-texts";
 const LIST_FORMAT = "{{.Dir}}\t{{with .Module}}{{.Path}}{{end}}";
-const KEYS = { go: ["license", "files", "texts"], bundled: ["host", "file", "sha256", "packages", "source", "from"] };
+const KEYS = {
+  go: ["license", "files", "texts", "covers"],
+  bundled: ["host", "file", "sha256", "packages", "source", "from"],
+};
 
 function fail(message, code) {
   console.error(`notices: ${message}`);
@@ -78,11 +85,17 @@ function render(program, read, registry, texts) {
   for (const p of read.web.packages) {
     lines.push(`${p.name} ${p.version} — ${p.license}`, "");
     for (const f of p.files) lines.push(...block(f.file, f.text));
-    if (p.files.length > 0) continue;
-    const copyright = registry.web.fallback[fallbackKey(p.name, registry.web.fallback)];
-    lines.push(`(it ships no license file: the standard ${p.license} text, with its copyright line)`, "");
-    const standardText = texts.get(p.license).replace("<copyright>", () => copyright);
-    lines.push(...block(p.license, standardText));
+    for (const id of fallbackIds(p, registry.web.covers)) {
+      const copyright = registry.web.fallback[fallbackKey(p.name, registry.web.fallback)];
+      const none = p.files.length === 0 ? "it ships no license file" : `it ships no license file for ${id}`;
+      lines.push(`(${none}: the standard ${id} text, with its copyright line)`, "");
+      lines.push(
+        ...block(
+          id,
+          texts.get(id).replace("<copyright>", () => copyright)
+        )
+      );
+    }
   }
   lines.push(...heading("4. Code bundled in those packages"));
   for (const entry of registry.web.bundled.toSorted(byHostFile)) {
@@ -154,6 +167,9 @@ function misjudgedSamples() {
 
 const object = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const said = (value) => typeof value === "string" && value.trim() !== "";
+// "covers": license id → a non-empty list of printed files or "fallback"
+const listsOfNames = (value) =>
+  object(value) && Object.values(value).every((names) => Array.isArray(names) && names.length > 0 && names.every(said));
 function loadRegistry() {
   let registry;
   try {
@@ -164,12 +180,18 @@ function loadRegistry() {
   const wrong = [];
   if (!object(registry.allowed) || !Object.values(registry.allowed).every(said)) wrong.push("allowed: id → why");
   if (!object(registry.std) || !object(registry.std.files)) wrong.push("std: license and files");
-  if (!object(registry.go) || !object(registry.web?.fallback) || !Array.isArray(registry.web?.bundled)) {
-    wrong.push("go, web.fallback and web.bundled");
+  if (!object(registry.go) || !object(registry.web?.fallback) || !object(registry.web?.covers)) {
+    wrong.push("go, web.fallback and web.covers");
   }
+  if (!Array.isArray(registry.web?.bundled)) wrong.push("web.bundled");
   for (const [module, entry] of Object.entries(object(registry.go) ? registry.go : {})) {
     const extra = Object.keys(entry).filter((key) => !KEYS.go.includes(key));
-    if (!said(entry.license) || !object(entry.files) || extra.length > 0) wrong.push(`go.${module} (${extra})`);
+    const covers = entry.covers === undefined || listsOfNames(entry.covers);
+    if (!said(entry.license) || !object(entry.files) || !covers || extra.length > 0)
+      wrong.push(`go.${module} (${extra})`);
+  }
+  for (const [name, covers] of Object.entries(object(registry.web?.covers) ? registry.web.covers : {})) {
+    if (!listsOfNames(covers)) wrong.push(`web.covers.${name}`);
   }
   for (const entry of Array.isArray(registry.web?.bundled) ? registry.web.bundled : []) {
     const extra = Object.keys(entry).filter((key) => !KEYS.bundled.includes(key));
@@ -258,7 +280,7 @@ try {
 const problems = judge(read, registry, texts);
 if (problems.length > 0) fail(`${problems.length} problems:\n${problems.join("\n")}`, 1);
 
-const fallbacks = read.web.packages.filter((p) => p.files.length === 0).length;
+const fallbacks = read.web.packages.filter((p) => fallbackIds(p, registry.web.covers).length > 0).length;
 const bundled = registry.web.bundled.filter((e) => e.from === undefined);
 for (const [n, [, output]] of pairs.entries()) {
   const program = read.programs[n];
@@ -267,7 +289,7 @@ for (const [n, [, output]] of pairs.entries()) {
   const files = [...program.modules.values()].reduce((sum, m) => sum + m.files.length, 0);
   console.log(
     `notices: ${output} (${program.platform}): the Go standard library ${read.std.version}; ${program.modules.size} ` +
-      `Go modules (${files} license files); ${read.web.packages.length} web packages (${fallbacks} by fallback); ` +
+      `Go modules (${files} license files); ${read.web.packages.length} web packages (${fallbacks} with a fallback text); ` +
       `${bundled.length} bundled license files (${bundled.reduce((sum, e) => sum + e.packages.length, 0)} packages) ` +
       `and ${read.web.hand.length} by hand`
   );

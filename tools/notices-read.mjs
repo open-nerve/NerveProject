@@ -69,10 +69,19 @@ export function disallowed(expression, allowed) {
   }
 }
 
-// The fallback a package without license files takes: its name's, else its scope's ("@tiptap/*").
+// The fallback entry a package takes its copyright line from: its name's, else its scope's ("@tiptap/*").
 export function fallbackKey(name, fallback) {
   const keys = name.startsWith("@") ? [name, `${name.split("/")[0]}/*`] : [name];
   return keys.find((key) => Object.hasOwn(fallback, key));
+}
+
+// A package's registered "covers" (TN.web.covers), if any, and the license ids it takes from its fallback: those its
+// "covers" gives to "fallback"; without "covers", its whole license when it holds no license file (one id, judge checks).
+const coversOf = (name, covers) => (Object.hasOwn(covers, name) ? covers[name] : undefined);
+export function fallbackIds(p, allCovers) {
+  const covers = coversOf(p.name, allCovers);
+  if (covers !== undefined) return Object.keys(covers).filter((id) => covers[id].includes("fallback"));
+  return p.files.length === 0 ? [p.license] : [];
 }
 
 // go version -m's report of a program (spec §2.6 item 2): the toolchain (its first line ends ": go1.x.y"), the main
@@ -233,7 +242,8 @@ export function readAll(input, fsys) {
 
 // Every problem of what was read against the registry (spec §2.6 items 2–5): a license not allowed or a module not
 // registered; a license file not registered, changed (its sha256) or gone; a package without license files and without
-// a fallback of one SPDX id with a standard text; an entry that serves nothing (stale).
+// a fallback of one SPDX id with a standard text; a license id that no printed text covers; an entry that serves
+// nothing (stale).
 export function judge(read, registry, texts) {
   const problems = [...read.problems];
   const allow = (who, expression) => {
@@ -251,10 +261,40 @@ export function judge(read, registry, texts) {
       if (!found.some((f) => f.file === file)) problems.push(`${who}: ${file} is registered but not found`);
     }
   };
+  // spec §2.6 item 5 (the controller's ruling after T6): each license id of an expression is covered by a printed
+  // text. With one id, the files printed for it cover it (the registered expression, or the package's own, says what
+  // they are); with more, only what "covers" names — id → printed files, or "fallback" — and the standard texts or
+  // fallback ids given (extra). A text does not cover by its words: d3-voronoi's MIT is not victory-vendor's.
+  const cover = (who, expression, printed, covers, extra) => {
+    const ids = [...new Set(licenseIds(expression))];
+    const covered = new Set(extra);
+    if (covers === undefined && ids.length === 1 && printed.length > 0) covered.add(ids[0]);
+    for (const [id, sources] of Object.entries(covers ?? {})) {
+      if (!ids.includes(id))
+        problems.push(`${who}: covers names ${id}, which ${JSON.stringify(expression)} does not hold`);
+      const missing = sources.filter((s) => (s === "fallback" ? !extra.includes(id) : !printed.includes(s)));
+      if (missing.length > 0)
+        problems.push(`${who}: ${id} is to be covered by ${missing.join(", ")}, which is not printed`);
+      else covered.add(id);
+    }
+    for (const id of ids) {
+      if (!covered.has(id) && !Object.hasOwn(covers ?? {}, id)) {
+        problems.push(`${who}: no printed text covers ${id} of ${JSON.stringify(expression)}`);
+      }
+    }
+  };
 
   // Go: the standard library, and the modules of all the programs given (an entry none compiles in is stale)
-  allow(`go: the standard library ${read.std.version}`, registry.std.license);
-  compare(`go: the standard library ${read.std.version}`, read.std.files, registry.std.files);
+  const std = `go: the standard library ${read.std.version}`;
+  allow(std, registry.std.license);
+  compare(std, read.std.files, registry.std.files);
+  cover(
+    std,
+    registry.std.license,
+    read.std.files.map((f) => f.file),
+    undefined,
+    []
+  );
   const modules = new Map();
   for (const program of read.programs) {
     for (const [module, { version, files }] of program.modules) {
@@ -278,31 +318,48 @@ export function judge(read, registry, texts) {
         problems.push(`${who}: its standard text ${id} is not in tools/notices-texts/ or not in its license`);
       }
     }
+    cover(who, entry.license, [...files.keys()], entry.covers, entry.texts ?? []);
   }
   for (const module of Object.keys(registry.go)) {
     if (!modules.has(module))
       problems.push(`go: ${module} is registered but compiled into none of the programs (stale)`);
   }
 
-  // web: each production dependency's license, and a fallback for one without license files
+  // web: each production dependency's license, its fallback (for a package without license files, or for the ids its
+  // "covers" gives to it) and the coverage of each id
   const served = new Set();
   for (const p of read.web.packages) {
     const who = `web: ${p.name} ${p.version}`;
     allow(who, p.license);
-    if (p.files.length > 0) continue;
-    const key = fallbackKey(p.name, registry.web.fallback);
-    if (key === undefined) {
+    const covers = coversOf(p.name, registry.web.covers);
+    const wanted = fallbackIds(p, registry.web.covers);
+    const key = wanted.length > 0 ? fallbackKey(p.name, registry.web.fallback) : undefined;
+    if (key !== undefined) served.add(key);
+    if (wanted.length > 0 && key === undefined && p.files.length === 0) {
       problems.push(`${who} has no license file and no fallback in tools/notices.json`);
       continue;
     }
-    served.add(key);
-    if (!/^[\w.+-]+$/.test(p.license))
+    if (key !== undefined && covers === undefined && !/^[\w.+-]+$/.test(p.license)) {
       problems.push(`${who}: a fallback takes one SPDX id, not ${JSON.stringify(p.license)}`);
-    else if (!texts.has(p.license))
-      problems.push(`${who}: its fallback has no text tools/notices-texts/${p.license}.txt`);
+      continue;
+    }
+    for (const id of key === undefined ? [] : wanted) {
+      if (!texts.has(id)) problems.push(`${who}: its fallback has no text tools/notices-texts/${id}.txt`);
+    }
+    cover(
+      who,
+      p.license,
+      p.files.map((f) => f.file),
+      covers,
+      key === undefined ? [] : wanted
+    );
   }
   for (const key of Object.keys(registry.web.fallback)) {
     if (!served.has(key)) problems.push(`web.fallback: ${key} serves no package (stale)`);
+  }
+  for (const name of Object.keys(registry.web.covers)) {
+    if (!read.web.packages.some((p) => p.name === name))
+      problems.push(`web.covers: ${name} is in none of the production dependencies (stale)`);
   }
 
   // bundled: every *.LICENSE.txt of a production dependency is registered; every entry has its host and allowed packages
@@ -315,15 +372,27 @@ export function judge(read, registry, texts) {
     if (!read.web.packages.some((p) => p.name === entry.host)) {
       problems.push(`web.bundled: ${entry.host} is in none of the production dependencies (stale)`);
     }
-    for (const b of entry.packages) allow(`web.bundled: ${b.name} ${b.version} (in ${entry.host})`, b.license);
+    for (const b of entry.packages) {
+      const who = `web.bundled: ${b.name} ${b.version} (in ${entry.host})`;
+      allow(who, b.license);
+      cover(who, b.license, [entry.file], undefined, []);
+    }
   }
   for (const { entry, found } of read.web.hand) {
     if (found === null) {
       problems.push(`web.bundled: ${entry.host} is no longer in ${entry.from} (stale)`);
       continue;
     }
-    allow(`web.bundled: ${found.name} ${found.version}`, found.license);
-    compare(`web.bundled: ${found.name} ${found.version}`, found.files, { [entry.file]: entry.sha256 });
+    const who = `web.bundled: ${found.name} ${found.version}`;
+    allow(who, found.license);
+    compare(who, found.files, { [entry.file]: entry.sha256 });
+    cover(
+      who,
+      found.license,
+      found.files.map((f) => f.file),
+      undefined,
+      []
+    );
   }
   return problems;
 }
