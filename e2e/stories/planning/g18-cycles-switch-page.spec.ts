@@ -4,13 +4,24 @@
 // and shows it in its sidebar, and where its work items would be it says that the cycles are off, reading none: M6's
 // way, which G15's page version checks on a cycle's page loaded again (g15-cycle-list-page.spec.ts), not a difference
 // between the page and the API. This version adds the admin's switch on Web's features page, off and on again; the
-// cycle read and shown, with nothing offered to change; and, on again, Sprint's page listing its work item.
+// cycle read and shown, with nothing offered to change; and, on again, Sprint's page listing its work item. A write is
+// refused alike: on mem's list loaded while they were on, his rename of Sprint once they are off gets nerve's 409
+// planning.cycles_disabled, which the page says, and expectCycles reads nothing written (M8 P6 whole-branch review I6).
 import type { Page } from "@playwright/test";
 
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { login } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { cyclesPath, itemMenu, menuEntries, seenBy } from "../../fixtures/cycle-pages";
+import {
+  chooseFromMenu,
+  cyclesPath,
+  failedLoads,
+  itemMenu,
+  menuEntries,
+  seenBy,
+  toast,
+} from "../../fixtures/cycle-pages";
+import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { cycleListWorld, loadedAnew, shownItems, workItemLayoutButton } from "../../fixtures/planning-list-pages";
 import { answerTo, sentTo } from "../../fixtures/settings-pages";
@@ -24,14 +35,15 @@ function nothingElsewhere(page: Page, watch: PageWatch): void {
     .toEqual([[], []]);
 }
 
-test("G18 (page): the admin turns Web's cycles off on its features page: mem's list of them, loaded again, says so and reads none; Sprint's page, opened by its address, reads Sprint and shows it in its sidebar, says where its work items would be that Web's cycles are off, reads none and offers no change; turned on again, Sprint's page lists Fix the login and offers its changes again, and Web's cycles are as they were", async ({
+test("G18 (page): the admin turns Web's cycles off on its features page: on mem's list of them loaded before, his rename of Sprint is refused as cycles off, the page says so and nothing is written; mem's list of them, loaded again, says so and reads none; Sprint's page, opened by its address, reads Sprint and shows it in its sidebar, says where its work items would be that Web's cycles are off, reads none and offers no change; turned on again, Sprint's page lists Fix the login and offers its changes again, and Web's cycles are as they were", async ({
   api,
   baseURL,
   browser,
+  browserName,
   db,
   signedInPage,
 }, testInfo) => {
-  // the admin's browser, mem's page, and three other browsers of mem's, each signed in anew
+  // the admin's browser, mem's page, and four other browsers of mem's, each signed in anew
   test.setTimeout(60_000);
   const w = await cycleListWorld(api, testInfo);
   const { admin, mem, web } = w;
@@ -60,6 +72,12 @@ test("G18 (page): the admin turns Web's cycles off on its features page: mem's l
     nothingElsewhere(other, seen);
   });
 
+  // mem's list again, in another browser of his, loaded while they are on and left open across the switch.
+  const stale = await anotherBrowser(browser, baseURL ?? "", await login(api, mem.email));
+  const staleWatch = await watchPage(stale.page);
+  await stale.page.goto(list);
+  await expect(itemMenu(stale.page, "Sprint")).toBeVisible();
+
   // The admin's switch, on Web's features page in his browser: it sends the cycles' switch alone, and shows nerve's.
   const features = await anotherBrowser(browser, baseURL ?? "", await login(api, admin.email));
   const featuresWatch = await watchPage(features.page);
@@ -75,6 +93,42 @@ test("G18 (page): the admin turns Web's cycles off on its features page: mem's l
     await expect(toggle).toBeChecked({ checked: on });
   };
   await turn(false);
+
+  // Off, on the list mem loaded while they were on: he renames Sprint by its dialog. nerve refuses it, cycles off; the
+  // page says so and no success, keeps the dialog and his name until he cancels it, and lists Sprint as it was; nothing
+  // is written.
+  await chooseFromMenu(stale.page, "Sprint", "Edit");
+  const dialog = modalDialog(stale.page);
+  await expect(dialog).toHaveAccessibleName("Update cycle");
+  const title = dialog.getByRole("textbox", { name: "Title", exact: true });
+  await title.fill("Renamed");
+  const rename = await answerTo(stale.page, "PATCH", `/api/v0/cycles/${sprint.id}`, () =>
+    dialog.getByRole("button", { name: "Update cycle", exact: true }).click()
+  );
+  const { code } = (await rename.json()) as { code?: string };
+  expect
+    .soft([rename.status(), code], "nerve's answer to mem's rename of Sprint, Web's cycles off")
+    .toEqual([409, "planning.cycles_disabled"]);
+  await expect
+    .soft(
+      toast(stale.page, "Cycles are turned off in this project. Turn them on to change them."),
+      "what the page says"
+    )
+    .toBeVisible();
+  expect.soft(await shownWithin(toast(stale.page, "Cycle updated successfully.")), "a success said too").toBe(false);
+  await expect.soft(title, "the dialog, kept with mem's name").toHaveValue("Renamed");
+  await expectCycles(db, web.id, cycles);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await closedWithin(stale.page)).toBe(true);
+  expect
+    .soft([await itemMenu(stale.page, "Sprint").count(), await itemMenu(stale.page, "Renamed").count()], "the list")
+    .toEqual([1, 0]);
+  expect
+    .soft([staleWatch.apiFailures, staleWatch.oldApiRequests, staleWatch.pageErrors], "on mem's list loaded before")
+    .toEqual([[`409 PATCH /api/v0/cycles/${sprint.id}`], [], []]);
+  nothingElsewhere(stale.page, staleWatch);
+  await expectQuietConsole(stale.page, staleWatch, { errors: failedLoads(browserName, 409) });
+  await stale.close();
 
   // Off: mem's list, loaded again, says so, and neither reads nor shows Web's cycles.
   await seenBy(browser, baseURL ?? "", api, mem.email, list, async (other, seen) => {
