@@ -11,7 +11,11 @@
     { "id": "F14", "assert": "storage:expectCommentFileStamp" },
     { "id": "F18", "assert": "storage:expectStoredFiles" },
     { "id": "G14", "assert": "issue-planning:expectCycleRows" },
-    { "id": "G18", "assert": "planning:expectCycles" }
+    { "id": "G18", "assert": "planning:expectCycles" },
+    { "id": "K1", "assert": "webhook:secretSealedOf" },
+    { "id": "K6", "assert": "webhook:webhookRowOf" },
+    { "id": "K7", "assert": "webhook:deliveryLogsOf" },
+    { "id": "K9", "assert": "webhook:webhooksOf" }
   ],
   "reasons": [
     {
@@ -169,30 +173,6 @@
       "class": "crosscut",
       "lacks": ["API", "page"],
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
-    },
-    {
-      "id": "K1",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T11 补接口版 `K1 (API)`，K12 的页面一格标 `K1, K9, K12 (page)`，两版共用 `webhook:secretSealedOf`（M8 P6 spec §2.10）"
-    },
-    {
-      "id": "K6",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T11 补接口版 `K6 (API)`，K12 的页面一格标 `K6, K12 (page)`，两版共用 `webhook:webhookRowOf`（M8 P6 spec §2.10）"
-    },
-    {
-      "id": "K7",
-      "lacks": ["page"],
-      "until": "M8/P7",
-      "why": "P6 T11：K12 的投递记录一格标 `K7, K12 (page)`，与 `K4, K7 (API)` 共用 `webhook:deliveryLogsOf`（M8 P6 spec §2.10）"
-    },
-    {
-      "id": "K9",
-      "lacks": ["API", "page"],
-      "until": "M8/P7",
-      "why": "P6 T11 补接口版 `K9 (API)`，K12 的页面一格标 `K1, K9, K12 (page)`，两版共用 `webhook:webhooksOf`（M8 P6 spec §2.10）"
     },
     {
       "id": "K13",

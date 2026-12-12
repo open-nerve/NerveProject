@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { secretSealedOf, webhookRowOf, webhooksOf } from "../../fixtures/assert/webhook";
 import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import {
   expectQuietConsole,
@@ -10,7 +11,6 @@ import {
   type PageWatch,
 } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
-import type { Database } from "../../fixtures/db";
 import {
   closedByBackdropClick,
   closedByEscape,
@@ -25,9 +25,10 @@ import { createWebhook } from "../../fixtures/webhook";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // K12, a workspace's webhook pages (M8 design 2 K12, 3.4, 3.6; M8 P4 spec §2.9): the page versions of the API stories
-// (k2-webhook-delivery.spec.ts). Here: the create, by the keyboard, with nerve's refusals under the URL and the secret
-// shown once; the takeover, before and after, on the page and the list. The states of a webhook that is off, the
-// deliveries, the deletion and the keys, the permissions and the late answers are in k12-webhook-detail-pages.
+// (k1-webhooks.spec.ts, k2-webhook-delivery.spec.ts; K1's, K6's and K9's pairs, M8 P6 spec §2.10). Here: the create, by
+// the keyboard, with nerve's refusals under the URL and the secret shown once; the takeover, before and after, on the
+// page and the list. The states of a webhook that is off, the deliveries, the deletion and the keys, the permissions and
+// the late answers are in k12-webhook-detail-pages.
 // Each property is a soft assertion (K11's precedent), so that a run names every sentence that fails. The receiver is
 // the test's own on 127.0.0.1, the e2e server's one admitted address (the local proxy's TUN answers any name). The
 // window is taller than the devices' 720 pixels, as H16 (page)'s: at that height Firefox reports the settings' scroll
@@ -75,19 +76,6 @@ async function expectSecretGone(page: Page, secret: string, where: string): Prom
     .toEqual([]);
 }
 
-/** nerve's record of a webhook's secret: sealed, its bytes none of the secret's, as it is or decoded. */
-async function sealedOnly(db: Database, id: string, secret: string) {
-  const raw = Buffer.from(secret.slice("nrv_whs_".length), "base64url");
-  const [row] = await db.query(
-    `SELECT octet_length(secret_ciphertext) > 0 AS sealed,
-            position(convert_to($2, 'UTF8') IN secret_ciphertext) = 0 AND position($3::bytea IN secret_ciphertext) = 0
-              AS plain_absent
-       FROM webhooks WHERE id = $1`,
-    [id, secret, raw]
-  );
-  return row;
-}
-
 /**
  * How a page story ends (M8 P4 spec §2.9): the API failures it makes alone, and the browser's reports of them (errors);
  * no old API request, uncaught error, request to another origin or CSP violation; nothing else in the console.
@@ -106,7 +94,7 @@ const takeoverNote = /^You are not this webhook's owner\./;
 const tookOver =
   "You own this webhook now: it delivers what the projects you can see hold, and its earlier deliveries are not yours to see.";
 
-test("K12 (page): an admin reaches Webhooks by the keyboard and creates one from the empty list: a URL without a scheme is sent as typed, and nerve's refusals of it, of a metadata address and of another webhook's URL are said under the field, which keeps the focus; the secret shows once with the focus, its copy said without it, closed by Close alone, then held by none of the page's text, fields, document and storage, nor the new webhook's page; nerve holds the webhook as created, its secret sealed", async ({
+test("K1, K9, K12 (page): an admin reaches Webhooks by the keyboard and creates one from the empty list: a URL without a scheme is sent as typed, and nerve's refusals of it, of a metadata address and of another webhook's URL are said under the field, which keeps the focus; the secret shows once with the focus, its copy said without it, closed by Close alone, then held by none of the page's text, fields, document and storage, nor the new webhook's page; nerve holds the webhook as created, its secret sealed", async ({
   api,
   browserName,
   db,
@@ -163,11 +151,15 @@ test("K12 (page): an admin reaches Webhooks by the keyboard and creates one from
   await url.fill("http://169.254.169.254/");
   expect.soft((await answerTo(page, "POST", list, () => page.keyboard.press("Enter"))).status(), "metadata").toBe(422);
   await refusedUnder("This URL cannot be used for a webhook.", "the metadata address");
+  expect.soft(await webhooksOf(db, slug), "the metadata address: no webhook").toEqual([]);
   const taken = await createWebhook(api, tokens.access_token, slug, { url: webhookReceiver.url("/taken") });
   await url.fill(taken.url);
   const create = dialog.getByRole("button", { name: "Create", exact: true });
   expect.soft((await answerTo(page, "POST", list, () => create.click())).status(), "another's URL").toBe(409);
   await refusedUnder("Another webhook of this workspace already has this URL.", "another webhook's URL");
+  expect
+    .soft(await webhooksOf(db, slug), "another webhook's URL: no other")
+    .toEqual([{ id: taken.id, url: taken.url }]);
 
   // The receiver's URL, Work items and Projects: created, its secret shown this once, with the focus.
   await url.fill(webhookReceiver.url("/hook"));
@@ -203,12 +195,18 @@ test("K12 (page): an admin reaches Webhooks by the keyboard and creates one from
   await expectSecretGone(page, secret, "the new webhook's page");
 
   // nerve holds it as created: the URL normalized, the caller's, two kinds of five, on, its secret sealed alone.
-  const [row] = await db.query(
-    `SELECT url, owner_id = $2 AS callers, project, issue, cycle, module, issue_comment, is_active
-       FROM webhooks WHERE id = $1`,
-    [id, adminId]
-  );
-  expect.soft(row, "the webhook as nerve holds it").toEqual({
+  const row = await webhookRowOf(db, id);
+  const held = {
+    url: row.url,
+    callers: row.owner_id === adminId,
+    project: row.project,
+    issue: row.issue,
+    cycle: row.cycle,
+    module: row.module,
+    issue_comment: row.issue_comment,
+    is_active: row.is_active,
+  };
+  expect.soft(held, "the webhook as nerve holds it").toEqual({
     url: webhookReceiver.url("/hook"),
     callers: true,
     project: true,
@@ -218,14 +216,14 @@ test("K12 (page): an admin reaches Webhooks by the keyboard and creates one from
     issue_comment: false,
     is_active: true,
   });
-  expect.soft(await sealedOnly(db, id, secret), "its secret").toEqual({ sealed: true, plain_absent: true });
+  expect.soft(await secretSealedOf(db, id, secret), "its secret").toEqual({ sealed: true, plain_absent: true });
 
   // The refusals are this story's failures, and the browser's reports of them.
   const refused = [`422 POST ${list}`, `422 POST ${list}`, `409 POST ${list}`];
   await expectEnded(page, watch, refused, failedLoads(browserName, 422, 422, 409));
 });
 
-test("K12 (page): a second admin's page names alice as the owner and says what a change of his does, with the URL now, before anything he may change; his change of one kind sends that field alone, and the page says once more that he owns it, as nerve records; his new secret shows once, then nowhere; alice's page names bob, and her list's switch asks her first: Cancel sends nothing, Take over sends the value she chose", async ({
+test("K6, K12 (page): a second admin's page names alice as the owner and says what a change of his does, with the URL now, before anything he may change; his change of one kind sends that field alone, and the page says once more that he owns it, as nerve records; his new secret shows once, then nowhere; alice's page names bob, and her list's switch asks her first: Cancel sends nothing, Take over sends the value she chose", async ({
   api,
   baseURL,
   browser,
@@ -247,8 +245,10 @@ test("K12 (page): a second admin's page names alice as the owner and says what a
   });
   const path = `/api/v0/webhooks/${hook.id}`;
   const detail = `/${slug}/settings/webhooks/${hook.id}`;
-  const ownedBy = () =>
-    db.query(`SELECT owner_id, updated_by_id, project, issue, is_active FROM webhooks WHERE id = $1`, [hook.id]);
+  const ownedBy = async () => {
+    const { owner_id, updated_by_id, project, issue, is_active } = await webhookRowOf(db, hook.id);
+    return [{ owner_id, updated_by_id, project, issue, is_active }];
+  };
 
   // bob's page: alice owns it; what a change of his does, with its URL now.
   const page = await signedInPage(bob);
@@ -286,7 +286,9 @@ test("K12 (page): a second admin's page names alice as the owner and says what a
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expectSecretGone(page, secret, "bob's page, the new secret's dialog closed");
-  expect.soft(await sealedOnly(db, hook.id, secret), "the new secret").toEqual({ sealed: true, plain_absent: true });
+  expect
+    .soft(await secretSealedOf(db, hook.id, secret), "the new secret")
+    .toEqual({ sealed: true, plain_absent: true });
 
   // alice's page: bob owns it, and what a change of hers does. Her list's switch asks first.
   const her = await anotherBrowser(browser, baseURL ?? "", alice);
