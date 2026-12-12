@@ -24,6 +24,11 @@ created: 2026-09-24
 
 `web/apps/web/core/components/global/version-number.tsx` 导入整个 `package.json`，客户端包因此带着 web 应用的全部依赖和版本；改为只取 `version`（具名的 JSON 导入，Vite 会摇掉其余字段；或构建时注入）。
 
+**处理结果（M8/P7a，B5-2）：**
+- **12 个 `package.json`**（`web/apps/web` 与 `web/packages/` 的 constants、editor、hooks、i18n、propel、shared-state、tailwind-config、types、typescript-config、ui、utils）的 `version` 由 `1.4.2` 改为 `0.0.0`：私有、从不发布，网页不再读它；锁文件不变。`license` 字段是 M1-3，P7c 改。
+- **帮助菜单的版本**：`version-number.tsx` 不再导入 `package.json`，改读 `GET /api/v0/instance` 的 `version` 与 `commit`（`useInstance().config`），即 `Makefile` 的 `VERSION` 与注入的提交（[M0/P6 的版本号交接](M0-P6-release-notes.md)的处理结果）。显示 “Nerve v0.1.0 (abc1234)”（提交取前 7 位），提交未知时 “Nerve v0.1.0”，版本未知时 “Nerve (version unknown)”，中英文各一；客户端包不再带 `package.json`。关键词 `web-package-json-import` 挡网页的 `app/`、`core/` 再导入它，`web/apps/web/tsconfig.json` 的 `"package.json"` 路径别名删去（`6acbb1a6`，[P7a spec](../specs/P7a-release.md) §2.4）。
+- 关闭条件里“版本号与 `Makefile` 的 `VERSION` 同源，`version-number.tsx` 只取 `version`”一条由此做完（不取 `package.json`，改读 `/instance`）；propel 的对应源码（P7c）与分享图的地址照旧开着。证据：[P7a 阶段记录](../reviews/P7a-release-review.md) §4.4。
+
 ## 分享图的地址
 
 `app/root.tsx` 的 `og:image`、`twitter:image` 是相对地址（基线如此），抓取分享预览的一方不会解析相对地址。有了公开地址（或实例配置的站点地址）之后写成绝对地址。

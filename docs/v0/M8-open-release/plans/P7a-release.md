@@ -1,10 +1,10 @@
 # M8 / P7a plan：版本、构建与发布工作流
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P6 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-12），经预检 [re-119](../../../reviews/re-119-M8P7a预检.md)（修正后可执行，0/5/20/12）与负责人 2026-12-12 的两问（Q1 (A′)、Q2，`D` §15 K）修订，再经预检复核 [re-120](../../../reviews/re-120-M8P7a预检复核.md)（修正后可执行，0/2/11/9）照主控的裁定修订（2026-12-12）：可执行。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P6 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-12），经预检 [re-119](../../../reviews/re-119-M8P7a预检.md)（修正后可执行，0/5/20/12）与负责人 2026-12-12 的两问（Q1 (A′)、Q2，`D` §15 K）修订，再经预检复核 [re-120](../../../reviews/re-120-M8P7a预检复核.md)（修正后可执行，0/2/11/9）照主控的裁定修订（2026-12-12）：可执行。实施中（2026-12-13）：T1–T13、主控在 mid 之后另插的 T10a（M5 的传输夹具，共 15 个 Task）与 T14 的 Step 1–3 做完；步骤的勾选不回填，各 Task 的证据见[阶段记录](../reviews/P7a-release-review.md) §4、§5；“性质与变异”表不改，实际的失败处在阶段记录 §4.10；T13 的 Files 照实（`knip.jsonc` 不加入口）。
 
 **Goal：** 把发布要的东西做成并验证，但**不发布任何东西**（负责人 2026-12-12）：版本只有一个来源（`Makefile` 的默认、标签定发布的版本）、校验与引号、提交注入、静态 `-trimpath` 构建（P6-1、P6-2）；帮助菜单读 `/instance` 的版本与提交、12 个 `package.json` 的版本 `0.0.0`（B5-2）；`nerve healthcheck`；`THIRD_PARTY_NOTICES` 与 `NOTICE`；两种架构的 `tar.gz` 与 `SHA256SUMS`；distroless 镜像；示例 compose；冒烟脚本；Actions 按 SHA 固定与工作流的六条关键词守卫（M0 K1、re-119 I3、I4、re-120 重要 1）；`release-build.yml`（推送与手动时每种架构各自构建与冒烟、不上传）与 `release.yml`（先过闸、再构建，Environment `release` 的批准之后发布或建草稿，本段不运行）；两个工作流的结构由台账的 `rl-triggers.rb` 核。另做 P6 交来的 T1。
 
-**Architecture：** 构建：`Makefile` 的 `check-version`（导出、只读 shell 变量）、`GO_BUILD`、`dist`、`image`；`tools/pack-release.py`（Python 标准库，属主与权限定的包与 `SHA256SUMS`）；`server/internal/platform/buildinfo`；`bootstrap.Healthcheck` 与 `cmd/nerve` 的 `healthcheck`。工具（Node 内置模块）：`tools/notices.mjs`、`notices-read.mjs`、`notices-samples.mjs` 与登记 `tools/notices.json`、`tools/notices-texts/MIT.txt`；`tools/release-gate.mjs`。部署：`deploy/Dockerfile`、`deploy/compose.yaml`、`deploy/smoke.sh`；根目录 `NOTICE`。工作流：`.github/workflows/release-build.yml`（`check` 矩阵；被调用时 `build` + `smoke`；不含 Environment）、`release.yml`（`version` → `gate` → `release-build` → `publish` 或 `rehearse`，后两个在 `environment: release` 里）；`ci.yml` 只换 `uses:`；`tools/keywords.json` 七条新规则。网页：`version-number.tsx`、两份语言文件、12 个 `package.json` 的一行。e2e：K13 (API) 一条。契约：`instance.yaml` 两句说明。没有迁移、没有新依赖。
+**Architecture：** 构建：`Makefile` 的 `check-version`（导出、只读 shell 变量）、`GO_BUILD`、`dist`、`image`；`tools/pack-release.py`（Python 标准库，属主与权限定的包与 `SHA256SUMS`）；`server/internal/platform/buildinfo`；`bootstrap.Healthcheck` 与 `cmd/nerve` 的 `healthcheck`。工具（Node 内置模块）：`tools/notices.mjs`、`notices-read.mjs`、`notices-samples.mjs` 与登记 `tools/notices.json`、`tools/notices-texts/MIT.txt`（T6 另加 `Apache-2.0.txt`）；`tools/release-gate.mjs`。部署：`deploy/Dockerfile`、`deploy/compose.yaml`、`deploy/smoke.sh`；根目录 `NOTICE`。工作流：`.github/workflows/release-build.yml`（`check` 矩阵；被调用时 `build` + `smoke`；不含 Environment）、`release.yml`（`version` → `gate` → `release-build` → `publish` 或 `rehearse`，后两个在 `environment: release` 里）；`ci.yml` 只换 `uses:`；`tools/keywords.json` 七条新规则。网页：`version-number.tsx`、两份语言文件、12 个 `package.json` 的一行。e2e：K13 (API) 一条。契约：`instance.yaml` 两句说明。没有迁移、没有新依赖。
 
 **Tech Stack：** Go 1.27（`runtime/debug`、`net/http`、`httptest`、cobra）；Node 24（`node:fs`、`node:path`、`node:child_process`、`node:crypto`）；Python 3 标准库（`tarfile`、`hashlib`）；pnpm 11 自带的 `licenses list`；Docker 29（本机 arm64）与 GitHub 的 `ubuntu-24.04`（Docker 28.0.4）、`ubuntu-24.04-arm`；distroless static nonroot；PostgreSQL 18；Playwright 1.63；vitest；macOS 自带的 Ruby（只读 YAML）。
 
@@ -187,7 +187,7 @@ T2、T7、T8、T9、T12、T14 不另加性质一级的守卫：T7、T8 的产物
 
 ### T13 `release.yml` 与闸（spec §2.13）
 
-**Files**（4 个）：Create：`RL`、`tools/release-gate.mjs`；Modify：`Makefile`（`lint-web` 一行与说明）、`knip.jsonc`（`entry` 一项）。台账脚本 `L/rl-triggers.rb` 起草已写好（两个工作流的结构，spec §2.13 末），T13 对真的两个文件核它。
+**Files**（4 个）：Create：`RL`、`tools/release-gate.mjs`；Modify：`Makefile`（`lint-web` 一行与说明）、`knip.jsonc`（注释半句；`entry` 不加 `tools/release-gate.mjs`——knip 的 GitHub Actions 插件从 `RL` 认出它，列了反报多余，T13 Ruling）。台账脚本 `L/rl-triggers.rb` 起草已写好（两个工作流的结构，spec §2.13 末），T13 对真的两个文件核它。
 
 - [ ] **Step 1 闸**：样本先行；`t13-gate-self`；`t13-mut-gate-404`、`-empty`、`-any-rule`、`-network`。
 - [ ] **Step 2 工作流**：`RL`（`version` 的两条核、`gate` 在 `build` 之前、`build` 以 `upload: true` 与 35 天、`gate` 带 setup-node、`publish` 与 `rehearse` 分开、三个标签、`persist-credentials: false`）；`t13-yaml`、`t13-keywords`（`RL` 自己只受 `pinned-actions` 与 `workflow-untrusted-inline` 管）、`t13-lint-web`（含闸的自检）、`t13-knip`；`t13-rl-triggers`（`ruby .superpowers/sdd/M8-P7a-release/rl-triggers.rb`，快核 `rl-triggers` 的同一条命令；起草以 `L/probes/fix2-wf` 的草稿试过它与 31 个改动）；八条变异 `t13-mut-rl-branch`、`-rb-upload`、`-rl-rehearse-perm`、`-rb-flow-write`、`-rb-build-if`、`-rb-check-upload`、`-rl-gate-order`、`-persist`（spec §2.13 末；命令同上，期望 exit 1、点名那个文件与那一条）。
@@ -200,7 +200,7 @@ T2、T7、T8、T9、T12、T14 不另加性质一级的守卫：T7、T8 的产物
 
 ### T14 文档、检查点 1 与分支 CI 2（Step 1–3 实现代理，Step 4–5 主控）
 
-**Files**（约 8 个）：Modify：`D`、`SR`、`TP`（K14 的 `why`）、`docs/v0/M8-open-release/handoffs/M0-P6-release-notes.md`、`handoffs/M1-P5-brand.md`、`docs/v0/frontend-changes.md`；spec 与本 plan（照台账改实，主控的派单点名）。
+**Files**（约 8 个）：Modify：`D`、`SR`、`TP`（K14 的 `why`）、`docs/v0/M8-open-release/handoffs/M0-P6-release-notes.md`、`handoffs/M1-P5-brand.md`、`docs/v0/frontend-changes.md`；spec 与本 plan（照台账改实，主控的派单点名）。实施：主控的裁定另派两处注释——`server/internal/modules/instance/domain/info.go:14`（T3 之后 ①）与 `tools/pack-release.py` 的文件头（T7 之后 ①、T10 之后 ②），共 10 个文件；`tools/pack-release.py` 在 `RB` 的 `paths` 里，这个提交推上去会起检查运行。
 
 - [ ] **Step 1 余量**：`t14-margin`（以分支 CI 1 与本机的实测），写进 `SR` §6。
 - [ ] **Step 2 文档**：spec §2.17 的各处（含 `D:313`、`:341` 引 README 的行号照实）；`SR` §1–§8（§5 写检查运行与哪次推送没有；§7 照 spec §5）；`t14-parity`、`t14-design-lines`（`sh -c 'wc -l < docs/v0/M8-open-release/M8-design.md | tr -d " " > .superpowers/sdd/M8-P7a-release/t14-design-lines.txt'`）。

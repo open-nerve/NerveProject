@@ -4,7 +4,8 @@ For each architecture given, <dist>/nerve_<version>_linux_<arch>.tar.gz holds ex
 <dist>/nerve_<version>_linux_<arch>/ (nerve, LICENSE, NOTICE, THIRD_PARTY_NOTICES), in that order, under that top
 directory. Every member is a regular file owned 0:0 with empty user and group names, nerve 0755 and the rest 0644,
 whoever packs it: a runner's tar would write its own uid 1001 (re-119 m8), and GNU tar and bsdtar disagree. Then
-<dist>/SHA256SUMS, one line "<sha256>  <archive>" an archive, as `sha256sum -c` and `shasum -a 256 -c` read it.
+<dist>/SHA256SUMS, one line "<sha256>  <archive>" an archive, as `sha256sum --strict -c` reads it (the smoke and
+release.yml check it so: `shasum -a 256 -c` picks the algorithm by the digest's length, M8 P7a spec §2.11).
 Python's standard library only; no claim that two builds give the same bytes (M8 design §8.1).
 
 usage: python3 tools/pack-release.py <dist dir> <version> <arch>...   (make dist)

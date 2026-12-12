@@ -13,9 +13,20 @@ created: 2026-09-22
 - `VERSION` 的默认值写了两处：`Makefile` 的 `VERSION ?= 0.1.0-dev` 和 `server/internal/platform/buildinfo` 里的默认版本号，改版本号时容易只改一处。`Makefile` 的注释已经写明两者应当相同；把这两处默认值合一（比如让其中一处读取另一处，或者只保留一处，交给构建脚本传参）。
 - 持续集成靠注入与默认值不同的 `VERSION`（`0.0.0-ci.<运行编号>`）来发现注入失效（S3 核对）；合一默认值时不要破坏这个检测手段。
 
+**处理结果（M8/P7a）：**
+- **唯一的默认在 `Makefile`**：`VERSION ?= 0.1.0-dev` 只此一处；`buildinfo` 不再写版本的默认值，没有注入时（`go run`）报 `unknown`。提交另以 `-X …buildinfo.commit=$(COMMIT)` 注入（默认 `git rev-parse HEAD`），注入的胜过 Go 的 VCS 印记、印记是回落（`722cc932`，[P7a spec](../specs/P7a-release.md) §2.3、R7）。
+- **发布的版本取自标签**：`release.yml` 的 `version` 作业把 `v*.*.*` 标签去掉 `v`，要恰 `X.Y.Z`、要在 `main` 的历史上；手动的预演是 `<base>-rc.<运行编号>`；值经环境交给 `make`，由下一节的校验再核一次（P7a spec §2.13、R13）。
+- **CI 的注入检测照旧**：`ci.yml` 的 `VERSION: 0.0.0-ci.<运行编号>` 合语义化版本，S3 照核；另加 K13 (API)，核 `/api/v0/instance` 的版本与提交等于 `make e2e` 给的（`e2e/stories/release/k13-instance-build.spec.ts`）。
+- 证据：[P7a 阶段记录](../reviews/P7a-release-review.md) §4.3。
+
 ## `VERSION` 的校验和引用
 
 - `Makefile:120,128` 的 `VERSION` 目前不加引号（P6 最终评审 Minor 4，延后到 M8）。补上引号，并加语义化版本校验：发布时如果 `VERSION` 包含空格或 shell 特殊字符，现在会被 `-ldflags` 原样展开，出错信息不直观。
+
+**处理结果（M8/P7a）：**
+- **校验与引号**：`VERSION`、`COMMIT` 导出给 shell；新目标 `check-version`（`build`、`dist`、`image` 的第一个前置，两行以 `+` 开头、`make -n` 也跑）只读 `"$$VERSION"`、`"$$COMMIT"`：`VERSION` 照 SemVer 2.0.0，`COMMIT` 为空或 40 位小写十六进制，不合即打印固定的一句、退出 2。值里带 `$` 的在读 `Makefile` 时就停（命令行与环境两路；`make image` 的 `ARCH` 同法）。`-ldflags` 的两个 `-X` 与 `make e2e` 的 `NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT"` 都加了引号；程序静态、`-trimpath`、`-s -w`（`722cc932`、`aad57932`，P7a spec §2.3、R6、R13）。
+- **带哨兵的坏值表**：P7a 台账的 `t3-version-table` 27 行——合格的 5 个值，引号、反引号、`;`、`$(touch …)` 与 `$(shell …)`（命令行与环境两路）、`COMMIT` 的坏值、目标不是 `check-version` 的两行、接线的 `make -n build` 两行——都如愿、哨兵文件不出现；八个变异各红在那一处（P7a 阶段记录 §4.3）。
+- **M0 对抗评审的 K1**（`docs/v0/M0-foundation/reviews/M0-codex-adversarial-review.md:403`）：Actions 按提交 SHA 固定已做——`ci.yml`、`release-build.yml`、`release.yml` 的每个 `uses:` 都是按 SHA 的 `actions/…`、行尾写版本，关键词 `pinned-actions` 守住（`09c6620d`）；golangci-lint 的版本与校验和在 P1b；distroless 与 Postgres 按摘要（`deploy/Dockerfile`、`deploy/compose.yaml`）；四样怎样更新写在 README“维护”。那份评审 `:498` 的 M8 一格（K1、K17、K28、K29）在 M8 收尾时勾（P7a spec §5 的“给收尾”）。
 
 ## 必须通过的检查（required checks）
 
