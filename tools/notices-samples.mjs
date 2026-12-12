@@ -1,182 +1,23 @@
 // The third-party notices' samples (M8 P7a spec §2.6), checked before anything else and kept apart from the tool
 // (as tools/parity-samples.mjs): the SPDX judgment (ten), the license file names (four: the controller's ruling ③
-// after T2, a docs page such as website/docs/license.mdx is none), the module cache's escaping (two), and a small world
-// — a toolchain, four Go modules (one with a nested license file, two whose Apache-2.0 is a header only), four web
-// packages (a fallback, a deeper license file, RapiDoc's two bundled lists) and one by hand, with absolute paths as a
-// runner and a Mac give them — read and judged clean, then changed one way at a time: the registry's ten and
+// after T2, a docs page such as website/docs/license.mdx is none), the module cache's escaping (two), and the small
+// world of tools/notices-world.mjs read and judged clean, then changed one way at a time: the registry's ten and
 // go version -m's two (spec §2.6), the RapiDoc flow build left unregistered (ruling ①), a license id no printed text
 // covers (victory-vendor's MIT half, a header-only Apache-2.0 without its pointer) and a "covers" naming a file not
-// printed (the controller's ruling after T6, spec §2.6 item 5). Its output holds no absolute path, the full Apache-2.0
-// text once, for the two modules that point to it (ruling ②), and each fallback's copyright line once.
-import crypto from "node:crypto";
-
-const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
-
-// A file system port over { absolute path: text } (and { link: target } for real), as tools/notices-read.mjs reads one.
-export function memoryFs(files, links) {
-  return {
-    entries(dir) {
-      const kinds = new Map();
-      for (const file of Object.keys(files)) {
-        if (!file.startsWith(`${dir}/`)) continue;
-        const [head, ...rest] = file.slice(dir.length + 1).split("/");
-        kinds.set(head, rest.length > 0 ? "dir" : "file");
-      }
-      if (kinds.size === 0) throw new Error(`no directory ${dir}`);
-      return [...kinds].toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([name, kind]) => ({ name, kind }));
-    },
-    read(file) {
-      if (!Object.hasOwn(files, file)) throw new Error(`no file ${file}`);
-      return Buffer.from(files[file]);
-    },
-    real: (link) => links[link] ?? link,
-  };
-}
-
-const CACHE = "/home/runner/go/pkg/mod";
-const GOROOT = "/home/runner/go/sdk";
-const REPO = "/Users/someone/nerve";
-const PROGRAM = "dist/nerve_0.0.0_linux_amd64/nerve";
-const at = (name, version) => `${REPO}/node_modules/.pnpm/${name.replace("/", "+")}@${version}/node_modules/${name}`;
-const manifest = (name, version, license) => JSON.stringify({ name, version, license });
-const TEXT = {
-  go: "the Go standard library: BSD-3-Clause\n",
-  a: "a: MIT\n",
-  b: "b: Apache-2.0, in full\n",
-  bSync: "b's internal/sync: BSD-3-Clause\n",
-  h: "h: Licensed under the Apache License, Version 2.0 (a header)\n",
-  y: "y: MIT, and the Apache-2.0 header\n",
-  leftPad: "left-pad: MIT\n",
-  rapidoc: "rapidoc: MIT\n",
-  min: "rapidoc-min.js bundles lit 3.3.3 (BSD-3-Clause)\n",
-  flow: "rapidoc-flow-min.js bundles lit 3.3.3 (BSD-3-Clause) and js-yaml 5.5.0 (MIT)\n",
-  d3: "d3-a: ISC\n",
-  typography: "typography: MIT\n",
-};
-const APACHE = "THE FULL TEXT OF APACHE-2.0\n";
-const WORKSPACE = `${REPO}/web/apps/web/package.json`;
-
-const WORLD = {
-  goversion: "go1.27.1",
-  goroot: GOROOT,
-  modcache: CACHE,
-  repo: REPO,
-  programs: [
-    {
-      name: PROGRAM,
-      versionM: [
-        `${REPO}/${PROGRAM}: go1.27.1`,
-        "\tpath\tgithub.com/n/server/cmd/nerve",
-        "\tmod\tgithub.com/n/server\t(devel)\t",
-        "\tdep\tgithub.com/Up/h\tv0.1.0\th1:h=",
-        "\tdep\tgithub.com/x/a\tv1.0.0\th1:a=",
-        "\tdep\tgithub.com/x/b\tv1.1.0\th1:b=",
-        "\tdep\tgo.yaml.in/y\tv3.0.5\th1:y=",
-        "\tbuild\t-trimpath=true",
-        "\tbuild\tGOOS=linux",
-        "\tbuild\tGOARCH=amd64",
-        "",
-      ].join("\n"),
-      list: [
-        `${GOROOT}/src/fmt\t`,
-        `${CACHE}/github.com/!up/h@v0.1.0\tgithub.com/Up/h`,
-        `${CACHE}/github.com/x/a@v1.0.0\tgithub.com/x/a`,
-        `${CACHE}/github.com/x/a@v1.0.0/sub\tgithub.com/x/a`,
-        `${CACHE}/github.com/x/b@v1.1.0/internal/sync\tgithub.com/x/b`,
-        `${CACHE}/go.yaml.in/y@v3.0.5\tgo.yaml.in/y`,
-        `${REPO}/server/cmd/nerve\tgithub.com/n/server`,
-        "",
-      ].join("\n"),
-    },
-  ],
-  pnpm: {
-    MIT: [
-      { name: "@tiptap/core", versions: ["2.0.0"], paths: [at("@tiptap/core", "2.0.0")], license: "MIT" },
-      { name: "left-pad", versions: ["1.3.0"], paths: [at("left-pad", "1.3.0")], license: "MIT" },
-      { name: "rapidoc", versions: ["15.0.0"], paths: [at("rapidoc", "15.0.0")], license: "MIT" },
-    ],
-    "MIT AND ISC": [
-      { name: "victory-vendor", versions: ["36.9.2"], paths: [at("victory-vendor", "36.9.2")], license: "MIT AND ISC" },
-    ],
-  },
-  files: {
-    [`${GOROOT}/LICENSE`]: TEXT.go,
-    [`${CACHE}/github.com/!up/h@v0.1.0/LICENSE`]: TEXT.h,
-    [`${CACHE}/github.com/x/a@v1.0.0/LICENSE`]: TEXT.a,
-    [`${CACHE}/github.com/x/a@v1.0.0/a.go`]: "package a\n",
-    [`${CACHE}/github.com/x/a@v1.0.0/sub/sub.go`]: "package sub\n",
-    // a directory nothing is compiled from: its license file is not read
-    [`${CACHE}/github.com/x/a@v1.0.0/docs/LICENSE.md`]: "a's docs\n",
-    [`${CACHE}/github.com/x/b@v1.1.0/LICENSE.txt`]: TEXT.b,
-    [`${CACHE}/github.com/x/b@v1.1.0/internal/sync/LICENSE`]: TEXT.bSync,
-    [`${CACHE}/go.yaml.in/y@v3.0.5/LICENSE`]: TEXT.y,
-    [`${at("@tiptap/core", "2.0.0")}/package.json`]: manifest("@tiptap/core", "2.0.0", "MIT"),
-    [`${at("@tiptap/core", "2.0.0")}/dist/index.js`]: "export {};\n",
-    [`${at("left-pad", "1.3.0")}/package.json`]: manifest("left-pad", "1.3.0", "MIT"),
-    [`${at("left-pad", "1.3.0")}/LICENSE-MIT.txt`]: TEXT.leftPad,
-    [`${at("left-pad", "1.3.0")}/website/docs/license.mdx`]: "a page about the license\n",
-    [`${at("rapidoc", "15.0.0")}/package.json`]: manifest("rapidoc", "15.0.0", "MIT"),
-    [`${at("rapidoc", "15.0.0")}/LICENSE.txt`]: TEXT.rapidoc,
-    [`${at("rapidoc", "15.0.0")}/dist/rapidoc-min.js.LICENSE.txt`]: TEXT.min,
-    [`${at("rapidoc", "15.0.0")}/dist/rapidoc-flow-min.js.LICENSE.txt`]: TEXT.flow,
-    [`${at("victory-vendor", "36.9.2")}/package.json`]: manifest("victory-vendor", "36.9.2", "MIT AND ISC"),
-    [`${at("victory-vendor", "36.9.2")}/lib-vendor/d3-a/LICENSE`]: TEXT.d3,
-    [`${at("victory-vendor", "36.9.2")}/node_modules/d3-b/LICENSE`]: "a nested node_modules: not read\n",
-    [WORKSPACE]: JSON.stringify({ devDependencies: { "@tailwindcss/typography": "catalog:" } }),
-    [`${at("@tailwindcss/typography", "0.5.19")}/package.json`]: manifest("@tailwindcss/typography", "0.5.19", "MIT"),
-    [`${at("@tailwindcss/typography", "0.5.19")}/LICENSE`]: TEXT.typography,
-  },
-  links: { [`${REPO}/web/apps/web/node_modules/@tailwindcss/typography`]: at("@tailwindcss/typography", "0.5.19") },
-  texts: { "Apache-2.0": APACHE, MIT: "MIT License\n\n<copyright>\n\nthe MIT terms\n" },
-  registry: {
-    allowed: { "Apache-2.0": "a", "BSD-3-Clause": "b", ISC: "c", MIT: "d" },
-    std: { license: "BSD-3-Clause", files: { LICENSE: sha(TEXT.go) } },
-    go: {
-      "github.com/Up/h": { license: "Apache-2.0", files: { LICENSE: sha(TEXT.h) }, texts: ["Apache-2.0"] },
-      "github.com/x/a": { license: "MIT", files: { LICENSE: sha(TEXT.a) } },
-      "github.com/x/b": {
-        license: "Apache-2.0 AND BSD-3-Clause",
-        files: { "LICENSE.txt": sha(TEXT.b), "internal/sync/LICENSE": sha(TEXT.bSync) },
-        covers: { "Apache-2.0": ["LICENSE.txt"], "BSD-3-Clause": ["internal/sync/LICENSE"] },
-      },
-      "go.yaml.in/y": {
-        license: "MIT AND Apache-2.0",
-        files: { LICENSE: sha(TEXT.y) },
-        texts: ["Apache-2.0"],
-        covers: { MIT: ["LICENSE"] },
-      },
-    },
-    web: {
-      fallback: { "@tiptap/*": "Copyright (c) the sample's authors", "victory-vendor": "Copyright (c) the vendor" },
-      covers: { "victory-vendor": { ISC: ["lib-vendor/d3-a/LICENSE"], MIT: ["fallback"] } },
-      bundled: [
-        {
-          host: "rapidoc",
-          file: "dist/rapidoc-min.js.LICENSE.txt",
-          sha256: sha(TEXT.min),
-          packages: [{ name: "lit", version: "3.3.3", license: "BSD-3-Clause" }],
-          source: "the build the site imports",
-        },
-        {
-          host: "rapidoc",
-          file: "dist/rapidoc-flow-min.js.LICENSE.txt",
-          sha256: sha(TEXT.flow),
-          packages: [],
-          source: "the site does not import the flow build",
-        },
-        {
-          host: "@tailwindcss/typography",
-          from: "web/apps/web devDependencies",
-          file: "LICENSE",
-          sha256: sha(TEXT.typography),
-          source: "its styles are in the built CSS",
-        },
-      ],
-    },
-  },
-};
+// printed (the controller's ruling after T6, spec §2.6 item 5); and, after the whole-branch review (I3), a license
+// outside the table at each of the five places judge() applies it (a web package, a Go module, the standard library, a
+// package a bundled file lists, the entry by hand) and each other check of what was read that no sample held (a file
+// registered but not found, a module without license files, the two stale web entries, pnpm's name and version against
+// the package's own, go list and go version -m against each other, the standard texts, fallback texts and covers).
+// Its output holds no absolute path, the full Apache-2.0 text once, for the two modules that point to it (ruling ②),
+// and each fallback's copyright line once.
+import { APACHE, CACHE, GOROOT, PROGRAM, REPO, TEXT, WORKSPACE, WORLD, at, manifest, sha } from "./notices-world.mjs";
 
 const PAD = at("left-pad", "1.3.0");
+const TYPOGRAPHY = at("@tailwindcss/typography", "0.5.19");
+// a license outside WORLD.registry.allowed, and the problem judge() names for it (spec §2.6 item 5)
+const OUT = "GPL-3.0-only";
+const notAllowed = (who) => `${who}: "${OUT}" is not allowed (${OUT} not in the table)`;
 export const SAMPLES = {
   // [expression, allowed by WORLD.registry.allowed]
   spdx: [
@@ -296,6 +137,123 @@ export const SAMPLES = {
       [
         `web.bundled: rapidoc 15.0.0: dist/rapidoc-flow-min.js.LICENSE.txt (sha256 ${sha(TEXT.flow)}) is not registered`,
       ],
+    ],
+    // the whole-branch review's I3: a license outside the table at each place judge() applies it
+    ["a web package's license not allowed", (w) => (w.pnpm.MIT[1].license = OUT), [notAllowed("web: left-pad 1.3.0")]],
+    [
+      "a Go module's license not allowed",
+      (w) => (w.registry.go["github.com/x/a"].license = OUT),
+      [notAllowed("go: github.com/x/a v1.0.0")],
+    ],
+    [
+      "the standard library's license not allowed",
+      (w) => (w.registry.std.license = OUT),
+      [notAllowed("go: the standard library go1.27.1")],
+    ],
+    [
+      "a license not allowed in a bundled file's list",
+      (w) => (w.registry.web.bundled[0].packages[0].license = OUT),
+      [notAllowed("web.bundled: lit 3.3.3 (in rapidoc)")],
+    ],
+    [
+      "the entry by hand's license not allowed",
+      (w) => (w.files[`${TYPOGRAPHY}/package.json`] = manifest("@tailwindcss/typography", "0.5.19", OUT)),
+      [notAllowed("web.bundled: @tailwindcss/typography 0.5.19")],
+    ],
+    // ... and each other check of what was read
+    [
+      "a license file registered but not found",
+      (w) => (w.registry.go["github.com/x/a"].files.COPYING = sha("a: copying\n")),
+      ["go: github.com/x/a v1.0.0: COPYING is registered but not found"],
+    ],
+    [
+      "the standard library's license text changed",
+      (w) => (w.files[`${GOROOT}/LICENSE`] = "the Go standard library, changed\n"),
+      [
+        `go: the standard library go1.27.1: LICENSE has sha256 ${sha("the Go standard library, changed\n")}, registered ${sha(TEXT.go)}`,
+      ],
+    ],
+    [
+      "a module without license files",
+      (w) => delete w.files[`${CACHE}/github.com/x/a@v1.0.0/LICENSE`],
+      [
+        "go: github.com/x/a v1.0.0 has no license file",
+        "go: github.com/x/a v1.0.0: LICENSE is registered but not found",
+        'go: github.com/x/a v1.0.0: no printed text covers MIT of "MIT"',
+      ],
+    ],
+    [
+      "a standard text outside the module's license",
+      (w) => (w.registry.go["github.com/x/a"].texts = ["Apache-2.0"]),
+      ["go: github.com/x/a v1.0.0: its standard text Apache-2.0 is not in tools/notices-texts/ or not in its license"],
+    ],
+    [
+      "a fallback without its standard text",
+      (w) => (w.pnpm.MIT[0].license = "ISC"),
+      ["web: @tiptap/core 2.0.0: its fallback has no text tools/notices-texts/ISC.txt"],
+    ],
+    [
+      "a fallback that serves no package",
+      (w) => (w.registry.web.fallback["gone-pad"] = "Copyright (c) nobody"),
+      ["web.fallback: gone-pad serves no package (stale)"],
+    ],
+    [
+      "covers for a package that is not a production dependency",
+      (w) => (w.registry.web.covers["gone-pad"] = { MIT: ["LICENSE"] }),
+      ["web.covers: gone-pad is in none of the production dependencies (stale)"],
+    ],
+    [
+      "covers naming a license outside the expression",
+      (w) => (w.registry.go["github.com/x/b"].covers.MIT = ["LICENSE.txt"]),
+      ['go: github.com/x/b v1.1.0: covers names MIT, which "Apache-2.0 AND BSD-3-Clause" does not hold'],
+    ],
+    [
+      "a bundled file listing a package of two licenses, which it covers by no registered text",
+      (w) => (w.registry.web.bundled[0].packages[0].license = "MIT AND BSD-3-Clause"),
+      [
+        'web.bundled: lit 3.3.3 (in rapidoc): no printed text covers MIT of "MIT AND BSD-3-Clause"',
+        'web.bundled: lit 3.3.3 (in rapidoc): no printed text covers BSD-3-Clause of "MIT AND BSD-3-Clause"',
+      ],
+    ],
+    [
+      "the entry by hand's license text changed",
+      (w) => (w.files[`${TYPOGRAPHY}/LICENSE`] = "typography: MIT, changed\n"),
+      [
+        `web.bundled: @tailwindcss/typography 0.5.19: LICENSE has sha256 ${sha("typography: MIT, changed\n")}, registered ${sha(TEXT.typography)}`,
+      ],
+    ],
+    [
+      "pnpm's version not the package's own",
+      (w) => (w.pnpm.MIT[1].versions = ["1.3.1"]),
+      ["web: pnpm lists left-pad 1.3.1 where left-pad 1.3.0 is"],
+    ],
+    [
+      "pnpm's name not the package's own",
+      (w) => (w.files[`${PAD}/package.json`] = manifest("right-pad", "1.3.0", "MIT")),
+      ["web: pnpm lists left-pad 1.3.0 where right-pad 1.3.0 is"],
+    ],
+    [
+      "go list compiling in a module go version -m does not list",
+      (w) => (w.programs[0].list += `${CACHE}/github.com/x/c@v1.0.0\tgithub.com/x/c\n`),
+      [`${PROGRAM}: go list compiles in github.com/x/c, which go version -m does not list`],
+    ],
+    [
+      "a package outside its module's root in the module cache",
+      (w) => (w.programs[0].list += `${REPO}/vendor/github.com/x/a\tgithub.com/x/a\n`),
+      [`${PROGRAM}: a package of github.com/x/a v1.0.0 is not in the module cache`],
+    ],
+    [
+      "go version -m listing a module go list compiles none of",
+      (w) => (w.programs[0].list = w.programs[0].list.replace(`${CACHE}/go.yaml.in/y@v3.0.5\tgo.yaml.in/y\n`, "")),
+      [
+        `${PROGRAM}: go version -m lists go.yaml.in/y, but go list compiles in none of its packages`,
+        "go: go.yaml.in/y is registered but compiled into none of the programs (stale)",
+      ],
+    ],
+    [
+      "go version -m without GOARCH",
+      (w) => (w.programs[0].versionM = w.programs[0].versionM.replace("\tbuild\tGOARCH=amd64\n", "")),
+      [`${PROGRAM}: no GOOS or GOARCH`],
     ],
   ],
   // the clean world's output: none of these (spec §2.6 item 6), and each text the times given (ruling ②; the fallbacks)

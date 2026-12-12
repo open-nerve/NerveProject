@@ -27,7 +27,8 @@ import {
   readAll,
   readVersionM,
 } from "./notices-read.mjs";
-import { SAMPLES, memoryFs } from "./notices-samples.mjs";
+import { SAMPLES } from "./notices-samples.mjs";
+import { memoryFs } from "./notices-world.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const REGISTRY = "tools/notices.json";
@@ -56,8 +57,8 @@ const INTRO = [
   "from the modules compiled into the program (go version -m, go list -deps), the web half from the production",
   "dependencies of the web application (pnpm licenses list --prod), including those used only to build it, so the",
   "list varies slightly with the host it was built on; and the code bundled inside those packages, from the license",
-  "files they ship. Each license was checked against an allowed list and each license file against its registered",
-  "sha256 (tools/notices.json).",
+  "files they ship. Each license was checked against an allowed list, and each Go and bundled license file against",
+  "its registered sha256 (tools/notices.json).",
 ];
 
 // One program's notices (spec §2.6 item 6): plain text, by name and version, no absolute path.
