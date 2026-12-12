@@ -8,8 +8,8 @@ import "runtime/debug"
 //	-ldflags "-X github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.version=<version>
 //	          -X github.com/open-nerve/NerveProject/server/internal/platform/buildinfo.commit=<commit>"
 //
-// Neither has a default here: the Makefile's VERSION is the only one. A build given none (go run, go test) reports
-// the version as unknown and the commit from the VCS stamp.
+// Neither has a default here: the Makefile's VERSION is the only one. A go build given neither reports the version
+// as unknown and the commit from the VCS stamp; go run and test binaries carry no stamp either, so both are unknown.
 var version, commit string
 
 const unknown = "unknown"

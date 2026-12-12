@@ -39,7 +39,9 @@ WEBUI_DIST := server/internal/platform/webui/dist
 WEB_CLIENT := web/apps/web/build/client
 # nerve 的版本号与提交：make build 把两者写进 bin/nerve，端到端测试 S3、K13 (API) 核对它们。VERSION 的默认值只在这里
 # （buildinfo 没有默认值，没注入时报 unknown）；发布时指定，例如 make build VERSION=0.1.0。COMMIT 默认是 git rev-parse HEAD
-# （只求值一次；不在 git 的工作区里为空，buildinfo 退回 Go 记的 VCS 印记）。M8 P7a spec §2.3。
+# （只求值一次；不在 git 的工作区里为空，这时 go build 也没有 VCS 印记，buildinfo 报 unknown）。不经 make 的 go build
+# 提交取 Go 记的 VCS 印记；make run 的 go run 与测试程序既没有注入也没有印记，版本与提交都报 unknown（M8 P7a 整分支审查
+# M9）。M8 P7a spec §2.3。
 # 命令行与环境来的变量 Make 都按递归展开，导出时还要再展开：值里的 $(…) 会被悄悄展开、$(shell …) 会被执行。所以紧接默认值、
 # 在 export、任何 $(shell …) 与用到它们的 := 之前不展开地看（$(value …)），带 $ 即停：任何目标、任何次序都在第一个 shell
 # 之前停（re-120 m3）。之后由 check-version 在 shell 里照语义化版本与 40 位小写十六进制核导出的值。make image 的 ARCH（没有默认值，
