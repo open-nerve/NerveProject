@@ -1,10 +1,11 @@
 // The release gate (M8 design §8.7 :351, §15 B4; M8 P7a spec §2.13, R3): release.yml's gate job, before anything is
 // built or uploaded (re-120 m9). It reads the repository's Environment release with the job's GITHUB_TOKEN
 // (GET /repos/<owner>/<repo>/environments/release, 10 s for the whole answer) and passes only when its protection rules
-// hold a required_reviewers rule with at least one reviewer. Anything else fails closed, exit 1, saying which: the
-// Environment does not exist (404), it has no required reviewers (no rules, or only others such as a wait timer), its
-// required reviewers are empty, no answer in time, a network error, another HTTP status, an answer it cannot read. A
-// workflow that names a missing Environment makes GitHub create it without protection rules, so a mistaken tag leaves
+// hold a required_reviewers rule with at least one reviewer, a User or a Team with its account (whole-branch review
+// M4). Anything else fails closed, exit 1, saying which: the Environment does not exist (404), it has no required
+// reviewers (no rules, or only others such as a wait timer), its required reviewers are empty (or none of them is a
+// User or a Team with its account), no answer in time, a network error, another HTTP status, an answer it cannot read.
+// A workflow that names a missing Environment makes GitHub create it without protection rules, so a mistaken tag leaves
 // an empty Environment release behind: the gate still fails (re-119 o2). Node's built-in modules only (spec R5); the
 // samples are judged first.
 // usage: node tools/release-gate.mjs                (release.yml's gate job: GITHUB_TOKEN and GITHUB_REPOSITORY)
@@ -40,9 +41,18 @@ function judge(status, body) {
     const kinds = rules.map((rule) => rule?.type).join(", ") || "none";
     return refuse("no-reviewers", `Environment ${ENVIRONMENT} has no required reviewers (protection rules: ${kinds})`);
   }
-  const reviewers = required.flatMap((rule) => (Array.isArray(rule.reviewers) ? rule.reviewers : []));
-  if (reviewers.length === 0) return refuse("empty", `Environment ${ENVIRONMENT}'s required reviewers are empty`);
-  const names = reviewers.map((r) => `${r?.type} ${r?.reviewer?.login ?? r?.reviewer?.slug ?? "?"}`).join(", ");
+  // a reviewer counts only as a User or a Team with its account: null, {} and a deleted account's reviewer: null name
+  // nobody who could approve (whole-branch review M4)
+  const reviewers = required
+    .flatMap((rule) => (Array.isArray(rule.reviewers) ? rule.reviewers : []))
+    .filter((r) => (r?.type === "User" || r?.type === "Team") && r.reviewer != null);
+  if (reviewers.length === 0) {
+    return refuse(
+      "empty",
+      `Environment ${ENVIRONMENT}'s required reviewers are empty (no User or Team with its account)`
+    );
+  }
+  const names = reviewers.map((r) => `${r.type} ${r.reviewer.login ?? r.reviewer.slug ?? "?"}`).join(", ");
   return { kind: "pass", message: `Environment ${ENVIRONMENT} has required reviewers (${names})` };
 }
 
@@ -56,6 +66,15 @@ const SAMPLES = [
   ["only a wait timer", 200, env([{ type: "wait_timer", wait_timer: 30 }]), "no-reviewers"],
   ["required reviewers: []", 200, env([{ type: "required_reviewers", reviewers: [] }]), "empty"],
   ["required reviewers without a list", 200, env([{ type: "required_reviewers" }]), "empty"],
+  // a reviewer GitHub cannot name is none (whole-branch review M4)
+  ["required reviewers: [null]", 200, env([{ type: "required_reviewers", reviewers: [null] }]), "empty"],
+  ["required reviewers: [{}]", 200, env([{ type: "required_reviewers", reviewers: [{}] }]), "empty"],
+  [
+    "a user whose account is gone",
+    200,
+    env([{ type: "required_reviewers", reviewers: [{ type: "User", reviewer: null }] }]),
+    "empty",
+  ],
   ["one user", 200, env([{ type: "required_reviewers", reviewers: [user] }]), "pass"],
   ["one team", 200, env([{ type: "required_reviewers", reviewers: [team] }]), "pass"],
   [
