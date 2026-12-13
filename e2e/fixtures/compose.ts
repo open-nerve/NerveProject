@@ -18,7 +18,6 @@ import {
   loggedConfiguration,
   projectDb,
   projectPrefix,
-  readmeSteps,
   releaseImage,
   removeProject,
   run,
@@ -27,13 +26,14 @@ import {
 } from "./compose-project";
 import type { Database } from "./db";
 import { pickHostPort } from "./host-port";
+import { readmeSteps } from "./readme";
 
 // nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its own
 // (M8 P7b spec §2.6, R4, R13), and backed up and restored as its 备份与恢复 says for the example compose (§2.10, R14). The
 // image is NERVE_RELEASE_IMAGE, else this machine's nerve:<NERVE_VERSION>-<arch> that make dist and make image built;
 // P8 gives the release's on a Linux runner. Before it runs anything, the fixture checks that the commands it runs are
 // in README's install block, and those of a backup and a restore in its compose-backup block, in order
-// (fixtures/compose-project.ts); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README to),
+// (fixtures/readme.ts); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README to),
 // and README's .env line, key lines, three checks after the install and the whole compose-backup block run as README
 // writes them. compose runs as it is, no override and no published database port: the database is read through docker
 // compose exec's psql.

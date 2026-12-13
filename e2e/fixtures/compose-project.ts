@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -13,64 +13,14 @@ import type { Database } from "./db";
 // spec §2.6, §2.10, R4, R14). A project is a directory of its own under os.tmpdir() holding a byte copy of
 // deploy/compose.yaml, .env and the signing key; every compose call runs in that directory under the project's name (-p
 // and COMPOSE_PROJECT_NAME), and README's command lines run as they are written through sh there, so that $(docker
-// compose ps -aq nerve) lands on the project. README's blocks are read here: the commands a fixture runs must be in the
-// block, in order, each by its first occurrence (as tools/deploy-docs.mjs reads the install block).
+// compose ps -aq nerve) lands on the project. README's blocks are read by fixtures/readme.ts.
 
 const root = path.resolve(import.meta.dirname, "../..");
-const readmeFile = path.join(root, "README.md");
 export const composeFile = path.join(root, "deploy/compose.yaml");
 /** Every project of these tests is named so; compose's own name is nerve, which a person installing would use. */
 export const projectPrefix = "nerve-p7b-compose-";
 /** compose mounts this file of the project directory as the signing key (its secrets.nerve-signing-key). */
 export const keyFile = "nerve-jwt.pem";
-
-/** One of README's commands a fixture runs or checks: its name, how a message shows it, the pattern that finds it. */
-type Step<K extends string> = readonly [K, string, RegExp];
-
-/**
- * README's block of name (its fenced code between <!-- name:begin --> and <!-- name:end -->, trimmed): the first code
- * line that holds each step, and the block's comment lines. Throws naming each step missing or out of README's order.
- */
-export function readmeSteps<K extends string>(
-  name: string,
-  steps: readonly Step<K>[]
-): { lines: Record<K, string>; comments: string[] } {
-  const lines = readFileSync(readmeFile, "utf8").split("\n");
-  const [begin, end] = ["begin", "end"].map((side) => lines.findIndex((l) => l.trim() === `<!-- ${name}:${side} -->`));
-  if (begin === undefined || end === undefined || begin < 0 || end < begin) {
-    throw new Error(`README.md has no ${name} block (<!-- ${name}:begin --> … <!-- ${name}:end -->)`);
-  }
-  const code: { n: number; text: string }[] = [];
-  const comments: string[] = [];
-  let fenced = false;
-  for (let n = begin + 1; n < end; n++) {
-    const text = lines[n]?.trim() ?? "";
-    if (text.startsWith("```")) fenced = !fenced;
-    else if (fenced && text.startsWith("#")) comments.push(text);
-    else if (fenced) code.push({ n: n + 1, text });
-  }
-  const found = new Map<K, { n: number; column: number; text: string }>();
-  const problems: string[] = [];
-  let before: { shown: string; n: number; column: number } | undefined;
-  for (const [step, shown, re] of steps) {
-    const line = code.find(({ text }) => re.test(text));
-    if (!line) {
-      problems.push(`no ${shown}`);
-      continue;
-    }
-    const at = { n: line.n, column: line.text.search(re) };
-    if (before && (at.n < before.n || (at.n === before.n && at.column < before.column))) {
-      problems.push(`${shown} (README.md:${at.n}) comes before ${before.shown} (README.md:${before.n})`);
-    }
-    found.set(step, { ...at, text: line.text });
-    before = { shown, ...at };
-  }
-  if (problems.length > 0) {
-    throw new Error(`README.md's ${name} block, whose commands this fixture runs in order: ${problems.join("; ")}`);
-  }
-  const texts = Object.fromEntries([...found].map(([step, { text }]) => [step, text])) as Record<K, string>;
-  return { lines: texts, comments };
-}
 
 /** The locale compose initializes the database with: --locale= in its db's POSTGRES_INITDB_ARGS. */
 export function initdbLocale(compose: string): string {
