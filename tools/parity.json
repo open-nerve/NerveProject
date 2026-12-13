@@ -198,9 +198,9 @@
     },
     {
       "id": "K15",
+      "class": "command",
       "lacks": ["API", "page"],
-      "until": "M8/P8",
-      "why": "之后的阶段：P7b 定备份与恢复的演练，是 `nerve` 子命令与脚本即照命令行登记（M8 设计 `:46`，M8 P6 spec §5）"
+      "why": "命令行：备份与恢复由 pg_dumpall、pg_dump、pg_restore、拷文件与密钥、以配置起 nerve 做，没有页面、不是一个接口；演练 e2e/drills/k15-backup-restore.spec.ts、k15-another-key.spec.ts（test:release-drill，不进默认套件；P8 在 Linux runner 上以发布的程序跑）逐句核 K15（M8 P7b spec §2.9、§2.11、R5）"
     },
     {
       "id": "K16",
