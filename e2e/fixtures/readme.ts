@@ -13,26 +13,21 @@ const readmeFile = path.resolve(import.meta.dirname, "../../README.md");
 type Step<K extends string> = readonly [K, string, RegExp];
 
 /**
- * README's block of name (its fenced code between <!-- name:begin --> and <!-- name:end -->, trimmed): the first code
- * line that holds each step, and the block's comment lines. Throws naming each step missing or out of README's order.
+ * README's block of name (its fenced code between <!-- name:begin --> and <!-- name:end -->, trimmed, its # comments
+ * left out): the first code line that holds each step. Throws naming each step missing or out of README's order.
  */
-export function readmeSteps<K extends string>(
-  name: string,
-  steps: readonly Step<K>[]
-): { lines: Record<K, string>; comments: string[] } {
+export function readmeSteps<K extends string>(name: string, steps: readonly Step<K>[]): Record<K, string> {
   const lines = readFileSync(readmeFile, "utf8").split("\n");
   const [begin, end] = ["begin", "end"].map((side) => lines.findIndex((l) => l.trim() === `<!-- ${name}:${side} -->`));
   if (begin === undefined || end === undefined || begin < 0 || end < begin) {
     throw new Error(`README.md has no ${name} block (<!-- ${name}:begin --> … <!-- ${name}:end -->)`);
   }
   const code: { n: number; text: string }[] = [];
-  const comments: string[] = [];
   let fenced = false;
   for (let n = begin + 1; n < end; n++) {
     const text = lines[n]?.trim() ?? "";
     if (text.startsWith("```")) fenced = !fenced;
-    else if (fenced && text.startsWith("#")) comments.push(text);
-    else if (fenced) code.push({ n: n + 1, text });
+    else if (fenced && !text.startsWith("#")) code.push({ n: n + 1, text });
   }
   const found = new Map<K, { n: number; column: number; text: string }>();
   const problems: string[] = [];
@@ -53,6 +48,5 @@ export function readmeSteps<K extends string>(
   if (problems.length > 0) {
     throw new Error(`README.md's ${name} block, whose commands this fixture runs in order: ${problems.join("; ")}`);
   }
-  const texts = Object.fromEntries([...found].map(([step, { text }]) => [step, text])) as Record<K, string>;
-  return { lines: texts, comments };
+  return Object.fromEntries([...found].map(([step, { text }]) => [step, text])) as Record<K, string>;
 }

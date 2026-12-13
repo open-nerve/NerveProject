@@ -5,8 +5,8 @@
 // start of one of the tool's lines after its "<file>:<line>: "), or null for none. An edit is [file, old, new], the old
 // text exactly once in that file (a moved anchor fails loudly). Each rule has samples that pass and that fail; D2's
 // include the six of spec §2.4, "in order" read as the drafter's probe L/probes/d2-first.mjs reads it: each command's
-// first occurrence; D5's and D6's include t10-mut-d5-volume, -d5-image, -d6-unrun and -d6-runner; D4's t12-mut-heading,
-// -version, -relative and -unrun.
+// first occurrence; D5's and D6's include t10-mut-d5-volume, -d5-image, fxb-mut-d5-off (fix round B, the whole-branch
+// review's M4), t10-mut-d6-unrun and -d6-runner; D4's t12-mut-heading, -version, -relative and -unrun.
 const R = "README.md";
 const C = "server/configs/config.yaml";
 const K = "deploy/compose.yaml";
@@ -35,6 +35,9 @@ const IMAGE = "postgres:18.7@sha256:abc";
 const FROM = '-i --volumes-from "$(docker compose ps -aq nerve)"';
 const PACK = `${IMAGE} tar -C /var/lib/nerve/files -cpf - .`;
 const DB_UP = "docker compose up -d --wait db\n";
+const OFF =
+  "printf 'services:\\n  nerve:\\n    environment:\\n      NERVE_WEBHOOK__DELIVERY_ENABLED: \"false\"\\n'" +
+  " > compose.override.yaml";
 const UNRUN = "<!-- unrun: systemd-unit -->\n";
 const MARKER = "`<!-- single-backup:${side} -->`";
 const TAG = "https://github.com/open-nerve/NerveProject/blob/v0.2.0/README.md";
@@ -86,7 +89,9 @@ export const WORLD = {
     DB_UP + "docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump",
     "docker compose create nerve",
     `docker run --rm ${FROM} ${IMAGE} tar -C /var/lib/nerve/files -xpf - < nerve-files.tar`,
-    "docker compose up -d --wait\n```\n<!-- compose-backup:end -->\n### 配置参考",
+    OFF,
+    "docker compose up -d --wait\nrm compose.override.yaml && docker compose up -d --wait",
+    "```\n<!-- compose-backup:end -->\n### 配置参考",
     BEGIN,
     "| 节 | 键 | 管什么 | 运维里讲它的一条 |",
     "|---|---|---|---|",
@@ -153,6 +158,8 @@ export const WORLD = {
 const D4_UNNAMED = (name) => `D4 ## 本版没有运行过的 does not name ${name}, README's unrun block`;
 const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
 const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands for exactly per_minute and burst`;
+const STARTS_ON =
+  "D5 docker compose up -d --wait starts nerve, yet no line before it writes NERVE_WEBHOOK__DELIVERY_ENABLED";
 
 export const SAMPLES = [
   // reading (exit 2 in the tool)
@@ -289,6 +296,9 @@ export const SAMPLES = [
     DB_UP,
     "docker compose up -d --wait\n",
   ]),
+  fail("D5 no line turning deliveries off (fxb-mut-d5-off)", STARTS_ON, [R, `${OFF}\n`, ""]),
+  fail("D5 deliveries off after nerve starts", STARTS_ON, swap(R, OFF, "docker compose up -d --wait")),
+  fail("D5 deliveries off in a file Compose does not read", STARTS_ON, [R, "> compose.override.yaml", "> off.yaml"]),
   // D6 who runs which code block
   pass("D6 a code block outside the step sections", after(R, "## 维护\n", "```bash\nmake dist\n```\n")),
   fail("D6 an unrun line dropped (t10-mut-d6-unrun)", "D6 a code block of 安装（单个程序） is in no", [R, UNRUN, ""]),

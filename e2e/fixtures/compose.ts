@@ -34,9 +34,10 @@ import { readmeSteps } from "./readme";
 // P8 gives the release's on a Linux runner. Before it runs anything, the fixture checks that the commands it runs are
 // in README's install block, and those of a backup and a restore in its compose-backup block, in order
 // (fixtures/readme.ts); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README to),
-// and README's .env line, key lines, three checks after the install and the whole compose-backup block run as README
-// writes them. compose runs as it is, no override and no published database port: the database is read through docker
-// compose exec's psql.
+// and README's .env line, key lines, three checks after the install and the whole compose-backup block (its umask 077
+// before each backup line, its compose.override.yaml that starts a restore with deliveries off) run as README writes
+// them. compose runs as it is, with no published database port: the database is read through docker compose exec's
+// psql.
 
 /** The install block's commands the fixture runs or checks, in README's order. */
 const installSteps = [
@@ -55,10 +56,11 @@ const installSteps = [
   ["logs", "docker compose logs nerve", /\bdocker compose logs nerve(?=\s|$)/],
   ["stop", "docker compose stop", /\bdocker compose stop(?=\s|$)/],
 ] as const;
-const install = () => readmeSteps("install", installSteps).lines;
+const install = () => readmeSteps("install", installSteps);
 
 /** The compose-backup block's commands, all of which the fixture runs as README writes them, in README's order. */
 const backupSteps = [
+  ["umask", "umask 077", /^umask 077$/],
   ["mkdir", "mkdir -p backup", /\bmkdir -p backup(?=\s|$)/],
   ["dump", "docker compose exec -T db pg_dump … > backup/nerve.dump", /\bpg_dump\b.*>\s*backup\/nerve\.dump$/],
   ["files", "docker run … tar … > backup/nerve-files.tar", /\bdocker run\b.*\btar\b.*>\s*backup\/nerve-files\.tar$/],
@@ -67,27 +69,19 @@ const backupSteps = [
   ["restore", "docker compose exec -T db pg_restore … < nerve.dump", /\bpg_restore\b.*<\s*nerve\.dump$/],
   ["create", "docker compose create nerve", /\bdocker compose create nerve$/],
   ["unpack", "docker run -i … tar … < nerve-files.tar", /\bdocker run\b.*\btar\b.*<\s*nerve-files\.tar$/],
+  [
+    "off",
+    "printf … NERVE_WEBHOOK__DELIVERY_ENABLED … > compose.override.yaml",
+    /\bNERVE_WEBHOOK__DELIVERY_ENABLED\b.*>\s*compose\.override\.yaml$/,
+  ],
   ["up", "docker compose up -d --wait", /\bdocker compose up -d --wait$/],
+  [
+    "on",
+    "rm compose.override.yaml && docker compose up -d --wait",
+    /^rm compose\.override\.yaml && docker compose up -d --wait$/,
+  ],
 ] as const;
-/** The line README's compose-backup block adds to x-nerve's environment before nerve starts on a restore. */
-const deliveriesOff = 'NERVE_WEBHOOK__DELIVERY_ENABLED: "false"';
-function backupLines() {
-  const { lines, comments } = readmeSteps("compose-backup", backupSteps);
-  if (!comments.some((comment) => comment.includes("x-nerve") && comment.includes(deliveriesOff))) {
-    throw new Error(`README.md's compose-backup block: no comment that adds ${deliveriesOff} to x-nerve's environment`);
-  }
-  return lines;
-}
-
-/** compose's text with README's line in x-nerve's environment: nerve starts with webhook deliveries off. */
-function withDeliveriesOff(compose: string): string {
-  const lines = compose.split("\n");
-  const anchor = lines.indexOf("x-nerve: &nerve");
-  const environment = lines.findIndex((line, n) => n > anchor && line === "  environment:");
-  if (anchor < 0 || environment < 0) throw new Error(`${composeFile}: no environment in x-nerve`);
-  lines.splice(environment + 1, 0, `    ${deliveriesOff}`);
-  return lines.join("\n");
-}
+const backupLines = () => readmeSteps("compose-backup", backupSteps);
 
 /** README's compose-backup block's backup lines run on an installation: its backup/ and what the restore needs. */
 interface Backup {
@@ -97,7 +91,7 @@ interface Backup {
   readonly members: string[];
   /** The project backed up, which must be gone before a restore (one compose project at a time). */
   readonly project: string;
-  /** The signing key's bytes, kept by the fixture: on Linux the backup's copy is 65532's, mode 600. */
+  /** The signing key's bytes, kept by the fixture where README's sudo cp -p does not run (not Linux, or no sudo -n). */
   readonly key: string;
   /** The host port of the project's .env (NERVE_PORT), which the restore's copy of .env keeps. */
   readonly port: number;
@@ -128,7 +122,7 @@ interface Restored {
   readonly db: Pick<Database, "query">;
   /** The configuration nerve logged first on starting from the restored data. */
   readonly configuration: Record<string, unknown>;
-  /** compose.yaml without README's line again, then README's up -d --wait: the configuration nerve logged. */
+  /** README's rm compose.override.yaml && docker compose up -d --wait: the configuration nerve logged. */
   deliveriesOn(): Promise<Record<string, unknown>>;
   /** README's install step 8: docker compose stop, then docker compose up -d --wait. */
   restart(): Promise<void>;
@@ -143,10 +137,12 @@ const projectDir = () => mkdtempSync(path.join(tmpdir(), projectPrefix));
 async function backUp(project: ComposeProject, key: string, port: number, info: TestInfo): Promise<Backup> {
   const lines = backupLines();
   const dir = path.join(project.dir, "backup");
-  await project.shell(lines.mkdir);
-  await project.shell(lines.dump);
-  await project.shell(lines.files, 120_000);
-  if (await linuxSudo()) await project.shell(sudoN(lines.keep));
+  // each backup line in one sh after README's umask 077, as in the shell of a person who runs the block
+  const shell = (line: string, timeout?: number) => project.shell(`${lines.umask}\n${line}`, timeout);
+  await shell(lines.mkdir);
+  await shell(lines.dump);
+  await shell(lines.files, 120_000);
+  if (await linuxSudo()) await shell(sudoN(lines.keep));
   else {
     copyFileSync(path.join(project.dir, ".env"), path.join(dir, ".env"));
     writeFileSync(path.join(dir, keyFile), key);
@@ -238,10 +234,18 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
           const project = composeProject(projectDir());
           const entry = { project, up: false };
           made.push(entry);
-          // a new directory with compose.yaml and the backup's files; the key written again from its bytes and set as
-          // the install block says (on Linux the backup's copy is 65532's, mode 600: re-122 m6 ①)
+          // a new directory with compose.yaml and the backup's four files: the key by sudo cp -p as README's comment
+          // says on Linux (65532's, mode 600, kept; review M5), elsewhere written again from its bytes as the install
+          // block says
           copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
-          await writeKey(project, backup.key, installLines, info);
+          if (await linuxSudo()) await run("sudo", ["-n", "cp", "-p", path.join(backup.dir, keyFile), project.dir]);
+          else {
+            await writeKey(project, backup.key, installLines, info);
+            deviate(
+              info,
+              "restore: the key written from its kept bytes, not by sudo cp -p from backup/ (Linux, sudo -n)"
+            );
+          }
           for (const file of [".env", "nerve.dump", "nerve-files.tar"]) {
             copyFileSync(path.join(backup.dir, file), path.join(project.dir, file));
           }
@@ -250,15 +254,14 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
           await project.shell(lines.restore, 120_000);
           await project.shell(lines.create);
           await project.shell(lines.unpack, 120_000);
-          writeFileSync(path.join(project.dir, "compose.yaml"), withDeliveriesOff(readFileSync(composeFile, "utf8")));
+          await project.shell(lines.off);
           await project.shell(lines.up, 200_000);
           return {
             baseURL: `http://127.0.0.1:${backup.port}`,
             db: projectDb(project),
             configuration: loggedConfiguration(await project.shell(installLines.logs)),
             deliveriesOn: async () => {
-              copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
-              await project.shell(lines.up, 200_000);
+              await project.shell(lines.on, 200_000);
               return loggedConfiguration(await project.shell(installLines.logs));
             },
             restart: async () => {

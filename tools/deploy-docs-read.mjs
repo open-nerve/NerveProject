@@ -72,7 +72,7 @@ const codeOf = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\
 // docker run's options that take a value as the next word; the others are flags. The mounts are -v, --volume, --mount.
 const VALUED = /^(?:--volumes-from|-v|--volume|--mount|-e|--env|--env-file|-w|--workdir|-u|--user|--name|--network)$/;
 /** A docker run line's image (its first word that is no option or option's value), mounts and --volumes-from. */
-export function dockerRunOf(text) {
+function dockerRunOf(text) {
   const words = text.slice(text.search(/\bdocker run\b/) + "docker run".length).match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
   const run = { image: undefined, mounts: [], volumesFrom: false };
   for (let k = 0; k < words.length && run.image === undefined; k++) {
@@ -85,6 +85,29 @@ export function dockerRunOf(text) {
     }
   }
   return run;
+}
+
+// The compose-backup block's lines that turn nerve's webhook deliveries off where Compose reads them beside
+// compose.yaml, and that start db alone.
+const DELIVERIES_OFF = /\bNERVE_WEBHOOK__DELIVERY_ENABLED\b\W+false\b.*>\s*compose\.override\.yaml$/;
+const DB_UP = /\bdocker compose up -d --wait db$/;
+/**
+ * The compose-backup block's code as D5 reads it: its docker run lines, each with what dockerRunOf reads; the index of
+ * its first pg_restore (-1 when none); its docker compose up lines, each with its index k, whether it starts db alone
+ * and whether a line before it writes NERVE_WEBHOOK__DELIVERY_ENABLED false into compose.override.yaml (off; M8 P7b fix
+ * round B, the whole-branch review's M4).
+ */
+export function composeBackupOf(code) {
+  const off = code.findIndex(({ text }) => DELIVERIES_OFF.test(text));
+  return {
+    runs: code
+      .filter(({ text }) => /\bdocker run\b/.test(text))
+      .map(({ n, text }) => Object.assign(dockerRunOf(text), { n, text })),
+    restore: code.findIndex(({ text }) => /\bpg_restore\b/.test(text)),
+    ups: code.flatMap(({ n, text }, k) =>
+      /\bdocker compose up\b/.test(text) ? [{ k, n, text, db: DB_UP.test(text), off: off >= 0 && off < k }] : []
+    ),
+  };
 }
 
 /**

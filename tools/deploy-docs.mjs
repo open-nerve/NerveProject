@@ -10,7 +10,8 @@
 //   only names it defaults (${X:-…}); every docker compose up has -d --wait; nothing sets the key to a mode but 600.
 // - D3: each README“<name>” in compose's and the Dockerfile's comments is a bold item "- **<name>**" or a heading.
 // - D5 (spec §2.10, re-122 重要 1): in the compose-backup markers' code, docker run uses compose's services.db.image and
-//   --volumes-from, no -v, --volume or --mount; every up has -d --wait; before pg_restore, up -d --wait db alone.
+//   --volumes-from, no -v, --volume or --mount; every up has -d --wait; before pg_restore, up -d --wait db alone; a
+//   line writes nerve's deliveries off into compose.override.yaml before the first up after it (review M4).
 // - D6 (re-122 m7): each code block of the four step sections (both installs, 升级, 备份与恢复) lies between a pair of
 //   markers RUNNERS names, or right after <!-- unrun: <name> --> (no test runs it; the release notes name it, D4);
 //   unrun names are distinct; each runner's code (comments left out) names its marker, as a string or <!-- <name>:.
@@ -18,7 +19,7 @@
 // usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples of
 //        tools/deploy-docs-samples.mjs; make lint-web runs both)
 import { d4, notesOf, notesPaths } from "./deploy-docs-notes.mjs";
-import { DOCKERFILE, README, SERVICE, at, dockerRunOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
+import { DOCKERFILE, README, SERVICE, at, composeBackupOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
 import { SAMPLES, WORLD } from "./deploy-docs-samples.mjs";
 
 const CREATE = `${SERVICE} users create --email`;
@@ -27,7 +28,7 @@ const END = "(?=\\s|$)";
 const WRITES_ENV = /(?:^|\s)>>?\s*\.env(?=\s|$)/;
 const UP = new RegExp(`\\bdocker compose up -d --wait${END}`);
 const TITLE = /^(?:- \*\*(.+?)\*\*|#{1,6}\s+(.+?)\s*$)/;
-const DB_UP = /\bdocker compose up -d --wait db$/;
+const NOT_OFF = "no line before it writes NERVE_WEBHOOK__DELIVERY_ENABLED false into compose.override.yaml";
 const STEPS = ["安装（示例 compose）", "安装（单个程序）", "升级", "备份与恢复"];
 // D6's table: who runs each marker pair's commands (the drill only checks the order of six of them, M8 P7b T9).
 const RUNNERS = [
@@ -180,25 +181,24 @@ function d3({ outline, comments }) {
 // D5: the compose backup block's commands against compose.
 function d5({ blocks, dbImage }) {
   const { begin, code } = blocks["compose-backup"];
+  const { runs, restore, ups } = composeBackupOf(code);
   const problems = [];
   const report = (line, message) => problems.push(`${at(README, line)}: D5 ${message}`);
-  const runs = code.filter(({ text }) => /\bdocker run\b/.test(text));
   if (runs.length === 0) report(begin, "the compose-backup block's code has no docker run");
-  for (const { n, text } of runs) {
-    const { image, mounts, volumesFrom } = dockerRunOf(text);
+  for (const { n, text, image, mounts, volumesFrom } of runs) {
     if (image !== dbImage) report(n, `docker run's image ${image} is not compose's services.db.image ${dbImage}`);
     for (const mount of mounts) report(n, `docker run ${mount}: the files go through --volumes-from, no volume named`);
     if (!volumesFrom) report(n, `docker run without --volumes-from: ${text}`);
   }
-  const restore = code.findIndex(({ text }) => /\bpg_restore\b/.test(text));
   if (restore < 0) report(begin, "the compose-backup block's code has no pg_restore");
-  code.forEach(({ n, text }, k) => {
-    if (!/\bdocker compose up\b/.test(text)) return;
+  for (const { k, n, text, db } of ups) {
     if (!UP.test(text)) report(n, `docker compose up without -d --wait: ${text}`);
-    else if (k < restore && !DB_UP.test(text)) report(n, `${text} comes before pg_restore: db alone first`);
-  });
-  const dbFirst = code.slice(0, Math.max(restore, 0)).some(({ text }) => DB_UP.test(text));
+    else if (k < restore && !db) report(n, `${text} comes before pg_restore: db alone first`);
+  }
+  const dbFirst = ups.some(({ k, db }) => db && k < restore);
   if (restore >= 0 && !dbFirst) report(code[restore].n, "pg_restore comes before docker compose up -d --wait db");
+  const start = ups.find(({ k, text, db }) => k > restore && UP.test(text) && !db);
+  if (start && !start.off) report(start.n, `${start.text} starts nerve, yet ${NOT_OFF}`);
   return { problems, count: `compose backup: ${runs.length} docker run on db's image` };
 }
 
