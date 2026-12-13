@@ -285,7 +285,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 
 示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
-`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），恢复的每条命令之前先 `export COMPOSE_PROJECT_NAME=<另一个名字>`（测试就这样给它自己的项目名）、`.env` 里另写一个 `NERVE_PORT`，并且不要在那里不带它执行 `down -v`：删掉的会是原部署的容器与两个卷。
+`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
 ```bash
 # 备份（db 要在跑，nerve 在跑或停着都可以）：先库后文件，都进 backup/；umask 077 让备份只有自己读得到
@@ -295,7 +295,7 @@ docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
 docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
 sudo cp -p nerve-jwt.pem .env backup/
 # 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件（密钥仍以 sudo cp -p，保持 65532 与 600），在那里执行；
-# 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时先 export COMPOSE_PROJECT_NAME=<另一个名字>，.env 另写 NERVE_PORT
+# 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时，新目录的 .env 另写 COMPOSE_PROJECT_NAME=<另一个名字> 与 NERVE_PORT=<另一个端口>
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
 docker compose create nerve
@@ -303,7 +303,9 @@ docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7
 # 关着投递起：同目录的 compose.override.yaml 给 nerve 加这个变量（Compose 自动读它，environment 逐键合并）
 printf 'services:\n  nerve:\n    environment:\n      NERVE_WEBHOOK__DELIVERY_ENABLED: "false"\n' > compose.override.yaml
 docker compose up -d --wait
-# 起来之后先看 docker compose logs nerve 第一条的 webhook.delivery_enabled 是 false，核对数据；之后删掉它再起
+```
+起来之后先看 `docker compose logs nerve` 第一条的 `webhook.delivery_enabled` 是 `false`，再核对数据。下面这一行打开投递：核对之后、要接手生产时才执行（预发与演练的实例一直关着）。
+```bash
 rm compose.override.yaml && docker compose up -d --wait
 ```
 <!-- compose-backup:end -->
