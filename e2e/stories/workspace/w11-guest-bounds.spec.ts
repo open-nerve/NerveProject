@@ -144,14 +144,22 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await createWorkspace(api, admin.access_token, { name: "Beta", slug: betaSlug });
   const theAdmin = await anotherBrowser(browser, baseURL ?? "", admin);
   const adminsMenu = theAdmin.page.getByRole("button", { name: "Open workspace switcher" });
-  /** Opens the admin's menu and follows the link of its entry named to the path given. */
-  const throughMenu = async (role: "menuitem" | "link", name: string | RegExp, path: string) => {
+  /**
+   * Waits for the admin's page to show the workspace named once its address does: the router moves the address before
+   * it commits that workspace's content, keyed by it, and the page shows the one left until then (seen on CI: a menu
+   * opened meanwhile was the left one's, and went with its content). The menu's button is of that content and names its
+   * route's workspace.
+   */
+  const shows = (workspace: string) => expect(adminsMenu).toContainText(workspace);
+  /** Opens the admin's menu, follows the link of its entry named to the path given, and waits for its workspace. */
+  const throughMenu = async (role: "menuitem" | "link", name: string | RegExp, path: string, workspace: string) => {
     await adminsMenu.click();
     await theAdmin.page.getByRole("menu").getByRole(role, { name, exact: true }).click();
     await expect(theAdmin.page).toHaveURL(path);
+    await shows(workspace);
   };
   await theAdmin.page.goto(`/${betaSlug}`);
-  await throughMenu("menuitem", /Acme/, `/${slug}`);
+  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
   await adminsMenu.click();
   await theAdmin.page.getByRole("menuitem", { name: "Leave workspace" }).click();
   await expect(modalDialog(theAdmin.page)).toHaveCount(1);
@@ -160,11 +168,12 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   expect(await closedWithin(theAdmin.page)).toBe(true);
   await theAdmin.page.goForward();
   await expect(theAdmin.page).toHaveURL(`/${slug}`);
+  await shows("Acme");
   expect(await shownWithin(modalDialog(theAdmin.page))).toBe(false);
-  await throughMenu("menuitem", /Beta/, `/${betaSlug}`);
-  await throughMenu("link", "Invite members", `/${betaSlug}/settings/members`);
-  await throughMenu("menuitem", /Acme/, `/${slug}`);
-  await throughMenu("link", "Invite members", `/${slug}/settings/members`);
+  await throughMenu("menuitem", /Beta/, `/${betaSlug}`, "Beta");
+  await throughMenu("link", "Invite members", `/${betaSlug}/settings/members`, "Beta");
+  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
+  await throughMenu("link", "Invite members", `/${slug}/settings/members`, "Acme");
   await askToEndMembership(theAdmin.page, gusEmail, "Remove");
   await expect(modalDialog(theAdmin.page)).toHaveCount(1);
   await theAdmin.page.evaluate(() => window.history.go(-2));
@@ -208,7 +217,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   // stays until Cancel closes it and gives the focus back to the menu's button; he is acme's admin still. His menu
   // lists Beta after acme: the arrows mark its entry as they reach it, as the pointer does.
   const leaving = { method: "POST", path: `/api/v0/workspaces/${slug}/leave` };
-  await throughMenu("menuitem", /Acme/, `/${slug}`);
+  await throughMenu("menuitem", /Acme/, `/${slug}`, "Acme");
   await adminsMenu.click();
   const beta = theAdmin.page.getByRole("menuitem", { name: "Beta" });
   const betaMarked = () => beta.evaluate((entry) => getComputedStyle(entry).backgroundColor !== "rgba(0, 0, 0, 0)");
