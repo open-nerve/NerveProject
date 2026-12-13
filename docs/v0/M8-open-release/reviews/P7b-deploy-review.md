@@ -227,11 +227,13 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
   - **硬条件**（负责人 2026-12-13；覆盖三条是主控按 re-122 m6 定的）：compose 的三条（K14 的接口版与页面版、compose 的备份与恢复）与演练（部署核对、K15 的两条）**各在 Linux runner 上以发布候选的 linux 程序与镜像跑通至少一次**，原件（`NERVE_DRILL_EVIDENCE` 的三份、Playwright 的报告）进发布记录（M5-M8-05 的清单加这两行）。README 写给 Linux 部署者的路（先 600 后 `chown` 的密钥、`sudo cp -p` 的备份、`--volumes-from` 的属主、Compose 2.x 的 `--wait`）在那里第一次被执行；跑通之后 README“已在 Compose v5.8 上实测”一句补上实测过的 2.x。红在只有 Linux 才走的路上时报负责人（spec §7）。
   - **演练失败时没有库的快照**（整审 O4，交 P7c/P8）：失败时只附 nerve 的日志与原件；`EF/drill-postgres.ts:218` 的 `dump` 是为合 `Database` 的接口写的、没有人调。runner 上红时不好查：定作业时考虑失败时 `pg_dump` 一份附上。
   - 发布前清单：`TP` 没有 `until`——今天只剩 K13 (page)、K16；`test:m5-slow` 照 M5-M8-05 跑（它只取 F1）；`test:release-compose` 要先 `make dist`、`make image`。
-- **只记、不改**（整审 O2、O5、O6，限定复审的 O1、O4 与 D5 新一句的边）：
+- **只记、不改**（整审 O2、O5、O6，限定复审的 O1–O5 与 D5 新一句的边）：
   - **D 规则在 CI 一层的空**（整审 O2；都有本机的夹具兜着，改 README 的人在 CI 上看不到）：D5 不核 `tar -C` 的路径对 compose 的挂载点、不认 `docker compose run` 或 `docker container run` 写法的挂载；D2 不含第 8 步的 `docker compose stop`（只有夹具核）；D4 不核绝对地址的锚（见“给收尾”）；D6 只认围栏代码块、不看 `## 部署` 引言里的块。修复轮 B 的 D5 新一句也只核“起 nerve 的 `up` 之前有一行把 `false` 写进 `compose.override.yaml`”：限定复审的探针（`probes/rereview/d5-edges.mjs`，修复轮 C 以 `fxc-probe-d5-edges` 重跑）里，那一行写给别的服务（`migrate`）、挪到备份那一半、写了之后又 `rm` 掉，D5 都照过；本机由 compose 的备份与恢复第 4 步的启动日志一句兜着（`fxb-mut-restore-off`）。
   - **同名与近似的助手**（整审 O5）：两个 `loggedConfiguration`（`EF/deployment.ts:37` 读日志文件、`EF/compose-project.ts:132` 读 `docker compose logs`），两个几乎相同的子进程包装（`EF/compose-project.ts:33` 的 `run`、`EF/drill-postgres.ts:63` 的 `docker`）。
   - **失败路径的交错**（整审 O6）：测试到期时在途的 `sh -c docker compose up …` 会活到它自己的 200 秒，可能与收尾的 `down -v` 交错；`run` 超时杀的是 `sh`，`docker` 子进程留着；`docker run --rm` 被杀时 postgres 镜像的匿名卷没有标签，`expectNothingLeft` 数不到（台账前后比卷的名单才看得见）。正常路径都干净（各 `-left`、`-vols-` 收据）。
   - **项目名放在 `.env` 里**（限定复审 O1）：修复轮 C 的探针 `fxc-probe-envname`（`docker compose config`，Compose v5.8.1，不起容器）：项目目录的 `.env` 里写 `COMPOSE_PROJECT_NAME` 压过 `compose.yaml` 的 `name: nerve`，又输给 `-p` 与 shell 里的 `COMPOSE_PROJECT_NAME`；`.env` 的 `NERVE_PORT` 同样生效。README 的同机恢复因此改为在新目录的 `.env` 里另写这两项（随目录，不靠每个 shell 的 `export`），发布说明同改。
+  - **第 2 步两个钟之间的余量**（限定复审 O3）：`pastTheLease` 比的是 `outage / 1000`（20 秒整），停多久以本进程的钟睡、以库的钟量（三次实测 20.127、20.132、20.141 秒），余量只是 `docker start` 的约 0.1 秒；它只会假红、不会假过。
+  - **`:ro` 只在 Docker Desktop 上跑过**（限定复审 O5）：备份一行 `--volumes-from "…:ro"` 与恢复一步的 `sudo -n cp -p` 一样，在 Linux 的 Docker Engine 上要等 P8 的那一次运行。
   - **T10 的两个 compose 变异不重跑**（限定复审 O4）：`t10-mut-skip-files`、`t10-mut-db-first` 的锚与失败处修复轮 B 的夹具改动都没有碰，B 之后的 `fxb-release-compose` 与 C 的 `fxc-release-compose` 走过同一条路。
   - **打开投递单独成块**（限定复审 N1）：修复轮 C 把恢复里的 `rm compose.override.yaml && docker compose up -d --wait` 挪进同一对标记里单独的一个代码块，前一句正文写“核对之后、要接手生产时才执行”——整段粘贴前一块不会在约两秒之后就打开投递；D5、D6 与 `EF/readme.ts` 照读（多个代码块），`fxc-release-compose` 3 passed，`fxc-mut-d6-on-outside`（把这一块挪到标记之外）→ D6 点名它。
 - **给收尾**：
