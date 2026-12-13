@@ -1,6 +1,6 @@
 # M8 / P7b：部署文档与演练（阶段记录）
 
-> 状态：进行中（2026-12-13）。T1–T12 做完，另有主控在 mid 红之后要的 K14 夹具修复（`694b8840`）与 T10 之前拆出的读的模块（`9ec7c00c`），都不另算 Task（§1 的表）；T13 的 Step 1–3 照台账写本记录 §1–§8、设计照实、spec 与 plan 改实、四份交接的处理结果、差异清单一行与 README 一句。检查点 0、mid（红一次，修根因之后 `mid2-` 过）全过；分支 CI 1（CI 49097480263 七个作业全绿，检查运行 49097480268 两个 `check` 绿、制品数 0）（§5）；检查点 1 与分支 CI 2 由主控回填（T13 的 Step 4–5）。T1 做完 P7a 的回填：P7a 阶段记录的状态行、§9 的引言、§9.4 的 Firefox 比较引 `cp1-base-ff.log` 与末尾的最终分支 CI（49021280240，检查运行 49021280209）、§9.5 的合并（`2c85c912`）、main CI（49024631433）、main 上的检查运行（49024631417，完成标记，制品数 0）与归档；P7a spec 的状态行、§4 的 A1–A14 勾上并带出处（A14 带本机 Firefox 的环境例外），P7a plan 的抬头；设计 §14 的 P7a 一行（`D:526`）完成；建本记录的骨架（§8 的 T1）。本段**不发布任何东西**、不改产品的行为（负责人 2026-12-12，spec §1）：没有标签、发布、推送的镜像与来源证明，`release.yml` 没有运行，`deploy/`、`.github/`、`web/` 与产品代码一行没改。
+> 状态：待合并（2026-12-14）。T1–T12 做完，另有主控在 mid 红之后要的 K14 夹具修复（`694b8840`）与 T10 之前拆出的读的模块（`9ec7c00c`），都不另算 Task（§1 的表）；T13 的 Step 1–3 照台账写本记录 §1–§8、设计照实、spec 与 plan 改实、四份交接的处理结果、差异清单一行与 README 一句。检查点 0、mid（红一次，修根因之后 `mid2-` 过）全过；分支 CI 1（CI 49097480263 七个作业全绿，检查运行 49097480268 两个 `check` 绿、制品数 0）（§5）；检查点 1、分支 CI 2（49124942564）全绿；整分支审查（2 条重要）与修复轮 A、B、C、限定复审（可合并）、终检与最终分支 CI（49141813261）全绿（§9）；合并之后的几项由 P7c 的 T1 回填。T1 做完 P7a 的回填：P7a 阶段记录的状态行、§9 的引言、§9.4 的 Firefox 比较引 `cp1-base-ff.log` 与末尾的最终分支 CI（49021280240，检查运行 49021280209）、§9.5 的合并（`2c85c912`）、main CI（49024631433）、main 上的检查运行（49024631417，完成标记，制品数 0）与归档；P7a spec 的状态行、§4 的 A1–A14 勾上并带出处（A14 带本机 Firefox 的环境例外），P7a plan 的抬头；设计 §14 的 P7a 一行（`D:526`）完成；建本记录的骨架（§8 的 T1）。本段**不发布任何东西**、不改产品的行为（负责人 2026-12-12，spec §1）：没有标签、发布、推送的镜像与来源证明，`release.yml` 没有运行，`deploy/`、`.github/`、`web/` 与产品代码一行没改。
 >
 > - **文档**：[P7b spec](../specs/P7b-deploy.md)、[P7b plan](../plans/P7b-deploy.md)，预检 [re-121](../../../reviews/re-121-M8P7b预检.md)（修正后可执行，严重 0、重要 6、次要 15、观察 10，逐条见 re-121 §6）与限定复核 [re-122](../../../reviews/re-122-M8P7b预检复核.md)（修正后可执行，严重 0、重要 2、次要 8、观察 7，逐条见 re-122 §7；没有第三轮复核）；负责人 2026-12-12 定发布的时机（不打标签、不建发布、不推镜像、不做来源证明、不改仓库设置、不请人建 Environment；设计 §12 的 P7b、P8 两行，§15 B4）、2026-12-13 答 spec §7 的 Q1（(A)：compose 的三条与演练在 P7b 只在本机跑，P8 硬性要求各在 Linux runner 上以发布物跑通至少一次，机制等 P7c）；主控的 Ruling（re-121 的 I1–I6、m1–m15 与 o1–o10，re-122 的重要 1——`--volumes-from`、重要 2——先 `chmod 600` 再 `sudo chown`、m6——P8 的硬条件覆盖三条、m7——单个程序的块加标记与 D6，与其余的次要、观察）都在 `PR`。
 > - **基线与分支**：基线 main `2c85c912`（P7a 的合并，`2c85c912b5d98fcb50f022f179e911fa879752f3`，父 `12fae1b1`、`c0255588`，树与 `c0255588` 相同；main CI 49024631433 attempt 1 全绿，main 上的检查运行 49024631417 制品数 0），分支 `codex/m8-p7b`；设计的修订、spec 与 plan 的提交 `2912f69e`（起草，`2912f69e6044038054699f4fcd7a6205fc6b8a75`）、`d5b682d1`（re-121 的修正与负责人的 Q1，`d5b682d1999732e5b962a2ae2f4b646c594d2908`）、`670eb3ba`（re-122 的修正，`670eb3baf996f88b1176aa02897e72bccbbd706b`）。
@@ -170,8 +170,9 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
 | 检查点 0（主控，T2 之后） | `232b4b72` | `sh L/gates.sh cp0` 九张收据都 exit 0、`inputs_unchanged`：`cp0-gen-check` 8.3 秒、`cp0-lint-go` 8.4、`cp0-test-shard0` 411.9、`-shard1` 495.6、`-shard2` 550.1、`cp0-lint-web` 3.8、`cp0-knip` 4.7、`cp0-test-web` 111.8、`cp0-build-e2e` 293.4（默认整套 640 passed，4.8 分）；bootstrap 278.428 / 489.436 / 543.895 秒（`/usr/bin/grep -H` 逐个文件读；879 个中的 224 / 303 / 352，名单 cksum 同 CI，18 个 CPU；`PR:129`） | — |
 | 分支 CI 1（主控，T5 之后） | `1110ee31` | — | 推送之前 `rb-expected 2c85c912 → 1110ee31` 答 yes（`Makefile`，分支第一次推送）。CI 49097480263：attempt 1 七个作业 success，制品数 0；bootstrap 305.597 / 704.424 / 618.711 秒；web 345 个文件 / 3887 条与 345 / 3609；e2e 327 passed（18.6 分）与 318 passed（16.2 分）。检查运行 49097480268：两个 `check` success、`build` 与 `smoke` 跳过、**制品数 0**（`PR:275`） |
 | mid（主控，T7 之后；T6 的修复在其中） | `ed7608ea`（门禁与第一次 `extra-release.sh`）、`694b8840`（`mid2-`） | `sh L/gates.sh mid` @ `ed7608ea` 九张都 exit 0：`mid-gen-check` 6.9、`mid-lint-go` 2.1、`-shard0` 428.8、`-shard1` 484.2、`-shard2` 545.9、`mid-lint-web` 3.9、`mid-knip` 2.5、`mid-test-web` 111.4、`mid-build-e2e` 291.4（640 passed，4.8 分）；bootstrap 294.933 / 478.393 / 539.436 秒。`sh L/extra-release.sh mid`：`mid-dist` 8.6、`mid-image-arm64` 2.5 都 exit 0，**`mid-release-compose` exit 1**（10.4 秒：K14 (API) 红、K14 (page) 过；演练的配置还没有，跳过）。**根因**（主控，systematic-debugging；`PR:277`）：`up -d --wait` 建 `migrate` 容器时 daemon 答 “invalid mount config for type "bind": bind source path does not exist: /host_mnt/…/e2e/test-results/…/compose/nerve-jwt.pem”，主机上那个文件在。Docker Desktop（4.101.0）的文件共享里，daemon 看过的目录被删了再建之后，它下面**新**的名字 daemon 看不见（10 秒之后仍看不见）；Playwright 每次运行开头删了重建 `e2e/test-results`，夹具把要绑定挂载的密钥放在 `info.outputPath("compose")` 之下，撞不撞看那个路径 daemon 先前见过没有。复现 `mid-vfs-probe`（`L/probes/vfs/stale-parent.sh`，六种情形：见过的名字与同名的再建 rc=0，被删了重建的父目录下新的名字 rc=1、10 秒之后仍 1，脚本开头删过的 `stable` 下新建的目录也 rc=1，`TMPDIR` 下 `mktemp -d` 的 rc=0）。不是产品与 README 的毛病，Linux 没有这层文件共享。**修**：T6 的修复 `694b8840`（RED `t6fix-red` → GREEN `t6fix-green`，§4.9）；之后 `sh L/extra-release.sh mid2` @ `694b8840`：`mid2-dist` 7.6、`mid2-image-arm64` 2.4、`mid2-release-compose` 16.7（2 passed，16.1 秒）、`mid2-compose-left` 0.3 都 exit 0；`mid-margin` exit 0（§6；`PR:276–298`）。mid 的失败原件留在 `L/mid-test-results-kept/` | — |
-| 检查点 1（主控，T13 的 Step 4） | 〔主控回填〕 | 〔主控回填〕（`sh L/final.sh cp1`：七项门禁、`extra-release.sh` 的 dist、arm64 镜像、compose 的三条、`compose-left`、演练三条；`bash L/cp1-quick.sh cp1` 十九张） | — |
-| 分支 CI 2（主控，T13 的 Step 5） | 〔主控回填〕 | — | 〔主控回填〕（`rb-expected` 照实；CI 的七个作业；有检查运行时它的两个 `check` 与制品数） |
+| 检查点 1（主控，T13 的 Step 4） | `3ca6cdb4` | `sh L/final.sh cp1` 九张门禁都 exit 0：`cp1-gen-check` 6.8、`cp1-lint-go` 2.1、`-shard0` 429.2、`-shard1` 486.3、`-shard2` 539.2、`cp1-lint-web` 4.0、`cp1-knip` 2.5、`cp1-test-web` 110.9、`cp1-build-e2e` 291.5（640 passed 4.8m；`L/pages.txt` 空，没有页面配置）；`extra-release.sh`：`cp1-dist` 8.5、`cp1-image-arm64` 2.3、`cp1-release-compose` 45.1（三条）、`cp1-compose-left`、`cp1-release-drill` 100.1（三条，原件 `L/cp1-drill-evidence/`）都 0；`bash L/cp1-quick.sh cp1` 十九张都 0 | — |
+| 分支 CI 2（主控，T13 的 Step 5） | `3ca6cdb4` | — | 推送之前 `rb-expected 1110ee31 → 3ca6cdb4` 答 no（36 个文件、0 个合 `paths`），没有检查运行。CI 49124942564：attempt 1 七个作业 success、制品数 0、1859 秒；bootstrap 368.499 / 700.530 / 652.762 秒；e2e 327 + 318 passed（`L/ci-ci2/`，收据 `ci2-fetch`）。server (0) 898 秒：与 CI 1 比每一步都慢（Generated code 35 → 56、Lint 72 → 109、Test 538 → 703，包的耗时普遍 1.2–2 倍），本段的两格不在其中——慢的 runner |
+| 终检（主控，修复轮 A、B、C 之后） | `e553db3d` | `sh L/final.sh fin` 九张门禁都 exit 0：`fin-gen-check` 6.0、`fin-lint-go` 2.1、`-shard0` 426.0、`-shard1` 484.1、`-shard2` 544.8、`fin-lint-web` 4.0、`fin-knip` 2.5、`fin-test-web` 111.1、`fin-build-e2e` 292.3（640 passed 4.8m）；`extra-release.sh`：`fin-dist` 9.2、`fin-image-arm64` 2.5、`fin-release-compose` 46.7、`fin-compose-left`、`fin-release-drill` 131.9 都 0；`bash L/cp1-quick.sh fin` 十九张都 0（e2e 的范围读 `L/fx-e2e-files.txt`） | 推送之前 `rb-expected 3ca6cdb4 → e553db3d` 答 no（15 个文件、0 个合），没有检查运行。最终分支 CI 49141813261：attempt 1 七个作业 success、制品数 0、2168 秒；bootstrap 381.260 / 800.598 / 585.407 秒；e2e 327 + 318 passed（`L/ci-cifin/`，收据 `cifin-fetch`） |
 
 各次 CI 的作业（秒）与 bootstrap（秒）。每格末尾是该作业的映像（`ubuntu-24.04` 的版本号）；前两行是 P7a 的最终分支 CI（`c0255588`，与本段的基线同树）与合入后的 main CI（`2c85c912`，本段的基线），数取 T1 的 `t1-p7a-numbers`（`PR:84`、`:87`），也是 `L/p7b-margin.py` 五个样本里的两个。
 
@@ -180,7 +181,8 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
 | 49021280240（P7a 的最终分支 CI，`c0255588`） | 722 / 314.087，20261129.29.1 | 850 / 786.864，20261129.29.1 | 628 / 573.174，20261129.29.1 | 527，20261129.29.1 | 439，20261129.29.1 | 896，20261129.29.1 | 1049，20261129.29.1 |
 | 49024631433（P7a 合入后的 main，`2c85c912`，本段的基线） | 679 / 312.015，20261129.29.1 | 714 / 655.753，20261129.29.1 | 620 / 567.211，20261129.29.1 | 453，20261129.29.1 | 429，20261129.29.1 | 988，20261129.29.1 | 1374，20261129.29.1 |
 | 49097480263（分支 CI 1，T5 之后，`1110ee31`） | 671 / 305.597，20261129.29.1 | 770 / 704.424，20261129.29.1 | 678 / 618.711，20261129.29.1 | 537，20261129.29.1 | 402，20261129.29.1 | 1295，20261129.29.1 | 1133，20261129.29.1 |
-| 分支 CI 2（T13 之后） | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 |
+| 49124942564（分支 CI 2，T13 之后，`3ca6cdb4`） | 898 / 368.499，20261129.29.1 | 760 / 700.530，20261129.29.1 | 716 / 652.762，20261129.29.1 | 525，20261129.29.1 | 549，20261129.29.1 | 925，20261129.29.1 | 949，20261129.29.1 |
+| 49141813261（最终分支 CI，修复轮之后，`e553db3d`） | 907 / 381.260，20261129.29.1 | 871 / 800.598，20261129.29.1 | 641 / 585.407，20261129.29.1 | 644，20261129.29.1 | 427，20261129.29.1 | 906，20261129.29.1 | 1251，20261129.29.1 |
 
 - **分支 CI 1 的出处**：`L/ci-ci1/` 的 `jobs.json`、七份作业日志与 `summary.txt`（`bash L/ci-fetch.sh ci1 49097480263`，主控取，收据 `ci1-fetch`）；bootstrap 的三个数逐个从各自的作业日志读（server (0) 151027718631、(1) 151027718550、(2) 151027718658）。各步：server (0) Generated code 35 / Lint 72 / Test 538；(1) Test 731；(2) Test 650；web (1) Generated code 4 / Lint 79 / Unit 410 / Unused code 5 / Build 14；web (2) Unit 380；e2e (1) 装浏览器 24 / Build 83 / E2E 1141；e2e (2) 25 / 65 / 992。
 - **核**：七个作业都是 20261129.29.1；三路的抬头是 879 个中的 224、303、352，名单 cksum `1373432518 8668`、`620350697 11564`、`2361046255 13505`（4 个 CPU，同 P7a）；七份日志都没有 `--- FAIL`；server (0) 有 `ok … server/configs 0.016s` 与 `ok … platform/postgres 3.835s`（T3 的两格与一格）；web (1) 的 Lint 有 `deploy-docs` 两行（“the samples' world and 32 samples judged as expected”“config reference: 17 sections, 103 keys; install: 10 of 10 commands; 6 README names in comments”）；e2e 327 + 318 = 645 passed = 640 + 每片 `s3-fixture` 的依赖 5（同 P7a 的口径），没有 failed、flaky。
@@ -191,10 +193,11 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
 | 推送 | `rb-expected` | 运行 | 作业：runner / 映像，秒（Packages / Image / Smoke） | 制品数 |
 |---|---|---|---|---|
 | 分支 CI 1，`1110ee31`（分支第一次推送） | yes（`Makefile`，T4 的 `lint-web` 两行） | 49097480268，success | `check (amd64)`：`ubuntu-24.04` / 20261129.29.1，123 秒（76 / 6 / 14，占 30 分钟的 6.8%）；`check (arm64)`：`ubuntu-24.04-arm` / 20261207.207.1，136 秒（81 / 4 / 14，7.6%）；`build`、`smoke` 因 `if` 跳过 | 0 |
-| 分支 CI 2 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 | 〔主控回填〕 |
+| 分支 CI 2，`3ca6cdb4` | no（`1110ee31..3ca6cdb4`，36 个文件、0 个合） | 没有 | — | — |
+| 最终分支 CI，`e553db3d` | no（`3ca6cdb4..e553db3d`，15 个文件、0 个合） | 没有 | — | — |
 
 - **两种 runner 的工具**（Tool versions 一步，`L/ci-ci1-rb/job-151027718683.log:334-337`、`job-151027718384.log:337-340`）：`Linux x86_64` / `Linux aarch64`，GNU Make 4.3，`go1.27.1 linux/amd64` / `linux/arm64`，`docker 28.0.4`；Version 一步 `release-build: version 0.0.0-check.6, commit 1110ee31233c872084686e0049f300b7fc7e0cf4`；Packages 一步两行 `notices:` 都是 55 个 Go 模块（60 份许可证文件）。冒烟两种都走主机一路、`program: ok page: GET / -> 200`、`image: ok labels: … version 0.0.0-check.6, revision 1110ee31…`、`licenses: /licenses (0755) … root's, 0644`、`key: chown 65532:65532, mode 600, mounted read-only`、`healthy: after 2 s`、`smoke: all: ok package, postgres, program (host), image`、cleanup 0 / 0——发布物与 P7a 的相同（本段不改它们），`Makefile` 只多 `lint-web` 的两行。
-- **哪次推送没有检查运行**：本段只有 T4 改 `Makefile`（`t2-rb-paths`），之后的推送照 `rb-expected.py` 多半答 no；分支 CI 2 的推送之前主控记它的答案（〔主控回填〕）。合并的推送差含 `Makefile`，main 上起检查运行。
+- **哪次推送没有检查运行**：本段只有 T4 改 `Makefile`（`t2-rb-paths`），之后的推送照 `rb-expected.py` 多半答 no；分支 CI 2 与最终分支 CI 的推送之前主控记的答案都是 no（上表）。合并的推送差含 `Makefile`，main 上起检查运行。
 
 ## 6. 余量
 
@@ -211,7 +214,8 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
 | T11 之后 | 同 mid | 与 `mid-margin` 逐字节相同 | `t11-margin` |
 | T13（本 Task） | 同 mid | 与 `mid-margin`、`t11-margin` 逐字节相同（sha256 `35e17874…`；样本与增量都不变） | `t13-margin` |
 | 分支 CI 1 的实测（49097480263） | （实测） | 第 1 路 bootstrap 704.424 秒（58.7%）；server 作业至多 770（51.3%）；web 至多 537（35.8%）；e2e (1) 1295（61.7%）、(2) 1133（54.0%） | `L/ci-ci1/summary.txt` |
-| 分支 CI 2 的实测 | （实测） | 〔主控回填〕 | 〔主控回填〕 |
+| 分支 CI 2 的实测（49124942564） | （实测） | server (0) 898（59.9%，慢的 runner，见 §5）；第 1 路 bootstrap 700.530 秒（58.4%）；web 至多 549（36.6%）；e2e (2) 949（45.2%） | `L/ci-ci2/summary.txt` |
+| 最终分支 CI 的实测（49141813261） | （实测） | 第 1 路 bootstrap 800.598 秒（66.7%）；server 作业至多 907（60.5%）；web 至多 644（42.9%）；e2e (2) 1251（59.6%） | `L/ci-cifin/summary.txt` |
 
 都在八成之下。估计的最高是第 1 路的 bootstrap 65.6%（P7a 样本里最慢的 786.864 秒，本段不加）与 e2e (2) 65.4%（main CI 49024631433 的 1374 秒）；实测最高是分支 CI 1 的 e2e (1) 1295 秒（61.7%），比“取最慢样本”的估计 1281 秒多 14 秒（本段不加 e2e 的故事，是 runner 的快慢），离八成（1680 秒）还有 385 秒。检查运行的 `check` 至多 136 秒（arm64），占 30 分钟的 7.6%。本段不动 CI 的预算、期限与作业结构（spec §2.13）。
 
@@ -264,4 +268,22 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
 
 ## 9. 审查与集成
 
-（整分支审查（`fable`）、修复轮与复核、终检与最终分支 CI 在本段写；合并、main CI、main 上的检查运行（完成标记，spec §2.13）与归档照前几段的做法由下一段的 T1 回填，连同设计 §14 的 P7b 一行。）
+（合并、main CI、main 上的检查运行（完成标记，spec §2.13）与归档照前几段的做法由下一段（P7c）的 T1 回填，连同设计 §14 的 P7b 一行。）
+
+### 9.1 整分支审查
+
+一次只读的整分支 deep-review（`fable`，`L/review-brief.md`，原文 `L/review-whole-branch.md`）@ `3ca6cdb4`：**修复后可合并**，严重 0、重要 2、次要 8、观察 10。
+- **I1**：README 的 compose 恢复写“新目录”，而 `deploy/compose.yaml` 写死 `name: nerve`——同一台机器上换目录不换项目，恢复落在原部署上，顺手的 `down -v` 删的是原部署。
+- **I2**：M2-3 关了，演练却只停了一个已起好的 River 下面的库不到一秒，runner 的启动重试（`jobs.go:117-155`）一次也没进。
+- 次要 M1–M8 与观察的处理见原文的“处理（主控）”：分两轮修（A：I2、M6、M7；B：I1、M1–M5、M8、O7、O8、O9），其余观察记 §7。
+
+### 9.2 修复轮 A、B 与限定复审
+
+- **修复轮 A**（`a11d6c7c` M7：读 README 标记块的通用读法进 `e2e/fixtures/readme.ts`；`6c800942` I2：部署核对第 2 步停库 20 秒、过 River 15 秒的租约，库的钟实测 20.13 秒，领导交出、库回来之后重新当选、两次清理；新第 5 步库停着起 nerve → `jobs did not start; trying again` → 起库 → `/readyz` 200、库起之后建的清理完成、`jobs started` 在重试之后，`fxa-mut-retry-once` 红在那一句；`daa26f20` M6：第 4 步起之前 X 的对象在 B 的目录里——`t9-mut-order` 因此红在第 4 步，主控裁定收）。没有产品的毛病。
+- **修复轮 B**（`f8d25661` README 与发布说明；`bdb72257` 夹具与 D5：恢复以 `compose.override.yaml` 关投递、夹具逐字执行；`1ded4b23` 回写）。`fxb-release-compose` 第 4 步日志 `delivery_enabled: false`、第 6 步删了 override 之后 `true`；`--volumes-from …:ro` 在 Docker Desktop 上可用。
+- **限定复审**（`fable`，原文 `L/review-limited.md`）@ `1ded4b23`：**可合并**，严重 0、重要 0、次要 3（N1 整段粘贴约 2 秒后就打开投递；N2 几处没回写；N3 第 2 步新一句没有变异）、观察 5；I1、I2 已落实。主控写它的“处理（主控）”时，脚本按第一处“处理（主控）”截断（那几个字在依据一行里），删了复审的正文；复审者照原文重写（102 行），主控的处理接在文末。
+- **修复轮 C**（`36f5396f`：O1 的探针 `fxc-probe-envname`——项目目录的 `.env` 里的 `COMPOSE_PROJECT_NAME` 压过 compose 的 `name:`，同机恢复改为在新目录的 `.env` 里另写它与 `NERVE_PORT`；N1 打开投递单独一块；`ee912ef2` 回写 N2 与 N3 的 `fxc-mut-short-outage`；`e553db3d` 主控补 §7 的限定复审 O3、O5）。
+
+### 9.3 终检与最终分支 CI
+
+终检 @ `e553db3d`（§5 的“终检”一行）：九张门禁、`extra-release.sh` 的五步与快核十九张都 exit 0。最终分支 CI 49141813261 七个作业 success、制品数 0（§5、§6）；`rb-expected` 答 no，没有检查运行。本记录的这一次回填（§5、§6、§9）是之后的一个只改文档的提交，随合并进 main、由 main CI 覆盖。
