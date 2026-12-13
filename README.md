@@ -232,7 +232,27 @@ WantedBy=multi-user.target
 
 ### 升级
 
-先备份（下一小节），再换镜像或程序、`migrate up`、起；不支持降级，回退靠恢复升级之前的备份。
+先读新版本发布说明的“升级”一节，再依次：备份（下一小节，三样一起）→ 停 nerve → 换镜像或程序 → 以库的所有者 `migrate up`（分用两个角色时之后再执行一次新版本的 `runtime-grants.sql`，“运维”的“迁移”）→ 起 → 让开着的网页刷新一次（旧页面要加载的脚本块已不在新程序里）。
+
+示例 compose：先把 `.env` 里的 `NERVE_IMAGE`（或 compose 里 `x-nerve` 的 `image` 一行）换成新版本；`up -d --wait` 先跑一次 `migrate`（已是最新时什么也不做），成功之后才起 `nerve`：
+<!-- unrun: upgrade-compose -->
+```bash
+docker compose stop nerve
+docker compose up -d --wait
+```
+
+单个程序：照“安装（单个程序）”核对、解出新版本的包，以 root 执行：
+<!-- unrun: upgrade-single -->
+```bash
+systemctl stop nerve
+install -m 0755 nerve_<版本>_linux_amd64/nerve /usr/local/bin/
+set -a; . /etc/nerve/nerve.env; set +a
+NERVE_DATABASE__URL='postgres://nerve:…@127.0.0.1:5432/nerve' nerve migrate up
+psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:5432/nerve'
+systemctl start nerve
+```
+
+不支持降级：迁移工具（goose）看不出库比程序新，旧程序连上升级过的库照样起来；回退就是恢复升级之前的备份。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
 
 ### 备份与恢复
 
@@ -253,14 +273,14 @@ WantedBy=multi-user.target
 | `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
 | `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
 | `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
-| `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “接口调用日志”（投递记录的清理） |
+| `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “Webhook 的出站”“接口调用日志”（投递记录的清理） |
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
 | `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“停机” |
 | `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
 | `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
 | `issue` | `trim_versions_interval`、`delete_batch`、`delete_budget`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue`、`write_lock_timeout` | 工作项的维护任务、写闸门与锁的期限 | “后台删除、保留与冻结”“工作项的写闸门和锁的期限” |
 | `planning` | `delete_batch`、`delete_budget`、`freeze_interval` | 迭代与模块的删除行、已结束迭代的冻结 | “后台删除、保留与冻结” |
-| `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结” |
+| `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
 | `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_transfers`、`transfer_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率、期限与并发 | “本地文件存储”“S3 存储” |
 | `log` | `level`、`format` | 日志的级别与格式 | — |
@@ -322,6 +342,8 @@ WantedBy=multi-user.target
   ```
 
   访问令牌由它签名，刷新令牌和邀请链接的 MAC 密钥也从它派生（下面"邀请链接"一条）。换密钥（替换文件后重启）的后果：已签发的访问令牌验签失败，客户端续期一次即可；换钥之前的旧代刷新令牌不再能被认出是重复使用，所以刷新令牌正被盗用时换钥，受害者只是被登出（恢复靠修改密码或 `nerve users reset-password`）；同一出口 IP 后面的大量标签页同时续期，会短暂得到 429。所以在低峰时换。
+
+  Webhook 的密钥（`nrv_whs_` 开头，接收端以它验签）以从签名密钥派生的钥封存在库里：只恢复库而没有同一把签名密钥，或换了签名密钥，全部 Webhook 在页面上显示“密钥不可用”（接口的 `secret_available: false`），投递时停用为 `secret_unavailable`；工作区管理员给每个 Webhook 换一次密钥即恢复。dev、test 没有配置签名密钥时用临时密钥，每次重启都是这样。
 - **反向代理**：nerve 前面有反向代理（例如 Caddy）时，把代理的地址写进 `server.trusted_proxies`（CIDR 列表；环境变量用逗号分隔，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`）。只有连接的对端在这个列表中时，nerve 才从 `X-Forwarded-For` 自右向左取第一个不可信的地址作为客户端 IP。不配置时，所有请求都算作代理的地址：按 IP 的限流（匿名请求、登录、注册、认证失败）让所有人共用一份额度；nerve 第一次收到不可信对端带来的 `X-Forwarded-For` 时记一条 WARN 提醒。代理必须往 `X-Forwarded-For` 里写不带端口的 IP 地址：某一项带端口或是主机名时，nerve 在转发它的那个代理处停下，这个代理后面的客户端都算作代理的地址（第一次遇到时同样记一条 WARN）。只信任你自己的代理的地址：`0.0.0.0/0`、`::/0` 这样信任所有地址的前缀让任何客户端都能自己选 IP，启动时被拒绝。IPv6 客户端按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
 - **HTTPS**：放在公网上的部署用 HTTPS（例如在前面加 Caddy，按上一条配置 `server.trusted_proxies`）。直接用 HTTP 部署也可以，例如在局域网里打开 `http://192.168.1.20:8080`：这时浏览器不在安全上下文中，没有 `navigator.locks`，同一个浏览器的多个标签页改用 localStorage 的租约轮流续期。租约不是原子的：极少数情况下两个标签页同时续期，或者持有租约的标签页被浏览器冻结超过 10 秒、另一个标签页接着续期，都可能触发刷新令牌的重复使用检测，用户要重新登录（M2 设计 7.1、§16）。
 - **CSP**：nerve 给每个页面（HTML 响应）设 `Content-Security-Policy`：内联脚本按 `index.html` 里各自的 SHA-256 放行，请求只能发往本站（`connect-src 'self'`）；`files.driver=s3` 时只为存储的实际来源放开 `img-src` 与 `connect-src`。前端和接口必须同源；反向代理不要改写或另加这个响应头。
@@ -355,12 +377,22 @@ WantedBy=multi-user.target
   - **量**（M8/P3a 以 e2e 的页面故事实测）：打开一个工作项或进一个项目（项目内各页之间只算一次）1 行，改一次偏好 1 行，编辑描述每停手一次（1.5 秒之内的几次键入合成一次）1 行，人的每个写 1 行，换到另一个工作区 1 行。按一个人一小时打开约 30 个工作项或页、约 6 次描述的编辑各停手约 3 次、约 10 次明确的写、约 5 次偏好的改动算，约 63 行（网页自己的写约 53 行、约八成），每天 8 小时约 500 行。网页的一行约 500 字节（含主键与三个索引；浏览器的 UA 约 115 字节）：每人每天约 0.25 MB。30 天的表（每天都有人用的上沿）：10 个活跃账户约 15 万行、约 77 MB；100 个约 150 万行、约 770 MB；1000 个约 1500 万行、约 7.7 GB。跑自动化的令牌按它自己的写算，每个写一行。
   - **上界**：每个凭据（一个会话或一个令牌）受 `ratelimit.authenticated` 的限（默认每分钟 1200 次、攒满 200 次），一天至多约 173 万行（约 0.9 GB），存满 30 天约 26 GB；一个账户可以同时有几个会话与令牌，各有各的限。
   - **清理**：`cleanup.expire_logs` 每 `cleanup.expire_logs_interval`（默认 1 小时）一次、每次至多 `cleanup.expire_logs_budget`（默认 30 秒）、每批 `cleanup.expire_logs_batch`（默认 1000）行，先删 Webhook 的投递记录（`webhook.log_retention`）、再删调用日志，预算在两者之间分份：前一个用不完的留给后一个，投递记录也积压时调用日志至少约一半。M8/P3a 本机量的一批 1000 行约 1.7 毫秒（表在缓存里）；即使真实的库上慢到 100 倍，调用日志的那一份（约 15 秒）一次也删得掉约 8.8 万行，多于一个凭据在限流的上限一小时写的约 7.2 万行。
+- **通知表不设保留期**（同 Plane）：`notifications` 里软删的行照“后台删除、保留与冻结”60 天后清理，没删的一直留着。一行是一个收件人收到的一个变化（建工作项、改一个属性、一条评论、一次提及各算一个），约 0.8 KB（含九个索引；M8/P7b 把 e2e 两条通知故事留下的行复制成 5 万行的同形表量得 787–814 字节，其中 `data` 快照约 300 字节）。一年的行数 = 活跃账户数 × 每人每天引起通知的写 × 每个写的收件人数 × 365；后两个数是**假设**、不是实测，下表分三档（每天都有人用的上沿）。在自己的部署上隔一段时间量两次、照实估：`SELECT count(*), pg_size_pretty(pg_total_relation_size('notifications')) FROM notifications;`
+
+  | 假设：每人每天的写 × 收件人 | 10 个活跃账户一年 | 100 个 | 1000 个 |
+  |---|---|---|---|
+  | 20 × 3 | 约 0.2 GB | 约 1.8 GB | 约 18 GB |
+  | 80 × 3 | 约 0.7 GB | 约 7 GB | 约 71 GB |
+  | 80 × 10 | 约 2.4 GB | 约 24 GB | 约 240 GB |
+
+- **Webhook 的出站**：投递只发 http(s) 的 POST，不跟随重定向（3xx 当作回答），一次至多 10 秒，回答只留前 4 KiB；地址的规则与链接抓取同一套（下面“链接抓取与出站安全”一节：私有、保留、本机地址都拒，每次投递拨号时再检一次，DNS 改指也挡），另有一张任何放行都越不过的固定拒绝表（链路本地段与各家云的元数据地址）。`webhook.allow_cidrs`（默认空，只收 CIDR，prod 也可设）为局域网里的接收端放行：放行一段，等于让**每个工作区的管理员**都能向那一段里任何主机的任何端口发 POST，并经投递记录读回状态、错误的类与回答的前 4 KiB，所以只放行接收端所在的最小一段。出口能去哪些地址与端口由部署的网络层约束。经出口代理的投递不支持（出站不读 `HTTPS_PROXY` 等环境变量，v0 之后）。
 - **迁移**：prod 默认不在启动时迁移（`database.auto_migrate: false`），先执行 `nerve migrate up`，再 `nerve serve`。
   - **迁移和服务分用两个数据库角色时**（表的所有者执行迁移，服务用另一个角色），服务的角色需要的权限全部写在 [`deploy/runtime-grants.sql`](deploy/runtime-grants.sql)：业务表的读写，River 的表和序列，`river_job` 的 `MAINTAIN`（River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建它的索引，需要 PostgreSQL 17 起），`goose_db_version` 的读（`/readyz` 靠它判断迁移是否已完成）。按表给读写（DML），不给 `TRUNCATE`、`REFERENCES`、`TRIGGER` 和 DDL。函数和类型不在文件里：PostgreSQL 默认让 PUBLIC 执行函数、使用类型，River 的 `river_job_state_in_bitmask` 和 `river_job_state` 靠的就是它；迁移收回了 PUBLIC 的这些权限时，把它们加进文件。文件授权给组角色 `nerve_runtime`：先建一次组角色，服务登录用的角色加入它，例如 `CREATE ROLE nerve_runtime NOLOGIN;`、`CREATE ROLE nerve_app LOGIN PASSWORD '…' IN ROLE nerve_runtime;`。
   - **每次 `nerve migrate up` 之后**，以表的所有者执行一次这个文件，例如 `psql -v ON_ERROR_STOP=1 -f deploy/runtime-grants.sql`：新的迁移可能加了表，文件逐个列出表和序列；重复执行没有影响。
   - 少了 River 的权限时 `/readyz` 仍是 200，River 的任务（会话清理、自动归档、迭代冻结、链接抓取、物理清理、描述版本保留、删除行）和索引重建因 `permission denied`（42501）失败，只记在日志里；少了业务表的权限时接口请求失败（只少了 `api_activity_logs` 的权限时写请求照常成功，调用日志整批丢弃（WARN `api call log dropped` 带上 `permission denied`），读它的 `GET /api/v0/me/api-calls` 答 500，`cleanup.expire_logs` 每次失败、记一条 ERROR `expire logs failed`，River 的表里是 `discarded`，投递记录照删、下一个间隔（`cleanup.expire_logs_interval`，从当选 River leader 的进程开始排期起算（单进程即进程启动），不对齐整点）照投）；少了 `goose_db_version` 的读时 `/readyz` 是 503。`server/internal/bootstrap/runtime_role_test.go` 用恰好这些权限的角色运行 nerve（就绪、会话清理、索引重建），`public` 里有表、视图、序列或函数的权限与文件不符时失败。P7 的 `issue_link_runtime_test.go` 另以受限角色验证链接真实 CRUD、自动任务 completed 和 metadata 更新，重跑 grants 后未列入授权的额外表仍报 42501。 P9的 `purge_runtime_test.go` 以真实受限角色记录四模块清理次序；`TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects` 等准确workspace_drafts任务completed后核原请求审计与邻workspace不变，权限证据见P9 review。
 - **数据库的 locale**：用 UTF-8 的 locale 初始化数据库（官方的 PostgreSQL 镜像是 `en_US.utf8`）。标签的名称在项目内不分大小写，按数据库的 `LC_CTYPE` 折叠（`lower(name)`）：以 `C` 初始化的数据库只折叠 ASCII，`Ä` 与 `ä` 算两个名称（M3/P7b spec 第 7 节）。
 - **工作项的写闸门和锁的期限**：一个项目上的工作项的写，每个进程里至多 `issue.write_gate.per_project`（默认 2）个同时在数据库里；多的在进程里排队，至多 `issue.write_gate.max_queue`（默认 64）个，每个至多等 `issue.write_gate.max_wait`（默认 2 秒）；在数据库里每一次等锁至多 `issue.write_lock_timeout`（默认 5 秒；加上 `max_wait` 必须短于 `server.request_timeout`）。排满、等不到、在闸门上请求到期或等锁到期的写得到 503 `server_busy`，带 `Retry-After: 1`，客户端隔这么久重试。闸门让一个热的项目上的工作项的写至多占用连接池（`database.max_conns`，默认 10）里的这么多个连接：同时热的项目少于 `max_conns / per_project`（默认 5）个时，别的项目的读写不排在这些写后面；达到这个数（默认 5 个）或更多的项目同时热时（比如删除一个大的工作区，它的每个项目上都有写在等行锁），等锁的写仍能占满连接池，别的请求在池的队列里等到这些写等锁到期。部署多个 nerve 进程时每个进程各有这么多个：连接池的大小怎样配合 `per_project`、同时热的项目数和进程数，由 M8 的部署说明定。
+- **只支持一个 nerve 进程连一个库**：Webhook 的在途上限与慢链的标记、按项目的写闸门（上一条）、接口调用日志的缓冲都在进程里；几个 nerve 进程连同一个库时这些上限各算各的，在途的投递、占用的连接与排队的写都按进程数放大。v0 不支持多副本。
 - **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 1 小时后才把它当作卡住的任务重新排入重试。
 - **停机时 River 的日志**：nerve 启动后的最初几秒内停机时，River 可能记几条 ERROR：它的维护服务还在错开启动时是 `maintenance.PeriodicJobEnqueuer: Error starting transaction`（`context canceled`）；nerve 还没记 `jobs started` 时，还可能有 `notifier.Notifier: Error running listener (will attempt reconnect after backoff)` 等几条 `conn closed`。这是 River 停止时自己记的，不是故障：退出码为 0，没有任务停在 `running`，没有连接泄漏；这次没投递的会话清理，下次启动时投递。运行中的 nerve 停机，只有恰好落在清理任务投递的那几毫秒（每 `auth.session_cleanup_interval` 一次）才会出现第一条。River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建 `river_job` 的索引；停机打断重建时，River 先删掉没建完的 `*_ccnew` 索引再停下，这次删除最多等 15 秒。有访问过 `river_job` 的长事务挡住删除、超过 `jobs.shutdown_timeout` 加 1 秒时，nerve 记 ERROR（`jobs still running …`）并以退出码 1 退出；挡满 15 秒时索引留下，River 此后跳过这个索引，每次重建都记 WARN `maintenance.Reindexer: Found reindex artifact … skipping reindex`：用 `DROP INDEX CONCURRENTLY` 删掉这条 WARN 的 `artifact_names` 中列出的索引。迁移和服务分用两个角色时，索引属于表的所有者，服务的角色删不掉它（River 停机时的那次删除也会因此失败，索引留下）：由表的所有者执行这条删除。
 
