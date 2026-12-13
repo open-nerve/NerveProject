@@ -67,6 +67,8 @@ P7 元数据读取有 1 MiB 响应、64 KiB HTML 扫描、5 秒/5 跳预算与�
 
 继续（P7b）：部署说明——`webhook.allow_cidrs` 放行的段等于让每个工作区管理员能向其中任何主机与端口 POST，并经记录接口读回状态、错误类与回答的前 4 KiB；网络出口的端口探测等范围由部署层约束（[P2c spec](../specs/P2c-webhook-delivery.md) §5 的给 P7b 一条）。
 
+**处理结果（M8/P7b）：** 上一段的部署说明写进 README“部署”的“运维”一节新的“Webhook 的出站”一条（M8/P7b 的 T5，`1110ee31`）：投递只发 http(s) 的 POST、不跟随重定向、一次至多 10 秒、回答只留前 4 KiB，地址的规则与链接抓取同一套（每次拨号再检、DNS 改指也挡），另有任何放行都越不过的固定拒绝表；`webhook.allow_cidrs`（默认空、只收 CIDR、prod 也可设）放行一段，等于让**每个工作区的管理员**都能向那一段里任何主机的任何端口发 POST，并经投递记录读回状态、错误的类与回答的前 4 KiB，所以只放行接收端所在的最小一段；出口能去哪些地址与端口由部署的网络层约束；经出口代理的投递不支持（v0 之后）。README“配置参考”表的 `webhook` 一行指向这一条，发布说明 `docs/release-notes/v0.1.0.md` 的“已知限制”写了代理一条。证据见 [P7b 阶段记录](../reviews/P7b-deploy-review.md) §4.4。本条关闭。
+
 <a id="M8-03"></a>
 ## M8-03 pg_trgm 原部署要求与 locale
 
@@ -88,6 +90,15 @@ M4 的迁移 00029 已在 PostgreSQL 18.6 验证：非 superuser、具有数据�
 实测库使用 libc / `en_US.utf8`、UTC。部署核 `LC_CTYPE` 和 locale provider，因为三元组及中文两字搜索依赖它；不能把迁移成功等同搜索语义一致，也不能保证三字符词必走索引。旧数据、升级和备份恢复均须验证。Nerve 自己设置 `jit=off`、`plan_cache_mode=force_custom_plan`；M8 在两条真实连接读回，确认池/部署没有覆盖。
 
 **何时验收：** 部署文档与发布演练完成前；留非 owner/runtime 权限、locale、中文/英文搜索、升级/回滚和连接参数的真实证据。
+
+**处理结果（M8/P7b，升级一项除外）：** 部署要求写进 README“部署”的引言（PostgreSQL 18、UTF-8 的 locale、`pg_trgm` 是受信任的扩展、迁移的角色是库的所有者而不要超级用户、两个角色照“运维”的“迁移”，M8/P7b 的 T4，`faa66520`），各项的真实证据如下（[P7b 阶段记录](../reviews/P7b-deploy-review.md) §4.3、§4.6、§4.7）：
+- **非 owner/runtime 权限**：演练的“部署核对”（`e2e/drills/deployment-checks.spec.ts`，T8，`25d5540b`）在照 compose 的 Postgres 上以库的所有者 `nerve`（不是超级用户）`migrate up`（`pg_trgm` 由它装），再以它执行 `deploy/runtime-grants.sql`；`serve` 以 `nerve_app`（属 `nerve_runtime`）连：`/readyz` 200、River 的清理完成、`REINDEX INDEX CONCURRENTLY river_job_pkey` 成功、日志里没有 `permission denied`（去掉 `MAINTAIN` 或 `goose_db_version` 的 `SELECT` 的变异各红）。
+- **locale**：示例 compose 以 `--encoding=UTF8 --locale=C.UTF-8` 初始化，部署核对读到 `UTF8 | C.UTF-8 | C.UTF-8 | c`（`server_encoding`、`datctype`、`datcollate`、`datlocprovider`）；README 的安装第 6 步让部署者读 `pg_database` 的两列（PostgreSQL 16 起没有 `SHOW lc_ctype`），K14 的两版照它核（T6）；T2 的探针在 `C.UTF-8` 与 `en_US.utf8` 上比八项行为（三元组、相似度、`ILIKE`、`lower`/`upper` 的折叠），逐字相同。
+- **中文/英文搜索**：部署核对以服务角色经接口搜 `中文` 得“中文”“中文词”两项、`中文词` 只得后者、一个英文词得它那一项（照 I18 的期望），标签 `Ä` 之后建 `ä` 答 409 `project.label_name_taken`；初始化参数换成 `--locale=C` 的变异红在 locale 与标签两句（`中文` 两项都在、次序反了）。备份恢复之后的搜索是 K15 的第 8 步（`e2e/drills/k15-backup-restore.spec.ts`，T9，`ef4f5c00`）。
+- **回滚**：回滚即恢复升级之前的备份，K15 的演练证过（恢复出的库上 `migrate up` 什么也不做、`migrate status` 全部已应用，读回数据与搜索）；README“升级”写明不支持降级、`nerve migrate down` 是开发用的。**升级一项没有可升的旧版（v0.1.0 是第一个发布），转 v0.1.1 的发布清单：照 README 的“升级”做第一次版本到版本的升级、记进那一版的发布记录，本条在那时关闭**（P7b spec R10，预检 re-121 m14）。
+- **连接参数**：`server/internal/platform/postgres/pool_test.go` 的 `TestPoolKeepsListRuntimeParamsOverDatabaseAndRoleSettings`（T3，`7f344b59`）在本测试的库上设 `ALTER DATABASE … SET jit = on` 与 `ALTER ROLE … IN DATABASE … SET plan_cache_mode = force_generic_plan`：不经池的连接读到 `on`/`database`、`force_generic_plan`/`database user`，池的两条真实连接读到 `off`、`force_custom_plan`，`source` 都是 `client`（删 `jit` 那一行的变异红）。从库外读不到 nerve 自己的会话，所以这一格在 Go 里（第 0 路，CI 上跑）；部署核对的原件另记服务器的默认值。
+
+本条保持 open，到 v0.1.1 的升级。
 
 <a id="M8-04"></a>
 ## M8-04 写闸门、任务与 CLI 的代价

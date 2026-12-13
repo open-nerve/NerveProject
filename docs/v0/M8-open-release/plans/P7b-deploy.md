@@ -1,10 +1,10 @@
 # M8 / P7b plan：部署文档与演练
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P7a 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-13），经预检 [re-121](../../../reviews/re-121-M8P7b预检.md) 修订（I1–I6、m1–m15 照收；负责人对 Q1 答 (A)），再照限定复核 [re-122](../../../reviews/re-122-M8P7b预检复核.md) 修订（重要 2、m1–m8、o1–o7 照收，主控 §7 的三处裁定；没有第三轮复核）。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P7a 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-13），经预检 [re-121](../../../reviews/re-121-M8P7b预检.md) 修订（I1–I6、m1–m15 照收；负责人对 Q1 答 (A)），再照限定复核 [re-122](../../../reviews/re-122-M8P7b预检复核.md) 修订（重要 2、m1–m8、o1–o7 照收，主控 §7 的三处裁定；没有第三轮复核）。实施（2026-12-13）：T1–T12 与 T13 的 Step 1–3 做完，另有 mid 红之后 K14 夹具的修复 `694b8840` 与 T10 之前拆读的模块 `9ec7c00c`（都不另算 Task）；文件数与本文不同的照实写在各 Task 的 Files，见 [阶段记录](../reviews/P7b-deploy-review.md) §1、§3。
 
 **Goal：** 把部署写成照着做得通的步骤并以真程序、真容器验证，**不发布任何东西**（负责人 2026-12-12）：README“部署”改为安装（示例 compose、单个程序）、升级、备份与恢复三段步骤与一张配置参考，原有的规则留作“运维”（`D` §8.3、§8.4）；配置的三处（结构体、`config.yaml`、启动日志）与 README 的表、安装步骤对 compose 由两层守卫守（M5-M8-02）；K14 的最后一句有接口版与页面版（compose 上，共用 `expectInstalled`），README 里 compose 的备份与恢复另有一条照着跑；K15 由演练逐句核，M2-3、M4-03 的部署核对在演练里留原件；第一份发布说明（M5-06a）。被测的程序与镜像经环境变量给，好让 P8 在 Linux runner 上以发布物跑同样的测试（负责人 Q1 的条件）。另做 P7a 交来的 T1。
 
-**Architecture：** Go：`server/configs/reference_test.go`（反射与 koanf 的 yaml 解析）、`SV/platform/postgres/pool_test.go` 一格。工具（Node 内置模块与根的开发依赖 `yaml`）：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`，进 `make lint-web`。e2e：`EF/compose.ts`（README 的步骤在 compose 上、经一个总带 `-p` 的包装、psql 经 `docker compose exec` 的 `query`）、`EF/drill-postgres.ts`（照 compose 的 Postgres 容器）、`EF/drill.ts`（两个角色、备份与恢复、原件、`NERVE_RELEASE_PROGRAM`）、`EA/deployment.ts`、`EA/backup.ts`；故事 `ES/release/k14-compose-install-{api,page}.spec.ts` 与 `ES/release/compose-backup-restore.spec.ts`；演练 `ED/deployment-checks.spec.ts`、`ED/k15-backup-restore.spec.ts`、`ED/k15-another-key.spec.ts`；配置 `E/playwright.release-compose.config.ts`、`playwright.release-drill.config.ts`，`playwright.m5-slow.config.ts` 收窄。`EF/server.ts` 加一个可选的 `program`。文档：`README.md`、`docs/release-notes/v0.1.0.md`、`TP` 的 K14、K15。没有产品代码、迁移、依赖、`deploy/` 与 `.github/` 的改动。
+**Architecture：** Go：`server/configs/reference_test.go`（反射与 koanf 的 yaml 解析）、`SV/platform/postgres/pool_test.go` 一格。工具（Node 内置模块与根的开发依赖 `yaml`）：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（实施另有读的模块 `tools/deploy-docs-read.mjs` 与 D4 的 `tools/deploy-docs-notes.mjs`），进 `make lint-web`。e2e：`EF/compose.ts`（README 的步骤在 compose 上、经一个总带 `-p` 的包装、psql 经 `docker compose exec` 的 `query`）、`EF/drill-postgres.ts`（照 compose 的 Postgres 容器）、`EF/drill.ts`（两个角色、备份与恢复、原件、`NERVE_RELEASE_PROGRAM`）、`EA/deployment.ts`、`EA/backup.ts`；故事 `ES/release/k14-compose-install-{api,page}.spec.ts` 与 `ES/release/compose-backup-restore.spec.ts`；演练 `ED/deployment-checks.spec.ts`、`ED/k15-backup-restore.spec.ts`、`ED/k15-another-key.spec.ts`；配置 `E/playwright.release-compose.config.ts`、`playwright.release-drill.config.ts`，`playwright.m5-slow.config.ts` 收窄。`EF/server.ts` 加一个可选的 `program`。文档：`README.md`、`docs/release-notes/v0.1.0.md`、`TP` 的 K14、K15。没有产品代码、迁移、依赖、`deploy/` 与 `.github/` 的改动。
 
 **Tech Stack：** Go 1.27（`reflect`、`log/slog`、koanf 的 yaml 解析、pgx）；Node 24（`node:fs`、`node:path`、`node:crypto`、`node:child_process`）与 `yaml` 2.8.3；Playwright 1.63、testcontainers 12.1、`pg`；Docker 29 与 Compose v5.8.1（本机 arm64）；PostgreSQL 18.7（compose 按摘要的那一个）；`bin/nerve` 与 `make dist`、`make image` 的本机镜像。
 
@@ -140,7 +140,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### mid（主控，T7 之后）
 
-- [ ] `sh L/gates.sh mid`、`sh L/extra-release.sh mid`（`release-drill` 的配置还没有，那一步跳过）；`python3 -I L/p7b-margin.py` 以本机的增量重算。
+- [ ] `sh L/gates.sh mid`、`sh L/extra-release.sh mid`（`release-drill` 的配置还没有，那一步跳过）；`python3 -I L/p7b-margin.py` 以本机的增量重算。（实施：`mid-release-compose` 红在 K14 夹具的项目目录——Docker Desktop 的文件共享看不见被删了重建的 `e2e/test-results` 下新的名字；T6 的修复 `694b8840` 把它挪到 `os.tmpdir()`，之后 `mid2-` 过。）
 
 ### T8 演练的夹具与部署核对（spec §2.8）
 
@@ -162,7 +162,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### T10 compose 的备份与恢复与“谁跑哪一条”（spec §2.10；re-121 I5，re-122 重要 1、m6、m7）
 
-**Files**（4 个，至多 6 个）：Create：`ES/release/compose-backup-restore.spec.ts`；Modify：`README.md`（`compose-backup` 标记与块、没人跑的代码块前的 `unrun` 行）、`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D5、D6）。可改：`EF/compose.ts` 或 `EF/compose-project.ts`（第二个项目、改过的 compose、逐字执行 README 命令行的 `sh -c`，本 Task 才导出；≤ 400 行）。
+**Files**（4 个，至多 6 个；实施 7 个、两个提交：拆读的模块 `9ec7c00c` 新建 `tools/deploy-docs-read.mjs`（T4 之后主控的裁定），T10 本身另拆 `EF/compose-project.ts`（spec §2.6 的“超了照职责拆”），主控接受）：Create：`ES/release/compose-backup-restore.spec.ts`；Modify：`README.md`（`compose-backup` 标记与块、没人跑的代码块前的 `unrun` 行）、`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D5、D6）。可改：`EF/compose.ts` 或 `EF/compose-project.ts`（第二个项目、改过的 compose、逐字执行 README 命令行的 `sh -c`，本 Task 才导出；≤ 400 行）。
 
 - [ ] **Step 1**：照 spec §2.10 写 README 的 compose 块（`--volumes-from`，不写卷名；镜像写 compose 里 `db` 的那一行；写进 `backup/`）与那一条（备份与恢复的命令逐字经 `sh -c` 执行；`tar` 的成员里有那个附件的对象；第二个项目的密钥以字节重写；第 6 步停了再起、读回）；`t10-types`、`t10-list`（`release-compose` 3 条）、`t10-default-list`（仍 640）、`t10-m8pages-list`（仍 48）、`t10-parity`（标题不带编号、不进分母）；`wait-containers`；`t10-release-compose`（三条，串行；镜像走默认）；`t10-left`（`nerve-p7b-compose-` 为 0）。
 - [ ] **Step 2 D5、D6 与对照**：D5、D6 的样本先行（`t10-red-self`）、判法（`t10-deploy-docs-self`）；README 里没人跑的代码块（例如 systemd 单元、单个程序的安装与升级里没有测试照跑的）前加 `<!-- unrun: <名> -->`，名字写台账（T12 写进发布说明）；`t10-deploy-docs`、`t10-doc-links`、`t10-readme-moved`、`t10-readme-lines`。
@@ -179,7 +179,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### T12 发布说明（spec §2.12）
 
-**Files**（4 个）：Create：`docs/release-notes/v0.1.0.md`；Modify：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D4）、`README.md`（“维护”一句）。
+**Files**（4 个；实施 7 个：D4 另成 `tools/deploy-docs-notes.mjs` 与 `knip.jsonc` 的注释是 T10 之后主控的裁定，`tools/deploy-docs-read.mjs` 为 `deploy-docs.mjs` 守住 300 行，主控接受）：Create：`docs/release-notes/v0.1.0.md`；Modify：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D4）、`README.md`（“维护”一句）。
 
 - [ ] **Step 1**：D4 的样本先行（`t12-red-self`）、判法（`t12-deploy-docs-self`）；`t12-red-real`（说明还没有：D4 点名 `docs/release-notes/v0.1.0.md`）。
 - [ ] **Step 2**：说明的七节与来源（逐条写台账，`SR` §4.8 用；没有相对链接，地址写标签下的绝对地址；README 里每个 `unrun` 的名字写进第 6 节）；README“维护”一句；`t12-deploy-docs`、`t12-doc-links`、`t12-readme-moved`；`t12-mut-heading`、`-version`、`-relative`、`-unrun`。
@@ -187,7 +187,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### T13 文档、检查点 1 与分支 CI 2（spec §2.15；Step 1–3 实现代理，Step 4–5 主控）
 
-**Files**（约 9 个）：Modify：`D`、`SR`、`handoffs/M2-closeout.md`、`handoffs/M4-closeout.md`、`handoffs/M5-closeout.md`、`handoffs/M7-closeout.md`；可能：`docs/v0/plane-diff.md`（spec §6）；spec 与本 plan（照台账改实，主控的派单点名）。
+**Files**（约 9 个；实施 10 个：另有 README“备份与恢复”的恢复一条加一句——备份时 `running` 的任务恢复之后至多晚约一小时，T9 之后主控的裁定）：Modify：`D`、`SR`、`handoffs/M2-closeout.md`、`handoffs/M4-closeout.md`、`handoffs/M5-closeout.md`、`handoffs/M7-closeout.md`；可能：`docs/v0/plane-diff.md`（spec §6）；spec 与本 plan（照台账改实，主控的派单点名）。
 
 - [ ] **Step 1 余量**：`t13-margin`（以分支 CI 1 与本机的实测），写进 `SR` §6。
 - [ ] **Step 2 文档**：spec §2.15 的各处（M4-03 的“升级”一项转 v0.1.1 的发布清单）；`SR` §1–§8；`t13-design-lines`（写进 `L/t13-design-lines.txt`）、`t13-parity`。
