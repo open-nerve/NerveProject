@@ -22,11 +22,20 @@ import path from "node:path";
 import { lex, lineOf } from "./parity-lex.mjs";
 import { SAMPLES } from "./parity-samples.mjs";
 
-const READ = new Set(["test", "s3Test", "clockTest", "deploymentTest", "pageFileStory", "fileStory", "composeTest"]);
+const READ = new Set([
+  "test",
+  "s3Test",
+  "clockTest",
+  "deploymentTest",
+  "pageFileStory",
+  "fileStory",
+  "composeTest",
+  "drillTest",
+]);
 const MODIFIERS = new Set(["only", "skip", "fixme", "fail"]);
 const SPEC_DIRS = ["e2e/stories", "e2e/acceptance", "e2e/drills"];
 // the files Playwright's default testMatch takes: e2e/playwright.config.ts sets testDir "stories" and no testMatch, the
-// drills and acceptance configs keep it (M8 P6 whole-branch review M2); the other configs narrow it to .spec.ts
+// acceptance config keeps it (M8 P6 whole-branch review M2); the others, the drills' two too, narrow it to .spec.ts
 const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
 // The .skip(, .fixme( and .fail( calls that are no titled test and may stay, each found exactly once, with its reason
 // (M8 P6 whole-branch review I2); any other fails, so that a version that may not run is never counted as one.

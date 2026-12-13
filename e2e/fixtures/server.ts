@@ -31,6 +31,11 @@ export interface NerveOptions {
    * env then carries every setting the deployment makes, NERVE_ENV among them.
    */
   deployment?: boolean;
+  /**
+   * The nerve program to run instead of bin/nerve: a drill's, NERVE_RELEASE_PROGRAM, so that P8 runs the release's
+   * Linux program (M8 P7b spec §2.8, R13).
+   */
+  program?: string;
 }
 
 // Catalog stories upload many real files from one loopback address.
@@ -68,7 +73,7 @@ export async function runNerve(
   env: Record<string, string> = {},
   options: NerveOptions = {}
 ): Promise<{ stdout: string; stderr: string }> {
-  const run = promisify(execFile)(binary, args, {
+  const run = promisify(execFile)(options.program ?? binary, args, {
     env: { ...nerveEnv(databaseUrl, options), ...env },
     timeout: commandTimeoutMs,
     killSignal: "SIGKILL",
@@ -95,7 +100,7 @@ export async function startNerve(
   const storageRoot = env.NERVE_FILES__LOCAL__ROOT ?? path.resolve(logFile.replace(/\.log$/, "") + ".files");
   rmSync(addrFile, { force: true });
   const log = openSync(logFile, "w");
-  const child = spawn(binary, ["serve"], {
+  const child = spawn(options.program ?? binary, ["serve"], {
     env: {
       ...nerveEnv(databaseUrl, options),
       NERVE_SERVER__ADDR: "127.0.0.1:0",
