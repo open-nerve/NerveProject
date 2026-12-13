@@ -138,6 +138,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 - **M5 的验收运行**（都不在默认 `make e2e` 中，先 `make build`）：`pnpm --filter @nerve/e2e run test:m5-demo` 是默认部署演示（F18）：在一个空库上以 `NERVE_ENV=prod` 执行 `nerve migrate up` 和 `nerve users create`，用 Node `crypto` 生成的 Ed25519 私钥（`NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）和独占的 `NERVE_FILES__LOCAL__ROOT` 启动，不注入 test 配置和放宽的限速（`startNerve` 的 `deployment` 选项）；在 Chromium、Firefox、WebKit 中登录，上传头像、工作区图标、项目封面（预设与上传）、附件、粘贴的正文图片和评论文件，在同一地址重启后全部重读。`test:m5-slow` 在 Chromium 中把页面的上行限到 72 KiB/s，上传一个大于 1 MiB、超过 15 秒的附件（local 与 S3）。Go 的全链路清理演练在 `server/` 下运行：`NERVE_FILES_DRILL=1 go test -count=1 -run '^TestFilesCleanupDrill$' ./internal/bootstrap`（local 与 S3）。
 - **M6 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build`；追加 `--list` 先核条数，M6 收尾时每种引擎 45 条、11 条）：`pnpm --filter @nerve/e2e run test:m6-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/planning/` 的页面故事（标题为 `G<n> (page)`，`playwright.m6-pages.config.ts`；默认配置只在 Chromium 中跑它们）；`test:m6-acceptance` 在三种引擎中跑 `e2e/acceptance/` 的矩阵专用核对（标题为 `G<n> (acceptance)`：迭代页、模块页上的控件以键盘到达时焦点轮廓完整，命令面板选中的行，新建表单里换项目，归档页的迭代与模块词，模块的开关，迭代、模块的弹窗点外面关上、筛选按钮 Escape 之后的焦点与模块一行右键菜单的项；`playwright.m6-acceptance.config.ts`，默认配置的 `testDir` 是 `stories`，不跑这个目录）。WebKit 照上文 M4 一段安装。Go 的三个规模测试默认跳过（`make test` 不设它们的环境变量），在 `server/` 下一次只跑一个：`NERVE_PURGE_SCALE=1 go test -count=1 -timeout=30m -run '^TestPurgeScale$' ./internal/bootstrap`（物理清理；`NERVE_PURGE_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=60m -run '^TestTheDeletionsAtTheScaleTarget$' ./internal/bootstrap`（删除项目、工作区之后的分批软删，含迭代、模块与两张归属表；M7/P8 起另含通知、视图、收藏、最近访问与收集箱条目五张表，等 `notification.delete_rows`、`navigation.delete_rows` 完成，每个任务的每一步至少两批）；同样两个变量与 `-timeout=30m -run '^TestTheFreezeAtTheScaleTarget$'`（冻结任务，5000 个项目；不给证据目录即失败）。
 - **M7 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build build-s3-fixture`；追加 `--list` 先核条数，M7/P8 时每种引擎 101 条）：`pnpm --filter @nerve/e2e run test:m7-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/collaboration/` 的页面故事（标题为 `H<n> (page)`，`playwright.m7-pages.config.ts`；默认配置只在 Chromium 中跑它们），WebKit 里 H8 (page) 扣住编辑器代码块的一条以写明的原因跳过（100 条过、1 条跳过）。上一条的 `test:m6-acceptance` 另跑 M7 的一条 `H12 (acceptance)`：项目视图列表页 700 像素宽时窄页头的筛选按钮的名字、`aria-expanded` 与 Escape 之后的焦点（`e2e/acceptance/h12-narrow-view-filters.spec.ts`），M7/P8 起每种引擎 12 条。本机跑 WebKit 时与另两种引擎分开、只用两个 worker：先 `--project=chromium --project=firefox`，再 `--project=webkit --workers=2`（负责人 2026-11-28：WebKit 的 GPU 进程反复崩溃会耗尽内核给崩溃进程的配额，本机的登录会话随之注销）；持续集成不变。Go 的规模测试默认跳过，在 `server/` 下一次只跑一个：清理与删除见上一条（删除的已含 M7 的五张表）；`NERVE_LIST_SCALE=1 go test -count=1 -timeout=60m -run '^TestIssueListScale$' ./internal/bootstrap`（项目、成员与工作区跨项目列表；`NERVE_LIST_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=30m -run '^TestAFanoutToAThousandSubscribers$' ./internal/bootstrap`（一次分发到 1000 个关注者），同样两个变量而 `-run` 换成 `'^TestTheAutoArchiveRoundWithAndWithoutNotifications$'`（自动归档的一轮，带与不带通知的订阅者）、`'^TestRequestsWhileAFanoutBacklogDrains$'`（分发的积压排空时的请求与新的通知）、`'^TestThePatchBenchmark$'`（工作项 PATCH 的写入基准）；这四个不给证据目录即失败。
+- **M8 的发布验收运行**（都不在默认 `make e2e` 与持续集成中，各要 Docker、一次只跑一个；P8 在 Linux runner 上以发布物各跑一次）：先 `make dist VERSION=<版本>`（连同 `make build` 的 `bin/nerve`）、`make image ARCH=<amd64|arm64> VERSION=<版本>`。`NERVE_VERSION=<版本> pnpm --filter @nerve/e2e run test:release-compose` 在 Chromium 里照“部署”在示例 compose 上安装（K14 的接口版与页面版）、备份与恢复，共三条，镜像是 `NERVE_RELEASE_IMAGE`，不给时是本机的 `nerve:<NERVE_VERSION>-<架构>`；`NERVE_DRILL_EVIDENCE=<目录> pnpm --filter @nerve/e2e run test:release-drill` 是部署演练（部署核对与 K15 的两条，PostgreSQL 照 compose 的 `db`），程序是 `NERVE_RELEASE_PROGRAM`，不给时是 `bin/nerve`，每条把原件写进 `NERVE_DRILL_EVIDENCE` 指的目录（不给即失败）。`--list` 不要这些变量。
 - **只运行部分故事、打开浏览器调试**：先 `make build`，再直接运行 Playwright，`NERVE_VERSION`、`NERVE_COMMIT` 要与构建时的 `VERSION`、`COMMIT` 相同：
 
   ```bash
@@ -185,7 +186,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    docker compose logs nerve
    ```
 7. 打开 `http://127.0.0.1:8080`（地址与端口由 `NERVE_BIND`、`NERVE_PORT` 改；放在公网上要在前面加反向代理与 HTTPS，“运维”的“反向代理”“HTTPS”），登录，照新手引导填资料、建工作区。
-8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用。
+8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用；它按项目名找、不按目录（`compose.yaml` 把项目名写死为 `nerve`，在别的目录里执行删的也是这一个部署）。
    ```bash
    docker compose stop
    docker compose up -d --wait
@@ -260,12 +261,13 @@ systemctl start nerve
 
 - **备份**：数据库以 `pg_dump -Fc`（分用两个角色时另以超级用户存 `pg_dumpall --globals-only`：角色不在库的备份里）；文件根目录原样拷贝（`cp -a`），或 S3 前缀下的全部对象；签名密钥（示例 compose 的在 Linux 上属 65532、`600`，拷要 `sudo cp -p nerve-jwt.pem …`，连同 `.env`）。**先库后文件**：对象只由行决定、定稿之后不改写，库之后拷的文件盖住库里引用的全部对象；反过来，两步之间上传的附件有行而没有字节。S3 不能靠桶的版本（启动时拒开过版本控制的桶）。
 - **恢复**到新的库与新的目录或前缀，**不能**指向生产的根目录或前缀：清理会删掉没有行引用、存入早于 24 小时的对象，即生产在这份备份之后上传的。用同一把签名密钥，没有它时照“运维”的“签名密钥”。以超级用户执行全局对象时有一条错误 `role "postgres" already exists`，可以不管；同名的角色（`postgres` 在内）的口令变成原服务器的。备份那一刻正在运行的后台任务恢复出来仍是 `running`：同名的周期任务（例如文件的清理 `asset.cleanup`）要等 River 把它当作卡住的任务救回（它开始运行一小时之后）才再排，所以至多晚约一小时；清理因此只会少删，不会多删。
-- **先以 `webhook.delivery_enabled=false` 起**（`NERVE_WEBHOOK__DELIVERY_ENABLED=false`），核对数据，再去掉它重起。关着时写不排投递，测试投递答 409；备份那一刻排着的投递，在 nerve 当选 River leader 之后的第一次补链（通常几秒，至多二十来秒）全部丢弃，之后打开也不补投（接替生产的恢复照这个次序做，那些投递就没有了）。指向生产的 Webhook 没有服务器管理员的命令可改，要由各工作区的管理员在页面或接口上改掉或停用。预发与演练的实例一直关着，只有接替生产才打开。
+- **先以 `webhook.delivery_enabled=false` 起**（`NERVE_WEBHOOK__DELIVERY_ENABLED=false`），起来之后先看启动日志第一条的 `webhook.delivery_enabled` 是 `false`，再核对数据，之后去掉它重起。关着时写不排投递，测试投递答 409；备份那一刻排着的投递，在 nerve 当选 River leader 之后的第一次补链（通常几秒，至多二十来秒）全部丢弃，之后打开也不补投（接替生产的恢复照这个次序做，那些投递就没有了）。指向生产的 Webhook 没有服务器管理员的命令可改，要由各工作区的管理员在页面或接口上改掉或停用。预发与演练的实例一直关着，只有接替生产才打开。
 
-单个程序、两个角色（同“安装（单个程序）”），以 root 执行；M8 的部署演练照这些命令备份与恢复，它的夹具核对其中的库命令依次在这里：
+单个程序、两个角色（同“安装（单个程序）”），以 root 执行。M8 的部署演练照这个次序备份与恢复：库的几步以等价的命令在容器里执行，它的夹具核对其中六条库命令（存角色、存库、建库、`pg_restore`、`migrate up`、授权）依次在这里；`umask`、拷文件与密钥、`chown`、读 `nerve.env`、关投递与 `systemctl` 几行没有测试照着跑（发布说明的“本版没有运行过的”）：
 <!-- single-backup:begin -->
 ```bash
-# 备份：先库后文件，都进 backup/
+# 备份：先库后文件，都进 backup/；umask 077 让备份（口令与令牌的哈希、封存的 Webhook 密钥、全部附件）只有 root 读得到
+umask 077
 mkdir -p backup && pg_dumpall --globals-only -d 'postgres://postgres:…@127.0.0.1:5432/postgres' > backup/globals.sql
 pg_dump -Fc -f backup/nerve.dump 'postgres://nerve:…@127.0.0.1:5432/nerve'
 cp -a /var/lib/nerve/files backup/ && cp -p /etc/nerve/nerve-jwt.pem /etc/nerve/nerve.env backup/
@@ -277,19 +279,22 @@ pg_restore --exit-on-error -d 'postgres://nerve:…@127.0.0.1:5432/nerve' backup
 set -a; . /etc/nerve/nerve.env; set +a
 NERVE_DATABASE__URL='postgres://nerve:…@127.0.0.1:5432/nerve' nerve migrate up
 psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:5432/nerve'
-echo NERVE_WEBHOOK__DELIVERY_ENABLED=false >> /etc/nerve/nerve.env && systemctl start nerve
+printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && systemctl start nerve
 ```
 <!-- single-backup:end -->
 
-示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起。M8 的 compose 备份与恢复测试照这些命令逐字执行：
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
+
+`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），恢复的每条命令之前先 `export COMPOSE_PROJECT_NAME=<另一个名字>`（测试就这样给它自己的项目名）、`.env` 里另写一个 `NERVE_PORT`，并且不要在那里不带它执行 `down -v`：删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
 ```bash
-# 备份（nerve 在跑或停着都可以）：先库后文件，都进 backup/
+# 备份（db 要在跑，nerve 在跑或停着都可以）：先库后文件，都进 backup/
 mkdir -p backup
 docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
-docker run --rm --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
 sudo cp -p nerve-jwt.pem .env backup/
-# 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件，在那里执行
+# 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件（密钥仍以 sudo cp -p，保持 65532 与 600），在那里执行；
+# 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时先 export COMPOSE_PROJECT_NAME=<另一个名字>，.env 另写 NERVE_PORT
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
 docker compose create nerve
