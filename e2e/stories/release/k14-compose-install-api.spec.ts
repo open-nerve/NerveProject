@@ -1,0 +1,44 @@
+import { expect } from "@playwright/test";
+
+import { createApi, createWorkspace } from "../../fixtures/api";
+import { expectInstalled } from "../../fixtures/assert/deployment";
+import { bearer, login } from "../../fixtures/auth";
+import { composeTest as test } from "../../fixtures/compose";
+
+// K14's API version (M8 design §2 K14; M8 P7b spec §2.6): README's install steps on the example compose take an empty
+// database to a signed-in account and its first workspace. It runs through playwright.release-compose.config.ts only,
+// on an image make image built (NERVE_RELEASE_IMAGE, by default nerve:<NERVE_VERSION>-<arch>): the default stories and
+// CI leave it out, and P8 runs it on a Linux runner with the release's image (M8 P7b spec R13).
+
+test("K14 (API): following README, the example compose takes an empty database to a signed-in account and its first workspace", async ({
+  installed,
+}) => {
+  const api = createApi(installed.baseURL);
+  const token = (await login(api, installed.email)).access_token;
+  const workspace = await createWorkspace(api, token, { name: "Installed", slug: "installed" });
+  const read = await api.GET("/api/v0/workspaces/{slug}", {
+    params: { path: { slug: "installed" } },
+    headers: bearer(token),
+  });
+  expect(read.response.status, JSON.stringify(read.error)).toBe(200);
+  expect(read.data).toMatchObject({ id: workspace.id, slug: "installed", name: "Installed", role: 20 });
+
+  // The version and the commit the image's labels give, which make image and make dist took from the same build.
+  const instance = await api.GET("/api/v0/instance");
+  expect(instance.response.status).toBe(200);
+  expect({ version: instance.data?.version, commit: instance.data?.commit }).toEqual(installed.image);
+
+  // Production as the image sets it: sign-up closed, migrations by the migrate service only.
+  expect(installed.configuration).toMatchObject({
+    env: "prod",
+    database: { auto_migrate: false },
+    auth: { signup_enabled: false },
+  });
+
+  await expectInstalled(installed.db, {
+    email: installed.email,
+    slug: "installed",
+    name: "Installed",
+    locale: installed.locale,
+  });
+});

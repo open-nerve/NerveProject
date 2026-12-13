@@ -197,9 +197,9 @@
     },
     {
       "id": "K14",
-      "lacks": ["API", "page"],
+      "lacks": ["page"],
       "until": "M8/P8",
-      "why": "之后的阶段：P7a 做成了发布物（`make dist` 的两个包与 `SHA256SUMS`、`make image` 的镜像）、示例 compose（`deploy/compose.yaml`）与冒烟（`deploy/smoke.sh`：包、属主、校验和、静态与架构，程序与镜像各跑迁移、`/readyz`、`/instance`，两种 runner 的检查运行里跑）；“照 README 从空库经示例 compose 起到登录、建工作区”要 P7b 写的安装步骤，那一句的接口版与页面版（共用一个 `e2e/fixtures/assert/` 的库断言）交 P7b，之后删这一条、进 pairs 或照 M8 P7a spec R10 归类；收尾与发布是闭名单，不收它（M8 设计 `:45`，M8 P7a spec §5、R10）"
+      "why": "之后的阶段：P7b 的 T6 加了接口版——照 README 的安装步骤与安装之后的三样核对在示例 compose 上从空库起到登录、建工作区（`e2e/stories/release/k14-compose-install-api.spec.ts`，`test:release-compose`，本机建的镜像，不进默认套件与 CI；P8 在 Linux runner 上以发布的镜像跑）；页面版（人在浏览器里登录、走新手引导建工作区，与接口版共用 `e2e/fixtures/assert/deployment.ts` 的 `expectInstalled`）由 P7b 的 T7 加，之后删这一条、进 pairs（M8 设计 `:45`，M8 P7b spec §2.6、§2.7）"
     },
     {
       "id": "K15",

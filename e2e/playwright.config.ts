@@ -3,11 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 // The default deployment demo migrates and runs a production nerve of its own in each browser; it runs through
 // playwright.m5-demo.config.ts, outside the default stories.
 const defaultDeployment = /files\/f18-default-deployment(?:-api)?\.spec\.ts$/;
+// The example compose's tests install an image make image built, each on a compose project of its own; they run through
+// playwright.release-compose.config.ts (M8 P7b spec §2.6). The top-level ignore is also the one the configs that spread
+// this one inherit: playwright.m8-pages.config.ts's testMatch takes K14's files too.
+export const composeStories = /release\/(?:k14-)?compose-[\w-]+\.spec\.ts$/;
 const s3Fixture = /smoke\/s3-lifecycle\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "stories",
-  testIgnore: defaultDeployment,
+  testIgnore: [defaultDeployment, composeStories],
   // Starts PostgreSQL and migrates the template database once per run.
   globalSetup: "./global-setup.ts",
   forbidOnly: !!process.env.CI,
@@ -25,7 +29,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: [defaultDeployment, s3Fixture],
+      testIgnore: [defaultDeployment, composeStories, s3Fixture],
       dependencies: ["s3-fixture"],
     },
     // Firefox runs A4 and the static-resource regressions. A4 shows that a refresh lock release made as its task

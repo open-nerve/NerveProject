@@ -22,7 +22,7 @@ import path from "node:path";
 import { lex, lineOf } from "./parity-lex.mjs";
 import { SAMPLES } from "./parity-samples.mjs";
 
-const READ = new Set(["test", "s3Test", "clockTest", "deploymentTest", "pageFileStory", "fileStory"]);
+const READ = new Set(["test", "s3Test", "clockTest", "deploymentTest", "pageFileStory", "fileStory", "composeTest"]);
 const MODIFIERS = new Set(["only", "skip", "fixme", "fail"]);
 const SPEC_DIRS = ["e2e/stories", "e2e/acceptance", "e2e/drills"];
 // the files Playwright's default testMatch takes: e2e/playwright.config.ts sets testDir "stories" and no testMatch, the
