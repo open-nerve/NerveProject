@@ -1,6 +1,6 @@
 # M8 / P7b plan：部署文档与演练
 
-> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P7a 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-13），经预检 [re-121](../../../reviews/re-121-M8P7b预检.md) 修订（I1–I6、m1–m15 照收；负责人对 Q1 答 (A)），待限定复核 re-122。
+> **给执行的代理**：照项目的 SDD 节奏以 subagent-driven-development 逐 Task 执行（每个 Task 一个新的实现代理，实现代理不带 `model`、继承主模型；每个 Task 之后主控读它的收据与 diff，照 P1a–P7a 的做法；全部 Task 之后一次只读的整分支审查，审查者用 `fable`）；步骤用 `- [ ]` 勾选。实现代理先读 `L/implementer-brief.md`。状态：起草（2026-12-13），经预检 [re-121](../../../reviews/re-121-M8P7b预检.md) 修订（I1–I6、m1–m15 照收；负责人对 Q1 答 (A)），再照限定复核 [re-122](../../../reviews/re-122-M8P7b预检复核.md) 修订（重要 2、m1–m8、o1–o7 照收，主控 §7 的三处裁定；没有第三轮复核）。
 
 **Goal：** 把部署写成照着做得通的步骤并以真程序、真容器验证，**不发布任何东西**（负责人 2026-12-12）：README“部署”改为安装（示例 compose、单个程序）、升级、备份与恢复三段步骤与一张配置参考，原有的规则留作“运维”（`D` §8.3、§8.4）；配置的三处（结构体、`config.yaml`、启动日志）与 README 的表、安装步骤对 compose 由两层守卫守（M5-M8-02）；K14 的最后一句有接口版与页面版（compose 上，共用 `expectInstalled`），README 里 compose 的备份与恢复另有一条照着跑；K15 由演练逐句核，M2-3、M4-03 的部署核对在演练里留原件；第一份发布说明（M5-06a）。被测的程序与镜像经环境变量给，好让 P8 在 Linux runner 上以发布物跑同样的测试（负责人 Q1 的条件）。另做 P7a 交来的 T1。
 
@@ -18,7 +18,7 @@
 - 演练（`:329`）：“一个 e2e 配置 `test:release-drill` …… 不进默认 CI”；恢复（`:328`）：“**先以 `webhook.delivery_enabled=false` 起** …… 核对数据、需要时改掉或停用指向生产的 Webhook，再打开。”
 - 配置参考（`:322`）：“`server/configs/config.yaml` 就是全部配置项与默认值的清单。”
 
-**负责人的规矩**（主控的简报 `L/spec-brief.md`；负责人 2026-12-13 对 Q1）：不改 CI 的预算、超时或作业结构（`ci.yml` 不动，e2e 维持 C4），要动就写成负责人的问题；**compose 的三条与演练在 P7b 不上 GitHub，只在本机的检查点跑；P8 硬性要求两者各在 Linux runner 上以发布物跑通至少一次，机制等 P7c 定**；**不做对外的发布动作**：不打标签、不建发布（含草稿）、不推镜像、不做来源证明、不改仓库设置，不运行 `release.yml`、不 `gh workflow run`；新的第三方依赖而设计没有预先许可的写成负责人的问题（本段没有，spec R3）；会让用户看得见的行为改变写成负责人的问题（本段没有：文档、测试与工具）；不放宽 CSP、不请求第三方、不把令牌存进浏览器；每个守卫有让它失败的变异，失败处是那个性质的断言；合并用 `--no-ff`；**一次只跑一套起容器的检查**，不碰别的项目的容器（`agentforge-*`、`plane-app-*`、`opennerve-*`、`e2e-postgres`、`e2e-redis-app`），不起停 Docker Desktop，**本机的 `postgres:18.7`（ID `64c8b0d31e4a`）与 distroless（ID `8ce6dd87e982`）不删**；不 stash、clean、reset --hard、强推、checkout/restore 文件；实现代理不带 `model`，审查者只读、用 fable；每段至多 16 个 Task；文件超过 400 行先拆再加（例外：README 是文档、不拆，目标 ≤ 460 行、过 480 停，spec R2；设计、`tools/keywords.json` 同 P7a）；不过度设计、删掉不用的代码；本机 WebKit 单独 `--workers=2`（本段没有 WebKit 的配置）；代码与测试的注释引“M8 P7b spec §…”“M8 P7b spec R…”；`cp1-quick.sh` 的范围列表与规则里写死的期望值在之后任何改那一块的 Task 或修复轮之后都要重写、重核（P5–P7a 的教训）；结构性的守卫进仓库与 CI，不只在台账里（P7a 整审 I2）。
+**负责人的规矩**（主控的简报 `L/spec-brief.md`；负责人 2026-12-13 对 Q1）：不改 CI 的预算、超时或作业结构（`ci.yml` 不动，e2e 维持 C4），要动就写成负责人的问题；**compose 的三条与演练在 P7b 不上 GitHub，只在本机的检查点跑；P8 硬性要求 compose 的三条（K14 两版、compose 的备份与恢复）与演练各在 Linux runner 上以发布物跑通至少一次，机制等 P7c 定（三条都要是主控按 re-122 m6 定的）**；**不做对外的发布动作**：不打标签、不建发布（含草稿）、不推镜像、不做来源证明、不改仓库设置，不运行 `release.yml`、不 `gh workflow run`；新的第三方依赖而设计没有预先许可的写成负责人的问题（本段没有，spec R3）；会让用户看得见的行为改变写成负责人的问题（本段没有：文档、测试与工具）；不放宽 CSP、不请求第三方、不把令牌存进浏览器；每个守卫有让它失败的变异，失败处是那个性质的断言；合并用 `--no-ff`；**一次只跑一套起容器的检查**，不碰别的项目的容器（`agentforge-*`、`plane-app-*`、`opennerve-*`、`e2e-postgres`、`e2e-redis-app`），不起停 Docker Desktop，**本机的 `postgres:18.7`（ID `64c8b0d31e4a`）与 distroless（ID `8ce6dd87e982`）不删**；不 stash、clean、reset --hard、强推、checkout/restore 文件；实现代理不带 `model`，审查者只读、用 fable；每段至多 16 个 Task；文件超过 400 行先拆再加（例外：README 是文档、不拆，目标 ≤ 460 行、过 480 停，spec R2；设计、`tools/keywords.json` 同 P7a）；不过度设计、删掉不用的代码；本机 WebKit 单独 `--workers=2`（本段没有 WebKit 的配置）；代码与测试的注释引“M8 P7b spec §…”“M8 P7b spec R…”；`cp1-quick.sh` 的范围列表与规则里写死的期望值在之后任何改那一块的 Task 或修复轮之后都要重写、重核（P5–P7a 的教训）；结构性的守卫进仓库与 CI，不只在台账里（P7a 整审 I2）。
 
 **硬规则**（`docs/v0/claude_to_gpt/03-rules-and-pitfalls.md` §3）：`plane/`、`refer/` 只读；不停、不重建、不重启已有的容器；不全局安装、不加 Go 模块、不加 npm 包；主目录 HEAD 永远是 `main`；还原变异只经 `mutate.py`；要全 SHA 用 `git rev-parse`；`gh` 只做只读的调用，推送与等 CI 是主控的。
 
@@ -35,7 +35,7 @@
 
 ## Review Focus
 
-1. **照 README 真的走得通，且说得清谁跑了哪一条**（T4、T6、T7、T9、T10；re-121 I5）：README 安装小节的命令与安装之后的三样核对由 K14 的夹具依次执行（`DD` 的 D2 在 CI 上再核一层）；单个程序与两个角色的备份与恢复由演练执行；compose 的备份与恢复由 `compose-backup-restore` 执行；`openssl genpkey` 与 `chown` 由 `DD` 守、夹具以 Node 生成密钥、只在 Linux 上 `chown`；systemd 单元的样例没人跑（发布说明写明）。台账的“README 的命令 ↔ 谁跑的”对照表（T10）是这一条的原件。钉：`t4-mut-d2-*`、`t6-mut-readme`、`t10-mut-readme`、compose 的三条。
+1. **照 README 真的走得通，且说得清谁跑了哪一条**（T4、T6、T7、T9、T10；re-121 I5，re-122 重要 1、重要 2、m7）：README 安装小节的命令与安装之后的三样核对由 K14 的夹具依次核、照着执行（密钥先 `chmod 600` 再 `sudo chown`，Linux 上照 README 的两行与次序跑；`openssl genpkey` 由 `DD` 守、夹具以 Node 生成同格式的密钥）；单个程序与两个角色的备份与恢复（`single-backup` 块）由演练依次核；compose 的备份与恢复（`compose-backup` 块，`--volumes-from`、不写卷名）由 `compose-backup-restore` **逐字**执行；没人跑的代码块标 `unrun` 并列进发布说明。这份对照在仓库里：`DD` 的 D6 与它的表。钉：`t4-mut-d2-*`、`t6-mut-readme`、`t10-mut-readme`、`t10-mut-d5-*`、`t10-mut-d6-*`、`t12-mut-unrun`、compose 的三条。
 2. **配置参考不走散**（T3、T4）：结构体 = `config.yaml` = 启动日志（Go）、README 的表 = `config.yaml`（Node）、compose 注释里的 README 条目名在 README 里（D3），都在 CI。钉：`t3-mut-yaml-key`、`-yaml-extra`、`-log-key`、`t4-mut-d1-*`、`t4-mut-d3-ref`。
 3. **恢复出的实例不向生产投递**（T9，re-101 I9、re-121 I1）：起之前恢复出的库里那一行在；以 `false` 起；排着的那一个不发；关着时写不排（River 里没有新的 `webhook.drain`）、ping 409；打开之后新事件照投、以原密钥验签。钉：`t9-mut-restore-on`（第 4 步）、`-drain-on`（第 5 步）、`-enqueue-off`（第 6 步）、`-no-reopen`（第 10 步）。
 4. **备份的次序、清理与基数**（T9、T10，M5-M8-03、re-121 I2、m1）：先库后文件、清理不删仍被引用的对象、清理真跑了；X 带起的那一次投递计入 `n`；读回之前原服务器与原目录已不在。钉：`t9-mut-order`（第 8 步）、`-cleanup-refs`、`-no-age`（第 7 步）、`t10-mut-skip-files`。
@@ -54,17 +54,17 @@
 | 启动日志记下每个键（秘密记 `_set`） | `t3-go` | `t3-mut-log-key`（删 `slog.Duration("offset", c.Clock.Offset)`）→ 日志那一格点名 `clock.offset` | `config.go` 的那一项（起草核过 1 处） | T3 |
 | 库与角色级的设置盖不住连接参数 | `t3-pool` | `t3-mut-pool-jit`（删 `pc.ConnConfig.RuntimeParams["jit"] = "off"`）→ 新格的 `jit`（`on`、`database`） | `pool.go:35`（起草核过 1 处） | T3 |
 | README 的配置参考表 = `config.yaml` | `t4-deploy-docs`、`t4-deploy-docs-self` | `t4-mut-d1-missing`（README 表删 `` `addr_file` ``）→ D1 点名 `server.addr_file`；`t4-mut-d1-bucket`（组展开不判“恰两个键”）→ 样本 | README 的那一格；`DD` 的判断（T4 当场核） | T4 |
-| README 的安装步骤依次 = compose、`Dockerfile`；每处 `up` 带 `-d --wait` | 同上 | `t4-mut-d2-uid`（`1000:1000`）、`-wait`（第 4 步那一块的 `--wait`）、`-order`（`users create` 挪前）、`-env`（compose 加 `${NERVE_X:?x}`）、`-check`（删 `pg_database` 一行）→ D2 各点名；`t4-mut-self`（D2 恒过）→ 样本 | README 与 compose 的那一处（T4 当场核；`-wait` 的锚取第 4 步那一块连同前一行） | T4 |
-| compose 注释里的 README 条目名在 README 里 | 同上 | `t4-mut-d3-ref`（compose 的 `README“停机”` 改 `README“停止”`）→ D3 点名 | compose 的那一行（起草核过 `README“` 5 处，`draft2-anchors`） | T4 |
+| README 的安装步骤依次（每条第一处）= compose、`Dockerfile`；密钥先 600 后 `chown`；每处 `up` 带 `-d --wait` | 同上 | `t4-mut-d2-uid`（`1000:1000`）、`-wait`（第 4 步那一块的 `--wait`）、`-order`（终端那一行 `users create` 挪到 `up` 之前）、`-keyorder`（`chmod 600` 与 `sudo chown` 对调）、`-env`（compose 加 `${NERVE_X:?x}`）、`-check`（删 `pg_database` 一行）→ D2 各点名；`t4-mut-self`（D2 恒过）→ 样本 | README 与 compose 的那一处（T4 当场核；`-wait` 的锚取第 4 步那一块连同前一行） | T4 |
+| compose 与 `Dockerfile` 注释里的 README 条目名在 README 里 | 同上 | `t4-mut-d3-ref`（compose 的 `README“停机”` 改 `README“停止”`）、`-d3-dockerfile`（`Dockerfile:5` 的 `README“维护”` 改 `README“维修”`）→ D3 点名 | compose 的那一行（起草核过 `README“` 5 处，`draft2-anchors`）、`Dockerfile:5`（1 处） | T4 |
 | 原有的 24 条逐行未改 | `t4-readme-moved`、`t5-readme-moved` | 起草的 `draft2-readme-moved-neg`（删一行即红） | — | T4、T5 |
 | 照 README 在 compose 上从空库到登录、建工作区（两版、同一个断言） | `t7-release-compose`、`t7-parity` | `t6-mut-readme`（同 `t4-mut-d2-wait` 的锚）→ 夹具的 README 一步；`t6-mut-compose-migrate`（`migrate` 的 `command` 改 `["version"]`）→ `up --wait` 或 `users create`；`t6-mut-assert-role`（20 改 15）→ 断言；`t6-mut-assert-locale`（locale 写死 `en_US.utf8`）→ 安装之后核对的 `pg_database` 一句；`t7-mut-page-import` → `tools/parity.mjs`；`t7-mut-onboarding`（页面版跳过建工作区）→ 断言的工作区一句 | 各自那一行（T6、T7 当场核） | T6、T7 |
 | 服务角色的权限、库重启之后 River 的周期回来、compose 的 locale 与折叠、中英文搜索 | `t8-release-drill-checks` | `t8-mut-grants-maintain` → `REINDEX`；`-grants-goose` → `/readyz`；`-locale`（`--locale=C`）→ locale 一句（标签一句也必红）；`-cleanup-interval`（`1h`）→ “至少两行” | `deploy/runtime-grants.sql` 的两处、夹具的两处（T8 当场核） | T8 |
-| K15 第 1、2 句（spec §2.9 的表） | `t9-release-drill-k15` | `t9-mut-restore-on` → 第 4 步的日志；`-order` → 第 8 步；`-drain-on`（`WH/module.go` 的 `Enabled: d.DeliveryEnabled, RetryDelays` 与 `Enabled: d.DeliveryEnabled})` 都改 `Enabled: true`）→ 第 5 步；`-enqueue-off`（`enqueue_deliveries.go:38` 的 `if !enabled {`）→ 第 6 步的 `webhook.drain` 一句；`-no-reopen` → 第 10 步；`-other-key` → 第 8 步的 `secret_available`；`-verify-secret`（测试一侧）→ 第 10 步的验签；`-cleanup-refs`（`cleanup_inventory.go:46` 的 `&& !references[object.Key]`）、`-no-age` → 第 7 步 | 四处产品锚起草核过各 1 处（`draft-anchors`、`draft2-anchors`）；夹具与测试的五处 T9 当场核 | T9 |
-| README 里 compose 的备份与恢复照着做得通 | `t10-release-compose` | `t10-mut-readme`（README 删解回卷的一行）→ 夹具的 README 一步；`-skip-files` → 第 5 步的附件字节；`-restore-on` → 第 4 步的日志；`-db-first` → 第 4 步的 `pg_restore` 或第 5 步 | README 的那一行、夹具的三处（T10 当场核） | T10 |
+| K15 第 1、2 句（spec §2.9 的表） | `t9-release-drill-k15` | `t9-mut-restore-on` → 第 4 步的日志；`-order` → 第 8 步；`-drain-on`（`WH/module.go` 的 `Enabled: d.DeliveryEnabled, RetryDelays` 与 `Enabled: d.DeliveryEnabled})` 都改 `Enabled: true`）→ 第 5 步；`-enqueue-off`（`enqueue_deliveries.go:38` 的 `if !enabled {`）→ 第 6 步的 `webhook.drain` 一句；`-no-reopen` → 第 10 步；`-other-key` → 第 8 步的 `secret_available`；`-verify-secret`（测试一侧）→ 第 10 步的验签；`-cleanup-refs`（`cleanup_inventory.go:46` 的 `&& !references[object.Key]`）、`-no-age` → 第 7 步 | 四处产品锚起草核过各 1 处（`draft-anchors`、`draft2-anchors`）；夹具与测试的六处 T9 当场核 | T9 |
+| README 里 compose 的备份与恢复逐字做得通；块里不写卷名、镜像是 compose 的；部署一节每个代码块有人跑或标 `unrun` | `t10-release-compose`、`t10-deploy-docs` | `t10-mut-readme`（README 删解回文件的一行）→ 夹具的 README 一步；`-skip-files` → 第 5 步的附件字节；`-restore-on` → 第 4 步的日志；`-db-first` → 第 4 步的 `pg_restore`；`-d5-volume`（`--volumes-from` 改 `-v nerve_files:…`）、`-d5-image`（镜像改 `postgres:18`）→ D5；`-d6-unrun`（删一行 `unrun`）、`-d6-runner`（`EF/drill.ts` 里 `single-backup` 改名）→ D6 | README 的几行、夹具的三处、`EF/drill.ts` 的那一处（T10 当场核） | T10 |
 | K15 第 3 句 | `t11-release-drill` | `t11-mut-available`（`views.go:36` 的 `w.SecretAvailable(d.Sealer.KeyID())` 改 `true`）→ 第 1 步；`-no-disable`（`drain_attempt.go:110` 不停用）→ 第 2 步；`-reenable`（换密钥不重新启用）→ 第 3 步 | 前两处起草核过各 1 处；第三处 T11 当场核 | T11 |
-| 发布说明在、七节齐、没有相对链接 | `t12-deploy-docs` | `t12-mut-heading`（删 `## 已知限制`）、`-version`（`Makefile` 的默认改 `0.2.0-dev`）、`-relative`（加一个指向 `../../README.md` 的相对链接）→ D4 | 说明与 `Makefile` 的那一行 | T12 |
+| 发布说明在、七节齐、没有相对链接、第 6 节含每个 `unrun` | `t12-deploy-docs` | `t12-mut-heading`（删 `## 已知限制`）、`-version`（`Makefile` 的默认改 `0.2.0-dev`）、`-relative`（加一个指向 `../../README.md` 的相对链接）、`-unrun`（第 6 节删一个 `unrun` 的名字）→ D4 | 说明与 `Makefile` 的那一行 | T12 |
 
-T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D1（表）、`doc-links` 与 `readme-moved` 守、每行字节是实测；T13 是文档。变异的命令：Go `cd server && go test -count=1 -run '<名>' <包>`；工具 `node tools/deploy-docs.mjs`（期望 exit 1、输出里那一条；自检的变异加 `--self-check`）；对等 `node tools/parity.mjs`；compose 的三条 `sh -c 'cd e2e && NERVE_VERSION=0.0.0-local.1 pnpm exec playwright test --config=playwright.release-compose.config.ts <文件>'`（之前 `make dist VERSION=0.0.0-local.1 && make image ARCH=arm64 VERSION=0.0.0-local.1`；镜像走默认 `nerve:0.0.0-local.1-arm64`；改 compose 的变异不必重建镜像）；演练 `sh -c 'make build && cd e2e && NERVE_DRILL_EVIDENCE=$PWD/../.superpowers/sdd/M8-P7b-deploy/<标签>-evidence pnpm exec playwright test --config=playwright.release-drill.config.ts <文件>'`（程序走默认 `bin/nerve`；产品代码的变异之后 `make build` 还原）。表里多数的锚在本段新写的代码里，由实现代理在写完之后当场以 `/usr/bin/grep -cF` 核为恰一处、写台账；已有文件的锚起草已核（`draft-anchors`、`draft2-anchors`；README 的 `chmod 600 nerve-jwt.pem` 在 T4 之后不再恰一处，那个锚作废）；实施时锚不再恰一处即停下报告。
+T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D1（表）、`doc-links` 与 `readme-moved` 守、每行字节是实测；T13 是文档。变异的命令：Go `cd server && go test -count=1 -run '<名>' <包>`；工具 `node tools/deploy-docs.mjs`（期望 exit 1、输出里那一条；自检的变异加 `--self-check`）；对等 `node tools/parity.mjs`；compose 的三条 `sh -c 'cd e2e && NERVE_VERSION=0.0.0-local.1 pnpm exec playwright test --config=playwright.release-compose.config.ts <文件>'`（之前 `make dist VERSION=0.0.0-local.1 && make image ARCH=arm64 VERSION=0.0.0-local.1`；镜像走默认 `nerve:0.0.0-local.1-arm64`；改 compose 的变异不必重建镜像）；演练 `sh -c 'make build && cd e2e && NERVE_DRILL_EVIDENCE=$PWD/../.superpowers/sdd/M8-P7b-deploy/<标签>-evidence pnpm exec playwright test --config=playwright.release-drill.config.ts <文件>'`（程序走默认 `bin/nerve`；产品代码的变异之后 `make build` 还原）。表里多数的锚在本段新写的代码里，由实现代理在写完之后当场以 `/usr/bin/grep -cF` 核为恰一处、写台账；已有文件的锚起草已核（`draft-anchors`、`draft2-anchors`；`Dockerfile:5` 的 `README“维护”` 恰一处；README 的 `chmod 600 nerve-jwt.pem` 在 T4 之后不再恰一处，那个锚作废）；实施时锚不再恰一处即停下报告。
 
 ## Tasks
 
@@ -82,7 +82,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 **Files**：无（台账；`L/t2-locale-probe.sh` 是台账脚本）。
 
-- [ ] **Step 1**：`t2-default-list`（末行写进 `L/t2-default-total.txt`）、`t2-m5slow-list`（末行写进 `L/t2-m5slow-total.txt`，应为 “Total: 2 tests in 1 file”）、`t2-tools`、`t2-docker`、`t2-kept-images`、`t2-readme`、`t2-readme-moved`（76 行、24 条）、`t2-lint-web`。
+- [ ] **Step 1**：`t2-default-list`（末行写进 `L/t2-default-total.txt`）、`t2-m5slow-list`（末行写进 `L/t2-m5slow-total.txt`，应为 “Total: 2 tests in 1 file”）、`t2-m8pages-list`（末行写进 `L/t2-m8pages-total.txt`，应为 “Total: 48 tests in 8 files”，re-122 m2）、`t2-tools`、`t2-docker`、`t2-kept-images`、`t2-readme`、`t2-readme-moved`（76 行、24 条）、`t2-lint-web`。
 - [ ] **Step 2 locale 的探针**：写 `L/t2-locale-probe.sh`（spec §2.2：比行为的几项，`datctype` 等只记；`trap` 只删 `nerve-p7b-probe-<随机>-*`）；`wait-containers`；`t2-locale-probe`。行为的几项不同即停、报告（spec §7 有条件的一问）。
 - [ ] **Step 3**：`t2-margin-dry`（与 `draft-margin-dry` 逐字节相同）；`t2-rb-paths`（`RB` 的 `paths` 对本 plan 列的全部文件：恰 `Makefile` 在内）。写台账，不提交。
 
@@ -103,11 +103,11 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 **Files**（5 个）：Create：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`；Modify：`README.md`、`Makefile`（`lint-web` 两行与说明）、`knip.jsonc`（`entry` 与注释）。
 
-- [ ] **Step 1 样本先行**：`deploy-docs-samples.mjs`（D1、D2、D3 每条至少一过一不过，D2 另含 spec §2.4 列的四种不过；消息点名）与判法的占位；`t4-red-self`（`--self-check` 全红）；写判法；`t4-deploy-docs-self`。
-- [ ] **Step 2 真文件**：`t4-red-real`（今天的 README 没有标记：exit 2、点名）；README 重排（spec §2.4：引言含支持的部署与连接池代理一句、六个小节、原有 24 条逐行不改进“运维”、安装两小节含三样核对、配置参考 17 行与 `config.yaml` 的标签地址）；`t4-deploy-docs`；`t4-readme-moved`（`python3 -I L/readme-moved.py 2c85c912b5d98fcb50f022f179e911fa879752f3`）；`t4-readme-lines`。
+- [ ] **Step 1 样本先行**：`deploy-docs-samples.mjs`（D1、D2、D3 每条至少一过一不过，D2 另含 spec §2.4 列的六种不过——含“`chown` 在 `chmod 600` 之前”与“`users create` 在 `up` 之前一处、之后又一处”；“依次”取每条第一处出现的位置，起草的探针 `draft3-d2-first` 是这个读法的参照；消息点名）与判法的占位；`t4-red-self`（`--self-check` 全红）；写判法；`t4-deploy-docs-self`。
+- [ ] **Step 2 真文件**：`t4-red-real`（今天的 README 没有标记：exit 2、点名）；README 重排（spec §2.4：引言含支持的部署与连接池代理一句、六个小节、原有 24 条逐行不改进“运维”、安装两小节含三样核对、密钥先 `chmod 600` 再 `sudo chown`、配置参考 17 行与 `config.yaml` 的标签地址）；`t4-deploy-docs`；`t4-readme-moved`（`python3 -I L/readme-moved.py 2c85c912b5d98fcb50f022f179e911fa879752f3`）；`t4-readme-lines`。
 - [ ] **Step 3 接线**：`Makefile`、`knip.jsonc`；`t4-lint-web`、`t4-knip`、`t4-doc-links`；`t4-makefile-lines`、`t4-knip-lines`（`git diff -U0 2c85c912b5d98fcb50f022f179e911fa879752f3..HEAD -- Makefile` 与 `-- knip.jsonc` 的 +/- 行，提交之后写进 `L/t4-makefile-lines.txt`、`L/t4-knip-lines.txt`）。
-- [ ] **Step 4 变异**：`t4-mut-d1-missing`、`-d1-bucket`、`-d2-uid`、`-d2-wait`、`-d2-order`、`-d2-env`、`-d2-check`、`-d3-ref`（改 compose 的两个只在本机、`mutate.py` 还原；不提交 compose）、`-self`。
-- [ ] **Step 5**：提交 `docs(M8/P7): README 的“部署”改为照着做的步骤——安装（示例 compose：密钥 chown 65532 与 600、.env 的口令、up -d --wait、run --rm -T users create、安装之后读 pg_database 等三样核对；单个程序与 systemd 单元的样例）与一张按节的配置参考，原有的 24 条规则逐行不改留作“运维”；tools/deploy-docs.mjs 在 make lint-web 里依次核安装步骤对 compose 与 Dockerfile、配置参考的表对 config.yaml、compose 注释里的 README 条目名`。
+- [ ] **Step 4 变异**：`t4-mut-d1-missing`、`-d1-bucket`、`-d2-uid`、`-d2-wait`、`-d2-order`（挪的是终端那一行，带 `-T` 的留着）、`-d2-keyorder`、`-d2-env`、`-d2-check`、`-d3-ref`、`-d3-dockerfile`（改 compose 与 `Dockerfile` 的三个只在本机、`mutate.py` 还原；不提交它们）、`-self`。
+- [ ] **Step 5**：提交 `docs(M8/P7): README 的“部署”改为照着做的步骤——安装（示例 compose：密钥先 chmod 600 再 sudo chown 65532、.env 的口令、up -d --wait、run --rm -T users create、安装之后读 pg_database 等三样核对；单个程序与 systemd 单元的样例）与一张按节的配置参考，原有的 24 条规则逐行不改留作“运维”；tools/deploy-docs.mjs 在 make lint-web 里依次（每条第一处）核安装步骤对 compose 与 Dockerfile、配置参考的表对 config.yaml、compose 与 Dockerfile 注释里的 README 条目名`。
 
 ### T5 README 的升级与运维（spec §2.5）
 
@@ -123,18 +123,18 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### T6 K14 的夹具与接口版（spec §2.6）
 
-**Files**（8 个，至多 9 个）：Create：`EF/compose.ts`（超 400 行时另拆 `EF/compose-project.ts`）、`EA/deployment.ts`、`ES/release/k14-compose-install-api.spec.ts`、`E/playwright.release-compose.config.ts`；Modify：`E/playwright.config.ts`、`E/package.json`、`tools/parity-read.mjs`（`:25` 的 `READ` 同一行加 `composeTest`）、`TP`（K14 改 `lacks: ["page"]`、`why` 照实，re-121 I3）。
+**Files**（8 个，至多 9 个）：Create：`EF/compose.ts`（只导出 `composeTest`，T10 要的助手到 T10 再导出，re-122 m8 ①；超 400 行时另拆 `EF/compose-project.ts`）、`EA/deployment.ts`、`ES/release/k14-compose-install-api.spec.ts`、`E/playwright.release-compose.config.ts`；Modify：`E/playwright.config.ts`、`E/package.json`、`tools/parity-read.mjs`（`:25` 的 `READ` 加 `composeTest`，117 列、仍一行）、`TP`（K14 改 `lacks: ["page"]`、`why` 照实，re-121 I3）。
 
-- [ ] **Step 1**：读 `EF/deployment.ts`、`EF/db.ts`、`EA/workspace.ts`、`EA/identity.ts`、`EF/auth.ts`、`EF/api.ts`、`deploy/compose.yaml` 与 `deploy/smoke.sh:350-365`；写夹具（镜像的默认与“不给即失败”在夹具里；compose 调用只经总带 `-p nerve-p7b-compose-…` 的包装，`down -v` 之前核前缀；Linux 且 `sudo -n true` 才 `chown`；`installed.db` 是 `Pick<Database, "query">`、比的列写成文本或整数）、断言、故事、配置与 `TP` 的 K14；`t6-types`（`pnpm --filter @nerve/e2e run check:types`）、`t6-list`（新配置 `--list`，不带任何 `NERVE_RELEASE_*`：1 条）、`t6-default-list`（与 `L/t2-default-total.txt` 相同）、`t6-parity`（K14 `lacks: ["page"]` 与实际相符）。
+- [ ] **Step 1**：读 `EF/deployment.ts`、`EF/db.ts`、`EA/workspace.ts`、`EA/identity.ts`、`EF/auth.ts`、`EF/api.ts`、`deploy/compose.yaml` 与 `deploy/smoke.sh:350-365`；写夹具（镜像的默认与“不给即失败”在夹具里；项目目录里放一份仓库的 compose，compose 调用只经一个包装：工作目录是项目目录、总带 `-p nerve-p7b-compose-…`、设 `COMPOSE_PROJECT_NAME`，`down -v` 之前核前缀；README 约束按每条第一处的依次；Linux 且 `sudo -n true` 时从 README 取 `chmod 600` 与 `sudo chown` 两行照次序跑，否则 `chmod 600` 再 0644；`installed.db` 是 `Pick<Database, "query">`、比的列写成文本或整数）、断言、故事、配置与 `TP` 的 K14；`t6-types`（`pnpm --filter @nerve/e2e run check:types`）、`t6-list`（新配置 `--list`，不带任何 `NERVE_RELEASE_*`：1 条）、`t6-default-list`（与 `L/t2-default-total.txt` 相同）、`t6-m8pages-list`（与 `L/t2-m8pages-total.txt` 相同；顶层 `testIgnore` 那一处不能省）、`t6-parity`（K14 `lacks: ["page"]` 与实际相符）。
 - [ ] **Step 2 跑**：`t6-dist`、`t6-image`（`make dist VERSION=0.0.0-local.1`、`make image ARCH=arm64 VERSION=0.0.0-local.1`）；`wait-containers`；`t6-k14-api`（`NERVE_VERSION=0.0.0-local.1`，镜像走默认）；之后数这个项目留下的容器、卷、网络为 0（`t6-left`）。
 - [ ] **Step 3 变异**：`t6-mut-readme`、`-compose-migrate`、`-assert-role`、`-assert-locale`（各一套容器，之后各数 0）。
-- [ ] **Step 4**：`t6-lint-web`、`t6-knip`；提交 `test(M8/P7): K14 (API)——照 README 的安装步骤与安装之后的三样核对在示例 compose 上从空库起（本机建的镜像经 NERVE_RELEASE_IMAGE，默认 nerve:<NERVE_VERSION>-<架构>；.env 的口令、up -d --wait、run --rm -T users create），经接口登录、建工作区；compose 不加 override、每次调用都带 -p nerve-p7b-compose-…，库经 docker compose exec 的 psql 读；expectInstalled 核账户、工作区、成员、locale 与迁移；新配置 test:release-compose，不进默认套件；登记里 K14 改为只缺页面版`。
+- [ ] **Step 4**：`t6-lint-web`、`t6-knip`；提交 `test(M8/P7): K14 (API)——照 README 的安装步骤与安装之后的三样核对在示例 compose 上从空库起（本机建的镜像经 NERVE_RELEASE_IMAGE，默认 nerve:<NERVE_VERSION>-<架构>；Linux 上照 README 先 chmod 600 再 sudo -n chown；.env 的口令、up -d --wait、run --rm -T users create），经接口登录、建工作区；compose 不加 override、每次调用都带 -p nerve-p7b-compose-…，库经 docker compose exec 的 psql 读；expectInstalled 核账户、工作区、成员、locale 与迁移；新配置 test:release-compose，不进默认套件；登记里 K14 改为只缺页面版`。
 
 ### T7 K14 的页面版与成对（spec §2.7）
 
 **Files**（2 个）：Create：`ES/release/k14-compose-install-page.spec.ts`；Modify：`TP`。
 
-- [ ] **Step 1**：页面版；`TP` 的 K14 进 `pairs`；`t7-types`、`t7-list`（2 条）、`t7-parity`。
+- [ ] **Step 1**：页面版；`TP` 的 K14 进 `pairs`；`t7-types`、`t7-list`（2 条）、`t7-m8pages-list`（仍与 `L/t2-m8pages-total.txt` 相同）、`t7-parity`。
 - [ ] **Step 2**：`wait-containers`；`t7-release-compose`（两条，chromium）；`t7-mut-page-import`、`-onboarding`。
 - [ ] **Step 3**：`t7-lint-web`；提交 `test(M8/P7): K14 (page)——照 README 起的 compose 上，人在浏览器里登录、走新手引导建第一个工作区，没有失败的请求与 CSP 违规；与接口版共用 expectInstalled，K14 进 pairs（17 对）`。
 
@@ -144,36 +144,36 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 
 ### T8 演练的夹具与部署核对（spec §2.8）
 
-**Files**（8 个）：Create：`EF/drill-postgres.ts`、`EF/drill.ts`、`ED/deployment-checks.spec.ts`、`E/playwright.release-drill.config.ts`；Modify：`E/package.json`、`E/playwright.m5-slow.config.ts`（`testMatch`，re-121 I4）、`EF/server.ts`（`NerveOptions.program`）、`tools/parity-read.mjs`（`READ` 同一行加 `drillTest`；`:28-29` 的注释照实）。
+**Files**（8 个）：Create：`EF/drill-postgres.ts`、`EF/drill.ts`、`ED/deployment-checks.spec.ts`、`E/playwright.release-drill.config.ts`；Modify：`E/package.json`、`E/playwright.m5-slow.config.ts`（`testMatch`，re-121 I4）、`EF/server.ts`（`NerveOptions.program`）、`tools/parity-read.mjs`（`READ` 加 `drillTest`：那一行到 130 列，oxfmt 拆成一项一行，347 → 356 行，`draft3-read-oxfmt`；`:28-29` 的注释照实，re-122 m3）。
 
-- [ ] **Step 1**：读 `deploy/runtime-grants.sql`、README“运维”的“迁移”与“数据库的 locale”两条、`server/internal/bootstrap/runtime_role_test.go`、`EF/server.ts`、`EF/host-port.ts`、`global-setup.ts`；`t8-server-readers`（`git grep -n 'runNerve\|startNerve' -- e2e` 改前改后，写台账：已有的调用一处不改）；写两个夹具（各 ≤ 400 行；程序 `NERVE_RELEASE_PROGRAM` 的默认与原件目录的“不给即失败”在夹具里；全局对象的恢复不带 `ON_ERROR_STOP`、恰一条 `role "postgres" already exists`）与配置；`t8-types`、`t8-list`（不带 `NERVE_DRILL_EVIDENCE`：1 条）、`t8-m5slow-list`（与 `L/t2-m5slow-total.txt` 相同）、`t8-default-list`、`t8-parity`（`drillTest` 进 `READ` 之后过）。
+- [ ] **Step 1**：读 `deploy/runtime-grants.sql`、README“运维”的“迁移”与“数据库的 locale”两条、`server/internal/bootstrap/runtime_role_test.go`、`EF/server.ts`、`EF/host-port.ts`、`global-setup.ts`；`t8-server-readers`（`git grep -n 'runNerve\|startNerve' -- e2e` 改前改后，写台账：已有的调用一处不改）；写两个夹具（各 ≤ 400 行；程序 `NERVE_RELEASE_PROGRAM` 的默认与原件目录的“不给即失败”在夹具里；`stop()`、`start()` 用 `docker stop`、`docker start`；自建一个合 `Database` 接口的对象、不改 `EF/db.ts`；全局对象的恢复不带 `ON_ERROR_STOP`、恰一条 `role "postgres" already exists`）与配置；部署核对第 2 步是“库起来之后 30 秒内至少两行”，不量相隔（re-122 m4）；`t8-types`、`t8-list`（不带 `NERVE_DRILL_EVIDENCE`：1 条）、`t8-m5slow-list`（与 `L/t2-m5slow-total.txt` 相同）、`t8-default-list`、`t8-parity`（`drillTest` 进 `READ` 之后过）。
 - [ ] **Step 2 跑**：`make build`；`wait-containers`；`t8-release-drill-checks`（`NERVE_DRILL_EVIDENCE=L/t8-evidence`，程序走默认）；`t8-left`（`nerve-p7b-drill-*` 为 0）。
 - [ ] **Step 3 变异**：`t8-mut-grants-maintain`、`-grants-goose`、`-locale`、`-cleanup-interval`（各一套容器）；`t8-package-lines`（`e2e/package.json` 的 +/- 行，写进 `L/t8-package-lines.txt`）。
 - [ ] **Step 4**：`t8-lint-web`、`t8-knip`；提交 `test(M8/P7): 演练的夹具与部署核对——照 compose 的 Postgres（按摘要、C.UTF-8），README 的两个角色（迁移的所有者不是超级用户、服务角色照 runtime-grants.sql）；程序经 NERVE_RELEASE_PROGRAM（默认 bin/nerve，P8 给发布的 linux 程序）；服务角色下 /readyz、完成的清理任务与 REINDEX CONCURRENTLY river_job_pkey，库停了再起之后 River 的周期回来（M2-3），locale、标签的折叠与中英文搜索（M4-03）；新配置 test:release-drill，原件写进 NERVE_DRILL_EVIDENCE；m5-slow 只取 F1`。
 
 ### T9 K15：备份与恢复（spec §2.9）
 
-**Files**（3 个）：Create：`ED/k15-backup-restore.spec.ts`、`EA/backup.ts`；Modify：`README.md`（“备份与恢复”的通用与单个程序的部分）。可改：`EF/drill.ts`、`EF/drill-postgres.ts`（备份与恢复的步骤照跑通的实情，写台账）。
+**Files**（4 个）：Create：`ED/k15-backup-restore.spec.ts`、`EA/backup.ts`；Modify：`README.md`（“备份与恢复”的通用与单个程序的部分，`single-backup` 标记）、`EF/drill.ts`（核 `single-backup` 块）。可改：`EF/drill-postgres.ts`（备份与恢复的步骤照跑通的实情，写台账）。
 
-- [ ] **Step 1**：故事的十步（spec §2.9 的表：第 2 步等链收尾；第 3 步的 X、`n`、删 A 的容器与改名 A 的目录；第 4 步起之前核那一行；第 5 步的等法；第 6 步的 `webhook.drain`；第 7 步清理在读回之前；第 8 步列出附件与不变式、`secret_available`）；`t9-types`、`t9-list`（2 条）、`t9-parity`；`make build`、`wait-containers`；`t9-release-drill-k15`（`NERVE_DRILL_EVIDENCE=L/t9-evidence`）。
-- [ ] **Step 2 README**：“备份与恢复”照演练跑通的命令逐条写（spec §2.9：全局对象的那一条错误与口令、关着起来时排着的投递丢弃不补投、谁能改指向生产的 Webhook）；`t9-doc-links`、`t9-deploy-docs`、`t9-readme-moved`、`t9-readme-lines`。
+- [ ] **Step 1**：故事的十步（spec §2.9 的表：时刻取库的钟 `t_B`；第 2 步等链收尾；第 3 步的 X、`n`、删 A 的容器与改名 A 的目录、“停 A 时还没到 `next_attempt_at`”；第 4 步起之前核那一行；第 5 步等到 B 上第一行完成的 `webhook.relink` 与到期的较晚者再加 20 秒；第 6 步先断言 `webhook.drain` 一句；第 7 步清理在读回之前；第 8 步列出附件与不变式、`secret_available`）；恢复出的 `river_leader`、`river_job` 行记进台账（`SR` 用，re-122 o1、o2）；`t9-types`、`t9-list`（2 条）、`t9-parity`；`make build`、`wait-containers`；`t9-release-drill-k15`（`NERVE_DRILL_EVIDENCE=L/t9-evidence`）。
+- [ ] **Step 2 README**：“备份与恢复”照演练跑通的命令逐条写（spec §2.9：单个程序的命令在 `single-backup` 标记之间；密钥 `sudo cp -p`；全局对象的那一条错误与口令、关着起来时排着的投递在当选之后的第一次补链丢弃、不补投、谁能改指向生产的 Webhook）；`EF/drill.ts` 加一步：核 `single-backup` 块里它执行的命令依次都在（re-122 m7 ②）；`t9-doc-links`、`t9-deploy-docs`、`t9-readme-moved`、`t9-readme-lines`。
 - [ ] **Step 3 变异**：spec §2.9 表里的九个（`t9-mut-restore-on`、`-order`、`-drain-on`、`-enqueue-off`、`-no-reopen`、`-other-key`、`-verify-secret`、`-cleanup-refs`、`-no-age`），各一套容器；产品的三个之后 `make build`；每个写明它红在哪一步的哪一句，与表不同即停下报告。
 - [ ] **Step 4**：`t9-lint-web`；提交 `test(M8/P7): K15 的备份与恢复——库（全局对象与 pg_dump -Fc）、文件与密钥备份，原服务器与原目录拿走之后恢复到新的服务器、新目录；起之前恢复出的库里排着的那一行在，以 webhook.delivery_enabled=false 起：它没有发出、写不排（River 里没有新的 webhook.drain）、ping 409；清理删掉备份之后上传的对象、不删仍被引用的；PAT、工作项、列出的附件与字节、中英文搜索读得回；打开之后新事件与 ping 以原密钥验签；README 的“备份与恢复”照演练跑通的命令写`。
 
-### T10 compose 的备份与恢复（spec §2.10；re-121 I5）
+### T10 compose 的备份与恢复与“谁跑哪一条”（spec §2.10；re-121 I5，re-122 重要 1、m6、m7）
 
-**Files**（2 个，至多 4 个）：Create：`ES/release/compose-backup-restore.spec.ts`；Modify：`README.md`（`compose-backup` 标记与块）。可改：`EF/compose.ts` 或 `EF/compose-project.ts`（第二个项目、改过的 compose；≤ 400 行）。
+**Files**（4 个，至多 6 个）：Create：`ES/release/compose-backup-restore.spec.ts`；Modify：`README.md`（`compose-backup` 标记与块、没人跑的代码块前的 `unrun` 行）、`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D5、D6）。可改：`EF/compose.ts` 或 `EF/compose-project.ts`（第二个项目、改过的 compose、逐字执行 README 命令行的 `sh -c`，本 Task 才导出；≤ 400 行）。
 
-- [ ] **Step 1**：照 spec §2.10 写 README 的 compose 块与那一条；`t10-types`、`t10-list`（`release-compose` 3 条）、`t10-default-list`（仍 640）、`t10-parity`（标题不带编号、不进分母）；`wait-containers`；`t10-release-compose`（三条，串行；镜像走默认）；`t10-left`（`nerve-p7b-compose-` 为 0）。
-- [ ] **Step 2 文档与对照**：`t10-doc-links`、`t10-deploy-docs`、`t10-readme-moved`、`t10-readme-lines`；台账写“README 的命令 ↔ 谁跑的”对照表（K14 的夹具、演练、本条；没有人跑的标出来，T12 写进发布说明）。
-- [ ] **Step 3 变异**：`t10-mut-readme`、`-skip-files`、`-restore-on`、`-db-first`（各一套 compose，之后各数 0）。
-- [ ] **Step 4**：`t10-lint-web`；提交 `test(M8/P7): README 里示例 compose 的备份与恢复照着跑——pg_dump、文件卷的 tar、密钥与 .env；原项目 down -v 之后在新项目里只起 db、pg_restore、解回文件卷、以 x-nerve 的 NERVE_WEBHOOK__DELIVERY_ENABLED=false 起，读回工作项与附件的字节，再去掉那一行打开；在 test:release-compose 里，不进默认套件`。
+- [ ] **Step 1**：照 spec §2.10 写 README 的 compose 块（`--volumes-from`，不写卷名；镜像写 compose 里 `db` 的那一行；写进 `backup/`）与那一条（备份与恢复的命令逐字经 `sh -c` 执行；`tar` 的成员里有那个附件的对象；第二个项目的密钥以字节重写；第 6 步停了再起、读回）；`t10-types`、`t10-list`（`release-compose` 3 条）、`t10-default-list`（仍 640）、`t10-m8pages-list`（仍 48）、`t10-parity`（标题不带编号、不进分母）；`wait-containers`；`t10-release-compose`（三条，串行；镜像走默认）；`t10-left`（`nerve-p7b-compose-` 为 0）。
+- [ ] **Step 2 D5、D6 与对照**：D5、D6 的样本先行（`t10-red-self`）、判法（`t10-deploy-docs-self`）；README 里没人跑的代码块（例如 systemd 单元、单个程序的安装与升级里没有测试照跑的）前加 `<!-- unrun: <名> -->`，名字写台账（T12 写进发布说明）；`t10-deploy-docs`、`t10-doc-links`、`t10-readme-moved`、`t10-readme-lines`。
+- [ ] **Step 3 变异**：`t10-mut-readme`、`-skip-files`、`-restore-on`、`-db-first`（各一套 compose，之后各数 0）；`-d5-volume`、`-d5-image`、`-d6-unrun`、`-d6-runner`（工具）。
+- [ ] **Step 4**：`t10-lint-web`、`t10-knip`；提交 `test(M8/P7): README 里示例 compose 的备份与恢复逐字照着跑——pg_dump、以 --volumes-from 借 nerve 容器的挂载 tar 文件（不写卷名）、sudo cp -p 密钥与 .env；原项目 down -v 之后在新项目里只起 db、pg_restore、docker compose create nerve、解回文件、以 x-nerve 的 NERVE_WEBHOOK__DELIVERY_ENABLED=false 起，读回工作项与附件的字节，再打开、停了再起；tools/deploy-docs.mjs 加 D5（compose 块不写卷名、镜像与 compose 相同）与 D6（部署一节每个代码块有夹具照跑或标 unrun）`。
 
 ### T11 K15：换了密钥（spec §2.11）
 
 **Files**（2 个）：Create：`ED/k15-another-key.spec.ts`；Modify：`TP`（K15）。
 
-- [ ] **Step 1**：四步；`TP` 的 K15；`t11-types`、`t11-list`（3 条）、`t11-parity`（`until` 恰 K13、K16）；`make build`、`wait-containers`；`t11-release-drill`（三条，`NERVE_DRILL_EVIDENCE=L/t11-evidence`，三份原件）；`t11-release-lists`、`t11-e2e-files`（提交之后写进 `L/t11-release-lists.txt`——三个配置各一行：compose、演练、`m5-slow`——与 `L/t11-e2e-files.txt`）。
+- [ ] **Step 1**：四步（工作项在建 Webhook 之前建，接收端的基数取停 A 那一刻，re-122 m8 ②）；`TP` 的 K15；`t11-types`、`t11-list`（3 条）、`t11-parity`（`until` 恰 K13、K16）；`make build`、`wait-containers`；`t11-release-drill`（三条，`NERVE_DRILL_EVIDENCE=L/t11-evidence`，三份原件）；`t11-release-lists`、`t11-e2e-files`（提交之后写进 `L/t11-release-lists.txt`——四个配置各一行：compose、演练、`m5-slow`、`m8-pages`——与 `L/t11-e2e-files.txt`）。
 - [ ] **Step 2 变异**：`t11-mut-available`、`-no-disable`、`-reenable`（之后 `make build`）。
 - [ ] **Step 3**：`t11-margin`（以本机的增量重算）；`t11-lint-web`；提交 `test(M8/P7): K15 换了签名密钥——列与取即显示密钥不可用，投递停用为 secret_unavailable，换密钥即恢复、以新密钥验签；K15 在对等登记里归命令行（演练逐句核），不再有 until`。
 
@@ -182,8 +182,8 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 **Files**（4 个）：Create：`docs/release-notes/v0.1.0.md`；Modify：`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`（D4）、`README.md`（“维护”一句）。
 
 - [ ] **Step 1**：D4 的样本先行（`t12-red-self`）、判法（`t12-deploy-docs-self`）；`t12-red-real`（说明还没有：D4 点名 `docs/release-notes/v0.1.0.md`）。
-- [ ] **Step 2**：说明的七节与来源（逐条写台账，`SR` §4.8 用；没有相对链接，地址写标签下的绝对地址；T10 的对照表里没人跑的写进第 6 节）；README“维护”一句；`t12-deploy-docs`、`t12-doc-links`、`t12-readme-moved`；`t12-mut-heading`、`-version`、`-relative`。
-- [ ] **Step 3**：`t12-lint-web`、`t12-knip`；`t12-tools-files`、`t12-root-files`（提交之后写进 `L/t12-tools-files.txt`、`L/t12-root-files.txt`）；提交 `docs(M8/P7): v0.1.0 的发布说明——支持的部署（直连 PostgreSQL）、安装与升级、备份与恢复（关着起来时排着的投递丢弃不补投）、已知限制（M5-M8-06 的前两条、看不到的调用、Webhook 的代理、次序、至少一次、停用后丢失与十次出错后放弃、密钥的后果、S3 只实测 SeaweedFS、单进程）、本版没有运行过的、许可证与第三方，没有相对链接；tools/deploy-docs.mjs 核它在、七节齐、没有相对链接（D4）；README“维护”写明开一版就开一份说明`。
+- [ ] **Step 2**：说明的七节与来源（逐条写台账，`SR` §4.8 用；没有相对链接，地址写标签下的绝对地址；README 里每个 `unrun` 的名字写进第 6 节）；README“维护”一句；`t12-deploy-docs`、`t12-doc-links`、`t12-readme-moved`；`t12-mut-heading`、`-version`、`-relative`、`-unrun`。
+- [ ] **Step 3**：`t12-lint-web`、`t12-knip`；`t12-tools-files`、`t12-root-files`（提交之后写进 `L/t12-tools-files.txt`、`L/t12-root-files.txt`）；提交 `docs(M8/P7): v0.1.0 的发布说明——支持的部署（直连 PostgreSQL）、安装与升级、备份与恢复（关着起来时排着的投递丢弃不补投）、已知限制（M5-M8-06 的前两条、看不到的调用、Webhook 的代理、次序、至少一次、停用后丢失与十次出错后放弃、密钥的后果、S3 只实测 SeaweedFS、单进程）、本版没有运行过的、许可证与第三方，没有相对链接；tools/deploy-docs.mjs 核它在、七节齐、没有相对链接、第 6 节含每个 unrun（D4）；README“维护”写明开一版就开一份说明`。
 
 ### T13 文档、检查点 1 与分支 CI 2（spec §2.15；Step 1–3 实现代理，Step 4–5 主控）
 
@@ -202,4 +202,4 @@ T1、T2、T5、T13 不另加性质一级的守卫：T5 的 README 由 `DD` 的 D
 3. 终检：`final.sh fin`、`bash L/cp1-quick.sh fin`；最终分支 CI（照 T13 Step 5）；`git merge --no-ff codex/m8-p7b`（主目录在 main），推送后 `git ls-remote` 核；main CI 与 main 上的检查运行（合并的推送差含 `Makefile`，必起；`sh L/wait-run.sh main <全 SHA> release-build.yml`）照实核，各作业按映像、制品数 0 记进 `SR` §9。**P7b 的完成标记是合并之后 main CI 与 main 上的检查运行都绿**；红了修在新分支、再合并。任何一步都不运行 `release.yml`。
 4. 归档 `archive.py create`/`verify` 到 `/Users/xiaoruan/project/nerve-project/.superpowers/sdd/M8-P7b-integration-<日期>`（演练的原件 `L/*-evidence` 随归档；`dist` 可重建）；删本段建的本地 `nerve:*` 镜像（留 `64c8b0d31e4a` 与 `8ce6dd87e982`）、worktree 与本地分支，远端分支核过已含于 main 之后删；`SR` §9 合并之后的几项与设计 §14 的 P7b 一行由下一段（P7c）的 T1 回填。
 
-**超限时的拆法**：现在 13 个 Task（文件数：T1 5、T2 0、T3 2–4、T4 5、T5 1、T6 8–9、T7 2、T8 8、T9 3–5、T10 2–4、T11 2、T12 4、T13 约 9，都在 50 个的停线之内）。compose 的三条或演练暴露要另插修根因的 Task 时，每一处一个 Task（插在发现它的 Task 之后）；到 16 为止；再多停下报告主控，届时照 spec §7 末的“P7b1（T1–T5、T12）、P7b2（T6–T11、T13）”拆。
+**超限时的拆法**：现在 13 个 Task（文件数：T1 5、T2 0、T3 2–4、T4 5、T5 1、T6 8–9、T7 2、T8 8、T9 4–5、T10 4–6、T11 2、T12 4、T13 约 9，都在 50 个的停线之内）。compose 的三条或演练暴露要另插修根因的 Task 时，每一处一个 Task（插在发现它的 Task 之后）；到 16 为止；再多停下报告主控，届时照 spec §7 末的“P7b1（T1–T5、T12）、P7b2（T6–T11、T13）”拆。
