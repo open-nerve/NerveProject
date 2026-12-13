@@ -1,0 +1,229 @@
+// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4), kept apart from the tool as tools/workflows-samples.mjs is.
+// They are in-memory texts, not the repository's files: WORLD is a small README, config.yaml, compose and Dockerfile
+// the tool must judge clean; each sample is WORLD with edits and the problem it must give (the start of one of the
+// tool's lines after its "<file>:<line>: "), or null for none. An edit is [file, old, new], the old text exactly once
+// in that file (a moved anchor fails loudly). Each rule has samples that pass and that fail; D2's include the six of
+// spec §2.4, "in order" read as the drafter's probe L/probes/d2-first.mjs reads it: each command's first occurrence.
+const R = "README.md";
+const C = "server/configs/config.yaml";
+const K = "deploy/compose.yaml";
+const D = "deploy/Dockerfile";
+
+const lines = (...rows) => rows.join("\n") + "\n";
+const after = (file, anchor, added) => [file, anchor, anchor + added];
+const swap = (file, a, b) => [file, `${a}\n${b}`, `${b}\n${a}`];
+const pass = (name, ...edits) => ({ name, edits, want: null });
+const fail = (name, want, ...edits) => ({ name, edits, want });
+
+// step 4's code block with the line after it, and lines the samples move or drop
+const UP = "   docker compose up -d --wait\n   ```\n5. 第一个账户：";
+const ENV = "   printf 'NERVE_DB_PASSWORD=%s\\n' \"$(openssl rand -hex 24)\" > .env";
+const TERMINAL = "   docker compose run --rm nerve users create --email you@example.com\n";
+const PSQL = '   docker compose exec db psql -U nerve -d nerve -Atc "SELECT datcollate, datctype FROM pg_database"\n';
+const KEY = ["   chmod 600 nerve-jwt.pem", "   sudo chown 65532:65532 nerve-jwt.pem"];
+const BEGIN = "<!-- config-reference:begin -->";
+const READY = "   curl -fsS http://127.0.0.1:8080/readyz\n";
+
+export const WORLD = {
+  [R]: lines(
+    "# Sample",
+    "## 维护",
+    "## 部署",
+    "<!-- install:begin -->",
+    "1. 要求：Linux 上的 Docker Engine 与 Compose v2。",
+    "2. 签名密钥：先 600、后 chown；Docker Desktop 上只在本机试跑，改 0644（只写在正文里）。",
+    "   ```bash",
+    "   openssl genpkey -algorithm ed25519 -out nerve-jwt.pem",
+    ...KEY,
+    "   ```",
+    "3. 口令（只用字母与数字）：",
+    "   ```bash",
+    ENV,
+    "   chmod 600 .env",
+    "   ```",
+    "4. 起：",
+    "   ```bash",
+    UP,
+    "   ```bash",
+    TERMINAL.trimEnd(),
+    "   printf '%s\\n' \"$PASSWORD\" | docker compose run --rm -T nerve users create --email you@example.com",
+    "   ```",
+    "6. 核对：",
+    "   ```bash",
+    "   # 两次 C.UTF-8",
+    PSQL.trimEnd(),
+    READY.trimEnd(),
+    "   docker compose logs nerve",
+    "   ```",
+    "8. 停与起：",
+    "   ```bash",
+    "   docker compose stop",
+    "   docker compose up -d --wait",
+    "   ```",
+    "<!-- install:end -->",
+    BEGIN,
+    "| 节 | 键 | 管什么 | 运维里讲它的一条 |",
+    "|---|---|---|---|",
+    "| `server` | `addr`、`addr_file` | 监听 | “停机” |",
+    "| `auth` | `jwt.private_key_file` | 密钥 | — |",
+    "| `ratelimit` | `ipv6_prefix_len`、`anonymous` | 限流 | — |",
+    "",
+    "恰是 `per_minute`、`burst` 两个键的组只写组名。",
+    "<!-- config-reference:end -->",
+    "- **停机**：最坏约 41 秒。",
+    "- **停机时 River 的日志**：几条 ERROR。"
+  ),
+  [C]: lines(
+    "server:",
+    '  addr: ":8080"',
+    '  addr_file: ""',
+    "auth:",
+    "  jwt:",
+    '    private_key_file: ""',
+    "ratelimit:",
+    "  ipv6_prefix_len: 64",
+    "  anonymous: {per_minute: 600, burst: 100}"
+  ),
+  [K]: lines(
+    "# 怎样更新见 README“维护”。",
+    "x-nerve: &nerve",
+    "  image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}",
+    "  environment:",
+    "    NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set it}@db:5432/nerve",
+    "services:",
+    "  db:",
+    "    environment:",
+    "      POSTGRES_PASSWORD: ${NERVE_DB_PASSWORD:?set it}",
+    "  nerve:",
+    "    <<: *nerve",
+    "    ports:",
+    '      - "${NERVE_BIND:-127.0.0.1}:${NERVE_PORT:-8080}:8080"',
+    "    # 停机最坏约 41 秒（README“停机”）",
+    "    stop_grace_period: 45s",
+    "secrets:",
+    "  nerve-signing-key:",
+    "    file: ./nerve-jwt.pem"
+  ),
+  [D]: lines("# 更新照 README“维护”：", "FROM scratch", "USER 65532:65532"),
+};
+
+const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
+const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands for exactly per_minute and burst`;
+
+export const SAMPLES = [
+  // reading (exit 2 in the tool)
+  fail("no install markers", "<!-- install:begin --> occurs 0 times, not once", [R, "<!-- install:begin -->\n", ""]),
+  fail(
+    "an install marker twice",
+    "<!-- install:end --> occurs 2 times, not once",
+    after(R, "<!-- install:end -->\n", "<!-- install:end -->\n")
+  ),
+  fail(
+    "the config reference ends before it begins",
+    "<!-- config-reference:end --> comes before <!-- config-reference:begin -->",
+    [R, BEGIN, "<!-- x -->"],
+    [R, "<!-- config-reference:end -->", BEGIN],
+    [R, "<!-- x -->", "<!-- config-reference:end -->"]
+  ),
+  fail("a code block left open", "a code block is not closed before <!-- install:end -->", [
+    R,
+    "   docker compose stop\n   docker compose up -d --wait\n   ```\n",
+    "   docker compose stop\n   docker compose up -d --wait\n",
+  ]),
+  fail("compose without the key's secret", "no secrets.nerve-signing-key.file", [K, "  nerve-signing-key:", "  key:"]),
+  fail("a Dockerfile without USER", "no USER line", [D, "USER 65532:65532\n", ""]),
+  // D1 the configuration reference
+  pass("D1 keys in another order", [R, "`addr`、`addr_file`", "`addr_file`、`addr`"]),
+  pass("D1 a group's two keys written out", [R, "`anonymous` |", "`anonymous.per_minute`、`anonymous.burst` |"]),
+  fail("D1 a key left out", "D1 server.addr_file is in config.yaml, not in the table", [R, "、`addr_file`", ""]),
+  fail("D1 a key config.yaml lacks", "D1 server.addr_files is in the table, not in config.yaml", [
+    R,
+    "`addr_file` |",
+    "`addr_file`、`addr_files` |",
+  ]),
+  fail("D1 a key twice", "D1 server.addr is listed 2 times", [R, "`addr_file` |", "`addr_file`、`addr` |"]),
+  fail(
+    "D1 a group with a third key (t4-mut-d1-bucket)",
+    GROUP_OF("ratelimit.anonymous", "burst, per_hour, per_minute"),
+    [C, "burst: 100}", "burst: 100, per_hour: 9000}"]
+  ),
+  fail("D1 a nested key written by its group's name", GROUP_OF("auth.jwt", "private_key_file"), [
+    R,
+    "`jwt.private_key_file`",
+    "`jwt`",
+  ]),
+  fail("D1 a section without a row", "D1 section auth of config.yaml has no row", [
+    R,
+    "| `auth` | `jwt.private_key_file` | 密钥 | — |\n",
+    "",
+  ]),
+  fail(
+    "D1 a row for no section",
+    "D1 section nope is not in config.yaml",
+    after(R, "|---|---|---|---|\n", "| `nope` | `x` | 无 | — |\n")
+  ),
+  fail("D1 two tables", "D1 the config reference holds 2 tables, not one", [R, "\n恰是", "\n| 节 |\n|---|\n\n恰是"]),
+  // D2 the install steps
+  pass("D2 .env also sets a :- name", [R, "=%s\\n'", "=%s\\nNERVE_IMAGE=nerve:0.1.0-arm64\\n'"]),
+  fail(
+    "D2 the order wrong",
+    "D2 chmod 600 .env comes before the line that writes .env",
+    swap(R, ENV, "   chmod 600 .env")
+  ),
+  fail(
+    "D2 chown before chmod 600 (t4-mut-d2-keyorder)",
+    "D2 chown 65532:65532 nerve-jwt.pem comes before chmod 600 nerve-jwt.pem",
+    swap(R, ...KEY)
+  ),
+  fail(
+    "D2 users create before up and again after (t4-mut-d2-order)",
+    "D2 docker compose run --rm … nerve users create --email comes before docker compose up -d --wait",
+    [R, UP, TERMINAL + UP]
+  ),
+  fail("D2 --wait only in step 8 (t4-mut-d2-wait)", "D2 docker compose up without -d --wait", [
+    R,
+    UP,
+    UP.replace(" --wait", ""),
+  ]),
+  fail(
+    "D2 .env names a name that is neither :? nor :-",
+    "D2 the line that writes .env sets NERVE_FOO, which compose neither requires (:?) nor defaults (:-)",
+    [R, "=%s\\n'", "=%s\\nNERVE_FOO=1\\n'"]
+  ),
+  fail(
+    "D2 chmod 644 in a code block",
+    "D2 chmod 644 nerve-jwt.pem: the key's mode is 600 only",
+    after(R, `${KEY[1]}\n`, "   chmod 644 nerve-jwt.pem\n")
+  ),
+  fail(
+    "D2 the key's owner is not the image's user (t4-mut-d2-uid)",
+    "D2 the install block's code has no chown 65532:65532 nerve-jwt.pem (deploy/Dockerfile's USER 65532:65532)",
+    [R, "chown 65532:65532", "chown 1000:1000"]
+  ),
+  fail(
+    "D2 compose requires another name (t4-mut-d2-env)",
+    "D2 the line that writes .env lacks NERVE_X, which compose requires (${NERVE_X:?…})",
+    after(K, "    stop_grace_period: 45s\n", "    environment:\n      X: ${NERVE_X:?x}\n")
+  ),
+  fail(
+    "D2 a check left out (t4-mut-d2-check)",
+    "D2 the install block's code has no psql reading pg_database's datctype",
+    [R, PSQL, ""]
+  ),
+  fail(
+    "D2 a command only in the prose",
+    "D2 the install block's code has no curl …/readyz",
+    [R, READY, ""],
+    after(R, "8. 停与起：", `（${READY.trim()}）`)
+  ),
+  fail(
+    "D2 the key's file renamed in compose",
+    "D2 the install block's code has no openssl genpkey -algorithm ed25519 -out jwt.pem",
+    [K, "file: ./nerve-jwt.pem", "file: ./jwt.pem"]
+  ),
+  // D3 the README names in compose's and the Dockerfile's comments
+  pass("D3 an item's whole name", [K, "README“停机”", "README“停机时 River 的日志”"]),
+  fail("D3 a name no item has (t4-mut-d3-ref)", D3_NONE("停止"), [K, "README“停机”", "README“停止”"]),
+  fail("D3 a name only an item's start has", D3_NONE("停机"), [R, "- **停机**：最坏约 41 秒。\n", ""]),
+  fail("D3 the Dockerfile (t4-mut-d3-dockerfile)", D3_NONE("维修"), [D, "README“维护”", "README“维修”"]),
+];

@@ -148,6 +148,128 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 ## 部署
 
+支持的部署：一个 nerve 进程连一个库（Webhook 的在途上限、按项目的写闸门与调用日志的缓冲都在进程里，以此为前提）；PostgreSQL 18（实测 18.7），以 UTF-8 的 locale 初始化（标签与搜索按它折叠与切词），`pg_trgm` 是受信任的扩展，迁移的角色是库的所有者、不要超级用户（“运维”的“工作项搜索扩展（M4/P8）”），迁移与服务分用两个角色时照“运维”的“迁移”；程序与镜像是 linux 的 amd64 与 arm64；文件存在本地目录，或 S3 兼容的对象存储（只实测过 SeaweedFS 4.52，“运维”的“S3 存储”）。nerve 直连 PostgreSQL：事务级的连接池代理（例如 PgBouncer 的 transaction 模式）会丢掉或拒绝启动包里的 `jit`、`plan_cache_mode`，River 还要 `LISTEN`，不支持。
+
+本节依次是：安装（示例 compose）、安装（单个程序）、升级、备份与恢复、配置参考、运维（各条规则）。
+
+### 安装（示例 compose）
+
+示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。
+
+<!-- install:begin -->
+1. 要求：Linux 上的 Docker Engine 与 Compose v2（已在 Compose v5.8 上实测；更早的版本上 `--wait` 若因 `migrate` 退出而报错，改 `docker compose up -d` 再等 `/readyz`）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
+2. 一个目录里放 `compose.yaml`（取 `deploy/compose.yaml`），在那里生成签名密钥（Ed25519，PKCS#8 PEM）。镜像以 uid 65532 运行，挂进去的文件保留主机上的属主与权限：先 `chmod 600`、再 `chown`——照着做的人不是 root，`chown` 之后已不是属主，再 `chmod` 得 `Operation not permitted`；之后读这个文件要 `sudo`（备份时 `sudo cp -p`）。Docker Desktop 的挂载不保留属主：那里只用于本机试跑，把密钥的权限改成 `0644`。
+   ```bash
+   openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
+   chmod 600 nerve-jwt.pem
+   sudo chown 65532:65532 nerve-jwt.pem
+   ```
+3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
+   ```bash
+   printf 'NERVE_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+   chmod 600 .env
+   ```
+4. 起：库初始化、`migrate` 跑一次、`nerve` 健康之后才返回（Compose 把退出 0 的 `migrate` 当作完成）。
+   ```bash
+   docker compose up -d --wait
+   ```
+5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。`run` 不重跑已退出的 `migrate`。
+   ```bash
+   docker compose run --rm nerve users create --email you@example.com
+   printf '%s\n' "$PASSWORD" | docker compose run --rm -T nerve users create --email you@example.com
+   ```
+6. 安装之后核对三样：库的两列都是 `C.UTF-8`（PostgreSQL 16 起没有 `SHOW lc_ctype`）；`/readyz` 答 200；日志的第一条 `configuration loaded` 里 `env` 是 `prod`、`database.auto_migrate` 是 `false`。
+   ```bash
+   docker compose exec db psql -U nerve -d nerve -Atc "SELECT datcollate, datctype FROM pg_database WHERE datname = current_database()"
+   curl -fsS http://127.0.0.1:8080/readyz
+   docker compose logs nerve
+   ```
+7. 打开 `http://127.0.0.1:8080`（地址与端口由 `NERVE_BIND`、`NERVE_PORT` 改；放在公网上要在前面加反向代理与 HTTPS，“运维”的“反向代理”“HTTPS”），登录，照新手引导填资料、建工作区。
+8. 停与起：`stop` 至多等 45 秒（`stop_grace_period`；停机最坏约 41 秒，“运维”的“停机”），库与文件留在两个卷里。`docker compose down -v` 会删掉这两个卷，要留的部署上不要用。
+   ```bash
+   docker compose stop
+   docker compose up -d --wait
+   ```
+<!-- install:end -->
+
+### 安装（单个程序）
+
+发布页（`https://github.com/open-nerve/NerveProject/releases`）的 `nerve_<版本>_linux_<amd64|arm64>.tar.gz` 里是静态的 `nerve`（只要 PostgreSQL）与三份声明，与 `SHA256SUMS` 一起下载。下面以 `nerve` 为迁移的角色（库的所有者）、以 `nerve_app`（属组角色 `nerve_runtime`）为服务登录的角色，照“运维”的“迁移”分用两个角色；只用一个角色时省掉 `nerve_runtime`、`nerve_app` 与授权一行，服务也以 `nerve` 连。配置写进 `/etc/nerve/nerve.env`（属 root、`chmod 600`，里面有库的口令）：`NERVE_ENV=prod`、`NERVE_DATABASE__URL=postgres://nerve_app:…@127.0.0.1:5432/nerve`、`NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/etc/nerve/nerve-jwt.pem`、`NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files`；签名密钥照“运维”的“签名密钥”生成，它与文件目录都属运行 nerve 的系统账户 `nerve`。M5 的默认部署演示（F18，`test:m5-demo`）与 M8 的部署演练以这样的单个程序起服务（演练用两个角色、先 `migrate up` 再授权再 `serve`）；这一小节的代码块本身没有测试照着跑。
+
+以超级用户建角色与库（集群以 UTF-8 的 locale 初始化；口令换成自己的）：
+<!-- unrun: single-database -->
+```sql
+CREATE ROLE nerve LOGIN PASSWORD '…';
+CREATE DATABASE nerve OWNER nerve;
+CREATE ROLE nerve_runtime NOLOGIN;
+CREATE ROLE nerve_app LOGIN PASSWORD '…' IN ROLE nerve_runtime;
+```
+
+核对、解出、迁移（以库的所有者连）、授权（`deploy/runtime-grants.sql` 不在包里，取标签下的那一份 `https://github.com/open-nerve/NerveProject/blob/v<版本>/deploy/runtime-grants.sql`）、建第一个账户；以 root 执行（要读 `/etc/nerve/nerve.env`：`nerve` 的命令读与 `serve` 同一份配置）：
+<!-- unrun: single-install -->
+```bash
+sha256sum --strict -c --ignore-missing SHA256SUMS
+tar -xzf nerve_<版本>_linux_amd64.tar.gz && install -m 0755 nerve_<版本>_linux_amd64/nerve /usr/local/bin/
+set -a; . /etc/nerve/nerve.env; set +a
+NERVE_DATABASE__URL='postgres://nerve:…@127.0.0.1:5432/nerve' nerve migrate up
+psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:5432/nerve'
+nerve users create --email you@example.com
+```
+
+systemd 单元的样例（`/etc/systemd/system/nerve.service`，`TimeoutStopSec` 比停机最坏的约 41 秒长）；`sudo systemctl enable --now nerve` 之后以同一份配置执行 `nerve healthcheck`（探本机的 `/readyz`，就绪时退出 0）：
+<!-- unrun: systemd-unit -->
+```ini
+[Service]
+Type=simple
+User=nerve
+EnvironmentFile=/etc/nerve/nerve.env
+ExecStart=/usr/local/bin/nerve serve
+TimeoutStopSec=45
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+```
+
+### 升级
+
+先备份（下一小节），再换镜像或程序、`migrate up`、起；不支持降级，回退靠恢复升级之前的备份。
+
+### 备份与恢复
+
+三样一起备份、恢复到彼此一致的时点：数据库、文件（本地的根目录，或 S3 的前缀）与签名密钥（“运维”的“本地文件存储”“签名密钥”）。
+
+### 配置参考
+
+全部配置项与默认值在 `server/configs/config.yaml`：它随程序内嵌、带注释，是唯一的清单；包与镜像里没有这个文件，取标签下的那一份 `https://github.com/open-nerve/NerveProject/blob/v<版本>/server/configs/config.yaml`。各环境的差在同目录的 `config.{dev,test,prod}.yaml`：prod 只改 `database.auto_migrate: false`（`auth.signup_enabled` 的基础值就是 `false`），prod 必填 `database.url` 与 `auth.jwt.private_key_file`。任一项以环境变量覆盖（`NERVE_` 加路径、层级之间双下划线、列表用逗号，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`），或放一份 `config.yaml`、`config.prod.yaml` 在 `NERVE_CONFIG_DIR` 指的目录里；从低到高依次是内嵌的 `config.yaml`、内嵌的 `config.<env>.yaml`、`NERVE_CONFIG_DIR` 里的这两份、（只 dev）`server/configs/config.local.yaml`、环境变量。生效的配置是启动日志的第一条 `configuration loaded`（秘密与路径只记是否设了，键名带 `_set`），以它核对。`cleanup.*` 是共用清理的批量与周期，它每次运行的预算却是 `files.cleanup_budget`（M5/P2 复用，没有改名）。
+
+下表按节列出全部的键（相对于节，嵌套的写成 `jwt.private_key_file`；恰是 `per_minute`、`burst` 两个键的限流桶只写桶名）。默认值与取值范围只在 `config.yaml` 的注释里，不抄在这里：两处写会走散。
+
+<!-- config-reference:begin -->
+| 节 | 键 | 管什么 | 运维里讲它的一条 |
+|---|---|---|---|
+| `server` | `addr`、`read_header_timeout`、`read_timeout`、`write_timeout`、`shutdown_timeout`、`request_timeout`、`max_body_bytes`、`addr_file`、`trusted_proxies` | 监听地址、连接与请求的期限、JSON 请求体的上限、可信的反向代理 | “反向代理”“停机” |
+| `database` | `url`、`max_conns`、`auto_migrate`、`commit_timeout` | 连接地址、连接池、启动时是否迁移、提交的期限 | “迁移”“工作项的写闸门和锁的期限” |
+| `auth` | `signup_enabled`、`access_token_ttl`、`session_ttl`、`refresh_deadline`、`session_cleanup_interval`、`jwt.private_key_file`、`password.argon2_memory_kib`、`password.argon2_iterations`、`password.argon2_parallelism`、`password.max_concurrent_hashes`、`password.max_wait` | 注册、访问令牌与会话的期限、签名密钥、口令的哈希 | “注册”“签名密钥” |
+| `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
+| `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
+| `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
+| `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “接口调用日志”（投递记录的清理） |
+| `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
+| `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“停机” |
+| `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
+| `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
+| `issue` | `trim_versions_interval`、`delete_batch`、`delete_budget`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue`、`write_lock_timeout` | 工作项的维护任务、写闸门与锁的期限 | “后台删除、保留与冻结”“工作项的写闸门和锁的期限” |
+| `planning` | `delete_batch`、`delete_budget`、`freeze_interval` | 迭代与模块的删除行、已结束迭代的冻结 | “后台删除、保留与冻结” |
+| `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结” |
+| `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
+| `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_transfers`、`transfer_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率、期限与并发 | “本地文件存储”“S3 存储” |
+| `log` | `level`、`format` | 日志的级别与格式 | — |
+<!-- config-reference:end -->
+
+### 运维
+
+部署要知道的规则与行为，一个主题一条；compose 与镜像的注释以粗体的条目名引用它们。
+
 - **工作项搜索扩展（M4/P8）**：PostgreSQL 镜像内须提供 `pg_trgm`（已在 `postgres:18.6` 实测）。迁移 `00029` 执行 `CREATE EXTENSION IF NOT EXISTS pg_trgm` 并建标题部分 GIN；迁移账户用有目标数据库 `CREATE` 权限的非 superuser owner 即可，不需要超级用户。Down 只删本迁移索引，保留可能预先存在或被其他对象共用的扩展。runtime 属于 `nerve_runtime` 并按 `deploy/runtime-grants.sql` 取得关系权限；`similarity` 等扩展函数依赖 PostgreSQL 默认 `PUBLIC EXECUTE`。若部署收回该默认权限，须向 runtime 显式授予搜索所需扩展函数的 EXECUTE，并核完整函数签名/授权目录，不能仅补表权限。P8的owner/runtime与生成类型实证见 [P8 review](docs/v0/M4-issue-core/reviews/P8-drafts-search-review.md)；最终locale、部署与维护交接留 M8。
 
 - **后台任务与自动归档（M4/P6–P9）**：`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认2，均须为正整数。`issue.auto_archive_interval` 默认24小时、测试环境2秒，最小1秒；River的 `periodic` 队列运行会话清理、工作项自动归档、物理清理与描述版本保留（M6/P4 起另有迭代的冻结 `planning.freeze_cycles`，见下一条），`default` 运行链接抓取与删除行任务（M6 起含模块链接的抓取与迭代、模块的删除行）。项目 `archive_in=0` 关闭自动归档，1–12按每月30天计；只归档完成/取消且 `updated_at` 到阈值的未归档工作项。系统活动和事件均无操作者。`clock.offset` 默认0，仅 `NERVE_ENV=test` 可设非零（可用 `NERVE_CLOCK__OFFSET` 覆盖），只影响业务时钟，不改变River调度、限速和等待期限；生产环境非零启动失败。配置及实测见 [P6 review](docs/v0/M4-issue-core/reviews/P6-issue-events-review.md)。
