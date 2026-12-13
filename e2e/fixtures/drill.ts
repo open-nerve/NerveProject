@@ -93,8 +93,11 @@ interface DrillServer {
   readonly files: string;
   /** Runs nerve <args> with the server's configuration as role (nerve_app unless given), input on its stdin. */
   command(args: string[], options?: { as?: Role; input?: string }): Promise<{ stdout: string; stderr: string }>;
-  /** Starts nerve serve as nerve_app with the server's configuration and env, and waits until /readyz answers 200. */
-  serve(env?: Record<string, string>): Promise<Served>;
+  /**
+   * Starts nerve serve as nerve_app with the server's configuration and env, and waits until /readyz answers 200; while
+   * it starts, meanwhile runs with the file of its output (to start the database it was started without, say).
+   */
+  serve(env?: Record<string, string>, meanwhile?: (log: string) => Promise<void>): Promise<Served>;
 }
 
 /** A backup (README 备份与恢复), in a directory of its own. */
@@ -204,13 +207,22 @@ export const drillTest = base.extend<{ drill: Drill }>({
           files,
           command: (args, { as = "nerve_app", input = "" } = {}) =>
             runNerve(args, postgres.url(as, passwords[as]), input, configuration, options),
-          async serve(env = {}) {
+          async serve(env = {}, meanwhile = async () => undefined) {
             const log = info.outputPath(`nerve-${logs.length + 1}-${postgres.name}.log`);
             logs.push(log);
             const url = postgres.url("nerve_app", passwords.nerve_app);
-            const nerve = await startNerve(url, log, { ...configuration, ...env }, options);
-            const one = { nerve, api: createApi(nerve.baseURL), log };
+            // startNerve has the log open before it first waits, and settles within its own bound: a nerve that became
+            // ready is stopped at the end even when meanwhile failed, whose error then comes first
+            const [ready, alongside] = await Promise.allSettled([
+              startNerve(url, log, { ...configuration, ...env }, options),
+              meanwhile(log),
+            ]);
+            if (ready.status === "rejected") {
+              throw alongside.status === "rejected" ? alongside.reason : ready.reason;
+            }
+            const one = { nerve: ready.value, api: createApi(ready.value.baseURL), log };
             served.push(one);
+            if (alongside.status === "rejected") throw alongside.reason;
             return one;
           },
         };

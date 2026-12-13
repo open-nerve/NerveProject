@@ -121,15 +121,16 @@ T3（spec §2.3、R3、R9，`PR:133–156`）：`server/configs/reference_test.g
 
 ### 4.6 演练与部署核对
 
-**夹具**（T8，spec §2.8，`PR:302–330`）：`EF/drill-postgres.ts`（249 行）照 compose 的 `db` 一行（`postgres:18.7` 按摘要）与 `POSTGRES_INITDB_ARGS` 起 `nerve-p7b-drill-<随机>-<tag>`，`stop()`/`start()` 是 `docker stop`/`docker start` 同一个容器（testcontainers 的 `stop()` 连卷删，re-122 o4），自建合 `Database` 的对象（`EF/db.ts` 不改）；`EF/drill.ts`（392 行，导出 `drillTest`）建 `nerve`（库的所有者，不是超级用户）、`nerve_runtime`、`nerve_app` 三个角色，`migrate up` 以 `nerve`、之后以它执行 `deploy/runtime-grants.sql`、`serve` 以 `nerve_app`；程序取 `NERVE_RELEASE_PROGRAM`，不给即 `bin/nerve`（`EF/server.ts` 的 `NerveOptions` 加可选的 `program`，已有的调用一处不改，`t8-server-readers-after-3`）；原件目录 `NERVE_DRILL_EVIDENCE` 必给。配置 `E/playwright.release-drill.config.ts`（21 行，`workers: 1`）、`test:release-drill`；`playwright.m5-slow.config.ts` 加 `testMatch: /drills\/f1-[\w-]+\.spec\.ts$/`，名单仍 “Total: 2 tests in 1 file”。
+**夹具**（T8，spec §2.8，`PR:302–330`）：`EF/drill-postgres.ts`（249 行）照 compose 的 `db` 一行（`postgres:18.7` 按摘要）与 `POSTGRES_INITDB_ARGS` 起 `nerve-p7b-drill-<随机>-<tag>`，`stop()`/`start()` 是 `docker stop`/`docker start` 同一个容器（testcontainers 的 `stop()` 连卷删，re-122 o4），自建合 `Database` 的对象（`EF/db.ts` 不改）；`EF/drill.ts`（392 行，导出 `drillTest`；修复轮 A 之后 369 行：读 README 标记块的通用读法挪进 `EF/readme.ts`，`compose-project.ts` 与它同用，整审 M7；`serve` 可带一个与起动并行的 `meanwhile(log)`）建 `nerve`（库的所有者，不是超级用户）、`nerve_runtime`、`nerve_app` 三个角色，`migrate up` 以 `nerve`、之后以它执行 `deploy/runtime-grants.sql`、`serve` 以 `nerve_app`；程序取 `NERVE_RELEASE_PROGRAM`，不给即 `bin/nerve`（`EF/server.ts` 的 `NerveOptions` 加可选的 `program`，已有的调用一处不改，`t8-server-readers-after-3`）；原件目录 `NERVE_DRILL_EVIDENCE` 必给。配置 `E/playwright.release-drill.config.ts`（21 行，`workers: 1`）、`test:release-drill`；`playwright.m5-slow.config.ts` 加 `testMatch: /drills\/f1-[\w-]+\.spec\.ts$/`，名单仍 “Total: 2 tests in 1 file”。
 
-**部署核对**（`ED/deployment-checks.spec.ts`，147 行；`t8-release-drill-checks-2`、`t11-release-drill`）：
+**部署核对**（`ED/deployment-checks.spec.ts`，147 行，修复轮 A 之后 214 行；`t8-release-drill-checks-2`、`t11-release-drill`、`fxa-release-drill`）：
 1. **服务角色**（M2-3）：`/readyz` 200、完成的清理、`REINDEX INDEX CONCURRENTLY river_job_pkey` 以 `nerve_app` done、日志没有 `permission denied`。
-2. **库重启**（M2-3）：`docker stop` → `/readyz` 503 → `docker start`（`t8-release-drill-checks` 里库起于 11:51:50.164，库的钟）→ 200；起来之后完成的清理 id 9（50.535）、id 10（52.537）——River 的 2 秒周期照走，nerve 没有退出。停库不到一秒、River 没有丢掉 leader（§3 的 T8、§7）。
+2. **库重启**（M2-3）：`docker stop` → `/readyz` 503 → `docker start` → 200，nerve 没有退出。T8 时停库不到一秒、River 没有丢掉 leader（§3 的 T8）；修复轮 A（整审 I2）把它改为停 20 秒、过 River 的领导租约（15 秒：选举间隔 5 秒加 10 秒，River v0.47.0），库起来之后以库的钟核“停了 ≥ 20 秒”与“领导在库起来之后重新当选”（`river_leader.elected_at` 晚于 `pg_postmaster_start_time()`），原有的“30 秒内至少两行完成的清理”不变。`fxa-release-drill` 的原件：停之前库的钟 15:40:50.374，库起于 15:41:10.506（停 20.13 秒）；nerve 的日志（本机钟，换成 UTC）：52.3 起五次 `Error attempting reelection`，01.309 `Current leader stepping down because the reelection deadline elapsed`（停后约 11 秒），三次 `Error attempting to resign`，08.69、09.70 两次 `Error attempting to elect`，之后的一次在库起来之后当选（成功不记日志）；库起来之后完成的清理 id 9（建于 12.729、完成于 13.775）、id 17（14.729、14.782）——重新当选时的那一次与 2 秒的周期。
 3. **locale、折叠与搜索**（M4-03）：`UTF8`、`C.UTF-8`、`C.UTF-8`、`c`；标签 `Ä` 201、`ä` 409 `project.label_name_taken`；搜 `中文` = [中文, 中文词]、`中文词` = [中文词]、`checklist` = [Deployment checklist]。
 4. 原件另记服务器的 `jit on`、`plan_cache_mode auto`、PostgreSQL 18.7。
+5. **库停着时起 nerve**（M2-3，M2 只读过代码的那一条，M2/P3b spec 附录 A 的 E1；修复轮 A，整审 I2）：停掉第 1 步的 nerve 与库，以 `serve(env, meanwhile)` 起新的 nerve、不等就绪：日志出现 `jobs did not start; trying again` 之后 `docker start` 库 → `/readyz` 200 → 库起来之后建的清理有一行完成 → 日志在重试之后有 `jobs started` → nerve 没有退出。`fxa-release-drill` 的原件：重试一行在 15:41:15.818（本机钟，`retry_in` 1 秒），库起于 15.984（库的钟），`jobs started` 在 16.828，清理 id 21 建于 18.069、完成于 18.077——River 的 `Start` 失败之后再 `Start` 成功，以真实的客户端走通。
 
-原件 `deployment-checks.json`（最后一次在 `L/t11-evidence/`：四步 1.078、4.340、0.118、0.005 秒）。**没有产品的毛病**。演练跑的是本机 darwin 的 `bin/nerve`（`0.1.0-dev`，原件记路径、sha256 与提交），Linux 与发布的程序在 P8。
+原件 `deployment-checks.json`（最后一次在 `L/fxa-evidence/`：五步 3.103、25.146、0.105、0.005、3.313 秒；T8 至 T11 时四步，最后一次在 `L/t11-evidence/`：1.078、4.340、0.118、0.005 秒）。修复轮 A 的变异：`fxa-mut-retry-once`（`jobs.go` 的重试改成只试一次，只在本机、之后 `make build`）→ 第 5 步“库起来之后建的清理有一行完成”（0）；`fxa-mut-cleanup-interval`（重跑 `t8-mut-cleanup-interval`）→ 第 2 步的“至少两行”，如今是 1（重新当选时 `RunOnStart` 的那一次）。**没有产品的毛病**。演练跑的是本机 darwin 的 `bin/nerve`（`0.1.0-dev`，原件记路径、sha256 与提交），Linux 与发布的程序在 P8。
 
 ### 4.7 K15
 
@@ -231,7 +232,7 @@ T1、T2、T5、T13 不另加性质一级的守卫：T1 以 `A` 的原件重核�
   - **D4 不核绝对地址**：发布说明里十个 `https://github.com/open-nerve/NerveProject/blob/v0.1.0/…` 的链接与五个锚（`#安装示例-compose`、`#安装单个程序`、`#升级`、`#备份与恢复`、`#33-投递重试与停用`）今天都在，改了 README 或设计的这几个标题，说明里的锚会悄悄断；打标签之前照核（`v0.1.0` 的标签在 P8 之后才有，地址今天不可点）。
 - **v0 之后**：
   - **恢复出的 `running` 任务**（T9 收的 ②）：备份那一刻在跑的 River 任务恢复出来仍是 `running`，同名唯一的周期任务（`asset.cleanup` 等）要等 River 的救援（开始运行一小时之后）才再排——清理最多晚约一小时、只会少删不会多删（README 与发布说明写明）。要不要在恢复步骤里把它们改回 `available`、或缩短救援的时间，是 v0 之后的产品决定。
-  - **更长的停库**：部署核对的停库不到一秒，River 没有丢掉 leader；停得更久、租约过期之后重新当选的那一种没有测（spec 没有要求停多久），留给 v0 之后或 P8 的发布前清单。
+  - **更长的停库**：修复轮 A 已覆盖（整审 I2）——部署核对的第 2 步停库 20 秒、过了 River 的领导租约，库起来之后领导重新当选、周期回来；第 5 步库停着时起 nerve，runner 的重试在库起来之后把 River 起起来（§4.6）。不再交下去。
   - **通知表的保留期**：照设计附录 A `:736` 维持不设（同 Plane），中档的估计过了 R11 的线、已告知负责人；加保留期要迁移、清理任务与它的规模测试。
   - systemd 单元的样例没有运行过（发布说明的“本版没有运行过的”）；多个 nerve 进程（`D` §11.3）；经出口代理的投递。
 - **告知负责人**（spec §7；随本段的报告以大白话写）：README 的“部署”变长（265 → 460 行），原有的规则一行没改、挪到“运维”；K14 的页面版只在 Chromium；版本之间的升级这一版测不了，回退就是恢复，第一次真实的升级在 v0.1.1；通知表不设保留期，中档一年 100 个活跃账户约 7 GB、1000 个约 71 GB（每行是量的，后两个数是假设）；`Makefile` 的 `lint-web` 加了文档的检查，改 `Makefile` 的推送起检查运行；恢复演练与 compose 上的安装、备份恢复只在本机跑（darwin 的程序、arm64 的镜像），Linux 上以发布物的那一次在 P8；关着投递起来时排着的投递被丢弃、不补发；备份时在跑的后台任务恢复之后至多晚约一小时（清理只会少删）；README 里 compose 的备份与恢复有测试逐字照跑、不写卷名；密钥先 `chmod 600` 再 `sudo chown`；部署一节每个代码块有测试照跑或标明没人跑；nerve 要直连 PostgreSQL。

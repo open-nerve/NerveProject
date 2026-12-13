@@ -1,29 +1,49 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { readFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
 import { answer, createProject, createWorkspace } from "../fixtures/api";
+import { completedJobsAfter } from "../fixtures/assert/backup";
 import { bearer, login } from "../fixtures/auth";
 import { drillTest as test } from "../fixtures/drill";
 import { createIssue, searchIssues } from "../fixtures/issues";
 
 // The deployment checks (M8 P7b spec §2.8; M8 design §8.4): what M2's handoff §3 (M2-3) and M4's M8-03 (M4-03) ask of a
 // deployment, on compose's PostgreSQL (18.7 by digest, C.UTF-8) with README's two roles and nerve serving as the
-// runtime role. M2-3: /readyz, River's jobs and its daily reindex on deploy/runtime-grants.sql alone, and River's
-// periodic jobs back after the database restarts. M4-03: compose's locale, the folding of label names in it, and the
-// search of Chinese and English words. The connection parameters' half is
-// server/internal/platform/postgres/pool_test.go's (spec §2.3); the evidence keeps the server's own defaults. It runs
-// through playwright.release-drill.config.ts only (spec R13).
+// runtime role. M2-3: /readyz, River's jobs and its daily reindex on deploy/runtime-grants.sql alone; River's periodic
+// jobs back after the database was down under a running nerve past River's leader lease; and, the path M2 left to
+// reading River's code (M2/P3b spec appendix A E1; the whole-branch review's I2), River started once the database that
+// was down when nerve started comes up, through the jobs runner's retries of River's Start
+// (server/internal/platform/jobs/jobs.go). M4-03: compose's locale, the folding of label names in it, and the search of
+// Chinese and English words. The connection parameters' half is server/internal/platform/postgres/pool_test.go's (spec
+// §2.3); the evidence keeps the server's own defaults. It runs through playwright.release-drill.config.ts only (spec
+// R13).
 
 const cleanupKind = "identity.cleanup_expired_sessions";
+/**
+ * How long the database stays down under a running nerve: past River's leader lease (15 s, its elect interval 5 s and
+ * 10 s more, River v0.47.0), so that the leader steps down and River elects one anew once the database is back.
+ */
+const outage = 20_000;
+/** What the jobs runner logs each time River's Start fails (server/internal/platform/jobs/jobs.go). */
+const retrying = "jobs did not start; trying again";
+/** nerve's log records (JSON lines), in order; a line still being written is left out. */
+const recordsOf = (log: string) =>
+  readFileSync(log, "utf8")
+    .split("\n")
+    .slice(0, -1)
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as Record<string, unknown> & { time: string; level: string; msg: string });
+const messagesOf = (log: string) => recordsOf(log).map(({ msg }) => msg);
 const readyz = (baseURL: string) =>
   fetch(`${baseURL}/readyz`, { signal: AbortSignal.timeout(5_000) }).then(
     (res) => res.status,
     () => 0 // no answer
   );
 
-test("deployment checks (drill): on compose's PostgreSQL with README's two roles, nerve serves as the runtime role, River's periodic jobs come back after the database restarts, and labels fold and search finds Chinese and English words in compose's locale", async ({
+test("deployment checks (drill): on compose's PostgreSQL with README's two roles, nerve serves as the runtime role, River's periodic jobs come back after the database was down past River's lease, labels fold and search finds Chinese and English words in compose's locale, and River starts once the database nerve started without comes up", async ({
   drill,
 }) => {
   const server = await drill.install("checks");
@@ -37,7 +57,7 @@ test("deployment checks (drill): on compose's PostgreSQL with README's two roles
     )[0]?.n ?? 0;
 
   // M2-3: nerve_app has exactly runtime-grants.sql's privileges; startNerve waits until /readyz answers 200
-  const { nerve, api } = await drill.step("the runtime role: /readyz, River's jobs, its reindex", async () => {
+  const { nerve, api, log } = await drill.step("the runtime role: /readyz, River's jobs, its reindex", async () => {
     const one = await server.serve();
     expect(await readyz(one.nerve.baseURL), "/readyz, nerve serving as nerve_app").toBe(200);
     await expect
@@ -53,12 +73,17 @@ test("deployment checks (drill): on compose's PostgreSQL with README's two roles
     return one;
   });
 
-  // M2-3: the database stops and starts again under a running nerve; the times are the database's
-  await drill.step("the database restarts: River's periodic jobs come back", async () => {
+  // M2-3: the database stops under a running nerve, stays down past River's leader lease and starts again; the times
+  // compared are the database's
+  await drill.step("the database down past River's lease: River leads again, its periodic jobs come back", async () => {
+    const [before] = await db.query<{ at: string }>("SELECT now()::text AS at");
+    const stopped = Date.now();
     await postgres.stop();
     await expect
       .poll(() => readyz(nerve.baseURL), { message: "/readyz with the database stopped", timeout: 30_000 })
       .toBe(503);
+    // the outage's length, not a wait for an event: there is no database to ask meanwhile (its clock checks it after)
+    await sleep(Math.max(0, stopped + outage - Date.now()));
     await postgres.start();
     await expect
       .poll(() => readyz(nerve.baseURL), { message: "/readyz after the database started", timeout: 60_000 })
@@ -87,9 +112,21 @@ test("deployment checks (drill): on compose's PostgreSQL with README's two roles
          FROM river_job WHERE kind = $1 AND finalized_at > pg_postmaster_start_time() ORDER BY id`,
       [cleanupKind]
     );
-    drill.record({ restart: { cleanupsSinceUp: rows } });
+    // how long the database was down, and whether River's leader was elected after it came up (a leader that kept its
+    // lease keeps its elected_at)
+    const [lease] = await db.query<{ down: number; elected: boolean }>(
+      `SELECT extract(epoch FROM pg_postmaster_start_time() - $1::timestamptz)::float8 AS down,
+              coalesce((SELECT bool_and(elected_at > pg_postmaster_start_time()) FROM river_leader), false) AS elected`,
+      [before?.at]
+    );
+    const river = recordsOf(log).filter(({ msg }) => /leader|elect|^jobs /i.test(msg));
+    drill.record({ restart: { before: before?.at, lease, cleanupsSinceUp: rows, river } });
     const { n } = await since();
     expect(n, `completed ${cleanupKind} within 30 s of the database coming up`).toBeGreaterThanOrEqual(2);
+    expect(
+      { pastTheLease: (lease?.down ?? 0) >= outage / 1000, electedAnew: lease?.elected },
+      "the database down past River's lease, and River's leader elected after it came up"
+    ).toEqual({ pastTheLease: true, electedAnew: true });
     expect(nerve.exitCode, "nerve kept running").toBeNull();
   });
 
@@ -143,5 +180,35 @@ test("deployment checks (drill): on compose's PostgreSQL with README's two roles
       "SELECT current_setting('jit') AS jit, current_setting('plan_cache_mode') AS plan_cache_mode, version()"
     );
     drill.record({ serverDefaults: defaults });
+  });
+
+  // M2-3, the path M2 left to reading River's code: nerve started while the database is down serves, River's Start
+  // fails and the jobs runner tries it again until the database is up. Step 1's nerve stops first, so that the cleanups
+  // after are this nerve's River's; the times compared are the database's
+  await drill.step("the database down when nerve starts: River starts once it is up", async () => {
+    await nerve.stop();
+    await postgres.stop();
+    const later = await server.serve({}, async (starting) => {
+      await expect
+        .poll(() => messagesOf(starting), { message: `nerve's log, the database down: ${retrying}`, timeout: 15_000 })
+        .toContain(retrying);
+      await postgres.start();
+    });
+    expect(await readyz(later.nerve.baseURL), "/readyz once the database is up").toBe(200);
+    const [{ up } = { up: "" }] = await db.query<{ up: string }>("SELECT pg_postmaster_start_time()::text AS up");
+    await expect
+      .poll(async () => (await completedJobsAfter(db, cleanupKind, up)).length, {
+        message: `a completed ${cleanupKind} created after the database came up: River works`,
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
+    const runner = recordsOf(later.log).filter(({ msg }) => msg.startsWith("jobs "));
+    drill.record({ downAtStart: { up, runner, cleanups: await completedJobsAfter(db, cleanupKind, up) } });
+    const messages = messagesOf(later.log);
+    expect(
+      messages.slice(messages.indexOf(retrying)),
+      "nerve's log: River's Start failed and was tried again, then the jobs started"
+    ).toContain("jobs started");
+    expect(later.nerve.exitCode, "nerve kept running").toBeNull();
   });
 });
