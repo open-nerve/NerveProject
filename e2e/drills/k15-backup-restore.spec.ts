@@ -41,6 +41,8 @@ const eventOf = (request: WebhookRequest) => String(request.headers["x-nerve-eve
 const signed = (secret: string, request: WebhookRequest) =>
   verifyWebhookSignature(secret, String(request.headers["x-nerve-signature"]), request.body, new Date());
 const readyz = async (baseURL: string) => (await fetch(`${baseURL}/readyz`)).status;
+/** Those of the stored objects keys that are the asset id's: the local store's keys name it without its hyphens. */
+const objectsOf = (id: string, keys: string[]) => keys.filter((key) => key.includes(`-${id.replaceAll("-", "")}-`));
 
 test("K15 (drill): the database, the files and the key backed up, restored to a new server with deliveries off, read back, and deliveries back on", async ({
   drill,
@@ -166,6 +168,9 @@ test("K15 (drill): the database, the files and the key backed up, restored to a 
         ),
       };
       const [clock] = await server.db.query<{ now: string }>("SELECT now()::text AS now");
+      // so that step 7's "X's objects" is the cleanup's removal, not a filter that finds nothing (the review's M6)
+      const ofX = objectsOf(x, objectFilesOf(server.files));
+      expect(ofX, "X's objects in B's files, before nerve starts").not.toEqual([]);
       const started = await server.serve(deliveriesOff);
       drill.record({ restored: { pending, chain, logs, river, tB: clock?.now, objects: objectFilesOf(server.files) } });
       expect(
@@ -239,7 +244,7 @@ test("K15 (drill): the database, the files and the key backed up, restored to a 
         .toBeGreaterThan(0);
       const objects = objectFilesOf(b.files);
       drill.record({ cleanup: { job: await completedJobsAfter(b.db, "asset.cleanup", tB), objects } });
-      const ofX = objects.filter((key) => key.includes(`-${x.replaceAll("-", "")}-`));
+      const ofX = objectsOf(x, objects);
       expect(ofX, "X's objects: uploaded after the database's backup, no row, a day old").toEqual([]);
       expect(
         keys.filter(({ key }) => !objects.includes(key)),
