@@ -1,10 +1,11 @@
-// The reading of tools/deploy-docs.mjs (M8 P7b spec §2.4): the repository's files it judges, as texts by their paths,
-// and what its rules take from them. README.md is read by lines, its markers each enclosing a region whose code is the
-// lines of its fenced code blocks (trimmed, those starting with # left out) and whose prose is the lines outside them;
-// server/configs/config.yaml and deploy/compose.yaml with yaml (compose with merge keys, for `<<: *nerve`);
-// deploy/Dockerfile by lines. What it cannot read is fatal (exit 2 in the tool): a file missing or not a mapping,
-// compose without the key's secret or the nerve service, a Dockerfile without USER, a marker missing, twice or out of
-// order, a code block not closed before its region ends.
+// The reading of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10): the repository's files it judges, as texts by their
+// paths, and what its rules take from them. README.md is read by lines, its markers each enclosing a region whose code
+// is the lines of its fenced code blocks (trimmed, those starting with # left out) and whose prose is the lines outside
+// them, and as an outline: its lines outside code blocks and each block's opening line; server/configs/config.yaml and
+// deploy/compose.yaml with yaml (compose with merge keys, for `<<: *nerve`); deploy/Dockerfile by lines; the fixtures
+// that run README's blocks as code, their comments left out. What it cannot read is fatal (exit 2 in the tool): a file
+// missing or not a mapping, compose without the key's secret, the nerve service or db's image, a Dockerfile without
+// USER, a marker missing, twice or out of order, a code block not closed before its region ends.
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument } from "yaml";
@@ -15,15 +16,14 @@ const CONFIG = "server/configs/config.yaml";
 const COMPOSE = "deploy/compose.yaml";
 export const DOCKERFILE = "deploy/Dockerfile";
 const FILES = [README, CONFIG, COMPOSE, DOCKERFILE];
-const MARKERS = ["install", "config-reference"];
+const MARKERS = ["install", "config-reference", "compose-backup", "single-backup"];
 export const SERVICE = "nerve";
 const KEY_SECRET = "nerve-signing-key";
 
 export const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 export const at = (file, line) => (line ? `${file}:${line}` : file);
-export const fenceOf = (line) => line.match(/^\s*(`{3,}|~{3,})/)?.[1];
-export const closes = (line, fence) =>
-  line.trim().length >= fence.length && [...line.trim()].every((c) => c === fence[0]);
+const fenceOf = (line) => line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+const closes = (line, fence) => line.trim().length >= fence.length && [...line.trim()].every((c) => c === fence[0]);
 
 // The lines between a pair of markers: the code (1-based line, trimmed text) and the prose.
 function region(lines, name, fatal) {
@@ -45,11 +45,49 @@ function region(lines, name, fatal) {
     else if (!text.startsWith("#")) code.push({ n: n + 1, text });
   }
   if (fence !== null) fatal.push(`${at(README, fence.n)}: a code block is not closed before <!-- ${name}:end -->`);
-  return { begin: begin + 1, code, prose };
+  return { begin: begin + 1, end: end + 1, code, prose };
 }
 
-/** The world the rules judge, read from files (a Map of path to text), and what could not be read. */
-export function read(files) {
+// README's lines outside its code blocks and each block's opening line (opens): 1-based line, the line, trimmed.
+function outlineOf(lines) {
+  const outline = [];
+  let fence = null;
+  lines.forEach((line, n) => {
+    if (fence !== null) fence = closes(line, fence) ? null : fence;
+    else {
+      fence = fenceOf(line) ?? null;
+      outline.push({ n: n + 1, line, text: line.trim(), opens: fence !== null });
+    }
+  });
+  return outline;
+}
+
+// A source's code: its /* */ comments and its // comments that start a line or follow a space left out.
+const codeOf = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+
+// docker run's options that take a value as the next word; the others are flags. The mounts are -v, --volume, --mount.
+const VALUED = /^(?:--volumes-from|-v|--volume|--mount|-e|--env|--env-file|-w|--workdir|-u|--user|--name|--network)$/;
+/** A docker run line's image (its first word that is no option or option's value), mounts and --volumes-from. */
+export function dockerRunOf(text) {
+  const words = text.slice(text.search(/\bdocker run\b/) + "docker run".length).match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  const run = { image: undefined, mounts: [], volumesFrom: false };
+  for (let k = 0; k < words.length && run.image === undefined; k++) {
+    if (!words[k].startsWith("-")) run.image = words[k];
+    else {
+      const [option, inline] = words[k].split(/=(.*)/s);
+      const value = inline ?? (VALUED.test(option) ? words[++k] : undefined);
+      if (/^(?:-v|--volume|--mount)$/.test(option)) run.mounts.push(`${option} ${value}`);
+      if (option === "--volumes-from") run.volumesFrom = true;
+    }
+  }
+  return run;
+}
+
+/**
+ * The world the rules judge, read from files (a Map of path to text, the runners' fixtures among them), and what could
+ * not be read.
+ */
+export function read(files, runners) {
   const fatal = [];
   const text = (file) => {
     if (!files.has(file)) fatal.push(`${file}: missing`);
@@ -68,15 +106,19 @@ export function read(files) {
   const keyFile = compose?.secrets?.[KEY_SECRET]?.file;
   if (compose && typeof keyFile !== "string") fatal.push(`${COMPOSE}: no secrets.${KEY_SECRET}.file`);
   if (compose && !isMap(compose.services?.[SERVICE])) fatal.push(`${COMPOSE}: no service ${SERVICE}`);
+  const dbImage = compose?.services?.db?.image;
+  if (compose && typeof dbImage !== "string") fatal.push(`${COMPOSE}: no services.db.image`);
   const user = [...text(DOCKERFILE).matchAll(/^\s*USER\s+(\S+)/gm)].at(-1)?.[1];
   if (user === undefined) fatal.push(`${DOCKERFILE}: no USER line`);
   const blocks = Object.fromEntries(MARKERS.map((name) => [name, region(readme, name, fatal)]));
   const key = typeof keyFile === "string" ? path.posix.basename(keyFile) : "";
   const comments = [COMPOSE, DOCKERFILE].map((file) => [file, text(file).split("\n")]);
-  return { fatal, world: { readme, config, compose, comments, key, user, blocks } };
+  const outline = outlineOf(readme);
+  const sources = Object.fromEntries(runners.map((file) => [file, codeOf(text(file))]));
+  return { fatal, world: { config, compose, comments, key, user, blocks, dbImage, outline, sources } };
 }
 
-/** The repository's files the rules judge, by their paths; throws when one cannot be read. */
-export function readRepository() {
-  return new Map(FILES.map((file) => [file, fs.readFileSync(path.join(ROOT, file), "utf8")]));
+/** The repository's files the rules judge and the runners' fixtures, by their paths; throws when one cannot be read. */
+export function readRepository(runners) {
+  return new Map([...FILES, ...runners].map((file) => [file, fs.readFileSync(path.join(ROOT, file), "utf8")]));
 }

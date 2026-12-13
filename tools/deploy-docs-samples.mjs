@@ -1,13 +1,17 @@
-// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4), kept apart from the tool as tools/workflows-samples.mjs is.
-// They are in-memory texts, not the repository's files: WORLD is a small README, config.yaml, compose and Dockerfile
-// the tool must judge clean; each sample is WORLD with edits and the problem it must give (the start of one of the
-// tool's lines after its "<file>:<line>: "), or null for none. An edit is [file, old, new], the old text exactly once
-// in that file (a moved anchor fails loudly). Each rule has samples that pass and that fail; D2's include the six of
-// spec §2.4, "in order" read as the drafter's probe L/probes/d2-first.mjs reads it: each command's first occurrence.
+// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10), kept apart from the tool as
+// tools/workflows-samples.mjs is. They are in-memory texts, not the repository's files: WORLD is a small README,
+// config.yaml, compose, Dockerfile and the two fixtures that run README's blocks, which the tool must judge clean; each
+// sample is WORLD with edits and the problem it must give (the start of one of the tool's lines after its
+// "<file>:<line>: "), or null for none. An edit is [file, old, new], the old text exactly once in that file (a moved
+// anchor fails loudly). Each rule has samples that pass and that fail; D2's include the six of spec §2.4, "in order"
+// read as the drafter's probe L/probes/d2-first.mjs reads it: each command's first occurrence; D5's and D6's include
+// t10-mut-d5-volume, -d5-image, -d6-unrun and -d6-runner.
 const R = "README.md";
 const C = "server/configs/config.yaml";
 const K = "deploy/compose.yaml";
 const D = "deploy/Dockerfile";
+const EC = "e2e/fixtures/compose.ts";
+const ED = "e2e/fixtures/drill.ts";
 
 const lines = (...rows) => rows.join("\n") + "\n";
 const after = (file, anchor, added) => [file, anchor, anchor + added];
@@ -23,12 +27,19 @@ const PSQL = '   docker compose exec db psql -U nerve -d nerve -Atc "SELECT datc
 const KEY = ["   chmod 600 nerve-jwt.pem", "   sudo chown 65532:65532 nerve-jwt.pem"];
 const BEGIN = "<!-- config-reference:begin -->";
 const READY = "   curl -fsS http://127.0.0.1:8080/readyz\n";
+const IMAGE = "postgres:18.7@sha256:abc";
+const FROM = '-i --volumes-from "$(docker compose ps -aq nerve)"';
+const PACK = `${IMAGE} tar -C /var/lib/nerve/files -cpf - .`;
+const DB_UP = "docker compose up -d --wait db\n";
+const UNRUN = "<!-- unrun: systemd-unit -->\n";
+const MARKER = "`<!-- single-backup:${side} -->`";
 
 export const WORLD = {
   [R]: lines(
     "# Sample",
     "## 维护",
     "## 部署",
+    "### 安装（示例 compose）",
     "<!-- install:begin -->",
     "1. 要求：Linux 上的 Docker Engine 与 Compose v2。",
     "2. 签名密钥：先 600、后 chown；Docker Desktop 上只在本机试跑，改 0644（只写在正文里）。",
@@ -61,6 +72,15 @@ export const WORLD = {
     "   docker compose up -d --wait",
     "   ```",
     "<!-- install:end -->",
+    `### 安装（单个程序）\n${UNRUN}\`\`\`ini\nExecStart=/usr/local/bin/nerve serve\n\`\`\`\n### 升级\n### 备份与恢复`,
+    "<!-- single-backup:begin -->\n```bash\npg_dump -Fc -f backup/nerve.dump nerve\n```\n<!-- single-backup:end -->",
+    "<!-- compose-backup:begin -->\n```bash",
+    "docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump",
+    `docker run --rm ${FROM.slice(3)} ${PACK} > backup/nerve-files.tar`,
+    DB_UP + "docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump",
+    "docker compose create nerve",
+    `docker run --rm ${FROM} ${IMAGE} tar -C /var/lib/nerve/files -xpf - < nerve-files.tar`,
+    "docker compose up -d --wait\n```\n<!-- compose-backup:end -->\n### 配置参考",
     BEGIN,
     "| 节 | 键 | 管什么 | 运维里讲它的一条 |",
     "|---|---|---|---|",
@@ -92,6 +112,7 @@ export const WORLD = {
     "    NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set it}@db:5432/nerve",
     "services:",
     "  db:",
+    `    image: ${IMAGE}`,
     "    environment:",
     "      POSTGRES_PASSWORD: ${NERVE_DB_PASSWORD:?set it}",
     "  nerve:",
@@ -105,6 +126,12 @@ export const WORLD = {
     "    file: ./nerve-jwt.pem"
   ),
   [D]: lines("# 更新照 README“维护”：", "FROM scratch", "USER 65532:65532"),
+  [EC]: lines(
+    "// README's <!-- compose-backup:begin --> block",
+    'const backup = readmeSteps("compose-backup", steps);',
+    'readmeSteps("install", installSteps);'
+  ),
+  [ED]: lines("// README's <!-- single-backup:begin --> block", `const marker = (side) => ${MARKER};`),
 };
 
 const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
@@ -132,6 +159,12 @@ export const SAMPLES = [
   ]),
   fail("compose without the key's secret", "no secrets.nerve-signing-key.file", [K, "  nerve-signing-key:", "  key:"]),
   fail("a Dockerfile without USER", "no USER line", [D, "USER 65532:65532\n", ""]),
+  fail("compose without db's image", "no services.db.image", [K, `    image: ${IMAGE}\n`, ""]),
+  fail("no compose-backup markers", "<!-- compose-backup:begin --> occurs 0 times, not once", [
+    R,
+    "<!-- compose-backup:begin -->\n",
+    "",
+  ]),
   // D1 the configuration reference
   pass("D1 keys in another order", [R, "`addr`、`addr_file`", "`addr_file`、`addr`"]),
   pass("D1 a group's two keys written out", [R, "`anonymous` |", "`anonymous.per_minute`、`anonymous.burst` |"]),
@@ -226,4 +259,30 @@ export const SAMPLES = [
   fail("D3 a name no item has (t4-mut-d3-ref)", D3_NONE("停止"), [K, "README“停机”", "README“停止”"]),
   fail("D3 a name only an item's start has", D3_NONE("停机"), [R, "- **停机**：最坏约 41 秒。\n", ""]),
   fail("D3 the Dockerfile (t4-mut-d3-dockerfile)", D3_NONE("维修"), [D, "README“维护”", "README“维修”"]),
+  // D5 the compose backup block
+  pass("D5 --volumes-from=<container>", [R, FROM, "-i --volumes-from=nerve-nerve-1"]),
+  fail("D5 a volume named (t10-mut-d5-volume)", "D5 docker run -v nerve_files:", [R, FROM, "-i -v nerve_files:/f"]),
+  fail("D5 another image (t10-mut-d5-image)", "D5 docker run's image postgres:18 is not", [R, PACK, "postgres:18 tar"]),
+  fail("D5 compose's db on another digest", `D5 docker run's image ${IMAGE} is not`, [K, IMAGE, "postgres:18.8"]),
+  fail("D5 up without --wait", "D5 docker compose up without -d --wait", [R, DB_UP, "docker compose up -d db\n"]),
+  fail("D5 all up before pg_restore", "D5 docker compose up -d --wait comes before pg_restore", [
+    R,
+    DB_UP,
+    "docker compose up -d --wait\n",
+  ]),
+  // D6 who runs which code block
+  pass("D6 a code block outside the step sections", after(R, "## 维护\n", "```bash\nmake dist\n```\n")),
+  fail("D6 an unrun line dropped (t10-mut-d6-unrun)", "D6 a code block of 安装（单个程序） is in no", [R, UNRUN, ""]),
+  fail("D6 an unrun line not right before", "D6 <!-- unrun: systemd-unit --> is not right", [R, UNRUN, `${UNRUN}\n`]),
+  fail(
+    "D6 an unrun name twice",
+    "D6 <!-- unrun: systemd-unit --> twice",
+    after(R, "### 升级\n", `${UNRUN}\`\`\`\nx\n\`\`\`\n`)
+  ),
+  fail("D6 a step section renamed", "D6 README has 0 headings ### 升级, not one", [R, "### 升级", "### 更新"]),
+  fail("D6 a runner names its marker only in a comment (t10-mut-d6-runner)", "D6 runs README's single-backup", [
+    ED,
+    MARKER,
+    "`<!-- single-backups:${side} -->`",
+  ]),
 ];

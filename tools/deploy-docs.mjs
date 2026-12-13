@@ -9,10 +9,15 @@
 //   probe L/probes/d2-first.mjs); the line that writes .env holds every name compose requires (${X:?…}) and otherwise
 //   only names it defaults (${X:-…}); every docker compose up has -d --wait; nothing sets the key to a mode but 600.
 // - D3: each README“<name>” in compose's and the Dockerfile's comments is a bold item "- **<name>**" or a heading.
+// - D5 (spec §2.10, re-122 重要 1): in the compose-backup markers' code, docker run uses compose's services.db.image and
+//   --volumes-from, no -v, --volume or --mount; every up has -d --wait; before pg_restore, up -d --wait db alone.
+// - D6 (re-122 m7): each code block of the four step sections (both installs, 升级, 备份与恢复) lies between a pair of
+//   markers RUNNERS names, or right after <!-- unrun: <name> --> (no test runs it; the release notes name it, D4);
+//   unrun names are distinct; each runner's code (comments left out) names its marker, as a string or <!-- <name>:.
 // Exit 2 on a file it cannot read, a marker missing, twice or out of order, a code block left open; exit 1 on a rule.
 // usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples of
 //        tools/deploy-docs-samples.mjs; make lint-web runs both)
-import { DOCKERFILE, README, SERVICE, at, closes, fenceOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
+import { DOCKERFILE, README, SERVICE, at, dockerRunOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
 import { SAMPLES, WORLD } from "./deploy-docs-samples.mjs";
 
 const CREATE = `${SERVICE} users create --email`;
@@ -21,6 +26,17 @@ const END = "(?=\\s|$)";
 const WRITES_ENV = /(?:^|\s)>>?\s*\.env(?=\s|$)/;
 const UP = new RegExp(`\\bdocker compose up -d --wait${END}`);
 const TITLE = /^(?:- \*\*(.+?)\*\*|#{1,6}\s+(.+?)\s*$)/;
+const DB_UP = /\bdocker compose up -d --wait db$/;
+const STEPS = ["安装（示例 compose）", "安装（单个程序）", "升级", "备份与恢复"];
+const UNRUN = /^<!-- unrun: ([a-z0-9-]+) -->$/;
+// D6's table: who runs each marker pair's commands (the drill only checks the order of six of them, M8 P7b T9).
+const RUNNERS = [
+  ["install", "e2e/fixtures/compose.ts", "runs its commands in order"],
+  ["compose-backup", "e2e/fixtures/compose.ts", "runs its commands as written"],
+  ["single-backup", "e2e/fixtures/drill.ts", "checks the order of its six database commands"],
+];
+const RUNNER_FILES = [...new Set(RUNNERS.map(([, file]) => file))];
+const PAIRS = RUNNERS.map(([name]) => name).join(", ");
 
 const isGroup = (value) => isMap(value) && Object.keys(value).toSorted().join() === GROUP.toSorted().join();
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -143,14 +159,9 @@ function d2({ blocks, compose, key, user }) {
 }
 
 // D3: README“<name>” in compose's and the Dockerfile's comments against README's bold items and headings.
-function d3({ readme, comments }) {
-  const titles = new Set();
-  let fence = null;
-  for (const line of readme) {
-    if (fence !== null) fence = closes(line, fence) ? null : fence;
-    else if (fenceOf(line)) fence = fenceOf(line);
-    else if (TITLE.test(line)) titles.add(line.match(TITLE).slice(1).find(Boolean));
-  }
+function d3({ outline, comments }) {
+  const heads = outline.filter(({ line, opens }) => !opens && TITLE.test(line));
+  const titles = new Set(heads.map(({ line }) => line.match(TITLE).slice(1).find(Boolean)));
   const problems = [];
   let count = 0;
   for (const [file, lines] of comments) {
@@ -166,10 +177,66 @@ function d3({ readme, comments }) {
   return { problems, count: `${count} README names in comments` };
 }
 
+// D5: the compose backup block's commands against compose.
+function d5({ blocks, dbImage }) {
+  const { begin, code } = blocks["compose-backup"];
+  const problems = [];
+  const report = (line, message) => problems.push(`${at(README, line)}: D5 ${message}`);
+  const runs = code.filter(({ text }) => /\bdocker run\b/.test(text));
+  if (runs.length === 0) report(begin, "the compose-backup block's code has no docker run");
+  for (const { n, text } of runs) {
+    const { image, mounts, volumesFrom } = dockerRunOf(text);
+    if (image !== dbImage) report(n, `docker run's image ${image} is not compose's services.db.image ${dbImage}`);
+    for (const mount of mounts) report(n, `docker run ${mount}: the files go through --volumes-from, no volume named`);
+    if (!volumesFrom) report(n, `docker run without --volumes-from: ${text}`);
+  }
+  const restore = code.findIndex(({ text }) => /\bpg_restore\b/.test(text));
+  if (restore < 0) report(begin, "the compose-backup block's code has no pg_restore");
+  code.forEach(({ n, text }, k) => {
+    if (!/\bdocker compose up\b/.test(text)) return;
+    if (!UP.test(text)) report(n, `docker compose up without -d --wait: ${text}`);
+    else if (k < restore && !DB_UP.test(text)) report(n, `${text} comes before pg_restore: db alone first`);
+  });
+  const dbFirst = code.slice(0, Math.max(restore, 0)).some(({ text }) => DB_UP.test(text));
+  if (restore >= 0 && !dbFirst) report(code[restore].n, "pg_restore comes before docker compose up -d --wait db");
+  return { problems, count: `compose backup: ${runs.length} docker run on db's image` };
+}
+
+// D6: who runs each code block of the step sections.
+function d6({ blocks, outline, sources }) {
+  const problems = [];
+  const report = (line, message) => problems.push(`${at(README, line)}: D6 ${message}`);
+  const marked = (n) => RUNNERS.some(([name]) => blocks[name].begin < n && n < blocks[name].end);
+  const headings = new Map(STEPS.map((step) => [step, 0]));
+  const names = new Map();
+  let section = null;
+  outline.forEach(({ n, text, opens }, k) => {
+    const heading = text.match(/^#{1,3}\s+(.+)$/)?.[1];
+    if (heading !== undefined) section = headings.has(heading) ? heading : null;
+    if (heading !== undefined && section !== null) headings.set(section, headings.get(section) + 1);
+    const unrun = outline[k - 1]?.n === n - 1 && UNRUN.test(outline[k - 1].text);
+    const lacks = opens && section !== null && !marked(n) && !unrun;
+    if (lacks) report(n, `a code block of ${section} is in no marker pair (${PAIRS}) nor right after an unrun line`);
+    if (!text.startsWith("<!-- unrun:")) return;
+    const name = text.match(UNRUN)?.[1];
+    if (name === undefined) report(n, `${text}: write <!-- unrun: <name> -->, the name of a-z, 0-9 and -`);
+    else if (!outline[k + 1]?.opens) report(n, `${text} is not right before a code block`);
+    else if (names.has(name)) report(n, `${text} twice (${at(README, names.get(name))})`);
+    names.set(name, names.get(name) ?? n);
+  });
+  for (const [step, times] of headings) if (times !== 1) report(0, `README has ${times} headings ### ${step}, not one`);
+  for (const [name, file, how] of RUNNERS) {
+    const named = new RegExp(`(["'\`])${escape(name)}\\1|<!-- ${escape(name)}:`);
+    const where = `${file}: D6 runs README's ${name} block (${how}, RUNNERS)`;
+    if (!named.test(sources[file])) problems.push(`${where}, yet its code names no ${name}`);
+  }
+  return { problems, count: `who runs: ${RUNNERS.length} runners, ${names.size} unrun code blocks` };
+}
+
 function judge(files) {
-  const { fatal, world } = read(files);
+  const { fatal, world } = read(files, RUNNER_FILES);
   if (fatal.length > 0) return { fatal, problems: [], counts: null };
-  const results = [d1, d2, d3].map((rule) => rule(world));
+  const results = [d1, d2, d3, d5, d6].map((rule) => rule(world));
   return { fatal, problems: results.flatMap((r) => r.problems), counts: results.map((r) => r.count).join("; ") };
 }
 
@@ -222,7 +289,7 @@ if (args[0] === "--self-check") {
 } else {
   let files;
   try {
-    files = readRepository();
+    files = readRepository(RUNNER_FILES);
   } catch (error) {
     stop(`cannot read: ${error.message}`, 2);
   }

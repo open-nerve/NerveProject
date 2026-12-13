@@ -1,35 +1,45 @@
-import { execFile } from "node:child_process";
-import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { appendFileSync, chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 
 import { test as base, expect, type TestInfo } from "@playwright/test";
-import type { QueryResultRow } from "pg";
 
 import { emailFor, password } from "./auth";
+import {
+  composeFile,
+  composeProject,
+  type ComposeProject,
+  deviate,
+  expectNothingLeft,
+  initdbLocale,
+  keyFile,
+  linuxSudo,
+  loggedConfiguration,
+  projectDb,
+  projectPrefix,
+  readmeSteps,
+  releaseImage,
+  removeProject,
+  run,
+  sudoN,
+  writeKey,
+} from "./compose-project";
 import type { Database } from "./db";
 import { pickHostPort } from "./host-port";
 
-// nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its
-// own (M8 P7b spec §2.6, R4, R13). The image is NERVE_RELEASE_IMAGE, else this machine's nerve:<NERVE_VERSION>-<arch>
-// that make dist and make image built; P8 gives the release's on a Linux runner. Before it runs anything, the fixture
-// checks that the commands it runs are in README's install block, in order, each by its first occurrence (as
-// tools/deploy-docs.mjs's D2 reads it); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README
-// to), and README's .env line, key lines and three checks after the install run as README writes them. compose runs as
-// it is, no override and no published database port: the database is read through docker compose exec's psql.
-
-const root = path.resolve(import.meta.dirname, "../..");
-const readmeFile = path.join(root, "README.md");
-const composeFile = path.join(root, "deploy/compose.yaml");
-/** Every project of these tests is named so; compose's own name is nerve, which a person installing would use. */
-const projectPrefix = "nerve-p7b-compose-";
-/** compose mounts this file of the project directory as the signing key (its secrets.nerve-signing-key). */
-const keyFile = "nerve-jwt.pem";
+// nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its own
+// (M8 P7b spec §2.6, R4, R13), and backed up and restored as its 备份与恢复 says for the example compose (§2.10, R14). The
+// image is NERVE_RELEASE_IMAGE, else this machine's nerve:<NERVE_VERSION>-<arch> that make dist and make image built;
+// P8 gives the release's on a Linux runner. Before it runs anything, the fixture checks that the commands it runs are
+// in README's install block, and those of a backup and a restore in its compose-backup block, in order
+// (fixtures/compose-project.ts); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README to),
+// and README's .env line, key lines, three checks after the install and the whole compose-backup block run as README
+// writes them. compose runs as it is, no override and no published database port: the database is read through docker
+// compose exec's psql.
 
 /** The install block's commands the fixture runs or checks, in README's order. */
-const steps = [
+const installSteps = [
   ["keyMode", `chmod 600 ${keyFile}`, /\bchmod 600 nerve-jwt\.pem(?=\s|$)/],
   ["keyOwner", `chown 65532:65532 ${keyFile}`, /\bchown 65532:65532 nerve-jwt\.pem(?=\s|$)/],
   ["env", "the line that writes .env", /(?:^|\s)>>?\s*\.env(?=\s|$)/],
@@ -43,145 +53,54 @@ const steps = [
   ["locale", "psql reading pg_database's datctype", /\bpsql\b.*\bdatctype\b.*\bpg_database\b/],
   ["ready", "curl …/readyz", /\bcurl\b.*\/readyz\b/],
   ["logs", "docker compose logs nerve", /\bdocker compose logs nerve(?=\s|$)/],
+  ["stop", "docker compose stop", /\bdocker compose stop(?=\s|$)/],
 ] as const;
-type Step = (typeof steps)[number][0];
+const install = () => readmeSteps("install", installSteps).lines;
 
-/**
- * The install block's code lines (between <!-- install:begin --> and <!-- install:end -->, in code fences, comments
- * left out) that hold each step: its first occurrence. Throws naming each step missing or out of README's order.
- */
-function installSteps(): Record<Step, string> {
-  const lines = readFileSync(readmeFile, "utf8").split("\n");
-  const [begin, end] = ["begin", "end"].map((side) => lines.findIndex((l) => l.trim() === `<!-- install:${side} -->`));
-  if (begin === undefined || end === undefined || begin < 0 || end < begin) {
-    throw new Error("README.md has no install block (<!-- install:begin --> … <!-- install:end -->)");
+/** The compose-backup block's commands, all of which the fixture runs as README writes them, in README's order. */
+const backupSteps = [
+  ["mkdir", "mkdir -p backup", /\bmkdir -p backup(?=\s|$)/],
+  ["dump", "docker compose exec -T db pg_dump … > backup/nerve.dump", /\bpg_dump\b.*>\s*backup\/nerve\.dump$/],
+  ["files", "docker run … tar … > backup/nerve-files.tar", /\bdocker run\b.*\btar\b.*>\s*backup\/nerve-files\.tar$/],
+  ["keep", "sudo cp -p nerve-jwt.pem .env backup/", /\bsudo cp -p nerve-jwt\.pem \.env backup\/$/],
+  ["db", "docker compose up -d --wait db", /\bdocker compose up -d --wait db$/],
+  ["restore", "docker compose exec -T db pg_restore … < nerve.dump", /\bpg_restore\b.*<\s*nerve\.dump$/],
+  ["create", "docker compose create nerve", /\bdocker compose create nerve$/],
+  ["unpack", "docker run -i … tar … < nerve-files.tar", /\bdocker run\b.*\btar\b.*<\s*nerve-files\.tar$/],
+  ["up", "docker compose up -d --wait", /\bdocker compose up -d --wait$/],
+] as const;
+/** The line README's compose-backup block adds to x-nerve's environment before nerve starts on a restore. */
+const deliveriesOff = 'NERVE_WEBHOOK__DELIVERY_ENABLED: "false"';
+function backupLines() {
+  const { lines, comments } = readmeSteps("compose-backup", backupSteps);
+  if (!comments.some((comment) => comment.includes("x-nerve") && comment.includes(deliveriesOff))) {
+    throw new Error(`README.md's compose-backup block: no comment that adds ${deliveriesOff} to x-nerve's environment`);
   }
-  const code: { n: number; text: string }[] = [];
-  let fenced = false;
-  for (let n = begin + 1; n < end; n++) {
-    const text = lines[n]?.trim() ?? "";
-    if (text.startsWith("```")) fenced = !fenced;
-    else if (fenced && !text.startsWith("#")) code.push({ n: n + 1, text });
-  }
-  const found = new Map<Step, { n: number; column: number; text: string }>();
-  const problems: string[] = [];
-  let before: { shown: string; n: number; column: number } | undefined;
-  for (const [step, shown, re] of steps) {
-    const line = code.find(({ text }) => re.test(text));
-    if (!line) {
-      problems.push(`no ${shown}`);
-      continue;
-    }
-    const at = { n: line.n, column: line.text.search(re) };
-    if (before && (at.n < before.n || (at.n === before.n && at.column < before.column))) {
-      problems.push(`${shown} (README.md:${at.n}) comes before ${before.shown} (README.md:${before.n})`);
-    }
-    found.set(step, { ...at, text: line.text });
-    before = { shown, ...at };
-  }
-  if (problems.length > 0) {
-    throw new Error(`README.md's install block, whose commands this fixture runs in order: ${problems.join("; ")}`);
-  }
-  return Object.fromEntries([...found].map(([step, { text }]) => [step, text])) as Record<Step, string>;
+  return lines;
 }
 
-/** The locale compose initializes the database with: --locale= in its db's POSTGRES_INITDB_ARGS. */
-function initdbLocale(compose: string): string {
-  const locale = compose.match(/^\s*POSTGRES_INITDB_ARGS:.*--locale=(\S+)/m)?.[1];
-  if (!locale) throw new Error(`${composeFile} sets no --locale= in POSTGRES_INITDB_ARGS`);
-  return locale;
+/** compose's text with README's line in x-nerve's environment: nerve starts with webhook deliveries off. */
+function withDeliveriesOff(compose: string): string {
+  const lines = compose.split("\n");
+  const anchor = lines.indexOf("x-nerve: &nerve");
+  const environment = lines.findIndex((line, n) => n > anchor && line === "  environment:");
+  if (anchor < 0 || environment < 0) throw new Error(`${composeFile}: no environment in x-nerve`);
+  lines.splice(environment + 1, 0, `    ${deliveriesOff}`);
+  return lines.join("\n");
 }
 
-/** Runs file with args and resolves with its stdout; rejects naming the command, its exit code and its output's end. */
-async function run(
-  file: string,
-  args: string[],
-  options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; timeout?: number } = {}
-): Promise<string> {
-  const { cwd, env, input = "", timeout = 60_000 } = options;
-  const child = promisify(execFile)(file, args, { cwd, env, timeout, killSignal: "SIGKILL", maxBuffer: 1 << 26 });
-  child.child.stdin?.end(input);
-  try {
-    return (await child).stdout;
-  } catch (error) {
-    const { code, stdout = "", stderr = "" } = error as { code?: unknown; stdout?: string; stderr?: string };
-    const end = `${stdout}${stderr}`.trim().split("\n").slice(-20).join("\n");
-    throw new Error(`${[file, ...args].join(" ")} exited ${String(code)}:\n${end}`, { cause: error });
-  }
-}
-
-/** The image to install, with the version and revision its labels give (GET /api/v0/instance reports both). */
-async function releaseImage(): Promise<{ name: string; version: string; revision: string }> {
-  const arch = ({ arm64: "arm64", x64: "amd64" } as Record<string, string>)[process.arch];
-  const version = process.env.NERVE_VERSION;
-  const how = `make dist and make image ARCH=${arch ?? "<amd64|arm64>"} first, or give NERVE_RELEASE_IMAGE`;
-  const name = process.env.NERVE_RELEASE_IMAGE || (version && arch ? `nerve:${version}-${arch}` : undefined);
-  if (!name) throw new Error(`no image to install: neither NERVE_RELEASE_IMAGE nor NERVE_VERSION is set (${how})`);
-  const labels = await run("docker", ["image", "inspect", "-f", "{{json .Config.Labels}}", name]).then(
-    (out) => (JSON.parse(out) ?? {}) as Record<string, string>,
-    (error: unknown) => {
-      throw new Error(`the image ${name} is not here (${how})`, { cause: error });
-    }
-  );
-  const [imageVersion, revision] = ["version", "revision"].map((key) => labels[`org.opencontainers.image.${key}`]);
-  if (!imageVersion || !revision) throw new Error(`the image ${name} has no version or revision label`);
-  return { name, version: imageVersion, revision };
-}
-
-/** A compose project of these tests: every compose call and every README line runs in its directory, under its name. */
-function composeProject(dir: string) {
-  const name = `${projectPrefix}${randomBytes(4).toString("hex")}`;
-  // compose takes its variables from the project's .env alone, and its project from -p and COMPOSE_PROJECT_NAME
-  const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:NERVE|COMPOSE)_/.test(key))),
-    COMPOSE_PROJECT_NAME: name,
-  };
-  const compose = (args: string[], input?: string, timeout?: number) =>
-    run("docker", ["compose", "-p", name, ...args], { cwd: dir, env, input, timeout });
-  return {
-    name,
-    compose,
-    /** Runs one of README's command lines as it is written, through sh, in the project's directory. */
-    shell: (line: string) => run("sh", ["-c", line], { cwd: dir, env }),
-    /** Removes the project, its volumes too: only a project of these tests (compose's own is nerve). */
-    down: async () => {
-      if (!name.startsWith(projectPrefix)) throw new Error(`down -v refused: ${name} is no ${projectPrefix}* project`);
-      await compose(["down", "-v", "--remove-orphans"], undefined, 120_000);
-    },
-  };
-}
-
-/** Whether sudo runs here without asking for a password (as deploy/smoke.sh asks it). */
-const sudoWithoutPassword = () =>
-  run("sudo", ["-n", "true"]).then(
-    () => true,
-    () => false
-  );
-
-/** The record nerve logs first, in docker compose logs' output: its effective configuration, secrets masked. */
-function loggedConfiguration(logs: string): Record<string, unknown> {
-  for (const line of logs.split("\n")) {
-    const text = line.slice(line.indexOf("|") + 1).trim();
-    if (!text.startsWith("{")) continue;
-    const record = JSON.parse(text) as { msg?: string; config?: Record<string, unknown> };
-    if (record.msg === "configuration loaded" && record.config) return record.config;
-  }
-  throw new Error(`no configuration record in docker compose logs nerve:\n${logs.slice(0, 2000)}`);
-}
-
-/** Fails unless no container, volume or network of the project is left. */
-async function expectNothingLeft(name: string): Promise<void> {
-  const label = `label=com.docker.compose.project=${name}`;
-  const lists: [string, string[]][] = [
-    ["containers", ["ps", "-aq", "--filter", label]],
-    ["volumes", ["volume", "ls", "-q", "--filter", label]],
-    ["networks", ["network", "ls", "-q", "--filter", label]],
-    [`volumes named ${name}*`, ["volume", "ls", "-q", "--filter", `name=${name}`]],
-  ];
-  const counts = await Promise.all(
-    lists.map(async ([what, args]) => `${what} ${(await run("docker", args)).split(/\s+/).filter(Boolean).length}`)
-  );
-  if (counts.some((count) => !count.endsWith(" 0"))) throw new Error(`the project ${name} left ${counts.join(", ")}`);
+/** README's compose-backup block's backup lines run on an installation: its backup/ and what the restore needs. */
+interface Backup {
+  /** The backup/ directory: nerve.dump, nerve-files.tar, .env and the key. */
+  readonly dir: string;
+  /** The members of backup/nerve-files.tar, as tar -t lists them. */
+  readonly members: string[];
+  /** The project backed up, which must be gone before a restore (one compose project at a time). */
+  readonly project: string;
+  /** The signing key's bytes, kept by the fixture: on Linux the backup's copy is 65532's, mode 600. */
+  readonly key: string;
+  /** The host port of the project's .env (NERVE_PORT), which the restore's copy of .env keeps. */
+  readonly port: number;
 }
 
 /** A compose installation that README's steps made: what the tests read it with. */
@@ -197,56 +116,73 @@ interface Installed {
   readonly image: { readonly version: string; readonly commit: string };
   /** The configuration nerve logged first. */
   readonly configuration: Record<string, unknown>;
+  /** Runs the compose-backup block's backup lines in the project's directory, as README writes them. */
+  backUp(): Promise<Backup>;
+  /** README's docker compose stop, then down -v: the project and its volumes are gone. */
+  remove(): Promise<void>;
 }
 
-/** Writes the output of a compose command to a file of the test's and attaches it. */
-async function attach(info: TestInfo, file: string, output: Promise<string>, contentType: string): Promise<void> {
-  const where = info.outputPath(file);
-  writeFileSync(where, await output);
-  await info.attach(file, { path: where, contentType });
+/** A backup restored into a new project by the compose-backup block's restore lines, with deliveries off. */
+interface Restored {
+  readonly baseURL: string;
+  readonly db: Pick<Database, "query">;
+  /** The configuration nerve logged first on starting from the restored data. */
+  readonly configuration: Record<string, unknown>;
+  /** compose.yaml without README's line again, then README's up -d --wait: the configuration nerve logged. */
+  deliveriesOn(): Promise<Record<string, unknown>>;
+  /** README's install step 8: docker compose stop, then docker compose up -d --wait. */
+  restart(): Promise<void>;
 }
 
-export const composeTest = base.extend<{ installed: Installed }>({
+// A project's directory holds what compose bind-mounts (the key), so it is a new one under os.tmpdir(), never under the
+// test's output: Playwright deletes and makes e2e/test-results again as each run starts, and Docker Desktop's file
+// sharing then does not see new names under it ("bind source path does not exist", found at M8 P7b's mid checkpoint).
+// The attachments stay in the test's output.
+const projectDir = () => mkdtempSync(path.join(tmpdir(), projectPrefix));
+
+async function backUp(project: ComposeProject, key: string, port: number, info: TestInfo): Promise<Backup> {
+  const lines = backupLines();
+  const dir = path.join(project.dir, "backup");
+  await project.shell(lines.mkdir);
+  await project.shell(lines.dump);
+  await project.shell(lines.files, 120_000);
+  if (await linuxSudo()) await project.shell(sudoN(lines.keep));
+  else {
+    copyFileSync(path.join(project.dir, ".env"), path.join(dir, ".env"));
+    writeFileSync(path.join(dir, keyFile), key);
+    deviate(
+      info,
+      "backup: .env copied and the key written from its kept bytes, not by README's sudo cp -p (Linux, sudo -n)"
+    );
+  }
+  const members = (await run("tar", ["-tf", path.join(dir, "nerve-files.tar")])).split("\n").filter(Boolean);
+  return { dir, members, project: project.name, key, port };
+}
+
+export const composeTest = base.extend<{ installed: Installed; restore: (backup: Backup) => Promise<Restored> }>({
   installed: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, info) => {
-      const lines = installSteps();
+      const lines = install();
       expect(lines.ready, "README's /readyz check, whose port 8080 the fixture swaps for its own").toContain(":8080/");
       const image = await releaseImage();
       const composeText = readFileSync(composeFile, "utf8");
       const locale = initdbLocale(composeText);
-      // The project directory holds what compose bind-mounts (the key), so it is a new one under os.tmpdir(), never under
-      // the test's output: Playwright deletes and makes e2e/test-results again as each run starts, and Docker Desktop's
-      // file sharing then does not see new names under it ("bind source path does not exist", found at M8 P7b's mid
-      // checkpoint). The attachments stay in the test's output.
-      const dir = mkdtempSync(path.join(tmpdir(), projectPrefix));
-      const project = composeProject(dir);
+      const project = composeProject(projectDir());
       const errors: unknown[] = [];
-      let started = false;
+      let up = false;
       try {
         // README step 2: compose.yaml (deploy/compose.yaml, byte for byte) and the signing key in one directory
-        copyFileSync(composeFile, path.join(dir, "compose.yaml"));
-        const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
-        writeFileSync(path.join(dir, keyFile), key);
-        if (process.platform === "linux" && (await sudoWithoutPassword())) {
-          // README's two lines, in README's order; sudo may not ask for a password here (M8 P7b spec §2.6, re-122 重要 2)
-          await project.shell(lines.keyMode.replaceAll(/\bsudo\b/g, "sudo -n"));
-          await project.shell(lines.keyOwner.replaceAll(/\bsudo\b/g, "sudo -n"));
-        } else {
-          await project.shell(lines.keyMode);
-          chmodSync(path.join(dir, keyFile), 0o644);
-          const why = process.platform === "linux" ? "no sudo -n here" : "Docker Desktop's mounts keep no owner";
-          const deviation = `key: mode 0644, not chown 65532:65532 after chmod 600: ${why} (M8 P7b spec §2.6, P7a R9)`;
-          info.annotations.push({ type: "deviation", description: deviation });
-          console.log(`compose: ${deviation}`);
-        }
+        copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
+        const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+        await writeKey(project, key, lines, info);
         // README step 3: the password in .env, then the image (step 1) and a port of the test's
         await project.shell(lines.env);
         const port = await pickHostPort();
-        appendFileSync(path.join(dir, ".env"), `NERVE_IMAGE=${image.name}\nNERVE_PORT=${port}\n`);
+        appendFileSync(path.join(project.dir, ".env"), `NERVE_IMAGE=${image.name}\nNERVE_PORT=${port}\n`);
         await project.shell(lines.envMode);
         // README steps 4 and 5
-        started = true;
+        up = true;
         await project.compose(["up", "-d", "--wait", "--wait-timeout", "180"], undefined, 200_000);
         const email = emailFor(info, "owner");
         await project.compose(["run", "--rm", "-T", "nerve", "users", "create", "--email", email], `${password}\n`);
@@ -261,48 +197,87 @@ export const composeTest = base.extend<{ installed: Installed }>({
           env: "prod",
           database: { auto_migrate: false },
         });
-        const db = {
-          async query<Row extends QueryResultRow>(sql: string, params: unknown[] = []): Promise<Row[]> {
-            const variables = params.flatMap((value, k) => {
-              if (typeof value !== "string" && typeof value !== "number") throw new Error(`$${k + 1} is ${value}`);
-              return ["-v", `p${k + 1}=${value}`];
-            });
-            const script = `SELECT coalesce(json_agg(r), '[]'::json) FROM (${sql.replaceAll(/\$(\d+)/g, ":'p$1'")}) r;\n`;
-            const psql = ["psql", "-U", "nerve", "-d", "nerve", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1"];
-            return JSON.parse(await project.compose(["exec", "-T", "db", ...psql, ...variables, "-f", "-"], script));
-          },
-        };
-        const baseURL = `http://127.0.0.1:${port}`;
         await use({
-          baseURL,
+          baseURL: `http://127.0.0.1:${port}`,
           email,
-          db,
+          db: projectDb(project),
           locale,
           image: { version: image.version, commit: image.revision },
           configuration,
+          backUp: () => backUp(project, key, port, info),
+          remove: async () => {
+            await project.shell(lines.stop, 120_000);
+            await project.down();
+            up = false;
+          },
         });
       } catch (error) {
         errors.push(error);
       } finally {
-        const kept = (error: unknown) => errors.push(error);
-        if (started && (errors.length || info.status !== info.expectedStatus)) {
-          await attach(info, "compose.log", project.compose(["logs", "--no-color"]), "text/plain").catch(kept);
-          const dump = project.compose(["exec", "-T", "db", "pg_dump", "-U", "nerve", "nerve"]);
-          await attach(info, "compose.sql", dump, "application/sql").catch(kept);
-        }
-        if (started) await project.down().catch(kept);
-        await expectNothingLeft(project.name).catch(kept);
-        try {
-          // A key chowned to 65532 on Linux goes too: unlinking needs write access to the directory only, which is ours.
-          rmSync(dir, { recursive: true, force: true });
-        } catch (error) {
-          kept(error);
-        }
+        const failed = errors.length > 0 || info.status !== info.expectedStatus;
+        errors.push(...(await removeProject(project, info, { up, failed, prefix: "compose" })));
       }
       if (errors.length === 1) throw errors[0];
       if (errors.length > 1) throw new AggregateError(errors, "compose fixture and its cleanup failed");
     },
     // up --wait waits at most 180 s for nerve's health; down waits up to compose's 45 s stop_grace_period
+    { timeout: 360_000 },
+  ],
+  restore: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+    async ({}, use, info) => {
+      const made: { project: ComposeProject; up: boolean }[] = [];
+      const errors: unknown[] = [];
+      try {
+        await use(async (backup) => {
+          if (made.length > 0) throw new Error("one restore per test: one compose project at a time");
+          const lines = backupLines();
+          const installLines = install();
+          // one compose project at a time: what the new one reads can only come from the backup
+          await expectNothingLeft(backup.project);
+          const project = composeProject(projectDir());
+          const entry = { project, up: false };
+          made.push(entry);
+          // a new directory with compose.yaml and the backup's files; the key written again from its bytes and set as
+          // the install block says (on Linux the backup's copy is 65532's, mode 600: re-122 m6 ①)
+          copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
+          await writeKey(project, backup.key, installLines, info);
+          for (const file of [".env", "nerve.dump", "nerve-files.tar"]) {
+            copyFileSync(path.join(backup.dir, file), path.join(project.dir, file));
+          }
+          entry.up = true;
+          await project.shell(lines.db, 200_000);
+          await project.shell(lines.restore, 120_000);
+          await project.shell(lines.create);
+          await project.shell(lines.unpack, 120_000);
+          writeFileSync(path.join(project.dir, "compose.yaml"), withDeliveriesOff(readFileSync(composeFile, "utf8")));
+          await project.shell(lines.up, 200_000);
+          return {
+            baseURL: `http://127.0.0.1:${backup.port}`,
+            db: projectDb(project),
+            configuration: loggedConfiguration(await project.shell(installLines.logs)),
+            deliveriesOn: async () => {
+              copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
+              await project.shell(lines.up, 200_000);
+              return loggedConfiguration(await project.shell(installLines.logs));
+            },
+            restart: async () => {
+              await project.shell(installLines.stop, 120_000);
+              await project.shell(installLines.up, 200_000);
+            },
+          };
+        });
+      } catch (error) {
+        errors.push(error);
+      } finally {
+        const failed = errors.length > 0 || info.status !== info.expectedStatus;
+        const [entry] = made;
+        if (entry)
+          errors.push(...(await removeProject(entry.project, info, { up: entry.up, failed, prefix: "restored" })));
+      }
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) throw new AggregateError(errors, "compose restore fixture and its cleanup failed");
+    },
     { timeout: 360_000 },
   ],
 });

@@ -281,6 +281,24 @@ echo NERVE_WEBHOOK__DELIVERY_ENABLED=false >> /etc/nerve/nerve.env && systemctl 
 ```
 <!-- single-backup:end -->
 
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起。M8 的 compose 备份与恢复测试照这些命令逐字执行：
+<!-- compose-backup:begin -->
+```bash
+# 备份（nerve 在跑或停着都可以）：先库后文件，都进 backup/
+mkdir -p backup
+docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
+docker run --rm --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+sudo cp -p nerve-jwt.pem .env backup/
+# 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件，在那里执行
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
+docker compose create nerve
+docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
+# compose.yaml 的 x-nerve 的 environment 下加一行 NERVE_WEBHOOK__DELIVERY_ENABLED: "false"，再起；核对之后删掉那一行，再 up -d --wait
+docker compose up -d --wait
+```
+<!-- compose-backup:end -->
+
 ### 配置参考
 
 全部配置项与默认值在 `server/configs/config.yaml`：它随程序内嵌、带注释，是唯一的清单；包与镜像里没有这个文件，取标签下的那一份 `https://github.com/open-nerve/NerveProject/blob/v<版本>/server/configs/config.yaml`。各环境的差在同目录的 `config.{dev,test,prod}.yaml`：prod 只改 `database.auto_migrate: false`（`auth.signup_enabled` 的基础值就是 `false`），prod 必填 `database.url` 与 `auth.jwt.private_key_file`。任一项以环境变量覆盖（`NERVE_` 加路径、层级之间双下划线、列表用逗号，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`），或放一份 `config.yaml`、`config.prod.yaml` 在 `NERVE_CONFIG_DIR` 指的目录里；从低到高依次是内嵌的 `config.yaml`、内嵌的 `config.<env>.yaml`、`NERVE_CONFIG_DIR` 里的这两份、（只 dev）`server/configs/config.local.yaml`、环境变量。生效的配置是启动日志的第一条 `configuration loaded`（秘密与路径只记是否设了，键名带 `_set`），以它核对。`cleanup.*` 是共用清理的批量与周期，它每次运行的预算却是 `files.cleanup_budget`（M5/P2 复用，没有改名）。
