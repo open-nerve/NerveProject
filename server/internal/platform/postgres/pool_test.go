@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -108,4 +109,98 @@ func TestPoolForcesListRuntimeParams(t *testing.T) {
 			t.Errorf("connection %d: scanned %v, want %v in UTC", i+1, scanned, want)
 		}
 	}
+}
+
+// A deployer can set jit and plan_cache_mode on the database and on the
+// login role in it; the pool's own values still hold, since its startup
+// packet carries them (RuntimeParams) and that outranks both (M8 P7b spec
+// §2.3, M4-03). pg_settings.source tells where each value came from: a plain
+// connection reads the database's and the role's ("database", "database
+// user"), the pool's connections their own ("client").
+func TestPoolKeepsListRuntimeParamsOverDatabaseAndRoleSettings(t *testing.T) {
+	dbURL := pgtest.NewEmptyDatabase(t)
+	ctx := context.Background()
+	admin := connect(t, dbURL) // the login role is pgtest's superuser
+	database := pgx.Identifier{admin.Config().Database}.Sanitize()
+	role := pgx.Identifier{admin.Config().User}.Sanitize()
+	// IN DATABASE keeps the role's setting off the other tests' databases.
+	// Dropping the database drops both settings as well; reset them anyway,
+	// so that nothing set here outlives the test.
+	t.Cleanup(func() {
+		for _, sql := range []string{
+			"ALTER ROLE " + role + " IN DATABASE " + database + " RESET plan_cache_mode",
+			"ALTER DATABASE " + database + " RESET jit",
+		} {
+			if _, err := admin.Exec(ctx, sql); err != nil {
+				t.Errorf("%s: %v", sql, err)
+			}
+		}
+	})
+	for _, sql := range []string{
+		"ALTER DATABASE " + database + " SET jit = on",
+		"ALTER ROLE " + role + " IN DATABASE " + database + " SET plan_cache_mode = force_generic_plan",
+	} {
+		if _, err := admin.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+
+	type sourced struct{ setting, source string }
+	params := []struct {
+		name          string
+		plain, pooled sourced
+	}{
+		{"jit", sourced{"on", "database"}, sourced{"off", "client"}},
+		{"plan_cache_mode", sourced{"force_generic_plan", "database user"}, sourced{"force_custom_plan", "client"}},
+	}
+	read := func(q interface {
+		QueryRow(context.Context, string, ...any) pgx.Row
+	}, name string) sourced {
+		t.Helper()
+		var got sourced
+		if err := q.QueryRow(ctx, "SELECT setting, source FROM pg_settings WHERE name = $1", name).Scan(&got.setting, &got.source); err != nil {
+			t.Fatalf("read %s from pg_settings: %v", name, err)
+		}
+		return got
+	}
+
+	// The control: a new session without the pool gets both settings.
+	plain := connect(t, dbURL)
+	for _, p := range params {
+		if got := read(plain, p.name); got != p.plain {
+			t.Fatalf("control, a connection without the pool: %s = %q from %q, want %q from %q",
+				p.name, got.setting, got.source, p.plain.setting, p.plain.source)
+		}
+	}
+
+	pool := newPool(t, dbURL)
+	first, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire first connection: %v", err)
+	}
+	defer first.Release()
+	second, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire second connection: %v", err)
+	}
+	defer second.Release()
+	for i, conn := range []*pgxpool.Conn{first, second} {
+		for _, p := range params {
+			if got := read(conn, p.name); got != p.pooled {
+				t.Errorf("pool connection %d: %s = %q from %q, want %q from %q",
+					i+1, p.name, got.setting, got.source, p.pooled.setting, p.pooled.source)
+			}
+		}
+	}
+}
+
+// connect opens one connection without the pool, closed when the test ends.
+func connect(t *testing.T, url string) *pgx.Conn {
+	t.Helper()
+	conn, err := pgx.Connect(context.Background(), url)
+	if err != nil {
+		t.Fatalf("connect without the pool: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	return conn
 }
