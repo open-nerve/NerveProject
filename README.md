@@ -258,6 +258,29 @@ systemctl start nerve
 
 三样一起备份、恢复到彼此一致的时点：数据库、文件（本地的根目录，或 S3 的前缀）与签名密钥（“运维”的“本地文件存储”“签名密钥”）。
 
+- **备份**：数据库以 `pg_dump -Fc`（分用两个角色时另以超级用户存 `pg_dumpall --globals-only`：角色不在库的备份里）；文件根目录原样拷贝（`cp -a`），或 S3 前缀下的全部对象；签名密钥（示例 compose 的在 Linux 上属 65532、`600`，拷要 `sudo cp -p nerve-jwt.pem …`，连同 `.env`）。**先库后文件**：对象只由行决定、定稿之后不改写，库之后拷的文件盖住库里引用的全部对象；反过来，两步之间上传的附件有行而没有字节。S3 不能靠桶的版本（启动时拒开过版本控制的桶）。
+- **恢复**到新的库与新的目录或前缀，**不能**指向生产的根目录或前缀：清理会删掉没有行引用、存入早于 24 小时的对象，即生产在这份备份之后上传的。用同一把签名密钥，没有它时照“运维”的“签名密钥”。以超级用户执行全局对象时有一条错误 `role "postgres" already exists`，可以不管；同名的角色（`postgres` 在内）的口令变成原服务器的。
+- **先以 `webhook.delivery_enabled=false` 起**（`NERVE_WEBHOOK__DELIVERY_ENABLED=false`），核对数据，再去掉它重起。关着时写不排投递，测试投递答 409；备份那一刻排着的投递，在 nerve 当选 River leader 之后的第一次补链（通常几秒，至多二十来秒）全部丢弃，之后打开也不补投（接替生产的恢复照这个次序做，那些投递就没有了）。指向生产的 Webhook 没有服务器管理员的命令可改，要由各工作区的管理员在页面或接口上改掉或停用。预发与演练的实例一直关着，只有接替生产才打开。
+
+单个程序、两个角色（同“安装（单个程序）”），以 root 执行；M8 的部署演练照这些命令备份与恢复，它的夹具核对其中的库命令依次在这里：
+<!-- single-backup:begin -->
+```bash
+# 备份：先库后文件，都进 backup/
+mkdir -p backup && pg_dumpall --globals-only -d 'postgres://postgres:…@127.0.0.1:5432/postgres' > backup/globals.sql
+pg_dump -Fc -f backup/nerve.dump 'postgres://nerve:…@127.0.0.1:5432/nerve'
+cp -a /var/lib/nerve/files backup/ && cp -p /etc/nerve/nerve-jwt.pem /etc/nerve/nerve.env backup/
+# 恢复：新机器上装好程序与系统账户 nerve，PostgreSQL 里还没有这些角色与库；backup/ 拷过去之后
+cp -a backup/files /var/lib/nerve/ && cp -p backup/nerve-jwt.pem backup/nerve.env /etc/nerve/ && chown -R nerve:nerve /var/lib/nerve/files /etc/nerve/nerve-jwt.pem
+psql -f backup/globals.sql 'postgres://postgres:…@127.0.0.1:5432/postgres'
+psql -v ON_ERROR_STOP=1 -c 'CREATE DATABASE nerve OWNER nerve' 'postgres://postgres:…@127.0.0.1:5432/postgres'
+pg_restore --exit-on-error -d 'postgres://nerve:…@127.0.0.1:5432/nerve' backup/nerve.dump
+set -a; . /etc/nerve/nerve.env; set +a
+NERVE_DATABASE__URL='postgres://nerve:…@127.0.0.1:5432/nerve' nerve migrate up
+psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:5432/nerve'
+echo NERVE_WEBHOOK__DELIVERY_ENABLED=false >> /etc/nerve/nerve.env && systemctl start nerve
+```
+<!-- single-backup:end -->
+
 ### 配置参考
 
 全部配置项与默认值在 `server/configs/config.yaml`：它随程序内嵌、带注释，是唯一的清单；包与镜像里没有这个文件，取标签下的那一份 `https://github.com/open-nerve/NerveProject/blob/v<版本>/server/configs/config.yaml`。各环境的差在同目录的 `config.{dev,test,prod}.yaml`：prod 只改 `database.auto_migrate: false`（`auth.signup_enabled` 的基础值就是 `false`），prod 必填 `database.url` 与 `auth.jwt.private_key_file`。任一项以环境变量覆盖（`NERVE_` 加路径、层级之间双下划线、列表用逗号，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`），或放一份 `config.yaml`、`config.prod.yaml` 在 `NERVE_CONFIG_DIR` 指的目录里；从低到高依次是内嵌的 `config.yaml`、内嵌的 `config.<env>.yaml`、`NERVE_CONFIG_DIR` 里的这两份、（只 dev）`server/configs/config.local.yaml`、环境变量。生效的配置是启动日志的第一条 `configuration loaded`（秘密与路径只记是否设了，键名带 `_set`），以它核对。`cleanup.*` 是共用清理的批量与周期，它每次运行的预算却是 `files.cleanup_budget`（M5/P2 复用，没有改名）。

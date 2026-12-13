@@ -8,6 +8,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -32,16 +33,81 @@ import { runNerve, startNerve, type Nerve } from "./server";
 // production, with a signing key made by Node's crypto (0600) and a storage root of the server's own. The program is
 // NERVE_RELEASE_PROGRAM, else this checkout's bin/nerve (make build): P8 gives the release's Linux program. A backup
 // takes README's 备份与恢复: the roles (pg_dumpall --globals-only), the database (pg_dump -Fc), the storage root with its
-// modification times and the key; a restore brings them to a new server. Each drill writes its evidence, <file>.json,
+// modification times and the key; it first checks that README's single-backup block holds the commands backup and
+// restore run, in order. A restore brings them to a new server, a day older. Each drill writes its evidence, <file>.json,
 // to the directory NERVE_DRILL_EVIDENCE names, and attaches it. Keys, storage roots and backups live in a new directory
 // under os.tmpdir(), removed at the end; the containers go with their volumes.
 
 const root = path.resolve(import.meta.dirname, "../..");
 const grantsFile = path.join(root, "deploy/runtime-grants.sql");
+const readmeFile = path.join(root, "README.md");
 /** README's login roles: the owner of the database nerve, who migrates, and the runtime group's, who serves. */
 type Role = "nerve" | "nerve_app";
 /** auth.session_cleanup_interval of every drill's nerve: short, so that River's periodic jobs show within seconds. */
 const sessionCleanupInterval = "2s";
+/** How much older a restore makes each stored object: a day and an hour, restored the day after the backup (R7). */
+const agedBy = 25 * 60 * 60 * 1000;
+
+/** The commands backup and restore run, each as README's single-backup block must hold it, in the block's order. */
+const backupCommands = [
+  ["pg_dumpall --globals-only", /\bpg_dumpall --globals-only\b/],
+  ["pg_dump -Fc", /\bpg_dump -Fc\b/],
+  ["CREATE DATABASE nerve OWNER nerve", /\bCREATE DATABASE nerve OWNER nerve\b/],
+  ["pg_restore --exit-on-error", /\bpg_restore --exit-on-error\b/],
+  ["nerve migrate up", /\bnerve migrate up\b/],
+  ["runtime-grants.sql", /\bruntime-grants\.sql\b/],
+] as const;
+
+/**
+ * Throws unless the code lines of README's single-backup block (between <!-- single-backup:begin --> and
+ * <!-- single-backup:end -->, in code fences, comments left out) hold each of backupCommands, in order by its first
+ * occurrence (as fixtures/compose.ts reads the install block), naming each missing or out of order (M8 P7b spec §2.9).
+ */
+function expectBackupInReadme(): void {
+  const lines = readFileSync(readmeFile, "utf8").split("\n");
+  const marker = (side: string) => lines.findIndex((line) => line.trim() === `<!-- single-backup:${side} -->`);
+  const [begin, end] = [marker("begin"), marker("end")];
+  if (begin < 0 || end < begin) throw new Error("README.md has no single-backup block");
+  const code: { n: number; text: string }[] = [];
+  let fenced = false;
+  for (let n = begin + 1; n < end; n++) {
+    const text = lines[n]?.trim() ?? "";
+    if (text.startsWith("```")) fenced = !fenced;
+    else if (fenced && !text.startsWith("#")) code.push({ n: n + 1, text });
+  }
+  const problems: string[] = [];
+  let before: { shown: string; n: number; column: number } | undefined;
+  for (const [shown, re] of backupCommands) {
+    const line = code.find(({ text }) => re.test(text));
+    if (!line) {
+      problems.push(`no ${shown}`);
+      continue;
+    }
+    const at = { shown, n: line.n, column: line.text.search(re) };
+    if (before && (at.n < before.n || (at.n === before.n && at.column < before.column))) {
+      problems.push(`${shown} (README.md:${at.n}) comes before ${before.shown} (README.md:${before.n})`);
+    }
+    before = at;
+  }
+  if (problems.length > 0) {
+    throw new Error(`README.md's single-backup block, whose commands the drill runs in order: ${problems.join("; ")}`);
+  }
+}
+
+/**
+ * Puts each object's stored time under the storage root storage back by agedBy. The local store's cleanup takes an
+ * object's age from the stored_at its meta.json records (server/internal/modules/asset/adapter/local/object.go), not
+ * from the file system's modification times, which a backup keeps all the same.
+ */
+function ageObjects(storage: string): void {
+  const objects = path.join(storage, "objects");
+  for (const key of existsSync(objects) ? readdirSync(objects) : []) {
+    const file = path.join(objects, key, "meta.json");
+    const meta = JSON.parse(readFileSync(file, "utf8")) as { stored_at: string };
+    meta.stored_at = new Date(Date.parse(meta.stored_at) - agedBy).toISOString();
+    writeFileSync(file, JSON.stringify(meta));
+  }
+}
 
 /** A nerve serve of the drill. */
 interface Served {
@@ -86,8 +152,9 @@ interface Drill {
   /** A new server like compose's: README's roles and database, migrated, granted, with a first account. */
   install(tag: string): Promise<DrillServer>;
   /**
-   * Backs server up: the database (its roles, then pg_dump -Fc) and the files (its storage root, then its key), the
-   * database first unless order says otherwise, with between run between the two.
+   * Backs server up, once README's single-backup block holds its and restore's commands: the database (its roles, then
+   * pg_dump -Fc) and the files (its storage root, then its key), the database first unless order says otherwise, with
+   * between run between the two.
    */
   backup(
     server: DrillServer,
@@ -95,8 +162,8 @@ interface Drill {
   ): Promise<Backup>;
   /**
    * Restores backup to a new server (tag): its roles, the database nerve made by the superuser for nerve, pg_restore,
-   * nerve migrate up, migrate status, the grants; the storage root copied with its modification times; the backup's
-   * key, or a new one.
+   * nerve migrate up, migrate status, the grants; the storage root copied with its modification times, each object's
+   * stored time put back by agedBy; the backup's key, or a new one.
    */
   restore(backup: Backup, tag: string, options?: { newKey?: boolean }): Promise<DrillServer>;
 }
@@ -219,6 +286,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
           return server;
         },
         async backup(server, { order = "database first", between = async () => undefined } = {}) {
+          expectBackupInReadme();
           const into = mkdtempSync(path.join(dir, "backup-"));
           const backup: Backup = {
             globals: path.join(into, "globals.sql"),
@@ -266,6 +334,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
           }
           const files = path.join(dir, `${postgres.name}-files`);
           cpSync(backup.files, files, { recursive: true, preserveTimestamps: true });
+          ageObjects(files);
           const server = serverOn(postgres, key, files, backup.email);
           // nerve migrate up on the restored database does nothing, and migrate status has every migration applied
           const up = await server.command(["migrate", "up"], { as: "nerve" });
