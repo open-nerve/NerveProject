@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { appendFileSync, chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -214,8 +215,11 @@ export const composeTest = base.extend<{ installed: Installed }>({
       const image = await releaseImage();
       const composeText = readFileSync(composeFile, "utf8");
       const locale = initdbLocale(composeText);
-      const dir = info.outputPath("compose");
-      mkdirSync(dir, { recursive: true });
+      // The project directory holds what compose bind-mounts (the key), so it is a new one under os.tmpdir(), never under
+      // the test's output: Playwright deletes and makes e2e/test-results again as each run starts, and Docker Desktop's
+      // file sharing then does not see new names under it ("bind source path does not exist", found at M8 P7b's mid
+      // checkpoint). The attachments stay in the test's output.
+      const dir = mkdtempSync(path.join(tmpdir(), projectPrefix));
       const project = composeProject(dir);
       const errors: unknown[] = [];
       let started = false;
@@ -288,6 +292,12 @@ export const composeTest = base.extend<{ installed: Installed }>({
         }
         if (started) await project.down().catch(kept);
         await expectNothingLeft(project.name).catch(kept);
+        try {
+          // A key chowned to 65532 on Linux goes too: unlinking needs write access to the directory only, which is ours.
+          rmSync(dir, { recursive: true, force: true });
+        } catch (error) {
+          kept(error);
+        }
       }
       if (errors.length === 1) throw errors[0];
       if (errors.length > 1) throw new AggregateError(errors, "compose fixture and its cleanup failed");
