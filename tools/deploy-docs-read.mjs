@@ -1,7 +1,8 @@
 // The reading of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10): the repository's files it judges, as texts by their
 // paths, and what its rules take from them. README.md is read by lines, its markers each enclosing a region whose code
 // is the lines of its fenced code blocks (trimmed, those starting with # left out) and whose prose is the lines outside
-// them, and as an outline: its lines outside code blocks and each block's opening line; server/configs/config.yaml and
+// them, and as an outline: its lines outside code blocks and each block's opening line, an unrun line with its name
+// (<!-- unrun: <name> -->: D6, and D4 in tools/deploy-docs-notes.mjs); server/configs/config.yaml and
 // deploy/compose.yaml with yaml (compose with merge keys, for `<<: *nerve`); deploy/Dockerfile by lines; the fixtures
 // that run README's blocks as code, their comments left out. What it cannot read is fatal (exit 2 in the tool): a file
 // missing or not a mapping, compose without the key's secret, the nerve service or db's image, a Dockerfile without
@@ -10,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseDocument } from "yaml";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+export const ROOT = path.resolve(import.meta.dirname, "..");
 export const README = "README.md";
 const CONFIG = "server/configs/config.yaml";
 const COMPOSE = "deploy/compose.yaml";
@@ -19,6 +20,7 @@ const FILES = [README, CONFIG, COMPOSE, DOCKERFILE];
 const MARKERS = ["install", "config-reference", "compose-backup", "single-backup"];
 export const SERVICE = "nerve";
 const KEY_SECRET = "nerve-signing-key";
+const UNRUN = /^<!-- unrun: ([a-z0-9-]+) -->$/;
 
 export const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 export const at = (file, line) => (line ? `${file}:${line}` : file);
@@ -48,15 +50,17 @@ function region(lines, name, fatal) {
   return { begin: begin + 1, end: end + 1, code, prose };
 }
 
-// README's lines outside its code blocks and each block's opening line (opens): 1-based line, the line, trimmed.
-function outlineOf(lines) {
+// A Markdown text's lines outside its code blocks and each block's opening line (opens): 1-based line, the line,
+// trimmed, and an unrun line's name (unrun; undefined on any other line, a malformed unrun line too).
+export function outlineOf(lines) {
   const outline = [];
   let fence = null;
   lines.forEach((line, n) => {
     if (fence !== null) fence = closes(line, fence) ? null : fence;
     else {
+      const text = line.trim();
       fence = fenceOf(line) ?? null;
-      outline.push({ n: n + 1, line, text: line.trim(), opens: fence !== null });
+      outline.push({ n: n + 1, line, text, opens: fence !== null, unrun: text.match(UNRUN)?.[1] });
     }
   });
   return outline;
@@ -118,7 +122,10 @@ export function read(files, runners) {
   return { fatal, world: { config, compose, comments, key, user, blocks, dbImage, outline, sources } };
 }
 
-/** The repository's files the rules judge and the runners' fixtures, by their paths; throws when one cannot be read. */
-export function readRepository(runners) {
-  return new Map([...FILES, ...runners].map((file) => [file, fs.readFileSync(path.join(ROOT, file), "utf8")]));
+/**
+ * The repository's files the rules judge and the others they name (the runners' fixtures, D4's Makefile and release
+ * notes), by their paths; throws when one cannot be read.
+ */
+export function readRepository(others) {
+  return new Map([...FILES, ...others].map((file) => [file, fs.readFileSync(path.join(ROOT, file), "utf8")]));
 }

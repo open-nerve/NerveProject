@@ -1,0 +1,115 @@
+// D4 of tools/deploy-docs.mjs, the release notes (M8 P7b spec §2.12, re-121 m11, m13): their reading and their rule.
+// A version opens with its notes: the Makefile's default VERSION ?= X.Y.Z[-…] (one line) names docs/release-notes/
+// vX.Y.Z.md, which must be there (README“维护”; release.yml's version job reads it, and it is the release page's text).
+// v0.1.0.md has the seven second-level headings of spec §2.12, each once and in that order, and its 本版没有运行过的
+// names each README unrun block (<!-- unrun: <name> -->, D6) as a whole word; later versions' notes are not held to
+// those two. No notes file holds a relative Markdown link (inline, image or reference; a target not starting with
+// http://, https:// or #): it would break on the release page, so the notes link under the tag or write the bare path.
+// Code blocks are not read, nor code spans for links. Fatal (exit 2 in the tool): VERSION ?= not once, or no version.
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT, README, at, outlineOf } from "./deploy-docs-read.mjs";
+
+const MAKEFILE = "Makefile";
+const NOTES = "docs/release-notes";
+const FIRST = `${NOTES}/v0.1.0.md`;
+const HEADINGS = [
+  "这是什么",
+  "支持的部署",
+  "安装与升级",
+  "备份与恢复",
+  "已知限制",
+  "本版没有运行过的",
+  "许可证与第三方",
+];
+const UNRUN_SECTION = "本版没有运行过的"; // the sixth
+const DEFAULT = /^VERSION \?=\s*(.*?)\s*$/;
+const VERSION = /^(\d+\.\d+\.\d+)(?:[-+]\S*)?$/;
+const H2 = /^##(?!#)\s+(.+?)\s*$/;
+const LINK = /!?\[[^\]]*\]\(\s*<?([^)\s>]*)|^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)/g;
+const ABSOLUTE = /^(?:https?:\/\/|#)/;
+
+/** The repository's paths D4 reads: the Makefile and each release notes file (none while the directory is not there). */
+export function notesPaths() {
+  const dir = path.join(ROOT, NOTES);
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith(".md")) : [];
+  return [MAKEFILE, ...names.toSorted().map((name) => `${NOTES}/${name}`)];
+}
+
+/** What D4 takes from files (a Map of path to text): the Makefile's default version and its line, each note's prose. */
+export function notesOf(files, fatal) {
+  const defaults = (files.get(MAKEFILE) ?? "")
+    .split("\n")
+    .flatMap((text, k) => (DEFAULT.test(text) ? [{ n: k + 1, value: text.match(DEFAULT)[1] }] : []));
+  const [{ n, value } = {}] = defaults;
+  if (defaults.length !== 1) fatal.push(`${MAKEFILE}: VERSION ?= occurs ${defaults.length} times, not once`);
+  else if (!VERSION.test(value)) fatal.push(`${at(MAKEFILE, n)}: VERSION ?= ${value} is no X.Y.Z, X.Y.Z-… or X.Y.Z+…`);
+  const notes = [...files].filter(([file]) => file.startsWith(`${NOTES}/`) && file.endsWith(".md"));
+  // each note's lines outside its code blocks (an opening line is not prose)
+  const prose = ([file, text]) => [file, outlineOf(text.split("\n")).filter(({ opens }) => !opens)];
+  return { version: value, base: value?.match(VERSION)?.[1], line: n, notes: new Map(notes.map(prose)) };
+}
+
+// v0.1.0.md's second-level headings against the seven: each once, none else, the first of each in order.
+function headings(found, report) {
+  for (const title of HEADINGS) {
+    const same = found.filter((heading) => heading.title === title);
+    if (same.length === 0) report(0, `has no ## ${title} (the seven headings of spec §2.12, each once, in order)`);
+    for (const { n } of same.slice(1)) report(n, `## ${title} twice`);
+  }
+  const seen = new Set();
+  let last = -1;
+  for (const { n, title } of found) {
+    const k = HEADINGS.indexOf(title);
+    if (k < 0) report(n, `## ${title} is not one of the seven headings of spec §2.12`);
+    else if (!seen.has(title) && k < last) report(n, `## ${title} comes after ## ${HEADINGS[last]}`);
+    else last = Math.max(last, k);
+    seen.add(title);
+  }
+}
+
+// v0.1.0.md's 本版没有运行过的 against README's unrun blocks: each name in it as a whole word.
+function unnamed(prose, found, unrun, report) {
+  const k = found.findIndex(({ title }) => title === UNRUN_SECTION);
+  if (k < 0) return;
+  const [from, to] = [found[k].n, found[k + 1]?.n ?? Infinity];
+  const section = prose.filter(({ n }) => from < n && n < to);
+  for (const { n, name } of unrun) {
+    const word = new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`);
+    if (section.some(({ line }) => word.test(line))) continue;
+    report(from, `## ${UNRUN_SECTION} does not name ${name}, README's unrun block (${at(README, n)})`);
+  }
+}
+
+/** D4: the default version's notes are there; no note links relatively; v0.1.0.md's headings and unrun names. */
+export function d4({ notes: { version, base, line, notes }, outline }) {
+  const problems = [];
+  const reportIn = (file) => (n, message) => problems.push(`${at(file, n)}: D4 ${message}`);
+  const wanted = `${NOTES}/v${base}.md`;
+  if (!notes.has(wanted)) {
+    reportIn(MAKEFILE)(line, `${wanted} is missing: VERSION ?= ${version} opens ${base}, its notes too (README“维护”)`);
+  }
+  for (const [file, prose] of notes) {
+    for (const { n, line: text } of prose) {
+      for (const [, inline, defined] of text.replace(/`[^`]*`/g, "").matchAll(LINK)) {
+        const target = inline ?? defined;
+        if (ABSOLUTE.test(target)) continue;
+        reportIn(file)(
+          n,
+          `a relative link ${target}: it breaks on the release page; link under the tag or write the path`
+        );
+      }
+    }
+  }
+  const unrun = outline.flatMap(({ n, unrun: name }) => (name === undefined ? [] : [{ n, name }]));
+  const first = notes.get(FIRST);
+  if (first !== undefined) {
+    const found = first.flatMap(({ n, line: text }) => (H2.test(text) ? [{ n, title: text.match(H2)[1] }] : []));
+    headings(found, reportIn(FIRST));
+    unnamed(first, found, unrun, reportIn(FIRST));
+  }
+  return {
+    problems,
+    count: `release notes: ${notes.size} in ${NOTES}, v${base} for ${version}, ${unrun.length} unrun names`,
+  };
+}

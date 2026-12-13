@@ -6,7 +6,7 @@
     ".": {
       // 由 Makefile 调用（make gen-web、make lint-web 等），package.json 的脚本中看不到
       "ignoreDependencies": ["@redocly/cli", "turbo"],
-      // 关键词守卫、翻译键与对等验收的检查由 make lint-web 调用（tools/parity-read.mjs、tools/parity-lex.mjs、tools/parity-samples.mjs、tools/phase.mjs 由它们导入）；第三方声明的生成由 make dist 调用（tools/notices-read.mjs、tools/notices-samples.mjs 由它导入、后者再导入 tools/notices-world.mjs，M8 P7a spec §2.6）；发布闸（tools/release-gate.mjs，M8 P7a spec §2.13）由 release.yml 的 gate 作业调用，knip 的 GitHub Actions 插件从工作流里认得它，不列（列了即 redundant entry）；工作流的结构核由 make lint-web 调用（tools/workflows-samples.mjs 由它导入，M8 P7a 整分支审查 I2）；部署文档的核由 make lint-web 调用（tools/deploy-docs-samples.mjs 由它导入，M8 P7b spec §2.4）；常见密码名单的生成脚本由人手动运行（M2 设计 3.8）。package.json 的脚本中都看不到
+      // 关键词守卫、翻译键与对等验收的检查由 make lint-web 调用（tools/parity-read.mjs、tools/parity-lex.mjs、tools/parity-samples.mjs、tools/phase.mjs 由它们导入）；第三方声明的生成由 make dist 调用（tools/notices-read.mjs、tools/notices-samples.mjs 由它导入、后者再导入 tools/notices-world.mjs，M8 P7a spec §2.6）；发布闸（tools/release-gate.mjs，M8 P7a spec §2.13）由 release.yml 的 gate 作业调用，knip 的 GitHub Actions 插件从工作流里认得它，不列（列了即 redundant entry）；工作流的结构核由 make lint-web 调用（tools/workflows-samples.mjs 由它导入，M8 P7a 整分支审查 I2）；部署文档的核由 make lint-web 调用（tools/deploy-docs-read.mjs、tools/deploy-docs-notes.mjs、tools/deploy-docs-samples.mjs 由它导入，M8 P7b spec §2.4、§2.12）；常见密码名单的生成脚本由人手动运行（M2 设计 3.8）。package.json 的脚本中都看不到
       "entry": [
         "tools/keywords.mjs",
         "tools/i18n-keys.mjs",

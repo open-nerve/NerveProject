@@ -1,17 +1,21 @@
-// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10), kept apart from the tool as
+// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10, §2.12), kept apart from the tool as
 // tools/workflows-samples.mjs is. They are in-memory texts, not the repository's files: WORLD is a small README,
-// config.yaml, compose, Dockerfile and the two fixtures that run README's blocks, which the tool must judge clean; each
-// sample is WORLD with edits and the problem it must give (the start of one of the tool's lines after its
-// "<file>:<line>: "), or null for none. An edit is [file, old, new], the old text exactly once in that file (a moved
-// anchor fails loudly). Each rule has samples that pass and that fail; D2's include the six of spec §2.4, "in order"
-// read as the drafter's probe L/probes/d2-first.mjs reads it: each command's first occurrence; D5's and D6's include
-// t10-mut-d5-volume, -d5-image, -d6-unrun and -d6-runner.
+// config.yaml, compose, Dockerfile, the two fixtures that run README's blocks, a Makefile and two release notes (v0.1.0
+// and the next), which the tool must judge clean; each sample is WORLD with edits and the problem it must give (the
+// start of one of the tool's lines after its "<file>:<line>: "), or null for none. An edit is [file, old, new], the old
+// text exactly once in that file (a moved anchor fails loudly). Each rule has samples that pass and that fail; D2's
+// include the six of spec §2.4, "in order" read as the drafter's probe L/probes/d2-first.mjs reads it: each command's
+// first occurrence; D5's and D6's include t10-mut-d5-volume, -d5-image, -d6-unrun and -d6-runner; D4's t12-mut-heading,
+// -version, -relative and -unrun.
 const R = "README.md";
 const C = "server/configs/config.yaml";
 const K = "deploy/compose.yaml";
 const D = "deploy/Dockerfile";
 const EC = "e2e/fixtures/compose.ts";
 const ED = "e2e/fixtures/drill.ts";
+const M = "Makefile";
+const N = "docs/release-notes/v0.1.0.md";
+const N2 = "docs/release-notes/v0.2.0.md";
 
 const lines = (...rows) => rows.join("\n") + "\n";
 const after = (file, anchor, added) => [file, anchor, anchor + added];
@@ -33,6 +37,8 @@ const PACK = `${IMAGE} tar -C /var/lib/nerve/files -cpf - .`;
 const DB_UP = "docker compose up -d --wait db\n";
 const UNRUN = "<!-- unrun: systemd-unit -->\n";
 const MARKER = "`<!-- single-backup:${side} -->`";
+const TAG = "https://github.com/open-nerve/NerveProject/blob/v0.2.0/README.md";
+const SKIPPED = "- `systemd-unit`：systemd 单元的样例\n";
 
 export const WORLD = {
   [R]: lines(
@@ -132,8 +138,19 @@ export const WORLD = {
     'readmeSteps("install", installSteps);'
   ),
   [ED]: lines("// README's <!-- single-backup:begin --> block", `const marker = (side) => ${MARKER};`),
+  [M]: lines("GOLANGCI_LINT_VERSION := 2.13.2", "VERSION ?= 0.1.0-dev"),
+  [N]: lines(
+    "# Nerve v0.1.0\n## 这是什么",
+    "仓库 https://github.com/open-nerve/NerveProject，[差异清单](https://example.com/v0.1.0/plane-diff.md)。",
+    "## 支持的部署\n## 安装与升级\n### 升级\n## 备份与恢复\n见[已知限制](#已知限制)。\n## 已知限制",
+    "```md\n## 代码块里的一行\n[x](../in-code.md)\n```",
+    `## 本版没有运行过的\n${SKIPPED}## 许可证与第三方`,
+    "`[不是链接](LICENSE)`"
+  ),
+  [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`),
 };
 
+const D4_UNNAMED = (name) => `D4 ## 本版没有运行过的 does not name ${name}, README's unrun block`;
 const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
 const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands for exactly per_minute and burst`;
 
@@ -165,6 +182,8 @@ export const SAMPLES = [
     "<!-- compose-backup:begin -->\n",
     "",
   ]),
+  fail("a Makefile without VERSION ?=", "VERSION ?= occurs 0 times, not once", [M, "VERSION ?=", "VERSION :="]),
+  fail("a default VERSION that is no version", "VERSION ?= dev is no X.Y.Z", [M, "0.1.0-dev", "dev"]),
   // D1 the configuration reference
   pass("D1 keys in another order", [R, "`addr`、`addr_file`", "`addr_file`、`addr`"]),
   pass("D1 a group's two keys written out", [R, "`anonymous` |", "`anonymous.per_minute`、`anonymous.burst` |"]),
@@ -285,4 +304,41 @@ export const SAMPLES = [
     MARKER,
     "`<!-- single-backups:${side} -->`",
   ]),
+  // D4 the release notes (the seven headings and the unrun names for v0.1.0 alone)
+  pass("D4 the default a release", [M, "0.1.0-dev", "0.1.0"]),
+  pass("D4 the default moved on, its notes in", [M, "0.1.0-dev", "0.2.0-dev"]),
+  fail("D4 the default's notes missing (t12-mut-version)", "D4 docs/release-notes/v0.3.0.md is missing", [
+    M,
+    "0.1.0-dev",
+    "0.3.0-dev",
+  ]),
+  fail("D4 a heading left out (t12-mut-heading)", "D4 has no ## 已知限制", [N, "## 已知限制\n", ""]),
+  fail("D4 a heading twice", "D4 ## 已知限制 twice", after(N, "## 许可证与第三方\n", "## 已知限制\n")),
+  fail("D4 a heading not of the seven", "D4 ## 亮点 is not one of the seven", after(N, "## 这是什么\n", "## 亮点\n")),
+  fail(
+    "D4 two headings swapped",
+    "D4 ## 支持的部署 comes after ## 安装与升级",
+    swap(N, "## 支持的部署", "## 安装与升级")
+  ),
+  fail(
+    "D4 a relative link (t12-mut-relative)",
+    "D4 a relative link ../../README.md",
+    after(N, "### 升级\n", "见 [README](../../README.md)。\n")
+  ),
+  fail("D4 a relative image", "D4 a relative link logo.png", after(N, "## 这是什么\n", "![标志](logo.png)\n")),
+  fail("D4 a relative reference", "D4 a relative link ./x.md", after(N, "## 已知限制\n", "[x]: ./x.md\n")),
+  fail("D4 a relative link in the next notes", "D4 a relative link README.md", [N2, TAG, "README.md"]),
+  fail("D4 an unrun name left out (t12-mut-unrun)", D4_UNNAMED("systemd-unit"), [N, SKIPPED, ""]),
+  fail("D4 an unrun name in a longer one", D4_UNNAMED("systemd-unit"), [N, "`systemd-unit`", "`systemd-units`"]),
+  fail(
+    "D4 an unrun name in another section",
+    D4_UNNAMED("systemd-unit"),
+    [N, SKIPPED, ""],
+    after(N, "## 已知限制\n", SKIPPED)
+  ),
+  fail(
+    "D4 README's new unrun block",
+    D4_UNNAMED("upgrade-x"),
+    after(R, "### 升级\n", "<!-- unrun: upgrade-x -->\n```\nx\n```\n")
+  ),
 ];

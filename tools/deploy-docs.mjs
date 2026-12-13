@@ -1,7 +1,7 @@
 // README's 部署 section against the files it describes (M8 P7b spec §2.4, R3). Its reading is tools/deploy-docs-read.mjs:
 // README.md, server/configs/config.yaml, deploy/compose.yaml (yaml, with merge keys for `<<: *nerve`) and
 // deploy/Dockerfile; the commands are the lines of fenced code blocks between a pair of README markers, those starting
-// with # left out. The rules are here:
+// with # left out. The rules are here, but D4 (the release notes, spec §2.12) is in tools/deploy-docs-notes.mjs:
 // - D1: between the config-reference markers one table; its first column names each section of config.yaml once, its
 //   second exactly the section's leaves (nested as jwt.private_key_file; a group's name stands for <group>.per_minute
 //   and <group>.burst only where config.yaml's group is exactly those two keys).
@@ -17,6 +17,7 @@
 // Exit 2 on a file it cannot read, a marker missing, twice or out of order, a code block left open; exit 1 on a rule.
 // usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples of
 //        tools/deploy-docs-samples.mjs; make lint-web runs both)
+import { d4, notesOf, notesPaths } from "./deploy-docs-notes.mjs";
 import { DOCKERFILE, README, SERVICE, at, dockerRunOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
 import { SAMPLES, WORLD } from "./deploy-docs-samples.mjs";
 
@@ -28,7 +29,6 @@ const UP = new RegExp(`\\bdocker compose up -d --wait${END}`);
 const TITLE = /^(?:- \*\*(.+?)\*\*|#{1,6}\s+(.+?)\s*$)/;
 const DB_UP = /\bdocker compose up -d --wait db$/;
 const STEPS = ["安装（示例 compose）", "安装（单个程序）", "升级", "备份与恢复"];
-const UNRUN = /^<!-- unrun: ([a-z0-9-]+) -->$/;
 // D6's table: who runs each marker pair's commands (the drill only checks the order of six of them, M8 P7b T9).
 const RUNNERS = [
   ["install", "e2e/fixtures/compose.ts", "runs its commands in order"],
@@ -210,19 +210,18 @@ function d6({ blocks, outline, sources }) {
   const headings = new Map(STEPS.map((step) => [step, 0]));
   const names = new Map();
   let section = null;
-  outline.forEach(({ n, text, opens }, k) => {
+  outline.forEach(({ n, text, opens, unrun }, k) => {
     const heading = text.match(/^#{1,3}\s+(.+)$/)?.[1];
     if (heading !== undefined) section = headings.has(heading) ? heading : null;
     if (heading !== undefined && section !== null) headings.set(section, headings.get(section) + 1);
-    const unrun = outline[k - 1]?.n === n - 1 && UNRUN.test(outline[k - 1].text);
-    const lacks = opens && section !== null && !marked(n) && !unrun;
+    const unrunBefore = outline[k - 1]?.n === n - 1 && outline[k - 1].unrun !== undefined;
+    const lacks = opens && section !== null && !marked(n) && !unrunBefore;
     if (lacks) report(n, `a code block of ${section} is in no marker pair (${PAIRS}) nor right after an unrun line`);
     if (!text.startsWith("<!-- unrun:")) return;
-    const name = text.match(UNRUN)?.[1];
-    if (name === undefined) report(n, `${text}: write <!-- unrun: <name> -->, the name of a-z, 0-9 and -`);
+    if (unrun === undefined) report(n, `${text}: write <!-- unrun: <name> -->, the name of a-z, 0-9 and -`);
     else if (!outline[k + 1]?.opens) report(n, `${text} is not right before a code block`);
-    else if (names.has(name)) report(n, `${text} twice (${at(README, names.get(name))})`);
-    names.set(name, names.get(name) ?? n);
+    else if (names.has(unrun)) report(n, `${text} twice (${at(README, names.get(unrun))})`);
+    names.set(unrun, names.get(unrun) ?? n);
   });
   for (const [step, times] of headings) if (times !== 1) report(0, `README has ${times} headings ### ${step}, not one`);
   for (const [name, file, how] of RUNNERS) {
@@ -235,8 +234,9 @@ function d6({ blocks, outline, sources }) {
 
 function judge(files) {
   const { fatal, world } = read(files, RUNNER_FILES);
+  const notes = notesOf(files, fatal);
   if (fatal.length > 0) return { fatal, problems: [], counts: null };
-  const results = [d1, d2, d3, d5, d6].map((rule) => rule(world));
+  const results = [d1, d2, d3, d4, d5, d6].map((rule) => rule({ ...world, notes }));
   return { fatal, problems: results.flatMap((r) => r.problems), counts: results.map((r) => r.count).join("; ") };
 }
 
@@ -289,7 +289,7 @@ if (args[0] === "--self-check") {
 } else {
   let files;
   try {
-    files = readRepository(RUNNER_FILES);
+    files = readRepository([...RUNNER_FILES, ...notesPaths()]);
   } catch (error) {
     stop(`cannot read: ${error.message}`, 2);
   }
