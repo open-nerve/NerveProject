@@ -8,9 +8,11 @@
 // outside the table at each of the five places judge() applies it (a web package, a Go module, the standard library, a
 // package a bundled file lists, the entry by hand) and each other check of what was read that no sample held (a file
 // registered but not found, a module without license files, the two stale web entries, pnpm's name and version against
-// the package's own, go list and go version -m against each other, the standard texts, fallback texts and covers).
-// Its output holds no absolute path, the full Apache-2.0 text once, for the two modules that point to it (ruling ②),
-// and each fallback's copyright line once.
+// the package's own, go list and go version -m against each other, the standard texts, fallback texts and covers); and,
+// after P7a's limited re-review (R4; M8 P7c spec §2.3), the five places no sample reached: the cover() of the entry by
+// hand and of the standard library, go version -m without GOOS, a standard text not in tools/notices-texts/ and a
+// "fallback" in covers for a package without a fallback. Its output holds no absolute path, the full Apache-2.0 text
+// once, for the two modules that point to it (ruling ②), and each fallback's copyright line once.
 import { APACHE, CACHE, GOROOT, PROGRAM, REPO, TEXT, WORKSPACE, WORLD, at, manifest, sha } from "./notices-world.mjs";
 
 const PAD = at("left-pad", "1.3.0");
@@ -254,6 +256,41 @@ export const SAMPLES = {
       "go version -m without GOARCH",
       (w) => (w.programs[0].versionM = w.programs[0].versionM.replace("\tbuild\tGOARCH=amd64\n", "")),
       [`${PROGRAM}: no GOOS or GOARCH`],
+    ],
+    // M8 P7c spec §2.3 (P7a's limited re-review R4): the five places of judge() no sample above reaches
+    [
+      "the entry by hand of two licenses with one license file",
+      (w) => (w.files[`${TYPOGRAPHY}/package.json`] = manifest("@tailwindcss/typography", "0.5.19", "MIT AND ISC")),
+      [
+        'web.bundled: @tailwindcss/typography 0.5.19: no printed text covers MIT of "MIT AND ISC"',
+        'web.bundled: @tailwindcss/typography 0.5.19: no printed text covers ISC of "MIT AND ISC"',
+      ],
+    ],
+    [
+      "the standard library's license of two ids with one license file",
+      (w) => (w.registry.std.license = "BSD-3-Clause AND MIT"),
+      [
+        'go: the standard library go1.27.1: no printed text covers BSD-3-Clause of "BSD-3-Clause AND MIT"',
+        'go: the standard library go1.27.1: no printed text covers MIT of "BSD-3-Clause AND MIT"',
+      ],
+    ],
+    [
+      "go version -m without GOOS",
+      (w) => (w.programs[0].versionM = w.programs[0].versionM.replace("\tbuild\tGOOS=linux\n", "")),
+      [`${PROGRAM}: no GOOS or GOARCH`],
+    ],
+    [
+      "a Go entry's standard text missing from tools/notices-texts/",
+      (w) => delete w.texts["Apache-2.0"],
+      [
+        "go: github.com/Up/h v0.1.0: its standard text Apache-2.0 is not in tools/notices-texts/ or not in its license",
+        "go: go.yaml.in/y v3.0.5: its standard text Apache-2.0 is not in tools/notices-texts/ or not in its license",
+      ],
+    ],
+    [
+      'covers giving an id to "fallback" for a package without a fallback',
+      (w) => delete w.registry.web.fallback["victory-vendor"],
+      ["web: victory-vendor 36.9.2: MIT is to be covered by fallback, which is not printed"],
     ],
   ],
   // the clean world's output: none of these (spec §2.6 item 6), and each text the times given (ruling ②; the fallbacks)
