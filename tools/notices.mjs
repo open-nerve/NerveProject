@@ -17,17 +17,10 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  disallowed,
-  escapeModulePath,
-  fallbackIds,
-  fallbackKey,
-  isLicenseName,
-  judge,
-  readAll,
-  readVersionM,
-} from "./notices-read.mjs";
+import { judge } from "./notices-judge.mjs";
+import { readAll, readVersionM } from "./notices-read.mjs";
 import { SAMPLES } from "./notices-samples.mjs";
+import { disallowed, escapeModulePath, fallbackIds, fallbackKey, isLicenseName } from "./notices-spdx.mjs";
 import { memoryFs } from "./notices-world.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
