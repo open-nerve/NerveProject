@@ -5,17 +5,12 @@
 // (L/probes/fix2-wf/run.sh, rewritten for the real files; "fix2 <n>"), the whole-branch review's A1, A2b, B1–B10,
 // C1–C6 and D7 ("wb", L/probes/wb/keywords/run.mjs; B1, B3, B4, B6–B10 are the same edits as fix2's) and a few for the
 // rules the review added ("fxa"). The real files themselves must give no problem.
-const WF = ".github/workflows";
-const RL = `${WF}/release.yml`;
-const RB = `${WF}/release-build.yml`;
-const CI = `${WF}/ci.yml`;
-const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
-const RB_MATRIX =
-  "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n";
-const CI_ON = "on:\n  push:\n  pull_request:\n";
+// release-build.yml's are in tools/workflows-samples-rb.mjs (split out, M8 P7c spec §2.5), after all of these.
+import { CHECKOUT, RB_SAMPLES, WF, after, one } from "./workflows-samples-rb.mjs";
 
-const after = (file, anchor, added) => [file, anchor, anchor + added];
-const one = (name, [file, old, text], want) => ({ name, edits: [[file, old, text]], want: `${file}: ${want}` });
+const RL = `${WF}/release.yml`;
+const CI = `${WF}/ci.yml`;
+const CI_ON = "on:\n  push:\n  pull_request:\n";
 
 export const SAMPLES = [
   // the drafter's 31
@@ -23,15 +18,6 @@ export const SAMPLES = [
     "fix2 1 (t13-mut-rl-branch): RL's push also takes branches",
     after(RL, '    tags: ["v*.*.*"]\n', "    branches: [main]\n"),
     "on.push must be exactly"
-  ),
-  one(
-    "fix2 2 (t13-mut-rb-upload), wb B3: RB's workflow_dispatch gains an upload input",
-    [
-      RB,
-      "        type: string\n        required: false\n  push:",
-      "        type: string\n        required: false\n      upload:\n        type: boolean\n        default: true\n  push:",
-    ],
-    "workflow_dispatch must have no upload input"
   ),
   one(
     "fix2 3: RL also on workflow_call",
@@ -45,67 +31,9 @@ export const SAMPLES = [
     "workflow_dispatch must have exactly one input"
   ),
   one(
-    "fix2 6, wb B8: RB's push loses its branches",
-    [RB, '    branches: ["**"]\n', ""],
-    "on.push must have branches and take no tags"
-  ),
-  one(
-    "fix2 7: RB's push takes tags",
-    after(RB, '    branches: ["**"]\n', '    tags: ["v*"]\n'),
-    "on.push must have branches and take no tags"
-  ),
-  one(
-    "fix2 8, wb B1: RB also on pull_request_target",
-    [RB, "\n  push:\n", "\n  pull_request_target:\n  push:\n"],
-    "on must be exactly workflow_call"
-  ),
-  one(
-    "fix2 9, wb B9: RB's upload defaults to true",
-    [
-      RB,
-      "        type: boolean\n        required: false\n        default: false\n",
-      "        type: boolean\n        required: false\n        default: true\n",
-    ],
-    "workflow_call's upload must be a boolean defaulting to false"
-  ),
-  one(
-    "fix2 10 (t13-mut-rb-build-if): RB's build loses its if",
-    [RB, "    name: build\n    if: ${{ inputs.upload }}\n", "    name: build\n"],
-    "job build must run only if"
-  ),
-  one(
-    "fix2 11 (t13-mut-rb-check-upload), wb B4: RB's check uploads dist",
-    after(
-      RB,
-      "      - name: Image\n        run: make image ARCH=${{ matrix.arch }}\n",
-      "      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n        with:\n          name: check-${{ matrix.arch }}\n          path: dist\n"
-    ),
-    "job check uploads but does not run only if"
-  ),
-  one(
-    "fix2 12: RB uses a YAML alias",
-    [RB, "permissions:\n  contents: read\n\nenv:", "permissions: &p\n  contents: read\nx-p: *p\n\nenv:"],
-    "cannot read (it holds a YAML alias"
-  ),
-  one(
     "fix2 13 (t13-mut-rl-rehearse-perm), wb B10: rehearse also packages: write",
     [RL, "      contents: write\n    env:", "      contents: write\n      packages: write\n    env:"],
     "rehearse's permissions must be exactly"
-  ),
-  one(
-    "fix2 14 (t13-mut-rb-flow-write): RB's check { contents: write }",
-    after(RB, "    if: ${{ !inputs.upload }}\n", "    permissions: { contents: write }\n"),
-    "job check grants more than read"
-  ),
-  one(
-    'fix2 15: RB\'s check "contents": "write"',
-    after(RB, "    if: ${{ !inputs.upload }}\n", '    permissions:\n      "contents": "write"\n'),
-    "job check grants more than read"
-  ),
-  one(
-    "fix2 16: RB's build environment: { name: release }",
-    after(RB, "    name: build\n    if: ${{ inputs.upload }}\n", "    environment: { name: release }\n"),
-    "job build has an environment"
   ),
   one(
     "fix2 17: ci.yml's server environment: release",
@@ -167,15 +95,6 @@ export const SAMPLES = [
     "gate must not need build"
   ),
   one(
-    "fix2 28 (t13-mut-persist): RB's check checkout keeps its credentials",
-    [
-      RB,
-      `      - uses: ${CHECKOUT}\n        with:\n          persist-credentials: false\n      # 版本先经`,
-      `      - uses: ${CHECKOUT}\n      # 版本先经`,
-    ],
-    "job check: a checkout without persist-credentials: false"
-  ),
-  one(
     "fix2 29: RL's version checkout persist-credentials: true",
     [
       RL,
@@ -185,22 +104,12 @@ export const SAMPLES = [
     "job version: a checkout without persist-credentials: false"
   ),
   one(
-    "fix2 30: RB's smoke loses its if",
-    [RB, "    if: ${{ inputs.upload }}\n    needs: build\n", "    needs: build\n"],
-    "job smoke must run only if"
-  ),
-  one(
     "fix2 31: RL's build upload: false",
     [RL, "      upload: true\n", "      upload: false\n"],
     "build must pass upload: true"
   ),
 
   // the whole-branch review's that fix2 does not hold
-  one(
-    "wb A1: RB's top-level permissions deleted",
-    [RB, "permissions:\n  contents: read\n\nenv:\n", "env:\n"],
-    "top-level permissions must be exactly"
-  ),
   one(
     "wb A2b: a new workflow on pull_request_target with contents: read and the pnpm cache",
     [
@@ -258,15 +167,6 @@ export const SAMPLES = [
     ],
     "version must check"
   ),
-  one(
-    "wb D7: RB's check matrix from an input",
-    [
-      RB,
-      `      matrix:\n${RB_MATRIX}            runner: ubuntu-24.04-arm\n    runs-on: \${{ matrix.runner }}\n    # 起草`,
-      "      matrix:\n        include: ${{ fromJSON(inputs.matrix) }}\n    runs-on: ${{ matrix.runner }}\n    # 起草",
-    ],
-    "job check's strategy must be literal"
-  ),
 
   // the rules the review added, other ways round
   one(
@@ -322,9 +222,7 @@ export const SAMPLES = [
     [RL, "--draft --prerelease --target", "--draft=false --prerelease --target"],
     "rehearse's gh release create must carry --draft --prerelease"
   ),
-  one(
-    "fxa: RB with a second top-level permissions",
-    after(RB, "permissions:\n  contents: read\n", "permissions:\n  contents: write\n"),
-    "cannot read (Map keys must be unique"
-  ),
+
+  // release-build.yml's (tools/workflows-samples-rb.mjs)
+  ...RB_SAMPLES,
 ];
