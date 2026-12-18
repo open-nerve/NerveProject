@@ -470,4 +470,6 @@ Copyright © 2026 OpenNerve。以 [GNU AGPL-3.0](LICENSE) 协议发布。版权�
 
 前端的部分代码来自 [Plane](https://github.com/makeplane/plane)（Copyright © Plane Software, Inc. and contributors，AGPL-3.0），相关文件保留了原有的版权声明。`web/apps` 和 `web/packages` 里与 Plane 的文件放在一起的 Nerve 文件带 `Copyright (c) 2026-present OpenNerve` 和 `SPDX-License-Identifier: AGPL-3.0-only`；放不下文件头的资源（例如 PNG）登记在 `web/apps/web/app/assets/brand/SOURCES.md` 里。`web/packages/api-client` 和 `web/` 以外 Nerve 自己的代码不加文件头，以本仓库的 [LICENSE](LICENSE) 为准。
 
+运行的实例在帮助菜单的“源代码”链接它运行的那个提交的源码（AGPL-3.0 第 13 条），改了代码再部署的把配置 `instance.source_url` 设成自己的源码（见“运维”的“源码地址”）。网页编进的 Plane 组件库 `@makeplane/propel` 0.3.0 的对应源码在 [`third_party/makeplane-propel-0.3.0/`](third_party/makeplane-propel-0.3.0/README.md)（从它的 source map 还原、补写一个只有类型的文件、原样收没有 source map 的文件），`make lint-web` 核它与锁定的 npm 包一致。
+
 服务端的常见密码名单 `server/internal/modules/identity/domain/common_passwords.txt` 由 `tools/password-blocklist/build.mjs` 生成；它的来源（英国国家网络安全中心的 `PwnedPasswordsTop100k.txt`）与 Open Government Licence v3.0 的声明在 [NOTICE](NOTICE)。

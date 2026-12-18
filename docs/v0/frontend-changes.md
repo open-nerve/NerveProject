@@ -17,7 +17,7 @@
 | 使用 | `apps/web` → `web/apps/web`；packages 中的 types、constants、ui、propel、editor、i18n、hooks、utils、shared-state、tailwind-config、typescript-config → `web/packages/<包名>`；`patches/react-color@2.19.3.patch` → 仓库根目录的 `patches/` |
 | 已删除（M5/P7b） | `packages/services`：web 的 axios 基类和文件工具函数曾依赖它。M1/P1 删掉了其中没有调用方的 49 个文件；M2/P5 删掉了令牌服务和 Plane 的 axios 基类（`api.service.ts`、`developer/`，PAT 改由 web 的 store 经生成的客户端调用），只剩地址规范化（带单元测试）和上传文件的元数据工具；M5/P7b 迁完文件的最后消费者后整包删除，地址规范化连同测试移到 `web/apps/web/core/lib/api-request-url.ts`，元数据工具与独有依赖 `file-type` 随旧文件链删除；M8/P4 的 T7 把它连同 web 自己的 axios 基类 `APIService`（`core/services/api.service.ts`）与 `axios` 依赖一并删去（见 3.1） |
 | 不使用 | `apps/admin`、`apps/space`、`apps/live`、`apps/api`、`apps/proxy`、`packages/logger`、`packages/decorators`、`packages/codemods`（已核实 web 及其依赖的包都不引用它们）；根目录的 `.npmrc`（pnpm 11 只从 `.npmrc` 读取认证和仓库地址，其中的其他设置都不起作用）；husky、lint-staged（Git 钩子）和 react-doctor |
-| 第三方依赖 | `@makeplane/propel` 0.3.0：Plane 发布在 npm 上的设计系统，AGPL-3.0-only，版本锁定（`pnpm-workspace.yaml` 的 catalog，不跟随发布更新）。tarball 的完整性哈希 `sha512-nGhiE42vLQVvv7NZOcQYKARJiTXyKDSSTcHOzPdtFpa+WkSz9B91jw6i+3Ikz5cpkv/aEKjOTJF+cByw2zv5ZQ==`（`pnpm-lock.yaml`）。源码：npm 上这个版本带 SLSA 来源证明，记录它由 `github.com/makeplane/propel` 的 `packages/propel`、提交 `0a31b1529c0f249a058e59ade313d8b34ea8f964` 经 `.github/workflows/release.yml` 构建；这个仓库不公开（M1/P5 时访问为 404）。包里的 source map 带着 1376 个源文件中 1375 个的全文。以后要自己修改设计令牌时，按 [M1 设计](M1-frontend-trim/M1-design.md) 3.10 评估并入源码 |
+| 第三方依赖 | `@makeplane/propel` 0.3.0：Plane 发布在 npm 上的设计系统，AGPL-3.0-only，版本锁定（`pnpm-workspace.yaml` 的 catalog，不跟随发布更新）。tarball 的完整性哈希 `sha512-nGhiE42vLQVvv7NZOcQYKARJiTXyKDSSTcHOzPdtFpa+WkSz9B91jw6i+3Ikz5cpkv/aEKjOTJF+cByw2zv5ZQ==`（`pnpm-lock.yaml`）。源码：npm 上这个版本带 SLSA 来源证明，记录它由 `github.com/makeplane/propel` 的 `packages/propel`、提交 `0a31b1529c0f249a058e59ade313d8b34ea8f964` 经 `.github/workflows/release.yml` 构建；这个仓库不公开（M1/P5 时访问为 404）。包里的 source map 带着 1376 个源文件中 1375 个的全文。对应源码随仓库（M8/P7c，B5-1）：[`third_party/makeplane-propel-0.3.0/`](../../third_party/makeplane-propel-0.3.0/README.md) 从 source map 还原 1375 个、补写 1 个只有类型的（`src/internal/variant-props.ts`，照包里的 `.d.ts`）、原样收包里没有 source map 的 240 个（`dist-unmapped/`：118 个只做转出的入口模块与它们的类型声明、1 个类型声明、3 份 Tailwind 源 CSS），连同包里的 `LICENSE`、`package.json` 与出处；`make lint-web` 里的 `tools/propel-source.mjs` 核它与锁定的包逐字节一致，升级 propel 时它红到照那份 README 重做为止（[P7c spec](M8-open-release/specs/P7c-measure-agpl.md) §2.9）。以后要自己修改设计令牌时，按 [M1 设计](M1-frontend-trim/M1-design.md) 3.10 评估并入源码 |
 
 ### 1.1 迁入时的改动（M0/P5）
 
@@ -137,6 +137,15 @@
 | `@nerve/services` 的 `helpers/index.ts` | 只按名字转出 `normalizeAPIRequestURL`。原来是 `export * from "./url"`，包入口又转出 `./helpers`，没有包外读取方的 `ensureAPITrailingSlash` 也成了包的公开接口；它留在 `url.ts`，由 `normalizeAPIRequestURL` 调用、由测试按名字导入。包现在公开 `APITokenService`、`generateFileUploadPayload`、`getFileMetaDataForUpload`、`normalizeAPIRequestURL` | Codex 对抗评审 Minor 1（整分支评审之后的修复轮） |
 | 工作区内容区（`workspace/content-wrapper.tsx`）的导入分组注释 | T3 删掉 `cn` 和应用栏的导入之后，`// nerve imports` 盖在唯一剩下的本地组件导入上，改为 `// components`；只改注释行 | 整分支评审（其后的修复轮） |
 | 仓库根目录的 `package.json`；README | 根目录格式检查的文件列表只写在 `fix:format` 里，`check:format` 是 `pnpm run fix:format --check`（同一条 oxfmt 命令的检查模式）。原来两个脚本各写一遍 7 个路径，README 再写一遍：一处加了路径另一处没加，这个路径就只检查不格式化，或者反过来，而且什么都不报错。README 改为指向这个脚本 | 整分支评审（其后的修复轮） |
+
+### 1.7 AGPL 的三项义务（M8/P7c）
+
+负责人 2026-12-03 的解读（[M8 设计](M8-open-release/M8-design.md) §15 E，M1-5 的关闭条件；[P7c spec](M8-open-release/specs/P7c-measure-agpl.md) §2.9）：
+
+- **第 5(a) 条**（改过的作品带显著的修改说明与日期）：以根目录的 `NOTICE`、本清单与 git 历史的集中说明为足够。本清单逐类记 Nerve 对来自 Plane 的代码的改动，日期见它的 git 历史，`NOTICE` 指向本清单。
+- **第 5(d) 条**（交互界面显示适当的法律声明）：适用原程序的界面没有这类声明时的例外，Plane 的界面没有，不另加。
+- **第 13 条**（经网络交互的用户能取得对应源码）：帮助菜单的“源代码”打开运行的那个提交的源码（`GET /instance` 的 `source_url`，由配置 `instance.source_url` 得出；改了代码再部署的设成自己的源码；见 3.2 的帮助菜单一行与 README“运维”的“源码地址”）；propel 0.3.0 的对应源码在 `third_party/makeplane-propel-0.3.0/`（第一节“第三方依赖”一行）。
+- 第三方请求：jsDelivr 的两类请求已改（表情数据 M3/P10，标注图标 M4/P14）；全应用没有第三方请求、没有 CSP 违规的核验见 P7c spec §2.10。
 
 ---
 
