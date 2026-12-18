@@ -4,13 +4,20 @@
 // loudly instead of judging the real file; [file, null, text] adds a new file. They are the drafter's 31 edits
 // (L/probes/fix2-wf/run.sh, rewritten for the real files; "fix2 <n>"), the whole-branch review's A1, A2b, B1–B10,
 // C1–C6 and D7 ("wb", L/probes/wb/keywords/run.mjs; B1, B3, B4, B6–B10 are the same edits as fix2's) and a few for the
-// rules the review added ("fxa"). The real files themselves must give no problem.
-// release-build.yml's are in tools/workflows-samples-rb.mjs (split out, M8 P7c spec §2.5), after all of these.
+// rules the review added ("fxa"), then release.yml's two guards and its release notes (G1–G3, M8 P7c spec §2.5). The
+// real files themselves must give no problem. release-build.yml's are in tools/workflows-samples-rb.mjs (split out, M8
+// P7c spec §2.5), after all of these.
 import { CHECKOUT, RB_SAMPLES, WF, after, one } from "./workflows-samples-rb.mjs";
 
 const RL = `${WF}/release.yml`;
 const CI = `${WF}/ci.yml`;
 const CI_ON = "on:\n  push:\n  pull_request:\n";
+
+// release.yml's whole "Not yet released" step, which G1's samples delete and move
+const NOT_YET_RELEASED = `      - name: Not yet released\n        run: |\n          if out=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" 2>&1); then\n            echo "release: v$VERSION is already released" >&2\n            exit 1\n          fi\n          case "$out" in\n            *"release not found"*) echo "release: v$VERSION is not released yet" ;;\n            *) echo "release: cannot tell whether v$VERSION is released: $out" >&2; exit 1 ;;\n          esac\n`;
+const G1 = "publish must stop unless v$VERSION is not released yet (G1)";
+const G2 = "publish must read each remote tag before it pushes (G2)";
+const G3 = "version must fail when its release notes are missing (G3)";
 
 export const SAMPLES = [
   // the drafter's 31
@@ -221,6 +228,51 @@ export const SAMPLES = [
     "fxa: rehearse with --draft=false",
     [RL, "--draft --prerelease --target", "--draft=false --prerelease --target"],
     "rehearse's gh release create must carry --draft --prerelease"
+  ),
+
+  // release.yml's two guards and its release notes (G1–G3, M8 P7c spec §2.5; P7a's limited recheck R2)
+  one("G1: publish without its Not yet released step", [RL, NOT_YET_RELEASED, ""], `${G1}: no step runs`),
+  {
+    name: "G1: the Not yet released step moved after Push the images",
+    edits: [
+      [RL, NOT_YET_RELEASED, ""],
+      [
+        RL,
+        "      - name: Provenance of the packages\n",
+        `${NOT_YET_RELEASED}      - name: Provenance of the packages\n`,
+      ],
+    ],
+    want: `${RL}: ${G1}: step "Not yet released" runs after`,
+  },
+  one(
+    "G1: a case arm before the others that goes on",
+    after(RL, '          case "$out" in\n', '            *) echo "release: v$VERSION may be released: $out" ;;\n'),
+    `${G1}: step "Not yet released" goes on at`
+  ),
+  one(
+    "G2: the push step does not read the remote tag",
+    [RL, '            if raw=$(docker buildx imagetools inspect --raw "$ref" 2>/dev/null); then\n', ""],
+    `${G2}: step "Push the images" has no docker buildx imagetools inspect`
+  ),
+  one(
+    "G2: another build's tag does not stop the push",
+    [RL, 'never all jobs" >&2\n                exit 1\n', 'never all jobs" >&2\n                true\n'],
+    `${G2}: step "Push the images" does not exit 1`
+  ),
+  one(
+    "G3: version without its Release notes step",
+    [
+      RL,
+      '      - name: Release notes\n        env:\n          BASE: ${{ steps.version.outputs.base }}\n        run: |\n          test -f "docs/release-notes/v$BASE.md" || { echo "release: docs/release-notes/v$BASE.md is missing" >&2; exit 1; }\n',
+      "",
+    ],
+    G3
+  ),
+  one("G3: missing release notes exit 0", [RL, 'is missing" >&2; exit 1; }', 'is missing" >&2; exit 0; }'], G3),
+  one(
+    "G3: the gate does not need version",
+    [RL, "  gate:\n    needs: version\n", "  gate:\n"],
+    "gate must need version (G3"
   ),
 
   // release-build.yml's (tools/workflows-samples-rb.mjs)

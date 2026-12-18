@@ -117,4 +117,27 @@ export const RB_SAMPLES = [
     after(RB, "permissions:\n  contents: read\n", "permissions:\n  contents: write\n"),
     "cannot read (Map keys must be unique"
   ),
+
+  // on.push.paths is exactly tools/release-build-paths.mjs's list (M8 P7c spec §2.5; re-124 important 1, the owner
+  // 2026-12-16: only release-dedicated files start the check run)
+  one(
+    "paths: RB's paths lose deploy/smoke.sh",
+    [RB, "      - deploy/smoke.sh\n", ""],
+    "on.push.paths lacks deploy/smoke.sh"
+  ),
+  one(
+    "paths: RB's paths gain README.md",
+    after(RB, "      - pnpm-lock.yaml\n", "      - README.md\n"),
+    "on.push.paths has README.md"
+  ),
+  one(
+    "paths: RB's paths gain e2e/fixtures/**",
+    after(RB, "      - pnpm-lock.yaml\n", "      - e2e/fixtures/**\n"),
+    "on.push.paths has e2e/fixtures/**"
+  ),
+  one(
+    "paths: RB's paths list Makefile twice",
+    after(RB, "      - pnpm-lock.yaml\n", "      - Makefile\n"),
+    "on.push.paths lists Makefile 2 times"
+  ),
 ];
