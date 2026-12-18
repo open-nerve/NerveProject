@@ -79,6 +79,9 @@ export function judge(read, registry, texts) {
     for (const id of entry.texts ?? []) {
       if (!texts.has(id) || !licenseIds(entry.license).includes(id)) {
         problems.push(`${who}: its standard text ${id} is not in tools/notices-texts/ or not in its license`);
+      } else if (texts.get(id).includes("<copyright>")) {
+        // M8 P7c spec §2.4 item 2: printed as it is, a placeholder would stay a placeholder
+        problems.push(`${who}: its standard text tools/notices-texts/${id}.txt holds <copyright>, which nothing fills`);
       }
     }
     cover(who, entry.license, [...files.keys()], entry.covers, entry.texts ?? []);
@@ -107,7 +110,27 @@ export function judge(read, registry, texts) {
       continue;
     }
     for (const id of key === undefined ? [] : wanted) {
-      if (!texts.has(id)) problems.push(`${who}: its fallback has no text tools/notices-texts/${id}.txt`);
+      if (!texts.has(id)) {
+        problems.push(`${who}: its fallback has no text tools/notices-texts/${id}.txt`);
+        continue;
+      }
+      // M8 P7c spec §2.4 item 2: the copyright line goes where the text holds <copyright>, once
+      const times = texts.get(id).split("<copyright>").length - 1;
+      if (times !== 1) {
+        problems.push(
+          `${who}: its fallback text tools/notices-texts/${id}.txt holds <copyright> ${times} times, not once`
+        );
+      }
+    }
+    // M8 P7c spec §2.4 item 1: the files printed cover a package's one id by themselves only when a license file other
+    // than NOTICE is at its root and none lies deeper (a bundled component's); otherwise web.covers names what covers it
+    const ids = [...new Set(licenseIds(p.license))];
+    const atRootOnly = p.files.some((f) => !f.file.includes("/") && !/^NOTICE/i.test(f.file)) && p.deeper.length === 0;
+    if (covers === undefined && ids.length === 1 && p.files.length > 0 && !atRootOnly) {
+      problems.push(
+        `${who}: its license files are not at its root (or only NOTICE is): web.covers must name what covers ${ids[0]}`
+      );
+      continue;
     }
     cover(
       who,
@@ -123,6 +146,14 @@ export function judge(read, registry, texts) {
   for (const name of Object.keys(registry.web.covers)) {
     if (!read.web.packages.some((p) => p.name === name))
       problems.push(`web.covers: ${name} is in none of the production dependencies (stale)`);
+  }
+  // M8 P7c spec §2.4 item 4 (R9): what the build copies in (web.inputs) is printed, as a production dependency or an
+  // entry by hand; checked, not printed again
+  for (const name of registry.web.inputs) {
+    const byHand = registry.web.bundled.some((entry) => entry.from !== undefined && entry.host === name);
+    if (!byHand && !read.web.packages.some((p) => p.name === name)) {
+      problems.push(`web.inputs: ${name} is a build input but in neither the production dependencies nor web.bundled`);
+    }
   }
 
   // bundled: every *.LICENSE.txt of a production dependency is registered; every entry has its host and allowed packages

@@ -11,8 +11,10 @@
 // the package's own, go list and go version -m against each other, the standard texts, fallback texts and covers); and,
 // after P7a's limited re-review (R4; M8 P7c spec §2.3), the five places no sample reached: the cover() of the entry by
 // hand and of the standard library, go version -m without GOOS, a standard text not in tools/notices-texts/ and a
-// "fallback" in covers for a package without a fallback. Its output holds no absolute path, the full Apache-2.0 text
-// once, for the two modules that point to it (ruling ②), and each fallback's copyright line once.
+// "fallback" in covers for a package without a fallback; and the four gaps of M8 P7c spec §2.4: one id covered by files
+// not (only) at the root, the <copyright> placeholder, the registry's shape (registryProblems) and the build inputs.
+// Its output holds no absolute path, the full Apache-2.0 text once, for the two modules that point to it (ruling ②),
+// and each fallback's copyright line once.
 import { APACHE, CACHE, GOROOT, PROGRAM, REPO, TEXT, WORKSPACE, WORLD, at, manifest, sha } from "./notices-world.mjs";
 
 const PAD = at("left-pad", "1.3.0");
@@ -292,6 +294,54 @@ export const SAMPLES = {
       (w) => delete w.registry.web.fallback["victory-vendor"],
       ["web: victory-vendor 36.9.2: MIT is to be covered by fallback, which is not printed"],
     ],
+    // M8 P7c spec §2.4 item 1: one id whose files printed are only NOTICE, only deeper ones, or the root's while another
+    // lies deeper — covered only by what web.covers names (the clean world registers the three)
+    ...[
+      ["only-notice", "only NOTICE at its root", "Apache-2.0"],
+      ["deep-only", "license files only deeper", "MIT"],
+      ["with-vendor", "a root license and another deeper", "MIT"],
+    ].map(([name, what, id]) => [
+      `a package with ${what}, not in web.covers`,
+      (w) => delete w.registry.web.covers[name],
+      [
+        `web: ${name} 1.0.0: its license files are not at its root (or only NOTICE is): web.covers must name what covers ${id}`,
+      ],
+    ]),
+    // ... item 2: a fallback's text holds <copyright> once; a Go entry's standard text none
+    [
+      "a fallback whose text has no <copyright>",
+      (w) => (w.pnpm.MIT[0].license = "Apache-2.0"),
+      [
+        "web: @tiptap/core 2.0.0: its fallback text tools/notices-texts/Apache-2.0.txt holds <copyright> 0 times, not once",
+      ],
+    ],
+    [
+      "a Go entry's standard text with <copyright>",
+      (w) => (w.registry.go["github.com/x/a"].texts = ["MIT"]),
+      [
+        "go: github.com/x/a v1.0.0: its standard text tools/notices-texts/MIT.txt holds <copyright>, which nothing fills",
+      ],
+    ],
+    // ... item 4: a build input is printed
+    [
+      "a build input in neither the production dependencies nor web.bundled",
+      (w) => w.pnpm.MIT.splice(1, 1),
+      ["web.inputs: left-pad is a build input but in neither the production dependencies nor web.bundled"],
+    ],
+  ],
+  // [what, the change, the problems registryProblems() names]: the registry's shape (M8 P7c spec §2.4 item 3)
+  registry: [
+    [
+      "a fallback's copyright line empty",
+      (w) => (w.registry.web.fallback["@tiptap/*"] = ""),
+      ["web.fallback.@tiptap/*"],
+    ],
+    ...["name", "version", "license"].map((key) => [
+      `a package a bundled file lists without its ${key}`,
+      (w) => delete w.registry.web.bundled[0].packages[0][key],
+      ["web.bundled rapidoc dist/rapidoc-min.js.LICENSE.txt packages[0]"],
+    ]),
+    ["web.inputs not a list of names", (w) => (w.registry.web.inputs = "left-pad"), ["web.inputs"]],
   ],
   // the clean world's output: none of these (spec §2.6 item 6), and each text the times given (ruling ②; the fallbacks)
   output: {

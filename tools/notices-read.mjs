@@ -96,8 +96,8 @@ function goModules(found, list, modcache, fsys, program) {
 
 // The web half (spec §2.6 items 3, 4): each package pnpm licenses list --prod --json names ({ <license>: [{ name,
 // versions, paths, license }] }), with its license files — at its root, else deeper in it (victory-vendor's
-// lib-vendor/d3-*/LICENSE), never in a nested node_modules — and its *.LICENSE.txt files, the licenses of code bundled
-// in it.
+// lib-vendor/d3-*/LICENSE), never in a nested node_modules —, the names of those deeper in it (deeper: judge() wants
+// web.covers then, M8 P7c spec §2.4 item 1) and its *.LICENSE.txt files, the licenses of code bundled in it.
 function webPackages(list, fsys) {
   const packages = [];
   const problems = [];
@@ -109,14 +109,15 @@ function webPackages(list, fsys) {
       }
       const all = walk(fsys, dir);
       const atRoot = all.filter((rel) => !rel.includes("/") && isLicenseName(rel));
-      const files =
-        atRoot.length > 0 ? atRoot : all.filter((rel) => isLicenseName(rel.slice(rel.lastIndexOf("/") + 1)));
+      const deeper = all.filter((rel) => rel.includes("/") && isLicenseName(rel.slice(rel.lastIndexOf("/") + 1)));
+      const files = atRoot.length > 0 ? atRoot : deeper;
       const bundled = all.filter((rel) => rel.endsWith(".LICENSE.txt"));
       packages.push({
         name,
         version: versions[n],
         license,
         files: files.map((file) => fileOf(fsys, dir, file)),
+        deeper,
         bundled: bundled.map((file) => fileOf(fsys, dir, file)),
       });
     });
