@@ -295,6 +295,7 @@
   "intake_description": "在将工作项加入项目之前，先进行审议和讨论。",
   "documentation": "文档",
   "api_documentation": "API 文档",
+  "source_code": "源代码",
   "back_to_nerve": "返回 Nerve",
   "keyboard_shortcuts": "键盘快捷键",
   "build_version": "Nerve v{version}",

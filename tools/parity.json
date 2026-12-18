@@ -16,6 +16,7 @@
     { "id": "K6", "assert": "webhook:webhookRowOf" },
     { "id": "K7", "assert": "webhook:deliveryLogsOf" },
     { "id": "K9", "assert": "webhook:webhooksOf" },
+    { "id": "K13", "assert": "instance:expectSourceOfTheRunningCommit" },
     { "id": "K14", "assert": "deployment:expectInstalled" }
   ],
   "before": [
@@ -189,12 +190,6 @@
       "class": "crosscut",
       "lacks": ["API", "page"],
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
-    },
-    {
-      "id": "K13",
-      "lacks": ["page"],
-      "until": "M8/P8",
-      "why": "之后的阶段：P7a 加了接口版（`GET /instance` 的版本与提交，`e2e/stories/release/k13-instance-build.spec.ts`），P7c 的 T7 加了源码地址（同一个故事以 `e2e/fixtures/assert/instance.ts` 的 `expectSourceOfTheRunningCommit` 核 `source_url`）；T8 加帮助菜单的页面版之后删这一条、进 pairs（M8 设计 `:44`，M8 P7c spec §2.7、§2.8）"
     },
     {
       "id": "K15",
