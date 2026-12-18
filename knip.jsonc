@@ -6,7 +6,7 @@
     ".": {
       // 由 Makefile 调用（make gen-web、make lint-web 等），package.json 的脚本中看不到
       "ignoreDependencies": ["@redocly/cli", "turbo"],
-      // 关键词守卫、翻译键与对等验收的检查由 make lint-web 调用（tools/parity-read.mjs、tools/parity-lex.mjs、tools/parity-samples.mjs、tools/phase.mjs 由它们导入）；第三方声明的生成由 make dist 调用（tools/notices-spdx.mjs、tools/notices-read.mjs、tools/notices-judge.mjs、tools/notices-samples.mjs 由它导入、后者再导入 tools/notices-world.mjs，M8 P7a spec §2.6；前三份由 notices-read.mjs 拆成，M8 P7c spec §2.3）；发布闸（tools/release-gate.mjs，M8 P7a spec §2.13）由 release.yml 的 gate 作业调用，knip 的 GitHub Actions 插件从工作流里认得它，不列（列了即 redundant entry）；工作流的结构核由 make lint-web 调用（tools/workflows-samples.mjs 由它导入、后者再导入 tools/workflows-samples-rb.mjs，M8 P7a 整分支审查 I2；后者由 workflows-samples.mjs 拆成，release-build.yml 的 paths 的名单 tools/release-build-paths.mjs 也由它导入，M8 P7c spec §2.5）；部署文档的核由 make lint-web 调用（tools/deploy-docs-read.mjs、tools/deploy-docs-notes.mjs、tools/deploy-docs-samples.mjs 由它导入，M8 P7b spec §2.4、§2.12）；常见密码名单的生成脚本由人手动运行（M2 设计 3.8）。package.json 的脚本中都看不到
+      // 关键词守卫、翻译键与对等验收的检查由 make lint-web 调用（tools/parity-read.mjs、tools/parity-lex.mjs、tools/parity-samples.mjs、tools/phase.mjs 由它们导入）；第三方声明的生成由 make dist 调用（tools/notices-spdx.mjs、tools/notices-read.mjs、tools/notices-judge.mjs、tools/notices-samples.mjs 由它导入、后者再导入 tools/notices-world.mjs，M8 P7a spec §2.6；前三份由 notices-read.mjs 拆成，M8 P7c spec §2.3）；发布闸（tools/release-gate.mjs，M8 P7a spec §2.13）由 release.yml 的 gate 作业调用，knip 的 GitHub Actions 插件从工作流里认得它，不列（列了即 redundant entry）；工作流的结构核由 make lint-web 调用（tools/workflows-samples.mjs 由它导入、后者再导入 tools/workflows-samples-rb.mjs，M8 P7a 整分支审查 I2；后者由 workflows-samples.mjs 拆成，release-build.yml 的 paths 的名单 tools/release-build-paths.mjs 也由它导入，M8 P7c spec §2.5）；部署文档的核由 make lint-web 调用（tools/deploy-docs-read.mjs、tools/deploy-docs-notes.mjs、tools/deploy-docs-samples.mjs 由它导入，M8 P7b spec §2.4、§2.12）；propel 的对应源码与 npm 包的核由 make lint-web 调用（tools/propel-source-samples.mjs 由它导入；--write 由人在升级 propel 时运行，M8 P7c spec §2.9）；常见密码名单的生成脚本由人手动运行（M2 设计 3.8）。package.json 的脚本中都看不到
       "entry": [
         "tools/keywords.mjs",
         "tools/i18n-keys.mjs",
@@ -14,8 +14,11 @@
         "tools/notices.mjs",
         "tools/workflows.mjs",
         "tools/deploy-docs.mjs",
+        "tools/propel-source.mjs",
         "tools/password-blocklist/build.mjs",
       ],
+      // third_party/ 是依赖的对应源码（@makeplane/propel 0.3.0 的还原、补写与原样收的文件，不是本仓库的代码，由 tools/propel-source.mjs 核），不报它的文件（M8 P7c spec §2.9、R7）
+      "ignore": ["third_party/**"],
     },
     "web/apps/web": {
       // P13 的独立浏览器夹具由 E2E 启动，不进入应用路由或生产构建。

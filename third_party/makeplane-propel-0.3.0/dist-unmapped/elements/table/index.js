@@ -1,0 +1,18 @@
+"use client";
+import { Table } from "./table.js";
+import { TableScrollArea } from "./table-scroll-area.js";
+import { TableScrollAreaViewport } from "./table-scroll-area-viewport.js";
+import { TableBody } from "./table-body.js";
+import { TableCell } from "./table-cell.js";
+import { TableCellContent } from "./table-cell-content.js";
+import { TableCellLayout } from "./table-cell-layout.js";
+import { TableCellTrigger } from "./table-cell-trigger.js";
+import { TableCellTriggerIndicator } from "./table-cell-trigger-indicator.js";
+import { TableCellTriggerLabel } from "./table-cell-trigger-label.js";
+import { TableHead } from "./table-head.js";
+import { TableHeadSortIndicator } from "./table-head-sort-indicator.js";
+import { TableHeadSortTrigger } from "./table-head-sort-trigger.js";
+import { TableHeadTitle } from "./table-head-title.js";
+import { TableHeader } from "./table-header.js";
+import { TableRow } from "./table-row.js";
+export { Table, TableBody, TableCell, TableCellContent, TableCellLayout, TableCellTrigger, TableCellTriggerIndicator, TableCellTriggerLabel, TableHead, TableHeadSortIndicator, TableHeadSortTrigger, TableHeadTitle, TableHeader, TableRow, TableScrollArea, TableScrollAreaViewport };
