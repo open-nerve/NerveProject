@@ -2,7 +2,7 @@
   "name": "@nerve/propel",
   "version": "0.0.0",
   "private": true,
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
     "./button": "./dist/button/index.js",

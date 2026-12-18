@@ -3833,6 +3833,94 @@
           "miss": [".github/dependabot.yml", "deploy/compose.yaml"]
         }
       }
+    },
+    {
+      "id": "package-license",
+      "phase": "M8/P7",
+      "why": "仓库自己的 package.json 的 license 一律 AGPL-3.0-only（M1 交接 M1-3 的关闭条件，M8 P7c spec §2.6、R14）：来自 Plane 的 12 个原写 \"AGPL-3.0\"（SPDX 已弃用的写法，没说是否含“或更新的版本”），改为与根、e2e、api-client 相同。查“不是 AGPL-3.0-only”而不只查 \"AGPL-3.0\"：误改成 MIT 一类也挡。third_party/ 下的是 npm 包的原样（M8 P7c spec §2.9），不归它管",
+      "files": {
+        "source": "^(?!third_party/)(?:.*/)?package\\.json$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\"license\"\\s*:(?!\\s*\"AGPL-3\\.0-only\")[^,\\n}]*",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "  \"license\": \"AGPL-3.0\",",
+          "  \"license\": \"MIT\",",
+          "  \"license\": \"AGPL-3.0-or-later\",",
+          "  \"license\": \"AGPL-3.0-only-x\"",
+          "  \"license\":\"UNLICENSED\""
+        ],
+        "miss": [
+          "  \"license\": \"AGPL-3.0-only\",",
+          "  \"license\": \"AGPL-3.0-only\"",
+          "  \"name\": \"license-checker\","
+        ],
+        "files": {
+          "hit": ["package.json", "e2e/package.json", "web/apps/web/package.json", "web/packages/utils/package.json"],
+          "miss": [
+            "third_party/makeplane-propel-0.3.0/package.json",
+            "tools/keywords.json",
+            "web/packages/i18n/src/locales/en/common.json"
+          ]
+        }
+      }
+    },
+    {
+      "id": "web-absolute-urls",
+      "phase": "M8/P7",
+      "why": "网页源码与公开文件里的绝对地址只许不发请求的几类（M8 P7c spec §2.6、R8，M4 交接 M4-06* 的静态一半）：命名空间 www.w3.org，例子与测试域名 example.com 与以 .example、.test、.invalid 结尾的，本机 localhost、127.0.0.1，与空主机（\"https://\"、`https://${…}` 这类字符串处理）。别的主机（CDN、字体、统计一类）都命中：页面不向第三方发请求，CSP 是硬闸，这条挡源码里新出现的地址；用户点的链接与注释里的地址各写一条带理由的例外。范围：web/apps/web 的 app、core、public 之下与它根上的 .ts、.tsx，web/packages/*/src 之下与包根上的 .css；只看 .ts、.tsx、.css、.html、.json，测试（*.test.*、*.spec.*、*.fixture.ts、fake-*.ts、editor-test-fixture.ts）与生成的 schema.gen.ts 不看。依赖里的字符串不归它（构建产物的主机普查记台账，R8）",
+      "files": {
+        "source": "^(?!.*(?:\\.test\\.|\\.spec\\.|\\.fixture\\.ts$|/fake-[^/]*\\.ts$|/editor-test-fixture\\.ts$|/schema\\.gen\\.ts$))web/(?:apps/web/(?:(?:app|core|public)/.*\\.(?:tsx?|css|html|json)|[^/]+\\.tsx?)|packages/[^/]+/(?:src/.*\\.(?:tsx?|css|html|json)|[^/]+\\.css))$",
+        "flags": ""
+      },
+      "content": {
+        "source": "https?:\\/\\/(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.-]))[^\\s\"'`)<>\\\\]+",
+        "flags": "i"
+      },
+      "samples": {
+        "hit": [
+          "https://cdn.jsdelivr.net/npm/x",
+          "  src: url(https://fonts.googleapis.com/css)",
+          "<script src=\"https://www.googletagmanager.com/gtag/js\"></script>",
+          "const a = \"http://example.com.evil.net/x\";",
+          "const b = 'HTTPS://CDN.Example.NET/x';"
+        ],
+        "miss": [
+          "const ns = \"http://www.w3.org/2000/svg\";",
+          "placeholder=\"https://example.com/hooks/nerve\"",
+          "origin.replace(\"http://\", \"\").replace(\"https://\", \"\")",
+          "const urlWithHttps = `https://${string}`;",
+          "localTransfer(\"http://127.0.0.1:8080\")",
+          "new URL(url, \"https://local.invalid\")",
+          "const BASE_URL = \"http://nerve.test\";",
+          "url: \"https://files.example/asset-1\"",
+          "new URL(trimmedUrl, \"http://localhost\")",
+          "  // Try again with https:// prefix"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/constants/src/metadata.ts",
+            "web/apps/web/vite.config.ts",
+            "web/apps/web/core/components/web-hooks/form/url-field.tsx",
+            "web/apps/web/public/site.webmanifest.json",
+            "web/packages/tailwind-config/index.css",
+            "web/packages/editor/src/styles/editor.css"
+          ],
+          "miss": [
+            "web/apps/web/core/store/issue/fake-issues.ts",
+            "web/apps/web/core/components/workspace/sidebar/help-section/root.test.tsx",
+            "web/packages/api-client/src/schema.gen.ts",
+            "web/packages/editor/src/editor-test-fixture.ts",
+            "web/apps/web/public/icons/icon-192x192.png",
+            "web/packages/ui/package.json",
+            "e2e/fixtures/browser.ts"
+          ]
+        }
+      }
     }
   ],
   "exceptions": [
@@ -3850,6 +3938,30 @@
       "match": "Plane",
       "count": 3,
       "reason": "三行中文注释记录这份配置的来源：文件开头说 catalog 等各节来自 Plane 提交 02c19e1 的 pnpm-workspace.yaml、英文注释是 Plane 的原文（M0/P5 spec 2.4），allowBuilds 里说最后三项不来自 Plane（M0/P6）。来源说明随文件长期存在，在 v0 内不会消失",
+      "until": "M9"
+    },
+    {
+      "rule": "web-absolute-urls",
+      "path": "web/packages/constants/src/metadata.ts",
+      "match": "https://github.com/open-nerve/NerveProject",
+      "count": 1,
+      "reason": "REPOSITORY_URL：帮助菜单与 Power K 里用户点开的仓库链接（window.open 新标签页），不是页面发出的请求（M8 P7c spec §2.6）。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "web-absolute-urls",
+      "path": "web/packages/utils/src/string.ts",
+      "match": "https://developer.mozilla.org/en-US/docs/Web/API/Document/execCommand",
+      "count": 1,
+      "reason": "注释里的 MDN 文档地址（复制到剪贴板回落到 document.execCommand 的出处），不是代码、不发请求（M8 P7c spec §2.6）。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "web-absolute-urls",
+      "path": "web/packages/utils/src/url.ts",
+      "match": "https://malicious.com",
+      "count": 1,
+      "reason": "isValidNextPath 的文档注释里的反例（外站地址被拒），不是代码、不发请求（M8 P7c spec §2.6）。M9 收尾复核",
       "until": "M9"
     }
   ]
