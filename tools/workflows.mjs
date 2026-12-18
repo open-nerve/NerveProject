@@ -20,11 +20,7 @@
 //   G1, publish's gh release view step, before any push or release, exits 1 in each case arm (a line ending ;;) but
 //   "release not found"; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when
 //   its digest is not $id; G3, version runs test -f on the release notes with exit 1, and gate needs version.
-// - release-build.yml: `on` exactly workflow_call, workflow_dispatch and push; on.push has branches and takes no tags;
-//   workflow_dispatch has no upload input; workflow_call's upload is a boolean defaulting to false; build and smoke
-//   run only if ${{ inputs.upload }}, check only if ${{ !inputs.upload }}, and every job with an upload-artifact step
-//   only if ${{ inputs.upload }} (owner 2026-12-12 Q1 (A′): check uploads nothing). on.push.paths is exactly
-//   tools/release-build-paths.mjs's list, each entry once (M8 P7c spec §2.5; the owner 2026-12-16).
+// - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12).
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error.
 // The samples (tools/workflows-samples.mjs, tools/workflows-samples-rb.mjs) are the real workflows broken one way each.
@@ -33,7 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument, visit } from "yaml";
-import { RELEASE_BUILD_PATHS } from "./release-build-paths.mjs";
+import { canon, isMap, jobsOf, keys, list, releaseBuild, same, stepsOf, using } from "./workflows-rb.mjs";
 import { SAMPLES } from "./workflows-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -41,8 +37,6 @@ const DIR = ".github/workflows";
 const RL = `${DIR}/release.yml`;
 const RB = `${DIR}/release-build.yml`;
 const CALL = `./${RB}`;
-const UPLOAD_IF = "${{ inputs.upload }}";
-const CHECK_IF = "${{ !inputs.upload }}";
 const EVENTS = ["push", "pull_request", "workflow_dispatch", "workflow_call"];
 const GATE = "node tools/release-gate.mjs";
 const ANCESTRY = 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main';
@@ -53,24 +47,11 @@ const INSPECT = 'docker buildx imagetools inspect --raw "$ref"';
 const NOTES = 'test -f "docs/release-notes/v$BASE.md"';
 const DOCKER_PUSH = /\bdocker\s+(?:image\s+)?push\b/;
 const PUBLISHES = /\bdocker\s+(?:image\s+)?push\b|\bgh\s+release\s+create\b/;
-const LIST = "tools/release-build-paths.mjs";
 
-const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
-// JSON with every mapping's keys sorted: the same value, whatever order it was written in
-const canon = (value) =>
-  JSON.stringify(value, (_, x) => (isMap(x) ? Object.fromEntries(Object.entries(x).toSorted(byKey)) : x)) ?? "nothing";
-const same = (a, b) => canon(a) === canon(b);
-const keys = (value) => (isMap(value) ? `{${Object.keys(value).join(", ")}}` : canon(value));
-const list = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
 const readOnly = (perms) =>
   perms == null ||
   perms === "read-all" ||
   (isMap(perms) && Object.values(perms).every((v) => v === "read" || v === "none"));
-const jobsOf = (doc) => Object.entries(isMap(doc.jobs) ? doc.jobs : {}).filter(([, job]) => isMap(job));
-const stepsOf = (job) => list(job.steps).filter(isMap);
-const using = (job, action) =>
-  stepsOf(job).filter((s) => typeof s.uses === "string" && s.uses.startsWith(`${action}@`));
 const scripts = (job) => stepsOf(job).flatMap((s) => (typeof s.run === "string" ? [s.run] : []));
 const lines = (job) => scripts(job).flatMap((script) => script.split("\n"));
 // a step's run, line by line, without comment lines (G1–G3)
@@ -216,46 +197,6 @@ function readBeforePush(publish, flag) {
     const fi = run.findIndex((l, k) => k > compare && /^\s*(?:fi|else|elif)\b/.test(l));
     if (compare < 0 || compare > push || !run.slice(compare + 1, fi < 0 ? push : fi).some((l) => EXIT.test(l))) {
       flag(`${G2}: step ${name} does not exit 1 when the remote tag's config digest is not "$id"`);
-    }
-  }
-}
-
-function releaseBuild(doc, flag) {
-  const { on } = doc;
-  if (!isMap(on) || !same(Object.keys(on).toSorted(), ["push", "workflow_call", "workflow_dispatch"])) {
-    flag(`on must be exactly workflow_call, workflow_dispatch and push (got ${keys(on)})`);
-  } else {
-    const { push } = on;
-    if (!(isMap(push) && "branches" in push && !("tags" in push) && !("tags-ignore" in push))) {
-      flag(`on.push must have branches and take no tags (got ${keys(push)})`);
-    }
-    // only release-dedicated files start the check run (M8 P7c spec §2.5; the owner 2026-12-16)
-    const paths = list(isMap(push) ? push.paths : undefined).map((p) => (typeof p === "string" ? p : canon(p)));
-    for (const p of RELEASE_BUILD_PATHS) if (!paths.includes(p)) flag(`on.push.paths lacks ${p}, which ${LIST} lists`);
-    for (const p of new Set(paths)) {
-      const times = paths.filter((q) => q === p).length;
-      if (!RELEASE_BUILD_PATHS.includes(p)) flag(`on.push.paths has ${p}, which ${LIST} does not list`);
-      else if (times > 1) flag(`on.push.paths lists ${p} ${times} times`);
-    }
-    const dispatch = on.workflow_dispatch?.inputs;
-    if (isMap(dispatch) && "upload" in dispatch) flag("workflow_dispatch must have no upload input");
-    const upload = on.workflow_call?.inputs?.upload;
-    if (!(isMap(upload) && upload.type === "boolean" && upload.default === false)) {
-      flag(`workflow_call's upload must be a boolean defaulting to false (got ${canon(upload)})`);
-    }
-  }
-  const jobs = Object.fromEntries(jobsOf(doc));
-  for (const [name, want] of [
-    ["check", CHECK_IF],
-    ["build", UPLOAD_IF],
-    ["smoke", UPLOAD_IF],
-  ]) {
-    if (!jobs[name]) flag(`job ${name} is missing`);
-    else if (jobs[name].if !== want) flag(`job ${name} must run only if ${want} (got ${canon(jobs[name].if)})`);
-  }
-  for (const [name, job] of Object.entries(jobs)) {
-    if (using(job, "actions/upload-artifact").length > 0 && job.if !== UPLOAD_IF) {
-      flag(`job ${name} uploads but does not run only if ${UPLOAD_IF} (got ${canon(job.if)})`);
     }
   }
 }
