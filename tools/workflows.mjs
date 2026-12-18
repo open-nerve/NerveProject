@@ -20,7 +20,7 @@
 //   G1, publish's gh release view step, before any push or release, exits 1 in each case arm (a line ending ;;) but
 //   "release not found"; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when
 //   its digest is not $id; G3, version runs test -f on the release notes with exit 1, and gate needs version.
-// - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12).
+// - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12), with its runtime jobs.
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error.
 // The samples (tools/workflows-samples.mjs, tools/workflows-samples-rb.mjs) are the real workflows broken one way each.
@@ -29,7 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument, visit } from "yaml";
-import { canon, isMap, jobsOf, keys, list, releaseBuild, same, stepsOf, using } from "./workflows-rb.mjs";
+import { canon, isMap, jobsOf, keys, list, releaseBuild, runOf, same, stepsOf, using } from "./workflows-rb.mjs";
 import { SAMPLES } from "./workflows-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -54,8 +54,6 @@ const readOnly = (perms) =>
   (isMap(perms) && Object.values(perms).every((v) => v === "read" || v === "none"));
 const scripts = (job) => stepsOf(job).flatMap((s) => (typeof s.run === "string" ? [s.run] : []));
 const lines = (job) => scripts(job).flatMap((script) => script.split("\n"));
-// a step's run, line by line, without comment lines (G1–G3)
-const runOf = (step) => (typeof step.run === "string" ? step.run.split("\n") : []).filter((l) => !/^\s*#/.test(l));
 const EXIT = /\bexit 1\b/;
 // a gh release command that makes a draft prerelease (a rehearsal publishes nothing)
 const isDraft = (line) =>

@@ -32,7 +32,8 @@ import { runNerve, startNerve, type Nerve } from "./server";
 // superuser) the owner of the database nerve, the group role nerve_runtime and nerve_app in it; nerve migrate up runs
 // as nerve, then deploy/runtime-grants.sql as nerve, and nerve serve and nerve's other commands as nerve_app, in
 // production, with a signing key made by Node's crypto (0600) and a storage root of the server's own. The program is
-// NERVE_RELEASE_PROGRAM, else this checkout's bin/nerve (make build): P8 gives the release's Linux program. A backup
+// NERVE_RELEASE_PROGRAM, else (not on CI) this checkout's bin/nerve (make build): on CI deploy/release-inputs.sh gives
+// the release's Linux program (M8 P7c spec §2.12). A backup
 // takes README's 备份与恢复: the roles (pg_dumpall --globals-only), the database (pg_dump -Fc), the storage root with its
 // modification times and the key; it first checks that README's single-backup block holds the commands backup and
 // restore run, in order (fixtures/readme.ts). A restore brings them to a new server, a day older. Each drill writes its
@@ -165,7 +166,13 @@ export const drillTest = base.extend<{ drill: Drill }>({
           "NERVE_DRILL_EVIDENCE is not set: the directory the drill writes its evidence to (M8 P7b spec §2.8)"
         );
       }
-      const program = process.env.NERVE_RELEASE_PROGRAM || path.join(root, "bin/nerve");
+      const given = process.env.NERVE_RELEASE_PROGRAM;
+      if (process.env.CI && !given) {
+        throw new Error(
+          "on CI the release program must be given: deploy/release-inputs.sh sets it (NERVE_RELEASE_PROGRAM)"
+        );
+      }
+      const program = given || path.join(root, "bin/nerve");
       const evidence: Record<string, unknown> = {
         drill: path.basename(info.file, ".spec.ts"),
         title: info.title,

@@ -1,8 +1,10 @@
 # 发布物的构建与冒烟（M8 设计 §8.7 作业 1–2，M8 P7a spec §2.12；负责人 2026-12-12 Q1 (A′)）。
 # - 推送（改到下面 paths 里发布相关的文件或依赖；GitHub 按每次推送的两点差算，没有改到就不起运行）与手动（版本可空）只跑
-#   check：两种架构各在自己的原生 runner 上 make dist、make image、冒烟（deploy/smoke.sh），不上传任何东西。
-# - 只有 release.yml 以 upload 为真调用时才跑 build 与 smoke：在一个 runner 上构建一次，上传一个制品 release（两个包、
-#   SHA256SUMS、两个镜像档案，保留天数由调用者给），再在两种 runner 上下载它、冒烟的就是将要发布的那一份。
+#   check 与 runtime：check 两种架构各在自己的原生 runner 上 make dist、make image、冒烟（deploy/smoke.sh）；runtime 在 amd64
+#   上自己构建，再跑 compose 的三条、演练、内存实测与四个基准（M8 设计 §8.7 作业 3，M8 P7c spec §2.12）。都不上传任何东西。
+# - 只有 release.yml 以 upload 为真调用时才跑 build、smoke 与 runtime-release：在一个 runner 上构建一次，上传一个制品
+#   release（两个包、SHA256SUMS、两个镜像档案，保留天数由调用者给），再在两种 runner 上下载它、冒烟的就是将要发布的那一份；
+#   runtime-release 下载它跑与 runtime 同样的几步，实测超线即红、发布不走（负责人 2026-12-16 对 P7c Q1 的回答 (B)）。
 # 没有作业引用 Environment（运行一个引用了不存在的 Environment 的工作流，GitHub 会建出一个没有任何保护规则的同名
 # Environment，spec R3）；只读权限，不登录、不推镜像、不建发布，这些只在 release.yml 的发布作业里。每个 uses 按提交 SHA
 # 固定、行尾写版本，release.yml 之外只许七个 actions/…（tools/keywords.json 的 pinned-actions 与 workflow-* 规则守）。
@@ -34,7 +36,8 @@ on:
         type: string
         required: false
   push:
-    # 只收分支（标签由 release.yml 调用这里）；下面任一文件在这次推送的差里才运行（spec §2.12，re-119 m18）
+    # 只收分支（标签由 release.yml 调用这里）；下面任一文件在这次推送的差里才运行（spec §2.12，re-119 m18）。只列发布专用
+    # 的文件，恰是 tools/release-build-paths.mjs 的名单（tools/workflows.mjs 核两者相等；负责人 2026-12-16，M8 P7c spec §2.5）
     branches: ["**"]
     paths:
       - .github/workflows/release-build.yml
@@ -55,6 +58,21 @@ on:
       - pnpm-lock.yaml
       - e2e/fixtures/measure.ts
       - e2e/drills/k16-memory.spec.ts
+      - deploy/release-inputs.sh
+      - deploy/runtime-grants.sql
+      - e2e/playwright.config.ts
+      - e2e/playwright.release-*.config.ts
+      - e2e/stories/release/k14-*.spec.ts
+      - e2e/stories/release/compose-*.spec.ts
+      - e2e/drills/k15-*.spec.ts
+      - e2e/drills/deployment-checks.spec.ts
+      - e2e/fixtures/compose.ts
+      - e2e/fixtures/compose-project.ts
+      - e2e/fixtures/drill.ts
+      - e2e/fixtures/drill-postgres.ts
+      - e2e/fixtures/readme.ts
+      - e2e/fixtures/assert/deployment.ts
+      - e2e/fixtures/assert/backup.ts
 
 # 组名不与 ci.yml 的相撞；main 的每次运行各占一个组（同 ci.yml 的理由）。被 release.yml 调用时 github.workflow 是调用者的名字。
 concurrency:
@@ -228,3 +246,181 @@ jobs:
           path: dist
       - name: Smoke
         run: sh deploy/smoke.sh dist ${{ matrix.arch }} "$VERSION" "$COMMIT"
+
+  # 检查运行里的作业 3（M8 设计 §8.7；负责人 2026-12-16 对 P7c Q1 答 (B)，M8 P7c spec §2.12、R11）：与 check 并行，自己构建
+  # amd64 的包与镜像，跑下面的共同几步；不上传，原件只印在日志里（公开可读：程序的路径与校验和、版本、容器名、测试数据的
+  # id 与测得的数，没有口令与令牌，re-123 o1）。这里的发布物与核它的脚本同在一个作业，只是自洽、不是来源（re-123 o2）
+  runtime:
+    name: runtime (amd64)
+    if: ${{ !inputs.upload }}
+    runs-on: ubuntu-24.04
+    # 起草的估计 25–29 分钟：准备约 1、构建约 2、Chromium 与系统库 1–2、compose 的三条与演练约 4、实测 16–18（回落至多
+    # 3）、基准 1–2（Go 冷编译），spec §2.13
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version (runtime)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
+          VERSION="$version" make check-version
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "release-build: version $version, commit $COMMIT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Enable corepack (runtime)
+        run: corepack enable
+      - name: Locate the pnpm store (runtime)
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store (runtime)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install (runtime)
+        run: pnpm install --frozen-lockfile
+      - name: Packages (runtime)
+        run: make dist
+      - name: Image (runtime)
+        run: make image ARCH=amd64
+      # 共同几步（负责人接受的条件一）：先核发布物（release-inputs.sh 以 SHA256SUMS 核包、镜像里的 /nerve 与核过的程序逐字节
+      # 相同，写出 NERVE_RELEASE_PROGRAM、NERVE_RELEASE_IMAGE 与两个原件目录）；之后 compose 的三条与演练先跑、实测与基准再跑，
+      # 每步只看发布物核过没有（!cancelled()），前一步红了后一步照跑，作业仍因任一步红而红；印原件 always()：作业到期限按
+      # 取消处理，那正是实测卡住、最要原件的时候（re-124 o8）。步骤名带作业的后缀（re-124 m6）
+      - name: Release inputs (runtime)
+        id: inputs
+        run: sh deploy/release-inputs.sh dist amd64 "$VERSION"
+      - name: Chromium (runtime)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        run: pnpm --filter @nerve/e2e exec playwright install --with-deps --only-shell chromium
+      - name: Compose (runtime)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-compose
+        run: pnpm --filter @nerve/e2e run test:release-compose
+      - name: Drill (runtime)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-drill
+        run: pnpm --filter @nerve/e2e run test:release-drill
+      - name: Measurement (runtime)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-measure
+        run: pnpm --filter @nerve/e2e run test:release-measure
+      - name: Benchmarks (runtime)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        working-directory: server
+        run: >-
+          go test -run '^$' -bench . -benchmem -count 5 ./internal/modules/identity/domain/
+          ./internal/modules/identity/adapter/argon2/ ./internal/modules/issue/adapter/http/
+          ./internal/modules/webhook/adapter/http/
+      - name: Evidence (runtime)
+        if: ${{ always() }}
+        run: |
+          [ -n "$NERVE_MEASURE_EVIDENCE" ] || { echo "no evidence: the release inputs step did not finish"; exit 0; }
+          for file in "$NERVE_DRILL_EVIDENCE"/*.json "$NERVE_MEASURE_EVIDENCE"/*.json; do
+            [ -f "$file" ] || continue
+            echo "== $file"
+            cat "$file"
+          done
+
+  # 发布的全路（release.yml 以 upload 为真调用时）：下载 build 上传的制品 release——将要发布的那一份——跑同样的几步；实测
+  # 超线即红，build 随之红，release.yml 的 publish 与 rehearse 都不走（负责人接受的条件二）。原件与三份 Playwright 报告上传成
+  # runtime-evidence（作业 3 的原件随发布的记录）
+  runtime-release:
+    name: runtime-release (amd64)
+    needs: build
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version (runtime-release)
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-0.0.0-check.${{ github.run_number }}}"
+          VERSION="$version" make check-version
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "release-build: version $version, commit $COMMIT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - name: Enable corepack (runtime-release)
+        run: corepack enable
+      - name: Locate the pnpm store (runtime-release)
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store (runtime-release)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install (runtime-release)
+        run: pnpm install --frozen-lockfile
+      - name: Download the release (runtime-release)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Release inputs (runtime-release)
+        id: inputs
+        run: sh deploy/release-inputs.sh dist amd64 "$VERSION"
+      - name: Chromium (runtime-release)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        run: pnpm --filter @nerve/e2e exec playwright install --with-deps --only-shell chromium
+      - name: Compose (runtime-release)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-compose
+        run: pnpm --filter @nerve/e2e run test:release-compose
+      - name: Drill (runtime-release)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-drill
+        run: pnpm --filter @nerve/e2e run test:release-drill
+      - name: Measurement (runtime-release)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/runtime-evidence/report-measure
+        run: pnpm --filter @nerve/e2e run test:release-measure
+      - name: Benchmarks (runtime-release)
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        working-directory: server
+        run: >-
+          go test -run '^$' -bench . -benchmem -count 5 ./internal/modules/identity/domain/
+          ./internal/modules/identity/adapter/argon2/ ./internal/modules/issue/adapter/http/
+          ./internal/modules/webhook/adapter/http/
+      - name: Evidence (runtime-release)
+        if: ${{ always() }}
+        run: |
+          [ -n "$NERVE_MEASURE_EVIDENCE" ] || { echo "no evidence: the release inputs step did not finish"; exit 0; }
+          for file in "$NERVE_DRILL_EVIDENCE"/*.json "$NERVE_MEASURE_EVIDENCE"/*.json; do
+            [ -f "$file" ] || continue
+            echo "== $file"
+            cat "$file"
+          done
+      - name: Upload the evidence (runtime-release)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-evidence
+          path: ${{ runner.temp }}/runtime-evidence
+          retention-days: ${{ inputs.retention-days }}
+          if-no-files-found: error

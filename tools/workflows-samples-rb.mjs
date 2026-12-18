@@ -5,8 +5,16 @@
 export const WF = ".github/workflows";
 const RB = `${WF}/release-build.yml`;
 export const CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
+// check's name line: runtime has the same if (M8 P7c spec §2.12), so check's anchors start at its name
+const CHECK_JOB = "    name: check (${{ matrix.arch }})\n";
 const RB_MATRIX =
   "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n";
+// runtime's steps (M8 P7c spec §2.12): the anchors start at a step's name, which carries its job's suffix (re-124 m6)
+const AFTER_INPUTS = "${{ !cancelled() && steps.inputs.outcome == 'success' }}";
+const INPUTS_STEP =
+  '      - name: Release inputs (runtime)\n        id: inputs\n        run: sh deploy/release-inputs.sh dist amd64 "$VERSION"\n';
+const MEASURE_STEP = `      - name: Measurement (runtime)\n        if: ${AFTER_INPUTS}\n        env:\n          PLAYWRIGHT_HTML_OUTPUT_DIR: \${{ runner.temp }}/runtime-evidence/report-measure\n        run: pnpm --filter @nerve/e2e run test:release-measure\n`;
+const DRILL_IF = `      - name: Drill (runtime)\n        if: ${AFTER_INPUTS}\n`;
 
 export const after = (file, anchor, added) => [file, anchor, anchor + added];
 export const one = (name, [file, old, text], want) => ({ name, edits: [[file, old, text]], want: `${file}: ${want}` });
@@ -67,12 +75,12 @@ export const RB_SAMPLES = [
   ),
   one(
     "fix2 14 (t13-mut-rb-flow-write): RB's check { contents: write }",
-    after(RB, "    if: ${{ !inputs.upload }}\n", "    permissions: { contents: write }\n"),
+    after(RB, `${CHECK_JOB}    if: \${{ !inputs.upload }}\n`, "    permissions: { contents: write }\n"),
     "job check grants more than read"
   ),
   one(
     'fix2 15: RB\'s check "contents": "write"',
-    after(RB, "    if: ${{ !inputs.upload }}\n", '    permissions:\n      "contents": "write"\n'),
+    after(RB, `${CHECK_JOB}    if: \${{ !inputs.upload }}\n`, '    permissions:\n      "contents": "write"\n'),
     "job check grants more than read"
   ),
   one(
@@ -139,5 +147,67 @@ export const RB_SAMPLES = [
     "paths: RB's paths list Makefile twice",
     after(RB, "      - pnpm-lock.yaml\n", "      - Makefile\n"),
     "on.push.paths lists Makefile 2 times"
+  ),
+
+  // the runtime jobs (M8 P7c spec §2.12; the owner 2026-12-16 (B) and its first condition)
+  one(
+    "runtime: RB's runtime loses its release inputs step",
+    [RB, INPUTS_STEP, ""],
+    "job runtime has no step whose run starts with sh deploy/release-inputs.sh"
+  ),
+  {
+    name: "runtime: RB's runtime checks its release inputs after the measurement",
+    edits: [
+      [RB, INPUTS_STEP, ""],
+      [RB, MEASURE_STEP, MEASURE_STEP + INPUTS_STEP],
+    ],
+    want: `${RB}: job runtime: step "Compose (runtime)" runs before the release inputs`,
+  },
+  one(
+    "runtime: RB's release inputs step has no id inputs",
+    [RB, "      - name: Release inputs (runtime)\n        id: inputs\n", "      - name: Release inputs (runtime)\n"],
+    'job runtime\'s step "Release inputs (runtime)" must have id inputs'
+  ),
+  one(
+    "runtime: RB's drill step has no if",
+    [RB, DRILL_IF, "      - name: Drill (runtime)\n"],
+    `job runtime: step "Drill (runtime)" must run if !cancelled() && steps.inputs.outcome == 'success'`
+  ),
+  one(
+    "runtime: RB's drill step runs if success()",
+    [RB, DRILL_IF, "      - name: Drill (runtime)\n        if: ${{ success() }}\n"],
+    `job runtime: step "Drill (runtime)" must run if !cancelled() && steps.inputs.outcome == 'success'`
+  ),
+  {
+    name: "runtime: RB's measurement before the compose tests",
+    edits: [
+      [RB, MEASURE_STEP, ""],
+      [RB, "      - name: Compose (runtime)\n", `${MEASURE_STEP}      - name: Compose (runtime)\n`],
+    ],
+    want: `${RB}: job runtime: test:release-compose must run before test:release-measure`,
+  },
+  one(
+    "runtime: RB's runtime-release does not need build",
+    [RB, "    name: runtime-release (amd64)\n    needs: build\n", "    name: runtime-release (amd64)\n"],
+    "job runtime-release must need build"
+  ),
+  one(
+    "runtime: RB's runtime has no if",
+    [RB, "    name: runtime (amd64)\n    if: ${{ !inputs.upload }}\n", "    name: runtime (amd64)\n"],
+    "job runtime must run only if"
+  ),
+  one(
+    "runtime: RB loses runtime-release (renamed: the rules read a job by its name)",
+    [RB, "\n  runtime-release:\n", "\n  release-runtime:\n"],
+    "job runtime-release is missing"
+  ),
+  one(
+    "runtime: RB prints the evidence only if !cancelled()",
+    [
+      RB,
+      "      - name: Evidence (runtime)\n        if: ${{ always() }}\n",
+      "      - name: Evidence (runtime)\n        if: ${{ !cancelled() }}\n",
+    ],
+    'job runtime: step "Evidence (runtime)" prints the evidence, so it must run if ${{ always() }}'
   ),
 ];

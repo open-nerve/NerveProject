@@ -47,12 +47,19 @@ export async function run(
   }
 }
 
-/** The image to install, with the version and revision its labels give (GET /api/v0/instance reports both). */
+/**
+ * The image to install, with the version and revision its labels give (GET /api/v0/instance reports both). On CI only
+ * NERVE_RELEASE_IMAGE, which deploy/release-inputs.sh sets: no default to this machine's (M8 P7c spec §2.12; P7b O3).
+ */
 export async function releaseImage(): Promise<{ name: string; version: string; revision: string }> {
+  const given = process.env.NERVE_RELEASE_IMAGE;
+  if (process.env.CI && !given) {
+    throw new Error("on CI the release image must be given: deploy/release-inputs.sh sets it (NERVE_RELEASE_IMAGE)");
+  }
   const arch = ({ arm64: "arm64", x64: "amd64" } as Record<string, string>)[process.arch];
   const version = process.env.NERVE_VERSION;
   const how = `make dist and make image ARCH=${arch ?? "<amd64|arm64>"} first, or give NERVE_RELEASE_IMAGE`;
-  const name = process.env.NERVE_RELEASE_IMAGE || (version && arch ? `nerve:${version}-${arch}` : undefined);
+  const name = given || (version && arch ? `nerve:${version}-${arch}` : undefined);
   if (!name) throw new Error(`no image to install: neither NERVE_RELEASE_IMAGE nor NERVE_VERSION is set (${how})`);
   const labels = await run("docker", ["image", "inspect", "-f", "{{json .Config.Labels}}", name]).then(
     (out) => (JSON.parse(out) ?? {}) as Record<string, string>,

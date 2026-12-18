@@ -29,4 +29,24 @@ export const RELEASE_BUILD_PATHS = [
   // P7c (M8 P7c spec §2.11, §2.12): the memory measurement's fixture and drill (test:release-measure)
   "e2e/fixtures/measure.ts",
   "e2e/drills/k16-memory.spec.ts",
+  // P7c (M8 P7c spec §2.12, the owner's answer (B)): what the runtime jobs run before and beside the measurement — the
+  // script that checks the release inputs; the grants the drill runs as they are (fixtures/drill.ts); the default config,
+  // which the three release configs spread, and the release configs; the compose tests (composeStories, not K13 or the
+  // tour, which the default e2e runs), the drills (not e2e/drills/**: F1 there is m5-slow's, re-124 m4) and the
+  // fixtures only they import
+  "deploy/release-inputs.sh",
+  "deploy/runtime-grants.sql",
+  "e2e/playwright.config.ts",
+  "e2e/playwright.release-*.config.ts",
+  "e2e/stories/release/k14-*.spec.ts",
+  "e2e/stories/release/compose-*.spec.ts",
+  "e2e/drills/k15-*.spec.ts",
+  "e2e/drills/deployment-checks.spec.ts",
+  "e2e/fixtures/compose.ts",
+  "e2e/fixtures/compose-project.ts",
+  "e2e/fixtures/drill.ts",
+  "e2e/fixtures/drill-postgres.ts",
+  "e2e/fixtures/readme.ts",
+  "e2e/fixtures/assert/deployment.ts",
+  "e2e/fixtures/assert/backup.ts",
 ];
