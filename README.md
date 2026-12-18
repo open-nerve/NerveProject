@@ -329,6 +329,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
 | `jobs` | `default_workers`、`periodic_workers`、`webhook_workers`、`shutdown_timeout` | 后台任务（River）各队列的 worker 数、停机时等任务的时长 | “后台任务与自动归档”“停机” |
 | `workspace` | `creation_enabled` | 能否经接口建工作区 | “建工作区” |
+| `instance` | `source_url` | 运行的构建的源码地址：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` | “源码地址” |
 | `cleanup` | `purge_after`、`purge_interval`、`purge_batch`、`expire_logs_interval`、`expire_logs_batch`、`expire_logs_budget` | 软删的行的物理清理、过期记录的清理 | “后台删除、保留与冻结”“接口调用日志” |
 | `issue` | `trim_versions_interval`、`delete_batch`、`delete_budget`、`auto_archive_interval`、`write_gate.per_project`、`write_gate.max_wait`、`write_gate.max_queue`、`write_lock_timeout` | 工作项的维护任务、写闸门与锁的期限 | “后台删除、保留与冻结”“工作项的写闸门和锁的期限” |
 | `planning` | `delete_batch`、`delete_budget`、`freeze_interval` | 迭代与模块的删除行、已结束迭代的冻结 | “后台删除、保留与冻结” |
@@ -400,6 +401,7 @@ rm compose.override.yaml && docker compose up -d --wait
 - **HTTPS**：放在公网上的部署用 HTTPS（例如在前面加 Caddy，按上一条配置 `server.trusted_proxies`）。直接用 HTTP 部署也可以，例如在局域网里打开 `http://192.168.1.20:8080`：这时浏览器不在安全上下文中，没有 `navigator.locks`，同一个浏览器的多个标签页改用 localStorage 的租约轮流续期。租约不是原子的：极少数情况下两个标签页同时续期，或者持有租约的标签页被浏览器冻结超过 10 秒、另一个标签页接着续期，都可能触发刷新令牌的重复使用检测，用户要重新登录（M2 设计 7.1、§16）。
 - **CSP**：nerve 给每个页面（HTML 响应）设 `Content-Security-Policy`：内联脚本按 `index.html` 里各自的 SHA-256 放行，请求只能发往本站（`connect-src 'self'`）；`files.driver=s3` 时只为存储的实际来源放开 `img-src` 与 `connect-src`。前端和接口必须同源；反向代理不要改写或另加这个响应头。
 - **接口文档（M8/P3b）**：`GET /api/v0/openapi.json` 公开（不要令牌），答这个实例的 OpenAPI 3.1 文档，即构建时嵌进程序的 `server/internal/platform/apidoc/openapi.json`（约 0.6 MB，原样、不压缩）。`ETag` 是这些字节的 SHA-256；200 与 304 都带 `Cache-Control: no-cache`：浏览器存一份，每次带 `If-None-Match` 重验，没变答 304、不重传——这是 `/api/` 下的回答一律 `no-store` 的特意例外，只在这一个操作（负责人 2026-12-09：这份文档公开、不带凭证、对谁都一样）。不需要配置：文档的 `servers` 是相对的 `/`，即提供它的实例本身。
+- **源码地址（M8/P7c）**：帮助菜单的“源代码”与 `GET /api/v0/instance` 的 `source_url` 指向运行的提交的源码（AGPL-3.0 第 13 条：经网络与程序交互的用户能取得对应源码）。`instance.source_url` 是模板，默认 `https://github.com/open-nerve/NerveProject/tree/{commit}`：`{commit}` 换成运行的提交（40 位小写十六进制），没有 `{commit}` 时原样回答；提交不明（例如 `go run`）时回落到地址的前两段路径，默认即仓库首页，GitLab 的子组回落到组的页面。改了代码再部署的，把它设成自己的源码地址（例如 `NERVE_INSTANCE__SOURCE_URL=https://git.example.org/me/nerve/src/commit/{commit}`）；载入时校验：只许 http、https，有主机、不带用户名与口令，`{commit}` 至多一次、独占路径的一段、之前至少两段。
 - **注册**：prod 默认关闭注册（`auth.signup_enabled: false`）。第一个账户用 `nerve users create --email <邮箱>` 创建（见下一条），注册关闭时也能用。开放注册时，注册接口会暴露一个邮箱是否已经注册：没有邮件通道，就无法让两种回答相同。注册按客户端 IP 限流（默认每分钟 10 次），只能压低探测的速度。登录不暴露账户是否存在；存储的哈希都用当前的 argon2 参数时，耗时也相同。调高 `auth.password.argon2_memory_kib`、`argon2_iterations` 之后，还没有重新登录过的账户能从耗时上与不存在的邮箱区分开，直到它们各登录一次，所以这两个参数少调（M2 设计 §16）。关闭注册时，不带有效的邀请链接的注册，无论邮箱是否已注册，都得到同一个 403，邀请无效的各种情况也是这同一个 403；带着有效的邀请链接、注册邮箱与邀请的邮箱相同时，按注册平常的规则回答：成功建账户，或者密码不合规 422、邮箱已注册 409 `identity.email_taken`（这两种不建账户），所以持链接的人能得知被邀请的邮箱是否已注册（M3 设计 3.8）。
 - **邀请链接**：工作区管理员在成员页（或经接口）邀请邮箱，复制每份邀请的链接交给对方（nerve 不发邮件）；对方用这个邮箱的账户登录后凭链接接受。链接里的令牌由签名密钥派生（M3 设计 3.8），数据库里不存：
   - 同一部署的全部 nerve 进程用同一个密钥文件，否则一个进程发的链接在别的进程上无效（访问令牌本来也这样要求）。

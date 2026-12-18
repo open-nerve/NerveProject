@@ -129,6 +129,13 @@ workspace:
   # 仍可用 nerve workspaces create 建工作区；实例配置接口报告它，前端照它隐藏入口
   creation_enabled: true
 
+# 运行的构建的源码地址（AGPL-3.0 第 13 条，M8 P7c spec §2.7）：帮助菜单的“源代码”与 GET /api/v0/instance 的 source_url 指向它。
+# {commit} 换成运行的提交（40 位小写十六进制）；提交不明时回落到地址的前两段路径（默认即仓库首页）；没有 {commit} 时原样回答。
+# {commit} 至多一次，只在路径里、独占一段、之前至少两段；只许 http、https，不许带用户名与口令。改了代码再部署的，
+# 设成自己的源码，例如 NERVE_INSTANCE__SOURCE_URL=https://git.example.org/me/nerve/src/commit/{commit}
+instance:
+  source_url: "https://github.com/open-nerve/NerveProject/tree/{commit}"
+
 # Physical deletion of rows whose soft-deletion retention has elapsed.
 cleanup:
   purge_after: 1440h

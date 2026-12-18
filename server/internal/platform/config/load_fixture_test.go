@@ -54,6 +54,7 @@ outbound:
   allow_cidrs: []
 jobs: {default_workers: 10, periodic_workers: 2, webhook_workers: 5, shutdown_timeout: 10s}
 workspace: {creation_enabled: true}
+instance: {source_url: "https://github.com/open-nerve/NerveProject/tree/{commit}"}
 cleanup:
   purge_after: 1440h
   purge_interval: 24h

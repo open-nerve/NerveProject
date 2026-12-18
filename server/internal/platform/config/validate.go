@@ -115,6 +115,7 @@ func (c Config) validate() error {
 	if c.Jobs.WebhookWorkers < 1 {
 		fail("jobs.webhook_workers", "must be at least 1, got %d", c.Jobs.WebhookWorkers)
 	}
+	c.Instance.validate(fail)
 	c.Files.validate(fail)
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(c.Log.Level)); err != nil {
