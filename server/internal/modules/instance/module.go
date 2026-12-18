@@ -20,9 +20,10 @@ import (
 // document, the bytes platform/apidoc embeds: the module knows only that
 // there is such a document, not where it is kept (M8 P3b spec R6).
 type Deps struct {
-	SignupEnabled            bool  // auth.signup_enabled
-	WorkspaceCreationEnabled bool  // workspace.creation_enabled
-	FileSizeLimit            int64 // files.size_limit, in bytes
+	SignupEnabled            bool   // auth.signup_enabled
+	WorkspaceCreationEnabled bool   // workspace.creation_enabled
+	FileSizeLimit            int64  // files.size_limit, in bytes
+	SourceURL                string // instance.source_url, the template of the source address (M8 P7c spec §2.7)
 	Clock                    app.Clock
 	APIDocument              []byte
 }
@@ -49,7 +50,7 @@ func New(d Deps) (*Module, error) {
 		FileSizeLimit:            d.FileSizeLimit,
 	}
 	return &Module{uc: httpadapter.UseCases{
-		GetInfo:        app.NewGetInfo(buildinfo.Source{}, settings),
+		GetInfo:        app.NewGetInfo(buildinfo.Source{}, settings, d.SourceURL),
 		ListTimezones:  app.NewListTimezones(zones, d.Clock),
 		GetAPIDocument: app.NewGetAPIDocument(d.APIDocument),
 	}}, nil

@@ -70,6 +70,7 @@ export async function assetTab() {
       product: "Nerve",
       version: "test",
       commit: "test",
+      source_url: "https://github.com/open-nerve/NerveProject",
       api_version: "v0",
       signup_enabled: true,
       workspace_creation_enabled: true,

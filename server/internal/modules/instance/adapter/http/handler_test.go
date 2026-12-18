@@ -67,12 +67,13 @@ func get(t *testing.T, uc httpadapter.UseCases, path string) (*http.Response, st
 
 func TestGetInstanceMatchesTheContract(t *testing.T) {
 	getInfo := app.NewGetInfo(fixedSource{Version: "1.2.3", Commit: "4f2a9c1"},
-		domain.Settings{SignupEnabled: true, WorkspaceCreationEnabled: false, FileSizeLimit: 5242880})
+		domain.Settings{SignupEnabled: true, WorkspaceCreationEnabled: false, FileSizeLimit: 5242880},
+		"https://github.com/open-nerve/NerveProject/tree/{commit}")
 
 	res, body := get(t, httpadapter.UseCases{GetInfo: getInfo}, "/api/v0/instance")
 
 	want := `{"api_version":"v0","commit":"4f2a9c1","file_size_limit":5242880,"product":"Nerve","signup_enabled":true,` +
-		`"version":"1.2.3","workspace_creation_enabled":false}` + "\n"
+		`"source_url":"https://github.com/open-nerve/NerveProject","version":"1.2.3","workspace_creation_enabled":false}` + "\n"
 	if res.StatusCode != http.StatusOK || body != want {
 		t.Errorf("GET /api/v0/instance = %d %s, want 200 %s", res.StatusCode, body, want)
 	}
