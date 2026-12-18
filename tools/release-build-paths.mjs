@@ -26,4 +26,7 @@ export const RELEASE_BUILD_PATHS = [
   "server/go.mod",
   "server/go.sum",
   "pnpm-lock.yaml",
+  // P7c (M8 P7c spec §2.11, §2.12): the memory measurement's fixture and drill (test:release-measure)
+  "e2e/fixtures/measure.ts",
+  "e2e/drills/k16-memory.spec.ts",
 ];

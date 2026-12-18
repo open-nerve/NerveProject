@@ -24,6 +24,7 @@
     "test:m7-pages": "playwright test --config=playwright.m7-pages.config.ts",
     "test:m8-pages": "playwright test --config=playwright.m8-pages.config.ts",
     "test:release-compose": "playwright test --config=playwright.release-compose.config.ts",
+    "test:release-measure": "playwright test --config=playwright.release-measure.config.ts",
     "test:release-drill": "playwright test --config=playwright.release-drill.config.ts"
   },
   "devDependencies": {

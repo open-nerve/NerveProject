@@ -199,9 +199,9 @@
     },
     {
       "id": "K16",
+      "class": "command",
       "lacks": ["API", "page"],
-      "until": "M8/P8",
-      "why": "之后的阶段：内存的实测由做它的那一段补版本或照三类归类（M8 设计 `:47`，主控 2026-12-12，M8 P6 spec §5）"
+      "why": "命令行：内存由演练 e2e/drills/k16-memory.spec.ts 以发布镜像照 README 的示例 compose 起、经接口与静态资源预热、读进程的 /proc 测（test:release-measure，不进默认套件；M8 P7c spec §2.11、R4）"
     }
   ],
   "outside": [

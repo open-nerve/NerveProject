@@ -53,6 +53,8 @@ on:
       - server/go.mod
       - server/go.sum
       - pnpm-lock.yaml
+      - e2e/fixtures/measure.ts
+      - e2e/drills/k16-memory.spec.ts
 
 # 组名不与 ci.yml 的相撞；main 的每次运行各占一个组（同 ci.yml 的理由）。被 release.yml 调用时 github.workflow 是调用者的名字。
 concurrency:
