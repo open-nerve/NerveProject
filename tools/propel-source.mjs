@@ -16,11 +16,13 @@
 // Exit 1 on a problem, each named (paths relative to TPP); exit 2 when the package, a map or the lock file cannot be
 // read. --write rewrites src/'s restored files and dist-unmapped/ from the package (HAND, LICENSE, package.json and
 // README.md are written by hand: README.md says how). Node's built-in modules only.
+// The reading (a directory tree's files, JSON, what the maps carry, README.md's sha256): tools/propel-source-read.mjs.
 // usage: node tools/propel-source.mjs [--self-check | --write]   (the repository; the samples of
 //        tools/propel-source-samples.mjs; make lint-web runs the first two)
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { jsonOf, readTree, recordedHash, restoredOf } from "./propel-source-read.mjs";
 import { SAMPLES, WORLD } from "./propel-source-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -30,45 +32,10 @@ const HAND = ["src/internal/variant-props.ts"];
 const ROOT_ENTRIES = ["LICENSE", "package.json", "README.md", "src/", "dist-unmapped/"];
 const UNMAPPED = "dist-unmapped/";
 
-const posix = path.posix;
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function filesUnder(files, prefix) {
   return new Map([...files].filter(([f]) => f.startsWith(prefix)).map(([f, bytes]) => [f.slice(prefix.length), bytes]));
-}
-
-function jsonOf(bytes, file, fatal) {
-  try {
-    return JSON.parse(bytes.toString("utf8"));
-  } catch (error) {
-    fatal.push(`${file}: not JSON (${error.message})`);
-    return undefined;
-  }
-}
-
-// The sources the package's maps carry: src/<path> → its bytes and the first map that carries it.
-function restoredOf(pkg, fatal, problems) {
-  const restored = new Map();
-  for (const [file, bytes] of pkg) {
-    if (!file.startsWith("dist/") || !file.endsWith(".map")) continue;
-    const map = jsonOf(bytes, file, fatal);
-    const contents = map?.sourcesContent ?? [];
-    for (const [i, source] of (map?.sources ?? []).entries()) {
-      if (typeof contents[i] !== "string") continue;
-      const at = posix.normalize(posix.join(posix.dirname(file), map.sourceRoot ?? "", source));
-      if (!at.startsWith("src/")) {
-        problems.push(`src/: ${file} carries ${source}, outside src/`);
-        continue;
-      }
-      const content = Buffer.from(contents[i], "utf8");
-      const seen = restored.get(at);
-      if (!seen) restored.set(at, { bytes: content, map: file });
-      else if (!seen.bytes.equals(content)) {
-        problems.push(`${at}: two source maps carry different contents (${seen.map}, ${file})`);
-      }
-    }
-  }
-  return restored;
 }
 
 // The package's files without a source map (⑤), by their path in the package.
@@ -82,13 +49,6 @@ function unmappedOf(pkg, restored) {
   const unmapped = (file) =>
     (/\.(?:js|css)$/.test(file) && !all.has(`${file}.map`)) || (file.endsWith(".d.ts") && !sourced(file));
   return dist.filter(unmapped).toSorted();
-}
-
-// The sha256 README.md records for a file: the one 64-hex code span on the lines that name the file in a code span.
-function recordedHash(readme, file) {
-  const lines = readme.split("\n").filter((line) => line.includes(`\`${file}\``));
-  const hashes = new Set(lines.flatMap((line) => [...line.matchAll(/`([0-9a-f]{64})`/g)].map((match) => match[1])));
-  return hashes.size === 1 ? [...hashes][0] : undefined;
 }
 
 // The judgement of files (a Map of "pkg/<path in the package>", "tpp/<path in TPP>" and "lock" to their bytes).
@@ -166,16 +126,6 @@ function judge(files) {
   }
   for (const entry of ROOT_ENTRIES) if (!entries.has(entry)) problems.push(`${entry}: missing at the root`);
   return { fatal, problems, counts };
-}
-
-// Every file below dir, into files as prefix + its path relative to dir ("/"-separated); a missing dir adds none.
-function readTree(dir, prefix, files) {
-  if (!fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const at = path.join(dir, entry.name);
-    if (entry.isDirectory()) readTree(at, `${prefix}${entry.name}/`, files);
-    else files.set(`${prefix}${entry.name}`, fs.readFileSync(at));
-  }
 }
 
 function readRepository() {
