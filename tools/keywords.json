@@ -3872,13 +3872,13 @@
     {
       "id": "web-absolute-urls",
       "phase": "M8/P7",
-      "why": "网页源码与公开文件里的绝对地址只许不发请求的几类（M8 P7c spec §2.6、R8，M4 交接 M4-06* 的静态一半）：命名空间 www.w3.org，例子与测试域名 example.com 与以 .example、.test、.invalid 结尾的，本机 localhost、127.0.0.1，与空主机（\"https://\"、`https://${…}` 这类字符串处理）。别的主机（CDN、字体、统计一类）都命中：页面不向第三方发请求，CSP 是硬闸，这条挡源码里新出现的地址；用户点的链接与注释里的地址各写一条带理由的例外。范围：web/apps/web 的 app、core、public 之下与它根上的 .ts、.tsx，web/packages/*/src 之下与包根上的 .css；只看 .ts、.tsx、.css、.html、.json，测试（*.test.*、*.spec.*、*.fixture.ts、fake-*.ts、editor-test-fixture.ts）与生成的 schema.gen.ts 不看。依赖里的字符串不归它（构建产物的主机普查记台账，R8）",
+      "why": "网页源码与公开文件里的绝对地址只许不发请求的几类（M8 P7c spec §2.6、R8，M4 交接 M4-06* 的静态一半）：命名空间 www.w3.org，例子与测试域名 example.com 与以 .example、.test、.invalid 结尾的，本机 localhost、127.0.0.1，与空主机（\"https://\"、`https://${…}` 这类字符串处理）。别的主机（CDN、字体、统计一类）都命中：页面不向第三方发请求，CSP 是硬闸，这条挡源码里新出现的地址：http(s)://、ws(s):// 之后的主机，与 url( 或引号之后直接跟 // 的不带协议的写法（修复轮 C，整分支审查 M2）；用户点的链接与注释里的地址各写一条带理由的例外。范围：web/apps/web 的 app、core、public、styles、helpers 之下与它根上的 .ts、.tsx，web/packages/*/src 之下与包根上的 .css，只看 .ts、.tsx、.css、.html、.json；另加 web/apps/web 之下全部的 .svg（修复轮 C）；测试（*.test.*、*.spec.*、*.fixture.ts、fake-*.ts、editor-test-fixture.ts）与生成的 schema.gen.ts 不看。依赖里的字符串不归它（构建产物的主机普查记台账，R8）",
       "files": {
-        "source": "^(?!.*(?:\\.test\\.|\\.spec\\.|\\.fixture\\.ts$|/fake-[^/]*\\.ts$|/editor-test-fixture\\.ts$|/schema\\.gen\\.ts$))web/(?:apps/web/(?:(?:app|core|public)/.*\\.(?:tsx?|css|html|json)|[^/]+\\.tsx?)|packages/[^/]+/(?:src/.*\\.(?:tsx?|css|html|json)|[^/]+\\.css))$",
+        "source": "^(?!.*(?:\\.test\\.|\\.spec\\.|\\.fixture\\.ts$|/fake-[^/]*\\.ts$|/editor-test-fixture\\.ts$|/schema\\.gen\\.ts$))web/(?:apps/web/(?:(?:app|core|public|styles|helpers)/.*\\.(?:tsx?|css|html|json)|.*\\.svg|[^/]+\\.tsx?)|packages/[^/]+/(?:src/.*\\.(?:tsx?|css|html|json)|[^/]+\\.css))$",
         "flags": ""
       },
       "content": {
-        "source": "https?:\\/\\/(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.-]))[^\\s\"'`)<>\\\\]+",
+        "source": "(?:(?:https?|wss?):\\/\\/|(?<=url\\(\\s*|[\"'`])\\/\\/)(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.-]))[^\\s\"'`)<>\\\\]+",
         "flags": "i"
       },
       "samples": {
@@ -3887,7 +3887,12 @@
           "  src: url(https://fonts.googleapis.com/css)",
           "<script src=\"https://www.googletagmanager.com/gtag/js\"></script>",
           "const a = \"http://example.com.evil.net/x\";",
-          "const b = 'HTTPS://CDN.Example.NET/x';"
+          "const b = 'HTTPS://CDN.Example.NET/x';",
+          "@import url(\"//fonts.googleapis.com/css2?family=Inter\");",
+          "  src: url(//fonts.gstatic.com/s/inter.woff2) format(\"woff2\");",
+          "<script src=\"//cdn.jsdelivr.net/npm/x\"></script>",
+          "new WebSocket(\"wss://stream.evil.net/x\")",
+          "const ws = 'ws://stream.evil.net/x';"
         ],
         "miss": [
           "const ns = \"http://www.w3.org/2000/svg\";",
@@ -3899,7 +3904,12 @@
           "const BASE_URL = \"http://nerve.test\";",
           "url: \"https://files.example/asset-1\"",
           "new URL(trimmedUrl, \"http://localhost\")",
-          "  // Try again with https:// prefix"
+          "  // Try again with https:// prefix",
+          "new WebSocket(\"ws://localhost:8080/live\")",
+          "const live = `${protocol}//${host}/live`;",
+          "if (path.startsWith(\"//\")) return false;",
+          "const note = \"// not a host\";",
+          "new URL(\"//nerve.test/x\", base)"
         ],
         "files": {
           "hit": [
@@ -3908,7 +3918,10 @@
             "web/apps/web/core/components/web-hooks/form/url-field.tsx",
             "web/apps/web/public/site.webmanifest.json",
             "web/packages/tailwind-config/index.css",
-            "web/packages/editor/src/styles/editor.css"
+            "web/packages/editor/src/styles/editor.css",
+            "web/apps/web/styles/globals.css",
+            "web/apps/web/helpers/cover-image.helper.ts",
+            "web/apps/web/app/assets/404.svg"
           ],
           "miss": [
             "web/apps/web/core/store/issue/fake-issues.ts",
@@ -3917,7 +3930,9 @@
             "web/packages/editor/src/editor-test-fixture.ts",
             "web/apps/web/public/icons/icon-192x192.png",
             "web/packages/ui/package.json",
-            "e2e/fixtures/browser.ts"
+            "e2e/fixtures/browser.ts",
+            "web/apps/web/helpers/project-covers.test.ts",
+            "web/apps/web/scripts/build.mjs"
           ]
         }
       }
@@ -3962,6 +3977,14 @@
       "match": "https://malicious.com",
       "count": 1,
       "reason": "isValidNextPath 的文档注释里的反例（外站地址被拒），不是代码、不发请求（M8 P7c spec §2.6）。M9 收尾复核",
+      "until": "M9"
+    },
+    {
+      "rule": "web-absolute-urls",
+      "path": "web/packages/utils/src/url.ts",
+      "match": "//malicious.com",
+      "count": 1,
+      "reason": "isValidNextPath 的文档注释里紧接上一条的另一个反例（不带协议的外站地址被拒），同上一条不是代码、不发请求；规则认了不带协议的写法之后的普查里唯一新的命中（M8 P7c 修复轮 C，整分支审查 M2）。M9 收尾复核",
       "until": "M9"
     }
   ]

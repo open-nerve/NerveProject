@@ -10,8 +10,10 @@
 // - ② each source a map carries is in src/ at its path, byte for byte.
 // - ③ every other file in src/ is on HAND, and its sha256 is the one README.md records on the line naming it.
 // - ④ no map carries a HAND file's content (then it is restored: take it off HAND).
-// - ⑤ dist-unmapped/ holds exactly, byte for byte at the same path below dist/, the package's .js and .css without a
-//   .map and its .d.ts whose source (src/<same path>.ts or .tsx) is neither restored nor on HAND.
+// - ⑤ dist-unmapped/ holds exactly, byte for byte at the same path below dist/, every file of the package's dist/ but
+//   its maps, unless the file's own map carries the content of every source it names (at least one) or it is a .d.ts
+//   whose source (src/<same path>.ts or .tsx) is restored or on HAND; a source a map names without its content is
+//   carried by another map or on HAND (fix round C, the whole-branch review's M4: collect by default, not by type).
 // - ⑥ TPP's root holds exactly LICENSE, package.json, README.md, src/ and dist-unmapped/ (re-124 m5).
 // Exit 1 on a problem, each named (paths relative to TPP); exit 2 when the package, a map or the lock file cannot be
 // read. --write rewrites src/'s restored files and dist-unmapped/ from the package (HAND, LICENSE, package.json and
@@ -22,7 +24,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { jsonOf, readTree, recordedHash, restoredOf } from "./propel-source-read.mjs";
+import { jsonOf, mapsOf, readTree, recordedHash } from "./propel-source-read.mjs";
 import { SAMPLES, WORLD } from "./propel-source-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -38,17 +40,18 @@ function filesUnder(files, prefix) {
   return new Map([...files].filter(([f]) => f.startsWith(prefix)).map(([f, bytes]) => [f.slice(prefix.length), bytes]));
 }
 
-// The package's files without a source map (⑤), by their path in the package.
-function unmappedOf(pkg, restored) {
+// The package's files that only dist-unmapped/ can hold (⑤), by their path in the package: every file of dist/ but a
+// map, one whose own map is complete (carries the content of every source it names) and a .d.ts whose source is
+// restored or on HAND.
+function unmappedOf(pkg, restored, complete) {
   const dist = [...pkg.keys()].filter((file) => file.startsWith("dist/"));
-  const all = new Set(dist);
   const sourced = (dts) => {
     const base = `src/${dts.slice("dist/".length, -".d.ts".length)}`;
     return [`${base}.ts`, `${base}.tsx`].some((source) => restored.has(source) || HAND.includes(source));
   };
-  const unmapped = (file) =>
-    (/\.(?:js|css)$/.test(file) && !all.has(`${file}.map`)) || (file.endsWith(".d.ts") && !sourced(file));
-  return dist.filter(unmapped).toSorted();
+  const homed = (file) =>
+    file.endsWith(".map") || complete.has(`${file}.map`) || (file.endsWith(".d.ts") && sourced(file));
+  return dist.filter((file) => !homed(file)).toSorted();
 }
 
 // The judgement of files (a Map of "pkg/<path in the package>", "tpp/<path in TPP>" and "lock" to their bytes).
@@ -58,8 +61,8 @@ function judge(files) {
   const pkg = filesUnder(files, "pkg/");
   const tpp = filesUnder(files, "tpp/");
   const installed = pkg.has("package.json") ? jsonOf(pkg.get("package.json"), "the package's package.json", fatal) : {};
-  const restored = restoredOf(pkg, fatal, problems);
-  const unmapped = unmappedOf(pkg, restored);
+  const { restored, complete, bare } = mapsOf(pkg, fatal, problems);
+  const unmapped = unmappedOf(pkg, restored, complete);
   const counts = { name: installed?.name, version: installed?.version, restored: restored.size, unmapped, tpp };
   if (fatal.length > 0) return { fatal, problems, counts };
   if (tpp.size === 0) return { fatal, problems: [".: no such directory, or nothing in it"], counts };
@@ -109,9 +112,14 @@ function judge(files) {
     }
   }
   // ⑤
+  for (const [file, map] of bare) {
+    if (!restored.has(file) && !HAND.includes(file)) {
+      problems.push(`${file}: ${map} names it without its content, which no map carries and HAND does not hold`);
+    }
+  }
   const copies = new Map(unmapped.map((file) => [UNMAPPED + file.slice("dist/".length), file]));
   for (const [file, from] of copies) {
-    if (!tpp.has(file)) problems.push(`${file}: missing (the package's ${from} has no source map)`);
+    if (!tpp.has(file)) problems.push(`${file}: missing (the package's ${from} has no source map that carries it all)`);
     else if (!tpp.get(file).equals(pkg.get(from))) problems.push(`${file}: not the package's ${from}, byte for byte`);
   }
   for (const file of tpp.keys()) {
@@ -154,7 +162,7 @@ function write(files) {
   const fatal = [];
   const problems = [];
   const pkg = filesUnder(files, "pkg/");
-  const restored = restoredOf(pkg, fatal, problems);
+  const { restored, complete } = mapsOf(pkg, fatal, problems);
   if (fatal.length > 0) stop(fatal.join("\n"), 2);
   if (problems.length > 0) stop(`writes nothing:\n${problems.join("\n")}`, 1);
   const root = path.join(ROOT, TPP);
@@ -169,7 +177,7 @@ function write(files) {
   fs.rmSync(path.join(root, UNMAPPED), { recursive: true, force: true });
   const written = [...restored].filter(([file]) => !HAND.includes(file));
   for (const [file, { bytes }] of written) put(file, bytes);
-  const unmapped = unmappedOf(pkg, restored);
+  const unmapped = unmappedOf(pkg, restored, complete);
   for (const file of unmapped) put(UNMAPPED + file.slice("dist/".length), pkg.get(file));
   console.log(
     `propel-source: wrote ${written.length} restored files to ${TPP}/src and ${unmapped.length} to ${TPP}/${UNMAPPED}` +

@@ -11,10 +11,11 @@ changes to them are listed in docs/v0/frontend-changes.md of the source, and dat
 https://github.com/open-nerve/NerveProject/blob/main/docs/v0/frontend-changes.md
 
 @makeplane/propel 0.3.0, Plane Software, Inc.'s component library (AGPL-3.0-only; its license is the same text as
-LICENSE), ships compiled in Nerve's web application. Its corresponding source is in the source's
-third_party/makeplane-propel-0.3.0/: the sources restored from the package's source maps, the one file written back
-from its type declarations, and the package's files that have no source map, as they are, with their provenance:
-https://github.com/open-nerve/NerveProject/tree/main/third_party/makeplane-propel-0.3.0
+LICENSE), ships compiled in Nerve's web application. Its corresponding source is in the directory
+makeplane-propel-0.3.0 in the source's third_party/: the sources restored from the package's source maps, the one
+file written back from its type declarations, and the package's files that have no source map, as they are, with
+their provenance:
+https://github.com/open-nerve/NerveProject/tree/main/third_party
 
 Nerve's brand files (the mark, the wordmark and the icons rendered from them) are original drawings; their
 sources are listed in
@@ -47,9 +48,9 @@ Copyright (c) 2023-present Plane Software, Inc. and contributors
 它的 git 历史：https://github.com/open-nerve/NerveProject/blob/main/docs/v0/frontend-changes.md
 
 Plane Software, Inc. 的组件库 @makeplane/propel 0.3.0（AGPL-3.0-only，它的许可证与 LICENSE 是同一份文本）以编译后的
-形式随 Nerve 的网页应用分发。它的对应源码在源码的 third_party/makeplane-propel-0.3.0/：从包里的 source map 还原的
-源、照类型声明补写的一个文件，与包里没有 source map 的文件（原样），连同出处：
-https://github.com/open-nerve/NerveProject/tree/main/third_party/makeplane-propel-0.3.0
+形式随 Nerve 的网页应用分发。它的对应源码在源码的 third_party/ 里的目录 makeplane-propel-0.3.0：从包里的 source map
+还原的源、照类型声明补写的一个文件，与包里没有 source map 的文件（原样），连同出处：
+https://github.com/open-nerve/NerveProject/tree/main/third_party
 
 Nerve 的品牌文件（标志、字标与由它们渲染的图标）是原创的绘制，来源列在
 https://github.com/open-nerve/NerveProject/blob/main/web/apps/web/app/assets/brand/SOURCES.md

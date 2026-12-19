@@ -7,7 +7,9 @@
 // lines), or null for none. An edit is change(file, old, new) with the old text exactly once in that file (a moved
 // anchor fails loudly), put(file, text) for a new file, or drop(file). Spec §2.9's eleven are here, with one failing
 // sample for each other clause (④, the integrity, two maps that differ, a source outside src/, a root entry missing)
-// and one more that passes.
+// and one more that passes. Fix round C (the whole-branch review's M4: ⑤ collects by default) adds seven that fail
+// (a .mjs, a font and a JSON file without a map, a .js whose map lacks a source's content or names none, a source no
+// map carries: the review's two shapes; a source that is not a string) and one that passes (a .mjs, its map complete).
 import crypto from "node:crypto";
 
 const map = (file, sources, contents) => JSON.stringify({ version: 3, file, sources, sourcesContent: contents });
@@ -155,6 +157,50 @@ export const SAMPLES = [
     "dist-unmapped/components/button/button-group.d.ts: missing",
     put("pkg/dist/components/button/button-group.d.ts", TYPES)
   ),
+  // ⑤ collects by default (fix round C, the whole-branch review's M4): a file of any other type, a .js whose map
+  // lacks a source's content or names none; a source named without content anywhere is reported even once copied
+  fail(
+    "a .mjs without a map, missing from dist-unmapped/",
+    "dist-unmapped/components/button/extra.mjs: missing",
+    put("pkg/dist/components/button/extra.mjs", "export const extra = 1;\n")
+  ),
+  fail(
+    "a font, missing from dist-unmapped/",
+    "dist-unmapped/fonts/inter.woff2: missing",
+    put("pkg/dist/fonts/inter.woff2", "wOF2")
+  ),
+  fail(
+    "a JSON file, missing from dist-unmapped/",
+    "dist-unmapped/tokens.json: missing",
+    put("pkg/dist/tokens.json", "{}\n")
+  ),
+  fail(
+    "a .js whose map lacks a source's content (another map carries it), missing from dist-unmapped/",
+    "dist-unmapped/internal/cn2.js: missing",
+    put("pkg/dist/internal/cn2.js", "export const cn2 = 2;\n"),
+    put("pkg/dist/internal/cn2.js.map", map("cn2.js", ["../../src/internal/cn.ts"], [null]))
+  ),
+  fail(
+    "a .js whose map names no source, missing from dist-unmapped/",
+    "dist-unmapped/internal/none.js: missing",
+    put("pkg/dist/internal/none.js", "export const none = 0;\n"),
+    put("pkg/dist/internal/none.js.map", map("none.js", [], []))
+  ),
+  fail(
+    "a .js whose map has no sourcesContent, copied to dist-unmapped/: its source is in no map and not hand-written",
+    "src/internal/lost.ts: dist/internal/lost.js.map names it without its content",
+    put("pkg/dist/internal/lost.js", "export const lost = 1;\n"),
+    put(
+      "pkg/dist/internal/lost.js.map",
+      JSON.stringify({ version: 3, file: "lost.js", sources: ["../../src/internal/lost.ts"] })
+    ),
+    put("tpp/dist-unmapped/internal/lost.js", "export const lost = 1;\n")
+  ),
+  fail(
+    "a map whose source is not a string",
+    "dist/internal/cn.js.map: source 0 is not a string",
+    change("pkg/dist/internal/cn.js.map", '"../../src/internal/cn.ts"', "null")
+  ),
   // ⑥: the root holds exactly LICENSE, package.json, README.md, src/ and dist-unmapped/
   fail("one file more at the root", "NOTES.md: the root holds only", put("tpp/NOTES.md", "notes\n")),
   fail("README.md missing at the root", "README.md: missing at the root", drop("tpp/README.md")),
@@ -162,6 +208,15 @@ export const SAMPLES = [
     "a new module with its map, restored",
     put("pkg/dist/internal/size.js", "export const size = 1;\n"),
     put("pkg/dist/internal/size.js.map", map("size.js", ["../../src/internal/size.ts"], ["export const size = 1;\n"])),
+    put("tpp/src/internal/size.ts", "export const size = 1;\n")
+  ),
+  pass(
+    "a .mjs with its map, restored (its map, not its type, gives it a home)",
+    put("pkg/dist/internal/size.mjs", "export const size = 1;\n"),
+    put(
+      "pkg/dist/internal/size.mjs.map",
+      map("size.mjs", ["../../src/internal/size.ts"], ["export const size = 1;\n"])
+    ),
     put("tpp/src/internal/size.ts", "export const size = 1;\n")
   ),
 ];

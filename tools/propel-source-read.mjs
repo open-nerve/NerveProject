@@ -1,6 +1,6 @@
 // The reading of tools/propel-source.mjs (M8 P7c spec §2.9, R7), split from it before fix round C changed ⑤ (the
-// whole-branch review's M4): a directory tree's files, a JSON file, the sources the package's source maps carry and
-// the sha256 README.md records for a file. Pure functions over bytes, but for the tree's files, read from the file
+// whole-branch review's M4): a directory tree's files, a JSON file, what the package's source maps carry and the
+// sha256 README.md records for a file. Pure functions over bytes, but for the tree's files, read from the file
 // system; the tool keeps where things are (the package, the directory, HAND), the judgement, --write and --self-check.
 // Node's built-in modules only.
 import fs from "node:fs";
@@ -17,16 +17,29 @@ export function jsonOf(bytes, file, fatal) {
   }
 }
 
-// The sources the package's maps carry: src/<path> → its bytes and the first map that carries it.
-export function restoredOf(pkg, fatal, problems) {
+// What the package's maps carry: restored, src/<path> → its bytes and the first map that carries it; complete, the
+// maps that carry the content of every source they name (at least one); bare, each source a map names without its
+// content → the first such map (fix round C, the whole-branch review's M4).
+export function mapsOf(pkg, fatal, problems) {
   const restored = new Map();
+  const complete = new Set();
+  const bare = new Map();
   for (const [file, bytes] of pkg) {
     if (!file.startsWith("dist/") || !file.endsWith(".map")) continue;
     const map = jsonOf(bytes, file, fatal);
     const contents = map?.sourcesContent ?? [];
-    for (const [i, source] of (map?.sources ?? []).entries()) {
-      if (typeof contents[i] !== "string") continue;
+    const sources = map?.sources ?? [];
+    if (sources.length > 0 && sources.every((_, i) => typeof contents[i] === "string")) complete.add(file);
+    for (const [i, source] of sources.entries()) {
+      if (typeof source !== "string") {
+        fatal.push(`${file}: source ${i} is not a string`);
+        continue;
+      }
       const at = posix.normalize(posix.join(posix.dirname(file), map.sourceRoot ?? "", source));
+      if (typeof contents[i] !== "string") {
+        if (!bare.has(at)) bare.set(at, file);
+        continue;
+      }
       if (!at.startsWith("src/")) {
         problems.push(`src/: ${file} carries ${source}, outside src/`);
         continue;
@@ -39,7 +52,7 @@ export function restoredOf(pkg, fatal, problems) {
       }
     }
   }
-  return restored;
+  return { restored, complete, bare };
 }
 
 // The sha256 README.md records for a file: the one 64-hex code span on the lines that name the file in a code span.

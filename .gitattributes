@@ -6,3 +6,5 @@ server/migrations/sql/00005_river_main_v2_to_v7.sql -text linguist-generated=tru
 server/internal/platform/apidoc/openapi.json -text linguist-generated=true
 # IANA 官方 CSV 按原始 CRLF 字节核 SHA；保留其余默认空白检查
 server/internal/platform/outbound/testdata/iana-*-special-registry-1.csv -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+# 依赖的对应源码（@makeplane/propel 0.3.0，M8 P7c spec §2.9）：tools/propel-source.mjs 逐字节核对 npm 包，不做换行符转换，在 GitHub 上按第三方代码不计入语言统计
+third_party/** -text linguist-vendored=true

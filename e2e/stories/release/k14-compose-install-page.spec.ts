@@ -12,7 +12,9 @@ import { answerTo } from "../../fixtures/settings-pages";
 // up, a person signs in to nerve in the browser, takes the onboarding and makes the first workspace there, under the
 // production CSP the image serves (not the stories' test configuration). It runs through
 // playwright.release-compose.config.ts only, on an image make image built, and shares its assertion with the API version
-// (P6's rule 6); P8 runs it on a Linux runner with the release's image (M8 P7b spec R13).
+// (P6's rule 6); it runs locally at checkpoints and on a Linux runner in release-build.yml's runtime (check runs, with
+// the image that job builds) and runtime-release (the upload path, with the release's image) (M8 P7b spec R13, M8 P7c
+// spec §2.12).
 
 test("K14 (page): following README, a person signs in to the example compose's nerve and makes the first workspace in the browser", async ({
   installed,
