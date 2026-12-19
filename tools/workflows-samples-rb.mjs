@@ -10,7 +10,12 @@ const CHECK_JOB = "    name: check (${{ matrix.arch }})\n";
 const RB_MATRIX =
   "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n";
 // runtime's steps (M8 P7c spec §2.12): the anchors start at a step's name, which carries its job's suffix (re-124 m6)
-const AFTER_INPUTS = "${{ !cancelled() && steps.inputs.outcome == 'success' }}";
+const AFTER = "!cancelled() && steps.inputs.outcome == 'success'";
+const AFTER_INPUTS = `\${{ ${AFTER} }}`;
+const E2E = "pnpm --filter @nerve/e2e run test:release-";
+const MEASURE_RELEASE_IF = `      - name: Measurement (runtime-release)\n        if: ${AFTER_INPUTS}\n`;
+const MEASURE_RELEASE_RUN = `${E2E}measure\n      - name: Benchmarks (runtime-release)\n`;
+const BENCHMARKS_END = "          ./internal/modules/webhook/adapter/http/\n      - name: Evidence (runtime)\n";
 const INPUTS_STEP =
   '      - name: Release inputs (runtime)\n        id: inputs\n        run: sh deploy/release-inputs.sh dist amd64 "$VERSION"\n';
 const MEASURE_STEP = `      - name: Measurement (runtime)\n        if: ${AFTER_INPUTS}\n        env:\n          PLAYWRIGHT_HTML_OUTPUT_DIR: \${{ runner.temp }}/runtime-evidence/report-measure\n        run: pnpm --filter @nerve/e2e run test:release-measure\n`;
@@ -209,5 +214,52 @@ export const RB_SAMPLES = [
       "      - name: Evidence (runtime)\n        if: ${{ !cancelled() }}\n",
     ],
     'job runtime: step "Evidence (runtime)" prints the evidence, so it must run if ${{ always() }}'
+  ),
+
+  // the whole-branch review's M1 1–4 (L/probes/review/wf-loose.mjs; the controller's ruling 2026-12-19, fix round B):
+  // each test step's if and run exactly, not by what they contain; the rest are the ruling's other steps the same way
+  one(
+    "M1 1: RB's measurement (runtime-release) goes on when it fails (|| true)",
+    [RB, MEASURE_RELEASE_RUN, MEASURE_RELEASE_RUN.replace("measure\n", "measure || true\n")],
+    `job runtime-release: step "Measurement (runtime-release)" must run exactly ${E2E}measure`
+  ),
+  one(
+    "M1 2: RB's measurement (runtime-release) never runs (false && …)",
+    [RB, MEASURE_RELEASE_IF, MEASURE_RELEASE_IF.replace("${{ !", "${{ false && !")],
+    `job runtime-release: step "Measurement (runtime-release)" must run if ${AFTER}`
+  ),
+  one(
+    "M1 3: RB's measurement (runtime-release) runs only M2's test (-- --grep M2)",
+    [RB, MEASURE_RELEASE_RUN, MEASURE_RELEASE_RUN.replace("measure\n", "measure -- --grep M2\n")],
+    `job runtime-release: step "Measurement (runtime-release)" must run exactly ${E2E}measure`
+  ),
+  one(
+    "M1 4: RB's drill (runtime) runs when the release inputs failed (||)",
+    [RB, DRILL_IF, DRILL_IF.replace("&&", "||")],
+    `job runtime: step "Drill (runtime)" must run if ${AFTER}`
+  ),
+  one(
+    "M1: RB's Chromium (runtime) has no if",
+    [RB, `      - name: Chromium (runtime)\n        if: ${AFTER_INPUTS}\n`, "      - name: Chromium (runtime)\n"],
+    `job runtime: step "Chromium (runtime)" must run if ${AFTER}`
+  ),
+  one(
+    "M1: RB's compose (runtime) goes on when it fails (|| true)",
+    [RB, `${E2E}compose\n      - name: Drill (runtime)\n`, `${E2E}compose || true\n      - name: Drill (runtime)\n`],
+    `job runtime: step "Compose (runtime)" must run exactly ${E2E}compose`
+  ),
+  one(
+    "M1: RB's drill (runtime-release) runs only K15 (-- --grep K15)",
+    [
+      RB,
+      `${E2E}drill\n      - name: Measurement (runtime-release)\n`,
+      `${E2E}drill -- --grep K15\n      - name: Measurement (runtime-release)\n`,
+    ],
+    `job runtime-release: step "Drill (runtime-release)" must run exactly ${E2E}drill`
+  ),
+  one(
+    "M1: RB's benchmarks (runtime) go on when they fail (|| true)",
+    [RB, BENCHMARKS_END, BENCHMARKS_END.replace("http/\n", "http/ || true\n")],
+    'job runtime: step "Benchmarks (runtime)" must run exactly go test'
   ),
 ];

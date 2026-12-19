@@ -32,8 +32,9 @@ export interface NerveOptions {
    */
   deployment?: boolean;
   /**
-   * The nerve program to run instead of bin/nerve: a drill's, NERVE_RELEASE_PROGRAM, so that P8 runs the release's
-   * Linux program (M8 P7b spec §2.8, R13).
+   * The nerve program to run instead of bin/nerve: a drill's, NERVE_RELEASE_PROGRAM, so that release-build.yml's
+   * runtime and runtime-release run the Linux program they check, that job's build and the release's (M8 P7b spec
+   * §2.8, R13; M8 P7c spec §2.12).
    */
   program?: string;
 }

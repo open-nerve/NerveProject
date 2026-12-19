@@ -18,6 +18,9 @@ const NOT_YET_RELEASED = `      - name: Not yet released\n        run: |\n      
 const G1 = "publish must stop unless v$VERSION is not released yet (G1)";
 const G2 = "publish must read each remote tag before it pushes (G2)";
 const G3 = "version must fail when its release notes are missing (G3)";
+// the "Not yet released" step's branch for a released v$VERSION (the whole-branch review's M1 5)
+const RELEASED = 'is already released" >&2\n            exit 1\n';
+const G1_RELEASED = `${G1}: step "Not yet released" goes on when v$VERSION is released`;
 
 export const SAMPLES = [
   // the drafter's 31
@@ -274,6 +277,22 @@ export const SAMPLES = [
     [RL, "  gate:\n    needs: version\n", "  gate:\n"],
     "gate must need version (G3"
   ),
+
+  // the whole-branch review's M1 5 and 6 (L/probes/review/wf-g1.mjs; the controller's ruling 2026-12-19, fix round B):
+  // the released branch exits 1 and no other way; the release notes' line is test -f … || { …; exit 1; }
+  one("M1 5: the released branch exits 0", [RL, RELEASED, RELEASED.replace("exit 1", "exit 0")], G1_RELEASED),
+  one(
+    "M1: the released branch exits 0 first",
+    after(RL, 'already released" >&2\n', "            exit 0\n"),
+    G1_RELEASED
+  ),
+  one("M1: the released branch has no exit", [RL, RELEASED, 'is already released" >&2\n'], G1_RELEASED),
+  one(
+    "M1 6: the notes' line ends || true",
+    [RL, 'is missing" >&2; exit 1; }', 'is missing" >&2; exit 1; } || true'],
+    G3
+  ),
+  one("M1: the notes' line goes on first", [RL, '.md" || {', '.md" || true || {'], G3),
 
   // release-build.yml's (tools/workflows-samples-rb.mjs)
   ...RB_SAMPLES,

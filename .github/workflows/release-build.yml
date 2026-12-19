@@ -21,7 +21,7 @@ on:
         type: string
         required: true
       upload:
-        description: 为真时构建一次、上传制品 release、在两种 runner 上冒烟上传的那一份；为假时只跑 check
+        description: 为真时构建一次、上传制品 release，两种 runner 上的冒烟与 runtime-release 测的都是上传的那一份；为假时只跑 check 与 runtime
         type: boolean
         required: false
         default: false
@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 版本；空则 0.0.0-check.<运行编号>。手动的运行只跑 check，不上传
+        description: 版本；空则 0.0.0-check.<运行编号>。手动的运行只跑 check 与 runtime，不上传
         type: string
         required: false
   push:

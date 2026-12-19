@@ -18,8 +18,11 @@
 //   and attestations write, rehearse with exactly contents write and every gh release command a draft prerelease;
 //   any other job read only and without an environment. M8 P7c spec §2.5 (R10: a step's run line by line, not shell):
 //   G1, publish's gh release view step, before any push or release, exits 1 in each case arm (a line ending ;;) but
-//   "release not found"; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when
-//   its digest is not $id; G3, version runs test -f on the release notes with exit 1, and gate needs version.
+//   "release not found", and from the gh release view line to its fi (v$VERSION is released) exits 1 and no other
+//   way; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when its digest is not
+//   $id; G3, version runs test -f on the release notes as the line test -f "…" || { …; exit 1; }, and gate needs
+//   version. G1's released branch and G3's whole line are the whole-branch review's M1 (the controller's ruling
+//   2026-12-19): an exit 0 in that branch, and a trailing || true on that line, went through.
 // - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12), with its runtime jobs.
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error.
@@ -55,6 +58,12 @@ const readOnly = (perms) =>
 const scripts = (job) => stepsOf(job).flatMap((s) => (typeof s.run === "string" ? [s.run] : []));
 const lines = (job) => scripts(job).flatMap((script) => script.split("\n"));
 const EXIT = /\bexit 1\b/;
+// any exit but exit 1: exit 0, and a bare exit after an echo, end a step successfully
+const OTHER_EXIT = /\bexit\b(?!\s+1\b)/;
+// the line that ends an if's branch (G1, G2)
+const ENDS_BRANCH = /^\s*(?:fi|else|elif)\b/;
+// G3's line: the release notes' test, then the block that fails, and nothing after it
+const NOTES_LINE = (l) => l.trim().startsWith(`${NOTES} || {`) && l.trimEnd().endsWith("exit 1; }");
 // a gh release command that makes a draft prerelease (a rehearsal publishes nothing)
 const isDraft = (line) =>
   /\bgh\s+release\s+create\s/.test(line) && /\s--draft(?=\s|$)/.test(line) && /\s--prerelease(?=\s|$)/.test(line);
@@ -131,8 +140,10 @@ function release(doc, flag) {
   if (version && !lines(version).some((line) => !line.trim().startsWith("#") && line.includes(ANCESTRY))) {
     flag(`version must check that the commit is on main's history (${ANCESTRY})`);
   }
-  if (version && !stepsOf(version).some((step) => runOf(step).some((l) => l.includes(NOTES) && EXIT.test(l)))) {
-    flag(`version must fail when its release notes are missing (G3): no step runs ${NOTES} with exit 1 on its line`);
+  if (version && !stepsOf(version).some((step) => runOf(step).some(NOTES_LINE))) {
+    flag(
+      `version must fail when its release notes are missing (G3): no step runs ${NOTES} || { …; exit 1; } as a line`
+    );
   }
   if (gate) {
     if (!same(gate.permissions, { actions: "read", contents: "read" })) {
@@ -172,10 +183,19 @@ function notReleasedFirst(publish, flag) {
   const steps = stepsOf(publish);
   const at = steps.findIndex((step) => runOf(step).some((l) => l.includes(VIEW)));
   if (at < 0) return flag(`${G1}: no step runs ${VIEW}`);
-  const [name, arms] = [canon(steps[at].name), runOf(steps[at]).filter((l) => /;;\s*$/.test(l))];
+  const run = runOf(steps[at]);
+  const [name, arms] = [canon(steps[at].name), run.filter((l) => /;;\s*$/.test(l))];
   if (!arms.some((l) => l.trim().startsWith(NOT_FOUND))) flag(`${G1}: step ${name} has no case arm ${NOT_FOUND}`);
   for (const arm of arms.filter((l) => !l.trim().startsWith(NOT_FOUND) && !EXIT.test(l))) {
     flag(`${G1}: step ${name} goes on at ${canon(arm.trim())} (every case arm but ${NOT_FOUND} must exit 1)`);
+  }
+  // gh release view succeeds when v$VERSION is released: from its line to the fi, exit 1 and no other exit (the
+  // whole-branch review's M1, the controller's ruling 2026-12-19: an exit 0 there went on to publish)
+  const view = run.findIndex((l) => l.includes(VIEW));
+  const fi = run.findIndex((l, k) => k > view && ENDS_BRANCH.test(l));
+  const released = run.slice(view, fi < 0 ? run.length : fi);
+  if (!released.some((l) => EXIT.test(l)) || released.some((l) => OTHER_EXIT.test(l))) {
+    flag(`${G1}: step ${name} goes on when v$VERSION is released (from ${VIEW} to its fi: exit 1, and no other exit)`);
   }
   const first = steps.findIndex((step) => runOf(step).some((l) => PUBLISHES.test(l)));
   if (first >= 0 && first <= at) flag(`${G1}: step ${name} runs after ${canon(steps[first].name)}, which publishes`);
@@ -192,7 +212,7 @@ function readBeforePush(publish, flag) {
     if (read < 0 || read > push) flag(`${G2}: step ${name} has no ${INSPECT} before its docker push`);
     // the comparison with this build's $id, then an exit 1 before its if ends
     const compare = run.findIndex((l) => l.includes("!=") && l.includes('"$id"'));
-    const fi = run.findIndex((l, k) => k > compare && /^\s*(?:fi|else|elif)\b/.test(l));
+    const fi = run.findIndex((l, k) => k > compare && ENDS_BRANCH.test(l));
     if (compare < 0 || compare > push || !run.slice(compare + 1, fi < 0 ? push : fi).some((l) => EXIT.test(l))) {
       flag(`${G2}: step ${name} does not exit 1 when the remote tag's config digest is not "$id"`);
     }

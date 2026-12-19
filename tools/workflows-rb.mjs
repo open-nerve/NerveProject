@@ -11,17 +11,36 @@
 // - Its runtime jobs (M8 P7c spec §2.12; the owner 2026-12-16 (B)): runtime only if ${{ !inputs.upload }},
 //   runtime-release only if ${{ inputs.upload }} and needing build (the release's whole path keeps the measurement);
 //   each has a step with id inputs whose run starts with sh deploy/release-inputs.sh; every test step (its run has
-//   test:release- or go test … -bench) comes after it and runs on an if with !cancelled() and
-//   steps.inputs.outcome == 'success'; test:release-compose and test:release-drill come before test:release-measure;
-//   the step that prints the evidence (its run reads $NERVE_MEASURE_EVIDENCE) runs only if ${{ always() }}.
+//   playwright install, test:release- or go test … -bench: the spec's steps 2–6) comes after it and its if is exactly
+//   ${{ !cancelled() && steps.inputs.outcome == 'success' }}, and the compose tests', the drill's, the measurement's
+//   and the benchmarks' runs are exactly their commands (the whole-branch review's M1, the controller's ruling
+//   2026-12-19: an if or a run judged by what it contains let `false &&`, `||`, a trailing `|| true` or `-- --grep`
+//   through); test:release-compose and test:release-drill come before test:release-measure; the step that prints the
+//   evidence (its run reads $NERVE_MEASURE_EVIDENCE) runs only if ${{ always() }}.
 import { RELEASE_BUILD_PATHS } from "./release-build-paths.mjs";
 
 const UPLOAD_IF = "${{ inputs.upload }}";
 const CHECK_IF = "${{ !inputs.upload }}";
 const LIST = "tools/release-build-paths.mjs";
 const INPUTS = "sh deploy/release-inputs.sh";
-const AFTER_INPUTS = ["!cancelled()", "steps.inputs.outcome == 'success'"];
-const RUNTIME_TEST = /test:release-|\bgo test\b.*\s-bench\b/;
+const AFTER = "!cancelled() && steps.inputs.outcome == 'success'";
+const AFTER_INPUTS = `\${{ ${AFTER} }}`;
+const BENCHMARKS = /\bgo test\b.*\s-bench\b/;
+// a test step: the spec's steps 2–6, the tests' browser, the tests and the benchmarks
+const RUNTIME_TEST = new RegExp(String.raw`\bplaywright install\b|test:release-|${BENCHMARKS.source}`);
+// a test step's run, exactly, found by what it runs (the folded scalar >- joins the benchmarks' three lines into one)
+const E2E = (script) => [script, `pnpm --filter @nerve/e2e run ${script}`];
+const EXACT_RUNS = [
+  E2E("test:release-compose"),
+  E2E("test:release-drill"),
+  E2E("test:release-measure"),
+  [
+    BENCHMARKS,
+    "go test -run '^$' -bench . -benchmem -count 5 ./internal/modules/identity/domain/ " +
+      "./internal/modules/identity/adapter/argon2/ ./internal/modules/issue/adapter/http/ " +
+      "./internal/modules/webhook/adapter/http/",
+  ],
+];
 const ALWAYS_IF = "${{ always() }}";
 const EVIDENCE = "$NERVE_MEASURE_EVIDENCE";
 
@@ -88,8 +107,9 @@ export function releaseBuild(doc, flag) {
 }
 
 // A runtime job's steps (M8 P7c spec §2.12; the owner's first condition, 2026-12-16): the release inputs first; each
-// test step after them on its own if, so that one red step hides no other; compose and the drill before the
-// measurement; the evidence printed always() (a job past its timeout counts as cancelled, re-124 o8).
+// test step after them on exactly its own if, so that one red step hides no other, and running exactly its command
+// (the whole-branch review's M1); compose and the drill before the measurement; the evidence printed always() (a job
+// past its timeout counts as cancelled, re-124 o8).
 function runtimeSteps(name, job, flag) {
   const steps = stepsOf(job);
   const runs = (step, text) => runOf(step).some((l) => (typeof text === "string" ? l.includes(text) : text.test(l)));
@@ -100,11 +120,12 @@ function runtimeSteps(name, job, flag) {
   }
   steps.forEach((step, k) => {
     if (!runs(step, RUNTIME_TEST)) return;
-    if (k < at) flag(`job ${name}: step ${canon(step.name)} runs before the release inputs`);
-    const when = typeof step.if === "string" ? step.if : "";
-    if (!AFTER_INPUTS.every((part) => when.includes(part))) {
-      flag(`job ${name}: step ${canon(step.name)} must run if ${AFTER_INPUTS.join(" && ")} (got ${canon(step.if)})`);
-    }
+    const what = `job ${name}: step ${canon(step.name)}`;
+    if (k < at) flag(`${what} runs before the release inputs`);
+    if (step.if !== AFTER_INPUTS)
+      flag(`${what} must run if ${AFTER}, its if exactly ${AFTER_INPUTS} (got ${canon(step.if)})`);
+    const exact = EXACT_RUNS.find(([part]) => runs(step, part))?.[1];
+    if (exact && step.run !== exact) flag(`${what} must run exactly ${exact} (got ${canon(step.run)})`);
   });
   const measure = steps.findIndex((step) => runs(step, "test:release-measure"));
   if (measure < 0) flag(`job ${name} runs no test:release-measure`);
