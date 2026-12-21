@@ -8,7 +8,9 @@ import { composeTest as test } from "../../fixtures/compose";
 // K14's API version (M8 design §2 K14; M8 P7b spec §2.6): README's install steps on the example compose take an empty
 // database to a signed-in account and its first workspace. It runs through playwright.release-compose.config.ts only,
 // on an image make image built (NERVE_RELEASE_IMAGE, by default nerve:<NERVE_VERSION>-<arch>): the default stories and
-// CI leave it out, and P8 runs it on a Linux runner with the release's image (M8 P7b spec R13).
+// ci.yml leave it out; it runs locally at checkpoints and on a Linux runner in release-build.yml's runtime (check runs,
+// with the image that job builds) and runtime-release (the upload path, with the release's image) (M8 P7b spec R13,
+// M8 P7c spec §2.12).
 
 test("K14 (API): following README, the example compose takes an empty database to a signed-in account and its first workspace", async ({
   installed,

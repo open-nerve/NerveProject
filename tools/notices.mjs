@@ -8,26 +8,21 @@
 // standard texts of tools/notices-texts/ it points to, as the two whose Apache-2.0 is a header only — ruling ② after
 // T2 — and, for an expression of more than one id, "covers": id → the printed files that hold its text),
 // "web.fallback" (package name or "@scope/*" → the copyright line for a package that holds no license file, or for the
-// ids its "web.covers" gives to "fallback"), "web.covers" (package name → id → its printed files or "fallback") and
-// "web.bundled" (*.LICENSE.txt files of packages, with the packages each lists; an entry "from" a workspace's
-// devDependencies is resolved there). Prints no absolute path.
+// ids its "web.covers" gives to "fallback"), "web.covers" (package name → id → its printed files or "fallback"; wanted
+// for one id too when the files printed are not a license file at the root alone), "web.bundled" (*.LICENSE.txt files
+// of packages, with the packages each lists; an entry "from" a workspace's devDependencies is resolved there) and
+// "web.inputs" (packages the build copies in, each printed as a production dependency or by hand; M8 P7c spec §2.4).
+// Prints no absolute path.
 // Node's built-in modules only (spec R5). The samples (tools/notices-samples.mjs) are judged first.
 // usage: node tools/notices.mjs <program>=<output> [<program>=<output> …]   (make dist, from anywhere)
 //        node tools/notices.mjs --self-check                                (the samples only)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  disallowed,
-  escapeModulePath,
-  fallbackIds,
-  fallbackKey,
-  isLicenseName,
-  judge,
-  readAll,
-  readVersionM,
-} from "./notices-read.mjs";
+import { judge } from "./notices-judge.mjs";
+import { readAll, readVersionM } from "./notices-read.mjs";
 import { SAMPLES } from "./notices-samples.mjs";
+import { disallowed, escapeModulePath, fallbackIds, fallbackKey, isLicenseName } from "./notices-spdx.mjs";
 import { memoryFs } from "./notices-world.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -140,16 +135,25 @@ function misjudgedSamples() {
     if (got !== want) wrong.push(`${text} escapes to ${got}, not ${want}`);
   }
   const readWorld = (w) => readAll({ ...w, bundled: w.registry.web.bundled }, memoryFs(w.files, w.links));
-  for (const [name, change, want] of [["the clean world", () => {}, []], ...SAMPLES.cases]) {
-    const changed = structuredClone(world);
-    change(changed);
-    try {
-      const got = judge(readWorld(changed), changed.registry, textsOf(changed.texts)).toSorted();
-      if (got.join("\n") !== want.toSorted().join("\n")) {
-        wrong.push(`${name}: got\n  ${got.join("\n  ") || "no problem"}\nwant\n  ${want.join("\n  ") || "no problem"}`);
+  const judged = (w) => judge(readWorld(w), w.registry, textsOf(w.texts));
+  const shaped = (w) => registryProblems(w.registry);
+  for (const [problemsOf, samples] of [
+    [judged, [["the clean world", () => {}, []], ...SAMPLES.cases]],
+    [shaped, [["the clean registry", () => {}, []], ...SAMPLES.registry]],
+  ]) {
+    for (const [name, change, want] of samples) {
+      const changed = structuredClone(world);
+      change(changed);
+      try {
+        const got = problemsOf(changed).toSorted();
+        if (got.join("\n") !== want.toSorted().join("\n")) {
+          wrong.push(
+            `${name}: got\n  ${got.join("\n  ") || "no problem"}\nwant\n  ${want.join("\n  ") || "no problem"}`
+          );
+        }
+      } catch (error) {
+        wrong.push(`${name}: ${error.message}`);
       }
-    } catch (error) {
-      wrong.push(`${name}: ${error.message}`);
     }
   }
   try {
@@ -171,13 +175,9 @@ const said = (value) => typeof value === "string" && value.trim() !== "";
 // "covers": license id → a non-empty list of printed files or "fallback"
 const listsOfNames = (value) =>
   object(value) && Object.values(value).every((names) => Array.isArray(names) && names.length > 0 && names.every(said));
-function loadRegistry() {
-  let registry;
-  try {
-    registry = JSON.parse(fs.readFileSync(path.join(ROOT, REGISTRY), "utf8"));
-  } catch (error) {
-    return fail(`cannot read ${REGISTRY}: ${error.message}`, 2);
-  }
+// The registry's shape, each part that is not as judge() reads it named (split out of loadRegistry for the samples,
+// M8 P7c spec §2.4 item 3).
+function registryProblems(registry) {
   const wrong = [];
   if (!object(registry.allowed) || !Object.values(registry.allowed).every(said)) wrong.push("allowed: id → why");
   if (!object(registry.std) || !object(registry.std.files)) wrong.push("std: license and files");
@@ -185,6 +185,7 @@ function loadRegistry() {
     wrong.push("go, web.fallback and web.covers");
   }
   if (!Array.isArray(registry.web?.bundled)) wrong.push("web.bundled");
+  if (!Array.isArray(registry.web?.inputs) || !registry.web.inputs.every(said)) wrong.push("web.inputs");
   for (const [module, entry] of Object.entries(object(registry.go) ? registry.go : {})) {
     const extra = Object.keys(entry).filter((key) => !KEYS.go.includes(key));
     const covers = entry.covers === undefined || listsOfNames(entry.covers);
@@ -194,13 +195,32 @@ function loadRegistry() {
   for (const [name, covers] of Object.entries(object(registry.web?.covers) ? registry.web.covers : {})) {
     if (!listsOfNames(covers)) wrong.push(`web.covers.${name}`);
   }
+  // M8 P7c spec §2.4 item 3: an empty copyright line, a listed package without its name, version or license
+  for (const [key, line] of Object.entries(object(registry.web?.fallback) ? registry.web.fallback : {})) {
+    if (!said(line)) wrong.push(`web.fallback.${key}`);
+  }
   for (const entry of Array.isArray(registry.web?.bundled) ? registry.web.bundled : []) {
     const extra = Object.keys(entry).filter((key) => !KEYS.bundled.includes(key));
     const listed = entry.from === undefined ? Array.isArray(entry.packages) : entry.packages === undefined;
     if (![entry.host, entry.file, entry.sha256, entry.source].every(said) || !listed || extra.length > 0) {
       wrong.push(`web.bundled ${entry.host} ${entry.file}`);
     }
+    for (const [n, b] of (Array.isArray(entry.packages) ? entry.packages : []).entries()) {
+      if (!object(b) || ![b.name, b.version, b.license].every(said)) {
+        wrong.push(`web.bundled ${entry.host} ${entry.file} packages[${n}]`);
+      }
+    }
   }
+  return wrong;
+}
+function loadRegistry() {
+  let registry;
+  try {
+    registry = JSON.parse(fs.readFileSync(path.join(ROOT, REGISTRY), "utf8"));
+  } catch (error) {
+    return fail(`cannot read ${REGISTRY}: ${error.message}`, 2);
+  }
+  const wrong = registryProblems(registry);
   if (wrong.length > 0) fail(`${REGISTRY} is malformed: ${wrong.join("; ")}`, 2);
   return registry;
 }
@@ -239,7 +259,13 @@ function run(command, args, cwd, env = {}) {
 const wrong = misjudgedSamples();
 if (wrong.length > 0) fail(`judges its samples wrongly:\n${wrong.join("\n")}`, 1);
 const args = process.argv.slice(2);
-const count = SAMPLES.spdx.length + SAMPLES.names.length + SAMPLES.escape.length + SAMPLES.cases.length + 2;
+const count =
+  SAMPLES.spdx.length +
+  SAMPLES.names.length +
+  SAMPLES.escape.length +
+  SAMPLES.cases.length +
+  SAMPLES.registry.length +
+  3;
 if (args.length === 1 && args[0] === "--self-check") {
   console.log(`notices: ${count} samples judged as expected`);
   process.exit(0);

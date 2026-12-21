@@ -30,6 +30,7 @@ type Config struct {
 	Audit        AuditConfig        `koanf:"audit"`
 	Jobs         JobsConfig         `koanf:"jobs"`
 	Workspace    WorkspaceConfig    `koanf:"workspace"`
+	Instance     InstanceConfig     `koanf:"instance"`
 	Issue        IssueConfig        `koanf:"issue"`
 	Planning     PlanningConfig     `koanf:"planning"`
 	Notification NotificationConfig `koanf:"notification"`
@@ -314,6 +315,8 @@ func (c Config) LogValue() slog.Value {
 		slog.Group("workspace",
 			slog.Bool("creation_enabled", c.Workspace.CreationEnabled),
 		),
+		// Not a secret: GET /api/v0/instance answers it to anyone (M8 P7c spec §2.7).
+		slog.Group("instance", slog.String("source_url", c.Instance.SourceURL)),
 		slog.Group("cleanup",
 			slog.Duration("purge_after", c.Cleanup.PurgeAfter),
 			slog.Duration("purge_interval", c.Cleanup.PurgeInterval),

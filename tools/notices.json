@@ -334,6 +334,7 @@
         "packages": [],
         "source": "recharts-scale's UMD build: the web application imports its modules, not the UMD bundle"
       }
-    ]
+    ],
+    "inputs": ["emojibase-data", "tailwindcss"]
   }
 }

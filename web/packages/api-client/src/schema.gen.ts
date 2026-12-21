@@ -4653,6 +4653,11 @@ export interface components {
             /** @description Git revision the build was given, else the VCS stamp; "unknown" when it has neither. */
             commit: string;
             /**
+             * Format: uri
+             * @description Where the source of the running build is (AGPL-3.0 section 13): instance.source_url with {commit} replaced by the commit when that is 40 lowercase hex digits, by default https://github.com/open-nerve/NerveProject/tree/ followed by the commit; while the commit is unknown, that address cut back to its first two path segments, the repository's home. A template without {commit} is answered as it is.
+             */
+            source_url: string;
+            /**
              * @description Version of this HTTP API; every path starts with /api/{api_version}.
              * @enum {string}
              */

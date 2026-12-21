@@ -13,8 +13,9 @@ import { fileContent, issueAttachmentIds, storedFile } from "../../fixtures/stor
 // goes with its volumes, so that whatever is read later comes from the backup; a new project gets the backup by the
 // block's restore lines, db alone first, and starts with webhook deliveries off; the data reads back; turned on and
 // then stopped and started as README's install step 8 says, it reads back again. No story number: K14 and K15 are
-// elsewhere. It runs through playwright.release-compose.config.ts only; P8 runs it on a Linux runner with the release's
-// image.
+// elsewhere. It runs through playwright.release-compose.config.ts only: locally at checkpoints and on a Linux runner
+// in release-build.yml's runtime (check runs, with the image that job builds) and runtime-release (the upload path,
+// with the release's image) (M8 P7c spec §2.12).
 
 const slug = "backed-up";
 const name = "Backed up";

@@ -6,8 +6,9 @@ import base from "./playwright.config";
  * PostgreSQL containers like compose's db with README's two roles and the program NERVE_RELEASE_PROGRAM names
  * (bin/nerve by default; fixtures/drill.ts), one container suite at a time, writing its evidence to
  * NERVE_DRILL_EVIDENCE. They need neither the stories' PostgreSQL and S3 service, so the default global setup does not
- * run, nor a browser. Local, outside the default stories and CI; P8 runs them on a Linux runner with the release's
- * program (M8 P7b spec R13).
+ * run, nor a browser. Outside the default stories and ci.yml, they run locally at checkpoints and on a Linux runner in
+ * release-build.yml's runtime (check runs, with the program that job builds) and runtime-release (the upload path,
+ * with the release's program) (M8 P7b spec R13, M8 P7c spec §2.12).
  */
 export default defineConfig({
   ...base,

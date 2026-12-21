@@ -16,19 +16,26 @@
 //   gate and has no if (always() would build after a failed gate); publish (only on push) and rehearse (only on
 //   workflow_dispatch) are in environment release and need build, publish with exactly contents, packages, id-token
 //   and attestations write, rehearse with exactly contents write and every gh release command a draft prerelease;
-//   any other job read only and without an environment.
-// - release-build.yml: `on` exactly workflow_call, workflow_dispatch and push; on.push has branches and takes no tags;
-//   workflow_dispatch has no upload input; workflow_call's upload is a boolean defaulting to false; build and smoke
-//   run only if ${{ inputs.upload }}, check only if ${{ !inputs.upload }}, and every job with an upload-artifact step
-//   only if ${{ inputs.upload }} (owner 2026-12-12 Q1 (A′): check uploads nothing).
+//   any other job read only and without an environment. M8 P7c spec §2.5 (R10: a step's run line by line, not shell):
+//   G1, publish's gh release view step, before any push or release, exits 1 in each case arm (a line ending ;;) but
+//   "release not found", and from the gh release view line to its fi (v$VERSION is released) exits 1 and no other
+//   way; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when its digest is not
+//   $id; G3, version runs test -f on the release notes as the line test -f "…" || { …; exit 1; }, and gate needs
+//   version. G1's released branch and G3's whole line are the whole-branch review's M1 (the controller's ruling
+//   2026-12-19): an exit 0 in that branch, and a trailing || true on that line, went through. The steps holding G1
+//   and G3 have no if and no exit but exit 1 anywhere (the limited re-review's N1, the controller's ruling 2026-12-21);
+//   an exit is one at a line's start or after ;, &&, ||, {, then or else, not the word in an echo's text (its O1).
+// - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12), with its runtime jobs.
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error.
-// The samples (tools/workflows-samples.mjs) are the real workflows broken one way each.
+// The samples (tools/workflows-samples.mjs and the -rb, -guards and -runtime ones it imports) are the real workflows
+// broken one way each, and a few changed one way that must give no problem.
 // usage: node tools/workflows.mjs                (the repository's workflows; make lint-web)
 //        node tools/workflows.mjs --self-check   (the samples; make lint-web)
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument, visit } from "yaml";
+import { canon, isMap, jobsOf, keys, list, releaseBuild, runOf, same, stepsOf, using } from "./workflows-rb.mjs";
 import { SAMPLES } from "./workflows-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -36,31 +43,33 @@ const DIR = ".github/workflows";
 const RL = `${DIR}/release.yml`;
 const RB = `${DIR}/release-build.yml`;
 const CALL = `./${RB}`;
-const UPLOAD_IF = "${{ inputs.upload }}";
-const CHECK_IF = "${{ !inputs.upload }}";
 const EVENTS = ["push", "pull_request", "workflow_dispatch", "workflow_call"];
 const GATE = "node tools/release-gate.mjs";
 const ANCESTRY = 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main';
 const PUBLISH = { contents: "write", packages: "write", "id-token": "write", attestations: "write" };
+const VIEW = 'gh release view "v$VERSION"';
+const NOT_FOUND = '*"release not found"*)';
+const INSPECT = 'docker buildx imagetools inspect --raw "$ref"';
+const NOTES = 'test -f "docs/release-notes/v$BASE.md"';
+const DOCKER_PUSH = /\bdocker\s+(?:image\s+)?push\b/;
+const PUBLISHES = /\bdocker\s+(?:image\s+)?push\b|\bgh\s+release\s+create\b/;
 
-const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
-// JSON with every mapping's keys sorted: the same value, whatever order it was written in
-const canon = (value) =>
-  JSON.stringify(value, (_, x) => (isMap(x) ? Object.fromEntries(Object.entries(x).toSorted(byKey)) : x)) ?? "nothing";
-const same = (a, b) => canon(a) === canon(b);
-const keys = (value) => (isMap(value) ? `{${Object.keys(value).join(", ")}}` : canon(value));
-const list = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
 const readOnly = (perms) =>
   perms == null ||
   perms === "read-all" ||
   (isMap(perms) && Object.values(perms).every((v) => v === "read" || v === "none"));
-const jobsOf = (doc) => Object.entries(isMap(doc.jobs) ? doc.jobs : {}).filter(([, job]) => isMap(job));
-const stepsOf = (job) => list(job.steps).filter(isMap);
-const using = (job, action) =>
-  stepsOf(job).filter((s) => typeof s.uses === "string" && s.uses.startsWith(`${action}@`));
 const scripts = (job) => stepsOf(job).flatMap((s) => (typeof s.run === "string" ? [s.run] : []));
 const lines = (job) => scripts(job).flatMap((script) => script.split("\n"));
+const EXIT = /\bexit 1\b/;
+// an exit as a command, at a line's start or after ;, &&, ||, {, then or else (the limited re-review's O1: the word in
+// an echo's text is none): exit 1, and any other exit (exit 0, a bare exit after an echo) that ends a step successfully
+const AT_COMMAND = String.raw`(?:^|[;{]|&&|\|\||\b(?:then|else)\b)\s*`;
+const EXIT_1 = new RegExp(String.raw`${AT_COMMAND}exit 1\b`);
+const OTHER_EXIT = new RegExp(String.raw`${AT_COMMAND}exit\b(?!\s+1\b)`);
+// the line that ends an if's branch (G1, G2)
+const ENDS_BRANCH = /^\s*(?:fi|else|elif)\b/;
+// G3's line: the release notes' test, then the block that fails, and nothing after it
+const NOTES_LINE = (l) => l.trim().startsWith(`${NOTES} || {`) && l.trimEnd().endsWith("exit 1; }");
 // a gh release command that makes a draft prerelease (a rehearsal publishes nothing)
 const isDraft = (line) =>
   /\bgh\s+release\s+create\s/.test(line) && /\s--draft(?=\s|$)/.test(line) && /\s--prerelease(?=\s|$)/.test(line);
@@ -133,15 +142,22 @@ function release(doc, flag) {
       if (!readOnly(job.permissions)) flag(`job ${name} grants more than read (got ${canon(job.permissions)})`);
     }
   }
-  const { version, gate, build, rehearse } = jobs;
+  const { version, gate, build, publish, rehearse } = jobs;
   if (version && !lines(version).some((line) => !line.trim().startsWith("#") && line.includes(ANCESTRY))) {
     flag(`version must check that the commit is on main's history (${ANCESTRY})`);
+  }
+  if (version) {
+    const G3 = "version must fail when its release notes are missing (G3)";
+    const notes = stepsOf(version).filter((step) => runOf(step).some(NOTES_LINE));
+    if (notes.length === 0) flag(`${G3}: no step runs ${NOTES} || { …; exit 1; } as a line`);
+    for (const step of notes) onlyExit1(G3, step, runOf(step), flag);
   }
   if (gate) {
     if (!same(gate.permissions, { actions: "read", contents: "read" })) {
       flag(`gate's permissions must be exactly {actions: read, contents: read} (got ${canon(gate.permissions)})`);
     }
     if (list(gate.needs).includes("build")) flag("gate must not need build (it runs before anything is built)");
+    if (!list(gate.needs).includes("version")) flag("gate must need version (G3: the release notes are checked first)");
     const runs = stepsOf(gate).filter((step) => "run" in step);
     if (runs.length !== 1 || runs[0].run !== GATE || "if" in runs[0]) {
       flag(`gate must run exactly ${GATE} in its one run step, without an if (got ${canon(runs.map((s) => s.run))})`);
@@ -155,6 +171,8 @@ function release(doc, flag) {
     if ("if" in build)
       flag(`build must have no if, so that it runs only after the gate passed (got ${canon(build.if)})`);
   }
+  if (publish) notReleasedFirst(publish, flag);
+  if (publish) readBeforePush(publish, flag);
   if (rehearse) {
     // a command goes on over lines that end in a backslash
     const commands = scripts(rehearse)
@@ -166,34 +184,56 @@ function release(doc, flag) {
   }
 }
 
-function releaseBuild(doc, flag) {
-  const { on } = doc;
-  if (!isMap(on) || !same(Object.keys(on).toSorted(), ["push", "workflow_call", "workflow_dispatch"])) {
-    flag(`on must be exactly workflow_call, workflow_dispatch and push (got ${keys(on)})`);
-  } else {
-    const { push } = on;
-    if (!(isMap(push) && "branches" in push && !("tags" in push) && !("tags-ignore" in push))) {
-      flag(`on.push must have branches and take no tags (got ${keys(push)})`);
-    }
-    const dispatch = on.workflow_dispatch?.inputs;
-    if (isMap(dispatch) && "upload" in dispatch) flag("workflow_dispatch must have no upload input");
-    const upload = on.workflow_call?.inputs?.upload;
-    if (!(isMap(upload) && upload.type === "boolean" && upload.default === false)) {
-      flag(`workflow_call's upload must be a boolean defaulting to false (got ${canon(upload)})`);
-    }
+// G1: publish goes on only when gh release view answers "release not found", before it pushes or creates anything
+function notReleasedFirst(publish, flag) {
+  const G1 = "publish must stop unless v$VERSION is not released yet (G1)";
+  const steps = stepsOf(publish);
+  const at = steps.findIndex((step) => runOf(step).some((l) => l.includes(VIEW)));
+  if (at < 0) return flag(`${G1}: no step runs ${VIEW}`);
+  const run = runOf(steps[at]);
+  const [name, arms] = [canon(steps[at].name), run.filter((l) => /;;\s*$/.test(l))];
+  if (!arms.some((l) => l.trim().startsWith(NOT_FOUND))) flag(`${G1}: step ${name} has no case arm ${NOT_FOUND}`);
+  for (const arm of arms.filter((l) => !l.trim().startsWith(NOT_FOUND) && !EXIT.test(l))) {
+    flag(`${G1}: step ${name} goes on at ${canon(arm.trim())} (every case arm but ${NOT_FOUND} must exit 1)`);
   }
-  const jobs = Object.fromEntries(jobsOf(doc));
-  for (const [name, want] of [
-    ["check", CHECK_IF],
-    ["build", UPLOAD_IF],
-    ["smoke", UPLOAD_IF],
-  ]) {
-    if (!jobs[name]) flag(`job ${name} is missing`);
-    else if (jobs[name].if !== want) flag(`job ${name} must run only if ${want} (got ${canon(jobs[name].if)})`);
+  // gh release view succeeds when v$VERSION is released: from its line to the fi, exit 1 and no other exit (the
+  // whole-branch review's M1, the controller's ruling 2026-12-19: an exit 0 there went on to publish)
+  const view = run.findIndex((l) => l.includes(VIEW));
+  const fi = run.findIndex((l, k) => k > view && ENDS_BRANCH.test(l));
+  const end = fi < 0 ? run.length : fi;
+  const released = run.slice(view, end);
+  if (!released.some((l) => EXIT_1.test(l)) || released.some((l) => OTHER_EXIT.test(l))) {
+    flag(`${G1}: step ${name} goes on when v$VERSION is released (from ${VIEW} to its fi: exit 1, and no other exit)`);
   }
-  for (const [name, job] of Object.entries(jobs)) {
-    if (using(job, "actions/upload-artifact").length > 0 && job.if !== UPLOAD_IF) {
-      flag(`job ${name} uploads but does not run only if ${UPLOAD_IF} (got ${canon(job.if)})`);
+  // the rest of the step stops only by exit 1 too, and no if skips it (the limited re-review's N1 3)
+  onlyExit1(G1, steps[at], [...run.slice(0, view), ...run.slice(end)], flag);
+  const first = steps.findIndex((step) => runOf(step).some((l) => PUBLISHES.test(l)));
+  if (first >= 0 && first <= at) flag(`${G1}: step ${name} runs after ${canon(steps[first].name)}, which publishes`);
+}
+
+// The step holding G1 or G3 runs whenever its job does and stops only by exit 1 (the limited re-review's N1 3, 4; the
+// controller's ruling 2026-12-21): an if may skip it, and any other exit in its lines ends it successfully.
+function onlyExit1(rule, step, runLines, flag) {
+  const name = canon(step.name);
+  if ("if" in step) flag(`${rule}: step ${name} must have no if (got ${canon(step.if)})`);
+  const other = runLines.find((l) => OTHER_EXIT.test(l));
+  if (other !== undefined) flag(`${rule}: step ${name} has an exit other than exit 1 (got ${canon(other.trim())})`);
+}
+
+// G2: before each docker push, publish reads the remote tag and stops when its config digest is another build's
+function readBeforePush(publish, flag) {
+  const G2 = "publish must read each remote tag before it pushes (G2)";
+  for (const step of stepsOf(publish)) {
+    const [name, run] = [canon(step.name), runOf(step)];
+    const push = run.findIndex((l) => DOCKER_PUSH.test(l));
+    if (push < 0) continue;
+    const read = run.findIndex((l) => l.includes(INSPECT));
+    if (read < 0 || read > push) flag(`${G2}: step ${name} has no ${INSPECT} before its docker push`);
+    // the comparison with this build's $id, then an exit 1 before its if ends
+    const compare = run.findIndex((l) => l.includes("!=") && l.includes('"$id"'));
+    const fi = run.findIndex((l, k) => k > compare && ENDS_BRANCH.test(l));
+    if (compare < 0 || compare > push || !run.slice(compare + 1, fi < 0 ? push : fi).some((l) => EXIT.test(l))) {
+      flag(`${G2}: step ${name} does not exit 1 when the remote tag's config digest is not "$id"`);
     }
   }
 }
@@ -276,8 +316,9 @@ function misjudgedSamples(real) {
       wrong.push(`${name}: ${error.message}`);
       continue;
     }
-    if (!problems.some((problem) => problem.startsWith(want))) {
-      wrong.push(`${name}: no problem starts with "${want}" (got ${problems.join("; ") || "none"})`);
+    if (want === null ? problems.length > 0 : !problems.some((problem) => problem.startsWith(want))) {
+      const what = want === null ? "want no problem" : `no problem starts with "${want}"`;
+      wrong.push(`${name}: ${what} (got ${problems.join("; ") || "none"})`);
     }
   }
   return wrong;

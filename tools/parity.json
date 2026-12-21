@@ -16,6 +16,7 @@
     { "id": "K6", "assert": "webhook:webhookRowOf" },
     { "id": "K7", "assert": "webhook:deliveryLogsOf" },
     { "id": "K9", "assert": "webhook:webhooksOf" },
+    { "id": "K13", "assert": "instance:expectSourceOfTheRunningCommit" },
     { "id": "K14", "assert": "deployment:expectInstalled" }
   ],
   "before": [
@@ -191,12 +192,6 @@
       "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
     },
     {
-      "id": "K13",
-      "lacks": ["page"],
-      "until": "M8/P8",
-      "why": "之后的阶段：P7a 加了接口版（`GET /instance` 的版本与提交，`e2e/stories/release/k13-instance-build.spec.ts`）；P7c 加源码地址与帮助菜单的页面版，之后删这一条、进 pairs 或照 M8 P7a spec R10 归类（M8 设计 `:44`，M8 P7a spec §2.3）"
-    },
-    {
       "id": "K15",
       "class": "command",
       "lacks": ["API", "page"],
@@ -204,9 +199,9 @@
     },
     {
       "id": "K16",
+      "class": "command",
       "lacks": ["API", "page"],
-      "until": "M8/P8",
-      "why": "之后的阶段：内存的实测由做它的那一段补版本或照三类归类（M8 设计 `:47`，主控 2026-12-12，M8 P6 spec §5）"
+      "why": "命令行：内存由演练 e2e/drills/k16-memory.spec.ts 以发布镜像照 README 的示例 compose 起、经接口与静态资源预热、读进程的 /proc 测（test:release-measure，不进默认套件；M8 P7c spec §2.11、R4）"
     }
   ],
   "outside": [

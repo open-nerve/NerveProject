@@ -18,6 +18,8 @@ created: 2026-09-24
 
 公开发布之前二选一：取得这个提交的源码（向 Plane 索取或等仓库公开），或者从 source map 还原源码并补上缺的那个文件，随 Nerve 的源码一起提供。
 
+**处理结果（M8/P7c，B5-1）：** 取第二支（负责人 2026-12-03，[M8 设计](../M8-design.md) §15 E）：[`third_party/makeplane-propel-0.3.0/`](../../../../third_party/makeplane-propel-0.3.0/README.md)（M8/P7c 的 T9，`cb761698`、`a8278687`）随仓库提供 1619 个文件——从锁定的包的 `dist/**/*.map` 逐字节还原的 1375 个源、补写的 `src/internal/variant-props.ts`（只有类型，sha256 记在目录的 `README.md`）、包里没有 source map 的 240 个文件原样放在 `dist-unmapped/`（118 个只做转出的入口模块与它们的类型声明、1 个类型声明、3 份 Tailwind 源 CSS；预检 re-123 查出网页恰经过它们，“补上缺的那一个就全了”的前提不成立），连同包的 `LICENSE`、`package.json` 与出处（npm 来源证明的仓库、目录、提交 `0a31b152…` 与工作流，锁文件的完整性哈希）。`tools/propel-source.mjs` 在 `make lint-web` 里核三类与锁定的 npm 包逐字节相同、名字、版本与完整性哈希对得上，以后升级 propel 即红、直到照目录的 `README.md` 重做；[前端改动清单](../../frontend-changes.md)第一节的“第三方依赖”一行写明位置与核法。关闭条件的第一条做完；分享图的地址仍开（B5-3，进 v0 之后）。证据：[P7c 阶段记录](../reviews/P7c-measure-agpl-review.md) §4.7。
+
 ## 版本号
 
 12 个工作区包和 web 应用的 `version` 仍是 Plane 的 1.4.2，帮助菜单显示 "Version: v1.4.2"。Nerve 的版本号随首次发布定，届时一起改，与 [M0/P6 的版本号交接](M0-P6-release-notes.md)（`Makefile` 的 `VERSION`、`buildinfo` 的默认值）用同一个来源。

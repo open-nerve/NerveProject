@@ -50,6 +50,9 @@ type InstanceInfo struct {
 	// SignupEnabled Whether anyone may register (auth.signup_enabled).
 	SignupEnabled bool `json:"signup_enabled"`
 
+	// SourceURL Where the source of the running build is (AGPL-3.0 section 13): instance.source_url with {commit} replaced by the commit when that is 40 lowercase hex digits, by default https://github.com/open-nerve/NerveProject/tree/ followed by the commit; while the commit is unknown, that address cut back to its first two path segments, the repository's home. A template without {commit} is answered as it is.
+	SourceURL string `json:"source_url"`
+
 	// Version Product version of the running build; "unknown" when the build was given none (a go run).
 	//
 	// Examples: 0.1.0-dev

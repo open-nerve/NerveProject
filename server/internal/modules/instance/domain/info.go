@@ -28,6 +28,7 @@ type Info struct {
 	Product    string
 	Version    string
 	Commit     string
+	SourceURL  string // where the source of this build is (M8 P7c spec §2.7)
 	APIVersion string
 	Settings
 }

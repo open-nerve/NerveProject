@@ -54,6 +54,7 @@ func validConfig() Config {
 		// Unlike the defaults and unlike auth.signup_enabled, so that a key
 		// logged from the wrong field shows.
 		Workspace: WorkspaceConfig{CreationEnabled: false},
+		Instance:  InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 		// Each unlike its default and every other key's value, and not the
 		// start of one, so that a key logged from the wrong field shows.
 		Cleanup: CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: 47 * time.Minute, ExpireLogsBatch: 971, ExpireLogsBudget: 37 * time.Second},
@@ -155,6 +156,7 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"jobs.default_workers: must be at least 1, got 0",
 		"jobs.periodic_workers: must be at least 1, got 0",
 		"jobs.webhook_workers: must be at least 1, got 0",
+		"instance.source_url: is required",
 		"files.upload_ttl: must be from 10s to 15m0s, got 0s",
 		"files.operation_timeout: must be from 1s to 10s, got 0s",
 		"files.cleanup_interval: must be from 1m0s to 24h0m0s, got 0s",

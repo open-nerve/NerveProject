@@ -295,6 +295,7 @@
   "intake_description": "Consider and discuss work items before you add them to your project.",
   "documentation": "Documentation",
   "api_documentation": "API documentation",
+  "source_code": "Source code",
   "back_to_nerve": "Back to Nerve",
   "keyboard_shortcuts": "Keyboard shortcuts",
   "build_version": "Nerve v{version}",

@@ -59,6 +59,7 @@ func (h handler) GetInstance(context.Context, gen.GetInstanceRequestObject) (gen
 		Product:    info.Product,
 		Version:    info.Version,
 		Commit:     info.Commit,
+		SourceURL:  info.SourceURL,
 		APIVersion: gen.InstanceInfoAPIVersion(info.APIVersion),
 
 		SignupEnabled:            info.SignupEnabled,

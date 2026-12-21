@@ -177,7 +177,20 @@ test("G1 (API): Web's cycles are off, so its member's Backlog is refused; its ad
   ];
   await expectCycles(db, web.id, cycles);
 
-  // mem lists Web's cycles, archived Sprint 1 aside, by their places, the same with either of his tokens.
+  // mem lists Web's cycles, archived Sprint 1 aside, by their places, the same with either of his tokens. Sprint 2 and
+  // Sprint 3 have ended (completed on Web's day, as the freeze decides): the periodic freeze (every 2s here) writes
+  // their progress once, whenever it next runs, and never again (M6 P4 spec R5, R6), so the lists are compared from
+  // once both are frozen. A run takes milliseconds; the wait allows 20s, ten runs, as the freeze's other waits do
+  // (fixtures/assert/progress.ts), for a loaded runner, within the test's 30s.
+  await expect
+    .poll(
+      async () =>
+        (await listCycles(api, browser, web.id))
+          .filter((c) => c.status === "completed" && c.progress_snapshot === null)
+          .map((c) => c.name),
+      { message: "Web's completed cycles not yet frozen", timeout: 20_000, intervals: [100, 250, 500] }
+    )
+    .toEqual([]);
   const listed = await listCycles(api, browser, web.id);
   expect(
     listed.map((c) => [c.name, c.status]),

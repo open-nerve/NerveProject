@@ -70,6 +70,7 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 		SignupEnabled:            w.cfg.Auth.SignupEnabled,
 		WorkspaceCreationEnabled: w.cfg.Workspace.CreationEnabled,
 		FileSizeLimit:            w.cfg.Files.SizeLimit,
+		SourceURL:                w.cfg.Instance.SourceURL,
 		Clock:                    w.businessClock,
 		APIDocument:              apidoc.OpenAPI(),
 	})

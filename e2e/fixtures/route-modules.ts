@@ -9,19 +9,23 @@ import { deferred } from "./deferred";
 // leaves stays drawn. The app's routes have no loader that asks nerve for anything (their clientLoaders send no
 // request; a route's loader waits for its module), so holding the module is what holds the navigation.
 
-/** A route of the build's manifest: its id, its path (a page's whole path; a layout has none) and its module's address. */
-interface ManifestRoute {
+/**
+ * A route of the build's manifest: its id, its path (a page's whole path; a layout has none, the root an empty one),
+ * whether it is its parent's index (the page of "/") and its module's address.
+ */
+export interface ManifestRoute {
   readonly id: string;
   readonly path?: string;
+  readonly index?: boolean;
   readonly module: string;
 }
 
 /**
- * The address of the module of the route of path, read from the actual build's route manifest
- * (assets/manifest-*.js, window.__reactRouterManifest), never an assumed file name: the manifest is one, and so is the
- * route of path, or the build is not the one these stories know and they fail.
+ * Every route of the actual build's route manifest (assets/manifest-*.js, window.__reactRouterManifest), never an
+ * assumed file name: the manifest is one, or the build is not the one these stories know and they fail. The whole
+ * app's tour checks its table against them (M8 P7c spec §2.10).
  */
-async function routeModule(path: string): Promise<string> {
+export async function manifestRoutes(): Promise<ManifestRoute[]> {
   const assets = new URL("../../web/apps/web/build/client/assets/", import.meta.url);
   const manifests = (await readdir(assets)).filter((file) => /^manifest-[\w-]+\.js$/.test(file));
   expect(manifests, "the build's route manifest").toHaveLength(1);
@@ -31,7 +35,12 @@ async function routeModule(path: string): Promise<string> {
   const { routes } = JSON.parse(code.slice(assignment.length).replace(/;\s*$/, "")) as {
     routes: Record<string, ManifestRoute>;
   };
-  const matching = Object.values(routes).filter((route) => route.path === path);
+  return Object.values(routes);
+}
+
+/** The address of the module of the route of path, in the build's manifest (manifestRoutes), where it is one route. */
+async function routeModule(path: string): Promise<string> {
+  const matching = (await manifestRoutes()).filter((route) => route.path === path);
   expect(
     matching.map((route) => route.id),
     `the build's routes of path ${path}`

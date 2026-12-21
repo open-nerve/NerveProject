@@ -109,6 +109,7 @@ func TestBuiltInProfiles(t *testing.T) {
 				Audit:     config.AuditConfig{Retention: 720 * time.Hour},
 				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
 				Workspace: config.WorkspaceConfig{CreationEnabled: true},
+				Instance:  config.InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 				Cleanup: config.CleanupConfig{
 					PurgeAfter:         1440 * time.Hour,
 					PurgeInterval:      map[string]time.Duration{"test": 2 * time.Second, "dev": 24 * time.Hour, "prod": 24 * time.Hour}[tt.env],

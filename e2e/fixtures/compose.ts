@@ -30,9 +30,10 @@ import { readmeSteps } from "./readme";
 
 // nerve installed as README's 安装（示例 compose） says, on a copy of deploy/compose.yaml in a project directory of its own
 // (M8 P7b spec §2.6, R4, R13), and backed up and restored as its 备份与恢复 says for the example compose (§2.10, R14). The
-// image is NERVE_RELEASE_IMAGE, else this machine's nerve:<NERVE_VERSION>-<arch> that make dist and make image built;
-// P8 gives the release's on a Linux runner. Before it runs anything, the fixture checks that the commands it runs are
-// in README's install block, and those of a backup and a restore in its compose-backup block, in order
+// image is NERVE_RELEASE_IMAGE, else (not on CI) this machine's nerve:<NERVE_VERSION>-<arch> that make dist and make
+// image built: on CI deploy/release-inputs.sh gives it, in release-build.yml's runtime the image that job builds and in
+// its runtime-release the release's (M8 P7c spec §2.12). Before it runs anything, the fixture checks that the commands
+// it runs are in README's install block, and those of a backup and a restore in its compose-backup block, in order
 // (fixtures/readme.ts); the key is made by Node's crypto (openssl genpkey's format, which D2 holds README to),
 // and README's .env line, key lines, three checks after the install and the whole compose-backup block (its umask 077
 // before each backup line, its compose.override.yaml that starts a restore with deliveries off) run as README writes
@@ -110,6 +111,8 @@ interface Installed {
   readonly image: { readonly version: string; readonly commit: string };
   /** The configuration nerve logged first. */
   readonly configuration: Record<string, unknown>;
+  /** The project's compose and directory, for README's compose.override.yaml and an up of nerve (M8 P7c spec §2.11). */
+  readonly project: Pick<ComposeProject, "compose" | "dir">;
   /** Runs the compose-backup block's backup lines in the project's directory, as README writes them. */
   backUp(): Promise<Backup>;
   /** README's docker compose stop, then down -v: the project and its volumes are gone. */
@@ -200,6 +203,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
           locale,
           image: { version: image.version, commit: image.revision },
           configuration,
+          project: { compose: project.compose, dir: project.dir },
           backUp: () => backUp(project, key, port, info),
           remove: async () => {
             await project.shell(lines.stop, 120_000);

@@ -1,8 +1,10 @@
 // The third-party notices samples' small world (M8 P7a spec §2.6): a toolchain, four Go modules (one with a nested
-// license file, two whose Apache-2.0 is a header only), four web packages (a fallback, a deeper license file, RapiDoc's
-// two bundled lists) and one by hand, with absolute paths as a runner and a Mac give them, and the file system port
-// tools/notices-read.mjs reads it through. tools/notices-samples.mjs changes it one way at a time; the two were one file
-// until the whole-branch review's world cases (I3) took it past 400 lines.
+// license file, two whose Apache-2.0 is a header only), seven web packages (a fallback, a deeper license file,
+// RapiDoc's two bundled lists, and three of one license whose web.covers says what covers it: only NOTICE at the root,
+// license files only deeper, a root license with another deeper — M8 P7c spec §2.4 item 1), one by hand and the build
+// inputs, with absolute paths as a runner and a Mac give them, and the file system port tools/notices-read.mjs reads it
+// through. tools/notices-samples.mjs changes it one way at a time; the two were one file until the whole-branch
+// review's world cases (I3) took it past 400 lines.
 import crypto from "node:crypto";
 
 export const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");
@@ -48,6 +50,10 @@ export const TEXT = {
   flow: "rapidoc-flow-min.js bundles lit 3.3.3 (BSD-3-Clause) and js-yaml 5.5.0 (MIT)\n",
   d3: "d3-a: ISC\n",
   typography: "typography: MIT\n",
+  notice: "only-notice: its NOTICE, which holds the Apache-2.0 text in full\n",
+  deep: "deep-only's lib: MIT\n",
+  vendor: "with-vendor: MIT\n",
+  vendorX: "with-vendor's vendor/x: MIT, by x's authors\n",
 };
 export const APACHE = "THE FULL TEXT OF APACHE-2.0\n";
 export const WORKSPACE = `${REPO}/web/apps/web/package.json`;
@@ -90,6 +96,11 @@ export const WORLD = {
       { name: "@tiptap/core", versions: ["2.0.0"], paths: [at("@tiptap/core", "2.0.0")], license: "MIT" },
       { name: "left-pad", versions: ["1.3.0"], paths: [at("left-pad", "1.3.0")], license: "MIT" },
       { name: "rapidoc", versions: ["15.0.0"], paths: [at("rapidoc", "15.0.0")], license: "MIT" },
+      { name: "deep-only", versions: ["1.0.0"], paths: [at("deep-only", "1.0.0")], license: "MIT" },
+      { name: "with-vendor", versions: ["1.0.0"], paths: [at("with-vendor", "1.0.0")], license: "MIT" },
+    ],
+    "Apache-2.0": [
+      { name: "only-notice", versions: ["1.0.0"], paths: [at("only-notice", "1.0.0")], license: "Apache-2.0" },
     ],
     "MIT AND ISC": [
       { name: "victory-vendor", versions: ["36.9.2"], paths: [at("victory-vendor", "36.9.2")], license: "MIT AND ISC" },
@@ -118,6 +129,13 @@ export const WORLD = {
     [`${at("victory-vendor", "36.9.2")}/package.json`]: manifest("victory-vendor", "36.9.2", "MIT AND ISC"),
     [`${at("victory-vendor", "36.9.2")}/lib-vendor/d3-a/LICENSE`]: TEXT.d3,
     [`${at("victory-vendor", "36.9.2")}/node_modules/d3-b/LICENSE`]: "a nested node_modules: not read\n",
+    [`${at("only-notice", "1.0.0")}/package.json`]: manifest("only-notice", "1.0.0", "Apache-2.0"),
+    [`${at("only-notice", "1.0.0")}/NOTICE`]: TEXT.notice,
+    [`${at("deep-only", "1.0.0")}/package.json`]: manifest("deep-only", "1.0.0", "MIT"),
+    [`${at("deep-only", "1.0.0")}/lib/LICENSE`]: TEXT.deep,
+    [`${at("with-vendor", "1.0.0")}/package.json`]: manifest("with-vendor", "1.0.0", "MIT"),
+    [`${at("with-vendor", "1.0.0")}/LICENSE`]: TEXT.vendor,
+    [`${at("with-vendor", "1.0.0")}/vendor/x/LICENSE`]: TEXT.vendorX,
     [WORKSPACE]: JSON.stringify({ devDependencies: { "@tailwindcss/typography": "catalog:" } }),
     [`${at("@tailwindcss/typography", "0.5.19")}/package.json`]: manifest("@tailwindcss/typography", "0.5.19", "MIT"),
     [`${at("@tailwindcss/typography", "0.5.19")}/LICENSE`]: TEXT.typography,
@@ -144,7 +162,12 @@ export const WORLD = {
     },
     web: {
       fallback: { "@tiptap/*": "Copyright (c) the sample's authors", "victory-vendor": "Copyright (c) the vendor" },
-      covers: { "victory-vendor": { ISC: ["lib-vendor/d3-a/LICENSE"], MIT: ["fallback"] } },
+      covers: {
+        "victory-vendor": { ISC: ["lib-vendor/d3-a/LICENSE"], MIT: ["fallback"] },
+        "only-notice": { "Apache-2.0": ["NOTICE"] },
+        "deep-only": { MIT: ["lib/LICENSE"] },
+        "with-vendor": { MIT: ["LICENSE"] },
+      },
       bundled: [
         {
           host: "rapidoc",
@@ -168,6 +191,8 @@ export const WORLD = {
           source: "its styles are in the built CSS",
         },
       ],
+      // M8 P7c spec §2.4 item 4: a production dependency and the entry by hand
+      inputs: ["left-pad", "@tailwindcss/typography"],
     },
   },
 };

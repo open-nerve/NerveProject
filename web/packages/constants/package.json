@@ -2,7 +2,7 @@
   "name": "@nerve/constants",
   "version": "0.0.0",
   "private": true,
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",

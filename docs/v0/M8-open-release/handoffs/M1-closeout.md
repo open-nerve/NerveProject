@@ -33,6 +33,7 @@ M1 没有删它们（[收尾 spec](../../M1-frontend-trim/specs/closeout.md) 第
 来自 Plane 的 13 个 `package.json`（web 应用和 12 个 `@nerve/*` 包）写的是 `"license": "AGPL-3.0"`，这是 SPDX 已经废弃的标识；Nerve 自己的根目录、`api-client`、`e2e` 写的是 `AGPL-3.0-only`，与根目录的 `LICENSE` 一致。它和版本号（M1/P5 的交接）是同一批发布元数据，M8 定版本号时一起改为 `AGPL-3.0-only`。
 
 - **关闭条件**：`git grep -n '"license": "AGPL-3.0"' -- '*package.json'` 没有输出。
+- **处理结果（M8/P7c，M1-3）：** 来自 Plane、写着 `AGPL-3.0` 的 `package.json`（`web/apps/web` 与 `web/packages/` 的 constants、editor、hooks、i18n、propel、shared-state、tailwind-config、types、typescript-config、ui、utils；P7c 的 T2 普查是 12 个，本节写的 13 个多数了一个）改为 `AGPL-3.0-only`（M8/P7c 的 T6，`6b64297c`）；关闭条件的 `git grep` 没有输出，锁文件与第三方声明不变；`tools/keywords.json` 的 `package-license` 挡回退与误改（仓库自己的 `package.json` 里任何不是 `AGPL-3.0-only` 的 `license`，在 `make lint-web` 与 CI）。证据：[P7c 阶段记录](../reviews/P7c-measure-agpl-review.md) §4.5。本节关闭。
 
 ## oxlint 的清理（M1 设计 7.3）
 
@@ -61,6 +62,7 @@ Codex 对整个 M1 的对抗评审（[报告](../../M1-frontend-trim/reviews/M1-
   - 三条逐项验收，结论写进本 M 的 review，负责人的解读写明；
   - 页面上的源码入口指向运行的提交，并能取得完整的对应源码（含 propel）；
   - jsDelivr 的两类请求改为自托管的固定版本，或者明确告知用户并接受，写进 review。
+- **处理结果（M8/P7c，M1-5）：** 三条逐项验收，负责人的解读（2026-12-03，[M8 设计](../M8-design.md) §15 E）写进[前端改动清单](../../frontend-changes.md) 1.7 与 README“版权”：第 5(a) 条以 `NOTICE`、前端改动清单与 git 历史的集中说明为足够；第 5(d) 条适用原程序界面没有法律声明的例外（Plane 的界面没有），不另加；第 13 条——帮助菜单在“API 文档”之后加“源代码”，新标签页（`noopener,noreferrer`）打开 `GET /api/v0/instance` 的 `source_url`：配置 `instance.source_url` 的模板（默认 `https://github.com/open-nerve/NerveProject/tree/{commit}`）换上运行的提交，提交不明时回落到仓库首页，改了代码再部署的设成自己的源码（M8/P7c 的 T7、T8，`2cc29385`、`c4052ce4`、`ab117904`；K13 的接口版与页面版调同一个断言）；完整的对应源码含 propel（[M1/P5 的交接](M1-P5-brand.md)的处理结果）。jsDelivr 的两类：表情数据（M3/P10，下面一节）与标注块的默认图标（M4 改为原生表情，[M4 交接](M4-closeout.md#M8-06) M8-06）都已不请求第三方；P7c 以三层核：CSP（不放宽）、`tools/keywords.json` 的 `web-absolute-urls`（网页的源码与公开文件里新的 `http(s)://`、`ws(s)://` 与不带协议的 `//主机` 要么在允许的主机里、要么带理由登记；范围见 [P7c spec](../specs/P7c-measure-agpl.md) §2.6）与一次以构建的路由清单为准的全应用巡检（46 个有路径的路由、51 站，每页没有发往别处的请求、没有 CSP 违规，在默认套件，T10 `152dd7ba`）；构建产物的主机普查里 18 个主机都不会被请求。证据：[P7c 阶段记录](../reviews/P7c-measure-agpl-review.md) §4.6–§4.8。本节关闭。
 
 ## 界面文字的中文覆盖
 
