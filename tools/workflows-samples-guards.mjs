@@ -2,7 +2,8 @@
 // reads each remote tag before it pushes; G3: version fails without its release notes; M8 P7c spec §2.5) and the
 // whole-branch review's M1 5 and 6 on them, split out of tools/workflows-samples.mjs as they were (fix round E, the
 // limited re-review's N1): that file spreads GUARD_SAMPLES where they were, before RB_SAMPLES. RL and the helpers
-// come from tools/workflows-samples-rb.mjs, where the names the sample files share live.
+// come from tools/workflows-samples-rb.mjs, where the names the sample files share live. Fix round E adds the limited
+// re-review's N1 3, 4 and O1 at the end, one of them a sample that must give no problem (its want is null).
 import { RL, after, one } from "./workflows-samples-rb.mjs";
 
 // release.yml's whole "Not yet released" step, which G1's samples delete and move
@@ -13,6 +14,11 @@ const G3 = "version must fail when its release notes are missing (G3)";
 // the "Not yet released" step's branch for a released v$VERSION (the whole-branch review's M1 5)
 const RELEASED = 'is already released" >&2\n            exit 1\n';
 const G1_RELEASED = `${G1}: step "Not yet released" goes on when v$VERSION is released`;
+// the name lines of the steps that hold G1 and G3 (fix round E)
+const NOT_YET = "      - name: Not yet released\n";
+const NOTES_STEP = "      - name: Release notes\n";
+// a sample that must give no problem
+const pass = (name, [file, old, text]) => ({ name, edits: [[file, old, text]], want: null });
 
 export const GUARD_SAMPLES = [
   // release.yml's two guards and its release notes (G1–G3, M8 P7c spec §2.5; P7a's limited recheck R2)
@@ -75,4 +81,43 @@ export const GUARD_SAMPLES = [
     G3
   ),
   one("M1: the notes' line goes on first", [RL, '.md" || {', '.md" || true || {'], G3),
+
+  // the limited re-review's N1 3, 4 and O1 (L/probes/rereview/wf-more.mjs C1, C2, C7, C4, C5 and D3; the controller's
+  // ruling 2026-12-21 ①, fix round E): the steps holding G1 and G3 have no if and no exit but exit 1, an exit being one
+  // at a line's start or after ;, &&, ||, {, then or else (the word in an echo's text is none)
+  one(
+    "N1 C1: the Not yet released step on if: ${{ false }}",
+    after(RL, NOT_YET, "        if: ${{ false }}\n"),
+    `${G1}: step "Not yet released" must have no if`
+  ),
+  one(
+    "N1 C2: the Not yet released step exits 0 first, before gh release view",
+    after(RL, `${NOT_YET}        run: |\n`, "          exit 0\n"),
+    `${G1}: step "Not yet released" has an exit other than exit 1`
+  ),
+  one(
+    "N1 C7: the Not yet released step exits 0 between its fi and its case (an error goes on)",
+    after(RL, `${RELEASED}          fi\n`, "          exit 0\n"),
+    `${G1}: step "Not yet released" has an exit other than exit 1`
+  ),
+  one(
+    "N1 C4: the Release notes step on if: ${{ false }}",
+    after(RL, NOTES_STEP, "        if: ${{ false }}\n"),
+    `${G3}: step "Release notes" must have no if`
+  ),
+  one(
+    "N1 C5: the Release notes step exits 0 before the test",
+    [RL, '          test -f "docs/release-notes/', '          exit 0\n          test -f "docs/release-notes/'],
+    `${G3}: step "Release notes" has an exit other than exit 1`
+  ),
+  one(
+    "O1: the released branch's exit 1 only in an echo's text",
+    [RL, RELEASED, 'is already released" >&2\n            echo "exit 1"\n'],
+    G1_RELEASED
+  ),
+  pass("O1 D3: the released branch's echo has the word exit in its text", [
+    RL,
+    'is already released" >&2\n',
+    'is already released, exit" >&2\n',
+  ]),
 ];

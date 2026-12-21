@@ -10,6 +10,7 @@
 // and one more that passes. Fix round C (the whole-branch review's M4: ⑤ collects by default) adds seven that fail
 // (a .mjs, a font and a JSON file without a map, a .js whose map lacks a source's content or names none, a source no
 // map carries: the review's two shapes; a source that is not a string) and one that passes (a .mjs, its map complete).
+// Fix round E (the limited re-review's O4) adds one: a .map whose file is not in dist/ is a file like any other.
 import crypto from "node:crypto";
 
 const map = (file, sources, contents) => JSON.stringify({ version: 3, file, sources, sourcesContent: contents });
@@ -195,6 +196,13 @@ export const SAMPLES = [
       JSON.stringify({ version: 3, file: "lost.js", sources: ["../../src/internal/lost.ts"] })
     ),
     put("tpp/dist-unmapped/internal/lost.js", "export const lost = 1;\n")
+  ),
+  // a .map without the file it maps: no source map of this package, it is a file like any other (fix round E, the
+  // limited re-review's O4; its L/probes/rereview/ps-more.mjs c2)
+  fail(
+    "a .map in dist/ that maps no file there (JSON, not a source map), missing from dist-unmapped/",
+    "dist-unmapped/data/regions.map: missing",
+    put("pkg/dist/data/regions.map", JSON.stringify({ eu: ["de", "fr"] }))
   ),
   fail(
     "a map whose source is not a string",

@@ -11,9 +11,10 @@
 // - ③ every other file in src/ is on HAND, and its sha256 is the one README.md records on the line naming it.
 // - ④ no map carries a HAND file's content (then it is restored: take it off HAND).
 // - ⑤ dist-unmapped/ holds exactly, byte for byte at the same path below dist/, every file of the package's dist/ but
-//   its maps, unless the file's own map carries the content of every source it names (at least one) or it is a .d.ts
-//   whose source (src/<same path>.ts or .tsx) is restored or on HAND; a source a map names without its content is
-//   carried by another map or on HAND (fix round C, the whole-branch review's M4: collect by default, not by type).
+//   its maps (a .map whose file is in dist/; fix round E, the limited re-review's O4), unless the file's own map
+//   carries the content of every source it names (at least one) or it is a .d.ts whose source (src/<same path>.ts or
+//   .tsx) is restored or on HAND; a source a map names without its content is carried by another map or on HAND (fix
+//   round C, the whole-branch review's M4: collect by default, not by type).
 // - ⑥ TPP's root holds exactly LICENSE, package.json, README.md, src/ and dist-unmapped/ (re-124 m5).
 // Exit 1 on a problem, each named (paths relative to TPP); exit 2 when the package, a map or the lock file cannot be
 // read. --write rewrites src/'s restored files and dist-unmapped/ from the package (HAND, LICENSE, package.json and
@@ -41,16 +42,16 @@ function filesUnder(files, prefix) {
 }
 
 // The package's files that only dist-unmapped/ can hold (⑤), by their path in the package: every file of dist/ but a
-// map, one whose own map is complete (carries the content of every source it names) and a .d.ts whose source is
-// restored or on HAND.
+// map (of a file dist/ holds: a .map of no file there is a file like any other, the limited re-review's O4), one whose
+// own map is complete (carries the content of every source it names) and a .d.ts whose source is restored or on HAND.
 function unmappedOf(pkg, restored, complete) {
   const dist = [...pkg.keys()].filter((file) => file.startsWith("dist/"));
   const sourced = (dts) => {
     const base = `src/${dts.slice("dist/".length, -".d.ts".length)}`;
     return [`${base}.ts`, `${base}.tsx`].some((source) => restored.has(source) || HAND.includes(source));
   };
-  const homed = (file) =>
-    file.endsWith(".map") || complete.has(`${file}.map`) || (file.endsWith(".d.ts") && sourced(file));
+  const mapOfAFile = (file) => file.endsWith(".map") && pkg.has(file.slice(0, -".map".length));
+  const homed = (file) => mapOfAFile(file) || complete.has(`${file}.map`) || (file.endsWith(".d.ts") && sourced(file));
   return dist.filter((file) => !homed(file)).toSorted();
 }
 

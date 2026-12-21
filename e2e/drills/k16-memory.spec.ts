@@ -113,15 +113,16 @@ test("K16 (drill): the release image, installed on the example compose as README
   await createIssue(api, token, project.id, { name: "Measured third" });
   await createIssueComment(api, token, issue.id, "<p>Measured.</p>");
   const assets = await measure.assets(installed.baseURL);
-  expect(
-    assets.notOk.filter((one) => !notFound.has(one)),
-    "the assets that answered other than 200, beyond the three known 404s"
-  ).toEqual([]);
   const reads = await pagesRead(api, token, slug, project.id, issue.id);
   const end = performance.now();
   const warmUp = (end - begun) / 1000;
   const age = await measure.age();
   measure.record({ before, warmUp: { seconds: warmUp, login: loggedIn, assets, reads }, age });
+  // recorded first, so that a failure keeps the assets in the evidence (the limited re-review's O5)
+  expect(
+    assets.notOk.filter((one) => !notFound.has(one)),
+    "the assets that answered other than 200, beyond the three known 404s"
+  ).toEqual([]);
   // the zero of gctrace's times is the warm-up's end: A is nerve's age then, which the warm-up lies within (re-123 I5)
   expect(
     age.age,

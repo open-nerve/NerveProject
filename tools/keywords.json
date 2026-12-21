@@ -3878,7 +3878,7 @@
         "flags": ""
       },
       "content": {
-        "source": "(?:(?:https?|wss?):\\/\\/|(?<=url\\(\\s*|[\"'`])\\/\\/)(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.@-]))[^\\s\"'`)<>\\\\]+",
+        "source": "(?:(?:https?|wss?):\\/\\/|(?<=url\\(\\s*|[\"'`])\\/\\/)(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?::(?:\\d*|\\$\\{[^}]*\\}))?(?=[\\/?#\\s\"'`)<>\\\\,;]|$))[^\\s\"'`)<>\\\\]+",
         "flags": "i"
       },
       "samples": {
@@ -3893,7 +3893,11 @@
           "<script src=\"//cdn.jsdelivr.net/npm/x\"></script>",
           "new WebSocket(\"wss://stream.evil.net/x\")",
           "const ws = 'ws://stream.evil.net/x';",
-          "const c = \"https://example.com@evil.net/x\";"
+          "const c = \"https://example.com@evil.net/x\";",
+          "const d = \"https://example.com:1@evil.net/x\";",
+          "const e = \"http://localhost:8080@evil.net/x\";",
+          "const f = \"https://example.com%2eevil.net/x\";",
+          "const g = \"https://example.com。evil.net/x\";"
         ],
         "miss": [
           "const ns = \"http://www.w3.org/2000/svg\";",
@@ -3910,7 +3914,10 @@
           "const live = `${protocol}//${host}/live`;",
           "if (path.startsWith(\"//\")) return false;",
           "const note = \"// not a host\";",
-          "new URL(\"//nerve.test/x\", base)"
+          "new URL(\"//nerve.test/x\", base)",
+          "const h = \"http://localhost:8080/a@b\";",
+          "const i = `http://127.0.0.1:${port}/x`;",
+          "  // the dev server answers on http://localhost, http://127.0.0.1:5173 or https://example.com; nothing else"
         ],
         "files": {
           "hit": [

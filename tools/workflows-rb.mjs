@@ -16,13 +16,20 @@
 //   and the benchmarks' runs are exactly their commands (the whole-branch review's M1, the controller's ruling
 //   2026-12-19: an if or a run judged by what it contains let `false &&`, `||`, a trailing `|| true` or `-- --grep`
 //   through); test:release-compose and test:release-drill come before test:release-measure; the step that prints the
-//   evidence (its run reads $NERVE_MEASURE_EVIDENCE) runs only if ${{ always() }}.
+//   evidence (its run reads $NERVE_MEASURE_EVIDENCE) runs only if ${{ always() }}. The limited re-review's N1 (the
+//   controller's ruling 2026-12-21): the inputs step has no if and runs exactly sh deploy/release-inputs.sh dist amd64
+//   "$VERSION"; it and every test step have only the keys name, id, if, env, run and working-directory (a shell of
+//   their own may run nothing); neither runtime job nor the workflow has defaults; runtime-release uploads with
+//   if-no-files-found: error.
 import { RELEASE_BUILD_PATHS } from "./release-build-paths.mjs";
 
 const UPLOAD_IF = "${{ inputs.upload }}";
 const CHECK_IF = "${{ !inputs.upload }}";
 const LIST = "tools/release-build-paths.mjs";
 const INPUTS = "sh deploy/release-inputs.sh";
+const INPUTS_RUN = `${INPUTS} dist amd64 "$VERSION"`;
+// the keys the inputs step and a test step may have: a shell, defaults or a timeout of their own change what runs
+const STEP_KEYS = ["name", "id", "if", "env", "run", "working-directory"];
 const AFTER = "!cancelled() && steps.inputs.outcome == 'success'";
 const AFTER_INPUTS = `\${{ ${AFTER} }}`;
 const BENCHMARKS = /\bgo test\b.*\s-bench\b/;
@@ -62,6 +69,7 @@ export const runOf = (step) =>
 
 export function releaseBuild(doc, flag) {
   const { on } = doc;
+  if ("defaults" in doc) flag(`the workflow must have no defaults (got ${canon(doc.defaults)})`);
   if (!isMap(on) || !same(Object.keys(on).toSorted(), ["push", "workflow_call", "workflow_dispatch"])) {
     flag(`on must be exactly workflow_call, workflow_dispatch and push (got ${keys(on)})`);
   } else {
@@ -103,6 +111,16 @@ export function releaseBuild(doc, flag) {
   if (jobs["runtime-release"] && !list(jobs["runtime-release"].needs).includes("build")) {
     flag("job runtime-release must need build (the release's whole path tests the release build uploads)");
   }
+  // the release's whole path keeps its evidence: without any, its upload is red (the limited re-review's N1 1)
+  const release = jobs["runtime-release"];
+  for (const step of release ? using(release, "actions/upload-artifact") : []) {
+    const ifNone = step.with?.["if-no-files-found"];
+    if (ifNone !== "error") {
+      flag(
+        `job runtime-release: step ${canon(step.name)} must upload with if-no-files-found: error (got ${canon(ifNone)})`
+      );
+    }
+  }
   for (const name of ["runtime", "runtime-release"]) if (jobs[name]) runtimeSteps(name, jobs[name], flag);
 }
 
@@ -113,11 +131,23 @@ export function releaseBuild(doc, flag) {
 function runtimeSteps(name, job, flag) {
   const steps = stepsOf(job);
   const runs = (step, text) => runOf(step).some((l) => (typeof text === "string" ? l.includes(text) : text.test(l)));
+  if ("defaults" in job) flag(`job ${name} must have no defaults (got ${canon(job.defaults)})`);
+  const keysOnly = (step) => {
+    const extra = Object.keys(step).filter((key) => !STEP_KEYS.includes(key));
+    if (extra.length > 0) {
+      flag(
+        `job ${name}: step ${canon(step.name)} may have only the keys ${STEP_KEYS.join(", ")} (got ${extra.join(", ")})`
+      );
+    }
+  };
   const at = steps.findIndex((step) => typeof step.run === "string" && step.run.startsWith(INPUTS));
   if (at < 0) return flag(`job ${name} has no step whose run starts with ${INPUTS}`);
-  if (steps[at].id !== "inputs") {
-    flag(`job ${name}'s step ${canon(steps[at].name)} must have id inputs (got ${canon(steps[at].id)})`);
-  }
+  const inputs = `job ${name}'s step ${canon(steps[at].name)}`;
+  if (steps[at].id !== "inputs") flag(`${inputs} must have id inputs (got ${canon(steps[at].id)})`);
+  // every test step's if reads this step's outcome: no if of its own, exactly its script (the limited re-review's N1)
+  if ("if" in steps[at]) flag(`${inputs} must have no if (got ${canon(steps[at].if)})`);
+  if (steps[at].run !== INPUTS_RUN) flag(`${inputs} must run exactly ${INPUTS_RUN} (got ${canon(steps[at].run)})`);
+  keysOnly(steps[at]);
   steps.forEach((step, k) => {
     if (!runs(step, RUNTIME_TEST)) return;
     const what = `job ${name}: step ${canon(step.name)}`;
@@ -126,6 +156,7 @@ function runtimeSteps(name, job, flag) {
       flag(`${what} must run if ${AFTER}, its if exactly ${AFTER_INPUTS} (got ${canon(step.if)})`);
     const exact = EXACT_RUNS.find(([part]) => runs(step, part))?.[1];
     if (exact && step.run !== exact) flag(`${what} must run exactly ${exact} (got ${canon(step.run)})`);
+    keysOnly(step);
   });
   const measure = steps.findIndex((step) => runs(step, "test:release-measure"));
   if (measure < 0) flag(`job ${name} runs no test:release-measure`);

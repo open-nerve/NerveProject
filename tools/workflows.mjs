@@ -22,11 +22,14 @@
 //   way; G2, each docker push step first reads the tag (imagetools inspect --raw) and exits 1 when its digest is not
 //   $id; G3, version runs test -f on the release notes as the line test -f "…" || { …; exit 1; }, and gate needs
 //   version. G1's released branch and G3's whole line are the whole-branch review's M1 (the controller's ruling
-//   2026-12-19): an exit 0 in that branch, and a trailing || true on that line, went through.
+//   2026-12-19): an exit 0 in that branch, and a trailing || true on that line, went through. The steps holding G1
+//   and G3 have no if and no exit but exit 1 anywhere (the limited re-review's N1, the controller's ruling 2026-12-21);
+//   an exit is one at a line's start or after ;, &&, ||, {, then or else, not the word in an echo's text (its O1).
 // - release-build.yml: tools/workflows-rb.mjs (split out of this file, M8 P7c spec §2.12), with its runtime jobs.
 // - Both release workflows: every actions/checkout has persist-credentials: false; no job or step has
 //   continue-on-error.
-// The samples (tools/workflows-samples.mjs, tools/workflows-samples-rb.mjs) are the real workflows broken one way each.
+// The samples (tools/workflows-samples.mjs and the -rb, -guards and -runtime ones it imports) are the real workflows
+// broken one way each, and a few changed one way that must give no problem.
 // usage: node tools/workflows.mjs                (the repository's workflows; make lint-web)
 //        node tools/workflows.mjs --self-check   (the samples; make lint-web)
 import fs from "node:fs";
@@ -58,8 +61,11 @@ const readOnly = (perms) =>
 const scripts = (job) => stepsOf(job).flatMap((s) => (typeof s.run === "string" ? [s.run] : []));
 const lines = (job) => scripts(job).flatMap((script) => script.split("\n"));
 const EXIT = /\bexit 1\b/;
-// any exit but exit 1: exit 0, and a bare exit after an echo, end a step successfully
-const OTHER_EXIT = /\bexit\b(?!\s+1\b)/;
+// an exit as a command, at a line's start or after ;, &&, ||, {, then or else (the limited re-review's O1: the word in
+// an echo's text is none): exit 1, and any other exit (exit 0, a bare exit after an echo) that ends a step successfully
+const AT_COMMAND = String.raw`(?:^|[;{]|&&|\|\||\b(?:then|else)\b)\s*`;
+const EXIT_1 = new RegExp(String.raw`${AT_COMMAND}exit 1\b`);
+const OTHER_EXIT = new RegExp(String.raw`${AT_COMMAND}exit\b(?!\s+1\b)`);
 // the line that ends an if's branch (G1, G2)
 const ENDS_BRANCH = /^\s*(?:fi|else|elif)\b/;
 // G3's line: the release notes' test, then the block that fails, and nothing after it
@@ -140,10 +146,11 @@ function release(doc, flag) {
   if (version && !lines(version).some((line) => !line.trim().startsWith("#") && line.includes(ANCESTRY))) {
     flag(`version must check that the commit is on main's history (${ANCESTRY})`);
   }
-  if (version && !stepsOf(version).some((step) => runOf(step).some(NOTES_LINE))) {
-    flag(
-      `version must fail when its release notes are missing (G3): no step runs ${NOTES} || { …; exit 1; } as a line`
-    );
+  if (version) {
+    const G3 = "version must fail when its release notes are missing (G3)";
+    const notes = stepsOf(version).filter((step) => runOf(step).some(NOTES_LINE));
+    if (notes.length === 0) flag(`${G3}: no step runs ${NOTES} || { …; exit 1; } as a line`);
+    for (const step of notes) onlyExit1(G3, step, runOf(step), flag);
   }
   if (gate) {
     if (!same(gate.permissions, { actions: "read", contents: "read" })) {
@@ -193,12 +200,24 @@ function notReleasedFirst(publish, flag) {
   // whole-branch review's M1, the controller's ruling 2026-12-19: an exit 0 there went on to publish)
   const view = run.findIndex((l) => l.includes(VIEW));
   const fi = run.findIndex((l, k) => k > view && ENDS_BRANCH.test(l));
-  const released = run.slice(view, fi < 0 ? run.length : fi);
-  if (!released.some((l) => EXIT.test(l)) || released.some((l) => OTHER_EXIT.test(l))) {
+  const end = fi < 0 ? run.length : fi;
+  const released = run.slice(view, end);
+  if (!released.some((l) => EXIT_1.test(l)) || released.some((l) => OTHER_EXIT.test(l))) {
     flag(`${G1}: step ${name} goes on when v$VERSION is released (from ${VIEW} to its fi: exit 1, and no other exit)`);
   }
+  // the rest of the step stops only by exit 1 too, and no if skips it (the limited re-review's N1 3)
+  onlyExit1(G1, steps[at], [...run.slice(0, view), ...run.slice(end)], flag);
   const first = steps.findIndex((step) => runOf(step).some((l) => PUBLISHES.test(l)));
   if (first >= 0 && first <= at) flag(`${G1}: step ${name} runs after ${canon(steps[first].name)}, which publishes`);
+}
+
+// The step holding G1 or G3 runs whenever its job does and stops only by exit 1 (the limited re-review's N1 3, 4; the
+// controller's ruling 2026-12-21): an if may skip it, and any other exit in its lines ends it successfully.
+function onlyExit1(rule, step, runLines, flag) {
+  const name = canon(step.name);
+  if ("if" in step) flag(`${rule}: step ${name} must have no if (got ${canon(step.if)})`);
+  const other = runLines.find((l) => OTHER_EXIT.test(l));
+  if (other !== undefined) flag(`${rule}: step ${name} has an exit other than exit 1 (got ${canon(other.trim())})`);
 }
 
 // G2: before each docker push, publish reads the remote tag and stops when its config digest is another build's
@@ -297,8 +316,9 @@ function misjudgedSamples(real) {
       wrong.push(`${name}: ${error.message}`);
       continue;
     }
-    if (!problems.some((problem) => problem.startsWith(want))) {
-      wrong.push(`${name}: no problem starts with "${want}" (got ${problems.join("; ") || "none"})`);
+    if (want === null ? problems.length > 0 : !problems.some((problem) => problem.startsWith(want))) {
+      const what = want === null ? "want no problem" : `no problem starts with "${want}"`;
+      wrong.push(`${name}: ${what} (got ${problems.join("; ") || "none"})`);
     }
   }
   return wrong;
