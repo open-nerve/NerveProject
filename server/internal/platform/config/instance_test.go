@@ -49,6 +49,7 @@ func TestInstanceSourceURLValidates(t *testing.T) {
 		{name: "empty", value: "", want: "is required"},
 		{name: "ftp", value: "ftp://example.org/me/nerve/{commit}", want: `must be an http or https address, got scheme "ftp"`},
 		{name: "no host", value: "https:///me/nerve/tree/{commit}", want: "must name a host"},
+		{name: "a port without a host name", value: "https://:8080/a/b/{commit}", want: "must name a host"},
 		{name: "user info", value: "https://me:secret@github.com/me/nerve/tree/{commit}",
 			want: "must hold no user name or password: GET /api/v0/instance answers it to anyone"},
 		{name: "{commit} twice", value: "https://github.com/me/nerve/tree/{commit}/{commit}", want: "holds {commit} 2 times, at most once"},

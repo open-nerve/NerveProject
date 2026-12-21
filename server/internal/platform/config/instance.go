@@ -46,7 +46,7 @@ func (i InstanceConfig) validate(fail func(key, format string, args ...any)) {
 	case u.Scheme != "http" && u.Scheme != "https":
 		fail(key, "must be an http or https address, got scheme %q", u.Scheme)
 		return
-	case u.Host == "":
+	case u.Hostname() == "":
 		fail(key, "must name a host")
 		return
 	case u.User != nil:

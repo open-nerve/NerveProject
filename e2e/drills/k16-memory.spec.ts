@@ -27,6 +27,13 @@ import { counts, measureFixture, type Measure, type Reading } from "../fixtures/
 const line = 50_000_000;
 /** The idle reads, in seconds after the warm-up's end by the runtime clock: the method, not a wait for an event. */
 const idle = [60, 180, 600] as const;
+/**
+ * What the warm-up's fetch of every asset may not get: the three paths references() reads in the text of an MCP server
+ * that RapiDoc (the API docs' library) carries, ./manifest.json, ./runtime.js and ./workflow-runtime.js, which no page
+ * asks for. Any other answer but 200 fails the warm-up: runtime-release has no build directory to name a file the fetch
+ * missed (M8 P7c's whole-branch review, O5).
+ */
+const notFound = new Set(["/assets/manifest.json 404", "/assets/runtime.js 404", "/assets/workflow-runtime.js 404"]);
 const root = path.resolve(import.meta.dirname, "../..");
 const queries = path.join(root, "server/internal/modules/identity/adapter/postgres/queries");
 const test = composeTest.extend<{ measure: Measure }>({ measure: measureFixture });
@@ -106,6 +113,10 @@ test("K16 (drill): the release image, installed on the example compose as README
   await createIssue(api, token, project.id, { name: "Measured third" });
   await createIssueComment(api, token, issue.id, "<p>Measured.</p>");
   const assets = await measure.assets(installed.baseURL);
+  expect(
+    assets.notOk.filter((one) => !notFound.has(one)),
+    "the assets that answered other than 200, beyond the three known 404s"
+  ).toEqual([]);
   const reads = await pagesRead(api, token, slug, project.id, issue.id);
   const end = performance.now();
   const warmUp = (end - begun) / 1000;
@@ -305,6 +316,11 @@ test("the M2 handoff's measurements (drill): argon2's CPU at a login and a passw
     };
   });
   measure.record({ "③ failure gate": gate });
+  // each 429's bucket from nerve's record of its request id: none without one (M8 P7c's whole-branch review, O5)
+  expect(
+    gate.reduce((sum, round) => sum + (round.buckets["no log record"] ?? 0), 0),
+    `③: 429s with no "rate limited" record of their request id in nerve's log: ${JSON.stringify(gate)}`
+  ).toBe(0);
   for (const round of gate.filter(({ concurrent }) => concurrent <= 60)) {
     expect(
       round.tooMany,

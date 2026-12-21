@@ -3878,7 +3878,7 @@
         "flags": ""
       },
       "content": {
-        "source": "(?:(?:https?|wss?):\\/\\/|(?<=url\\(\\s*|[\"'`])\\/\\/)(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.-]))[^\\s\"'`)<>\\\\]+",
+        "source": "(?:(?:https?|wss?):\\/\\/|(?<=url\\(\\s*|[\"'`])\\/\\/)(?![^\\w.-]|$|(?:www\\.w3\\.org|example\\.com|localhost|127\\.0\\.0\\.1|[\\w.-]*\\.(?:example|test|invalid))(?![\\w.@-]))[^\\s\"'`)<>\\\\]+",
         "flags": "i"
       },
       "samples": {
@@ -3892,7 +3892,8 @@
           "  src: url(//fonts.gstatic.com/s/inter.woff2) format(\"woff2\");",
           "<script src=\"//cdn.jsdelivr.net/npm/x\"></script>",
           "new WebSocket(\"wss://stream.evil.net/x\")",
-          "const ws = 'ws://stream.evil.net/x';"
+          "const ws = 'ws://stream.evil.net/x';",
+          "const c = \"https://example.com@evil.net/x\";"
         ],
         "miss": [
           "const ns = \"http://www.w3.org/2000/svg\";",

@@ -176,6 +176,9 @@ test("whole app (page): signed out, the sign-in page, sign-up, the API docs, a s
       message: "the check fails on a CSP violation alone, naming script-src",
     })
     .toContain("script-src");
+  expect(thrown(page, one, "the sign-in page"), "a violation alone fails the first sentence").toMatch(
+    /^the CSP violations on /
+  );
 
   // Two: a request to another origin, 127.0.0.2 (this machine), which connect-src blocks: a request or a violation, or
   // both, as each engine reports it.
@@ -194,6 +197,15 @@ test("whole app (page): signed out, the sign-in page, sign-up, the API docs, a s
       message: "the check fails on a request to another origin, naming it",
     })
     .toContain("127.0.0.2");
+  // Its violation fails the first sentence before the second is reached, so the second, the only net for a request the
+  // CSP lets through, is shown live on its own, without a browser: that request and no violation (M8 P7c's whole-branch
+  // review, M3).
+  await test.step("a request elsewhere alone fails the second sentence", () => {
+    const requestOnly = { ...two, cspViolations: [], requestUrls: ["http://127.0.0.2:9/"] };
+    expect(thrown(second, requestOnly, "the sign-in page"), "a request alone fails the second sentence").toMatch(
+      /^the requests to another origin from /
+    );
+  });
 
   // The tour, in a page of its own watch.
   const third = await page.context().newPage();
