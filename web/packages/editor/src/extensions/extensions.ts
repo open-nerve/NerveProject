@@ -5,11 +5,8 @@
  */
 
 import type { Extensions } from "@tiptap/core";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
-import { Markdown } from "tiptap-markdown";
 // extensions
 import {
   CustomCalloutExtension,
@@ -36,8 +33,10 @@ import type { IEditorProps } from "@/types";
 // local imports
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
+import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomStarterKitExtension } from "./starter-kit";
+import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
 import { UniqueID } from "./unique-id/extension";
 
 type TArguments = Pick<
@@ -82,12 +81,12 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomTypographyExtension,
     Underline,
     TextStyle,
-    TaskList.configure({
+    CustomTaskListExtension.configure({
       HTMLAttributes: {
         class: "not-prose pl-2 space-y-2",
       },
     }),
-    TaskItem.configure({
+    CustomTaskItemExtension.configure({
       HTMLAttributes: {
         class: "relative",
       },
@@ -95,7 +94,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     }),
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
-    Markdown.configure({
+    MarkdownPasteExtension.configure({
       html: true,
       transformCopiedText: false,
       transformPastedText: true,

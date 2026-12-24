@@ -57,7 +57,12 @@ export const toggleCodeBlock = (editor: Editor, range?: Range) => {
     } else if (isMultiline) {
       // if the selection is multiline, then also replace the text content with
       // a codeBlock
-      editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, `\`\`\`\n${text}\n\`\`\``).run();
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from, to })
+        .insertContentAt(from, { type: CORE_EXTENSIONS.CODE_BLOCK, content: [{ type: "text", text }] })
+        .run();
     } else {
       // if the selection is single line, then simply convert it into inline
       // code
@@ -142,7 +147,7 @@ export const setLinkEditor = (editor: Editor, url: string, text?: string) => {
       .chain()
       .focus()
       .deleteRange({ from: selection.from, to: selection.to })
-      .insertContentAt(previousSelection.from, text)
+      .insertContentAt(previousSelection.from, { type: "text", text })
       .run();
     // Extracting the new selection start point.
     const previousFrom = previousSelection.from;

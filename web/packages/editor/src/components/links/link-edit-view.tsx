@@ -117,7 +117,7 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
         .chain()
         .setTextSelection(from)
         .deleteRange({ from: positionRef.from, to: positionRef.to })
-        .insertContent(localText)
+        .insertContent({ type: "text", text: localText })
         .setTextSelection({ from, to: from + localText.length })
         .run();
       //
