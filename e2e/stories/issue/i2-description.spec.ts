@@ -1,5 +1,14 @@
+import type { Page, TestInfo } from "@playwright/test";
+
 import { c12Evidence } from "../../fixtures/c12-evidence";
-import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import {
+  addProjectMembers,
+  createProject,
+  createWorkspace,
+  inviteAndAccept,
+  slugFor,
+  type Api,
+} from "../../fixtures/api";
 import { expectDescriptionActivity } from "../../fixtures/assert/issue-collaboration";
 import { newAccount } from "../../fixtures/auth";
 import {
@@ -171,45 +180,32 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   });
 });
 
-/** HTML without what the editor adds to a body it opens, and without highlighting: spans with a class and nothing else. */
-const asWritten = (html: string) => html.replace(/ (?:data-id|class)="[^"]*"/g, "").replace(/<\/?span>/g, "");
-
-test("I2 (page): opening a description that another member wrote through the API saves the block ids its editor gives it and changes nothing else, neither its code with an empty line and highlighting nor its activity", async ({
-  api,
-  db,
-  page,
-}, info) => {
+/**
+ * Opens a work item whose description another member wrote through the API, until the editor has saved the block ids it
+ * gives it. That changes no content: neither the audit stamps nor the activity tell of it.
+ */
+async function openAnothersDescription(
+  { api, db, page }: { api: Api; db: Database; page: Page },
+  info: TestInfo,
+  body: { name: string; description_html: string }
+) {
   const seed = await issueListProject(api, info);
   const author = await newAccount(api, info, "author");
   await inviteAndAccept(api, seed.member.token, seed.slug, author, 15);
   await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: author.id, role: 15 }]);
-  const setup = "const a = 1;\n\n  const b = 2;";
-  const issue = await createIssue(api, author.token, seed.project.id, {
-    name: "Code in the description",
-    description_html:
-      `<p>Before</p><pre><code>${setup}</code></pre>` +
-      '<pre><code class="language-go"><span class="hljs-comment">// one line</span>\n' +
-      '<span class="hljs-keyword">func</span> main() {\n\n\t<span class="hljs-keyword">return</span>\n}</code></pre>' +
-      "<p>After</p>",
-  });
-  const main = "// one line\nfunc main() {\n\n\treturn\n}";
+  const issue = await createIssue(api, author.token, seed.project.id, body);
   const before = await descriptionAuditRows(db, issue.id);
   const path = `/api/v0/issues/${issue.id}`;
   const saved = page.waitForResponse(
     (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
   );
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
-  await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
   expect((await saved).status()).toBe(200);
 
   const [stored] = await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [
     issue.id,
   ]);
   if (!stored) throw new Error("no stored description");
-  expect(stored.description_html.match(/ data-id="[^"]+"/g), "an id for each block").toHaveLength(4);
-  expect(asWritten(stored.description_html)).toBe(asWritten(issue.description_html));
-  expect(stored.description_html).toContain('<code class="language-go">');
   expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
   expect((await activityPage(api, seed.member.token, issue.id, undefined, 100)).data.map((row) => row.field)).toEqual([
     null,
@@ -217,6 +213,62 @@ test("I2 (page): opening a description that another member wrote through the API
   await expect(page.getByText("created the work item.", { exact: true })).toBeVisible();
   await expect(page.getByText("updated the description")).toHaveCount(0);
   await expectListPageQuiet(page, watch);
+  return {
+    editor: page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`),
+    written: issue.description_html,
+    stored: stored.description_html,
+  };
+}
+
+/** HTML without what the editor adds to a body it opens, and without highlighting: spans with a class and nothing else. */
+const asWritten = (html: string) =>
+  html.replace(/ (?:data-id|class|target|rel|spellcheck)="[^"]*"/g, "").replace(/<\/?span>/g, "");
+
+test("I2 (page): opening a description that another member wrote through the API saves the block ids its editor gives it and changes nothing else, neither its code with an empty line and highlighting, nor its code in a link and struck through, nor its activity", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const setup = "const a = 1;\n\n  const b = 2;";
+  const main = "// one line\nfunc main() {\n\n\treturn\n}";
+  const { editor, written, stored } = await openAnothersDescription({ api, db, page }, info, {
+    name: "Code in the description",
+    description_html:
+      `<p>Before</p><pre><code>${setup}</code></pre>` +
+      '<pre><code class="language-go"><span class="hljs-comment">// one line</span>\n' +
+      '<span class="hljs-keyword">func</span> main() {\n\n\t<span class="hljs-keyword">return</span>\n}</code></pre>' +
+      '<p>Call <a href="https://example.com/a"><code>foo()</code></a>, not <s><code>old_api()</code></s></p>' +
+      "<p>After</p>",
+  });
+  await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
+  expect(stored.match(/ data-id="[^"]+"/g), "an id for each block").toHaveLength(5);
+  expect(asWritten(stored)).toBe(asWritten(written));
+  expect(stored).toContain('<code class="language-go">');
+});
+
+test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, keeps which of its items are done and adds no activity", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const { editor, stored } = await openAnothersDescription({ api, db, page }, info, {
+    name: "A task list in the description",
+    description_html:
+      '<ul>\n<li><input checked="" disabled="" type="checkbox"> Write it</li>\n' +
+      '<li><input disabled="" type="checkbox"> Ship it</li>\n' +
+      '<li><input checked="" disabled="" type="checkbox"> Announce it</li>\n</ul>\n',
+  });
+  await expect(editor.getByRole("listitem")).toHaveText(["Write it", "Ship it", "Announce it"]);
+  const boxes = editor.getByRole("checkbox");
+  await expect(boxes).toHaveCount(3);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).not.toBeChecked();
+  await expect(boxes.nth(2)).toBeChecked();
+  expect(Array.from(stored.matchAll(/ data-checked="(\w+)"/g), ([, checked]) => checked)).toEqual([
+    "true",
+    "false",
+    "true",
+  ]);
 });
 
 // These description cases extend I2 without adding a second activity expectation shape.
