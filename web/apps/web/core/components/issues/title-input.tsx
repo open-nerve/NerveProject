@@ -40,10 +40,6 @@ const titleError = (name: string) => {
   const length = Array.from(name.trim()).length;
   return length === 0 ? "form.title.required" : length > 255 ? "errors.field.too_long" : undefined;
 };
-function validateTitle(name: string): void {
-  const message = titleError(name);
-  if (message) throw new Error(message);
-}
 const IssueTitleInputContent = observer(function IssueTitleInputContent(props: IssueTitleInputProps) {
   const { disabled, value, workspaceSlug, setIsSubmitting, issueId, issueOperations, projectId, containerClassName } =
     props;
@@ -62,19 +58,17 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
   } = useConfirmedAutosave({
     initial: value ?? "",
     same: sameTitle,
-    save: (name) => {
-      validateTitle(name);
-      return issueOperations.update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
-    },
+    save: (name) => issueOperations.update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name),
     prepareSave: issueOperations.prepareUpdate
       ? () => {
           const update = issueOperations.prepareUpdate!();
-          return (name) => {
-            validateTitle(name);
-            return update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
-          };
+          return (name) => update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
         }
       : undefined,
+    unsendable: (name) => {
+      const message = titleError(name);
+      return message ? { error: new Error(message) } : undefined;
+    },
     status: setIsSubmitting,
     disabled,
     retention,

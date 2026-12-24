@@ -15,6 +15,8 @@ type Save<T> = (value: T, transient: boolean) => Promise<T>;
  * unsaved, but what he has under way in the view would end with it; there is no input to save, only the wait to end.
  */
 export type AutosavePause = "preserved" | "conflict" | "busy";
+/** Why a value is not sent: it is unfinished, and waits for the next edit; or nerve would refuse it with that error. */
+type Unsendable = "unfinished" | { error: unknown };
 
 /**
  * Local input revisions only; the caller owns persistence and the authoritative entity (`initial`, the base).
@@ -31,7 +33,7 @@ export function useConfirmedAutosave<T>({
   disabled = false,
   prepareSave,
   retention,
-  canSave,
+  unsendable,
   resumesOnEdit,
   view,
 }: {
@@ -42,7 +44,7 @@ export function useConfirmedAutosave<T>({
   disabled?: boolean;
   prepareSave?: () => Save<T>;
   retention: AutosaveRetention<T>;
-  canSave?: (value: T) => boolean;
+  unsendable?: (value: T) => Unsendable | undefined;
   /** False keeps preserved input paused while editing; only an explicit resume may send it. */
   resumesOnEdit?: (value: T) => boolean;
   /** For a view that keeps a document of its own, as an editor does, and does not follow `value`. */
@@ -60,7 +62,7 @@ export function useConfirmedAutosave<T>({
     const shown = input ? input.value : initial;
     return {
       active: false,
-      eligible: !canSave || canSave(shown),
+      unsendable: unsendable?.(shown),
       value: shown,
       /** What nerve holds under the value: the value is this and the edits not saved yet. */
       confirmed: input ? input.confirmed : initial,
@@ -83,17 +85,17 @@ export function useConfirmedAutosave<T>({
   const [replacing, setReplacing] = useState(false);
   const [failure, setFailure] = useState(owner.failure);
   const [paused, setPaused] = useState(owner.paused);
-  const latest = useRef({ save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, view });
+  const latest = useRef({ save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view });
   useLayoutEffect(() => {
-    latest.current = { save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, view };
-  }, [save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, view]);
+    latest.current = { save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view };
+  }, [save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view]);
   /** Whether the end of this body, as things are, sends the value. */
   const flushes = useCallback(
     () =>
       !owner.replacing &&
       !owner.paused &&
       owner.dirty &&
-      owner.eligible &&
+      !owner.unsendable &&
       owner.attempted !== owner.revision &&
       !latest.current.disabled &&
       // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
@@ -259,12 +261,18 @@ export function useConfirmedAutosave<T>({
       owner.replacing ||
       owner.paused ||
       !owner.dirty ||
-      (latest.current.canSave && !latest.current.canSave(owner.value)) ||
+      owner.unsendable === "unfinished" ||
       latest.current.disabled ||
       owner.attempted === owner.revision
     )
       return;
     owner.attempted = owner.revision;
+    if (owner.unsendable) {
+      fail({ error: owner.unsendable.error });
+      latest.current.status("failed");
+      remember();
+      return;
+    }
     fail(undefined);
     latest.current.status("submitting");
     const { value: input, revision, transient } = owner;
@@ -283,7 +291,7 @@ export function useConfirmedAutosave<T>({
       owner.prepared = latest.current.prepareSave?.();
       owner.value = next;
       owner.transient = transient;
-      owner.eligible = !latest.current.canSave || latest.current.canSave(next);
+      owner.unsendable = latest.current.unsendable?.(next);
       owner.revision += 1;
       // A write that is out, or a base in conflict, is not the value even when the value is back at the confirmed one.
       owner.dirty = latest.current.retention.writes.out || owner.paused === "conflict" || !holds(owner.confirmed, next);

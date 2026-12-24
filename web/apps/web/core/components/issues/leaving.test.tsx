@@ -349,6 +349,24 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
   });
 
+  it.each([
+    ["emptied", " ", "form.title.required"],
+    ["too long", "x".repeat(256), "errors.field.too_long"],
+  ])("asks when the title, just %s, could not be saved", async (_how, title, why) => {
+    await open(kind);
+    await tab.typeTitle(title);
+    await go(-1);
+    expect([question() === undefined, at()]).toEqual([false, HERE]);
+    await stay();
+    expect(tab.titleField()!.value).toBe(title);
+    expect(text(), "the field says why").toContain(why);
+    await tab.debounce();
+    expect([text().includes("saving"), text().includes("save_failed")], "as the header does").toEqual([false, true]);
+    await go(-1);
+    await discard();
+    expect([at(), tab.patches()]).toEqual([BEFORE, []]);
+  });
+
   it("asks while the body is withdrawn, and when its write is refused meanwhile", async () => {
     await open(kind);
     tab.control.core = () => undefined;

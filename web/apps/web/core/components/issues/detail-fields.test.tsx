@@ -111,6 +111,7 @@ it.each([
   const taken = focuses();
   await debounce();
   expect(persist).not.toHaveBeenCalled();
+  expect(host.querySelector("output")?.textContent).toBe("failed");
   expect(control().value).toBe(value);
   expect(document.activeElement).toBe(control());
   expect(taken).toEqual([{ invalid: "true", description: message }]);

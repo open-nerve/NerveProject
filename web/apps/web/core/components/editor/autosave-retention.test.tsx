@@ -29,7 +29,7 @@ const retention: AutosaveRetention<string> = {
 };
 const same = (a: string, b: string) => a === b;
 const send = (value: string) => save(value);
-const canSave = (value: string) => value !== "unfinished";
+const unsendable = (value: string) => (value === "unfinished" ? value : undefined);
 /** Whether something is under way in the view that `change` has not been told of. */
 let underWay: boolean;
 const show = vi.fn<(value: string) => void>();
@@ -42,7 +42,7 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
     status: () => undefined,
     disabled,
     retention,
-    canSave,
+    unsendable,
     view,
   });
   return (

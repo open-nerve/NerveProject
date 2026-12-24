@@ -139,7 +139,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     status: setIsSubmitting,
     disabled,
     retention,
-    canSave: (input) => !contentImageIDs(input).incomplete,
+    unsendable: (input) => (contentImageIDs(input).incomplete ? "unfinished" : undefined),
     // Retained image identities are resent only after the current view verifies them (recover below).
     resumesOnEdit: (input) => contentImageIDs(input).ids.length === 0,
     // The editor reads initialValue only as it is built. One not built yet has nothing to replace, and will read it.
