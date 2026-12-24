@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
 import { afterEach, expect, it } from "vitest";
-import { createEditor, destroyEditors } from "../../editor-test-fixture";
+import { createEditor, destroyEditors, pasteText } from "../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -13,13 +13,6 @@ const typeText = (editor: Editor, text: string) => {
     const { from, to } = editor.state.selection;
     editor.view.dispatch(editor.state.tr.insertText(character, from, to));
   }
-};
-const paste = (editor: Editor, type: "text/plain" | "text/html", content: string) => {
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (asked: string) => (asked === type ? content : "") },
-  });
-  editor.view.dom.dispatchEvent(event);
 };
 const links = (editor: Editor) =>
   Array.from(editor.view.dom.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")]);
@@ -38,14 +31,18 @@ it("links a typed address only when the server keeps it", async () => {
 
 it("links an address in pasted text only when the server keeps it", async () => {
   const editor = await createEditor();
-  paste(editor, "text/plain", `${REFUSED} and ${KEPT} and [files](${REFUSED})`);
+  pasteText(editor, `${REFUSED} and ${KEPT} and [files](${REFUSED})`);
   expect(editor.getText()).toBe(`${REFUSED} and ${KEPT} and files`);
   expect(links(editor)).toEqual([[KEPT, KEPT]]);
 });
 
 it("keeps the text of a pasted anchor whose address the server refuses", async () => {
   const editor = await createEditor();
-  paste(editor, "text/html", `<p><a href="${REFUSED}">files</a> <a href="${KEPT}">site</a> <a href="/x">here</a></p>`);
+  pasteText(
+    editor,
+    `<p><a href="${REFUSED}">files</a> <a href="${KEPT}">site</a> <a href="/x">here</a></p>`,
+    "text/html"
+  );
   expect(editor.getText()).toBe("files site here");
   expect(links(editor)).toEqual([
     ["site", KEPT],
@@ -59,7 +56,7 @@ it.each([
 ])("pastes $address over a selection", async ({ address, text, expected }) => {
   const editor = await createEditor({ content: "<p>read this</p>" });
   editor.commands.setTextSelection({ from: 6, to: 10 });
-  paste(editor, "text/plain", address);
+  pasteText(editor, address);
   expect(editor.getText()).toBe(text);
   expect(links(editor)).toEqual(expected);
 });

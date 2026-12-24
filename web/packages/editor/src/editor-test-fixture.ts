@@ -26,6 +26,15 @@ export function destroyEditors() {
   for (const editor of openEditors.splice(0)) editor.destroy();
 }
 
+/** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
+export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { files: [], getData: (asked: string) => (asked === type ? text : "") },
+  });
+  editor.view.dom.dispatchEvent(event);
+};
+
 export const createEditor = async ({
   editable = true,
   content = "",

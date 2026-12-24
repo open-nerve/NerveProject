@@ -22,7 +22,7 @@ import type { EditorRefApi } from "@/types";
 // editable again" is two editors here as well.
 
 import { fakeEditorImages, SOURCE_IMAGE } from "./fake-editor-images";
-import { ADA, createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { ADA, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -365,11 +365,7 @@ describe("a rich-text editor built like the kept ones", () => {
 
   it("still parses pasted Markdown after removing unused custom serializers", async () => {
     const editor = await createEditor();
-    const paste = new Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, "clipboardData", {
-      value: { getData: (type: string) => (type === "text/plain" ? "**Bold** and _italic_\n\n- First\n- Second" : "") },
-    });
-    editor.view.dom.dispatchEvent(paste);
+    pasteText(editor, "**Bold** and _italic_\n\n- First\n- Second");
     const body = parse(editor.getHTML());
     expect(body.querySelector("strong")?.textContent).toBe("Bold");
     expect(body.querySelector("em")?.textContent).toBe("italic");

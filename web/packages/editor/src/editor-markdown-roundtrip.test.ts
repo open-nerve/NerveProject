@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { convertHTMLToMarkdown } from "@nerve/utils";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { useEditor } from "@/hooks/use-editor";
-import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,14 +15,6 @@ afterEach(() => {
   destroyEditors();
   document.body.replaceChildren();
 });
-
-const pasteText = (editor: Editor, text: string) => {
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? text : "") },
-  });
-  editor.view.dom.dispatchEvent(event);
-};
 
 it.each([
   {
@@ -37,11 +29,7 @@ it.each([
   const original = await createEditor({ content: html });
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   // Markdown ends in a block newline; the inline paste parser preserves it as trailing whitespace.
   expect(pasted.getText().trimEnd()).toBe(original.getText());
   if (html.includes("<code>")) {
@@ -72,11 +60,7 @@ it("exports custom references as Markdown nodes without interpreting their label
     },
   });
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   expect(pasted.view.dom.querySelector("a")?.textContent).toBe("@*Ada* [team]");
   expect(pasted.view.dom.querySelector("em")).toBeNull();
 });
@@ -88,11 +72,7 @@ it.each([false, true])("copies a task with checked=%s without adding an empty pa
   expect(original.view.dom.querySelectorAll("li p")).toHaveLength(1);
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   // The task parser retains the separator after its checkbox; it must not create a paragraph or visible marker.
   expect(pasted.getText().trim()).toBe("Keep task");
   expect(pasted.view.dom.querySelectorAll("li p")).toHaveLength(1);
@@ -122,13 +102,7 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
     await act(async () => root.render(createElement(Host)));
     await vi.waitFor(() => expect(current.editor).not.toBeNull());
     const editor = current.editor!;
-    const paste = (text: string) => {
-      const event = new Event("paste", { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "clipboardData", {
-        value: { getData: (type: string) => (type === "text/plain" ? text : "") },
-      });
-      editor.view.dom.dispatchEvent(event);
-    };
+    const paste = (text: string) => pasteText(editor, text);
     await act(async () => paste("\\*literal\\* \\*\\*bold\\*\\* \\~\\~strike\\~\\~ \\`code\\`"));
     expect(editor.getText()).toBe("*literal* **bold** ~~strike~~ `code`");
     expect(editor.view.dom.querySelector("em,strong,s,code")).toBeNull();
@@ -181,11 +155,7 @@ it("keeps separate paragraphs and nested tasks while exporting a task list", asy
   });
   const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
   const pasted = await createEditor();
-  const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", {
-    value: { getData: (type: string) => (type === "text/plain" ? markdown : "") },
-  });
-  pasted.view.dom.dispatchEvent(event);
+  pasteText(pasted, markdown);
   expect(Array.from(pasted.view.dom.querySelectorAll("p"), (node) => node.textContent?.trim())).toEqual([
     "Parent",
     "Second paragraph",
