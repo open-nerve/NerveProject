@@ -294,7 +294,7 @@ Nerve 不兼容 Plane 的 `/api/`、`/auth/`、`/api/v1/`、`/api/public/`、`/a
 
 ## 四、行为差异
 
-**M4/P14 创建与编辑表单**：沿现有表单和原生命令，描述自动补块 ID 只更新提交基线，不单独标记用户修改；有真实编辑时保留修改，普通工作项纯迁移显式保存才带 boolean skip_activity。字段反馈与拒绝后焦点统一走 FieldError/useRefusedFocus，创建请求中的空状态省略，交给服务端默认值。创建命令补设计要求的 c 快捷键，仍支持既有 ni；确认提示链接展示服务端编号。T5 保留 Plane 的 dirty→保存草稿确认流程，但将按钮、外点和 Escape 交给同一就绪/写锁/dirty 决策，删除描述编辑器的 document Escape，避免一键关闭两层；提示改为 ModalTitle 和双语文案。真实嵌套 Dialog 和 C4 页面验证焦点、背景隔离、退出动画、日期/标签 portal。无新增协议或全局 owner；T16 三浏览器矩阵各 44/44 通过，含创建/嵌套/复制/权限等实际消费者。
+**M4/P14 创建与编辑表单**：沿现有表单和原生命令，描述自动补块 ID 只更新提交基线，不单独标记用户修改；有真实编辑时保留修改，普通工作项的弹窗不保存只补过块 ID 的描述，也不带 skip_activity（2026-12-24 起，见第十节）。字段反馈与拒绝后焦点统一走 FieldError/useRefusedFocus，创建请求中的空状态省略，交给服务端默认值。创建命令补设计要求的 c 快捷键，仍支持既有 ni；确认提示链接展示服务端编号。T5 保留 Plane 的 dirty→保存草稿确认流程，但将按钮、外点和 Escape 交给同一就绪/写锁/dirty 决策，删除描述编辑器的 document Escape，避免一键关闭两层；提示改为 ModalTitle 和双语文案。真实嵌套 Dialog 和 C4 页面验证焦点、背景隔离、退出动画、日期/标签 portal。无新增协议或全局 owner；T16 三浏览器矩阵各 44/44 通过，含创建/嵌套/复制/权限等实际消费者。
 
 **M4/P14 父项（T6）**：Plane parent-issues-list-modal 的旧搜索/简要字段/正 tabIndex/悬停链接改为原生 Issue、已有 useIssueSearch 的权限证明与目录显示；新建无 id 不发 for，已有项由服务端 for=parent 排除所有后代。创建、详情及收集箱共用调用一致迁移，Promise 确认后才关闭；展示编号不再是 disabled button。I8/C4 页面核两已有/一新子项、进度、移动/解除、两层后代排除和内层 Escape，计数/动态均以真实服务端确认。M7 自身业务仍归 M7。
 
@@ -718,7 +718,7 @@ no-shadow全仓清零并升error；死成员按原脚本逐行追生产、测试
 
 只读对照Plane `apps/api/plane/utils/content_validator.py`的image-component/src允许集合与`app/views/issue/base.py`的迁移保存分支。Nerve继续保留既有安全URL和raw img清洗，在同一Sanitizer结果上投影image-component的有序src，缺src记空值、重复和位置保留。只改格式/合法block ID不改变身份；换图、换序、增删重复图片不能用skip_activity隐藏动态或版本。
 
-内部引用候选仅规范小写连字符UUID，不把远程源或URL中的UUID当成资产授权；raw img只保留既有HasImage含义。实际绑定/宿主权限与API审计由T3–T12证明，后端保存不抓取远程源；页面非资产源占位和不发远程请求留P7，本条不宣称已启用图片上传界面。
+内部引用候选仅规范小写连字符UUID，不把远程源或URL中的UUID当成资产授权；raw img不成为资产引用（2026-12-24 起它的 src 参与内容标识）。实际绑定/宿主权限与API审计由T3–T12证明，后端保存不抓取远程源；页面非资产源占位和不发远程请求留P7，本条不宣称已启用图片上传界面。
 
 P5/T2新增具名内容绑定/草稿完整集合端口：owner持父锁后资产按全局UUID分页锁定，专用SQL修改归属/绑定，原SaveAsset不扩权；草稿发布迁移全部完成的活件，但未引用描述继续私有。此处为端口和数据库层证据，API联动/真实字节留后续Task，见[P5阶段记录](M5-files/reviews/P5-issue-assets-review.md#9-t2完整集合绑定与草稿迁移)。
 
@@ -751,3 +751,15 @@ P5/T8附件排序沿M4完整目录与快照读取模式：asset提供完整非�
 **M5/P7a 草稿恢复协议：** Nerve 新增作者私有的 `GET /api/v0/drafts/{draft_id}/asset-preparations`，在同一只读快照中发现 pending 和 uploaded 未绑定件，复用现有 Asset 元数据及 DELETE。申请回答丢失或复制目标已提交后失败，作者仍可找回 ID 并指名丢弃；不在发布时跳过未完成件，不根据文件名或前端取消自动删除。绑定描述图保留原保护，普通附件仍沿原删除规则；分页不预留未来写入状态。接口、两驱动 API 恢复与权限/快照证据见 [P7a 记录](M5-files/reviews/P7a-draft-preparations-review.md)，页面在 P7b 接续。
 
 **M5/P7b T12 旧文件链与服务包：** 迁完最后的消费者后删除Plane的旧文件调用链：FileService/FileUploadService（`/api/assets/v2`地址、预签名表单multipart、bulk状态与旧restore）、编辑器资产store与hook、`EFileAssetType`与旧文件类型、utils的旧文件URL与资产ID解析、`use-file-size`及其5MB回退常量，以及整个`packages/services`和它独有的`file-type`依赖。旧APIService的地址规范化连同单元测试移到`web/apps/web/core/lib/api-request-url.ts`，行为不变。M7未开放的收集箱创建弹窗删去从未被调用的上传回调和bulk状态请求，不启用图片；M6–M8其他未接通页面同样不提供图片能力、不发文件请求。编辑器元数据不再给图片构造旧地址：图片只有短期读取授权，复制为Markdown时省略图片，具名风险留P8。
+
+## 十、发布前修复：描述与评论的内容（2026-12-24）
+
+- **读存下的 HTML**：Plane 把它当 Markdown 重读，含空行的代码块会被拆开、`*x*` 变斜体，并随编辑器补块 id 的那次保存写回；经 TipTap 读时，高亮代码里标签之间的换行也会丢。Nerve 按 HTML 读，只对粘贴的纯文本用 Markdown，且不解释其中的 HTML 标签。
+- **表格底色**：Plane 存 CSS 变量，Nerve 存调色板的键（服务端只留键与字面颜色）。
+- **链接**：Plane 用协议黑名单，Nerve 用与服务端一致的允许表，`ftp:`、`vscode:` 等不成链接。
+- **描述的自动保存**：Plane 把发出的值当成已存；Nerve 以服务端存下的值为准。别人改了描述时，没有未存的输入就换成新的，有就让用户选。
+- **离开时未存的输入**：Plane 只在浏览器刷新与点击 `<a>` 时提醒，后退与速览的关闭不提醒；Nerve 在应用内的各种离开都先问，且只在输入真会丢时问。
+- **编辑弹窗**：Plane 每次保存都带上打开时的描述；Nerve 只在用户改过时带，什么都没改时不发请求。
+- **新建弹窗**：Plane 换项目后，或先选属性再一次粘贴标题后，关闭不问就丢掉输入；Nerve 都问是否存为草稿。
+- **删除**：Plane 的评论菜单点“删除”即删，删除标签的确认框不提子标签；Nerve 删评论先确认，删标签写明会连带删除几个。
+- **清洗与内容标识（服务端）**：非空元素的自闭合标签写成成对；纯文本在块之间总有分隔；普通 `<img>` 的 `src` 参与内容标识。

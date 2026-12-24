@@ -39,7 +39,7 @@ DELETE 普通活附件要求所属工作项更新权限、评论删除权限或�
 
 ### 2.3 内容与草稿
 
-有序 image-component[src] 加入 ContentIdentity.Images []string（保留重复和顺序，缺src视空字符串）。只有规范小写连字符 UUID 进入资产引用校验；远程安全 src 原样参与标识但不取得内部授权，不能替用户抓取或在后续页面发远程请求。raw img 延续既有清洗和 HasImage，但不作为内部资产绑定通道。文本、提及、链接、checkbox、合法block ID规则不变。
+有序 image-component[src] 加入 ContentIdentity.Images []string（保留重复和顺序，缺src视空字符串）。只有规范小写连字符 UUID 进入资产引用校验；远程安全 src 原样参与标识但不取得内部授权，不能替用户抓取或在后续页面发远程请求。raw img 延续既有清洗和 HasImage，但不作为内部资产绑定通道（2026-12-24 起它的 `src` 也参与标识，`Images` 的元素改为 `ContentImage{Source, MayNameAsset}`）。文本、提及、链接、checkbox、合法block ID规则不变。
 
 正文 PATCH 与评论创建/修改：先原有可见性和写权限、归档规则，再校验当前内容涉及的资产集合；新的未绑定ID须申请者=actor、已上传、用途/完整父链匹配。已绑定同宿主图片允许有写权的其他成员保留/重新引用；别人的未绑定件、跨宿主或跨用途都拒绝。只补合法 block ID 且内容标识不变才走 skip_activity 迁移分支；换图/换序必须保留动态、版本、时间。
 
