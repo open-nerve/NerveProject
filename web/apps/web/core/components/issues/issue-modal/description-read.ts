@@ -19,7 +19,10 @@ type DescriptionReadInput = {
   isDraft: boolean;
 };
 
-/** The modal's description: the given HTML, or the edited or copied work item's as nerve answers it. */
+/**
+ * The modal's description: the given HTML, or the edited or copied work item's as nerve answers it. A work item to edit
+ * whose description is neither given nor read is an error, never an empty description; a draft without one has none.
+ */
 export function useDescriptionRead({
   isOpen,
   workspaceSlug,
@@ -52,6 +55,8 @@ export function useDescriptionRead({
           const response = await fetchIssue(workspaceSlug, projectId, issueId);
           if (typeof response?.description_html !== "string") throw new Error("Missing source description");
           html = response.description_html;
+        } else if (data?.id !== undefined && !isDraft && typeof data.description_html !== "string") {
+          throw new Error("Missing description");
         }
         if (isCurrentRequest()) {
           setDescription(html);

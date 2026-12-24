@@ -222,7 +222,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   const handleDescriptionChange = (html: string, source: IssueDescriptionChangeSource = "load") => {
     const edited = getFieldState("description_html").isDirty;
     if (source === "edit") {
-      descriptionMigration.current = false;
       setValue("description_html", html, { shouldDirty: true });
     } else if (!edited) {
       // An initial load or a pure ID migration becomes the field's baseline, preserving all other dirty fields.

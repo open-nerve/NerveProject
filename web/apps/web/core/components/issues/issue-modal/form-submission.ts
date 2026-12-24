@@ -34,7 +34,7 @@ type FormSubmissionInput = {
   isDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   editorRef: RefObject<EditorRefApi | null>;
-  /** Whether the description's value is a pure ID migration of the one loaded. */
+  /** Whether the description the form starts from is a pure ID migration of the one loaded. */
   descriptionMigration: MutableRefObject<boolean>;
   isCreateMoreToggleEnabled: boolean;
   onSubmit: (
@@ -99,7 +99,9 @@ export function useFormSubmission({
     return {
       ...changed(formData),
       project_id: getValues("project_id"),
-      ...(data?.id ? { id: data.id, description_html: formData.description_html ?? "<p></p>" } : {}),
+      ...(data?.id ? { id: data.id } : {}),
+      // A draft is saved whole, its description as the form holds it; a work item's goes only once edited, as any field.
+      ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
 
@@ -116,7 +118,8 @@ export function useFormSubmission({
     }
 
     await onSubmit(submissionData(formData), is_draft_issue, {
-      isDescriptionMigration: descriptionMigration.current,
+      migratedDescription:
+        descriptionMigration.current && !dirtyFields.description_html ? formData.description_html : undefined,
       modules: data?.id && !isDraft ? moduleSetChange(startModules, formData.module_ids ?? []) : undefined,
       onRefused: underFields,
     })

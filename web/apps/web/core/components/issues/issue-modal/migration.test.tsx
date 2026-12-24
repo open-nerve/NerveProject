@@ -15,6 +15,7 @@ import {
   mountNew,
   original,
   submit,
+  tab,
   type,
   useFormFixture,
   writes,
@@ -61,18 +62,54 @@ it.each(["issue", "draft"] as const)("migrationPreservesRealEdits in an existing
     );
   }
 });
-it("a title edit survives a description migration and remains a normal audited update", async () => {
+it("a title edit beside a description migration is sent alone, with its activity: the ids are no edit of the user's", async () => {
   await mountExisting("issue");
   await type("#name", "Renamed");
   await click("migrate description");
   expect(dirty()).toBe("true");
   await submit();
-  await act(async () => until(() => writes().length === 1, "title and migrated description"));
-  expect(writes()[0]!.body).toEqual({ name: "Renamed", description_html: '<p data-id="migrated">Original</p>' });
+  await act(async () => until(() => writes().length === 1, "title"));
+  expect(writes()[0]!.body).toEqual({ name: "Renamed" });
+  await act(async () => writes()[0]!.answer(json(200, { ...original(), name: "Renamed" })));
+  expect(close).toHaveBeenCalledOnce();
+});
+it.each([false, true])(
+  "a title edit leaves out the description written elsewhere while the form was open (migrated=%s)",
+  async (migrated) => {
+    await mountExisting("issue");
+    if (migrated) await click("migrate description");
+    const elsewhere = { ...original(), description_html: "<p>Written elsewhere</p>" };
+    await act(async () => tab.app.issue.issues.acceptRead(elsewhere, tab.app.issue.captureRead()));
+    await type("#name", "Renamed");
+    await submit();
+    await act(async () => until(() => writes().length === 1, "title"));
+    expect(writes()[0]!.body).toEqual({ name: "Renamed" });
+    await act(async () => writes()[0]!.answer(json(200, { ...elsewhere, name: "Renamed" })));
+    expect(tab.app.issue.issues.getIssueDetailById("x")?.description_html).toBe("<p>Written elsewhere</p>");
+  }
+);
+it("a description edited beside the title is sent with it", async () => {
+  await mountExisting("issue");
+  await type("#name", "Renamed");
+  await type('textarea[aria-label="description"]', "<p>User edit</p>");
+  await submit();
+  await act(async () => until(() => writes().length === 1, "title and description"));
+  expect(writes()[0]!.body).toEqual({ name: "Renamed", description_html: "<p>User edit</p>" });
   await act(async () =>
-    writes()[0]!.answer(
-      json(200, { ...original(), name: "Renamed", description_html: '<p data-id="migrated">Original</p>' })
-    )
+    writes()[0]!.answer(json(200, { ...original(), name: "Renamed", description_html: "<p>User edit</p>" }))
+  );
+});
+it("a migrated description edited and put back is saved as the migration it is", async () => {
+  await mountExisting("issue");
+  await click("migrate description");
+  await type('textarea[aria-label="description"]', "<p>User edit</p>");
+  await type('textarea[aria-label="description"]', '<p data-id="migrated">Original</p>');
+  expect(dirty()).toBe("false");
+  await submit();
+  await act(async () => until(() => writes().length === 1, "migration save"));
+  expect(writes()[0]!.body).toEqual({ description_html: '<p data-id="migrated">Original</p>', skip_activity: true });
+  await act(async () =>
+    writes()[0]!.answer(json(200, { ...original(), description_html: '<p data-id="migrated">Original</p>' }))
   );
 });
 it("an explicit save of only an existing issue's migrated HTML uses boolean skip_activity", async () => {

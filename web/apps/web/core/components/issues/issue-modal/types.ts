@@ -39,7 +39,8 @@ export type IssueDescriptionLoadState = "loading" | "ready" | "error";
 export type IssueDescriptionChangeSource = "load" | "migration" | "edit";
 /** What the form says of a submission beside its values, for its command; never part of a draft's payload. */
 export type IssueFormSubmitOptions = {
-  isDescriptionMigration?: boolean;
+  /** The description with nothing but the editor's block ids added, which the user did not edit; no edit by itself. */
+  migratedDescription?: string;
   closeAfterSave?: boolean;
   /** A work item's edit's modules: the change from the form's start to the set it holds (P7a spec 2.6, R3). */
   modules?: ModuleSetChange;

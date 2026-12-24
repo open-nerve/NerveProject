@@ -59,9 +59,8 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expectHeaderOf(page, crash);
 
   // Accepted through the modal, its state Web's default, its priority changed: the triage, then, held, the update
-  // carrying the priority alone with the description the form always sends; meanwhile the modal says the work item is
-  // accepted and stays, the selection kept. Once the update is confirmed: the next row focused, as the triage ends, and
-  // selected, the modal closed, the update said.
+  // carrying the priority alone; meanwhile the modal says the work item is accepted and stays, the selection kept. Once
+  // the update is confirmed: the next row focused, as the triage ends, and selected, the modal closed, the update said.
   const triaged = await bodiesSentTo(page, "POST", (path) => path.endsWith("/triage"));
   await intakeDetail(page).getByRole("button", { name: "Accept", exact: true }).click();
   const moving = page.getByRole("dialog", { name: `Move ${identifierOf(crash)} to project work items`, exact: true });
@@ -73,7 +72,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );
   expect(triaged).toEqual([{ status: "accepted" }]);
-  expect(update.body).toEqual({ description_html: "<p></p>", priority: "high" });
+  expect(update.body).toEqual({ priority: "high" });
   const accepted = page.getByRole("dialog", {
     name: `${identifierOf(crash)} is accepted; your changes to it are not saved yet`,
     exact: true,

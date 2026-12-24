@@ -177,19 +177,32 @@ describe("the accept modal (R12, re-94 I2)", () => {
     await submit();
     expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
     expect(callsTo("PATCH", ISSUE)).toEqual([]);
-    // the read again gives the work item renamed elsewhere: the form keeps what it opened with
-    await acceptedAs(detailOf("x", { name: "renamed", intake: accepted, state_id: "s-todo" }));
+    // the read again gives the work item renamed and described anew elsewhere: the form keeps what it opened with, and
+    // sends neither
+    const elsewhere = { name: "renamed", description_html: "<p>Its submitter's</p>", intake: accepted };
+    await acceptedAs(detailOf("x", { ...elsewhere, state_id: "s-todo" }));
     const update = await callTo("PATCH", ISSUE);
-    expect(update.body).toMatchObject({ priority: "urgent" });
-    expect(update.body).not.toHaveProperty("name");
-    expect(update.body).not.toHaveProperty("state_id");
+    expect(update.body).toEqual({ priority: "urgent" });
     expect(modal()).toBe(dialogNamed(ACCEPTED));
     expect(selected()).toBe("i-x");
-    await answer(update, json(200, detailOf("x", { name: "renamed", intake: accepted, priority: "urgent" })));
+    await answer(update, json(200, detailOf("x", { ...elsewhere, priority: "urgent" })));
     await settled();
     expect(modal()).toBeUndefined();
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
     expect(document.activeElement).toBe(rowOf("i-y"));
+  });
+
+  it("accepted with nothing changed, sends nothing of the work item: its submitter's description since stays", async () => {
+    await accepting();
+    await submit();
+    const described = { description_html: "<p>Its submitter's</p>", intake: accepted, state_id: "s-todo" };
+    await acceptedAs(detailOf("x", described));
+    const update = await callTo("PATCH", ISSUE);
+    expect(update.body).toEqual({});
+    await answer(update, json(200, detailOf("x", described)));
+    await settled();
+    expect(modal()).toBeUndefined();
+    expect(page.tab.app.issue.issues.getIssueDetailById("i-x")?.description_html).toBe("<p>Its submitter's</p>");
   });
 
   it("sends no update once the triage is refused, which is said; the modal open, the selection kept", async () => {

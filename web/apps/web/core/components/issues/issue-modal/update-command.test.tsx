@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // An edit whose description only migrated sends it as no activity of its own (skip_activity); one that also changed
-// the work item's modules is a real edit and sends both with their activity (M6 P7a spec 2.6, R3). The form, its
-// description and the command are real; a stand-in of the modules' field changes the form's set as the field does.
+// the work item's modules is a real edit (M6 P7a spec 2.6, R3), which sends the modules alone: the description the user
+// did not edit stays out. The form, its description and the command are real; a stand-in of the modules' field changes
+// the form's set as the field does.
 import { act } from "react";
 import { useFormContext } from "react-hook-form";
 import { beforeEach, expect, it } from "vitest";
@@ -29,19 +30,12 @@ beforeEach(() => {
   formUI.extra = ModulesField;
 });
 
-it("sends a module added beside a migrated description as an edit with its activity", async () => {
+it("sends a module added beside a migrated description alone, as an edit with its activity", async () => {
   await mountExisting("issue");
   await click("add a module");
   await click("migrate description");
   await submit();
   await act(async () => until(() => writes().length === 1, "the edit"));
-  expect(writes()[0]!.body).toEqual({
-    description_html: '<p data-id="migrated">Original</p>',
-    module_ids: ["m-added"],
-  });
-  await act(async () =>
-    writes()[0]!.answer(
-      json(200, { ...original(), description_html: '<p data-id="migrated">Original</p>', module_ids: ["m-added"] })
-    )
-  );
+  expect(writes()[0]!.body).toEqual({ module_ids: ["m-added"] });
+  await act(async () => writes()[0]!.answer(json(200, { ...original(), module_ids: ["m-added"] })));
 });
