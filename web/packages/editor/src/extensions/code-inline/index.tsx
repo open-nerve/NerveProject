@@ -5,11 +5,10 @@
  */
 
 import { InputRule, Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
-import type { Mark as ProseMirrorMark } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
+import { codeCaret } from "./code-caret";
 import { isInCode } from "./in-code";
 
 type InlineCodeOptions = {
@@ -124,22 +123,6 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
   },
 
   addProseMirrorPlugins() {
-    const { type } = this;
-    return [
-      new Plugin({
-        key: new PluginKey("codeEnd"),
-        // What closes another mark, as the last ** of **`x`**, is typed after the code, not in it. The mark's input
-        // rule takes it out, which leaves the caret at the end of the code, where the next character would be code.
-        appendTransaction: (transactions, _before, { plugins, selection, storedMarks, tr }) => {
-          const byRule = plugins.some(
-            (plugin) => plugin.spec.isInputRules && transactions.some((transaction) => transaction.getMeta(plugin))
-          );
-          const isCode = (marks: readonly ProseMirrorMark[] | null | undefined) => !!marks && !!type.isInSet(marks);
-          return byRule && isCode(storedMarks) && isCode(selection.$head.nodeBefore?.marks)
-            ? tr.removeStoredMark(type)
-            : null;
-        },
-      }),
-    ];
+    return [codeCaret(this.type)];
   },
 });

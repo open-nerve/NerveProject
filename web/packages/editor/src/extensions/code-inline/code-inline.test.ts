@@ -115,3 +115,41 @@ it.each([
   pasteText(editor, "XX");
   expect(bare(editor.getHTML())).toBe(pasted);
 });
+
+// The right arrow and Delete are the browser's to carry out, from where its own caret is.
+it.each([
+  "<p>run <code>make</code> first</p>",
+  "<p>run <strong><code>make</code></strong> first</p>",
+  "<p><s><code>make</code> first</s></p>",
+  '<p>run <a href="https://x.test/a"><strong><code>make</code></strong></a></p>',
+])("has the browser go on past the caret drawn at the start of code: %s", async (content) => {
+  const editor = await createEditor({ content });
+  const { view } = editor;
+  view.focus();
+  for (const [key, keyCode] of [["ArrowRight", 39] as const, ["Delete", 46] as const]) {
+    editor
+      .chain()
+      .setTextSelection(1 + editor.getText().indexOf("make"))
+      .setMark("code")
+      .run();
+    expect(view.dom.querySelector("code .fake-cursor")).not.toBeNull();
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true }));
+    const { focusNode, focusOffset } = document.getSelection()!;
+    expect([key, focusNode?.nodeName, focusNode?.nodeValue, focusOffset]).toEqual([key, "#text", "make", 0]);
+  }
+});
+
+it.each([
+  "<p>run <code>make</code> first</p>",
+  "<p>run <strong><code>make</code></strong> first</p>",
+  '<p>run <a href="https://x.test/a"><code>make</code></a> first</p>',
+])("gives an input method a text of its own to compose in right before code: %s", async (content) => {
+  const editor = await createEditor({ content });
+  const { view } = editor;
+  view.focus();
+  editor.commands.setTextSelection(5);
+  view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+  const { startContainer, startOffset } = document.getSelection()!.getRangeAt(0);
+  // what ProseMirror sets the caret off with
+  expect((startContainer.childNodes[startOffset - 1] as Element).className).toBe("ProseMirror-separator");
+});
