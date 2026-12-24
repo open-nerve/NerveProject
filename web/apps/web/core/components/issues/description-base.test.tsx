@@ -8,6 +8,7 @@ import type { IssueUpdate } from "@nerve/api-client";
 import { EUserPermissions } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { loadProjects } from "@/store/project/fake-projects";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { bodyImagesTab } from "./fake-body-images";
 import { contentAssetOf, imageFile } from "@/store/asset/fake-assets";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -106,17 +107,34 @@ it("a description saved elsewhere on the page, as by the edit dialog, is shown i
   );
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });
-it("another's description read while the detail is read-only is shown", async () => {
+it("another's description is offered while an image of the stored one lacks its file, and shown once chosen", async () => {
+  await tab.setBody('<p data-id="base">Original body</p><image-component data-id="image"></image-component>');
+  await tab.render();
+  await priorityAnsweredWith({ description_html: theirBody });
+  expect(text()).toContain("content_files.input.busy");
+  await tab.click("content_files.input.latest");
+  expect(tab.editor()!.textContent).toBe("Don't touch");
+  expect(text()).not.toContain("content_files.input");
+  await tab.debounce();
+  expect(tab.patches()).toHaveLength(1);
+});
+it.each([
+  ["", ""],
+  [", an image of the stored one lacking its file", '<image-component data-id="image"></image-component>'],
+])("another's description read while the detail is read-only is shown%s", async (_lacking, image) => {
   const { respond } = tab.nerve;
   tab.nerve.respond = undefined;
+  // An administrator of the workspace is one of each of its projects.
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: EUserPermissions.GUEST }]);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     { ...tab.project, member_role: EUserPermissions.GUEST, guest_view_all_features: true },
   ]);
   tab.nerve.respond = respond;
-  await tab.setBody(tab.canonical().description_html);
+  await tab.setBody(tab.canonical().description_html + image);
   await tab.render("read-only");
   const field = document.querySelector(".tiptap")!;
-  expect(field.textContent).toBe("Original body");
+  expect(field.getAttribute("contenteditable")).toBe("false");
+  expect(field.textContent).toContain("Original body");
   const theirs = { ...tab.canonical(), description_html: theirBody, updated_at: new Date().toISOString() };
   await act(async () => tab.app.issue.issues.acceptRead(theirs, tab.app.issue.captureRead()));
   expect([field.isConnected, field.textContent]).toEqual([true, "Don't touch"]);
@@ -165,10 +183,17 @@ it.each(["pasted into the description", "picked for an image the stored descript
     expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
     expect(tab.editor()).toBe(field);
     expect(tab.editor()!.textContent).toContain("Original body");
-    expect(text()).toContain("content_files.input.conflict");
+    const offers = () => ["keep", "latest"].map((choice) => text().includes(`content_files.input.${choice}`));
+    expect(text()).toContain(`content_files.input.${picked ? "busy" : "conflict"}`);
+    expect(offers(), "until the image is there, only a pasted one is input that could be saved").toEqual([
+      !picked,
+      true,
+    ]);
     await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "the uploaded image");
     await tab.debounce();
+    expect(text(), "now that it is input").toContain("content_files.input.conflict");
+    expect(offers()).toEqual([true, true]);
     expect(tab.patches(), "nor is theirs overwritten unasked").toHaveLength(1);
     await tab.click("content_files.input.keep");
     await waitForPickerDOM(() => tab.patches().length === 2, "the user's choice saved");

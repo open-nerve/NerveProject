@@ -16,7 +16,7 @@ import { cn } from "@nerve/utils";
 import type { TIssueOperations } from "./issue-detail";
 import { fieldErrorKeys } from "@/lib/error-messages";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 
 type IssueTitleInputProps = {
@@ -50,15 +50,13 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
   const { t } = useTranslation();
   const [isLengthVisible, setIsLengthVisible] = useState(false);
   const inputId = useId();
-  const inputs = useIssueDetailInput();
-  const retention = inputs?.slot("title");
+  const retention = useIssueDetailText("title");
   const {
     value: title,
     change,
     failure,
     retry,
-    conflict,
-    needsResume,
+    paused,
     resume,
     discard,
   } = useConfirmedAutosave({
@@ -90,7 +88,7 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
     return (
       <>
         <div className="text-20 font-medium whitespace-pre-line">{value}</div>
-        {needsResume && <p role="status">{t("content_files.input.read_only")}</p>}
+        {paused && <p role="status">{t("content_files.input.read_only")}</p>}
       </>
     );
 
@@ -136,16 +134,16 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
           /255
         </div>
       </div>
-      {needsResume && <PreservedInput conflict={conflict} resume={resume} discard={discard} />}
+      {paused && <PreservedInput reason={paused} resume={resume} discard={discard} />}
       {fieldError ? (
         currentFailure &&
-        !needsResume && (
+        !paused && (
           <button type="button" onClick={retry}>
             {t("common.retry")}
           </button>
         )
       ) : (
-        <AutosaveError failure={failure} retry={needsResume ? undefined : retry} />
+        <AutosaveError failure={failure} retry={paused ? undefined : retry} />
       )}
     </div>
   );

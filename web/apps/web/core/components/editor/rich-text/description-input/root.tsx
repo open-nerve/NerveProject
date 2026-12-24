@@ -6,7 +6,7 @@
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -110,7 +110,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   } = props;
   const ownedEditorRef = useRef<EditorRefApi>(null);
   const editorRef = givenEditorRef ?? ownedEditorRef;
-  const retention = useIssueDetailInput()?.slot("description");
+  const retention = useIssueDetailText("description");
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceDetails = getWorkspaceBySlug(workspaceSlug);
   const { t } = useTranslation();
@@ -121,8 +121,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     retry,
     replaceWith,
     replacing,
-    conflict,
-    needsResume,
+    paused,
     resume,
     discard,
   } = useConfirmedAutosave({
@@ -148,7 +147,8 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       // The editor draws its images with flushSync, which React refuses in the commit that brings another's change: the
       // microtask runs once that commit is done, before anything the user does next.
       show: (html) => queueMicrotask(() => editorRef.current?.setEditorValue(html, false)),
-      replaceable: () => editorRef.current?.isEditorReadyToDiscard() ?? true,
+      // Read-only, an image without its file is unfinished in the body as it is stored, and nobody is at it.
+      replaceable: () => disabled || (editorRef.current?.isEditorReadyToDiscard() ?? true),
     },
   });
   const [verifying, setVerifying] = useState(false);
@@ -222,13 +222,13 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       </div>
       {unfinished && !disabled && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
-      {needsResume && !disabled && (
+      {paused && !disabled && (
         <div inert={verifying}>
-          <PreservedInput conflict={conflict} resume={() => void recover()} discard={discard} />
+          <PreservedInput reason={paused} resume={() => void recover()} discard={discard} />
         </div>
       )}
-      {needsResume && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
-      <AutosaveError failure={failure} retry={needsResume ? undefined : retry} />
+      {paused && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
+      <AutosaveError failure={failure} retry={paused ? undefined : retry} />
     </>
   );
 });

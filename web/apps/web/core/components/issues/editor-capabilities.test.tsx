@@ -13,6 +13,7 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { StoreContext } from "@/lib/store-context";
 import type { RootStore } from "@/store/root.store";
 import { json } from "@/lib/auth/fake-nerve";
+import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
 import { PeekOverviewIssueDetails } from "./peek-overview/issue-detail";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
@@ -30,7 +31,10 @@ vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.work
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
+vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
+  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
+  useIssueDetail: () => tab.app.issue.issueDetail,
+}));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
@@ -116,7 +120,9 @@ async function render(kind: HostKind) {
     renderer.render(
       <StoreContext.Provider value={tab.app}>
         <SWRConfig value={{ provider: () => new Map() }}>
-          <Host kind={kind} />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Host kind={kind} />
+          </IssueDetailHost>
         </SWRConfig>
       </StoreContext.Provider>
     )

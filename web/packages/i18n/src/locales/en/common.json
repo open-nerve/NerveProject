@@ -87,6 +87,7 @@
     "input": {
       "conflict": "This content changed while your input was preserved. Choose what to keep.",
       "preserved": "Your unsaved input has been preserved. Save it when you are ready.",
+      "busy": "This content changed while an image here is unfinished. Finish the image to choose what to keep, or use the latest saved content.",
       "keep": "Save my changes",
       "save": "Save preserved input",
       "latest": "Use latest saved content",

@@ -206,7 +206,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       {input.conflict && (
         <PreservedInput
-          conflict
+          reason="conflict"
           keepEditing
           resume={input.keep}
           discard={() => {

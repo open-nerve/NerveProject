@@ -8,14 +8,18 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
 import type { RichTextEditor } from "@/components/editor/rich-text";
+import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueMainContent } from "./issue-detail/main-content";
 import type { TIssueOperations } from "./issue-detail/root";
 
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
+vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ issue: { getIssueDetailById: () => issueDetailOf("x") } }),
@@ -45,8 +49,9 @@ vi.mock("@/components/editor/rich-text", () => ({
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<IssueDetail>[];
+let detail: Awaited<ReturnType<typeof detailInputs>>;
 const update = vi.fn<TIssueOperations["update"]>();
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal(
@@ -66,10 +71,12 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  detail = await detailInputs();
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  detail.dispose();
   vi.useRealTimers();
 });
 const edit = async (index: number, value: string) =>
@@ -81,14 +88,16 @@ const edit = async (index: number, value: string) =>
 it("the actual detail content retains a failed description status when the title subsequently succeeds", async () => {
   await act(async () =>
     root.render(
-      <IssueMainContent
-        workspaceSlug="ws"
-        projectId="A"
-        issueId="x"
-        isEditable
-        isArchived={false}
-        issueOperations={{ fetch: async () => {}, update }}
-      />
+      <Kept by={detail.inputs}>
+        <IssueMainContent
+          workspaceSlug="ws"
+          projectId="A"
+          issueId="x"
+          isEditable
+          isArchived={false}
+          issueOperations={{ fetch: async () => {}, update }}
+        />
+      </Kept>
     )
   );
   await edit(1, "unsaved description");

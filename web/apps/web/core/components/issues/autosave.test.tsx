@@ -9,8 +9,11 @@ import { ApiError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
+import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
+vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
@@ -51,7 +54,9 @@ let requests: HeldChange<void>[];
 const save = vi.fn<(value: string) => Promise<void>>();
 const nextSave = vi.fn<(value: string) => Promise<void>>();
 let mounted: boolean;
-beforeEach(() => {
+let detail: Awaited<ReturnType<typeof detailInputs>>;
+let another: Awaited<ReturnType<typeof detailInputs>>;
+beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal(
@@ -73,10 +78,13 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   mounted = true;
+  [detail, another] = [await detailInputs(), await detailInputs()];
 });
 afterEach(async () => {
   if (mounted) await act(async () => root.unmount());
   host.remove();
+  detail.dispose();
+  another.dispose();
   vi.useRealTimers();
 });
 type Kind = "title" | "description";
@@ -84,14 +92,16 @@ function Harness({
   kind,
   confirmed = "original",
   submit = save,
+  owner = detail,
 }: {
   kind: Kind;
   confirmed?: string;
   submit?: typeof save;
+  owner?: typeof detail;
 }) {
   const [status, setStatus] = useState<TNameDescriptionLoader>("saved");
   return (
-    <>
+    <Kept by={owner.inputs}>
       <output>{status}</output>
       {kind === "title" ? (
         <IssueTitleInput
@@ -121,7 +131,7 @@ function Harness({
           setIsSubmitting={setStatus}
         />
       )}
-    </>
+    </Kept>
   );
 }
 const render = async (kind: Kind, confirmed = "original", submit = save) =>
@@ -162,7 +172,9 @@ for (const kind of ["title", "description"] as const) {
     await render(kind);
     await type("old owner");
     await debounce();
-    await act(async () => root.render(<Harness key="another-owner" kind={kind} confirmed="new owner" />));
+    await act(async () =>
+      root.render(<Harness key="another-owner" owner={another} kind={kind} confirmed="new owner" />)
+    );
     await act(async () => requests[0]!.answer());
     expect(host.querySelector("textarea")!.value).toBe("new owner");
     expect(host.querySelector("output")!.textContent).toBe("saved");
