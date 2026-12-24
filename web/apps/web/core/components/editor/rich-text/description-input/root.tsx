@@ -71,10 +71,6 @@ type Props = {
    */
   setIsSubmitting: (initialValue: TNameDescriptionLoader) => void;
   /**
-   * @description SWR description, use it only if you want to sync changes in realtime(pseudo realtime)
-   */
-  swrDescription?: string | null | undefined;
-  /**
    * @description Workspace slug, this will be used to get the workspace details
    */
   workspaceSlug: string;
@@ -110,7 +106,6 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     placeholder,
     projectId,
     setIsSubmitting,
-    swrDescription,
     workspaceSlug,
   } = props;
   const ownedEditorRef = useRef<EditorRefApi>(null);
@@ -148,6 +143,13 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     canSave: (input) => !contentImageIDs(input).incomplete,
     // Retained image identities are resent only after the current view verifies them (recover below).
     resumesOnEdit: (input) => contentImageIDs(input).ids.length === 0,
+    // The editor reads initialValue only as it is built. One not built yet has nothing to replace, and will read it.
+    view: {
+      // The editor draws its images with flushSync, which React refuses in the commit that brings another's change: the
+      // microtask runs once that commit is done, before anything the user does next.
+      show: (html) => queueMicrotask(() => editorRef.current?.setEditorValue(html, false)),
+      replaceable: () => editorRef.current?.isEditorReadyToDiscard() ?? true,
+    },
   });
   const [verifying, setVerifying] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);
@@ -186,10 +188,10 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     autosaveRef,
     () => ({
       restore: async (confirm) => {
-        editorRef.current?.setEditorValue(await replaceWith(confirm), false);
+        await replaceWith(confirm);
       },
     }),
-    [replaceWith, editorRef]
+    [replaceWith]
   );
 
   if (!workspaceDetails) return null;
@@ -207,7 +209,6 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           issueSequenceId={issueSequenceId}
           disabledExtensions={disabledExtensions}
           initialValue={(disabled ? initialValue : localDescription) ?? "<p></p>"}
-          value={swrDescription ?? null}
           workspaceSlug={workspaceSlug}
           workspaceId={workspaceDetails.id}
           projectId={projectId}
@@ -223,14 +224,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       {needsResume && !disabled && (
         <div inert={verifying}>
-          <PreservedInput
-            conflict={conflict}
-            resume={() => void recover()}
-            discard={() => {
-              discard();
-              editorRef.current?.setEditorValue(initialValue ?? "<p></p>", false);
-            }}
-          />
+          <PreservedInput conflict={conflict} resume={() => void recover()} discard={discard} />
         </div>
       )}
       {needsResume && disabled && <p role="status">{t("content_files.input.read_only")}</p>}

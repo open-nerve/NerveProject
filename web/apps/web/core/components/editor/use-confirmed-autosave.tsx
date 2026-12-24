@@ -26,6 +26,7 @@ export function useConfirmedAutosave<T>({
   retention,
   canSave,
   resumesOnEdit,
+  view,
 }: {
   initial: T;
   same: (left: T, right: T) => boolean;
@@ -37,6 +38,13 @@ export function useConfirmedAutosave<T>({
   canSave?: (value: T) => boolean;
   /** False keeps preserved input paused while editing; only an explicit resume may send it. */
   resumesOnEdit?: (value: T) => boolean;
+  /** For a view that keeps a document of its own, as an editor does, and does not follow `value`. */
+  view?: {
+    /** Puts there a value that the user did not enter in it. */
+    show: (value: T) => void;
+    /** False while that would end what the user has under way there and `change` has not been told of. */
+    replaceable: () => boolean;
+  };
 }) {
   const [ownWrites] = useState(() => new AutosaveWrites<T>());
   const writes = retention?.writes ?? ownWrites;
@@ -71,10 +79,10 @@ export function useConfirmedAutosave<T>({
   const [failure, setFailure] = useState(owner.failure);
   const [conflict, setConflict] = useState(owner.conflict);
   const [needsResume, setNeedsResume] = useState(owner.paused);
-  const latest = useRef({ save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit });
+  const latest = useRef({ save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit, view });
   useLayoutEffect(() => {
-    latest.current = { save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit };
-  }, [save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit]);
+    latest.current = { save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit, view };
+  }, [save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit, view]);
   const remember = useCallback(() => {
     latest.current.retention?.store({
       value: owner.value,
@@ -130,6 +138,7 @@ export function useConfirmedAutosave<T>({
       owner.attempted = owner.revision;
       owner.prepared = undefined;
       setValue(base);
+      latest.current.view?.show(base);
       rest(base);
     },
     [owner, rest]
@@ -141,12 +150,19 @@ export function useConfirmedAutosave<T>({
   const judge = useCallback(() => {
     if (!owner.newer || owner.replacing || latest.current.writes.out) return;
     const { base } = owner.newer;
+    const { status: report, same: equal, retention: kept, view: shown } = latest.current;
     if (holds(base, owner.value)) {
-      if (owner.dirty) latest.current.status("saved");
+      if (owner.dirty) report("saved");
       rest(base);
-    } else if (!latest.current.same(base, owner.confirmed)) {
-      if (!owner.dirty) adopt(base);
-      else if (latest.current.retention) {
+    } else if (!equal(base, owner.confirmed)) {
+      // The editor's own value is no input of the user's; what is under way in the view is, before `change` is told.
+      const input = (owner.dirty && !owner.transient) || shown?.replaceable() === false;
+      if (!input) {
+        if (owner.dirty) report("saved");
+        adopt(base);
+      } else if (kept) {
+        if (!owner.dirty) report("submitting");
+        owner.dirty = true;
         clearTimeout(owner.timer);
         pause(true, true);
         return;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useEffect, useState, type ComponentProps } from "react";
+import { act, forwardRef, useImperativeHandle, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type TNameDescriptionLoader } from "@nerve/types";
@@ -16,9 +16,13 @@ vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
 vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: (props: ComponentProps<typeof RichTextEditor>) => {
+  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
     const [value, setValue] = useState(props.initialValue);
-    useEffect(() => setValue(props.initialValue), [props.initialValue]);
+    // Match the editor contract: initialValue initializes; imperative replacement does not emit a change.
+    useImperativeHandle(ref, () => ({
+      setEditorValue: (next: string) => setValue(next),
+      isEditorReadyToDiscard: () => true,
+    }));
     return (
       <>
         <textarea
@@ -39,7 +43,7 @@ vi.mock("@/components/editor/rich-text", () => ({
         </button>
       </>
     );
-  },
+  }),
 }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;

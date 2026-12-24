@@ -143,7 +143,7 @@ export async function bodyImagesTab() {
       control.asset(call, tab.assets.get(call.path.split("/").at(-1)!));
     } else if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
-  type Kind = "detail" | "peek" | "intake" | "new-comment" | "edit-comment" | "read-comment" | "history";
+  type Kind = "detail" | "read-only" | "peek" | "intake" | "new-comment" | "edit-comment" | "read-comment" | "history";
   /** The intake page's selection of the work item, which leaves it for nothing (M8 P5 spec §2.12). */
   const intakePage: IntakeSelectionPort = {
     kind: "page",
@@ -203,7 +203,7 @@ export async function bodyImagesTab() {
         <StoreContext.Provider value={tab.app}>
           <MemoryRouter>
             <SWRConfig value={{ provider: () => new Map() }}>
-              {kind === "detail" ? (
+              {kind === "detail" || kind === "read-only" ? (
                 <IssueDetailRoot workspaceSlug="ws" projectId="A" issueId={issue.id} />
               ) : kind === "peek" ? (
                 <IssuePeekOverview hostScope="body-images" />
@@ -222,7 +222,7 @@ export async function bodyImagesTab() {
       )
     );
     await waitForPickerDOM(
-      () => (kind === "read-comment" || kind === "history" ? !!document.querySelector(".tiptap") : !!editor()),
+      () => !!(["read-comment", "history", "read-only"].includes(kind) ? document.querySelector(".tiptap") : editor()),
       "real issue editor"
     );
   };
