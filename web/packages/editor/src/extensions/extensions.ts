@@ -95,7 +95,8 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
     MarkdownPasteExtension.configure({
-      html: true,
+      // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
+      html: false,
       transformCopiedText: false,
       transformPastedText: true,
       breaks: true,

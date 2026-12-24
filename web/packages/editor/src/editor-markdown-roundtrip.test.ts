@@ -16,6 +16,14 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const pasteText = (editor: Editor, text: string) => {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { getData: (type: string) => (type === "text/plain" ? text : "") },
+  });
+  editor.view.dom.dispatchEvent(event);
+};
+
 it.each([
   {
     name: "literal Markdown punctuation",
@@ -137,6 +145,33 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+it.each([
+  "List<Foo> xs = new ArrayList<>(); use <T> here",
+  "render <Button onClick={go}>Save</Button> in the page",
+  'curl https://host/<project-id> "<token>"',
+  "<div>first</div> <!-- note -->",
+])("pastes the angle brackets of plain text as text: %s", async (text) => {
+  const editor = await createEditor();
+  pasteText(editor, text);
+  expect(editor.getText()).toBe(text);
+});
+
+it("still pastes Markdown as formatting around text in angle brackets", async () => {
+  const editor = await createEditor();
+  pasteText(
+    editor,
+    "## Use <T>\n\n- **first** <a>\n- second\n\n```ts\nconst x: Map<K, V>;\n\nx.y();\n```\n\nSee https://example.com :smile:"
+  );
+  const dom = editor.view.dom;
+  expect(dom.querySelector("h2")?.textContent).toBe("Use <T>");
+  expect(Array.from(dom.querySelectorAll("li"), (item) => item.textContent)).toEqual(["first <a>", "second"]);
+  expect(dom.querySelector("li strong")?.textContent).toBe("first");
+  const code = editor.state.doc.children.find((node) => node.type.name === "codeBlock");
+  expect([code?.attrs.language, code?.textContent]).toEqual(["ts", "const x: Map<K, V>;\n\nx.y();"]);
+  expect(dom.querySelector("a")?.getAttribute("href")).toBe("https://example.com");
+  expect(dom.querySelector('[data-type="emoji"]')).not.toBeNull();
 });
 
 it("keeps separate paragraphs and nested tasks while exporting a task list", async () => {
