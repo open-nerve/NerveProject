@@ -11,22 +11,25 @@ import (
 func TestImageContentIdentity(t *testing.T) {
 	const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	component := func(source string) domain.ContentImage {
+		return domain.ContentImage{Source: source, MayNameAsset: true}
+	}
 	for _, tc := range []struct {
 		name, html string
 		images     []domain.ContentImage
 		ids        []uuid.UUID
 		hasImage   bool
 	}{
-		{"ordered duplicate", `<image-component src="` + b + `"></image-component><image-component src="` + a + `"></image-component><image-component src="` + b + `"></image-component>`, []domain.ContentImage{{Source: b}, {Source: a}, {Source: b}}, []uuid.UUID{uuid.MustParse(b), uuid.MustParse(a), uuid.MustParse(b)}, true},
-		{"safe remote", `<image-component src="https://example.test/a?x=1&amp;y=2"></image-component>`, []domain.ContentImage{{Source: "https://example.test/a?x=1&y=2"}}, nil, true},
-		{"upper case UUID", `<image-component src="AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"></image-component>`, []domain.ContentImage{{Source: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"}}, nil, true},
-		{"noncanonical UUID", `<image-component src="aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"></image-component>`, []domain.ContentImage{{Source: "aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"}}, nil, true},
-		{"missing source", `<image-component width="10"></image-component>`, []domain.ContentImage{{}}, nil, true},
-		{"empty source", `<image-component width="10" src=""></image-component>`, []domain.ContentImage{{}}, nil, true},
-		{"unsafe source stripped before projection", `<image-component width="10" src="javascript:alert(1)"></image-component>`, []domain.ContentImage{{}}, nil, true},
-		{"raw image", `<img src="` + a + `">`, []domain.ContentImage{{Source: a, Raw: true}}, nil, true},
+		{"ordered duplicate", `<image-component src="` + b + `"></image-component><image-component src="` + a + `"></image-component><image-component src="` + b + `"></image-component>`, []domain.ContentImage{component(b), component(a), component(b)}, []uuid.UUID{uuid.MustParse(b), uuid.MustParse(a), uuid.MustParse(b)}, true},
+		{"safe remote", `<image-component src="https://example.test/a?x=1&amp;y=2"></image-component>`, []domain.ContentImage{component("https://example.test/a?x=1&y=2")}, nil, true},
+		{"upper case UUID", `<image-component src="AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"></image-component>`, []domain.ContentImage{component("AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")}, nil, true},
+		{"noncanonical UUID", `<image-component src="aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"></image-component>`, []domain.ContentImage{component("aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa")}, nil, true},
+		{"missing source", `<image-component width="10"></image-component>`, []domain.ContentImage{component("")}, nil, true},
+		{"empty source", `<image-component width="10" src=""></image-component>`, []domain.ContentImage{component("")}, nil, true},
+		{"unsafe source stripped before projection", `<image-component width="10" src="javascript:alert(1)"></image-component>`, []domain.ContentImage{component("")}, nil, true},
+		{"raw image", `<img src="` + a + `">`, []domain.ContentImage{{Source: a}}, nil, true},
 		{"raw image without a source", `<img alt="a">`, []domain.ContentImage{}, nil, true},
-		{"mixed nodes", `<img src="` + a + `"><p><image-component src="` + b + `"></image-component></p><img src="https://example.test/a">`, []domain.ContentImage{{Source: a, Raw: true}, {Source: b}, {Source: "https://example.test/a", Raw: true}}, []uuid.UUID{uuid.MustParse(b)}, true},
+		{"mixed nodes", `<img src="` + a + `"><p><image-component src="` + b + `"></image-component></p><img src="https://example.test/a">`, []domain.ContentImage{{Source: a}, component(b), {Source: "https://example.test/a"}}, []uuid.UUID{uuid.MustParse(b)}, true},
 		{"no images", `<p>caption</p>`, []domain.ContentImage{}, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

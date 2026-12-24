@@ -17,11 +17,12 @@ type ContentIdentity struct {
 	Unparsed   string
 }
 
-// ContentImage is an image by its source. A raw one, an <img>, counts as
-// content but refers to no asset, even when its source reads as an asset's id.
+// ContentImage is an image by its source. Only one that MayNameAsset, the
+// editor's own image, refers to an asset by its source; any other, an <img>,
+// is content alone, even when its source reads as an asset's id.
 type ContentImage struct {
-	Source string
-	Raw    bool
+	Source       string
+	MayNameAsset bool
 }
 
 // RichText contains safe HTML and the content used by issue writes.
@@ -42,7 +43,7 @@ func (i ContentIdentity) Equal(other ContentIdentity) bool {
 func (i ContentIdentity) AssetImageIDs() []uuid.UUID {
 	var ids []uuid.UUID
 	for _, image := range i.Images {
-		if image.Raw {
+		if !image.MayNameAsset {
 			continue
 		}
 		if id, err := uuid.Parse(image.Source); err == nil && id.String() == image.Source {

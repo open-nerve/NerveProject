@@ -92,11 +92,29 @@ const (
 		s samp small span strike strong sub sup time tt u var wbr`
 )
 
-// The policy's own table is read, not the list policy.go gives it: a rule for
-// a tag's attributes permits the tag too.
+// The policy's own tables are read, not the list policy.go gives it: a rule
+// for a tag's attributes permits the tag too. A pattern would permit tags no
+// list can name.
 func TestPermittedTagsAreBlockOrInline(t *testing.T) {
 	blocks, inlines := strings.Fields(blockTags), strings.Fields(inlineTags)
-	permitted := reflect.ValueOf(editorPolicy(colorPattern())).Elem().FieldByName("elsAndAttrs").MapKeys()
+	policy := reflect.ValueOf(editorPolicy(colorPattern())).Elem()
+	table := func(name string) []reflect.Value {
+		field := policy.FieldByName(name)
+		if !field.IsValid() || field.Kind() != reflect.Map {
+			t.Fatalf("bluemonday's Policy has no map %s any more: read what it permits where it keeps it now", name)
+		}
+		return field.MapKeys()
+	}
+	if patterns := table("elsMatchingAndAttrs"); len(patterns) != 0 {
+		t.Errorf("the policy permits tags by %d patterns, want none", len(patterns))
+	}
+	if len(separators) != len(blocks) {
+		t.Errorf("%d separators, the block list has %d", len(separators), len(blocks))
+	}
+	permitted := table("elsAndAttrs")
+	if len(permitted) == 0 || permitted[0].Kind() != reflect.String {
+		t.Fatal("bluemonday's Policy no longer keeps the permitted tags by name in elsAndAttrs")
+	}
 	if len(permitted) != len(blocks)+len(inlines) {
 		t.Errorf("the policy permits %d tags, the lists have %d", len(permitted), len(blocks)+len(inlines))
 	}
@@ -185,8 +203,8 @@ func TestContentIdentityBeyondParserDepth(t *testing.T) {
 		return sanitizer.Clean(strings.Repeat("<div>", 600) + content + strings.Repeat("</div>", 600))
 	}
 	before := nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/a">d</a></p>`)
-	if before.Text != "a & bc d" || before.EmptyComment() {
-		t.Fatalf("text=%q", before.Text)
+	if before.Text != "a & bc d" || before.Identity.Text != before.Text || before.EmptyComment() {
+		t.Fatalf("text=%q identity text=%q", before.Text, before.Identity.Text)
 	}
 	if !before.Identity.Equal(sanitizer.Clean(before.HTML).Identity) {
 		t.Fatal("cleaning again changed the identity")

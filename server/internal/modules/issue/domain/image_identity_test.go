@@ -15,7 +15,7 @@ func TestImageContentIdentity(t *testing.T) {
 		a + "?x=1", "<image-component>", "invalid", "00000000-0000-0000-0000-000000000000", b}
 	var images []ContentImage
 	for _, source := range sources {
-		images = append(images, ContentImage{Source: source}, ContentImage{Source: source, Raw: true})
+		images = append(images, ContentImage{Source: source, MayNameAsset: true}, ContentImage{Source: source})
 	}
 	before := slices.Clone(images)
 	want := []uuid.UUID{uuid.MustParse(b), uuid.MustParse(a), uuid.Nil(), uuid.MustParse(b)}
@@ -32,7 +32,8 @@ func TestImageContentIdentity(t *testing.T) {
 }
 
 func TestImageIdentitySkipActivity(t *testing.T) {
-	a, b, c, none := ContentImage{Source: "a"}, ContentImage{Source: "b"}, ContentImage{Source: "c"}, ContentImage{}
+	component := func(source string) ContentImage { return ContentImage{Source: source, MayNameAsset: true} }
+	a, b, c, none := component("a"), component("b"), component("c"), component("")
 	before := RichText{HTML: "old", Identity: ContentIdentity{Images: []ContentImage{b, a, b}}}
 	for _, tc := range []struct {
 		name    string
@@ -44,7 +45,7 @@ func TestImageIdentitySkipActivity(t *testing.T) {
 		{"duplicate removed", []ContentImage{b, a}, true},
 		{"source changed", []ContentImage{b, c, b}, true},
 		{"empty source added", []ContentImage{b, none, a, b}, true},
-		{"asset image made raw", []ContentImage{b, {Source: "a", Raw: true}, b}, true},
+		{"no longer names an asset", []ContentImage{b, {Source: "a"}, b}, true},
 		{"all removed", nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

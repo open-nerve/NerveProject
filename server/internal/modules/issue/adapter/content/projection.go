@@ -52,12 +52,12 @@ func project(clean string) domain.RichText {
 				}
 			case "image-component":
 				result.HasImage = true
-				result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: attrs["src"]})
+				result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: attrs["src"], MayNameAsset: true})
 			case "img":
 				result.HasImage = true
 				// The editor drops an img without a source when it opens the body.
 				if source, ok := attrs["src"]; ok {
-					result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: source, Raw: true})
+					result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: source})
 				}
 			case "a":
 				if href, ok := attrs["href"]; ok {
