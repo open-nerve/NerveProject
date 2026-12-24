@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { EUserPermissions } from "@nerve/constants";
@@ -23,7 +23,6 @@ import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // store
 import { intakeEditableBy } from "@/store/issue/intake/status";
 // local imports
@@ -34,7 +33,6 @@ type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
-  isSubmitting: TNameDescriptionLoader;
   setTitleStatus: (value: TNameDescriptionLoader) => void;
   setDescriptionStatus: (value: TNameDescriptionLoader) => void;
 };
@@ -50,7 +48,7 @@ type Props = {
  * as a triage reads it again (R34), it says that it is loading, or why the read again failed with its retry.
  */
 export const IntakeDetail = observer(function IntakeDetail(props: Props) {
-  const { workspaceSlug, projectId, issueId, isSubmitting, setTitleStatus, setDescriptionStatus } = props;
+  const { workspaceSlug, projectId, issueId, setTitleStatus, setDescriptionStatus } = props;
   const { t } = useTranslation();
   const editorRef = useRef<EditorRefApi>(null);
   const descriptionInputRef = useRef<DescriptionInputHandle>(null);
@@ -60,10 +58,6 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   const issue = detail.getIssueDetailById(issueId);
   if (!issue) {

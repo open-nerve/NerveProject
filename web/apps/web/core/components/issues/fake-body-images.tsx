@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useRef, useState } from "react";
+import { act, useRef, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -195,13 +195,17 @@ export async function bodyImagesTab() {
       />
     );
   });
-  const render = async (kind: Kind = "detail") => {
+  /** Draws kind on a page, by default one of no address of its own. */
+  const render = async (
+    kind: Kind = "detail",
+    onPage: (content: ReactNode) => ReactNode = (content) => <MemoryRouter>{content}</MemoryRouter>
+  ) => {
     if (kind === "peek")
       tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: issue.id });
     await act(async () =>
       tab.renderer.render(
         <StoreContext.Provider value={tab.app}>
-          <MemoryRouter>
+          {onPage(
             <SWRConfig value={{ provider: () => new Map() }}>
               {kind === "detail" || kind === "read-only" ? (
                 <IssueDetailRoot workspaceSlug="ws" projectId="A" issueId={issue.id} />
@@ -217,7 +221,7 @@ export async function bodyImagesTab() {
                 </IssueDetailHost>
               )}
             </SWRConfig>
-          </MemoryRouter>
+          )}
         </StoreContext.Provider>
       )
     );

@@ -32,7 +32,6 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: true }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
-vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
 // Keep the actual main/peek conditional bodies, title, widgets and asset controls; unrelated leaves are inert.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));

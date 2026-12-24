@@ -20,7 +20,6 @@ vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: true }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
-vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivity: () => null }));

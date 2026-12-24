@@ -64,7 +64,6 @@ function Host({ kind }: { kind: HostKind }) {
         {...context}
         editorRef={editorRef}
         disabled={false}
-        isSubmitting="saved"
         setTitleStatus={noop}
         setDescriptionStatus={noop}
       />

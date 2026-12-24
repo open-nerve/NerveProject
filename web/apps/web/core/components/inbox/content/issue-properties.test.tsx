@@ -126,7 +126,6 @@ async function shown(
         workspaceSlug="acme"
         projectId="p-web"
         issueId="i-x"
-        isSubmitting="saved"
         setTitleStatus={() => {}}
         setDescriptionStatus={() => {}}
       />

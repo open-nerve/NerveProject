@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -17,7 +17,6 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // services
 // local components
 import type { TIssueOperations } from "../issue-detail";
@@ -34,7 +33,6 @@ type Props = {
   issueOperations: TIssueOperations;
   disabled: boolean;
   isArchived: boolean;
-  isSubmitting: TNameDescriptionLoader;
   setTitleStatus: (value: TNameDescriptionLoader) => void;
   setDescriptionStatus: (value: TNameDescriptionLoader) => void;
 };
@@ -48,7 +46,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
     issueOperations,
     disabled,
     isArchived,
-    isSubmitting,
     setTitleStatus,
     setDescriptionStatus,
   } = props;
@@ -58,13 +55,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
-
-  // reload confirmation
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
-
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;

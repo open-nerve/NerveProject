@@ -6,12 +6,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
+import type { Location } from "react-router";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { ContentWrapper } from "@nerve/ui";
 // components
-import { ConfirmedContentNotice, IssueDetailHost } from "@/components/issues/detail-host";
+import type { Leaving } from "@/components/common/leave-guard";
+import { ConfirmedContentNotice, endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -49,6 +51,13 @@ type TInboxContentRoot = {
    */
   selection: IntakeSelectionPort;
 };
+
+const selectedBy = ({ search }: Location) => new URLSearchParams(search).get("inboxIssueId");
+/** The intake page goes from one work item to another by its query, the notifications page by its preview. */
+const endsWith = (leaving: Leaving) =>
+  leaving.kind === "preview" ||
+  endsWithPage(leaving) ||
+  (leaving.kind === "page" && selectedBy(leaving.from) !== selectedBy(leaving.to));
 
 /** Refusals of a read that say the caller cannot read the work item. */
 const UNREADABLE = new Set([401, 403, 404]);
@@ -162,7 +171,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
   return (
     <>
       {settled && error === undefined ? (
-        <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
+        <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} endsWith={endsWith}>
           <ConfirmedContentNotice />
           <div className="z-[11] min-h-[52px] flex-shrink-0">
             <IntakeHeader
@@ -179,7 +188,6 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
               workspaceSlug={workspaceSlug}
               projectId={projectId}
               issueId={issueId}
-              isSubmitting={isSubmitting}
               setTitleStatus={setTitleStatus}
               setDescriptionStatus={setDescriptionStatus}
             />

@@ -16,6 +16,7 @@ import { SWRConfig } from "swr";
 import { vi } from "vitest";
 import type { Notification, NotificationPage } from "@nerve/api-client";
 import type { Call, FakeNerve } from "@/lib/auth/fake-nerve";
+import { GuardedPage } from "@/components/common/fake-held-input";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { acme, notificationOf, notificationRequests } from "@/store/notification/fake-notifications";
@@ -30,26 +31,35 @@ function Read() {
   return null;
 }
 
-/**
- * Renders the notifications page's list at acme's address, under the page's state, with the SWR cache given; head, a
- * part of the page's head, before it.
- */
+/** The notifications page's list, under the page's state; head, a part of the page's head, before it. */
+const listPage = (head?: ReactNode) => (
+  <NotificationPageStateProvider>
+    <Read />
+    {head}
+    <NotificationList />
+  </NotificationPageStateProvider>
+);
+
+/** Renders listPage at acme's address, with the SWR cache given, under the guard that asks before input is lost. */
+export const renderGuardedList = (root: Root, cache: Map<string, unknown>, head: ReactNode) =>
+  act(async () =>
+    root.render(
+      <SWRConfig value={{ provider: () => cache as never }}>
+        <GuardedPage at={`/${acme.slug}/notifications`} path="/:workspaceSlug/notifications">
+          {listPage(head)}
+        </GuardedPage>
+      </SWRConfig>
+    )
+  );
+
+/** Renders listPage at acme's address, with the SWR cache given. */
 export const renderList = (root: Root, cache: Map<string, unknown>, head?: ReactNode) =>
   act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache as never }}>
         <MemoryRouter initialEntries={[`/${acme.slug}/notifications`]}>
           <Routes>
-            <Route
-              path="/:workspaceSlug/notifications"
-              element={
-                <NotificationPageStateProvider>
-                  <Read />
-                  {head}
-                  <NotificationList />
-                </NotificationPageStateProvider>
-              }
-            />
+            <Route path="/:workspaceSlug/notifications" element={listPage(head)} />
           </Routes>
         </MemoryRouter>
       </SWRConfig>

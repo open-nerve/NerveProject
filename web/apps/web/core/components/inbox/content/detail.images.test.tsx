@@ -110,7 +110,6 @@ async function shown(role: Project["member_role"], status: IssueIntake["status"]
           workspaceSlug="acme"
           projectId="p-web"
           issueId="i-x"
-          isSubmitting="saved"
           setTitleStatus={() => {}}
           setDescriptionStatus={() => {}}
         />

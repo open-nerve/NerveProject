@@ -91,7 +91,11 @@
       "save": "Save preserved input",
       "latest": "Use latest saved content",
       "read_only": "Your unsaved input is preserved, but this work item is now read-only.",
-      "keep_editing": "Keep editing my text"
+      "keep_editing": "Keep editing my text",
+      "leave": {
+        "title": "Discard unsaved changes?",
+        "content": "This work item has changes that are not saved. Once you leave, they cannot be recovered."
+      }
     },
     "comment": {
       "files": "Files for this comment",

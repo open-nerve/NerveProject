@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -17,7 +17,6 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 import useSize from "@/hooks/use-window-size";
 // services
 // local imports
@@ -53,14 +52,9 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
   const {
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
-
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   if (!issue || !issue.project_id) return <></>;
 

@@ -7,7 +7,19 @@ import { problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { notificationRequests, notificationTab, pageOf } from "@/store/notification/fake-notifications";
-import { answer, cardOf, cards, listRead, noteOf, pageState, renderList, settled } from "../fake-notification-list";
+import { answerLeave, heldInput, leaveQuestion, View } from "@/components/common/fake-held-input";
+import type { Leaving } from "@/components/common/leave-guard";
+import {
+  answer,
+  cardOf,
+  cards,
+  listRead,
+  noteOf,
+  pageState,
+  renderGuardedList,
+  renderList,
+  settled,
+} from "../fake-notification-list";
 
 // A card of the notifications page's list (P4 spec 2.6, R16, R23): one main button, which selects its notification and
 // opens its preview at once (the selection is the preview's, root.tsx) and, for an unread one, queues marking it read,
@@ -78,6 +90,8 @@ async function listed(...notifications: (typeof one)[]) {
   await renderList(root, cache);
   await answer(await listRead(nerve(), 0), pageOf(notifications));
 }
+
+const isPreview = (leaving: Leaving) => leaving.kind === "preview";
 
 describe("NotificationItem", () => {
   it("is one main button that says the work item, selecting the notification and opening its preview at once", async () => {
@@ -150,6 +164,24 @@ describe("NotificationItem", () => {
     await settled();
     expect(cards(host)).toEqual(["WEB-2 Two"]);
     expect(pageState.current.selected).toEqual(selectionOf(two));
+  });
+
+  it("asks before another's preview is lost with the input it holds; kept, the notification is neither shown nor read", async () => {
+    await renderGuardedList(root, cache, <View input={heldInput()} endsWith={isPreview} />);
+    await answer(await listRead(nerve(), 0), pageOf([one, two]));
+    await act(async () => pageState.current.select(selectionOf(two)));
+    await open("WEB-2 Two");
+    await settled();
+    expect(leaveQuestion(), "the one shown already").toBeUndefined();
+    await open("WEB-1 One");
+    await settled();
+    await answerLeave("common.cancel");
+    expect([pageState.current.selected, patches(one)]).toEqual([selectionOf(two), []]);
+    await open("WEB-1 One");
+    await settled();
+    await answerLeave("discard");
+    expect(pageState.current.selected).toEqual(selectionOf(one));
+    expect(patches(one)).toHaveLength(1);
   });
 
   it("says till when it is snoozed while it is, and how long ago otherwise, a snooze over included", async () => {

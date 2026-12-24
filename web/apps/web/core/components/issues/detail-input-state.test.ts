@@ -1,6 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { reaction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 import { contentAssetTab } from "@/store/asset/fake-assets";
@@ -160,4 +162,34 @@ it("a known write refusal is local input, not a reason to discard it", async () 
   slot.store({ ...snapshot, failure: { error }, attempted: 3 });
   expect(slot.read()?.failure?.error).toBe(error);
   expect(tab.inputs.current).toBe(true);
+});
+it("holds what waits for the user alone, and is unsaved while nerve has not all of it", async () => {
+  const tab = await fixture();
+  const kept = () => [tab.inputs.unsaved, tab.inputs.held];
+  const [title, description] = [tab.inputs.slot("title"), tab.inputs.slot("description")];
+  expect(kept()).toEqual([false, false]);
+  title.store({ ...snapshot, waitsFor: "nerve" });
+  expect(kept(), "a save on its way").toEqual([true, false]);
+  description.store({ ...snapshot, waitsFor: "user" });
+  expect(kept(), "beside a refused one").toEqual([true, true]);
+  description.store({ ...snapshot, dirty: false });
+  title.store({ ...snapshot, dirty: false });
+  expect(kept(), "both saved").toEqual([false, false]);
+  title.store({ ...snapshot, waitsFor: "user" });
+  tab.app.dispose();
+  expect(kept(), "the session ended").toEqual([false, false]);
+});
+it.each(["refused", "stored"] as const)("knows that a write was %s while no body is drawn to say so", async (how) => {
+  const tab = await fixture();
+  const slot = tab.inputs.slot("title");
+  const write = heldChange<string>();
+  const sent = slot.writes.send("Unsent title", 3, () => write.sent);
+  slot.store({ ...snapshot, attempted: 3, waitsFor: "nerve" });
+  const held = vi.fn<(held: boolean) => void>();
+  close.push(reaction(() => tab.inputs.held, held));
+  if (how === "refused") write.refuse(new Error("refused"));
+  else write.answer("Unsent title");
+  await sent;
+  expect([tab.inputs.unsaved, tab.inputs.held]).toEqual(how === "refused" ? [true, true] : [false, false]);
+  expect(held.mock.calls.map(([now]) => now)).toEqual(how === "refused" ? [true] : []);
 });

@@ -69,7 +69,7 @@ afterEach(async () => {
 const text = () => document.body.textContent ?? "";
 /** Whether the header says Saving (NameDescriptionUpdateStatus, wherever the detail draws it). */
 const saving = () => [...document.querySelectorAll("span")].some((span) => span.textContent === "saving");
-/** Whether leaving the page now is held up by the unsaved-changes confirmation (useReloadConfirmations). */
+/** Whether leaving the page now is held up by the unsaved-changes confirmation (useLeaveConfirmation). */
 const leaveConfirmed = () => {
   const leaving = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(leaving);

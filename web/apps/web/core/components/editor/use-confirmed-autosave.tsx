@@ -4,7 +4,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { AutosaveWrites, type AutosaveOutcome, type AutosaveRetention } from "./autosave-retention";
+import { AutosaveWrites, type AutosaveOutcome, type AutosaveRetention, type AutosaveWait } from "./autosave-retention";
 
 /** Sends a value and answers what nerve stored it as; `transient` is what `change` was told of the value. */
 type Save<T> = (value: T, transient: boolean) => Promise<T>;
@@ -83,6 +83,26 @@ export function useConfirmedAutosave<T>({
   useLayoutEffect(() => {
     latest.current = { save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit, view };
   }, [save, status, same, disabled, prepareSave, retention, writes, canSave, resumesOnEdit, view]);
+  /** Whether the end of this body, as things are, sends the value. */
+  const flushes = useCallback(
+    () =>
+      !owner.replacing &&
+      !owner.paused &&
+      owner.dirty &&
+      owner.eligible &&
+      owner.attempted !== owner.revision &&
+      !latest.current.disabled &&
+      // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
+      (latest.current.retention?.canFlushOnUnmount ?? true),
+    [owner]
+  );
+  const waitsFor = useCallback((): AutosaveWait | undefined => {
+    if (owner.replacing) return "nerve";
+    if (!owner.dirty) return undefined;
+    // The editor's own value is not the user's to give up: the editor makes it again.
+    if (owner.transient || flushes()) return "nerve";
+    return owner.attempted === owner.revision && latest.current.writes.out ? "nerve" : "user";
+  }, [owner, flushes]);
   const remember = useCallback(() => {
     latest.current.retention?.store({
       value: owner.value,
@@ -91,8 +111,9 @@ export function useConfirmedAutosave<T>({
       attempted: owner.attempted,
       dirty: owner.dirty,
       failure: owner.failure,
+      waitsFor: waitsFor(),
     });
-  }, [owner]);
+  }, [owner, waitsFor]);
   const fail = useCallback(
     (next: { error: unknown } | undefined) => {
       owner.failure = next;
@@ -204,16 +225,7 @@ export function useConfirmedAutosave<T>({
       owner.active = false;
       clearTimeout(owner.timer);
       const canFlush = latest.current.retention?.canFlushOnUnmount ?? true;
-      // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
-      if (
-        !owner.replacing &&
-        !owner.paused &&
-        owner.dirty &&
-        owner.eligible &&
-        owner.attempted !== owner.revision &&
-        !latest.current.disabled &&
-        canFlush
-      ) {
+      if (flushes()) {
         owner.attempted = owner.revision;
         const { value: input, revision, transient } = owner;
         const request = owner.prepared ?? latest.current.save;
@@ -227,12 +239,14 @@ export function useConfirmedAutosave<T>({
       }
       remember();
     };
-  }, [owner, remember]);
+  }, [owner, flushes, remember]);
   useLayoutEffect(() => {
     owner.newer = { base: initial };
     judge();
     remember();
   }, [owner, initial, retention, judge, remember]);
+  // Turned read-only, the body no longer saves the last edit as it ends.
+  useLayoutEffect(remember, [disabled, remember]);
 
   const send = useCallback(() => {
     clearTimeout(owner.timer);
@@ -248,10 +262,10 @@ export function useConfirmedAutosave<T>({
       return;
     owner.attempted = owner.revision;
     fail(undefined);
-    remember();
     latest.current.status("submitting");
     const { value: input, revision, transient } = owner;
     void latest.current.writes.send(input, revision, () => (owner.prepared ?? latest.current.save)(input, transient));
+    remember();
   }, [owner, fail, remember]);
   /**
    * @param transient True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no

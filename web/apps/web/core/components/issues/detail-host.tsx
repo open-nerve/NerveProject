@@ -4,21 +4,29 @@ import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { ApiError } from "@/lib/api-error";
 import { useTranslation } from "@nerve/i18n";
+import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
 import { IssueDetailInputContext, useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { IssueDetailInputState } from "./detail-input-state";
 import { IssueDetailModals } from "@/store/issue/issue-details/modals";
 
 let nextHost = 0;
 
+/** A navigation that keeps the path, to another query or anchor, stays on the page and its details. */
+export const endsWithPage = (leaving: Leaving) =>
+  leaving.kind === "page" && leaving.from.pathname !== leaving.to.pathname;
+
 export const IssueDetailHost = observer(function IssueDetailHost({
   workspaceSlug,
   projectId,
   issueId,
+  endsWith = endsWithPage,
   children,
 }: {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
+  /** Which leavings end this detail, and with it the input kept here: a function of the module's, not a render's. */
+  endsWith?: (leaving: Leaving) => boolean;
   children: ReactNode;
 }) {
   const { rootIssueStore: root, setLastWidgetAction } = useIssueDetail();
@@ -53,6 +61,8 @@ export const IssueDetailHost = observer(function IssueDetailHost({
     modals.activate();
     return modals.retire;
   }, [modals]);
+  // Asked here, not by the body, which is withdrawn while the input it had is kept.
+  useLeaveConfirmation(inputs, endsWith);
   // Remount editor/dropdowns and child-local edit/delete payloads at the same boundary.
   return (
     <IssueDetailModalContext.Provider key={owner.key} value={modals}>

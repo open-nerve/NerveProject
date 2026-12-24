@@ -29,14 +29,26 @@ const retention: AutosaveRetention<string> = {
 };
 const same = (a: string, b: string) => a === b;
 const send = (value: string) => save(value);
-function Input({ initial = "original" }: { initial?: string }) {
-  const input = useConfirmedAutosave({ initial, same, save: send, status: () => undefined, retention });
+const canSave = (value: string) => value !== "unfinished";
+function Input({ initial = "original", disabled = false }: { initial?: string; disabled?: boolean }) {
+  const input = useConfirmedAutosave({
+    initial,
+    same,
+    save: send,
+    status: () => undefined,
+    disabled,
+    retention,
+    canSave,
+  });
   return (
     <>
       <input value={input.value} onChange={(event) => input.change(event.target.value)} />
       <output>{input.conflict ? "conflict" : input.needsResume ? "preserved" : "ready"}</output>
       <button onClick={input.resume}>resume</button>
       <button onClick={input.discard}>discard</button>
+      <button onClick={() => input.change("migrated", true)}>migrate</button>
+      <button onClick={input.retry}>retry</button>
+      <button onClick={() => void input.replaceWith(() => send("restored"))}>restore</button>
       {input.failure && <span role="alert">refused</span>}
     </>
   );
@@ -317,4 +329,79 @@ it("input taken back to the old base during a conflict can still be kept", async
   await click("resume");
   expect(save).toHaveBeenCalledExactlyOnceWith("original");
   expect(state()).toBe("ready");
+});
+
+const waitsFor = () => snapshot?.waitsFor;
+it("waits for nerve while a save is out or goes by itself, and for the user once one is refused", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  expect(waitsFor(), "nothing typed").toBeUndefined();
+  await type("mine");
+  expect(waitsFor(), "before the debounce").toBe("nerve");
+  await wait();
+  expect(waitsFor(), "sent").toBe("nerve");
+  await nerve.refuse(1);
+  expect(waitsFor(), "refused").toBe("user");
+  await click("retry");
+  expect(waitsFor(), "sent again").toBe("nerve");
+  await nerve.answer(2, "mine");
+  expect(waitsFor(), "stored").toBeUndefined();
+});
+it("waits for the user when another's change is in conflict, and for nerve once he keeps his", async () => {
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  expect(waitsFor()).toBe("user");
+  await type("mine too");
+  expect(waitsFor()).toBe("user");
+  await click("resume");
+  await wait();
+  expect(waitsFor()).toBeUndefined();
+});
+it("waits for the user when its body was withdrawn before the save, unless that save is out already", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor(), "no body drawn").toBe("user");
+  canFlush = true;
+  await render(true);
+  expect([state(), waitsFor()]).toEqual(["preserved", "user"]);
+  await click("resume");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor(), "sent, no body drawn").toBe("nerve");
+  canFlush = true;
+  await render(true);
+  expect([state(), waitsFor()], "sent").toEqual(["preserved", "nerve"]);
+  await nerve.answer(1, "mine");
+  expect(waitsFor()).toBeUndefined();
+});
+it("waits for the user when the end of its body would not save it: unfinished, or read-only", async () => {
+  await render(true);
+  await type("unfinished");
+  await wait();
+  expect(waitsFor(), "unfinished").toBe("user");
+  await type("finished");
+  expect(waitsFor(), "finished").toBe("nerve");
+  await act(async () => root.render(<Input disabled />));
+  expect(waitsFor(), "read-only").toBe("user");
+  await render(false);
+  expect(save).not.toHaveBeenCalled();
+});
+it("never waits for the user over the editor's own value, nor while a replacement is confirmed", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await click("migrate");
+  await wait();
+  await nerve.refuse(1);
+  expect(waitsFor(), "the editor makes it again").toBe("nerve");
+  await type("mine");
+  await render(true, "theirs");
+  expect(waitsFor()).toBe("user");
+  await click("restore");
+  expect(waitsFor()).toBe("nerve");
+  await nerve.answer(2, "restored");
+  expect(waitsFor()).toBeUndefined();
 });
