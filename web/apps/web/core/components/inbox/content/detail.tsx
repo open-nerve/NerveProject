@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { EUserPermissions } from "@nerve/constants";
@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 // components
 import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
+import { descriptionSaves } from "@/components/issues/issue-detail/description-saves";
 import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
 import { IssueActivity } from "@/components/issues/issue-detail/issue-activity";
 import { IssueReaction } from "@/components/issues/issue-detail/reactions";
@@ -23,7 +24,6 @@ import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // store
 import { intakeEditableBy } from "@/store/issue/intake/status";
 // local imports
@@ -34,7 +34,6 @@ type Props = {
   workspaceSlug: string;
   projectId: string;
   issueId: string;
-  isSubmitting: TNameDescriptionLoader;
   setTitleStatus: (value: TNameDescriptionLoader) => void;
   setDescriptionStatus: (value: TNameDescriptionLoader) => void;
 };
@@ -50,7 +49,7 @@ type Props = {
  * as a triage reads it again (R34), it says that it is loading, or why the read again failed with its retry.
  */
 export const IntakeDetail = observer(function IntakeDetail(props: Props) {
-  const { workspaceSlug, projectId, issueId, isSubmitting, setTitleStatus, setDescriptionStatus } = props;
+  const { workspaceSlug, projectId, issueId, setTitleStatus, setDescriptionStatus } = props;
   const { t } = useTranslation();
   const editorRef = useRef<EditorRefApi>(null);
   const descriptionInputRef = useRef<DescriptionInputHandle>(null);
@@ -60,10 +59,6 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
 
   const issue = detail.getIssueDetailById(issueId);
   if (!issue) {
@@ -101,18 +96,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
         <DescriptionInput
           autosaveRef={descriptionInputRef}
           images={images}
-          prepareSubmit={
-            issueOperations.prepareUpdate
-              ? () => {
-                  const update = issueOperations.prepareUpdate!();
-                  return (value, isMigrationUpdate) =>
-                    update(workspaceSlug, projectId, issueId, {
-                      description_html: value.description_html,
-                      ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    });
-                }
-              : undefined
-          }
+          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
           issueSequenceId={issue.sequence_id}
           containerClassName="-ml-3 border-none"
           disabled={!editable}
@@ -120,12 +104,6 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           entityId={issueId}
           initialValue={issue.description_html}
           key={issueId}
-          onSubmit={(value, isMigrationUpdate) =>
-            issueOperations.update(workspaceSlug, projectId, issueId, {
-              description_html: value.description_html,
-              ...(isMigrationUpdate ? { skip_activity: true } : {}),
-            })
-          }
           projectId={projectId}
           setIsSubmitting={setDescriptionStatus}
           workspaceSlug={workspaceSlug}

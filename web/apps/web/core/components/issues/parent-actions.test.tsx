@@ -57,7 +57,6 @@ function Content({ kind, mode }: { kind: Kind; mode: Mode }) {
       {...context}
       editorRef={editorRef}
       disabled={mode === "guest"}
-      isSubmitting="saved"
       setTitleStatus={noop}
       setDescriptionStatus={noop}
     />

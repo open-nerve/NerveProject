@@ -11,6 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // components
+import { useLeave } from "@/components/common/leave-guard";
 import { InboxContentRoot } from "@/components/inbox/content";
 import { IntakeEmbedClose } from "@/components/inbox/content/header/embed-close";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
@@ -158,6 +159,7 @@ const NotificationWorkItem = observer(function NotificationWorkItem(props: Previ
   const { setPeekIssue } = useIssueDetail();
   const region = useRef<HTMLElement>(null);
   const [judged, setJudged] = useState<Judgement>();
+  const leavePreview = useLeave();
   useProjectLabelsRead(projectId);
   useEffect(() => {
     if (judged === "peek") setPeekIssue({ workspaceSlug: workspace.slug, projectId, issueId });
@@ -169,7 +171,7 @@ const NotificationWorkItem = observer(function NotificationWorkItem(props: Previ
         workspaceSlug={workspace.slug}
         projectId={projectId}
         inboxIssueId={issueId}
-        selection={{ kind: "embed", leave, region, close: leave }}
+        selection={{ kind: "embed", leave, region, close: () => leavePreview({ kind: "preview" }, leave) }}
       />
     );
   if (judged === "peek")

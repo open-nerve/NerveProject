@@ -6,12 +6,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { ApiError } from "@/lib/api-error";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
+import { issueDetailOf } from "@/store/issue/fake-issues";
+import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "fields" } }, publicClient: {} }));
+vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let mounted: boolean;
+let detail: Awaited<ReturnType<typeof detailInputs>>;
 let requests: HeldChange<void>[];
 const persist = vi.fn<(name: string) => Promise<void>>();
 const control = () => host.querySelector("textarea")!;
@@ -27,10 +32,14 @@ function focuses() {
   );
   return taken;
 }
+const update = async (_ws: string, _project: string, _id: string, { name }: { name: string }) => {
+  await persist(name);
+  return { ...issueDetailOf("one"), name };
+};
 function Harness() {
   const [status, setStatus] = useState<TNameDescriptionLoader>("saved");
   return (
-    <>
+    <Kept by={detail.inputs}>
       <output>{status}</output>
       <IssueTitleInput
         workspaceSlug="ws"
@@ -38,13 +47,10 @@ function Harness() {
         issueId="one"
         value="Original"
         setIsSubmitting={setStatus}
-        issueOperations={{
-          update: (_ws, _project, _id, patch) => persist(patch.name),
-          prepareUpdate: () => (_ws, _project, _id, patch) => persist(patch.name),
-        }}
+        issueOperations={{ update, prepareUpdate: () => update }}
       />
       <button data-away>Another control</button>
-    </>
+    </Kept>
   );
 }
 beforeEach(async () => {
@@ -68,11 +74,13 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   mounted = true;
+  detail = await detailInputs("one");
   await act(async () => root.render(<Harness />));
 });
 afterEach(async () => {
   if (mounted) await act(async () => root.unmount());
   host.remove();
+  detail.dispose();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -103,6 +111,7 @@ it.each([
   const taken = focuses();
   await debounce();
   expect(persist).not.toHaveBeenCalled();
+  expect(host.querySelector("output")?.textContent).toBe("failed");
   expect(control().value).toBe(value);
   expect(document.activeElement).toBe(control());
   expect(taken).toEqual([{ invalid: "true", description: message }]);

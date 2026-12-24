@@ -4,9 +4,27 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import type { AutosaveRetention } from "./autosave-retention";
+import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "./autosave-retention";
 
-/** Local input revisions only; the caller owns persistence and the authoritative entity. */
+/** Sends a value and answers what nerve stored it as; `transient` is what `change` was told of the value. */
+type Save<T> = (value: T, transient: boolean) => Promise<T>;
+
+/**
+ * Why nothing is saved until the user acts. Preserved: his input outlived its body, and may be sent when he says so.
+ * Conflict: another's change came to input of his, and he chooses. Busy: another's change came with nothing of his
+ * unsaved, but what he has under way in the view would end with it; there is no input to save, only the wait to end.
+ */
+export type AutosavePause = "preserved" | "conflict" | "busy";
+/** Why a value is not sent: it is unfinished, and waits for the next edit; or nerve would refuse it with that error. */
+type Unsendable = "unfinished" | { error: unknown };
+
+/**
+ * Local input revisions only; the caller owns persistence and the authoritative entity (`initial`, the base).
+ *
+ * A base drawn anew is one of three things. What nerve stored a write of this input as, which is seldom the input to
+ * the letter: the user's value stays as it is, and is saved. Another writer's change with nothing unsaved here: it
+ * takes the place of the value, as soon as it can. Another writer's change with unsaved input: the user decides.
+ */
 export function useConfirmedAutosave<T>({
   initial,
   same,
@@ -15,67 +33,101 @@ export function useConfirmedAutosave<T>({
   disabled = false,
   prepareSave,
   retention,
-  canSave,
+  unsendable,
   resumesOnEdit,
-  transient,
+  view,
 }: {
   initial: T;
   same: (left: T, right: T) => boolean;
-  save: (value: T) => Promise<void>;
+  save: Save<T>;
   status: (value: TNameDescriptionLoader) => void;
   disabled?: boolean;
-  prepareSave?: () => (value: T) => Promise<void>;
-  retention?: AutosaveRetention<T>;
-  canSave?: (value: T) => boolean;
+  prepareSave?: () => Save<T>;
+  retention: AutosaveRetention<T>;
+  unsendable?: (value: T) => Unsendable | undefined;
   /** False keeps preserved input paused while editing; only an explicit resume may send it. */
   resumesOnEdit?: (value: T) => boolean;
-  /**
-   * True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no input of the
-   * user's, so an owner that disappears without its flush keeps the clean base, not it, and has nothing pending.
-   */
-  transient?: (value: T) => boolean;
+  /** For a view that keeps a document of its own, as an editor does, and does not follow `value`. */
+  view?: {
+    /** Puts there a value that the user did not enter in it. */
+    show: (value: T) => void;
+    /** False while that would end what the user has under way there and `change` has not been told of. */
+    replaceable: () => boolean;
+  };
 }) {
+  const { writes } = retention;
   const [owner] = useState(() => {
-    const kept = retention?.read();
-    const dirty = !!kept?.dirty && !same(kept.value, initial);
+    const kept = retention.read();
+    const input = kept?.dirty ? kept : undefined;
+    const shown = input ? input.value : initial;
     return {
       active: false,
-      eligible: !canSave || canSave(dirty ? kept!.value : initial),
-      value: dirty ? kept!.value : initial,
-      confirmed: dirty ? kept!.confirmed : initial,
-      latestBase: initial,
+      unsendable: unsendable?.(shown),
+      value: shown,
+      /** What nerve holds under the value: the value is this and the edits not saved yet. */
+      confirmed: input ? input.confirmed : initial,
+      /** The input saved last, and what nerve stored it as: the same content, often not to the letter. */
+      saved: undefined as { input: T; stored: T } | undefined,
+      /** A base drawn since `confirmed`: one whose writer is not known yet, or the one a conflict or a busy view is over. */
+      newer: undefined as { base: T } | undefined,
       revision: kept?.revision ?? 0,
       attempted: kept?.attempted ?? -1,
-      inFlight: 0,
-      writing: [] as T[],
-      dirty,
+      dirty: !!input,
+      transient: false,
       replacing: false,
-      paused: dirty,
-      conflict: dirty && !same(kept!.confirmed, initial),
-      failure: dirty ? kept?.failure : undefined,
-      prepared: undefined as ((value: T) => Promise<void>) | undefined,
+      paused: (input ? "preserved" : undefined) as AutosavePause | undefined,
+      failure: input?.failure,
+      prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
     };
   });
   const [value, setValue] = useState(owner.value);
   const [replacing, setReplacing] = useState(false);
   const [failure, setFailure] = useState(owner.failure);
-  const [conflict, setConflict] = useState(owner.conflict);
-  const [needsResume, setNeedsResume] = useState(owner.paused);
-  const latest = useRef({ save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient });
+  const [paused, setPaused] = useState(owner.paused);
+  const latest = useRef({ save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view });
   useLayoutEffect(() => {
-    latest.current = { save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient };
-  }, [save, status, same, disabled, prepareSave, retention, canSave, resumesOnEdit, transient]);
+    latest.current = { save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view };
+  }, [save, status, same, disabled, prepareSave, retention, unsendable, resumesOnEdit, view]);
+  /** Whether the end of this body, as things are, sends the value. */
+  const flushes = useCallback(
+    () =>
+      !owner.replacing &&
+      !owner.paused &&
+      owner.dirty &&
+      !owner.unsendable &&
+      owner.attempted !== owner.revision &&
+      !latest.current.disabled &&
+      // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
+      latest.current.retention.canFlushOnUnmount,
+    [owner]
+  );
+  /**
+   * The host is told by `remember` alone: whatever changes something that this or `flushes` reads calls it afterwards.
+   * `canFlushOnUnmount` is the exception that needs no call: the body is withdrawn as it turns false.
+   */
+  const waitsFor = useCallback((): AutosaveWait | undefined => {
+    if (owner.replacing) return "nerve";
+    // What is under way in the view ends with the body.
+    if (owner.paused === "busy") return owner.active ? "user" : undefined;
+    // The editor's own value is nothing to lose, saved or refused: the editor makes it again.
+    if (!owner.dirty || owner.transient) return undefined;
+    if (flushes()) return "nerve";
+    // What nerve would refuse is never sent: a write still out is then an earlier one, which does not save it.
+    const sent = owner.attempted === owner.revision && !owner.unsendable;
+    return sent && latest.current.retention.writes.out ? "nerve" : "user";
+  }, [owner, flushes]);
   const remember = useCallback(() => {
-    latest.current.retention?.store({
+    latest.current.retention.store({
       value: owner.value,
       confirmed: owner.confirmed,
       revision: owner.revision,
       attempted: owner.attempted,
       dirty: owner.dirty,
       failure: owner.failure,
+      waitsFor: waitsFor(),
     });
-  }, [owner]);
+  }, [owner, waitsFor]);
   const fail = useCallback(
     (next: { error: unknown } | undefined) => {
       owner.failure = next;
@@ -84,35 +136,110 @@ export function useConfirmedAutosave<T>({
     [owner]
   );
   const pause = useCallback(
-    (paused: boolean, changedBase = false) => {
-      owner.paused = paused;
-      owner.conflict = changedBase;
-      setNeedsResume(paused);
-      setConflict(changedBase);
+    (reason: AutosavePause | undefined) => {
+      owner.paused = reason;
+      setPaused(reason);
     },
     [owner]
   );
+  /** Whether nerve holds `input` when it holds `base`: the same, or what it stored that input as. */
+  const holds = useCallback(
+    (base: T, input: T) => {
+      const { same: equal } = latest.current;
+      return (
+        equal(input, base) || (!!owner.saved && equal(owner.saved.input, input) && equal(owner.saved.stored, base))
+      );
+    },
+    [owner]
+  );
+  /** Nothing is unsaved: nerve holds the value as `base`. */
+  const rest = useCallback(
+    (base: T) => {
+      owner.confirmed = base;
+      owner.dirty = false;
+      fail(undefined);
+      pause(undefined);
+    },
+    [owner, fail, pause]
+  );
+  /** Puts what nerve holds in the place of the value. */
+  const adopt = useCallback(
+    (base: T) => {
+      owner.value = base;
+      setValue(base);
+      latest.current.view?.show(base);
+      rest(base);
+    },
+    [owner, rest]
+  );
+  /**
+   * Tells whose change the newer base is, and what comes of it. While a write is out it may be that write's echo, which
+   * only the write's answer can tell from another's change (`hear`), so it waits for the last answer.
+   */
+  const judge = useCallback(() => {
+    if (!owner.newer || owner.replacing || latest.current.retention.writes.out) return;
+    const { base } = owner.newer;
+    const { status: report, same: equal, view: shown } = latest.current;
+    if (holds(base, owner.value)) {
+      if (owner.dirty) report("saved");
+      rest(base);
+    } else if (equal(base, owner.confirmed)) {
+      // Another's change is undone, if one was waited for: what is left of the pause is the input it stopped, if any.
+      if (owner.paused) pause(owner.dirty ? "preserved" : undefined);
+    } else {
+      if (owner.dirty && owner.transient) {
+        // The editor's own value is no input of the user's, and was made of the old base.
+        owner.dirty = false;
+        fail(undefined);
+        report("saved");
+      }
+      if (owner.dirty || shown?.replaceable() === false) {
+        pause(owner.dirty ? "conflict" : "busy");
+        return;
+      }
+      adopt(base);
+    }
+    owner.newer = undefined;
+  }, [owner, holds, rest, adopt, fail, pause]);
+  /** The end of a write, sent by this body or by one withdrawn before it. */
+  const hear = useCallback(
+    (outcome: AutosaveOutcome<T>) => {
+      const { status: report, same: equal, retention: kept } = latest.current;
+      const newest = outcome.revision === owner.revision;
+      // Once the input is discarded, only the base that nerve then draws is left to tell.
+      if (owner.dirty && "stored" in outcome) {
+        // Edits made while it was out stand on what nerve stored. They leave the value unsaved, unless they brought it
+        // back to the input sent and no other write is out (a later one would still overwrite it): their timer would
+        // only resend it. This assumes one work item's writes answer in the order sent (FIFO:
+        // IssueWrites.enqueueIssueChanges) (callers: M8 P5 spec §2.12).
+        owner.confirmed = outcome.stored;
+        owner.saved = outcome;
+        if (newest || (!kept.writes.out && equal(owner.value, outcome.input))) {
+          rest(outcome.stored);
+          report("submitted");
+        }
+      } else if (owner.dirty && newest && "error" in outcome) {
+        fail({ error: outcome.error });
+        report("failed");
+      }
+      judge();
+      remember();
+    },
+    [owner, fail, rest, judge, remember]
+  );
+  useLayoutEffect(() => writes.listen(hear), [writes, hear]);
   useLayoutEffect(() => {
     owner.active = true;
     return () => {
       owner.active = false;
       clearTimeout(owner.timer);
-      const canFlush = latest.current.retention?.canFlushOnUnmount ?? true;
-      // A disappearing canonical owner suspends input. Normal route exit keeps the original last-edit flush.
-      if (
-        !owner.replacing &&
-        !owner.paused &&
-        owner.dirty &&
-        owner.eligible &&
-        owner.attempted !== owner.revision &&
-        !latest.current.disabled &&
-        canFlush
-      ) {
+      const { retention: kept } = latest.current;
+      if (flushes()) {
         owner.attempted = owner.revision;
-        void Promise.resolve()
-          .then(() => (owner.prepared ?? latest.current.save)(owner.value))
-          .catch(() => undefined);
-      } else if (!canFlush && owner.dirty && latest.current.transient?.(owner.value)) {
+        const { value: input, revision, transient } = owner;
+        const request = owner.prepared ?? latest.current.save;
+        void kept.writes.send(input, revision, () => Promise.resolve().then(() => request(input, transient)));
+      } else if (!kept.canFlushOnUnmount && owner.dirty && owner.transient) {
         // The editor's own value, made again once mounted again, is no input to keep: the clean base is kept and
         // nothing is pending (M8 P5 spec §2.12, M7-M8-19.1).
         owner.value = owner.confirmed;
@@ -121,126 +248,105 @@ export function useConfirmedAutosave<T>({
       }
       remember();
     };
-  }, [owner, remember]);
-  // A new canonical base: the echo of one of this owner's writes, or another writer's change (M8 P5 spec §2.12, R10).
-  // Ordering invariant: a write's echo is drawn, and this effect runs on it, before send's finally takes that write out
-  // of owner.writing. The store takes nerve's answer synchronously, the MobX observer has React render it in the
-  // microtask that schedules (SyncLane), and the write's promise reaches send only after the write's follow-up reads.
-  // Both branches below rely on it. Clean: the value is the base and no write still out differs from it (that write
-  // would overwrite the base as it answers, M7-M8-19.2). Conflict: the base is no echo of a write still out. At the
-  // first of two writes' answers the first is still out, so an edit back to it is neither clean nor a conflict: it
-  // stays unsaved and its timer sends it after the second (autosave-races.test.tsx).
+  }, [owner, flushes, remember]);
   useLayoutEffect(() => {
-    owner.latestBase = initial;
-    if (!owner.dirty || (same(owner.value, initial) && owner.writing.every((input) => same(input, initial)))) {
-      owner.confirmed = initial;
-      owner.value = initial;
-      owner.dirty = false;
-      setValue(initial);
-      fail(undefined);
-      pause(false);
-    } else if (retention && !same(owner.confirmed, initial) && !owner.writing.some((input) => same(input, initial))) {
-      clearTimeout(owner.timer);
-      pause(true, true);
-    } else {
-      owner.confirmed = initial;
-    }
+    owner.newer = { base: initial };
+    judge();
     remember();
-  }, [owner, initial, same, retention, remember, fail, pause]);
+  }, [owner, initial, retention, judge, remember]);
 
-  const send = useCallback(async () => {
+  const send = useCallback(() => {
     clearTimeout(owner.timer);
     if (
       !owner.active ||
       owner.replacing ||
       owner.paused ||
       !owner.dirty ||
-      (latest.current.canSave && !latest.current.canSave(owner.value)) ||
+      owner.unsendable === "unfinished" ||
       latest.current.disabled ||
       owner.attempted === owner.revision
     )
       return;
-    const revision = owner.revision;
-    const input = owner.value;
-    owner.attempted = revision;
-    owner.inFlight += 1;
-    owner.writing.push(input);
-    fail(undefined);
-    remember();
-    latest.current.status("submitting");
-    try {
-      await (owner.prepared ?? latest.current.save)(input);
-      if (!owner.active) return;
-      // The answer saved `input`. Edits made while it was out leave the value unsaved, unless they brought it back to
-      // `input` and no other write is out (a later one would still overwrite it): their timer would only resend it.
-      // This assumes one work item's writes answer in the order sent (FIFO: IssueWrites.enqueueIssueChanges)
-      // (callers: M8 P5 spec §2.12).
-      if (revision === owner.revision || (owner.inFlight === 1 && latest.current.same(owner.value, input))) {
-        owner.confirmed = input;
-        owner.dirty = false;
-        pause(false);
-        latest.current.status("submitted");
-      }
-    } catch (error) {
-      if (owner.active && revision === owner.revision) {
-        fail({ error });
-        latest.current.status("failed");
-      }
-    } finally {
-      owner.inFlight -= 1;
-      owner.writing.splice(owner.writing.indexOf(input), 1);
-      if (owner.active) remember();
+    owner.attempted = owner.revision;
+    if (owner.unsendable) {
+      fail({ error: owner.unsendable.error });
+      latest.current.status("failed");
+      remember();
+      return;
     }
-  }, [owner, fail, pause, remember]);
+    fail(undefined);
+    latest.current.status("submitting");
+    const { value: input, revision, transient } = owner;
+    const request = owner.prepared ?? latest.current.save;
+    void latest.current.retention.writes.send(input, revision, () => request(input, transient));
+    remember();
+  }, [owner, fail, remember]);
+  /** Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. */
+  const schedule = useCallback(() => {
+    clearTimeout(owner.timer);
+    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, 1500);
+  }, [owner, send]);
+  // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
+  // way. Turned editable again, it saves that edit like one made just now.
+  useLayoutEffect(() => {
+    judge();
+    remember();
+    schedule();
+  }, [disabled, judge, remember, schedule]);
+  /**
+   * @param transient True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no
+   * input of the user's, so a body that disappears without its flush keeps the clean base, not it, and has nothing
+   * pending.
+   */
   const change = useCallback(
-    (next: T) => {
+    (next: T, transient = false) => {
       if (!owner.active || owner.replacing || latest.current.disabled || latest.current.same(next, owner.value)) return;
       owner.prepared = latest.current.prepareSave?.();
       owner.value = next;
-      owner.eligible = !latest.current.canSave || latest.current.canSave(next);
+      // Made of input of the user's that is not saved, it is his still.
+      owner.transient = transient && (!owner.dirty || owner.transient);
+      owner.unsendable = latest.current.unsendable?.(next);
       owner.revision += 1;
-      owner.dirty = owner.inFlight > 0 || !latest.current.same(next, owner.confirmed);
+      // A write that is out, or a base in conflict, is not the value even when the value is back at the confirmed one.
+      owner.dirty = latest.current.retention.writes.out || owner.paused === "conflict" || !holds(owner.confirmed, next);
       setValue(next);
       fail(undefined);
-      clearTimeout(owner.timer);
+      // What was under way in the view has come to a value, which another's change is judged against.
+      if (owner.paused === "busy") judge();
       // Editing preserved input is allowed, but cannot silently resolve a changed canonical base
       // or resend what the caller must verify again first.
-      if (!owner.conflict && (latest.current.resumesOnEdit?.(next) ?? true)) pause(false);
+      if (owner.paused === "preserved" && (latest.current.resumesOnEdit?.(next) ?? true)) pause(undefined);
       remember();
       latest.current.status(owner.dirty ? "submitting" : "saved");
-      if (owner.dirty && !owner.paused) owner.timer = setTimeout(() => void send(), 1500);
+      schedule();
     },
-    [owner, send, fail, pause, remember]
+    [owner, schedule, holds, fail, judge, pause, remember]
   );
   const retry = useCallback(() => {
-    if (!owner.active || !owner.dirty || owner.inFlight > 0 || owner.paused) return;
+    if (!owner.active || !owner.dirty || latest.current.retention.writes.out || owner.paused) return;
     owner.attempted = -1;
-    void send();
+    send();
   }, [owner, send]);
   const resume = useCallback(() => {
-    if (!owner.active || !owner.dirty || owner.inFlight > 0 || latest.current.disabled) return;
-    owner.confirmed = owner.latestBase;
+    const { disabled: readOnly, retention: kept } = latest.current;
+    // The answer to a write still out, a withdrawn body's, tells first whether anything is left to save.
+    if (!owner.active || !owner.dirty || !owner.paused || readOnly || kept.writes.out) return;
+    if (owner.newer) owner.confirmed = owner.newer.base;
+    owner.newer = undefined;
     owner.prepared = latest.current.prepareSave?.();
     owner.attempted = -1;
-    pause(false);
+    pause(undefined);
     remember();
-    void send();
+    send();
   }, [owner, send, pause, remember]);
   const discard = useCallback(() => {
-    if (!owner.active || owner.inFlight > 0 || owner.replacing) return;
+    if (!owner.active || !owner.paused || owner.replacing) return;
     clearTimeout(owner.timer);
-    owner.value = owner.latestBase;
-    owner.confirmed = owner.latestBase;
-    owner.dirty = false;
-    owner.revision += 1;
-    owner.attempted = owner.revision;
-    owner.prepared = undefined;
-    setValue(owner.value);
-    fail(undefined);
-    pause(false);
+    adopt(owner.newer ? owner.newer.base : owner.confirmed);
+    owner.newer = undefined;
     remember();
     latest.current.status("saved");
-  }, [owner, fail, pause, remember]);
+  }, [owner, adopt, remember]);
   const replaceWith = useCallback(
     async (confirm: () => Promise<T>) => {
       if (!owner.active || owner.replacing || latest.current.disabled) throw new SessionChangedError();
@@ -248,6 +354,7 @@ export function useConfirmedAutosave<T>({
       const attempted = owner.attempted === owner.revision;
       const revision = ++owner.revision;
       if (attempted) owner.attempted = revision;
+      const { newer } = owner;
       owner.replacing = true;
       setReplacing(true);
       remember();
@@ -255,15 +362,9 @@ export function useConfirmedAutosave<T>({
       try {
         const confirmed = await confirm();
         if (!owner.active || revision !== owner.revision) throw new SessionChangedError();
-        owner.value = confirmed;
-        owner.confirmed = confirmed;
-        owner.latestBase = confirmed;
-        owner.dirty = false;
-        owner.prepared = undefined;
-        owner.attempted = revision;
-        setValue(confirmed);
-        fail(undefined);
-        pause(false);
+        adopt(confirmed);
+        // A base in conflict before is older than the replacement; one drawn since is judged below.
+        if (owner.newer === newer) owner.newer = undefined;
         latest.current.status("submitted");
         return confirmed;
       } catch (error) {
@@ -276,39 +377,42 @@ export function useConfirmedAutosave<T>({
         owner.replacing = false;
         if (owner.active) {
           setReplacing(false);
+          judge();
           remember();
         }
       }
     },
-    [owner, fail, pause, remember]
+    [owner, adopt, judge, fail, remember]
   );
-  return { value, change, failure, retry, replaceWith, replacing, conflict, needsResume, resume, discard };
+  return { value, change, failure, retry, replaceWith, replacing, paused, resume, discard };
 }
 
+const PAUSED = {
+  preserved: { says: "content_files.input.preserved", save: "content_files.input.save" },
+  conflict: { says: "content_files.input.conflict", save: "content_files.input.keep" },
+  busy: { says: "content_files.input.busy", save: undefined },
+} as const satisfies Record<AutosavePause, { says: string; save: string | undefined }>;
 export function PreservedInput({
-  conflict,
+  reason,
   resume,
   discard,
   keepEditing = false,
 }: {
-  conflict: boolean;
+  reason: AutosavePause;
   resume(): void;
   discard(): void;
   keepEditing?: boolean;
 }) {
   const { t } = useTranslation();
+  const { says, save } = PAUSED[reason];
   return (
     <div role="status" className="space-x-2 text-13">
-      <span>{t(conflict ? "content_files.input.conflict" : "content_files.input.preserved")}</span>
-      <button type="button" onClick={resume}>
-        {t(
-          keepEditing
-            ? "content_files.input.keep_editing"
-            : conflict
-              ? "content_files.input.keep"
-              : "content_files.input.save"
-        )}
-      </button>
+      <span>{t(says)}</span>
+      {save && (
+        <button type="button" onClick={resume}>
+          {t(keepEditing ? "content_files.input.keep_editing" : save)}
+        </button>
+      )}
       <button type="button" onClick={discard}>
         {t("content_files.input.latest")}
       </button>

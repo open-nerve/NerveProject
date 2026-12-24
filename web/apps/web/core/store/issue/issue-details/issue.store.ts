@@ -12,7 +12,8 @@ import type { IIssueDetail } from "./root.store";
 
 export interface IIssueStoreActions {
   fetchIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<IssueDetail | undefined>;
-  updateIssue: (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => Promise<void>;
+  /** Gives nerve's answer: the work item as it is stored now. */
+  updateIssue: (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => Promise<IssueDetail>;
   removeIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   archiveIssue: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
   fetchIssueWithIdentifier: (workspaceSlug: string, identifier: string) => Promise<IssueDetail | undefined>;
@@ -149,8 +150,9 @@ export class IssueStore implements IIssueStore {
   updateIssue = async (workspaceSlug: string, projectId: string, issueId: string, change: IssueChange) => {
     const scope = this.root.scope(workspaceSlug, projectId);
     const token = this.root.captureRead();
-    await this.root.projectIssues.updateIssue(workspaceSlug, projectId, issueId, change);
+    const answer = await this.root.writes.changeIssue(issueId, change, scope);
     if (!this.root.isReadCurrent(token, [projectId], scope.workspaceID)) throw new SessionChangedError();
+    return answer;
   };
   removeIssue = (workspaceSlug: string, projectId: string, issueId: string) =>
     this.root.projectIssues.removeIssue(workspaceSlug, projectId, issueId);

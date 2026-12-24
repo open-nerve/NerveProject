@@ -2,34 +2,60 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { useConfirmedAutosave } from "./use-confirmed-autosave";
-import type { AutosaveRetention, AutosaveSnapshot } from "./autosave-retention";
+import { AutosaveWrites, type AutosaveRetention, type AutosaveSnapshot } from "./autosave-retention";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let snapshot: AutosaveSnapshot<string> | undefined;
 let canFlush: boolean;
-const save = vi.fn<(value: string) => Promise<void>>();
+let writes: AutosaveWrites<string>;
+/** nerve, which stores a value as it is sent unless a test says otherwise. */
+const save = vi.fn<(value: string) => Promise<string>>();
 const retention: AutosaveRetention<string> = {
   read: () => snapshot,
   store: (value) => {
     snapshot = { ...value };
+  },
+  get writes() {
+    return writes;
   },
   get canFlushOnUnmount() {
     return canFlush;
   },
 };
 const same = (a: string, b: string) => a === b;
-function Input({ initial = "original" }: { initial?: string }) {
-  const input = useConfirmedAutosave({ initial, same, save, status: () => undefined, retention });
+const send = (value: string) => save(value);
+const unsendable = (value: string) =>
+  value === "unfinished" ? value : value === "too long" ? { error: new Error("too long") } : undefined;
+/** Whether something is under way in the view that `change` has not been told of. */
+let underWay: boolean;
+const show = vi.fn<(value: string) => void>();
+const view = { show, replaceable: () => !underWay };
+function Input({ initial = "original", disabled = false }: { initial?: string; disabled?: boolean }) {
+  const input = useConfirmedAutosave({
+    initial,
+    same,
+    save: send,
+    status: () => undefined,
+    disabled,
+    retention,
+    unsendable,
+    view,
+  });
   return (
     <>
       <input value={input.value} onChange={(event) => input.change(event.target.value)} />
-      <output>{input.conflict ? "conflict" : input.needsResume ? "preserved" : "ready"}</output>
+      <output>{input.paused ?? "ready"}</output>
       <button onClick={input.resume}>resume</button>
       <button onClick={input.discard}>discard</button>
+      <button onClick={() => input.change("migrated", true)}>migrate</button>
+      <button onClick={() => input.change("migrated again", true)}>migrate again</button>
+      <button onClick={input.retry}>retry</button>
+      <button onClick={() => void input.replaceWith(() => send("restored"))}>restore</button>
       {input.failure && <span role="alert">refused</span>}
     </>
   );
@@ -38,8 +64,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   snapshot = undefined;
+  writes = new AutosaveWrites();
   canFlush = true;
-  save.mockReset().mockResolvedValue();
+  underWay = false;
+  show.mockReset();
+  save.mockReset().mockImplementation(async (value) => value);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -151,4 +180,446 @@ it("a later ordinary canonical update exposes a conflict before the debounce may
   await wait();
   expect(host.querySelector("output")!.textContent).toBe("conflict");
   expect(save).not.toHaveBeenCalled();
+});
+
+/** nerve holds each write until the test answers it, and stores it in its own writing. */
+function heldNerve() {
+  const held: HeldChange<string>[] = [];
+  save.mockImplementation(() => {
+    const next = heldChange<string>();
+    held.push(next);
+    return next.sent;
+  });
+  const settle = (index: number, how: (write: HeldChange<string>) => void) =>
+    act(async () => {
+      expect(held.length, `write ${index}`).toBeGreaterThanOrEqual(index);
+      how(held[index - 1]!);
+    });
+  return {
+    answer: (index: number, stored: string) => settle(index, (write) => write.answer(stored)),
+    refuse: (index: number) => settle(index, (write) => write.refuse(new Error("refused"))),
+  };
+}
+const shown = () => host.querySelector("input")!.value;
+const state = () => host.querySelector("output")!.textContent;
+it("a base drawn while a write is out waits for its answer, which says that it is nerve's writing of what was sent", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("it's mine ");
+  await wait();
+  await render(true, "it&#39;s mine");
+  expect([shown(), state()], "before the answer").toEqual(["it's mine ", "ready"]);
+  await nerve.answer(1, "it&#39;s mine");
+  expect([shown(), state()], "after it").toEqual(["it's mine ", "ready"]);
+  expect(snapshot?.dirty).toBe(false);
+  await type("it's mine too");
+  await type("it's mine ");
+  await wait();
+  expect(save, "an edit back to what nerve stored is saved already").toHaveBeenCalledTimes(1);
+});
+it("another's change drawn while a write is out, and overwritten by it, asks nothing", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  await render(true, "theirs");
+  expect(state()).toBe("ready");
+  await render(true, "mine");
+  await nerve.answer(1, "mine");
+  expect([shown(), state()]).toEqual(["mine ", "ready"]);
+});
+it("a refused write leaves another's change drawn meanwhile in conflict with the input", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  await wait();
+  await render(true, "theirs");
+  await nerve.refuse(1);
+  expect([shown(), state()]).toEqual(["mine", "conflict"]);
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await click("resume");
+  expect(save).toHaveBeenCalledTimes(2);
+});
+it("another's change drawn after the write's echo replaces a saved input and conflicts with a newer one", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  await render(true, "mine");
+  await render(true, "theirs");
+  await nerve.answer(1, "mine");
+  expect([shown(), state()], "nothing typed since").toEqual(["theirs", "ready"]);
+  await type("mine again ");
+  await wait();
+  await type("mine again and more");
+  await render(true, "theirs again");
+  await nerve.answer(2, "mine again");
+  expect([shown(), state()], "typed since").toEqual(["mine again and more", "conflict"]);
+  await wait();
+  expect(save).toHaveBeenCalledTimes(2);
+});
+it("the last edit flushed by a body that is drawn again at once is saved by that write alone", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await render(false);
+  await render(true);
+  expect(save).toHaveBeenCalledTimes(1);
+  await render(true, "mine");
+  await nerve.answer(1, "mine");
+  await wait();
+  expect([shown(), state()]).toEqual(["mine ", "ready"]);
+  expect(snapshot?.dirty).toBe(false);
+  expect(save).toHaveBeenCalledTimes(1);
+});
+it("the answer to a withdrawn body's write is not taken for another's change by input edited since", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  canFlush = false;
+  await render(false);
+  canFlush = true;
+  await render(true);
+  await type("mine too ");
+  await render(true, "mine");
+  await nerve.answer(1, "mine");
+  expect([shown(), state()]).toEqual(["mine too ", "ready"]);
+  await wait();
+  expect(save.mock.calls.map(([value]) => value)).toEqual(["mine ", "mine too "]);
+});
+it("an answer that comes while no body is drawn is heard by the next: newer input is preserved, not in conflict", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  await type("mine and more");
+  canFlush = false;
+  await render(false);
+  await nerve.answer(1, "mine");
+  canFlush = true;
+  await render(true, "mine");
+  expect([shown(), state()]).toEqual(["mine and more", "preserved"]);
+});
+it("a refusal that comes while no body is drawn is heard by the next", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  await wait();
+  canFlush = false;
+  await render(false);
+  await nerve.refuse(1);
+  canFlush = true;
+  await render(true);
+  expect([shown(), state()]).toEqual(["mine", "preserved"]);
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});
+it("choosing the latest saved content while a withdrawn body's write is still out ends at what that write stored", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  canFlush = false;
+  await render(false);
+  canFlush = true;
+  await render(true);
+  await click("discard");
+  expect([shown(), state()]).toEqual(["original", "ready"]);
+  await render(true, "mine");
+  await nerve.answer(1, "mine");
+  expect([shown(), state()]).toEqual(["mine", "ready"]);
+});
+it("input taken back to the old base during a conflict can still be kept", async () => {
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  await type("original");
+  expect(state()).toBe("conflict");
+  await click("resume");
+  expect(save).toHaveBeenCalledExactlyOnceWith("original");
+  expect(state()).toBe("ready");
+});
+
+const waitsFor = () => snapshot?.waitsFor;
+it("waits for nerve while a save is out or goes by itself, and for the user once one is refused", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  expect(waitsFor(), "nothing typed").toBeUndefined();
+  await type("mine");
+  expect(waitsFor(), "before the debounce").toBe("nerve");
+  await wait();
+  expect(waitsFor(), "sent").toBe("nerve");
+  await nerve.refuse(1);
+  expect(waitsFor(), "refused").toBe("user");
+  await click("retry");
+  expect(waitsFor(), "sent again").toBe("nerve");
+  await nerve.answer(2, "mine");
+  expect(waitsFor(), "stored").toBeUndefined();
+});
+it("waits for the user when another's change is in conflict, and for nerve once he keeps his", async () => {
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  expect(waitsFor()).toBe("user");
+  await type("mine too");
+  expect(waitsFor()).toBe("user");
+  await click("resume");
+  await wait();
+  expect(waitsFor()).toBeUndefined();
+});
+it("waits for the user when its body was withdrawn before the save, unless that save is out already", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor(), "no body drawn").toBe("user");
+  canFlush = true;
+  await render(true);
+  expect([state(), waitsFor()]).toEqual(["preserved", "user"]);
+  await click("resume");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor(), "sent, no body drawn").toBe("nerve");
+  canFlush = true;
+  await render(true);
+  expect([state(), waitsFor()], "sent").toEqual(["preserved", "nerve"]);
+  await nerve.answer(1, "mine");
+  expect(waitsFor()).toBeUndefined();
+});
+it("waits for the user when the end of its body would not save it: unfinished, or read-only", async () => {
+  await render(true);
+  await type("unfinished");
+  await wait();
+  expect(waitsFor(), "unfinished").toBe("user");
+  await type("finished");
+  expect(waitsFor(), "finished").toBe("nerve");
+  await act(async () => root.render(<Input disabled />));
+  expect(waitsFor(), "read-only").toBe("user");
+  await render(false);
+  expect(save).not.toHaveBeenCalled();
+});
+it("waits for the user over a value nerve would refuse, though an earlier one is still on its way", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  await wait();
+  await type("too long");
+  expect([refusal(), waitsFor()], "before the debounce").toEqual([false, "user"]);
+  await wait();
+  expect([refusal(), waitsFor()], "refused here, never sent").toEqual([true, "user"]);
+  await nerve.answer(1, "mine");
+  expect([shown(), refusal(), waitsFor()], "the earlier one stored").toEqual(["too long", true, "user"]);
+  expect(sent()).toEqual(["mine"]);
+});
+it("each edit starts the debounce anew", async () => {
+  const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  await render(true);
+  await type("mi");
+  await pass(1000);
+  await type("mine");
+  await pass(1000);
+  expect(sent()).toEqual([]);
+  await pass(500);
+  expect(sent()).toEqual(["mine"]);
+});
+it("input that turning read-only kept from being saved is saved once editable again", async () => {
+  await render(true);
+  await type("mine");
+  await act(async () => root.render(<Input disabled />));
+  await wait();
+  expect(sent(), "read-only").toEqual([]);
+  await render(true);
+  expect(sent(), "as after an edit, not at once").toEqual([]);
+  await wait();
+  expect([sent(), state(), waitsFor()]).toEqual([["mine"], "ready", undefined]);
+});
+it("turning editable again sends neither what was refused nor what waits for the user", async () => {
+  const turned = async (initial = "original") => {
+    await act(async () => root.render(<Input initial={initial} disabled />));
+    await render(true, initial);
+    await wait();
+  };
+  save.mockRejectedValueOnce(new Error("refused"));
+  await render(true);
+  await type("mine");
+  await wait();
+  await turned();
+  expect([sent(), refusal()]).toEqual([["mine"], true]);
+  await type("mine too");
+  await turned("theirs");
+  expect([sent(), state()]).toEqual([["mine"], "conflict"]);
+});
+it("never waits for the user over the editor's own value, nor while a replacement is confirmed", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await click("migrate");
+  await wait();
+  await nerve.refuse(1);
+  expect(waitsFor(), "the editor makes it again").toBeUndefined();
+  await type("mine");
+  await render(true, "theirs");
+  expect(waitsFor()).toBe("user");
+  await click("restore");
+  expect(waitsFor()).toBe("nerve");
+  await nerve.answer(2, "restored");
+  expect(waitsFor()).toBeUndefined();
+});
+
+it("what the editor makes of unsaved input is the user's still, and kept as his", async () => {
+  await render(true);
+  await click("migrate");
+  await click("migrate again");
+  expect(waitsFor(), "of nothing typed").toBeUndefined();
+  await type("mine");
+  await click("migrate");
+  expect(waitsFor()).toBe("nerve");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor()).toBe("user");
+  canFlush = true;
+  await render(true);
+  expect([shown(), state()]).toEqual(["migrated", "preserved"]);
+});
+
+const refusal = () => !!host.querySelector('[role="alert"]');
+const sent = () => save.mock.calls.map(([value]) => value);
+it("saving preserved input waits for the write a withdrawn body left out, and once that is refused saves it", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine ");
+  await wait();
+  canFlush = false;
+  await render(false);
+  canFlush = true;
+  await render(true);
+  expect(state()).toBe("preserved");
+  await click("resume");
+  expect(sent(), "it is on its way already").toEqual(["mine "]);
+  await nerve.refuse(1);
+  expect([state(), refusal(), waitsFor()]).toEqual(["preserved", true, "user"]);
+  await click("resume");
+  await nerve.answer(2, "mine");
+  expect([state(), refusal(), waitsFor()], "saved").toEqual(["ready", false, undefined]);
+  expect(sent()).toEqual(["mine ", "mine "]);
+});
+it("input kept over another's change stands on it: the old base, typed again, is saved", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  await click("resume");
+  await nerve.refuse(1);
+  await type("original");
+  await wait();
+  expect(sent()).toEqual(["mine", "original"]);
+});
+it("a replacement confirmed during a conflict ends it, before its own base is drawn", async () => {
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  await click("restore");
+  expect([shown(), state()]).toEqual(["restored", "ready"]);
+  await render(true, "restored");
+  expect([shown(), state()]).toEqual(["restored", "ready"]);
+});
+it("an earlier write refused says nothing of the newer input, which is saved", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("one");
+  await wait();
+  await type("two");
+  await nerve.refuse(1);
+  expect([refusal(), waitsFor()]).toEqual([false, "nerve"]);
+  await wait();
+  await nerve.answer(2, "two");
+  expect([sent(), refusal(), state()]).toEqual([["one", "two"], false, "ready"]);
+});
+it("a conflict whose other change is undone leaves the input preserved, and editing it saves it", async () => {
+  await render(true);
+  await type("mine");
+  await render(true, "theirs");
+  await render(true, "original");
+  expect(state()).toBe("preserved");
+  await type("mine too");
+  await wait();
+  expect([sent(), state()]).toEqual([["mine too"], "ready"]);
+});
+
+describe("another's change that comes while something is under way in the view, with nothing typed", () => {
+  const busy = async () => {
+    await render(true);
+    underWay = true;
+    await render(true, "theirs");
+  };
+  it("waits: the old value is neither replaced nor sent over theirs", async () => {
+    await busy();
+    expect([shown(), state(), show.mock.calls]).toEqual(["original", "busy", []]);
+    expect(waitsFor(), "leaving would end it").toBe("user");
+    await click("resume");
+    await wait();
+    expect([sent(), state()]).toEqual([[], "busy"]);
+  });
+  it("is in conflict with it once it ends in a change of the value", async () => {
+    await busy();
+    underWay = false;
+    await type("original and an image");
+    expect(state()).toBe("conflict");
+    await wait();
+    expect(sent()).toEqual([]);
+    await click("resume");
+    expect([sent(), state()]).toEqual([["original and an image"], "ready"]);
+  });
+  it("takes its place once the user chooses the latest", async () => {
+    await busy();
+    await click("discard");
+    expect([shown(), state(), waitsFor()]).toEqual(["theirs", "ready", undefined]);
+    expect(show.mock.calls).toEqual([["theirs"]]);
+  });
+  it("takes its place once it can: at the next base, or as the body turns read-only", async () => {
+    await busy();
+    underWay = false;
+    await render(true, "theirs again");
+    expect([shown(), state()]).toEqual(["theirs again", "ready"]);
+    underWay = true;
+    await render(true, "theirs at last");
+    expect(state()).toBe("busy");
+    underWay = false;
+    await act(async () => root.render(<Input initial="theirs at last" disabled />));
+    expect([shown(), state()]).toEqual(["theirs at last", "ready"]);
+    expect(sent()).toEqual([]);
+  });
+  it("leaves nothing to wait for when it is undone, or when the body, and what was under way in it, ends", async () => {
+    await busy();
+    await render(true, "original");
+    expect([shown(), state(), waitsFor()]).toEqual(["original", "ready", undefined]);
+    await render(true, "theirs");
+    canFlush = false;
+    await render(false);
+    expect(waitsFor()).toBeUndefined();
+    await render(true, "theirs");
+    expect([shown(), state()]).toEqual(["theirs", "ready"]);
+  });
+  it("goes on waiting through what the editor alone makes, and is in conflict with what is typed after it", async () => {
+    await busy();
+    await click("migrate");
+    expect([shown(), state()]).toEqual(["migrated", "busy"]);
+    await type("migrated and mine");
+    expect(state()).toBe("conflict");
+    await wait();
+    expect(sent()).toEqual([]);
+  });
+  it("waits beside the editor's own value too, which is not sent over theirs", async () => {
+    save.mockRejectedValueOnce(new Error("refused"));
+    await render(true);
+    await click("migrate");
+    await wait();
+    expect(refusal()).toBe(true);
+    underWay = true;
+    await render(true, "theirs");
+    expect([state(), refusal()], "nor is its refusal told").toEqual(["busy", false]);
+    await click("resume");
+    await wait();
+    expect(sent()).toEqual(["migrated"]);
+  });
 });
