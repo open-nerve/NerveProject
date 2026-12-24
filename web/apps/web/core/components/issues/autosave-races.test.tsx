@@ -121,7 +121,7 @@ it.each(["intake", "detail"] as const)(
     expect
       .soft(
         tab.patches().map((call) => call.body),
-        "the body drawn again migrates once more and saves that once, as a migration"
+        "the body drawn again saves it once, as a migration"
       )
       .toEqual([{ description_html: expect.stringContaining(`src="${imageID}"`), skip_activity: true }]);
     expect.soft(saving(), "the header does not stay at Saving").toBe(false);

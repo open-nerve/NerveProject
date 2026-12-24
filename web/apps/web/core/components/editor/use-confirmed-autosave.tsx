@@ -58,7 +58,7 @@ export function useConfirmedAutosave<T>({
   const { writes } = retention;
   const [owner] = useState(() => {
     const kept = retention.read();
-    const input = kept?.dirty && !kept.transient ? kept : undefined;
+    const input = kept?.dirty ? kept : undefined;
     const shown = input ? input.value : initial;
     return {
       active: false,
@@ -73,9 +73,9 @@ export function useConfirmedAutosave<T>({
       revision: kept?.revision ?? 0,
       attempted: kept?.attempted ?? -1,
       dirty: !!input,
-      transient: false,
+      transient: input?.transient ?? false,
       replacing: false,
-      paused: (input ? "preserved" : undefined) as AutosavePause | undefined,
+      paused: (input && !input.transient ? "preserved" : undefined) as AutosavePause | undefined,
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -234,7 +234,7 @@ export function useConfirmedAutosave<T>({
     // The body this one replaces sends its last edit as it ends, which is after this one read what it kept: React renders
     // this body first, then runs the cleanups of the other, then the layout effects of this one.
     const kept = latest.current.retention.read();
-    if (kept?.revision === owner.revision) owner.attempted = kept.attempted;
+    if (kept) owner.attempted = kept.attempted;
     return () => {
       owner.active = false;
       clearTimeout(owner.timer);
@@ -246,7 +246,7 @@ export function useConfirmedAutosave<T>({
           Promise.resolve().then(() => request(input, transient))
         );
       }
-      // The editor's own value is no change to be saved any more: the next body's editor makes one of its own.
+      // The header outlives the body, and is not to go on saying that a value which is not the user's is being saved.
       if (owner.dirty && owner.transient) latest.current.status("saved");
       remember();
     };
@@ -296,8 +296,9 @@ export function useConfirmedAutosave<T>({
     schedule();
   }, [disabled, judge, remember, schedule]);
   /**
-   * @param transient True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no
-   * input of the user's, so nothing waits for it, and the next body starts from the base, not from it.
+   * @param transient True for a value only the editor makes (M8 P5 spec §2.12). It is saved like any other, and the next
+   * body goes on with it, but it is no input of the user's: nothing waits for it, it is not offered to him as preserved,
+   * and another's change takes its place.
    */
   const change = useCallback(
     (next: T, transient = false) => {

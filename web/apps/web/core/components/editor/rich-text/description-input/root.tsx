@@ -128,8 +128,8 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   } = useConfirmedAutosave({
     initial: initialValue ?? "",
     same: sameDescription,
-    // Transient is the editor's own migration: the block identities it gives a stored body as it builds its view, and
-    // gives again once rebuilt; anything typed after them is no migration (M8 P5 spec §2.12).
+    // Transient is the editor's own migration: the block identities it gives a stored body as it builds its view.
+    // Anything typed after them is no migration (M8 P5 spec §2.12).
     save: (description_html, isMigrationUpdate) => onSubmit({ description_html }, isMigrationUpdate),
     prepareSave: prepareSubmit
       ? () => {

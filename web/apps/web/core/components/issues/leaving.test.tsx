@@ -319,7 +319,7 @@ describe("the peek turned full screen, which draws its body anew", () => {
     await waitForPickerDOM(() => !!tab.editor() && tab.titleField() !== before, "the body drawn anew");
   };
 
-  it("keeps nothing of what the editor alone made of the description, refused: another's takes its place", async () => {
+  it("offers nothing of what the editor alone made of the description, refused: another's takes its place", async () => {
     await tab.setBody("<p>Original body</p>");
     refuse();
     await open("peek");
@@ -327,6 +327,7 @@ describe("the peek turned full screen, which draws its body anew", () => {
     expect(tab.patches(), "the block identities sent").toHaveLength(1);
     expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
     await fullScreen();
+    expect(document.querySelector('[role="alert"]'), "still refused").not.toBeNull();
     expect([text().includes("content_files.input"), reloadAsks()]).toEqual([false, false]);
     await act(async () =>
       tab.app.issue.issues.acceptRead(
@@ -338,6 +339,25 @@ describe("the peek turned full screen, which draws its body anew", () => {
     expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Theirs", false]);
     await closings.Escape();
     expect([question(), peeked()]).toEqual([undefined, false]);
+  });
+
+  it("sends what the editor alone made of the description once, and not over another's change made since", async () => {
+    await tab.setBody("<p>Original body</p>");
+    const { patch } = tab.control;
+    const held: Parameters<typeof patch>[0][] = [];
+    tab.control.patch = (call) => void held.push(call);
+    await open("peek");
+    await tab.debounce();
+    expect(held, "the block identities, on their way").toHaveLength(1);
+    await fullScreen();
+    await settled();
+    tab.control.patch = patch;
+    await act(async () => patch(held[0]!));
+    // Another's change at nerve, which the page has not read.
+    patch({ ...held[0]!, body: { description_html: "<p>Theirs</p>" }, answer: () => undefined });
+    await tab.debounce();
+    await tab.debounce();
+    expect([tab.canonical().description_html, tab.patches().length]).toEqual(["<p>Theirs</p>", 1]);
   });
 
   /** The title typed just before, which the body sends as it ends; nerve has yet to answer. */
