@@ -228,6 +228,69 @@ it("reports no change when every block of an opened description already has its 
   expect(onChange).not.toHaveBeenCalled();
 });
 
+const typeText = (text: string) =>
+  act(async () => {
+    const { from, to } = editor!.state.selection;
+    editor!.view.dispatch(editor!.state.tr.insertText(text, from, to));
+  });
+
+it("ends undo at a replaced document, and undoes what is typed after it", async () => {
+  await render({ editable: true, initialValue: "<p>mine</p>", value: null });
+  expect(editor!.can().undo(), "block ids are no step of the user's").toBe(false);
+  await act(async () => editor!.commands.setTextSelection(5));
+  await typeText(" text");
+  expect(editor!.can().undo()).toBe(true);
+  // without ids, so the editor adds them to it
+  await act(async () => ref.current!.setEditorValue("<p>theirs</p><p>more</p>"));
+  expect(editor!.getHTML()).toMatch(/data-id=.*data-id=/);
+  expect([editor!.can().undo(), editor!.can().redo()]).toEqual([false, false]);
+  await act(async () => editor!.commands.undo());
+  expect(bare(editor!.getHTML())).toBe("<p>theirs</p><p>more</p>");
+
+  await act(async () => editor!.commands.setTextSelection(7));
+  await typeText("!");
+  await act(async () => editor!.commands.undo());
+  expect(bare(editor!.getHTML())).toBe("<p>theirs</p><p>more</p>");
+  expect([editor!.can().undo(), editor!.can().redo()]).toEqual([false, true]);
+  await act(async () => editor!.commands.redo());
+  expect(bare(editor!.getHTML())).toBe("<p>theirs!</p><p>more</p>");
+});
+
+it.each([
+  { name: "where it was", caret: 4, html: "<p>theirs</p><p>more</p>", expected: 4 },
+  { name: "at the end of a shorter document", caret: 9, html: "<p>new</p>", expected: 4 },
+  { name: "in the next text when a block starts there", caret: 7, html: "<p>four5</p><p>more</p>", expected: 8 },
+])(
+  "puts the caret $name when the document is replaced, and leaves the focus alone",
+  async ({ caret, html, expected }) => {
+    await render({ editable: true, initialValue: "<p>my own text</p>", value: null });
+    const outside = document.body.appendChild(document.createElement("input"));
+    outside.focus();
+    await act(async () => editor!.commands.setTextSelection(caret));
+    await act(async () => ref.current!.setEditorValue(html));
+    expect([editor!.state.selection.from, editor!.state.selection.to]).toEqual([expected, expected]);
+    expect(document.activeElement).toBe(outside);
+
+    await act(async () => editor!.view.focus());
+    await act(async () => ref.current!.setEditorValue(html));
+    expect(editor!.view.hasFocus()).toBe(true);
+  }
+);
+
+it("keeps the other plugins working through a replaced document", async () => {
+  await render({ editable: true, initialValue: '<p data-id="a">mine</p>', value: null });
+  const { plugins } = editor!.state;
+  await act(async () => ref.current!.setEditorValue('<p data-id="b">theirs</p><p data-id="c"></p>'));
+  // the same plugins, not rebuilt: their views, such as a running image transfer, live on
+  expect(editor!.state.plugins).toBe(plugins);
+  await act(async () => editor!.commands.setTextSelection(9));
+  expect(editor!.view.dom.querySelector("[data-placeholder]")).not.toBeNull();
+  await act(async () => editor!.commands.splitBlock());
+  const ids = editor!.state.doc.children.map((node) => node.attrs.id as string);
+  expect(ids.slice(0, 2)).toEqual(["b", "c"]);
+  expect(new Set(ids).size).toBe(3);
+});
+
 it("tells the host about replaced content only when asked to, and clears to an empty paragraph", async () => {
   await render({ editable: true, initialValue: '<p data-id="p">before</p>', value: null });
   await act(async () => ref.current!.setEditorValue("<p>quiet</p>"));

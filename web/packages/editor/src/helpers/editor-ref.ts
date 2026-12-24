@@ -16,6 +16,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
 import type { EditorRefApi, IEditorProps, TEditorCommands } from "@/types";
 // local imports
+import { replaceDocument } from "./replace-document";
 import { scrollToNodeViaDOMCoordinates } from "./scroll-to-node";
 
 type TArgs = Pick<IEditorProps, "getEditorMetaData"> & {
@@ -79,7 +80,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       return utilityStorage.activeDropbarExtensions.length > 0;
     },
     setEditorValue: (content, emitUpdate = false) => {
-      editor?.commands.setContent(content, emitUpdate);
+      if (editor) replaceDocument(editor, content, emitUpdate);
     },
     executeMenuItemCommand: (props) => {
       const { itemKey } = props;
