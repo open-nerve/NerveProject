@@ -13,6 +13,8 @@ import { useTranslation } from "@nerve/i18n";
 import { AlertModalCore } from "@nerve/ui";
 // components
 import { Translated } from "@/components/common/translated";
+// hooks
+import { useLabel } from "@/hooks/store/use-label";
 // local imports
 import { useLabelChanges } from "./use-label-changes";
 
@@ -24,10 +26,13 @@ type Props = {
 
 export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props) {
   const { isOpen, onClose, data } = props;
+  const { getProjectLabelsTree } = useLabel();
   const { remove } = useLabelChanges();
   const { t } = useTranslation();
   // states
   const [isDeleteLoading, setIsDeleteLoading] = useState(false);
+  // the labels under it, which nerve deletes with it: only a label at the top has any
+  const count = getProjectLabelsTree(data?.project_id)?.find((label) => label.id === data?.id)?.children.length ?? 0;
 
   const handleClose = () => {
     onClose();
@@ -54,8 +59,10 @@ export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props)
       secondaryButtonText={t("cancel")}
       content={
         <Translated
-          i18nKey="project_settings.labels.delete.body"
-          values={{ name: <span className="font-medium text-primary">{data?.name}</span> }}
+          i18nKey={
+            count > 0 ? "project_settings.labels.delete.body_with_children" : "project_settings.labels.delete.body"
+          }
+          values={{ name: <span className="font-medium text-primary">{data?.name}</span>, count }}
         />
       }
     />
