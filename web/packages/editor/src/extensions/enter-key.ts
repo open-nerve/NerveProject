@@ -9,10 +9,10 @@ import type { RefObject } from "react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
-import type { IEditorProps } from "@/types";
+import type { ILiteTextEditorProps } from "@/types";
 
 /** The callback is read as Enter is pressed: the editor keeps this extension through every later render of its host. */
-export const EnterKeyExtension = (onEnterKeyPress: RefObject<IEditorProps["onEnterKeyPress"]>) =>
+export const EnterKeyExtension = (onEnterKeyPress: RefObject<ILiteTextEditorProps["onEnterKeyPress"]>) =>
   Extension.create({
     name: CORE_EXTENSIONS.ENTER_KEY,
 

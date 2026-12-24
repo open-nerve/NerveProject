@@ -33,7 +33,9 @@ import { contentImageIDs } from "@/hooks/editor/verify-images";
 import type { LiteTextEditor as RealLiteTextEditor } from "./lite-text/editor";
 import type { RichTextEditor as RealRichTextEditor } from "./rich-text/editor";
 
-type Props = ComponentProps<typeof RealLiteTextEditor> | ComponentProps<typeof RealRichTextEditor>;
+type LiteProps = ComponentProps<typeof RealLiteTextEditor>;
+type RichProps = ComponentProps<typeof RealRichTextEditor>;
+type Props = LiteProps | (RichProps & { onEnterKeyPress?: undefined });
 type Content = { html: string; past: string[]; future: string[] };
 type Api = Pick<
   EditorRefApi,
@@ -167,5 +169,5 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   );
 }
 
-export const LiteTextEditor = (props: ComponentProps<typeof RealLiteTextEditor>) => <Field kind="lite" {...props} />;
-export const RichTextEditor = (props: ComponentProps<typeof RealRichTextEditor>) => <Field kind="rich" {...props} />;
+export const LiteTextEditor = (props: LiteProps) => <Field kind="lite" {...props} />;
+export const RichTextEditor = (props: RichProps) => <Field kind="rich" {...props} />;

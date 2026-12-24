@@ -272,6 +272,17 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type, blockIds })
     expect(shown()).toBe("Set");
     expect(told).toHaveLength(3);
   });
+  it("takes back nothing from before it was emptied", async () => {
+    await render();
+    await type(" more");
+    await act(async () => ref.current!.clearEditor());
+    await undo();
+    await act(async () => ref.current!.undo());
+    expect(shown()).toBe("");
+    await act(async () => ref.current!.redo());
+    expect(shown()).toBe("");
+    expect(told).toEqual([`change ${renders}: One more`]);
+  });
   it("has the focus when it is given, or asked for as it is built, and not for a value that is set", async () => {
     await render();
     await act(async () => ref.current!.setEditorValue(body("Set")));

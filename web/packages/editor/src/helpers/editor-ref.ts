@@ -29,7 +29,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
   return {
     blur: () => editor?.commands.blur(),
     clearEditor: (emitUpdate = false) => {
-      editor?.commands.clearContent(emitUpdate);
+      if (editor) replaceDocument(editor, "", emitUpdate);
     },
     createSelectionAtCursorPosition: () => {
       if (!editor) return;

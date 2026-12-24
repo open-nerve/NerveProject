@@ -26,12 +26,10 @@ type TInboxIssueDescription = {
     issueValue: Partial<IssueDetail>[keyof Partial<IssueDetail>]
   ) => void;
   editorRef: RefObject<EditorRefApi | null>;
-  onEnterKeyPress?: (e?: any) => void;
 };
 
 export const InboxIssueDescription = observer(function InboxIssueDescription(props: TInboxIssueDescription) {
-  const { containerClassName, workspaceSlug, projectId, workspaceId, data, handleData, editorRef, onEnterKeyPress } =
-    props;
+  const { containerClassName, workspaceSlug, projectId, workspaceId, data, handleData, editorRef } = props;
   // i18n
   const { t } = useTranslation();
 
@@ -48,7 +46,6 @@ export const InboxIssueDescription = observer(function InboxIssueDescription(pro
       onChange={(_description: object, description_html: string) => handleData("description_html", description_html)}
       placeholder={(isFocused, description) => t(getDescriptionPlaceholderI18n(isFocused, description))}
       containerClassName={containerClassName}
-      onEnterKeyPress={onEnterKeyPress}
       // A field of the form: its wrapper is no Tab stop of its own (-1; the editor itself is the description's stop),
       // and the editor lets Tab and Shift+Tab move on outside lists (list-keymap.ts), where it would swallow them
       tabIndex={-1}

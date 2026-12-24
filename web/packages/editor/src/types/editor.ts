@@ -118,14 +118,16 @@ export type IEditorProps = {
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
   onChange?: (json: object, html: string, options?: { isMigrationUpdate?: boolean }) => void;
-  onEnterKeyPress?: (e?: any) => void;
   onTransaction?: () => void;
   placeholder?: string | ((isFocused: boolean, value: string) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;
 };
 
-export type ILiteTextEditorProps = IEditorProps;
+export type ILiteTextEditorProps = IEditorProps & {
+  /** What Enter does in this editor, where Shift+Enter makes the new line. */
+  onEnterKeyPress?: (e?: any) => void;
+};
 
 export type IRichTextEditorProps = IEditorProps & {
   dragDropEnabled?: boolean;

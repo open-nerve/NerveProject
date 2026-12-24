@@ -16,6 +16,7 @@ import type { TCommentsOperations } from "@nerve/types";
 import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
+import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
@@ -76,9 +77,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   useLayoutEffect(() => {
     if (!follow(comment.comment_html)) return;
     setValue("comment_html", comment.comment_html);
-    // Once this commit is done: the editor may be another by then, built of what the last render had, and an editor
-    // draws its images with flushSync, which React refuses in the commit.
-    queueMicrotask(() => editorRef.current?.setEditorValue(comment.comment_html, false));
+    setValueAfterCommit(editorRef, comment.comment_html);
   }, [follow, comment.comment_html, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);

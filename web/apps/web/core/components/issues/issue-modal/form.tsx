@@ -129,9 +129,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // states: the form's attempts beside its submit (saved to drafts, a draft published), for a refused field's focus
   const [draftSubmitCount, setDraftSubmitCount] = useState(0);
 
-  // refs
-  const submitBtnRef = useRef<HTMLButtonElement | null>(null);
-
   // store hooks
   const { selectedParentIssue, setSelectedParentIssue } = useIssueModal();
 
@@ -299,7 +296,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                     descriptionHtmlData={data?.description_html}
                     editorRef={editorRef}
                     images={content?.images}
-                    submitBtnRef={submitBtnRef}
                     workspaceSlug={workspaceSlug}
                     projectId={projectId}
                     handleDescriptionHTMLDataChange={handleDescriptionChange}
@@ -349,7 +345,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 isMoving={isMoving}
                 moveToIssue={moveToIssue}
                 primaryButtonText={primaryButtonText}
-                submitBtnRef={submitBtnRef}
                 onClose={onClose}
                 onSaveDraft={async () => {
                   clearErrors();

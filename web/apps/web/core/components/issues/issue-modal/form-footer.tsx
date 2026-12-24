@@ -5,7 +5,6 @@
  */
 
 import type { IssueDescriptionLoadState } from "./types";
-import type { MutableRefObject } from "react";
 // i18n
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
@@ -33,7 +32,6 @@ type IssueFormFooterProps = {
     default: string;
     loading: string;
   };
-  submitBtnRef: MutableRefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onSaveDraft: () => Promise<void>;
   onMoveToProjects: () => Promise<void>;
@@ -55,7 +53,6 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
     isMoving,
     moveToIssue,
     primaryButtonText,
-    submitBtnRef,
     onClose,
     onSaveDraft,
     onMoveToProjects,
@@ -86,7 +83,6 @@ export function IssueFormFooter(props: IssueFormFooterProps) {
             variant={moveToIssue ? "secondary" : "primary"}
             size="lg"
             type="submit"
-            ref={submitBtnRef}
             loading={isSubmitting}
             disabled={isSubmitting || isPending || isMoving || descriptionLoadState !== "ready" || planningLoading}
           >

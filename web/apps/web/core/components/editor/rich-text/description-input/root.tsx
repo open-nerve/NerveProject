@@ -5,6 +5,7 @@
  */
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { setValueAfterCommit } from "../../set-value-after-commit";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
 import { useIssueDetailText } from "@/hooks/use-issue-detail-input";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
@@ -144,9 +145,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     resumesOnEdit: (input) => contentImageIDs(input).ids.length === 0,
     // The editor reads initialValue only as it is built. One not built yet has nothing to replace, and will read it.
     view: {
-      // The editor draws its images with flushSync, which React refuses in the commit that brings another's change: the
-      // microtask runs once that commit is done, before anything the user does next.
-      show: (html) => queueMicrotask(() => editorRef.current?.setEditorValue(html, false)),
+      show: (html) => setValueAfterCommit(editorRef, html),
       // Read-only, an image without its file is unfinished in the body as it is stored, and nobody is at it.
       replaceable: () => disabled || (editorRef.current?.isEditorReadyToDiscard() ?? true),
     },

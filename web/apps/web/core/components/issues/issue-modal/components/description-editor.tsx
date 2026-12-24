@@ -25,7 +25,6 @@ type TIssueDescriptionEditorProps = {
   editorRef: React.MutableRefObject<EditorRefApi | null>;
   /** Only a stored draft's content lifetime grants images; other forms keep stored images inert. */
   images?: EditorImages;
-  submitBtnRef: React.MutableRefObject<HTMLButtonElement | null>;
   workspaceSlug: string;
   projectId: string | null;
   handleDescriptionHTMLDataChange: (descriptionHtmlData: string, source?: IssueDescriptionChangeSource) => void;
@@ -38,7 +37,6 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
     descriptionHtmlData,
     editorRef,
     images,
-    submitBtnRef,
     workspaceSlug,
     projectId,
     handleDescriptionHTMLDataChange,
@@ -89,7 +87,6 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
               onChange={(_description, description_html, options) => {
                 handleDescriptionHTMLDataChange(description_html, options?.isMigrationUpdate ? "migration" : "edit");
               }}
-              onEnterKeyPress={() => submitBtnRef?.current?.click()}
               ref={editorRef}
               placeholder={(isFocused, description) => t(getDescriptionPlaceholderI18n(isFocused, description))}
               containerClassName="pt-3 min-h-[120px]"

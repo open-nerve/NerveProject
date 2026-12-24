@@ -59,7 +59,6 @@ type HostKind = "detail" | "peek" | "create" | "edit" | "draft" | "shared";
 function Host({ kind }: { kind: HostKind }) {
   const issueOperations = useIssueOperations("ws", "A", "x");
   const editorRef = useRef<EditorRefApi>(null);
-  const submitBtnRef = useRef<HTMLButtonElement>(null);
   const { control } = useForm<IssueFormValues>({ defaultValues: { ...issueDetailOf("x"), project_id: "A" } });
   const context = { workspaceSlug: "ws", projectId: "A", issueId: "x", issueOperations, isArchived: false };
   if (kind === "detail") return <IssueMainContent {...context} isEditable />;
@@ -90,7 +89,6 @@ function Host({ kind }: { kind: HostKind }) {
       isDraft={kind === "draft"}
       descriptionHtmlData="<p>Form</p>"
       editorRef={editorRef}
-      submitBtnRef={submitBtnRef}
       workspaceSlug="ws"
       projectId={kind === "draft" ? null : "A"}
       handleDescriptionHTMLDataChange={noop}
