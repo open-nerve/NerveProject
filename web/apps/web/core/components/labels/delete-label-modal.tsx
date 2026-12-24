@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { Label } from "@nerve/api-client";
@@ -26,13 +26,19 @@ type Props = {
 
 export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props) {
   const { isOpen, onClose, data } = props;
-  const { getProjectLabelsTree } = useLabel();
+  const { getLabelById, getProjectLabelsTree } = useLabel();
   const { remove } = useLabelChanges();
   const { t } = useTranslation();
   // states
   const [isDeleteLoading, setIsDeleteLoading] = useState(false);
-  // the labels under it, which nerve deletes with it: only a label at the top has any
-  const count = getProjectLabelsTree(data?.project_id)?.find((label) => label.id === data?.id)?.children.length ?? 0;
+  // The label asked about and how many are under it, which nerve deletes with it, as the store has them now. Once the
+  // store has it no more (deleted) or the page lets it go (closed), the dialog keeps what it said while it fades out.
+  const asked = useRef({ name: "", count: 0 });
+  if (data && getLabelById(data.id)) {
+    const top = getProjectLabelsTree(data.project_id)?.find((label) => label.id === data.id);
+    asked.current = { name: data.name, count: top?.children.length ?? 0 };
+  }
+  const { name, count } = asked.current;
 
   const handleClose = () => {
     onClose();
@@ -62,7 +68,7 @@ export const DeleteLabelModal = observer(function DeleteLabelModal(props: Props)
           i18nKey={
             count > 0 ? "project_settings.labels.delete.body_with_children" : "project_settings.labels.delete.body"
           }
-          values={{ name: <span className="font-medium text-primary">{data?.name}</span>, count }}
+          values={{ name: <span className="font-medium text-primary">{name}</span>, count }}
         />
       }
     />

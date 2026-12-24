@@ -296,10 +296,11 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   expect([removed.answer.status(), removed.body]).toEqual([200, { parent_id: null }]);
   await expect(page.locator("h6")).toHaveText(["UI", "Defect", "Feature"]);
 
-  // Defect deleted from its menu, its dialog held while nerve answers: Escape does not dismiss it, Cancel is disabled;
-  // it closes once nerve has deleted Defect with the label under it.
+  // Defect deleted from its menu, its dialog saying that the label under it goes too, and held while nerve answers:
+  // Escape does not dismiss it, Cancel is disabled; it closes once nerve has deleted Defect with the label under it.
   await labelRow(page, "Defect").getByRole("button", { name: "Options" }).click();
   await page.getByRole("menuitem", { name: "Delete label" }).click();
+  await expect(dialog).toContainText("delete Defect? 1 label under it will also be deleted.");
   const deletion = await sentHeld(page, "DELETE", `/api/v0/labels/${bug.id}`, () =>
     dialog.getByRole("button", { name: "Delete" }).click()
   );

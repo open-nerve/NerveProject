@@ -4,11 +4,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
+import { noContent } from "@/lib/auth/fake-nerve";
+import { until } from "@/lib/auth/fake-time";
+import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { listTab, loadLabels, webLabels } from "@/store/fake-project-lists";
 import { LabelStore } from "@/store/label.store";
 import { DeleteLabelModal } from "./delete-label-modal";
@@ -111,4 +114,37 @@ it("counts the labels under it as the store has them, one read while it is open 
     await loadLabels(tab.nerve, tab.store, [feature, frontend, backend]);
   });
   expect(body()).toContain("2 labels under it");
+});
+
+/** The dialog as the labels' page shows it: the page lets the label go as the dialog closes. */
+function Page() {
+  const [label, setLabel] = useState<Label | null>(feature);
+  return <DeleteLabelModal isOpen={!!label} onClose={() => setLabel(null)} data={label} />;
+}
+const press = (name: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((button) => button.textContent === name)!
+      .click()
+  );
+it.each(["Cancel", "Delete"] as const)("closed by %s, says the same until it is gone", async (how) => {
+  await setLanguage("en");
+  await loadLabels(tab.nerve, tab.store, [feature, frontend, backend]);
+  await act(async () => root.render(<Page />));
+  const asked = body();
+  expect(asked).toContain("delete feature? 2 labels under it");
+  const said = new Set<ReturnType<typeof body>>();
+  const watch = new MutationObserver(() => {
+    if (document.querySelector('[role="dialog"]')) said.add(body());
+  });
+  watch.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  await press(how);
+  if (how === "Delete") {
+    const deletions = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
+    await act(async () => until(() => deletions().length === 1, "the deletion"));
+    await act(async () => deletions()[0]!.answer(noContent()));
+  }
+  await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "the dialog gone");
+  watch.disconnect();
+  expect([...said]).toEqual([asked]);
 });
