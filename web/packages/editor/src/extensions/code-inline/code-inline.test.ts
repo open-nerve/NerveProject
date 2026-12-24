@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { bare, createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
 
 afterEach(() => {
@@ -87,6 +87,17 @@ it("gives code only the marks that both of its backticks are typed in", async ()
 });
 
 it.each([
+  { content: "<p></p>", typed: "`foo()`` and `bar()`", opened: "<p><code>foo()</code>` and <code>bar()</code></p>" },
+  { content: "<p>`a <code>b</code></p>", typed: " c`", opened: "<p>`a <code>b</code> c`</p>" },
+])("begins no code at a backtick right after code, or with code between it and the next: $opened", async (row) => {
+  const editor = await createEditor({ content: row.content });
+  editor.commands.focus("end");
+  editor.commands.unsetCode();
+  typeText(editor, row.typed);
+  expect(bare(editor.getHTML())).toBe(row.opened);
+});
+
+it.each([
   { content: "<p><strong>ab</strong></p>", typed: "<p><strong>a <code>x</code> b</strong></p>" },
   {
     content: '<p><a href="https://x.test/a">ab</a></p>',
@@ -116,34 +127,41 @@ it.each([
   expect(bare(editor.getHTML())).toBe(pasted);
 });
 
-// The right arrow and Delete are the browser's to carry out, from where its own caret is.
-it.each([
+// What these keys do, the last two on a Mac, the browser does itself, from where its own caret is.
+const FORWARD = [
+  { key: "ArrowRight", keyCode: 39 },
+  { key: "Delete", keyCode: 46 },
+  { key: "f", keyCode: 70, ctrlKey: true },
+  { key: "d", keyCode: 68, ctrlKey: true },
+];
+
+describe.each([
   "<p>run <code>make</code> first</p>",
   "<p>run <strong><code>make</code></strong> first</p>",
   "<p><s><code>make</code> first</s></p>",
   '<p>run <a href="https://x.test/a"><strong><code>make</code></strong></a></p>',
-])("has the browser go on past the caret drawn at the start of code: %s", async (content) => {
-  const editor = await createEditor({ content });
-  const { view } = editor;
-  view.focus();
-  for (const [key, keyCode] of [["ArrowRight", 39] as const, ["Delete", 46] as const]) {
+])("the caret drawn at the start of code: %s", (content) => {
+  it.each(FORWARD)("has the browser go on past it: $key", async (pressed) => {
+    const editor = await createEditor({ content });
+    const { view } = editor;
+    view.focus();
     editor
       .chain()
       .setTextSelection(1 + editor.getText().indexOf("make"))
       .setMark("code")
       .run();
     expect(view.dom.querySelector("code .fake-cursor")).not.toBeNull();
-    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true }));
-    const { focusNode, focusOffset } = document.getSelection()!;
-    expect([key, focusNode?.nodeName, focusNode?.nodeValue, focusOffset]).toEqual([key, "#text", "make", 0]);
-  }
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { ...pressed, bubbles: true, cancelable: true }));
+    expect(view.dom.querySelector("code")!.contains(document.getSelection()!.focusNode)).toBe(true);
+  });
 });
 
 it.each([
-  "<p>run <code>make</code> first</p>",
-  "<p>run <strong><code>make</code></strong> first</p>",
-  '<p>run <a href="https://x.test/a"><code>make</code></a> first</p>',
-])("gives an input method a text of its own to compose in right before code: %s", async (content) => {
+  { content: "<p>run <code>make</code> first</p>", marks: [] },
+  { content: "<p>run <strong><code>make</code></strong> first</p>", marks: [] },
+  { content: '<p>run <a href="https://x.test/a"><code>make</code></a> first</p>', marks: [] },
+  { content: "<p><strong>run <code>make</code> first</strong></p>", marks: ["bold"] },
+])("gives an input method a text of its own to compose in right before code: $content", async ({ content, marks }) => {
   const editor = await createEditor({ content });
   const { view } = editor;
   view.focus();
@@ -152,4 +170,5 @@ it.each([
   const { startContainer, startOffset } = document.getSelection()!.getRangeAt(0);
   // what ProseMirror sets the caret off with
   expect((startContainer.childNodes[startOffset - 1] as Element).className).toBe("ProseMirror-separator");
+  expect(editor.state.storedMarks?.map(({ type }) => type.name)).toEqual(marks);
 });

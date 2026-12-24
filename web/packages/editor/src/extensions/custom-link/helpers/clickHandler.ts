@@ -4,21 +4,15 @@
  * See the LICENSE file for details.
  */
 
-import { getAttributes } from "@tiptap/core";
-import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // helpers
 import { isStorableHref } from "@/helpers/link-url";
 
-type ClickHandlerOptions = {
-  type: MarkType;
-};
-
-export function clickHandler(options: ClickHandlerOptions): Plugin {
+export function clickHandler(): Plugin {
   return new Plugin({
     key: new PluginKey("handleClickLink"),
     props: {
-      handleClick: (view, pos, event) => {
+      handleClick: (view, _pos, event) => {
         if (event.button !== 0) {
           return false;
         }
@@ -31,29 +25,22 @@ export function clickHandler(options: ClickHandlerOptions): Plugin {
           a = a?.parentNode as HTMLElement;
         }
 
-        if (!els.find((value) => value.nodeName === "A")) {
+        const link = els.find((value) => value.nodeName === "A") as HTMLAnchorElement | undefined;
+
+        // Where nothing is edited, the browser itself opens the link around what is clicked on.
+        if (!link || (!view.editable && link !== event.target)) {
           return false;
         }
 
-        const attrs = getAttributes(view.state, options.type.name);
-        const link = event.target as HTMLLinkElement;
-
-        const href = link?.href ?? attrs.href;
-        const target = link?.target ?? attrs.target;
-
-        if (link && href) {
-          // Defence in depth: catches any dangerous URI that slipped past the editor's parse- and render-time guards
-          // (GHSA-v2vv-7wq3-8w2j).
-          if (!isStorableHref(href)) {
-            return false;
-          }
-
-          window.open(href, target, "noopener,noreferrer");
-
-          return true;
+        // Defence in depth: catches any dangerous URI that slipped past the editor's parse- and render-time guards
+        // (GHSA-v2vv-7wq3-8w2j).
+        if (!isStorableHref(link.href)) {
+          return false;
         }
 
-        return false;
+        window.open(link.href, link.target, "noopener,noreferrer");
+
+        return true;
       },
     },
   });

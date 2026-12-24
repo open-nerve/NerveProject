@@ -158,7 +158,9 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
           findLinks(text).map(({ value, start, href }) => ({ text: value, index: start, data: { href } })),
         // An address left alone is no reason to answer null: that takes back every other link of the paste.
         handler: ({ state, range: { from, to }, match }) => {
-          if (!isInCode(state.doc, from, to)) state.tr.addMark(from, to, this.type.create({ href: match.data?.href }));
+          if (isInCode(state.doc, from, to)) return;
+          // What is typed after the paste is outside the link, also when the address goes on in the text behind it.
+          state.tr.addMark(from, to, this.type.create({ href: match.data?.href })).removeStoredMark(this.type);
         },
       }),
     ];
@@ -176,11 +178,7 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
     }
 
     if (this.options.openOnClick) {
-      plugins.push(
-        clickHandler({
-          type: this.type,
-        })
-      );
+      plugins.push(clickHandler());
     }
 
     if (this.options.linkOnPaste) {

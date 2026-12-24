@@ -511,6 +511,13 @@ it("tells the host about replaced content only when asked to, and clears to an e
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
+it("gives an id of its own to each list that one with both tasks and plain items is split into", async () => {
+  const html = `<ol data-id="one"><li>a</li><li>${DONE} b</li><li>c</li></ol>`;
+  const { view } = await createEditor({ content: html });
+  const ids = Array.from(view.dom.querySelectorAll("ul,ol"), (list) => list.getAttribute("data-id"));
+  expect([ids.length, new Set(ids).size, ids.includes(null)]).toEqual([3, 3, false]);
+});
+
 it.each(TASKS)("pastes the HTML of $name with its tasks told from its plain items", async ({ html, opened }) => {
   const pasted = await createEditor();
   pasteText(pasted, html, "text/html");

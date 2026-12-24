@@ -1,9 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   destroyEditors();
   document.body.replaceChildren();
 });
@@ -28,6 +29,14 @@ it("links an address in pasted text only when the server keeps it", async () => 
   pasteText(editor, `${REFUSED} and ${KEPT} and [files](${REFUSED})`);
   expect(editor.getText()).toBe(`${REFUSED} and ${KEPT} and files`);
   expect(links(editor)).toEqual([[KEPT, KEPT]]);
+});
+
+it("types what follows a pasted address outside its link, also right before a text", async () => {
+  const editor = await createEditor({ content: "<p>a说明</p>" });
+  editor.commands.setTextSelection(2);
+  pasteText(editor, `x\n\nsee ${KEPT}`);
+  typeText(editor, "。");
+  expect(editor.state.selection.$from.nodeBefore).toMatchObject({ text: "。", marks: [] });
 });
 
 it("links no address typed in inline code", async () => {
@@ -84,4 +93,31 @@ it.each([
   pasteText(editor, address);
   expect(editor.getText()).toBe(text);
   expect(links(editor)).toEqual(expected);
+});
+
+/** What a click there opens. The page has no layout here, by which ProseMirror would tell where it is in the text. */
+const click = (editor: Editor, element: Element) => {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: editor.view.posAtDOM(element, 0), inside: -1 });
+  for (const type of ["mousedown", "mouseup"])
+    element.dispatchEvent(new MouseEvent(type, { button: 0, bubbles: true, cancelable: true }));
+  return open.mock.calls;
+};
+
+const OPENED = [[KEPT, "_blank", "noopener,noreferrer"]];
+
+it.each([
+  { on: "a", content: `<p>see <a href="${KEPT}">docs</a></p>`, opened: OPENED },
+  { on: "code", content: `<p>see <a href="${KEPT}"><code>docs</code></a></p>`, opened: OPENED },
+  { on: "strong", content: `<p>see <a href="${KEPT}">the <strong>docs</strong></a></p>`, opened: OPENED },
+  { on: "code", content: `<p>see <a href="${KEPT}"><strong><code>docs</code></strong></a></p>`, opened: OPENED },
+  { on: "code", content: `<p><code>docs</code> <a href="${KEPT}">here</a></p>`, opened: [] },
+])("opens a link that is clicked on anywhere in it, and nothing else: $content", async ({ on, content, opened }) => {
+  const editor = await createEditor({ content });
+  expect(click(editor, editor.view.dom.querySelector(on)!)).toEqual(opened);
+});
+
+it("leaves a click on something in a link to the browser, which follows the link where nothing is edited", async () => {
+  const editor = await createEditor({ content: `<p>see <a href="${KEPT}"><code>docs</code></a></p>`, editable: false });
+  expect(click(editor, editor.view.dom.querySelector("code")!)).toEqual([]);
 });

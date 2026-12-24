@@ -21,7 +21,12 @@ export const withRulesOutsideCode = (mark: AnyExtension): AnyExtension =>
               const { state, range, match } = props;
               const opening = range.from + match[0].search(/\S/);
               const text = range.from + match[0].indexOf(match.at(-1)!);
-              return isInCode(state.doc, opening, text) ? null : handler(props);
+              if (isInCode(state.doc, opening, text)) return null;
+              const result = handler(props);
+              // The closing ones, as the last ** of **`x`**, were typed after the code, not in it. Without them the caret
+              // is at the end of the code, where the next character would be code.
+              state.tr.removeStoredMark(state.schema.marks.code);
+              return result;
             },
           })
       );

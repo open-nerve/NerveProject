@@ -23,8 +23,10 @@ const checkboxOf = (item: Element): HTMLInputElement | undefined => {
 const isTask = (item: Element) => item.matches('[data-type="taskItem"]') || checkboxOf(item) !== undefined;
 
 /**
- * No list of the editor holds both tasks and plain items: a list with both keeps its first run of items of one kind, and
- * each further run gets a list like it right after, which is where the parser goes on.
+ * No list of the editor holds both tasks and plain items. The parser splits a list with both by itself, but puts the
+ * plain items after a task in a bullet list: those of a numbered list keep their numbers by being split here first. The
+ * list keeps its first run of items of one kind, and each further run gets a list like it right after, which is where the
+ * parser goes on.
  */
 const splitByKind = (list: Element) => {
   let run = list;
