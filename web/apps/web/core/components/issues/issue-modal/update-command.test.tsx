@@ -9,7 +9,7 @@ import { Controller, useFormContext } from "react-hook-form";
 import { beforeEach, expect, it } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { click, formUI, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
+import { click, formUI, migrate, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
 import type { IssueFormValues } from "./types";
 
 /** The modules' field as it changes the form's set: a pick adds the module "m-added". */
@@ -33,7 +33,7 @@ beforeEach(() => {
 it("sends a module added beside a migrated description alone, as an edit with its activity", async () => {
   await mountExisting("issue");
   await click("add a module");
-  await click("migrate description");
+  await migrate();
   await submit();
   await act(async () => until(() => writes().length === 1, "the edit"));
   expect(writes()[0]!.body).toEqual({ module_ids: ["m-added"] });

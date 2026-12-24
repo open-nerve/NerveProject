@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, forwardRef, useImperativeHandle, useState, type ComponentProps } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import type { RichTextEditor } from "@/components/editor/rich-text";
+import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { StoreContext } from "@/lib/store-context";
 import type { RootStore } from "@/store/root.store";
@@ -43,34 +43,7 @@ vi.mock("@/components/core/description-versions", () => ({
     <button onClick={() => void props.handleRestore("restored").catch(() => undefined)}>restore version</button>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value, setValue] = useState(props.initialValue);
-    // Match the editor contract: initialValue initializes; imperative replacement does not emit a change.
-    useImperativeHandle(ref, () => ({ setEditorValue: (next: string) => setValue(next) }));
-    return (
-      <>
-        <textarea
-          aria-label="description"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            props.onChange?.({}, event.target.value);
-          }}
-        />
-        <button
-          onClick={() => {
-            setValue(migratedDescription);
-            props.onChange?.({}, migratedDescription, { isMigrationUpdate: true });
-          }}
-        >
-          migrate blocks
-        </button>
-      </>
-    );
-  }),
-}));
-const migratedDescription = '<p data-id="existing-block">Original</p>';
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
@@ -144,9 +117,10 @@ const answer = (index: number, html: string) =>
     )
   );
 it.each(["debounce", "unmount"] as const)("sends a migration as boolean skip_activity through %s", async (timing) => {
-  await act(async () =>
-    [...host.querySelectorAll("button")].find((button) => button.textContent === "migrate blocks")!.click()
-  );
+  const description = host.querySelectorAll("textarea")[1]!;
+  await giveBlockIds(description);
+  const migratedDescription = description.value;
+  expect(migratedDescription).toContain("data-id=");
   if (timing === "unmount") await leave();
   else await act(async () => vi.advanceTimersByTimeAsync(1500));
   await act(async () => until(() => writes().length === 1, "migration PATCH"));

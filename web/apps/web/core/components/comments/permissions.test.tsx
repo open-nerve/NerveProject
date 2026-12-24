@@ -44,7 +44,8 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => binding.tab!.app.user,
   useUserPermissions: () => binding.tab!.app.user.permission,
 }));
-// The actual menu, permission store, comment commands and HTTP client remain in this consumer test.
+// The actual menu, permission store, comment commands and HTTP client remain in this consumer test. A placeholder is
+// enough for the comment's body: nothing is written in it here.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
 let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");

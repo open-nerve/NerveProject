@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, forwardRef, useImperativeHandle, useState, type ComponentProps } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type TNameDescriptionLoader } from "@nerve/types";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
 import { issueDetailOf } from "@/store/issue/fake-issues";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
@@ -18,36 +17,7 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value, setValue] = useState(props.initialValue);
-    // Match the editor contract: initialValue initializes; imperative replacement does not emit a change.
-    useImperativeHandle(ref, () => ({
-      setEditorValue: (next: string) => setValue(next),
-      isEditorReadyToDiscard: () => true,
-    }));
-    return (
-      <>
-        <textarea
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            props.onChange?.({}, event.target.value);
-          }}
-        />
-        <button
-          onClick={() => {
-            props.onChange?.({}, "undo");
-            props.onChange?.({}, props.initialValue);
-            setValue(props.initialValue);
-          }}
-        >
-          undo then redo
-        </button>
-      </>
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<void>[];
@@ -155,11 +125,8 @@ for (const kind of ["title", "description"] as const) {
     await render(kind, "confirmed");
     // An editor can emit both transactions in the same event turn. React has not committed between them.
     await act(async () => {
-      if (kind === "description") host.querySelector<HTMLButtonElement>("button")!.click();
-      else {
-        input("undo");
-        input("confirmed");
-      }
+      input("undo");
+      input("confirmed");
     });
     await debounce();
     expect(save).not.toHaveBeenCalled();

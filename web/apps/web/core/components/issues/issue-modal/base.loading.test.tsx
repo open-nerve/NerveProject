@@ -5,12 +5,11 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
 import type { Issue } from "@nerve/api-client";
-import React, { act, forwardRef, useImperativeHandle } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { configure, runInAction } from "mobx";
 // MobX actions remain real; configurable descriptors allow call-through observations.
 configure({ safeDescriptors: false });
@@ -105,18 +104,7 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: React.ComponentProps<typeof RichTextEditor>, ref) => {
-    useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    return (
-      <textarea
-        aria-label="description"
-        value={props.initialValue ?? ""}
-        onChange={(e) => props.onChange?.({}, e.target.value)}
-      />
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: React.PropsWithChildren) => <h3>{children}</h3>,

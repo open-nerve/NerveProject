@@ -15,9 +15,7 @@ vi.mock("@/lib/store-context", async () => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/components/editor/lite-text", async () => ({
-  LiteTextEditor: (await import("./fake-comment-editor")).commentEditor(),
-}));
+vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 let tab: Awaited<ReturnType<typeof commentFilesTab>>;
 let legacy: ReturnType<typeof watchLegacyFileTraffic>;
@@ -61,9 +59,11 @@ it("uploads privately and sends HTML plus the selected ordinary ID once, without
   await act(async () => until(() => posts().length === 1, "atomic comment"));
   expect(posts()[0]!.body).toEqual({ comment_html: "<p>my comment</p>", attachment_ids: ["asset-1"] });
   tab.control.comments = () => [{ ...tab.comment, id: "created", comment_html: "<p>my comment</p>" }];
+  const field = text();
   await act(async () => posts()[0]!.answer(json(201, tab.control.comments()[0])));
-  await waitForPickerDOM(() => !!text() && text()!.value === "<p></p>", "fresh empty form");
-  expect(document.activeElement).toBe(text());
+  await waitForPickerDOM(() => !!text() && text() !== field, "fresh form");
+  expect(text()!.value).toBe("<p></p>");
+  await waitForPickerDOM(() => document.activeElement === text(), "the focus, back in the composer");
   expect(document.body.textContent).not.toContain("comment.txt");
   expect(tab.nerve.calls.some((c) => c.path.includes("bulk") || c.path.includes("/api/assets"))).toBe(false);
   expect(posts()).toHaveLength(1);

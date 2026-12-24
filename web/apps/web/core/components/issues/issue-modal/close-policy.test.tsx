@@ -128,12 +128,12 @@ it("pendingCannotCloseOrResubmit, retains a refused form and closes only after a
 });
 it("returnsFocusToConnectedTrigger after outer Escape, and readiness blocks the same close decision", async () => {
   await openForm();
-  formUI.editorReady = false;
+  await fill('textarea[aria-label="description"]', "<p>New</p><image-component></image-component>");
   await escape(document.querySelector("#name")! as HTMLElement);
   await click("discard");
   expect(close).not.toHaveBeenCalled();
   expect(dialogs()).toHaveLength(1);
-  formUI.editorReady = true;
+  await fill('textarea[aria-label="description"]', "<p>New</p>");
   await escape(document.querySelector("#name")! as HTMLElement);
   expect(close).toHaveBeenCalledOnce();
   expect(dialogs()).toHaveLength(0);
@@ -200,7 +200,7 @@ it("saveToDraftsFromCreateKeepsFormOnRefusal: empty title bypasses publish valid
 it("draft saving from a create form checks the actual editor readiness before sending", async () => {
   await openForm();
   expect(button("save_to_drafts")).toBeDefined();
-  formUI.editorReady = false;
+  await fill('textarea[aria-label="description"]', "<p>New</p><image-component></image-component>");
   await click("save_to_drafts");
   expect(writes()).toHaveLength(0);
   expect(close).not.toHaveBeenCalled();

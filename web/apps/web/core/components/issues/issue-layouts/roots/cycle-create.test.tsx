@@ -60,10 +60,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock(
-  "@/components/editor/rich-text",
-  async () => (await import("@/components/issues/issue-modal/fake-dialog")).editor
-);
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 // The form's default properties are out, but for the test that looks under the form's cycle field (P7a spec 2.6, R17):
 // the real cycle and modules fields alone.
 const properties = vi.hoisted(() => ({ planning: false }));

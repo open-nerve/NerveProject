@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useState, type ComponentProps } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueMainContent } from "./issue-detail/main-content";
 import type { TIssueOperations } from "./issue-detail/root";
@@ -31,21 +30,7 @@ vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
 vi.mock("./peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: (props: ComponentProps<typeof RichTextEditor>) => {
-    const [value, setValue] = useState(props.initialValue);
-    return (
-      <textarea
-        aria-label="description"
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          props.onChange?.({}, event.target.value);
-        }}
-      />
-    );
-  },
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let requests: HeldChange<IssueDetail>[];

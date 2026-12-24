@@ -29,9 +29,7 @@ vi.mock("@nerve/ui", async (importOriginal) => ({
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
 }));
 // The real editor, without the lazy boundary the intake form loads it through.
-vi.mock("@/components/editor/rich-text/editor", async () => ({
-  RichTextEditor: (await import("@/components/editor/rich-text/editor-implementation")).RichTextEditor,
-}));
+vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("./issue-properties", () => ({ InboxIssueProperties: () => null }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),

@@ -73,10 +73,7 @@ vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   ...(await import("@/components/issues/issue-modal/fake-dialog")).modal,
 }));
-vi.mock(
-  "@/components/editor/rich-text",
-  async () => (await import("@/components/issues/issue-modal/fake-dialog")).editor
-);
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 // The crumbs and the page's own quick actions have their own tests (page.test.tsx, actions-host.test.tsx).
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));

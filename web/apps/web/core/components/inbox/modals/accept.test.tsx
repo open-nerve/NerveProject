@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, forwardRef, useImperativeHandle, useState, type ComponentProps } from "react";
+import { act, type ComponentProps } from "react";
 import { useFormContext } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueIntake } from "@nerve/api-client";
 import type { EmptyStateCompact, EmptyStateDetailed } from "@nerve/propel/empty-state";
-import type { RichTextEditor } from "@/components/editor/rich-text";
+import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { IssueFormValues } from "@/components/issues/issue-modal/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -83,21 +83,7 @@ vi.mock("@/components/issues/issue-modal/components/parent-tag", () => ({ IssueP
 vi.mock("@/components/issues/issue-modal/components/default-properties", () => ({
   IssueDefaultProperties: () => <Properties />,
 }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value] = useState(props.initialValue);
-    useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    const migrate = () => props.onChange?.({}, value.replace("<p>", '<p data-id="b">'), { isMigrationUpdate: true });
-    return (
-      <>
-        <output data-description>{value}</output>
-        <button type="button" onClick={migrate}>
-          migrate description
-        </button>
-      </>
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 
 /** The form's properties: the state it holds, and a priority the user may pick. */
 function Properties() {
@@ -205,7 +191,7 @@ describe("the accept modal (R12, re-94 I2)", () => {
     "sends the triage alone once nothing changed but the block ids its editor may add (%s), then moves the selection",
     async (migrated) => {
       await accepting();
-      if (migrated) await act(async () => buttonSaying("migrate description", modal()!)!.click());
+      if (migrated) await giveBlockIds(modal()!.querySelector("textarea")!);
       await submit();
       expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
       await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));

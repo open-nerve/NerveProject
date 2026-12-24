@@ -20,7 +20,6 @@ import { MemoryRouter } from "react-router";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
-  ready: true,
 }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({
@@ -46,21 +45,20 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => binding.tab!.app.user,
   useUserPermissions: () => binding.tab!.app.user.permission,
 }));
-vi.mock("@/components/editor/lite-text", async () => ({
-  LiteTextEditor: (await import("./fake-comment-editor")).commentEditor(() => binding.ready),
-}));
+vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 let root: Root;
 let container: HTMLElement;
 const finished = vi.fn();
 const edited = vi.fn();
 const comment = { ...issueCommentOf("c-z"), actor_id: "u-actor" };
+const otherComment = { ...comment, id: "other-comment", issue_id: "other" };
 function Host({ id = "x", edit = false }: { id?: string; edit?: boolean }) {
   const operations = useWorkItemCommentOperations("ws", "A", id);
   return edit ? (
     <CommentCardEditForm
       key={id}
       activityOperations={operations}
-      comment={id === "x" ? comment : { ...comment, id: "other-comment", issue_id: id }}
+      comment={id === "x" ? comment : otherComment}
       isEditing
       projectId="A"
       workspaceId="id-ws"
@@ -81,7 +79,6 @@ function Host({ id = "x", edit = false }: { id?: string; edit?: boolean }) {
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  binding.ready = true;
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
   await seedAccount(binding.tab!.nerve, binding.tab!.app.user, accountOf("actor"));
@@ -146,7 +143,6 @@ it.each(["create", "edit"] as const)(
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );
     expect(tab.nerve.to(path).filter((call) => call.method === method)).toHaveLength(1);
-    expect(container.querySelector("textarea")?.disabled).toBe(true);
     expect(container.querySelector("textarea")?.closest("[inert]")).not.toBeNull();
     await act(async () => sent[0]!.answer(problem(403, "forbidden")));
     expect(container.querySelector("textarea")?.value).toBe("<p>keep my text</p>");
@@ -170,7 +166,7 @@ it.each(["create", "edit"] as const)(
         )
     );
     if (kind === "create") {
-      expect(container.querySelector("textarea")?.value).toBe("");
+      expect(container.querySelector("textarea")?.value).toBe("<p></p>");
       expect(finished).toHaveBeenCalledExactlyOnceWith(comment.id);
     } else expect(edited).toHaveBeenCalledExactlyOnceWith(false);
   }
@@ -279,13 +275,12 @@ for (const edit of [false, true]) {
       );
     });
     expect(binding.tab!.nerve.calls).toHaveLength(0);
-    binding.ready = false;
+    await fill("<p>中文</p><image-component></image-component>");
     await enter();
     await act(async () =>
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );
     expect(binding.tab!.nerve.calls).toHaveLength(0);
-    binding.ready = true;
     await fill("<p><br></p>");
     await enter();
     await act(async () =>
@@ -332,12 +327,16 @@ for (const edit of [false, true]) {
 
 it("an old edit confirmation neither closes the replacement form nor changes its input or feedback", async () => {
   const tab = binding.tab!;
-  const read = await requestedIssue(tab.nerve, () => tab.app.issue.issueDetail.comment.fetchComments("ws", "A", "x"), [
-    "GET",
-    "/api/v0/issues/x/comments",
-  ]);
-  read.call.answer(json(200, { data: [comment], next_cursor: null }));
-  await read.promise;
+  for (const [id, row] of Object.entries({ x: comment, other: otherComment })) {
+    // oxlint-disable-next-line no-await-in-loop -- one read after the other
+    const read = await requestedIssue(tab.nerve, () => tab.app.issue.issueDetail.comment.fetchComments("ws", "A", id), [
+      "GET",
+      `/api/v0/issues/${id}/comments`,
+    ]);
+    read.call.answer(json(200, { data: [row], next_cursor: null }));
+    // oxlint-disable-next-line no-await-in-loop -- one read after the other
+    await read.promise;
+  }
   await render("x", true);
   await fill("<p>Old edit</p>");
   await enter();

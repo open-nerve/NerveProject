@@ -30,9 +30,7 @@ vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetai
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
-vi.mock("@/components/editor/lite-text", async () => ({
-  LiteTextEditor: (await import("./fake-comment-editor")).commentEditor(),
-}));
+vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 // What stands beside the activity in the body has no part in this.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));

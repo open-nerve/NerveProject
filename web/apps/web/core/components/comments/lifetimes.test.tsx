@@ -17,9 +17,7 @@ vi.mock("@/lib/store-context", async () => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/components/editor/lite-text", async () => ({
-  LiteTextEditor: (await import("./fake-comment-editor")).commentEditor(),
-}));
+vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
 let tab: Awaited<ReturnType<typeof commentFilesTab>>;

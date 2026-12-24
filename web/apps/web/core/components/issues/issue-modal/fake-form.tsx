@@ -1,15 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, forwardRef, useImperativeHandle, useRef, useState, type ComponentProps, type ComponentType } from "react";
+import { act, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type React from "react";
-import { useFormContext } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, vi, type Mock } from "vitest";
 import type { Draft } from "@nerve/api-client";
 import type { EditorRefApi } from "@nerve/editor";
+import { giveBlockIds } from "@/components/editor/fake-editor";
 import type { ModalCore, ModalTitle } from "@nerve/ui";
 import { EIssuesStoreType } from "@nerve/types";
-import type { RichTextEditor } from "@/components/editor/rich-text";
 import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -55,8 +55,15 @@ vi.mock("./components/default-properties", async () => {
   return {
     IssueDefaultProperties: (props: ComponentProps<typeof IssueDateFields>) => {
       const Extra = formUI.extra;
+      const {
+        control,
+        formState: { isDirty },
+      } = useFormContext<IssueFormValues>();
+      const html = useWatch({ control, name: "description_html" });
       return (
         <>
+          <output data-form-dirty>{String(isDirty)}</output>
+          <output data-form-html>{html}</output>
           <IssueDateFields {...props} />
           {Extra && <Extra />}
         </>
@@ -78,46 +85,11 @@ vi.mock("@nerve/ui", async (original) => {
       formUI.realDialogs ? <actual.ModalTitle {...props} /> : <h3>{props.children}</h3>,
   };
 });
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
-    const [value, setValue] = useState(props.initialValue);
-    const {
-      formState: { isDirty },
-      getValues,
-    } = useFormContext<IssueFormValues>();
-    useImperativeHandle(ref, () => ({
-      isEditorReadyToDiscard: () => formUI.editorReady,
-      clearEditor: () => setValue(""),
-    }));
-    const migrate = () => {
-      const html = value.replace("<p>", '<p data-id="migrated">');
-      setValue(html);
-      props.onChange?.({}, html, { isMigrationUpdate: true });
-    };
-    return (
-      <>
-        <textarea
-          aria-label="description"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            props.onChange?.({}, event.target.value);
-          }}
-        />
-        <button type="button" onClick={migrate}>
-          migrate description
-        </button>
-        <output data-form-dirty>{String(isDirty)}</output>
-        <output data-form-html>{getValues("description_html")}</output>
-      </>
-    );
-  }),
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
-export const formUI: { realDialogs: boolean; editorReady: boolean; extra?: ComponentType } = {
+export const formUI: { realDialogs: boolean; extra?: ComponentType } = {
   realDialogs: false,
-  editorReady: true,
 };
 export let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -143,10 +115,11 @@ export const html = () => host.querySelector("[data-form-html]")?.textContent;
 export const submit = () =>
   act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 export const click = (name: string) => act(async () => button(name).click());
+/** The description's editor gives its blocks their ids. */
+export const migrate = () => giveBlockIds(host.querySelector('textarea[aria-label="description"]')!);
 export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean } = {}) {
   beforeEach(async () => {
     formUI.realDialogs = realDialogs;
-    formUI.editorReady = true;
     formUI.extra = undefined;
     vi.useFakeTimers();
     if (realDialogs) vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
