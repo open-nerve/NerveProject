@@ -23,7 +23,6 @@ type Props = {
   loading: boolean;
   /** Each of those lists nerve refused: its field says so, with a retry. */
   refusals?: Partial<Record<PlanningDomain, PlanningListRefusal>>;
-  handleFormChange: () => void;
 };
 
 /**
@@ -36,7 +35,7 @@ type Props = {
  * meanwhile). nerve's refusal of a field's value shows under it and describes it (R17).
  */
 export const IssuePlanningFields = observer(function IssuePlanningFields(props: Props) {
-  const { control, workspaceSlug, projectId, loading, refusals, handleFormChange } = props;
+  const { control, workspaceSlug, projectId, loading, refusals } = props;
   const { t } = useTranslation();
   const id = useId();
   const { getProjectById } = useProject();
@@ -62,10 +61,7 @@ export const IssuePlanningFields = observer(function IssuePlanningFields(props: 
               <div className="h-7">
                 <CycleDropdown
                   value={value}
-                  onChange={(picked) => {
-                    onChange(picked);
-                    handleFormChange();
-                  }}
+                  onChange={onChange}
                   projectId={project.id}
                   isInitializing={loading}
                   placeholder={t("cycle.label", { count: 1 })}
@@ -93,10 +89,7 @@ export const IssuePlanningFields = observer(function IssuePlanningFields(props: 
               <div className="h-7">
                 <ModuleDropdown
                   value={value}
-                  onChange={(change) => {
-                    onChange(modulesAfter(value, change));
-                    handleFormChange();
-                  }}
+                  onChange={(change) => onChange(modulesAfter(value, change))}
                   projectId={project.id}
                   isInitializing={loading}
                   buttonVariant="border-with-text"

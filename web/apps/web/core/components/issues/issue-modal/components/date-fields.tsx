@@ -8,15 +8,7 @@ import { DateDropdown } from "@/components/dropdowns/date";
 import type { IssueFormValues } from "../types";
 
 /** The paired date fields validate the pair while retaining the original single-field editing controls. */
-export function IssueDateFields({
-  control,
-  isDraft,
-  handleFormChange,
-}: {
-  control: Control<IssueFormValues>;
-  isDraft: boolean;
-  handleFormChange: () => void;
-}) {
+export function IssueDateFields({ control, isDraft }: { control: Control<IssueFormValues>; isDraft: boolean }) {
   const id = useId();
   const { t } = useTranslation();
   const [start, target] = useWatch({ control, name: ["start_date", "target_date"] });
@@ -40,10 +32,7 @@ export function IssueDateFields({
             <div className="h-7">
               <DateDropdown
                 value={value}
-                onChange={(date) => {
-                  onChange(date ? renderFormattedPayloadDate(date) : null);
-                  handleFormChange();
-                }}
+                onChange={(date) => onChange(date ? renderFormattedPayloadDate(date) : null)}
                 onClose={onBlur}
                 buttonVariant="border-with-text"
                 minDate={name === "target_date" ? (getDate(start) ?? undefined) : undefined}
