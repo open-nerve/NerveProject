@@ -49,6 +49,19 @@ async function openFiles(card: HTMLElement) {
   )!;
   await act(async () => trigger.click());
 }
+const commentCard = () => document.getElementById(`comment-${tab.comment.id}`)!;
+/** The comment's editor while it is edited; the one that shows the comment is read-only. */
+const editing = () => commentCard()?.querySelector<HTMLTextAreaElement>("textarea:not([readonly])");
+async function startEdit() {
+  await act(async () => commentCard().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  await waitForPickerDOM(() => !!document.querySelector('[role="menuitem"]'), "comment menu");
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "common.actions.edit")!
+      .click()
+  );
+  await waitForPickerDOM(() => !!editing(), "edit form");
+}
 async function issueUpload() {
   const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (button) => button.textContent === `content_files.title${tab.issue.attachment_count}`
@@ -64,16 +77,8 @@ async function issueUpload() {
 it("a failed comment edit and an independent new comment survive another attachment's complete and failed owner read", async () => {
   await tab.render();
   await tab.fill("<p>unsent new comment</p>");
-  const card = document.getElementById(`comment-${tab.comment.id}`)!;
-  await act(async () => card.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
-  await waitForPickerDOM(() => !!document.querySelector('[role="menuitem"]'), "comment menu");
-  await act(async () =>
-    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((item) => item.textContent === "common.actions.edit")!
-      .click()
-  );
-  await waitForPickerDOM(() => !!card.querySelector<HTMLTextAreaElement>("textarea:not([readonly])"), "edit form");
-  const edited = card.querySelector<HTMLTextAreaElement>("textarea")!;
+  await startEdit();
+  const edited = editing()!;
   await tab.fill("<p>keep failed edit</p>", edited);
   await tab.enter(edited);
   const path = `/api/v0/issue-comments/${tab.comment.id}`;
@@ -99,6 +104,47 @@ it("a failed comment edit and an independent new comment survive another attachm
   expect(document.getElementById(fresh.getAttribute("aria-describedby")!)?.textContent).toBe("errors.field.required");
   expect(tab.nerve.to(path)).toHaveLength(1);
   expect(tab.posts()).toHaveLength(0);
+});
+it.each(["saved", "cancelled"] as const)(
+  "an edit begun after one that was %s starts from the comment as it is now, not from what the last one left",
+  async (ended) => {
+    const path = `/api/v0/issue-comments/${tab.comment.id}`;
+    const answered = (comment_html: string, updated_at: string) => ({ ...tab.comment, comment_html, updated_at });
+    await tab.render();
+    await startEdit();
+    if (ended === "saved") {
+      await tab.fill("<p>my first edit</p>", editing()!);
+      await tab.enter(editing()!);
+      await act(async () => until(() => tab.nerve.to(path).length === 1, "first edit"));
+      const saved = answered("<p>my first edit</p>", "2026-10-30T01:00:00Z");
+      tab.control.comments = () => [saved];
+      await act(async () => tab.nerve.to(path)[0]!.answer(json(200, saved)));
+    } else await tab.click("common.cancel", commentCard());
+    await waitForPickerDOM(() => !!commentCard() && !editing(), "the edit ended");
+    tab.nerve.calls.length = 0;
+    // Its author changes it in another tab, and this page reads the comments again.
+    tab.control.comments = () => [answered("<p>changed elsewhere</p>", "2026-10-30T02:00:00Z")];
+    await act(async () => {
+      await tab.app.issue.issueDetail.comment.fetchComments("ws", "A", tab.issue.id);
+    });
+    await startEdit();
+    expect(editing()!.value).toBe("<p>changed elsewhere</p>");
+    await tab.enter(editing()!);
+    await act(async () => until(() => tab.nerve.to(path).length === 1, "second edit"));
+    expect(tab.nerve.to(path)[0]!.body).toEqual({ comment_html: "<p>changed elsewhere</p>" });
+  }
+);
+it("choosing Edit again during an edit keeps its input, also through a re-read that remounts the form", async () => {
+  await tab.render();
+  await startEdit();
+  await tab.fill("<p>under way</p>", editing()!);
+  await startEdit();
+  const form = editing()!;
+  await act(async () => {
+    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
+  });
+  await waitForPickerDOM(() => !!editing() && editing() !== form, "remounted form");
+  expect(editing()!.value).toBe("<p>under way</p>");
 });
 it.each([20, 15] as const)(
   "a non-author with effective role %i can read files, only admin can delete, and neither can add",
