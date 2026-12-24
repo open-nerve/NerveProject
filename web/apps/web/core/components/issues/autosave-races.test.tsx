@@ -29,6 +29,7 @@ vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivit
 vi.mock("@/components/issues/issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("@/components/issues/issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));
 vi.mock("@/components/issues/issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
+vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
 vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
 
@@ -238,16 +239,24 @@ const typing = {
     storedStart: `Don&#39;t say &#34;stop&#34; `,
   },
 };
+/** The field, emptied, of the detail as host draws it. */
+async function emptied(host: "detail" | "peek" | "intake", kind: "title" | "description") {
+  tab.control.rewrites = true;
+  if (host === "intake") await tab.toIntake();
+  await tab.render(host);
+  if (kind === "title") await tab.typeTitle("");
+  else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+  return typing[kind];
+}
+const fields = (["detail", "peek", "intake"] as const).flatMap((host) =>
+  (["title", "description"] as const).map((kind) => [host, kind] as const)
+);
 // nerve stores a write in its own writing (fake-body-images.tsx, asNerveStores), so the base its answer draws is not the
 // input that was sent. Only the answer tells it from another writer's change.
-it.each(["title", "description"] as const)(
-  "%s: nerve's own writing of what was saved leaves the field and its caret as they are, and is no conflict",
-  async (kind) => {
-    const { type, shown, caret, placeCaret, stored, start, storedStart } = typing[kind];
-    tab.control.rewrites = true;
-    await tab.render("detail");
-    if (kind === "title") await tab.typeTitle("");
-    else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+it.each(fields)(
+  "%s, %s: nerve's own writing of what was saved leaves the field and its caret as they are, and is no conflict",
+  async (host, kind) => {
+    const { type, shown, caret, placeCaret, stored, start, storedStart } = await emptied(host, kind);
     await type(start);
     await placeCaret(3);
     const release = heldFollowUps();
@@ -263,14 +272,10 @@ it.each(["title", "description"] as const)(
     expect.soft(tab.patches(), "nothing is sent again").toHaveLength(1);
   }
 );
-it.each(["title", "description"] as const)(
-  "%s: what is typed while a write is out is saved by the next one, though nerve stored the first in its own writing",
-  async (kind) => {
-    const { type, shown, stored, start } = typing[kind];
-    tab.control.rewrites = true;
-    await tab.render("detail");
-    if (kind === "title") await tab.typeTitle("");
-    else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+it.each(fields)(
+  "%s, %s: what is typed while a write is out is saved by the next one, though nerve stored the first in its own writing",
+  async (host, kind) => {
+    const { type, shown, stored, start } = await emptied(host, kind);
     const answer = heldWrites();
     const release = heldFollowUps();
     await type(start);

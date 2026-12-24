@@ -20,6 +20,7 @@ import { useUser } from "@/hooks/store/user";
 // services
 // local components
 import type { TIssueOperations } from "../issue-detail";
+import { descriptionSaves } from "../issue-detail/description-saves";
 import { IssueParentDetail } from "../issue-detail/parent";
 import { IssueReaction } from "../issue-detail/reactions";
 import { IssueTitleInput } from "../title-input";
@@ -90,18 +91,7 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
       <DescriptionInput
         autosaveRef={descriptionInputRef}
         images={images}
-        prepareSubmit={
-          issueOperations.prepareUpdate
-            ? () => {
-                const update = issueOperations.prepareUpdate!();
-                return (value, isMigrationUpdate) =>
-                  update(workspaceSlug, projectId, issueId, {
-                    description_html: value.description_html,
-                    ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                  }).then((stored) => stored.description_html);
-              }
-            : undefined
-        }
+        {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
         issueSequenceId={issue.sequence_id}
         containerClassName="-ml-3 border-none"
         disabled={disabled || isArchived}
@@ -109,14 +99,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
         entityId={issue.id}
         initialValue={issue.description_html}
         key={issue.id}
-        onSubmit={(value, isMigrationUpdate) =>
-          issueOperations
-            .update(workspaceSlug, issue.project_id, issue.id, {
-              description_html: value.description_html,
-              ...(isMigrationUpdate ? { skip_activity: true } : {}),
-            })
-            .then((stored) => stored.description_html)
-        }
         setIsSubmitting={setDescriptionStatus}
         projectId={issue.project_id}
         workspaceSlug={workspaceSlug}

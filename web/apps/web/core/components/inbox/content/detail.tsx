@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 // components
 import { DescriptionInput, type DescriptionInputHandle } from "@/components/editor/rich-text/description-input";
+import { descriptionSaves } from "@/components/issues/issue-detail/description-saves";
 import { IssueDescriptionVersions } from "@/components/issues/issue-detail/description-versions";
 import { IssueActivity } from "@/components/issues/issue-detail/issue-activity";
 import { IssueReaction } from "@/components/issues/issue-detail/reactions";
@@ -95,18 +96,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
         <DescriptionInput
           autosaveRef={descriptionInputRef}
           images={images}
-          prepareSubmit={
-            issueOperations.prepareUpdate
-              ? () => {
-                  const update = issueOperations.prepareUpdate!();
-                  return (value, isMigrationUpdate) =>
-                    update(workspaceSlug, projectId, issueId, {
-                      description_html: value.description_html,
-                      ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    }).then((stored) => stored.description_html);
-                }
-              : undefined
-          }
+          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
           issueSequenceId={issue.sequence_id}
           containerClassName="-ml-3 border-none"
           disabled={!editable}
@@ -114,14 +104,6 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           entityId={issueId}
           initialValue={issue.description_html}
           key={issueId}
-          onSubmit={(value, isMigrationUpdate) =>
-            issueOperations
-              .update(workspaceSlug, projectId, issueId, {
-                description_html: value.description_html,
-                ...(isMigrationUpdate ? { skip_activity: true } : {}),
-              })
-              .then((stored) => stored.description_html)
-          }
           projectId={projectId}
           setIsSubmitting={setDescriptionStatus}
           workspaceSlug={workspaceSlug}

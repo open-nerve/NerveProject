@@ -25,6 +25,7 @@ import { NameDescriptionUpdateStatus } from "../issue-update-status";
 import { PeekOverviewProperties } from "../peek-overview/properties";
 import { IssueTitleInput } from "../title-input";
 import { IssueActivity } from "./issue-activity";
+import { descriptionSaves } from "./description-saves";
 import { IssueParentDetail } from "./parent";
 import { IssueReaction } from "./reactions";
 import type { TIssueOperations } from "./root";
@@ -92,18 +93,7 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
         <DescriptionInput
           autosaveRef={descriptionInputRef}
           images={images}
-          prepareSubmit={
-            issueOperations.prepareUpdate
-              ? () => {
-                  const update = issueOperations.prepareUpdate!();
-                  return (value, isMigrationUpdate) =>
-                    update(workspaceSlug, projectId, issueId, {
-                      description_html: value.description_html,
-                      ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    }).then((stored) => stored.description_html);
-                }
-              : undefined
-          }
+          {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
           issueSequenceId={issue.sequence_id}
           containerClassName="-ml-6 border-none p-0! pl-6!"
           disabled={isArchived || !isEditable}
@@ -111,14 +101,6 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
           entityId={issue.id}
           initialValue={issue.description_html}
           key={issue.id}
-          onSubmit={(value, isMigrationUpdate) =>
-            issueOperations
-              .update(workspaceSlug, issue.project_id, issue.id, {
-                description_html: value.description_html,
-                ...(isMigrationUpdate ? { skip_activity: true } : {}),
-              })
-              .then((stored) => stored.description_html)
-          }
           projectId={issue.project_id}
           setIsSubmitting={setDescriptionStatus}
           workspaceSlug={workspaceSlug}
