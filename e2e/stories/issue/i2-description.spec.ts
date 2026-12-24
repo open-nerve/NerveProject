@@ -171,6 +171,54 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   });
 });
 
+/** HTML without what the editor adds to a body it opens, and without highlighting: spans with a class and nothing else. */
+const asWritten = (html: string) => html.replace(/ (?:data-id|class)="[^"]*"/g, "").replace(/<\/?span>/g, "");
+
+test("I2 (page): opening a description that another member wrote through the API saves the block ids its editor gives it and changes nothing else, neither its code with an empty line and highlighting nor its activity", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const author = await newAccount(api, info, "author");
+  await inviteAndAccept(api, seed.member.token, seed.slug, author, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: author.id, role: 15 }]);
+  const setup = "const a = 1;\n\n  const b = 2;";
+  const issue = await createIssue(api, author.token, seed.project.id, {
+    name: "Code in the description",
+    description_html:
+      `<p>Before</p><pre><code>${setup}</code></pre>` +
+      '<pre><code class="language-go"><span class="hljs-comment">// one line</span>\n' +
+      '<span class="hljs-keyword">func</span> main() {\n\n\t<span class="hljs-keyword">return</span>\n}</code></pre>' +
+      "<p>After</p>",
+  });
+  const main = "// one line\nfunc main() {\n\n\treturn\n}";
+  const before = await descriptionAuditRows(db, issue.id);
+  const path = `/api/v0/issues/${issue.id}`;
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
+  );
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
+  expect((await saved).status()).toBe(200);
+
+  const [stored] = await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [
+    issue.id,
+  ]);
+  if (!stored) throw new Error("no stored description");
+  expect(stored.description_html.match(/ data-id="[^"]+"/g), "an id for each block").toHaveLength(4);
+  expect(asWritten(stored.description_html)).toBe(asWritten(issue.description_html));
+  expect(stored.description_html).toContain('<code class="language-go">');
+  expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
+  expect((await activityPage(api, seed.member.token, issue.id, undefined, 100)).data.map((row) => row.field)).toEqual([
+    null,
+  ]);
+  await expect(page.getByText("created the work item.", { exact: true })).toBeVisible();
+  await expect(page.getByText("updated the description")).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
+
 // These description cases extend I2 without adding a second activity expectation shape.
 test("I2 (API): ordinary title/description writes audit in order, repeated saves merge and skip block-id saves preserve audit/version stamps", async ({
   api,

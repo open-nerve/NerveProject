@@ -100,6 +100,33 @@ it.each(["detail", "peek", "intake"] as const)(
     expect(text()).not.toContain("content_files.input");
   }
 );
+it.each(["detail", "peek", "intake"] as const)(
+  "%s: the code of another's description, an empty line and highlighting in it, is sent as it was with what is typed after it",
+  async (kind) => {
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    await priorityAnsweredWith({
+      description_html:
+        "<p>Before</p><pre><code>const a = 1;\n\n  const b = 2;\n</code></pre>" +
+        '<pre><code class="language-go"><span class="hljs-comment">// one line</span>\n' +
+        '<span class="hljs-keyword">func</span> main() {\n\n' +
+        '\t<span class="hljs-keyword">return</span> <span>__x__</span>\n}</code></pre><p>After</p>',
+    });
+    await tab.placeBodyCaret(Number.MAX_SAFE_INTEGER);
+    await tab.typeBody("!");
+    await tab.debounce();
+    expect(tab.patches()).toHaveLength(2);
+    const { description_html: sent } = tab.patches()[1]!.body as IssueUpdate;
+    const { body } = new DOMParser().parseFromString(sent!, "text/html");
+    expect([...body.children].map(({ tagName, textContent }) => [tagName, textContent])).toEqual([
+      ["P", "Before"],
+      ["PRE", "const a = 1;\n\n  const b = 2;\n"],
+      ["PRE", "// one line\nfunc main() {\n\n\treturn __x__\n}"],
+      ["P", "After!"],
+    ]);
+    expect(body.querySelector("pre + pre code")!.className).toBe("language-go");
+  }
+);
 it("a description saved elsewhere on the page, as by the edit dialog, is shown in the detail's editor", async () => {
   await tab.render();
   await act(async () =>
