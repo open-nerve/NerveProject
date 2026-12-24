@@ -6,7 +6,7 @@
 
 import type { IssueComment, IssueCommentUpdate } from "@nerve/api-client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useForm } from "react-hook-form";
 import type { EditorRefApi } from "@nerve/editor";
@@ -82,6 +82,12 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
   const commentHTML = watch("comment_html");
+  const { follow } = input;
+  useLayoutEffect(() => {
+    if (!follow(comment.comment_html)) return;
+    setValue("comment_html", comment.comment_html);
+    editorRef.current?.setEditorValue(comment.comment_html, false);
+  }, [follow, comment.comment_html, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
   const isEditorReadyToDiscard = editorRef.current?.isEditorReadyToDiscard();
@@ -94,18 +100,24 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     input.value.unknown ||
     !view?.canWrite("description");
 
+  /** Ends the edit with the comment as nerve has it. */
+  const finish = (html: string) => {
+    input.confirmed(html);
+    editorRef.current?.setEditorValue(html);
+    readOnlyEditorRef?.setEditorValue(html);
+    setToast({
+      type: TOAST_TYPE.SUCCESS,
+      title: t("common.success"),
+      message: t("issue.comments.update.success"),
+    });
+    setIsEditing(false);
+  };
   const onEnter = async (formData: IssueCommentUpdate) => {
     const current = capture();
-    if (
-      !current() ||
-      sending.current ||
-      input.conflict ||
-      input.value.unknown ||
-      !view?.canWrite("description") ||
-      isCommentEmpty(formData.comment_html) ||
-      !editorRef.current?.isEditorReadyToDiscard()
-    )
-      return;
+    if (!current() || sending.current || input.value.unknown || !view?.canWrite("description")) return;
+    // Nothing of the user's to send: a write would only put back the comment as this form last read it.
+    if (!input.edited()) return finish(comment.comment_html);
+    if (input.conflict || isCommentEmpty(formData.comment_html) || !editorRef.current?.isEditorReadyToDiscard()) return;
     sending.current = true;
     setSubmitting(true);
     setImageFailure(false);
@@ -126,16 +138,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     await followInSession(
       () =>
         activityOperations.updateComment(comment.id, formData, (answer) => {
-          if (!current() || !view.current) return;
-          input.confirmed(answer.comment_html);
-          editorRef.current?.setEditorValue(answer.comment_html);
-          readOnlyEditorRef?.setEditorValue(answer.comment_html);
-          setToast({
-            type: TOAST_TYPE.SUCCESS,
-            title: t("common.success"),
-            message: t("issue.comments.update.success"),
-          });
-          setIsEditing(false);
+          if (current() && view.current) finish(answer.comment_html);
         }),
       {
         failed: (error) => {
@@ -182,7 +185,9 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           id={comment.id}
           initialValue={commentHTML ?? ""}
           value={null}
-          onChange={(_json, comment_html) => {
+          onChange={(_json, comment_html, options) => {
+            // The block ids the editor gives the stored comment as it opens are no edit of the user's.
+            if (options?.isMigrationUpdate && !input.edited()) return;
             input.change(comment_html);
             clearErrors("comment_html");
             setValue("comment_html", comment_html);

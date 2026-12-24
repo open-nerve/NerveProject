@@ -117,6 +117,10 @@ const render = (disabled = false) =>
     )
   );
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+const inDialog = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === name
+  )!;
 async function open() {
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
   await act(async () => {
@@ -142,15 +146,15 @@ it.each([
     await act(async () => remove.click());
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(binding.tab!.nerve.calls).toHaveLength(0);
-    const [cancel, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button');
-    await act(async () => confirm!.click());
+    const [cancel, confirm] = [inDialog("cancel"), inDialog("delete")];
+    await act(async () => confirm.click());
     await act(async () =>
       until(() => binding.tab!.nerve.to("/api/v0/issue-comments/comment").length === 1, "admin delete")
     );
     const call = binding.tab!.nerve.to("/api/v0/issue-comments/comment")[0]!;
     expect(call.method).toBe("DELETE");
-    expect([cancel!.disabled, confirm!.disabled]).toEqual([true, true]);
-    await act(async () => confirm!.click());
+    expect([cancel.disabled, confirm.disabled]).toEqual([true, true]);
+    await act(async () => confirm.click());
     expect(binding.tab!.nerve.calls).toHaveLength(1);
     await act(async () => call.answer(noContent()));
     expect(document.querySelector('[role="dialog"]')).toBeNull();

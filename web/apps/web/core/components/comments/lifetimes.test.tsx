@@ -105,21 +105,25 @@ it("a failed comment edit and an independent new comment survive another attachm
   expect(tab.nerve.to(path)).toHaveLength(1);
   expect(tab.posts()).toHaveLength(0);
 });
-it.each(["saved", "cancelled"] as const)(
+it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
   "an edit begun after one that was %s starts from the comment as it is now, not from what the last one left",
   async (ended) => {
     const path = `/api/v0/issue-comments/${tab.comment.id}`;
     const answered = (comment_html: string, updated_at: string) => ({ ...tab.comment, comment_html, updated_at });
     await tab.render();
     await startEdit();
-    if (ended === "saved") {
+    if (ended !== "cancelled") {
       await tab.fill("<p>my first edit</p>", editing()!);
       await tab.enter(editing()!);
       await act(async () => until(() => tab.nerve.to(path).length === 1, "first edit"));
       const saved = answered("<p>my first edit</p>", "2026-10-30T01:00:00Z");
-      tab.control.comments = () => [saved];
-      await act(async () => tab.nerve.to(path)[0]!.answer(json(200, saved)));
-    } else await tab.click("common.cancel", commentCard());
+      if (ended === "saved") tab.control.comments = () => [saved];
+      await act(async () =>
+        tab.nerve.to(path)[0]!.answer(ended === "saved" ? json(200, saved) : problem(403, "forbidden"))
+      );
+      expect(editing()?.value).toBe(ended === "saved" ? undefined : "<p>my first edit</p>");
+    }
+    if (ended !== "saved") await tab.click("common.cancel", commentCard());
     await waitForPickerDOM(() => !!commentCard() && !editing(), "the edit ended");
     tab.nerve.calls.length = 0;
     // Its author changes it in another tab, and this page reads the comments again.
@@ -129,9 +133,10 @@ it.each(["saved", "cancelled"] as const)(
     });
     await startEdit();
     expect(editing()!.value).toBe("<p>changed elsewhere</p>");
+    await tab.fill("<p>changed elsewhere, then here</p>", editing()!);
     await tab.enter(editing()!);
     await act(async () => until(() => tab.nerve.to(path).length === 1, "second edit"));
-    expect(tab.nerve.to(path)[0]!.body).toEqual({ comment_html: "<p>changed elsewhere</p>" });
+    expect(tab.nerve.to(path)[0]!.body).toEqual({ comment_html: "<p>changed elsewhere, then here</p>" });
   }
 );
 it("choosing Edit again during an edit keeps its input, also through a re-read that remounts the form", async () => {

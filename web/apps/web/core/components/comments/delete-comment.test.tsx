@@ -205,9 +205,11 @@ for (const kind of ["page", "peek"] as const) {
     expect(card()).not.toBeNull();
     expect(deletions()).toHaveLength(1);
     const reshow = await confirmed(await confirm(2));
+    const focus = vi.spyOn(HTMLFormElement.prototype, "focus");
     await reshow();
     await waitForPickerDOM(() => !!composer(), "the body again");
     expect(document.activeElement).toBe(composer());
+    expect(focus.mock.calls, "the view stays where it is").toEqual([[{ preventScroll: true }]]);
     expect([card(), dialog(), document.querySelector("[inert]")]).toEqual([null, null, null]);
     expect(deletions()).toHaveLength(2);
   });

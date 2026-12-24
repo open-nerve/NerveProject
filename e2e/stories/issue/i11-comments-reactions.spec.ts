@@ -9,6 +9,7 @@ import {
   createIssueComment,
   createIssueReaction,
 } from "../../fixtures/comments";
+import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -252,8 +253,7 @@ test("I11 (page): a named comment menu lets a project administrator delete anoth
   );
   await expect(row.getByText("Author content", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(1);
+  expect(await closedByEscape(page)).toBe(false);
   await c12Evidence(page, "B16", "comment-delete-pending");
   expect((await held.release()).status()).toBe(204);
   await expect(dialog).toHaveCount(0);

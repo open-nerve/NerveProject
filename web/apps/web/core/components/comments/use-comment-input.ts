@@ -3,11 +3,15 @@ import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-error";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import type { RetainedForm } from "../issues/detail-input-state";
+const isEdited = (value: RetainedForm) => value.html !== value.baseHTML;
+/** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
+const rebased = (value: RetainedForm, baseHTML: string): RetainedForm =>
+  isEdited(value) ? value : { ...value, html: baseHTML, baseHTML };
 /** Pure input and outcome bookkeeping; callers retain their own canonical view and command guards. */
 export function useCommentInput(key: string, baseHTML: string) {
   const retained = useIssueDetailInput()?.form(key);
-  const [value, setValue] = useState<RetainedForm>(
-    () => retained?.read() ?? { html: baseHTML, baseHTML, attachmentIDs: [], revision: 0 }
+  const [value, setValue] = useState<RetainedForm>(() =>
+    rebased(retained?.read() ?? { html: baseHTML, baseHTML, attachmentIDs: [], revision: 0 }, baseHTML)
   );
   const latest = useRef({ retained, value });
   latest.current = { retained, value };
@@ -26,6 +30,18 @@ export function useCommentInput(key: string, baseHTML: string) {
         error: undefined,
         rejectedRevision: undefined,
       })),
+    [update]
+  );
+  /** Whether the user has changed the input, as it is now: a callback an editor holds may be an earlier render's. */
+  const edited = useCallback(() => isEdited(latest.current.value), []);
+  /** Takes an unedited input over to a new base; says whether it did, for the caller to show it. */
+  const follow = useCallback(
+    (base: string) => {
+      const next = rebased(latest.current.value, base);
+      if (next.baseHTML === latest.current.value.baseHTML) return false;
+      update(() => next);
+      return true;
+    },
     [update]
   );
   const select = useCallback(
@@ -51,10 +67,12 @@ export function useCommentInput(key: string, baseHTML: string) {
       focusAfterRead,
     }));
   const focused = useCallback(() => update((previous) => ({ ...previous, focusAfterRead: false })), [update]);
-  const conflict = value.html !== value.baseHTML && baseHTML !== value.baseHTML && value.html !== baseHTML;
+  const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
   return {
     value,
     change,
+    edited,
+    follow,
     select,
     begin,
     failed,

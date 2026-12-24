@@ -18,11 +18,11 @@ export function leaveDeletedFocus(detail: IssueDetailInputState): void {
 
 /**
  * Gives composer, as it mounts with the body shown again, the focus a deleted comment's dialog left; a control the
- * user has chosen meanwhile keeps it.
+ * user has chosen meanwhile keeps it. The view stays where it is: the composer may be far from the comment.
  */
 export function takeDeletedFocus(detail: IssueDetailInputState, composer: HTMLElement | null): void {
   if (!left.has(detail)) return;
   const unchosen = [left.get(detail), document.body, null];
   left.delete(detail);
-  if (unchosen.includes(document.activeElement)) composer?.focus();
+  if (unchosen.includes(document.activeElement)) composer?.focus({ preventScroll: true });
 }
