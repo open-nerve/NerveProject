@@ -28,6 +28,8 @@ const retention: AutosaveRetention<string> = {
   },
 };
 const same = (a: string, b: string) => a === b;
+/** What the host's header says of the save. */
+const status = vi.fn<(value: string) => void>();
 const send = (value: string) => save(value);
 const unsendable = (value: string) =>
   value === "unfinished" ? value : value === "too long" ? { error: new Error("too long") } : undefined;
@@ -40,7 +42,7 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
     initial,
     same,
     save: send,
-    status: () => undefined,
+    status,
     disabled,
     retention,
     unsendable,
@@ -68,6 +70,7 @@ beforeEach(() => {
   canFlush = true;
   underWay = false;
   show.mockReset();
+  status.mockReset();
   save.mockReset().mockImplementation(async (value) => value);
   host = document.createElement("div");
   document.body.append(host);
@@ -544,6 +547,51 @@ it("a conflict whose other change is undone leaves the input preserved, and edit
   await type("mine too");
   await wait();
   expect([sent(), state()]).toEqual([["mine too"], "ready"]);
+});
+
+describe("a body that takes the place of another in one render, as when the peek changes its style", () => {
+  const next = async (initial = "original") => act(async () => root.render(<Input key="next" initial={initial} />));
+  it("starts from what nerve has when the editor alone had made the value, though refused", async () => {
+    save.mockRejectedValueOnce(new Error("refused"));
+    await render(true);
+    await click("migrate");
+    await wait();
+    expect(refusal()).toBe(true);
+    await next();
+    expect([shown(), state(), refusal(), waitsFor()]).toEqual(["original", "ready", false, undefined]);
+    expect(status, "nor does the header go on about it").toHaveBeenLastCalledWith("saved");
+    await click("migrate again");
+    await next("theirs");
+    expect([shown(), state()], "another's change").toEqual(["theirs", "ready"]);
+    await wait();
+    expect(sent()).toEqual(["migrated"]);
+  });
+  it("makes the editor's own value anew while the one before is on its way, and saves it", async () => {
+    const nerve = heldNerve();
+    await render(true);
+    await click("migrate");
+    await next();
+    expect([sent(), shown(), state(), waitsFor()]).toEqual([["migrated"], "original", "ready", undefined]);
+    await click("migrate again");
+    await next("migrated");
+    await nerve.answer(1, "migrated");
+    expect([shown(), state()], "the first one's echo").toEqual(["migrated again", "ready"]);
+    await wait();
+    await nerve.answer(2, "migrated again");
+    expect([sent(), state(), snapshot?.dirty]).toEqual([["migrated", "migrated again"], "ready", false]);
+  });
+  it("knows that the last edit is on its way, sent as the other ended, and waits for the user once it is refused", async () => {
+    const nerve = heldNerve();
+    await render(true);
+    await type("mine");
+    await next();
+    expect([sent(), shown(), waitsFor()]).toEqual([["mine"], "mine", "nerve"]);
+    await nerve.refuse(1);
+    expect([state(), refusal(), waitsFor()]).toEqual(["preserved", true, "user"]);
+    await click("resume");
+    await nerve.answer(2, "mine");
+    expect([sent(), state(), waitsFor()]).toEqual([["mine", "mine"], "ready", undefined]);
+  });
 });
 
 describe("another's change that comes while something is under way in the view, with nothing typed", () => {

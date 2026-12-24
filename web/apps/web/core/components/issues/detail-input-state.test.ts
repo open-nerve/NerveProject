@@ -34,6 +34,7 @@ const snapshot = {
   revision: 3,
   attempted: 2,
   dirty: true,
+  transient: false,
   failure: undefined,
 };
 it("keeps only local input and confirmed receipts through pending and a temporary owner read refusal", async () => {

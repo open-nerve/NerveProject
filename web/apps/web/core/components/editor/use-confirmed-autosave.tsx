@@ -58,7 +58,7 @@ export function useConfirmedAutosave<T>({
   const { writes } = retention;
   const [owner] = useState(() => {
     const kept = retention.read();
-    const input = kept?.dirty ? kept : undefined;
+    const input = kept?.dirty && !kept.transient ? kept : undefined;
     const shown = input ? input.value : initial;
     return {
       active: false,
@@ -124,6 +124,7 @@ export function useConfirmedAutosave<T>({
       revision: owner.revision,
       attempted: owner.attempted,
       dirty: owner.dirty,
+      transient: owner.transient,
       failure: owner.failure,
       waitsFor: waitsFor(),
     });
@@ -230,22 +231,23 @@ export function useConfirmedAutosave<T>({
   useLayoutEffect(() => writes.listen(hear), [writes, hear]);
   useLayoutEffect(() => {
     owner.active = true;
+    // The body this one replaces sends its last edit as it ends, which is after this one read what it kept: React renders
+    // this body first, then runs the cleanups of the other, then the layout effects of this one.
+    const kept = latest.current.retention.read();
+    if (kept?.revision === owner.revision) owner.attempted = kept.attempted;
     return () => {
       owner.active = false;
       clearTimeout(owner.timer);
-      const { retention: kept } = latest.current;
       if (flushes()) {
         owner.attempted = owner.revision;
         const { value: input, revision, transient } = owner;
         const request = owner.prepared ?? latest.current.save;
-        void kept.writes.send(input, revision, () => Promise.resolve().then(() => request(input, transient)));
-      } else if (!kept.canFlushOnUnmount && owner.dirty && owner.transient) {
-        // The editor's own value, made again once mounted again, is no input to keep: the clean base is kept and
-        // nothing is pending (M8 P5 spec §2.12, M7-M8-19.1).
-        owner.value = owner.confirmed;
-        owner.dirty = false;
-        latest.current.status("saved");
+        void latest.current.retention.writes.send(input, revision, () =>
+          Promise.resolve().then(() => request(input, transient))
+        );
       }
+      // The editor's own value is no change to be saved any more: the next body's editor makes one of its own.
+      if (owner.dirty && owner.transient) latest.current.status("saved");
       remember();
     };
   }, [owner, flushes, remember]);
@@ -295,8 +297,7 @@ export function useConfirmedAutosave<T>({
   }, [disabled, judge, remember, schedule]);
   /**
    * @param transient True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no
-   * input of the user's, so a body that disappears without its flush keeps the clean base, not it, and has nothing
-   * pending.
+   * input of the user's, so nothing waits for it, and the next body starts from the base, not from it.
    */
   const change = useCallback(
     (next: T, transient = false) => {

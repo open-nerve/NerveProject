@@ -308,6 +308,62 @@ it("the peek's link to the work item's page is a navigation: it is asked about o
   expect([question(), at()]).toEqual([undefined, link.getAttribute("href")]);
 });
 
+describe("the peek turned full screen, which draws its body anew", () => {
+  const fullScreen = async () => {
+    const before = tab.titleField();
+    await tab.click("common.toggle_peek_view_layout");
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      ({ textContent }) => textContent === "common.full_screen"
+    );
+    await act(async () => option!.click());
+    await waitForPickerDOM(() => !!tab.editor() && tab.titleField() !== before, "the body drawn anew");
+  };
+
+  it("keeps nothing of what the editor alone made of the description, refused: another's takes its place", async () => {
+    await tab.setBody("<p>Original body</p>");
+    refuse();
+    await open("peek");
+    await tab.debounce();
+    expect(tab.patches(), "the block identities sent").toHaveLength(1);
+    expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
+    await fullScreen();
+    expect([text().includes("content_files.input"), reloadAsks()]).toEqual([false, false]);
+    await act(async () =>
+      tab.app.issue.issues.acceptRead(
+        { ...tab.canonical(), description_html: '<p data-id="base">Theirs</p>', updated_at: new Date().toISOString() },
+        tab.app.issue.captureRead()
+      )
+    );
+    await settled();
+    expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Theirs", false]);
+    await closings.Escape();
+    expect([question(), peeked()]).toEqual([undefined, false]);
+  });
+
+  /** The title typed just before, which the body sends as it ends; nerve has yet to answer. */
+  const sentAsItEnded = async () => {
+    const held: Parameters<Tab["control"]["patch"]>[0][] = [];
+    tab.control.patch = (call) => void held.push(call);
+    await open("peek");
+    await tab.typeTitle("Mine");
+    await fullScreen();
+    expect([held.map((call) => call.body), tab.titleField()!.value]).toEqual([[{ name: "Mine" }], "Mine"]);
+    return held[0]!;
+  };
+  it("asks nothing while the last edit, sent as its body ended, is on its way", async () => {
+    await sentAsItEnded();
+    await closings.Escape();
+    expect([question(), peeked()]).toEqual([undefined, false]);
+  });
+  it("asks once that edit is refused", async () => {
+    const write = await sentAsItEnded();
+    await act(async () => write.answer(problem(500, "internal")));
+    await settled();
+    await closings.Escape();
+    expect([question() === undefined, peeked(), tab.titleField()!.value]).toEqual([false, true, "Mine"]);
+  });
+});
+
 const ways = [
   ["Back", () => go(-1), BEFORE],
   ["a navigation", () => go(NEXT), NEXT],
