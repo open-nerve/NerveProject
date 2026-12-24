@@ -316,6 +316,30 @@ it.each(["title", "description"] as const)(
     expect(shown()).toContain(`${start}mine`);
   }
 );
+it.each(["title", "description"] as const)(
+  "%s: what was typed just before the work item was archived is saved once it is restored, and the header says so",
+  async (kind) => {
+    const { type, start } = typing[kind];
+    await tab.render("detail");
+    await type(start);
+    const archived = async (archived_at: string | null, updated_at: string) => {
+      const { issues } = tab.app.issue;
+      await act(async () =>
+        issues.acceptRead({ ...tab.canonical(), archived_at, updated_at }, tab.app.issue.captureRead())
+      );
+    };
+    await archived("2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z");
+    expect(tab.editor(), "read-only").toBeNull();
+    await tab.debounce();
+    expect(tab.patches()).toEqual([]);
+    await archived(null, "2026-12-20T00:01:00Z");
+    expect(saving()).toBe(true);
+    await tab.debounce();
+    await waitForPickerDOM(() => tab.patches().length === 1, "the input saved");
+    expect(saved()[0]).toContain(start);
+    expect([saving(), text().includes("content_files.input")]).toEqual([false, false]);
+  }
+);
 /** The work item read again and withdrawn with its body, until the function returned lets nerve answer the reads. */
 function heldCore() {
   const reads: Call[] = [];

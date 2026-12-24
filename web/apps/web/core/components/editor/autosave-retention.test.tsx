@@ -29,7 +29,8 @@ const retention: AutosaveRetention<string> = {
 };
 const same = (a: string, b: string) => a === b;
 const send = (value: string) => save(value);
-const unsendable = (value: string) => (value === "unfinished" ? value : undefined);
+const unsendable = (value: string) =>
+  value === "unfinished" ? value : value === "too long" ? { error: new Error("too long") } : undefined;
 /** Whether something is under way in the view that `change` has not been told of. */
 let underWay: boolean;
 const show = vi.fn<(value: string) => void>();
@@ -398,6 +399,57 @@ it("waits for the user when the end of its body would not save it: unfinished, o
   await render(false);
   expect(save).not.toHaveBeenCalled();
 });
+it("waits for the user over a value nerve would refuse, though an earlier one is still on its way", async () => {
+  const nerve = heldNerve();
+  await render(true);
+  await type("mine");
+  await wait();
+  await type("too long");
+  expect([refusal(), waitsFor()], "before the debounce").toEqual([false, "user"]);
+  await wait();
+  expect([refusal(), waitsFor()], "refused here, never sent").toEqual([true, "user"]);
+  await nerve.answer(1, "mine");
+  expect([shown(), refusal(), waitsFor()], "the earlier one stored").toEqual(["too long", true, "user"]);
+  expect(sent()).toEqual(["mine"]);
+});
+it("each edit starts the debounce anew", async () => {
+  const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  await render(true);
+  await type("mi");
+  await pass(1000);
+  await type("mine");
+  await pass(1000);
+  expect(sent()).toEqual([]);
+  await pass(500);
+  expect(sent()).toEqual(["mine"]);
+});
+it("input that turning read-only kept from being saved is saved once editable again", async () => {
+  await render(true);
+  await type("mine");
+  await act(async () => root.render(<Input disabled />));
+  await wait();
+  expect(sent(), "read-only").toEqual([]);
+  await render(true);
+  expect(sent(), "as after an edit, not at once").toEqual([]);
+  await wait();
+  expect([sent(), state(), waitsFor()]).toEqual([["mine"], "ready", undefined]);
+});
+it("turning editable again sends neither what was refused nor what waits for the user", async () => {
+  const turned = async (initial = "original") => {
+    await act(async () => root.render(<Input initial={initial} disabled />));
+    await render(true, initial);
+    await wait();
+  };
+  save.mockRejectedValueOnce(new Error("refused"));
+  await render(true);
+  await type("mine");
+  await wait();
+  await turned();
+  expect([sent(), refusal()]).toEqual([["mine"], true]);
+  await type("mine too");
+  await turned("theirs");
+  expect([sent(), state()]).toEqual([["mine"], "conflict"]);
+});
 it("never waits for the user over the editor's own value, nor while a replacement is confirmed", async () => {
   const nerve = heldNerve();
   await render(true);
@@ -547,6 +599,15 @@ describe("another's change that comes while something is under way in the view, 
     expect(waitsFor()).toBeUndefined();
     await render(true, "theirs");
     expect([shown(), state()]).toEqual(["theirs", "ready"]);
+  });
+  it("goes on waiting through what the editor alone makes, and is in conflict with what is typed after it", async () => {
+    await busy();
+    await click("migrate");
+    expect([shown(), state()]).toEqual(["migrated", "busy"]);
+    await type("migrated and mine");
+    expect(state()).toBe("conflict");
+    await wait();
+    expect(sent()).toEqual([]);
   });
   it("waits beside the editor's own value too, which is not sent over theirs", async () => {
     save.mockRejectedValueOnce(new Error("refused"));

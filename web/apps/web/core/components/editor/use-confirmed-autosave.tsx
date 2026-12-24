@@ -113,7 +113,9 @@ export function useConfirmedAutosave<T>({
     // The editor's own value is nothing to lose, saved or refused: the editor makes it again.
     if (!owner.dirty || owner.transient) return undefined;
     if (flushes()) return "nerve";
-    return owner.attempted === owner.revision && latest.current.retention.writes.out ? "nerve" : "user";
+    // What nerve would refuse is never sent: a write still out is then an earlier one, which does not save it.
+    const sent = owner.attempted === owner.revision && !owner.unsendable;
+    return sent && latest.current.retention.writes.out ? "nerve" : "user";
   }, [owner, flushes]);
   const remember = useCallback(() => {
     latest.current.retention.store({
@@ -252,11 +254,6 @@ export function useConfirmedAutosave<T>({
     judge();
     remember();
   }, [owner, initial, retention, judge, remember]);
-  // Turned read-only, the body no longer saves the last edit as it ends, and has nothing under way.
-  useLayoutEffect(() => {
-    judge();
-    remember();
-  }, [disabled, judge, remember]);
 
   const send = useCallback(() => {
     clearTimeout(owner.timer);
@@ -284,6 +281,18 @@ export function useConfirmedAutosave<T>({
     void latest.current.retention.writes.send(input, revision, () => request(input, transient));
     remember();
   }, [owner, fail, remember]);
+  /** Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. */
+  const schedule = useCallback(() => {
+    clearTimeout(owner.timer);
+    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, 1500);
+  }, [owner, send]);
+  // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
+  // way. Turned editable again, it saves that edit like one made just now.
+  useLayoutEffect(() => {
+    judge();
+    remember();
+    schedule();
+  }, [disabled, judge, remember, schedule]);
   /**
    * @param transient True for a value only the editor makes, and makes again once mounted again (M8 P5 spec §2.12): no
    * input of the user's, so a body that disappears without its flush keeps the clean base, not it, and has nothing
@@ -302,7 +311,6 @@ export function useConfirmedAutosave<T>({
       owner.dirty = latest.current.retention.writes.out || owner.paused === "conflict" || !holds(owner.confirmed, next);
       setValue(next);
       fail(undefined);
-      clearTimeout(owner.timer);
       // What was under way in the view has come to a value, which another's change is judged against.
       if (owner.paused === "busy") judge();
       // Editing preserved input is allowed, but cannot silently resolve a changed canonical base
@@ -310,9 +318,9 @@ export function useConfirmedAutosave<T>({
       if (owner.paused === "preserved" && (latest.current.resumesOnEdit?.(next) ?? true)) pause(undefined);
       remember();
       latest.current.status(owner.dirty ? "submitting" : "saved");
-      if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, 1500);
+      schedule();
     },
-    [owner, send, holds, fail, judge, pause, remember]
+    [owner, schedule, holds, fail, judge, pause, remember]
   );
   const retry = useCallback(() => {
     if (!owner.active || !owner.dirty || latest.current.retention.writes.out || owner.paused) return;

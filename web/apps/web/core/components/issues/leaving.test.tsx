@@ -399,6 +399,24 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect([at(), tab.patches()]).toEqual([BEFORE, []]);
   });
 
+  it("asks when the title cannot be saved though an earlier one is still on its way", async () => {
+    await open(kind);
+    tab.control.patch = () => undefined;
+    await tab.typeTitle("Mine");
+    await tab.debounce();
+    const title = "x".repeat(300);
+    await tab.typeTitle(title);
+    await tab.debounce();
+    expect(text(), "the header").toContain("save_failed");
+    await go(-1);
+    expect([question() === undefined, at()]).toEqual([false, HERE]);
+    await stay();
+    expect(tab.titleField()!.value).toBe(title);
+    await go(-1);
+    await discard();
+    expect([at(), tab.patches().map((call) => call.body)]).toEqual([BEFORE, [{ name: "Mine" }]]);
+  });
+
   it("asks while the body is withdrawn, and when its write is refused meanwhile", async () => {
     await open(kind);
     tab.control.core = () => undefined;
