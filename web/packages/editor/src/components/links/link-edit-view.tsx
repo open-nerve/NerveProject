@@ -7,11 +7,11 @@
 import type { Node } from "@tiptap/pm/model";
 import { UnlinkOutline } from "@makeplane/propel/icons";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { isComposing } from "@nerve/utils";
+import { cn, isComposing } from "@nerve/utils";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
 // helpers
-import { isValidHttpUrl } from "@/helpers/common";
+import { toLinkUrl } from "@/helpers/link-url";
 
 type InputViewProps = {
   label: string;
@@ -19,10 +19,12 @@ type InputViewProps = {
   placeholder: string;
   onChange: (value: string) => void;
   focusOnOpen?: boolean;
+  error?: string;
 };
 
-function InputView({ label, value, placeholder, onChange, focusOnOpen }: InputViewProps) {
+function InputView({ label, value, placeholder, onChange, focusOnOpen, error }: InputViewProps) {
   const id = useId();
+  const errorId = useId();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (focusOnOpen) input.current?.focus();
@@ -37,10 +39,19 @@ function InputView({ label, value, placeholder, onChange, focusOnOpen }: InputVi
         ref={input}
         placeholder={placeholder}
         onClick={(e) => e.stopPropagation()}
-        className="w-[280px] rounded-md border border-strong bg-layer-1 p-2 text-13 text-primary outline-none"
+        className={cn("w-[280px] rounded-md border border-strong bg-layer-1 p-2 text-13 text-primary outline-none", {
+          "border-danger-strong": error,
+        })}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
       />
+      {error && (
+        <p id={errorId} role="alert" className="text-11 text-danger-primary">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -58,6 +69,7 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
   const [localUrl, setLocalUrl] = useState(initialUrl);
   const [localText, setLocalText] = useState(initialText ?? "");
   const [linkRemoved, setLinkRemoved] = useState(false);
+  const [urlRefused, setUrlRefused] = useState(false);
   const hasSubmitted = useRef(false);
 
   const removeLink = useCallback(() => {
@@ -92,16 +104,24 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
   }, [initialText]);
 
   // Handlers
+  const handleUrlChange = useCallback((value: string) => {
+    setLocalUrl(value);
+    setUrlRefused(false);
+  }, []);
+
   const handleTextChange = useCallback((value: string) => {
     if (value.trim() !== "") setLocalText(value);
   }, []);
 
   const applyChanges = useCallback((): boolean => {
     if (linkRemoved) return false;
+    const url = toLinkUrl(localUrl);
+    if (!url) {
+      setUrlRefused(true);
+      return false;
+    }
     hasSubmitted.current = true;
-
-    const { url, isValid } = isValidHttpUrl(localUrl);
-    if (to >= editor.state.doc.content.size || !isValid) return false;
+    if (to >= editor.state.doc.content.size) return false;
 
     // Apply URL change
     const tr = editor.state.tr;
@@ -153,7 +173,14 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
         transition: "all 0.1s cubic-bezier(.55, .085, .68, .53)",
       }}
     >
-      <InputView label="URL" placeholder="Enter or paste URL" value={localUrl} onChange={setLocalUrl} focusOnOpen />
+      <InputView
+        label="URL"
+        placeholder="Enter or paste URL"
+        value={localUrl}
+        onChange={handleUrlChange}
+        focusOnOpen
+        error={urlRefused ? "Please enter a valid URL" : undefined}
+      />
       <InputView label="Text" placeholder="Enter Text to display" value={localText} onChange={handleTextChange} />
       <div className="bg-strong mb-1 h-[1px] w-full gap-2" />
       <div className="flex items-center gap-2 text-13 text-secondary">

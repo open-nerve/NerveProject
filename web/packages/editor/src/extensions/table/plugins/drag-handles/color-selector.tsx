@@ -21,13 +21,12 @@ type Props = {
   onSelect: (color: string | null) => void;
 };
 
-const handleBackgroundColorChange = (editor: Editor, color: string | null) => {
+const handleBackgroundColorChange = (editor: Editor, background: string | null) => {
   editor
     .chain()
     .focus()
-    .updateAttributes(CORE_EXTENSIONS.TABLE_CELL, {
-      background: color,
-    })
+    .updateAttributes(CORE_EXTENSIONS.TABLE_CELL, { background })
+    .updateAttributes(CORE_EXTENSIONS.TABLE_HEADER, { background })
     .run();
 };
 
@@ -70,8 +69,8 @@ export function TableDragHandleDropdownColorSelector(props: Props) {
                   backgroundColor: color.backgroundColor,
                 }}
                 onClick={() => {
-                  handleBackgroundColorChange(editor, color.backgroundColor);
-                  onSelect(color.backgroundColor);
+                  handleBackgroundColorChange(editor, color.key);
+                  onSelect(color.key);
                 }}
               />
             ))}

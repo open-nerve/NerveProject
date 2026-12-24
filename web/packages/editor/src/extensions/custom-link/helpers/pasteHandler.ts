@@ -7,7 +7,8 @@
 import type { Editor } from "@tiptap/core";
 import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { find } from "linkifyjs";
+// local imports
+import { findLinks } from "./find-links";
 
 type PasteHandlerOptions = {
   editor: Editor;
@@ -33,7 +34,7 @@ export function pasteHandler(options: PasteHandlerOptions): Plugin {
           textContent += node.textContent;
         });
 
-        const link = find(textContent).find((item) => item.isLink && item.value === textContent);
+        const link = findLinks(textContent).find((item) => item.value === textContent);
 
         if (!textContent || !link) {
           return false;

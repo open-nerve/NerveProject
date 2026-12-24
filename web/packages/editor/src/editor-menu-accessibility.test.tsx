@@ -85,6 +85,22 @@ it.each([false, true])("names the link URL and its action when a link exists: %s
   if (!linked) expect(editor.getAttributes("link").href).toBe("https://example.org");
 });
 
+it("links the selection to host:port over https and says when it cannot link to an address", async () => {
+  const editor = await mount();
+  await act(async () => namedButton("Link").click());
+  const input = document.querySelector<HTMLInputElement>('input[type="url"]')!;
+  for (const refused of ["ftp://files.example.com/x", "javascript:alert(1)"]) {
+    input.value = refused;
+    // oxlint-disable-next-line no-await-in-loop -- the same field, one address after the other
+    await act(async () => namedButton("Add link").click());
+    expect(document.body.textContent).toContain("Please enter a valid URL");
+    expect(editor.view.dom.querySelector("a")).toBeNull();
+  }
+  input.value = "localhost:3000";
+  await act(async () => namedButton("Add link").click());
+  expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://localhost:3000");
+});
+
 it("distinguishes text and background swatches and their clear actions by name", async () => {
   const editor = await mount();
   await act(async () => namedButton("Color").click());

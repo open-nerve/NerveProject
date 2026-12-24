@@ -57,3 +57,38 @@ it("replaces the link's text with what was typed, not with what it would mean as
   expect(linked.marks.map((mark) => [mark.type.name, mark.attrs.href])).toEqual([["link", "https://example.com"]]);
   expect(closed).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["localhost:3000", "https://localhost:3000"],
+  ["example.com:8080/x", "https://example.com:8080/x"],
+  ["mailto:ada@example.com", "mailto:ada@example.com"],
+])("stores %s as %s", async (typed, href) => {
+  const editor = await mount();
+  await fill("URL", typed);
+  await submit();
+  expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe(href);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+it.each(["ftp://files.example.com/x", "javascript:alert(1)", ""])(
+  "says that it cannot link to %j, and keeps the link and the form",
+  async (typed) => {
+    const editor = await mount();
+    await fill("URL", typed);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await submit();
+    const alert = document.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe("Please enter a valid URL");
+    expect(field("URL").getAttribute("aria-invalid")).toBe("true");
+    expect(field("URL").getAttribute("aria-describedby")).toBe(alert?.id);
+    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://example.com");
+    expect(closed).not.toHaveBeenCalled();
+
+    await fill("URL", "https://example.org");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(field("URL").hasAttribute("aria-invalid")).toBe(false);
+    await submit();
+    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://example.org");
+    expect(closed).toHaveBeenCalledTimes(1);
+  }
+);

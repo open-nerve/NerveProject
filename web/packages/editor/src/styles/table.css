@@ -19,6 +19,34 @@
       box-sizing: border-box;
       position: relative;
       transition: background-color 0.3s ease;
+      /* HTML takes the background attribute for the address of an image, which the browser would ask for. */
+      background-image: none;
+
+      /* A palette colour is stored by its key. A cell with any other colour carries it as its own style. */
+      &[background="gray"] {
+        background-color: var(--editor-colors-gray-background);
+      }
+      &[background="peach"] {
+        background-color: var(--editor-colors-peach-background);
+      }
+      &[background="pink"] {
+        background-color: var(--editor-colors-pink-background);
+      }
+      &[background="orange"] {
+        background-color: var(--editor-colors-orange-background);
+      }
+      &[background="green"] {
+        background-color: var(--editor-colors-green-background);
+      }
+      &[background="light-blue"] {
+        background-color: var(--editor-colors-light-blue-background);
+      }
+      &[background="dark-blue"] {
+        background-color: var(--editor-colors-dark-blue-background);
+      }
+      &[background="purple"] {
+        background-color: var(--editor-colors-purple-background);
+      }
 
       > * {
         margin-bottom: 0;
@@ -86,7 +114,8 @@
 
     tr[background="none"],
     tr:not([background]) {
-      th {
+      th[background="none"],
+      th:not([background]) {
         @apply bg-layer-3;
       }
     }
