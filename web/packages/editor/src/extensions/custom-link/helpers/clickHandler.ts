@@ -13,7 +13,8 @@ export function clickHandler(): Plugin {
     key: new PluginKey("handleClickLink"),
     props: {
       handleClick: (view, _pos, event) => {
-        if (event.button !== 0) {
+        // Where nothing is edited, the browser itself opens the link that is clicked on.
+        if (event.button !== 0 || !view.editable) {
           return false;
         }
 
@@ -27,14 +28,9 @@ export function clickHandler(): Plugin {
 
         const link = els.find((value) => value.nodeName === "A") as HTMLAnchorElement | undefined;
 
-        // Where nothing is edited, the browser itself opens the link around what is clicked on.
-        if (!link || (!view.editable && link !== event.target)) {
-          return false;
-        }
-
         // Defence in depth: catches any dangerous URI that slipped past the editor's parse- and render-time guards
         // (GHSA-v2vv-7wq3-8w2j).
-        if (!isStorableHref(link.href)) {
+        if (!link || !isStorableHref(link.href)) {
           return false;
         }
 

@@ -117,7 +117,13 @@ it.each([
   expect(click(editor, editor.view.dom.querySelector(on)!)).toEqual(opened);
 });
 
-it("leaves a click on something in a link to the browser, which follows the link where nothing is edited", async () => {
-  const editor = await createEditor({ content: `<p>see <a href="${KEPT}"><code>docs</code></a></p>`, editable: false });
-  expect(click(editor, editor.view.dom.querySelector("code")!)).toEqual([]);
-});
+it.each(["a", "code"])(
+  "leaves a click on a link to the browser where nothing is edited, which opens it itself: %s",
+  async (on) => {
+    const editor = await createEditor({
+      content: `<p>see <a href="${KEPT}">the <code>docs</code></a></p>`,
+      editable: false,
+    });
+    expect(click(editor, editor.view.dom.querySelector(on)!)).toEqual([]);
+  }
+);
