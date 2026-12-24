@@ -166,6 +166,26 @@ it.each([
   await act(async () => tab.app.issue.issues.acceptRead(theirs, tab.app.issue.captureRead()));
   expect([field.isConnected, field.textContent]).toEqual([true, "Don't touch"]);
 });
+it.each(["detail", "peek", "intake"] as const)(
+  "%s: a description that has become read-only goes on showing what others make of it, in the same editor",
+  async (kind) => {
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    const ended: Partial<IssueDetail> =
+      kind === "intake"
+        ? { intake: { status: "declined", snoozed_till: null, duplicate_to_id: null } }
+        : { archived_at: "2026-10-31" };
+    await read(ended);
+    await tab.debounce();
+    const field = document.querySelector(".tiptap")!;
+    expect([field.getAttribute("contenteditable"), field.textContent]).toEqual(["false", "Original body"]);
+    await read({ description_html: theirBody });
+    expect([field.isConnected, field.textContent]).toEqual([true, "Don't touch"]);
+    await read({ description_html: theirBody.replace("touch", "wait") });
+    expect([field.isConnected, field.textContent]).toEqual([true, "Don't wait"]);
+    expect(tab.patches()).toHaveLength(0);
+  }
+);
 it("another's description takes the place of the block identities the editor has given the stored one", async () => {
   await tab.setBody("<p>Original body</p>");
   await tab.render();

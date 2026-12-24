@@ -72,6 +72,7 @@ afterEach(async () => {
 
 const row = () => ({ ...tab.comment, comment_html: stored, updated_at: `2026-10-31T00:00:0${revision}Z` });
 const text = () => document.body.textContent ?? "";
+const images = () => [...document.querySelectorAll("img.image-component")];
 const edits = () => tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path.includes("/issue-comments/"));
 /** Its author writes html in another tab, or a program of his does, and this page reads the comments again. */
 async function writtenElsewhere(html: string) {
@@ -118,6 +119,32 @@ it("a comment written elsewhere with an image is shown whole in the open form", 
   await changed("open", `<p>Elsewhere</p><image-component data-id="image" src="${image}"></image-component>`);
   await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "their image");
   expect(tab.editor()!.textContent).toContain("Elsewhere");
+  expect(errors.mock.calls.map(([message]) => String(message))).toEqual([]);
+});
+
+it("a comment nobody is editing takes over what was written elsewhere without drawing its image and mention anew", async () => {
+  const errors = vi.spyOn(console, "error");
+  const [image, theirs] = ["33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"];
+  for (const id of [image, theirs])
+    tab.assets.set(id, { ...contentAssetOf(id, tab.hosts.comment, "description"), is_bound: true });
+  const comment = (words: string, more = "") =>
+    `<p data-id="words">${words}</p><p data-id="to"><mention-component id="m" entity_identifier="${tab.comment.actor_id}" ` +
+    `entity_name="user_mention"></mention-component></p>` +
+    `<image-component data-id="image" src="${image}"></image-component>${more}`;
+  await writtenElsewhere(comment("Stored"));
+  await tab.render("read-comment");
+  const nodes = () => [images()[0], document.querySelector(".mention-component")];
+  await waitForPickerDOM(() => nodes().every(Boolean), "the comment's image and mention");
+  // From here on, a moment after it is built, the editor draws a new image with flushSync.
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  const drawn = nodes();
+  const reads = () => tab.nerve.to(`/api/v0/assets/${image}/content`).length;
+  expect(reads()).toBe(1);
+  await writtenElsewhere(comment("Elsewhere", `<image-component data-id="theirs" src="${theirs}"></image-component>`));
+  expect(document.querySelector('[data-id="words"]')!.textContent).toBe("Elsewhere");
+  await waitForPickerDOM(() => images().length === 2, "the image that came with it");
+  expect(nodes().map((node, index) => node === drawn[index])).toEqual([true, true]);
+  expect(reads(), "the image is not read again").toBe(1);
   expect(errors.mock.calls.map(([message]) => String(message))).toEqual([]);
 });
 

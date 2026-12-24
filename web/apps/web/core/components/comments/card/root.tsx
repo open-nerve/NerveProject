@@ -7,11 +7,10 @@
 import type { IssueComment } from "@nerve/api-client";
 
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { observer } from "mobx-react";
 // nerve imports
-import type { EditorRefApi } from "@nerve/editor";
 import type { TCommentsOperations } from "@nerve/types";
 // local imports
 import { CommentQuickActions } from "../quick-actions";
@@ -49,8 +48,6 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
       });
     setLocalEditing(editing);
   };
-  // refs
-  const readOnlyEditorRef = useRef<EditorRefApi>(null);
   // derived values
   const workspaceId = useWorkspace().getWorkspaceBySlug(workspaceSlug)?.id;
 
@@ -63,7 +60,6 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
         comment={comment}
         disabled={disabled}
         projectId={projectId}
-        readOnlyEditorRef={readOnlyEditorRef}
         workspaceId={workspaceId}
         workspaceSlug={workspaceSlug}
         isEditing={isEditing}

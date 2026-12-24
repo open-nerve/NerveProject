@@ -37,23 +37,13 @@ type Props = {
   comment: IssueComment;
   isEditing: boolean;
   projectId?: string;
-  readOnlyEditorRef: EditorRefApi | null;
   setIsEditing: (isEditing: boolean) => void;
   workspaceId: string;
   workspaceSlug: string;
 };
 
 export const CommentCardEditForm = observer(function CommentCardEditForm(props: Props) {
-  const {
-    activityOperations,
-    comment,
-    isEditing,
-    projectId,
-    readOnlyEditorRef,
-    setIsEditing,
-    workspaceId,
-    workspaceSlug,
-  } = props;
+  const { activityOperations, comment, isEditing, projectId, setIsEditing, workspaceId, workspaceSlug } = props;
   const input = useCommentInput(`edit:${comment.id}`, comment.comment_html);
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view);
@@ -105,8 +95,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   /** Ends the edit with the comment as nerve has it. */
   const finish = (html: string) => {
     input.confirmed(html);
-    editorRef.current?.setEditorValue(html);
-    readOnlyEditorRef?.setEditorValue(html);
     setToast({
       type: TOAST_TYPE.SUCCESS,
       title: t("common.success"),
@@ -218,7 +206,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           discard={() => {
             input.confirmed(comment.comment_html);
             setValue("comment_html", comment.comment_html);
-            editorRef.current?.setEditorValue(comment.comment_html);
             setIsEditing(false);
           }}
         />
@@ -258,7 +245,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           onClick={() => {
             input.confirmed(comment.comment_html);
             setIsEditing(false);
-            editorRef.current?.setEditorValue(comment.comment_html ?? "<p></p>");
           }}
         >
           <CloseOutline className="size-4 text-danger-primary" />

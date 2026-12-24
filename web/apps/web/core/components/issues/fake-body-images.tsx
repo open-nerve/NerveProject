@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, useRef, useState, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -13,7 +13,7 @@ import type {
   IssueUpdate,
   NewAsset,
 } from "@nerve/api-client";
-import type { EditorImages, EditorRefApi } from "@nerve/editor";
+import type { EditorImages } from "@nerve/editor";
 import { CommentCreate } from "@/components/comments/comment-create";
 import { CommentCardDisplay } from "@/components/comments/card/display";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
@@ -175,7 +175,6 @@ export async function bodyImagesTab() {
   const Comments = observer(function Comments({ kind }: { kind: Kind }) {
     const ops = useWorkItemCommentOperations("ws", "A", issue.id);
     const [editing, setEditing] = useState(kind === "edit-comment");
-    const ref = useRef<EditorRefApi>(null);
     const canonical = tab.app.issue.issues.getIssueDetailById(issue.id);
     const comment = tab.app.issue.issueDetail.comment.getCommentById(issue.id, comments[0]!.id);
     if (!canonical || !comment) return null;
@@ -191,7 +190,6 @@ export async function bodyImagesTab() {
         activityOperations={ops}
         isEditing={editing}
         setIsEditing={setEditing}
-        readOnlyEditorRef={ref}
       />
     );
   });

@@ -63,7 +63,6 @@ function Host({ id = "x", edit = false }: { id?: string; edit?: boolean }) {
       projectId="A"
       workspaceId="id-ws"
       workspaceSlug="ws"
-      readOnlyEditorRef={null}
       setIsEditing={edited}
     />
   ) : (

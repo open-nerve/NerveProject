@@ -182,6 +182,16 @@ async function withdrawn(change: () => Promise<void>) {
   return () => act(async () => answer(reread!));
 }
 
+it.each(KINDS)("%s: a comment nobody is editing shows what was written elsewhere, in the same editor", async (kind) => {
+  await show(kind, tab.issue);
+  await waitForPickerDOM(() => !!card()?.querySelector(".tiptap"), "the comment");
+  const field = card()!.querySelector(".tiptap")!;
+  expect(field.textContent).toBe("Stored");
+  await writtenElsewhere("<p>Elsewhere</p>");
+  expect([field.isConnected, field.textContent]).toEqual([true, "Elsewhere"]);
+  await writtenElsewhere("<p>Stored</p>");
+  expect([field.isConnected, field.textContent], "put back as it was").toEqual([true, "Stored"]);
+});
 it.each(KINDS)("%s: Enter in the composer of the second work item opened sends its comment once", async (kind) => {
   issues.push({ ...tab.issue, id: "issue-2", name: "Second" });
   await show(kind);
