@@ -10,6 +10,11 @@
     @apply relative border border-subtle;
     width: 100%;
 
+    /* HTML takes the background attribute of these for the address of an image, which the browser would ask for. */
+    tr {
+      background-image: none;
+    }
+
     td,
     th {
       min-width: 1em;
@@ -19,7 +24,6 @@
       box-sizing: border-box;
       position: relative;
       transition: background-color 0.3s ease;
-      /* HTML takes the background attribute for the address of an image, which the browser would ask for. */
       background-image: none;
 
       /* A palette colour is stored by its key. A cell with any other colour carries it as its own style. */

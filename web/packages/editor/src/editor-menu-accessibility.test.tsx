@@ -82,7 +82,7 @@ it.each([false, true])("names the link URL and its action when a link exists: %s
   input.value = "https://example.org";
   await act(async () => action.click());
   expect(editor.isActive("link")).toBe(!linked);
-  if (!linked) expect(editor.getAttributes("link").href).toBe("https://example.org");
+  if (!linked) expect(editor.getAttributes("link").href).toBe("https://example.org/");
 });
 
 it("links the selection to host:port over https and says when it cannot link to an address", async () => {
@@ -98,7 +98,7 @@ it("links the selection to host:port over https and says when it cannot link to 
   }
   input.value = "localhost:3000";
   await act(async () => namedButton("Add link").click());
-  expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://localhost:3000");
+  expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://localhost:3000/");
 });
 
 it("distinguishes text and background swatches and their clear actions by name", async () => {

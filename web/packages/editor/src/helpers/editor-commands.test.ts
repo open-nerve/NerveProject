@@ -8,7 +8,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const LITERAL = "a & b <T> *c* `d`";
+const LITERAL = "a & b <b>x</b> *c* `d`";
 
 it("inserts a link's text as it was given, not as markup", async () => {
   const editor = await createEditor({ content: "<p>see here now</p>" });

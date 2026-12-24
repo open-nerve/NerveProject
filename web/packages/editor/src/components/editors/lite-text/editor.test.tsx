@@ -8,6 +8,7 @@ import { LiteTextEditorWithRef } from "./editor";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const noExtensionsDisabled: never[] = [];
+const editorProps = { attributes: { "aria-label": "Comment" } };
 const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
 let host: HTMLElement;
 let root: Root;
@@ -21,7 +22,7 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-// A comment box: its host renders again on every key and passes new callbacks and attributes each time.
+// A comment box, whose host renders again on every key and passes new callbacks each time.
 const render = async (props: { onEnterKeyPress?: () => void; placeholder?: string; initialValue?: string }) => {
   await act(async () =>
     root.render(
@@ -29,7 +30,7 @@ const render = async (props: { onEnterKeyPress?: () => void; placeholder?: strin
         id="comment"
         editable
         disabledExtensions={noExtensionsDisabled}
-        editorProps={{ attributes: { "aria-label": "Comment" } }}
+        editorProps={editorProps}
         getEditorMetaData={getEditorMetaData}
         initialValue="<p>hello</p>"
         mentionHandler={mentionHandler}

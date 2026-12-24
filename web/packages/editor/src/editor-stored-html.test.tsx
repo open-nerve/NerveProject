@@ -133,6 +133,7 @@ const LAID_OUT = [
     html: "<p>a</p>\n\n<ul>\n    <li>\n        one\n        <ul>\n            <li>two</li>\n        </ul>\n    </li>\n\n    <li>three</li>\n</ul>\n",
     opened: "<p>a</p><ul><li><p>one</p><ul><li><p>two</p></li></ul></li><li><p>three</p></li></ul>",
   },
+  { name: "text beside a block", html: "<div>a\n<div>b</div>\nc</div>", opened: "<p>a</p><p>b</p><p>c</p>" },
   {
     name: "an element that starts no block here",
     html: "<details>\n<summary>Log</summary>\nfailed\n</details>",
@@ -181,11 +182,11 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
         editable,
         '<p>a</p>\n<p><img src="https://example.com/x.png"></p>\n<p>\n  <image-component src="asset-1"></image-component> b</p>'
       );
-      expect(editor!.state.doc.content.content.map((node) => [node.type.name, node.textContent.trim()])).toEqual([
+      expect(editor!.state.doc.content.content.map((node) => [node.type.name, node.textContent])).toEqual([
         ["paragraph", "a"],
         ["image", ""],
         ["imageComponent", ""],
-        ["paragraph", "b"],
+        ["paragraph", " b"],
       ]);
     });
 
@@ -197,7 +198,7 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
           '<li class="task-list-item"><input type="checkbox"> open</li>\n</ul>'
       );
       const items = [...new DOMParser().parseFromString(editor!.getHTML(), "text/html").querySelectorAll("li")];
-      expect(items.map((item) => [item.textContent?.trim(), item.dataset.checked])).toEqual([
+      expect(items.map((item) => [item.textContent, item.dataset.checked])).toEqual([
         ["done", "true"],
         ["open", "false"],
       ]);

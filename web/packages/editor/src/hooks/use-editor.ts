@@ -98,9 +98,10 @@ export const useEditor = (props: TEditorHookProps) => {
 
   // With explicit recreation dependencies TipTap does not synchronize options on an ordinary render.
   // Refusal attributes must reach the existing field before its parent's committed focus effect.
+  // Setting options also draws the view again, which is what shows another placeholder.
   useLayoutEffect(() => {
     if (editor && !editor.isDestroyed) editor.setOptions({ editorProps: mergedEditorProps });
-  }, [editor, mergedEditorProps]);
+  }, [editor, mergedEditorProps, placeholder]);
 
   // Effect for syncing SWR data
   useEffect(() => {

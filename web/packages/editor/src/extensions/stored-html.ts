@@ -14,7 +14,7 @@ export const StoredHTMLExtension = Extension.create({
   // the schema exists by now, and the document is built from options.content right after
   onBeforeCreate() {
     const { options, schema } = this.editor;
-    if (typeof options.content === "string") options.content = readStoredHTML(options.content, schema).toJSON();
+    if (typeof options.content === "string") options.content = readStoredHTML(options.content, schema);
   },
 
   addCommands() {

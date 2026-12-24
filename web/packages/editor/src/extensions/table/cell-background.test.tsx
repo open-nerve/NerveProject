@@ -73,11 +73,16 @@ const cells = (html: string) =>
 const SERVER_COLOR =
   /^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]+|rgba?\([0-9.,% /]+\)|hsla?\([0-9.,% /]+\)|light-blue|dark-blue)$/i;
 
-it.each(["row", "column"] as const)("stores the colour picked for a %s as a key the server keeps", async (kind) => {
+// Gray is a colour of CSS too: as the cell's own style it would pass the server, in a shade that ignores the theme.
+it.each([
+  { kind: "row" as const, label: "Light blue", key: "light-blue" },
+  { kind: "column" as const, label: "Light blue", key: "light-blue" },
+  { kind: "row" as const, label: "Gray", key: "gray" },
+])("stores $label, picked for a $kind, as a key the server keeps", async ({ kind, label, key }) => {
   const editor = await mount(TABLE);
-  await pick(editor, kind, "Cell", "Light blue");
+  await pick(editor, kind, "Cell", label);
   const saved = editor.getHTML();
-  const colored = { background: "light-blue", style: "" };
+  const colored = { background: key, style: "" };
   expect(cells(saved)).toEqual(
     kind === "row"
       ? [
@@ -120,8 +125,9 @@ it("keeps rendering a background that is a colour of its own as the cell's style
   ]);
 });
 
-it("has a style for every colour of the palette", () => {
+it("has a style for every colour of the palette, and keeps a row's background from being fetched as an image", () => {
   const css = readFileSync("src/styles/table.css", "utf8").replace(/\s+/g, " ");
+  expect(css).toMatch(/ tr \{[^{}]*background-image: none;/);
   for (const { key, backgroundColor } of COLORS_LIST)
     expect(css, key).toContain(`&[background="${key}"] { background-color: ${backgroundColor}; }`);
 });

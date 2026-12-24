@@ -49,17 +49,17 @@ const submit = () =>
 
 it("replaces the link's text with what was typed, not with what it would mean as markup", async () => {
   const editor = await mount();
-  await fill("Text", "a & b <T> *c* `d`");
+  await fill("Text", "a & b <b>x</b> *c* `d`");
   await submit();
-  expect(editor.getText()).toBe("see a & b <T> *c* `d` now");
+  expect(editor.getText()).toBe("see a & b <b>x</b> *c* `d` now");
   const linked = editor.state.doc.firstChild!.child(1);
-  expect(linked.text).toBe("a & b <T> *c* `d`");
-  expect(linked.marks.map((mark) => [mark.type.name, mark.attrs.href])).toEqual([["link", "https://example.com"]]);
+  expect(linked.text).toBe("a & b <b>x</b> *c* `d`");
+  expect(linked.marks.map((mark) => [mark.type.name, mark.attrs.href])).toEqual([["link", "https://example.com/"]]);
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
 it.each([
-  ["localhost:3000", "https://localhost:3000"],
+  ["localhost:3000", "https://localhost:3000/"],
   ["example.com:8080/x", "https://example.com:8080/x"],
   ["mailto:ada@example.com", "mailto:ada@example.com"],
 ])("stores %s as %s", async (typed, href) => {
@@ -70,7 +70,7 @@ it.each([
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
-it.each(["ftp://files.example.com/x", "javascript:alert(1)", ""])(
+it.each(["ftp://files.example.com/x", "https://example.com/%zz", "javascript:alert(1)", ""])(
   "says that it cannot link to %j, and keeps the link and the form",
   async (typed) => {
     const editor = await mount();
@@ -88,7 +88,7 @@ it.each(["ftp://files.example.com/x", "javascript:alert(1)", ""])(
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(field("URL").hasAttribute("aria-invalid")).toBe(false);
     await submit();
-    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://example.org");
+    expect(editor.view.dom.querySelector("a")?.getAttribute("href")).toBe("https://example.org/");
     expect(closed).toHaveBeenCalledTimes(1);
   }
 );

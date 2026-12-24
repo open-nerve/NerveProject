@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { JSONContent } from "@tiptap/core";
 import { DOMParser as DocumentParser } from "@tiptap/pm/model";
-import type { NodeType, Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
+import type { NodeType, Schema } from "@tiptap/pm/model";
 
 // The elements ProseMirror's parser starts a new block for without a node of the schema (blockTags in
 // prosemirror-model). Any other element without one is transparent to it: only a space keeps its text apart.
@@ -55,7 +56,10 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
       if (child instanceof Text) line.push(child);
       if (!(child instanceof Element)) continue;
       if (child.matches("br,pre")) endLine();
-      else if (child.matches(inlineNodes)) line.push(INLINE_NODE);
+      // A checkbox is the state of its task, not part of its text, and neither is the space that sets it off.
+      else if (child.matches("input")) {
+        if (child.nextSibling instanceof Text) child.nextSibling.data = child.nextSibling.data.trimStart();
+      } else if (child.matches(inlineNodes)) line.push(INLINE_NODE);
       else if (child.matches(blocks)) {
         endLine();
         read(child);
@@ -67,10 +71,10 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
   endLine();
 };
 
-/** The document that stored HTML describes. */
-export const readStoredHTML = (html: string, schema: Schema): ProseMirrorNode => {
+/** The document that stored HTML describes, as TipTap takes one. */
+export const readStoredHTML = (html: string, schema: Schema): JSONContent => {
   // the explicit body keeps the spaces a text without a block starts with
   const { body } = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   foldLineBreaks(body, schema);
-  return DocumentParser.fromSchema(schema).parse(body, { preserveWhitespace: true });
+  return DocumentParser.fromSchema(schema).parse(body, { preserveWhitespace: true }).toJSON();
 };
