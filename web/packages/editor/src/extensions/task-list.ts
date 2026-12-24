@@ -3,12 +3,65 @@ import type { Attributes } from "@tiptap/core";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 
-// TipTap's task list, which also opens the one GitHub's Markdown renders to: classes instead of data attributes, and the
-// state only on the checkbox. An API client stores that HTML, and as a plain list it would lose every item's state.
+// TipTap's task list, which also opens the one that Markdown renders to: a plain list, whose tasks are the items that
+// start with a checkbox. API clients store that HTML and web pages are copied as it, some with classes of their own and
+// most with none; opened as a plain list it would lose the state of every item.
+
+// the elements that show something without a text of theirs
+const SHOWN = "input,br,hr,img,image-component,mention-component,ul,ol,table,pre,blockquote";
+
+/** The checkbox that an item starts with, whatever paragraph or label holds it: nothing in the item shows before it. */
+const checkboxOf = (item: Element): HTMLInputElement | undefined => {
+  const nodes = item.ownerDocument.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+    if (node instanceof HTMLInputElement && node.type === "checkbox") return node;
+    if (node instanceof Element ? node.matches(SHOWN) : node.textContent?.trim()) return undefined;
+  }
+  return undefined;
+};
+
+const isTask = (item: Element) => item.matches('[data-type="taskItem"]') || checkboxOf(item) !== undefined;
+
+/**
+ * No list of the editor holds both tasks and plain items: a list with both keeps its first run of items of one kind, and
+ * each further run gets a list like it right after, which is where the parser goes on.
+ */
+const splitByKind = (list: Element) => {
+  let run = list;
+  let tasks: boolean | undefined;
+  let count = 0;
+  // as they were: the list loses those that move
+  for (const child of Array.from(list.childNodes)) {
+    if (child instanceof HTMLLIElement) {
+      const task = isTask(child);
+      if (tasks !== undefined && task !== tasks) {
+        const next = list.cloneNode() as Element;
+        next.removeAttribute("data-id");
+        if (next instanceof HTMLOListElement) next.start += count;
+        run.after(next);
+        run = next;
+      }
+      tasks = task;
+      count += 1;
+    }
+    if (run !== list) run.append(child);
+  }
+};
 
 export const CustomTaskListExtension = TaskList.extend({
   parseHTML() {
-    return [...(this.parent?.() ?? []), { tag: "ul.contains-task-list", priority: 51 }];
+    return [
+      {
+        tag: "ul,ol",
+        // Before the rules of the plain lists: what is left to them is split already.
+        priority: 51,
+        getAttrs: (list) => {
+          splitByKind(list);
+          const first = list.querySelector(":scope > li");
+          return first && isTask(first) ? null : false;
+        },
+      },
+    ];
   },
 });
 
@@ -20,13 +73,11 @@ export const CustomTaskItemExtension = TaskItem.extend({
       checked: {
         ...inherited.checked,
         parseHTML: (item) =>
-          item.hasAttribute("data-checked")
-            ? inherited.checked.parseHTML?.(item)
-            : item.querySelector("input")?.checked === true,
+          item.hasAttribute("data-checked") ? inherited.checked.parseHTML?.(item) : checkboxOf(item)?.checked === true,
       },
     };
   },
   parseHTML() {
-    return [...(this.parent?.() ?? []), { tag: "li.task-list-item", priority: 51 }];
+    return [{ tag: "li", priority: 51, getAttrs: (item) => (isTask(item) ? null : false) }];
   },
 });

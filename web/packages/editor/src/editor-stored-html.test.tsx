@@ -3,10 +3,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditorContent } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
-import { bare, createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 // What the server stores is HTML, written by this editor or by an API client. Opening it must show that HTML and
 // nothing else: it is never read as Markdown.
@@ -188,6 +189,126 @@ const CHECKBOXES = [
   { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>&nbsp;b</p>" },
 ];
 
+type Outline = (string | Outline)[];
+/** The texts of a document, each list as an array of its own, its items marked as in Markdown. */
+const outline = (parent: ProseMirrorNode): Outline =>
+  parent.children.flatMap((node, index): Outline => {
+    if (node.type.name.endsWith("List")) return [outline(node)];
+    if (!node.type.name.endsWith("Item")) return [node.textContent];
+    const [text, ...rest] = outline(node);
+    const number = (parent.attrs.start as number) + index;
+    const plain = parent.type.name === "orderedList" ? `${number}.` : "-";
+    const mark = node.type.name === "taskItem" ? (node.attrs.checked ? "[x]" : "[ ]") : plain;
+    return [`${mark} ${text as string}`, ...rest];
+  });
+
+const DONE = '<input type="checkbox" checked="">';
+const OPEN = '<input type="checkbox">';
+// pymdownx, and in its own way pandoc, put the checkbox in a label
+const labelled = (checkbox: string) =>
+  `<label class="task-list-control">${checkbox}<span class="task-list-indicator"></span></label>`;
+
+// A list item that starts with a checkbox is a task, whichever library rendered it and without a word of it in a class.
+const TASKS: { name: string; html: string; opened: Outline }[] = [
+  {
+    name: "a compact list",
+    html: `<ul>\n<li>${DONE} done</li>\n<li>${OPEN} open</li>\n</ul>`,
+    opened: [["[x] done", "[ ] open"]],
+  },
+  {
+    name: "a loose list",
+    html: `<ul>\n<li>\n<p>${DONE} done</p>\n</li>\n<li>\n<p>${OPEN} open</p>\n<p>more</p>\n</li>\n</ul>`,
+    opened: [["[x] done", "[ ] open", "more"]],
+  },
+  {
+    name: "a loose list with the checkbox before its paragraph",
+    html: `<ul>\n<li>${DONE} <p>done</p>\n</li>\n<li>${OPEN} <p>open</p>\n</li>\n</ul>`,
+    opened: [["[x] done", "[ ] open"]],
+  },
+  {
+    name: "tasks within tasks",
+    html: `<ul>\n<li>${DONE} outer\n<ul>\n<li>${OPEN} inner</li>\n</ul>\n</li>\n<li>${OPEN} last</li>\n</ul>`,
+    opened: [["[x] outer", ["[ ] inner"], "[ ] last"]],
+  },
+  {
+    name: "tasks within plain items",
+    html: `<ul>\n<li>outer\n<ul>\n<li>${DONE} inner</li>\n<li>${OPEN} other</li>\n</ul>\n</li>\n<li><p>last</p><ul><li>${DONE} in it</li></ul></li>\n</ul>`,
+    opened: [["- outer", ["[x] inner", "[ ] other"], "- last", ["[x] in it"]]],
+  },
+  {
+    name: "plain items within a task",
+    html: `<ul><li>${DONE} outer<ul><li>inner</li></ul></li></ul>`,
+    opened: [["[x] outer", ["- inner"]]],
+  },
+  {
+    name: "a plain item before the tasks",
+    html: `<ul>\n<li>a</li>\n<li>${DONE} b</li>\n<li>${OPEN} c</li>\n</ul>`,
+    opened: [["- a"], ["[x] b", "[ ] c"]],
+  },
+  {
+    name: "a plain item among the tasks",
+    html: `<ul>\n<li>${DONE} a</li>\n<li>b</li>\n<li>${OPEN} c</li>\n</ul>`,
+    opened: [["[x] a"], ["- b"], ["[ ] c"]],
+  },
+  {
+    name: "plain items after the tasks",
+    html: `<ul>\n<li>${DONE} a</li>\n<li>${OPEN} b</li>\n<li>c</li>\n<li>d</li>\n</ul>\n<p>after</p>`,
+    opened: [["[x] a", "[ ] b"], ["- c", "- d"], "after"],
+  },
+  {
+    name: "a plain item among the tasks of a plain item",
+    html: `<ul><li>outer<ul><li>${DONE} a</li><li>b</li><li>${OPEN} c</li></ul><p>more</p></li><li>last</li></ul>`,
+    opened: [["- outer", ["[x] a"], ["- b"], ["[ ] c"], "more", "- last"]],
+  },
+  {
+    name: "a numbered list",
+    html: `<ol>\n<li>${DONE} a</li>\n<li>${OPEN} b</li>\n</ol>`,
+    opened: [["[x] a", "[ ] b"]],
+  },
+  {
+    name: "a numbered list with plain items, which keep their numbers",
+    html: `<ol start="4">\n<li>a</li>\n<li>${DONE} b</li>\n<li>c</li>\n<li>d</li>\n<li>${OPEN} e</li>\n<li>f</li>\n</ol>`,
+    opened: [["4. a"], ["[x] b"], ["6. c", "7. d"], ["[ ] e"], ["9. f"]],
+  },
+  {
+    name: "pymdownx's list",
+    html: `<ul class="task-list">\n<li class="task-list-item">${labelled(DONE)} done</li>\n<li class="task-list-item">${labelled(OPEN)} <strong>open</strong></li>\n</ul>`,
+    opened: [["[x] done", "[ ] open"]],
+  },
+  {
+    name: "pymdownx's loose list",
+    html: `<ul class="task-list">\n<li class="task-list-item">\n<p>${labelled(DONE)} done</p>\n</li>\n</ul>`,
+    opened: [["[x] done"]],
+  },
+  {
+    name: "a list with its texts in the labels",
+    html: `<ul class="task-list">\n<li><label>${DONE}done</label></li>\n<li><label>${OPEN} open</label></li>\n</ul>`,
+    opened: [["[x] done", "[ ] open"]],
+  },
+  {
+    name: "GitHub's list",
+    html: `<ul class="contains-task-list">\n<li class="task-list-item">${DONE} done</li>\n<li class="task-list-item">${OPEN} open</li>\n</ul>`,
+    opened: [["[x] done", "[ ] open"]],
+  },
+  {
+    name: "GitHub's list with a plain item",
+    html: `<ul class="contains-task-list">\n<li class="task-list-item">${DONE} done</li>\n<li>plain</li>\n<li class="task-list-item">${OPEN} open</li>\n</ul>`,
+    opened: [["[x] done"], ["- plain"], ["[ ] open"]],
+  },
+  {
+    name: "the editor's own list with a plain item that an API client put first",
+    html: `<ul data-type="taskList"><li>plain</li><li data-type="taskItem" data-checked="true"><label><input type="checkbox" checked="checked"><span></span></label><div><p>done</p></div></li></ul>`,
+    opened: [["- plain"], ["[x] done"]],
+  },
+  {
+    name: "a task without a text",
+    html: `<ul><li>${DONE}</li><li>${OPEN} b</li></ul>`,
+    opened: [["[x] ", "[ ] b"]],
+  },
+  { name: "a list without a checkbox", html: "<ul><li>a</li><li><p>b</p></li></ul>", opened: [["- a", "- b"]] },
+  { name: "a numbered list without one", html: '<ol start="3"><li>a</li><li>b</li></ol>', opened: [["3. a", "4. b"]] },
+];
+
 const cellStyle = / (?:colspan|rowspan|colwidth|background|style)="[^"]*"/g;
 
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
@@ -231,7 +352,11 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
       const html =
         '<h2 class="editor-heading-block" data-id="h">Build *once*</h2>' +
         '<pre class="" data-id="c"><code class="language-go">x := 1\n\n\tfmt.Println(x)\n\n// __init__</code></pre>' +
-        '<p class="editor-paragraph-block" data-id="p">1. not a list</p>';
+        '<p class="editor-paragraph-block" data-id="p">1. not a list</p>' +
+        '<ul class="not-prose pl-2 space-y-2" data-id="t" data-type="taskList">' +
+        '<li class="relative" data-id="i" data-checked="true" data-type="taskItem">' +
+        '<label><input type="checkbox" checked="checked"><span></span></label>' +
+        '<div><p class="editor-paragraph-block" data-id="x"> one, after a space</p></div></li></ul>';
       await entries[entry](editable, html);
       expect(editor!.getHTML()).toBe(html);
     });
@@ -259,18 +384,24 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
       ]);
     });
 
-    it("keeps the state of an API client's GitHub-style task list", async () => {
-      await entries[entry](
-        editable,
-        '<ul class="contains-task-list">\n' +
-          '<li class="task-list-item"><input type="checkbox" checked=""> done</li>\n' +
-          '<li class="task-list-item"><input type="checkbox"> open</li>\n</ul>'
-      );
-      const items = [...new DOMParser().parseFromString(editor!.getHTML(), "text/html").querySelectorAll("li")];
-      expect(items.map((item) => [item.textContent, item.dataset.checked])).toEqual([
-        ["done", "true"],
-        ["open", "false"],
-      ]);
+    it.each(TASKS)(
+      "opens $name with its tasks told from its plain items, and what it saved unchanged",
+      async (list) => {
+        await entries[entry](editable, list.html);
+        expect(outline(editor!.state.doc)).toEqual(list.opened);
+        const saved = editor!.getHTML();
+        await act(async () => ref.current!.setEditorValue(saved));
+        expect(editor!.getHTML()).toBe(saved);
+      }
+    );
+
+    it.each([
+      { html: `<ul><li>a ${DONE} b</li></ul>`, opened: "<ul><li><p>a  b</p></li></ul>" },
+      { html: `<ul><li>${MENTION}${DONE} b</li></ul>`, opened: `<ul><li><p>${MENTION} b</p></li></ul>` },
+      { html: `<ul><li>a<br>${DONE} b</li></ul>`, opened: "<ul><li><p>a<br>b</p></li></ul>" },
+    ])("makes no task of an item whose checkbox is not at its start: $html", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML())).toBe(opened);
     });
   });
 });
@@ -378,6 +509,12 @@ it("tells the host about replaced content only when asked to, and clears to an e
   await act(async () => ref.current!.clearEditor());
   expect(bare(editor!.getHTML())).toBe("<p></p>");
   expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+it.each(TASKS)("pastes the HTML of $name with its tasks told from its plain items", async ({ html, opened }) => {
+  const pasted = await createEditor();
+  pasteText(pasted, html, "text/html");
+  expect(outline(pasted.state.doc)).toEqual(opened);
 });
 
 it.each([

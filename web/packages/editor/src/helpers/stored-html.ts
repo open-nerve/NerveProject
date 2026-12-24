@@ -14,8 +14,11 @@ const BLOCKS_WITHOUT_A_NODE = "caption,center,details,dt,nav,summary";
 
 const WHITESPACE = /[ \t\r\n\f]+/g;
 
-// stands for an inline node without text, such as a mention, in the text of its line
+// What a line holds besides its texts, as it counts in the text of the line: an inline node, such as a mention, as one
+// character, and the checkbox that the line starts with as none.
 const INLINE_NODE = "\uFFFC";
+const CHECKBOX = "";
+type Line = (Text | typeof INLINE_NODE | typeof CHECKBOX)[];
 
 const elementsOf = (schema: Schema, kind: (type: NodeType) => boolean): string =>
   Object.values(schema.nodes)
@@ -33,23 +36,26 @@ const makeBlocks = (body: HTMLElement) => {
   }
 };
 
-const isBlank = (line: (Text | typeof INLINE_NODE)[]) =>
-  line.every((part) => part !== INLINE_NODE && !/[^ \t\r\n\f]/.test(part.data));
+const isBlank = (line: Line) =>
+  line.every((part) => (typeof part === "string" ? part === CHECKBOX : !/[^ \t\r\n\f]/.test(part.data)));
 
-/** Folds the whitespace of one line that holds a line break: to nothing at either end, to one space within. */
-const foldLine = (line: (Text | typeof INLINE_NODE)[]) => {
-  const text = line.map((part) => (part === INLINE_NODE ? part : part.data)).join("");
+/**
+ * Folds the whitespace of one line that holds a line break: to nothing at either end, to one space within. After the
+ * checkbox that a line starts with it goes in any case: it sets off the checkbox, which is no part of the text.
+ */
+const foldLine = (line: Line) => {
+  const text = line.map((part) => (typeof part === "string" ? part : part.data)).join("");
   const kept = text.split("");
   for (const { 0: run, index: start } of text.matchAll(WHITESPACE)) {
-    if (!/[\r\n]/.test(run)) continue;
+    if (!/[\r\n]/.test(run) && !(start === 0 && line[0] === CHECKBOX)) continue;
     const end = start + run.length;
     kept.fill("", start, end);
     if (start > 0 && end < text.length) kept[start] = " ";
   }
   let offset = 0;
   for (const part of line) {
-    const { length } = part === INLINE_NODE ? part : part.data;
-    if (part !== INLINE_NODE) part.data = kept.slice(offset, offset + length).join("");
+    const { length } = typeof part === "string" ? part : part.data;
+    if (typeof part !== "string") part.data = kept.slice(offset, offset + length).join("");
     offset += length;
   }
 };
@@ -61,7 +67,7 @@ const foldLine = (line: (Text | typeof INLINE_NODE)[]) => {
 const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
   const blocks = `${CONTAINERS},${elementsOf(schema, (type) => type.isBlock)}`;
   const inlineNodes = elementsOf(schema, (type) => type.isInline);
-  let line: Parameters<typeof foldLine>[0] = [];
+  let line: Line = [];
   const endLine = () => {
     foldLine(line);
     line = [];
@@ -72,12 +78,10 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
       if (!(child instanceof Element)) continue;
       if (child.matches("br,pre")) endLine();
       else if (child.matches("input")) {
-        // A checkbox that starts a line is the state of its task, not part of its text, and neither is the space that
-        // sets it off. Within a line the space is the one between two words.
+        // Within a line, the space beside a checkbox is the one between two words.
         if (!isBlank(line)) continue;
         endLine(); // so that a long row of checkboxes is not read again at each of them
-        const { nextSibling: next } = child;
-        if (next instanceof Text) next.data = next.data.replace(/^[ \t\r\n\f]+/, "");
+        line.push(CHECKBOX);
       } else if (child.matches(inlineNodes)) line.push(INLINE_NODE);
       else if (child.matches(blocks)) {
         endLine();

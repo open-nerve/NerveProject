@@ -157,6 +157,19 @@ it("still pastes Markdown as formatting around text in angle brackets", async ()
   expect(dom.querySelector('[data-type="emoji"]')).not.toBeNull();
 });
 
+it.each([
+  { text: "- a\n- [x] b\n- c", lists: ["UL a", "UL taskList b", "UL c"] },
+  { text: "1. [x] a\n2. [ ] b", lists: ["UL taskList a b"] },
+])("pastes the tasks and the plain items of $text as lists of their own, none empty", async ({ text, lists }) => {
+  const editor = await createEditor();
+  pasteText(editor, text);
+  expect(
+    Array.from(editor.view.dom.querySelectorAll<HTMLElement>("ul,ol"), ({ tagName, dataset, children }) =>
+      [tagName, dataset.type, ...Array.from(children, (item) => item.textContent?.trim())].filter(Boolean).join(" ")
+    )
+  ).toEqual(lists);
+});
+
 it("keeps separate paragraphs and nested tasks while exporting a task list", async () => {
   const original = await createEditor({
     content:
