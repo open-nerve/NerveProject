@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { reaction } from "mobx";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track, until } from "@/lib/auth/fake-time";
@@ -53,9 +54,9 @@ it("keeps only local input and confirmed receipts through pending and a temporar
   await tab.readIssue();
   expect(slot.read()).toEqual(snapshot);
   // The focus the remount lost returns once, to the control that sent the command.
-  expect(tab.inputs.takeFocus("other files")).toBeUndefined();
-  expect(tab.inputs.takeFocus("files")).toBe("uploaded");
-  expect(tab.inputs.takeFocus("files")).toBeUndefined();
+  expect(tab.inputs.takeFocus("other files")).toBe(false);
+  expect(tab.inputs.takeFocus("files")).toBe(true);
+  expect(tab.inputs.takeFocus("files")).toBe(false);
   // The control has its focus back; the notice stays with the shown body and ends when the body is next withdrawn.
   expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
   const later = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
@@ -71,9 +72,43 @@ it("a new command ends the previous result's notice and its pending focus return
   tab.inputs.confirm({ kind: "uploaded", id: "uploaded-file" }, "files");
   tab.inputs.beginCommand();
   expect(tab.inputs.receipts).toEqual([]);
-  expect(tab.inputs.takeFocus("files")).toBeUndefined();
+  expect(tab.inputs.takeFocus("files")).toBe(false);
   tab.inputs.confirm({ kind: "deleted", id: "deleted-file" }, "files");
   expect(tab.inputs.receipts).toEqual([{ kind: "deleted", id: "deleted-file" }]);
+});
+it("the focus goes back once, to the control named, and never from one the user has chosen", async () => {
+  const tab = await fixture();
+  const [row, chosen] = ["row", "chosen"].map(() => document.body.appendChild(document.createElement("button")));
+  onTestFinished(() => [row, chosen].forEach((button) => button!.remove()));
+  // The user has it on a control of his while the command is out: what a dialog leaves behind is another matter.
+  row!.focus();
+  tab.inputs.returnFocus("composer");
+  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  row!.blur();
+  expect(tab.inputs.takeFocus("composer"), "not later either").toBe(false);
+  tab.inputs.returnFocus("composer");
+  tab.inputs.dialogLeft();
+  row!.focus();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(tab.inputs.takeFocus("files")).toBe(false);
+  expect(tab.inputs.takeFocus("composer")).toBe(true);
+  expect(document.activeElement, "nothing has it until the composer does").toBe(document.body);
+  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  tab.inputs.returnFocus("composer");
+  tab.inputs.dialogLeft();
+  await Promise.resolve();
+  await Promise.resolve();
+  chosen!.focus();
+  expect(tab.inputs.takeFocus("composer")).toBe(false);
+});
+it("the end of the input ends the return of the focus with it", async () => {
+  const tab = await fixture();
+  tab.inputs.returnFocus("composer");
+  tab.inputs.deactivate();
+  tab.inputs.activate();
+  expect(tab.inputs.current).toBe(true);
+  expect(tab.inputs.takeFocus("composer")).toBe(false);
 });
 it.each([401, 403, 404])(
   "a final owner %i retires local input permanently, even when the same ID returns",
@@ -105,7 +140,7 @@ it("permission ABA cannot revive an earlier host or its local edits", async () =
   expect(slot.read()).toBeUndefined();
   tab.inputs.confirm({ kind: "deleted", id: "old" }, "files");
   expect(tab.inputs.receipts).toEqual([]);
-  expect(tab.inputs.takeFocus("files")).toBeUndefined();
+  expect(tab.inputs.takeFocus("files")).toBe(false);
   const fresh = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id);
   fresh.activate();
   close.push(() => fresh.deactivate());

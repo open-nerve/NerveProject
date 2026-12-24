@@ -4,7 +4,7 @@
 // the place of what it shows, so that what is typed next is an edit of it: the real details, stores and editor.
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { IssueUpdate } from "@nerve/api-client";
+import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
 import { EUserPermissions } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -212,4 +212,60 @@ it("choosing the latest saved content shows another's description and saves noth
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(text()).not.toContain("content_files.input");
+});
+
+/** The work item as another read brings it, all of it at once. */
+const read = (change: Partial<IssueDetail>) =>
+  act(async () => {
+    const next = { ...tab.app.issue.issues.getIssueDetailById(tab.issue.id)!, ...change };
+    tab.app.issue.issues.acceptRead({ ...next, updated_at: new Date().toISOString() }, tab.app.issue.captureRead());
+  });
+const shown = () => document.querySelector(".tiptap")?.textContent;
+it.each(["detail", "peek"] as const)(
+  "%s: another's description that comes with the end of the archive, or the start of it, is in the editor built then",
+  async (kind) => {
+    await tab.render(kind);
+    await read({ archived_at: "2026-10-31", description_html: theirBody });
+    await tab.debounce();
+    expect([tab.editor(), shown()], "read-only").toEqual([null, "Don't touch"]);
+    const theirNext = theirBody.replace("touch", "wait");
+    await read({ archived_at: null, description_html: theirNext });
+    await tab.debounce();
+    expect([!!tab.editor(), shown()], "editable again").toEqual([true, "Don't wait"]);
+    expect(tab.patches()).toHaveLength(0);
+    await tab.placeBodyCaret(tab.editor()!.textContent!.length + 1);
+    await tab.typeBody(" long");
+    await tab.debounce();
+    expect(tab.patches().map(({ body }) => body)).toEqual([
+      { description_html: expect.stringContaining("Don't wait long") },
+    ]);
+    expect(text()).not.toContain("content_files.input");
+  }
+);
+it("undoing after another's description was taken over neither brings the old one back nor sends it", async () => {
+  await tab.render();
+  await tab.typeBody("Mine ");
+  await tab.debounce();
+  expect(tab.patches()).toHaveLength(1);
+  await priorityAnsweredWith({ description_html: theirBody });
+  expect(shown()).toBe("Don't touch");
+  const undo = () =>
+    act(async () =>
+      tab
+        .editor()!
+        .dispatchEvent(
+          new KeyboardEvent("keydown", { key: "z", keyCode: 90, ctrlKey: true, bubbles: true, cancelable: true })
+        )
+    );
+  await undo();
+  await undo();
+  await tab.debounce();
+  expect(shown()).toBe("Don't touch");
+  expect(tab.patches(), "only what was typed, and the priority").toHaveLength(2);
+  // What is typed on it is undone as far as it, and that is what is sent.
+  await tab.typeBody("Now ");
+  await undo();
+  await tab.debounce();
+  expect(shown()).toBe("Don't touch");
+  for (const { body } of tab.patches().slice(2)) expect(JSON.stringify(body)).not.toMatch(/Mine|Original/);
 });

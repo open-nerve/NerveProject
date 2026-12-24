@@ -17,6 +17,7 @@ export const Attachments = observer(function Attachments({
   resource,
   readOnly = false,
   onDialogOpened,
+  onDialogLeft,
   onBusyChange,
   takeFocus,
   beginCommand,
@@ -25,9 +26,13 @@ export const Attachments = observer(function Attachments({
   resource: AttachmentResource;
   readOnly?: boolean;
   onDialogOpened?(): () => void;
+  onDialogLeft?(): void;
   /** Whether a transfer is on the wire; a host that moves or publishes must wait for it. */
   onBusyChange?(busy: boolean): void;
-  /** The command a host re-read confirmed while it unmounted this widget, once, so that the focus it lost returns. */
+  /**
+   * The command a host re-read confirmed while it unmounted this widget, once, so that the focus it lost returns; none
+   * where the user has given the focus to another control meanwhile.
+   */
   takeFocus?(): "uploaded" | "deleted" | undefined;
   /** A transfer or deletion starts: the host's notice of an earlier result ends. */
   beginCommand?(): void;
@@ -43,8 +48,7 @@ export const Attachments = observer(function Attachments({
   }, [resource]);
   const [returning, setReturning] = useState<"uploaded" | "deleted">();
   useLayoutEffect(() => {
-    // Only the focus the remount lost returns: a control chosen meanwhile keeps it, and the notice stays.
-    if (!view.current || !focusLost()) return;
+    if (!view.current) return;
     const kind = takeFocus?.();
     if (kind) setReturning(kind);
   }, [view, takeFocus]);
@@ -124,6 +128,7 @@ export const Attachments = observer(function Attachments({
         <DeleteAttachmentDialog
           key={selected.id}
           onDialogOpened={onDialogOpened}
+          onDialogLeft={onDialogLeft}
           view={view}
           file={selected}
           uncertain={resource.uncertainIDs.includes(selected.id)}

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 /** Shared text edge for comment consumer tests; real forms/stores/commands remain mounted. */
 export function commentEditor(ready: () => boolean = () => true) {
   return function CommentEditor({
@@ -8,6 +8,7 @@ export function commentEditor(ready: () => boolean = () => true) {
     onChange,
     isSubmitting,
     onEnterKeyPress,
+    handleEditorReady,
     editorProps,
     editable = true,
     ref,
@@ -17,6 +18,7 @@ export function commentEditor(ready: () => boolean = () => true) {
     onChange?: (json: unknown, html: string) => void;
     isSubmitting?: boolean;
     onEnterKeyPress?: (event?: KeyboardEvent) => void;
+    handleEditorReady?: (ready: boolean) => void;
     editorProps?: { attributes: Record<string, string> };
     editable?: boolean;
     ref?: Ref<{
@@ -34,6 +36,10 @@ export function commentEditor(ready: () => boolean = () => true) {
       isEditorReadyToDiscard: ready,
       focus: () => field.current?.focus(),
     }));
+    const latest = useRef(handleEditorReady);
+    latest.current = handleEditorReady;
+    // An editor is built again as it turns editable, and says that it is ready each time.
+    useEffect(() => latest.current?.(true), [editable]);
     return (
       <textarea
         ref={field}

@@ -20,7 +20,6 @@ export type RetainedForm = {
   unknown?: boolean;
   verified?: boolean;
   editing?: boolean;
-  focusAfterRead?: boolean;
 };
 type Receipt = ContentConfirmation;
 class LocalInput<T> {
@@ -77,8 +76,11 @@ export class IssueDetailInputState implements DetailRegistration {
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
-  /** The control whose confirmed command the canonical re-read unmounted; its next mount takes the focus back once. */
-  private refocus: { owner: string; kind: Receipt["kind"] } | undefined;
+  /**
+   * The control that is to have the focus once the body, which the canonical re-read of a confirmed command withdraws,
+   * is shown again; and what a dialog that went with the body left the focus on, which the user did not choose.
+   */
+  private refocus: { owner: string; left?: Element | null } | undefined;
   private unregister?: () => void;
   private stopOwner?: () => void;
   constructor(
@@ -224,7 +226,7 @@ export class IssueDetailInputState implements DetailRegistration {
   /** owner names the control that sent the command, so that it can take back the focus a remount loses. */
   confirm(receipt: Receipt, owner: string): void {
     if (!this.current) return;
-    this.refocus = { owner, kind: receipt.kind };
+    this.returnFocus(owner);
     this.delivered = false;
     runInAction(() => {
       this.confirmed = [
@@ -238,17 +240,35 @@ export class IssueDetailInputState implements DetailRegistration {
     this.refocus = undefined;
     this.endNotice();
   }
+  /** A command nerve confirmed withdraws the body: owner's control is to have the focus once it is shown again. */
+  returnFocus(owner: string): void {
+    if (this.current) this.refocus = { owner };
+  }
   /**
-   * The kind of owner's last confirmed command, once, for the control that lost its focus to the remount: a later
-   * mount of the same control gets nothing. The notice stays with the body shown now and ends when it is next withdrawn.
+   * The dialog that sent a command goes with the withdrawn body (an effect's cleanup). A microtask after its own, which
+   * React runs after this caller's, Headless UI gives the focus back to what had it before the dialog and is still
+   * there: something outside the body, such as the row behind a peek or a link of the sidebar. The user did not choose
+   * that, so it is noted once Headless UI has.
    */
-  takeFocus(owner: string): Receipt["kind"] | undefined {
-    const request = this.current && this.refocus?.owner === owner ? this.refocus : undefined;
-    if (request) {
-      this.refocus = undefined;
-      this.delivered = true;
-    }
-    return request?.kind;
+  dialogLeft(): void {
+    const { refocus } = this;
+    if (refocus) queueMicrotask(() => queueMicrotask(() => (refocus.left = document.activeElement)));
+  }
+  /**
+   * Whether owner's control, mounted with the body shown again, is to take the focus: once, and only while the focus is
+   * nowhere, or where the dialog left it. A control the user has chosen keeps it, and the notice then stays until the
+   * next command; else it stays with the body shown now and ends when that is withdrawn.
+   */
+  takeFocus(owner: string): boolean {
+    if (!this.current || this.refocus?.owner !== owner) return false;
+    const { left } = this.refocus;
+    this.refocus = undefined;
+    const holder = document.activeElement;
+    if (holder && holder !== document.body && holder !== left) return false;
+    // The control may need a render more: nothing has the focus until then, unless the user gives it to something.
+    if (left instanceof HTMLElement) left.blur();
+    this.delivered = true;
+    return true;
   }
   private endNotice(): void {
     this.delivered = false;

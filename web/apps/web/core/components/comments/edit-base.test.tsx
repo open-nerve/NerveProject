@@ -3,10 +3,12 @@
 // A comment changed elsewhere while its edit form is open, with the real editor: what the editor itself makes of the
 // stored comment (its block ids) is no edit of the user's.
 import { act } from "react";
+import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
+import { contentAssetOf } from "@/store/asset/fake-assets";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "comments" } }, publicClient: {} }));
@@ -108,6 +110,17 @@ async function changed(when: "open" | "withdrawn", html: string) {
   await waitForPickerDOM(() => !!tab.editor(), "the form again");
 }
 
+it("a comment written elsewhere with an image is shown whole in the open form", async () => {
+  const errors = vi.spyOn(console, "error");
+  const image = "33333333-3333-4333-8333-333333333333";
+  tab.assets.set(image, { ...contentAssetOf(image, tab.hosts.comment, "description"), is_bound: true });
+  await editing();
+  await changed("open", `<p>Elsewhere</p><image-component data-id="image" src="${image}"></image-component>`);
+  await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "their image");
+  expect(tab.editor()!.textContent).toContain("Elsewhere");
+  expect(errors.mock.calls.map(([message]) => String(message))).toEqual([]);
+});
+
 for (const when of ["open", "withdrawn"] as const) {
   it.each(["Save", "Enter"] as const)(
     `an edit that changed nothing takes the comment written elsewhere with its form ${when}, and %s sends nothing over it`,
@@ -164,4 +177,37 @@ it("the editor built again under the same form, its work item archived and resto
   await seen(null, "2026-10-31T02:00:00Z");
   await waitForPickerDOM(() => !!tab.editor(), "the editor again");
   expect(tab.editor()!.textContent).toBe("Elsewhere");
+});
+
+it("the comment written elsewhere that comes with the end of the archive is in the editor built then", async () => {
+  await editing();
+  const { issues, issueDetail } = tab.app.issue;
+  const read = (archived_at: string | null, html: string) =>
+    act(async () => {
+      stored = html;
+      revision += 1;
+      // Both in one commit, as two answers that arrive together are drawn.
+      runInAction(() => {
+        issues.acceptRead(
+          { ...tab.canonical(), archived_at, updated_at: `2026-10-31T01:00:0${revision}Z` },
+          tab.app.issue.captureRead()
+        );
+        issueDetail.comment["resources"]
+          .get(tab.issue.id)!
+          .receive({ data: [], complete: false }, tab.app.issue.captureRead(), (held) => ({ ...held!, data: [row()] }));
+      });
+    });
+  await read("2026-10-31", "<p>Elsewhere</p>");
+  await waitForPickerDOM(() => !tab.editor(), "the editor, read-only");
+  expect(document.querySelector("form .tiptap")!.textContent).toBe("Elsewhere");
+  await read(null, "<p>Elsewhere again</p>");
+  await waitForPickerDOM(() => !!tab.editor(), "the editor again");
+  expect(tab.editor()!.textContent).toBe("Elsewhere again");
+  await tab.paste("<p>Typed</p>");
+  await tab.click("save");
+  await waitForPickerDOM(() => edits().length === 1, "the save");
+  const sent = (edits()[0]!.body as { comment_html: string }).comment_html;
+  expect(sent).toContain("Elsewhere again");
+  expect(sent).toContain("Typed");
+  expect(sent).not.toContain("Stored");
 });

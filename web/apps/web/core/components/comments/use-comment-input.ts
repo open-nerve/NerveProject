@@ -3,6 +3,9 @@ import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-error";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import type { RetainedForm } from "../issues/detail-input-state";
+/** The composer's input, and the composer as one that takes the focus: its form, or the editor in it. */
+export const COMPOSER = "new-comment";
+export const COMPOSER_EDITOR = "new-comment-editor";
 const isEdited = (value: RetainedForm) => value.html !== value.baseHTML;
 /** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
 const rebased = (value: RetainedForm, baseHTML: string): RetainedForm =>
@@ -13,8 +16,9 @@ export function useCommentInput(key: string, baseHTML: string) {
   const [value, setValue] = useState<RetainedForm>(() =>
     rebased(retained?.read() ?? { html: baseHTML, baseHTML, attachmentIDs: [], revision: 0 }, baseHTML)
   );
+  // The value is written by update alone: a render can be of the state before one that is still to be drawn.
   const latest = useRef({ retained, value });
-  latest.current = { retained, value };
+  latest.current.retained = retained;
   const update = useCallback((change: (previous: RetainedForm) => RetainedForm) => {
     const next = change(latest.current.value);
     latest.current.value = next;
@@ -57,16 +61,14 @@ export function useCommentInput(key: string, baseHTML: string) {
       unknown: !(error instanceof ApiError && error.problem),
       verified: false,
     }));
-  const confirmed = (html = baseHTML, focusAfterRead = false) =>
+  const confirmed = (html = baseHTML) =>
     update((previous) => ({
       html,
       baseHTML: html,
       attachmentIDs: [],
       revision: previous.revision + 1,
       editing: false,
-      focusAfterRead,
     }));
-  const focused = useCallback(() => update((previous) => ({ ...previous, focusAfterRead: false })), [update]);
   const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
   return {
     value,
@@ -78,7 +80,6 @@ export function useCommentInput(key: string, baseHTML: string) {
     failed,
     confirmed,
     conflict,
-    focused,
     verify: () => update((previous) => ({ ...previous, verified: true })),
     allowResend: () =>
       update((previous) =>

@@ -86,7 +86,9 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   useLayoutEffect(() => {
     if (!follow(comment.comment_html)) return;
     setValue("comment_html", comment.comment_html);
-    editorRef.current?.setEditorValue(comment.comment_html, false);
+    // Once this commit is done: the editor may be another by then, built of what the last render had, and an editor
+    // draws its images with flushSync, which React refuses in the commit.
+    queueMicrotask(() => editorRef.current?.setEditorValue(comment.comment_html, false));
   }, [follow, comment.comment_html, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
@@ -184,7 +186,6 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           ref={editorRef}
           id={comment.id}
           initialValue={commentHTML ?? ""}
-          value={null}
           onChange={(_json, comment_html, options) => {
             // The block ids the editor gives the stored comment as it opens are no edit of the user's.
             if (options?.isMigrationUpdate && !input.edited()) return;

@@ -22,10 +22,9 @@ import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "./use-comment-field-error";
-import { useCommentInput } from "./use-comment-input";
+import { COMPOSER, COMPOSER_EDITOR, useCommentInput } from "./use-comment-input";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
-import { takeDeletedFocus } from "./deleted-focus";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { followInSession } from "@/lib/in-session";
@@ -59,7 +58,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     onSubmitCallback,
   } = props;
   // states
-  const input = useCommentInput("new-comment", "<p></p>");
+  const input = useCommentInput(COMPOSER, "<p></p>");
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
   const preparations = useCommentPreparations(view, input.value.attachmentIDs, input.select);
@@ -95,16 +94,9 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   useCommentFieldError(input.value.error, setError);
   const detailInput = useIssueDetailInput();
   useLayoutEffect(() => {
-    if (detailInput) takeDeletedFocus(detailInput, formRef.current);
+    // The view stays where it is: the composer may be far from the comment whose deletion gives it the focus.
+    if (detailInput?.takeFocus(COMPOSER)) formRef.current?.focus({ preventScroll: true });
   }, [detailInput, formRef]);
-  const { focused } = input;
-  const focusAfterRead = input.value.focusAfterRead;
-  useLayoutEffect(() => {
-    if (view?.current && focusAfterRead && editorRef.current?.isEditorReadyToDiscard()) {
-      editorRef.current.focus("end");
-      focused();
-    }
-  }, [view, focusAfterRead, focused]);
 
   const onSubmit = async (formData: IssueCommentCreate) => {
     const current = capture();
@@ -140,7 +132,8 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
       () =>
         activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
           if (!current() || !view.current) return;
-          input.confirmed("<p></p>", true);
+          input.confirmed("<p></p>");
+          detailInput?.returnFocus(COMPOSER_EDITOR);
           preparations.files!.clear();
           preparations.upload?.cancel();
           reset({ comment_html: "<p></p>" });
@@ -203,11 +196,15 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
               }}
               workspaceId={workspaceId}
               id={"add_comment_" + entityId + "_" + errorId}
-              value={null}
               workspaceSlug={workspaceSlug}
               projectId={projectId}
               onEnterKeyPress={(e) => void handleSubmit(onSubmit)(e)}
               ref={editorRef}
+              handleEditorReady={(ready) => {
+                // An editor is built after the form's first commit, and again until the form has all it is built with.
+                if (ready && view?.canWrite("description") && detailInput?.takeFocus(COMPOSER_EDITOR))
+                  editorRef.current?.focus("end");
+              }}
               initialValue={value ?? "<p></p>"}
               containerClassName="min-h-min"
               onChange={(_json, comment_html) => {
