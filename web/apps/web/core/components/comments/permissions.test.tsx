@@ -14,6 +14,7 @@ import { accountOf, userOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { observer } from "mobx-react";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
@@ -47,20 +48,20 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
 let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");
-function Card({ disabled = false }: { disabled?: boolean }) {
+const Card = observer(function Card({ disabled = false }: { disabled?: boolean }) {
   const operations = useWorkItemCommentOperations("ws", "A", "x");
   return (
     <CommentCard
       workspaceSlug="ws"
       projectId="A"
-      comment={comment}
+      comment={binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)}
       activityOperations={operations}
       ends={undefined}
       showCopyLinkOption
       disabled={disabled}
     />
   );
-}
+});
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
@@ -139,16 +140,20 @@ it.each([
     expect(trigger.querySelector("button")).toBeNull();
     const remove = items().find((item) => item.textContent === "common.actions.delete")!;
     await act(async () => remove.click());
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(binding.tab!.nerve.calls).toHaveLength(0);
+    const [cancel, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button');
+    await act(async () => confirm!.click());
     await act(async () =>
       until(() => binding.tab!.nerve.to("/api/v0/issue-comments/comment").length === 1, "admin delete")
     );
     const call = binding.tab!.nerve.to("/api/v0/issue-comments/comment")[0]!;
     expect(call.method).toBe("DELETE");
-    expect(trigger.disabled).toBe(true);
-    await act(async () => trigger.click());
-    expect(items()).toHaveLength(0);
+    expect([cancel!.disabled, confirm!.disabled]).toEqual([true, true]);
+    await act(async () => confirm!.click());
     expect(binding.tab!.nerve.calls).toHaveLength(1);
     await act(async () => call.answer(noContent()));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(binding.tab!.app.issue.issueDetail.comment.getCommentById("x", "comment")).toBeUndefined();
     expect(binding.tab!.nerve.calls).toHaveLength(1);
   }
