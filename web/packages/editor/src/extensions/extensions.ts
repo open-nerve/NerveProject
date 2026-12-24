@@ -37,6 +37,7 @@ import { EmojiExtension } from "./emoji/extension";
 import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomStarterKitExtension } from "./starter-kit";
+import { StoredHTMLExtension } from "./stored-html";
 import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
 import { UniqueID } from "./unique-id/extension";
 
@@ -95,6 +96,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     }),
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
+    StoredHTMLExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,

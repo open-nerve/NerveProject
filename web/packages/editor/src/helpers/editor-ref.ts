@@ -79,12 +79,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       return utilityStorage.activeDropbarExtensions.length > 0;
     },
     setEditorValue: (content, emitUpdate = false) => {
-      editor
-        ?.chain()
-        .setContent(content, emitUpdate, {
-          preserveWhitespace: true,
-        })
-        .run();
+      editor?.commands.setContent(content, emitUpdate);
     },
     executeMenuItemCommand: (props) => {
       const { itemKey } = props;
@@ -128,18 +123,6 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       });
       const selection = nodesArray.join("");
       return selection;
-    },
-    insertText: (contentHTML, insertOnNextLine) => {
-      if (!editor) return;
-      const { from, to, empty } = editor.state.selection;
-      if (empty) return;
-      if (insertOnNextLine) {
-        // move cursor to the end of the selection and insert a new line
-        editor.chain().focus().setTextSelection(to).insertContent("<br />").insertContent(contentHTML).run();
-      } else {
-        // replace selected text with the content provided
-        editor.chain().focus().deleteRange({ from, to }).insertContent(contentHTML).run();
-      }
     },
     isEditorReadyToDiscard: () => !!editor && imageDocumentReady(editor),
     isMenuItemActive: (props) => {

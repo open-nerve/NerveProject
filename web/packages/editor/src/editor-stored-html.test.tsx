@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
-import { getEditorMetaData } from "./editor-test-fixture";
+import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
 
 // What the server stores is HTML, written by this editor or by an API client. Opening it must show that HTML and
 // nothing else: it is never read as Markdown.
@@ -49,6 +49,7 @@ afterEach(async () => {
   root = undefined;
   editor = null;
   onChange.mockReset();
+  destroyEditors();
   document.body.replaceChildren();
 });
 
@@ -66,7 +67,7 @@ const entries: Record<string, (editable: boolean, html: string) => Promise<void>
 };
 
 // The classes and block ids the editor adds to bare HTML; everything else has to survive as it was stored.
-const bare = (html: string) => html.replace(/ (?:class|data-id)="[^"]*"/g, "");
+const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight)="[^"]*"/g, "");
 
 const BLANK_LINE_IN_CODE =
   "<p>before</p><pre><code>const a = 1;\n\nconst b = 2;</code></pre><p>after *y* and __z__</p>";
@@ -93,6 +94,55 @@ const STORED = [
     name: "code that reads as Markdown, ending in a new line",
     html: "<p>config</p><pre><code># title\n\n- item\n\n```\n&lt;T&gt;\n</code></pre>",
   },
+  {
+    name: "the consecutive spaces of a text",
+    html: "<p>  a   b  </p><p><strong>x </strong> y</p><ul><li><p> c  d</p></li></ul>",
+  },
+];
+
+const HIGHLIGHTED_CODE = {
+  html: '<p>before</p><pre><code><span class="hljs-a">a</span>\n<span>b</span>\n  <span>c</span></code></pre>',
+  opened: "<p>before</p><pre><code>a\nb\n  c</code></pre>",
+};
+
+const MENTION = '<mention-component entity_identifier="user-ada" entity_name="user_mention"></mention-component>';
+
+// The line breaks of an API client's HTML, and the spaces around them, mean what they mean to a browser: nothing at the
+// edge of a line, one space inside it, and themselves in <pre>.
+const LAID_OUT = [
+  { name: "the lines of highlighted code", ...HIGHLIGHTED_CODE },
+  {
+    name: "a line break between two marks",
+    html: "<p><strong>Status:</strong>\n<em>done</em></p>",
+    opened: "<p><strong>Status:</strong> <em>done</em></p>",
+  },
+  {
+    name: "a line break next to a space of its own",
+    html: "<p><strong>Status: </strong>\n<em>done</em></p>",
+    opened: "<p><strong>Status: </strong><em>done</em></p>",
+  },
+  { name: "a line break after <br>", html: "<p>a<br>\nb<br />\n  c</p>", opened: "<p>a<br>b<br>c</p>" },
+  { name: "an indented paragraph", html: "<p>\n  one\n  two\n</p>", opened: "<p>one two</p>" },
+  {
+    name: "line breaks around a mention",
+    html: `<p>\n  ${MENTION}\n  and\n  ${MENTION}\n</p>`,
+    opened: `<p>${MENTION} and ${MENTION}</p>`,
+  },
+  {
+    name: "an indented list and the texts of its items",
+    html: "<p>a</p>\n\n<ul>\n    <li>\n        one\n        <ul>\n            <li>two</li>\n        </ul>\n    </li>\n\n    <li>three</li>\n</ul>\n",
+    opened: "<p>a</p><ul><li><p>one</p><ul><li><p>two</p></li></ul></li><li><p>three</p></li></ul>",
+  },
+  {
+    name: "an element that starts no block here",
+    html: "<details>\n<summary>Log</summary>\nfailed\n</details>",
+    opened: "<p>Log failed</p>",
+  },
+  {
+    name: "Windows line breaks",
+    html: "<p>a</p>\r\n\r\n<p>b\r\nc</p>\r\n<pre><code>x\r\n\r\n  y</code></pre>\r\n",
+    opened: "<p>a</p><p>b c</p><pre><code>x\n\n  y</code></pre>",
+  },
 ];
 
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
@@ -100,6 +150,11 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     it.each(STORED)("keeps $name", async ({ html }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(html);
+    });
+
+    it.each(LAID_OUT)("reads $name as a browser would", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML())).toBe(opened);
     });
 
     it("gives back exactly what the editor wrote, classes and block ids included", async () => {
@@ -150,13 +205,16 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
   });
 });
 
-it("changes nothing but the block ids when a description with a blank line in its code is only opened", async () => {
-  await render({ editable: true, initialValue: BLANK_LINE_IN_CODE, value: null });
+it.each([
+  { name: "a blank line in its code", html: BLANK_LINE_IN_CODE, opened: BLANK_LINE_IN_CODE },
+  { name: "highlighted code", ...HIGHLIGHTED_CODE },
+])("changes nothing but the block ids when a description with $name is only opened", async ({ html, opened }) => {
+  await render({ editable: true, initialValue: html, value: null });
   expect(onChange).toHaveBeenCalled();
-  for (const [, html, options] of onChange.mock.calls) {
+  for (const [, saved, options] of onChange.mock.calls) {
     expect(options).toEqual({ isMigrationUpdate: true });
-    expect(html).toContain("data-id=");
-    expect(bare(html)).toBe(BLANK_LINE_IN_CODE);
+    expect(saved).toContain("data-id=");
+    expect(bare(saved)).toBe(opened);
   }
 });
 
@@ -168,4 +226,25 @@ it("reports no change when every block of an opened description already has its 
   });
   expect(editor!.getText()).toContain("*after*");
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it("tells the host about replaced content only when asked to, and clears to an empty paragraph", async () => {
+  await render({ editable: true, initialValue: '<p data-id="p">before</p>', value: null });
+  await act(async () => ref.current!.setEditorValue("<p>quiet</p>"));
+  expect(editor!.getText()).toBe("quiet");
+  expect(onChange).not.toHaveBeenCalled();
+  await act(async () => ref.current!.setEditorValue("<p>told</p>", true));
+  expect(onChange.mock.calls.map(([, html]) => bare(html))).toEqual(["<p>told</p>"]);
+  await act(async () => ref.current!.clearEditor());
+  expect(bare(editor!.getHTML())).toBe("<p></p>");
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { images: "on", disabledExtensions: [], paragraphs: ["a", "b"] },
+  { images: "off", disabledExtensions: ["image" as const], paragraphs: ["a b"] },
+])("keeps the words around an image apart with images $images", async ({ disabledExtensions, paragraphs }) => {
+  const content = '<p>a\n<img src="https://example.com/x.png">\nb</p>';
+  const opened = await createEditor({ content, disabledExtensions });
+  expect([...opened.view.dom.querySelectorAll("p")].map((paragraph) => paragraph.textContent)).toEqual(paragraphs);
 });

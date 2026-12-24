@@ -45,7 +45,6 @@ export const createEditor = async ({
     element,
     editable,
     enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-    parseOptions: { preserveWhitespace: true },
     editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes }),
     extensions: [
       ...CoreEditorExtensions({

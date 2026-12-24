@@ -64,7 +64,6 @@ export const useEditor = (props: TEditorHookProps) => {
       // Markdown already parses formatting (including escaped syntax). Only non-Markdown transforms
       // run afterwards, so mark paste rules cannot reinterpret the resulting literal text.
       enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-      parseOptions: { preserveWhitespace: true },
       editorProps: mergedEditorProps,
       extensions: [
         ...CoreEditorExtensions({
@@ -111,9 +110,7 @@ export const useEditor = (props: TEditorHookProps) => {
     if (editor) {
       if (!editor.isDestroyed && imageDocumentReady(editor)) {
         try {
-          editor.commands.setContent(value, false, {
-            preserveWhitespace: true,
-          });
+          editor.commands.setContent(value, false);
           if (editor.state.selection) {
             const docLength = editor.state.doc.content.size;
             const relativePosition = Math.min(editor.state.selection.from, docLength - 1);

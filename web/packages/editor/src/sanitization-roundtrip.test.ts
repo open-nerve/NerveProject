@@ -20,7 +20,6 @@ const createEditor = async (content: string | JSONContent, editable = false) => 
   const editor = new Editor({
     element,
     editable,
-    parseOptions: { preserveWhitespace: true },
     editorProps: CoreEditorProps({ editorClassName: "" }),
     extensions: CoreEditorExtensions({
       disabledExtensions: [],
