@@ -39,6 +39,7 @@ func TestRichTextIdentityEqual(t *testing.T) {
 		{"mention duplicate", ContentIdentity{Text: base.Text, MentionIDs: []uuid.UUID{a, b}, Links: base.Links, Checked: base.Checked}, false},
 		{"link", ContentIdentity{Text: base.Text, MentionIDs: base.MentionIDs, Links: []string{"https://changed.test"}, Checked: base.Checked}, false},
 		{"checked", ContentIdentity{Text: base.Text, MentionIDs: base.MentionIDs, Links: base.Links, Checked: []bool{true, true}}, false},
+		{"unparsed", ContentIdentity{Text: base.Text, MentionIDs: base.MentionIDs, Links: base.Links, Checked: base.Checked, Unparsed: "hello"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := base.Equal(tc.value); got != tc.equal {

@@ -80,7 +80,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   ).toBe(200);
   await expect(editor.locator(":scope > p")).toHaveText(["First block", "First block", "Second block", "Second block"]);
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
-    { description_stripped: "First blockFirst blockSecond blockSecond block" },
+    { description_stripped: "First block First block Second block Second block" },
   ]);
   await c12Evidence(page, "B14", "review-pointer-duplicates-first-block");
   expect((await issueArchived(api, seed.member.token, issue.id)).status).toBe(200);
