@@ -84,7 +84,6 @@ it("the consumer hook parses pasted Markdown once and still accepts intentional 
   const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
   function Host() {
     const editor = useEditor({
-      id: "markdown-paste",
       editable: true,
       disabledExtensions: ["image"],
       enableHistory: true,

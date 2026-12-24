@@ -8,6 +8,8 @@ import { mergeAttributes } from "@tiptap/core";
 import { Image as BaseImageExtension } from "@tiptap/extension-image";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { stringAttribute } from "@/extensions/string-attribute";
 // local imports
 import { ECustomImageAttributeNames } from "./types";
 import type {
@@ -50,6 +52,9 @@ export const CustomImageExtensionConfig: CustomImageExtensionType = BaseImageExt
         },
         {} as Record<ECustomImageAttributeNames, { default: TCustomImageAttributes[ECustomImageAttributeNames] }>
       ),
+      [ECustomImageAttributeNames.SOURCE]: stringAttribute(ECustomImageAttributeNames.SOURCE),
+      alt: stringAttribute("alt"),
+      title: stringAttribute("title"),
     };
 
     return attributes;

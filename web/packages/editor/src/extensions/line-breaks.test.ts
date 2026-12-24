@@ -14,9 +14,10 @@ afterEach(() => {
 const LINES = "line one\n  line two\n\nline four";
 const BROKEN = "line one<br>  line two<br><br>line four";
 const CONTENT = `<p>x</p><pre><code>${LINES}</code></pre>`;
+const CODE_START = 4;
 const IN_CODE = 8;
 
-const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight)="[^"]*"/g, "");
+const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck)="[^"]*"/g, "");
 const press = (editor: Editor, key: string, keyCode: number) =>
   editor.view.dom.dispatchEvent(
     new KeyboardEvent("keydown", { key, keyCode, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })
@@ -48,6 +49,42 @@ it.each([
 
   editor.commands.undo();
   expect(bare(editor.getHTML()), "one step back is the code").toBe(CONTENT);
+});
+
+// The caret of code that becomes another block stays at the character it was at: in a line, at a line's end and start.
+it.each(
+  ["bulleted-list", "numbered-list", "to-do-list", "text", "h2"].flatMap((key) =>
+    ["line one".length, "line one\n".length, "line one\n  line".length, LINES.length].map((offset) => ({ key, offset }))
+  )
+)("keeps the caret at character $offset of code that becomes $key", async ({ key, offset }) => {
+  const editor = await createEditor({ content: CONTENT });
+  editor.commands.setTextSelection(CODE_START + offset);
+  getEditorMenuItems(editor)
+    .find((candidate) => candidate.key === key)!
+    .command({} as never);
+  const { $head, empty } = editor.state.selection;
+  expect(empty).toBe(true);
+  expect($head.parentOffset).toBe(offset);
+  const text = $head.parent.textBetween(0, $head.parent.content.size, undefined, "\n");
+  expect(text, "the same characters around it").toBe(LINES);
+});
+
+it.each([
+  { name: "Windows", written: "a\r\nb\r\n\r\nc", opened: "a<br>b<br><br>c" },
+  { name: "old Mac", written: "a\rb\r\rc", opened: "a<br>b<br><br>c" },
+  { name: "mixed", written: "a\r\nb\nc\rd", opened: "a<br>b<br>c<br>d" },
+])("makes one <br> of each $name line break put into a paragraph", async ({ name, written, opened }) => {
+  const editor = await createEditor({ content: "<p>x</p>" });
+  editor.view.dispatch(editor.state.tr.insertText(written, 1, 2));
+  expect(bare(editor.getHTML())).toBe(`<p>${opened}</p>`);
+  await expectNoLiteralLineBreak(editor, name);
+});
+
+it("breaks the line within inline code, which stays code on both sides", async () => {
+  const editor = await createEditor({ content: "<p><code>ab</code> c</p>" });
+  editor.view.dispatch(editor.state.tr.insertText("\n", 2));
+  expect(bare(editor.getHTML())).toBe("<p><code>a</code><br><code>b</code> c</p>");
+  await expectNoLiteralLineBreak(editor, "inline code");
 });
 
 it("leaves no literal line break outside code, whichever block the toolbar or the slash menu makes of it", async () => {

@@ -21,23 +21,23 @@ let root: Root | undefined;
 let editor: Editor | null = null;
 const ref: { current: EditorRefApi | null } = { current: null };
 
-function Host({ editable, initialValue, value }: { editable: boolean; initialValue: string; value: string | null }) {
+type Props = { editable: boolean; initialValue: string };
+
+function Host({ editable, initialValue }: Props) {
   editor = useEditor({
     disabledExtensions: noExtensionsDisabled,
     editable,
     enableHistory: true,
     forwardedRef: ref,
     getEditorMetaData,
-    id: "stored-html",
     initialValue,
     mentionHandler,
     onChange,
-    value,
   });
   return <EditorContent editor={editor} />;
 }
 
-const render = async (props: { editable: boolean; initialValue: string; value: string | null }) => {
+const render = async (props: Props) => {
   root ??= createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(<Host {...props} />));
   // the editor finishes setting up (its block ids) in its "create" event, one task later
@@ -55,19 +55,15 @@ afterEach(async () => {
 
 // Every way the web app hands stored HTML to the editor.
 const entries: Record<string, (editable: boolean, html: string) => Promise<void>> = {
-  "the initial content": (editable, html) => render({ editable, initialValue: html, value: null }),
-  "the synced value": async (editable, html) => {
-    await render({ editable, initialValue: "<p></p>", value: null });
-    await render({ editable, initialValue: "<p></p>", value: html });
-  },
+  "the initial content": (editable, html) => render({ editable, initialValue: html }),
   setEditorValue: async (editable, html) => {
-    await render({ editable, initialValue: "<p></p>", value: null });
+    await render({ editable, initialValue: "<p></p>" });
     await act(async () => ref.current!.setEditorValue(html));
   },
 };
 
 // The classes and block ids the editor adds to bare HTML; everything else has to survive as it was stored.
-const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight)="[^"]*"/g, "");
+const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck)="[^"]*"/g, "");
 
 const BLANK_LINE_IN_CODE =
   "<p>before</p><pre><code>const a = 1;\n\nconst b = 2;</code></pre><p>after *y* and __z__</p>";
@@ -135,9 +131,19 @@ const LAID_OUT = [
   },
   { name: "text beside a block", html: "<div>a\n<div>b</div>\nc</div>", opened: "<p>a</p><p>b</p><p>c</p>" },
   {
-    name: "an element that starts no block here",
-    html: "<details>\n<summary>Log</summary>\nfailed\n</details>",
-    opened: "<p>Log failed</p>",
+    name: "inline code over two lines",
+    html: "<p>run <code>make\n  lint</code>\nfirst</p>",
+    opened: "<p>run <code>make lint</code> first</p>",
+  },
+  {
+    name: "the spaces that a text without a block starts with",
+    html: "  a <strong>b</strong>",
+    opened: "<p>  a <strong>b</strong></p>",
+  },
+  {
+    name: "a whole page",
+    html: "<html>\n<head><title>t</title></head>\n<body class='page'>\n<p>a</p>\n<p>b</p>\n</body>\n</html>",
+    opened: "<p>a</p><p>b</p>",
   },
   {
     name: "Windows line breaks",
@@ -145,6 +151,35 @@ const LAID_OUT = [
     opened: "<p>a</p><p>b c</p><pre><code>x\n\n  y</code></pre>",
   },
 ];
+
+// The server ends a word at each of these, as a browser does, and the editor has no node for them.
+const BLOCKS_WITHOUT_A_NODE = [
+  { html: "<details><summary>s</summary>body</details>", opened: "<p>s</p><p>body</p>" },
+  {
+    html: "<p>x</p><details>\n<summary>Log</summary>\nfailed\n</details>y",
+    opened: "<p>x</p><p>Log</p><p>failed</p><p>y</p>",
+  },
+  { html: "<details><summary><h3>t</h3></summary><p>body</p></details>", opened: "<h3>t</h3><p>body</p>" },
+  { html: "<dl><dt>a</dt><dt>b</dt><dd>c</dd></dl>", opened: "<p>a</p><p>b</p><p>c</p>" },
+  { html: "a<center>b <em>c</em></center>d", opened: "<p>a</p><p>b <em>c</em></p><p>d</p>" },
+  { html: "<nav><strong>a</strong></nav>b", opened: "<p><strong>a</strong></p><p>b</p>" },
+  {
+    html: "<table><caption>Cap</caption><tbody><tr><td><p>x</p></td></tr></tbody></table>",
+    opened: "<table><tbody><tr><td><p>Cap</p></td></tr><tr><td><p>x</p></td></tr></tbody></table>",
+  },
+];
+
+// A checkbox outside a task has no node here. Where it starts a line, the space after it only sets it off.
+const CHECKBOXES = [
+  { html: '<p>a<input type="checkbox"> b</p>', opened: "<p>a b</p>" },
+  { html: `<p>${MENTION}<input type="checkbox"> b</p>`, opened: `<p>${MENTION} b</p>` },
+  { html: '<p><input type="checkbox"> b <input type="checkbox"> c</p>', opened: "<p>b  c</p>" },
+  { html: '<p>\n  <input type="checkbox">\n  b</p>', opened: "<p>b</p>" },
+  { html: '<p>a<br><input type="checkbox"> b</p>', opened: "<p>a<br>b</p>" },
+  { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>&nbsp;b</p>" },
+];
+
+const cellStyle = / (?:colspan|rowspan|colwidth|background|style)="[^"]*"/g;
 
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
   describe.each([true, false])("editable: %s", (editable) => {
@@ -156,6 +191,31 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     it.each(LAID_OUT)("reads $name as a browser would", async ({ html, opened }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(opened);
+    });
+
+    it.each(BLOCKS_WITHOUT_A_NODE)("keeps the texts of $html apart", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML()).replace(cellStyle, "")).toBe(opened);
+    });
+
+    it.each(CHECKBOXES)("keeps the words around the checkbox of $html as they are", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML())).toBe(opened);
+    });
+
+    it("keeps an attribute that reads as a number or a boolean to the letter", async () => {
+      await entries[entry](
+        editable,
+        '<p><a href="007">part</a> <mention-component entity_identifier="010" entity_name="user_mention"></mention-component></p>' +
+          '<img src="007" alt="1.50" title="+5"><image-component src="0010" alt="true" title="00"></image-component>'
+      );
+      const { body } = new DOMParser().parseFromString(editor!.getHTML(), "text/html");
+      const read = (selector: string, ...names: string[]) =>
+        names.map((name) => body.querySelector(selector)!.getAttribute(name));
+      expect(read("a", "href")).toEqual(["007"]);
+      expect(read("mention-component", "entity_identifier")).toEqual(["010"]);
+      expect(read("img", "src", "alt", "title")).toEqual(["007", "1.50", "+5"]);
+      expect(read("image-component", "src", "alt", "title")).toEqual(["0010", "true", "00"]);
     });
 
     it("gives back exactly what the editor wrote, classes and block ids included", async () => {
@@ -210,7 +270,7 @@ it.each([
   { name: "a blank line in its code", html: BLANK_LINE_IN_CODE, opened: BLANK_LINE_IN_CODE },
   { name: "highlighted code", ...HIGHLIGHTED_CODE },
 ])("changes nothing but the block ids when a description with $name is only opened", async ({ html, opened }) => {
-  await render({ editable: true, initialValue: html, value: null });
+  await render({ editable: true, initialValue: html });
   expect(onChange).toHaveBeenCalled();
   for (const [, saved, options] of onChange.mock.calls) {
     expect(options).toEqual({ isMigrationUpdate: true });
@@ -223,7 +283,6 @@ it("reports no change when every block of an opened description already has its 
   await render({
     editable: true,
     initialValue: '<p data-id="p">before</p><pre data-id="c"><code>a\n\nb</code></pre><p data-id="q">*after*</p>',
-    value: null,
   });
   expect(editor!.getText()).toContain("*after*");
   expect(onChange).not.toHaveBeenCalled();
@@ -236,7 +295,7 @@ const typeText = (text: string) =>
   });
 
 it("ends undo at a replaced document, and undoes what is typed after it", async () => {
-  await render({ editable: true, initialValue: "<p>mine</p>", value: null });
+  await render({ editable: true, initialValue: "<p>mine</p>" });
   expect(editor!.can().undo(), "block ids are no step of the user's").toBe(false);
   await act(async () => editor!.commands.setTextSelection(5));
   await typeText(" text");
@@ -264,11 +323,15 @@ it.each([
 ])(
   "puts the caret $name when the document is replaced, and leaves the focus alone",
   async ({ caret, html, expected }) => {
-    await render({ editable: true, initialValue: "<p>my own text</p>", value: null });
+    await render({ editable: true, initialValue: "<p>my own text</p>" });
     const outside = document.body.appendChild(document.createElement("input"));
     outside.focus();
     await act(async () => editor!.commands.setTextSelection(caret));
-    await act(async () => ref.current!.setEditorValue(html));
+    await act(async () => {
+      ref.current!.setEditorValue(html);
+      // TipTap's focus command runs in a frame
+      await new Promise(requestAnimationFrame);
+    });
     expect([editor!.state.selection.from, editor!.state.selection.to]).toEqual([expected, expected]);
     expect(document.activeElement).toBe(outside);
 
@@ -279,7 +342,7 @@ it.each([
 );
 
 it("keeps the other plugins working through a replaced document", async () => {
-  await render({ editable: true, initialValue: '<p data-id="a">mine</p>', value: null });
+  await render({ editable: true, initialValue: '<p data-id="a">mine</p>' });
   const { plugins } = editor!.state;
   await act(async () => ref.current!.setEditorValue('<p data-id="b">theirs</p><p data-id="c"></p>'));
   // the same plugins, not rebuilt: their views, such as a running image transfer, live on
@@ -293,7 +356,7 @@ it("keeps the other plugins working through a replaced document", async () => {
 });
 
 it("tells the host about replaced content only when asked to, and clears to an empty paragraph", async () => {
-  await render({ editable: true, initialValue: '<p data-id="p">before</p>', value: null });
+  await render({ editable: true, initialValue: '<p data-id="p">before</p>' });
   await act(async () => ref.current!.setEditorValue("<p>quiet</p>"));
   expect(editor!.getText()).toBe("quiet");
   expect(onChange).not.toHaveBeenCalled();

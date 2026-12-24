@@ -1,14 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import {
-  act,
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ComponentType,
-} from "react";
+import { act, forwardRef, useImperativeHandle, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type React from "react";
 import { useFormContext } from "react-hook-form";
@@ -98,9 +89,6 @@ vi.mock("@/components/editor/rich-text", () => ({
       isEditorReadyToDiscard: () => formUI.editorReady,
       clearEditor: () => setValue(""),
     }));
-    useEffect(() => {
-      if (props.value != null) setValue(props.value);
-    }, [props.value]);
     const migrate = () => {
       const html = value.replace("<p>", '<p data-id="migrated">');
       setValue(html);

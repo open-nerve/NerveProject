@@ -123,7 +123,6 @@ export type IEditorProps = {
   placeholder?: string | ((isFocused: boolean, value: string) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;
-  value?: string | null;
 };
 
 export type ILiteTextEditorProps = IEditorProps;

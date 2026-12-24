@@ -5,9 +5,8 @@
  */
 
 import { useEditor as useTiptapEditor } from "@tiptap/react";
-import { useImperativeHandle, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 // extensions
-import { imageDocumentReady } from "@/extensions/custom-image/input";
 import { CoreEditorExtensions } from "@/extensions";
 // helpers
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
@@ -31,7 +30,6 @@ export const useEditor = (props: TEditorHookProps) => {
     forwardedRef,
     getEditorMetaData,
     handleEditorReady,
-    id = "",
     initialValue,
     isTouchDevice,
     mentionHandler,
@@ -41,7 +39,6 @@ export const useEditor = (props: TEditorHookProps) => {
     placeholder,
     showPlaceholderOnEmpty,
     tabIndex,
-    value,
   } = props;
 
   const mergedEditorProps = useMemo(() => {
@@ -102,27 +99,6 @@ export const useEditor = (props: TEditorHookProps) => {
   useLayoutEffect(() => {
     if (editor && !editor.isDestroyed) editor.setOptions({ editorProps: mergedEditorProps });
   }, [editor, mergedEditorProps, placeholder]);
-
-  // Effect for syncing SWR data
-  useEffect(() => {
-    // value is null when intentionally passed where syncing is not yet
-    // supported and value is undefined when the data from swr is not populated
-    if (value == null) return;
-    if (editor) {
-      if (!editor.isDestroyed && imageDocumentReady(editor)) {
-        try {
-          editor.commands.setContent(value, false);
-          if (editor.state.selection) {
-            const docLength = editor.state.doc.content.size;
-            const relativePosition = Math.min(editor.state.selection.from, docLength - 1);
-            editor.commands.setTextSelection(relativePosition);
-          }
-        } catch (error) {
-          console.error("Error syncing editor content with external value:", error);
-        }
-      }
-    }
-  }, [editor, value, id]);
 
   // The ref is the editor's: null until TipTap has built it (immediatelyRender: false builds it in an effect after the
   // first commit), so a host can tell an editor still being created from one that is busy (isEditorReadyToDiscard).

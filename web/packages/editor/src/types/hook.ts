@@ -26,14 +26,12 @@ export type TEditorHookProps = TCoreHookProps &
     | "autofocus"
     | "images"
     | "forwardedRef"
-    | "id"
     | "mentionHandler"
     | "onChange"
     | "onTransaction"
     | "placeholder"
     | "showPlaceholderOnEmpty"
     | "tabIndex"
-    | "value"
   > & {
     editable: boolean;
     enableHistory: boolean;

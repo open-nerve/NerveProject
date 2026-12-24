@@ -5,6 +5,8 @@
  */
 
 import { Image as BaseImageExtension } from "@tiptap/extension-image";
+// extensions
+import { stringAttribute } from "@/extensions/string-attribute";
 
 // The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes.
 const startsWithImage = (paragraph: HTMLElement) => {
@@ -26,6 +28,9 @@ export const ImageExtensionConfig = BaseImageExtension.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      src: stringAttribute("src"),
+      alt: stringAttribute("alt"),
+      title: stringAttribute("title"),
       width: {
         default: "35%",
       },

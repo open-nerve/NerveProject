@@ -9,6 +9,8 @@ import { Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
 import type { Plugin } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { stringAttribute } from "@/extensions/string-attribute";
 // helpers
 import { isStorableHref } from "@/helpers/link-url";
 // local imports
@@ -96,9 +98,7 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
 
   addAttributes() {
     return {
-      href: {
-        default: null,
-      },
+      href: stringAttribute("href"),
       target: {
         default: this.options.HTMLAttributes.target,
       },

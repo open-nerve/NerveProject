@@ -9,6 +9,9 @@ const CONTAINERS =
   "address,article,aside,blockquote,canvas,dd,div,dl,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header," +
   "hgroup,hr,li,noscript,ol,output,p,pre,section,table,tfoot,ul";
 
+// Blocks to a browser, and to the server, which ends a word at them; the parser is transparent to them.
+const BLOCKS_WITHOUT_A_NODE = "caption,center,details,dt,nav,summary";
+
 const WHITESPACE = /[ \t\r\n\f]+/g;
 
 // stands for an inline node without text, such as a mention, in the text of its line
@@ -20,6 +23,18 @@ const elementsOf = (schema: Schema, kind: (type: NodeType) => boolean): string =
     .flatMap((type) => type.spec.parseDOM ?? [])
     .flatMap((rule) => rule.tag ?? [])
     .join(",");
+
+/** Makes the blocks that the parser is transparent to <div>s, so that their texts stay apart from those beside them. */
+const makeBlocks = (body: HTMLElement) => {
+  for (const element of body.querySelectorAll(BLOCKS_WITHOUT_A_NODE)) {
+    const block = body.ownerDocument.createElement("div");
+    while (element.firstChild) block.append(element.firstChild);
+    element.replaceWith(block);
+  }
+};
+
+const isBlank = (line: (Text | typeof INLINE_NODE)[]) =>
+  line.every((part) => part !== INLINE_NODE && !/[^ \t\r\n\f]/.test(part.data));
 
 /** Folds the whitespace of one line that holds a line break: to nothing at either end, to one space within. */
 const foldLine = (line: (Text | typeof INLINE_NODE)[]) => {
@@ -56,9 +71,13 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
       if (child instanceof Text) line.push(child);
       if (!(child instanceof Element)) continue;
       if (child.matches("br,pre")) endLine();
-      // A checkbox is the state of its task, not part of its text, and neither is the space that sets it off.
       else if (child.matches("input")) {
-        if (child.nextSibling instanceof Text) child.nextSibling.data = child.nextSibling.data.trimStart();
+        // A checkbox that starts a line is the state of its task, not part of its text, and neither is the space that
+        // sets it off. Within a line the space is the one between two words.
+        if (!isBlank(line)) continue;
+        endLine(); // so that a long row of checkboxes is not read again at each of them
+        const { nextSibling: next } = child;
+        if (next instanceof Text) next.data = next.data.replace(/^[ \t\r\n\f]+/, "");
       } else if (child.matches(inlineNodes)) line.push(INLINE_NODE);
       else if (child.matches(blocks)) {
         endLine();
@@ -75,6 +94,7 @@ const foldLineBreaks = (body: HTMLElement, schema: Schema) => {
 export const readStoredHTML = (html: string, schema: Schema): JSONContent => {
   // the explicit body keeps the spaces a text without a block starts with
   const { body } = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  makeBlocks(body);
   foldLineBreaks(body, schema);
   return DocumentParser.fromSchema(schema).parse(body, { preserveWhitespace: true }).toJSON();
 };

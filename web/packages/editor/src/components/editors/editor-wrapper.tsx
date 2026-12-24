@@ -49,7 +49,6 @@ export function EditorWrapper(props: Props) {
     placeholder,
     showPlaceholderOnEmpty,
     tabIndex,
-    value,
   } = props;
 
   const editor = useEditor({
@@ -62,7 +61,6 @@ export function EditorWrapper(props: Props) {
     images,
     forwardedRef,
     getEditorMetaData,
-    id,
     isTouchDevice,
     initialValue,
     mentionHandler,
@@ -74,7 +72,6 @@ export function EditorWrapper(props: Props) {
     placeholder,
     showPlaceholderOnEmpty,
     tabIndex,
-    value,
   });
 
   const editorContainerClassName = getEditorClassNames({
