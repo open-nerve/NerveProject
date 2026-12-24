@@ -72,8 +72,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
 
   if (!issue || !issue.project_id) return <></>;
 
-  const issueDescription = issue.description_html === "" ? "<p></p>" : issue.description_html;
-
   return (
     <div className="space-y-2">
       {issue.parent_id && (
@@ -110,7 +108,7 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
                   update(workspaceSlug, projectId, issueId, {
                     description_html: value.description_html,
                     ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                  });
+                  }).then((stored) => stored.description_html);
               }
             : undefined
         }
@@ -119,15 +117,16 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
         disabled={disabled || isArchived}
         editorRef={editorRef}
         entityId={issue.id}
-        initialValue={issueDescription}
+        initialValue={issue.description_html}
         key={issue.id}
-        onSubmit={async (value, isMigrationUpdate) => {
-          if (!issue.id || !issue.project_id) return;
-          await issueOperations.update(workspaceSlug, issue.project_id, issue.id, {
-            description_html: value.description_html,
-            ...(isMigrationUpdate ? { skip_activity: true } : {}),
-          });
-        }}
+        onSubmit={(value, isMigrationUpdate) =>
+          issueOperations
+            .update(workspaceSlug, issue.project_id, issue.id, {
+              description_html: value.description_html,
+              ...(isMigrationUpdate ? { skip_activity: true } : {}),
+            })
+            .then((stored) => stored.description_html)
+        }
         setIsSubmitting={setDescriptionStatus}
         projectId={issue.project_id}
         workspaceSlug={workspaceSlug}

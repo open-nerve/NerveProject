@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { ApiError } from "@/lib/api-error";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
+import { issueDetailOf } from "@/store/issue/fake-issues";
 import { IssueTitleInput } from "./title-input";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -27,6 +28,10 @@ function focuses() {
   );
   return taken;
 }
+const update = async (_ws: string, _project: string, _id: string, { name }: { name: string }) => {
+  await persist(name);
+  return { ...issueDetailOf("one"), name };
+};
 function Harness() {
   const [status, setStatus] = useState<TNameDescriptionLoader>("saved");
   return (
@@ -38,10 +43,7 @@ function Harness() {
         issueId="one"
         value="Original"
         setIsSubmitting={setStatus}
-        issueOperations={{
-          update: (_ws, _project, _id, patch) => persist(patch.name),
-          prepareUpdate: () => (_ws, _project, _id, patch) => persist(patch.name),
-        }}
+        issueOperations={{ update, prepareUpdate: () => update }}
       />
       <button data-away>Another control</button>
     </>

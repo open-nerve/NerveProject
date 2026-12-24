@@ -29,6 +29,20 @@ import { InboxContentRoot } from "@/components/inbox/content/root";
 import type { IntakeSelectionPort } from "@/components/inbox/content/selection-port";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
+/**
+ * A body as nerve writes it down (Sanitizer.Clean, server/internal/modules/issue/adapter/content/sanitize.go): the
+ * same content, but quotes in text escaped, a no-break space bare, and a style without its last semicolon.
+ */
+const asNerveWrites = (html: string) =>
+  html
+    .replace(/>[^<]+/g, (text) => text.replaceAll("'", "&#39;").replaceAll('"', "&#34;").replaceAll("&nbsp;", "\u00a0"))
+    .replace(/(style="[^"]*);"/g, '$1"');
+/** A change as nerve stores it: its body in nerve's own writing, its name trimmed (domain/patch.go). */
+const asNerveStores = ({ name, description_html, ...change }: IssueUpdate): IssueUpdate => ({
+  ...change,
+  ...(name === undefined ? {} : { name: name.trim() }),
+  ...(description_html === undefined ? {} : { description_html: asNerveWrites(description_html) }),
+});
 export async function bodyImagesTab() {
   const tab = await pickerDOM(await contentAssetTab());
   let issue: IssueDetail = { ...tab.issue, description_html: '<p data-id="base">Original body</p>' };
@@ -38,11 +52,14 @@ export async function bodyImagesTab() {
   await tab.readComments(comments);
   tab.nerve.calls.length = 0;
   const control = {
+    /** Whether nerve stores a change in its own writing, as the real one does (asNerveStores). */
+    rewrites: false,
     historyHTML: "",
     historyImages: undefined as EditorImages | undefined,
     core: (call: Call) => call.answer(json(200, issue)),
     patch: (call: Call) => {
-      issue = { ...issue, ...(call.body as IssueUpdate), updated_at: new Date().toISOString() } as IssueDetail;
+      const change = control.rewrites ? asNerveStores(call.body as IssueUpdate) : (call.body as IssueUpdate);
+      issue = { ...issue, ...change, updated_at: new Date().toISOString() } as IssueDetail;
       call.answer(json(200, issue));
     },
     asset: (call: Call, row: Asset | undefined) => call.answer(row ? json(200, row) : problem(404, "asset.not_found")),
@@ -246,6 +263,9 @@ export async function bodyImagesTab() {
     setBody,
     toIntake,
     replaceBody,
+    typeBody,
+    bodyCaret,
+    placeBodyCaret,
     titleField,
     typeTitle,
     removeImage,
@@ -302,6 +322,13 @@ const removeImage = async (assetID: string) => {
 const replaceBody = async (html: string) => {
   await act(async () => void mounted()!.commands.setContent(html, true));
 };
+/** What the user types at the caret of the description, which moves behind it. */
+const typeBody = async (text: string) => {
+  const view = mounted()!;
+  await act(async () => view.view.dispatch(view.state.tr.insertText(text)));
+};
+const bodyCaret = () => mounted()!.state.selection.from;
+const placeBodyCaret = (at: number) => act(async () => void mounted()!.commands.setTextSelection(at));
 const moveImageBefore = async (assetID: string, beforeID: string) => {
   const view = mounted()!;
   const moved = imageNode(assetID);
@@ -315,10 +342,15 @@ type DocNode = { attrs: Record<string, unknown>; nodeSize: number };
 type DocTransaction = {
   delete(from: number, to: number): DocTransaction;
   insert(pos: number, node: DocNode): DocTransaction;
+  insertText(text: string): DocTransaction;
 };
-/** The structural part of the mounted Tiptap editor these image edits use. */
+/** The structural part of the mounted Tiptap editor these edits use. */
 type MountedEditor = {
-  commands: { setContent(html: string, emitUpdate: boolean): boolean };
-  state: { doc: { descendants(visit: (node: DocNode, pos: number) => void): void }; tr: DocTransaction };
+  commands: { setContent(html: string, emitUpdate: boolean): boolean; setTextSelection(position: number): boolean };
+  state: {
+    doc: { descendants(visit: (node: DocNode, pos: number) => void): void };
+    selection: { from: number };
+    tr: DocTransaction;
+  };
   view: { dispatch(tr: DocTransaction): void };
 };

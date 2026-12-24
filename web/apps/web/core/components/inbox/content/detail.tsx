@@ -109,7 +109,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
                     update(workspaceSlug, projectId, issueId, {
                       description_html: value.description_html,
                       ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                    });
+                    }).then((stored) => stored.description_html);
                 }
               : undefined
           }
@@ -121,10 +121,12 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
           initialValue={issue.description_html}
           key={issueId}
           onSubmit={(value, isMigrationUpdate) =>
-            issueOperations.update(workspaceSlug, projectId, issueId, {
-              description_html: value.description_html,
-              ...(isMigrationUpdate ? { skip_activity: true } : {}),
-            })
+            issueOperations
+              .update(workspaceSlug, projectId, issueId, {
+                description_html: value.description_html,
+                ...(isMigrationUpdate ? { skip_activity: true } : {}),
+              })
+              .then((stored) => stored.description_html)
           }
           projectId={projectId}
           setIsSubmitting={setDescriptionStatus}

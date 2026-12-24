@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useMemo } from "react";
+import type { IssueDetail } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -67,13 +68,15 @@ export function useIssueOperations(
             !root.permissionReads.current(permission, workspace.id, [project], true)
           )
             throw new SessionChangedError();
+          let stored: IssueDetail;
           try {
-            await detail.updateIssue(ws, project, id, body);
+            stored = await detail.updateIssue(ws, project, id, body);
           } catch (error) {
             if (current() && inSession() && !(error instanceof SessionChangedError)) refuse(error);
             throw error;
           }
           if (!current() || !inSession()) throw new SessionChangedError();
+          return stored;
         };
       },
       restore: async (ws, project, id) => {

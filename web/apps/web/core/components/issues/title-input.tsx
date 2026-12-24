@@ -66,14 +66,14 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
     same: sameTitle,
     save: (name) => {
       validateTitle(name);
-      return issueOperations.update(workspaceSlug, projectId, issueId, { name });
+      return issueOperations.update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
     },
     prepareSave: issueOperations.prepareUpdate
       ? () => {
           const update = issueOperations.prepareUpdate!();
           return (name) => {
             validateTitle(name);
-            return update(workspaceSlug, projectId, issueId, { name });
+            return update(workspaceSlug, projectId, issueId, { name }).then((stored) => stored.name);
           };
         }
       : undefined,

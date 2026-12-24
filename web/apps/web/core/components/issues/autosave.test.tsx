@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type TNameDescriptionLoader } from "@nerve/types";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
+import { issueDetailOf } from "@/store/issue/fake-issues";
 import type { RichTextEditor } from "@/components/editor/rich-text";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { IssueTitleInput } from "./title-input";
@@ -95,7 +96,12 @@ function Harness({
           issueId="x"
           value={confirmed}
           setIsSubmitting={setStatus}
-          issueOperations={{ update: (_ws, _project, _id, body) => submit(body.name) }}
+          issueOperations={{
+            update: async (_ws, _project, _id, body) => {
+              await submit(body.name);
+              return { ...issueDetailOf("x"), name: body.name };
+            },
+          }}
         />
       ) : (
         <DescriptionInput
@@ -104,7 +110,10 @@ function Harness({
           projectId="A"
           entityId="x"
           initialValue={confirmed}
-          onSubmit={(body) => submit(body.description_html)}
+          onSubmit={async (body) => {
+            await submit(body.description_html);
+            return body.description_html;
+          }}
           setIsSubmitting={setStatus}
         />
       )}

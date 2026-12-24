@@ -3,9 +3,8 @@ import { makeObservable, observable, reaction, runInAction } from "mobx";
 import { ApiError } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
-import type { AutosaveSnapshot } from "@/components/editor/autosave-retention";
+import { AutosaveWrites, type AutosaveRetention, type AutosaveSnapshot } from "@/components/editor/autosave-retention";
 import type { ContentConfirmation } from "@/store/asset/attachment-resource";
-export type RetainedText = AutosaveSnapshot<string>;
 export type RetainedForm = {
   html: string;
   baseHTML: string;
@@ -48,13 +47,17 @@ class LocalInput<T> {
     });
   }
 }
+/** An autosaved text, which goes on hearing of its writes across the bodies that draw it. */
+class LocalText extends LocalInput<AutosaveSnapshot<string>> implements AutosaveRetention<string> {
+  readonly writes = new AutosaveWrites<string>();
+}
 /** Per mounted detail/peek; only canonical owner conclusions and the issue root end its input lifetime. */
 export class IssueDetailInputState implements DetailRegistration {
   private active = false;
   private terminal = false;
   private seen = false;
   private readonly permission: number;
-  private readonly text = new Map<string, LocalInput<RetainedText>>();
+  private readonly text = new Map<string, LocalText>();
   private readonly forms = new Map<string, LocalInput<RetainedForm>>();
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
@@ -172,10 +175,10 @@ export class IssueDetailInputState implements DetailRegistration {
   dispose(): void {
     this.retire();
   }
-  slot(key: string): LocalInput<RetainedText> {
+  slot(key: string): LocalText {
     let slot = this.text.get(key);
     if (!slot) {
-      slot = new LocalInput(this, this.epoch, (value) => ({ ...value }));
+      slot = new LocalText(this, this.epoch, (value) => ({ ...value }));
       this.text.set(key, slot);
     }
     return slot;

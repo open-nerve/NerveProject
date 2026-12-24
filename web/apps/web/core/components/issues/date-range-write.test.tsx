@@ -3,6 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { IssueChange } from "@nerve/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -40,6 +41,7 @@ let renderer: ReturnType<typeof createRoot>;
 const source = () => ({ ...issueDetailOf("x"), start_date: "2026-10-01", target_date: "2026-10-10" });
 function Host({ kind }: { kind: "row" | "child" }) {
   const operations = useIssueOperations("ws", "A", "x");
+  const update = async (id: string, change: IssueChange) => void (await operations.update("ws", "A", id, change));
   const displayProperties = { start_date: true, due_date: true };
   return kind === "row" ? (
     <IssueProperties
@@ -48,7 +50,7 @@ function Host({ kind }: { kind: "row" | "child" }) {
       isReadOnly={false}
       className=""
       activeLayout="list"
-      updateIssue={(_project, id, body) => operations.update("ws", "A", id, body)}
+      updateIssue={(_project, id, body) => update(id, body)}
     />
   ) : (
     <SubIssuesListItemProperties
@@ -58,7 +60,7 @@ function Host({ kind }: { kind: "row" | "child" }) {
       issue={source()}
       displayProperties={displayProperties}
       canEdit
-      updateSubIssue={(_ws, _project, _parent, id, body) => operations.update("ws", "A", id, body)}
+      updateSubIssue={(_ws, _project, _parent, id, body) => update(id, body)}
     />
   );
 }

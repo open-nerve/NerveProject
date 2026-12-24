@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// The autosave's two races with the work item's other writes (M8 P5 spec §2.12; M7-M8-19.1, .2): the hook drawn by
-// the real details (the intake page's and the work item's), with the real stores, editor and per-work-item write
-// queue (fake-body-images.tsx's FakeNerve), nerve's answers held and released in order.
+// The autosave's races with the work item's other writes (M8 P5 spec §2.12; M7-M8-19.1, .2) and with the echo of its
+// own, which nerve stores in its own writing: the hook drawn by the real details (the intake page's and the work
+// item's), with the real stores, editor and per-work-item write queue (fake-body-images.tsx's FakeNerve), nerve's
+// answers held and released in order.
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
@@ -141,6 +142,12 @@ it.each(["intake", "detail"] as const)(
   }
 );
 
+/** Every PATCH of a description or a title so far, by what it saved. */
+const saved = () =>
+  tab.patches().map(({ body }) => {
+    const change = body as { name?: string; description_html?: string };
+    return change.name ?? change.description_html;
+  });
 /** The work item's writes, each held at nerve until released, in the order sent. */
 function heldWrites() {
   const held: Call[] = [];
@@ -169,11 +176,9 @@ const field = {
     second: '<p class="editor-paragraph-block" data-id="race">second</p>',
   },
 };
-// The first answer is drawn while the first write is still out: the store takes nerve's answer synchronously, React
-// renders it in the microtask that schedules (SyncLane; inside act too, React 19), and the write reaches the autosave's
-// send only after its follow-up reads. So the base the first answer makes is the echo of a write still out, never a
-// conflict, and the edit back to it stays unsaved behind the second write (use-confirmed-autosave.tsx, the ordering
-// invariant; M8 P5 spec §2.12). The writes go one at a time (IssueWrites' queue): the second waits at the client.
+// The first answer is drawn while both writes are out, so the base it makes waits for theirs, as any base does then
+// (use-confirmed-autosave.tsx, judge); the edit back to it stays unsaved behind the second write, which would overwrite
+// it (M8 P5 spec §2.12). The writes go one at a time (IssueWrites' queue): the second waits at the client.
 it.each(["title", "description"] as const)(
   "%s: an edit back to the first value while two writes are out is saved after both answers",
   async (kind) => {
@@ -195,5 +200,185 @@ it.each(["title", "description"] as const)(
     await answer(3);
     expect.soft([stored(), shown()], "nerve stores and the field shows the edit back").toEqual([first, "first"]);
     expect.soft(text(), "no conflict at any answer").not.toContain("content_files.input.conflict");
+  }
+);
+
+/**
+ * nerve's reads after a write (IssueDetailStore.refreshAfterChange), held until released: the store and the detail have
+ * the write's answer already, the autosave only after these reads.
+ */
+function heldFollowUps() {
+  const held: Call[] = [];
+  const respond = tab.nerve.respond!;
+  tab.nerve.respond = (call) =>
+    call.method === "GET" && call.path.endsWith("/comments") ? void held.push(call) : respond(call);
+  return async () => {
+    expect(held.length, "a follow-up read held").toBeGreaterThan(0);
+    tab.nerve.respond = respond;
+    await act(async () => held.splice(0).forEach(respond));
+  };
+}
+const typing = {
+  title: {
+    type: (typed: string) => tab.typeTitle(tab.titleField()!.value + typed),
+    shown: () => tab.titleField()!.value,
+    caret: () => tab.titleField()!.selectionStart,
+    placeCaret: async (at: number) => tab.titleField()!.setSelectionRange(at, at),
+    stored: () => tab.canonical().name,
+    start: "Don't stop ",
+    storedStart: "Don't stop",
+  },
+  description: {
+    type: (typed: string) => tab.typeBody(typed),
+    shown: () => tab.editor()!.textContent!,
+    caret: () => tab.bodyCaret(),
+    placeCaret: (at: number) => tab.placeBodyCaret(at),
+    stored: () => tab.canonical().description_html,
+    start: `Don't say "stop" `,
+    storedStart: `Don&#39;t say &#34;stop&#34; `,
+  },
+};
+// nerve stores a write in its own writing (fake-body-images.tsx, asNerveStores), so the base its answer draws is not the
+// input that was sent. Only the answer tells it from another writer's change.
+it.each(["title", "description"] as const)(
+  "%s: nerve's own writing of what was saved leaves the field and its caret as they are, and is no conflict",
+  async (kind) => {
+    const { type, shown, caret, placeCaret, stored, start, storedStart } = typing[kind];
+    tab.control.rewrites = true;
+    await tab.render("detail");
+    if (kind === "title") await tab.typeTitle("");
+    else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+    await type(start);
+    await placeCaret(3);
+    const release = heldFollowUps();
+    await tab.debounce();
+    expect(stored(), "nerve has stored it, in its own writing").toContain(storedStart);
+    expect.soft(text(), "its echo, drawn before the write is confirmed").not.toContain("content_files.input");
+    expect.soft([shown(), caret()], "the echo leaves what is shown").toEqual([start, 3]);
+    await release();
+    expect.soft([shown(), caret()], "so does the confirmation").toEqual([start, 3]);
+    expect.soft(text(), "the write confirmed").not.toContain("content_files.input");
+    expect.soft(saving(), "the header no longer says Saving").toBe(false);
+    await tab.debounce();
+    expect.soft(tab.patches(), "nothing is sent again").toHaveLength(1);
+  }
+);
+it.each(["title", "description"] as const)(
+  "%s: what is typed while a write is out is saved by the next one, though nerve stored the first in its own writing",
+  async (kind) => {
+    const { type, shown, stored, start } = typing[kind];
+    tab.control.rewrites = true;
+    await tab.render("detail");
+    if (kind === "title") await tab.typeTitle("");
+    else await tab.replaceBody('<p class="editor-paragraph-block" data-id="race"></p>');
+    const answer = heldWrites();
+    const release = heldFollowUps();
+    await type(start);
+    await tab.debounce();
+    await type("now");
+    await answer(1);
+    expect.soft(text(), "the echo, drawn while there is newer input").not.toContain("content_files.input");
+    await type(", it's late");
+    await release();
+    expect.soft(shown()).toBe(`${start}now, it's late`);
+    await tab.debounce();
+    expect.soft(text(), "the first write confirmed").not.toContain("content_files.input");
+    expect(tab.patches(), "the next debounce sends what was typed since").toHaveLength(2);
+    expect(saved()[1]).toContain(`${start}now, it's late`);
+    await answer(2);
+    expect.soft([shown(), saving()]).toEqual([`${start}now, it's late`, false]);
+    expect.soft(stored()).toContain("now, it");
+    expect.soft(text(), "the second write confirmed").not.toContain("content_files.input");
+  }
+);
+it.each(["title", "description"] as const)(
+  "%s: another's change that comes after the write's echo is still a conflict with what is typed since",
+  async (kind) => {
+    const { type, shown, start } = typing[kind];
+    const theirs = kind === "title" ? { name: "Theirs" } : { description_html: '<p data-id="race">Theirs</p>' };
+    tab.control.rewrites = true;
+    await tab.render("detail");
+    await type(start);
+    await tab.debounce();
+    await type("mine");
+    const accept = tab.control.patch;
+    tab.control.patch = (call) => accept({ ...call, body: { ...(call.body as object), ...theirs } });
+    // The answer to a change of another field is the whole work item, with what another writer made of it.
+    await act(async () => tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
+    expect(text()).toContain("content_files.input.conflict");
+    await tab.debounce();
+    expect(tab.patches(), "the priority's alone was sent since").toHaveLength(2);
+    expect(shown()).toContain(`${start}mine`);
+  }
+);
+/** The work item read again and withdrawn with its body, until the function returned lets nerve answer the reads. */
+function heldCore() {
+  const reads: Call[] = [];
+  const { core } = tab.control;
+  tab.control.core = (call) => void reads.push(call);
+  return {
+    withdrawn: () => waitForPickerDOM(() => reads.length > 0 && !tab.editor(), "the body withdrawn"),
+    release: async () => {
+      tab.control.core = core;
+      await act(async () => reads.splice(0).forEach(core));
+      await waitForPickerDOM(() => !!tab.editor(), "the body drawn again");
+    },
+  };
+}
+const wrote = `Don't stop`;
+const expectSaved = async () => {
+  expect.soft(tab.editor()!.textContent, "what the user wrote is shown").toBe(wrote);
+  expect.soft(text(), "it is saved: neither preserved nor in conflict").not.toContain("content_files.input");
+  expect.soft([saving(), leaveConfirmed()], "the header and leaving").toEqual([false, false]);
+  await tab.debounce();
+  expect.soft(tab.patches(), "it was sent once").toHaveLength(1);
+};
+it.each(["intake", "detail"] as const)(
+  "%s: a body withdrawn with its write in the queue, and drawn again before nerve answers it, takes the answer for its own",
+  async (kind) => {
+    tab.control.rewrites = true;
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    let post: Call | undefined;
+    const { comment } = tab.control;
+    tab.control.comment = (call) => {
+      post = call;
+    };
+    const sent = tab.app.issue.issueDetail.comment.createComment("ws", "A", tab.issue.id, {
+      comment_html: "<p>On</p>",
+    });
+    await waitForPickerDOM(() => post !== undefined, "the comment at nerve");
+    await tab.replaceBody(`<p class="editor-paragraph-block" data-id="race">${wrote}</p>`);
+    await tab.debounce();
+    expect(tab.patches(), "the description waits behind the comment").toHaveLength(0);
+    const core = heldCore();
+    await act(async () => comment(post!));
+    await core.withdrawn();
+    const answer = heldWrites();
+    await core.release();
+    await act(async () => void (await sent));
+    await answer(1);
+    await expectSaved();
+  }
+);
+it.each(["intake", "detail"] as const)(
+  "%s: a body withdrawn while nerve answers its write is drawn again as saved",
+  async (kind) => {
+    tab.control.rewrites = true;
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    const answer = heldWrites();
+    await tab.replaceBody(`<p class="editor-paragraph-block" data-id="race">${wrote}</p>`);
+    await tab.debounce();
+    const core = heldCore();
+    let read!: Promise<unknown>;
+    await act(async () => {
+      read = tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
+    });
+    await core.withdrawn();
+    await answer(1);
+    await core.release();
+    await act(async () => void (await read));
+    await expectSaved();
   }
 );

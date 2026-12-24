@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { AutosaveError, PreservedInput, useConfirmedAutosave } from "../../use-confirmed-autosave";
-import { useDescriptionRetention } from "./retention";
+import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -18,11 +18,6 @@ import { getDescriptionPlaceholderI18n } from "@nerve/utils";
 import { RichTextEditor } from "@/components/editor/rich-text";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
-// local imports
-type TFormData = {
-  id: string;
-  description_html: string;
-};
 
 export type DescriptionInputHandle = { restore: (confirm: () => Promise<string>) => Promise<void> };
 type Props = {
@@ -54,14 +49,15 @@ type Props = {
    */
   initialValue: string | undefined;
   /**
-   * @description Submit handler, the actual function which will be called when the form is submitted
+   * @description Submit handler, the actual function which will be called when the form is submitted; it answers the
+   * description as nerve stored it, in the form initialValue has it
    */
   onSubmit: (
     value: {
       description_html: string;
     },
     isMigrationUpdate?: boolean
-  ) => Promise<void>;
+  ) => Promise<string>;
   /**
    * @description Placeholder, if not provided, the placeholder will be the default placeholder
    */
@@ -97,8 +93,7 @@ export function DescriptionInput(props: Props) {
     <DescriptionInputContent key={JSON.stringify([props.workspaceSlug, props.projectId, props.entityId])} {...props} />
   );
 }
-const sameDescription = (left: TFormData, right: TFormData) =>
-  left.id === right.id && left.description_html === right.description_html;
+const sameDescription = (left: string, right: string) => left === right;
 const DescriptionInputContent = observer(function DescriptionInputContent(props: Props) {
   const {
     autosaveRef,
@@ -120,14 +115,10 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   } = props;
   const ownedEditorRef = useRef<EditorRefApi>(null);
   const editorRef = givenEditorRef ?? ownedEditorRef;
-  const retention = useDescriptionRetention(entityId);
+  const retention = useIssueDetailInput()?.slot("description");
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceDetails = getWorkspaceBySlug(workspaceSlug);
   const { t } = useTranslation();
-  const initial = useMemo(
-    () => ({ id: entityId, description_html: initialValue ?? "", isMigrationUpdate: false }),
-    [entityId, initialValue]
-  );
   const {
     value: localDescription,
     change,
@@ -140,33 +131,32 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     resume,
     discard,
   } = useConfirmedAutosave({
-    initial,
+    initial: initialValue ?? "",
     same: sameDescription,
-    save: (input) => onSubmit({ description_html: input.description_html }, input.isMigrationUpdate),
+    // Transient is the editor's own migration: the block identities it gives a stored body as it builds its view, and
+    // gives again once rebuilt; anything typed after them is no migration (M8 P5 spec §2.12).
+    save: (description_html, isMigrationUpdate) => onSubmit({ description_html }, isMigrationUpdate),
     prepareSave: prepareSubmit
       ? () => {
           const submit = prepareSubmit();
-          return (input) => submit({ description_html: input.description_html }, input.isMigrationUpdate);
+          return (description_html, isMigrationUpdate) => submit({ description_html }, isMigrationUpdate);
         }
       : undefined,
     status: setIsSubmitting,
     disabled,
     retention,
-    canSave: (input) => !contentImageIDs(input.description_html).incomplete,
+    canSave: (input) => !contentImageIDs(input).incomplete,
     // Retained image identities are resent only after the current view verifies them (recover below).
-    resumesOnEdit: (input) => contentImageIDs(input.description_html).ids.length === 0,
-    // The block identities the editor gives a stored body as it builds its view, which it gives again once rebuilt;
-    // anything typed after them is no migration (M8 P5 spec §2.12).
-    transient: (input) => input.isMigrationUpdate,
+    resumesOnEdit: (input) => contentImageIDs(input).ids.length === 0,
   });
   const [verifying, setVerifying] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);
   // What the last committed render showed; a verification that outlives it must not resume newer input.
-  const current = useRef({ active: false, html: localDescription.description_html, images });
+  const current = useRef({ active: false, html: localDescription, images });
   useLayoutEffect(() => {
-    current.current.html = localDescription.description_html;
+    current.current.html = localDescription;
     current.current.images = images;
-  }, [localDescription.description_html, images]);
+  }, [localDescription, images]);
   useLayoutEffect(() => {
     const mounted = current.current;
     mounted.active = true;
@@ -174,11 +164,11 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       mounted.active = false;
     };
   }, []);
-  const unfinished = contentImageIDs(localDescription.description_html).incomplete;
+  const unfinished = contentImageIDs(localDescription).incomplete;
   const recover = async () => {
     // An image still transferring is reported as unfinished below and verified once it finishes.
     if (verifying || unfinished) return;
-    const html = localDescription.description_html;
+    const html = localDescription;
     const live = () => current.current.active && current.current.images === images && current.current.html === html;
     setVerifying(true);
     setImageFailure(false);
@@ -196,15 +186,10 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     autosaveRef,
     () => ({
       restore: async (confirm) => {
-        const result = await replaceWith(async () => ({
-          id: entityId,
-          description_html: await confirm(),
-          isMigrationUpdate: false,
-        }));
-        editorRef?.current?.setEditorValue(result.description_html, false);
+        editorRef.current?.setEditorValue(await replaceWith(confirm), false);
       },
     }),
-    [replaceWith, entityId, editorRef]
+    [replaceWith, editorRef]
   );
 
   if (!workspaceDetails) return null;
@@ -221,14 +206,14 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           id={entityId}
           issueSequenceId={issueSequenceId}
           disabledExtensions={disabledExtensions}
-          initialValue={(disabled ? initialValue : localDescription.description_html) ?? "<p></p>"}
+          initialValue={(disabled ? initialValue : localDescription) ?? "<p></p>"}
           value={swrDescription ?? null}
           workspaceSlug={workspaceSlug}
           workspaceId={workspaceDetails.id}
           projectId={projectId}
           dragDropEnabled
           onChange={(_document, description_html, options) => {
-            change({ id: entityId, description_html, isMigrationUpdate: !!options?.isMigrationUpdate });
+            change(description_html, !!options?.isMigrationUpdate);
           }}
           placeholder={placeholder ?? ((isFocused, value) => t(getDescriptionPlaceholderI18n(isFocused, value)))}
           containerClassName={containerClassName}

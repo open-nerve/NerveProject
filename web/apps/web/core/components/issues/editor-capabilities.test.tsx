@@ -76,7 +76,7 @@ function Host({ kind }: { kind: HostKind }) {
         projectId="A"
         entityId="x"
         initialValue="<p>Other module</p>"
-        onSubmit={async () => {}}
+        onSubmit={async (value) => value.description_html}
         setIsSubmitting={noop}
       />
     );

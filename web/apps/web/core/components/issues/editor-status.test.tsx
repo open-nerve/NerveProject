@@ -3,6 +3,7 @@
 import { act, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { IssueDetail } from "@nerve/api-client";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { ApiError } from "@/lib/api-error";
@@ -43,7 +44,7 @@ vi.mock("@/components/editor/rich-text", () => ({
 }));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let requests: HeldChange<void>[];
+let requests: HeldChange<IssueDetail>[];
 const update = vi.fn<TIssueOperations["update"]>();
 beforeEach(() => {
   vi.useFakeTimers();
@@ -58,7 +59,7 @@ beforeEach(() => {
   );
   requests = [];
   update.mockReset().mockImplementation(() => {
-    const next = heldChange<void>();
+    const next = heldChange<IssueDetail>();
     requests.push(next);
     return next.sent;
   });
@@ -96,7 +97,7 @@ it("the actual detail content retains a failed description status when the title
   await act(async () => vi.advanceTimersByTimeAsync(1500));
   expect(update).toHaveBeenCalledTimes(2);
   await act(async () => requests[0]!.refuse(new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })));
-  await act(async () => requests[1]!.answer());
+  await act(async () => requests[1]!.answer({ ...issueDetailOf("x"), name: "saved title" }));
   await act(async () => vi.advanceTimersByTimeAsync(2000));
   expect(host.textContent).toContain("save_failed");
   expect([...host.querySelectorAll("span")].some((span) => span.textContent === "saved")).toBe(false);
