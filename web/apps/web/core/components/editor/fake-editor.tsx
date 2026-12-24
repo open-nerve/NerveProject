@@ -28,7 +28,7 @@
  */
 import { act, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import type { EditorRefApi } from "@nerve/editor";
-import { convertHTMLToMarkdown } from "@nerve/utils";
+import { convertHTMLToMarkdown, isComposing } from "@nerve/utils";
 import { contentImageIDs } from "@/hooks/editor/verify-images";
 import type { LiteTextEditor as RealLiteTextEditor } from "./lite-text/editor";
 import type { RichTextEditor as RealRichTextEditor } from "./rich-text/editor";
@@ -152,8 +152,8 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
       value={content.current.html}
       onChange={(event) => enter(event.target.value)}
       onKeyDown={(event) => {
-        const { key, shiftKey, ctrlKey, metaKey, altKey, keyCode, nativeEvent } = event;
-        if (nativeEvent.isComposing || keyCode === 229 || latest.current.editable === false) return;
+        const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
+        if (isComposing(event.nativeEvent) || latest.current.editable === false) return;
         const mod = ctrlKey || metaKey;
         if (kind === "lite" && key === "Enter" && !shiftKey && !mod && !altKey) {
           event.preventDefault();
