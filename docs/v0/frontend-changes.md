@@ -425,17 +425,19 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 ### 3.6 发布前修复：描述与评论的内容（2026-12-24）
 
 编辑器（`@nerve/editor`）
-- 给编辑器的字符串就是存下的 HTML，由 `extensions/stored-html.ts` 一处读成文档：不再经 markdown-it 解释，`<pre>` 里的空白一字不动，其余地方含换行的空白按 HTML 折叠，编辑器自己存的连续空格保留；`caption`、`center`、`details`、`dt`、`nav`、`summary` 当块；GitHub 式任务列表、段落里的图片由 schema 认；图片、链接、提及的字符串属性原样读。`tiptap-markdown` 只留给粘贴纯文本（`extensions/markdown-paste.ts`），且不解释其中的 HTML 标签，尖括号按文字留下。
-- 只在建成时读 `initialValue`；`value` 与它的同步 effect、没有调用方的 `insertText` 删除。之后换内容一律经 ref 的 `setEditorValue`：撤销历史从头开始，光标留在原处，焦点不变。
+- 给编辑器的字符串就是存下的 HTML，由 `extensions/stored-html.ts` 一处读成文档：不再经 markdown-it 解释，`<pre>` 里的空白一字不动，其余地方含换行的空白按 HTML 折叠，编辑器自己存的连续空格保留；`caption`、`center`、`details`、`dt`、`nav`、`summary` 当块；段落里的图片由 schema 认；图片、链接、提及的字符串属性原样读。`tiptap-markdown` 只留给粘贴纯文本（`extensions/markdown-paste.ts`），且不解释其中的 HTML 标签，尖括号按文字留下。
+- 勾选列表按结构认（`extensions/task-list.ts`），不看类名：列表项以勾选框开头就是任务项，Markdown 库渲染出来的没有类名的写法也留住每一项的状态。混着普通项的列表按段拆成几个。
+- 行内代码只排斥自己：链接、加粗、斜体、删除线、下划线里的代码打开后标记都在。代码里的网址不自动成链接，键入时代码里的 `*`、`~` 不当作 Markdown；光标与输入法在代码两端的行为收在 `extensions/code-inline/code-caret.ts`。
+- 只在建成时读 `initialValue`；`value` 与它的同步 effect、没有调用方的 `insertText` 删除。之后换内容一律经 ref 的 `setEditorValue`，清空经 `clearEditor`：撤销历史从头开始，光标留在原处，焦点不变。在 React 的提交里要换内容，用应用一侧的 `components/editor/set-value-after-commit.ts`。
 - 代码之外的换行一律是 `<br>`（`extensions/line-breaks.ts`），代码块转成列表等别的块后各行还在。
 - 表格底色存调色板的键，由 `table.css` 映射到变量，表头行也能选色；十六进制等旧值照旧。
 - 链接能不能存按服务端的规则判（`helpers/link-url.ts`：http、https、mailto、tel），填写、自动成链、粘贴、解析、点击共用；`host:port` 补 `https://`，填写的地址存成规范化的样子，服务端会丢的当场提示无效。
-- 评论框的 Enter 与占位文字读宿主最近一次渲染的值。
+- 评论框的 Enter 与占位文字读宿主最近一次渲染的值；`onEnterKeyPress` 只属于 lite 编辑器，rich 编辑器从不调它。
 
-标题与描述的自动保存（`components/editor/use-confirmed-autosave.tsx`，取代 3.2 表里 M7/P6b 与 M8/P5 两行所说的次序前提与 `transient` 选项）
+标题与描述的自动保存（`components/editor/use-confirmed-autosave.tsx`，取代 3.2 表里 M7/P6b 与 M8/P5 两行所说的次序前提，以及 hook 的 `transient` 选项；`change` 的第二个参数仍叫这个名字，标明值是编辑器自己补的）
 - 保存从 `TIssueOperations.update` 起都回答 nerve 存下的值，以它认自己的回声；有写在外时，新的底等答复才判。回声不改用户所打的字。
-- 没有未存的输入时，别人的新内容到了即换进来，编辑器一起换；有未存的输入时由用户选；图片正在上传时等它结束（`content_files.input.busy`）。编辑器自己补的块 id 不算用户的输入。
-- 在外的写由先后画同一输入的正文共用（`AutosaveWrites`）。详情页、速览、收集箱怎样保存描述收在 `issue-detail/description-saves.ts`。标题清空或超过 255 字时不发，到时就地报失败。
+- 没有未存的输入时，别人的新内容到了即换进来，编辑器一起换；有未存的输入时由用户选；图片正在上传时等它结束（`content_files.input.busy`）。编辑器自己补的块 id 不算用户的输入，换到另一处显示时也不恢复，由新的编辑器再补。
+- 在外的写由先后画同一输入的正文共用（`AutosaveWrites`）；旧正文收尾时发出的那一笔，新正文挂载后补读。详情页、速览、收集箱怎样保存描述收在 `issue-detail/description-saves.ts`。标题清空或超过 255 字时不发，到时就地报失败。
 - 描述框的 `swrDescription` 与 `description-input/retention.ts` 删除。
 
 离开时不悄悄丢输入
@@ -453,7 +455,9 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 - 编辑器的替身只有 `components/editor/fake-editor.tsx` 一份，`fake-editor.test.tsx` 用同一张表对照真编辑器。
 
 已知限制
-- 带链接的图片打开后只剩图片，链接丢失；`<details>` 打开后成为普通文字；粘贴的 Markdown 里的 `<br>` 按文字显示。
+- 打开后会变的几种内容：带链接的图片只剩图片，链接丢失；`<details>` 成为普通文字；`<ol>` 里的勾选项不留编号；段落里的勾选框、提及标签里写的文字不留；上下标、键盘键、高亮等编辑器没有对应样式的行内标签只剩文字（`2<sup>10</sup>` 成 `210`）。
+- 粘贴的 Markdown 里的 `<br>` 按文字显示。
+- 写了一半没发出的评论，离开时不问。
 - 上千行的代码块转成列表或正文要零点几秒到数秒。
 
 ## 四、品牌
