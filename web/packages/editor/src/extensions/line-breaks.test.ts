@@ -4,7 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { getEditorMenuItems } from "@/components/menus";
 import { getSlashCommandFilteredSections } from "@/extensions/slash-commands/command-items-list";
 import { insertTableCommand } from "@/helpers/editor-commands";
-import { createEditor, destroyEditors, pasteText } from "../editor-test-fixture";
+import { bare, createEditor, destroyEditors, pasteText } from "../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -17,7 +17,6 @@ const CONTENT = `<p>x</p><pre><code>${LINES}</code></pre>`;
 const CODE_START = 4;
 const IN_CODE = 8;
 
-const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck)="[^"]*"/g, "");
 const press = (editor: Editor, key: string, keyCode: number) =>
   editor.view.dom.dispatchEvent(
     new KeyboardEvent("keydown", { key, keyCode, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })

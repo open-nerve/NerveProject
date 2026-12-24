@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
-import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { bare, createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
 
 // What the server stores is HTML, written by this editor or by an API client. Opening it must show that HTML and
 // nothing else: it is never read as Markdown.
@@ -62,12 +62,10 @@ const entries: Record<string, (editable: boolean, html: string) => Promise<void>
   },
 };
 
-// The classes and block ids the editor adds to bare HTML; everything else has to survive as it was stored.
-const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck)="[^"]*"/g, "");
-
 const BLANK_LINE_IN_CODE =
   "<p>before</p><pre><code>const a = 1;\n\nconst b = 2;</code></pre><p>after *y* and __z__</p>";
 
+// Everything in these has to survive as it was stored.
 const STORED = [
   { name: "a blank line in a code block between paragraphs", html: BLANK_LINE_IN_CODE },
   {
@@ -93,6 +91,17 @@ const STORED = [
   {
     name: "the consecutive spaces of a text",
     html: "<p>  a   b  </p><p><strong>x </strong> y</p><ul><li><p> c  d</p></li></ul>",
+  },
+  { name: "code in a link", html: '<p>see <a href="https://x.test/a"><code>foo()</code></a> now</p>' },
+  ...["strong", "em", "s", "u"].map((mark) => ({
+    name: `code in <${mark}>`,
+    html: `<p>use <${mark}><code>old_api()</code></${mark}> now</p>`,
+  })),
+  { name: "a link that is code in part", html: '<p><a href="https://x.test/a">the <code>foo()</code> page</a></p>' },
+  { name: "bold text that is code in part", html: "<p><strong>run <code>make</code> first</strong></p>" },
+  {
+    name: "code in a link and in marks within it",
+    html: '<p><a href="https://x.test/a"><strong><s><code>foo()</code></s></strong></a> <em><u><code>x</code></u></em></p>',
   },
 ];
 
@@ -269,6 +278,10 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
 it.each([
   { name: "a blank line in its code", html: BLANK_LINE_IN_CODE, opened: BLANK_LINE_IN_CODE },
   { name: "highlighted code", ...HIGHLIGHTED_CODE },
+  ...["code in a link", "code in <s>"].map((name) => {
+    const { html } = STORED.find((stored) => stored.name === name)!;
+    return { name, html, opened: html };
+  }),
 ])("changes nothing but the block ids when a description with $name is only opened", async ({ html, opened }) => {
   await render({ editable: true, initialValue: html });
   expect(onChange).toHaveBeenCalled();

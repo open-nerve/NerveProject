@@ -4,7 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { Mark, markInputRule, markPasteRule, mergeAttributes } from "@tiptap/core";
+import { InputRule, Mark, markInputRule, markPasteRule, mergeAttributes } from "@tiptap/core";
+import type { Mark as ProseMirrorMark } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 
@@ -47,8 +49,6 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
     };
   },
 
-  excludes: "_",
-
   code: true,
 
   exitable: true,
@@ -85,10 +85,23 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
   },
 
   addInputRules() {
+    const { find, handler } = markInputRule({
+      find: inputRegex,
+      type: this.type,
+    });
     return [
-      markInputRule({
-        find: inputRegex,
-        type: this.type,
+      new InputRule({
+        find,
+        // What is typed between backticks is code as it is: an address that became a link meanwhile is none in it. A mark
+        // of the opening backtick itself is one the code is typed in, and stays.
+        handler: (props) => {
+          const { state, range, match } = props;
+          const from = range.from + match[0].indexOf("`");
+          const around = state.doc.nodeAt(from)?.marks ?? [];
+          state.tr.removeMark(from, range.to);
+          for (const mark of around) state.tr.addMark(from, range.to, mark);
+          return handler(props);
+        },
       }),
     ];
   },
@@ -98,6 +111,26 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
       markPasteRule({
         find: pasteRegex,
         type: this.type,
+      }),
+    ];
+  },
+
+  addProseMirrorPlugins() {
+    const { type } = this;
+    return [
+      new Plugin({
+        key: new PluginKey("codeEnd"),
+        // What closes another mark, as the last ** of **`x`**, is typed after the code, not in it. The mark's input
+        // rule takes it out, which leaves the caret at the end of the code, where the next character would be code.
+        appendTransaction: (transactions, _before, { plugins, selection, storedMarks, tr }) => {
+          const byRule = plugins.some(
+            (plugin) => plugin.spec.isInputRules && transactions.some((transaction) => transaction.getMeta(plugin))
+          );
+          const isCode = (marks: readonly ProseMirrorMark[] | null | undefined) => !!marks && !!type.isInSet(marks);
+          return byRule && isCode(storedMarks) && isCode(selection.$head.nodeBefore?.marks)
+            ? tr.removeStoredMark(type)
+            : null;
+        },
       }),
     ];
   },

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, expect, it } from "vitest";
-import { createEditor, destroyEditors } from "../editor-test-fixture";
+import { bare, createEditor, destroyEditors } from "../editor-test-fixture";
 import { openEmojiPicker, setLinkEditor, toggleCodeBlock } from "./editor-commands";
 
 afterEach(() => {
@@ -33,6 +33,23 @@ it("turns selected lines into one code block, whatever Markdown they contain", a
     { type: "codeBlock", attrs: { language: null }, content: [{ type: "text", text: lines.join("\n") }] },
   ]);
   expect(editor.isActive("codeBlock")).toBe(true);
+});
+
+it.each([
+  { content: "<p>a <strong>bold</strong> b</p>", inCode: "<p>a <strong><code>bold</code></strong> b</p>" },
+  {
+    content: '<p>a <a href="https://x.test/a">link</a> b</p>',
+    inCode: '<p>a <a href="https://x.test/a"><code>link</code></a> b</p>',
+  },
+])("turns selected text into inline code and back within the marks it has: $content", async ({ content, inCode }) => {
+  const editor = await createEditor({ content });
+  editor.commands.setTextSelection({ from: 3, to: 7 });
+  toggleCodeBlock(editor);
+  expect(bare(editor.getHTML())).toBe(inCode);
+  toggleCodeBlock(editor);
+  expect(bare(editor.getHTML())).toBe(content);
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "`", bubbles: true, cancelable: true }));
+  expect(bare(editor.getHTML()), "by its key").toBe(inCode);
 });
 
 it("keeps the text around a selection that becomes a code block", async () => {

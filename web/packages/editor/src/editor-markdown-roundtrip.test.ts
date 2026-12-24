@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { convertHTMLToMarkdown } from "@nerve/utils";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { useEditor } from "@/hooks/use-editor";
-import { createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
+import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,12 +33,22 @@ it.each([
   // Markdown ends in a block newline; the inline paste parser preserves it as trailing whitespace.
   expect(pasted.getText().trimEnd()).toBe(original.getText());
   if (html.includes("<code>")) {
-    // The editor's code mark excludes other marks, so it is not nested under emphasis after parsing.
-    expect(pasted.view.dom.querySelector("code")?.textContent).toBe("keep()");
+    expect(pasted.view.dom.querySelector("em code")?.textContent).toBe("keep()");
     expect(pasted.view.dom.querySelector("strong")?.textContent).toBe("underlined bold");
   } else {
     expect(pasted.view.dom.querySelector("em")).toBeNull();
   }
+});
+
+it("copies code in a link, and in other marks, as Markdown that pastes back as it was", async () => {
+  const html =
+    '<p>see <a href="https://x.test/a"><code>foo()</code></a>, <a href="https://x.test/b">the <code>bar()</code> page</a>, ' +
+    "<s><code>old_api()</code></s>, <strong><code>make</code> it</strong></p>";
+  const original = await createEditor({ content: html });
+  const markdown = getEditorRefHelpers({ editor: original, getEditorMetaData }).getMarkDown();
+  const pasted = await createEditor();
+  pasteText(pasted, markdown.trimEnd());
+  expect(bare(pasted.getHTML())).toBe(html);
 });
 
 it("preserves nested code and bold text when exporting DOM marks", () => {

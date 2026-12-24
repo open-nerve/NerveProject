@@ -290,11 +290,8 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
                   return false;
                 }
 
-                // Extend the current selection to replace it with the pasted text
-                // wrapped in an inline code mark
-                const codeMark = view.state.schema.marks.code.create();
-                tr.replaceWith($from.pos, $to.pos, view.state.schema.text(text, [codeMark]));
-                view.dispatch(tr);
+                // The pasted text is part of the code, and of the link or the bold text that the code is in
+                view.dispatch(tr.insertText(text));
                 return true;
               }
 

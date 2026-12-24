@@ -248,6 +248,11 @@ ul[data-type="taskList"] li[data-checked="true"] {
 .ProseMirror code {
   font-size: var(--font-size-code);
 }
+
+/* the weight that inline code has of its own would hide that it is bold */
+.ProseMirror strong code {
+  font-weight: inherit;
+}
 /* end code block, inline code */
 
 div[data-type="horizontalRule"] {

@@ -9,7 +9,7 @@ import { combineTransactionSteps, findChildrenInRange, getChangedRanges, getMark
 import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // local imports
-import { findLinks } from "./find-links";
+import { findLinks, isInCode } from "./find-links";
 
 type AutolinkOptions = {
   type: MarkType;
@@ -77,14 +77,7 @@ export function autolink(options: AutolinkOptions): Plugin {
               from: lastWordAndBlockOffset + link.start + 1,
               to: lastWordAndBlockOffset + link.end + 1,
             }))
-            // ignore link inside code mark
-            .filter((link) => {
-              if (!newState.schema.marks.code) {
-                return true;
-              }
-
-              return !newState.doc.rangeHasMark(link.from, link.to, newState.schema.marks.code);
-            })
+            .filter((link) => !isInCode(newState.doc, link.from, link.to))
             // Add link mark.
             .forEach((link) => {
               if (getMarksBetween(link.from, link.to, newState.doc).some((item) => item.mark.type === options.type)) {

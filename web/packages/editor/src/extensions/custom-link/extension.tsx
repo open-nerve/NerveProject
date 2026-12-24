@@ -4,8 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { PasteRuleMatch } from "@tiptap/core";
-import { Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
+import { Mark, mergeAttributes, PasteRule } from "@tiptap/core";
 import type { Plugin } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -16,7 +15,7 @@ import { isStorableHref } from "@/helpers/link-url";
 // local imports
 import { autolink } from "./helpers/autolink";
 import { clickHandler } from "./helpers/clickHandler";
-import { findLinks } from "./helpers/find-links";
+import { findLinks, isInCode } from "./helpers/find-links";
 import { pasteHandler } from "./helpers/pasteHandler";
 
 type LinkOptions = {
@@ -153,32 +152,13 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
 
   addPasteRules() {
     return [
-      markPasteRule({
-        find: (text) => {
-          const foundLinks: PasteRuleMatch[] = [];
-
-          if (text) {
-            const links = findLinks(text);
-
-            if (links.length) {
-              links.forEach((link) =>
-                foundLinks.push({
-                  text: link.value,
-                  data: {
-                    href: link.href,
-                  },
-                  index: link.start,
-                })
-              );
-            }
-          }
-
-          return foundLinks;
+      new PasteRule({
+        find: (text) =>
+          findLinks(text).map(({ value, start, href }) => ({ text: value, index: start, data: { href } })),
+        // An address left alone is no reason to answer null: that takes back every other link of the paste.
+        handler: ({ state, range: { from, to }, match }) => {
+          if (!isInCode(state.doc, from, to)) state.tr.addMark(from, to, this.type.create({ href: match.data?.href }));
         },
-        type: this.type,
-        getAttributes: (match) => ({
-          href: match.data?.href,
-        }),
       }),
     ];
   },
