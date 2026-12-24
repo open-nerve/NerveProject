@@ -8,8 +8,10 @@ import type { NodeWithPos } from "@tiptap/core";
 import { combineTransactionSteps, findChildrenInRange, getChangedRanges, getMarksBetween } from "@tiptap/core";
 import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+// extensions
+import { isInCode } from "@/extensions/code-inline/in-code";
 // local imports
-import { findLinks, isInCode } from "./find-links";
+import { findLinks } from "./find-links";
 
 type AutolinkOptions = {
   type: MarkType;

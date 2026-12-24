@@ -9,13 +9,14 @@ import type { Plugin } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { isInCode } from "@/extensions/code-inline/in-code";
 import { stringAttribute } from "@/extensions/string-attribute";
 // helpers
 import { isStorableHref } from "@/helpers/link-url";
 // local imports
 import { autolink } from "./helpers/autolink";
 import { clickHandler } from "./helpers/clickHandler";
-import { findLinks, isInCode } from "./helpers/find-links";
+import { findLinks } from "./helpers/find-links";
 import { pasteHandler } from "./helpers/pasteHandler";
 
 type LinkOptions = {

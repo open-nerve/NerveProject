@@ -4,11 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { InputRule, Mark, markInputRule, markPasteRule, mergeAttributes } from "@tiptap/core";
+import { InputRule, Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
 import type { Mark as ProseMirrorMark } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// local imports
+import { isInCode } from "./in-code";
 
 type InlineCodeOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -33,7 +35,7 @@ declare module "@tiptap/core" {
   }
 }
 
-const inputRegex = /(?:^|\s)((?:`)((?:[^`]+))(?:`))$/;
+const inputRegex = /`([^`]+)`$/;
 const pasteRegex = /(?:^|\s)((?:`)((?:[^`]+))(?:`))/g;
 
 export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
@@ -85,22 +87,28 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
   },
 
   addInputRules() {
-    const { find, handler } = markInputRule({
-      find: inputRegex,
-      type: this.type,
-    });
+    const { type } = this;
     return [
       new InputRule({
-        find,
-        // What is typed between backticks is code as it is: an address that became a link meanwhile is none in it. A mark
-        // of the opening backtick itself is one the code is typed in, and stays.
-        handler: (props) => {
-          const { state, range, match } = props;
-          const from = range.from + match[0].indexOf("`");
-          const around = state.doc.nodeAt(from)?.marks ?? [];
-          state.tr.removeMark(from, range.to);
-          for (const mark of around) state.tr.addMark(from, range.to, mark);
-          return handler(props);
+        find: inputRegex,
+        // What is typed between backticks is code as it is: an address that became a link meanwhile is none in it. The
+        // marks that both backticks are typed in are those the code is typed in.
+        handler: ({ state }) => {
+          const { doc, selection, storedMarks, tr } = state;
+          const { $from, to } = selection;
+          // Read here, not taken from the rule: that reads a mention as its name, which is longer and may hold a backtick.
+          const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\uFFFC");
+          // The closing one is typed now, unless an input method has put it in the document.
+          const end = before.endsWith("`") ? before.length - 1 : before.length;
+          const index = before.lastIndexOf("`", end - 1);
+          const [opening, closing] = [$from.start() + index, $from.start() + end];
+          // Not around code, nor right after it, which would make the two one.
+          if (index < 0 || isInCode(doc, opening - 1, to)) return null;
+          const typedIn = storedMarks ?? $from.marks();
+          const around = doc.nodeAt(opening)!.marks.filter((mark) => mark.isInSet(typedIn));
+          tr.delete(closing, to).removeMark(opening, closing);
+          for (const mark of [...around, type.create()]) tr.addMark(opening, closing, mark);
+          tr.delete(opening, opening + 1).removeStoredMark(type);
         },
       }),
     ];

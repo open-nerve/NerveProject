@@ -12,9 +12,22 @@ it.each([
   { typed: "~~`old_api()`~~ gone", opened: "<p><s><code>old_api()</code></s> gone</p>" },
   { typed: "**run `make`** first", opened: "<p><strong>run <code>make</code></strong> first</p>" },
   { typed: "**run `make` first** then", opened: "<p><strong>run <code>make</code> first</strong> then</p>" },
+  { typed: "**先跑**`make`再说", opened: "<p><strong>先跑</strong><code>make</code>再说</p>" },
 ])("marks code typed as $typed, and what is typed after it is no code", async ({ typed, opened }) => {
   const editor = await createEditor();
   typeText(editor, typed);
+  expect(bare(editor.getHTML())).toBe(opened);
+});
+
+it.each([
+  { typed: "`*args` and `**kwargs`", opened: "<p><code>*args</code> and <code>**kwargs</code> end</p>" },
+  { typed: "`**kwargs` or **args**", opened: "<p><code>**kwargs</code> or <strong>args</strong> end</p>" },
+  { typed: "`_x` and `_y`", opened: "<p><code>_x</code> and <code>_y</code> end</p>" },
+  { typed: "`~~a` or ~~b~~", opened: "<p><code>~~a</code> or <s>b</s> end</p>" },
+  { typed: "`rm *` then *now*", opened: "<p><code>rm *</code> then <em>now</em> end</p>" },
+])("leaves a character in code alone that looks like the start of another mark: $typed", async ({ typed, opened }) => {
+  const editor = await createEditor();
+  typeText(editor, `${typed} end`);
   expect(bare(editor.getHTML())).toBe(opened);
 });
 
@@ -32,6 +45,46 @@ it.each([
     expect(bare(editor.getHTML())).toBe(`<p>${typed.startsWith("run") ? "run " : ""}<code>${code}</code> next</p>`);
   }
 );
+
+it("makes code of what an input method puts between backticks, the closing one with it", async () => {
+  const editor = await createEditor();
+  typeText(editor, "run `");
+  editor.view.dispatch(editor.state.tr.insertText("make`"));
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  typeText(editor, " first");
+  expect(bare(editor.getHTML())).toBe("<p>run <code>make</code> first</p>");
+});
+
+// its text, as TipTap reads it, is the name: @Ada, and @O`Neil
+const mention = (id: string) =>
+  `<mention-component id="${id}" entity_identifier="gone" entity_name="user_mention"></mention-component>`;
+it.each([
+  {
+    content: `<p>one two three \`ask ${mention("Ada")}</p>`,
+    typed: " first` end",
+    opened: `<p>one two three <code>ask ${mention("Ada")} first</code> end</p>`,
+  },
+  {
+    content: `<p>one</p><p>${mention("O`Neil")}</p>`,
+    typed: " first` end",
+    opened: `<p>one</p><p>${mention("O`Neil")} first\` end</p>`,
+  },
+])("makes code of what is typed between backticks beside a mention: $opened", async ({ content, typed, opened }) => {
+  const editor = await createEditor({ content });
+  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  typeText(editor, typed);
+  expect(bare(editor.getHTML())).toBe(opened);
+});
+
+it("gives code only the marks that both of its backticks are typed in", async () => {
+  const editor = await createEditor();
+  editor.commands.toggleBold();
+  typeText(editor, "run `a");
+  editor.commands.toggleBold();
+  typeText(editor, " b` c");
+  expect(bare(editor.getHTML())).toBe("<p><strong>run </strong><code>a b</code> c</p>");
+});
 
 it.each([
   { content: "<p><strong>ab</strong></p>", typed: "<p><strong>a <code>x</code> b</strong></p>" },

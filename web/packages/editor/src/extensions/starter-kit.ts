@@ -4,10 +4,12 @@
  * See the LICENSE file for details.
  */
 
+import { Mark } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
+import { withRulesOutsideCode } from "./code-inline/in-code";
 import { withHistoryPerDocument } from "./history";
 
 type TArgs = {
@@ -54,9 +56,10 @@ export const CustomStarterKitExtension = (args: TArgs) => {
     ...(enableHistory ? {} : { history: false }),
   }).extend({
     addExtensions() {
-      return (this.parent?.() ?? []).map((extension) =>
-        extension.name === CORE_EXTENSIONS.HISTORY ? withHistoryPerDocument(extension) : extension
-      );
+      return (this.parent?.() ?? []).map((extension) => {
+        if (extension.name === CORE_EXTENSIONS.HISTORY) return withHistoryPerDocument(extension);
+        return extension instanceof Mark ? withRulesOutsideCode(extension) : extension;
+      });
     },
   });
 };
