@@ -35,14 +35,16 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
   const retained = useIssueDetailInput()?.form(`edit:${comment?.id}`);
   const isEditing = retained?.read()?.editing ?? localEditing;
   const setIsEditing = (editing: boolean) => {
-    if (comment)
+    const held = retained?.read();
+    // Only an edit under way goes on from its own input. What an ended one left is not the next one's: that starts from
+    // the comment as it is now.
+    if (held && (held.editing || !editing)) retained?.store({ ...held, editing });
+    else if (comment && editing)
       retained?.store({
-        ...(retained.read() ?? {
-          html: comment.comment_html,
-          baseHTML: comment.comment_html,
-          attachmentIDs: [],
-          revision: 0,
-        }),
+        html: comment.comment_html,
+        baseHTML: comment.comment_html,
+        attachmentIDs: [],
+        revision: 0,
         editing,
       });
     setLocalEditing(editing);

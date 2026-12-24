@@ -25,7 +25,9 @@ import { useCommentFieldError } from "./use-comment-field-error";
 import { useCommentInput } from "./use-comment-input";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
+import { takeDeletedFocus } from "./deleted-focus";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
@@ -91,6 +93,10 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
+  const detailInput = useIssueDetailInput();
+  useLayoutEffect(() => {
+    if (detailInput) takeDeletedFocus(detailInput, formRef.current);
+  }, [detailInput, formRef]);
   const { focused } = input;
   const focusAfterRead = input.value.focusAfterRead;
   useLayoutEffect(() => {
@@ -164,7 +170,12 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   return (
     <form
       ref={formRef}
-      className={cn("sticky bottom-0 z-[4] bg-surface-1 sm:static")}
+      // takes the focus of a deleted comment's dialog
+      tabIndex={-1}
+      aria-label={t("issue.comments.placeholder")}
+      className={cn(
+        "sticky bottom-0 z-[4] bg-surface-1 focus-visible:outline-1 focus-visible:outline-accent-strong sm:static"
+      )}
       onSubmit={handleSubmit(onSubmit)}
       onKeyDownCapture={(e) => {
         if (e.key === "Enter" && isComposing(e.nativeEvent)) {

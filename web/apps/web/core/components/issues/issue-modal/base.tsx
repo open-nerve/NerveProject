@@ -63,7 +63,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   const editorRef = useRef<EditorRefApi>(null);
   const submission = useRef<Promise<void> | undefined>(undefined);
   // states
-  const [changesMade, setChangesMade] = useState<IssueFormData | null>(null);
   const [createMore, setCreateMore] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
@@ -165,7 +164,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       );
 
     setActiveProjectId(null);
-    setChangesMade(null);
     onClose();
   };
 
@@ -233,10 +231,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
-    if (!data?.id) {
-      setDescription("<p></p>");
-      setChangesMade(null);
-    }
+    if (!data?.id) setDescription("<p></p>");
   };
   const withPending = (command: () => Promise<void>) => {
     if (submission.current) return submission.current;
@@ -256,8 +251,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     withPending(() => executeFormSubmit(payload, saveDraft, options));
   const handlePublish = (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) =>
     withPending(() => executePublish(payload, options));
-
-  const handleFormChange = (formData: IssueFormData | null) => setChangesMade(formData);
 
   // don't open the modal outside a workspace or if there are no projects
   if (
@@ -306,8 +299,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       isOpen={isOpen}
       promptToSaveDraft={withDraftIssueWrapper && draftIssues.canRead(workspaceSlug)}
       isBusy={() => !!submission.current}
-      changesMade={changesMade}
-      onChange={handleFormChange}
     />
   );
 });

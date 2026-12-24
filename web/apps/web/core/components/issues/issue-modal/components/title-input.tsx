@@ -22,7 +22,6 @@ type TIssueTitleInputProps = {
   isDraft?: boolean;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   formState: FormState<IssueFormValues>;
-  handleFormChange: () => void;
 };
 
 export const IssueTitleInput = observer(function IssueTitleInput(props: TIssueTitleInputProps) {
@@ -31,7 +30,6 @@ export const IssueTitleInput = observer(function IssueTitleInput(props: TIssueTi
     isDraft = false,
     issueTitleRef,
     formState: { errors },
-    handleFormChange,
   } = props;
   // store hooks
   const { t } = useTranslation();
@@ -61,10 +59,7 @@ export const IssueTitleInput = observer(function IssueTitleInput(props: TIssueTi
                 name="name"
                 type="text"
                 value={value}
-                onChange={(e) => {
-                  onChange(e.target.value);
-                  handleFormChange();
-                }}
+                onChange={(e) => onChange(e.target.value)}
                 ref={(node) => {
                   ref(node);
                   issueTitleRef.current = node;

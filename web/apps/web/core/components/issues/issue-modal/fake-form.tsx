@@ -228,7 +228,8 @@ const withStore = (node: React.ReactNode) => (
   </StoreContext.Provider>
 );
 export const mountDialog = () => act(async () => root.render(withStore(<DialogHost />)));
-export async function mountExisting(kind: "issue" | "draft") {
+/** Mounts the form of an existing work item, issue, which the store holds already, or of an existing draft. */
+export async function mountExisting(kind: "issue" | "draft", issue = original()) {
   let draft: Draft | undefined;
   if (kind === "draft") {
     draft = { ...draftOf("d"), payload: { name: "Existing", description_html: "<p>Original</p>" } };
@@ -248,7 +249,7 @@ export async function mountExisting(kind: "issue" | "draft") {
         ) : (
           <CreateUpdateIssueModalBase
             isOpen
-            data={original()}
+            data={issue}
             fetchIssueDetails={false}
             onClose={close}
             onSubmit={confirmed}

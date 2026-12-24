@@ -70,7 +70,8 @@
       "remove_from_group": "移出组",
       "delete": {
         "title": "删除标签",
-        "body": "确定要删除 {name} 吗？这个标签将从全部工作项和按它筛选的视图中移除。"
+        "body": "确定要删除 {name} 吗？这个标签将从全部工作项和按它筛选的视图中移除。",
+        "body_with_children": "确定要删除 {name} 吗？它之下的 {count} 个标签也会一起删除。这些标签将从全部工作项和按它们筛选的视图中移除。"
       }
     },
     "automations": {

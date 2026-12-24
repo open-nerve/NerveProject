@@ -279,6 +279,39 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
   expect(elsewhere()[0]!.body).not.toHaveProperty("cycle_id");
 });
 
+it("keeps no cycle in a form whose project changed and changed back before the lists of that project answer", async () => {
+  bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
+  page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
+  bound.app = page.app;
+  const other = projectOf("B", page.workspace.id, { id: "B" });
+  await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
+  await page.show(
+    cyclePreferencesOf(layouts.list.display),
+    page.listOf("list"),
+    <WorkItemLevelModals workItemIdentifier={undefined} />
+  );
+  await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
+  await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
+  expect(cycleField()?.textContent).toContain("Now");
+  const project = () => fieldOf("common.project");
+  await pick(project, "B");
+  await until(() => project()?.textContent === "common.project: B", "the project B");
+  await pick(project, "A");
+  await until(() => project()?.textContent === "common.project: A", "the project A again");
+  await answerLists();
+  expect(loading(cycleField()), "the field, once the lists answered").toBe(false);
+  expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
+  await act(async () => {
+    const input = form()!.querySelector<HTMLInputElement>("#name")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Back");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await until(() => creates().length === 1, "the creation");
+  expect(creates()[0]!.body).toMatchObject({ name: "Back" });
+  expect(creates()[0]!.body).not.toHaveProperty("cycle_id");
+});
+
 it("shows under each field nerve's refusal of its project's list, with a retry; the form holds none of the copy's cycle and modules", async () => {
   await projectShown();
   await copied();

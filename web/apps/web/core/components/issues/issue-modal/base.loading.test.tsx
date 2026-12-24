@@ -300,6 +300,25 @@ it("a response without actual HTML is an error rather than a successful empty cl
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
 });
+it("a work item given to edit without its description, and not read, is an error rather than an empty description", async () => {
+  await act(async () =>
+    root.render(
+      <StoreContext.Provider value={app}>
+        <CreateUpdateIssueModalBase
+          data={{ id: "listed", name: "Listed", project_id: project.id }}
+          fetchIssueDetails={false}
+          isOpen
+          onClose={ui.close}
+        />
+      </StoreContext.Provider>
+    )
+  );
+  expect(container.querySelector("[role=alert]")).not.toBeNull();
+  expect(container.querySelector("textarea[aria-label=description]")).toBeNull();
+  await title("Renamed");
+  await submit();
+  expect(ui.update).not.toHaveBeenCalled();
+});
 it("a real empty HTML detail remains a valid editable description", async () => {
   sourceHtml = "";
   await render();
