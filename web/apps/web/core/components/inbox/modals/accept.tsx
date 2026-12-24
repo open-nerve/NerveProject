@@ -22,7 +22,7 @@ type Props = {
   accepted: boolean;
   /** Accepts the work item (the action model's), before the form's update: a refusal rejects, and stops the update. */
   onAccept: () => Promise<void>;
-  /** The modal's close: once its update is confirmed, or a cancel. */
+  /** The modal's close: once its update is confirmed, or once accepted with nothing to update, or a cancel. */
   onClose: () => void;
 };
 

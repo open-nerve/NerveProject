@@ -34,11 +34,12 @@ import {
 // modal, real, through its props alone. Its form starts at the work item as held when it opened, its state at the
 // project's default state; its submit first accepts the work item by a triage (beforeFormSubmit) and nothing else, a
 // refusal of it stopping the update; once accepted the modal says so, and the update of what the form changed follows
-// as M4's (PATCH /issues), none when it changed nothing. The selection moves (a replace, to the row after) only once that update is confirmed and the
-// modal closed, or as the modal is cancelled once the work item is accepted; an update refused stays under its field,
-// the modal open, the selection kept, and its retry sends the update alone, as for a work item someone else accepted.
-// A conflict closes the modal, the selection kept (or cleared for a work item gone from the intake). The page is the
-// fixture's (fake-intake-page.tsx); the form's editor and its properties but a priority are stand-ins.
+// as M4's (PATCH /issues), none when it changed nothing. The selection moves (a replace, to the row after) only once
+// that update, if any, is confirmed and the modal closed, or as the modal is cancelled once the work item is accepted;
+// an update refused stays under its field, the modal open, the selection kept, and its retry sends the update alone, as
+// for a work item someone else accepted. A conflict closes the modal, the selection kept (or cleared for a work item
+// gone from the intake). The page is the fixture's (fake-intake-page.tsx); the form's editor and its properties but a
+// priority are stand-ins.
 
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", async () => ({
@@ -210,6 +211,8 @@ describe("the accept modal (R12, re-94 I2)", () => {
       await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
       expect(modal()).toBeUndefined();
       expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
+      expect(document.activeElement).toBe(rowOf("i-y"));
+      expect(toasts.map(({ type, message }) => [type, message])).toEqual([["success", "issue_updated_successfully"]]);
       expect(page.tab.nerve.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([TRIAGE]);
     }
   );

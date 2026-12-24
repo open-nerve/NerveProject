@@ -38,7 +38,8 @@ import { offeredOn, type IntakeAction, type IntakeActions, type OpenModal } from
  * again (issue.intake_transition_not_allowed), or left for none (issue.intake_not_found: gone from the intake). Once
  * nerve confirms a triage on the intake page, the selection leaves the work item (selection.leave) for the row its
  * selection gave as the triage began (selection.neighbour; the row after it in the list the page shows, else the row
- * before), a duplicate aside, which stays; the acceptance's, once its modal closes, its update confirmed or cancelled.
+ * before), a duplicate aside, which stays; the acceptance's, once its modal closes, its update, if the form changed
+ * anything, confirmed or cancelled.
  * Embedded in the notifications page (P5b R17), it stays on every triage, which shows in its header. Deleting leaves
  * the work item gone, which the detail region is told (leaving) before the delete is sent; once nerve confirms, the
  * selection leaves it for none. The focus lands as each ends (useDetailFocus, and the landing of what shows the
