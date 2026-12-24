@@ -5,7 +5,7 @@
  */
 
 import { useEditor as useTiptapEditor } from "@tiptap/react";
-import { useImperativeHandle, useEffect, useLayoutEffect, useMemo } from "react";
+import { useImperativeHandle, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 // extensions
 import { imageDocumentReady } from "@/extensions/custom-image/input";
 import { CoreEditorExtensions } from "@/extensions";
@@ -48,6 +48,13 @@ export const useEditor = (props: TEditorHookProps) => {
     const { attributes, ...customEditorProps } = editorProps;
     return { ...CoreEditorProps({ editorClassName, attributes }), ...customEditorProps };
   }, [editorClassName, editorProps]);
+
+  // The editor keeps the extensions it was built with, so what a host may change for them is read through a ref.
+  const latestPlaceholder = useRef(placeholder);
+  useLayoutEffect(() => {
+    latestPlaceholder.current = placeholder;
+  }, [placeholder]);
+
   const editor = useTiptapEditor(
     {
       editable,
@@ -68,7 +75,7 @@ export const useEditor = (props: TEditorHookProps) => {
           getEditorMetaData,
           isTouchDevice,
           mentionHandler,
-          placeholder,
+          placeholder: latestPlaceholder,
           showPlaceholderOnEmpty,
           tabIndex,
         }),

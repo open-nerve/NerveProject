@@ -5,6 +5,7 @@
  */
 
 import type { Extensions } from "@tiptap/core";
+import type { RefObject } from "react";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Underline } from "@tiptap/extension-underline";
 // extensions
@@ -46,12 +47,12 @@ type TArguments = Pick<
   | "getEditorMetaData"
   | "isTouchDevice"
   | "mentionHandler"
-  | "placeholder"
   | "showPlaceholderOnEmpty"
   | "tabIndex"
 > & {
   enableHistory: boolean;
   editable: boolean;
+  placeholder?: RefObject<IEditorProps["placeholder"]>;
 };
 
 export const CoreEditorExtensions = (args: TArguments): Extensions => {
