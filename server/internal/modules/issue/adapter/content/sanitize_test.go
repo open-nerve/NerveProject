@@ -88,7 +88,7 @@ func TestCleanSelfClosingTags(t *testing.T) {
 		{"image", image + `/><p>next</p>`, image + `></image-component><p>next</p>`},
 		{"attribute removed", `<image-component width="10" src="javascript:alert(1)"/>next`, `<image-component width="10"></image-component>next`},
 		{"standard elements", `<p/><strong/>next`, `<p></p><strong></strong>next`},
-		{"void elements", `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/>`, `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/>`},
+		{"void elements", `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/><map><area/></map><table><colgroup><col/></colgroup></table>`, `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/><map><area/></map><table><colgroup><col/></colgroup></table>`},
 		{"slash in an unquoted value", `<p title=a/>next</p>`, `<p title="a/">next</p>`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

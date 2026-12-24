@@ -2,9 +2,12 @@ package content
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
+
+	"golang.org/x/net/html"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
@@ -80,15 +83,55 @@ func TestContentIdentityMentionsSurviveCleaningAgain(t *testing.T) {
 	}
 }
 
-func TestTextSeparatesBlocks(t *testing.T) {
-	sanitizer := NewSanitizer()
-	for _, tag := range strings.Fields(`article aside blockquote center dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup li nav ol p pre summary ul`) {
-		if got := sanitizer.Clean(`a<` + tag + `>b</` + tag + `>c`).Text; got != "a b c" {
-			t.Errorf("%s: text=%q want its content apart", tag, got)
+// Every tag the policy permits is in one of these lists: it ends a word on
+// either side, or it does not.
+const (
+	blockTags = `article aside blockquote br caption center dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr
+		image-component img li nav ol p pre summary table tbody td th thead tr ul`
+	inlineTags = `a abbr acronym area b bdi bdo cite code col colgroup data del dfn em i input ins kbd label map mark mention-component q rp rt rtc ruby
+		s samp small span strike strong sub sup time tt u var wbr`
+)
+
+// The policy's own table is read, not the list policy.go gives it: a rule for
+// a tag's attributes permits the tag too.
+func TestPermittedTagsAreBlockOrInline(t *testing.T) {
+	blocks, inlines := strings.Fields(blockTags), strings.Fields(inlineTags)
+	permitted := reflect.ValueOf(editorPolicy(colorPattern())).Elem().FieldByName("elsAndAttrs").MapKeys()
+	if len(permitted) != len(blocks)+len(inlines) {
+		t.Errorf("the policy permits %d tags, the lists have %d", len(permitted), len(blocks)+len(inlines))
+	}
+	for _, key := range permitted {
+		tag := key.String()
+		block, inline := slices.Contains(blocks, tag), slices.Contains(inlines, tag)
+		if block == inline {
+			t.Errorf("%s: in the block list %v, in the inline list %v; want one of them", tag, block, inline)
+		}
+		if separators[tag] != block {
+			t.Errorf("%s: separates=%v want %v", tag, separators[tag], block)
 		}
 	}
-	for _, tag := range strings.Fields(`abbr acronym b bdi bdo cite code data del dfn em i ins kbd label map mark mention-component q s samp small span strike strong sub sup time tt u var`) {
-		if got := sanitizer.Clean(`a<` + tag + ` title="t">b</` + tag + `>c`).Text; got != "abc" {
+}
+
+func TestTextSeparatesBlocks(t *testing.T) {
+	sanitizer := NewSanitizer()
+	text := func(tag string) string {
+		start, end := `<`+tag+` title="t">`, `</`+tag+`>`
+		if voidElements[tag] {
+			end = start
+		}
+		return sanitizer.Clean(`a` + start + `b` + end + `c`).Text
+	}
+	for _, tag := range strings.Fields(blockTags) {
+		switch tag {
+		case "table", "caption", "tbody", "td", "th", "thead", "tr":
+			continue // Text goes in a cell, and a cell in a table: together below.
+		}
+		if got := text(tag); got != "a b c" {
+			t.Errorf("%s: text=%q want three words", tag, got)
+		}
+	}
+	for _, tag := range strings.Fields(inlineTags) {
+		if got := text(tag); got != "abc" {
 			t.Errorf("%s: text=%q want one word", tag, got)
 		}
 	}
@@ -96,8 +139,8 @@ func TestTextSeparatesBlocks(t *testing.T) {
 		{"line break", `<p>a<br>b<br/>c</p>`, "a b c"},
 		{"rule", `a<hr>b`, "a b"},
 		{"image", `<p>a<image-component src="https://example.test/a"></image-component>b<img src="https://example.test/b">c</p>`, "a b c"},
-		{"word break opportunity", `<p>a<wbr>b</p>`, "ab"},
-		{"table", `<table><caption>a</caption><thead><tr><th>b</th><th>c</th></tr></thead><tbody><tr><td>d</td><td>e</td></tr></tbody></table>f`, "a b c d e f"},
+		{"ruby", `<ruby>a<rp>(</rp><rt>b</rt><rp>)</rp></ruby>c`, "a(b)c"},
+		{"table", `x<table><caption>a</caption><thead><tr><th>b</th><th>c</th></tr></thead><tbody><tr><td>d</td><td>e</td></tr></tbody></table>f`, "x a b c d e f"},
 		{"nested list", `<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>`, "a b c"},
 		{"end tags left out", `<p>a<p>b<ul><li>c<li>d</ul>`, "a b c d"},
 		{"stray end tag", `<p>a</div>b</p>`, "ab"},
@@ -150,5 +193,8 @@ func TestContentIdentityBeyondParserDepth(t *testing.T) {
 	}
 	if before.Identity.Equal(nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/b">d</a></p>`).Identity) {
 		t.Fatal("href change hidden")
+	}
+	if shown := sanitizer.Clean(html.EscapeString(before.HTML)); shown.Identity.Equal(before.Identity) {
+		t.Fatal("a body whose text is this one's source has its identity")
 	}
 }

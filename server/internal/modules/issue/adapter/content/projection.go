@@ -25,7 +25,7 @@ func project(clean string) domain.RichText {
 	if err != nil {
 		return projectUnparsed(clean)
 	}
-	result := domain.RichText{HTML: clean, Identity: domain.ContentIdentity{MentionIDs: []uuid.UUID{}, Links: []string{}, Checked: []bool{}, Images: []string{}}}
+	result := domain.RichText{HTML: clean, Identity: domain.ContentIdentity{MentionIDs: []uuid.UUID{}, Links: []string{}, Checked: []bool{}, Images: []domain.ContentImage{}}}
 	var text strings.Builder
 	var visit func(*html.Node)
 	visit = func(node *html.Node) {
@@ -33,11 +33,11 @@ func project(clean string) domain.RichText {
 			text.WriteString(node.Data)
 			return
 		}
-		if separators[node.Data] {
-			text.WriteByte(' ')
-			defer text.WriteByte(' ')
-		}
 		if node.Type == html.ElementNode {
+			if separators[node.Data] {
+				text.WriteByte(' ')
+				defer text.WriteByte(' ')
+			}
 			attrs := make(map[string]string, len(node.Attr))
 			for _, attr := range node.Attr {
 				attrs[attr.Key] = attr.Val
@@ -52,9 +52,13 @@ func project(clean string) domain.RichText {
 				}
 			case "image-component":
 				result.HasImage = true
-				result.Identity.Images = append(result.Identity.Images, attrs["src"])
+				result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: attrs["src"]})
 			case "img":
 				result.HasImage = true
+				// The editor drops an img without a source when it opens the body.
+				if source, ok := attrs["src"]; ok {
+					result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: source, Raw: true})
+				}
 			case "a":
 				if href, ok := attrs["href"]; ok {
 					result.Identity.Links = append(result.Identity.Links, href)
@@ -76,7 +80,7 @@ func project(clean string) domain.RichText {
 
 // projectUnparsed projects a body the parser refuses, nested more than 512
 // elements deep. Its text is read tag by tag; its mentions, links, checkboxes
-// and images are not, so its identity is its whole HTML: any change counts.
+// and images are not, so its identity holds its whole HTML: any change counts.
 func projectUnparsed(clean string) domain.RichText {
 	var text strings.Builder
 	tokenizer := html.NewTokenizer(strings.NewReader(clean))
@@ -88,7 +92,9 @@ func projectUnparsed(clean string) domain.RichText {
 			text.WriteByte(' ')
 		}
 	}
-	return domain.RichText{HTML: clean, Text: singleSpaced(text.String()), Identity: domain.ContentIdentity{Text: clean}}
+	result := domain.RichText{HTML: clean, Text: singleSpaced(text.String())}
+	result.Identity = domain.ContentIdentity{Text: result.Text, Unparsed: clean}
+	return result
 }
 
 func singleSpaced(text string) string { return strings.Join(strings.Fields(text), " ") }

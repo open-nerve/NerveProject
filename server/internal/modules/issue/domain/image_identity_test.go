@@ -2,6 +2,7 @@ package domain
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"uuid"
 )
@@ -12,13 +13,17 @@ func TestImageContentIdentity(t *testing.T) {
 	sources := []string{b, "", a, "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA", "aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa",
 		"urn:uuid:" + a, "{" + a + "}", " " + a, a + " ", "/" + a, "https://example.test/" + a,
 		a + "?x=1", "<image-component>", "invalid", "00000000-0000-0000-0000-000000000000", b}
-	before := append([]string(nil), sources...)
+	var images []ContentImage
+	for _, source := range sources {
+		images = append(images, ContentImage{Source: source}, ContentImage{Source: source, Raw: true})
+	}
+	before := slices.Clone(images)
 	want := []uuid.UUID{uuid.MustParse(b), uuid.MustParse(a), uuid.Nil(), uuid.MustParse(b)}
-	got := (ContentIdentity{Images: sources}).AssetImageIDs()
+	got := (ContentIdentity{Images: images}).AssetImageIDs()
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("internal references=%v want %v", got, want)
 	}
-	if !reflect.DeepEqual(sources, before) {
+	if !reflect.DeepEqual(images, before) {
 		t.Fatal("extracting references mutated content identity")
 	}
 	if got := (ContentIdentity{}).AssetImageIDs(); len(got) != 0 {
@@ -27,17 +32,19 @@ func TestImageContentIdentity(t *testing.T) {
 }
 
 func TestImageIdentitySkipActivity(t *testing.T) {
-	before := RichText{HTML: "old", Identity: ContentIdentity{Images: []string{"b", "a", "b"}}}
+	a, b, c, none := ContentImage{Source: "a"}, ContentImage{Source: "b"}, ContentImage{Source: "c"}, ContentImage{}
+	before := RichText{HTML: "old", Identity: ContentIdentity{Images: []ContentImage{b, a, b}}}
 	for _, tc := range []struct {
 		name    string
-		images  []string
+		images  []ContentImage
 		changed bool
 	}{
-		{"same", []string{"b", "a", "b"}, false},
-		{"order", []string{"a", "b", "b"}, true},
-		{"duplicate removed", []string{"b", "a"}, true},
-		{"source changed", []string{"b", "c", "b"}, true},
-		{"empty source added", []string{"b", "", "a", "b"}, true},
+		{"same", []ContentImage{b, a, b}, false},
+		{"order", []ContentImage{a, b, b}, true},
+		{"duplicate removed", []ContentImage{b, a}, true},
+		{"source changed", []ContentImage{b, c, b}, true},
+		{"empty source added", []ContentImage{b, none, a, b}, true},
+		{"asset image made raw", []ContentImage{b, {Source: "a", Raw: true}, b}, true},
 		{"all removed", nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,7 +55,7 @@ func TestImageIdentitySkipActivity(t *testing.T) {
 			}
 		})
 	}
-	if !(ContentIdentity{}).Equal(ContentIdentity{Images: []string{}}) {
+	if !(ContentIdentity{}).Equal(ContentIdentity{Images: []ContentImage{}}) {
 		t.Fatal("empty image slice changed identity")
 	}
 }
