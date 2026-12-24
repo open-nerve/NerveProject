@@ -2,8 +2,11 @@ package content
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
 func TestContentIdentity(t *testing.T) {
@@ -21,7 +24,7 @@ func TestContentIdentity(t *testing.T) {
 	if before.Identity.Equal(changedChecked.Identity) {
 		t.Fatal("checked change hidden")
 	}
-	if before.Text != "TitleTask link" {
+	if before.Text != "Title Task link" {
 		t.Fatalf("text=%q", before.Text)
 	}
 	if got := sanitizer.Clean("<p></p>"); got.Text != "" || !got.EmptyComment() {
@@ -74,5 +77,78 @@ func TestContentIdentityMentionsSurviveCleaningAgain(t *testing.T) {
 		if len(once.Identity.MentionIDs) == 0 || twice.HTML != once.HTML || !reflect.DeepEqual(twice.Identity.MentionIDs, once.Identity.MentionIDs) {
 			t.Fatalf("cleaning again changed mentions: %v -> %v\n%q -> %q", once.Identity.MentionIDs, twice.Identity.MentionIDs, once.HTML, twice.HTML)
 		}
+	}
+}
+
+func TestTextSeparatesBlocks(t *testing.T) {
+	sanitizer := NewSanitizer()
+	for _, tag := range strings.Fields(`article aside blockquote center dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup li nav ol p pre summary ul`) {
+		if got := sanitizer.Clean(`a<` + tag + `>b</` + tag + `>c`).Text; got != "a b c" {
+			t.Errorf("%s: text=%q want its content apart", tag, got)
+		}
+	}
+	for _, tag := range strings.Fields(`abbr acronym b bdi bdo cite code data del dfn em i ins kbd label map mark mention-component q s samp small span strike strong sub sup time tt u var`) {
+		if got := sanitizer.Clean(`a<` + tag + ` title="t">b</` + tag + `>c`).Text; got != "abc" {
+			t.Errorf("%s: text=%q want one word", tag, got)
+		}
+	}
+	for _, tc := range []struct{ name, input, want string }{
+		{"line break", `<p>a<br>b<br/>c</p>`, "a b c"},
+		{"rule", `a<hr>b`, "a b"},
+		{"image", `<p>a<image-component src="https://example.test/a"></image-component>b<img src="https://example.test/b">c</p>`, "a b c"},
+		{"word break opportunity", `<p>a<wbr>b</p>`, "ab"},
+		{"table", `<table><caption>a</caption><thead><tr><th>b</th><th>c</th></tr></thead><tbody><tr><td>d</td><td>e</td></tr></tbody></table>f`, "a b c d e f"},
+		{"nested list", `<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>`, "a b c"},
+		{"end tags left out", `<p>a<p>b<ul><li>c<li>d</ul>`, "a b c d"},
+		{"stray end tag", `<p>a</div>b</p>`, "ab"},
+		{"text moved out of a table", `<table><tr><td>b</td></tr>a</table>`, "a b"},
+		{"preformatted", "<pre><code>a\n\tb</code></pre>c", "a b c"},
+		{"white space around blocks", "\n<p> a </p>\n\n<p>&nbsp;b</p>\n", "a b"},
+	} {
+		if got := sanitizer.Clean(tc.input); got.Text != tc.want || got.Identity.Text != tc.want {
+			t.Errorf("%s: text=%q identity text=%q want %q", tc.name, got.Text, got.Identity.Text, tc.want)
+		}
+	}
+}
+
+// The editor writes back what it opens without the white space between blocks,
+// each block with an id and its text in a paragraph: that is no change of the
+// content, while a space more or less within a block is one.
+func TestTextIdentitySkipActivity(t *testing.T) {
+	sanitizer := NewSanitizer()
+	for _, tc := range []struct {
+		name, before, after string
+		changed             bool
+	}{
+		{"paragraphs", "<p>a</p>\n<p>b</p>", `<p data-id="1">a</p><p data-id="2">b</p>`, false},
+		{"list", "<h2>a</h2>\n<ul>\n<li>b</li>\n<li>c</li>\n</ul>", `<h2 data-id="1">a</h2><ul data-id="2" data-tight="true"><li data-id="3"><p data-id="4">b</p></li><li data-id="5"><p data-id="6">c</p></li></ul>`, false},
+		{"table", "<table>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</table>", `<table data-id="1"><tbody><tr><td colspan="1"><p data-id="2">a</p></td><td colspan="1"><p data-id="3">b</p></td></tr></tbody></table>`, false},
+		{"code block", "<pre><code>a\nb\n</code></pre>\n<p>c</p>", "<pre data-id=\"1\"><code>a\nb</code></pre><p data-id=\"2\">c</p>", false},
+		{"image within text", `<p>a<img src="https://example.test/a">b</p>`, `<p data-id="1">a</p><img src="https://example.test/a"><p data-id="2">b</p>`, false},
+		{"words joined", `<p>a <strong>b</strong></p>`, `<p data-id="1">a<strong>b</strong></p>`, true},
+		{"blocks joined", `<p>a</p><p>b</p>`, `<p data-id="1">ab</p>`, true},
+	} {
+		if got := domain.CompareDescription(sanitizer.Clean(tc.before), sanitizer.Clean(tc.after), true); got.Changed != tc.changed {
+			t.Errorf("%s: changed=%v want %v", tc.name, got.Changed, tc.changed)
+		}
+	}
+}
+
+// The parser refuses a body nested this deep, so its mentions, links, images
+// and checkboxes are not read: a save may still not hide a change to them.
+func TestContentIdentityBeyondParserDepth(t *testing.T) {
+	sanitizer := NewSanitizer()
+	nested := func(content string) domain.RichText {
+		return sanitizer.Clean(strings.Repeat("<div>", 600) + content + strings.Repeat("</div>", 600))
+	}
+	before := nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/a">d</a></p>`)
+	if before.Text != "a & bc d" || before.EmptyComment() {
+		t.Fatalf("text=%q", before.Text)
+	}
+	if !before.Identity.Equal(sanitizer.Clean(before.HTML).Identity) {
+		t.Fatal("cleaning again changed the identity")
+	}
+	if before.Identity.Equal(nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/b">d</a></p>`).Identity) {
+		t.Fatal("href change hidden")
 	}
 }

@@ -20,15 +20,15 @@ var voidElements = map[string]bool{
 	"input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true,
 }
 
-// Sanitizer owns policies built once and read concurrently thereafter.
+// Sanitizer owns a policy built once and read concurrently thereafter.
 type Sanitizer struct {
-	policy, textPolicy *bluemonday.Policy
-	color              *regexp.Regexp
+	policy *bluemonday.Policy
+	color  *regexp.Regexp
 }
 
 func NewSanitizer() *Sanitizer {
 	color := colorPattern()
-	return &Sanitizer{policy: editorPolicy(color), textPolicy: bluemonday.StrictPolicy(), color: color}
+	return &Sanitizer{policy: editorPolicy(color), color: color}
 }
 
 func (s *Sanitizer) Clean(input string) domain.RichText {
@@ -67,5 +67,5 @@ func (s *Sanitizer) Clean(input string) domain.RichText {
 		}
 		output.WriteString(token.String())
 	}
-	return s.project(output.String())
+	return project(output.String())
 }

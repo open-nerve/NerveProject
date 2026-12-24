@@ -63,7 +63,7 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   await expect(editor.locator(":scope > p").last()).toHaveText("After table");
   await c12Evidence(page, "B14", "written-after-final-table");
   expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
-    { description_stripped: "Last cellAfter table" },
+    { description_stripped: "Last cell After table" },
   ]);
   await expectListPageQuiet(page, watch);
 });
