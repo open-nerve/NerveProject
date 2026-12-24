@@ -52,6 +52,7 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
       <button onClick={input.resume}>resume</button>
       <button onClick={input.discard}>discard</button>
       <button onClick={() => input.change("migrated", true)}>migrate</button>
+      <button onClick={() => input.change("migrated again", true)}>migrate again</button>
       <button onClick={input.retry}>retry</button>
       <button onClick={() => void input.replaceWith(() => send("restored"))}>restore</button>
       {input.failure && <span role="alert">refused</span>}
@@ -403,7 +404,7 @@ it("never waits for the user over the editor's own value, nor while a replacemen
   await click("migrate");
   await wait();
   await nerve.refuse(1);
-  expect(waitsFor(), "the editor makes it again").toBe("nerve");
+  expect(waitsFor(), "the editor makes it again").toBeUndefined();
   await type("mine");
   await render(true, "theirs");
   expect(waitsFor()).toBe("user");
@@ -411,6 +412,22 @@ it("never waits for the user over the editor's own value, nor while a replacemen
   expect(waitsFor()).toBe("nerve");
   await nerve.answer(2, "restored");
   expect(waitsFor()).toBeUndefined();
+});
+
+it("what the editor makes of unsaved input is the user's still, and kept as his", async () => {
+  await render(true);
+  await click("migrate");
+  await click("migrate again");
+  expect(waitsFor(), "of nothing typed").toBeUndefined();
+  await type("mine");
+  await click("migrate");
+  expect(waitsFor()).toBe("nerve");
+  canFlush = false;
+  await render(false);
+  expect(waitsFor()).toBe("user");
+  canFlush = true;
+  await render(true);
+  expect([shown(), state()]).toEqual(["migrated", "preserved"]);
 });
 
 const refusal = () => !!host.querySelector('[role="alert"]');

@@ -948,8 +948,8 @@
           "  anchor?: string | null;"
         ],
         "miss": [
-          "      const anchorElement = eventTarget.closest(\"a\") as HTMLAnchorElement;",
-          "      // check if the event target is an anchor or a child of an anchor tag"
+          "  const open = (event: MouseEvent<HTMLAnchorElement>) => {",
+          "// Keep its anchor and give the existing scrollable content the space in the chosen clipping boundary."
         ],
         "files": {
           "hit": ["web/apps/web/core/components/issues/header.tsx", "web/packages/types/src/project/projects.ts"],

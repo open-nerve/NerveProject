@@ -83,7 +83,8 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
 
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
- * entry it did not make itself (an in-page anchor's).
+ * entry it did not make itself (an in-page anchor's). It is registered by the effects of the commit that follows the
+ * input's becoming held, two commits with useBlocker's own: a navigation begun before them is not asked about.
  */
 const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
   return guard.holding ? <LeaveQuestion guard={guard} /> : null;

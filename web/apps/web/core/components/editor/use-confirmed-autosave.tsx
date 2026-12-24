@@ -102,13 +102,17 @@ export function useConfirmedAutosave<T>({
       latest.current.retention.canFlushOnUnmount,
     [owner]
   );
+  /**
+   * The host is told by `remember` alone: whatever changes something that this or `flushes` reads calls it afterwards.
+   * `canFlushOnUnmount` is the exception that needs no call: the body is withdrawn as it turns false.
+   */
   const waitsFor = useCallback((): AutosaveWait | undefined => {
     if (owner.replacing) return "nerve";
     // What is under way in the view ends with the body.
     if (owner.paused === "busy") return owner.active ? "user" : undefined;
-    if (!owner.dirty) return undefined;
-    // The editor's own value is not the user's to give up: the editor makes it again.
-    if (owner.transient || flushes()) return "nerve";
+    // The editor's own value is nothing to lose, saved or refused: the editor makes it again.
+    if (!owner.dirty || owner.transient) return undefined;
+    if (flushes()) return "nerve";
     return owner.attempted === owner.revision && latest.current.retention.writes.out ? "nerve" : "user";
   }, [owner, flushes]);
   const remember = useCallback(() => {
@@ -290,7 +294,8 @@ export function useConfirmedAutosave<T>({
       if (!owner.active || owner.replacing || latest.current.disabled || latest.current.same(next, owner.value)) return;
       owner.prepared = latest.current.prepareSave?.();
       owner.value = next;
-      owner.transient = transient;
+      // Made of input of the user's that is not saved, it is his still.
+      owner.transient = transient && (!owner.dirty || owner.transient);
       owner.unsendable = latest.current.unsendable?.(next);
       owner.revision += 1;
       // A write that is out, or a base in conflict, is not the value even when the value is back at the confirmed one.

@@ -124,7 +124,12 @@ it("asks again after a refusal, and gives up the question with the input", async
   await letGo(peek);
   await settled();
   expect(leaveQuestion()).toBeUndefined();
+  await act(async () => runInAction(() => Object.assign(page, { held: true, unsaved: true })));
+  await settled();
+  expect(leaveQuestion(), "input held later is not asked about by itself").toBeUndefined();
   await back();
+  expect([leaveQuestion() === undefined, window.location.pathname]).toEqual([false, "/ws/here"]);
+  await answerLeave("discard");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
 });
 it("registers no blocker while nothing is held: the router would warn of an entry it did not make", async () => {

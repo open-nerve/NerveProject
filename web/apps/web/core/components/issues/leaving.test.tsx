@@ -4,13 +4,20 @@
 // by a conflict or a withdrawn body, a description whose image is unfinished): it asks first, however the user leaves.
 // The real details, peek, stores, editor and dialog (fake-body-images.tsx), on a data router like the app's, under the
 // workspace's own layout, whose guard asks. What the layout draws besides is left out.
-import { act, type ComponentProps, type ReactNode } from "react";
+import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/layout";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
+import { NotificationsRoot } from "@/components/workspace-notifications";
+import { NotificationItem } from "@/components/workspace-notifications/card/item";
+import {
+  NotificationPageStateProvider,
+  useNotificationPageState,
+} from "@/components/workspace-notifications/page-state";
 import { problem } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
+import { notificationOf } from "@/store/notification/fake-notifications";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
 import { openIssuePeek, useOpenIssuePeek } from "./peek-overview/selection";
@@ -98,32 +105,57 @@ function Row() {
     </button>
   );
 }
-/** Draws kind on the page the user came to from BEFORE; the page has controls outside the peek. */
+/** The notifications page: the cards of two notifications of the work item, the first one's preview shown. */
+function Notifications() {
+  const of = { workspace_id: tab.workspace.id, project_id: "A", issue_id: tab.issue.id };
+  return (
+    <NotificationPageStateProvider>
+      <Shown notificationId="n-first" />
+      <NotificationItem notification={notificationOf("first", of)} />
+      <NotificationItem notification={notificationOf("second", of)} />
+      <NotificationsRoot />
+    </NotificationPageStateProvider>
+  );
+}
+let previewed: string | undefined;
+function Shown({ notificationId }: { notificationId: string }) {
+  const { selected, select } = useNotificationPageState();
+  previewed = selected?.notificationId;
+  useEffect(() => select({ notificationId, issueId: tab.issue.id, projectId: "A" }), [select, notificationId]);
+  return null;
+}
+/** The page the user came to from BEFORE; it has controls outside the peek. */
+function onPage(content: ReactNode, query = "") {
+  const page = (
+    <>
+      <button type="button">outside</button>
+      <Row />
+      {content}
+    </>
+  );
+  router = createMemoryRouter(
+    [
+      {
+        path: "/:workspaceSlug",
+        element: <Workspace />,
+        children: [
+          { path: "here", element: page },
+          { path: "*", element: null },
+        ],
+      },
+    ],
+    { initialEntries: [BEFORE, HERE + query], initialIndex: 1 }
+  );
+  return <RouterProvider router={router} />;
+}
 async function open(kind: "detail" | "peek" | "intake", query = "") {
   if (kind === "intake") await tab.toIntake();
-  await tab.render(kind, (content) => {
-    const page = (
-      <>
-        <button type="button">outside</button>
-        <Row />
-        {content}
-      </>
-    );
-    router = createMemoryRouter(
-      [
-        {
-          path: "/:workspaceSlug",
-          element: <Workspace />,
-          children: [
-            { path: "here", element: page },
-            { path: "*", element: null },
-          ],
-        },
-      ],
-      { initialEntries: [BEFORE, HERE + query], initialIndex: 1 }
-    );
-    return <RouterProvider router={router} />;
-  });
+  await tab.render(kind, (content) => onPage(content, query));
+}
+/** The notifications page peeks at the work item it previews; at one in its project's intake, it embeds its detail. */
+async function openPreview(kind: "peek" | "intake") {
+  if (kind === "intake") await tab.toIntake();
+  await tab.render("detail", () => onPage(<Notifications />));
 }
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 const at = () => router.state.location.pathname + router.state.location.search;
@@ -384,6 +416,27 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect([question() === undefined, at()]).toEqual([false, HERE]);
   });
 
+  it("asks nothing after a refusal once the user has typed on: the last edit is saved as he leaves", async () => {
+    await open(kind);
+    await refusedTitle();
+    await tab.typeTitle("Mine too");
+    await go(-1);
+    expect([question(), at()]).toEqual([undefined, BEFORE]);
+    expect(tab.patches().map((call) => call.body)).toEqual([{ name: "Mine" }, { name: "Mine too" }]);
+  });
+
+  it("asks nothing, nor does the browser, over what the editor alone made of the description, refused", async () => {
+    await tab.setBody("<p>Original body</p>");
+    refuse();
+    await open(kind);
+    await tab.debounce();
+    await waitForPickerDOM(() => tab.patches().length === 1, "the block identities sent");
+    expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
+    expect(reloadAsks()).toBe(false);
+    await go(-1);
+    expect([question(), at()]).toEqual([undefined, BEFORE]);
+  });
+
   it("asks nothing for a navigation that stays on the work item", async () => {
     await open(kind, kind === "intake" ? "?inboxIssueId=one" : "");
     await refusedTitle();
@@ -398,6 +451,43 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await act(async () => tab.app.dispose());
     await go(NEXT);
     expect([question(), at()]).toEqual([undefined, NEXT]);
+  });
+});
+
+describe.each([
+  ["peek", "common.close_peek_view"],
+  ["intake", "close"],
+] as const)("leaving the %s that the notifications page previews", (kind, close) => {
+  const showSecond = async () => {
+    const cards = [...document.querySelectorAll("button")].filter((card) => card.textContent?.includes("Sign-in"));
+    await act(async () => cards[1]!.click());
+    await settled();
+  };
+  const marked = () => tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path.includes("notification"));
+
+  it("by another notification asks first; kept, that one is neither shown nor marked read", async () => {
+    await openPreview(kind);
+    await refusedTitle();
+    await showSecond();
+    expect([question() === undefined, previewed]).toEqual([false, "n-first"]);
+    await stay();
+    expect([previewed, tab.titleField()!.value, marked()]).toEqual(["n-first", "Mine", []]);
+    await showSecond();
+    await discard();
+    expect([question(), previewed, marked().length]).toEqual([undefined, "n-second", 1]);
+  });
+  it("by its close asks first", async () => {
+    await openPreview(kind);
+    await refusedTitle();
+    await tab.click(close);
+    await settled();
+    expect([question() === undefined, previewed]).toEqual([false, "n-first"]);
+    await stay();
+    expect(tab.titleField()!.value).toBe("Mine");
+    await tab.click(close);
+    await settled();
+    await discard();
+    expect([question(), previewed, tab.titleField()]).toEqual([undefined, undefined, null]);
   });
 });
 

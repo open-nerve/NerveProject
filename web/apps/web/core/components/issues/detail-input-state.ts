@@ -70,6 +70,7 @@ export class IssueDetailInputState implements DetailRegistration {
   private terminal = false;
   private seen = false;
   private readonly permission: number;
+  /** Before `text`, whose slots are made for it: fields are initialized in the order written. */
   epoch = 0;
   private text = this.texts();
   private readonly forms = new Map<string, LocalInput<RetainedForm>>();
@@ -127,7 +128,7 @@ export class IssueDetailInputState implements DetailRegistration {
    * status does not: it starts at saved each time the body is drawn anew, with the input kept here still unsaved.
    */
   private get waits(): (AutosaveWait | undefined)[] {
-    return this.current ? [this.text.title.waitsFor, this.text.description.waitsFor] : [];
+    return [this.text.title.waitsFor, this.text.description.waitsFor];
   }
   /** Whether nerve does not hold all of it yet. */
   get unsaved(): boolean {
