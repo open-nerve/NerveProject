@@ -189,12 +189,17 @@ it.each(["create", "update"] as const)(
       })
     );
     const onClose = vi.fn();
-    const data = { name: "keep my text", project_id: "A", ...(kind === "update" ? { id: "existing" } : {}) };
+    const data = { name: "before", project_id: "A", ...(kind === "update" ? { id: "existing" } : {}) };
     await act(async () =>
       root.render(
         withStore(<CreateUpdateIssueModalBase data={data} isOpen onClose={onClose} withDraftIssueWrapper={false} />)
       )
     );
+    await act(async () => {
+      const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "keep my text");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () =>
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     );

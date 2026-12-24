@@ -9,7 +9,7 @@ import { pick } from "lodash-es";
 import { ISSUE_FORM_FIELDS } from "./types";
 import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
 import { useState } from "react";
-import type { MutableRefObject, RefObject } from "react";
+import type { RefObject } from "react";
 import type { UseFormReturn } from "react-hook-form";
 // editor
 import { DEFAULT_WORK_ITEM_FORM_VALUES } from "@nerve/constants";
@@ -34,8 +34,6 @@ type FormSubmissionInput = {
   isDraft: boolean;
   descriptionLoadState: IssueDescriptionLoadState;
   editorRef: RefObject<EditorRefApi | null>;
-  /** Whether the description the form starts from is a pure ID migration of the one loaded. */
-  descriptionMigration: MutableRefObject<boolean>;
   isCreateMoreToggleEnabled: boolean;
   onSubmit: (
     values: Partial<IssueFormValues>,
@@ -56,7 +54,6 @@ export function useFormSubmission({
   isDraft,
   descriptionLoadState,
   editorRef,
-  descriptionMigration,
   isCreateMoreToggleEnabled,
   onSubmit,
   onPublish,
@@ -100,7 +97,8 @@ export function useFormSubmission({
       ...changed(formData),
       project_id: getValues("project_id"),
       ...(data?.id ? { id: data.id } : {}),
-      // A draft is saved whole, its description as the form holds it; a work item's goes only once edited, as any field.
+      // A draft is saved whole, its description as the form holds it, the block ids its editor added too; a work item's
+      // goes only once the user edited it, as any field, so that one written elsewhere since the form opened stays.
       ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
@@ -118,13 +116,10 @@ export function useFormSubmission({
     }
 
     await onSubmit(submissionData(formData), is_draft_issue, {
-      migratedDescription:
-        descriptionMigration.current && !dirtyFields.description_html ? formData.description_html : undefined,
       modules: data?.id && !isDraft ? moduleSetChange(startModules, formData.module_ids ?? []) : undefined,
       onRefused: underFields,
     })
       .then(() => {
-        descriptionMigration.current = false;
         reset({
           ...DEFAULT_WORK_ITEM_FORM_VALUES,
           ...(isCreateMoreToggleEnabled ? pick(data, ISSUE_FORM_FIELDS) : {}),

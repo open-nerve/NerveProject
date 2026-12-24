@@ -4,6 +4,7 @@ import { act } from "react";
 import { expect, it } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { draftOf } from "@/store/issue/fake-issues";
 import {
   click,
@@ -85,7 +86,6 @@ it.each([false, true])(
     await act(async () => until(() => writes().length === 1, "title"));
     expect(writes()[0]!.body).toEqual({ name: "Renamed" });
     await act(async () => writes()[0]!.answer(json(200, { ...elsewhere, name: "Renamed" })));
-    expect(tab.app.issue.issues.getIssueDetailById("x")?.description_html).toBe("<p>Written elsewhere</p>");
   }
 );
 it("a description edited beside the title is sent with it", async () => {
@@ -99,28 +99,32 @@ it("a description edited beside the title is sent with it", async () => {
     writes()[0]!.answer(json(200, { ...original(), name: "Renamed", description_html: "<p>User edit</p>" }))
   );
 });
-it("a migrated description edited and put back is saved as the migration it is", async () => {
+it.each([
+  { what: "nothing", migrated: false, edit: undefined },
+  { what: "nothing but the block ids its editor added", migrated: true, edit: undefined },
+  { what: "nothing but an edit put back", migrated: true, edit: '<p data-id="migrated">Original</p>' },
+])("saving an existing work item with $what changed sends nothing, and closes the form as saved", async (row) => {
   await mountExisting("issue");
-  await click("migrate description");
-  await type('textarea[aria-label="description"]', "<p>User edit</p>");
-  await type('textarea[aria-label="description"]', '<p data-id="migrated">Original</p>');
+  if (row.migrated) await click("migrate description");
+  if (row.edit) {
+    await type('textarea[aria-label="description"]', "<p>User edit</p>");
+    await type('textarea[aria-label="description"]', row.edit);
+  }
   expect(dirty()).toBe("false");
   await submit();
-  await act(async () => until(() => writes().length === 1, "migration save"));
-  expect(writes()[0]!.body).toEqual({ description_html: '<p data-id="migrated">Original</p>', skip_activity: true });
-  await act(async () =>
-    writes()[0]!.answer(json(200, { ...original(), description_html: '<p data-id="migrated">Original</p>' }))
-  );
+  await act(async () => until(() => close.mock.calls.length === 1, "the form's close"));
+  expect(writes()).toEqual([]);
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([["success", "issue_updated_successfully"]]);
 });
-it("an explicit save of only an existing issue's migrated HTML uses boolean skip_activity", async () => {
-  await mountExisting("issue");
+it("a stored draft is saved whole: a title edit sends its description with the block ids its editor added", async () => {
+  await mountExisting("draft");
   await click("migrate description");
+  await type("#name", "Renamed");
   await submit();
-  await act(async () => until(() => writes().length === 1, "explicit migration save"));
-  expect(writes()[0]!.body).toEqual({ description_html: '<p data-id="migrated">Original</p>', skip_activity: true });
-  await act(async () =>
-    writes()[0]!.answer(json(200, { ...original(), description_html: '<p data-id="migrated">Original</p>' }))
-  );
+  await act(async () => until(() => writes().length === 1, "the draft's save"));
+  const payload = { name: "Renamed", description_html: '<p data-id="migrated">Original</p>' };
+  expect(writes()[0]!.body).toMatchObject({ payload });
+  await act(async () => writes()[0]!.answer(json(200, { ...draftOf("d"), payload })));
 });
 
 it("migrationOnlyDoesNotPromptSave for a newly opened form", async () => {

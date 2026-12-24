@@ -306,6 +306,27 @@ it("closing asks to save a title pasted at once after a priority, and saves the 
   });
 });
 
+it("closing in the same moment as a pick, before the form draws it, asks to save it", async () => {
+  formUI.extra = Picks;
+  await mountNew();
+  await act(async () => {
+    button("Urgent").click();
+    button("discard").click();
+  });
+  await settle();
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedFromPrompt()).toMatchObject({ payload: { name: "New", priority: "urgent" } });
+});
+
+it("closing asks to save a form opened with a title once its project alone changed", async () => {
+  formUI.extra = Picks;
+  await mountNew();
+  await click("Project B");
+  await click("discard");
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedFromPrompt()).toMatchObject({ project_id: "B", payload: { name: "New" } });
+});
+
 it("closing asks nothing of a new work item's form with no title nor description, its project and priority picked", async () => {
   formUI.extra = Picks;
   await mountNew({ project_id: "A" });

@@ -80,15 +80,9 @@ export function useUpdateCommand({
           ),
           modules: options?.modules,
         };
-        // Block ids the editor added are saved only by an explicit save of nothing else, as no activity: beside an edit
-        // they stay out, as they would write the description as opened over one written since.
-        const description_html = options?.migratedDescription;
-        const unedited = Object.values(change).every((value) => value === undefined);
-        await updateIssue(
-          payload.project_id!,
-          data.id,
-          unedited && description_html !== undefined ? { description_html, skip_activity: true } : change
-        );
+        // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
+        if (Object.values(change).some((value) => value !== undefined))
+          await updateIssue(payload.project_id!, data.id, change);
       }
       if (!inSession()) throw new SessionChangedError();
       setToast({

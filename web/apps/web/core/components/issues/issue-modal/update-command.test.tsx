@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// An edit whose description only migrated sends it as no activity of its own (skip_activity); one that also changed
-// the work item's modules is a real edit (M6 P7a spec 2.6, R3), which sends the modules alone: the description the user
-// did not edit stays out. The form, its description and the command are real; a stand-in of the modules' field changes
-// the form's set as the field does.
+// A change of the work item's modules alone is an edit (M6 P7a spec 2.6, R3), which sends the modules alone: a
+// description the user did not edit, its editor's block ids added or not, stays out. The form, its description and the
+// command are real; a stand-in of the modules' field changes the form's set as the field does.
 import { act } from "react";
 import { useFormContext } from "react-hook-form";
 import { beforeEach, expect, it } from "vitest";

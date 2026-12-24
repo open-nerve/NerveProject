@@ -34,7 +34,7 @@ import {
 // modal, real, through its props alone. Its form starts at the work item as held when it opened, its state at the
 // project's default state; its submit first accepts the work item by a triage (beforeFormSubmit) and nothing else, a
 // refusal of it stopping the update; once accepted the modal says so, and the update of what the form changed follows
-// as M4's (PATCH /issues). The selection moves (a replace, to the row after) only once that update is confirmed and the
+// as M4's (PATCH /issues), none when it changed nothing. The selection moves (a replace, to the row after) only once that update is confirmed and the
 // modal closed, or as the modal is cancelled once the work item is accepted; an update refused stays under its field,
 // the modal open, the selection kept, and its retry sends the update alone, as for a work item someone else accepted.
 // A conflict closes the modal, the selection kept (or cleared for a work item gone from the intake). The page is the
@@ -86,7 +86,15 @@ vi.mock("@/components/editor/rich-text", () => ({
   RichTextEditor: forwardRef((props: ComponentProps<typeof RichTextEditor>, ref) => {
     const [value] = useState(props.initialValue);
     useImperativeHandle(ref, () => ({ isEditorReadyToDiscard: () => true, clearEditor: () => {} }));
-    return <output data-description>{value}</output>;
+    const migrate = () => props.onChange?.({}, value.replace("<p>", '<p data-id="b">'), { isMigrationUpdate: true });
+    return (
+      <>
+        <output data-description>{value}</output>
+        <button type="button" onClick={migrate}>
+          migrate description
+        </button>
+      </>
+    );
   }),
 }));
 
@@ -192,18 +200,19 @@ describe("the accept modal (R12, re-94 I2)", () => {
     expect(document.activeElement).toBe(rowOf("i-y"));
   });
 
-  it("accepted with nothing changed, sends nothing of the work item: its submitter's description since stays", async () => {
-    await accepting();
-    await submit();
-    const described = { description_html: "<p>Its submitter's</p>", intake: accepted, state_id: "s-todo" };
-    await acceptedAs(detailOf("x", described));
-    const update = await callTo("PATCH", ISSUE);
-    expect(update.body).toEqual({});
-    await answer(update, json(200, detailOf("x", described)));
-    await settled();
-    expect(modal()).toBeUndefined();
-    expect(page.tab.app.issue.issues.getIssueDetailById("i-x")?.description_html).toBe("<p>Its submitter's</p>");
-  });
+  it.each([false, true])(
+    "sends the triage alone once nothing changed but the block ids its editor may add (%s), then moves the selection",
+    async (migrated) => {
+      await accepting();
+      if (migrated) await act(async () => buttonSaying("migrate description", modal()!)!.click());
+      await submit();
+      expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
+      await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
+      expect(modal()).toBeUndefined();
+      expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
+      expect(page.tab.nerve.calls.filter((call) => call.method !== "GET").map((call) => call.path)).toEqual([TRIAGE]);
+    }
+  );
 
   it("sends no update once the triage is refused, which is said; the modal open, the selection kept", async () => {
     await accepting();

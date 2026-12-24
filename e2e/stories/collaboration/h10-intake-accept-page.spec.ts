@@ -24,11 +24,11 @@ import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages"
 import { expect, test } from "../../fixtures/test";
 
 // H10's page version, its acceptance (M7 design 2, 3.5; P5a spec 2.4, 2.8, 2.12, R4, R12, R14, R28, R29, R35; re-94
-// I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal. Its
-// submit triages the work item first, then sends what the form changed as M4's update; the selection moves to the next
-// row only once that update is confirmed and the modal closed, whatever the form changed, nothing too. Accepted, the
-// work item is in the project's list, which the app shows without a reload, the work items still in the intake not;
-// its submitter is sent its new state. Accepting a work item another admin accepted meanwhile is refused: no update
+// I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal.
+// Its submit triages the work item first, then sends what the form changed as M4's update, none when it changed
+// nothing; the selection moves to the next row only once that is confirmed and the modal closed. Accepted, the work
+// item is in the project's list, which the app shows without a reload, the work items still in the intake not; its
+// submitter is sent its new state. Accepting a work item another admin accepted meanwhile is refused: no update
 // follows, the modal closes, and the header, read again, says it is accepted. The other triages are
 // h10-intake-triage-page.spec.ts's; the API version is h10-intake-triage.spec.ts.
 
@@ -86,17 +86,19 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expect(toast(page, "Work item updated successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([slow, dark].map(rowName));
 
-  // Slow search accepted unchanged: whatever M4's update then does, nothing fails, and the selection moves on.
+  // Slow search accepted unchanged: the triage alone, no update of the work item, and the selection moves on.
   await dismissToasts(page);
   await expectHeaderOf(page, slow);
   await intakeDetail(page).getByRole("button", { name: "Accept", exact: true }).click();
   const unchanged = page.getByRole("dialog", { name: `Move ${identifierOf(slow)} to project work items`, exact: true });
   await descriptionReady(unchanged);
+  const updates = await bodiesSentTo(page, "PATCH", `/api/v0/issues/${slow.id}`);
   await unchanged.getByRole("button", { name: "Add to project", exact: true }).click();
   await expect(intakeRow(page, dark)).toBeFocused();
   await expect(page).toHaveURL(selecting(dark));
   await expect(unchanged).toHaveCount(0);
   expect(triaged).toEqual([{ status: "accepted" }, { status: "accepted" }]);
+  expect(updates).toEqual([]);
 
   // Back on Web's work items, by the sidebar, the page never loaded again: the two accepted, Crash on save high, and
   // Fix the login, each once; Dark mode, pending, not (P5a spec 6).

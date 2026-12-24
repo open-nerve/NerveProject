@@ -131,7 +131,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   // refs
   const submitBtnRef = useRef<HTMLButtonElement | null>(null);
-  const descriptionMigration = useRef(false);
 
   // store hooks
   const { selectedParentIssue, setSelectedParentIssue } = useIssueModal();
@@ -168,7 +167,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     isDraft,
     descriptionLoadState,
     editorRef,
-    descriptionMigration,
     isCreateMoreToggleEnabled,
     onSubmit,
     onPublish,
@@ -220,9 +218,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   useImperativeHandle(handleRef, () => ({
     unsaved: () => {
+      // Read from the form's control, not from what it last drew.
+      const edited = ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
       const values = getValues();
       const written = !!values.name || (!!values.description_html && values.description_html !== "<p></p>");
-      return isDirty && written ? submissionData(values) : undefined;
+      return edited && written ? submissionData(values) : undefined;
     },
   }));
 
@@ -233,7 +233,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     } else if (!edited) {
       // An initial load or a pure ID migration becomes the field's baseline, preserving all other dirty fields.
       resetField("description_html", { defaultValue: html });
-      descriptionMigration.current = source === "migration";
     } else if (source === "migration") {
       setValue("description_html", html, { shouldDirty: true });
     }
