@@ -76,3 +76,29 @@ func TestCleanUnsafeHTML(t *testing.T) {
 		})
 	}
 }
+
+// HTML ignores the slash that closes a start tag on an element that may have
+// content: a browser reads what follows it as that element's children, and the
+// editor then drops them. Only the void elements keep it.
+func TestCleanSelfClosingTags(t *testing.T) {
+	const mention = `<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"`
+	const image = `<image-component src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"`
+	for _, tc := range []struct{ name, input, want string }{
+		{"mention", `<p>hi ` + mention + ` /> rest of text</p><p>next</p>`, `<p>hi ` + mention + `></mention-component> rest of text</p><p>next</p>`},
+		{"image", image + `/><p>next</p>`, image + `></image-component><p>next</p>`},
+		{"attribute removed", `<image-component width="10" src="javascript:alert(1)"/>next`, `<image-component width="10"></image-component>next`},
+		{"standard elements", `<p/><strong/>next`, `<p></p><strong></strong>next`},
+		{"void elements", `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/>`, `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/>`},
+		{"slash in an unquoted value", `<p title=a/>next</p>`, `<p title="a/">next</p>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := NewSanitizer().Clean(tc.input)
+			if got.HTML != tc.want {
+				t.Fatalf("got %s want %s", got.HTML, tc.want)
+			}
+			if again := NewSanitizer().Clean(got.HTML); again.HTML != got.HTML {
+				t.Fatalf("cleaning again changed %s to %s", got.HTML, again.HTML)
+			}
+		})
+	}
+}

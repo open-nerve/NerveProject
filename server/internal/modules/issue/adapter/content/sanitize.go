@@ -13,6 +13,13 @@ import (
 
 var _ app.HTMLSanitizer = (*Sanitizer)(nil)
 
+// voidElements are HTML's elements without content. A slash does not close
+// any other start tag: the element stays open and takes in what follows it.
+var voidElements = map[string]bool{
+	"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true,
+	"input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true,
+}
+
 // Sanitizer owns policies built once and read concurrently thereafter.
 type Sanitizer struct {
 	policy, textPolicy *bluemonday.Policy
@@ -52,6 +59,11 @@ func (s *Sanitizer) Clean(input string) domain.RichText {
 				attrs = append(attrs, attr)
 			}
 			token.Attr = attrs
+		}
+		if kind == html.SelfClosingTagToken && !voidElements[token.Data] {
+			token.Type = html.StartTagToken
+			output.WriteString(token.String() + "</" + token.Data + ">")
+			continue
 		}
 		output.WriteString(token.String())
 	}
