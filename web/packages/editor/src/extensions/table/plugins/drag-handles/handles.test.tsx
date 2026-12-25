@@ -307,16 +307,19 @@ describe("in a table that lacks cells", () => {
   });
 
   it("changes no row or column where too many cells are missing", async () => {
-    await show(table(row(td("a"), td("b")), ...Array.from({ length: 301 }, () => row(td("x")))), 4);
+    // Over 10,000 in few rows: each row has a handle to draw, and so has each cell of the first one.
+    const short = Array.from({ length: 10 }, () => row(td("x")));
+    await show(table(row(td("a"), td("b")), row(td("c"), td("d", " colspan='1001'")), ...short), 4);
     const { doc } = editor.state;
     for (const item of ["Delete", "Duplicate", "Insert above"]) {
       // oxlint-disable-next-line no-await-in-loop
-      await choose("row", 0, item);
+      await choose("row", 1, item);
+      expect(editor.state.doc.eq(doc), `${item}, of a row`).toBe(true);
       // oxlint-disable-next-line no-await-in-loop
       await choose("column", 0, item === "Insert above" ? "Insert left" : item);
+      expect(editor.state.doc.eq(doc), `${item}, of a column`).toBe(true);
     }
-    expect(editor.state.doc.eq(doc)).toBe(true);
-    await choose("row", 0, "Clear contents");
-    expect(tableRows(editor).slice(0, 2)).toEqual(["_ _", "x"]);
+    await choose("row", 1, "Clear contents");
+    expect(tableRows(editor).slice(0, 3)).toEqual(["a b", "_ _", "x"]);
   });
 });
