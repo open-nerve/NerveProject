@@ -54,6 +54,13 @@ describe("inline tags that the editor has no button for", () => {
     expect(editor.getHTML()).toBe('<p class="editor-paragraph-block">2<sup title="ten">10</sup></p>');
   });
 
+  it("are written as no element but one of them", async () => {
+    const editor = await open("<p>|x|</p>");
+    editor.commands.setMark("inlineTag", { tag: "script" });
+    expect(bare(editor.getHTML())).toBe("<p><span>x</span></p>");
+    expect(editor.view.dom.querySelector("script")).toBeNull();
+  });
+
   it("are kept eight deep, and the text at any depth", async () => {
     const editor = await open(`${nested(300)}<p>|</p>`);
     expect(bare(editor.getHTML())).toBe(`${nested(8)}<p></p>`);

@@ -10,6 +10,9 @@ import { stringAttribute } from "@/extensions/string-attribute";
 // areas, and area and wbr hold nothing.
 const TAGS = "abbr,acronym,bdi,bdo,cite,data,dfn,ins,kbd,mark,q,rp,rt,rtc,ruby,samp,small,sub,sup,time,tt,var";
 
+/** Whether a value is the name of one of them. No other is made an element. */
+export const isInlineTag = (value: unknown): boolean => (TAGS.split(",") as unknown[]).includes(value);
+
 /** How many are kept around one text. Without a limit, a body of ordinary length could take minutes to open. */
 const MAX_LEVELS = 8;
 
@@ -52,6 +55,6 @@ export const InlineTagExtension = Mark.create({
   },
 
   renderHTML({ mark, HTMLAttributes }) {
-    return [mark.attrs.tag, HTMLAttributes, 0];
+    return [isInlineTag(mark.attrs.tag) ? mark.attrs.tag : "span", HTMLAttributes, 0];
   },
 });

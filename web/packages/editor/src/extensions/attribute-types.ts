@@ -7,30 +7,59 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
 import { ECalloutAttributeNames } from "./callout/types";
+import { isColor } from "./color-attribute";
+import { IMAGE_ALIGNMENT_OPTIONS } from "./custom-image/utils";
+import { isInlineTag } from "./inline-tag";
+import { TEXT_ALIGNMENTS } from "./text-align";
 
 type Check = (value: unknown) => boolean;
 
-const text: Check = (value) => value === null || typeof value === "string";
+const orNone =
+  (check: Check): Check =>
+  (value) =>
+    value === null || check(value);
+const oneOf =
+  (values: readonly unknown[]): Check =>
+  (value) =>
+    values.includes(value);
+const upTo =
+  (most: number): Check =>
+  (value) =>
+    Number.isInteger(value) && Number(value) > 0 && Number(value) <= most;
+const text = orNone((value) => typeof value === "string");
 const flag: Check = (value) => typeof value === "boolean";
 const integer: Check = Number.isInteger;
-const span: Check = (value) => Number.isInteger(value) && Number(value) > 0;
 const size: Check = (value) => text(value) || Number.isFinite(value);
-const widths: Check = (value) => value === null || (Array.isArray(value) && value.every(Number.isFinite));
+const widths = orNone((value) => Array.isArray(value) && value.every(Number.isFinite));
+const color = orNone(isColor);
+const textAlign = orNone(oneOf(TEXT_ALIGNMENTS));
 
-const cell = { colspan: span, rowspan: span, colwidth: widths, background: text };
-const image = { src: text, alt: text, title: text, width: size, height: size, aspectRatio: size, alignment: text };
+// as many as the server lets a cell span (maxColspan and maxRowspan in the issue module's content adapter)
+const cell = { colspan: upTo(100), rowspan: upTo(65534), colwidth: widths, background: color };
+const image = {
+  src: text,
+  alt: text,
+  title: text,
+  width: size,
+  height: size,
+  aspectRatio: size,
+  alignment: oneOf(IMAGE_ALIGNMENT_OPTIONS.map(({ value }) => value)),
+};
 
-/** What each attribute of each node and mark may be. TipTap 2 has no place for it where an attribute is declared. */
+/**
+ * What each attribute of each node and mark may be: which values, where it is written into a style or names an element,
+ * and of which type otherwise. TipTap 2 has no place for it where an attribute is declared.
+ */
 export const ATTRIBUTE_TYPES: Record<string, Record<string, Check>> = {
-  [CORE_EXTENSIONS.PARAGRAPH]: { textAlign: text },
-  [CORE_EXTENSIONS.HEADING]: { textAlign: text, level: integer },
+  [CORE_EXTENSIONS.PARAGRAPH]: { textAlign },
+  [CORE_EXTENSIONS.HEADING]: { textAlign, level: upTo(6) },
   [CORE_EXTENSIONS.BULLET_LIST]: { tight: flag },
   [CORE_EXTENSIONS.ORDERED_LIST]: { tight: flag, start: integer, type: text },
   [CORE_EXTENSIONS.TASK_ITEM]: { checked: flag },
   [CORE_EXTENSIONS.CODE_BLOCK]: { language: text },
-  [CORE_EXTENSIONS.TABLE_ROW]: { background: text, textColor: text },
+  [CORE_EXTENSIONS.TABLE_ROW]: { background: color, textColor: color },
   [CORE_EXTENSIONS.TABLE_HEADER]: cell,
-  [CORE_EXTENSIONS.TABLE_CELL]: { ...cell, textColor: text },
+  [CORE_EXTENSIONS.TABLE_CELL]: { ...cell, textColor: color },
   [CORE_EXTENSIONS.CALLOUT]: Object.fromEntries(
     Object.values(ECalloutAttributeNames).map((name) => [name, (value) => value === undefined || text(value)])
   ),
@@ -39,8 +68,8 @@ export const ATTRIBUTE_TYPES: Record<string, Record<string, Check>> = {
   [CORE_EXTENSIONS.MENTION]: { id: text, entity_identifier: text, entity_name: text },
   [CORE_EXTENSIONS.EMOJI]: { name: text },
   [CORE_EXTENSIONS.CUSTOM_LINK]: { href: text },
-  [CORE_EXTENSIONS.CUSTOM_COLOR]: { color: text, backgroundColor: text },
-  [CORE_EXTENSIONS.INLINE_TAG]: { tag: text, title: text, level: integer },
+  [CORE_EXTENSIONS.CUSTOM_COLOR]: { color, backgroundColor: color },
+  [CORE_EXTENSIONS.INLINE_TAG]: { tag: orNone(isInlineTag), title: text, level: integer },
 };
 
 /** The attributes that are what they may be. A node or a mark that is made of these has the default for the others. */

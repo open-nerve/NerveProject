@@ -24,6 +24,43 @@ it("says what every attribute of every node and mark may be, which its default i
     expect(ATTRIBUTE_TYPES[name]![attribute]!(value), `${name}.${attribute}`).toBe(true);
 });
 
+// A colour as CSS writes them, one character longer than the server lets one be.
+const TOO_LONG = `rgb(0.${"1".repeat(52)}, 2, 3)`;
+
+it.each<{ of: string[]; takes: unknown[]; refuses: unknown[] }>([
+  {
+    of: ["tableRow.background", "tableRow.textColor", "tableCell.background", "tableCell.textColor"],
+    takes: [null, "gray", "light-blue", "#abc", "rgb(1, 2, 3)"],
+    refuses: ["red; float: right", "url(https://x.test/a.png)", TOO_LONG],
+  },
+  {
+    of: ["tableHeader.background", "customColor.color", "customColor.backgroundColor"],
+    takes: [null, "none", "light-blue"],
+    refuses: ["red; float: right", TOO_LONG],
+  },
+  {
+    of: ["paragraph.textAlign", "heading.textAlign"],
+    takes: [null, "left", "center", "right"],
+    refuses: ["justify", "left; float: right"],
+  },
+  {
+    of: ["image.alignment", "imageComponent.alignment"],
+    takes: ["left", "center", "right"],
+    refuses: [null, "justify"],
+  },
+  { of: ["heading.level"], takes: [1, 6], refuses: [0, 7, 1.5, "2"] },
+  { of: ["tableHeader.colspan", "tableCell.colspan"], takes: [1, 100], refuses: [0, 101, 1.5, "2"] },
+  { of: ["tableHeader.rowspan", "tableCell.rowspan"], takes: [1, 65534], refuses: [0, 65535, 1.5, "2"] },
+  { of: ["inlineTag.tag"], takes: [null, "sup", "kbd"], refuses: ["SUP", "script", "sup,kbd"] },
+])("knows what $of.0 may be, and what not", ({ of, takes, refuses }) => {
+  for (const path of of) {
+    const [name, attribute] = path.split(".");
+    const check = ATTRIBUTE_TYPES[name]![attribute]!;
+    expect(takes.filter(check), path).toEqual(takes);
+    expect(refuses.filter(check), path).toEqual([]);
+  }
+});
+
 const { cases } = JSON.parse(readFileSync("../../../api/testdata/issue-richtext.json", "utf8")) as {
   cases: { name: string; sanitized: string }[];
 };
@@ -43,8 +80,8 @@ it.each([...cases, { name: "sizes and numbers", sanitized: SIZED }])(
 );
 
 // HTML that ProseMirror wrote for the clipboard says in data-pm-slice what is around the copied text
-const copied = (around: unknown[], html: string) =>
-  html.replace(">", ` data-pm-slice="1 1 ${JSON.stringify(around).replace(/"/g, "&quot;")}">`);
+const copied = (around: unknown[], html: string, open = "1 1") =>
+  html.replace(">", ` data-pm-slice="${open} ${JSON.stringify(around).replace(/"/g, "&quot;")}">`);
 
 describe("pasted content that another editor or page has other values in", () => {
   it.each([
@@ -64,11 +101,44 @@ describe("pasted content that another editor or page has other values in", () =>
       html: '<table><tbody><tr><td colspan="all" rowspan="0"><p>x</p></td><td colspan="1.5"><p>y</p></td></tr></tbody></table>',
       left: '<table><tbody><tr><td colspan="1" rowspan="1" colwidth="150"><p>x</p></td><td colspan="1" rowspan="1" colwidth="150"><p>y</p></td></tr></tbody></table>',
     },
+    {
+      name: "a cell that spans more than the server keeps",
+      html: '<table><tbody><tr><td colspan="101" rowspan="65535"><p>x</p></td></tr></tbody></table>',
+      left: '<table><tbody><tr><td colspan="1" rowspan="1" colwidth="150"><p>x</p></td></tr></tbody></table>',
+    },
   ])("gets the default for $name", async ({ html, left, kept }) => {
     const editor = await createEditor({ content: "<p></p>" });
     pasteText(editor, html, "text/html");
     expect(bare(editor.getHTML()).replace(/ style="[^"]*"/g, "")).toBe(left);
     if (kept) expect(editor.state.doc.firstChild!.attrs).toMatchObject(kept);
+  });
+
+  it.each([
+    {
+      name: "a color",
+      html: copied(
+        ["table", null, "tableRow", { background: "red; position: fixed", textColor: "white" }],
+        "<table><tbody><tr><td><p>x</p></td></tr></tbody></table>",
+        "0 0 -3"
+      ),
+      element: "tr",
+      kept: "tableRow",
+      attrs: { background: null, textColor: "white" },
+    },
+    {
+      name: "an alignment",
+      html: copied(["heading", { level: 2, textAlign: "left; position: fixed" }], "<span>x</span>", "0 0"),
+      element: "h2",
+      kept: "heading",
+      attrs: { level: 2, textAlign: null },
+    },
+  ])("brings nothing into a style with $name", async ({ html, element, kept, attrs }) => {
+    const editor = await createEditor({ content: "<p></p>" });
+    pasteText(editor, html, "text/html");
+    expect(editor.view.dom.querySelector<HTMLElement>(element)!.style.position).toBe("");
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === kept) expect(node.attrs).toEqual(attrs);
+    });
   });
 
   it("can be pasted into the cells of a table", async () => {
