@@ -226,6 +226,9 @@ export function useLeaveSession(): (onAsk: () => void) => Promise<boolean> {
   return useCallback(async (onAsk) => !guard || guard.leaveSession(onAsk), [guard]);
 }
 
+/** The endsWith of input that no leaving inside the app is asked about. */
+export const leavesNothing = () => false;
+
 /**
  * Has the user confirm that he leaves the view that keeps input, while leaving would lose it: endsWith tells which
  * leavings end the view. The browser asks before a reload or a closed tab, as long as nerve does not hold the input;

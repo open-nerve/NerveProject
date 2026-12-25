@@ -269,6 +269,24 @@ it("view retirement closes the dialog and old deletion cannot announce into the 
   expect(document.activeElement).toBe(next);
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
 });
+/** Whether the browser would ask before the tab is closed. */
+const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+it("has the browser ask before the tab is closed while a file is on its way, and not once nerve has it", async () => {
+  await render();
+  tab.nerve.respond = (call) => {
+    if (call.path.endsWith("/complete"))
+      call.answer(json(200, { ...tab.assets.get("asset-1"), state: "uploaded", is_bound: true }));
+    else if (call.path !== tab.path) tab.answer(call);
+  };
+  await tab.select();
+  expect(asks(), "for one that is only chosen").toBe(false);
+  await tab.click("content_files.upload");
+  await act(async () => until(() => tab.puts.length === 1, "the transfer"));
+  expect(asks()).toBe(true);
+  await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect(asks()).toBe(false);
+});
 it("an ordinary attachment upload confirms once and a failed list refresh can only be reread", async () => {
   await render();
   tab.nerve.respond = (call) => {

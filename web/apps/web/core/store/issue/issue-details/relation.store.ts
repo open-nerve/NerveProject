@@ -122,11 +122,13 @@ export class IssueRelationStore {
   createRelation = (ws: string, project: string, id: string, type: IssueRelationType, ids: string[]): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [id, ...ids],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, id);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
-        const answer = await this.root.detailApi.createRelations(id, { relation_type: type, issue_ids: ids });
+        const answer = await this.root.detailApi
+          .createRelations(id, { relation_type: type, issue_ids: ids })
+          .finally(answered);
         const projects = [...new Set(answer.data.map((row) => row.issue.project_id))];
         this.root.assertPermitted(token, scope, projects);
         let first = true;
@@ -167,7 +169,7 @@ export class IssueRelationStore {
   removeRelation = (ws: string, project: string, id: string, type: IssueRelationType, target: string): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [id, target],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, id);
         const row = this.getRelationRows(id)?.find((entry) => entry.type === type && entry.targetId === target);
         if (!row) throw new Error("Relation has not been read");
@@ -176,7 +178,7 @@ export class IssueRelationStore {
         const targetProject = this.root.issues.held(target)?.project_id;
         const projects = targetProject ? [project, targetProject] : [project];
         for (const involved of projects) this.root.assertProjectReadable(ws, involved);
-        await this.root.detailApi.deleteRelation(row.relationId);
+        await this.root.detailApi.deleteRelation(row.relationId).finally(answered);
         this.root.assertPermitted(token, scope, projects);
         const remove = (held: RelationRow[]) => held.filter((entry) => entry.relationId !== row.relationId);
         resource.confirm(remove, token);

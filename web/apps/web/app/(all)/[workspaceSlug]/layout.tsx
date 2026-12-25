@@ -9,6 +9,7 @@ import { AuthenticationWrapper } from "@/lib/wrappers/authentication-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
 import { LeaveGuardProvider } from "@/components/common/leave-guard";
 import { GlobalModals } from "@/components/common/modal/global";
+import { UnansweredChangesGuard } from "@/components/issues/unanswered-changes-guard";
 import { WorkspaceAuthWrapper } from "@/layouts/auth-layout/workspace-wrapper";
 import type { Route } from "./+types/layout";
 
@@ -20,6 +21,7 @@ export default function WorkspaceLayout({ params }: Route.ComponentProps) {
             or Forward too, mounts its header, sidebar, dialogs and page afresh, so no dialog or state opened in one
             workspace carries into the other */}
         <LeaveGuardProvider key={params.workspaceSlug}>
+          <UnansweredChangesGuard />
           <WorkspaceContentWrapper>
             <GlobalModals />
             <Outlet />

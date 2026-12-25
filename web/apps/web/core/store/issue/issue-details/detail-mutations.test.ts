@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track, until } from "@/lib/auth/fake-time";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
@@ -107,6 +107,47 @@ it.each(names)("%s changes no held facts before confirmation or after a native r
   expect(facts()).toBe(before);
   expect(tab.nerve.calls).toHaveLength(1);
 });
+const updated_at = "2026-10-31T00:00:00Z";
+const reaction = { id: "mine", actor_id: "u-actor", reaction: "128077", created_at: parent.created_at };
+/** What nerve answers each command with, once it has made it. */
+const made: Record<(typeof names)[number], () => Response> = {
+  description: () => json(200, { ...parent, description_html: "<p>changed</p>", updated_at }),
+  parent: () => json(200, { ...child, parent_id: null, updated_at }),
+  restore: () => json(200, { ...parent, updated_at }),
+  subAdd: () => json(200, { data: [child] }),
+  subRemove: () => json(200, { ...child, parent_id: null, updated_at }),
+  subDelete: noContent,
+  relationAdd: () =>
+    json(201, {
+      data: [{ id: "new", relation_type: "blocking", issue: issueDetailOf("other"), created_at: updated_at }],
+    }),
+  relationRemove: noContent,
+  linkAdd: () => json(201, issueLinkOf("new")),
+  linkEdit: () => json(200, { ...issueLinkOf("link"), title: "changed" }),
+  linkRemove: noContent,
+  commentAdd: () => json(201, issueCommentOf("new")),
+  commentEdit: () => json(200, issueCommentOf("comment")),
+  commentRemove: noContent,
+  reactionAdd: () => json(201, { ...reaction, issue_id: "x" }),
+  reactionRemove: noContent,
+  commentReactionAdd: () => json(201, { ...reaction, comment_id: "comment" }),
+  commentReactionRemove: noContent,
+};
+it.each(names)(
+  "%s is a change that nerve has yet to answer until it has, whatever is read after that",
+  async (name) => {
+    tab.nerve.respond = undefined;
+    const { unanswered } = tab.app.issue;
+    expect(unanswered.saving).toBe(false);
+    const change = track<unknown>(commands[name]());
+    expect(unanswered.saving, "before its turn has come").toBe(true);
+    await until(() => tab.nerve.calls.length === 1 || change.settled, "mutation request");
+    expect(unanswered.saving, "on its way").toBe(true);
+    tab.nerve.calls[0]!.answer(made[name]());
+    await until(() => tab.nerve.calls.length > 1 || change.settled, "what is read after it");
+    expect([change.settled, unanswered.saving]).toEqual([false, false]);
+  }
+);
 for (const boundary of ["retire", "permission ABA"] as const) {
   it.each(names)(`queued %s sends nothing after ${boundary}`, async (name) => {
     const held = heldChange<void>();

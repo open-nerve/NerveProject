@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
@@ -8,6 +8,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
 import { oneAtATime } from "@/lib/one-at-a-time";
+import { leavesNothing, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { useContentUpload } from "@/hooks/use-content-assets";
 import { useSends } from "@/hooks/use-sends";
 import type { ContentView } from "@/store/asset/content-view";
@@ -38,6 +39,18 @@ export const Attachments = observer(function Attachments({
   // the reads the user has asked for
   const { sending: asked, send } = useSends();
   const [inTurn] = useState(oneAtATime);
+  // A file on its way is lost with the page and with the session, which wait for it, or ask first. A leaving inside the
+  // app, which ends this section, gives it up unasked.
+  const transfer = useMemo(
+    () => ({
+      held: false,
+      get saving() {
+        return !!upload?.busy;
+      },
+    }),
+    [upload]
+  );
+  useLeaveConfirmation(transfer, leavesNothing);
   useEffect(() => {
     void resource.load().catch(() => undefined);
   }, [resource]);

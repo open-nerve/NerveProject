@@ -57,11 +57,11 @@ export class IssueReactionStore {
   ): Promise<T> {
     return this.root.writes.enqueueIssueChanges(
       [id],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, id);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
-        const answer = await send();
+        const answer = await send().finally(answered);
         this.root.assertPermitted(token, scope);
         resource.receive([], token, (held) => confirm(answer, held ?? []));
         await resource.refreshAfterConfirmation(async () => {

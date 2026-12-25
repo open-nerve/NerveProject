@@ -62,6 +62,18 @@ it("keeps server UUID order across 51 files, coalesces one cursor and never call
   await tab.resource.more();
   expect(tab.nerve.to(tab.path)).toHaveLength(2);
 });
+it("a deletion is a change that nerve has yet to answer until it has, whatever is read after that", async () => {
+  const tab = await fixture("issue");
+  await tab.load();
+  const { unanswered } = tab.app.issue;
+  const deletion = track(tab.resource.remove("a", tab.confirmed));
+  expect(unanswered.saving).toBe(true);
+  await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "the deletion");
+  expect(unanswered.saving).toBe(true);
+  tab.nerve.to("/api/v0/assets/a")[0]!.answer(noContent());
+  await until(() => tab.nerve.to(tab.path).length === 2, "the files, read again");
+  expect([deletion.settled, unanswered.saving, tab.confirmed.mock.calls.length]).toEqual([false, false, 1]);
+});
 it("a new first page wins over an already received old page and its cursor", async () => {
   const tab = await fixture();
   await tab.load([attachmentOf("old")], "page-2");

@@ -30,7 +30,12 @@ export class AttachmentResource extends PagedContent<Attachment> {
     return this.deletion.uncertainIDs;
   }
   remove(id: string, onConfirmed?: () => void): Promise<void> {
-    return this.deletion.remove(id, onConfirmed);
+    return this.root.unanswered.count((answered) =>
+      this.deletion.remove(id, () => {
+        answered();
+        onConfirmed?.();
+      })
+    );
   }
   /** The read behind the refresh control also settles uncertain deletions. */
   async retryRead(): Promise<void> {

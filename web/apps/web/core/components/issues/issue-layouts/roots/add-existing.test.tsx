@@ -9,6 +9,7 @@
 // member while the page takes work items, not on a read-only page, not while filters are applied. The pages, the empty
 // state, the dialog, the stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
+import { reaction } from "mobx";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
@@ -182,6 +183,35 @@ it("reads the cycle's progress once after a batch whose dialog was closed while 
   expect(["x", "y", "w"].map((id) => page.app.issue.issues.getIssueById(id)?.cycle_id)).toEqual([C1, C1, C1]);
   expect(progress(), "the batch's reads of the progress").toHaveLength(1);
   expect(toasts).toEqual([]);
+});
+
+it("is one change that nerve has yet to answer until its last is answered, though none is out between two of them", async () => {
+  await emptyPage("cycle");
+  await searched("cycle", [item("x", 1), item("y", 2), item("w", 3)]);
+  const saving: boolean[] = [];
+  const { unanswered } = page.app.issue;
+  const stop = reaction(
+    () => unanswered.saving,
+    (now) => saving.push(now)
+  );
+  await act(async () => selectionButton("issue.select.select_all").click());
+  await act(async () => selectionButton("issue.select.add_selected").click());
+  await until(() => writes().length === 2, "the first two writes");
+  await act(async () => selectionButton("common.cancel").click());
+  const answer = (index: number, id: string) =>
+    writes()[index]!.answer(json(200, { ...issueDetailOf(id), cycle_id: C1, updated_at: LATER }));
+  await act(async () => {
+    answer(0, "x");
+    answer(1, "y");
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect([writes().length, saving]).toEqual([3, [true]]);
+  await act(async () => {
+    answer(2, "w");
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(saving).toEqual([true, false]);
+  stop();
 });
 
 it("lists the project's work items but the module's, and joins one to the module, keeping its other modules", async () => {

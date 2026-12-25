@@ -38,6 +38,7 @@ import { GlobalIssuesFilter } from "./workspace/filter.store";
 import type { IWorkspaceDraftIssues } from "./workspace-draft";
 import { WorkspaceDraftIssues } from "./workspace-draft";
 import { IssueWrites } from "./issue-writes";
+import { UnansweredChanges } from "./unanswered-changes";
 import { membershipFields } from "./issue-write-fields";
 import type { IIntakeStore } from "./intake/intake.store";
 import { IntakeStore } from "./intake/intake.store";
@@ -165,6 +166,8 @@ export class IssueRootStore {
   readonly permissionReads: PermissionReads;
   /** The states, labels, members, cycles and modules by which the lists of this generation place their rows. */
   readonly listCatalog: ListCatalog;
+  /** The user's changes of this generation that nerve has yet to answer. */
+  readonly unanswered = new UnansweredChanges();
   /** This generation's writes: the queues, the writes in flight, the confirmation and the commands (P6b R1). */
   readonly writes = new IssueWrites(this);
   /** The lists registered in this generation, read by the writes; never a second copy. */

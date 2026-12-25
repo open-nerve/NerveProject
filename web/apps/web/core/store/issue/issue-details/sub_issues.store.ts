@@ -124,7 +124,7 @@ export class IssueSubIssuesStore {
   createSubIssues = (ws: string, project: string, parentID: string, ids: string[]): Promise<void> =>
     this.root.writes.enqueueIssueChanges(
       [parentID, ...ids],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, parentID);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
@@ -132,7 +132,7 @@ export class IssueSubIssuesStore {
           const old = this.root.issues.getIssueById(id)?.parent_id;
           return old ? [old] : [];
         });
-        const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids });
+        const answer = await this.root.detailApi.addSubIssues(parentID, { sub_issue_ids: ids }).finally(answered);
         this.accept(answer.data, parentID, scope, token);
         // A batch answer does not contain the previous parent/version. Do not guess its list projection.
         this.root.markScopeListsStale(scope);

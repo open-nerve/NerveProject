@@ -97,12 +97,12 @@ export class IssueCommentStore {
   ): Promise<T> {
     return this.root.writes.enqueueIssueChanges(
       [id],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, id);
         if (commentId) this.requireComment(id, commentId);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
-        const answer = await send();
+        const answer = await send().finally(answered);
         this.root.assertPermitted(token, scope);
         const initial: Comments = { data: [], complete: false };
         resource.receive(initial, token, (held) => confirm(answer, held ?? initial));
