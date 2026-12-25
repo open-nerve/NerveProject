@@ -31,7 +31,6 @@ export const getNextValidIndex = (
   | undefined => {
   const { event, sections, selectedIndex } = args;
   const direction = event.key === "ArrowUp" ? "up" : "down";
-  if (!sections.length) return { section: 0, item: 0 };
   // next available selection
   let nextSection = selectedIndex.section;
   let nextItem = selectedIndex.item;

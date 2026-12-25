@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { InputRule, type AnyExtension } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
+import { rulesByPosition } from "../input-rules";
 
 /** Whether a range of the document is inline code, all or part of it: whatever it looks like, it is code. */
 export const isInCode = (doc: Node, from: number, to: number) => doc.rangeHasMark(from, to, doc.type.schema.marks.code);
@@ -12,8 +13,7 @@ export const isInCode = (doc: Node, from: number, to: number) => doc.rangeHasMar
 export const withRulesOutsideCode = (mark: AnyExtension): AnyExtension =>
   mark.extend({
     addInputRules() {
-      const rules: InputRule[] = this.parent?.() ?? [];
-      return rules.map(
+      return rulesByPosition(this.editor, this.parent?.() ?? []).map(
         ({ find, handler }) =>
           new InputRule({
             find,

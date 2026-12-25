@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { bare, createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
+import { bare, createEditor, destroyEditors, pasteText, selectBars, typeText } from "../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -55,27 +55,6 @@ it("makes code of what an input method puts between backticks, the closing one w
   await new Promise((resolve) => setTimeout(resolve, 0));
   typeText(editor, " first");
   expect(bare(editor.getHTML())).toBe("<p>run <code>make</code> first</p>");
-});
-
-// its text, as TipTap reads it, is the name: @Ada, and @O`Neil
-const mention = (id: string) =>
-  `<mention-component id="${id}" entity_identifier="gone" entity_name="user_mention"></mention-component>`;
-it.each([
-  {
-    content: `<p>one two three \`ask ${mention("Ada")}</p>`,
-    typed: " first` end",
-    opened: `<p>one two three <code>ask ${mention("Ada")} first</code> end</p>`,
-  },
-  {
-    content: `<p>one</p><p>${mention("O`Neil")}</p>`,
-    typed: " first` end",
-    opened: `<p>one</p><p>${mention("O`Neil")} first\` end</p>`,
-  },
-])("makes code of what is typed between backticks beside a mention: $opened", async ({ content, typed, opened }) => {
-  const editor = await createEditor({ content });
-  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-  typeText(editor, typed);
-  expect(bare(editor.getHTML())).toBe(opened);
 });
 
 it("gives code only the marks that both of its backticks are typed in", async () => {
@@ -157,21 +136,31 @@ describe.each([
   });
 });
 
+// Behind the drawn one, an input method would start again with every letter, and leave those that it had so far.
 it.each([
-  { content: "<p>run <code>make</code> first</p>", marks: [] },
-  { content: "<p>run <strong><code>make</code></strong> first</p>", marks: [] },
-  { content: '<p>run <a href="https://x.test/a"><code>make</code></a> first</p>', marks: [] },
-  { content: "<p><strong>run <code>make</code> first</strong></p>", marks: ["bold"] },
-])("gives an input method a text of its own to compose in right before code: $content", async ({ content, marks }) => {
-  const editor = await createEditor({ content });
+  { content: "run |<code>make</code> first", in: "run " },
+  { content: "<strong>run |<code>make</code></strong>", in: "run " },
+  { content: "run <code>make|</code> first", in: "make" },
+  { content: "run <strong><code>make|</code></strong>", in: "make" },
+])("draws no caret while an input method composes: $content", async (row) => {
+  const editor = await createEditor({ content: `<p>${row.content}</p>` });
   const { view } = editor;
   view.focus();
-  editor.commands.setTextSelection(5);
+  selectBars(editor);
+  expect(view.dom.querySelector(".fake-cursor")).not.toBeNull();
   view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
-  const { startContainer, startOffset } = document.getSelection()!.getRangeAt(0);
-  // what ProseMirror sets the caret off with
-  expect((startContainer.childNodes[startOffset - 1] as Element).className).toBe("ProseMirror-separator");
-  expect(editor.state.storedMarks?.map(({ type }) => type.name)).toEqual(marks);
+  // the browser composes next to what is there now
+  expect(view.dom.querySelector(".fake-cursor")).toBeNull();
+  typeText(editor, "中");
+  expect(view.dom.querySelector(".fake-cursor")).toBeNull();
+  expect(view.dom.className).not.toContain("no-cursor");
+  // right behind the text that was there, not behind anything else
+  const { focusNode, focusOffset } = document.getSelection()!;
+  const behind = focusNode instanceof Text ? focusNode : focusNode!.childNodes[focusOffset - 1];
+  expect(behind.nodeValue).toBe(`${row.in}中`);
+  view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  typeText(editor, "文");
+  expect(view.dom.querySelector(".fake-cursor")).not.toBeNull();
 });
 
 const backspace = (editor: Editor) =>

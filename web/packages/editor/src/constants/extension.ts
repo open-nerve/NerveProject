@@ -23,6 +23,7 @@ export enum CORE_EXTENSIONS {
   HISTORY = "history",
   HORIZONTAL_RULE = "horizontalRule",
   IMAGE = "image",
+  INLINE_TAG = "inlineTag",
   ITALIC = "italic",
   LIST_ITEM = "listItem",
   MARKDOWN_CLIPBOARD = "markdownClipboard",

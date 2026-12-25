@@ -6,9 +6,11 @@
 
 import { TextAlign } from "@tiptap/extension-text-align";
 
-export type TTextAlign = "left" | "center" | "right";
+export const TEXT_ALIGNMENTS = ["left", "center", "right"] as const;
+
+export type TTextAlign = (typeof TEXT_ALIGNMENTS)[number];
 
 export const CustomTextAlignExtension = TextAlign.configure({
-  alignments: ["left", "center", "right"],
+  alignments: [...TEXT_ALIGNMENTS],
   types: ["heading", "paragraph"],
 });

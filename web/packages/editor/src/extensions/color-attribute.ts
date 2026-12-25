@@ -8,13 +8,18 @@ const MAX_LENGTH = 64;
 const CSS_COLOR = /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|[a-z]+|(?:rgb|hsl)a?\([\d.,% /]+\))$/i;
 
 /**
- * The colour that an attribute holds, a key of the palette or one of CSS, and null when it holds anything else. It is
- * written into a style as it is, so it has to be a colour and no more. The server keeps nothing else either.
+ * Whether a value is a colour, a key of the palette or one of CSS. It is written into a style as it is, so it has to be a
+ * colour and no more. The server keeps nothing else either.
  */
+export const isColor = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length <= MAX_LENGTH &&
+  (CSS_COLOR.test(value) || COLORS_LIST.some(({ key }) => key === value));
+
+/** The colour that an attribute holds, and null when it holds anything else. */
 export const readColor = (element: HTMLElement, name: string): string | null => {
-  const value = element.getAttribute(name)?.trim() ?? "";
-  if (value.length > MAX_LENGTH) return null;
-  return CSS_COLOR.test(value) || COLORS_LIST.some(({ key }) => key === value) ? value : null;
+  const value = element.getAttribute(name)?.trim();
+  return isColor(value) ? value : null;
 };
 
 export const colorAttribute = (name: string) => ({

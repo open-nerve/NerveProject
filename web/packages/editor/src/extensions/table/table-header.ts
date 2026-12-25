@@ -11,7 +11,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { colorAttribute } from "@/extensions/color-attribute";
 // local imports
 import { cellBackgroundStyle } from "./cell-background";
-import { DEFAULT_COLUMN_WIDTH } from "./table";
+import { columnWidthsAttribute } from "./column-widths";
 
 type TableHeaderOptions = {
   HTMLAttributes: Record<string, unknown>;
@@ -36,15 +36,7 @@ export const TableHeader = Node.create<TableHeaderOptions>({
       rowspan: {
         default: 1,
       },
-      colwidth: {
-        default: [DEFAULT_COLUMN_WIDTH],
-        parseHTML: (element) => {
-          const colwidth = element.getAttribute("colwidth");
-          const value = colwidth ? [parseInt(colwidth, 10)] : null;
-
-          return value;
-        },
-      },
+      colwidth: columnWidthsAttribute,
       background: {
         ...colorAttribute("background"),
         default: "none",
