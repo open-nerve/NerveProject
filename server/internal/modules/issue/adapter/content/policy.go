@@ -11,8 +11,10 @@ import (
 func editorPolicy() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	// Plane pins nh3 0.2.18, whose ammonia 4.0.0 defaults define the base tags.
+	// Without bdi, which the editor does not know: to find out which way its text
+	// runs, a browser goes through all of it again for each element in it.
 	p.AllowElements(
-		"a", "abbr", "acronym", "area", "article", "aside", "b", "bdi", "bdo", "blockquote", "br",
+		"a", "abbr", "acronym", "area", "article", "aside", "b", "bdo", "blockquote", "br",
 		"caption", "center", "cite", "code", "col", "colgroup", "data", "dd", "del", "details", "dfn", "div", "dl", "dt",
 		"em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr",
 		"i", "img", "ins", "kbd", "li", "map", "mark", "nav", "ol", "p", "pre", "q", "rp", "rt", "rtc", "ruby",

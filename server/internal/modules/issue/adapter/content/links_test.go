@@ -16,6 +16,9 @@ func longLink(name string) string {
 	return tag + strings.Repeat("a", maxLinkRepeated/5-len(tag)-2) + `">`
 }
 
+// noLink is what is left of its start tag when it is repeated more often.
+const noLink = `<a class="">`
+
 // A link that people write is kept, a long address in a few blocks and a
 // short one in many.
 func TestLinksKept(t *testing.T) {
@@ -41,7 +44,7 @@ func TestLinksKept(t *testing.T) {
 }
 
 // The editor writes a link anew in every block it runs through, whichever
-// way the blocks are made: past the limit the link goes, and only that link.
+// way the blocks are made: past the limit it is no link, and only that one.
 func TestLinksThroughManyBlocks(t *testing.T) {
 	long := longLink("long")
 	for _, tc := range []struct{ name, start, blocks, end string }{
@@ -66,7 +69,7 @@ func TestLinksThroughManyBlocks(t *testing.T) {
 			}
 			want := body(long, `</a>`)
 			if blocks > 5 {
-				want = body(``, ``)
+				want = body(noLink, `</a>`)
 			}
 			want = strings.ReplaceAll(want, `</br>`, `<br>`)
 			if got := NewSanitizer().Clean(body(long, `</a>`)).HTML; got != want {
@@ -113,16 +116,17 @@ func TestLinksOfTheLongestBody(t *testing.T) {
 func TestLinksWithoutAnEnd(t *testing.T) {
 	one, two := longLink("one"), longLink("two")
 	paragraphs := strings.Repeat(`<p>x</p>`, 7)
-	for _, tc := range []struct{ name, input, want string }{
-		{"never ended", `<p>` + one + `x</p>` + paragraphs, `<p>x</p>` + paragraphs},
-		{"ended by the next", one + paragraphs + `<a href="/a">a</a>`, paragraphs + `<a href="/a">a</a>`},
-		{"the one before still ends where it began", `<a href="/a">a` + one + paragraphs + `</a>b`, `<a href="/a">a</a>` + paragraphs + `b`},
-		{"two in a row", `<a href="/a">a` + one + paragraphs + two + paragraphs + `</a>b`, `<a href="/a">a</a>` + paragraphs + paragraphs + `b`},
-		{"an end tag that a cell keeps from it", one + `<table><tbody><tr>` + strings.Repeat(`<td>x</a></td>`, 7) + `</tr></tbody></table></a>b`, `<table><tbody><tr>` + strings.Repeat(`<td>x</a></td>`, 7) + `</tr></tbody></table>b`},
+	for _, tc := range []struct{ name, input string }{
+		{"never ended", `<p>` + one + `x</p>` + paragraphs},
+		{"ended by the next", one + paragraphs + `<a href="/a">a</a>`},
+		{"the one before still ends where it began", `<a href="/a">a` + one + paragraphs + `</a>b`},
+		{"two in a row", `<a href="/a">a` + one + paragraphs + two + paragraphs + `</a>b`},
+		{"an end tag that a cell keeps from it", one + `<table><tbody><tr>` + strings.Repeat(`<td>x</a></td>`, 7) + `</tr></tbody></table></a>b`},
+		{"an end tag that ends more with it", one + paragraphs + `<span><sub>x</a>y`},
 	} {
-		got := NewSanitizer().Clean(tc.input).HTML
-		if got != tc.want {
-			t.Errorf("%s: got %d bytes, want %d", tc.name, len(got), len(tc.want))
+		got, want := NewSanitizer().Clean(tc.input).HTML, strings.NewReplacer(one, noLink, two, noLink).Replace(tc.input)
+		if got != want {
+			t.Errorf("%s: got %d bytes, want %d", tc.name, len(got), len(want))
 		}
 		if again := NewSanitizer().Clean(got).HTML; again != got {
 			t.Errorf("%s: cleaning again changed it", tc.name)
@@ -130,23 +134,30 @@ func TestLinksWithoutAnEnd(t *testing.T) {
 	}
 }
 
-// In a table, another link may begin in a link. The editor writes the one
-// around it again after each of them; and to the browser it may have no end
-// from then on, whatever end tags follow.
+// In a cell of a table, another link may begin in a link. The editor writes
+// the one around the table again after each of them.
 func TestLinksInLinks(t *testing.T) {
 	long, paragraphs := longLink("long"), strings.Repeat(`<p>x</p>`, 7)
-	for _, body := range []string{
-		`<table><tbody><tr><td>` + strings.Repeat(`x<a href="/y">y</a>`, 7) + `</td></tr></tbody></table>`,
-		`<em><table><a href="/y"></table></a><a href="/z"></a>` + paragraphs,
-		`<ol><table><a href="/y"></table></a><a href="/z"></a>` + paragraphs,
-	} {
-		for address, again := range repeats(t, long+body) {
-			if strings.Contains(long, address) && again < 6 {
-				t.Errorf("%s: the editor writes the link again %d times, no more than it may", body, again)
-			}
+	body := `<table><tbody><tr><td>` + strings.Repeat(`x<a href="/y">y</a>`, 7) + `</td></tr></tbody></table>`
+	for address, again := range repeats(t, long+body) {
+		if strings.Contains(long, address) && again < 6 {
+			t.Errorf("the editor writes the link again %d times, no more than it may", again)
 		}
-		if got := NewSanitizer().Clean(long + body).HTML; got != body {
-			t.Errorf("%s: the link stays", body)
+	}
+	if got := NewSanitizer().Clean(long + body).HTML; got != noLink+body {
+		t.Errorf("the link stays")
+	}
+	// Right in the table, it would have the browser forget the one around it,
+	// which then goes on in all that follows.
+	for _, start := range []string{`<em>`, `<ol>`} {
+		input, want := long+start+`<table><a href="/y">y</a></table><a href="/z">z</a>`+paragraphs, long+start+`<table>y</table><a href="/z">z</a>`+paragraphs
+		if got := NewSanitizer().Clean(input).HTML; got != want {
+			t.Errorf("%d bytes became %d, want %d", len(input), len(got), len(want))
+		}
+		for address, again := range repeats(t, want) {
+			if strings.Contains(long, address) && again > 5 {
+				t.Errorf("the editor writes the link that stays again %d times", again)
+			}
 		}
 	}
 	// One in a cell leaves the one around the table to end where it does.
@@ -169,9 +180,21 @@ func TestLinksThroughBlocksThatOthersEnd(t *testing.T) {
 				t.Errorf("%s: the editor writes %.30s again %d times, want 7, more than it may", body, address, again)
 			}
 		}
-		if got := NewSanitizer().Clean(long + body).HTML; got != body {
+		if got := NewSanitizer().Clean(long + body).HTML; got != noLink+body {
 			t.Errorf("%s: the link stays", body)
 		}
+	}
+}
+
+// Its other attributes stay, however long: the editor does not write them
+// where there is no address.
+func TestLinksKeepTheirOtherAttributes(t *testing.T) {
+	rest := ` target="_blank" title="` + strings.Repeat("t", maxLinkRepeated) + `">` + strings.Repeat(`<p>x</p>`, 7) + `</a>`
+	if got := NewSanitizer().Clean(`<a href="/a"` + rest).HTML; got != `<a`+rest {
+		t.Errorf("got %d bytes, want %d", len(got), len(`<a`+rest))
+	}
+	if got := NewSanitizer().Clean(`<a` + rest).HTML; got != `<a`+rest {
+		t.Errorf("without an address, %d bytes became %d", len(`<a`+rest), len(got))
 	}
 }
 
@@ -246,8 +269,8 @@ func randomLinks(r *rand.Rand, n int) string {
 }
 
 // Whatever a body is made of, a link that the editor would repeat past the
-// limit goes: of each body, the one repeated most, its address just as long as
-// it takes. And cleaning again finds nothing more to take out.
+// limit loses its address: of each body, the one repeated most, its address
+// just as long as it takes. And cleaning again finds nothing more to take out.
 func TestRandomLinks(t *testing.T) {
 	sanitizer, r := NewSanitizer(), rand.New(rand.NewPCG(3, 4))
 	tested := 0

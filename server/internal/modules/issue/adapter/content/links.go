@@ -1,6 +1,7 @@
 package content
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -33,40 +34,41 @@ func breaks(name string) bool {
 }
 
 // links follows the links of a body as it is written. How many blocks a link
-// runs through is known only once it has ended, so it keeps where the tags
-// are, to take out in the end those of a link that is repeated too much.
+// runs through is known only once it has ended, so the addresses of those that
+// are repeated too much are taken out in the end.
 type links struct {
 	nesting *nesting
-	blocks  int       // how many had content so far, each once more after a link in it
-	apart   bool      // whether a block or a link has begun or ended since the last content
-	tags    []linkTag // in the order of the body
+	blocks  int     // how many had content so far, each once more after a link in it
+	apart   bool    // whether a block or a link has begun or ended since the last content
+	all     []*link // in the order of the body
 }
 
 // link is a link of a body, or an a without an address, which is none.
 type link struct {
-	size     int // the bytes of its start tag
-	from, to int // the count of the blocks where it begins and ends, 0 when it has no end
-}
-
-// linkTag is where in the HTML a tag of a link is. A start tag may also end
-// the link before it, and an end tag may end none.
-type linkTag struct {
-	from, to     int
-	begins, ends *link
+	tag        html.Token
+	start, end int // where in the HTML its start tag is
+	from, to   int // the count of the blocks where it begins and ends, 0 when it has no end
 }
 
 // follow reads the token just written, from one place in the HTML to another.
+// A link counts the block that it begins in at once, as the browser may move
+// white space there.
 func (l *links) follow(token html.Token, from, to int) {
-	for _, link := range l.nesting.ended {
+	for _, link := range l.nesting.takeEnded() {
 		link.to = l.blocks
 	}
 	switch {
 	case token.Type == html.TextToken:
-		if strings.Trim(token.Data, " \t\r\n\f") != "" {
+		if !blank(token.Data) {
 			l.content()
 		}
 	case token.Data == "a":
-		l.tag(token.Type == html.StartTagToken, from, to)
+		l.apart = true
+		if token.Type == html.StartTagToken {
+			l.content()
+			l.all = append(l.all, &link{tag: token, start: from, end: to, from: l.blocks})
+			l.nesting.attach(l.all[len(l.all)-1])
+		}
 	case breaks(token.Data):
 		l.apart = true
 		if token.Type == html.StartTagToken && lines[token.Data] {
@@ -75,7 +77,6 @@ func (l *links) follow(token html.Token, from, to int) {
 	case token.Type != html.EndTagToken:
 		l.content()
 	}
-	l.nesting.ended = l.nesting.ended[:0]
 }
 
 // content counts the block that it is in, if it is the first there.
@@ -86,49 +87,32 @@ func (l *links) content() {
 	}
 }
 
-// tag reads a tag of a link, which ends one link at most. A link counts the
-// block that it begins in at once, as the browser may move white space there.
-func (l *links) tag(begins bool, from, to int) {
-	tag := linkTag{from: from, to: to}
-	if len(l.nesting.ended) > 0 {
-		tag.ends = l.nesting.ended[0]
-	}
-	l.apart = true
-	if begins {
-		l.content()
-		tag.begins = &link{size: to - from, from: l.blocks}
-		l.nesting.formats[len(l.nesting.formats)-1].link = tag.begins
-	}
-	l.tags = append(l.tags, tag)
-}
-
 // repeated reports whether the editor would repeat a link past the limit.
 func (l *links) repeated(link *link) bool {
-	if link == nil {
-		return false
-	}
 	to := link.to
 	if to == 0 {
 		to = l.blocks
 	}
-	return link.size*(to-link.from) > maxLinkRepeated
+	return (link.end-link.start)*(to-link.from) > maxLinkRepeated
 }
 
-// without is the HTML without the links that would be repeated past the
-// limit, their content left in place. The link that such a one ended still
-// ends there.
+// without is the HTML without the addresses of the links that would be
+// repeated past the limit. Their tags stay, with an empty attribute if none is
+// left, as without any they would go the next time: what their end tags have
+// closed would be open then.
 func (l *links) without(body string) string {
 	var kept strings.Builder
 	from := 0
-	for _, tag := range l.tags {
-		if !l.repeated(tag.begins) && (tag.begins != nil || !l.repeated(tag.ends)) {
+	for _, link := range l.all {
+		if !l.repeated(link) {
 			continue
 		}
-		kept.WriteString(body[from:tag.from])
-		if tag.begins != nil && tag.ends != nil && !l.repeated(tag.ends) {
-			kept.WriteString("</a>")
+		link.tag.Attr = slices.DeleteFunc(link.tag.Attr, func(attr html.Attribute) bool { return attr.Key == "href" })
+		if len(link.tag.Attr) == 0 {
+			link.tag.Attr = []html.Attribute{{Key: "class"}}
 		}
-		from = tag.to
+		kept.WriteString(body[from:link.start] + link.tag.String())
+		from = link.end
 	}
 	kept.WriteString(body[from:])
 	return kept.String()
