@@ -69,29 +69,17 @@ func TestAPeriodicJobThatKeepsFailingComesAgain(t *testing.T) {
 	}
 }
 
-// A periodic job does not run beside itself: while a run is not over, the
-// intervals that come insert no other, however many there are and however
-// many workers the queue has. The schedule says nothing of it. The one after
-// that comes once the run is over.
-func TestAPeriodicJobDoesNotOverlapItself(t *testing.T) {
-	t.Parallel()
+// runsAfterFourIntervals runs job, a probe every second, in a queue with
+// workers to spare, and answers its runs once four intervals have come, which
+// another kind's runs count. job goes on running until the test ends.
+func runsAfterFourIntervals(t *testing.T, job Job) []jobRow {
+	t.Helper()
 	pool := newPool(t, pgtest.NewDatabase(t))
-	running, release := make(chan struct{}, 10), make(chan struct{})
-	slow := probeJob(time.Second, func(ctx context.Context, _ *river.Job[probeArgs]) error {
-		running <- struct{}{}
-		select {
-		case <-release:
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	})
-	// The other kind's runs count the intervals that have come.
 	other := Job{Worker: Register(&otherWorker{}), Periodic: &PeriodicSpec{Args: otherArgs{}, Interval: time.Second, ID: "jobs_test.other", RunOnStart: true, MaxAttempts: 1}}
 	cfg := runnerConfig()
 	cfg.Queues[PeriodicQueue] = 5
 	cfg.Logger = slog.New(slog.DiscardHandler)
-	r, err := New(pool, cfg, []Job{slow, other}, nil)
+	r, err := New(pool, cfg, []Job{job, other}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,15 +89,53 @@ func TestAPeriodicJobDoesNotOverlapItself(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	receive(t, running, 15*time.Second, "first run")
 	for deadline := time.Now().Add(20 * time.Second); len(runsOf(t, pool, "jobs_test.other")) < 4; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("four intervals did not come")
 		}
 	}
-	if runs := runsOf(t, pool, "jobs_test.probe"); !slices.Equal(runs, []jobRow{{"running", 1, 0}}) {
+	return runsOf(t, pool, "jobs_test.probe")
+}
+
+// A periodic job does not run beside itself: while a run is not over, the
+// intervals that come insert no other, however many there are and however
+// many workers the queue has. The schedule says nothing of it. The one after
+// that comes once the run is over.
+func TestAPeriodicJobDoesNotOverlapItself(t *testing.T) {
+	t.Parallel()
+	running, release := make(chan struct{}, 10), make(chan struct{})
+	runs := runsAfterFourIntervals(t, probeJob(time.Second, func(ctx context.Context, _ *river.Job[probeArgs]) error {
+		running <- struct{}{}
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}))
+	if !slices.Equal(runs, []jobRow{{"running", 1, 0}}) {
 		t.Errorf("after four intervals the runs are %+v, want the first one alone, running", runs)
 	}
+	receive(t, running, time.Second, "first run")
 	close(release)
 	receive(t, running, 10*time.Second, "run after the first was over")
+}
+
+// anHourLater is a probeWorker whose failed job is tried again in an hour.
+type anHourLater struct{ probeWorker }
+
+func (*anHourLater) NextRetry(*river.Job[probeArgs]) time.Time { return time.Now().Add(time.Hour) }
+
+// Nor is a run over that has failed and waits to be tried again: the
+// intervals that come meanwhile insert no other, or a job that keeps failing
+// would pile up, one more waiting at each.
+func TestAPeriodicJobToBeTriedAgainKeepsTheNextOut(t *testing.T) {
+	t.Parallel()
+	runs := runsAfterFourIntervals(t, Job{
+		Worker:   Register(&anHourLater{probeWorker{work: func(context.Context, *river.Job[probeArgs]) error { return errors.New("the probe failed") }}}),
+		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: time.Second, ID: "jobs_test.probe", RunOnStart: true, MaxAttempts: 2},
+	})
+	if !slices.Equal(runs, []jobRow{{"retryable", 1, 1}}) {
+		t.Errorf("after four intervals the runs are %+v, want the first one alone, to be tried again", runs)
+	}
 }

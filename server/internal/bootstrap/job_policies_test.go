@@ -36,6 +36,13 @@ type jobPolicy struct {
 // jobPolicies is every kind of background job nerve serve runs with c, one
 // line each. The tests below hold the wired app to it: a kind that is not
 // here fails them, and so does one that runs otherwise.
+//
+// The transactions are looked for in the fields of what each worker holds
+// (txManagersIn), and three ways of holding them escape that: captured by a
+// closure, kept in another package's container such as atomic.Value, and
+// stored by value when the methods are the pointer's. A kind that has all of
+// its transactions so shows none here, against its line; one that has some of
+// them so passes, and those go unchecked.
 func jobPolicies(c config.Config) []jobPolicy {
 	// A run that stops by itself at its budget has this long after it to give
 	// its progress back.
@@ -174,7 +181,7 @@ func timeoutOf(worker reflect.Value) time.Duration {
 }
 
 // txManagersIn are the shared.TxManagers v holds, at any depth of nerve's own
-// values, those of unexported fields too.
+// values, those of unexported fields too; jobPolicies says which it misses.
 func txManagersIn(v reflect.Value, seen map[any]bool) []shared.TxManager {
 	switch v.Kind() {
 	case reflect.Interface, reflect.Pointer:

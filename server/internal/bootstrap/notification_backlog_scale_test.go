@@ -22,7 +22,7 @@ import (
 // reaches, and the access token lives an hour, past the run.
 func backlogProduction(c *config.Config) {
 	c.Database.MaxConns = 10
-	c.Jobs = config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 3, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second}
+	c.Jobs = config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second}
 	c.Database.LockTimeout = 5 * time.Second
 	c.Server.ReadHeaderTimeout, c.Server.ReadTimeout, c.Server.WriteTimeout = 5*time.Second, 30*time.Second, 60*time.Second
 	c.Server.RequestTimeout = 15 * time.Second

@@ -184,8 +184,8 @@ type Deps struct {
 	LinkCrawler app.LinkCrawler
 	// JobTx runs the deletion job's and the freeze job's short
 	// transactions: each lock wait at most database.lock_timeout, no write
-	// gate, and a lock failure kept as PostgreSQL's for River's retry
-	// (bootstrap/transactions.go).
+	// gate, and a lock failure kept as PostgreSQL's, which fails the job's
+	// attempt (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// RuntimeNow is the monotonic clock of the deletion job's budget.
 	RuntimeNow   func() time.Time
