@@ -6635,6 +6635,16 @@ export interface components {
             display_properties?: components["schemas"]["IssueListDisplayProperties"];
         };
         /**
+         * @description A tab of the caller's notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).
+         * @enum {string}
+         */
+        NotificationTab: "all" | "mentions";
+        /**
+         * @description A sender that a filter's type may name, only in the all tab.
+         * @enum {string}
+         */
+        NotificationType: "assigned" | "created" | "subscribed";
+        /**
          * @description Why the caller was notified, settled when the notification was sent: mentioned, he was mentioned; else created, he created the work item; assigned, he was one of its assignees; subscribed, he subscribes to it.
          * @enum {string}
          */
@@ -6756,16 +6766,6 @@ export interface components {
             /** Format: int64 */
             mentions: number;
         };
-        /**
-         * @description A tab of the caller's notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).
-         * @enum {string}
-         */
-        NotificationTab: "all" | "mentions";
-        /**
-         * @description A sender that a filter's type may name, only in the all tab.
-         * @enum {string}
-         */
-        NotificationType: "assigned" | "created" | "subscribed";
         /** @description Which unread notifications to mark read, as listNotifications' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed. */
         NotificationMarkAllRead: {
             tab?: components["schemas"]["NotificationTab"];
@@ -7791,6 +7791,8 @@ export type CyclePreferencesUpdate = components['schemas']['CyclePreferencesUpda
 export type ModuleIssueFilters = components['schemas']['ModuleIssueFilters'];
 export type ModulePreferences = components['schemas']['ModulePreferences'];
 export type ModulePreferencesUpdate = components['schemas']['ModulePreferencesUpdate'];
+export type NotificationTab = components['schemas']['NotificationTab'];
+export type NotificationType = components['schemas']['NotificationType'];
 export type NotificationSender = components['schemas']['NotificationSender'];
 export type NotificationIssue = components['schemas']['NotificationIssue'];
 export type NotificationVerb = components['schemas']['NotificationVerb'];
@@ -7800,8 +7802,6 @@ export type NotificationData = components['schemas']['NotificationData'];
 export type Notification = components['schemas']['Notification'];
 export type NotificationPage = components['schemas']['NotificationPage'];
 export type NotificationUnreadCount = components['schemas']['NotificationUnreadCount'];
-export type NotificationTab = components['schemas']['NotificationTab'];
-export type NotificationType = components['schemas']['NotificationType'];
 export type NotificationMarkAllRead = components['schemas']['NotificationMarkAllRead'];
 export type NotificationsMarked = components['schemas']['NotificationsMarked'];
 export type NotificationUpdate = components['schemas']['NotificationUpdate'];
@@ -11640,9 +11640,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description all, the default: every notification but the mentions; mentions: the mentions alone (sender mentioned). */
-                tab?: string;
-                /** @description Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab. */
-                type?: string;
+                tab?: components["schemas"]["NotificationTab"];
+                /** @description Only in the all tab: the senders to list, one or more, each once, separated by commas, e.g. assigned,created. Absent, every sender of the tab. */
+                type?: components["schemas"]["NotificationType"][];
                 /** @description false lists the unread notifications alone, true the read ones alone; absent, both. */
                 read?: boolean;
                 /** @description false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. */

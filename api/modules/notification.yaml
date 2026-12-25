@@ -42,14 +42,20 @@ paths:
           description: >-
             all, the default: every notification but the mentions; mentions:
             the mentions alone (sender mentioned).
-          schema: {type: string, default: all}
+          schema:
+            $ref: '#/components/schemas/NotificationTab'
+            default: all
         - name: type
           in: query
           description: >-
-            Only in the all tab: the senders to list, a comma-separated set of
-            one or more of assigned, created and subscribed, each once, e.g.
-            assigned,created. Absent, every sender of the tab.
-          schema: {type: string}
+            Only in the all tab: the senders to list, one or more, each once,
+            separated by commas, e.g. assigned,created. Absent, every sender of
+            the tab.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/NotificationType'}
         - name: read
           in: query
           description: >-

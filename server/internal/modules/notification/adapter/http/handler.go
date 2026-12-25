@@ -16,7 +16,7 @@ import (
 
 // ListNotificationsUseCase is app.ListNotifications.
 type ListNotificationsUseCase interface {
-	Execute(ctx context.Context, slug string, q domain.ListQuery, limit *int, cursor *string) (app.NotificationPage, error)
+	Execute(ctx context.Context, slug string, v domain.ListValues, limit *int, cursor *string) (app.NotificationPage, error)
 }
 
 // GetUnreadCountUseCase is app.GetUnreadCount.

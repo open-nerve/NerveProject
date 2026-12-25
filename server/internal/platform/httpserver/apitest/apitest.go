@@ -100,8 +100,9 @@ func (c *Contract) Enum(t testing.TB, name, property string) []string {
 }
 
 // ParameterEnum returns the string enum of a query parameter, e.g.
-// ParameterEnum(t, "searchIssues", "for"), and fails t unless the operation
-// has the parameter and the parameter has an enum.
+// ParameterEnum(t, "searchIssues", "for"), or of the items of one that takes
+// several, and fails t unless the operation has the parameter and there is
+// an enum.
 func (c *Contract) ParameterEnum(t testing.TB, operationID, name string) []string {
 	t.Helper()
 	values, err := c.parameterEnum(operationID, name)
@@ -317,7 +318,11 @@ func (c *Contract) parameterEnum(operationID, name string) ([]string, error) {
 	for _, op := range c.Operations() {
 		for _, p := range op.inQuery() {
 			if op.ID == operationID && p.Name == name {
-				return stringEnum(operationID+"'s "+name, p.Schema.Value)
+				s := p.Schema.Value
+				if s.Type.Is(openapi3.TypeArray) {
+					s = s.Items.Value
+				}
+				return stringEnum(operationID+"'s "+name, s)
 			}
 		}
 	}

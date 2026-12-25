@@ -2,7 +2,6 @@ package domain
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -58,15 +57,21 @@ type ListFilter struct {
 }
 
 // FilterValues are what a filter is made of, each nil when it is not
-// given: mark-all-read's body's values, as the contract types them (spec
-// 2.7), and the list's, once ParseListFilter has split its type. The
-// contract types them, it does not check them: a tab or a type may be any
-// string.
+// given: the values of mark-all-read's body (spec 2.7) and of the list's
+// query, as the contract types them. It does not check them: a tab or a
+// type may be any string.
 type FilterValues struct {
 	Tab      *Tab
 	Type     *[]Sender
 	Archived *bool
 	Snoozed  *bool
+}
+
+// ListValues are what the list's filter is made of (spec 2.3):
+// FilterValues, and Read, nil when it is not given.
+type ListValues struct {
+	FilterValues
+	Read *bool
 }
 
 // NewFilter is the filter of v (spec 2.3, 2.7): of tab's senders, all by
@@ -122,29 +127,12 @@ func isTypeSet(types []Sender) bool {
 	return len(types) > 0
 }
 
-// ListQuery is the list's filter as its query carries it (spec 2.3): each
-// parameter nil when it is absent, the type its senders' names separated by
-// commas.
-type ListQuery struct {
-	Tab, Type               *string
-	Read, Archived, Snoozed *bool
-}
-
-// ParseListFilter is the list's filter of q (spec 2.3): NewFilter's rules
-// on its tab, its type, split at each comma, and its archived and snoozed;
-// and its read.
-func ParseListFilter(q ListQuery) (ListFilter, error) {
-	v := FilterValues{Tab: (*Tab)(q.Tab), Archived: q.Archived, Snoozed: q.Snoozed}
-	if q.Type != nil {
-		var types []Sender
-		for member := range strings.SplitSeq(*q.Type, ",") {
-			types = append(types, Sender(member))
-		}
-		v.Type = &types
-	}
-	f, err := NewFilter(v)
+// NewListFilter is the list's filter of v (spec 2.3): NewFilter's, and its
+// read.
+func NewListFilter(v ListValues) (ListFilter, error) {
+	f, err := NewFilter(v.FilterValues)
 	if err != nil {
 		return ListFilter{}, err
 	}
-	return ListFilter{Filter: f, Read: q.Read}, nil
+	return ListFilter{Filter: f, Read: v.Read}, nil
 }

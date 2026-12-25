@@ -16,8 +16,8 @@ import type {
 import { unwrap } from "@/lib/api-error";
 
 /**
- * The query of a page of the caller's notifications, as nerve takes it: the tab, the type's senders separated by
- * commas, the three booleans, the page size, and the cursor as nerve answered it (filters.ts listQuery).
+ * The query of a page of the caller's notifications, as nerve takes it: the tab, the type's senders, the three
+ * booleans, the page size, and the cursor as nerve answered it (filters.ts listQuery).
  */
 export type NotificationListQuery = NonNullable<operations["listNotifications"]["parameters"]["query"]>;
 

@@ -302,10 +302,10 @@ type Problem = externalRef0.Problem
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
 	// Tab all, the default: every notification but the mentions; mentions: the mentions alone (sender mentioned).
-	Tab *string `form:"tab,omitempty" json:"tab,omitempty"`
+	Tab *NotificationTab `form:"tab,omitempty" json:"tab,omitempty"`
 
-	// Type Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab.
-	Type *string `form:"type,omitempty" json:"type,omitempty"`
+	// Type Only in the all tab: the senders to list, one or more, each once, separated by commas, e.g. assigned,created. Absent, every sender of the tab.
+	Type *[]NotificationType `form:"type,omitempty" json:"type,omitempty"`
 
 	// Read false lists the unread notifications alone, true the read ones alone; absent, both.
 	Read *bool `form:"read,omitempty" json:"read,omitempty"`
@@ -413,7 +413,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "type" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

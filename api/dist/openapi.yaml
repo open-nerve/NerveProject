@@ -4446,13 +4446,17 @@ paths:
           in: query
           description: 'all, the default: every notification but the mentions; mentions: the mentions alone (sender mentioned).'
           schema:
-            type: string
+            $ref: '#/components/schemas/NotificationTab'
             default: all
         - name: type
           in: query
-          description: 'Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab.'
+          description: 'Only in the all tab: the senders to list, one or more, each once, separated by commas, e.g. assigned,created. Absent, every sender of the tab.'
+          style: form
+          explode: false
           schema:
-            type: string
+            type: array
+            items:
+              $ref: '#/components/schemas/NotificationType'
         - name: read
           in: query
           description: false lists the unread notifications alone, true the read ones alone; absent, both.
@@ -10323,6 +10327,19 @@ components:
           $ref: '#/components/schemas/IssueListDisplayFilters'
         display_properties:
           $ref: '#/components/schemas/IssueListDisplayProperties'
+    NotificationTab:
+      description: 'A tab of the caller''s notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).'
+      type: string
+      enum:
+        - all
+        - mentions
+    NotificationType:
+      description: A sender that a filter's type may name, only in the all tab.
+      type: string
+      enum:
+        - assigned
+        - created
+        - subscribed
     NotificationSender:
       description: 'Why the caller was notified, settled when the notification was sent: mentioned, he was mentioned; else created, he created the work item; assigned, he was one of its assignees; subscribed, he subscribes to it.'
       type: string
@@ -10558,19 +10575,6 @@ components:
         mentions:
           type: integer
           format: int64
-    NotificationTab:
-      description: 'A tab of the caller''s notifications: all, every notification but the mentions; mentions, the mentions alone (sender mentioned).'
-      type: string
-      enum:
-        - all
-        - mentions
-    NotificationType:
-      description: A sender that a filter's type may name, only in the all tab.
-      type: string
-      enum:
-        - assigned
-        - created
-        - subscribed
     NotificationMarkAllRead:
       description: 'Which unread notifications to mark read, as listNotifications'' filters of the same names select them: tab, all when left out; type, only in the all tab, one or more of its senders, each once, every sender of the tab when left out; archived and snoozed, false when left out, snoozed applying to the notifications not archived alone: archived true marks the archived ones, snoozed or not, and both true answers 422 validation_failed, not_allowed on snoozed. {} marks the unread ones of the all tab that are neither archived nor snoozed.'
       type: object

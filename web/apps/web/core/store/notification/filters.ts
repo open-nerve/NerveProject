@@ -65,15 +65,15 @@ export function filtersOf(key: string): NotificationFilters {
 
 /**
  * @description the query of a page of the notifications the filters select (P4 spec 2.2): always the tab, archived
- * and snoozed, false unless on (T7), and pages of 100 (T3); the types only in the all tab and only when there are some,
- * joined by commas (T2, T8: nerve refuses a type in the mentions tab and an empty one); read=false for the unread alone,
- * no read otherwise (T5: read=true lists the read alone); the cursor only as nerve answered it (T4)
+ * and snoozed, false unless on (T7), and pages of 100 (T3); the types only in the all tab and only when there are some
+ * (T2, T8: nerve refuses a type in the mentions tab and an empty one); read=false for the unread alone, no read
+ * otherwise (T5: read=true lists the read alone); the cursor only as nerve answered it (T4)
  */
 export function listQuery(filters: NotificationFilters, cursor?: string): NotificationListQuery {
   const types = typesOf(filters);
   return {
     tab: filters.tab,
-    ...(types.length > 0 ? { type: types.join(",") } : {}),
+    ...(types.length > 0 ? { type: types } : {}),
     ...(filters.unread ? { read: false } : {}),
     archived: filters.archived,
     snoozed: filters.snoozed,

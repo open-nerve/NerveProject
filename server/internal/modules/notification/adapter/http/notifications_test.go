@@ -98,8 +98,9 @@ func typeInMentions(t *testing.T) error {
 }
 
 // GET goes to the use case for the caller and the path's workspace with
-// each query value as given, the tab and the type unparsed, and limit and
-// cursor; one left out is nil. The answer is 200 with the page's notifications in
+// each query value as given, the tab unchecked and the type split at each
+// comma, an empty or a repeated member kept for the domain to refuse, and
+// limit and cursor; one left out is nil. The answer is 200 with the page's notifications in
 // its order, each with every key, null for each value it has not, and the
 // next cursor.
 func TestListNotifications(t *testing.T) {
@@ -109,10 +110,14 @@ func TestListNotifications(t *testing.T) {
 		want  listCall
 	}{
 		{"?tab=all&type=assigned,created&read=false&archived=true&snoozed=false&limit=2&cursor=abc",
-			listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("all"), Type: new("assigned,created"), Read: new(false),
-				Archived: new(true), Snoozed: new(false)}, Limit: new(2), Cursor: new("abc")}},
+			listCall{Caller: aliceID, Slug: "acme", Values: domain.ListValues{FilterValues: domain.FilterValues{Tab: new(domain.TabAll),
+				Type: &[]domain.Sender{domain.SenderAssigned, domain.SenderCreated}, Archived: new(true), Snoozed: new(false)}, Read: new(false)},
+				Limit: new(2), Cursor: new("abc")}},
 		{"", listCall{Caller: aliceID, Slug: "acme"}},
-		{"?tab=inbox&type=", listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("inbox"), Type: new("")}}},
+		{"?tab=inbox&type=", listCall{Caller: aliceID, Slug: "acme", Values: domain.ListValues{FilterValues: domain.FilterValues{
+			Tab: new(domain.Tab("inbox")), Type: &[]domain.Sender{""}}}}},
+		{"?type=assigned,,created,assigned", listCall{Caller: aliceID, Slug: "acme", Values: domain.ListValues{FilterValues: domain.FilterValues{
+			Type: &[]domain.Sender{domain.SenderAssigned, "", domain.SenderCreated, domain.SenderAssigned}}}}},
 	} {
 		f := newFakes()
 		f.list.answer = app.NotificationPage{Data: []app.NotificationView{fullView(), bareView()}, NextCursor: &next}
@@ -123,6 +128,22 @@ func TestListNotifications(t *testing.T) {
 		if !reflect.DeepEqual(f.list.calls, []listCall{tt.want}) || f.asked() != 1 {
 			t.Errorf("GET %s: the use cases got %+v, want the list's %+v alone", tt.query, f.list.calls, tt.want)
 		}
+	}
+}
+
+// The contract's words of the list's tab and type are the domain's: its two
+// tabs, and the senders of the one a type is for.
+func TestTheContractNamesTheTabsAndTheTypes(t *testing.T) {
+	contract := apitest.Load(t)
+	if got, want := contract.ParameterEnum(t, "listNotifications", "tab"), []string{string(domain.TabAll), string(domain.TabMentions)}; !slices.Equal(got, want) {
+		t.Errorf("the contract's tabs are %q, the domain's %q", got, want)
+	}
+	var senders []string
+	for _, sender := range domain.TabSenders(domain.TabAll) {
+		senders = append(senders, string(sender))
+	}
+	if got := contract.ParameterEnum(t, "listNotifications", "type"); !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(senders))) {
+		t.Errorf("the contract's types are %q, the domain's %q", got, senders)
 	}
 }
 

@@ -92,10 +92,10 @@ describe("listQuery", () => {
     });
   });
 
-  it("sends the all tab's types, in order and each once, joined by commas", () => {
+  it("sends the all tab's types, in order and each once", () => {
     expect(listQuery(withFilters({ types: ["subscribed", "assigned", "subscribed"] }))).toEqual({
       tab: "all",
-      type: "assigned,subscribed",
+      type: ["assigned", "subscribed"],
       archived: false,
       snoozed: false,
       limit: 100,
