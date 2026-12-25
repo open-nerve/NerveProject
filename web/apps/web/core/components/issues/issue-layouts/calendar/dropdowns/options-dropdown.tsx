@@ -53,7 +53,7 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
     ],
   });
 
-  const handleLayoutChange = (layout: TCalendarLayouts, closePopover: any) => {
+  const handleLayoutChange = (layout: TCalendarLayouts, closePopover: () => void) => {
     if (!updateCalendar) return;
 
     updateCalendar({ layout });
@@ -66,10 +66,11 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
     if (windowWidth <= 768) closePopover(); // close the popover on mobile
   };
 
-  const handleToggleWeekends = () => {
+  const handleWeekendsChange = (shown: boolean, closePopover: () => void) => {
     if (!updateCalendar) return;
 
-    updateCalendar({ show_weekends: !showWeekends });
+    updateCalendar({ show_weekends: shown });
+    if (windowWidth <= 768) closePopover(); // close the popover on mobile
   };
 
   return (
@@ -77,7 +78,7 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
       {({ open, close: closePopover }) => (
         <>
           <Popover.Button as={React.Fragment}>
-            <button type="button" ref={setReferenceElement} disabled={busy}>
+            <button type="button" ref={setReferenceElement} disabled={busy} aria-label={t("common.options")}>
               <div
                 className={`hidden items-center gap-1.5 rounded-sm bg-layer-1 px-2.5 py-1 text-11 outline-none hover:bg-layer-1 md:flex ${
                   open ? "text-primary" : "text-secondary"
@@ -123,21 +124,15 @@ export const CalendarOptionsDropdown = observer(function CalendarOptionsDropdown
                       {calendarLayout === layout && <TickOutline width={12} height={12} />}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 rounded-sm px-1 py-1.5 text-left text-11 hover:bg-layer-1"
-                    onClick={handleToggleWeekends}
-                  >
+                  <label className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-1 py-1.5 text-left text-11 hover:bg-layer-1">
                     {t("common.actions.show_weekends")}
                     <Switch
                       size="sm"
                       checked={showWeekends}
-                      onCheckedChange={() => {
-                        if (windowWidth <= 768) closePopover();
-                      }}
+                      onCheckedChange={(shown) => handleWeekendsChange(shown, closePopover)}
                       aria-label={t("common.actions.show_weekends")}
                     />
-                  </button>
+                  </label>
                 </div>
               </div>
             </Popover.Panel>

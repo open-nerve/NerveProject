@@ -196,7 +196,7 @@ it.each(["cycle", "project"] as const)(
     await act(async () => button("common.options")?.click());
     expect(button("Week layout")?.querySelector("svg")).not.toBeNull();
     expect(button("Month layout")?.querySelector("svg")).toBeNull();
-    await act(async () => button("common.actions.show_weekends")?.click());
+    await act(async () => document.querySelector<HTMLElement>('[role="switch"]')!.click());
     await until(() => writes().length === 1, "the weekends");
     const hidden = { ...page.display_filters, calendar: { layout: "week" as const, show_weekends: false } };
     expect(writes()[0]).toMatchObject({ path, body: { display_filters: hidden } });
