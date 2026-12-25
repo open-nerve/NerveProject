@@ -4,7 +4,6 @@ import { afterEach, expect, it } from "vitest";
 import { CoreEditorExtensions } from "@/extensions/extensions";
 import { CoreEditorProps } from "@/props";
 import type { TMentionHandler } from "@/types";
-import { withoutBlockIds } from "./editor-test-fixture";
 
 const mentionHandler: TMentionHandler = {
   getMentionedEntityDetails: () => ({ display_name: "Ada" }),
@@ -65,7 +64,7 @@ it("keeps every saved node and mark through the real editor schema", async () =>
       if (stored && image) image.attrs = { ...image.attrs, id: stored.id };
       // oxlint-disable-next-line no-await-in-loop -- compare this source document with the current fixture editor
       const source = await createEditor(fixture.editor_document, fixture.editable);
-      expect(source.getHTML(), "fixture must originate in the real editor").toBe(withoutBlockIds(fixture.input));
+      expect(source.getHTML(), "fixture must originate in the real editor").toBe(fixture.input);
       source.state.doc.descendants((node) => {
         for (const mark of node.marks) marks.add(mark.type.name);
       });
@@ -78,12 +77,12 @@ it("keeps every saved node and mark through the real editor schema", async () =>
       const element = body.querySelector<HTMLElement>(kept.selector);
       expect(element, kept.selector).not.toBeNull();
       for (const [key, value] of Object.entries(kept.attributes ?? {}))
-        if (key !== "data-id") expect(element?.getAttribute(key), kept.selector + "/" + key).toBe(value);
+        expect(element?.getAttribute(key), kept.selector + "/" + key).toBe(value);
       for (const [key, value] of Object.entries(kept.styles ?? {}))
         expect(element?.style[key as keyof CSSStyleDeclaration], kept.selector + "/" + key).toBe(value);
       if (kept.text !== undefined) expect(element?.textContent, kept.selector).toBe(kept.text);
     }
-    expect(editor.getHTML(), fixture.name).toBe(withoutBlockIds(fixture.reserialized));
+    expect(editor.getHTML(), fixture.name).toBe(fixture.reserialized);
     editor.state.doc.descendants((node) => {
       nodes.add(node.type.name);
       for (const mark of node.marks) marks.add(mark.type.name);

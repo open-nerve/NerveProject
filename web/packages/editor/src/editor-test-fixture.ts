@@ -29,9 +29,6 @@ export function destroyEditors() {
 /** HTML without what the editor adds to the bare HTML it opens: classes, how a link opens. */
 export const bare = (html: string) => html.replace(/ (?:class|data-tight|spellcheck|target|rel)="[^"]*"/g, "");
 
-/** Stored HTML without the id that the editor once gave every block. */
-export const withoutBlockIds = (html: string) => html.replace(/ data-id="[^"]*"/g, "");
-
 /**
  * Typed text, delivered as ProseMirror's DOM observer delivers it: each character goes to the handleTextInput props (the
  * input rules) and is inserted at the selection when none of them takes it.

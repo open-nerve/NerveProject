@@ -11,14 +11,7 @@ import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
 import { CustomStarterKitExtension } from "@/extensions/starter-kit";
 import { getDocumentHTML, StoredHTMLExtension } from "@/extensions/stored-html";
-import {
-  bare,
-  createEditor,
-  destroyEditors,
-  getEditorMetaData,
-  pasteText,
-  withoutBlockIds,
-} from "./editor-test-fixture";
+import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
 
 // What the server stores is HTML, written by this editor or by an API client. Opening it must show that HTML and
 // nothing else: it is never read as Markdown.
@@ -382,7 +375,7 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
         '<label><input type="checkbox" checked="checked"><span></span></label>' +
         '<div><p class="editor-paragraph-block" data-id="x"> one, after a space</p></div></li></ul>';
       await entries[entry](editable, html);
-      expect(editor!.getHTML()).toBe(withoutBlockIds(html));
+      expect(editor!.getHTML()).toBe(html.replace(/ data-id="[^"]*"/g, ""));
     });
 
     it("reads the line breaks between an API client's blocks as layout, not as text or paragraphs", async () => {
