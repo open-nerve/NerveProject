@@ -647,11 +647,11 @@
     },
     {
       "name": "inline-tags",
-      "input": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
-      "sanitized": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
-      "reserialized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
-      "resanitized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
-      "expected_text": "abbr acronym bdi bdo cite data dfn ins kbd mark q samp small sub sup time tt var",
+      "input": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "sanitized": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "expected_text": "abbr acronym bdo cite data dfn ins kbd mark q samp small sub sup time tt var",
       "expected_mentions": []
     },
     {
