@@ -72,7 +72,7 @@ func TestWhatIsNoWidget(t *testing.T) {
 		return strings.Repeat(`<div>`, maxOpen) + in + strings.Repeat(`</div>`, maxOpen)
 	}
 	for _, tc := range []struct{ name, input, want string }{
-		{"other elements", strings.Repeat(`<div data-block-type="x"><p><code>y</code></p></div>`, maxWidgets), strings.Repeat(`<div data-block-type="x"><p><code>y</code></p></div>`, maxWidgets)},
+		{"other elements", strings.Repeat(`<div data-block-type="Callout-Component"><p><code>y</code></p></div>`, maxWidgets), strings.Repeat(`<div data-block-type="Callout-Component"><p><code>y</code></p></div>`, maxWidgets)},
 		{"those that are nothing without an attribute", strings.Repeat(`<img><image-component/><mention-component>y</mention-component>`, maxWidgets), strings.Repeat(`y`, maxWidgets)},
 		{"those too deep in others", deep(widgets), deep(strings.Repeat(`x`, maxWidgets))},
 	} {
