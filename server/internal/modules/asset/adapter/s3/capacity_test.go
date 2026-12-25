@@ -26,7 +26,8 @@ func TestS3Capacity1B5MiB100MiB(t *testing.T) {
 	cfg := testConfig(bucket.Endpoint)
 	cfg.Region, cfg.Bucket, cfg.Prefix = bucket.Region, bucket.Name, "capacity/"
 	cfg.AccessKeyID, cfg.SecretAccessKey, cfg.SessionToken = bucket.AccessKeyID, bucket.SecretAccessKey, ""
-	cfg.SizeLimit, cfg.OperationTimeout = 100<<20, 10*time.Second
+	// Time enough to read 100 MiB back through Docker's port on a busy machine: what is measured here is memory.
+	cfg.SizeLimit, cfg.OperationTimeout = 100<<20, time.Minute
 	store, err := New(t.Context(), cfg, Deps{RuntimeNow: time.Now})
 	if err != nil {
 		t.Fatal(err)
