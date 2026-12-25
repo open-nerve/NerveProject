@@ -289,7 +289,7 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
-test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
+test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, or beside an emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
   api,
   db,
   page,
@@ -298,14 +298,29 @@ test("I2 (page): the very first character typed into an empty description, a new
   test.skip(browserName !== "chromium", "Playwright drives no input method in Firefox or WebKit");
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Not described yet" });
+  const launch = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Described with an emoji",
+    description_html: "<p>Live 🚀</p>",
+  });
   const only = /^<p[^>]*>中文<\/p>$/;
-  const type = async (field: Locator) => {
+  const type = async (field: Locator, after = "") => {
+    await expect(field).toHaveText(after);
     await field.click();
     await expect(field).toBeFocused();
+    if (after) await page.keyboard.press("End");
     await composeSpelled(field, "zhong", "中");
     await page.keyboard.insertText("文");
-    await expect(field).toHaveText("中文");
+    await expect(field).toHaveText(`${after}中文`);
   };
+  const editorOf = ({ id }: Issue) => page.locator(`[id="editor-container-${id}"] [contenteditable="true"]`);
+  const expectStored = ({ id }: Issue, html: RegExp) =>
+    expect
+      .poll(
+        async () =>
+          (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [id]))[0]
+            ?.description_html
+      )
+      .toMatch(html);
 
   const { watch } = await openIssueList(page, seed);
   await page.getByRole("button", { name: "Add work item", exact: true }).click();
@@ -320,14 +335,8 @@ test("I2 (page): the very first character typed into an empty description, a new
   await expect(form).toHaveCount(0);
 
   await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
-  await type(page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`));
-  await expect
-    .poll(
-      async () =>
-        (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [issue.id]))[0]
-          ?.description_html
-    )
-    .toMatch(only);
+  await type(editorOf(issue));
+  await expectStored(issue, only);
 
   await type(page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`));
   const commented = await answerTo(page, "POST", `/api/v0/issues/${issue.id}/comments`, () =>
@@ -335,6 +344,10 @@ test("I2 (page): the very first character typed into an empty description, a new
   );
   expect(commented.status()).toBe(201);
   expect((await commented.json()).comment_html).toMatch(only);
+
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`);
+  await type(editorOf(launch), "Live 🚀");
+  await expectStored(launch, /^<p[^>]*>Live 🚀中文<\/p>$/);
   await expectListPageQuiet(page, watch);
 });
 
