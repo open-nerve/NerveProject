@@ -27,11 +27,12 @@ export function useLateRefusal(root: IssueRootStore, projectId: string, issueId:
       if (state.shown || !inSession() || error instanceof SessionChangedError) return;
       // Told that a comment was not saved that nerve has after all, the user would send it a second time.
       if (what === "comment" && !isRefusal(error)) return;
-      const issue = root.issues.held(issueId);
+      // By its number, which it has while it waits to be read again too, when getIssueById gives no work item.
+      const sequence = root.issues.held(issueId)?.sequence_id;
       const identifier = root.rootStore.projectRoot.project.getProjectIdentifierById(projectId);
       // Deleted by now, or in a project that is no longer the user's: there is nothing left to save it to.
-      if (!issue || !identifier) return;
-      say.current[what](error, { name: `${identifier}-${issue.sequence_id}` });
+      if (!sequence || !identifier) return;
+      say.current[what](error, { name: `${identifier}-${sequence}` });
     };
     return { state, refused };
   }, [root, projectId, issueId]);

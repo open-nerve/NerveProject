@@ -21,6 +21,7 @@ import {
   discard,
   edit,
   editing,
+  empty,
   enter,
   erase,
   form,
@@ -298,8 +299,8 @@ describe("the files of a comment that has no words", () => {
     await tab.click("content_files.upload", form()!);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file's PUT");
   };
-  const paste = async () => {
-    await tab.paste(undefined, [imageFile()], composer());
+  const paste = async (field = composer()) => {
+    await tab.paste(undefined, [imageFile()], field);
     await waitForPickerDOM(() => tab.puts.length === 1, "the image's PUT");
   };
   beforeEach(async () => {
@@ -315,6 +316,21 @@ describe("the files of a comment that has no words", () => {
     await waitForPickerDOM(() => !!form()!.querySelector("img.image-component"), "the image");
     await settled();
     expect(asked(), "the question stays as the image comes").toBe(true);
+    await stay();
+    await go(-1);
+    await discard();
+    expect([at(), sent()]).toEqual([BEFORE, []]);
+  });
+  it("an image on its way to an edit, and then in it, is asked about", async () => {
+    await edit();
+    await empty(editing()!);
+    expect(reloadAsks(), "an edit that erased everything").toBe(false);
+    await paste(editing());
+    await go(-1);
+    expect([asked(), at()]).toEqual([true, HERE]);
+    await arrive();
+    await waitForPickerDOM(() => !!card()!.querySelector("img.image-component"), "the image");
+    await settled();
     await stay();
     await go(-1);
     await discard();

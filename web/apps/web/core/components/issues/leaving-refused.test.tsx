@@ -213,6 +213,16 @@ describe("the last save of a work item that the user has left", () => {
     expect(toasts).toEqual([said("title"), said("description", "errors.issue_archived")]);
   });
 
+  it("is spoken of though the work item waits to be read again", async () => {
+    const { held } = await leaveWithTitle();
+    tab.control.core = (call) => call.answer(problem(500, "internal_error"));
+    await act(async () => void tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined));
+    await settled();
+    expect(tab.app.issue.issues.getIssueById(tab.issue.id)).toBeUndefined();
+    await refuse(held[0]!);
+    expect(toasts).toEqual([said("title")]);
+  });
+
   it("is spoken of when the user is back by then: the detail shown knows nothing of it", async () => {
     const { held } = await leaveWithTitle();
     await go(HERE);
