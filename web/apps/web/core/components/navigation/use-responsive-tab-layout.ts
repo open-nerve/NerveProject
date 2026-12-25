@@ -5,13 +5,17 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ProjectTab } from "@nerve/api-client";
 import type { TNavigationItem } from "./tab-navigation-root";
+
+/** The elements that measure the tabs, each by its tab's key. */
+type TItemRefs = Partial<Record<ProjectTab, HTMLDivElement | null>>;
 
 export type TResponsiveTabLayout = {
   visibleItems: TNavigationItem[];
   overflowItems: TNavigationItem[];
   hasOverflow: boolean;
-  itemRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
+  itemRefs: React.MutableRefObject<TItemRefs>;
   containerRef: (node: HTMLDivElement | null) => void;
 };
 
@@ -37,7 +41,7 @@ export const useResponsiveTabLayout = ({
   isActive,
 }: UseResponsiveTabLayoutProps): TResponsiveTabLayout => {
   // Refs for measuring items
-  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const itemRefs = useRef<TItemRefs>({});
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   // State for responsive behavior
@@ -89,20 +93,17 @@ export const useResponsiveTabLayout = ({
 
   // Calculate how many items can fit
   useEffect(() => {
-    if (!containerWidth || itemRefs.current.length === 0) return;
+    if (!containerWidth) return;
 
     let totalWidth = 0;
     let count = 0;
 
-    for (let i = 0; i < itemRefs.current.length; i++) {
-      const item = itemRefs.current[i];
-      if (!item) continue;
-
-      const itemWidth = item.offsetWidth;
+    for (const item of visibleNavigationItems) {
+      const itemWidth = itemRefs.current[item.key]?.offsetWidth ?? 0;
       const widthWithGap = itemWidth + (count > 0 ? gap : 0);
 
-      // If we still have items to show, reserve space for overflow button
-      const remainingItems = visibleNavigationItems.length - (i + 1);
+      // Reserve space for the overflow button, shown while items follow this one or the user hid some
+      const remainingItems = visibleNavigationItems.length - (count + 1) + hiddenNavigationItems.length;
       const reservedSpace = remainingItems > 0 ? overflowButtonWidth + gap : 0;
 
       if (totalWidth + widthWithGap + reservedSpace <= containerWidth) {
@@ -119,7 +120,7 @@ export const useResponsiveTabLayout = ({
     }
 
     setVisibleCount(count);
-  }, [containerWidth, visibleNavigationItems.length, gap, overflowButtonWidth]);
+  }, [containerWidth, visibleNavigationItems, hiddenNavigationItems, gap, overflowButtonWidth]);
 
   // Memoize active tab index to prevent unnecessary re-renders
   const activeTabIndex = useMemo(

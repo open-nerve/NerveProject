@@ -7,15 +7,13 @@
 import React from "react";
 
 /**
- * Formats a shortcut string for display
- * Converts "cmd+shift+," to proper keyboard symbols
+ * The key caps of a shortcut, one for each of its keys: "cmd+shift+," is ⌘, ⇧ and the comma on a Mac, and Ctrl, Shift
+ * and the comma elsewhere, where the keys have names, each on one cap.
  */
-const formatShortcutForDisplay = (shortcut: string | undefined): string | null => {
-  if (!shortcut) return null;
-
+const keyCapsOf = (shortcut: string): string[] => {
   const isMac = typeof window !== "undefined" && navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
-  const parts = shortcut.split("+").map((part) => {
+  return shortcut.split("+").map((part) => {
     const lower = part.toLowerCase().trim();
 
     // Map to proper symbols
@@ -63,23 +61,20 @@ const formatShortcutForDisplay = (shortcut: string | undefined): string | null =
         return part.toUpperCase();
     }
   });
-
-  return parts.join("");
 };
 
 export function ShortcutBadge({ shortcut }: { shortcut: string | undefined }) {
   if (!shortcut) return null;
 
-  const formatted = formatShortcutForDisplay(shortcut);
-
   return (
     <div className="pointer-events-none inline-flex shrink-0 items-center gap-1 font-medium select-none">
-      {formatted?.split("").map((char, index) => (
-        <React.Fragment key={index}>
-          <kbd className="inline-flex h-5 items-center justify-center rounded-sm border border-strong bg-surface-1 px-1.5 font-code text-10 font-medium text-tertiary">
-            {char.toUpperCase()}
-          </kbd>
-        </React.Fragment>
+      {keyCapsOf(shortcut).map((cap) => (
+        <kbd
+          key={cap}
+          className="inline-flex h-5 items-center justify-center rounded-sm border border-strong bg-surface-1 px-1.5 font-code text-10 font-medium text-tertiary"
+        >
+          {cap}
+        </kbd>
       ))}
     </div>
   );

@@ -18,6 +18,8 @@ const usePeekOverviewOutsideClickDetector = (
     const handleClick = (event: MouseEvent) => {
       if (!(event.target instanceof HTMLElement)) return;
       if (ref.current && !ref.current.contains(event.target)) {
+        // the scrim of a narrow window's sidebar lies over the peek too: a press on it closes the sidebar alone
+        if (event.target.closest("[data-sidebar-scrim]")) return;
         // check for the closest element with attribute name data-prevent-outside-click
         const preventOutsideClickElement = event.target.closest("[data-prevent-outside-click]");
         // if the closest element with attribute name data-prevent-outside-click is found

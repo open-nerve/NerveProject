@@ -1,9 +1,24 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { PowerKCommandRegistry } from "./registry";
 import { ShortcutHandler } from "./shortcut-handler";
-import type { TPowerKContext } from "./types";
+import type { TPowerKCommandConfig, TPowerKContext } from "./types";
+
+// The keys pressed anywhere on the page, as the document's listener hears them: which command each runs, and which are
+// left to the browser and to what has the focus.
+
+const context: TPowerKContext = {
+  params: { workspaceSlug: "ws" },
+  activeCommand: null,
+  activeContext: null,
+  shouldShowContextBasedActions: true,
+  setShouldShowContextBasedActions: () => {},
+  navigate: () => {},
+  closePalette: () => {},
+  setActiveCommand: () => {},
+  setActivePage: () => {},
+};
 
 const consume = (event: KeyboardEvent) => {
   event.preventDefault();
@@ -14,17 +29,6 @@ it.each(["ctrlKey", "metaKey"] as const)(
   "%s+K consumed by the document-root host cannot reopen the palette; a later free key still opens it",
   (modifier) => {
     let opened = 0;
-    const context: TPowerKContext = {
-      params: { workspaceSlug: "ws" },
-      activeCommand: null,
-      activeContext: null,
-      shouldShowContextBasedActions: true,
-      setShouldShowContextBasedActions: () => {},
-      navigate: () => {},
-      closePalette: () => {},
-      setActiveCommand: () => {},
-      setActivePage: () => {},
-    };
     const handler = new ShortcutHandler(
       new PowerKCommandRegistry(),
       () => context,
@@ -55,3 +59,118 @@ it.each(["ctrlKey", "metaKey"] as const)(
     }
   }
 );
+
+describe("the shortcuts of the commands", () => {
+  type Keys = Pick<TPowerKCommandConfig, "shortcut" | "keySequence" | "modifierShortcut">;
+  /** The commands the last press ran, by their ids. */
+  let ran: string[];
+  /** A command that says it ran, by its id, run by the keys given. */
+  const command = (id: string, keys: Keys): TPowerKCommandConfig => ({
+    id,
+    i18n_title: id,
+    group: "miscellaneous",
+    type: "action",
+    action: () => void ran.push(id),
+    closeOnSelect: true,
+    isVisible: () => true,
+    isEnabled: () => true,
+    ...keys,
+  });
+  let handler: ShortcutHandler;
+  /** How many times the palette was opened since the test began. */
+  let opened: number;
+  beforeEach(() => {
+    ran = [];
+    opened = 0;
+    const registry = new PowerKCommandRegistry();
+    registry.registerMultiple([
+      command("help", { modifierShortcut: "cmd+/" }),
+      command("copy id", { modifierShortcut: "cmd+." }),
+      command("copy url", { modifierShortcut: "cmd+shift+," }),
+      command("copy title", { modifierShortcut: "cmd+shift+'" }),
+      command("delete", { modifierShortcut: "cmd+backspace" }),
+      command("assign to me", { shortcut: "i" }),
+      command("go home", { keySequence: "gh" }),
+      command("favorite", { modifierShortcut: "shift+f" }),
+    ]);
+    handler = new ShortcutHandler(
+      registry,
+      () => context,
+      () => {
+        opened++;
+      }
+    );
+    document.addEventListener("keydown", handler.handleKeyDown);
+  });
+  afterEach(() => {
+    document.removeEventListener("keydown", handler.handleKeyDown);
+    handler.destroy();
+  });
+  /** Presses a key: the commands it runs, and whether its default is kept from the browser. */
+  function press(keys: KeyboardEventInit, target: Element = document.body) {
+    ran = [];
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys });
+    target.dispatchEvent(event);
+    return { ran, prevented: event.defaultPrevented };
+  }
+
+  const [ctrl, shift] = [{ ctrlKey: true }, { ctrlKey: true, shiftKey: true }];
+  it.each<[string, KeyboardEventInit, string]>([
+    ["Ctrl+/", { key: "/", code: "Slash", ...ctrl }, "help"],
+    ["Ctrl+/ on the number pad", { key: "/", code: "NumpadDivide", ...ctrl }, "help"],
+    ["Ctrl+/ on a German keyboard, whose / is Shift+7", { key: "/", code: "Digit7", ...shift }, "help"],
+    ["Ctrl+.", { key: ".", code: "Period", ...ctrl }, "copy id"],
+    ["Ctrl+Shift+comma, which types <", { key: "<", code: "Comma", ...shift }, "copy url"],
+    ["Ctrl+Shift+comma on a German keyboard, which types ;", { key: ";", code: "Comma", ...shift }, "copy url"],
+    ["Ctrl+Shift+', which types a double quote", { key: '"', code: "Quote", ...shift }, "copy title"],
+    ["Ctrl+Shift+' on a German keyboard, whose ' is Shift+#", { key: "'", code: "Backslash", ...shift }, "copy title"],
+    ["Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...ctrl }, "delete"],
+  ])("runs the command of a shortcut wherever the keyboard has its keys: %s", (_, keys, id) => {
+    expect(press(keys)).toEqual({ ran: [id], prevented: true });
+  });
+
+  it.each<[string, KeyboardEventInit]>([
+    ["Ctrl+-, the zoom, on a German keyboard, whose - is where a US one has /", { key: "-", code: "Slash", ...ctrl }],
+    ["Cmd+Z on a Dvorak keyboard, whose Z is where a US one has /", { key: "z", code: "Slash", metaKey: true }],
+    [
+      "Cmd+Shift+W on a Dvorak keyboard, whose W is where a US one has the comma",
+      { key: "W", code: "Comma", metaKey: true, shiftKey: true },
+    ],
+    ["Ctrl+Shift+Backspace, no Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...shift }],
+  ])("leaves the browser the keys that are no shortcut: %s", (_, keys) => {
+    expect(press(keys)).toEqual({ ran: [], prevented: false });
+  });
+
+  /** A button on the page, in an element of role when one is given, until the test ends. */
+  function buttonIn(role?: string) {
+    const [around, button] = [document.createElement("div"), document.createElement("button")];
+    if (role) around.setAttribute("role", role);
+    around.append(button);
+    document.body.append(around);
+    onTestFinished(() => around.remove());
+    return button;
+  }
+
+  it("runs a command by one key, by two in a row, and by a letter with Shift, pressed on a button of the page", () => {
+    const button = buttonIn();
+    expect(press({ key: "i" }, button)).toEqual({ ran: ["assign to me"], prevented: true });
+    expect(press({ key: "g" }, button)).toEqual({ ran: [], prevented: false });
+    expect(press({ key: "h" }, button)).toEqual({ ran: ["go home"], prevented: true });
+    expect(press({ key: "F", shiftKey: true }, button)).toEqual({ ran: ["favorite"], prevented: true });
+  });
+
+  it.each(["dialog", "menu", "listbox"])(
+    "leaves an open %s the letters pressed in it, with Shift or without, and runs what Ctrl or Cmd is held for",
+    (role) => {
+      const button = buttonIn(role);
+      for (const target of [button, button.parentElement!]) {
+        for (const keys of [{ key: "i" }, { key: "g" }, { key: "h" }, { key: "F", shiftKey: true }])
+          expect(press(keys, target), keys.key).toEqual({ ran: [], prevented: false });
+        expect(press({ key: "/", code: "Slash", ctrlKey: true }, target)).toEqual({ ran: ["help"], prevented: true });
+      }
+      expect(opened).toBe(0);
+      expect(press({ key: "k", metaKey: true }, button)).toEqual({ ran: [], prevented: true });
+      expect(opened).toBe(1);
+    }
+  );
+});

@@ -82,7 +82,7 @@ export interface IProjectStore {
   restoreProject: (projectId: string) => Promise<Project>;
   joinProject: (projectId: string) => Promise<Project>;
   leaveProject: (project: ProjectRef) => Promise<void>;
-  updateProjectSortOrder: (project: ProjectRef, droppedOnId: string | undefined, dropAtEnd: boolean) => Promise<void>;
+  updateProjectSortOrder: (project: ProjectRef, droppedOnId: string, at: "before" | "after") => Promise<void>;
   /** Confirm an asynchronous change only while its original project facts remain current, including across recovery. */
   withCurrentProject: <T>(projectId: string, send: () => Promise<T>, confirm: (result: T) => void) => Promise<T>;
   confirmProject: (project: ProjectRef, change: Change<Project>) => void;
@@ -392,16 +392,17 @@ export class ProjectStore implements IProjectStore {
     );
 
   /**
-   * @description moves a project in the caller's sidebar where he dropped it: before the project droppedOnId names, or
-   * last for none or at the end. Its place is reckoned in the change's turn, from his projects as nerve last answered
-   * them; the store then shows the place nerve gives it. Fails, changing nothing, when nerve refuses, or asking nerve
-   * nothing when his projects no longer have it in its turn (left, archived or deleted before it).
+   * @description moves a project in the caller's sidebar where he dropped it: right before the project droppedOnId
+   * names, or right after it; last, when his projects no longer have that one. Its place is reckoned in the change's
+   * turn, from all his projects as nerve last answered them, of which the list he dropped it in may show a part; the
+   * store then shows the place nerve gives it. Fails, changing nothing, when nerve refuses, or asking nerve nothing
+   * when his projects no longer have it in its turn (left, archived or deleted before it).
    */
-  updateProjectSortOrder = (project: ProjectRef, droppedOnId: string | undefined, dropAtEnd: boolean): Promise<void> =>
+  updateProjectSortOrder = (project: ProjectRef, droppedOnId: string, at: "before" | "after"): Promise<void> =>
     this.changes(async () => {
       const joined = this.joinedIn(project.workspace_id);
       if (!joined.some((held) => held.id === project.id)) throw new Error("Project not found");
-      const sortOrder = placeAt(joined, "sort_order", droppedOnId, dropAtEnd ? "end" : "before", SIDEBAR_STEP);
+      const sortOrder = placeAt(joined, "sort_order", droppedOnId, at, SIDEBAR_STEP);
       if (sortOrder === undefined) return;
       await this.withCurrentProject(
         project.id,

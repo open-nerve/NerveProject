@@ -4,18 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { observer } from "mobx-react";
+import { useState } from "react";
 // nerve helpers
-import { useOutsideClickDetector } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { PreferencesOutline } from "@makeplane/propel/icons";
 import { ScrollArea } from "@nerve/propel/scrollarea";
 // components
 import { ProjectNavigationDialog } from "@/components/navigation/project-navigation-dialog";
-// hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
-import useSize from "@/hooks/use-window-size";
 import { AppSidebarToggleButton } from "./sidebar-toggle-button";
 import { IconButton } from "@nerve/propel/icon-button";
 
@@ -24,32 +19,16 @@ type TSidebarWrapperProps = {
   quickActions?: React.ReactNode;
 };
 
-export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWrapperProps) {
+export function SidebarWrapper(props: TSidebarWrapperProps) {
   const { children, quickActions } = props;
   // state
   const [isProjectNavDialogOpen, setIsProjectNavDialogOpen] = useState(false);
   const { t } = useTranslation();
-  // store hooks
-  const { toggleSidebar, sidebarCollapsed } = useAppTheme();
-  const windowSize = useSize();
-  // refs
-  const ref = useRef<HTMLDivElement>(null);
-
-  useOutsideClickDetector(ref, () => {
-    if (sidebarCollapsed === false && window.innerWidth < 768) {
-      toggleSidebar();
-    }
-  });
-
-  useEffect(() => {
-    if (windowSize[0] < 768 && !sidebarCollapsed) toggleSidebar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowSize]);
 
   return (
     <>
       <ProjectNavigationDialog isOpen={isProjectNavDialogOpen} onClose={() => setIsProjectNavDialogOpen(false)} />
-      <div ref={ref} className="flex h-full w-full animate-fade-in flex-col">
+      <div className="flex h-full w-full animate-fade-in flex-col">
         <div className="flex flex-col gap-3 px-3">
           {/* Workspace switcher and settings */}
 
@@ -82,4 +61,4 @@ export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWr
       </div>
     </>
   );
-});
+}

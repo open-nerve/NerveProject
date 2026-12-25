@@ -246,7 +246,7 @@
       "id": "S8",
       "class": "ui",
       "source": "M3 收尾加的冒烟（`7661b0ac`）",
-      "why": "纯界面：侧栏的键盘与焦点；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/smoke/s8-sidebar.spec.ts:38`"
+      "why": "纯界面：侧栏的键盘与焦点；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/smoke/s8-sidebar.spec.ts:32`"
     },
     {
       "id": "C2",

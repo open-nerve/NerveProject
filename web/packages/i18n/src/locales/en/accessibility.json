@@ -6,6 +6,7 @@
     "add_reaction": "Add reaction",
     "toasts": "Notifications",
     "app_sidebar": {
+      "close": "Close sidebar",
       "toggle": "Toggle sidebar"
     },
     "project_icon": "Project icon",
@@ -24,8 +25,7 @@
     },
     "sidebar": {
       "main": "Main sidebar",
-      "resize": "Resize sidebar",
-      "peek": "Sidebar peek view"
+      "resize": "Resize sidebar"
     },
     "auth_forms": {
       "clear_email": "Clear email",

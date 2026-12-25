@@ -307,7 +307,7 @@ it.each(["leave", "sort"] as const)(
     const { nerve, store } = await fixture();
     await loadProject(nerve, store, a);
     const at = nerve.calls.length;
-    const writing = track(kind === "leave" ? store.leaveProject(a) : store.updateProjectSortOrder(a, undefined, true));
+    const writing = track(kind === "leave" ? store.leaveProject(a) : store.updateProjectSortOrder(a, b.id, "after"));
     await until(() => nerve.calls.length === at + 1, "old membership or placement write");
     await loadProjects(nerve, store, ws, [b]);
     const fresh = { ...a, name: "rejoined", member_role: 5 as const, sort_order: 99 };

@@ -37,7 +37,7 @@ export const useProject = () => ({ ...holdsNone, getProjectById: () => undefined
 export const useCycles = () => ({ ...holdsNone, getCycleById: () => undefined });
 export const useModules = () => ({ ...holdsNone, getModuleById: () => undefined });
 export const useViews = () => ({ ...holdsNone, getViewById: () => undefined });
-export const useAppTheme = () => ({ toggleSidebar: () => undefined });
+export const useAppTheme = () => ({ closeNarrowSidebar: () => undefined });
 export const usePlatformOS = () => ({ isMobile: false });
 export const useSession = () => ({ status: "signed-in", loginId: "x" });
 

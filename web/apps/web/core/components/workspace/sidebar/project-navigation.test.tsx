@@ -23,7 +23,7 @@ vi.mock("@/hooks/store/use-app-theme", () => ({
   useAppTheme: () => ({
     isExtendedProjectSidebarOpened: false,
     toggleExtendedProjectSidebar: () => {},
-    toggleSidebar: () => {},
+    closeNarrowSidebar: () => {},
   }),
 }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({

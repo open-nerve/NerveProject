@@ -43,6 +43,9 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
                 size="xs"
               />
             }
+            // two members may share a display name: each row is valued by its member, and found by the name
+            value={memberId}
+            keywords={[memberDetails.display_name]}
             isSelected={value.includes(memberId)}
             label={memberDetails?.display_name}
             onSelect={() => handleSelect(memberId)}
