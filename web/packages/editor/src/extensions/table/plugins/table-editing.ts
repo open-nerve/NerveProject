@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { createChainableState } from "@tiptap/core";
 import { undoDepth } from "@tiptap/pm/history";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
@@ -41,37 +42,38 @@ const needTooMuch = (tables: Node[]) => {
   return isTooMuch();
 };
 
-/** The tables that a change has touched. */
+/** The tables that a change has touched, and where they are. */
 const changedTables = (old: Node, current: Node) => {
-  const tables: Node[] = [];
-  // This is how tableEditing finds them. It looks for each block close to where it was, so what is behind several blocks
-  // that were deleted is changed to it, too.
-  const compare = (before: Node, after: Node) => {
+  const tables: { table: Node; pos: number }[] = [];
+  // It looks for each block close to where it was, so what is behind several blocks that were deleted is changed to it.
+  const compare = (before: Node, after: Node, start: number) => {
     if (before === after) return;
     let next = 0;
-    after.forEach((node, _offset, index) => {
+    after.forEach((node, offset, index) => {
       for (let at = next; at < Math.min(before.childCount, index + 3); at++) {
         if (before.child(at) !== node) continue;
         next = at + 1;
         return;
       }
-      if (node.type.spec.tableRole === "table") tables.push(node);
+      const pos = start + offset;
+      if (node.type.spec.tableRole === "table") tables.push({ table: node, pos });
       if (node.isTextblock) return;
       const last = before.maybeChild(next);
-      compare(last?.sameMarkup(node) ? last : node.copy(), node);
+      compare(last?.sameMarkup(node) ? last : node.copy(), node, pos + 1);
     });
   };
-  compare(old, current);
+  compare(old, current, 0);
   return tables;
 };
 
 /** Whether a table has places without a cell, or cells that overlap or go on below its end. */
 const isRagged = (table: Node) => !!TableMap.get(table).problems?.some(({ type }) => type !== "colwidth mismatch");
 
-/** Gives the table at `pos` all of its cells. */
+/** Gives the table at `pos` all of its cells, or removes it if it has none. */
 const makeWhole = (tr: Transaction, pos: number): void => {
   const table = tr.doc.nodeAt(pos)!;
-  const { problems } = TableMap.get(table);
+  const { problems, width } = TableMap.get(table);
+  if (!width) return void tr.delete(pos, pos + table.nodeSize);
 
   const changed = new Map<number, Attrs>();
   for (const problem of problems ?? []) {
@@ -110,10 +112,11 @@ export const inWholeTable =
     if (pos === undefined) return false;
     const table = state.doc.nodeAt(pos)!;
     if (!isRagged(table)) return command(state, dispatch);
+    // where there is no cell at all, nothing says how many are missing
+    if (!TableMap.get(table).width || needTooMuch([table])) return false;
     // The command gets a transaction of its own. Some look up a place through all that is in the one they are given.
     const whole = EditorState.create({ doc: state.doc, selection: state.selection }).tr;
-    if (!needTooMuch([table])) makeWhole(whole, pos);
-    if (isRagged(whole.doc.nodeAt(pos)!)) return false;
+    makeWhole(whole, pos);
     return command(
       EditorState.create({ doc: whole.doc, selection: whole.selection }),
       dispatch &&
@@ -142,40 +145,39 @@ const isOverGap = (selection: Selection): selection is CellSelection => {
 };
 
 /**
- * The table editing of prosemirror-tables, which also makes a table whole when it is edited: it adds the cells that a row
- * lacks, and parts those that overlap. Each repair is a step that copies the list of blocks around it, and all of them are
- * kept until the last is made. By the thousands, they hold up the page for seconds or exhaust its memory. A change that
- * needs so many leaves the tables as they are, and the text in them can still be edited.
+ * The table editing of prosemirror-tables, but for what it does to a table that is edited while it lacks cells, or has
+ * some that overlap: that is makeWhole here. Each repair is a step that copies the list of blocks around it, and all of
+ * them are kept until the last is made. By the thousands, they hold up the page for seconds or exhaust its memory. A
+ * change that needs so many leaves the tables as they are, and the text in them can still be edited.
  */
 export const TableEditingPlugin = (options: TableEditingOptions) => {
   const { spec } = tableEditing(options);
-  const editing = spec.appendTransaction!;
   return new Plugin({
     ...spec,
     appendTransaction(transactions, oldState, state) {
-      const repair = () => {
-        // An undo brings back what was there, places without a cell included.
-        if (undoDepth(state) < undoDepth(oldState)) return editing.call(this, transactions, state, state);
-        if (!needTooMuch(changedTables(oldState.doc, state.doc)))
-          return editing.call(this, transactions, oldState, state);
-        // Where a cell is missing, a command for rows or columns can put a row into a row. A repair throws at that, so
-        // the change does not happen. It does not here either.
-        state.doc.check();
-        // nothing to repair where nothing has changed; it only sees to it that a selection stays within a cell
-        return editing.call(this, transactions, state, state);
-      };
-      const repaired = repair();
-      const { selection } = repaired ?? state;
-      if (!isOverGap(selection)) return repaired;
-      const tr = repaired ?? state.tr;
-      const { $anchorCell, $headCell } = selection;
-      const isTooMuch = needTooMuch([$anchorCell.node(-1)]);
-      // A key that leads into the gap itself finds no cell to select up to. It does the next time.
-      if (isTooMuch || $headCell.nodeAfter?.type.spec.tableRole === "row")
-        tr.setSelection(new CellSelection($anchorCell));
-      if (!isTooMuch) makeWhole(tr, $anchorCell.before(-1));
-      // To select something is nothing to undo.
-      return tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
+      const { tr } = state;
+      const tables = changedTables(oldState.doc, state.doc);
+      // An undo brings back what was there, places without a cell included.
+      const isUndo = undoDepth(state) < undoDepth(oldState);
+      if (!isUndo && !needTooMuch(tables.map(({ table }) => table)))
+        for (const { pos } of tables.toReversed()) makeWhole(tr, pos);
+
+      // Told that nothing has changed, it only sees to it that a selection stays within a cell.
+      const repaired = createChainableState({ state, transaction: tr });
+      spec.appendTransaction!.call(this, transactions, repaired, repaired);
+
+      const { selection } = tr;
+      if (isOverGap(selection)) {
+        const { $anchorCell, $headCell } = selection;
+        const isTooMuch = needTooMuch([$anchorCell.node(-1)]);
+        // A key that leads into the gap itself finds no cell to select up to. It does the next time.
+        if (isTooMuch || $headCell.nodeAfter?.type.spec.tableRole === "row")
+          tr.setSelection(new CellSelection($anchorCell));
+        if (!isTooMuch) makeWhole(tr, $anchorCell.before(-1));
+        // To select something is nothing to undo.
+        tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
+      }
+      return tr.docChanged || tr.selectionSet ? tr : undefined;
     },
   });
 };

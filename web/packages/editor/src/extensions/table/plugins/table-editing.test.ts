@@ -57,6 +57,40 @@ it.each([
   editor.state.doc.check();
 });
 
+it.each([
+  { short: ["a b", "c d e"], whole: ["a b _", "cx d e"] },
+  { short: ["a b c", "d e", "f g"], whole: ["a b cx", "d e _", "f g _"] },
+])("leaves the cells of a short row in their columns: $short", async ({ short, whole }) => {
+  const editor = await createEditor({ content: rows(...short) });
+  caretIn(editor, "c");
+  typeText(editor, "x");
+  expect(tableRows(editor)).toEqual(whole);
+  editor.commands.undo();
+  expect(tableRows(editor)).toEqual(short);
+});
+
+it("makes a table within a cell of another whole, too", async () => {
+  const inner = rows("a b", "c d e");
+  const editor = await createEditor({
+    content: `<table><tbody><tr><td><p>f</p></td></tr><tr><td>${inner}</td><td><p>g</p></td></tr></tbody></table>`,
+  });
+  caretIn(editor, "c");
+  typeText(editor, "x");
+  const texts = [...editor.view.dom.querySelectorAll("table table tr")].map((row) =>
+    [...row.querySelectorAll("p")].map((cell) => cell.textContent || "_").join(" ")
+  );
+  expect(texts).toEqual(["a b _", "cx d e"]);
+  expect(TableMap.get(editor.state.doc.firstChild!).problems).toBeNull();
+});
+
+it("leaves nothing of a pasted table that has no cells", async () => {
+  const editor = await createEditor({ content: "<p>x</p>" });
+  editor.commands.setTextSelection(2);
+  editor.commands.insertContent("<table><tbody><tr></tr></tbody></table><p>y</p>");
+  expect(editor.view.dom.querySelector("table")).toBeNull();
+  expect(editor.state.doc.textContent).toBe("xy");
+});
+
 it("makes another table whole next to one that needs too much", async () => {
   const editor = await createEditor({ content: `${lackingOne(301)}${lackingOne(1)}` });
   type(editor, tables(editor)[1]!.start, "a");
