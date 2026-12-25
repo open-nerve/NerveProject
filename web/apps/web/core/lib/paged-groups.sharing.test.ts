@@ -24,14 +24,15 @@ const at = (group: string, subgroup: string): PagePart => ({ group, subgroup });
 const FROM = at("A", "high");
 const TO = at("B", "high");
 
-/** The board after nerve confirms a work item of A's high lane, the first by default, in B's. */
-function moved(value: PagedGroups, id = "A-high-1"): PagedGroups {
+/** The board after nerve confirms a work item of A's high lane, the first by default, in B's, or where the fields say. */
+function moved(value: PagedGroups, id = "A-high-1", to: Partial<Issue> = { state_id: "B" }): PagedGroups {
   const issue = issues.find((one) => one.id === id)!;
-  const after: Issue = { ...issue, state_id: "B", updated_at: "2026-10-29T00:00:00Z" };
+  const after: Issue = { ...issue, ...to, updated_at: "2026-10-29T00:00:00Z" };
   const change = { id: issue.id, beforeSnapshot: { kind: "known" as const, issue }, after };
   return confirmGroups(value, change, context, new Set([1])).value;
 }
 const shown = (value: PagedGroups, part: PagePart) => cell(value, part).rows.map((row) => row.id);
+const lanes = (value: PagedGroups) => Object.fromEntries(value.subgroupTotals!);
 const evidence = (value: PagedGroups) => [...value.counterEvidence!.values()];
 /** How many writes each counter knows of since its source was read; the same of all of them. */
 const known = (value: PagedGroups) => new Set(evidence(value).map(({ confirmed }) => confirmed.size));
@@ -51,6 +52,14 @@ describe("what a change leaves as it was", () => {
     expect(next.groups.get("C")).toBe(value.groups.get("C"));
     for (const part of [at("A", "low"), at("B", "low")]) expect(cell(next, part)).toBe(cell(value, part));
     expect(cell(next, FROM).rows[0]).toBe(cell(value, FROM).rows[1]);
+    expect(value, "the value before").toEqual(before);
+  });
+
+  it("a write's from one lane to another: how many each lane held", () => {
+    const value = board();
+    const before = structuredClone(value);
+    expect(lanes(moved(value, "A-high-1", { priority: "low" }))).toEqual({ high: 8, low: 10 });
+    expect(lanes(value)).toEqual({ high: 9, low: 9 });
     expect(value, "the value before").toEqual(before);
   });
 
