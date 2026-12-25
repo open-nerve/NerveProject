@@ -279,11 +279,10 @@ describe("a rich-text editor built like the kept ones", () => {
       content:
         '<p><span data-type="emoji" data-name="+1">👍</span> <span data-type="emoji" data-name="heart">❤</span></p>',
     });
-    expect(editor.getText()).toBe("👍 ❤");
+    expect(editor.getText()).toBe("👍\uFE0F \u2764\uFE0F");
     editor.commands.focus("end");
-    expect(editor.commands.setEmoji("smile")).toBe(true);
-    expect(editor.commands.setEmoji("not-a-real-emoji")).toBe(false);
-    expect(editor.getText()).toBe("👍 ❤😄");
+    typeText(editor, ":smile::not-a-real-emoji:");
+    expect(editor.getText()).toBe("👍\uFE0F \u2764\uFE0F😄:not-a-real-emoji:");
     const saved = editor.getHTML();
     expect(parse(saved).querySelectorAll("img")).toHaveLength(0);
     expect(saved).toContain('data-name="+1"');

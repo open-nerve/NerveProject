@@ -47,6 +47,9 @@ export const CustomMentionExtensionConfig = Mention.extend<TMentionExtensionOpti
   renderText({ node }) {
     return getMentionDisplayText(this.options, node);
   },
+
+  // The library's Backspace also takes out what comes right after the mention. ProseMirror deletes the mention alone.
+  addKeyboardShortcuts: () => ({}),
 });
 
 function getMentionDisplayText(options: TMentionExtensionOptions, node: NodeType): string {

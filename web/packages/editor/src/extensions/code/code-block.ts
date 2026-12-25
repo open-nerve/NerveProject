@@ -4,12 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
+import { InputRule, mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
 import { trimLines } from "../markdown-paste";
+import { writeOut } from "./utils/write-out";
 
 export type CodeBlockOptions = {
   /**
@@ -47,6 +48,9 @@ declare module "@tiptap/core" {
     };
   }
 }
+
+/** Whether a value is one word. It is written into the class of the code, where a second would be a class of its own. */
+export const isLanguage = (value: unknown): value is string => typeof value === "string" && /^\S+$/.test(value);
 
 const backtickInputRegex = /^```([a-z]+)?[\s\n]$/;
 const tildeInputRegex = /^~~~([a-z]+)?[\s\n]$/;
@@ -236,25 +240,30 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
   },
 
   addInputRules() {
-    return [
-      textblockTypeInputRule({
-        find: backtickInputRegex,
+    return [backtickInputRegex, tildeInputRegex].map((find) => {
+      const { handler } = textblockTypeInputRule({
+        find,
         type: this.type,
         getAttributes: (match) => ({
           language: match[1],
         }),
-      }),
-      textblockTypeInputRule({
-        find: tildeInputRegex,
-        type: this.type,
-        getAttributes: (match) => ({
-          language: match[1],
-        }),
-      }),
-    ];
+      });
+      return new InputRule({
+        find,
+        // not left to the plugin below, so that Backspace takes all of it back
+        handler: (props) => (handler(props) === null ? null : void writeOut(props.state.tr)),
+      });
+    });
   },
   addProseMirrorPlugins() {
     return [
+      new Plugin({
+        key: new PluginKey("writeOut"),
+        appendTransaction: (transactions, _before, state) => {
+          const tr = writeOut(state.tr, transactions);
+          return tr.docChanged ? tr : null;
+        },
+      }),
       new Plugin({
         key: new PluginKey("codeBlockVSCodeHandlerCustom"),
         props: {
@@ -303,7 +312,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
               const vscodeData = vscode ? JSON.parse(vscode) : undefined;
               const language = vscodeData?.mode;
 
-              if (vscodeData && language) {
+              if (isLanguage(language)) {
                 const { tr } = view.state;
                 const { $from } = tr.selection;
 

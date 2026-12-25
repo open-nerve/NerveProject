@@ -64,8 +64,8 @@ func TestOpenAPIHandsOutACopy(t *testing.T) {
 // The embedded document says what the bundled contract says: without the
 // texts written out at the end of the API's and of each operation's
 // description, the notes on codes that go into them, and which objects are
-// closed (TestTheDocumentClosesOnlyWhatARequestHolds), kin-openapi's models
-// of the two write the same JSON. A hand edit of openapi.json, or a bundle
+// closed (TestTheDocumentOpensWhatAnAnswerHolds), kin-openapi's models of
+// the two write the same JSON. A hand edit of openapi.json, or a bundle
 // it was not written from again, shows here in the server job, without
 // waiting for gen-check-web. kin's model drops four things of the text (an
 // empty properties: {} and three required: false): an edit there is for
@@ -96,13 +96,15 @@ func TestTheDocumentSaysWhatTheContractSays(t *testing.T) {
 	}
 }
 
-// An object a request holds is closed, as the contract closes them all:
-// nerve refuses a property it does not know there. Every other object is
-// open: a client generated from the document, or a receiver of webhooks
-// that checks against it, takes a property nerve adds later.
-func TestTheDocumentClosesOnlyWhatARequestHolds(t *testing.T) {
+// An object that an answer or a webhook delivery holds is open: a client
+// generated from the document, or a receiver that checks a delivery against
+// it, takes a property nerve adds later. So is one that a request holds
+// too, although nerve refuses a property it does not know there: the
+// document promises the reader first, and its text says the other. An
+// object that only a request holds is closed, as the contract closes all.
+func TestTheDocumentOpensWhatAnAnswerHolds(t *testing.T) {
 	_, public := documents(t)
-	inRequests, elsewhere := map[*openapi3.Schema]bool{}, map[*openapi3.Schema]bool{}
+	inRequests, inAnswers := map[*openapi3.Schema]bool{}, map[*openapi3.Schema]bool{}
 	for _, item := range public.Paths.Map() {
 		for _, p := range item.Parameters {
 			reach(p.Value.Schema, inRequests)
@@ -116,33 +118,36 @@ func TestTheDocumentClosesOnlyWhatARequestHolds(t *testing.T) {
 			}
 			for _, answer := range op.Responses.Map() {
 				for _, media := range answer.Value.Content {
-					reach(media.Schema, elsewhere)
+					reach(media.Schema, inAnswers)
 				}
 			}
 		}
 	}
 	for _, item := range public.Webhooks {
-		reach(item.Post.RequestBody.Value.Content["application/json"].Schema, elsewhere)
+		reach(item.Post.RequestBody.Value.Content["application/json"].Schema, inAnswers)
 	}
-	closed, open := 0, 0
-	for schema := range elsewhere {
-		if schema.Type.Includes("object") && !inRequests[schema] {
+	open, shared, closed := 0, 0, 0
+	for schema := range inAnswers {
+		if schema.Type.Includes("object") {
 			open++
+			if inRequests[schema] {
+				shared++
+			}
 			if schema.AdditionalProperties.Has != nil {
-				t.Errorf("an object with %q, which no request holds, says additionalProperties", slices.Sorted(maps.Keys(schema.Properties)))
+				t.Errorf("an object with %q, which an answer holds, says additionalProperties", slices.Sorted(maps.Keys(schema.Properties)))
 			}
 		}
 	}
 	for schema := range inRequests {
-		if schema.Type.Includes("object") {
+		if schema.Type.Includes("object") && !inAnswers[schema] {
 			closed++
 			if has := schema.AdditionalProperties.Has; has == nil || *has {
-				t.Errorf("an object with %q, which a request holds, is open", slices.Sorted(maps.Keys(schema.Properties)))
+				t.Errorf("an object with %q, which only a request holds, is open", slices.Sorted(maps.Keys(schema.Properties)))
 			}
 		}
 	}
-	if closed == 0 || open == 0 {
-		t.Errorf("the document has %d objects in requests and %d elsewhere: want some of each", closed, open)
+	if shared == 0 || shared == open || closed == 0 {
+		t.Errorf("the document has %d objects in answers, %d of them in requests too, and %d in requests alone: want some of each", open, shared, closed)
 	}
 }
 

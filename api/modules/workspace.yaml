@@ -616,7 +616,11 @@ components:
           type: [string, 'null']
           format: uuid
         logo_url:
-          description: A signed URL for the current valid logo; null if unavailable.
+          description: >-
+            Where to read the workspace's logo until logo_url_expires_at, with a
+            GET and without the bearer token: a URL, or a path on this instance,
+            as /static/local/…, to put after the instance's own address. Null
+            when there is no logo.
           type: [string, 'null']
         logo_url_expires_at:
           type: [string, 'null']
@@ -674,7 +678,11 @@ components:
         last_name:
           type: string
         avatar_url:
-          description: A signed URL for the member's current valid avatar; null if unavailable.
+          description: >-
+            Where to read the member's avatar until avatar_url_expires_at, with
+            a GET and without the bearer token: a URL, or a path on this
+            instance, as /static/local/…, to put after the instance's own
+            address. Null when there is no avatar.
           type: [string, 'null']
         avatar_url_expires_at:
           type: [string, 'null']
@@ -852,7 +860,11 @@ components:
         workspace_slug:
           type: string
         workspace_logo_url:
-          description: A signed URL for this invitation's fixed workspace logo; null if unavailable.
+          description: >-
+            Where to read the workspace's logo until
+            workspace_logo_url_expires_at, with a GET and without the bearer
+            token: a URL, or a path on this instance, as /static/local/…, to put
+            after the instance's own address. Null when there is no logo.
           type: [string, 'null']
         workspace_logo_url_expires_at:
           type: [string, 'null']

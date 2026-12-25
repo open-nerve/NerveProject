@@ -255,6 +255,13 @@ ul[data-type="taskList"] li[data-checked="true"] {
 }
 /* end code block, inline code */
 
+/* keys, whose colors the typography plugin has for a light page only */
+.ProseMirror {
+  --tw-prose-kbd: var(--text-color-primary);
+  --tw-prose-kbd-shadows: --alpha(var(--text-color-primary) / 10%);
+}
+/* end keys */
+
 div[data-type="horizontalRule"] {
   line-height: 0;
   padding: var(--divider-padding-top) 0 var(--divider-padding-bottom) 0;

@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { keymap } from "@tiptap/pm/keymap";
-import type { MarkType, Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { CodemarkState } from "prosemirror-codemark";
 
@@ -37,12 +36,48 @@ export const codeBackspace = (codemark: Plugin<CodemarkState>) =>
   });
 
 /**
- * The caret at the ends of inline code, where prosemirror-codemark draws one of its own that shows whether it is in the
- * code or beside it: what the browser would do wrong from there.
+ * The plugin of prosemirror-codemark, which draws a caret of its own at the ends of inline code to show whether it is in
+ * the code or beside it, without two things that it does:
+ *
+ * - It answers a backtick over a selection. It would do so before our rule, and in a code block take the key for nothing.
+ * - It draws the caret while an input method composes. The browser's own caret stands behind the drawn one. What is
+ *   composed there would be a text of its own, around which the code is drawn anew: the input method would start again
+ *   with each letter, and leave those that it had so far.
  */
-export const codeCaret = (type: MarkType) => {
-  const isCode = (node: Node | null) => !!node && !!type.isInSet(node.marks);
+export const drawnCaret = ({ spec }: Plugin<CodemarkState>): Plugin<CodemarkState> => {
+  const { attributes, decorations, handleKeyDown, ...props } = spec.props!;
+  let isComposing = false;
   return new Plugin({
+    ...spec,
+    props: {
+      ...props,
+      attributes(state) {
+        return !isComposing && typeof attributes === "function" ? attributes.call(this, state) : {};
+      },
+      decorations(state) {
+        return isComposing ? null : decorations!.call(this, state);
+      },
+      handleKeyDown(view, event) {
+        return event.key !== "`" && handleKeyDown!.call(this, view, event);
+      },
+      handleDOMEvents: {
+        compositionstart(view) {
+          isComposing = true;
+          if (this.getState(view.state)?.active) view.updateState(view.state);
+          return false;
+        },
+        compositionend() {
+          isComposing = false;
+          return false;
+        },
+      },
+    },
+  });
+};
+
+/** What the browser would do wrong from the caret at the start of inline code, where one is drawn. */
+export const codeCaret = () =>
+  new Plugin({
     key: new PluginKey("codeCaret"),
     props: {
       // Before a text, the drawn caret stands in all the marks of that text, and the browser moves or deletes no further
@@ -57,19 +92,5 @@ export const codeCaret = (type: MarkType) => {
         }
         return false;
       },
-      handleDOMEvents: {
-        // Right before code, an input method would compose in the text in front of the drawn caret and start again each
-        // time that is redrawn, which leaves what it had so far. Where marks are stored, ProseMirror sets off a text of
-        // its own for it.
-        compositionstart: (view) => {
-          const { selection, storedMarks, tr } = view.state;
-          const { $head, empty } = selection;
-          if (empty && !storedMarks && !isCode($head.nodeBefore) && isCode($head.nodeAfter)) {
-            view.dispatch(tr.setStoredMarks($head.marks()));
-          }
-          return false;
-        },
-      },
     },
   });
-};

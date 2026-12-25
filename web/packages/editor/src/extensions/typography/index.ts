@@ -2,6 +2,8 @@ import type { InputRule } from "@tiptap/core";
 import { Extension } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { rulesByPosition } from "@/extensions/input-rules";
 import type { TypographyOptions } from "./inputRules";
 import {
   emDash,
@@ -107,6 +109,6 @@ export const CustomTypographyExtension = Extension.create<TypographyOptions>({
       rules.push(threeQuarters(this.options.threeQuarters));
     }
 
-    return rules;
+    return rulesByPosition(this.editor, rules);
   },
 });

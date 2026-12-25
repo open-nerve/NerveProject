@@ -20,6 +20,7 @@ import type { ISvgIcons } from "@nerve/propel/icons";
 import { findTable, getSelectedColumns } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { duplicateColumns } from "../actions";
+import { inWholeTable } from "../../table-editing";
 import { TableDragHandleDropdownColorSelector } from "../color-selector";
 
 const DROPDOWN_ITEMS: {
@@ -44,16 +45,13 @@ const DROPDOWN_ITEMS: {
     key: "duplicate",
     label: "Duplicate",
     icon: CopyOutline,
-    action: (editor) => {
-      const table = findTable(editor.state.selection);
-      if (!table) return;
-
-      const tableMap = TableMap.get(table.node);
-      let tr = editor.state.tr;
-      const selectedColumns = getSelectedColumns(editor.state.selection, tableMap);
-      tr = duplicateColumns(table, selectedColumns, tr);
-      editor.view.dispatch(tr);
-    },
+    action: (editor) =>
+      inWholeTable(({ selection, tr }, dispatch) => {
+        const table = findTable(selection);
+        if (!table) return false;
+        dispatch?.(duplicateColumns(table, getSelectedColumns(selection, TableMap.get(table.node)), tr));
+        return true;
+      })(editor.state, editor.view.dispatch),
   },
   {
     key: "clear-contents",

@@ -13,110 +13,13 @@ import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpe
 // local imports
 import { cloneTableCell, constructDragPreviewTable, getSelectedCellPositions, hideCellContent } from "../utils";
 
-type TableColumn = {
-  left: number;
-  width: number;
-};
-
-/**
- * @description Calculate the index where the dragged column should be dropped.
- * @param {number} col - The column index.
- * @param {TableColumn[]} columns - The columns.
- * @param {number} left - The left position of the dragged column.
- * @returns {number} The index where the dragged column should be dropped.
- */
-export const calculateColumnDropIndex = (col: number, columns: TableColumn[], left: number): number => {
-  const currentColumnLeft = columns[col].left;
-  const currentColumnRight = currentColumnLeft + columns[col].width;
-
-  const draggedColumnLeft = left;
-  const draggedColumnRight = draggedColumnLeft + columns[col].width;
-
-  const isDraggingToLeft = draggedColumnLeft < currentColumnLeft;
-  const isDraggingToRight = draggedColumnRight > currentColumnRight;
-
-  const isFirstColumn = col === 0;
-  const isLastColumn = col === columns.length - 1;
-
-  if ((isFirstColumn && isDraggingToLeft) || (isLastColumn && isDraggingToRight)) {
-    return col;
-  }
-
-  const firstColumn = columns[0];
-  if (isDraggingToLeft && draggedColumnLeft <= firstColumn.left) {
-    return 0;
-  }
-
-  const lastColumn = columns[columns.length - 1];
-  if (isDraggingToRight && draggedColumnRight >= lastColumn.left + lastColumn.width) {
-    return columns.length - 1;
-  }
-
-  let dropColumnIndex = col;
-  if (isDraggingToRight) {
-    const findHoveredColumn = columns.find((p, index) => {
-      if (index === col) return false;
-      const currentColumnCenter = p.left + p.width / 2;
-      const currentColumnEdge = p.left + p.width;
-      const nextColumn = columns[index + 1] as TableColumn | undefined;
-      const nextColumnCenter = nextColumn ? nextColumn.width / 2 : 0;
-
-      return draggedColumnRight >= currentColumnCenter && draggedColumnRight < currentColumnEdge + nextColumnCenter;
-    });
-    if (findHoveredColumn) {
-      dropColumnIndex = columns.indexOf(findHoveredColumn);
-    }
-  }
-
-  if (isDraggingToLeft) {
-    const findHoveredColumn = columns.find((p, index) => {
-      if (index === col) return false;
-      const currentColumnCenter = p.left + p.width / 2;
-      const prevColumn = columns[index - 1] as TableColumn | undefined;
-      const prevColumnLeft = prevColumn ? prevColumn.left : 0;
-      const prevColumnCenter = prevColumn ? prevColumn.width / 2 : 0;
-
-      return draggedColumnLeft <= currentColumnCenter && draggedColumnLeft > prevColumnLeft + prevColumnCenter;
-    });
-    if (findHoveredColumn) {
-      dropColumnIndex = columns.indexOf(findHoveredColumn);
-    }
-  }
-
-  return dropColumnIndex;
-};
-
-/**
- * @description Get the node information of the columns in the table- their offset left and width.
- * @param {TableNodeLocation} table - The table node location.
- * @param {Editor} editor - The editor instance.
- * @returns {TableColumn[]} The information of the columns in the table.
- */
-export const getTableColumnNodesInfo = (table: TableNodeLocation, editor: Editor): TableColumn[] => {
-  const result: TableColumn[] = [];
-  let leftPx = 0;
-
-  const tableMap = TableMap.get(table.node);
-  if (!tableMap || tableMap.height === 0 || tableMap.width === 0) {
-    return result;
-  }
-
-  for (let col = 0; col < tableMap.width; col++) {
-    const cellPos = tableMap.map[col];
-    if (cellPos === undefined) continue;
-
-    const dom = editor.view.domAtPos(table.start + cellPos + 1);
-    if (dom.node instanceof HTMLElement) {
-      if (col === 0) {
-        leftPx = dom.node.offsetLeft;
-      }
-      result.push({
-        left: dom.node.offsetLeft - leftPx,
-        width: dom.node.offsetWidth,
-      });
-    }
-  }
-  return result;
+/** How far each line between the columns is from the first one. Where a merged cell is across, nothing can be put. */
+export const getColumnEdges = (table: TableNodeLocation, editor: Editor): number[] => {
+  const { map, width } = TableMap.get(table.node);
+  const cells = map.slice(0, width).map((cell) => editor.view.nodeDOM(table.start + cell) as HTMLElement);
+  const last = cells[width - 1];
+  const edges = [...cells.map(({ offsetLeft }) => offsetLeft), last.offsetLeft + last.offsetWidth];
+  return edges.map((edge) => edge - edges[0]);
 };
 
 /**

@@ -34,7 +34,7 @@ import {
   selectColumn,
 } from "@/extensions/table/table/utilities/helpers";
 // local imports
-import { moveSelectedColumns } from "../actions";
+import { getMove, moveSelectedColumns } from "../actions";
 import {
   DROP_MARKER_THICKNESS,
   getColDragMarker,
@@ -44,9 +44,10 @@ import {
   updateColDragMarker,
   updateColDropMarker,
 } from "../marker-utils";
-import { showCellContent } from "../utils";
+import { inWholeTable } from "../../table-editing";
+import { getDropLine, selectByHandle, showCellContent } from "../utils";
 import { ColumnOptionsDropdown } from "./dropdown";
-import { calculateColumnDropIndex, constructColumnDragPreview, getTableColumnNodesInfo } from "./utils";
+import { constructColumnDragPreview, getColumnEdges } from "./utils";
 
 export type ColumnDragHandleProps = {
   col: number;
@@ -91,10 +92,7 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) {
-        const table = findTable(editor.state.selection);
-        if (table) editor.view.dispatch(selectColumn(table, col, editor.state.tr));
-      }
+      if (open) selectByHandle(editor, selectColumn, col);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -142,17 +140,16 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
       activeListenersRef.current.mouseup = undefined;
       activeListenersRef.current.mousemove = undefined;
 
-      const table = findTable(editor.state.selection);
-      if (!table) return;
-
-      editor.view.dispatch(selectColumn(table, col, editor.state.tr));
+      const table = selectByHandle(editor, selectColumn, col);
+      const { selection } = editor.state;
+      if (!table || !isCellSelection(selection)) return;
 
       // drag column
       const tableWidthPx = getTableWidthPx(table, editor);
-      const columns = getTableColumnNodesInfo(table, editor);
+      const move = getMove(table, selection, "column");
+      const edges = getColumnEdges(table, editor);
 
-      let dropIndex = col;
-      const startLeft = columns[col].left ?? 0;
+      let dropLine = move.start;
       const startX = e.clientX;
       const tableElement = editor.view.nodeDOM(table.pos);
 
@@ -174,16 +171,13 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
           showCellContent(editor);
         }
 
-        if (col !== dropIndex) {
-          let tr = editor.state.tr;
-          const selection = editor.state.selection;
-          if (isCellSelection(selection)) {
-            const selectedTable = findTable(selection);
-            if (selectedTable) {
-              tr = moveSelectedColumns(editor, selectedTable, selection, dropIndex, tr);
-            }
-          }
-          editor.view.dispatch(tr);
+        if (dropLine !== move.start) {
+          inWholeTable((state, dispatch) => {
+            const selectedTable = findTable(state.selection);
+            if (!selectedTable || !isCellSelection(state.selection)) return false;
+            dispatch?.(moveSelectedColumns(editor, selectedTable, state.selection, dropLine, state.tr));
+            return true;
+          })(editor.state, editor.view.dispatch);
         }
       };
 
@@ -191,8 +185,8 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
 
       const handleMove = (moveEvent: MouseEvent) => {
         if (!dropMarker || !dragMarker) return;
-        const currentLeft = startLeft + moveEvent.clientX - startX;
-        dropIndex = calculateColumnDropIndex(col, columns, currentLeft);
+        const by = moveEvent.clientX - startX;
+        dropLine = getDropLine(move, edges, by);
 
         if (!pseudoColumn) {
           pseudoColumn = constructColumnDragPreview(editor, editor.state.selection, table);
@@ -202,14 +196,12 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
           }
         }
 
-        const dragMarkerWidthPx = columns[col].width;
-        const dragMarkerLeftPx = Math.max(0, Math.min(currentLeft, tableWidthPx - dragMarkerWidthPx));
-        const dropMarkerLeftPx =
-          dropIndex <= col ? columns[dropIndex].left : columns[dropIndex].left + columns[dropIndex].width;
+        const dragMarkerWidthPx = edges[move.end] - edges[move.start];
+        const dragMarkerLeftPx = Math.max(0, Math.min(edges[move.start] + by, tableWidthPx - dragMarkerWidthPx));
 
         updateColDropMarker({
           element: dropMarker,
-          left: dropMarkerLeftPx - Math.floor(DROP_MARKER_THICKNESS / 2) - 1,
+          left: edges[dropLine] - Math.floor(DROP_MARKER_THICKNESS / 2) - 1,
           width: DROP_MARKER_THICKNESS,
         });
         updateColDragMarker({

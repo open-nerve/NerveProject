@@ -4428,9 +4428,11 @@ export interface components {
             name: string;
             value: string;
         };
+        /** @description The request that sends a file's bytes: a PUT to url, with the headers given and without the bearer token. Its body is the file, exactly Asset.size bytes, and its Content-Length says so: a chunked one is refused. The bytes have arrived when it answers 204, from an instance that keeps the files itself, or 200, from an S3 store; then confirm them with completeAsset. */
         Upload: {
             /** @enum {string} */
             method: "PUT";
+            /** @description Where to send the bytes: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. */
             url: string;
             /** @description The headers to send with the bytes, each once, sorted by name. */
             headers: components["schemas"]["UploadHeader"][];
@@ -4451,6 +4453,7 @@ export interface components {
             name?: string;
         };
         Content: {
+            /** @description Where to read the bytes, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. */
             url: string;
             /**
              * Format: date-time
@@ -4525,11 +4528,11 @@ export interface components {
             avatar_asset_id: string | null;
             /** Format: uuid */
             cover_image_asset_id: string | null;
-            /** @description Short-lived authorized image URL, or null if no live bound image exists. */
+            /** @description Where to read the account's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar. */
             avatar_url: string | null;
             /** Format: date-time */
             avatar_url_expires_at: string | null;
-            /** @description Short-lived authorized image URL, or null if no live bound image exists. */
+            /** @description Where to read the account's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no cover image. */
             cover_image_url: string | null;
             /** Format: date-time */
             cover_image_url_expires_at: string | null;
@@ -4741,7 +4744,7 @@ export interface components {
             timezone: string;
             /** Format: uuid */
             logo_asset_id: string | null;
-            /** @description A signed URL for the current valid logo; null if unavailable. */
+            /** @description Where to read the workspace's logo until logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo. */
             logo_url: string | null;
             /** Format: date-time */
             logo_url_expires_at: string | null;
@@ -4785,7 +4788,7 @@ export interface components {
             display_name: string;
             first_name: string;
             last_name: string;
-            /** @description A signed URL for the member's current valid avatar; null if unavailable. */
+            /** @description Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar. */
             avatar_url: string | null;
             /** Format: date-time */
             avatar_url_expires_at: string | null;
@@ -4861,7 +4864,7 @@ export interface components {
             declined: boolean;
             workspace_name: string;
             workspace_slug: string;
-            /** @description A signed URL for this invitation's fixed workspace logo; null if unavailable. */
+            /** @description Where to read the workspace's logo until workspace_logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo. */
             workspace_logo_url: string | null;
             /** Format: date-time */
             workspace_logo_url_expires_at: string | null;
@@ -4967,7 +4970,7 @@ export interface components {
             cover_image_asset_id: string | null;
             /** @description Stable cover-01 through cover-29; the frontend resolves its bundled image. */
             cover_builtin_id: string | null;
-            /** @description Signed uploaded cover URL; null for a built-in cover or unavailable asset. */
+            /** @description Where to read the project's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when none was uploaded, as with a built-in cover (cover_builtin_id). */
             cover_image_url: string | null;
             /** Format: date-time */
             cover_image_url_expires_at: string | null;
@@ -5297,6 +5300,7 @@ export interface components {
         /** @description What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published. */
         IssueDraftPayload: {
             name?: string;
+            /** @description Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters. */
             description_html?: string;
             /** Format: uuid */
             state_id?: string;

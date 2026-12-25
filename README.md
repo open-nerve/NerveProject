@@ -37,6 +37,7 @@ make          # 查看所有命令
   - 不停、不删别的项目的容器，也不重启 Docker Desktop。
   - 可选的彻底做法（不是必需的）：把 macOS 的临时端口段收到 55000 以下、也不碰上面的一段，例如 `sudo sysctl -w net.inet.ip.portrange.first=32768 net.inet.ip.portrange.last=54999`（重启后恢复原值）。
 - 后端的配置文件在 `server/configs/`，任何一项都可以用环境变量覆盖：`NERVE_` 加上配置路径，层级之间用双下划线，例如 `database.url` 对应 `NERVE_DATABASE__URL`。个人的本地覆盖写在 `server/configs/config.local.yaml`（不进仓库，只在 dev 环境生效）。
+- **`make run` 说库比程序新**：别的分支给这个开发库做过更新的迁移。另起一个库（下一条），或者 `make dev-db-reset` 删掉它的数据、`make dev-db` 从头来。
 - **换了开发库的端口时**：`NERVE_DEV_DB_PORT` 只改变 compose 映射的端口，`server/configs/config.dev.yaml` 中的数据库地址仍然是 55432。还需要覆盖 `database.url`，例如：
 
   ```bash
@@ -57,7 +58,7 @@ make          # 查看所有命令
 
 - **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
   - 改 `VERSION ?=`；
-  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版；
+  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版。标签不带预发布段，所以试候选版（例如 `v<X.Y.Z>-rc.1`）时，要在 `.env` 里用 `NERVE_IMAGE` 写明候选版的镜像；
   - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。接口有不兼容的改动时写明改了什么：接口文档的总说明是这样答应写程序的人的。
 
   后两样漏了，`make lint-web`（`tools/deploy-docs.mjs` 的 D4）会红。
@@ -103,7 +104,7 @@ make          # 查看所有命令
 - `api/openapi.yaml` 是入口，列出所有路径；各模块的描述在 `api/modules/<模块>.yaml`，公共组件在 `api/common.yaml`。
 - 改完描述后执行 `make gen`，把生成的文件和描述一起提交：
   - `make gen-go`：只需要 Go。生成 Go 接口层（`server/internal/modules/<模块>/adapter/http/gen/server.gen.go`、`server/internal/platform/httpserver/apigen/`）；每个模块的请求体结构表与查询参数表（同一目录的 `bodyshape.gen.go`、`paramshape.gen.go`，由 `server/tools/bodyshapegen` 读同一份接口描述生成，服务端据此在 handler 之前拒绝不合契约的请求体与查询参数）；sqlc 按 `server/sqlc.yaml` 从 `server/internal/modules/<模块>/adapter/postgres/queries/*.sql` 生成的查询代码（`adapter/postgres/gen/`；sqlc 以 `CGO_ENABLED=0` 运行，不需要 C 编译器）；以及从源码导出的 `api/problem-codes.json`：每个错误码的 HTTP 状态，与模块的码在 `detail` 里说的话。平时由 `archtest` 的同一个测试核它与源码相等，改了错误码的定义要重新生成。
-  - `make gen-web`：打包好的 `api/dist/openapi.yaml`，以及 TS 客户端 `web/packages/api-client` 的类型，需要 Node（先执行 `pnpm install`）。它还由 `tools/public-api.mjs` 从 `api/dist/openapi.yaml` 写出 `server/internal/platform/apidoc/openapi.json`：这是给外人看的那一份，nerve 以 `go:embed` 编进程序，字节入库，`make gen-check` 一并核对。它与 dist 说同样的话，只有两处不同。一是把文档页不显示的错误码写成文字：每个操作的说明末尾是它的码与状态，总说明末尾是全部码的目录（状态、一句话，本地存储的地址答的码也在内）；那句话取自 Go 的错误定义，没有现成一句的码写在 `api/openapi.yaml` 的 `x-problem-code-notes`，多了少了脚本都会停。二是只有请求里用到的对象写 `additionalProperties: false`：nerve 以后给回答与 Webhook 负载加属性，照这一份生成的客户端与接收端不该因此失败；自己的测试仍用全部封闭的 dist，多出来的属性照样会红。`platform/apidoc` 的测试核这两样，手改在 server 的测试里也会红。
+  - `make gen-web`：打包好的 `api/dist/openapi.yaml`，以及 TS 客户端 `web/packages/api-client` 的类型，需要 Node（先执行 `pnpm install`）。它还由 `tools/public-api.mjs` 从 `api/dist/openapi.yaml` 写出 `server/internal/platform/apidoc/openapi.json`：这是给外人看的那一份，nerve 以 `go:embed` 编进程序，字节入库，`make gen-check` 一并核对。它与 dist 说同样的话，只有两处不同。一是把文档页不显示的错误码写成文字：每个操作的说明末尾是它的码与状态，总说明末尾是全部码的目录（状态、一句话，本地存储的地址答的码也在内）；那句话取自 Go 的错误定义，没有现成一句的码写在 `api/openapi.yaml` 的 `x-problem-code-notes`，多了少了脚本都会停。二是凡是回答或 Webhook 负载里有的对象，都不写 `additionalProperties: false`，只在请求里出现的才写：nerve 以后加属性，照这一份生成的客户端与接收端不该因此失败；请求与回答共用的对象因此也不写，可请求里多出来的属性照样被拒绝，总说明的 Compatibility 一节写明了。自己的测试仍用全部封闭的 dist，多出来的属性照样会红。`platform/apidoc` 的测试核这两样，手改在 server 的测试里也会红。
 - 生成的文件不要手改。`make gen-check` 会重新生成一遍，检查生成物已经提交、没有差异；持续集成也执行这项检查。
 - `make gen-check` 的 web 一半（`make gen-check-web`）先执行 `make lint-api`：以 `api/redocly.yaml` 的规则 lint 打包后的 `api/dist/openapi.yaml`。规则以 `all` 起、全开，与惯例冲突的逐条关掉，理由写在那个文件的注释里；redocly 升级时新加的规则会在这里显出来，当场决定开或关。`make lint-api` 不先打包：改了接口描述，先 `make gen-web`。它报的位置是 dist 的行列与 JSON 指针（如 `#/paths/~1api~1v0~1me/get`）：路径在 `api/openapi.yaml` 的 `paths` 里查到它所在的模块文件（`modules/<模块>.yaml#/paths/…`），`#/components/…` 是模块文件或 `api/common.yaml` 里同名的组件，`#/webhooks/…` 与根的各项在 `api/openapi.yaml` 本身。Makefile 调 redocly 的两处（打包、lint）都带 `REDOCLY_TELEMETRY=off`（与 turbo 的 `TURBO_TELEMETRY_DISABLED=1` 同一种写法）：`api/redocly.yaml` 的 `telemetry: off` 只在配置载得进来时生效，配置写坏或找不到时 redocly 照样上报使用数据。
 - `api/openapi.yaml` 的根写 `servers: [{url: /}]`（提供这份文档的实例本身，路径都以 `/api/v0` 起头）与 `security: [{bearer: []}]`（文档对读者说的默认）；模块文件不写这两项（它们是 oapi-codegen 的输入）。
@@ -199,8 +200,8 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    ```bash
    docker compose up -d --wait
    ```
-   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
-5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。`run` 不重跑已退出的 `migrate`。
+   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`），或者 `migrate` 一直说 `password authentication failed`（角色已经照写错的口令建好）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
+5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。
    ```bash
    docker compose run --rm nerve users create --email you@example.com
    printf '%s\n' "$PASSWORD" | docker compose run --rm -T nerve users create --email you@example.com
@@ -279,7 +280,7 @@ psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:54
 systemctl start nerve
 ```
 
-不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
+不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移（示例 compose 里先停下的是 `migrate`，这句话在 `docker compose logs migrate`）；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
 
 ### 备份与恢复
 
@@ -311,7 +312,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 
 示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 在 `db` 的镜像里以 root 跑（`docker compose config --images db` 从 `compose.yaml` 读出这个镜像，`db` 没起也行）、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
-`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
+`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`（原部署定住过网段时，新目录的 `compose.yaml` 换一段，连同 `NERVE_SERVER__TRUSTED_PROXIES`）：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
 ```bash
 # 备份（db 要在跑，nerve 在跑或停着都可以）：先库后文件，都进 backup/；umask 077 让备份只有自己读得到
@@ -373,7 +374,7 @@ rm compose.override.yaml && docker compose up -d --wait
 
 - **后台任务与自动归档（M4/P6–P9）**：`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认4，均须为正整数；逐个项目地走、一回最多15分钟的周期任务有三种（自动归档、描述版本保留、迭代的冻结），启动时一起跑，之后每24小时又同时到点，4 是让它们之外还留一个给每10秒一次的 Webhook 补链。`issue.auto_archive_interval` 默认24小时、测试环境2秒，最小1秒；River的 `periodic` 队列运行会话清理、工作项自动归档、物理清理与描述版本保留（M6/P4 起另有迭代的冻结 `planning.freeze_cycles`，见下一条），`default` 运行链接抓取与删除行任务（M6 起含模块链接的抓取与迭代、模块的删除行）。项目 `archive_in=0` 关闭自动归档，1–12按每月30天计；只归档完成/取消且 `updated_at` 到阈值的未归档工作项。系统活动和事件均无操作者。`clock.offset` 默认0，仅 `NERVE_ENV=test` 可设非零（可用 `NERVE_CLOCK__OFFSET` 覆盖），只影响业务时钟，不改变River调度、限速和等待期限；生产环境非零启动失败。配置及实测见 [P6 review](docs/v0/M4-issue-core/reviews/P6-issue-events-review.md)。
 
-- **后台任务的失败**：每次失败记一条日志，还会再试的是 WARN `job failed; trying again`，放弃了的是 ERROR `job failed; given up`（任务里出了 panic 时是 `job panicked`，带调用栈）。都写明任务的种类（`kind`）、编号（`job_id`，即 `river_job` 的 `id`，参数在那一行的 `args` 里）、第几次、上限与原因。周期任务不与自己重叠：默认每天一次的三个（自动归档、描述版本保留、物理清理）失败之后约 6 分钟内一共试 5 次，别的只试一次；次数用完就等下一个间隔，从头再来。
+- **后台任务的失败**：每次失败记一条日志，还会再试的是 WARN `job failed; trying again`，放弃了的是 ERROR `job failed; given up`（任务里出了 panic 时是 `job panicked`，带调用栈）。都写明任务的种类（`kind`）、编号（`job_id`，即 `river_job` 的 `id`，参数在那一行的 `args` 里）、第几次、上限与原因。周期任务不与自己重叠：默认每天一次的三个（自动归档、描述版本保留、物理清理）失败之后约 6 分钟内一共试 5 次，别的只试一次；次数用完就等下一个间隔，从头再来。进程被强杀时没跑完的任务不记日志：River 之后把它们救回，次数用完的就放弃（“停机”），`river_job` 那一行的 `errors` 里写着 `Stuck job rescued by JobRescuer`。
 
 - **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下十三项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
 
@@ -415,6 +416,13 @@ rm compose.override.yaml && docker compose up -d --wait
   - 普通 JSON 接口的请求体和期限保持原值；原始文件传输按文件大小、最低速率、空闲期限和最大时长单独约束，见 [M5/P1 spec](docs/v0/M5-files/specs/P1-local-storage.md#25-期限并发和配置)。上传与读取（显示图片、下载）各有自己的并发名额和按客户端 IP 的限流，互不占用：上传是 `files.max_concurrent_uploads` 与 `files.upload_rate`，名额满了立即答 503；读取是 `files.max_concurrent_reads` 与宽得多的 `files.read_rate`，名额满了先等几秒，仍等不到才答 503。同一个出口 IP 后面的人共用一份限流：页面上有图片加载失败，而日志里有 `bucket` 是 `file_read` 的 `rate limited` 时，调大 `files.read_rate`。
 - **S3 存储**（可选）：`files.driver=s3`，填 `files.s3.endpoint`、`region`、`bucket`、实例独占且以 `/` 结尾的 `prefix`；凭据只经 `NERVE_FILES__S3__*` 环境变量或 `*_file` 路径给出，YAML 里写秘密会被拒绝。桶必须从未开启过版本控制（启动时核对），需要按 [deploy/s3](deploy/s3/README.md) 配置最低权限与 CORS。IPv6 字面量的 endpoint 被拒绝（CSP 无法表达）。真实验证过的提供方只有 SeaweedFS 4.52。
 - **设 `NERVE_ENV=prod`**。不设时 nerve 按 dev 的默认值运行：注册默认开放；没有配置签名密钥时用临时密钥，重启后已签发的访问令牌全部失效。nerve 不是 prod、却监听在本机回环地址之外时，启动日志会记一条 WARN 提醒。
+- **换数据库口令（示例 compose）**：口令只在第一次初始化时写进库，只改 `.env` 会得到 `password authentication failed`。先改库里的，再改 `.env` 的 `NERVE_DB_PASSWORD`，然后 `docker compose up -d --wait`；口令只用字母与数字，它要写进连接地址：
+
+  ```bash
+  docker compose exec db psql -U postgres -c "ALTER ROLE nerve PASSWORD '<新口令>'"
+  ```
+
+- **磁盘**：会一直长的是两个卷，数据库（`nerve_db-data`）与文件（`nerve_files`），`docker system df -v` 列出各有多大；单个程序的是 PostgreSQL 的数据目录与 `files.local.root`。日志有上限（下面“日志”一条），备份另占地方：文件的一份，加上压缩过的库。
 - **签名密钥**：prod 必须提供 Ed25519 私钥（PKCS#8 PEM 文件），用 `auth.jwt.private_key_file`（环境变量 `NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）指向它；没有提供或读不出来时 nerve 拒绝启动，错误指出这个配置项。生成：
 
   ```bash
@@ -509,7 +517,7 @@ rm compose.override.yaml && docker compose up -d --wait
   - **留多少**：示例 compose 的每个容器留最近的 50 MB（5 个文件，每个 10 MB），满了自动删最旧的；一个请求约 0.3 KB，50 MB 大约是最近 15 万个请求。单个程序的由 journald 自己限制大小。
   - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
   - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
-  - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。
+  - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。后台任务用的库 River 自己的日常记录（例如每隔几秒报一次各队列跑了几个任务）只在 `debug` 时出现，它的告警与出错照常记。
 
 ## 链接抓取与出站安全
 

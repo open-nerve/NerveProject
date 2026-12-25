@@ -180,7 +180,7 @@ type Project struct {
 	CoverBuiltinID    nullable.Nullable[string]    `json:"cover_builtin_id"`
 	CoverImageAssetID nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id"`
 
-	// CoverImageURL Signed uploaded cover URL; null for a built-in cover or unavailable asset.
+	// CoverImageURL Where to read the project's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when none was uploaded, as with a built-in cover (cover_builtin_id).
 	CoverImageURL          nullable.Nullable[string]    `json:"cover_image_url"`
 	CoverImageURLExpiresAt nullable.Nullable[time.Time] `json:"cover_image_url_expires_at"`
 	CreatedAt              time.Time                    `json:"created_at"`

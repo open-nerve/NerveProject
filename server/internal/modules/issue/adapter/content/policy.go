@@ -8,6 +8,9 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 )
 
+// editorPolicy is which elements, attributes and addresses a body may have.
+// The contract's general description tells those who write programs about it,
+// in its section on rich text.
 func editorPolicy() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	// Plane pins nh3 0.2.18, whose ammonia 4.0.0 defaults define the base tags.
