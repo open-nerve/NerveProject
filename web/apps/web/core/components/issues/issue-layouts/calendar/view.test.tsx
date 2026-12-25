@@ -13,6 +13,7 @@ import {
   tile,
   cards,
   drop,
+  pickedUp,
 } from "./fake-calendar";
 import { act } from "react";
 import type { Profile } from "@nerve/api-client";
@@ -21,7 +22,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
-import { issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
 import { HIGHLIGHT_CLASS } from "../utils";
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
@@ -167,6 +168,20 @@ it("a date earlier than the start date is refused locally and does not patch", a
   await drop("2026-12-29");
   expect(writes()).toHaveLength(0);
   expect(toasts).toEqual([expect.objectContaining({ message: "issue.calendar.due_before_start" })]);
+});
+it("a work item that someone else has moved to another day while it was dragged stays there", async () => {
+  await mount();
+  const dragged = pickedUp();
+  const moved = { ...first, target_date: "2027-01-02", updated_at: "2026-12-31T04:00:00Z" };
+  await act(async () => changedElsewhere(tab, moved));
+  await until(() => lists().length === 2, "the list read again");
+  const groups = [{ key: "2027-01-02", total: 1, data: [moved], next_cursor: null }];
+  await act(async () => lists()[1]!.answer(json(200, { total: 1, groups })));
+  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  await drop(destinationDate, dragged);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(writes()).toEqual([]);
+  expect(cards("2027-01-02")).toEqual(["issue-first"]);
 });
 it.each([false, true])(
   "once the visible month changes, only a refusal of a drop is told of, success=%s",

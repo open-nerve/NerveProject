@@ -49,7 +49,8 @@ it("waitsForRealResponseThenAddsCanonicalGroupAndCountOnce", async () => {
 it("refusedCreationLeavesCanonicalGroupAndCountUnchanged", async () => {
   const { app, nerve } = tab;
   const store = app.issue.projectIssues;
-  const request = await requestedIssue(nerve, () => store.createIssue("ws", "A", { name: "First" }), [
+  // under a work item held, by which the store finds whatever it would hold of the new one
+  const request = await requestedIssue(nerve, () => store.createIssue("ws", "A", { name: "First", parent_id: "R0" }), [
     "POST",
     "/api/v0/projects/A/issues",
   ]);
@@ -58,6 +59,8 @@ it("refusedCreationLeavesCanonicalGroupAndCountUnchanged", async () => {
   await rejected;
   expect(store.getIssueIds()).toEqual(["R0"]);
   expect(store.total).toBe(1);
+  expect(app.issue.issues.knownDescendants("R0")).toEqual([]);
+  expect(app.issue.issues.getIssueById("R0")).toEqual(issueOf("R0"));
 });
 it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   const { app, nerve } = tab;

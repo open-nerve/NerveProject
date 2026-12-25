@@ -15,6 +15,10 @@ const store = vi.hoisted(() => ({
     cycleIssuesFilter: { marker: "cycle preferences" },
     moduleIssues: { marker: "module" },
     moduleIssuesFilter: { marker: "module preferences" },
+    projectViewIssues: { marker: "project's view" },
+    projectViewIssuesFilter: { marker: "project's view preferences" },
+    globalIssues: { marker: "workspace's view" },
+    globalIssuesFilter: { marker: "workspace's view preferences" },
     workspaceDraftIssues: { marker: "draft" },
   },
 }));
@@ -39,5 +43,13 @@ describe("issue store selection", () => {
     const module = useIssues(EIssuesStoreType.MODULE);
     expect(module.issues).toEqual(store.issue.moduleIssues);
     expect(module.issuesFilter).toEqual(store.issue.moduleIssuesFilter);
+  });
+  it("selects a project's view's and a workspace's view's page's own list and preferences", () => {
+    const view = useIssues(EIssuesStoreType.PROJECT_VIEW);
+    expect(view.issues).toEqual(store.issue.projectViewIssues);
+    expect(view.issuesFilter).toEqual(store.issue.projectViewIssuesFilter);
+    const global = useIssues(EIssuesStoreType.GLOBAL);
+    expect(global.issues).toEqual(store.issue.globalIssues);
+    expect(global.issuesFilter).toEqual(store.issue.globalIssuesFilter);
   });
 });

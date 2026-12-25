@@ -148,13 +148,12 @@ async function made(path: string, write: () => Promise<unknown>, now: Issue) {
   });
   await quiet();
 }
-/** The user has given the work item another priority. */
-const prioritized = (issue: Issue) =>
-  made(
-    `/api/v0/issues/${issue.id}`,
-    () => tab.app.issue.projectIssues.updateIssue("ws", "A", issue.id, { priority: "high" }),
-    { ...issue, priority: "high" }
-  );
+/** The user has given the work item another name. */
+const renamed = (issue: Issue, name: string) =>
+  made(`/api/v0/issues/${issue.id}`, () => tab.app.issue.projectIssues.updateIssue("ws", "A", issue.id, { name }), {
+    ...issue,
+    name,
+  });
 /** The work item's row, which in a table its link is a cell of. */
 const row = (id: string) => {
   const link = document.getElementById(`issue-${id}`)!;
@@ -189,9 +188,10 @@ describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
 ])("a project's page as a %s", (_, display) => {
   beforeEach(() => open(display));
 
-  it("draws again only the row of the work item that the user has changed", async () => {
-    await prioritized(issues[1]!);
+  it("draws again only the row of the work item that the user has changed, as it now is", async () => {
+    await renamed(issues[1]!, "Renamed");
     expect([...new Set(drawn)]).toEqual(["i-1"]);
+    expect(row("i-1").textContent).toContain("Renamed");
   });
 
   it("draws neither its header nor a row again as nerve gives its list again with nothing new in it", async () => {
@@ -213,7 +213,7 @@ describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
 
 it("a project's header, with its filters, is drawn again as the number it says changes, not as a work item does", async () => {
   await open({ layout: "list" });
-  await prioritized(issues[1]!);
+  await renamed(issues[1]!, "Renamed");
   expect(drawn).not.toContain("header");
   const last = issues[4]!;
   await made(`/api/v0/issues/${last.id}/archive`, () => tab.app.issue.projectIssues.archiveIssue("ws", "A", last.id), {
