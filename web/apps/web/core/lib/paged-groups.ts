@@ -56,7 +56,7 @@ export type ListContext = (
   | { scope: "project"; projectID: string; query: ProjectIssueQuery; empty?: boolean }
   | { scope: "member"; userID: string; workspaceSlug: string; workspaceID: string; query: MemberIssueQuery }
   | { scope: "workspace"; workspaceSlug: string; workspaceID: string; query: WorkspaceIssueQuery }
-) & { catalog: IssueCatalog; currentUserID: string; pendingIDs: ReadonlySet<string> };
+) & { catalog: IssueCatalog; currentUserID: string };
 
 /** Stable identity for a group or cell; cannot collide on delimiter characters. */
 export function pagePartKey(part: PagePart): string {

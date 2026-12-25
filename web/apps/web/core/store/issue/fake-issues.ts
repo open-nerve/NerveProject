@@ -110,7 +110,6 @@ export const listContext = (
   query: { order_by: "sort_order", ...query },
   currentUserID: "actor",
   catalog: { states: new Map(), labels: new Map(), members: new Map(), cycles: new Map(), modules: new Map() },
-  pendingIDs: new Set(),
 });
 let pageSource = 0;
 export const pageMeta = (
@@ -236,5 +235,4 @@ export const workspaceListContext = (
   query: { order_by: "sort_order", ...query },
   currentUserID: "actor",
   catalog: { states: new Map(), labels: new Map(), members: new Map(), cycles: new Map(), modules: new Map() },
-  pendingIDs: new Set(),
 });

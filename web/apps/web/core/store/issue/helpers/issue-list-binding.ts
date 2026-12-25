@@ -50,12 +50,7 @@ export class IssueListBinding {
     root.registerList(this);
   }
   get context(): ListContext {
-    return {
-      ...this.scope,
-      currentUserID: this.root.currentUserId ?? "",
-      pendingIDs: this.root.writes.pendingIDs,
-      catalog: this.root.listCatalog,
-    };
+    return { ...this.scope, currentUserID: this.root.currentUserId ?? "", catalog: this.root.listCatalog };
   }
   covers(scope: IssueWriteScope): boolean {
     return (

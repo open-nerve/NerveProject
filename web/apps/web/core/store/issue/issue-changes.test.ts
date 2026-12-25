@@ -164,7 +164,7 @@ it.each(kinds)(
     expect(tab.app.issue.issues.held("x")).toEqual(kind === "delete" ? null : after);
     expect(unfetched.map((list) => list.value)).toEqual([undefined, undefined, undefined]);
     expect(tab.nerve.calls).toHaveLength(sent);
-    expect(tab.app.issue.writes.pendingIDs.size).toBe(0);
+    expect(tab.app.issue.writes.observePendingRead(before), "no write waits for it any more").toBe(false);
   }
 );
 it.each(kinds.flatMap((kind) => (["refused", "retired"] as const).map((outcome) => ({ kind, outcome }))))(
@@ -292,7 +292,7 @@ it("queuedBeforeIsFrozenOnlyWhenSentAndPreviousFinallyCannotClearPending", async
   );
   first.call.answer(json(200, { ...issueDetailOf("x"), state_id: "B", sort_order: 50, updated_at: version(2) }));
   await until(() => tab.nerve.to("/api/v0/issues/x").length === 2, "second queued write");
-  expect(tab.app.issue.writes.pendingIDs.has("x")).toBe(true);
+  expect(tab.app.issue.writes.observePendingRead(tab.app.issue.issues.held("x")!), "the second waits").toBe(true);
   expect([list.group("A")?.total, list.group("B")?.total]).toEqual([4, 5]);
   tab.nerve.calls
     .at(-1)!
@@ -300,7 +300,7 @@ it("queuedBeforeIsFrozenOnlyWhenSentAndPreviousFinallyCannotClearPending", async
   await until(() => second.settled, "second confirmation");
   expect(second.error).toBeUndefined();
   expect([list.group("A")?.total, list.group("B")?.total]).toEqual([5, 4]);
-  expect(tab.app.issue.writes.pendingIDs.size).toBe(0);
+  expect(tab.app.issue.writes.observePendingRead(tab.app.issue.issues.held("x")!), "none waits").toBe(false);
 });
 
 it.each(["whole", "part", "get", "verify"] as const)(
