@@ -8,8 +8,9 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { IssueListOrder } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { EIssuesStoreType, type TIssueOrderByOptions } from "@nerve/types";
+import { EIssuesStoreType } from "@nerve/types";
 import { StoreContext } from "@/lib/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -125,7 +126,7 @@ describe.each(PAGES)("%s's page, opened again after another", (type, one, other)
 });
 
 describe.each<
-  [PageType, Record<string, string>, Record<string, string>, (order_by: TIssueOrderByOptions) => Promise<void>]
+  [PageType, Record<string, string>, Record<string, string>, (order_by: IssueListOrder) => Promise<void>]
 >([
   [
     EIssuesStoreType.PROJECT,
