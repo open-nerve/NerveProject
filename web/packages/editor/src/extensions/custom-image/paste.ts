@@ -9,12 +9,17 @@ import { isImageID } from "./input";
 
 const isImage = ({ type }: Node) => type.name === "image" || type.name === "imageComponent";
 
+const isList = ({ type }: Node) => type.isInGroup("list");
+
 /**
  * The slice without its ends, as far as they hold nothing but images that are left out. A block that held only one would
  * be an empty block at the end of the paste. So would the paragraph that the parser gives a list item to start with,
  * before it puts the image behind the list. What belongs to a table is taken whole, as its cells hold each other in place.
+ *
+ * The block next to what is cut off was copied whole, and stays so. Only a list goes on in the one that it is pasted
+ * into, as it does with all its items.
  */
-const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean): Slice => {
+const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean, isBehindText: boolean): Slice => {
   const leftOut: number[] = [];
   const kept: { from: number; to: number }[] = [];
   doc.descendants((node, pos) => {
@@ -24,25 +29,45 @@ const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean): 
       return false;
     }
   });
-  if (!leftOut.length) return slice;
   const first = kept[0];
   const last = kept.at(-1);
+  if (!leftOut.length) return slice;
   if (!first || !last) return Slice.empty;
-  let { content, openStart, openEnd } = slice;
-  // what is at the end now is open there as far as it was at the end before
-  if (leftOut.some((pos) => pos > last.from)) {
-    const $to = doc.resolve(last.to);
-    content = content.cut(0, last.to);
-    openEnd = 0;
-    while (openEnd < slice.openEnd && $to.indexAfter(openEnd) === $to.node(openEnd).childCount) openEnd++;
-  }
-  if (leftOut.some((pos) => pos < first.from)) {
-    const $from = doc.resolve(first.from);
-    content = content.cut(first.from);
+  let { openStart, openEnd } = slice;
+  let from = 0;
+  let to = slice.content.size;
+  // Behind a text, ProseMirror itself passes over a list item that is open and empty, and goes on with the next one.
+  if (leftOut[0]! < first.from && !(isBehindText && openStart > 0)) {
+    from = first.from;
+    const $from = doc.resolve(from);
+    const depth = Math.min(openStart, $from.depth);
     openStart = 0;
-    while (openStart < slice.openStart && $from.index(openStart) === 0) openStart++;
+    while (openStart < depth && ($from.index(openStart) === 0 || isList($from.node(openStart)))) openStart++;
   }
-  return new Slice(content, openStart, openEnd);
+  if (leftOut.at(-1)! > last.from) {
+    to = last.to;
+    const $to = doc.resolve(to);
+    const isCut = (depth: number) => $to.indexAfter(depth) < $to.node(depth).childCount;
+    openEnd = 0;
+    while (openEnd < slice.openEnd && !isCut(openEnd)) openEnd++;
+    // The parser puts the image of a last item behind the list, which that closes.
+    if (openStart > 0)
+      for (let depth = openEnd + 1; depth <= $to.depth; depth++)
+        if (isCut(depth) && isList($to.node(depth))) openEnd = depth;
+  }
+  return new Slice(slice.content.cut(from, to), openStart, openEnd);
+};
+
+/**
+ * The node with other content, and what the schema asks for around that. ProseMirror takes a slice as it is: a cell left
+ * empty would be read back from the page as a paragraph that the user has added. It completes a node only where that is
+ * open: one that is open at its start on both sides, and one that is open at its end from there on.
+ */
+const complete = (node: Node, content: Fragment, isOpenAtStart: boolean, isOpenAtEnd: boolean): Node | null => {
+  if (isOpenAtStart) return node.copy(content);
+  if (!isOpenAtEnd) return node.type.createAndFill(node.attrs, content, node.marks);
+  const start = node.type.contentMatch.fillBefore(content);
+  return start && node.copy(start.append(content));
 };
 
 /** Clipboard IDs are untrusted references, even when the sender claims an uploaded/same-document node. */
@@ -85,7 +110,7 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
           return false;
         },
       },
-      transformPasted(slice) {
+      transformPasted(slice, view) {
         if (moving) {
           moving = false;
           return slice;
@@ -98,8 +123,6 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
             !images?.write ||
             images.signal.aborted ||
             !isImageID(node.attrs.src));
-        // What is closed goes into the document as it is, so it has to be whole: a cell left empty would be read back from
-        // the page as a paragraph that the user has added. What is open is completed by the nodes that it goes into.
         const take = (content: Fragment, openStart: number, openEnd: number): Fragment => {
           const nodes: Node[] = [];
           content.forEach((node, _offset, index) => {
@@ -117,15 +140,17 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
             const start = index === 0 ? openStart : 0;
             const end = index === content.childCount - 1 ? openEnd : 0;
             const inner = take(node.content, Math.max(start - 1, 0), Math.max(end - 1, 0));
-            const taken = start || end ? node.copy(inner) : node.type.createAndFill(node.attrs, inner, node.marks);
+            const taken = complete(node, inner, start > 0, end > 0);
             if (taken) nodes.push(taken);
           });
           return Fragment.from(nodes);
         };
+        const { $from } = view.state.selection;
         const { content, openStart, openEnd } = trimEnds(
           slice,
           editor.schema.topNodeType.create(null, slice.content),
-          isLeftOut
+          isLeftOut,
+          $from.parent.isTextblock && $from.parentOffset > 0
         );
         return new Slice(take(content, openStart, openEnd), openStart, openEnd);
       },
