@@ -197,9 +197,9 @@ it("a known write refusal is local input, not a reason to discard it", async () 
   expect(slot.read()?.failure?.error).toBe(error);
   expect(tab.inputs.current).toBe(true);
 });
-it("holds what waits for the user alone, and is unsaved while nerve has not all of it", async () => {
+it("tells what is on its way to nerve from what waits for the user alone", async () => {
   const tab = await fixture();
-  const kept = () => [tab.inputs.unsaved, tab.inputs.held];
+  const kept = () => [tab.inputs.saving, tab.inputs.held];
   const [title, description] = [tab.inputs.slot("title"), tab.inputs.slot("description")];
   expect(kept()).toEqual([false, false]);
   title.store({ ...snapshot, waitsFor: "nerve" });
@@ -210,6 +210,7 @@ it("holds what waits for the user alone, and is unsaved while nerve has not all 
   title.store({ ...snapshot, dirty: false });
   expect(kept(), "both saved").toEqual([false, false]);
   title.store({ ...snapshot, waitsFor: "user" });
+  expect(kept(), "refused").toEqual([false, true]);
   tab.app.dispose();
   expect(kept(), "the session ended").toEqual([false, false]);
 });
@@ -224,12 +225,12 @@ it.each(["refused", "stored"] as const)("knows that a write was %s while no body
   if (how === "refused") write.refuse(new Error("refused"));
   else write.answer("Unsent title");
   await sent;
-  expect([tab.inputs.unsaved, tab.inputs.held]).toEqual(how === "refused" ? [true, true] : [false, false]);
+  expect([tab.inputs.saving, tab.inputs.held]).toEqual([false, how === "refused"]);
   expect(held.mock.calls.map(([now]) => now)).toEqual(how === "refused" ? [true] : []);
 });
 
 /** Whom the comments wait for: what waits for the user is lost by leaving, what waits for nerve is not. */
-const waitsFor = ({ held, unsaved }: IssueDetailInputState) => (held ? "user" : unsaved ? "nerve" : undefined);
+const waitsFor = ({ held, saving }: IssueDetailInputState) => (held ? "user" : saving ? "nerve" : undefined);
 const STORED = "<p>Stored</p>";
 const ERASED = '<p class="editor-paragraph-block"></p>';
 const TEXT = '<p class="editor-paragraph-block">Mine</p>';
@@ -288,11 +289,19 @@ it.each(["refused", "stored"] as const)("a comment on its way waits for nerve, u
   const comment = tab.inputs.form("new-comment");
   comment.store(written(TEXT));
   const write = heldChange<string>();
-  const sent = track(comment.send(() => write.sent));
+  let arrived!: () => void;
+  const sent = track(
+    comment.send((then) => {
+      arrived = then;
+      return write.sent;
+    })
+  );
   expect(waitsFor(tab.inputs)).toBe("nerve");
   if (how === "refused") write.refuse(new Error("refused"));
   else {
     comment.store(written("<p></p>", { revision: 2 }));
+    arrived();
+    expect(waitsFor(tab.inputs), "nerve has it, though the work item is still to be read again").toBeUndefined();
     write.answer("stored");
   }
   await until(() => sent.settled, "the answer");
@@ -300,7 +309,7 @@ it.each(["refused", "stored"] as const)("a comment on its way waits for nerve, u
   comment.store(written(TEXT, { revision: 3 }));
   expect(waitsFor(tab.inputs), "the next one").toBe("user");
 });
-it("what the user writes on while the comment is on its way waits for him", async () => {
+it("what the user writes on while the comment is on its way waits for them", async () => {
   const tab = await fixture();
   const comment = tab.inputs.form("new-comment");
   comment.store(written(TEXT));
@@ -329,4 +338,37 @@ it("an edit ends with its comment, deleted meanwhile; a comment being written go
   expect(waitsFor(tab.inputs)).toBe("user");
   tab.inputs.deactivate();
   expect(waitsFor(tab.inputs), "the detail has ended").toBeUndefined();
+});
+it.each(["title", "description"] as const)("a %s too bad to send leaves an earlier one on its way", async (key) => {
+  const tab = await fixture();
+  const slot = tab.inputs.slot(key);
+  const write = heldChange<string>();
+  void slot.writes.send("Sent", 2, () => write.sent);
+  slot.store({ ...snapshot, waitsFor: "user" });
+  expect([tab.inputs.saving, tab.inputs.held]).toEqual([true, true]);
+  write.answer("Sent");
+  await until(() => !tab.inputs.saving, "the earlier one");
+  expect(tab.inputs.held).toBe(true);
+});
+it.each(["refused", "stored"] as const)("what goes as the detail ends is on its way until it is %s", async (how) => {
+  const tab = await fixture();
+  const [title, comment] = [tab.inputs.slot("title"), tab.inputs.form("new-comment")];
+  const writes = [heldChange<string>(), heldChange<string>()] as const;
+  comment.store(written(TEXT));
+  void comment.send(() => writes[1].sent).catch(() => undefined);
+  tab.inputs.deactivate();
+  // The body ends after its host, and sends its last edit then.
+  void title.writes.send("Last edit", 4, () => writes[0].sent);
+  const settle = async (write: (typeof writes)[number]) => {
+    if (how === "refused") write.refuse(new Error("refused"));
+    else write.answer("stored");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  expect([tab.inputs.saving, tab.inputs.held]).toEqual([true, false]);
+  await settle(writes[0]);
+  expect(tab.inputs.saving, "the comment").toBe(true);
+  await settle(writes[1]);
+  expect([tab.inputs.saving, tab.inputs.held]).toEqual([false, false]);
 });

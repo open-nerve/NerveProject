@@ -128,9 +128,9 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     }
     await followInSession(
       () =>
-        input.send(() =>
+        input.send((confirm) =>
           activityOperations.updateComment(comment.id, formData, (answer) => {
-            input.confirmed(answer.comment_html);
+            confirm(answer.comment_html);
             if (current() && view.current) finish();
           })
         ),

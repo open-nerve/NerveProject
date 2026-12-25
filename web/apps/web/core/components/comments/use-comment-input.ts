@@ -51,11 +51,6 @@ export function useCommentInput(key: string, baseHTML: string) {
     (attachmentIDs: string[]) => update((previous) => ({ ...previous, attachmentIDs })),
     [update]
   );
-  /** Sends the input by request: the input kept follows it, as the body that sends it may end before nerve answers. */
-  const send = <T>(request: () => Promise<T>): Promise<T> => {
-    update((previous) => ({ ...previous, unknown: true, verified: false, error: undefined }));
-    return retained ? retained.send(request) : request();
-  };
   const failed = (error: unknown) =>
     update((previous) => ({
       ...previous,
@@ -78,6 +73,20 @@ export function useCommentInput(key: string, baseHTML: string) {
       revision: revision + 1,
       editing: false,
     }));
+  };
+  /**
+   * Sends the input by request, which calls confirm with what the input is to be once nerve has it. The input kept
+   * follows it until then, as the body that sends it may end before.
+   */
+  const send = <T>(request: (confirm: typeof confirmed) => Promise<T>): Promise<T> => {
+    update((previous) => ({ ...previous, unknown: true, verified: false, error: undefined }));
+    if (!retained) return request(confirmed);
+    return retained.send((arrived) =>
+      request((html) => {
+        confirmed(html);
+        arrived();
+      })
+    );
   };
   const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
   return {

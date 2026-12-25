@@ -11,25 +11,35 @@ import { problem, type Call } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
 import type { RootStore } from "@/store/root.store";
 import {
+  asked,
   at,
   BEFORE,
+  card,
   closeTab,
   closings,
+  composer,
   discard,
+  edit,
+  editing,
+  enter,
+  erase,
+  form,
   go,
+  heldComments,
   HERE,
   leavingTab,
   open,
   openPreview,
   peeked,
   previewed,
-  question,
   readAgain,
   reloadAsks,
   settled,
   showSecond,
   stay,
   text,
+  type,
+  untilComments,
   ways,
   type LeavingTab,
 } from "./fake-leaving";
@@ -80,57 +90,15 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-type Transaction = { insertText(text: string): Transaction; delete(from: number, to: number): Transaction };
-type Field = HTMLElement & {
-  editor: {
-    state: { tr: Transaction; doc: { content: { size: number } }; selection: { from: number } };
-    view: { dispatch(tr: Transaction): void };
-  };
-};
-const writable = '.tiptap[contenteditable="true"]';
-const form = () => document.querySelector<HTMLElement>('form[aria-label="issue.comments.placeholder"]');
-const composer = () => form()?.querySelector<Field>(writable) ?? null;
-const card = () => document.getElementById(`comment-${tab.comment.id}`);
-const editing = () => card()?.querySelector<Field>(writable) ?? null;
-const shown = () => waitForPickerDOM(() => !!composer() && !!card()?.querySelector(".tiptap"), "the comments");
-const type = (field: Field, words: string) =>
-  act(async () => {
-    field.focus();
-    field.editor.view.dispatch(field.editor.state.tr.insertText(words));
-  });
-/** The user deletes the last characters before the caret. */
-const erase = (field: Field, count: number) =>
-  act(async () => {
-    const { from } = field.editor.state.selection;
-    field.editor.view.dispatch(field.editor.state.tr.delete(from - count, from));
-  });
-const enter = (field: Field) =>
-  act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
 const sent = () =>
   tab.nerve.calls
     .filter((call) => ["POST", "PATCH"].includes(call.method) && call.path.includes("comments"))
     .map((call) => (call.body as IssueCommentCreate).comment_html.replace(/<[^>]+>/g, ""));
-/** Chooses Edit in the comment's menu. */
-async function edit() {
-  await act(async () => card()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
-  await waitForPickerDOM(() => !!document.querySelector('[role="menuitem"]'), "the comment's menu");
-  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  await act(async () => items.find(({ textContent }) => textContent === "common.actions.edit")!.click());
-  await waitForPickerDOM(() => !!editing(), "the edit form");
-}
-/** nerve keeps what is sent to it from now on, to answer when the test does. */
-const heldAnswers = () => {
-  const held: Call[] = [];
-  const answer = tab.control.comment;
-  tab.control.comment = (call) => void held.push(call);
-  return { held, answer: (call: Call) => act(async () => answer(call)) };
-};
-const asked = () => question() !== undefined;
 
 describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s", (kind) => {
   it.each(ways)("by %s asks first about a comment half written", async (_how, leave, to) => {
     await open(kind);
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     expect(reloadAsks(), "the browser, before a reload").toBe(true);
     await leave();
@@ -145,7 +113,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks nothing about blanks, or a comment erased again", async () => {
     await open(kind);
-    await shown();
+    await untilComments();
     await type(composer()!, "   ");
     expect(reloadAsks(), "blanks").toBe(false);
     await type(composer()!, "Mine");
@@ -158,8 +126,8 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks nothing once the comment is sent, though nerve has yet to answer", async () => {
     await open(kind);
-    await shown();
-    const { held, answer } = heldAnswers();
+    await untilComments();
+    const { held, answer } = heldComments();
     await type(composer()!, "Mine");
     await enter(composer()!);
     await settled();
@@ -173,7 +141,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks nothing after a comment that nerve has, and again about the next one", async () => {
     await open(kind);
-    await shown();
+    await untilComments();
     const before = composer();
     await type(composer()!, "First");
     await enter(composer()!);
@@ -194,7 +162,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     ["not answered for good", (call: Call) => call.fail()],
   ])("asks about a comment that was %s: its words are still the user's", async (_how, fail) => {
     await open(kind);
-    await shown();
+    await untilComments();
     tab.control.comment = fail;
     await type(composer()!, "Mine");
     await enter(composer()!);
@@ -207,7 +175,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks about an edit of a comment once the user has changed it, and no more once it is cancelled", async () => {
     await open(kind);
-    await shown();
+    await untilComments();
     await edit();
     await settled();
     expect(reloadAsks(), "the edit, untouched").toBe(false);
@@ -224,7 +192,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks nothing about an edit that is sent", async () => {
     await open(kind);
-    await shown();
+    await untilComments();
     await edit();
     await type(editing()!, "Mine ");
     await enter(editing()!);
@@ -236,7 +204,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
 
   it("asks while the body is withdrawn, and once it is drawn anew with the comment in it", async () => {
     await open(kind);
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     const answer = tab.control.core;
     const reads: Call[] = [];
@@ -249,15 +217,15 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await stay();
     tab.control.core = answer;
     await act(async () => reads.forEach(answer));
-    await shown();
+    await untilComments();
     await go(-1);
     expect([asked(), composer()!.textContent]).toEqual([true, "Mine"]);
   });
 });
 
 describe("a comment sent just before its body was withdrawn", () => {
-  const sendAndRedraw = async (field: () => Field | null) => {
-    const { held, answer } = heldAnswers();
+  const sendAndRedraw = async (field: typeof composer) => {
+    const { held, answer } = heldComments();
     await enter(field()!);
     await settled();
     expect(held).toHaveLength(1);
@@ -268,45 +236,45 @@ describe("a comment sent just before its body was withdrawn", () => {
   };
   it("is sent all the same once nerve has it: nothing is asked, and the composer is empty", async () => {
     await open("detail");
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     const answer = await sendAndRedraw(composer);
     await answer();
     await settled();
-    await shown();
+    await untilComments();
     expect([composer()!.textContent, text().includes("content_files.comment.unknown")]).toEqual(["", false]);
     await go(-1);
     expect([asked(), at(), sent()]).toEqual([false, BEFORE, ["Mine"]]);
   });
   it("leaves the user what was written on since", async () => {
     await open("detail");
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     const answer = await sendAndRedraw(composer);
     await type(composer()!, "More ");
     await answer();
     await settled();
-    await shown();
+    await untilComments();
     expect(composer()!.textContent).toContain("More ");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
   });
   it("ends an edit too", async () => {
     await open("detail");
-    await shown();
+    await untilComments();
     await edit();
     await type(editing()!, "Mine ");
     const answer = await sendAndRedraw(editing);
     await answer();
     await settled();
-    await shown();
+    await untilComments();
     expect([editing(), card()!.textContent!.includes("Mine Original comment")]).toEqual([null, true]);
     await go(-1);
     expect([asked(), at()]).toEqual([false, BEFORE]);
   });
   it("does not end the edit begun since, in place of the one that was sent", async () => {
     await open("detail");
-    await shown();
+    await untilComments();
     await edit();
     await type(editing()!, "Mine ");
     const answer = await sendAndRedraw(editing);
@@ -315,7 +283,7 @@ describe("a comment sent just before its body was withdrawn", () => {
     await type(editing()!, "Another ");
     await answer();
     await settled();
-    await shown();
+    await untilComments();
     expect(editing()?.textContent).toContain("Another ");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
@@ -336,7 +304,7 @@ describe("the files of a comment that has no words", () => {
   };
   beforeEach(async () => {
     await open("detail");
-    await shown();
+    await untilComments();
   });
 
   it("an image on its way, and then in the comment, is asked about, the question open meanwhile", async () => {
@@ -397,7 +365,7 @@ describe("the files of a comment that has no words", () => {
 
 it("asks about a comment that the work item, archived meanwhile, no longer shows", async () => {
   await open("detail");
-  await shown();
+  await untilComments();
   await type(composer()!, "Mine");
   const archived = { ...tab.canonical(), archived_at: "2026-11-30", updated_at: new Date().toISOString() };
   await act(async () => tab.app.issue.issues.acceptRead(archived, tab.app.issue.captureRead()));
@@ -409,7 +377,7 @@ it("asks about a comment that the work item, archived meanwhile, no longer shows
 
 it("asks nothing about an edit whose comment is deleted elsewhere", async () => {
   await open("detail");
-  await shown();
+  await untilComments();
   await edit();
   await type(editing()!, "Mine ");
   await go(-1);
@@ -426,7 +394,7 @@ it("asks nothing about an edit whose comment is deleted elsewhere", async () => 
 describe.each(Object.entries(closings))("closing the peek by %s", (_how, close) => {
   it("asks first about a comment half written", async () => {
     await open("peek");
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     await close();
     expect([asked(), peeked()]).toEqual([true, true]);
@@ -438,7 +406,7 @@ describe.each(Object.entries(closings))("closing the peek by %s", (_how, close) 
   });
   it("asks nothing with nothing written", async () => {
     await open("peek");
-    await shown();
+    await untilComments();
     await close();
     expect([asked(), peeked()]).toEqual([false, false]);
   });
@@ -448,7 +416,7 @@ it.each(["peek", "intake"] as const)(
   "showing another notification asks first about a comment half written in the %s the first one previews",
   async (kind) => {
     await openPreview(kind);
-    await shown();
+    await untilComments();
     await type(composer()!, "Mine");
     await showSecond();
     expect([asked(), previewed()]).toEqual([true, "n-first"]);
@@ -462,7 +430,7 @@ it.each(["peek", "intake"] as const)(
 
 it("selecting another work item of the intake asks first about a comment half written", async () => {
   await open("intake", "?inboxIssueId=one");
-  await shown();
+  await untilComments();
   await type(composer()!, "Mine");
   await go(`${HERE}?inboxIssueId=two`);
   expect([asked(), at()]).toEqual([true, `${HERE}?inboxIssueId=one`]);

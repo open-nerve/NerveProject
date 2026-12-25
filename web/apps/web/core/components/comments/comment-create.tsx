@@ -134,9 +134,9 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     }
     await followInSession(
       () =>
-        input.send(() =>
+        input.send((confirm) =>
           activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
-            input.confirmed("<p></p>");
+            confirm("<p></p>");
             if (!current() || !view.current) return;
             detailInput?.returnFocus(COMPOSER_EDITOR);
             preparations.files!.clear();

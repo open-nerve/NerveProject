@@ -8,6 +8,7 @@ import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { vi } from "vitest";
 import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/layout";
+import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { NotificationsRoot } from "@/components/workspace-notifications";
 import { NotificationItem } from "@/components/workspace-notifications/card/item";
@@ -15,6 +16,7 @@ import {
   NotificationPageStateProvider,
   useNotificationPageState,
 } from "@/components/workspace-notifications/page-state";
+import type { Call } from "@/lib/auth/fake-nerve";
 import { notificationOf } from "@/store/notification/fake-notifications";
 import { bodyImagesTab } from "./fake-body-images";
 import { useOpenIssuePeek } from "./peek-overview/selection";
@@ -146,11 +148,57 @@ export const closings = {
 };
 export const peeked = () => tab.app.issue.issueDetail.peekIssue !== undefined;
 
+/** What the user writes a comment in. */
+type Field = HTMLElement & {
+  editor: {
+    state: { tr: Transaction; selection: { from: number } };
+    view: { dispatch(tr: Transaction): void };
+  };
+};
+type Transaction = { insertText(text: string): Transaction; delete(from: number, to: number): Transaction };
+const writable = '.tiptap[contenteditable="true"]';
+export const form = () => document.querySelector<HTMLElement>('form[aria-label="issue.comments.placeholder"]');
+export const composer = () => form()?.querySelector<Field>(writable) ?? null;
+/** The comment that nerve has, and the editor in it while the user edits it. */
+export const card = () => document.getElementById(`comment-${tab.comment.id}`);
+export const editing = () => card()?.querySelector<Field>(writable) ?? null;
+export const untilComments = () =>
+  waitForPickerDOM(() => !!composer() && !!card()?.querySelector(".tiptap"), "the comments");
+export const type = (field: Field, words: string) =>
+  act(async () => {
+    field.focus();
+    field.editor.view.dispatch(field.editor.state.tr.insertText(words));
+  });
+/** The user deletes the last characters before the caret. */
+export const erase = (field: Field, count: number) =>
+  act(async () => {
+    const { from } = field.editor.state.selection;
+    field.editor.view.dispatch(field.editor.state.tr.delete(from - count, from));
+  });
+export const enter = (field: Field) =>
+  act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+/** Chooses Edit in the comment's menu. */
+export async function edit() {
+  await act(async () => card()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  await waitForPickerDOM(() => !!document.querySelector('[role="menuitem"]'), "the comment's menu");
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  await act(async () => items.find(({ textContent }) => textContent === "common.actions.edit")!.click());
+  await waitForPickerDOM(() => !!editing(), "the edit form");
+}
+/** nerve keeps the comments sent to it from now on, to answer when the test does. */
+export const heldComments = () => {
+  const held: Call[] = [];
+  const answer = tab.control.comment;
+  tab.control.comment = (call) => void held.push(call);
+  return { held, answer: (call: Call) => act(async () => answer(call)) };
+};
+
 /** The question whether to let go of what is not saved, if it is asked. */
 export const question = () =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) =>
     dialog.textContent?.includes("content_files.input.leave.title")
   );
+export const asked = () => question() !== undefined;
 export const stay = async () => {
   await tab.click("common.cancel", question());
   await settled();

@@ -26,7 +26,7 @@ export type RetainedForm = {
   editing?: boolean;
 };
 export const isEdited = ({ html, baseHTML }: RetainedForm): boolean => html !== baseHTML;
-/** Whether it holds something of the user's to send, which an image without its file is not: no comment goes with one. */
+/** Whether it holds something of the user's to send. An image without its file is none: no comment goes with one. */
 const isUnsent = (form: RetainedForm): boolean =>
   form.attachmentIDs.length > 0 ||
   (isEdited(form) && (contentImageIDs(form.html).ids.length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
@@ -71,10 +71,13 @@ class LocalText extends LocalInput<AutosaveSnapshot<string>> implements Autosave
     if (said !== "nerve" || !unheard) return said;
     return "error" in unheard ? "user" : undefined;
   }
+  get saving(): boolean {
+    return this.writes.out || this.waitsFor === "nerve";
+  }
 }
 /** A comment being written, or an edit of one: the user alone sends it, and what is sent goes on without its body. */
 class LocalForm extends LocalInput<RetainedForm> {
-  /** What nerve has yet to answer, by the revision it was sent as. */
+  /** What nerve does not have yet of what was sent, by the revision it was sent as. */
   private sent: { revision: number | undefined } | undefined = undefined;
   /** Whether files are on their way to it. */
   private awaiting = false;
@@ -106,19 +109,28 @@ class LocalForm extends LocalInput<RetainedForm> {
     if (!form || !isUnsent(form)) return undefined;
     return this.sent?.revision === form.revision ? "nerve" : "user";
   }
-  /** Sends it by request. What the user changes meanwhile is not sent with it. */
-  async send<T>(request: () => Promise<T>): Promise<T> {
+  get saving(): boolean {
+    return this.sent !== undefined;
+  }
+  /**
+   * Sends it by request, which calls arrived once nerve has it: what follows then, the read again, saves nothing more.
+   * What the user changes meanwhile is not sent with it.
+   */
+  async send<T>(request: (arrived: () => void) => Promise<T>): Promise<T> {
     const sent = { revision: this.read()?.revision };
     runInAction(() => {
       this.sent = sent;
     });
-    try {
-      return await request();
-    } finally {
+    const end = () => {
       if (this.sent === sent)
         runInAction(() => {
           this.sent = undefined;
         });
+    };
+    try {
+      return await request(end);
+    } finally {
+      end();
     }
   }
   /** Whether files are on their way to it, as the body says that brings them: they go no further than that body. */
@@ -142,6 +154,8 @@ export class IssueDetailInputState implements DetailRegistration {
   private readonly forms = new Map<string, LocalForm>();
   /** The forms begun: forms are made while a body is drawn, when nothing that is observed may change. */
   private readonly written = observable.set<LocalForm>([], { deep: false });
+  /** What was kept until the host ended. What was sent of it goes on, the last edit too, sent as its body ends. */
+  private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
@@ -195,20 +209,20 @@ export class IssueDetailInputState implements DetailRegistration {
     );
   }
   /**
-   * Whom the title, the description and the comments wait for, by which the host tells what leaving it would lose. A
+   * The title, the description and the comments. Whom each waits for tells the host what leaving it would lose. A
    * body's own save status does not: it starts at saved each time the body is drawn anew, with the input kept here
    * still unsaved.
    */
-  private get waits(): (AutosaveWait | undefined)[] {
-    return [this.text.title, this.text.description, ...this.written].map(({ waitsFor }) => waitsFor);
+  private get kept(): (LocalText | LocalForm)[] {
+    return [this.text.title, this.text.description, ...this.written];
   }
-  /** Whether nerve does not hold all of it yet. */
-  get unsaved(): boolean {
-    return this.waits.some((wait) => wait !== undefined);
+  /** Whether some of it is on its way to nerve, or will go by itself: what went as the host ended, too. */
+  get saving(): boolean {
+    return [...this.kept, ...this.ended].some(({ saving }) => saving);
   }
   /** Whether some of it is saved by the user alone, or given up. */
   get held(): boolean {
-    return this.waits.includes("user");
+    return this.kept.some(({ waitsFor }) => waitsFor === "user");
   }
   get receipts(): readonly Receipt[] {
     return this.current ? this.confirmed : [];
@@ -252,6 +266,7 @@ export class IssueDetailInputState implements DetailRegistration {
     this.refocus = undefined;
     this.delivered = false;
     runInAction(() => {
+      this.ended.push(...this.kept);
       this.written.clear();
       this.confirmed = [];
       ++this.epoch;
