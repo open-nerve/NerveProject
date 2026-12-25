@@ -15,15 +15,16 @@ const table = (...rows: string[][]) =>
   `<table><tbody>${rows.map((cells) => `<tr>${cells.join("")}</tr>`).join("")}</tbody></table>`;
 
 const ROWS = table(
-  [td("a"), td("1")],
-  [td("b"), td("2-3", ' rowspan="2"')],
-  [td("c")],
-  [td("d"), td("4")],
-  [td("e"), td("5")]
+  [td("a"), td("1"), td("v")],
+  [td("b"), td("2-3", ' rowspan="2"'), td("w")],
+  [td("c"), td("x")],
+  [td("d"), td("4"), td("y")],
+  [td("e"), td("5"), td("z")]
 );
 const COLUMNS = table(
   [td("a"), td("b"), td("c"), td("d"), td("e")],
-  [td("1"), td("2-3", ' colspan="2"'), td("4"), td("5")]
+  [td("1"), td("2-3", ' colspan="2"'), td("4"), td("5")],
+  [td("v"), td("w"), td("x"), td("y"), td("z")]
 );
 
 const order = (html: string) => {
@@ -35,13 +36,15 @@ const order = (html: string) => {
 
 describe("what is dragged to another place in a table with merged cells", () => {
   it.each([
-    { from: 4, to: 1, left: ["a 1", "e 5", "b 2-3", "c", "d 4"] },
-    { from: 0, to: 2, left: ["b 2-3", "c", "a 1", "d 4", "e 5"] },
+    { from: 4, to: 1, left: ["a 1 v", "e 5 z", "b 2-3 w", "c x", "d 4 y"] },
+    { from: 0, to: 2, left: ["b 2-3 w", "c x", "a 1 v", "d 4 y", "e 5 z"] },
     // the merged cell goes with either of its rows
-    { from: 2, to: 4, left: ["a 1", "d 4", "e 5", "b 2-3", "c"] },
+    { from: 1, to: 4, left: ["a 1 v", "d 4 y", "e 5 z", "b 2-3 w", "c x"] },
+    { from: 2, to: 4, left: ["a 1 v", "d 4 y", "e 5 z", "b 2-3 w", "c x"] },
+    { from: 2, to: 0, left: ["b 2-3 w", "c x", "a 1 v", "d 4 y", "e 5 z"] },
     // there is no place between its rows
-    { from: 4, to: 2, left: ["a 1", "b 2-3", "c", "d 4", "e 5"] },
-    { from: 0, to: 1, left: ["a 1", "b 2-3", "c", "d 4", "e 5"] },
+    { from: 4, to: 2, left: ["a 1 v", "b 2-3 w", "c x", "d 4 y", "e 5 z"] },
+    { from: 0, to: 1, left: ["a 1 v", "b 2-3 w", "c x", "d 4 y", "e 5 z"] },
   ])("takes row $from to $to", async ({ from, to, left }) => {
     const editor = await createEditor({ content: ROWS });
     editor.commands.setTextSelection(4);
@@ -52,10 +55,13 @@ describe("what is dragged to another place in a table with merged cells", () => 
   });
 
   it.each([
-    { from: 4, to: 1, left: ["a e b c d", "1 5 2-3 4"] },
-    { from: 0, to: 2, left: ["b c a d e", "2-3 1 4 5"] },
-    { from: 4, to: 2, left: ["a b c d e", "1 2-3 4 5"] },
-    { from: 0, to: 1, left: ["a b c d e", "1 2-3 4 5"] },
+    { from: 4, to: 1, left: ["a e b c d", "1 5 2-3 4", "v z w x y"] },
+    { from: 0, to: 2, left: ["b c a d e", "2-3 1 4 5", "w x v y z"] },
+    { from: 1, to: 4, left: ["a d e b c", "1 4 5 2-3", "v y z w x"] },
+    { from: 2, to: 4, left: ["a d e b c", "1 4 5 2-3", "v y z w x"] },
+    { from: 2, to: 0, left: ["b c a d e", "2-3 1 4 5", "w x v y z"] },
+    { from: 4, to: 2, left: ["a b c d e", "1 2-3 4 5", "v w x y z"] },
+    { from: 0, to: 1, left: ["a b c d e", "1 2-3 4 5", "v w x y z"] },
   ])("takes column $from to $to", async ({ from, to, left }) => {
     const editor = await createEditor({ content: COLUMNS });
     editor.commands.setTextSelection(4);

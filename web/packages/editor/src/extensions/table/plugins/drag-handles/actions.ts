@@ -16,11 +16,13 @@ import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpe
 type TableRow = (ProseMirrorNode | null)[];
 type TableRows = TableRow[];
 
-/** Whether a merged cell is on both sides of the line before a row, or before a column. Nothing else fits in there. */
-const isAcross = ({ map, width }: TableMap, axis: "row" | "column", line: number) => {
-  const step = axis === "row" ? width : 1;
-  const lineOf = (index: number) => (axis === "row" ? Math.floor(index / width) : index % width);
-  return line > 0 && map.some((pos, index) => pos > 0 && lineOf(index) === line && map[index - step] === pos);
+/** Whether a merged cell is on both sides of the line before a row, or before a column. */
+const isAcross = ({ map, width, height }: TableMap, axis: "row" | "column", line: number) => {
+  const isRow = axis === "row";
+  if (line <= 0 || line >= (isRow ? height : width)) return false;
+  return Array.from({ length: isRow ? width : height }, (_, i) => (isRow ? line * width + i : i * width + line)).some(
+    (at) => map[at] > 0 && map[at] === map[at - (isRow ? width : 1)]
+  );
 };
 
 /**
@@ -57,6 +59,9 @@ export const moveSelectedColumns = (
     return tr;
   }
 
+  // a merged cell goes along as a whole, and nothing goes in between its columns
+  while (isAcross(tableMap, "column", columnStart)) columnStart--;
+  while (isAcross(tableMap, "column", columnEnd)) columnEnd++;
   if (to < 0 || to > tableMap.width || (to >= columnStart && to < columnEnd)) return tr;
   if (isAcross(tableMap, "column", to > columnStart ? to + 1 : to)) return tr;
 
@@ -105,6 +110,9 @@ export const moveSelectedRows = (
     return tr;
   }
 
+  // a merged cell goes along as a whole, and nothing goes in between its rows
+  while (isAcross(tableMap, "row", rowStart)) rowStart--;
+  while (isAcross(tableMap, "row", rowEnd)) rowEnd++;
   if (to < 0 || to > tableMap.height || (to >= rowStart && to < rowEnd)) return tr;
   if (isAcross(tableMap, "row", to > rowStart ? to + 1 : to)) return tr;
 
