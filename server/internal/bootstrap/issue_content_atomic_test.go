@@ -142,7 +142,7 @@ func TestIssueContentAssetsUnchangedLegacyReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := collaborationState(t, w)
-	saveIssueImage(t, w, "bob", id, html, false, 200)
+	saveIssueImage(t, w, "bob", id, html, 200)
 	if after := collaborationState(t, w); !reflect.DeepEqual(old, after) {
 		t.Fatal("unchanged content wrote an issue version or audit")
 	}
@@ -158,7 +158,7 @@ func TestIssueContentAssetsUnchangedLegacyReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldAll := contentAssetState(t, w)
-	saveIssueImage(t, w, "bob", id, html, false, 404)
+	saveIssueImage(t, w, "bob", id, html, 404)
 	if !reflect.DeepEqual(oldAll, contentAssetState(t, w)) {
 		t.Fatal("unchanged private reference wrote state")
 	}

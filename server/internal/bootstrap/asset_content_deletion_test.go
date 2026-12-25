@@ -44,7 +44,7 @@ func TestContentAssetDeletion(t *testing.T) {
 				for range 2 {
 					child := w.newWorkItemBy(t, "bob", w.web, fmt.Sprintf(`{"name":"Nested","parent_id":%q}`, parent))
 					image := uploadedAssetHTTP(t, w, "bob", "ISSUE_DESCRIPTION", assetScopeBody("issue", child), "nested.png", "image/png", assetTestPNG(t))
-					saveIssueImage(t, w, "bob", child, issueImageHTML(image.Asset.ID), false, 200)
+					saveIssueImage(t, w, "bob", child, issueImageHTML(image.Asset.ID), 200)
 					a, e := assetpg.New(w.pool).FindAsset(t.Context(), image.Asset.ID)
 					if e != nil {
 						t.Fatal(e)

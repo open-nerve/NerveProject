@@ -112,20 +112,6 @@ func TestModulesAreCheckedAsLabels(t *testing.T) {
 	}
 }
 
-// skip_activity goes with description_html alone, so not with the modules,
-// given or emptied, which the description's own save would not write.
-func TestSkipActivityRefusesTheModules(t *testing.T) {
-	html, skip := "<p>Fix</p>", true
-	for _, modules := range [][]uuid.UUID{{uuid.NewV7()}, {}} {
-		p := IssuePatch{DescriptionHTML: &html, SkipActivity: &skip, ModuleIDs: &modules}
-		_, err := CheckIssuePatch(p)
-		var e *shared.Error
-		if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Field != "skip_activity" {
-			t.Errorf("CheckIssuePatch(%d modules with skip_activity) = %v; want skip_activity refused", len(modules), err)
-		}
-	}
-}
-
 // A module that a write may not join is the 422's problem at its index in
 // module_ids; turned off, the modules refuse a change with planning's
 // code.

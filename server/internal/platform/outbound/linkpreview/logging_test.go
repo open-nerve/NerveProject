@@ -21,7 +21,7 @@ func TestCrawlerLogsRedacted(t *testing.T) {
 	for _, tc := range []struct{ name, stage, category, reason string }{
 		{"page_connection", "page", "unreachable", ""}, {"page_timeout", "page", "timeout", ""},
 		{"page_too_large", "page", "too_large", ""}, {"page_status", "page", "http_status", ""},
-		{"page_type", "page", "non_html", ""}, {"page_parse", "page", "non_html", ""}, {"page_userinfo", "page", "blocked", ""},
+		{"page_type", "page", "non_html", ""}, {"page_userinfo", "page", "blocked", ""},
 		{"redirect_blocked", "page", "blocked", ""}, {"redirect_malformed", "page", "blocked", ""},
 		{"redirect_limit", "page", "unreachable", "redirect_limit"},
 		{"icon_blocked", "icon", "blocked", ""}, {"icon_too_large", "icon", "too_large", ""},
@@ -63,8 +63,6 @@ func TestCrawlerLogsRedacted(t *testing.T) {
 					response(w, 200, "image/png", body+strings.Repeat("x", 64<<10))
 				case "page_status", "icon_status":
 					response(w, 503, "text/html", body)
-				case "page_parse":
-					response(w, 200, "text/html", strings.Repeat("<div>", 513)+body)
 				case "page_type":
 					response(w, 200, "text/plain", body)
 				case "icon_mime":

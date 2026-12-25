@@ -98,7 +98,7 @@ func (u *IssueCreation) createLocked(ctx context.Context, actorID, projectID uui
 	if err != nil {
 		return domain.Issue{}, time.Time{}, err
 	}
-	q := ContentBindRequest{ActorID: actorID, Host: ContentHost{WorkspaceID: p.row.WorkspaceID, ProjectID: projectID, IssueID: p.row.ID}, ImageIDs: p.content.Identity.AssetImageIDs()}
+	q := ContentBindRequest{ActorID: actorID, Host: ContentHost{WorkspaceID: p.row.WorkspaceID, ProjectID: projectID, IssueID: p.row.ID}, ImageIDs: p.content.ImageIDs}
 	var at time.Time
 	if len(q.ImageIDs) > 0 {
 		at, err = u.d.ContentBindings.LockContent(ctx, q)
@@ -148,7 +148,7 @@ func (u *IssueCreation) prepareLocked(ctx context.Context, actorID, projectID uu
 		return preparedIssue{}, err
 	}
 	clean := u.d.Sanitizer.Clean(*in.DescriptionHTML)
-	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, domain.Issue{ProjectID: projectID, CreatedByID: &actorID}, clean.Identity.MentionIDs)
+	mentions, subscribers, err := descriptionTargets(ctx, u.d.Members, domain.Issue{ProjectID: projectID, CreatedByID: &actorID}, clean.MentionIDs)
 	if err != nil {
 		return preparedIssue{}, err
 	}

@@ -51,7 +51,7 @@ func newDeletionWindowFixture(t *testing.T) deletionWindowFixture {
 	waitUniqueLinkCrawl(t, w, link)
 	f.x.link = link.ID
 	// A different author creates a second version without waiting or storage seeding.
-	patchDescription(t, w, "bob", f.x.issue, "<p>Second author</p>", false)
+	patchDescription(t, w, "bob", f.x.issue, "<p>Second author</p>")
 	var versions answeredVersionPage
 	decodeAnswer(t, w.send(t, "alice", "GET", versionsOf(f.x.issue), "", 200), &versions)
 	if len(versions.Data) != 2 {
