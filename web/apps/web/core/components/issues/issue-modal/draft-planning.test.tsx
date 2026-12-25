@@ -526,6 +526,26 @@ it("typed back after a refused publish stored another, the draft's name goes as 
   expect((saves(draft)[1]!.body as DraftUpdate).payload?.name).toBe("Draft");
 });
 
+// Every save sends the draft's whole payload: of a field the form never sent, as this page knows the draft by then.
+it("saved again after a refused publish, a draft keeps what was written since of the fields the form never sent", async () => {
+  const draft = await stored({
+    priority: "high",
+    start_date: "2026-12-01",
+    label_ids: [labelOf(tab.project, "Bug", 1).id],
+  });
+  await opened(draft, true);
+  await typeName("Renamed");
+  await refusedPublish(draft, () => problem(409, "planning.archived"));
+  const written: IssueDraftPayload = { priority: "low", start_date: "2026-12-05", label_ids: [] };
+  // its row's picks, confirmed while the form is open
+  await act(async () =>
+    tab.app.issue.workspaceDraftIssues.updateIssue("ws", draft.id, (row) => draftInput(written, row.payload))
+  );
+  await tab.click("update");
+  await tab.waitFor(() => saves(draft).length === 3, "the form's next save");
+  expect((saves(draft)[2]!.body as DraftUpdate).payload).toMatchObject({ name: "Renamed", ...written });
+});
+
 it("keeps those of the next project picked, of the assignees picked once the form's project is cleared", async () => {
   answeringMembers();
   const draft = await stored(ofProjectA());
