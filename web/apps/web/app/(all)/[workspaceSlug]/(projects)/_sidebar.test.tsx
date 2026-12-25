@@ -14,6 +14,7 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeaderWithSidebarToggle } from "@/components/common/header-with-sidebar-toggle";
+import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
@@ -144,7 +145,10 @@ async function open(width: number, { path = "/acme/drafts", kept, phone = false,
           <Routes>
             <Route path="/:workspaceSlug" element={<App />}>
               <Route element={<SettingsLayout />}>
-                <Route path="settings" element={null} />
+                <Route
+                  path="settings"
+                  element={<SettingsContentWrapper header="General">The settings</SettingsContentWrapper>}
+                />
               </Route>
               <Route element={<WorkspaceLayout />}>
                 <Route index element={null} />
@@ -581,6 +585,15 @@ describe.each([
     await act(async () => navigate(path));
     expect(await everShownAt(() => navigate(-1))).toEqual(NEITHER);
   });
+});
+
+it.each([
+  { on: "a narrow window", width: NARROW, kept: undefined },
+  { on: "a wide one, closed by the user", width: WIDE, kept: "true" },
+])("has no button in the header of the settings, which do not show it: on $on", async ({ width, kept }) => {
+  await open(width, { path: "/acme/settings", kept });
+  expect(host.textContent).toContain("General");
+  expect(buttonNamed("aria_labels.app_sidebar.toggle")).toBeNull();
 });
 
 it("is closed from the first in another workspace, opened from the palette with both open on a narrow window", async () => {

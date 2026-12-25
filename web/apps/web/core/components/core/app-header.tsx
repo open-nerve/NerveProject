@@ -17,15 +17,17 @@ export interface AppHeaderProps {
   mobileHeader?: ReactNode;
   className?: string;
   rowClassName?: string;
+  /** Whether the page has the app's sidebar, which the header has a button to open while it is closed. */
+  hasSidebar?: boolean;
 }
 
 export const AppHeader = observer(function AppHeader(props: AppHeaderProps) {
-  const { header, mobileHeader, className, rowClassName } = props;
+  const { header, mobileHeader, className, rowClassName, hasSidebar = true } = props;
 
   return (
     <div className={cn("z-[18]", className)}>
       <Row className={cn("flex h-11 w-full items-center gap-2 border-b border-subtle bg-surface-1", rowClassName)}>
-        <HeaderWithSidebarToggle header={header} />
+        {hasSidebar ? <HeaderWithSidebarToggle header={header} /> : <div className="w-full">{header}</div>}
       </Row>
       {/* eslint-disable-next-line oxc/const-comparisons */}
       {mobileHeader && mobileHeader}
