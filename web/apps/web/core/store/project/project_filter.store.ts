@@ -8,6 +8,7 @@ import { set } from "lodash-es";
 import { action, computed, observable, makeObservable, runInAction, reaction } from "mobx";
 // types
 import type { TProjectDisplayFilters, TProjectFilters, TProjectAppliedDisplayFilterKeys } from "@nerve/types";
+import { toggledOptions } from "@nerve/utils";
 // store
 import type { RootStore } from "../root.store";
 
@@ -21,6 +22,7 @@ export interface IProjectFilterStore {
   // actions
   updateDisplayFilters: (workspaceSlug: string, displayFilters: TProjectDisplayFilters) => void;
   updateFilters: (workspaceSlug: string, filters: TProjectFilters) => void;
+  toggleFilter: (workspaceSlug: string, key: keyof TProjectFilters, value: string | string[]) => void;
   updateSearchQuery: (query: string) => void;
   clearAllFilters: (workspaceSlug: string) => void;
   clearAllAppliedDisplayFilters: (workspaceSlug: string) => void;
@@ -55,6 +57,7 @@ export class ProjectFilterStore implements IProjectFilterStore {
       // actions
       updateDisplayFilters: action,
       updateFilters: action,
+      toggleFilter: action,
       updateSearchQuery: action,
       clearAllFilters: action,
       clearAllAppliedDisplayFilters: action,
@@ -157,6 +160,18 @@ export class ProjectFilterStore implements IProjectFilterStore {
         set(this.filters, [workspaceId, key], filters[key as keyof TProjectFilters]);
       });
     });
+  };
+
+  /**
+   * @description turns a value of one of a workspace's filters on, or off if it is held, as the filters' menu picks it:
+   * an access, a lead or a member beside those held; a time of creation, a preset or the caller's own days, which come
+   * together, in place of what was held. The list held is left as it was
+   */
+  toggleFilter = (workspaceSlug: string, key: keyof TProjectFilters, value: string | string[]) => {
+    const held = this.filters[this.idOf(workspaceSlug) ?? ""]?.[key] ?? [];
+    const picked = Array.isArray(value) ? value : [value];
+    const alone = picked.every((option) => held.includes(option)) ? [] : picked;
+    this.updateFilters(workspaceSlug, { [key]: key === "created_at" ? alone : toggledOptions(held, picked) });
   };
 
   /**

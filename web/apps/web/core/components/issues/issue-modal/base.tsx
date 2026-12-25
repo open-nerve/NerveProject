@@ -96,9 +96,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     true
   );
 
-  const { description, setDescription, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead(
-    { isOpen, workspaceSlug, projectId, data, sourceIssueId, fetchIssueDetails, isDraft }
-  );
+  const { description, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead({
+    isOpen,
+    workspaceSlug,
+    projectId,
+    data,
+    sourceIssueId,
+    fetchIssueDetails,
+    isDraft,
+  });
 
   useEffect(() => {
     // if modal is closed, reset active project to null
@@ -120,9 +126,10 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       return;
     }
 
-    // if data is not present, set active project to the first project in the allowedProjectIds array
-    if (allowedProjectIds && allowedProjectIds.length > 0 && !activeProjectId)
-      setActiveProjectId(projectId ?? allowedProjectIds?.[0]);
+    // if data is not present, set active project to the page's, when the caller may create in it, else to the first of
+    // those he may: a guest of the page's project may create in others
+    if (allowedProjectIds.length > 0 && !activeProjectId)
+      setActiveProjectId(projectId && allowedProjectIds.includes(projectId) ? projectId : allowedProjectIds[0]);
 
     // The allowed projects may arrive after the open (the workspace's project directory). A project is picked once,
     // so only their arrival matters and their count is the key; `data` and the array itself can be new every render.
@@ -231,7 +238,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
-    if (!data?.id) setDescription("<p></p>");
   };
   const withPending = (command: () => Promise<void>) => {
     if (submission.current) return submission.current;

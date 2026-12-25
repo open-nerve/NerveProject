@@ -115,17 +115,25 @@ function previewPane(page: Page): Locator {
 }
 
 /**
- * Checks whether the actions of a card of the notifications page's list show, by the one named name: they show as the
- * card is hovered or holds the focus, transparent else (opacity 0, its own or an ancestor's); on their way to showing
- * they show.
+ * Checks whether the actions of a card of the notifications page's list show, by the one named name: they show, and a
+ * press there is theirs, as the card is hovered or holds the focus; else they are transparent (opacity 0, its own or an
+ * ancestor's), and a press there is not theirs; on their way to showing they show.
  */
 export async function expectActionsShown(card: Locator, name: string, shown: boolean): Promise<void> {
   const action = card.getByRole("button", { name, exact: true });
   await expect
-    .poll(() => action.evaluate((button) => button.checkVisibility({ opacityProperty: true })), {
-      message: `${name} ${shown ? "shown" : "hidden"}`,
-    })
-    .toBe(shown);
+    .poll(
+      () =>
+        action.evaluate((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return {
+            shown: button.checkVisibility({ opacityProperty: true }),
+            pressed: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+          };
+        }),
+      { message: `${name} ${shown ? "shown" : "hidden"}` }
+    )
+    .toEqual({ shown, pressed: shown });
 }
 
 /**

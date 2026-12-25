@@ -201,6 +201,27 @@ it("keeps the page's cycle in one POST; once nerve confirms the work item in it,
   expect(creates()).toHaveLength(1);
 });
 
+it("with Create more on, starts the next work item with the page's cycle too", async () => {
+  await opened(CYCLE);
+  answeringLists();
+  await shown(CYCLE);
+  await fromHeader();
+  await until(() => !loading(cycleField()), "the lists");
+  await act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
+  await send("#name", "First", form);
+  await act(async () => creates()[0]!.answer(json(201, made("First", { cycle_id: C1 }))));
+  const name = () => form()!.querySelector<HTMLInputElement>("#name")!;
+  await until(() => name().value === "", "the next form");
+  expect(cycleField()?.textContent).toBe("common.cycle: Now");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name(), "Second");
+    name().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await until(() => creates().length === 2, "the second creation");
+  expect(creates()[1]!.body).toMatchObject({ name: "Second", cycle_id: C1 });
+});
+
 it("sends another cycle picked in the form, as picked, in one POST; nerve's work item is not the page's, whose progress is not read", async () => {
   await opened(CYCLE);
   answeringLists();

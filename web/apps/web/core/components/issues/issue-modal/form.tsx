@@ -6,7 +6,7 @@
  */
 
 import { pick } from "lodash-es";
-import { ISSUE_FORM_FIELDS } from "./types";
+import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
 import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
 import React, { useState, useRef, useEffect, useImperativeHandle } from "react";
 import { observer } from "mobx-react";
@@ -37,6 +37,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { DraftFiles, type DraftContent } from "./draft-files";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
+import { useOwnOfProject } from "./use-own-of-project";
 
 /** What the modal asks of its form as it closes, answered from what the form holds at that moment. */
 export type IssueFormHandle = {
@@ -151,7 +152,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     register,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { isMoving, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const { isMoving, leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
     methods,
     data,
     hasDraftSeed,
@@ -169,18 +170,20 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   const planningPending = planningLoading && projectId === defaultProjectId;
 
   // On a change of its project a new work item's form starts over but for a few fields, still edited against what it
-  // opened with; a draft's leaves its cycle and modules, which are its project's, as an edit, which its save sends (P7a
-  // spec 2.8, R6: no cycle, no modules). Back at the project it opened with, they are the draft's own again, as stored:
-  // no edit, which its save leaves (re-73 M2).
+  // opened with; a draft's empties those that name something of the project it leaves (fieldsLeft), as edits, which its
+  // save sends (P7a spec 2.8, R6): kept, they would have nerve refuse to publish it, and the new project's lists do not
+  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it was opened
+  // with: no edits, which its save leaves as they are stored (re-73 M2), unless the form has sent them before
+  // (useFormSubmission).
+  const previousProject = useRef(projectId);
   useEffect(() => {
-    if (isDraft) {
-      if (getFieldState("project_id").isDirty) {
-        setValue("cycle_id", null, { shouldDirty: true });
-        setValue("module_ids", [], { shouldDirty: true });
-      } else {
-        resetField("cycle_id");
-        resetField("module_ids");
-      }
+    const previous = previousProject.current;
+    previousProject.current = projectId;
+    if (isDraft && leftProject()) {
+      for (const field of fieldsLeft(previous))
+        setValue(field, DEFAULT_WORK_ITEM_FORM_VALUES[field], { shouldDirty: true });
+    } else if (isDraft) {
+      for (const field of PROJECT_FIELDS) resetField(field, { defaultValue: data?.[field] });
     } else if (isDirty)
       reset(getUpdateFormDataForReset(projectId ?? undefined, { ...getValues(), project_id: projectId ?? undefined }), {
         keepDefaultValues: true,
@@ -188,6 +191,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  const ownPending = useOwnOfProject(isDraft && leftProject() ? (projectId ?? undefined) : undefined, methods);
 
   // Each time the lists of the project the form opened with settle (answered, or refused: a retry may answer later),
   // the modal's start of its cycle and modules (data) is what was given that is an option, beside the page's (P7a spec
@@ -326,7 +331,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 isDraft={isDraft}
                 canSaveDraft={canSaveDraft}
                 descriptionLoadState={descriptionLoadState}
-                planningLoading={planningPending}
+                listsLoading={planningPending || ownPending}
                 isCreateMoreToggleEnabled={isCreateMoreToggleEnabled}
                 onCreateMoreToggleChange={onCreateMoreToggleChange}
                 isSubmitting={isSubmitting}

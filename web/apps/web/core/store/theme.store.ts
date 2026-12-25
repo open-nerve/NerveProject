@@ -15,8 +15,6 @@ export interface IThemeStore {
   profileSidebarCollapsed: boolean | undefined;
   /** Whether the sidebar of a work item's own page is closed: by the window's width, and its header's button. */
   issueDetailSidebarCollapsed: boolean;
-  /** Whether the settings' navigation is closed, on a narrow screen: closed until opened. */
-  settingsSidebarCollapsed: boolean;
   // actions
   toggleAnySidebarDropdown: (open?: boolean) => void;
   toggleSidebar: (collapsed?: boolean) => void;
@@ -24,7 +22,6 @@ export interface IThemeStore {
   toggleExtendedProjectSidebar: (collapsed?: boolean) => void;
   toggleProfileSidebar: (collapsed?: boolean) => void;
   toggleIssueDetailSidebar: (collapsed?: boolean) => void;
-  toggleSettingsSidebar: (collapsed?: boolean) => void;
 }
 
 export class ThemeStore implements IThemeStore {
@@ -35,7 +32,6 @@ export class ThemeStore implements IThemeStore {
   isExtendedProjectSidebarOpened: boolean | undefined = undefined;
   profileSidebarCollapsed: boolean | undefined = undefined;
   issueDetailSidebarCollapsed: boolean = false;
-  settingsSidebarCollapsed: boolean = true;
 
   constructor() {
     makeObservable(this, {
@@ -46,7 +42,6 @@ export class ThemeStore implements IThemeStore {
       isExtendedProjectSidebarOpened: observable.ref,
       profileSidebarCollapsed: observable.ref,
       issueDetailSidebarCollapsed: observable.ref,
-      settingsSidebarCollapsed: observable.ref,
       // action
       toggleAnySidebarDropdown: action,
       toggleSidebar: action,
@@ -54,7 +49,6 @@ export class ThemeStore implements IThemeStore {
       toggleExtendedProjectSidebar: action,
       toggleProfileSidebar: action,
       toggleIssueDetailSidebar: action,
-      toggleSettingsSidebar: action,
     });
   }
 
@@ -119,13 +113,5 @@ export class ThemeStore implements IThemeStore {
 
   toggleIssueDetailSidebar = (collapsed?: boolean) => {
     this.issueDetailSidebarCollapsed = collapsed ?? !this.issueDetailSidebarCollapsed;
-  };
-
-  /**
-   * Open or close the settings' navigation on a narrow screen
-   * @param collapsed
-   */
-  toggleSettingsSidebar = (collapsed?: boolean) => {
-    this.settingsSidebarCollapsed = collapsed ?? !this.settingsSidebarCollapsed;
   };
 }

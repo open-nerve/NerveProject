@@ -27,7 +27,7 @@ function ProjectDetailSettingsLayout({ params }: Route.ComponentProps) {
   return (
     <Fragment key={projectId}>
       <SettingsMobileNav
-        hamburgerContent={(props) => <ProjectSettingsSidebarRoot {...props} projectId={projectId} />}
+        hamburgerContent={(className) => <ProjectSettingsSidebarRoot className={className} projectId={projectId} />}
         activePath={getProjectActivePath(pathname) || ""}
       />
       <div className="inset-y-0 flex h-full w-full flex-row">
