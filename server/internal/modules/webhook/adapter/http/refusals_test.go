@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -15,6 +16,16 @@ type refusal struct {
 	err    error
 	status int
 	want   string
+}
+
+// answers reports whether res, with body, is the refusal r: its status, its
+// problem and, when nerve is busy, the second after which to try again.
+func (r refusal) answers(res *http.Response, body string) bool {
+	retryAfter := ""
+	if r.status == http.StatusServiceUnavailable {
+		retryAfter = "1"
+	}
+	return res.StatusCode == r.status && body == r.want+"\n" && res.Header.Get("Retry-After") == retryAfter
 }
 
 // refusals are every refusal the module's operations declare, by name, and
@@ -45,6 +56,8 @@ func refusals(t *testing.T) map[string]refusal {
 			`{"status":422,"code":"webhook.url_unresolvable","title":"Unprocessable Entity","detail":"The URL's host name could not be resolved."}`},
 		"taken": {domain.ErrURLTaken, http.StatusConflict,
 			`{"status":409,"code":"webhook.url_taken","title":"Conflict","detail":"Another webhook of this workspace has this URL."}`},
+		"busy": {shared.ServerBusy(time.Second), http.StatusServiceUnavailable,
+			`{"status":503,"code":"server_busy","title":"Service Unavailable","detail":"The server is busy; retry shortly."}`},
 		"failure": {errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 		"limit reached": {domain.ErrLimitReached, http.StatusConflict,
 			`{"status":409,"code":"webhook.limit_reached","title":"Conflict","detail":"This workspace has as many webhooks as it may have."}`},
@@ -67,20 +80,20 @@ func TestTheRefusalsOfEachOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodGet, listPath, "", []string{"no workspace", "forbidden", "failure"}},
-		{http.MethodPost, listPath, `{"url":" "}`, append([]string{"no workspace", "forbidden", "failure", "limit reached"}, url...)},
+		{http.MethodPost, listPath, `{"url":" "}`, append([]string{"no workspace", "forbidden", "busy", "failure", "limit reached"}, url...)},
 		{http.MethodGet, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
-		{http.MethodPatch, hookPath, `{"url":" "}`, append([]string{"no webhook", "forbidden", "failure"}, url...)},
-		{http.MethodDelete, hookPath, "", []string{"no webhook", "forbidden", "failure"}},
-		{http.MethodPost, secretPath, "", []string{"no webhook", "forbidden", "failure"}},
-		{http.MethodPost, pingPath, "", []string{"no webhook", "forbidden", "failure", "deliveries off"}},
+		{http.MethodPatch, hookPath, `{"url":" "}`, append([]string{"no webhook", "forbidden", "busy", "failure"}, url...)},
+		{http.MethodDelete, hookPath, "", []string{"no webhook", "forbidden", "busy", "failure"}},
+		{http.MethodPost, secretPath, "", []string{"no webhook", "forbidden", "busy", "failure"}},
+		{http.MethodPost, pingPath, "", []string{"no webhook", "forbidden", "busy", "failure", "deliveries off"}},
 		{http.MethodGet, deliveriesPath, "", []string{"no webhook", "forbidden", "failure", "page size", "cursor"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &fakes{err: tt.err}
 			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			if !tt.answers(res, body) {
+				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
 			if len(f.calls) != 1 {
 				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)

@@ -374,7 +374,7 @@ func furnishDeletionIssue(t *testing.T, w issueWorld, projectID, issueID uuid.UU
 	}
 	decodeAnswer(t, w.send(t, "alice", "POST", "/api/v0/projects/"+projectID.String()+"/labels", `{"name":"Audit coverage"}`, 201), &label)
 	w.send(t, "alice", "PATCH", "/api/v0/issues/"+issueID.String(), fmt.Sprintf(`{"assignee_ids":["%s"],"label_ids":["%s"]}`, w.ids["alice"], label.ID), 200)
-	patchDescription(t, w, "alice", issueID, mentionHTML(w.ids["alice"]), false)
+	patchDescription(t, w, "alice", issueID, mentionHTML(w.ids["alice"]))
 	seedIssueLinks(t, w.pool, issueID, w.ids["alice"])
 	w.send(t, "alice", "POST", reactionsOf(issueID), `{"reaction":"128077"}`, 201)
 	comment := w.newComment(t, "alice", issueID)
@@ -384,6 +384,5 @@ func furnishDeletionIssue(t *testing.T, w issueWorld, projectID, issueID uuid.UU
 // Ordinary paths retain the production wall-clock budget and raw JobTx.
 func newDeletionRowsForTest(w issueWorld) *issueapp.DeleteRows {
 	store := issuepg.New(w.pool)
-	cfg := config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig}
-	return issueapp.NewDeleteRows(issueapp.DeleteRowsDeps{Rows: store, Relations: issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}), Remaining: store, Tx: newIssueJobTx(w.pool, cfg), RuntimeNow: time.Now, Batch: 2, Budget: time.Second})
+	return issueapp.NewDeleteRows(issueapp.DeleteRowsDeps{Rows: store, Relations: issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(w.pool, nil).IssueProjects}), Remaining: store, Tx: newTransactions(w.pool, testDatabaseConfig).jobs, RuntimeNow: time.Now, Batch: 2, Budget: time.Second})
 }

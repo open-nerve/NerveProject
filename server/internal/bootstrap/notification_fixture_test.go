@@ -20,7 +20,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -144,16 +143,15 @@ func notificationDeps(pool *pgxpool.Pool, cfg config.Config) notification.Deps {
 	authorizer := access.New(access.Deps{WorkspaceRoles: workspaces.WorkspaceRoles, ProjectAccess: accessProjects{projects: projects.ProjectAccess}})
 	readable := access.NewReadableProjects(access.ReadableDeps{WorkspaceRoles: workspaces.WorkspaceRoles,
 		Projects: accessMemberProjects{projects: projects.MemberProjectAccess}})
-	issueTx := newIssueJobTx(pool, cfg)
+	tx := newTransactions(pool, cfg.Database)
 	return notification.Deps{Pool: pool, Issues: notificationIssues{issues: issues.NotificationIssues},
 		Projects: notificationProjects{names: projects.NotificationNames}, Readers: notificationReaders{decider: decider},
-		JobTx: issueTx, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
+		JobTx: tx.jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
 		DeleteBatch: cfg.Notification.DeleteBatch, DeleteBudget: cfg.Notification.DeleteBudget,
 		Workspaces: notificationWorkspaces{directory: workspaces.WorkspaceDirectory}, Authorizer: authorizer,
 		Readable:  notificationReadable{readable: readable},
 		IssueRefs: notificationIssueRefs{issues: issues.IssueRefs, projects: projects.NotificationIdentifiers},
-		Clock:     newClock(cfg), ReadTx: postgres.NewTxManager(pool, cfg.Database.CommitTimeout, postgres.ReadOnlySnapshot()),
-		Tx: busyTx{tx: issueTx}, MarkTx: postgres.NewTxManager(pool, cfg.Database.CommitTimeout)}
+		Clock:     newClock(cfg), ReadTx: tx.snapshots, Tx: tx.requests}
 }
 
 // notificationJobsForTest are the notification module's request workers as

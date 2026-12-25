@@ -145,8 +145,8 @@ func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
 type Deps struct {
 	Pool *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
-	// for a lock at most issue.write_lock_timeout and answers server_busy
-	// past it (bootstrap/gate.go).
+	// for a lock at most database.lock_timeout and answers server_busy past
+	// it (bootstrap/transactions.go).
 	Tx shared.TxManager
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
 	// own: never one inside a write's.
@@ -184,9 +184,9 @@ type Deps struct {
 	// shares, adapted by bootstrap (R12).
 	LinkCrawler app.LinkCrawler
 	// JobTx runs the deletion job's and the freeze job's short
-	// transactions: each lock wait at most issue.write_lock_timeout, no
-	// write gate, and a lock failure kept as PostgreSQL's for River's
-	// retry (bootstrap/gate.go).
+	// transactions: each lock wait at most database.lock_timeout, no write
+	// gate, and a lock failure kept as PostgreSQL's for River's retry
+	// (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// RuntimeNow is the monotonic clock of the deletion job's budget.
 	RuntimeNow   func() time.Time

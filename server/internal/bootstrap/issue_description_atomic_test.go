@@ -41,17 +41,9 @@ func savedVersion(t *testing.T, w issueWorld, id uuid.UUID) domain.DescriptionVe
 	}
 	return v
 }
-func patchDescription(t *testing.T, w issueWorld, actor string, id uuid.UUID, html string, skip bool) domain.Issue {
+func patchDescription(t *testing.T, w issueWorld, actor string, id uuid.UUID, html string) {
 	t.Helper()
-	var got struct {
-		HTML string `json:"description_html"`
-	}
-	body := fmt.Sprintf(`{"description_html":%q}`, html)
-	if skip {
-		body = fmt.Sprintf(`{"description_html":%q,"skip_activity":true}`, html)
-	}
-	decodeAnswer(t, w.send(t, actor, http.MethodPatch, "/api/v0/issues/"+id.String(), body, 200), &got)
-	return domain.Issue{DescriptionHTML: got.HTML}
+	w.send(t, actor, http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"description_html":%q}`, html), 200)
 }
 
 func TestDescriptionWriteIsAtomic(t *testing.T) {
@@ -88,7 +80,7 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := queryIDs(t, w.pool, "SELECT id FROM issue_mentions WHERE issue_id=$1 AND mention_id=$2 AND deleted_at IS NULL", id, w.ids["walt"])[0]
-	patchDescription(t, w, "alice", id, mentionHTML(w.ids["bob"]), false)
+	patchDescription(t, w, "alice", id, mentionHTML(w.ids["bob"]))
 	var after string
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT to_jsonb(m)::text FROM issue_mentions m WHERE issue_id=$1 AND mention_id=$2", id, w.ids["bob"]).Scan(&after); err != nil || kept != after {
 		t.Fatal("retained mention rewritten", err)
@@ -96,7 +88,7 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 	if got := queryIDs(t, w.pool, "SELECT id FROM issue_mentions WHERE id=$1 AND deleted_at IS NOT NULL", old); len(got) != 1 {
 		t.Fatal("removed mention was not soft deleted")
 	}
-	patchDescription(t, w, "alice", id, mentionHTML(w.ids["bob"], w.ids["walt"]), false)
+	patchDescription(t, w, "alice", id, mentionHTML(w.ids["bob"], w.ids["walt"]))
 	if got := queryIDs(t, w.pool, "SELECT id FROM issue_mentions WHERE issue_id=$1 AND mention_id=$2 AND deleted_at IS NULL", id, w.ids["walt"]); len(got) != 1 || got[0] == old {
 		t.Fatal("mention readd reused row", got)
 	}
@@ -108,7 +100,7 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 	}
 	// A descriptor is not an automatic subscriber just because they edit.
 	other := w.newWorkItemIn(t, w.web, `{"name":"Non-subscriber"}`)
-	patchDescription(t, w, "bob", other, "<p>Edited by Bob</p>", false)
+	patchDescription(t, w, "bob", other, "<p>Edited by Bob</p>")
 	if got := queryIDs(t, w.pool, "SELECT id FROM issue_subscribers WHERE issue_id=$1 AND subscriber_id=$2", other, w.ids["bob"]); len(got) != 0 {
 		t.Fatal("description editor automatically subscribed")
 	}
@@ -147,12 +139,12 @@ func TestIssueDescriptionVersionsSlideFromLastSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := savedVersion(t, w, id)
-	patchDescription(t, w, "alice", id, "<p>Same owner recent save</p>", false)
+	patchDescription(t, w, "alice", id, "<p>Same owner recent save</p>")
 	after := savedVersion(t, w, id)
 	if before.ID != after.ID || !after.CreatedAt.Equal(before.CreatedAt) || after.CreatedByID != before.CreatedByID || !after.LastSavedAt.After(before.LastSavedAt) || !after.UpdatedAt.Equal(after.LastSavedAt) {
 		t.Fatal("sliding save replaced version or origin", before, after)
 	}
-	patchDescription(t, w, "bob", id, "<p>Another owner</p>", false)
+	patchDescription(t, w, "bob", id, "<p>Another owner</p>")
 	other := savedVersion(t, w, id)
 	if other.ID == after.ID || other.OwnedByID != w.ids["bob"] || other.CreatedByID != w.ids["bob"] || other.UpdatedByID != w.ids["bob"] {
 		t.Fatal("new writer did not own new version", other)
@@ -168,19 +160,15 @@ func TestIssueDescriptionVersionsSlideFromLastSave(t *testing.T) {
 	if latest.ID != other.ID || latest.OwnedByID != w.ids["bob"] || time.Since(latest.LastSavedAt) <= 600*time.Second {
 		t.Fatal("window test requires Bob's own expired version to be latest", latest)
 	}
-	patchDescription(t, w, "bob", id, "<p>Outside window</p>", false)
+	patchDescription(t, w, "bob", id, "<p>Outside window</p>")
 	if got := savedVersion(t, w, id); got.ID == other.ID {
 		t.Fatal("expired version merged")
 	}
-	// A legacy issue does not get a fabricated initial snapshot on migration saves.
+	// A legacy issue has no version; its first save writes the new body's alone.
 	if _, err := w.pool.Exec(pgtest.Soon(t), "DELETE FROM issue_description_versions WHERE issue_id=$1", id); err != nil {
 		t.Fatal(err)
 	}
-	patchDescription(t, w, "bob", id, `<p data-id="migration">Outside window</p>`, true)
-	if got := queryIDs(t, w.pool, "SELECT id FROM issue_description_versions WHERE issue_id=$1", id); len(got) != 0 {
-		t.Fatal("migration fabricated legacy version")
-	}
-	patchDescription(t, w, "bob", id, "<p>First real legacy save</p>", false)
+	patchDescription(t, w, "bob", id, "<p>First real legacy save</p>")
 	if got := queryIDs(t, w.pool, "SELECT id FROM issue_description_versions WHERE issue_id=$1", id); len(got) != 1 {
 		t.Fatal("first real save should insert one version")
 	}

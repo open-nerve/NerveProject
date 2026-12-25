@@ -55,6 +55,7 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 			MaxConns:      30,                        // config dir: config.dev.yaml beats config.yaml
 			AutoMigrate:   false,                     // environment
 			CommitTimeout: 2 * time.Second,
+			LockTimeout:   5 * time.Second,
 		},
 		Auth: AuthConfig{
 			SignupEnabled:          true, // environment
@@ -87,7 +88,6 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 		Issue: IssueConfig{
 			TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second,
 			WriteGate:           WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 8}, // max_queue: environment
-			WriteLockTimeout:    5 * time.Second,
 			AutoArchiveInterval: 24 * time.Hour,
 		},
 		Planning:     PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
@@ -213,6 +213,12 @@ func TestLoadErrors(t *testing.T) {
 			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x"},
 			dirFile: "database:\n  max_con: 5\n",
 			want:    "'database' has invalid keys: max_con",
+		},
+		{
+			// The writes' lock timeout is every request's: database.lock_timeout.
+			name:    "the work items' own lock timeout, which is gone",
+			environ: []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://x", "NERVE_ISSUE__WRITE_LOCK_TIMEOUT=5s"},
+			want:    "'issue' has invalid keys: write_lock_timeout",
 		},
 		{
 			name:    "malformed duration",

@@ -15,6 +15,8 @@ const store = () => tab.app.issue.issueDetail.activity;
 const route = "/api/v0/issues/x/activities";
 const read = (incremental = false) => store().fetchActivities("ws", "A", "x", incremental);
 const row = issueActivityOf("z");
+/** What the API answers of a description's change: neither what it said before nor after. */
+const ofDescription = { field: "description", old_value: null, new_value: null };
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
@@ -55,10 +57,10 @@ it.each([1, 2])("reloadsTheLastRequestedPage (%s pages)", async (pages) => {
   await third.promise;
 });
 it("repositionsMergedDescriptionActivity", async () => {
-  const first = { ...row, id: "old-description", field: "description", created_at: "2026-10-30T00:00:00.000000001Z" };
+  const first = { ...row, ...ofDescription, id: "old-description", created_at: "2026-10-30T00:00:00.000000001Z" };
   const second = { ...row, id: "middle", created_at: "2026-10-30T00:00:00.000000002Z" };
   await loaded([first, second]);
-  const newer = { ...first, new_value: "latest HTML", created_at: "2026-10-30T00:00:00.000000009Z" };
+  const newer = { ...first, created_at: "2026-10-30T00:00:00.000000009Z" };
   const sent = await requestedIssue(tab.nerve, () => read(true), ["GET", route]);
   sent.call.answer(json(200, { data: [newer], next_cursor: null }));
   await sent.promise;
@@ -71,7 +73,7 @@ it("reordersMergedActivityAcrossPages without losing nanoseconds or colliding co
     id,
     created_at: `2026-10-30T00:00:00.00000000${nanosecond}Z`,
   });
-  const description = { ...at("description", 2), field: "description", new_value: "First" };
+  const description = { ...at("description", 2), ...ofDescription };
   const pages = [
     [at("z", 1), description],
     [at("collision", 3), at("b", 4)],
@@ -122,7 +124,7 @@ it("reordersMergedActivityAcrossPages without losing nanoseconds or colliding co
   again.call.answer(json(200, { data: pages[2], next_cursor: "new-last" }));
   await until(() => tab.nerve.to(route).length === 5 || again.result.settled, "incremental activity tail");
   expect(tab.nerve.to(route)).toHaveLength(5);
-  const moved = { ...description, created_at: "2026-10-30T00:00:00.000000009Z", new_value: "Final" };
+  const moved = { ...description, created_at: "2026-10-30T00:00:00.000000009Z" };
   tab.nerve.to(route)[4]!.answer(json(200, { data: [at("after", 8), moved], next_cursor: null }));
   await again.promise;
   expect(identities()).toEqual([

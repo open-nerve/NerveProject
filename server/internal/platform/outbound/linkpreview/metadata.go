@@ -6,65 +6,57 @@ import (
 	"golang.org/x/net/html"
 )
 
-func pageMetadata(body []byte, contentType string) (*string, string, error) {
-	// HTML parsing decodes entities exactly once and rejects excessive nesting.
-	document, err := html.Parse(pageReader(body, contentType))
-	if err != nil {
-		return nil, "", err
-	}
+// pageMetadata is the text of a page's first title and the address of its
+// best icon. It reads the page tag by tag and builds no tree: anyone may have
+// written the page, and its tree could be thousands of times its size.
+func pageMetadata(body []byte, contentType string) (*string, string) {
+	page := html.NewTokenizer(pageReader(body, contentType))
 	var title *string
-	var href string
-	titleFound, bestRank := false, 4
-	var visit func(*html.Node)
-	visit = func(node *html.Node) {
-		if node.Type == html.ElementNode {
-			if node.Data == "title" && !titleFound {
-				titleFound = true
-				text := strings.TrimSpace(nodeText(node))
-				runes := []rune(text)
-				if len(runes) > 255 {
-					text = string(runes[:255])
+	var icon string
+	titled, best := false, 4
+	for {
+		switch page.Next() {
+		case html.ErrorToken:
+			return title, icon
+		case html.StartTagToken, html.SelfClosingTagToken:
+			switch tag := page.Token(); tag.Data {
+			case "title":
+				if !titled {
+					titled, title = true, titleText(page)
 				}
-				if text != "" {
-					title = &text
-				}
-			}
-			if node.Data == "link" {
-				rel, candidate := "", ""
-				for _, attr := range node.Attr {
+			case "link":
+				rel, href := "", ""
+				for _, attr := range tag.Attr {
 					switch attr.Key {
 					case "rel":
 						rel = attr.Val
 					case "href":
-						candidate = strings.TrimSpace(attr.Val)
+						href = strings.TrimSpace(attr.Val)
 					}
 				}
-				if rank := iconRank(rel); candidate != "" && rank < bestRank {
-					bestRank, href = rank, candidate
+				if rank := iconRank(rel); href != "" && rank < best {
+					best, icon = rank, href
 				}
 			}
 		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			visit(child)
-		}
 	}
-	visit(document)
-	return title, href, nil
 }
 
-func nodeText(node *html.Node) string {
-	var text strings.Builder
-	var visit func(*html.Node)
-	visit = func(node *html.Node) {
-		if node.Type == html.TextNode {
-			text.WriteString(node.Data)
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			visit(child)
-		}
+// titleText is the text of the title whose start tag was just read, at most
+// 255 characters, nil when it is empty. All up to the end tag is one text,
+// with its entities decoded once.
+func titleText(page *html.Tokenizer) *string {
+	if page.Next() != html.TextToken {
+		return nil
 	}
-	visit(node)
-	return text.String()
+	text := strings.TrimSpace(string(page.Text()))
+	if runes := []rune(text); len(runes) > 255 {
+		text = string(runes[:255])
+	}
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 func iconRank(rel string) int {

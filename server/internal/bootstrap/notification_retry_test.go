@@ -71,7 +71,7 @@ type sentKey struct {
 // twice, which sends each the name's change, at the same position both times.
 //
 // The renaming's fan-out waits for the work item's row, which a transaction holds FOR NO KEY UPDATE, past the job
-// transaction's lock_timeout, issue.write_lock_timeout's (bootstrap/gate.go newIssueJobTx), 300 ms in this world: its
+// transaction's lock_timeout, database.lock_timeout's (bootstrap/transactions.go), 300 ms in this world: its
 // first attempt fails at the timeout (55P03). The transaction then lets go and River retries the job, after its
 // backoff of a second (River's default retry policy: the attempt to the fourth power, in seconds), which sends the change
 // once.
@@ -80,7 +80,7 @@ type sentKey struct {
 // a job of their own: every run completes, and the work item's notifications are the first ones, each once, with the
 // same ids.
 func TestAFanoutRetriedOrRepeatedSendsEachNotificationOnce(t *testing.T) {
-	w := newHeldFanoutWorld(t, func(cfg *config.Config) { cfg.Issue.WriteLockTimeout = 300 * time.Millisecond })
+	w := newHeldFanoutWorld(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 300 * time.Millisecond })
 	bob, walt := w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Fix","assignee_ids":%s}`, idArray(bob, walt)))

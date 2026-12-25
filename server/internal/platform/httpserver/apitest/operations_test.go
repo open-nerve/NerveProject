@@ -54,7 +54,7 @@ paths:
       operationId: getThing
       tags: [things]
       security: [{bearer: []}]
-      x-problem-codes: []
+      x-problem-codes: [things.not_found, server_busy]
       parameters:
         - {name: limit, in: query, required: true, schema: {type: integer}}
         - {name: view, in: query, required: true, schema: {type: string, enum: [full, short]}}
@@ -76,6 +76,9 @@ func TestOperations(t *testing.T) {
 	}
 	if ops[1].ID != "getThing" || !slices.Equal(ops[1].Tags, []string{"things"}) || ops[0].ID != "listThings" || ops[0].Tags != nil {
 		t.Errorf("IDs and tags = %q %q, %q %q; want each operation's", ops[0].ID, ops[0].Tags, ops[1].ID, ops[1].Tags)
+	}
+	if len(ops[0].Problems) != 0 || !slices.Equal(ops[1].Problems, []string{"things.not_found", "server_busy"}) {
+		t.Errorf("Problems = %q, %q; want each operation's own, in its order", ops[0].Problems, ops[1].Problems)
 	}
 	if !slices.Equal(ops[0].ProblemHeaders, []string{"Retry-After", "WWW-Authenticate"}) || ops[1].ProblemHeaders != nil {
 		t.Errorf("ProblemHeaders = %q, %q; want the default response's, sorted, and none without one", ops[0].ProblemHeaders, ops[1].ProblemHeaders)

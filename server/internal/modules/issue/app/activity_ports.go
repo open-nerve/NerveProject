@@ -16,11 +16,10 @@ type ActivityRecord struct {
 	CreatedAt, UpdatedAt                time.Time
 }
 
-// DescriptionActivityMerge advances an existing description activity without replacing its origin.
+// DescriptionActivityMerge moves an existing description activity to a later save without replacing its origin.
 type DescriptionActivityMerge struct {
-	ID, By  uuid.UUID
-	NewHTML string
-	At      time.Time
+	ID, By uuid.UUID
+	At     time.Time
 }
 
 // DescriptionActivityStore reads the latest live activity and writes description activity in the caller's transaction.

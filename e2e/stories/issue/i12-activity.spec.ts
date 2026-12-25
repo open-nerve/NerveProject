@@ -69,7 +69,7 @@ test("I12 (API): comments and activities traverse multiple pages then incrementa
   const commentDelta = await commentPage(api, admin.token, issue.id, comments.cursor, 100);
   const activityDelta = await activityPage(api, admin.token, issue.id, activities.cursor, 100);
   const moved = activityDelta.data.find((row) => row.id === description.id);
-  expect(moved).toMatchObject({ id: description.id, old_value: issue.description_html, new_value: "<p>Final</p>" });
+  expect(moved).toMatchObject({ id: description.id, old_value: null, new_value: null });
   if (!moved) throw new Error("incremental activity omitted merged description");
   expect(timelineOrder(inserted, moved)).toBeLessThan(0);
   expect(instantKey(moved.created_at) > instantKey(description.created_at)).toBe(true);

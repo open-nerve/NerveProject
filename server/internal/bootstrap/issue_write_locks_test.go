@@ -317,9 +317,9 @@ func (iw issueWrite) checkProjectLocksWith(t *testing.T, w issueWorld, hold func
 	// network/JWT app. Only the two lock-observed requests expose their real
 	// transaction PID through the issue module route. Its publisher still
 	// enqueues real River work, and the app's workers keep running.
-	cfg := config.Config{Server: config.ServerConfig{RequestTimeout: 5 * time.Second}, Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig}
+	cfg := config.Config{Server: config.ServerConfig{RequestTimeout: 5 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig}
 	observe := func(held pgx.Tx) (*requestProbe, func()) {
-		tx := &requestProbe{TxManager: busyTx{tx: newIssueJobTx(w.pool, cfg)}}
+		tx := &requestProbe{TxManager: newTransactions(w.pool, cfg.Database).requests}
 		route := observedIssueRoute(t, w.pool, tx, cfg, newWriteGate(cfg.Issue.WriteGate))
 		var e exchange
 		target := targets[alices]

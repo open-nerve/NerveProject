@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Nerve API
   version: v0
-  description: The HTTP API of Nerve. The web app is one client of it; every account can use every endpoint the same way. Every operation lists the problem codes it can answer in x-problem-codes; the top-level x-problem-codes can come from every operation, and an operation that needs a bearer token can also answer unauthorized.
+  description: 'The HTTP API of Nerve. The web app is one client of it; every account can use every endpoint the same way. Every operation lists the problem codes it can answer in x-problem-codes; the top-level x-problem-codes can come from every operation, and an operation that needs a bearer token can also answer unauthorized. An operation that lists server_busy answers it, 503, when it would wait too long for its turn: send the same request again after the seconds Retry-After gives.'
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -332,6 +332,7 @@ paths:
       security: []
       x-problem-codes:
         - identity.refresh_token_invalid
+        - server_busy
       requestBody:
         required: true
         content:
@@ -376,7 +377,8 @@ paths:
       description: The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.
       security:
         - bearer: []
-      x-problem-codes: []
+      x-problem-codes:
+        - server_busy
       responses:
         '200':
           description: The caller's account.
@@ -400,6 +402,7 @@ paths:
         - asset.not_uploaded
         - asset.bound
         - asset.scope_changed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -427,6 +430,7 @@ paths:
       x-problem-codes:
         - workspace.sole_admin
         - project.sole_admin
+        - server_busy
       responses:
         '204':
           description: Deactivated.
@@ -533,6 +537,7 @@ paths:
         - bearer: []
       x-problem-codes:
         - validation_failed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -666,7 +671,8 @@ paths:
       description: 'The workspaces of which the caller is an active member, each with the caller''s role and the number of active members, by name and then by id. The whole collection at once: collections are not paginated.'
       security:
         - bearer: []
-      x-problem-codes: []
+      x-problem-codes:
+        - server_busy
       responses:
         '200':
           description: The caller's workspaces.
@@ -688,6 +694,7 @@ paths:
         - workspace.creation_disabled
         - validation_failed
         - workspace.slug_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -716,6 +723,7 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
+        - server_busy
       responses:
         '200':
           description: The workspace, with the caller's role.
@@ -741,6 +749,7 @@ paths:
         - asset.not_uploaded
         - asset.bound
         - asset.scope_changed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -767,6 +776,7 @@ paths:
       x-problem-codes:
         - workspace.not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The workspace is deleted.
@@ -785,6 +795,7 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
+        - server_busy
       responses:
         '200':
           description: The workspace's memberships.
@@ -809,6 +820,7 @@ paths:
         - workspace.not_found
         - workspace.sole_admin
         - project.sole_admin
+        - server_busy
       responses:
         '204':
           description: The caller's membership has ended.
@@ -849,6 +861,7 @@ paths:
         - validation_failed
         - workspace.not_found
         - forbidden
+        - server_busy
       requestBody:
         required: true
         content:
@@ -886,6 +899,7 @@ paths:
         - workspace.member_not_found
         - forbidden
         - workspace.own_membership
+        - server_busy
       requestBody:
         required: true
         content:
@@ -914,6 +928,7 @@ paths:
         - forbidden
         - workspace.own_membership
         - project.sole_admin
+        - server_busy
       responses:
         '204':
           description: The membership has ended.
@@ -938,6 +953,7 @@ paths:
             type: string
       x-problem-codes:
         - workspace.invitation_not_found
+        - server_busy
       responses:
         '200':
           description: The invitation as its link shows it.
@@ -960,6 +976,7 @@ paths:
         - workspace.invitation_not_found
         - forbidden
         - workspace.invitation_responded
+        - server_busy
       requestBody:
         required: true
         content:
@@ -986,6 +1003,7 @@ paths:
       x-problem-codes:
         - workspace.invitation_not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The invitation is deleted.
@@ -1006,6 +1024,7 @@ paths:
         - workspace.invitation_not_found
         - workspace.invitation_email_mismatch
         - workspace.invitation_responded
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1036,6 +1055,7 @@ paths:
         - workspace.invitation_not_found
         - workspace.invitation_email_mismatch
         - workspace.invitation_responded
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1101,6 +1121,7 @@ paths:
       x-problem-codes:
         - validation_failed
         - workspace.not_found
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1164,6 +1185,7 @@ paths:
         - asset.not_uploaded
         - asset.bound
         - asset.scope_changed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1277,6 +1299,7 @@ paths:
       x-problem-codes:
         - project.not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The project is deleted.
@@ -1296,6 +1319,7 @@ paths:
       x-problem-codes:
         - project.not_found
         - forbidden
+        - server_busy
       responses:
         '200':
           description: The project as archived, as the caller sees it.
@@ -1319,6 +1343,7 @@ paths:
       x-problem-codes:
         - project.not_found
         - forbidden
+        - server_busy
       responses:
         '200':
           description: The project as unarchived, as the caller sees it.
@@ -1342,6 +1367,7 @@ paths:
       x-problem-codes:
         - project.not_found
         - forbidden
+        - server_busy
       responses:
         '200':
           description: The project as the caller sees it, now its member.
@@ -1366,6 +1392,7 @@ paths:
         - project.not_found
         - forbidden
         - project.sole_admin
+        - server_busy
       responses:
         '204':
           description: The caller's membership has ended.
@@ -1406,6 +1433,7 @@ paths:
         - validation_failed
         - project.not_found
         - forbidden
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1438,6 +1466,7 @@ paths:
         - forbidden
         - project.own_membership
         - project.role_too_high
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1466,6 +1495,7 @@ paths:
         - forbidden
         - project.own_membership
         - project.role_too_high
+        - server_busy
       responses:
         '204':
           description: The membership has ended.
@@ -1507,6 +1537,7 @@ paths:
         - project.not_found
         - forbidden
         - project.state_name_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1539,6 +1570,7 @@ paths:
         - forbidden
         - project.state_name_taken
         - project.state_last_in_group
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1568,6 +1600,7 @@ paths:
         - project.state_in_use
         - project.state_default
         - project.state_last_in_group
+        - server_busy
       responses:
         '204':
           description: The state is deleted.
@@ -1587,6 +1620,7 @@ paths:
       x-problem-codes:
         - project.state_not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The state is the project's default.
@@ -1672,6 +1706,7 @@ paths:
         - project.not_found
         - forbidden
         - project.label_name_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1703,6 +1738,7 @@ paths:
         - project.label_not_found
         - forbidden
         - project.label_name_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -1729,6 +1765,7 @@ paths:
       x-problem-codes:
         - project.label_not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The label and the labels under it are deleted.
@@ -2690,7 +2727,7 @@ paths:
       tags:
         - issue
       summary: Change a work item of a project's intake
-      description: 'For the project''s admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name, its description and skip_activity alone. The fields given change and the others stay; a list given is the work item''s new list, empty for none. The values follow updateIssue''s rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project''s admins, one the caller did not submit, forbidden, and a guest''s field but the name, the description and skip_activity, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description''s images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller''s, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.'
+      description: 'For the project''s admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item''s new list, empty for none. The values follow updateIssue''s rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project''s admins, one the caller did not submit, forbidden, and a guest''s field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description''s images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller''s, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.'
       security:
         - bearer: []
       x-problem-codes:
@@ -2900,7 +2937,7 @@ paths:
       tags:
         - issue
       summary: Subscribe to a work item
-      description: 'For the admins, members and guests of its project, as getIssue: the caller subscribes himself to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that he did not create as a guest who sees only his own answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not read, forbidden; both are answered before any lock. Then, with the work item''s row locked, and not its project, the work item and the caller''s sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item''s row longer than the lock timeout of the writes on work items answers server_busy, with Retry-After: try again then.'
+      description: 'For the admins, members and guests of its project, as getIssue: the caller subscribes himself to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that he did not create as a guest who sees only his own answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not read, forbidden; both are answered before any lock. Then, with the work item''s row locked, and not its project, the work item and the caller''s sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item''s row that lasts too long answers server_busy, with Retry-After: try again then.'
       security:
         - bearer: []
       x-problem-codes:
@@ -2920,7 +2957,7 @@ paths:
       tags:
         - issue
       summary: Unsubscribe from a work item
-      description: 'For whom subscribeIssue is, with its refusals in its order and its lock: the caller''s subscription to the work item is deleted, by him at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item''s row longer than the lock timeout of the writes on work items answers server_busy, with Retry-After: try again then.'
+      description: 'For whom subscribeIssue is, with its refusals in its order and its lock: the caller''s subscription to the work item is deleted, by him at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item''s row that lasts too long answers server_busy, with Retry-After: try again then.'
       security:
         - bearer: []
       x-problem-codes:
@@ -3605,6 +3642,7 @@ paths:
         - validation_failed
         - project.not_found
         - forbidden
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4383,6 +4421,7 @@ paths:
       x-problem-codes:
         - workspace.not_found
         - validation_failed
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4406,7 +4445,7 @@ paths:
       tags:
         - notification
       summary: Change the caller's notification
-      description: 'Changes the states of the caller''s own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another''s, is of a workspace of which the caller is not an active member, of a project he does not read now, or, in a project where he sees only his own work items, of a work item he did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller''s own notification that he sees, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a lock not had within the work items'' lock wait answers server_busy. The answer is the notification as listNotifications answers it.'
+      description: 'Changes the states of the caller''s own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another''s, is of a workspace of which the caller is not an active member, of a project he does not read now, or, in a project where he sees only his own work items, of a work item he did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller''s own notification that he sees, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a wait for the lock that lasts too long answers server_busy. The answer is the notification as listNotifications answers it.'
       security:
         - bearer: []
       x-problem-codes:
@@ -4464,6 +4503,7 @@ paths:
         - project.not_found
         - forbidden
         - navigation.views_disabled
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4514,6 +4554,7 @@ paths:
         - validation_failed
         - workspace.not_found
         - forbidden
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4565,6 +4606,7 @@ paths:
         - navigation.view_not_found
         - forbidden
         - navigation.views_disabled
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4592,6 +4634,7 @@ paths:
         - navigation.view_not_found
         - forbidden
         - navigation.views_disabled
+        - server_busy
       responses:
         '204':
           description: The view is deleted.
@@ -4633,6 +4676,7 @@ paths:
         - workspace.not_found
         - forbidden
         - navigation.favorite_folder_name_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4670,6 +4714,7 @@ paths:
         - navigation.favorite_not_found
         - forbidden
         - navigation.favorite_folder_name_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4696,6 +4741,7 @@ paths:
       x-problem-codes:
         - navigation.favorite_not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The favorite is deleted.
@@ -4714,6 +4760,7 @@ paths:
         - validation_failed
         - issue.not_found
         - project.not_found
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4793,6 +4840,7 @@ paths:
         - webhook.url_unresolvable
         - webhook.url_taken
         - webhook.limit_reached
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4846,6 +4894,7 @@ paths:
         - webhook.url_not_allowed
         - webhook.url_unresolvable
         - webhook.url_taken
+        - server_busy
       requestBody:
         required: true
         content:
@@ -4872,6 +4921,7 @@ paths:
       x-problem-codes:
         - webhook.not_found
         - forbidden
+        - server_busy
       responses:
         '204':
           description: The webhook is deleted.
@@ -4891,6 +4941,7 @@ paths:
       x-problem-codes:
         - webhook.not_found
         - forbidden
+        - server_busy
       responses:
         '200':
           description: The webhook, with its new secret, this once.
@@ -4915,6 +4966,7 @@ paths:
         - webhook.not_found
         - forbidden
         - webhook.delivery_disabled
+        - server_busy
       responses:
         '202':
           description: 'The test delivery is enqueued, or the one not yet sent is answered again: its actor is the admin who asked first.'
@@ -7723,7 +7775,7 @@ components:
         - updated_at
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         is_subscribed:
           description: Whether the caller subscribes to the work item at the moment of the answer. A list's row does not carry it.
@@ -7971,7 +8023,7 @@ components:
         - name
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -8182,7 +8234,7 @@ components:
         - name
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -8223,15 +8275,12 @@ components:
           type: string
           format: uuid
     IntakeIssueUpdate:
-      description: 'Changes the content of a work item of a project''s intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name, description_html and skip_activity alone.'
+      description: 'Changes the content of a work item of a project''s intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name and description_html alone.'
       type: object
       additionalProperties: false
       properties:
-        skip_activity:
-          description: Only with description_html alone; preserves audit when content identity is unchanged.
-          type: boolean
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -8289,13 +8338,10 @@ components:
       additionalProperties: false
       properties:
         sort_order:
-          description: Finite sort order; zero allowed, omitted keeps the stored value. Cannot accompany skip_activity.
+          description: Finite sort order; zero allowed, omitted keeps the stored value.
           type: number
-        skip_activity:
-          description: Only with description_html alone; preserves audit when content identity is unchanged.
-          type: boolean
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -8367,6 +8413,7 @@ components:
         - comment_html
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
     CommentReaction:
@@ -8508,10 +8555,12 @@ components:
             - string
             - 'null'
         old_value:
+          description: 'The field''s value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item''s description versions (listDescriptionVersions), for those who may read them.'
           type:
             - string
             - 'null'
         new_value:
+          description: The field's value after the change; null for none, and for a change of the description, as old_value says.
           type:
             - string
             - 'null'
@@ -8735,6 +8784,7 @@ components:
         - comment_html
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
         attachment_ids:
@@ -11256,7 +11306,7 @@ components:
         - updated_at
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         intake:
           description: The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader.

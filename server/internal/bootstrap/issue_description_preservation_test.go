@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	issuepg "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
-	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -25,15 +24,18 @@ func TestExistingIssueWritesPreserveDescription(t *testing.T) {
 	if html != "<p></p>" || text == nil || *text != "" {
 		t.Fatalf("old API defaults: html=%q stripped=%v", html, text)
 	}
-	store := issuepg.New(w.pool)
-	if err := store.WriteDescription(ctx, issueapp.DescriptionWrite{IssueID: neighbor, HTML: "<p>neighbor</p>", Text: "neighbor"}); err != nil {
-		t.Fatal(err)
+	put := func(id uuid.UUID, html string, text *string) {
+		t.Helper()
+		if _, err := w.pool.Exec(ctx, "UPDATE issues SET description_html=$2,description_stripped=$3 WHERE id=$1", id, html, text); err != nil {
+			t.Fatal(err)
+		}
 	}
+	empty, target, beside := "", "目标", "neighbor"
+	put(neighbor, "<p>neighbor</p>", &beside)
 	var beforeNeighbor string
 	if err := w.pool.QueryRow(ctx, "SELECT row_to_json(i)::text FROM issues i WHERE id=$1", neighbor).Scan(&beforeNeighbor); err != nil {
 		t.Fatal(err)
 	}
-	empty, target := "", "目标"
 	for _, tt := range []struct {
 		name, html string
 		text       *string
@@ -43,17 +45,11 @@ func TestExistingIssueWritesPreserveDescription(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			id := w.newWorkItem(t)
 			// NULL is an existing persisted state, distinct from an explicit empty save.
-			if tt.text == nil {
-				if _, err := w.pool.Exec(ctx, "UPDATE issues SET description_html=$2,description_stripped=NULL WHERE id=$1", id, tt.html); err != nil {
-					t.Fatal(err)
-				}
-			} else if err := store.WriteDescription(ctx, issueapp.DescriptionWrite{IssueID: id, HTML: tt.html, Text: *tt.text}); err != nil {
-				t.Fatal(err)
-			}
+			put(id, tt.html, tt.text)
 			stamps := w.workItemStamps(t, neighbor)
 			w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+id.String(), `{"name":"renamed","priority":"low"}`, http.StatusOK)
 			assertStoredDescription(t, ctx, w, id, tt.html, tt.text)
-			got, found, err := store.GetIssue(ctx, id)
+			got, found, err := issuepg.New(w.pool).GetIssue(ctx, id)
 			if err != nil || !found || got.DescriptionHTML != tt.html || !reflect.DeepEqual(got.DescriptionStripped, tt.text) {
 				t.Fatal("read-back description lost", got, err)
 			}

@@ -112,7 +112,7 @@ func TestContentAssetPermissions(t *testing.T) {
 						html := issueImageHTML(file.Asset.ID)
 						switch host.kind {
 						case "issue":
-							saveIssueImage(t, w, uploader, item, html, false, 200)
+							saveIssueImage(t, w, uploader, item, html, 200)
 						case "comment":
 							w.send(t, uploader, "PATCH", commentPath(comment.ID), commentAssetsBody(t, html), 200)
 						case "draft":
