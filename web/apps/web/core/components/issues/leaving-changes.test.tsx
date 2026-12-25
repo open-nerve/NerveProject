@@ -182,7 +182,7 @@ describe("labels taken off in a row", () => {
     expect([asked(), outs()]).toEqual([false, 1]);
   });
 
-  it("hold a sign-out up no longer once nerve has refused them, which is said by the work item's number", async () => {
+  it("keep nobody in once nerve has refused them: the sign-out goes on, and the toasts that name the work item stay", async () => {
     const { refused } = await takeOff();
     await signOut();
     expect(outs()).toBe(0);

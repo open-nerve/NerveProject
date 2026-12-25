@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // What a user changes goes on wherever they go in the app, without keeping them. A sign-out would end what has not gone
 // yet, and so would closing the tab: the one waits for it, and the browser asks before the other. And what nerve refuses
-// once the user has left the row it was changed in is told of by the work item's number.
+// once the user has left the row it was changed in, or is signing out, is told of by the work item's number.
 import type { Page } from "@playwright/test";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
 import { signInPath } from "../../fixtures/auth-pages";
@@ -20,16 +20,40 @@ import { answerTo, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { settled } from "../../fixtures/workspace-view-pages";
 
+/** Signs out by the menu of the workspace the user is in. */
+async function signOutByMenu(page: Page) {
+  await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+}
+/**
+ * Keeps from nerve the change of path that act makes page send. Resolves once it has left page, with what lets it
+ * through, which resolves with nerve's answer once page has it.
+ */
+async function keptFromNerve(page: Page, path: string, act: () => Promise<void>) {
+  const [asked, goesOn] = [deferred(), deferred()];
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      if (route.request().method() === "PATCH") {
+        asked.resolve();
+        await goesOn.promise;
+      }
+      await route.fallback();
+    }
+  );
+  await act();
+  await asked.promise;
+  return () => answerTo(page, "PATCH", path, async () => goesOn.resolve());
+}
+/** What tells of a change nerve refused as its work item had been archived: which work item, and why. */
+const refusedAsArchived = (issue: { sequence_id: number }) => [
+  `The change to WEB-${issue.sequence_id} was not saved`,
+  "The work item is archived. Restore it to change it.",
+];
+
 /** Where the user is as they sign out: what takes them there from the work item's details, and what signs out there. */
 const PLACES = [
-  {
-    where: "there",
-    leave: undefined,
-    signOut: async (page: Page) => {
-      await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
-    },
-  },
+  { where: "there", leave: undefined, signOut: signOutByMenu },
   {
     where: "on the account's settings, outside the workspace",
     leave: async (page: Page) => {
@@ -136,34 +160,67 @@ test("C12 (leaving): a state picked in a row of the list, which nerve refuses on
   await leave();
   await page.goBack();
   const path = `/api/v0/issues/${issue.id}`;
-  // Kept from nerve until the user has left, and until the work item is archived, which has nerve refuse the change.
-  const [asked, goesOn] = [deferred(), deferred()];
-  await page.route(
-    (url) => url.pathname === path,
-    async (route) => {
-      if (route.request().method() === "PATCH") {
-        asked.resolve();
-        await goesOn.promise;
-      }
-      await route.fallback();
-    }
-  );
-  await state.click();
-  await page.getByRole("option", { name: "Todo", exact: true }).click();
-  await asked.promise;
+  const letThrough = await keptFromNerve(page, path, async () => {
+    await state.click();
+    await page.getByRole("option", { name: "Todo", exact: true }).click();
+  });
 
   const said = await recordToasts(page);
   await leave(1);
   expect((await issueArchived(api, token, issue.id)).status).toBe(200);
-  expect((await answerTo(page, "PATCH", path, async () => goesOn.resolve())).status()).toBe(409);
+  expect((await letThrough()).status()).toBe(409);
 
-  const told = [
-    `The change to WEB-${issue.sequence_id} was not saved`,
-    "The work item is archived. Restore it to change it.",
-  ];
+  const told = refusedAsArchived(issue);
   await expect(toast(page, told[0]!)).toBeVisible();
   await settled(page, recorded);
   expect(await said()).toEqual(told);
+  await expectListPageQuiet(page, watch, {
+    failures: [`409 PATCH ${path}`],
+    errors: failedLoads(browserName, 409),
+  });
+});
+
+test("C12 (leaving): a label picked on a work item, which nerve refuses as the user is signing out: they are signed out all the same, and the sign-in page tells which work item it was, and why", async ({
+  api,
+  browserName,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { token } = seed.member;
+  await createIssue(api, token, seed.project.id, { name: "Left as it is" });
+  const issue = await createIssue(api, token, seed.project.id, {
+    name: "Labelled on the way out",
+    state_id: seed.states.Done,
+  });
+  await createLabel(api, token, seed.project.id, { name: "Bug" });
+  const watch = await openIssueDetail(page, seed, issue);
+  // the editor's code is loaded before any route is (WebKit's preloads)
+  await descriptionEditorMounted(page, issue);
+  const { pathname } = new URL(page.url());
+  const path = `/api/v0/issues/${issue.id}`;
+  await page.getByRole("button", { name: `Labels: ${issue.name}`, exact: true }).click();
+  const letThrough = await keptFromNerve(page, path, () =>
+    page.getByRole("option", { name: "Bug", exact: true }).click()
+  );
+  await page.keyboard.press("Escape");
+
+  await signOutByMenu(page);
+  await expect(toast(page, "Saving…")).toBeVisible();
+  await expect(page).toHaveURL(pathname);
+  expect((await issueArchived(api, token, issue.id)).status).toBe(200);
+  const [logout] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v0/auth/logout"),
+    letThrough().then((answer) => expect(answer.status()).toBe(409)),
+  ]);
+  expect(logout.status()).toBe(204);
+
+  await expect(page).toHaveURL(signInPath(pathname));
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  const [which, why] = refusedAsArchived(issue);
+  await expect(toast(page, which!)).toBeVisible();
+  await expect(toast(page, why!)).toBeVisible();
+  expect(await db.query("SELECT 1 FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL", [issue.id])).toEqual([]);
   await expectListPageQuiet(page, watch, {
     failures: [`409 PATCH ${path}`],
     errors: failedLoads(browserName, 409),
