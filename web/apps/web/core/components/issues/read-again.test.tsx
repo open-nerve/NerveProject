@@ -100,6 +100,28 @@ it.each(KINDS)("%s: is busy while the work item is read again, every control sta
   expect(busy()).toBe("false");
 });
 
+it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once it is read again", async (kind) => {
+  await open(kind);
+  // The intake has no start date.
+  const controls = ["common.priority: none", "issue.add.start_date", "issue.add.due_date"].flatMap(
+    (text) => [...document.querySelectorAll("button")].find((button) => button.textContent === text) ?? []
+  );
+  const same = [tab.titleField()!, tab.editor()!, ...controls];
+  const changed = { name: "Renamed", description_html: "<p>Rewritten</p>", priority: "urgent" };
+  const dates = { start_date: "2026-12-01", target_date: "2026-12-24", updated_at: "2027-01-01T00:00:00Z" };
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), ...changed, ...dates }));
+  await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
+  await settled();
+  expect(same.map((control) => control.isConnected)).not.toContain(false);
+  expect([tab.titleField()!.value, ...same.slice(1).map(({ textContent }) => textContent)]).toEqual([
+    "Renamed",
+    "Rewritten",
+    "common.priority: urgent",
+    ...(kind === "intake" ? [] : ["Dec 01, 2026"]),
+    "Dec 24, 2026",
+  ]);
+});
+
 const words = () => document.body.textContent!;
 it.each(["detail", "peek"] as const)(
   "%s: each section shows what it has while it is read again, and says nothing of that",
