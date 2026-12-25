@@ -47,6 +47,17 @@ export const CustomMentionExtensionConfig = Mention.extend<TMentionExtensionOpti
   renderText({ node }) {
     return getMentionDisplayText(this.options, node);
   },
+
+  // The Backspace of the library also takes out what comes right after the mention.
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const { empty, from, $from } = editor.state.selection;
+        if (!empty || $from.nodeBefore?.type !== this.type) return false;
+        return editor.commands.deleteRange({ from: from - 1, to: from });
+      },
+    };
+  },
 });
 
 function getMentionDisplayText(options: TMentionExtensionOptions, node: NodeType): string {
