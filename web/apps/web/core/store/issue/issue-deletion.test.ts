@@ -89,7 +89,7 @@ afterEach(() => {
 const shown = () => ({
   title: root().issues.getIssueById("x")?.name,
   activity: detail().activity.getActivitiesByIssueId("x"),
-  timeline: detail()
+  feed: detail()
     .activity.getActivityAndCommentsByIssueId("x", E_SORT_ORDER.ASC)
     ?.map((row) => row.id),
   comments: detail().comment.getCommentsByIssueId("x"),
@@ -107,7 +107,7 @@ const shown = () => ({
 const everything = {
   title: "x",
   activity: ["activity"],
-  timeline: ["comment", "activity"],
+  feed: ["comment", "activity"],
   comments: ["comment"],
   links: ["link"],
   reactions: { "128077": ["reaction"] },
@@ -474,14 +474,29 @@ const moved: Issue = { ...issueOf("under"), updated_at: LATER };
 
 it("a sub-work item moved away elsewhere is hidden with its former parent, and the next read brings it back", async () => {
   const list = listOf();
-  await reads(list, [other, under]);
+  // Its own sub-work item went along with it, unchanged.
+  const below: Issue = { ...issueOf("below"), parent_id: "under" };
+  await reads(list, [other, under, below]);
   await deletedIssue(tab, "other");
   expect(listed(list)).toEqual({ total: 0, rows: [] });
   expect(root().issues.getIssueById("under")).toBeUndefined();
-  await reads(list, [moved]);
-  expect(listed(list)).toEqual({ total: 1, rows: ["under"] });
+  await reads(list, [moved, below]);
+  expect(listed(list)).toEqual({ total: 2, rows: ["under", "below"] });
   expect(root().issues.getIssueById("under")).toEqual(moved);
   expect(root().issues.held("other")).toBeNull();
+});
+
+it("a sub-work item moved away elsewhere opens by its own address after its former parent is deleted", async () => {
+  await reads(listOf(), [other, under]);
+  await deletedIssue(tab, "other");
+  nerveHolds["/api/v0/issues/under"] = { ...issueDetailOf("under"), updated_at: LATER };
+  for (const part of ["activities", "comments", "reactions", "links", "relations", "sub-issues"])
+    nerveHolds[`/api/v0/issues/under/${part}`] = { data: [], next_cursor: null };
+  const opening = track(detail().fetchIssue("ws", "A", "under"));
+  await until(() => opening.settled, "the detail");
+  expect(opening.error).toBeUndefined();
+  expect(root().issues.getIssueDetailById("under")?.parent_id).toBeNull();
+  expect(detail().subIssues.subIssuesByIssueId("under")).toEqual([]);
 });
 
 it("a relation to a work item hidden with its former parent is not counted, until it is read again", async () => {
