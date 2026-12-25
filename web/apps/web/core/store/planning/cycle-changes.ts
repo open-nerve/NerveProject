@@ -75,7 +75,7 @@ const landed =
 /**
  * The changes of the cycles (P5a spec 2.2), one at a time (v0 design 7.7). Once nerve confirms a change, its answer is
  * written into every copy of the cycle the store holds: its project's lists' rows, its own read, its progress's status;
- * nerve's answers have no counts, so a row keeps its own (R9), and a transfer's moved counts are fetched again, never
+ * nerve's answers have no counts, so a row keeps its own (R9), and what a transfer moved is fetched again, never
  * reckoned; the caller's favorites follow a cycle archived, deleted or changed (M7/P7 spec 2.7). A deletion or a
  * transfer finds its cycle in its turn. A refusal fails the change and writes nothing.
  */
@@ -86,7 +86,9 @@ export class CycleChanges implements ICycleChanges {
   constructor(
     private readonly cycles: HeldCycles,
     private readonly service: CyclesService,
-    private readonly favorites: TargetFavorites<Cycle>
+    private readonly favorites: TargetFavorites<Cycle>,
+    /** Has the lists of the work items of the cycle's project read again, where a page shows them. */
+    private readonly refreshWorkItems: (cycle: Cycle) => void
   ) {}
 
   /**
@@ -142,11 +144,13 @@ export class CycleChanges implements ICycleChanges {
   /**
    * @description moves an ended cycle's unfinished work items to the target cycle; gives how many moved. Then it
    * fetches again both cycles' progress and their project's list, whose counts changed (the queue does not wait for
-   * them; a failed fetch leaves what the store had). Fails, changing nothing, as remove.
+   * them; a failed fetch leaves what the store had), and has the lists of work items shown read again: nerve does not
+   * say which it moved. Fails, changing nothing, as remove.
    */
   transfer = (cycleId: string, targetCycleId: string): Promise<CycleTransferResult> =>
     this.inTurn(cycleId, async (cycle) => {
       const result = await this.service.transfer(cycle.id, targetCycleId);
+      this.refreshWorkItems(cycle);
       void Promise.allSettled([
         this.cycles.fetchProgress(cycle.id),
         this.cycles.fetchProgress(targetCycleId),

@@ -33,6 +33,7 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
+import { shownItems } from "../../fixtures/planning-list-pages";
 import {
   burndown,
   byAssignee,
@@ -202,13 +203,14 @@ test("G7 (page): Sprint, ended, has Plan, walt's, in the backlog, Fix to do, Bui
   expect(column, "Sprint's frozen column").toEqual({ ...before, frozen_at: expect.any(String) });
 
   // Ship to do again: Sprint's page, from its row, has the banner, whose dialog no longer offers Later, ended; to
-  // Someday, the one moved is said, and the banner goes. Ship's rows and activity are mem's; the frozen progress is
-  // still the first.
+  // Someday, the one moved is said, the banner goes, and Ship from the page's list. Ship's rows and activity are mem's;
+  // the frozen progress is still the first.
   expect((await updateIssue(api, admin.token, ship.id, { state_id: states.todo })).state_id, "Ship to do").toBe(
     states.todo
   );
   await row.locator(`a[href="${cyclePath(slug, web.id, sprint.id)}"]`).click();
   await expect(page.getByText("Completed cycles can no longer take work items.", { exact: true })).toBeVisible();
+  await expect.poll(() => shownItems(page)).toEqual(["Drop", "Ship"]);
   await transferBanner(page).click();
   await expect(dialog).toHaveAccessibleName("Transfer work items");
   await expect.poll(() => rowsOf(dialog)).toEqual(["Someday Draft", "Next In progress"]);
@@ -216,6 +218,7 @@ test("G7 (page): Sprint, ended, has Plan, walt's, in the backlog, Fix to do, Bui
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "1 work item was transferred to Someday.")).toBeVisible();
   await expect(transferBanner(page)).toHaveCount(0);
+  await expect.poll(() => shownItems(page), "Ship has left Sprint's list, beneath the banner").toEqual(["Drop"]);
   const second = await lastWrite(db, ship.id);
   expect(second.by, "who moved Ship").toBe(mem.email);
   await expectCycleRows(db, ship.id, [

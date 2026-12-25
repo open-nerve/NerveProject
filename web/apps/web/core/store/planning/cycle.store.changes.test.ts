@@ -23,6 +23,7 @@ import {
   rowOf,
 } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
+import type { RootStore } from "@/store/root.store";
 
 // The changes of the cycles (M6 design 3.1–3.8; P5a spec 2.2, R9; v0 design 7.7), against a fake nerve that answers
 // each request when the test says. They go one at a time; a deletion or a transfer finds its cycle in its turn; nerve's
@@ -77,9 +78,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The projects whose lists of work items the store has read again, in a stand-in for the store that holds them. */
+const refreshed: string[] = [];
+const workItems = {
+  scope: (slug: string, projectId: string) => `${slug}/${projectId}`,
+  markScopeListsStale: (scope: string) => void refreshed.push(scope),
+} as unknown as RootStore["issue"];
+
 /** A tab whose store holds web's two lists, and S2's own read and progress. */
 async function loadedCycles() {
-  const tab = await listTab(CycleStore);
+  refreshed.length = 0;
+  const tab = await listTab(CycleStore, { issue: workItems });
   await loadCycles(tab.nerve, tab.store, [ideasRow, currentRow, endedRow]);
   await loadArchivedCycles(tab.nerve, tab.store, [shelvedRow]);
   await loadCycle(tab.nerve, tab.store, current);
@@ -232,6 +241,8 @@ describe("CycleStore, the changes", () => {
     const moving = await sent(nerve, move, ["POST", transfer(ended)], json(200, moved));
     expect(nerve.calls[k]?.body).toEqual({ target_cycle_id: current.id });
     expect(moving.value).toEqual(moved);
+    // which work items moved, nerve does not say: the project's lists of them are read again
+    expect(refreshed).toEqual([`acme/${web.id}`]);
     // the web reckons no counts: until nerve answers the fetches, the store shows what it answered before
     expect(store.getCycleRow(ended.id)).toEqual(endedRow);
     expect(store.getCycleProgress(current.id)).toEqual(currentProgress);
@@ -380,6 +391,7 @@ describe("CycleStore, a change refused or cut", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(refused.error).toBeInstanceOf(ApiError);
     expect(held(store)).toEqual(before);
+    expect(refreshed).toEqual([]);
     expect(nerve.calls).toHaveLength(k + 1);
   });
 
