@@ -26,7 +26,7 @@ func (s *Store) LatestActivity(ctx context.Context, issueID uuid.UUID) (app.Acti
 			OldIdentifier: r.OldIdentifier, NewIdentifier: r.NewIdentifier, Comment: r.Comment}, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}, true, nil
 }
 
-// MergeDescriptionActivity advances the content and audit time of an existing description row.
+// MergeDescriptionActivity moves an existing description row to a later save: its time and its audit.
 func (s *Store) MergeDescriptionActivity(ctx context.Context, m app.DescriptionActivityMerge) error {
-	return s.queries(ctx).MergeDescriptionActivity(ctx, gen.MergeDescriptionActivityParams{ID: m.ID, By: m.By, NewHtml: &m.NewHTML, At: m.At})
+	return s.queries(ctx).MergeDescriptionActivity(ctx, gen.MergeDescriptionActivityParams{ID: m.ID, By: m.By, At: m.At})
 }

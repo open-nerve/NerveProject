@@ -63,25 +63,18 @@ func (q *Queries) LatestActivity(ctx context.Context, issueID uuid.UUID) (Latest
 
 const mergeDescriptionActivity = `-- name: MergeDescriptionActivity :exec
 UPDATE issue_activities
-SET new_value = $1, created_at = $2::timestamptz,
-    updated_at = $2, updated_by_id = $3::uuid
-WHERE id = $4 AND deleted_at IS NULL
+SET created_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+WHERE id = $3 AND deleted_at IS NULL
 `
 
 type MergeDescriptionActivityParams struct {
-	NewHtml *string
-	At      time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
+	At time.Time
+	By uuid.UUID
+	ID uuid.UUID
 }
 
-// Keep the original identity, old value and creator; advance the current content and audit.
+// Keep the original identity, actor and creator; move the row to the later save.
 func (q *Queries) MergeDescriptionActivity(ctx context.Context, arg MergeDescriptionActivityParams) error {
-	_, err := q.db.Exec(ctx, mergeDescriptionActivity,
-		arg.NewHtml,
-		arg.At,
-		arg.By,
-		arg.ID,
-	)
+	_, err := q.db.Exec(ctx, mergeDescriptionActivity, arg.At, arg.By, arg.ID)
 	return err
 }

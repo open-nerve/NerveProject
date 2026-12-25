@@ -556,11 +556,15 @@ type IssueActivity struct {
 	ID            uuid.UUID                    `json:"id"`
 	IssueID       uuid.UUID                    `json:"issue_id"`
 	NewIdentifier nullable.Nullable[uuid.UUID] `json:"new_identifier"`
+
+	// NewValue The field's value after the change; null for none, and for a change of the description, as old_value says.
 	NewValue      nullable.Nullable[string]    `json:"new_value"`
 	OldIdentifier nullable.Nullable[uuid.UUID] `json:"old_identifier"`
-	OldValue      nullable.Nullable[string]    `json:"old_value"`
-	ProjectID     uuid.UUID                    `json:"project_id"`
-	Verb          string                       `json:"verb"`
+
+	// OldValue The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them.
+	OldValue  nullable.Nullable[string] `json:"old_value"`
+	ProjectID uuid.UUID                 `json:"project_id"`
+	Verb      string                    `json:"verb"`
 }
 
 // IssueActivityPage defines model for IssueActivityPage.

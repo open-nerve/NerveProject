@@ -113,7 +113,7 @@ func writeUpdateActivities(ctx context.Context, store DescriptionActivityStore, 
 		}
 		activity.Name = nil
 	}
-	if err := writeDescriptionActivity(ctx, store, s, *activity.Description); err != nil {
+	if err := writeDescriptionActivity(ctx, store, s); err != nil {
 		return err
 	}
 	activity.Description = nil

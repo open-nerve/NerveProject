@@ -8,8 +8,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT 1;
 
 -- name: MergeDescriptionActivity :exec
--- Keep the original identity, old value and creator; advance the current content and audit.
+-- Keep the original identity, actor and creator; move the row to the later save.
 UPDATE issue_activities
-SET new_value = sqlc.arg(new_html), created_at = sqlc.arg(at)::timestamptz,
-    updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(by)::uuid
+SET created_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(by)::uuid
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;

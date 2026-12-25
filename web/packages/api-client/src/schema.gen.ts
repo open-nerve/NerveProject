@@ -5748,7 +5748,9 @@ export interface components {
             project_id: string;
             verb: string;
             field: string | null;
+            /** @description The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them. */
             old_value: string | null;
+            /** @description The field's value after the change; null for none, and for a change of the description, as old_value says. */
             new_value: string | null;
             /** Format: uuid */
             old_identifier: string | null;
