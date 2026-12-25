@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
-import { issueDetailOf, issueOf, issueStoreTab } from "./fake-issues";
+import { deletedIssue, issueDetailOf, issueOf, issueStoreTab } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -111,6 +111,22 @@ it("a work item not held yet is not shown while it is first read, and is neither
   call.answer(json(200, issueDetailOf("x")));
   await until(() => ended.settled, "its first read");
   expect(shown()).toBe("x");
+  expect(root().verification.isUnsettled("x")).toBe(false);
+});
+
+it("a deleted work item a list asks about is not read, and holds back no page of the list", async () => {
+  holds();
+  await deletedIssue(tab, "x");
+  const asking = list();
+  const page = track(asking.fetchFirst());
+  await until(() => tab.nerve.to("/api/v0/projects/A/issues").length === 1, "the list's page");
+  root().verification.require("x", asking);
+  tab.nerve
+    .to("/api/v0/projects/A/issues")[0]!
+    .answer(json(200, { total: 1, data: [issueOf("y")], next_cursor: null }));
+  await until(() => page.settled, "the page's end");
+  expect(asking.group()?.rows.map((row) => row.id)).toEqual(["y"]);
+  expect(tab.nerve.to(X).filter(({ method }) => method === "GET")).toEqual([]);
   expect(root().verification.isUnsettled("x")).toBe(false);
 });
 

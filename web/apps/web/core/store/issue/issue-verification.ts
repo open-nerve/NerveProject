@@ -100,7 +100,8 @@ export class IssueVerification {
     );
   }
   require(id: string, list: IssueListBinding): void {
-    if (!this.root.active) return;
+    // A deleted item has nothing left to verify: no read would settle a record of it.
+    if (!this.root.active || this.root.issues.held(id) === null) return;
     const lists = this.affected.get(id) ?? new Set<IssueListBinding>();
     lists.add(list);
     this.affected.set(id, lists);
@@ -181,7 +182,7 @@ export class IssueVerification {
     minimumSerial?: number
   ): Promise<IssueDetail | undefined> {
     const held = this.root.issues.held(id);
-    // A deleted item has nothing left to verify: no read would settle a record of it.
+    // No record either of one deleted, or of a project the caller has left: no read would settle it.
     if (held === null || (held && !this.root.canSeeIssue(held))) return Promise.resolve(undefined);
     const identity = this.identity(id);
     // A completed resource write needs evidence sent after that write, even without list consumers.
