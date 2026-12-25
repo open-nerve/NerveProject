@@ -39,8 +39,8 @@ const tokenOf = (loginId: string) => ({
   id: `${loginId.slice(0, 8)}-0000-4000-8000-000000000000`,
   label: `token of ${loginId}`,
   description: "",
-  expired_at: null,
-  last_used: null,
+  expires_at: null,
+  last_used_at: null,
   created_at: "2026-09-27T00:00:00Z",
 });
 

@@ -290,8 +290,7 @@ it("restores independent workspace/project values and always selects archived ro
   expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
   const first = await requestedIssue(
     tab.nerve,
-    () =>
-      tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", { limit: 20, query: { archived: "false" } }),
+    () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", { limit: 20, query: { archived: false } }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   first.call.answer(json(200, issuePageOf([])));

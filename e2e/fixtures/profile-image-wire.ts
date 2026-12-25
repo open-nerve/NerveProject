@@ -20,13 +20,16 @@ export interface ImageWire {
   requests: ImageWireRequest[];
 }
 
+/** The header that marks a story's control request for its cookies: nerve takes no query it does not declare. */
+export const cookieProbeHeader = "x-image-cookie-probe";
+
 /** Observe browser bytes before forwarding unchanged to real nerve; WebKit's debug API omits Cookie/File data. */
 async function observeImageWire(upstreamURL: string): Promise<ImageWire & { close(): Promise<void> }> {
   const requests: ImageWireRequest[] = [];
   const pending = new Set<ClientRequest>();
   const server = createServer((incoming, outgoing) => {
     const url = new URL(incoming.url ?? "/", upstreamURL);
-    const wanted = incoming.method === "PUT" || url.searchParams.has("image-cookie-probe");
+    const wanted = incoming.method === "PUT" || cookieProbeHeader in incoming.headers;
     if (wanted) {
       const chunks: Buffer[] = [];
       incoming.on("data", (chunk: Buffer) => chunks.push(chunk));

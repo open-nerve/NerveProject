@@ -58,9 +58,9 @@ test("W4 (API): the admin invites a batch, changes a role and deletes an invitat
     { email: ` ${carol.toUpperCase()} `, role: 15 },
     { email: dave, role: 5 },
   ]);
-  expect(created.map((i) => [i.email, i.role, i.accepted, i.responded_at])).toEqual([
-    [carol, 15, false, null],
-    [dave, 5, false, null],
+  expect(created.map((i) => [i.email, i.role, i.responded_at])).toEqual([
+    [carol, 15, null],
+    [dave, 5, null],
   ]);
   // Every link the story holds: no row stores any of them.
   const tokens = [...othersInvitations, ...created].map((i) => i.token);

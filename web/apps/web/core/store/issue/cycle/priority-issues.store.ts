@@ -23,7 +23,7 @@ const priorityQuery = (cycleID: string): ProjectIssueQuery => ({
   cycle_id: [cycleID],
   priority: ["urgent", "high"],
   order_by: "-created_at",
-  sub_issue: "true",
+  sub_issue: true,
   limit: 30,
 });
 

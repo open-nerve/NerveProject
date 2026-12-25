@@ -149,7 +149,7 @@ func TestActivateCountsTheUsableTokens(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	id := createdAccount(t, url, pool, "dave@corp.com")
-	if _, err := pool.Exec(context.Background(), `INSERT INTO api_tokens (id, user_id, token_hash, label, expired_at, deleted_at) VALUES
+	if _, err := pool.Exec(context.Background(), `INSERT INTO api_tokens (id, user_id, token_hash, label, expires_at, deleted_at) VALUES
 		(uuidv7(), $1, sha256('a'), 'a', NULL, NULL), (uuidv7(), $1, sha256('b'), 'b', now() + interval '1 day', NULL),
 		(uuidv7(), $1, sha256('c'), 'c', now() - interval '1 day', NULL), (uuidv7(), $1, sha256('d'), 'd', NULL, now())`, id); err != nil {
 		t.Fatal(err)

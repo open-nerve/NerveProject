@@ -133,29 +133,59 @@ func (e UploadMethod) Valid() bool {
 
 // Asset defines model for Asset.
 type Asset struct {
-	ContentType string                 `json:"content_type"`
-	CreatedAt   time.Time              `json:"created_at"`
-	Height      nullable.Nullable[int] `json:"height"`
-	ID          uuid.UUID              `json:"id"`
-	IsBound     bool                   `json:"is_bound"`
-	Name        string                 `json:"name"`
-	Purpose     AssetPurpose           `json:"purpose"`
-	Scope       AssetScope             `json:"scope"`
-	Size        int64                  `json:"size"`
-	State       AssetState             `json:"state"`
-	UpdatedAt   time.Time              `json:"updated_at"`
-	Width       nullable.Nullable[int] `json:"width"`
+	ContentType string    `json:"content_type"`
+	CreatedAt   time.Time `json:"created_at"`
+
+	// Height An image's height in pixels; null for an attachment, and until the image is uploaded.
+	Height nullable.Nullable[int] `json:"height"`
+	ID     uuid.UUID              `json:"id"`
+
+	// IsBound Whether something uses the file: it is attached, in a saved text, or the image of an account, a workspace or a project.
+	IsBound bool   `json:"is_bound"`
+	Name    string `json:"name"`
+
+	// Purpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
+	Purpose AssetPurpose `json:"purpose"`
+
+	// Scope What a file belongs to. Each purpose takes its own kinds:
+	//
+	// - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+	// - `WORKSPACE_LOGO`: `workspace`
+	// - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+	//   by its workspace's id
+	// - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+	// - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+	//   `new_comment` for one not written yet, by its work item's id
+	// - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+	Scope AssetScope `json:"scope"`
+	Size  int64      `json:"size"`
+
+	// State pending until its bytes are confirmed (completeAsset), then uploaded.
+	State     AssetState `json:"state"`
+	UpdatedAt time.Time  `json:"updated_at"`
+
+	// Width An image's width in pixels; null for an attachment, and until the image is uploaded.
+	Width nullable.Nullable[int] `json:"width"`
 }
 
-// AssetState defines model for Asset.State.
+// AssetState pending until its bytes are confirmed (completeAsset), then uploaded.
 type AssetState string
 
-// AssetPurpose defines model for AssetPurpose.
+// AssetPurpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
 type AssetPurpose string
 
-// AssetScope defines model for AssetScope.
+// AssetScope What a file belongs to. Each purpose takes its own kinds:
+//
+//   - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+//   - `WORKSPACE_LOGO`: `workspace`
+//   - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+//     by its workspace's id
+//   - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+//   - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+//     `new_comment` for one not written yet, by its work item's id
+//   - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
 type AssetScope struct {
-	// ID Host UUID; required except for user, which forbids this field. new_project names a workspace; new_comment names an issue.
+	// ID The id of what kind names: left out for user, required for the others.
 	ID   *uuid.UUID     `json:"id,omitempty"`
 	Kind AssetScopeKind `json:"kind"`
 }
@@ -165,6 +195,7 @@ type AssetScopeKind string
 
 // Content defines model for Content.
 type Content struct {
+	// ExpiresAt Until when the address answers the bytes.
 	ExpiresAt time.Time `json:"expires_at"`
 	URL       string    `json:"url"`
 }
@@ -179,22 +210,49 @@ type DraftAssetPreparationPage struct {
 
 // DuplicateAsset defines model for DuplicateAsset.
 type DuplicateAsset struct {
-	Name    *string      `json:"name,omitempty"`
+	// Name The new file's name; the source's when left out.
+	Name *string `json:"name,omitempty"`
+
+	// Purpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
 	Purpose AssetPurpose `json:"purpose"`
-	Scope   AssetScope   `json:"scope"`
+
+	// Scope What a file belongs to. Each purpose takes its own kinds:
+	//
+	// - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+	// - `WORKSPACE_LOGO`: `workspace`
+	// - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+	//   by its workspace's id
+	// - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+	// - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+	//   `new_comment` for one not written yet, by its work item's id
+	// - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+	Scope AssetScope `json:"scope"`
 }
 
 // NewAsset defines model for NewAsset.
 type NewAsset struct {
-	// ContentType Canonical MIME without parameters. Image purposes accept only image/jpeg, image/png, image/webp and image/gif.
+	// ContentType The file's media type in lower case, without parameters, as application/pdf. The purpose of an image takes image/jpeg, image/png, image/webp and image/gif alone (asset.type_unsupported).
 	ContentType string `json:"content_type"`
 
-	// Name 1–255 Unicode characters, without path separators or control characters.
-	Name    string       `json:"name"`
-	Purpose AssetPurpose `json:"purpose"`
-	Scope   AssetScope   `json:"scope"`
+	// Name 1–255 characters, without slashes, backslashes or control characters.
+	Name string `json:"name"`
 
-	// Size Exact nonzero byte length; exceeding this instance's file_size_limit answers 413 asset.too_large.
+	// Purpose What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
+	Purpose AssetPurpose `json:"purpose"`
+
+	// Scope What a file belongs to. Each purpose takes its own kinds:
+	//
+	// - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+	// - `WORKSPACE_LOGO`: `workspace`
+	// - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+	//   by its workspace's id
+	// - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+	// - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+	//   `new_comment` for one not written yet, by its work item's id
+	// - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+	Scope AssetScope `json:"scope"`
+
+	// Size The file's exact size in bytes, at least 1. One above the instance's limit (InstanceInfo.file_size_limit) answers asset.too_large.
 	Size int64 `json:"size"`
 }
 
@@ -206,9 +264,10 @@ type PreparedAsset struct {
 
 // Upload defines model for Upload.
 type Upload struct {
+	// ExpiresAt Until when the address takes the bytes.
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Headers Required transport headers, sorted by name with no duplicate names. Set each name/value on the upload request.
+	// Headers The headers to send with the bytes, each once, sorted by name.
 	Headers []UploadHeader `json:"headers"`
 	Method  UploadMethod   `json:"method"`
 	URL     string         `json:"url"`
@@ -226,7 +285,7 @@ type UploadHeader struct {
 // AssetID defines model for AssetID.
 type AssetID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // CompleteAssetJSONBody defines parameters for CompleteAsset.
@@ -252,25 +311,25 @@ type DuplicateAssetJSONRequestBody = DuplicateAsset
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// CreateAsset Prepare a private upload
+	// CreateAsset Prepare an upload
 	// (POST /api/v0/assets)
 	CreateAsset(w http.ResponseWriter, r *http.Request)
-	// DeleteAsset Delete an authorized attachment or private preparation
-	// (DELETE /api/v0/assets/{id})
-	DeleteAsset(w http.ResponseWriter, r *http.Request, id AssetID)
-	// GetAsset Read authorized asset metadata
-	// (GET /api/v0/assets/{id})
-	GetAsset(w http.ResponseWriter, r *http.Request, id AssetID)
-	// CompleteAsset Verify and publish immutable content
-	// (POST /api/v0/assets/{id}/complete)
-	CompleteAsset(w http.ResponseWriter, r *http.Request, id AssetID)
-	// ResolveAssetContent Sign a read of completed content
-	// (GET /api/v0/assets/{id}/content)
-	ResolveAssetContent(w http.ResponseWriter, r *http.Request, id AssetID)
-	// DuplicateAsset Copy authorized content to a new asset
-	// (POST /api/v0/assets/{id}/duplicate)
-	DuplicateAsset(w http.ResponseWriter, r *http.Request, id AssetID)
-	// ListDraftAssetPreparations List the author's unbound draft preparations
+	// DeleteAsset Delete a file
+	// (DELETE /api/v0/assets/{asset_id})
+	DeleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
+	// GetAsset Read a file's data
+	// (GET /api/v0/assets/{asset_id})
+	GetAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
+	// CompleteAsset Confirm an upload
+	// (POST /api/v0/assets/{asset_id}/complete)
+	CompleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
+	// ResolveAssetContent Get an address that reads a file
+	// (GET /api/v0/assets/{asset_id}/content)
+	ResolveAssetContent(w http.ResponseWriter, r *http.Request, assetID AssetID)
+	// DuplicateAsset Copy a file
+	// (POST /api/v0/assets/{asset_id}/duplicate)
+	DuplicateAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
+	// ListDraftAssetPreparations List the files prepared for a draft
 	// (GET /api/v0/drafts/{draft_id}/asset-preparations)
 	ListDraftAssetPreparations(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAssetPreparationsParams)
 }
@@ -304,17 +363,17 @@ func (siw *ServerInterfaceWrapper) DeleteAsset(w http.ResponseWriter, r *http.Re
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAsset(w, r, id)
+		siw.Handler.DeleteAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -330,17 +389,17 @@ func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Reque
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAsset(w, r, id)
+		siw.Handler.GetAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -356,17 +415,17 @@ func (siw *ServerInterfaceWrapper) CompleteAsset(w http.ResponseWriter, r *http.
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CompleteAsset(w, r, id)
+		siw.Handler.CompleteAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -382,17 +441,17 @@ func (siw *ServerInterfaceWrapper) ResolveAssetContent(w http.ResponseWriter, r 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ResolveAssetContent(w, r, id)
+		siw.Handler.ResolveAssetContent(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -408,17 +467,17 @@ func (siw *ServerInterfaceWrapper) DuplicateAsset(w http.ResponseWriter, r *http
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DuplicateAsset(w, r, id)
+		siw.Handler.DuplicateAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -605,11 +664,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/asset-preparations", wrapper.ListDraftAssetPreparations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets", wrapper.CreateAsset)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v0/assets/{id}", wrapper.DeleteAsset)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{id}", wrapper.GetAsset)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{id}/complete", wrapper.CompleteAsset)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{id}/duplicate", wrapper.DuplicateAsset)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{id}/content", wrapper.ResolveAssetContent)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v0/assets/{asset_id}", wrapper.DeleteAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{asset_id}", wrapper.GetAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{asset_id}/complete", wrapper.CompleteAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{asset_id}/duplicate", wrapper.DuplicateAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{asset_id}/content", wrapper.ResolveAssetContent)
 
 	return m
 }
@@ -671,7 +730,7 @@ func (response CreateAssetdefaultApplicationProblemPlusJSONResponse) VisitCreate
 }
 
 type DeleteAssetRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type DeleteAssetResponseObject interface {
@@ -711,7 +770,7 @@ func (response DeleteAssetdefaultApplicationProblemPlusJSONResponse) VisitDelete
 }
 
 type GetAssetRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type GetAssetResponseObject interface {
@@ -757,8 +816,8 @@ func (response GetAssetdefaultApplicationProblemPlusJSONResponse) VisitGetAssetR
 }
 
 type CompleteAssetRequestObject struct {
-	ID   AssetID `json:"id"`
-	Body *CompleteAssetJSONRequestBody
+	AssetID AssetID `json:"asset_id"`
+	Body    *CompleteAssetJSONRequestBody
 }
 
 type CompleteAssetResponseObject interface {
@@ -804,7 +863,7 @@ func (response CompleteAssetdefaultApplicationProblemPlusJSONResponse) VisitComp
 }
 
 type ResolveAssetContentRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type ResolveAssetContentResponseObject interface {
@@ -850,8 +909,8 @@ func (response ResolveAssetContentdefaultApplicationProblemPlusJSONResponse) Vis
 }
 
 type DuplicateAssetRequestObject struct {
-	ID   AssetID `json:"id"`
-	Body *DuplicateAssetJSONRequestBody
+	AssetID AssetID `json:"asset_id"`
+	Body    *DuplicateAssetJSONRequestBody
 }
 
 type DuplicateAssetResponseObject interface {
@@ -945,25 +1004,25 @@ func (response ListDraftAssetPreparationsdefaultApplicationProblemPlusJSONRespon
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// CreateAsset Prepare a private upload
+	// CreateAsset Prepare an upload
 	// (POST /api/v0/assets)
 	CreateAsset(ctx context.Context, request CreateAssetRequestObject) (CreateAssetResponseObject, error)
-	// DeleteAsset Delete an authorized attachment or private preparation
-	// (DELETE /api/v0/assets/{id})
+	// DeleteAsset Delete a file
+	// (DELETE /api/v0/assets/{asset_id})
 	DeleteAsset(ctx context.Context, request DeleteAssetRequestObject) (DeleteAssetResponseObject, error)
-	// GetAsset Read authorized asset metadata
-	// (GET /api/v0/assets/{id})
+	// GetAsset Read a file's data
+	// (GET /api/v0/assets/{asset_id})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
-	// CompleteAsset Verify and publish immutable content
-	// (POST /api/v0/assets/{id}/complete)
+	// CompleteAsset Confirm an upload
+	// (POST /api/v0/assets/{asset_id}/complete)
 	CompleteAsset(ctx context.Context, request CompleteAssetRequestObject) (CompleteAssetResponseObject, error)
-	// ResolveAssetContent Sign a read of completed content
-	// (GET /api/v0/assets/{id}/content)
+	// ResolveAssetContent Get an address that reads a file
+	// (GET /api/v0/assets/{asset_id}/content)
 	ResolveAssetContent(ctx context.Context, request ResolveAssetContentRequestObject) (ResolveAssetContentResponseObject, error)
-	// DuplicateAsset Copy authorized content to a new asset
-	// (POST /api/v0/assets/{id}/duplicate)
+	// DuplicateAsset Copy a file
+	// (POST /api/v0/assets/{asset_id}/duplicate)
 	DuplicateAsset(ctx context.Context, request DuplicateAssetRequestObject) (DuplicateAssetResponseObject, error)
-	// ListDraftAssetPreparations List the author's unbound draft preparations
+	// ListDraftAssetPreparations List the files prepared for a draft
 	// (GET /api/v0/drafts/{draft_id}/asset-preparations)
 	ListDraftAssetPreparations(ctx context.Context, request ListDraftAssetPreparationsRequestObject) (ListDraftAssetPreparationsResponseObject, error)
 }
@@ -1039,10 +1098,10 @@ func (sh *strictHandler) CreateAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteAsset operation middleware
-func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request DeleteAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteAsset(ctx, request.(DeleteAssetRequestObject))
@@ -1065,10 +1124,10 @@ func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, id 
 }
 
 // GetAsset operation middleware
-func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request GetAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetAsset(ctx, request.(GetAssetRequestObject))
@@ -1091,10 +1150,10 @@ func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, id Ass
 }
 
 // CompleteAsset operation middleware
-func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request CompleteAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	var body CompleteAssetJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -1124,10 +1183,10 @@ func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, i
 }
 
 // ResolveAssetContent operation middleware
-func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request ResolveAssetContentRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ResolveAssetContent(ctx, request.(ResolveAssetContentRequestObject))
@@ -1150,10 +1209,10 @@ func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Requ
 }
 
 // DuplicateAsset operation middleware
-func (sh *strictHandler) DuplicateAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) DuplicateAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request DuplicateAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	var body DuplicateAssetJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

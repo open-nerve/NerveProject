@@ -10,7 +10,7 @@
 // "knip 与第一个读者").
 
 import type {
-  IntakeCounts,
+  IntakeCountList,
   IntakeIssue,
   IntakeIssuePage,
   IssueDetail,
@@ -34,7 +34,7 @@ export const beta = workspaceOf("beta");
  * The pending work items of a workspace's intakes as nerve counts them: one count for each project pending names, by
  * its id, in id order.
  */
-export const countsOf = (pending: Record<string, number>): IntakeCounts => ({
+export const countsOf = (pending: Record<string, number>): IntakeCountList => ({
   data: Object.entries(pending)
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([projectId, count]) => ({ project_id: projectId, pending: count })),
@@ -162,7 +162,7 @@ export const shownList = (list: IssueListBinding) => ({
 });
 
 /** The store fetches the workspace's counts, and nerve gives counts. */
-export function loadCounts(nerve: FakeNerve, store: IIntakeStore, workspace: Workspace, counts: IntakeCounts) {
+export function loadCounts(nerve: FakeNerve, store: IIntakeStore, workspace: Workspace, counts: IntakeCountList) {
   return answered(nerve, () => store.fetchCounts(workspace), ["GET", countsPath(workspace)], counts, "the counts");
 }
 

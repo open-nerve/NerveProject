@@ -7,7 +7,7 @@ import { runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // nerve imports
 import type {
-  IntakeCounts,
+  IntakeCountList,
   IntakeIssue,
   IntakeIssueCreate,
   IntakeIssuePage,
@@ -56,7 +56,7 @@ export interface IIntakeStore {
   pendingCount: (slug: string, projectId: string) => number | undefined;
   getList: (projectId: string, filters: IntakeFilters) => IntakeIssuePage | undefined;
   // fetch actions
-  fetchCounts: (workspace: WorkspaceRef) => Promise<IntakeCounts | undefined>;
+  fetchCounts: (workspace: WorkspaceRef) => Promise<IntakeCountList | undefined>;
   fetchList: (projectId: string, filters: IntakeFilters) => Promise<IntakeIssuePage | undefined>;
   fetchMore: (projectId: string, filters: IntakeFilters) => Promise<IntakeIssuePage | undefined>;
   // confirmations (the write seam's, P5a spec 2.4)
@@ -81,7 +81,7 @@ export interface IIntakeStore {
  */
 export class IntakeStore implements IIntakeStore {
   /** Each workspace's pending counts, by its id, reconciled between fetches (reconciled.ts). */
-  private readonly counts = new ReconciledByKey<IntakeCounts>();
+  private readonly counts = new ReconciledByKey<IntakeCountList>();
   /**
    * Each project's list of the intake's work items some filters select, by listKey: the pages read so far as one page,
    * with the number the filters select and the next page's cursor, reconciled between its fetches and the next pages'
@@ -108,7 +108,7 @@ export class IntakeStore implements IIntakeStore {
    * @description fetches the workspace's pending counts; gives them, or undefined for a fetch a newer one overtook or a
    * change of session cut (Reconciled.fetch); a refusal fails it, the counts as they were
    */
-  fetchCounts = (workspace: WorkspaceRef): Promise<IntakeCounts | undefined> =>
+  fetchCounts = (workspace: WorkspaceRef): Promise<IntakeCountList | undefined> =>
     this.counts.fetch(workspace.id, () => this.root.intakeApi.counts(workspace.slug));
 
   /**

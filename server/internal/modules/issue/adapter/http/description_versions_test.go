@@ -92,10 +92,12 @@ func TestDescriptionVersionsHTTPBinding(t *testing.T) {
 			t.Fatal(res.StatusCode)
 		}
 	}
-	for _, path := range []string{"/api/v0/issues/bad/description-versions", "/api/v0/issue-description-versions/bad", versionsPath + "?limit=abc"} {
+	for path, status := range map[string]int{
+		"/api/v0/issues/bad/description-versions": 400, "/api/v0/issue-description-versions/bad": 400, versionsPath + "?limit=abc": 422,
+	} {
 		res, body := do(t, h, request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != 400 {
-			t.Fatal(res.StatusCode, body)
+		if res.StatusCode != status {
+			t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
 		}
 	}
 	if f.calls != 0 || g.calls != 0 {

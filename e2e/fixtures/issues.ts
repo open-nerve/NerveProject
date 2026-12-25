@@ -14,7 +14,7 @@ export type MemberIssueQuery = operations["listMemberIssues"]["parameters"]["que
 export type WorkspaceIssueQuery = NonNullable<operations["listWorkspaceIssues"]["parameters"]["query"]>;
 export type IssuePage = components["schemas"]["IssueListPage"];
 export type IssueSearchQuery = NonNullable<operations["searchIssues"]["parameters"]["query"]>;
-export type IssueCollection = components["schemas"]["IssueCollection"];
+export type IssueList = components["schemas"]["IssueList"];
 type IssueRelation = components["schemas"]["IssueRelation"];
 type IssueRelationsCreate = components["schemas"]["IssueRelationsCreate"];
 
@@ -24,7 +24,7 @@ export async function searchIssues(
   token: string,
   slug: string,
   query: IssueSearchQuery = {}
-): Promise<IssueCollection> {
+): Promise<IssueList> {
   const { data, error, response } = await api.GET("/api/v0/workspaces/{slug}/issue-search", {
     params: { path: { slug }, query },
     headers: bearer(token),

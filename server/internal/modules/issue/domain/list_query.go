@@ -14,14 +14,14 @@ type IDFilter struct {
 	None bool
 }
 
-// ListFilters contains alternatives within each field. Different fields and
-// every element of Start/Target are conjunctive; disjoint dates remain valid.
+// ListFilters contains alternatives within each field. Different fields are
+// conjunctive. Start and Target are nil without a condition on the date.
 type ListFilters struct {
 	StateIDs, CreatorIDs, MentionIDs, SubscriberIDs, ProjectIDs []uuid.UUID
 	StateGroups                                                 []StateGroup
 	Priorities                                                  []Priority
 	Labels, Assignees, Cycles, Modules                          IDFilter
-	Start, Target                                               []DateFilter
+	Start, Target                                               *DateFilter
 	SubIssues                                                   bool
 	Archived                                                    bool
 }
@@ -37,8 +37,10 @@ type ListQuery struct {
 	Cursor                *ListCursor
 }
 
-// ParseListQuery preserves raw parameter multiplicity, resolves me to the
-// caller, and checks page capabilities without looking up any referenced ID.
+// ParseListQuery reads a list's query, whose parameters the HTTP boundary
+// has held to the list's own, each of its type and given once but the
+// dates. It resolves me to the caller, and checks page capabilities without
+// looking up any referenced ID.
 func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID) (ListQuery, error) {
 	q := ListQuery{Order: "-created_at", Filters: ListFilters{SubIssues: true}}
 	if scope != ProjectList && scope != MemberList && scope != WorkspaceList {
@@ -54,10 +56,6 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 	var limit *int
 	for _, field := range fields {
 		values := raw[field]
-		date := field == "start_date" || field == "target_date"
-		if len(values) == 0 || (!date && len(values) != 1) {
-			return ListQuery{}, listNotAllowed(field)
-		}
 		if ListFilterAllowed(field, scope) {
 			if err := q.Filters.parse(field, values, actorID); err != nil {
 				return ListQuery{}, err
@@ -91,9 +89,9 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 			}
 			q.Relation = value
 		case "limit":
-			parsed, err := strconv.Atoi(value)
+			parsed, err := parseLimit(value)
 			if err != nil {
-				return ListQuery{}, listBindingError(field, shared.FieldInvalidFormat)
+				return ListQuery{}, err
 			}
 			limit = &parsed
 		case "cursor": // Decode after order and group/key relationships are known.
@@ -102,7 +100,7 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 		}
 	}
 	if scope == MemberList && q.Relation == "" {
-		return ListQuery{}, listBindingError("relation", shared.FieldRequired)
+		return ListQuery{}, relationRequired()
 	}
 	var err error
 	q.Limit, err = shared.PageSize(limit)
@@ -162,6 +160,19 @@ func listNotAllowed(field string) *shared.Error {
 	return shared.Invalid(shared.FieldError{Field: field, Code: shared.FieldNotAllowed, Message: "is not allowed for this list"})
 }
 
-func listBindingError(field, code string) *shared.Error {
-	return &shared.Error{Kind: shared.KindBadRequest, Code: shared.CodeBadRequest, Detail: "The list parameter is malformed.", Fields: []shared.FieldError{{Field: field, Code: code, Message: "must have the required parameter format"}}}
+// parseLimit reads the text of a limit. The HTTP boundary has already refused
+// one that is no integer, with the same answer.
+func parseLimit(value string) (int, error) {
+	limit, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, shared.Invalid(shared.FieldError{Field: "limit", Code: shared.FieldInvalidFormat, Message: "must be an integer"})
+	}
+	return limit, nil
+}
+
+// relationRequired refuses a member's list without its relation, which the
+// HTTP boundary too has already refused, with the same answer.
+func relationRequired() *shared.Error {
+	return &shared.Error{Kind: shared.KindBadRequest, Code: shared.CodeBadRequest, Detail: "The request parameters do not match the API description.",
+		Fields: []shared.FieldError{{Field: "relation", Code: shared.FieldRequired, Message: "is required"}}}
 }

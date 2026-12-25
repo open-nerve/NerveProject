@@ -131,7 +131,7 @@ func TestListApiCallsReadsOnlyTheCallersOwn(t *testing.T) {
 	}{
 		{"?cursor=not-a-cursor", http.StatusBadRequest, "bad_request"},
 		{"?limit=0", http.StatusUnprocessableEntity, "validation_failed"},
-		{"?api_token_id=x", http.StatusBadRequest, "bad_request"},
+		{"?api_token_id=x", http.StatusUnprocessableEntity, "validation_failed"},
 	} {
 		if status, body := list(tt.query); status != tt.status || problemCode(t, body) != tt.code {
 			t.Errorf("GET /me/api-calls%s = %d %s; want %d %s", tt.query, status, body, tt.status, tt.code)

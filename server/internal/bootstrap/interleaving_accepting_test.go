@@ -97,7 +97,7 @@ func (r s1Race) standing(t *testing.T) string {
 		SELECT concat_ws('; ', CASE WHEN u.is_active THEN 'bob active' ELSE 'bob deactivated' END,
 			(SELECT string_agg(s.text, ', ' ORDER BY s.created_at) FROM state s WHERE s.member_id = u.id AND s.ord = 1),
 			(SELECT string_agg(s.text, ', ' ORDER BY s.created_at) FROM state s WHERE s.member_id = u.id AND s.ord = 2),
-			(SELECT 'invitation ' || CASE WHEN i.accepted THEN 'accepted' ELSE 'unanswered' END ||
+			(SELECT 'invitation ' || CASE WHEN i.deleted_at = i.responded_at THEN 'accepted' ELSE 'unanswered' END ||
 				CASE WHEN i.deleted_at IS NULL THEN '' ELSE ' deleted by ' || split_part(e.email, '@', 1) END
 				FROM workspace_member_invites i LEFT JOIN users e ON e.id = i.updated_by_id WHERE i.id = $4),
 			(SELECT 'alice ' || string_agg(s.text, ', ' ORDER BY s.ord) FROM state s

@@ -3,7 +3,6 @@ package domain
 import (
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -62,24 +61,21 @@ type IntakeQuery struct {
 	Cursor  *IntakeCursor
 }
 
-// ParseIntakeQuery reads an intake list's query (spec 2.3), each
-// parameter once, else 422 not_allowed on it, in the parameters' name
-// order: status, the five names comma-separated; priority, label_id,
-// assignee_id and created_by_id as the project list reads them, me the
-// caller; created_at and updated_at a day, a..b, a.. or ..b, not none, each
-// the half-open range from its first day's midnight UTC to the midnight
-// after its last; order_by one of IntakeOrder's, -created_at by default;
-// limit as the lists'; and a cursor of the order. No referenced id is
-// looked up.
+// ParseIntakeQuery reads an intake list's query (spec 2.3), whose
+// parameters the HTTP boundary has held to the list's own, each of its type
+// and given once, in the parameters' name order: status, the five names
+// comma-separated; priority, label_id, assignee_id and created_by_id as the
+// project list reads them, me the caller; created_at and updated_at a day,
+// a..b, a.. or ..b, not none, each the half-open range from its first day's
+// midnight UTC to the midnight after its last; order_by one of
+// IntakeOrder's, -created_at by default; limit as the lists'; and a cursor
+// of the order. No referenced id is looked up.
 func ParseIntakeQuery(raw map[string][]string, actorID uuid.UUID) (IntakeQuery, error) {
 	q := IntakeQuery{Order: "-created_at"}
 	var atoms ListFilters
 	var limit *int
 	for _, field := range slices.Sorted(maps.Keys(raw)) {
 		values := raw[field]
-		if len(values) != 1 {
-			return IntakeQuery{}, listNotAllowed(field)
-		}
 		value := values[0]
 		var err error
 		switch field {
@@ -97,10 +93,8 @@ func ParseIntakeQuery(raw map[string][]string, actorID uuid.UUID) (IntakeQuery, 
 			}
 			q.Order = IntakeOrder(value)
 		case "limit":
-			parsed, convErr := strconv.Atoi(value)
-			if convErr != nil {
-				return IntakeQuery{}, listBindingError(field, shared.FieldInvalidFormat)
-			}
+			var parsed int
+			parsed, err = parseLimit(value)
 			limit = &parsed
 		case "cursor": // Decode once the order is known.
 		default:

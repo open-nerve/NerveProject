@@ -1,3 +1,4 @@
+import type { IssueListDisplayFilters } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
@@ -31,7 +32,7 @@ async function settled(page: Page, recorded: () => { pending: number }): Promise
 }
 
 /** The display of a view of layout, grouped by groupBy (nerve's words), the rest nerve's defaults. */
-function shown(layout: string, groupBy: string | null = null) {
+function shown(layout: IssueListDisplayFilters["layout"], groupBy: IssueListDisplayFilters["group_by"] = null) {
   return { display_filters: { ...viewDefaults.display_filters, layout, group_by: groupBy } };
 }
 

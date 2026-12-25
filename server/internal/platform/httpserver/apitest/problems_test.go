@@ -97,6 +97,31 @@ func TestValidateResponseChecksTheProblemCode(t *testing.T) {
 	}
 }
 
+// The public API description gives each code one status. An answer with the
+// right code and another status is refused, and so is a code without one.
+func TestValidateResponseChecksTheStatusOfTheCode(t *testing.T) {
+	c := contractFrom(t, thingsContract)
+	c.statuses = map[string]int{"things.taken": http.StatusConflict}
+	for _, tt := range []struct {
+		name, code string
+		status     int
+		valid      bool
+	}{
+		{"its status", "things.taken", http.StatusConflict, true},
+		{"another status", "things.taken", http.StatusForbidden, false},
+		{"a code without a status", "internal_error", http.StatusInternalServerError, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/v0/things", nil)
+			header := http.Header{"Content-Type": {"application/problem+json"}}
+			err := c.validateResponse(req, tt.status, header, []byte(`{"code":"`+tt.code+`"}`))
+			if (err == nil) != tt.valid {
+				t.Errorf("validateResponse() = %v, want valid = %v", err, tt.valid)
+			}
+		})
+	}
+}
+
 // The operation and its code are this test's own: no other test answers
 // them, so what the recorder holds for them is what CheckResponse put there.
 func TestCheckResponseRecordsTheAnsweredCode(t *testing.T) {

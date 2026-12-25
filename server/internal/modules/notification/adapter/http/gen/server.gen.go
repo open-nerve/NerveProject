@@ -20,6 +20,36 @@ import (
 	externalRef0 "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
 
+// Defines values for NotificationIssueStateGroup.
+const (
+	NotificationIssueStateGroupBacklog   NotificationIssueStateGroup = "backlog"
+	NotificationIssueStateGroupCancelled NotificationIssueStateGroup = "cancelled"
+	NotificationIssueStateGroupCompleted NotificationIssueStateGroup = "completed"
+	NotificationIssueStateGroupStarted   NotificationIssueStateGroup = "started"
+	NotificationIssueStateGroupTriage    NotificationIssueStateGroup = "triage"
+	NotificationIssueStateGroupUnstarted NotificationIssueStateGroup = "unstarted"
+)
+
+// Valid indicates whether the value is a known member of the NotificationIssueStateGroup enum.
+func (e NotificationIssueStateGroup) Valid() bool {
+	switch e {
+	case NotificationIssueStateGroupBacklog:
+		return true
+	case NotificationIssueStateGroupCancelled:
+		return true
+	case NotificationIssueStateGroupCompleted:
+		return true
+	case NotificationIssueStateGroupStarted:
+		return true
+	case NotificationIssueStateGroupTriage:
+		return true
+	case NotificationIssueStateGroupUnstarted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationSender.
 const (
 	NotificationSenderAssigned   NotificationSender = "assigned"
@@ -175,21 +205,26 @@ type NotificationData struct {
 	// Change The change the notification is of, as it was sent, but for its ids: old_id and new_id are an account's for assignees, a label's for labels and a state's for state; for parent and a relation's fields, a work item's, given only when the caller reads that work item now, with old_issue or new_issue; null for every other field. Every key is there; null where the change has no such value.
 	Change NotificationChange `json:"change"`
 
-	// Issue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it.
+	// Issue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group.
 	Issue NotificationIssue `json:"issue"`
 }
 
-// NotificationIssue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it.
+// NotificationIssue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group.
 type NotificationIssue struct {
 	ID         uuid.UUID `json:"id"`
 	Identifier string    `json:"identifier"`
 	Name       string    `json:"name"`
 
 	// SequenceID Its number in its project, from 1; with the project's identifier, as in WEB-12.
-	SequenceID int    `json:"sequence_id"`
-	StateGroup string `json:"state_group"`
-	StateName  string `json:"state_name"`
+	SequenceID int `json:"sequence_id"`
+
+	// StateGroup The group of its state (StateGroup), or triage for a work item that is still in its project's intake (IssueDetail.intake).
+	StateGroup NotificationIssueStateGroup `json:"state_group"`
+	StateName  string                      `json:"state_name"`
 }
+
+// NotificationIssueStateGroup The group of its state (StateGroup), or triage for a work item that is still in its project's intake (IssueDetail.intake).
+type NotificationIssueStateGroup string
 
 // NotificationIssueRef A work item a change names, as the caller reads it now, archived or not: its number, its project's identifier and its name, now.
 type NotificationIssueRef struct {
@@ -261,25 +296,25 @@ type NotificationID = uuid.UUID
 // Slug defines model for Slug.
 type Slug = string
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
 	// Tab all, the default: every notification but the mentions; mentions: the mentions alone (sender mentioned).
-	Tab *string `form:"tab,omitempty" json:"tab,omitempty"`
+	Tab *NotificationTab `form:"tab,omitempty" json:"tab,omitempty"`
 
-	// Type Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab.
-	Type *string `form:"type,omitempty" json:"type,omitempty"`
+	// Type Only in the all tab: the senders to list, one or more, each once, separated by commas, e.g. assigned,created. Absent, every sender of the tab.
+	Type *[]NotificationType `form:"type,omitempty" json:"type,omitempty"`
 
-	// Read false lists the unread notifications alone, true the read ones alone; absent, both. Only the strings true and false are allowed.
-	Read *string `form:"read,omitempty" json:"read,omitempty"`
+	// Read false lists the unread notifications alone, true the read ones alone; absent, both.
+	Read *bool `form:"read,omitempty" json:"read,omitempty"`
 
-	// Archived false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. Only the strings true and false are allowed.
-	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
+	// Archived false, the default, lists the notifications that are not archived, true every archived one, snoozed or not.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
-	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. Only the strings true and false are allowed.
-	Snoozed *string `form:"snoozed,omitempty" json:"snoozed,omitempty"`
+	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed.
+	Snoozed *bool `form:"snoozed,omitempty" json:"snoozed,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -378,7 +413,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "type" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -391,7 +426,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "read" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "read", r.URL.Query(), &params.Read, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "read", r.URL.Query(), &params.Read, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -404,7 +439,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "archived" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -417,7 +452,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "snoozed" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "snoozed", r.URL.Query(), &params.Snoozed, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "snoozed", r.URL.Query(), &params.Snoozed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

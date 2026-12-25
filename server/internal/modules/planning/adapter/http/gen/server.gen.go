@@ -238,6 +238,7 @@ type CycleListItem struct {
 
 // CyclePreferences The caller's display settings on a cycle's page.
 type CyclePreferences struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -247,6 +248,7 @@ type CyclePreferences struct {
 
 // CyclePreferencesUpdate Each named top-level field replaces that field whole; omitted fields stay unchanged.
 type CyclePreferencesUpdate struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
@@ -463,11 +465,6 @@ type ModuleLink struct {
 	URL       string                    `json:"url"`
 }
 
-// ModuleLinkCollection defines model for ModuleLinkCollection.
-type ModuleLinkCollection struct {
-	Data []ModuleLink `json:"data"`
-}
-
 // ModuleLinkCreate defines model for ModuleLinkCreate.
 type ModuleLinkCreate struct {
 	// Title Null, or left out, for none; empty text is kept.
@@ -477,8 +474,13 @@ type ModuleLinkCreate struct {
 	URL string `json:"url"`
 }
 
-// ModuleLinkPatch defines model for ModuleLinkPatch.
-type ModuleLinkPatch struct {
+// ModuleLinkList defines model for ModuleLinkList.
+type ModuleLinkList struct {
+	Data []ModuleLink `json:"data"`
+}
+
+// ModuleLinkUpdate defines model for ModuleLinkUpdate.
+type ModuleLinkUpdate struct {
 	// Title Null clears it; empty text is kept; left out, it is kept.
 	Title nullable.Nullable[string] `json:"title,omitempty"`
 
@@ -546,6 +548,7 @@ type ModuleListItem struct {
 
 // ModulePreferences The caller's display settings on a module's page.
 type ModulePreferences struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -555,6 +558,7 @@ type ModulePreferences struct {
 
 // ModulePreferencesUpdate Each named top-level field replaces that field whole; omitted fields stay unchanged.
 type ModulePreferencesUpdate struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
@@ -634,7 +638,7 @@ type ModuleLinkID = uuid.UUID
 // ProjectID defines model for ProjectID.
 type ProjectID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListCyclesParams defines parameters for ListCycles.
@@ -662,7 +666,7 @@ type UpdateCyclePreferencesJSONRequestBody = CyclePreferencesUpdate
 type UpdateModulePreferencesJSONRequestBody = ModulePreferencesUpdate
 
 // UpdateModuleLinkJSONRequestBody defines body for UpdateModuleLink for application/json ContentType.
-type UpdateModuleLinkJSONRequestBody = ModuleLinkPatch
+type UpdateModuleLinkJSONRequestBody = ModuleLinkUpdate
 
 // UpdateModuleJSONRequestBody defines body for UpdateModule for application/json ContentType.
 type UpdateModuleJSONRequestBody = ModuleUpdate
@@ -2383,7 +2387,7 @@ type ListModuleLinksResponseObject interface {
 	VisitListModuleLinksResponse(w http.ResponseWriter) error
 }
 
-type ListModuleLinks200JSONResponse ModuleLinkCollection
+type ListModuleLinks200JSONResponse ModuleLinkList
 
 func (response ListModuleLinks200JSONResponse) VisitListModuleLinksResponse(w http.ResponseWriter) error {
 

@@ -112,7 +112,7 @@ func (e WorkspaceRole) Valid() bool {
 
 // InvitationCreate defines model for InvitationCreate.
 type InvitationCreate struct {
-	// Email An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+	// Email An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form.
 	Email string `json:"email"`
 
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.
@@ -141,7 +141,7 @@ type InvitationResponse struct {
 	Token string `json:"token"`
 }
 
-// MemberUser A member's public profile, embedded in the membership: the one way v0 shows other accounts (M3 design 5.2).
+// MemberUser What the members of a workspace see of one another's accounts.
 type MemberUser struct {
 	// AvatarURL A signed URL for the member's current valid avatar; null if unavailable.
 	AvatarURL          nullable.Nullable[string]    `json:"avatar_url"`
@@ -220,8 +220,6 @@ type WorkspaceCreate struct {
 
 // WorkspaceInvitation An invitation of an address to the workspace, pending or declined (responded_at set). Only who may manage the workspace's invitations is given one, with the token of its link: /workspace-invitations?invitation_id={id}&token={token}.
 type WorkspaceInvitation struct {
-	// Accepted False; an invitation is deleted as it is accepted, and never listed again.
-	Accepted  bool      `json:"accepted"`
 	CreatedAt time.Time `json:"created_at"`
 
 	// CreatedByID The account that invited; null once that account is gone.
@@ -233,7 +231,7 @@ type WorkspaceInvitation struct {
 	// ID The invitation's id, the link's invitation_id.
 	ID uuid.UUID `json:"id"`
 
-	// RespondedAt When the invitation was declined; null while it is pending.
+	// RespondedAt When the invitation was declined; null while it is pending. One that is accepted is deleted at once, and not listed again.
 	RespondedAt nullable.Nullable[time.Time] `json:"responded_at"`
 
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.
@@ -276,7 +274,7 @@ type WorkspaceMember struct {
 	// IsActive False once the membership has ended.
 	IsActive bool `json:"is_active"`
 
-	// Member A member's public profile, embedded in the membership: the one way v0 shows other accounts (M3 design 5.2).
+	// Member What the members of a workspace see of one another's accounts.
 	Member MemberUser `json:"member"`
 
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.
@@ -318,7 +316,7 @@ type WorkspaceRole int
 
 // WorkspaceUpdate Changes the fields it names; a field left out keeps its value. organization_size cannot be set to null.
 type WorkspaceUpdate struct {
-	// LogoAssetID A completed logo preparation owned by the caller; null clears the current logo.
+	// LogoAssetID An image the caller prepared as WORKSPACE_LOGO and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
 	LogoAssetID nullable.Nullable[uuid.UUID] `json:"logo_asset_id,omitempty"`
 
 	// Name 1–80 characters, with a letter or a digit, without a web address.
@@ -337,7 +335,7 @@ type InvitationID = uuid.UUID
 // Slug defines model for Slug.
 type Slug = string
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // GetWorkspaceInvitationParams defines parameters for GetWorkspaceInvitation.

@@ -48,135 +48,36 @@ func (e IntakeStatus) Valid() bool {
 	}
 }
 
-// Defines values for IssueListGroupField.
+// Defines values for IssueActivityVerb.
 const (
-	IssueListGroupFieldAssigneeID  IssueListGroupField = "assignee_id"
-	IssueListGroupFieldCreatedByID IssueListGroupField = "created_by_id"
-	IssueListGroupFieldCycleID     IssueListGroupField = "cycle_id"
-	IssueListGroupFieldLabelID     IssueListGroupField = "label_id"
-	IssueListGroupFieldModuleID    IssueListGroupField = "module_id"
-	IssueListGroupFieldPriority    IssueListGroupField = "priority"
-	IssueListGroupFieldProjectID   IssueListGroupField = "project_id"
-	IssueListGroupFieldStateGroup  IssueListGroupField = "state_group"
-	IssueListGroupFieldStateID     IssueListGroupField = "state_id"
-	IssueListGroupFieldTargetDate  IssueListGroupField = "target_date"
+	IssueActivityVerbAccepted  IssueActivityVerb = "accepted"
+	IssueActivityVerbCreated   IssueActivityVerb = "created"
+	IssueActivityVerbDeclined  IssueActivityVerb = "declined"
+	IssueActivityVerbDeleted   IssueActivityVerb = "deleted"
+	IssueActivityVerbDuplicate IssueActivityVerb = "duplicate"
+	IssueActivityVerbPending   IssueActivityVerb = "pending"
+	IssueActivityVerbSnoozed   IssueActivityVerb = "snoozed"
+	IssueActivityVerbUpdated   IssueActivityVerb = "updated"
 )
 
-// Valid indicates whether the value is a known member of the IssueListGroupField enum.
-func (e IssueListGroupField) Valid() bool {
+// Valid indicates whether the value is a known member of the IssueActivityVerb enum.
+func (e IssueActivityVerb) Valid() bool {
 	switch e {
-	case IssueListGroupFieldAssigneeID:
+	case IssueActivityVerbAccepted:
 		return true
-	case IssueListGroupFieldCreatedByID:
+	case IssueActivityVerbCreated:
 		return true
-	case IssueListGroupFieldCycleID:
+	case IssueActivityVerbDeclined:
 		return true
-	case IssueListGroupFieldLabelID:
+	case IssueActivityVerbDeleted:
 		return true
-	case IssueListGroupFieldModuleID:
+	case IssueActivityVerbDuplicate:
 		return true
-	case IssueListGroupFieldPriority:
+	case IssueActivityVerbPending:
 		return true
-	case IssueListGroupFieldProjectID:
+	case IssueActivityVerbSnoozed:
 		return true
-	case IssueListGroupFieldStateGroup:
-		return true
-	case IssueListGroupFieldStateID:
-		return true
-	case IssueListGroupFieldTargetDate:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueListOrder.
-const (
-	IssueListOrderAssigneeName         IssueListOrder = "assignee_name"
-	IssueListOrderAttachmentCount      IssueListOrder = "attachment_count"
-	IssueListOrderCreatedAt            IssueListOrder = "created_at"
-	IssueListOrderCycleName            IssueListOrder = "cycle_name"
-	IssueListOrderLabelName            IssueListOrder = "label_name"
-	IssueListOrderLinkCount            IssueListOrder = "link_count"
-	IssueListOrderMinusAssigneeName    IssueListOrder = "-assignee_name"
-	IssueListOrderMinusAttachmentCount IssueListOrder = "-attachment_count"
-	IssueListOrderMinusCreatedAt       IssueListOrder = "-created_at"
-	IssueListOrderMinusCycleName       IssueListOrder = "-cycle_name"
-	IssueListOrderMinusLabelName       IssueListOrder = "-label_name"
-	IssueListOrderMinusLinkCount       IssueListOrder = "-link_count"
-	IssueListOrderMinusModuleName      IssueListOrder = "-module_name"
-	IssueListOrderMinusPriority        IssueListOrder = "-priority"
-	IssueListOrderMinusStartDate       IssueListOrder = "-start_date"
-	IssueListOrderMinusStateName       IssueListOrder = "-state_name"
-	IssueListOrderMinusSubIssuesCount  IssueListOrder = "-sub_issues_count"
-	IssueListOrderMinusTargetDate      IssueListOrder = "-target_date"
-	IssueListOrderMinusUpdatedAt       IssueListOrder = "-updated_at"
-	IssueListOrderModuleName           IssueListOrder = "module_name"
-	IssueListOrderPriority             IssueListOrder = "priority"
-	IssueListOrderSortOrder            IssueListOrder = "sort_order"
-	IssueListOrderStartDate            IssueListOrder = "start_date"
-	IssueListOrderStateName            IssueListOrder = "state_name"
-	IssueListOrderSubIssuesCount       IssueListOrder = "sub_issues_count"
-	IssueListOrderTargetDate           IssueListOrder = "target_date"
-	IssueListOrderUpdatedAt            IssueListOrder = "updated_at"
-)
-
-// Valid indicates whether the value is a known member of the IssueListOrder enum.
-func (e IssueListOrder) Valid() bool {
-	switch e {
-	case IssueListOrderAssigneeName:
-		return true
-	case IssueListOrderAttachmentCount:
-		return true
-	case IssueListOrderCreatedAt:
-		return true
-	case IssueListOrderCycleName:
-		return true
-	case IssueListOrderLabelName:
-		return true
-	case IssueListOrderLinkCount:
-		return true
-	case IssueListOrderMinusAssigneeName:
-		return true
-	case IssueListOrderMinusAttachmentCount:
-		return true
-	case IssueListOrderMinusCreatedAt:
-		return true
-	case IssueListOrderMinusCycleName:
-		return true
-	case IssueListOrderMinusLabelName:
-		return true
-	case IssueListOrderMinusLinkCount:
-		return true
-	case IssueListOrderMinusModuleName:
-		return true
-	case IssueListOrderMinusPriority:
-		return true
-	case IssueListOrderMinusStartDate:
-		return true
-	case IssueListOrderMinusStateName:
-		return true
-	case IssueListOrderMinusSubIssuesCount:
-		return true
-	case IssueListOrderMinusTargetDate:
-		return true
-	case IssueListOrderMinusUpdatedAt:
-		return true
-	case IssueListOrderModuleName:
-		return true
-	case IssueListOrderPriority:
-		return true
-	case IssueListOrderSortOrder:
-		return true
-	case IssueListOrderStartDate:
-		return true
-	case IssueListOrderStateName:
-		return true
-	case IssueListOrderSubIssuesCount:
-		return true
-	case IssueListOrderTargetDate:
-		return true
-	case IssueListOrderUpdatedAt:
+	case IssueActivityVerbUpdated:
 		return true
 	default:
 		return false
@@ -237,6 +138,27 @@ func (e ListIntakeIssuesParamsOrderBy) Valid() bool {
 	}
 }
 
+// Defines values for SearchIssuesParamsFor.
+const (
+	SearchIssuesParamsForParent   SearchIssuesParamsFor = "parent"
+	SearchIssuesParamsForRelation SearchIssuesParamsFor = "relation"
+	SearchIssuesParamsForSubIssue SearchIssuesParamsFor = "sub_issue"
+)
+
+// Valid indicates whether the value is a known member of the SearchIssuesParamsFor enum.
+func (e SearchIssuesParamsFor) Valid() bool {
+	switch e {
+	case SearchIssuesParamsForParent:
+		return true
+	case SearchIssuesParamsForRelation:
+		return true
+	case SearchIssuesParamsForSubIssue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListMemberIssuesParamsRelation.
 const (
 	ListMemberIssuesParamsRelationAssigned   ListMemberIssuesParamsRelation = "assigned"
@@ -258,14 +180,16 @@ func (e ListMemberIssuesParamsRelation) Valid() bool {
 	}
 }
 
-// Attachment defines model for Attachment.
+// Attachment A file attached to a work item, a comment or a draft.
 type Attachment struct {
 	ContentType string                       `json:"content_type"`
 	CreatedAt   time.Time                    `json:"created_at"`
 	CreatedByID nullable.Nullable[uuid.UUID] `json:"created_by_id"`
-	ID          uuid.UUID                    `json:"id"`
-	Name        string                       `json:"name"`
-	Size        int64                        `json:"size"`
+
+	// ID The file's id (Asset.id).
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	Size int64     `json:"size"`
 }
 
 // AttachmentPage defines model for AttachmentPage.
@@ -315,7 +239,7 @@ type Draft struct {
 	CreatedAt time.Time `json:"created_at"`
 	ID        uuid.UUID `json:"id"`
 
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload     IssueDraftPayload            `json:"payload"`
 	ProjectID   nullable.Nullable[uuid.UUID] `json:"project_id"`
 	UpdatedAt   time.Time                    `json:"updated_at"`
@@ -324,7 +248,7 @@ type Draft struct {
 
 // DraftCreate defines model for DraftCreate.
 type DraftCreate struct {
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   IssueDraftPayload            `json:"payload"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
 }
@@ -338,9 +262,9 @@ type DraftPage struct {
 	Total      int64                                      `json:"total"`
 }
 
-// DraftUpdate Omission keeps a value; project null clears it; payload replaces the complete object.
+// DraftUpdate A field left out keeps its value; a project_id of null clears it; payload replaces the whole payload.
 type DraftUpdate struct {
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   *IssueDraftPayload           `json:"payload,omitempty"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
 }
@@ -352,8 +276,8 @@ type IntakeCount struct {
 	ProjectID uuid.UUID `json:"project_id"`
 }
 
-// IntakeCounts The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.
-type IntakeCounts struct {
+// IntakeCountList The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.
+type IntakeCountList struct {
 	Data []IntakeCount `json:"data"`
 }
 
@@ -365,7 +289,7 @@ type IntakeIssue struct {
 	// AssigneeIds The accounts it is assigned to, by id; one who has left the project since is still one.
 	AssigneeIds []uuid.UUID `json:"assignee_ids"`
 
-	// AttachmentCount Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+	// AttachmentCount How many files are attached to it (listIssueAttachments).
 	AttachmentCount int64 `json:"attachment_count"`
 
 	// CompletedAt When it was put in a state of the completed group; null in any other state.
@@ -385,7 +309,7 @@ type IntakeIssue struct {
 	// LabelIds Its labels, by id.
 	LabelIds []uuid.UUID `json:"label_ids"`
 
-	// LinkCount The number of undeleted links, regardless of creator or metadata state.
+	// LinkCount How many links it has (listIssueLinks).
 	LinkCount int64 `json:"link_count"`
 
 	// ModuleIds The modules it is in, archived ones too, by id, in id order.
@@ -495,7 +419,7 @@ type Issue struct {
 	// AssigneeIds The accounts it is assigned to, by id; one who has left the project since is still one.
 	AssigneeIds []uuid.UUID `json:"assignee_ids"`
 
-	// AttachmentCount Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+	// AttachmentCount How many files are attached to it (listIssueAttachments).
 	AttachmentCount int64 `json:"attachment_count"`
 
 	// CompletedAt When it was put in a state of the completed group; null in any other state.
@@ -512,7 +436,7 @@ type Issue struct {
 	// LabelIds Its labels, by id.
 	LabelIds []uuid.UUID `json:"label_ids"`
 
-	// LinkCount The number of undeleted links, regardless of creator or metadata state.
+	// LinkCount How many links it has (listIssueLinks).
 	LinkCount int64 `json:"link_count"`
 
 	// ModuleIds The modules it is in, archived ones too, by id, in id order.
@@ -550,22 +474,29 @@ type Issue struct {
 
 // IssueActivity defines model for IssueActivity.
 type IssueActivity struct {
-	ActorID       nullable.Nullable[uuid.UUID] `json:"actor_id"`
-	CreatedAt     time.Time                    `json:"created_at"`
+	ActorID   nullable.Nullable[uuid.UUID] `json:"actor_id"`
+	CreatedAt time.Time                    `json:"created_at"`
+
+	// Field What changed: `name`, `description`, `parent`, `priority`, `state`, `start_date`, `target_date`, `labels`, `assignees`, `cycles`, `modules`, `archived_at`, `link`, `attachment` or `intake`; for a relation, its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the work item's creation.
 	Field         nullable.Nullable[string]    `json:"field"`
 	ID            uuid.UUID                    `json:"id"`
 	IssueID       uuid.UUID                    `json:"issue_id"`
 	NewIdentifier nullable.Nullable[uuid.UUID] `json:"new_identifier"`
 
-	// NewValue The field's value after the change; null for none, and for a change of the description, as old_value says.
+	// NewValue The field's value after the change; null or empty for none. For archived_at it is manual_archive when someone archived the work item, archive when nerve did (Project.archive_in), and restore when it was unarchived. Null for a change of the description, as old_value says.
 	NewValue      nullable.Nullable[string]    `json:"new_value"`
 	OldIdentifier nullable.Nullable[uuid.UUID] `json:"old_identifier"`
 
-	// OldValue The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them.
+	// OldValue The field's value before the change; null or empty for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them.
 	OldValue  nullable.Nullable[string] `json:"old_value"`
 	ProjectID uuid.UUID                 `json:"project_id"`
-	Verb      string                    `json:"verb"`
+
+	// Verb What was done to the field. For intake it is the new status of the work item's submission: pending, snoozed, accepted, declined or duplicate.
+	Verb IssueActivityVerb `json:"verb"`
 }
+
+// IssueActivityVerb What was done to the field. For intake it is the new status of the work item's submission: pending, snoozed, accepted, declined or duplicate.
+type IssueActivityVerb string
 
 // IssueActivityPage defines model for IssueActivityPage.
 type IssueActivityPage struct {
@@ -573,11 +504,6 @@ type IssueActivityPage struct {
 
 	// NextCursor The cursor of the next page; null on the last page.
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
-}
-
-// IssueCollection Work items, all of them, without pages.
-type IssueCollection struct {
-	Data []Issue `json:"data"`
 }
 
 // IssueComment defines model for IssueComment.
@@ -594,7 +520,7 @@ type IssueComment struct {
 
 // IssueCommentCreate defines model for IssueCommentCreate.
 type IssueCommentCreate struct {
-	// AttachmentIds Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case.
+	// AttachmentIds The files to attach, by id in lower case with hyphens, each once; left out, none. Each is one the caller prepared for a new comment on this work item (purpose COMMENT_ATTACHMENT, scope new_comment) and confirmed.
 	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
 
 	// CommentHTML Rich text HTML, sanitized before it is stored; no NUL.
@@ -659,7 +585,7 @@ type IssueDetail struct {
 	// AssigneeIds The accounts it is assigned to, by id; one who has left the project since is still one.
 	AssigneeIds []uuid.UUID `json:"assignee_ids"`
 
-	// AttachmentCount Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+	// AttachmentCount How many files are attached to it (listIssueAttachments).
 	AttachmentCount int64 `json:"attachment_count"`
 
 	// CompletedAt When it was put in a state of the completed group; null in any other state.
@@ -685,7 +611,7 @@ type IssueDetail struct {
 	// LabelIds Its labels, by id.
 	LabelIds []uuid.UUID `json:"label_ids"`
 
-	// LinkCount The number of undeleted links, regardless of creator or metadata state.
+	// LinkCount How many links it has (listIssueLinks).
 	LinkCount int64 `json:"link_count"`
 
 	// ModuleIds The modules it is in, archived ones too, by id, in id order.
@@ -721,7 +647,7 @@ type IssueDetail struct {
 	WorkspaceID uuid.UUID                    `json:"workspace_id"`
 }
 
-// IssueDraftPayload Unfinished issue input. Saving checks structure, not create semantics.
+// IssueDraftPayload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 type IssueDraftPayload struct {
 	AssigneeIds     *[]uuid.UUID `json:"assignee_ids,omitempty"`
 	CycleID         *uuid.UUID   `json:"cycle_id,omitempty"`
@@ -730,10 +656,12 @@ type IssueDraftPayload struct {
 	ModuleIds       *[]uuid.UUID `json:"module_ids,omitempty"`
 	Name            *string      `json:"name,omitempty"`
 	ParentID        *uuid.UUID   `json:"parent_id,omitempty"`
-	Priority        *string      `json:"priority,omitempty"`
-	StartDate       *shared.Date `json:"start_date,omitempty"`
-	StateID         *uuid.UUID   `json:"state_id,omitempty"`
-	TargetDate      *shared.Date `json:"target_date,omitempty"`
+
+	// Priority A work item's priority, from the most to the least urgent.
+	Priority   *externalRef0.IssuePriority `json:"priority,omitempty"`
+	StartDate  *shared.Date                `json:"start_date,omitempty"`
+	StateID    *uuid.UUID                  `json:"state_id,omitempty"`
+	TargetDate *shared.Date                `json:"target_date,omitempty"`
 }
 
 // IssueIntake A work item's intake row, as its detail and its project's intake list show it.
@@ -760,31 +688,38 @@ type IssueLink struct {
 	URL         string                       `json:"url"`
 }
 
-// IssueLinkCollection defines model for IssueLinkCollection.
-type IssueLinkCollection struct {
-	Data []IssueLink `json:"data"`
-}
-
 // IssueLinkCreate defines model for IssueLinkCreate.
 type IssueLinkCreate struct {
 	Title nullable.Nullable[string] `json:"title,omitempty"`
 
-	// URL HTTP URL, at most 2048 Unicode characters after normalization.
+	// URL An HTTP or HTTPS URL, at most 2048 characters (createIssueLink).
 	URL string `json:"url"`
 }
 
-// IssueLinkPatch defines model for IssueLinkPatch.
-type IssueLinkPatch struct {
+// IssueLinkList defines model for IssueLinkList.
+type IssueLinkList struct {
+	Data []IssueLink `json:"data"`
+}
+
+// IssueLinkUpdate defines model for IssueLinkUpdate.
+type IssueLinkUpdate struct {
 	Title nullable.Nullable[string] `json:"title,omitempty"`
 
-	// URL HTTP URL, at most 2048 Unicode characters after normalization.
+	// URL An HTTP or HTTPS URL, at most 2048 characters (createIssueLink).
 	URL *string `json:"url,omitempty"`
 }
 
-// IssueListGroup A group page has data and next_cursor; a lane group has subgroups instead.
+// IssueList Work items, all of them, without pages.
+type IssueList struct {
+	Data []Issue `json:"data"`
+}
+
+// IssueListGroup The work items of one group. It has its first page, data and next_cursor, or with sub_group_by its lanes, subgroups.
 type IssueListGroup struct {
 	Data *[]Issue `json:"data,omitempty"`
-	Key  string   `json:"key"`
+
+	// Key What its work items have in common, as group_by asks: an id, a word or a day; none for those without a value.
+	Key string `json:"key"`
 
 	// NextCursor The cursor of the next page; null on the last page.
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
@@ -792,13 +727,7 @@ type IssueListGroup struct {
 	Total      int64                                      `json:"total"`
 }
 
-// IssueListGroupField Project lists exclude project_id; member lists use their narrower page vocabulary. cycle_id and module_id group project lists only: a work item is in the group of its undeleted cycle membership, and in the group of each of its undeleted module memberships, an archived cycle's or module's too; one without is in the none group.
-type IssueListGroupField string
-
-// IssueListOrder Both lists take every order. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived cycle's or module's too; one in none is last either way.
-type IssueListOrder string
-
-// IssueListPage Flat pages and selected group/cell pages have total, data and next_cursor. Grouped pages have total and groups. Lanes have total, groups and subgroup_totals. Other branch fields are omitted. Arrays are never null.
+// IssueListPage Work items as the lists answer them. One flat page has total, data and next_cursor. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
 type IssueListPage struct {
 	Data   *[]Issue          `json:"data,omitempty"`
 	Groups *[]IssueListGroup `json:"groups,omitempty"`
@@ -809,18 +738,21 @@ type IssueListPage struct {
 	Total          int64                                      `json:"total"`
 }
 
-// IssueListSubgroup defines model for IssueListSubgroup.
+// IssueListSubgroup The work items of one lane of a group, its first page.
 type IssueListSubgroup struct {
 	Data []Issue `json:"data"`
-	Key  string  `json:"key"`
+
+	// Key As a group's (IssueListGroup.key), for sub_group_by.
+	Key string `json:"key"`
 
 	// NextCursor The cursor of the next page; null on the last page.
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 	Total      int64                                      `json:"total"`
 }
 
-// IssueListTotal defines model for IssueListTotal.
+// IssueListTotal How many work items a lane has over all the groups.
 type IssueListTotal struct {
+	// Key The lane's key (IssueListSubgroup.key).
 	Key   string `json:"key"`
 	Total int64  `json:"total"`
 }
@@ -834,8 +766,8 @@ type IssueReaction struct {
 	Reaction  string    `json:"reaction"`
 }
 
-// IssueReactionCollection defines model for IssueReactionCollection.
-type IssueReactionCollection struct {
+// IssueReactionList defines model for IssueReactionList.
+type IssueReactionList struct {
 	Data []IssueReaction `json:"data"`
 }
 
@@ -851,8 +783,8 @@ type IssueRelation struct {
 	RelationType IssueRelationType `json:"relation_type"`
 }
 
-// IssueRelationCollection Relations of a work item, all of them, without pages.
-type IssueRelationCollection struct {
+// IssueRelationList Relations of a work item, all of them, without pages.
+type IssueRelationList struct {
 	Data []IssueRelation `json:"data"`
 }
 
@@ -909,6 +841,7 @@ type IssueUpdate struct {
 
 // ReactionCreate defines model for ReactionCreate.
 type ReactionCreate struct {
+	// Reaction The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone.
 	Reaction string `json:"reaction"`
 }
 
@@ -926,7 +859,7 @@ type WebhookIssue struct {
 	// AssigneeIds The accounts it is assigned to, by id; one who has left the project since is still one.
 	AssigneeIds []uuid.UUID `json:"assignee_ids"`
 
-	// AttachmentCount Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+	// AttachmentCount How many files are attached to it (listIssueAttachments).
 	AttachmentCount int64 `json:"attachment_count"`
 
 	// CompletedAt When it was put in a state of the completed group; null in any other state.
@@ -949,7 +882,7 @@ type WebhookIssue struct {
 	// LabelIds Its labels, by id.
 	LabelIds []uuid.UUID `json:"label_ids"`
 
-	// LinkCount The number of undeleted links, regardless of creator or metadata state.
+	// LinkCount How many links it has (listIssueLinks).
 	LinkCount int64 `json:"link_count"`
 
 	// ModuleIds The modules it is in, archived ones too, by id, in id order.
@@ -1000,11 +933,11 @@ type RelationID = uuid.UUID
 // Slug defines model for Slug.
 type Slug = string
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
-// GetDraftAttachmentsParams defines parameters for GetDraftAttachments.
-type GetDraftAttachmentsParams struct {
+// ListDraftAttachmentsParams defines parameters for ListDraftAttachments.
+type ListDraftAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1012,8 +945,8 @@ type GetDraftAttachmentsParams struct {
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
-// GetCommentAttachmentsParams defines parameters for GetCommentAttachments.
-type GetCommentAttachmentsParams struct {
+// ListCommentAttachmentsParams defines parameters for ListCommentAttachments.
+type ListCommentAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1030,8 +963,8 @@ type ListIssueActivitiesParams struct {
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
-// GetIssueAttachmentsParams defines parameters for GetIssueAttachments.
-type GetIssueAttachmentsParams struct {
+// ListIssueAttachmentsParams defines parameters for ListIssueAttachments.
+type ListIssueAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1059,25 +992,25 @@ type ListDescriptionVersionsParams struct {
 
 // ListIntakeIssuesParams defines parameters for ListIntakeIssues.
 type ListIntakeIssuesParams struct {
-	// Status pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV; repeated parameters are not allowed.
+	// Status Only work items of one of these statuses, separated by commas, as they are at the moment of the request: pending, which takes a snooze whose time has come; snoozed, one whose time has not; accepted, declined, duplicate. Left out, every status.
 	Status *[]string `form:"status,omitempty" json:"status,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID Only work items with one of these labels, by id, separated by commas; none for those without a label.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID Only work items one of these accounts created, by id, separated by commas; me for the caller.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
-	// CreatedAt A day, a..b, ..b or a.., not none, of the work item's creation: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed.
+	// CreatedAt Only work items created then: a day as 2026-12-01, or days as 2026-12-01..2026-12-31, either end left out for no bound. The days are UTC's, the last one whole.
 	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty"`
 
-	// UpdatedAt A day, a..b, ..b or a.., not none, of the work item's last change: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed.
+	// UpdatedAt Only work items last changed then: a day as 2026-12-01, or days as 2026-12-01..2026-12-31, either end left out for no bound. The days are UTC's, the last one whole.
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty"`
 
 	// OrderBy By the work item's creation, its last change or its number, descending with a leading minus; -created_at when left out.
@@ -1095,61 +1028,61 @@ type ListIntakeIssuesParamsOrderBy string
 
 // ListIssuesParams defines parameters for ListIssues.
 type ListIssuesParams struct {
-	// StateID UUID alternatives. CSV; repeated parameters are not allowed.
+	// StateID Only work items in one of these states, by id, separated by commas.
 	StateID *[]string `form:"state_id,omitempty" json:"state_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID Only work items with one of these labels, by id, separated by commas; none for those without a label.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID Only work items one of these accounts created, by id, separated by commas; me for the caller.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
-	// MentionID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// MentionID Only work items whose description mentions one of these accounts, by id, separated by commas; me for the caller.
 	MentionID *[]string `form:"mention_id,omitempty" json:"mention_id,omitempty"`
 
-	// SubscriberID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// SubscriberID Only work items one of these accounts subscribes to, by id, separated by commas; me for the caller.
 	SubscriberID *[]string `form:"subscriber_id,omitempty" json:"subscriber_id,omitempty"`
 
-	// CycleID UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle.
+	// CycleID Only work items in one of these cycles, by id, separated by commas, an archived one too; none for those in no cycle.
 	CycleID *[]string `form:"cycle_id,omitempty" json:"cycle_id,omitempty"`
 
-	// ModuleID UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module.
+	// ModuleID Only work items in one of these modules, by id, separated by commas, an archived one too; none for those in no module.
 	ModuleID *[]string `form:"module_id,omitempty" json:"module_id,omitempty"`
 
-	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether work items under another one are listed too.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
-	// Archived Select only archived work items when true. Only the strings true and false are allowed.
-	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
+	// Archived Lists the archived work items alone when true, and none of them when false.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
-	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
 	// SubGroupBy Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes.
-	SubGroupBy *IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
+	SubGroupBy *externalRef0.IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
-	// GroupKey The selected group key; checked against its grouping field.
+	// GroupKey Only the group of group_by with this key (IssueListGroup.key), as one flat page; with sub_group_by, only its lane that sub_group_key names.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`
 
-	// SubGroupKey The selected group key; checked against its grouping field.
+	// SubGroupKey Only the lane of the group with this key (IssueListSubgroup.key); given with group_key when sub_group_by is given, and only then.
 	SubGroupKey *string `form:"sub_group_key,omitempty" json:"sub_group_key,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
@@ -1170,68 +1103,82 @@ type ListDraftsParams struct {
 
 // SearchIssuesParams defines parameters for SearchIssues.
 type SearchIssuesParams struct {
-	// Q The text to search for, trimmed, at most 100 Unicode characters: it matches identifiers, sequence numbers and literal parts of titles. Empty or left out, every visible work item matches, the latest updated first.
+	// Q What to search for, without the white space around it, at most 100 characters: an identifier as WEB-12, a number, or a part of a name.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// ProjectID A project UUID intersecting the caller's visible project scope.
-	ProjectID *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	// ProjectID Only work items of this project; one the caller does not search answers project.not_found.
+	ProjectID *uuid.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// For parent, sub_issue or relation; requires issue_id when supplied.
-	For *string `form:"for,omitempty" json:"for,omitempty"`
+	// For What the work items are picked for, with the one issue_id names:
+	//
+	// - `parent`: to put it under one of them; not itself, its parent now,
+	//   or one under it
+	// - `sub_issue`: to put one of them under it; only those without a
+	//   parent, not itself or one it is under
+	// - `relation`: to relate one of them to it; not itself, or one
+	//   related to it already
+	//
+	// The first two find work items of its project alone, and refuse
+	// another project_id (not_allowed). Any other word answers
+	// not_allowed.
+	For *SearchIssuesParamsFor `form:"for,omitempty" json:"for,omitempty"`
 
-	// IssueID A visible, live source issue UUID; requires for when supplied.
-	IssueID *string `form:"issue_id,omitempty" json:"issue_id,omitempty"`
+	// IssueID The work item that `for` is about; the two go together.
+	IssueID *uuid.UUID `form:"issue_id,omitempty" json:"issue_id,omitempty"`
 
-	// StartDate A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SearchIssuesParamsFor defines parameters for SearchIssues.
+type SearchIssuesParamsFor string
+
 // ListWorkspaceIssuesParams defines parameters for ListWorkspaceIssues.
 type ListWorkspaceIssuesParams struct {
-	// ProjectID UUID alternatives intersected with the caller's ordinary visible projects.
+	// ProjectID Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none.
 	ProjectID *[]string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// StateID UUID alternatives. CSV; repeated parameters are not allowed.
+	// StateID Only work items in one of these states, by id, separated by commas.
 	StateID *[]string `form:"state_id,omitempty" json:"state_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID Only work items with one of these labels, by id, separated by commas; none for those without a label.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID Only work items one of these accounts created, by id, separated by commas; me for the caller.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
-	// MentionID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// MentionID Only work items whose description mentions one of these accounts, by id, separated by commas; me for the caller.
 	MentionID *[]string `form:"mention_id,omitempty" json:"mention_id,omitempty"`
 
-	// SubscriberID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// SubscriberID Only work items one of these accounts subscribes to, by id, separated by commas; me for the caller.
 	SubscriberID *[]string `form:"subscriber_id,omitempty" json:"subscriber_id,omitempty"`
 
-	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether work items under another one are listed too.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1242,37 +1189,37 @@ type ListWorkspaceIssuesParams struct {
 
 // ListMemberIssuesParams defines parameters for ListMemberIssues.
 type ListMemberIssuesParams struct {
-	// Relation The target account's relationship; visibility always follows the caller.
+	// Relation What the member has to do with the work items: they are assigned to him, he created them, or he subscribes to them.
 	Relation ListMemberIssuesParamsRelation `form:"relation" json:"relation"`
 
-	// ProjectID UUID alternatives intersected with the caller's ordinary visible projects.
+	// ProjectID Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none.
 	ProjectID *[]string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID Only work items with one of these labels, by id, separated by commas; none for those without a label.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether work items under another one are listed too.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
-	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
-	// GroupKey The selected group key; checked against its grouping field.
+	// GroupKey Only the group of group_by with this key (IssueListGroup.key), as one flat page.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
@@ -1301,7 +1248,7 @@ type UpdateIssueCommentJSONRequestBody = IssueCommentUpdate
 type AddCommentReactionJSONRequestBody = ReactionCreate
 
 // UpdateIssueLinkJSONRequestBody defines body for UpdateIssueLink for application/json ContentType.
-type UpdateIssueLinkJSONRequestBody = IssueLinkPatch
+type UpdateIssueLinkJSONRequestBody = IssueLinkUpdate
 
 // UpdateIssueJSONRequestBody defines body for UpdateIssue for application/json ContentType.
 type UpdateIssueJSONRequestBody = IssueUpdate
@@ -1332,19 +1279,19 @@ type CreateDraftJSONRequestBody = DraftCreate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// DeleteDraft Delete your issue draft
+	// DeleteDraft Delete a draft of yours
 	// (DELETE /api/v0/drafts/{draft_id})
 	DeleteDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
-	// GetDraft Read your issue draft
+	// GetDraft Read a draft of yours
 	// (GET /api/v0/drafts/{draft_id})
 	GetDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
-	// UpdateDraft Replace fields of your issue draft
+	// UpdateDraft Change a draft of yours
 	// (PATCH /api/v0/drafts/{draft_id})
 	UpdateDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
-	// GetDraftAttachments List ordinary draft attachments
+	// ListDraftAttachments List a draft's attachments
 	// (GET /api/v0/drafts/{draft_id}/attachments)
-	GetDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params GetDraftAttachmentsParams)
-	// PublishDraft Publish your stored issue draft
+	ListDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAttachmentsParams)
+	// PublishDraft Make a work item of a draft of yours
 	// (POST /api/v0/drafts/{draft_id}/publish)
 	PublishDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
 	// DeleteIntakeIssue Delete a work item of a project's intake
@@ -1356,28 +1303,28 @@ type ServerInterface interface {
 	// TriageIntakeIssue Triage a work item of a project's intake
 	// (POST /api/v0/intake-issues/{issue_id}/triage)
 	TriageIntakeIssue(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// DeleteIssueComment Delete a comment as its author or project administrator
+	// DeleteIssueComment Delete a comment
 	// (DELETE /api/v0/issue-comments/{comment_id})
 	DeleteIssueComment(w http.ResponseWriter, r *http.Request, commentID uuid.UUID)
-	// UpdateIssueComment Edit a comment as its author
+	// UpdateIssueComment Change a comment of yours
 	// (PATCH /api/v0/issue-comments/{comment_id})
 	UpdateIssueComment(w http.ResponseWriter, r *http.Request, commentID uuid.UUID)
-	// GetCommentAttachments List ordinary comment attachments
+	// ListCommentAttachments List a comment's attachments
 	// (GET /api/v0/issue-comments/{comment_id}/attachments)
-	GetCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params GetCommentAttachmentsParams)
-	// AddCommentReaction Add the caller's reaction
+	ListCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params ListCommentAttachmentsParams)
+	// AddCommentReaction React to a comment
 	// (POST /api/v0/issue-comments/{comment_id}/reactions)
 	AddCommentReaction(w http.ResponseWriter, r *http.Request, commentID uuid.UUID)
-	// RemoveCommentReaction Remove the caller's reaction
+	// RemoveCommentReaction Take back a reaction to a comment
 	// (DELETE /api/v0/issue-comments/{comment_id}/reactions/{reaction})
 	RemoveCommentReaction(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, reaction string)
-	// GetDescriptionVersion Read one saved description
+	// GetDescriptionVersion Read a version of a work item's description
 	// (GET /api/v0/issue-description-versions/{version_id})
 	GetDescriptionVersion(w http.ResponseWriter, r *http.Request, versionID uuid.UUID)
-	// DeleteIssueLink Delete a link on a visible work item
+	// DeleteIssueLink Remove a link of a work item
 	// (DELETE /api/v0/issue-links/{link_id})
 	DeleteIssueLink(w http.ResponseWriter, r *http.Request, linkID uuid.UUID)
-	// UpdateIssueLink Update a link on a visible work item
+	// UpdateIssueLink Change a link of a work item
 	// (PATCH /api/v0/issue-links/{link_id})
 	UpdateIssueLink(w http.ResponseWriter, r *http.Request, linkID uuid.UUID)
 	// DeleteIssueRelation Delete a relation
@@ -1392,37 +1339,37 @@ type ServerInterface interface {
 	// UpdateIssue Change a work item
 	// (PATCH /api/v0/issues/{issue_id})
 	UpdateIssue(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// ListIssueActivities List a work item's visible activity
+	// ListIssueActivities List what was changed on a work item
 	// (GET /api/v0/issues/{issue_id}/activities)
 	ListIssueActivities(w http.ResponseWriter, r *http.Request, issueID IssueID, params ListIssueActivitiesParams)
 	// ArchiveIssue Archive a work item
 	// (POST /api/v0/issues/{issue_id}/archive)
 	ArchiveIssue(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// GetIssueAttachments List ordinary issue attachments
+	// ListIssueAttachments List a work item's attachments
 	// (GET /api/v0/issues/{issue_id}/attachments)
-	GetIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params GetIssueAttachmentsParams)
-	// ListIssueComments List comments on a visible work item
+	ListIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params ListIssueAttachmentsParams)
+	// ListIssueComments List a work item's comments
 	// (GET /api/v0/issues/{issue_id}/comments)
 	ListIssueComments(w http.ResponseWriter, r *http.Request, issueID IssueID, params ListIssueCommentsParams)
-	// CreateIssueComment Create a comment on a visible work item
+	// CreateIssueComment Comment on a work item
 	// (POST /api/v0/issues/{issue_id}/comments)
 	CreateIssueComment(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// ListDescriptionVersions List a work item's saved descriptions
+	// ListDescriptionVersions List the versions of a work item's description
 	// (GET /api/v0/issues/{issue_id}/description-versions)
 	ListDescriptionVersions(w http.ResponseWriter, r *http.Request, issueID IssueID, params ListDescriptionVersionsParams)
-	// ListIssueLinks List links on a visible work item
+	// ListIssueLinks List a work item's links
 	// (GET /api/v0/issues/{issue_id}/links)
 	ListIssueLinks(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// CreateIssueLink Create a link on a visible work item
+	// CreateIssueLink Add a link to a work item
 	// (POST /api/v0/issues/{issue_id}/links)
 	CreateIssueLink(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// ListIssueReactions List reactions on a visible work item
+	// ListIssueReactions List the reactions to a work item
 	// (GET /api/v0/issues/{issue_id}/reactions)
 	ListIssueReactions(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// AddIssueReaction Add the caller's reaction
+	// AddIssueReaction React to a work item
 	// (POST /api/v0/issues/{issue_id}/reactions)
 	AddIssueReaction(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// RemoveIssueReaction Remove the caller's reaction
+	// RemoveIssueReaction Take back a reaction to a work item
 	// (DELETE /api/v0/issues/{issue_id}/reactions/{reaction})
 	RemoveIssueReaction(w http.ResponseWriter, r *http.Request, issueID IssueID, reaction string)
 	// ListIssueRelations List a work item's relations
@@ -1458,16 +1405,16 @@ type ServerInterface interface {
 	// CreateIssue Create a work item in a project
 	// (POST /api/v0/projects/{project_id}/issues)
 	CreateIssue(w http.ResponseWriter, r *http.Request, projectID ProjectID)
-	// ListDrafts List your personal issue drafts
+	// ListDrafts List your drafts of work items
 	// (GET /api/v0/workspaces/{slug}/drafts)
 	ListDrafts(w http.ResponseWriter, r *http.Request, slug Slug, params ListDraftsParams)
-	// CreateDraft Save an unfinished issue draft
+	// CreateDraft Save a draft of a work item
 	// (POST /api/v0/workspaces/{slug}/drafts)
 	CreateDraft(w http.ResponseWriter, r *http.Request, slug Slug)
 	// GetIntakeCounts Count the pending work items of a workspace's intakes
 	// (GET /api/v0/workspaces/{slug}/intake-counts)
 	GetIntakeCounts(w http.ResponseWriter, r *http.Request, slug Slug)
-	// SearchIssues Search visible work items
+	// SearchIssues Search a workspace's work items
 	// (GET /api/v0/workspaces/{slug}/issue-search)
 	SearchIssues(w http.ResponseWriter, r *http.Request, slug Slug, params SearchIssuesParams)
 	// ListWorkspaceIssues List the work items of a workspace's projects
@@ -1476,7 +1423,7 @@ type ServerInterface interface {
 	// GetIssueByIdentifier Read a work item by its identifier
 	// (GET /api/v0/workspaces/{slug}/issues/{identifier})
 	GetIssueByIdentifier(w http.ResponseWriter, r *http.Request, slug Slug, identifier IssueIdentifier)
-	// ListMemberIssues List a workspace member's work item relationships
+	// ListMemberIssues List the work items of a workspace's member
 	// (GET /api/v0/workspaces/{slug}/members/{user_id}/issues)
 	ListMemberIssues(w http.ResponseWriter, r *http.Request, slug Slug, userID uuid.UUID, params ListMemberIssuesParams)
 }
@@ -1568,8 +1515,8 @@ func (siw *ServerInterfaceWrapper) UpdateDraft(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// GetDraftAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r *http.Request) {
+// ListDraftAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListDraftAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1584,7 +1531,7 @@ func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDraftAttachmentsParams
+	var params ListDraftAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -1613,7 +1560,7 @@ func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDraftAttachments(w, r, draftID, params)
+		siw.Handler.ListDraftAttachments(w, r, draftID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1779,8 +1726,8 @@ func (siw *ServerInterfaceWrapper) UpdateIssueComment(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// GetCommentAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, r *http.Request) {
+// ListCommentAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListCommentAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1795,7 +1742,7 @@ func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetCommentAttachmentsParams
+	var params ListCommentAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -1824,7 +1771,7 @@ func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCommentAttachments(w, r, commentID, params)
+		siw.Handler.ListCommentAttachments(w, r, commentID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2158,8 +2105,8 @@ func (siw *ServerInterfaceWrapper) ArchiveIssue(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// GetIssueAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r *http.Request) {
+// ListIssueAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListIssueAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2174,7 +2121,7 @@ func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetIssueAttachmentsParams
+	var params ListIssueAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -2203,7 +2150,7 @@ func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetIssueAttachments(w, r, issueID, params)
+		siw.Handler.ListIssueAttachments(w, r, issueID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3031,7 +2978,7 @@ func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Req
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3044,7 +2991,7 @@ func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Req
 
 	// ------------- Optional query parameter "archived" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3323,7 +3270,7 @@ func (siw *ServerInterfaceWrapper) SearchIssues(w http.ResponseWriter, r *http.R
 
 	// ------------- Optional query parameter "project_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3349,7 +3296,7 @@ func (siw *ServerInterfaceWrapper) SearchIssues(w http.ResponseWriter, r *http.R
 
 	// ------------- Optional query parameter "issue_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "issue_id", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issue_id", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3573,7 +3520,7 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceIssues(w http.ResponseWriter, r 
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3789,7 +3736,7 @@ func (siw *ServerInterfaceWrapper) ListMemberIssues(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3996,9 +3943,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issues/{issue_id}/attachments", wrapper.GetIssueAttachments)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issue-comments/{comment_id}/attachments", wrapper.GetCommentAttachments)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/attachments", wrapper.GetDraftAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issues/{issue_id}/attachments", wrapper.ListIssueAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issue-comments/{comment_id}/attachments", wrapper.ListCommentAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/attachments", wrapper.ListDraftAttachments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/workspaces/{slug}/issue-search", wrapper.SearchIssues)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/workspaces/{slug}/drafts", wrapper.ListDrafts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/workspaces/{slug}/drafts", wrapper.CreateDraft)
@@ -4192,18 +4139,18 @@ func (response UpdateDraftdefaultApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type GetDraftAttachmentsRequestObject struct {
+type ListDraftAttachmentsRequestObject struct {
 	DraftID uuid.UUID `json:"draft_id"`
-	Params  GetDraftAttachmentsParams
+	Params  ListDraftAttachmentsParams
 }
 
-type GetDraftAttachmentsResponseObject interface {
-	VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error
+type ListDraftAttachmentsResponseObject interface {
+	VisitListDraftAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetDraftAttachments200JSONResponse AttachmentPage
+type ListDraftAttachments200JSONResponse AttachmentPage
 
-func (response GetDraftAttachments200JSONResponse) VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListDraftAttachments200JSONResponse) VisitListDraftAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4215,13 +4162,13 @@ func (response GetDraftAttachments200JSONResponse) VisitGetDraftAttachmentsRespo
 	return err
 }
 
-type GetDraftAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListDraftAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetDraftAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListDraftAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListDraftAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4506,18 +4453,18 @@ func (response UpdateIssueCommentdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
-type GetCommentAttachmentsRequestObject struct {
+type ListCommentAttachmentsRequestObject struct {
 	CommentID uuid.UUID `json:"comment_id"`
-	Params    GetCommentAttachmentsParams
+	Params    ListCommentAttachmentsParams
 }
 
-type GetCommentAttachmentsResponseObject interface {
-	VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error
+type ListCommentAttachmentsResponseObject interface {
+	VisitListCommentAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetCommentAttachments200JSONResponse AttachmentPage
+type ListCommentAttachments200JSONResponse AttachmentPage
 
-func (response GetCommentAttachments200JSONResponse) VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListCommentAttachments200JSONResponse) VisitListCommentAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4529,13 +4476,13 @@ func (response GetCommentAttachments200JSONResponse) VisitGetCommentAttachmentsR
 	return err
 }
 
-type GetCommentAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListCommentAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetCommentAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListCommentAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListCommentAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5040,18 +4987,18 @@ func (response ArchiveIssuedefaultApplicationProblemPlusJSONResponse) VisitArchi
 	return err
 }
 
-type GetIssueAttachmentsRequestObject struct {
+type ListIssueAttachmentsRequestObject struct {
 	IssueID uuid.UUID `json:"issue_id"`
-	Params  GetIssueAttachmentsParams
+	Params  ListIssueAttachmentsParams
 }
 
-type GetIssueAttachmentsResponseObject interface {
-	VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error
+type ListIssueAttachmentsResponseObject interface {
+	VisitListIssueAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetIssueAttachments200JSONResponse AttachmentPage
+type ListIssueAttachments200JSONResponse AttachmentPage
 
-func (response GetIssueAttachments200JSONResponse) VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListIssueAttachments200JSONResponse) VisitListIssueAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5063,13 +5010,13 @@ func (response GetIssueAttachments200JSONResponse) VisitGetIssueAttachmentsRespo
 	return err
 }
 
-type GetIssueAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListIssueAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetIssueAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListIssueAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListIssueAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5236,7 +5183,7 @@ type ListIssueLinksResponseObject interface {
 	VisitListIssueLinksResponse(w http.ResponseWriter) error
 }
 
-type ListIssueLinks200JSONResponse IssueLinkCollection
+type ListIssueLinks200JSONResponse IssueLinkList
 
 func (response ListIssueLinks200JSONResponse) VisitListIssueLinksResponse(w http.ResponseWriter) error {
 
@@ -5329,7 +5276,7 @@ type ListIssueReactionsResponseObject interface {
 	VisitListIssueReactionsResponse(w http.ResponseWriter) error
 }
 
-type ListIssueReactions200JSONResponse IssueReactionCollection
+type ListIssueReactions200JSONResponse IssueReactionList
 
 func (response ListIssueReactions200JSONResponse) VisitListIssueReactionsResponse(w http.ResponseWriter) error {
 
@@ -5463,7 +5410,7 @@ type ListIssueRelationsResponseObject interface {
 	VisitListIssueRelationsResponse(w http.ResponseWriter) error
 }
 
-type ListIssueRelations200JSONResponse IssueRelationCollection
+type ListIssueRelations200JSONResponse IssueRelationList
 
 func (response ListIssueRelations200JSONResponse) VisitListIssueRelationsResponse(w http.ResponseWriter) error {
 
@@ -5510,7 +5457,7 @@ type CreateIssueRelationsResponseObject interface {
 	VisitCreateIssueRelationsResponse(w http.ResponseWriter) error
 }
 
-type CreateIssueRelations201JSONResponse IssueRelationCollection
+type CreateIssueRelations201JSONResponse IssueRelationList
 
 func (response CreateIssueRelations201JSONResponse) VisitCreateIssueRelationsResponse(w http.ResponseWriter) error {
 
@@ -5556,7 +5503,7 @@ type ListSubIssuesResponseObject interface {
 	VisitListSubIssuesResponse(w http.ResponseWriter) error
 }
 
-type ListSubIssues200JSONResponse IssueCollection
+type ListSubIssues200JSONResponse IssueList
 
 func (response ListSubIssues200JSONResponse) VisitListSubIssuesResponse(w http.ResponseWriter) error {
 
@@ -5603,7 +5550,7 @@ type AddSubIssuesResponseObject interface {
 	VisitAddSubIssuesResponse(w http.ResponseWriter) error
 }
 
-type AddSubIssues200JSONResponse IssueCollection
+type AddSubIssues200JSONResponse IssueList
 
 func (response AddSubIssues200JSONResponse) VisitAddSubIssuesResponse(w http.ResponseWriter) error {
 
@@ -6057,7 +6004,7 @@ type GetIntakeCountsResponseObject interface {
 	VisitGetIntakeCountsResponse(w http.ResponseWriter) error
 }
 
-type GetIntakeCounts200JSONResponse IntakeCounts
+type GetIntakeCounts200JSONResponse IntakeCountList
 
 func (response GetIntakeCounts200JSONResponse) VisitGetIntakeCountsResponse(w http.ResponseWriter) error {
 
@@ -6104,7 +6051,7 @@ type SearchIssuesResponseObject interface {
 	VisitSearchIssuesResponse(w http.ResponseWriter) error
 }
 
-type SearchIssues200JSONResponse IssueCollection
+type SearchIssues200JSONResponse IssueList
 
 func (response SearchIssues200JSONResponse) VisitSearchIssuesResponse(w http.ResponseWriter) error {
 
@@ -6286,19 +6233,19 @@ func (response ListMemberIssuesdefaultApplicationProblemPlusJSONResponse) VisitL
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// DeleteDraft Delete your issue draft
+	// DeleteDraft Delete a draft of yours
 	// (DELETE /api/v0/drafts/{draft_id})
 	DeleteDraft(ctx context.Context, request DeleteDraftRequestObject) (DeleteDraftResponseObject, error)
-	// GetDraft Read your issue draft
+	// GetDraft Read a draft of yours
 	// (GET /api/v0/drafts/{draft_id})
 	GetDraft(ctx context.Context, request GetDraftRequestObject) (GetDraftResponseObject, error)
-	// UpdateDraft Replace fields of your issue draft
+	// UpdateDraft Change a draft of yours
 	// (PATCH /api/v0/drafts/{draft_id})
 	UpdateDraft(ctx context.Context, request UpdateDraftRequestObject) (UpdateDraftResponseObject, error)
-	// GetDraftAttachments List ordinary draft attachments
+	// ListDraftAttachments List a draft's attachments
 	// (GET /api/v0/drafts/{draft_id}/attachments)
-	GetDraftAttachments(ctx context.Context, request GetDraftAttachmentsRequestObject) (GetDraftAttachmentsResponseObject, error)
-	// PublishDraft Publish your stored issue draft
+	ListDraftAttachments(ctx context.Context, request ListDraftAttachmentsRequestObject) (ListDraftAttachmentsResponseObject, error)
+	// PublishDraft Make a work item of a draft of yours
 	// (POST /api/v0/drafts/{draft_id}/publish)
 	PublishDraft(ctx context.Context, request PublishDraftRequestObject) (PublishDraftResponseObject, error)
 	// DeleteIntakeIssue Delete a work item of a project's intake
@@ -6310,28 +6257,28 @@ type StrictServerInterface interface {
 	// TriageIntakeIssue Triage a work item of a project's intake
 	// (POST /api/v0/intake-issues/{issue_id}/triage)
 	TriageIntakeIssue(ctx context.Context, request TriageIntakeIssueRequestObject) (TriageIntakeIssueResponseObject, error)
-	// DeleteIssueComment Delete a comment as its author or project administrator
+	// DeleteIssueComment Delete a comment
 	// (DELETE /api/v0/issue-comments/{comment_id})
 	DeleteIssueComment(ctx context.Context, request DeleteIssueCommentRequestObject) (DeleteIssueCommentResponseObject, error)
-	// UpdateIssueComment Edit a comment as its author
+	// UpdateIssueComment Change a comment of yours
 	// (PATCH /api/v0/issue-comments/{comment_id})
 	UpdateIssueComment(ctx context.Context, request UpdateIssueCommentRequestObject) (UpdateIssueCommentResponseObject, error)
-	// GetCommentAttachments List ordinary comment attachments
+	// ListCommentAttachments List a comment's attachments
 	// (GET /api/v0/issue-comments/{comment_id}/attachments)
-	GetCommentAttachments(ctx context.Context, request GetCommentAttachmentsRequestObject) (GetCommentAttachmentsResponseObject, error)
-	// AddCommentReaction Add the caller's reaction
+	ListCommentAttachments(ctx context.Context, request ListCommentAttachmentsRequestObject) (ListCommentAttachmentsResponseObject, error)
+	// AddCommentReaction React to a comment
 	// (POST /api/v0/issue-comments/{comment_id}/reactions)
 	AddCommentReaction(ctx context.Context, request AddCommentReactionRequestObject) (AddCommentReactionResponseObject, error)
-	// RemoveCommentReaction Remove the caller's reaction
+	// RemoveCommentReaction Take back a reaction to a comment
 	// (DELETE /api/v0/issue-comments/{comment_id}/reactions/{reaction})
 	RemoveCommentReaction(ctx context.Context, request RemoveCommentReactionRequestObject) (RemoveCommentReactionResponseObject, error)
-	// GetDescriptionVersion Read one saved description
+	// GetDescriptionVersion Read a version of a work item's description
 	// (GET /api/v0/issue-description-versions/{version_id})
 	GetDescriptionVersion(ctx context.Context, request GetDescriptionVersionRequestObject) (GetDescriptionVersionResponseObject, error)
-	// DeleteIssueLink Delete a link on a visible work item
+	// DeleteIssueLink Remove a link of a work item
 	// (DELETE /api/v0/issue-links/{link_id})
 	DeleteIssueLink(ctx context.Context, request DeleteIssueLinkRequestObject) (DeleteIssueLinkResponseObject, error)
-	// UpdateIssueLink Update a link on a visible work item
+	// UpdateIssueLink Change a link of a work item
 	// (PATCH /api/v0/issue-links/{link_id})
 	UpdateIssueLink(ctx context.Context, request UpdateIssueLinkRequestObject) (UpdateIssueLinkResponseObject, error)
 	// DeleteIssueRelation Delete a relation
@@ -6346,37 +6293,37 @@ type StrictServerInterface interface {
 	// UpdateIssue Change a work item
 	// (PATCH /api/v0/issues/{issue_id})
 	UpdateIssue(ctx context.Context, request UpdateIssueRequestObject) (UpdateIssueResponseObject, error)
-	// ListIssueActivities List a work item's visible activity
+	// ListIssueActivities List what was changed on a work item
 	// (GET /api/v0/issues/{issue_id}/activities)
 	ListIssueActivities(ctx context.Context, request ListIssueActivitiesRequestObject) (ListIssueActivitiesResponseObject, error)
 	// ArchiveIssue Archive a work item
 	// (POST /api/v0/issues/{issue_id}/archive)
 	ArchiveIssue(ctx context.Context, request ArchiveIssueRequestObject) (ArchiveIssueResponseObject, error)
-	// GetIssueAttachments List ordinary issue attachments
+	// ListIssueAttachments List a work item's attachments
 	// (GET /api/v0/issues/{issue_id}/attachments)
-	GetIssueAttachments(ctx context.Context, request GetIssueAttachmentsRequestObject) (GetIssueAttachmentsResponseObject, error)
-	// ListIssueComments List comments on a visible work item
+	ListIssueAttachments(ctx context.Context, request ListIssueAttachmentsRequestObject) (ListIssueAttachmentsResponseObject, error)
+	// ListIssueComments List a work item's comments
 	// (GET /api/v0/issues/{issue_id}/comments)
 	ListIssueComments(ctx context.Context, request ListIssueCommentsRequestObject) (ListIssueCommentsResponseObject, error)
-	// CreateIssueComment Create a comment on a visible work item
+	// CreateIssueComment Comment on a work item
 	// (POST /api/v0/issues/{issue_id}/comments)
 	CreateIssueComment(ctx context.Context, request CreateIssueCommentRequestObject) (CreateIssueCommentResponseObject, error)
-	// ListDescriptionVersions List a work item's saved descriptions
+	// ListDescriptionVersions List the versions of a work item's description
 	// (GET /api/v0/issues/{issue_id}/description-versions)
 	ListDescriptionVersions(ctx context.Context, request ListDescriptionVersionsRequestObject) (ListDescriptionVersionsResponseObject, error)
-	// ListIssueLinks List links on a visible work item
+	// ListIssueLinks List a work item's links
 	// (GET /api/v0/issues/{issue_id}/links)
 	ListIssueLinks(ctx context.Context, request ListIssueLinksRequestObject) (ListIssueLinksResponseObject, error)
-	// CreateIssueLink Create a link on a visible work item
+	// CreateIssueLink Add a link to a work item
 	// (POST /api/v0/issues/{issue_id}/links)
 	CreateIssueLink(ctx context.Context, request CreateIssueLinkRequestObject) (CreateIssueLinkResponseObject, error)
-	// ListIssueReactions List reactions on a visible work item
+	// ListIssueReactions List the reactions to a work item
 	// (GET /api/v0/issues/{issue_id}/reactions)
 	ListIssueReactions(ctx context.Context, request ListIssueReactionsRequestObject) (ListIssueReactionsResponseObject, error)
-	// AddIssueReaction Add the caller's reaction
+	// AddIssueReaction React to a work item
 	// (POST /api/v0/issues/{issue_id}/reactions)
 	AddIssueReaction(ctx context.Context, request AddIssueReactionRequestObject) (AddIssueReactionResponseObject, error)
-	// RemoveIssueReaction Remove the caller's reaction
+	// RemoveIssueReaction Take back a reaction to a work item
 	// (DELETE /api/v0/issues/{issue_id}/reactions/{reaction})
 	RemoveIssueReaction(ctx context.Context, request RemoveIssueReactionRequestObject) (RemoveIssueReactionResponseObject, error)
 	// ListIssueRelations List a work item's relations
@@ -6412,16 +6359,16 @@ type StrictServerInterface interface {
 	// CreateIssue Create a work item in a project
 	// (POST /api/v0/projects/{project_id}/issues)
 	CreateIssue(ctx context.Context, request CreateIssueRequestObject) (CreateIssueResponseObject, error)
-	// ListDrafts List your personal issue drafts
+	// ListDrafts List your drafts of work items
 	// (GET /api/v0/workspaces/{slug}/drafts)
 	ListDrafts(ctx context.Context, request ListDraftsRequestObject) (ListDraftsResponseObject, error)
-	// CreateDraft Save an unfinished issue draft
+	// CreateDraft Save a draft of a work item
 	// (POST /api/v0/workspaces/{slug}/drafts)
 	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
 	// GetIntakeCounts Count the pending work items of a workspace's intakes
 	// (GET /api/v0/workspaces/{slug}/intake-counts)
 	GetIntakeCounts(ctx context.Context, request GetIntakeCountsRequestObject) (GetIntakeCountsResponseObject, error)
-	// SearchIssues Search visible work items
+	// SearchIssues Search a workspace's work items
 	// (GET /api/v0/workspaces/{slug}/issue-search)
 	SearchIssues(ctx context.Context, request SearchIssuesRequestObject) (SearchIssuesResponseObject, error)
 	// ListWorkspaceIssues List the work items of a workspace's projects
@@ -6430,7 +6377,7 @@ type StrictServerInterface interface {
 	// GetIssueByIdentifier Read a work item by its identifier
 	// (GET /api/v0/workspaces/{slug}/issues/{identifier})
 	GetIssueByIdentifier(ctx context.Context, request GetIssueByIdentifierRequestObject) (GetIssueByIdentifierResponseObject, error)
-	// ListMemberIssues List a workspace member's work item relationships
+	// ListMemberIssues List the work items of a workspace's member
 	// (GET /api/v0/workspaces/{slug}/members/{user_id}/issues)
 	ListMemberIssues(ctx context.Context, request ListMemberIssuesRequestObject) (ListMemberIssuesResponseObject, error)
 }
@@ -6559,26 +6506,26 @@ func (sh *strictHandler) UpdateDraft(w http.ResponseWriter, r *http.Request, dra
 	}
 }
 
-// GetDraftAttachments operation middleware
-func (sh *strictHandler) GetDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params GetDraftAttachmentsParams) {
-	var request GetDraftAttachmentsRequestObject
+// ListDraftAttachments operation middleware
+func (sh *strictHandler) ListDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAttachmentsParams) {
+	var request ListDraftAttachmentsRequestObject
 
 	request.DraftID = draftID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetDraftAttachments(ctx, request.(GetDraftAttachmentsRequestObject))
+		return sh.ssi.ListDraftAttachments(ctx, request.(ListDraftAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetDraftAttachments")
+		handler = middleware(handler, "ListDraftAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetDraftAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetDraftAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListDraftAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListDraftAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6763,26 +6710,26 @@ func (sh *strictHandler) UpdateIssueComment(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// GetCommentAttachments operation middleware
-func (sh *strictHandler) GetCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params GetCommentAttachmentsParams) {
-	var request GetCommentAttachmentsRequestObject
+// ListCommentAttachments operation middleware
+func (sh *strictHandler) ListCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params ListCommentAttachmentsParams) {
+	var request ListCommentAttachmentsRequestObject
 
 	request.CommentID = commentID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetCommentAttachments(ctx, request.(GetCommentAttachmentsRequestObject))
+		return sh.ssi.ListCommentAttachments(ctx, request.(ListCommentAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetCommentAttachments")
+		handler = middleware(handler, "ListCommentAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetCommentAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetCommentAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListCommentAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListCommentAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7099,26 +7046,26 @@ func (sh *strictHandler) ArchiveIssue(w http.ResponseWriter, r *http.Request, is
 	}
 }
 
-// GetIssueAttachments operation middleware
-func (sh *strictHandler) GetIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params GetIssueAttachmentsParams) {
-	var request GetIssueAttachmentsRequestObject
+// ListIssueAttachments operation middleware
+func (sh *strictHandler) ListIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params ListIssueAttachmentsParams) {
+	var request ListIssueAttachmentsRequestObject
 
 	request.IssueID = issueID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetIssueAttachments(ctx, request.(GetIssueAttachmentsRequestObject))
+		return sh.ssi.ListIssueAttachments(ctx, request.(ListIssueAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetIssueAttachments")
+		handler = middleware(handler, "ListIssueAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetIssueAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetIssueAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListIssueAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListIssueAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

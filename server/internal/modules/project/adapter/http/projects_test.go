@@ -20,7 +20,7 @@ var (
 	web = domain.Project{ID: webID, WorkspaceID: acmeID, Name: "Web", Description: "The app", Identifier: "WEB", Network: domain.NetworkPrivate,
 		LeadID: &bobID, DefaultAssigneeID: &aliceID, CycleView: true, ModuleView: true, IssueViewsView: true, IntakeView: true,
 		GuestViewAllFeatures: true, ArchiveIn: 3, ArchivedAt: &created,
-		LogoProps: shared.LogoProps{InUse: ptr("icon"), Emoji: &shared.LogoEmoji{Value: ptr("128640"), URL: ptr("https://example.com/e.png")},
+		LogoProps: shared.LogoProps{InUse: ptr("icon"), Emoji: &shared.LogoEmoji{Value: ptr("128640")},
 			Icon: &shared.LogoIcon{Name: ptr("home"), Color: ptr("#ffffff"), BackgroundColor: ptr("#000000")}},
 		Timezone: "Asia/Shanghai", CreatedAt: created, UpdatedAt: created.Add(time.Hour), MemberRole: ptr(shared.RoleAdmin), SortOrder: ptr(-9900.5),
 		MemberIDs: []uuid.UUID{aliceID, bobID}}
@@ -34,7 +34,7 @@ const (
 	webJSON = `{"archive_in":3,"archived_at":"2026-10-01T10:00:00.123456Z","cover_builtin_id":null,"cover_image_asset_id":null,"cover_image_url":null,"cover_image_url_expires_at":null,"created_at":"2026-10-01T10:00:00.123456Z",` +
 		`"cycle_view":true,"default_assignee_id":"0199a2b4-0000-7000-8000-000000000001","description":"The app","guest_view_all_features":true,` +
 		`"id":"0199a2b4-0000-7000-8000-0000000000a1","identifier":"WEB","intake_view":true,"issue_views_view":true,` +
-		`"logo_props":{"emoji":{"url":"https://example.com/e.png","value":"128640"},"icon":{"background_color":"#000000","color":"#ffffff","name":"home"},"in_use":"icon"},` +
+		`"logo_props":{"emoji":{"value":"128640"},"icon":{"background_color":"#000000","color":"#ffffff","name":"home"},"in_use":"icon"},` +
 		`"member_ids":["0199a2b4-0000-7000-8000-000000000001","0199a2b4-0000-7000-8000-000000000002"],"member_role":20,"module_view":true,` +
 		`"name":"Web","network":0,"project_lead_id":"0199a2b4-0000-7000-8000-000000000002","sort_order":-9900.5,"timezone":"Asia/Shanghai",` +
 		`"updated_at":"2026-10-01T11:00:00.123456Z","workspace_id":"0199a2b4-0000-7000-8000-00000000000a"}`
@@ -66,7 +66,7 @@ func TestCreateProjectAnswers201(t *testing.T) {
 
 	res, body := do(t, h, request(http.MethodPost, "/api/v0/workspaces/acme/projects", "alice",
 		`{"name":"Web","identifier":"web","description":"The app","network":0,"project_lead_id":"0199a2b4-0000-7000-8000-000000000002",`+
-			`"logo_props":{"in_use":"icon","emoji":{"value":"128640","url":"https://example.com/e.png"},`+
+			`"logo_props":{"in_use":"icon","emoji":{"value":"128640"},`+
 			`"icon":{"name":"home","color":"#ffffff","background_color":"#000000"}},"timezone":"Asia/Shanghai"}`))
 	if res.StatusCode != http.StatusCreated || body != webJSON+"\n" {
 		t.Errorf("POST = %d %s, want 201 %s", res.StatusCode, body, webJSON)

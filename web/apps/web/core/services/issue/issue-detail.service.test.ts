@@ -1,11 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vitest";
 import type {
-  IssueCollection,
+  IssueList,
   IssueLink,
   IssueLinkCreate,
-  IssueLinkPatch,
-  IssueRelationCollection,
+  IssueLinkUpdate,
+  IssueRelationList,
   IssueRelationsCreate,
   Problem,
   SubIssuesAdd,
@@ -23,7 +23,7 @@ afterEach(() => vi.useRealTimers());
 const children: SubIssuesAdd = { sub_issue_ids: ["child-z", "child-a"] };
 const relations: IssueRelationsCreate = { relation_type: "blocked_by", issue_ids: ["target-z", "target-a"] };
 const create: IssueLinkCreate = { url: "https://example.com/path", title: null };
-const patch: IssueLinkPatch = { title: "" };
+const patch: IssueLinkUpdate = { title: "" };
 const link: IssueLink = {
   id: "link-72",
   issue_id: "source-11",
@@ -34,8 +34,8 @@ const link: IssueLink = {
   created_at: "2026-10-30T00:00:00.123456Z",
   updated_at: "2026-10-30T00:00:00.123456Z",
 };
-const childAnswer: IssueCollection = { data: [issueOf("child-z"), issueOf("child-a")] };
-const relationAnswer: IssueRelationCollection = {
+const childAnswer: IssueList = { data: [issueOf("child-z"), issueOf("child-a")] };
+const relationAnswer: IssueRelationList = {
   data: [{ id: "relation-93", relation_type: "blocked_by", issue: issueOf("target-24"), created_at: link.created_at }],
 };
 const operations: {
@@ -129,7 +129,7 @@ it("accepts the generated closed request bodies", () => {
   expectTypeOf<Parameters<IssueDetailService["addSubIssues"]>[1]>().toEqualTypeOf<SubIssuesAdd>();
   expectTypeOf<Parameters<IssueDetailService["createRelations"]>[1]>().toEqualTypeOf<IssueRelationsCreate>();
   expectTypeOf<Parameters<IssueDetailService["createLink"]>[1]>().toEqualTypeOf<IssueLinkCreate>();
-  expectTypeOf<Parameters<IssueDetailService["updateLink"]>[1]>().toEqualTypeOf<IssueLinkPatch>();
+  expectTypeOf<Parameters<IssueDetailService["updateLink"]>[1]>().toEqualTypeOf<IssueLinkUpdate>();
 });
 
 it.each(operations)("usesNativeDetailRoutesAndBodies: $name", async ({ run, endpoint, body, answer, status }) => {

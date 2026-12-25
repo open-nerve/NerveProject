@@ -98,11 +98,11 @@ func TestTarget(t *testing.T) {
 	}
 }
 
-// Only the parameters whose Go type rejects some strings get a wrong value:
-// the uuid path parameter and the integer, not the enum or the free string.
-// Each required query parameter gets a case without it, the enum too; the
-// optional one and the path parameter get none. The others keep their
-// example values.
+// A path parameter is text, whatever its type. Only a parameter of a type
+// that not every string is of gets a wrong value: the uuid path parameter,
+// 400, and the integer, 422, not the enum or the free string. A query
+// parameter is given once, a required one is not left out, and the
+// operation has no others.
 func TestParamCases(t *testing.T) {
 	ops := contractFrom(t, bodiesContract).Operations()
 
@@ -110,22 +110,35 @@ func TestParamCases(t *testing.T) {
 
 	const thing = "/api/v0/things/00000000-0000-0000-0000-000000000000"
 	want := []ParamCase{
-		{"wrong thing_id", "/api/v0/things/not-a-uuid?limit=1&view=full", "thing_id", "invalid_format"},
-		{"wrong limit", thing + "?limit=not-a-number&view=full", "limit", "invalid_format"},
-		{"missing limit", thing + "?view=full", "limit", "required"},
-		{"missing view", thing + "?limit=1", "view", "required"},
+		{"NUL in thing_id", "/api/v0/things/a%00b?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
+		{"not UTF-8 in thing_id", "/api/v0/things/%FF?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
+		{"wrong thing_id", "/api/v0/things/not-a-uuid?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
+		{"wrong limit", thing + "?limit=not-a-number&view=full", "validation_failed", "limit", "invalid_format"},
+		{"twice limit", thing + "?limit=1&limit=1&view=full", "validation_failed", "limit", "not_allowed"},
+		{"missing limit", thing + "?view=full", "bad_request", "limit", "required"},
+		{"twice view", thing + "?limit=1&view=full&view=full", "validation_failed", "view", "not_allowed"},
+		{"missing view", thing + "?limit=1", "bad_request", "view", "required"},
+		{"twice q", thing + "?limit=1&q=x&q=x&view=full", "validation_failed", "q", "not_allowed"},
+		{"unknown", thing + "?limit=1&no_such_parameter=1&view=full", "validation_failed", "no_such_parameter", "not_allowed"},
+		{"broken query", thing + "?limit=1&view=full&a=1;b=2", "bad_request", "", ""},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("ParamCases() =\n%q\nwant\n%q", got, want)
 	}
-	if got := ops[0].ParamCases(); got != nil {
-		t.Errorf("ParamCases() without parameters = %q, want none", got)
+	want = []ParamCase{
+		{"unknown", "/api/v0/things?no_such_parameter=1", "validation_failed", "no_such_parameter", "not_allowed"},
+		{"broken query", "/api/v0/things?a=1;b=2", "bad_request", "", ""},
+	}
+	if got := ops[0].ParamCases(); !slices.Equal(got, want) {
+		t.Errorf("ParamCases() without parameters =\n%q\nwant\n%q", got, want)
 	}
 }
 
-// An optional parameter gets its case too, set only there. A header
-// parameter gets none: a target cannot carry it.
-func TestParamCasesOfAnOptionalParameter(t *testing.T) {
+// An optional parameter gets its cases too, set only there: a boolean one
+// that Go reads as true, an array one parameter that repeats or, when it
+// does not explode, one text. A header parameter gets none: a target cannot
+// carry it. FullTarget has them all, the one that repeats twice.
+func TestParamCasesOfOptionalParameters(t *testing.T) {
 	op := contractFrom(t, `
 openapi: 3.1.0
 info: {title: params, version: v0}
@@ -135,15 +148,26 @@ paths:
       parameters:
         - {name: flag, in: query, schema: {type: boolean}}
         - {name: at, in: query, schema: {type: string, format: date-time}}
+        - {name: day, in: query, schema: {type: array, items: {type: string, format: date}}}
+        - {name: kind, in: query, explode: false, schema: {type: array, items: {type: string, enum: [a, b]}}}
         - {name: X-Page, in: header, schema: {type: integer}}
       responses: {'204': {description: none}}
 `).Operations()[0]
 
+	const at = "2026-01-01T00%3A00%3A00Z"
 	want := []ParamCase{
-		{"wrong flag", "/api/v0/x?flag=not-a-boolean", "flag", "invalid_format"},
-		{"wrong at", "/api/v0/x?at=not-a-date-time", "at", "invalid_format"},
+		{"wrong flag", "/api/v0/x?flag=1", "validation_failed", "flag", "invalid_format"},
+		{"twice flag", "/api/v0/x?flag=false&flag=false", "validation_failed", "flag", "not_allowed"},
+		{"wrong at", "/api/v0/x?at=not-a-date-time", "validation_failed", "at", "invalid_format"},
+		{"twice at", "/api/v0/x?at=" + at + "&at=" + at, "validation_failed", "at", "not_allowed"},
+		{"twice kind", "/api/v0/x?kind=a&kind=a", "validation_failed", "kind", "not_allowed"},
+		{"unknown", "/api/v0/x?no_such_parameter=1", "validation_failed", "no_such_parameter", "not_allowed"},
+		{"broken query", "/api/v0/x?a=1;b=2", "bad_request", "", ""},
 	}
 	if got := op.ParamCases(); !slices.Equal(got, want) || op.Target() != "/api/v0/x" {
-		t.Errorf("ParamCases() = %q, Target() = %q; want %q and no query", got, op.Target(), want)
+		t.Errorf("ParamCases() =\n%q\nTarget() = %q; want\n%q\nand no query", got, op.Target(), want)
+	}
+	if got, want := op.FullTarget(), "/api/v0/x?at="+at+"&day=2026-01-01&day=2026-01-01&flag=false&kind=a"; got != want {
+		t.Errorf("FullTarget() = %q, want %q", got, want)
 	}
 }

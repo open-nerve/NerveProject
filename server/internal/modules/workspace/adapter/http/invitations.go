@@ -116,7 +116,6 @@ func invitation(inv domain.InvitationWithToken) gen.WorkspaceInvitation {
 		WorkspaceID: inv.WorkspaceID,
 		Email:       inv.Email,
 		Role:        gen.WorkspaceRole(inv.Role),
-		Accepted:    inv.Accepted,
 		RespondedAt: respondedAt,
 		CreatedAt:   inv.CreatedAt,
 		CreatedByID: createdBy,

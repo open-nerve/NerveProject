@@ -63,8 +63,8 @@ test("F14 (page): the owner deletes, on the work item's page, another member's c
   await expect(dialog).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await expectCommentFileStamp(db, commentAsset.id, other.id, owner.id);
-  const grant = await api.GET("/api/v0/assets/{id}/content", {
-    params: { path: { id: commentAsset.id } },
+  const grant = await api.GET("/api/v0/assets/{asset_id}/content", {
+    params: { path: { asset_id: commentAsset.id } },
     headers: bearer(owner.token),
   });
   expect

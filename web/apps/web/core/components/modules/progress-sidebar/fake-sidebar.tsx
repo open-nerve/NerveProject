@@ -3,7 +3,7 @@ import { act, type ComponentProps } from "react";
 import { observable, runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
-import type { Module, ModuleLink, ModuleLinkCreate, ModuleLinkPatch, ModuleUpdate, Progress } from "@nerve/api-client";
+import type { Module, ModuleLink, ModuleLinkCreate, ModuleLinkUpdate, ModuleUpdate, Progress } from "@nerve/api-client";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import type { IModuleStore } from "@/store/planning/module.store";
 import { ModuleDetailsSidebar } from "./root";
@@ -53,7 +53,7 @@ export function sidebarModules(module: Module, held: { progress?: Progress; link
     addLink: vi.fn((_moduleId: string, _body: ModuleLinkCreate) =>
       linkChanged((listed, answer) => (answer ? [answer, ...listed] : listed))
     ),
-    changeLink: vi.fn((_linkId: string, _body: ModuleLinkPatch) =>
+    changeLink: vi.fn((_linkId: string, _body: ModuleLinkUpdate) =>
       linkChanged((listed, answer) => listed.map((link) => (link.id === answer?.id ? answer : link)))
     ),
     removeLink: vi.fn(async (linkId: string) => {

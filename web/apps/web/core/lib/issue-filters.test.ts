@@ -41,7 +41,7 @@ it("narrowsDisplayVocabularyAndMemberScope", () => {
       {},
       { layout: "kanban", group_by: "labels", sub_group_by: "assignees", order_by: "-labels__name", sub_issue: false }
     )
-  ).toEqual({ group_by: "label_id", sub_group_by: "assignee_id", order_by: "-label_name", sub_issue: "false" });
+  ).toEqual({ group_by: "label_id", sub_group_by: "assignee_id", order_by: "-label_name", sub_issue: false });
   expect(
     memberListQuery({ state_id: [A], label_id: ["none"] }, { group_by: "project", order_by: "broken" }, "created")
   ).toEqual({
@@ -49,7 +49,7 @@ it("narrowsDisplayVocabularyAndMemberScope", () => {
     label_id: ["none"],
     group_by: "project_id",
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
 });
 
@@ -88,7 +88,7 @@ it("F01 clears incompatible date none", () => {
 it("F01 avoids an orphan subgroup", () => {
   expect(projectListQuery({}, { layout: "kanban", sub_group_by: "labels" })).toEqual({
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
 });
 
@@ -167,7 +167,7 @@ it.each([
   "1_weeks;after;fromnow",
 ])("F01-12 clears bad stored date %s", (value) => {
   expect(toFilterExpression({ target_date: [value], priority: ["high"] })).toEqual({ and: [{ priority__in: "high" }] });
-  expect(projectListQuery({ target_date: [value] })).toEqual({ order_by: "-created_at", sub_issue: "true" });
+  expect(projectListQuery({ target_date: [value] })).toEqual({ order_by: "-created_at", sub_issue: true });
 });
 
 it("F01-13 clears an unrepresentable repeated non-date AND as a whole field", () => {
@@ -182,7 +182,7 @@ it("F01-14 clears malformed fields and unsupported structures without leaking HT
     '{"priority":["high","broken"],"assignee_id":"me","state_group":null,"start_date":[7],"label_id":[],"cycle_id":["x"],"archived":["true"],"order_by":"broken"}'
   );
   expect(toFilterExpression(damaged)).toEqual({});
-  expect(projectListQuery(damaged)).toEqual({ order_by: "-created_at", sub_issue: "true" });
+  expect(projectListQuery(damaged)).toEqual({ order_by: "-created_at", sub_issue: true });
   for (const value of [null, 42, "broken", [], { and: null }, { and: [{ or: [] }] }]) {
     expect(toProjectFilters(JSON.parse(JSON.stringify(value)))).toEqual({});
     expect(toFilterExpression(JSON.parse(JSON.stringify(value)))).toEqual({});
@@ -248,12 +248,12 @@ it("F01-17 narrows member fields and retains its required relation", () => {
     label_id: ["none", B],
     start_date: ["2026-10-01..", "..2026-10-31"],
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
   expect(memberListQuery({ project_id: ["none"], priority: ["broken"] }, {}, "assigned")).toEqual({
     relation: "assigned",
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
 });
 
@@ -262,7 +262,7 @@ it.each(["project", "project_id", "unknown", "constructor", "toString", "__proto
   (group_by) => {
     expect(projectListQuery({}, { layout: "kanban", group_by, sub_group_by: "label_id" })).toEqual({
       order_by: "-created_at",
-      sub_issue: "true",
+      sub_issue: true,
     });
   }
 );
@@ -330,11 +330,11 @@ it.each([null, { order_by: null }, { order_by: 4 }, { order_by: [] }])(
   "F01-21 defaults damaged display settings %j",
   (display) => {
     const damaged = JSON.parse(JSON.stringify(display));
-    expect(projectListQuery({}, damaged)).toEqual({ order_by: "-created_at", sub_issue: "true" });
+    expect(projectListQuery({}, damaged)).toEqual({ order_by: "-created_at", sub_issue: true });
     expect(memberListQuery({}, damaged, "assigned")).toEqual({
       relation: "assigned",
       order_by: "-created_at",
-      sub_issue: "true",
+      sub_issue: true,
     });
   }
 );
@@ -363,10 +363,10 @@ it.each(["start_date", "target_date"] as const)("fix1 I1 rejects year zero throu
     };
     expect.soft(toProjectFilters(expression)).toEqual({ priority: ["high"] });
     expect.soft(toFilterExpression(filters)).toEqual({ and: [{ priority__in: "high" }] });
-    expect.soft(projectListQuery(filters)).toEqual({ priority: ["high"], order_by: "-created_at", sub_issue: "true" });
+    expect.soft(projectListQuery(filters)).toEqual({ priority: ["high"], order_by: "-created_at", sub_issue: true });
     expect
       .soft(memberListQuery(filters, {}, "assigned"))
-      .toEqual({ relation: "assigned", priority: ["high"], order_by: "-created_at", sub_issue: "true" });
+      .toEqual({ relation: "assigned", priority: ["high"], order_by: "-created_at", sub_issue: true });
   }
 });
 
@@ -374,12 +374,12 @@ it.each(["start_date", "target_date"] as const)("fix1 I1 accepts both supported 
   for (const value of ["0001-01-01", "9999-12-31", "0001-01-01..", "..9999-12-31", "0001-01-01..9999-12-31"]) {
     const filters = { [field]: [value], priority: ["high"] };
     expect(toProjectFilters(toFilterExpression(filters))).toEqual(filters);
-    expect(projectListQuery(filters)).toEqual({ ...filters, order_by: "-created_at", sub_issue: "true" });
+    expect(projectListQuery(filters)).toEqual({ ...filters, order_by: "-created_at", sub_issue: true });
     expect(memberListQuery(filters, {}, "created")).toEqual({
       ...filters,
       relation: "created",
       order_by: "-created_at",
-      sub_issue: "true",
+      sub_issue: true,
     });
   }
 });
@@ -390,7 +390,7 @@ it.each(["state_id", "label_id", "assignee_id", "created_by_id", "mention_id", "
     const input = { [field]: [A.toUpperCase()] };
     expect.soft(toProjectFilters({ [`${field}__in`]: A.toUpperCase() })).toEqual({ [field]: [A] });
     expect.soft(toFilterExpression(input)).toEqual({ and: [{ [`${field}__in`]: A }] });
-    expect.soft(projectListQuery(input)).toEqual({ [field]: [A], order_by: "-created_at", sub_issue: "true" });
+    expect.soft(projectListQuery(input)).toEqual({ [field]: [A], order_by: "-created_at", sub_issue: true });
   }
 );
 
@@ -410,7 +410,7 @@ it("fix1 I3 converted project and member UUID filters match canonical issue rows
   const memberQuery = memberListQuery({ project_id: [A.toUpperCase()], label_id: [A.toUpperCase()] }, {}, "created");
   expect
     .soft(memberQuery)
-    .toEqual({ relation: "created", project_id: [A], label_id: [A], order_by: "-created_at", sub_issue: "true" });
+    .toEqual({ relation: "created", project_id: [A], label_id: [A], order_by: "-created_at", sub_issue: true });
   expect
     .soft(
       issueMembership(
@@ -475,7 +475,7 @@ it("reads, writes back and cleans the cycle and module words, none among them", 
   expect(projectListQuery({ cycle_id: ["none", A], module_id: [B, "me"] })).toEqual({
     cycle_id: ["none", A],
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
   expect(toProjectFilters({ and: [{ cycle_id__in: "current" }, { module_id__exact: B }] })).toEqual({ module_id: [B] });
 });
@@ -490,6 +490,6 @@ it.each([
     relation: "created",
     priority: ["high"],
     order_by: "-created_at",
-    sub_issue: "true",
+    sub_issue: true,
   });
 });

@@ -119,7 +119,7 @@ func (s *Store) LockWorkspaceInvitations(ctx context.Context, workspaceID uuid.U
 // invitation is a stored row as the domain's value.
 func invitation(r gen.WorkspaceMemberInvite) domain.Invitation {
 	return domain.Invitation{
-		ID: r.ID, WorkspaceID: r.WorkspaceID, Email: r.Email, Role: shared.Role(r.Role), Accepted: r.Accepted,
+		ID: r.ID, WorkspaceID: r.WorkspaceID, Email: r.Email, Role: shared.Role(r.Role),
 		RespondedAt: r.RespondedAt, CreatedAt: r.CreatedAt, CreatedByID: r.CreatedByID,
 	}
 }

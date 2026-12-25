@@ -53,10 +53,12 @@ WITH projects AS (
       AND ((coalesce(cardinality($35::uuid[]),0)=0 AND NOT $36::boolean)
            OR EXISTS(SELECT 1 FROM module_issues m WHERE m.issue_id=i.id AND m.deleted_at IS NULL AND m.module_id=ANY($35::uuid[]))
            OR ($36::boolean AND NOT EXISTS(SELECT 1 FROM module_issues m WHERE m.issue_id=i.id AND m.deleted_at IS NULL)))
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest($37::boolean[]), unnest($38::text[]), unnest($39::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.start_date IS NULL ELSE i.start_date IS NOT NULL AND (d.lo='' OR i.start_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.start_date<=NULLIF(d.hi,'')::date) END))
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest($40::boolean[]), unnest($41::text[]), unnest($42::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.target_date IS NULL ELSE i.target_date IS NOT NULL AND (d.lo='' OR i.target_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.target_date<=NULLIF(d.hi,'')::date) END))
+      AND (NOT $37::boolean OR i.start_date IS NULL)
+      AND ($38::date IS NULL OR i.start_date>=$38::date)
+      AND ($39::date IS NULL OR i.start_date<=$39::date)
+      AND (NOT $40::boolean OR i.target_date IS NULL)
+      AND ($41::date IS NULL OR i.target_date>=$41::date)
+      AND ($42::date IS NULL OR i.target_date<=$42::date)
       AND ($43::text = ''
            OR ($43::text='created' AND i.created_by_id=$44::uuid)
            OR ($43::text='assigned' AND EXISTS(SELECT 1 FROM issue_assignees a WHERE a.issue_id=i.id AND a.deleted_at IS NULL AND a.assignee_id=$44::uuid))
@@ -226,12 +228,12 @@ type SubgroupIssuesParams struct {
 	CyclesNone        bool
 	FilterModules     []uuid.UUID
 	ModulesNone       bool
-	StartNone         []bool
-	StartFrom         []string
-	StartTo           []string
-	TargetNone        []bool
-	TargetFrom        []string
-	TargetTo          []string
+	StartNone         bool
+	StartFrom         *time.Time
+	StartTo           *time.Time
+	TargetNone        bool
+	TargetFrom        *time.Time
+	TargetTo          *time.Time
 	Relation          string
 	RelationUserID    *uuid.UUID
 	OrderKey          string

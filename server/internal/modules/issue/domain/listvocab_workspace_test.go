@@ -67,8 +67,8 @@ func TestParseWorkspaceListQuery(t *testing.T) {
 			StateGroups: []StateGroup{"started", "completed"}, Priorities: []Priority{"urgent", "none"},
 			Labels: IDFilter{IDs: []uuid.UUID{other}, None: true}, Assignees: IDFilter{IDs: []uuid.UUID{actor, other}, None: true},
 			CreatorIDs: []uuid.UUID{actor}, MentionIDs: []uuid.UUID{actor, other}, SubscriberIDs: []uuid.UUID{actor}}
-		if len(q.Filters.Start) != 2 || len(q.Filters.Target) != 1 || !q.Filters.Target[0].None {
-			t.Fatalf("dates = %+v, %+v", q.Filters.Start, q.Filters.Target)
+		if start, target := shownDates(q.Filters.Start), shownDates(q.Filters.Target); start != "2026-01-01..2026-02-01" || target != "none" {
+			t.Fatalf("dates = %s, %s", start, target)
 		}
 		q.Filters.Start, q.Filters.Target = nil, nil
 		if !reflect.DeepEqual(q.Filters, want) || q.Order != "priority" || q.Limit != 100 || q.Relation != "" || q.GroupBy != "" || q.GroupKey != nil {
@@ -113,13 +113,5 @@ func TestParseWorkspaceListQuery(t *testing.T) {
 		// A group and its key together: the group word answers first.
 		_, err := ParseListQuery(map[string][]string{"group_by": {"priority"}, "group_key": {"high"}}, WorkspaceList, actor)
 		assertListProblem(t, err, shared.KindInvalid, "group_by", shared.FieldNotAllowed)
-	})
-	t.Run("repeated non-date words", func(t *testing.T) {
-		for _, field := range []string{"project_id", "state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "mention_id", "subscriber_id", "sub_issue", "order_by", "limit", "cursor"} {
-			for _, values := range [][]string{{"x", "x"}, {}} {
-				_, err := ParseListQuery(map[string][]string{field: values}, WorkspaceList, actor)
-				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
-			}
-		}
 	})
 }

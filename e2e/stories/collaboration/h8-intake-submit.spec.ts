@@ -6,7 +6,7 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { expectIssueCollection, expectIssuePage } from "../../fixtures/assert/issue";
+import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
 import { login, named, newAccount } from "../../fixtures/auth";
 import type { Database } from "../../fixtures/db";
 import { intakeIssueSubmitted, submitIntakeIssue } from "../../fixtures/intake";
@@ -128,8 +128,8 @@ test("H8 (API): with Web's intake turned on by its admin, a member submits a wor
   // Neither is in Web's list, in walt's assigned work items, nor in a search, of Web or for login.
   expectIssuePage(await listIssues(api, alice.token, web.id), [fix.id]);
   expectIssuePage(await listMemberIssues(api, alice.token, slug, walt.id, { relation: "assigned" }), [fix.id]);
-  expectIssueCollection(await searchIssues(api, alice.token, slug, { project_id: web.id }), [fix.id]);
-  expectIssueCollection(await searchIssues(api, alice.token, slug, { q: "login" }), [fix.id]);
+  expectIssueList(await searchIssues(api, alice.token, slug, { project_id: web.id }), [fix.id]);
+  expectIssueList(await searchIssues(api, alice.token, slug, { q: "login" }), [fix.id]);
 
   // walt is sent each one's creation and his assignment, alice her mention, in her mentions tab: each by its submitter,
   // showing the work item in Triage, triage.

@@ -59,7 +59,7 @@ func TestCreateAPIToken(t *testing.T) {
 	label, expires := "deploy", now.Add(7*24*time.Hour)
 
 	got, err := f.createAPIToken().Execute(shared.WithActor(context.Background(), sessionActor),
-		domain.APITokenSpec{Label: &label, Description: "ci", ExpiredAt: &expires})
+		domain.APITokenSpec{Label: &label, Description: "ci", ExpiresAt: &expires})
 
 	if err != nil {
 		t.Fatal(err)
@@ -70,12 +70,12 @@ func TestCreateAPIToken(t *testing.T) {
 	}
 	n := f.tokens.created[0]
 	if n.UserID != userID || !bytes.Equal(n.TokenHash, pat.Hash()) || n.Label != "deploy" || n.Description != "ci" ||
-		n.ExpiredAt == nil || !n.ExpiredAt.Equal(expires) || !n.Now.Equal(now) || !isV7(n.ID) {
+		n.ExpiresAt == nil || !n.ExpiresAt.Equal(expires) || !n.Now.Equal(now) || !isV7(n.ID) {
 		t.Errorf("row = %+v, want the caller's token with the hash of %q", n, got.Token)
 	}
-	want := domain.APIToken{ID: n.ID, Label: "deploy", Description: "ci", ExpiredAt: &expires, CreatedAt: now}
-	if got.ID != want.ID || got.Label != want.Label || got.Description != want.Description || !got.ExpiredAt.Equal(expires) ||
-		got.LastUsed != nil || !got.CreatedAt.Equal(now) {
+	want := domain.APIToken{ID: n.ID, Label: "deploy", Description: "ci", ExpiresAt: &expires, CreatedAt: now}
+	if got.ID != want.ID || got.Label != want.Label || got.Description != want.Description || !got.ExpiresAt.Equal(expires) ||
+		got.LastUsedAt != nil || !got.CreatedAt.Equal(now) {
 		t.Errorf("Execute() = %+v, want %+v", got.APIToken, want)
 	}
 	// Locked, the credential checked again under the lock, then inserted:
@@ -101,7 +101,7 @@ func TestCreateAPITokenStoresAndAnswersTheExpiryInUTC(t *testing.T) {
 	f := newCredentialFixture()
 	sent := time.Date(2030, 1, 1, 12, 0, 0, 123456789, time.FixedZone("", 2*3600))
 
-	got, err := f.createAPIToken().Execute(shared.WithActor(context.Background(), sessionActor), domain.APITokenSpec{ExpiredAt: &sent})
+	got, err := f.createAPIToken().Execute(shared.WithActor(context.Background(), sessionActor), domain.APITokenSpec{ExpiresAt: &sent})
 
 	if err != nil || len(f.tokens.created) != 1 {
 		t.Fatalf("Execute() = %v with %d rows, want one row", err, len(f.tokens.created))
@@ -110,7 +110,7 @@ func TestCreateAPITokenStoresAndAnswersTheExpiryInUTC(t *testing.T) {
 	for _, held := range []struct {
 		name string
 		at   *time.Time
-	}{{"row", f.tokens.created[0].ExpiredAt}, {"answer", got.ExpiredAt}} {
+	}{{"row", f.tokens.created[0].ExpiresAt}, {"answer", got.ExpiresAt}} {
 		if held.at == nil || held.at.Location() != time.UTC || held.at.Format(time.RFC3339Nano) != want {
 			t.Errorf("the %s's expiry = %v, want %s in UTC", held.name, held.at, want)
 		}
@@ -167,7 +167,7 @@ func TestCreateAPITokenRechecksTheCredentialUnderTheLock(t *testing.T) {
 		{"session gone", sessionActor, func(f *credentialFixture) { f.creds.sessionErr = app.ErrNotFound }, "session does not exist"},
 		{"session of another account", sessionActor, func(f *credentialFixture) { f.creds.session.UserID = other }, "session belongs to another account"},
 		{"token revoked", tokenActor, func(f *credentialFixture) { f.tokens.credential.Revoked = true }, "personal access token is revoked"},
-		{"token expired", tokenActor, func(f *credentialFixture) { f.tokens.credential.ExpiredAt = &now }, "personal access token has expired"},
+		{"token expired", tokenActor, func(f *credentialFixture) { f.tokens.credential.ExpiresAt = &now }, "personal access token has expired"},
 		{"token of another account", tokenActor, func(f *credentialFixture) { f.tokens.credential.UserID = other }, "personal access token belongs to another account"},
 	}
 	for _, tt := range tests {

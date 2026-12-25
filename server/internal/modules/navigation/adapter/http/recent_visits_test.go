@@ -175,8 +175,7 @@ func TestListingTheRecentVisits(t *testing.T) {
 
 // The query's entity_type goes to the use case as given, unchecked: a kind
 // none of the two and an empty one among them, which the use case refuses
-// (422); left out, no kind. A parameter the list does not take is passed
-// over, as navigation's other collections do.
+// (422); left out, no kind.
 func TestTheRecentVisitsQueryGoesToTheListAsGiven(t *testing.T) {
 	kind := func(k domain.RecentVisitKind) *domain.RecentVisitKind { return &k }
 	for _, tt := range []struct {
@@ -188,7 +187,6 @@ func TestTheRecentVisitsQueryGoesToTheListAsGiven(t *testing.T) {
 		{"?entity_type=page", kind("page")},
 		{"?entity_type=", kind("")},
 		{"", nil},
-		{"?kind=issue", nil},
 	} {
 		f := &recentFakes{}
 		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, recentPath+tt.query, "")); res.StatusCode != http.StatusOK {

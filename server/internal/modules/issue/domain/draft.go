@@ -2,7 +2,6 @@ package domain
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 	"uuid"
 
@@ -31,26 +30,30 @@ type DraftPatch struct {
 	Payload    json.RawMessage
 }
 
-// CheckDraftPayload checks only the three free strings for PostgreSQL JSONB
-// representability. The HTTP boundary owns structure; publication owns create
-// semantics. The caller's Unicode, whitespace and HTML remain untouched.
+// CheckDraftPayload refuses the values no work item can have, whatever the
+// draft becomes: a NUL character in one of its two texts, which jsonb cannot
+// store, and a priority that is not one, which would come back as a word the
+// contract does not name. The HTTP boundary owns the rest of the structure;
+// publication owns create semantics. The caller's Unicode, whitespace and
+// HTML remain untouched.
 func CheckDraftPayload(raw json.RawMessage) error {
 	var payload struct {
-		Name            string `json:"name"`
-		DescriptionHTML string `json:"description_html"`
-		Priority        string `json:"priority"`
+		Name            string    `json:"name"`
+		DescriptionHTML string    `json:"description_html"`
+		Priority        *Priority `json:"priority"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return err
 	}
+	found := []*shared.FieldError{shared.CheckText("name", payload.Name), shared.CheckText("description_html", payload.DescriptionHTML)}
+	if payload.Priority != nil {
+		found = append(found, checkPriority(*payload.Priority))
+	}
 	var fields []shared.FieldError
-	for _, s := range []struct{ path, value string }{
-		{"payload.name", payload.Name},
-		{"payload.description_html", payload.DescriptionHTML},
-		{"payload.priority", payload.Priority},
-	} {
-		if strings.ContainsRune(s.value, '\x00') {
-			fields = append(fields, shared.FieldError{Field: s.path, Code: shared.FieldInvalidFormat, Message: "must not contain a NUL character"})
+	for _, f := range found {
+		if f != nil {
+			f.Field = "payload." + f.Field
+			fields = append(fields, *f)
 		}
 	}
 	if len(fields) > 0 {

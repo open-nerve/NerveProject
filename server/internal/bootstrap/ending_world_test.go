@@ -133,7 +133,7 @@ func (w endingWorld) bystanders(t *testing.T) {
 	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT concat_ws(', ',
 		(SELECT 'bob in beta' FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id
 			WHERE w.slug = 'beta' AND m.member_id = $1 AND m.is_active AND m.deleted_at IS NULL),
-		(SELECT string_agg(w.slug || ' ' || i.email || CASE WHEN i.responded_at IS NULL THEN ' pending' WHEN i.accepted THEN ' accepted'
+		(SELECT string_agg(w.slug || ' ' || i.email || CASE WHEN i.responded_at IS NULL THEN ' pending'
 			ELSE ' declined' END, ', ' ORDER BY w.slug, i.email)
 			FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id WHERE i.deleted_at IS NULL))`, w.ids["bob"]).
 		Scan(&got); err != nil {

@@ -35,7 +35,7 @@ func Register(router *httpserver.Router, api *httpserver.API, list ListCallsUseC
 		middlewares = append(middlewares, m)
 	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
-		BaseRouter:       router,
+		BaseRouter:       api.Operations(router, gen.ParamShapes()),
 		Middlewares:      middlewares,
 		ErrorHandlerFunc: api.Errors.BadRequest,
 	})

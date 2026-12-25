@@ -91,7 +91,7 @@ func sameInvitation(a, b domain.Invitation) bool {
 	sameBy := (a.CreatedByID == nil) == (b.CreatedByID == nil) && (a.CreatedByID == nil || *a.CreatedByID == *b.CreatedByID)
 	a.RespondedAt, b.RespondedAt, a.CreatedByID, b.CreatedByID = nil, nil, nil, nil
 	return sameTime && sameBy && a.ID == b.ID && a.WorkspaceID == b.WorkspaceID && a.Email == b.Email && a.Role == b.Role &&
-		a.Accepted == b.Accepted && a.CreatedAt.Equal(b.CreatedAt)
+		a.CreatedAt.Equal(b.CreatedAt)
 }
 
 // An address with an undeleted invitation of the workspace, pending or
@@ -176,7 +176,7 @@ func TestListInvitations(t *testing.T) {
 	newest := at(uuid.NewV7(), "frank@corp.com", now.Add(time.Hour))
 	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1 WHERE id = $2", now, declined.ID)
 	declined.RespondedAt = &now
-	for _, gone := range []string{"UPDATE workspace_member_invites SET accepted = true, responded_at = $1, deleted_at = $1 WHERE id = $2",
+	for _, gone := range []string{"UPDATE workspace_member_invites SET responded_at = $1, deleted_at = $1 WHERE id = $2",
 		"UPDATE workspace_member_invites SET deleted_at = $1 WHERE id = $2"} {
 		exec(t, pool, gone, now, at(uuid.NewV7(), "gina+"+uuid.NewV7().String()+"@corp.com", now.Add(2*time.Hour)).ID)
 	}
@@ -205,7 +205,7 @@ func TestInvitationPreview(t *testing.T) {
 	declined := invite(t, s, beta.ID, "carol@corp.com", shared.RoleGuest, alice)
 	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1 WHERE id = $2", now, declined.ID)
 	accepted := invite(t, s, acme.ID, "dave@corp.com", shared.RoleMember, alice)
-	exec(t, pool, "UPDATE workspace_member_invites SET accepted = true, responded_at = $1, deleted_at = $1 WHERE id = $2", now, accepted.ID)
+	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1, deleted_at = $1 WHERE id = $2", now, accepted.ID)
 	deleted := invite(t, s, acme.ID, "erin@corp.com", shared.RoleMember, alice)
 	exec(t, pool, "UPDATE workspace_member_invites SET deleted_at = $1 WHERE id = $2", now, deleted.ID)
 	orphan := invite(t, s, gone.ID, "carol@corp.com", shared.RoleMember, alice)

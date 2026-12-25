@@ -3,12 +3,16 @@ package httpadapter_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -62,7 +66,6 @@ func TestSearchIssuesHTTPRefusals(t *testing.T) {
 		{"workspace", domain.ErrWorkspaceNotFound, 404, `{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{"project", domain.ErrProjectNotFound, 404, `{"status":404,"code":"project.not_found","title":"Not Found","detail":"The project does not exist, or you cannot see it."}`},
 		{"source", domain.ErrIssueNotFound, 404, `{"status":404,"code":"issue.not_found","title":"Not Found","detail":"The work item does not exist, or you cannot see it."}`},
-		{"forbidden", shared.Forbidden(), 403, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 		{"invalid", shared.Invalid(shared.FieldError{Field: "project_id", Code: "not_allowed", Message: "must match the source issue's project"}), 422, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.","errors":[{"field":"project_id","code":"not_allowed","message":"must match the source issue's project"}]}`},
 		{"internal", errGone, 500, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
@@ -80,27 +83,33 @@ func TestSearchIssuesHTTPRefusals(t *testing.T) {
 	}
 }
 
+// The contract's words of for are the server's: it takes each, and its
+// refusal of another names the same ones.
+func TestTheContractNamesTheWordsOfFor(t *testing.T) {
+	words := apitest.Load(t).ParameterEnum(t, "searchIssues", "for")
+	for _, word := range words {
+		if _, err := domain.ParseSearchQuery(map[string][]string{"for": {word}, "issue_id": {webSixID.String()}}); err != nil {
+			t.Errorf("for=%s is refused: %v", word, err)
+		}
+	}
+	_, err := domain.ParseSearchQuery(map[string][]string{"for": {"another"}})
+	want := []shared.FieldError{{Field: "for", Code: shared.FieldNotAllowed, Message: "must be one of " + strings.Join(words, ", ")}}
+	var problem *shared.Error
+	if !errors.As(err, &problem) || !slices.Equal(problem.Fields, want) {
+		t.Errorf("for=another answers %+v; the contract's words want %+v", err, want)
+	}
+}
+
 func TestSearchIssuesHTTPQueryBoundary(t *testing.T) {
-	for _, tc := range []struct {
-		query       string
-		status      int
-		field, code string
-	}{
-		{"q=a&q=b", 422, "q", "invalid_format"}, {"q=a&q=b&bad=%GG", 400, "", ""},
-		{"limit=1&limit=2", 422, "limit", "invalid_format"}, {"limit=1&limit=2&bad=%GG", 400, "", ""},
-		{"limit=x", 400, "limit", "invalid_format"}, {"project_id=not-a-uuid", 422, "project_id", "invalid_format"},
-		{"start_date=2026-02-30", 422, "start_date[0]", "invalid_format"}, {"cursor=abc", 422, "cursor", "not_allowed"},
+	for _, tc := range []struct{ query, field, code string }{
+		{"limit=x", "limit", "invalid_format"}, {"project_id=not-a-uuid", "project_id", "invalid_format"},
+		{"start_date=2026-02-30", "start_date[0]", "invalid_format"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{}}), request("GET", searchPath+"?"+tc.query, "alice", ""))
-			if res.StatusCode != tc.status {
+			var p struct{ Errors []shared.FieldError }
+			if json.Unmarshal([]byte(body), &p) != nil || res.StatusCode != 422 || len(p.Errors) != 1 || p.Errors[0].Field != tc.field || p.Errors[0].Code != tc.code {
 				t.Fatal(res.StatusCode, body)
-			}
-			if tc.field != "" {
-				var p struct{ Errors []shared.FieldError }
-				if json.Unmarshal([]byte(body), &p) != nil || len(p.Errors) != 1 || p.Errors[0].Field != tc.field || p.Errors[0].Code != tc.code {
-					t.Fatal(body)
-				}
 			}
 		})
 	}

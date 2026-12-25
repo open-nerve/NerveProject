@@ -38,7 +38,7 @@ const made = workspaceViewOf(acme, "Release", "u-me");
 /** The workspace's views list, where its dialog of a new view opens ("Add view"). */
 const list = "/acme/workspace-views";
 /** The display nerve gives a view made without one (ViewCreate; navigation.yaml), in the spreadsheet's layout. */
-const SPREADSHEET = {
+const SPREADSHEET: Pick<View, "display_filters" | "display_properties"> = {
   display_filters: {
     layout: "spreadsheet",
     group_by: null,

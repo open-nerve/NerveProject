@@ -60,8 +60,8 @@ test("F1 (API): ten purposes and both future hosts prepare, upload, confirm and 
     expect(seconds).toBeGreaterThan(290);
     expect(seconds).toBeLessThanOrEqual(65 * 60);
     // eslint-disable-next-line no-await-in-loop
-    const metadata = await api.GET("/api/v0/assets/{id}", {
-      params: { path: { id: asset.id } },
+    const metadata = await api.GET("/api/v0/assets/{asset_id}", {
+      params: { path: { asset_id: asset.id } },
       headers: bearer(w.owner.token),
     });
     expect(metadata.data).toEqual(asset);

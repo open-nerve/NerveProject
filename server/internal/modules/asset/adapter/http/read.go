@@ -90,15 +90,15 @@ func (w *contentResponse) WriteHeader(status int) {
 		return
 	}
 	w.status = status
-	if status >= 400 {
-		code := httpserver.CodeInternal
-		if status == http.StatusRequestedRangeNotSatisfiable {
-			code = "asset.invalid_range"
-		}
-		if status == http.StatusPreconditionFailed {
-			code = "asset.precondition_failed"
-		}
-		transferProblem(w.ResponseWriter, status, code)
+	switch {
+	case status == http.StatusRequestedRangeNotSatisfiable:
+		transferProblem(w.ResponseWriter, http.StatusRequestedRangeNotSatisfiable, "asset.invalid_range")
+		return
+	case status == http.StatusPreconditionFailed:
+		transferProblem(w.ResponseWriter, http.StatusPreconditionFailed, "asset.precondition_failed")
+		return
+	case status >= 400:
+		transferProblem(w.ResponseWriter, http.StatusInternalServerError, httpserver.CodeInternal)
 		return
 	}
 	w.ResponseWriter.WriteHeader(status)

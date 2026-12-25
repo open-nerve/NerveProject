@@ -3,7 +3,9 @@ package postgresadapter
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
@@ -52,6 +54,27 @@ func TestListParameterTargetAndCursor(t *testing.T) {
 		if _, err := flatParameters(in); err == nil {
 			t.Fatalf("invalid internal cursor accepted: %+v", cursor)
 		}
+	}
+}
+
+// What a request gives as ten thousand conditions on a date goes to the
+// query as one range, its bounds the midnights UTC a date column is read as.
+func TestListParametersOfManyDateConditions(t *testing.T) {
+	conditions := slices.Repeat([]string{"2026-01-01..2026-12-31", "2026-03-01..", "..2026-10-31", "2026-02-01..2026-11-30"}, 2500)
+	q, err := domain.ParseListQuery(map[string][]string{"start_date": conditions, "target_date": {"none"}}, domain.ProjectList, uuid.NewV7())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := flatParameters(app.ListRead{Query: q})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+	if p.StartNone || p.StartFrom == nil || !p.StartFrom.Equal(from) || p.StartTo == nil || !p.StartTo.Equal(to) {
+		t.Errorf("start date: none %v, from %v to %v; want from %v to %v", p.StartNone, p.StartFrom, p.StartTo, from, to)
+	}
+	if !p.TargetNone || p.TargetFrom != nil || p.TargetTo != nil {
+		t.Errorf("target date: none %v, from %v to %v; want none alone", p.TargetNone, p.TargetFrom, p.TargetTo)
 	}
 }
 
@@ -104,7 +127,6 @@ func TestIssueSubgroupsParameters(t *testing.T) {
 		"filter projects": p.FilterProjects == nil, "filter states": p.FilterStates == nil, "filter groups": p.FilterGroups == nil, "priorities": p.FilterPriorities == nil,
 		"creators": p.FilterCreators == nil, "mentions": p.FilterMentions == nil, "subscribers": p.FilterSubscribers == nil, "filter labels": p.FilterLabels == nil, "filter assignees": p.FilterAssignees == nil,
 		"filter cycles": p.FilterCycles == nil, "filter modules": p.FilterModules == nil,
-		"start none": p.StartNone == nil, "start from": p.StartFrom == nil, "start to": p.StartTo == nil, "target none": p.TargetNone == nil, "target from": p.TargetFrom == nil, "target to": p.TargetTo == nil,
 	} {
 		if isNil {
 			t.Errorf("nil cell sqlc array: %s", name)

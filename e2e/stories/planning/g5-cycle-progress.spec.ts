@@ -132,7 +132,7 @@ test("G5, G17 (API): Sprint, from two days ago to two days ahead, has seven work
     listed,
   ]);
   const listTotal = async (token: string) =>
-    (await listIssues(api, token, web.id, { cycle_id: [sprint.id], sub_issue: "true", archived: "false" })).total;
+    (await listIssues(api, token, web.id, { cycle_id: [sprint.id], sub_issue: true, archived: false })).total;
   expect(await listTotal(browser), "Sprint's work items as mem lists them").toBe(everyone.total_issues);
 
   // walt sees only his own: Plan and Release; the same counts in his list, Release's assignee his row's only, and the

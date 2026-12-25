@@ -107,7 +107,6 @@ func TestParseIntakeQuery(t *testing.T) {
 			{map[string][]string{"status": {"Pending"}}, "status", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"status": {""}}, "status", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"status": {"pending,"}}, "status", shared.FieldNotAllowed, shared.KindInvalid},
-			{map[string][]string{"status": {"pending", "declined"}}, "status", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"priority": {"huge"}}, "priority", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"label_id": {"me"}}, "label_id", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"assignee_id": {"nobody"}}, "assignee_id", shared.FieldNotAllowed, shared.KindInvalid},
@@ -117,7 +116,6 @@ func TestParseIntakeQuery(t *testing.T) {
 			{map[string][]string{"created_at": {".."}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"created_at": {"2026-11-03..2026-11-01"}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"updated_at": {"2026-11-19T00:00:00Z"}}, "updated_at", shared.FieldNotAllowed, shared.KindInvalid},
-			{map[string][]string{"created_at": {"2026-11-01", "2026-11-02"}}, "created_at", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"order_by": {"priority"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"order_by": {"+sequence_id"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"order_by": {"--created_at"}}, "order_by", shared.FieldNotAllowed, shared.KindInvalid},
@@ -127,7 +125,7 @@ func TestParseIntakeQuery(t *testing.T) {
 			{map[string][]string{"group_by": {"priority"}}, "group_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"limit": {"0"}}, "limit", shared.FieldOutOfRange, shared.KindInvalid},
 			{map[string][]string{"limit": {"101"}}, "limit", shared.FieldOutOfRange, shared.KindInvalid},
-			{map[string][]string{"limit": {"ten"}}, "limit", shared.FieldInvalidFormat, shared.KindBadRequest},
+			{map[string][]string{"limit": {"ten"}}, "limit", shared.FieldInvalidFormat, shared.KindInvalid},
 			{map[string][]string{"cursor": {"x"}}, "cursor", shared.FieldInvalidFormat, shared.KindBadRequest},
 		} {
 			_, err := ParseIntakeQuery(tc.raw, actor)

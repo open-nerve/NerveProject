@@ -5,15 +5,16 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
 
 // ListIntakeIssues serves GET /api/v0/projects/{project_id}/intake-issues
-// (M7 P2b spec 2.3): the query as it came, every parameter and value,
-// which the use case reads (domain.ParseIntakeQuery); the page as the
+// (M7 P2b spec 2.3): the query as it was given, which the use case reads
+// (domain.ParseIntakeQuery); the page as the
 // use case answers it, its cursor null on the last.
 func (h handler) ListIntakeIssues(ctx context.Context, req gen.ListIntakeIssuesRequestObject) (gen.ListIntakeIssuesResponseObject, error) {
-	page, err := h.uc.ListIntakeIssues.Execute(ctx, req.ProjectID, rawListQuery(ctx))
+	page, err := h.uc.ListIntakeIssues.Execute(ctx, req.ProjectID, httpserver.QueryFrom(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +36,7 @@ func (h handler) GetIntakeCounts(ctx context.Context, req gen.GetIntakeCountsReq
 	for n, c := range counts {
 		data[n] = gen.IntakeCount{ProjectID: c.ProjectID, Pending: c.Pending}
 	}
-	return gen.GetIntakeCounts200JSONResponse(gen.IntakeCounts{Data: data}), nil
+	return gen.GetIntakeCounts200JSONResponse(gen.IntakeCountList{Data: data}), nil
 }
 
 // intakeIssueRow is i as the intake list shows it (spec 2.3, DP-11): the

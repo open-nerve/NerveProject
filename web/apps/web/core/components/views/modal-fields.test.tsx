@@ -25,7 +25,7 @@ vi.mock("@/hooks/store/use-views", () => ({
 }));
 
 /** The display nerve gives a view made without one (ViewCreate; navigation.yaml), in nerve's words. */
-const CONTRACT_DISPLAY = {
+const CONTRACT_DISPLAY: Pick<View, "display_filters" | "display_properties"> = {
   display_filters: {
     layout: "list",
     group_by: null,

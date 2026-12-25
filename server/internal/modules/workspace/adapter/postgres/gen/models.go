@@ -42,7 +42,6 @@ type WorkspaceMemberInvite struct {
 	WorkspaceID uuid.UUID
 	Email       string
 	Role        int16
-	Accepted    bool
 	RespondedAt *time.Time
 	CreatedByID *uuid.UUID
 	UpdatedByID *uuid.UUID

@@ -27,8 +27,8 @@ test("F3 (API): confirmation is idempotent, old PUT cannot replace a final, copi
     size: bytes.length,
     content_type: "text/plain",
   });
-  const pending = await api.GET("/api/v0/assets/{id}/content", {
-    params: { path: { id: prepared.asset.id } },
+  const pending = await api.GET("/api/v0/assets/{asset_id}/content", {
+    params: { path: { asset_id: prepared.asset.id } },
     headers: bearer(w.owner.token),
   });
   expect(pending.response.status).toBe(409);
@@ -70,8 +70,8 @@ test("F3 (API): confirmation is idempotent, old PUT cannot replace a final, copi
     size: filePixel.length,
   });
   await uploadFile(invalid.upload, Buffer.alloc(filePixel.length, 120));
-  const failure = await api.POST("/api/v0/assets/{id}/complete", {
-    params: { path: { id: invalid.asset.id } },
+  const failure = await api.POST("/api/v0/assets/{asset_id}/complete", {
+    params: { path: { asset_id: invalid.asset.id } },
     body: {},
     headers: bearer(w.owner.token),
   });

@@ -13,7 +13,7 @@ func (h handler) ListSubIssues(ctx context.Context, req gen.ListSubIssuesRequest
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListSubIssues200JSONResponse(issueCollection(items)), nil
+	return gen.ListSubIssues200JSONResponse(issueList(items)), nil
 }
 
 // AddSubIssues serves POST /api/v0/issues/{issue_id}/sub-issues: the work
@@ -23,15 +23,15 @@ func (h handler) AddSubIssues(ctx context.Context, req gen.AddSubIssuesRequestOb
 	if err != nil {
 		return nil, err
 	}
-	return gen.AddSubIssues200JSONResponse(issueCollection(items)), nil
+	return gen.AddSubIssues200JSONResponse(issueList(items)), nil
 }
 
-// issueCollection lists items in order, using [] for none. Each explicit Issue
+// issueList lists items in order, using [] for none. Each explicit Issue
 // mapping omits description_html, which only the detail contract exposes.
-func issueCollection(items []domain.Issue) gen.IssueCollection {
+func issueList(items []domain.Issue) gen.IssueList {
 	data := make([]gen.Issue, len(items))
 	for n, i := range items {
 		data[n] = issueRow(i)
 	}
-	return gen.IssueCollection{Data: data}
+	return gen.IssueList{Data: data}
 }

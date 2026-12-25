@@ -15,7 +15,7 @@ func (h handler) ListIssueRelations(ctx context.Context, req gen.ListIssueRelati
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListIssueRelations200JSONResponse(issueRelationCollection(relations)), nil
+	return gen.ListIssueRelations200JSONResponse(issueRelationList(relations)), nil
 }
 
 // CreateIssueRelations serves POST /api/v0/issues/{issue_id}/relations:
@@ -27,7 +27,7 @@ func (h handler) CreateIssueRelations(ctx context.Context, req gen.CreateIssueRe
 	if err != nil {
 		return nil, err
 	}
-	return gen.CreateIssueRelations201JSONResponse(issueRelationCollection(relations)), nil
+	return gen.CreateIssueRelations201JSONResponse(issueRelationList(relations)), nil
 }
 
 // DeleteIssueRelation serves DELETE /api/v0/issue-relations/{relation_id}.
@@ -39,13 +39,13 @@ func (h handler) DeleteIssueRelation(ctx context.Context, req gen.DeleteIssueRel
 	return gen.DeleteIssueRelation204Response{}, nil
 }
 
-// issueRelationCollection is relations as the API lists them, in their
+// issueRelationList is relations as the API lists them, in their
 // order, [] for none: each with its type as its work item reads it, and
-// the other work item as a list shows it (issueCollection).
-func issueRelationCollection(relations []app.IssueRelation) gen.IssueRelationCollection {
+// the other work item as a list shows it (issueList).
+func issueRelationList(relations []app.IssueRelation) gen.IssueRelationList {
 	data := make([]gen.IssueRelation, len(relations))
 	for n, r := range relations {
 		data[n] = gen.IssueRelation{ID: r.ID, RelationType: gen.IssueRelationType(r.Type), Issue: issueRow(r.Issue), CreatedAt: r.CreatedAt}
 	}
-	return gen.IssueRelationCollection{Data: data}
+	return gen.IssueRelationList{Data: data}
 }

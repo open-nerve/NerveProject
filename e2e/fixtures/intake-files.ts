@@ -119,7 +119,10 @@ export async function intakeFilesWorld(world: PageFileStoryWorld, info: TestInfo
     });
     if (deletedBy === undefined) expect(await readFile(world.api, reader, id)).toEqual(file.bytes);
     else {
-      const read = await world.api.GET("/api/v0/assets/{id}", { params: { path: { id } }, headers: bearer(reader) });
+      const read = await world.api.GET("/api/v0/assets/{asset_id}", {
+        params: { path: { asset_id: id } },
+        headers: bearer(reader),
+      });
       expect(read.response.status, `${file.name} read once deleted`).toBe(404);
     }
     if (world.bucket)

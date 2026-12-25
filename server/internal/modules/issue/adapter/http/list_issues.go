@@ -8,10 +8,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 )
 
 func (h handler) ListIssues(ctx context.Context, req gen.ListIssuesRequestObject) (gen.ListIssuesResponseObject, error) {
-	page, err := h.uc.ListIssues.Execute(ctx, req.ProjectID, rawListQuery(ctx))
+	page, err := h.uc.ListIssues.Execute(ctx, req.ProjectID, httpserver.QueryFrom(ctx))
 	if err != nil {
 		return nil, err
 	}

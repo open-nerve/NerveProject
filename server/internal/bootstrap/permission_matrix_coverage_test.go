@@ -148,6 +148,33 @@ func TestThePermissionMatrixCoversEveryOperation(t *testing.T) {
 	}
 }
 
+// An operation declares forbidden only when some caller is answered it: a
+// code no one gets has every client handle what never comes. The handlers'
+// tests cannot tell, for their fakes answer any code; the matrix asks the app
+// itself as every role. An operation whose rows hold no such cell though a
+// caller is refused is in matrixExempt.forbidden, with the test that has him
+// refused.
+func TestAnOperationDeclaresForbiddenOnlyWhenACallerIsAnsweredIt(t *testing.T) {
+	refuses := map[string]bool{}
+	for _, r := range matrixRows() {
+		for _, answer := range r.cells {
+			refuses[r.op] = refuses[r.op] || answer == cellForbidden
+		}
+	}
+	tests := packageTests(t, ".")
+	for _, op := range apitest.Load(t).Operations() {
+		declares := slices.Contains(op.Problems, cellForbidden.code)
+		test, exempt := matrixExempt.forbidden[op.ID]
+		switch {
+		case exempt && (!declares || refuses[op.ID] || !tests[test]):
+			t.Errorf("matrixExempt.forbidden names %s for %s, which must be a test of the package, for an operation that declares forbidden and has no cell answered it",
+				test, op.ID)
+		case declares && !refuses[op.ID] && !exempt:
+			t.Errorf("%s declares forbidden, which no caller of the matrix is answered: take it out of its x-problem-codes", op.ID)
+		}
+	}
+}
+
 // Each check of matrixViolations fails on its counterexample. identity is
 // exempt unless a case says otherwise, and so is the public
 // getWorkspaceInvitation, which each ops holds, for TestOfItsOwn, which

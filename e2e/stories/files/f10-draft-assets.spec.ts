@@ -118,8 +118,8 @@ fileStory(
     expect(migrated.find(({ id }) => id === unused.id)?.bound_at).toBeNull();
     expect(
       (
-        await api.GET("/api/v0/assets/{id}/content", {
-          params: { path: { id: unused.id } },
+        await api.GET("/api/v0/assets/{asset_id}/content", {
+          params: { path: { asset_id: unused.id } },
           headers: bearer(w.other.token),
         })
       ).response.status

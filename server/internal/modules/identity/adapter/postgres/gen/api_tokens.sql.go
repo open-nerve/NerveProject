@@ -15,7 +15,7 @@ import (
 const countUsableAPITokens = `-- name: CountUsableAPITokens :one
 SELECT count(*)
 FROM api_tokens
-WHERE user_id = $1 AND deleted_at IS NULL AND (expired_at IS NULL OR expired_at > $2::timestamptz)
+WHERE user_id = $1 AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > $2::timestamptz)
 `
 
 type CountUsableAPITokensParams struct {
@@ -32,7 +32,7 @@ func (q *Queries) CountUsableAPITokens(ctx context.Context, arg CountUsableAPITo
 }
 
 const createAPIToken = `-- name: CreateAPIToken :exec
-INSERT INTO api_tokens (id, user_id, token_hash, label, description, expired_at, created_by_id, updated_by_id, created_at, updated_at)
+INSERT INTO api_tokens (id, user_id, token_hash, label, description, expires_at, created_by_id, updated_by_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6,
         $2, $2, $7, $7)
 `
@@ -43,7 +43,7 @@ type CreateAPITokenParams struct {
 	TokenHash   []byte
 	Label       string
 	Description string
-	ExpiredAt   *time.Time
+	ExpiresAt   *time.Time
 	Now         time.Time
 }
 
@@ -55,14 +55,14 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 		arg.TokenHash,
 		arg.Label,
 		arg.Description,
-		arg.ExpiredAt,
+		arg.ExpiresAt,
 		arg.Now,
 	)
 	return err
 }
 
 const getAPITokenByHash = `-- name: GetAPITokenByHash :one
-SELECT t.id, t.user_id, t.expired_at, t.last_used, t.deleted_at, u.is_active AS user_active
+SELECT t.id, t.user_id, t.expires_at, t.last_used_at, t.deleted_at, u.is_active AS user_active
 FROM api_tokens t
 JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = $1
@@ -71,8 +71,8 @@ WHERE t.token_hash = $1
 type GetAPITokenByHashRow struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
-	ExpiredAt  *time.Time
-	LastUsed   *time.Time
+	ExpiresAt  *time.Time
+	LastUsedAt *time.Time
 	DeletedAt  *time.Time
 	UserActive bool
 }
@@ -84,8 +84,8 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (GetA
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.ExpiredAt,
-		&i.LastUsed,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
 		&i.DeletedAt,
 		&i.UserActive,
 	)
@@ -93,7 +93,7 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (GetA
 }
 
 const getAPITokenByID = `-- name: GetAPITokenByID :one
-SELECT t.id, t.user_id, t.expired_at, t.last_used, t.deleted_at, u.is_active AS user_active
+SELECT t.id, t.user_id, t.expires_at, t.last_used_at, t.deleted_at, u.is_active AS user_active
 FROM api_tokens t
 JOIN users u ON u.id = t.user_id
 WHERE t.id = $1
@@ -102,8 +102,8 @@ WHERE t.id = $1
 type GetAPITokenByIDRow struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
-	ExpiredAt  *time.Time
-	LastUsed   *time.Time
+	ExpiresAt  *time.Time
+	LastUsedAt *time.Time
 	DeletedAt  *time.Time
 	UserActive bool
 }
@@ -115,8 +115,8 @@ func (q *Queries) GetAPITokenByID(ctx context.Context, id uuid.UUID) (GetAPIToke
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.ExpiredAt,
-		&i.LastUsed,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
 		&i.DeletedAt,
 		&i.UserActive,
 	)
@@ -124,7 +124,7 @@ func (q *Queries) GetAPITokenByID(ctx context.Context, id uuid.UUID) (GetAPIToke
 }
 
 const listAPITokens = `-- name: ListAPITokens :many
-SELECT id, label, description, expired_at, last_used, created_at
+SELECT id, label, description, expires_at, last_used_at, created_at
 FROM api_tokens
 WHERE user_id = $1 AND deleted_at IS NULL
   AND ($2::timestamptz IS NULL
@@ -144,8 +144,8 @@ type ListAPITokensRow struct {
 	ID          uuid.UUID
 	Label       string
 	Description string
-	ExpiredAt   *time.Time
-	LastUsed    *time.Time
+	ExpiresAt   *time.Time
+	LastUsedAt  *time.Time
 	CreatedAt   time.Time
 }
 
@@ -169,8 +169,8 @@ func (q *Queries) ListAPITokens(ctx context.Context, arg ListAPITokensParams) ([
 			&i.ID,
 			&i.Label,
 			&i.Description,
-			&i.ExpiredAt,
-			&i.LastUsed,
+			&i.ExpiresAt,
+			&i.LastUsedAt,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -228,8 +228,8 @@ func (q *Queries) RevokeAllAPITokens(ctx context.Context, arg RevokeAllAPITokens
 
 const touchAPIToken = `-- name: TouchAPIToken :exec
 UPDATE api_tokens
-SET last_used = $1::timestamptz
-WHERE id = $2 AND (last_used IS NULL OR last_used < $3::timestamptz)
+SET last_used_at = $1::timestamptz
+WHERE id = $2 AND (last_used_at IS NULL OR last_used_at < $3::timestamptz)
 `
 
 type TouchAPITokenParams struct {
@@ -238,7 +238,7 @@ type TouchAPITokenParams struct {
 	StaleBefore time.Time
 }
 
-// last_used, written at most once a minute (M2 design 3.5): only when it is older than stale_before. Using a token
+// last_used_at, written at most once a minute (M2 design 3.5): only when it is older than stale_before. Using a token
 // changes nothing of it, so updated_at stays, as in Plane (save(update_fields=["last_used"])).
 func (q *Queries) TouchAPIToken(ctx context.Context, arg TouchAPITokenParams) error {
 	_, err := q.db.Exec(ctx, touchAPIToken, arg.Now, arg.ID, arg.StaleBefore)

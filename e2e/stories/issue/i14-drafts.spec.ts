@@ -58,8 +58,8 @@ test("I14 (API): a member saves missing-name input, receives create's 400 on pub
   db,
 }, testInfo) => {
   const { member, slug, project } = await draftWorld(api, testInfo);
-  // Retaining this invalid priority after PATCH would expose an incorrect payload merge.
-  const incomplete = { description_html: "<p>Unfinished</p>", priority: "not-a-priority" };
+  // A payload is replaced whole: this priority kept after the PATCH would come out in the published work item.
+  const incomplete = { description_html: "<p>Unfinished</p>", priority: "high" as const };
   const draft = await createDraft(api, member.token, slug, { project_id: project.id, payload: incomplete });
   expect(draft).toMatchObject({ project_id: project.id, payload: incomplete });
   expect(await draftRead(api, member.token, draft.id)).toEqual({ status: 200, draft });
@@ -209,11 +209,11 @@ async function openDrafts(page: Page, slug: string, email: string) {
   return watch;
 }
 
-// A payload no project would accept as it is: references to nothing, an unknown priority and an unfinished body.
+// A payload no project would accept as it is: references to nothing.
 const unresolved = (name: string, description_html: string) => ({
   name,
   description_html,
-  priority: "future-invalid-priority",
+  priority: "urgent" as const,
   state_id: randomUUID(),
   parent_id: randomUUID(),
   assignee_ids: [randomUUID()],

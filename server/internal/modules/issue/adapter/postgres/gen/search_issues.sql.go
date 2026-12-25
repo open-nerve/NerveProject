@@ -36,10 +36,12 @@ WITH RECURSIVE projects AS (
       AND (NOT p.own_only OR i.created_by_id=$9::uuid)
       AND ($1::text='' OR i.project_id=$6::uuid AND i.sequence_id=$7::integer
            OR i.sequence_id=$8::integer OR i.name ILIKE $10::text ESCAPE E'\\')
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest($11::boolean[]), unnest($12::text[]), unnest($13::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.start_date IS NULL ELSE i.start_date IS NOT NULL AND (d.lo='' OR i.start_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.start_date<=NULLIF(d.hi,'')::date) END))
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest($14::boolean[]), unnest($15::text[]), unnest($16::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.target_date IS NULL ELSE i.target_date IS NOT NULL AND (d.lo='' OR i.target_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.target_date<=NULLIF(d.hi,'')::date) END))
+      AND (NOT $11::boolean OR i.start_date IS NULL)
+      AND ($12::date IS NULL OR i.start_date>=$12::date)
+      AND ($13::date IS NULL OR i.start_date<=$13::date)
+      AND (NOT $14::boolean OR i.target_date IS NULL)
+      AND ($15::date IS NULL OR i.target_date>=$15::date)
+      AND ($16::date IS NULL OR i.target_date<=$16::date)
       AND ($5::text='' OR i.id<>$4::uuid)
       AND ($5::text<>'parent' OR
            (NOT EXISTS(SELECT 1 FROM descendants d WHERE d.id=i.id) AND NOT EXISTS(SELECT 1 FROM source s WHERE s.parent_id=i.id)))
@@ -84,12 +86,12 @@ type SearchIssuesParams struct {
 	SequenceNumber   *int32
 	ActorID          uuid.UUID
 	Pattern          string
-	StartNone        []bool
-	StartFrom        []string
-	StartTo          []string
-	TargetNone       []bool
-	TargetFrom       []string
-	TargetTo         []string
+	StartNone        bool
+	StartFrom        *time.Time
+	StartTo          *time.Time
+	TargetNone       bool
+	TargetFrom       *time.Time
+	TargetTo         *time.Time
 	PageSize         int32
 }
 

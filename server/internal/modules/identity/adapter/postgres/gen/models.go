@@ -17,8 +17,8 @@ type ApiToken struct {
 	TokenHash   []byte
 	Label       string
 	Description string
-	ExpiredAt   *time.Time
-	LastUsed    *time.Time
+	ExpiresAt   *time.Time
+	LastUsedAt  *time.Time
 	CreatedByID *uuid.UUID
 	UpdatedByID *uuid.UUID
 	CreatedAt   time.Time

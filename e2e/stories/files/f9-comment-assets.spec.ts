@@ -53,7 +53,10 @@ fileStory(
     const ids = [image.id, attachment.id, spare.id];
     const origins = await assetRows(db, ids);
     const content = (id: string) =>
-      api.GET("/api/v0/assets/{id}/content", { params: { path: { id } }, headers: bearer(w.other.token) });
+      api.GET("/api/v0/assets/{asset_id}/content", {
+        params: { path: { asset_id: id } },
+        headers: bearer(w.other.token),
+      });
     const missing = await content(randomUUID());
     for (const id of ids) {
       // eslint-disable-next-line no-await-in-loop

@@ -76,7 +76,7 @@ type Favorite struct {
 	EntityType FavoriteKind `json:"entity_type"`
 	ID         uuid.UUID    `json:"id"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 
 	// Name A folder's own name; the target's name now for the others.
@@ -186,7 +186,7 @@ type RecentVisitProject struct {
 	// Identifier The prefix of its work items' numbers, as in WEB-12.
 	Identifier string `json:"identifier"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 	Name      string                 `json:"name"`
 }
@@ -196,7 +196,9 @@ type View struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	// Description Plain text; empty for none.
-	Description       string                                  `json:"description"`
+	Description string `json:"description"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -204,7 +206,7 @@ type View struct {
 	Filters ViewFilters `json:"filters"`
 	ID      uuid.UUID   `json:"id"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 	Name      string                 `json:"name"`
 
@@ -222,14 +224,16 @@ type View struct {
 // ViewCreate A new view. Left out, logo_props is {}, no icon; filters {}, none; display_filters the list's defaults, the list layout without grouping, the newest first; display_properties every property shown. Its display filters follow its kind's list: a project's view's, a project's list's layouts and groupings; a workspace's view's, the spreadsheet or list layout, with group_by and sub_group_by null. A value either refuses answers validation_failed, not_allowed on display_filters.<field>.
 type ViewCreate struct {
 	// Description Plain text of any length without NUL; empty when left out.
-	Description       *string                                  `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
 	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps *externalRef0.LogoProps `json:"logo_props,omitempty"`
 
 	// Name 1–255 characters without the surrounding white space, which is dropped; no NUL.
@@ -267,14 +271,16 @@ type ViewList struct {
 // ViewUpdate A change of a view: each field given replaces that field whole, by ViewCreate's rules; each left out is kept.
 type ViewUpdate struct {
 	// Description Plain text of any length without NUL; empty for none.
-	Description       *string                                  `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
 	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps *externalRef0.LogoProps `json:"logo_props,omitempty"`
 
 	// Name 1–255 characters without the surrounding white space, which is dropped; no NUL.
@@ -293,7 +299,7 @@ type Slug = string
 // ViewID defines model for ViewID.
 type ViewID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListRecentVisitsParams defines parameters for ListRecentVisits.

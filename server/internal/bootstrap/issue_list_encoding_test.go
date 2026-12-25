@@ -50,12 +50,11 @@ func TestIssueListRejectsMalformedQueryEncoding(t *testing.T) {
 					t.Fatal(body)
 				}
 			}
-			// The new raw-query check runs inside the strict list middleware,
-			// after the existing authentication step for successfully bound input.
+			// The query is read before the token: without one, the same answer.
 			req := newRequest(t, http.MethodGet, w.base+route.path+"?"+route.prefix+"priority=%ZZ", "", nil)
 			res, body := send(t, req)
 			w.contract.CheckResponse(t, req, res)
-			if res.StatusCode != 401 || problemCode(t, body) != "unauthorized" {
+			if res.StatusCode != 400 || problemCode(t, body) != "bad_request" {
 				t.Fatal(res.StatusCode, string(body))
 			}
 		})

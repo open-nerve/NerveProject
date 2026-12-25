@@ -2,7 +2,6 @@ package domain
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -58,10 +57,9 @@ type ListFilter struct {
 }
 
 // FilterValues are what a filter is made of, each nil when it is not
-// given: mark-all-read's body's values, as the contract types them (spec
-// 2.7), and the list's, once ParseListFilter has read its query's strings.
-// The contract types them, it does not check them: a tab or a type may be
-// any string.
+// given: the values of mark-all-read's body (spec 2.7) and of the list's
+// query, as the contract types them. It does not check them: a tab or a
+// type may be any string.
 type FilterValues struct {
 	Tab      *Tab
 	Type     *[]Sender
@@ -69,24 +67,24 @@ type FilterValues struct {
 	Snoozed  *bool
 }
 
+// ListValues are what the list's filter is made of (spec 2.3):
+// FilterValues, and Read, nil when it is not given.
+type ListValues struct {
+	FilterValues
+	Read *bool
+}
+
 // NewFilter is the filter of v (spec 2.3, 2.7): of tab's senders, all by
 // default; in the all tab, of type's when it gives them, one or more of
 // assigned, created and subscribed, each once; not archived and not
 // snoozed by default. A tab that is not one, and a type that is not such
-// a set, are invalid_format; a type with tab=mentions is not_allowed, and
-// so is snoozed true with archived true (archivedAndSnoozed). Every
-// problem is reported at once, as one 422 validation_failed.
+// a set, are invalid_format; a type with tab=mentions is not_allowed.
+// So is snoozed true with archived true, on snoozed (M8 P5 spec §2.7, R5):
+// archived lists the archived ones snoozed or not, and snoozed applies to
+// the ones not archived alone, so it would select nothing it says. Every
+// problem is reported at once, as one 422 validation_failed, in the order
+// tab, type, snoozed.
 func NewFilter(v FilterValues) (Filter, error) {
-	f, problems := newFilter(v)
-	if problems = append(problems, archivedAndSnoozed(v)...); len(problems) > 0 {
-		return Filter{}, shared.Invalid(problems...)
-	}
-	return f, nil
-}
-
-// newFilter is NewFilter's filter and its problems, tab's then type's: the
-// one set of rules a list's query and mark-all-read's body share.
-func newFilter(v FilterValues) (Filter, []shared.FieldError) {
 	var problems []shared.FieldError
 	tab := TabAll
 	if v.Tab != nil {
@@ -107,22 +105,15 @@ func newFilter(v FilterValues) (Filter, []shared.FieldError) {
 			senders = slices.DeleteFunc(slices.Clone(typeSenders), func(s Sender) bool { return !slices.Contains(*v.Type, s) })
 		}
 	}
-	return Filter{Senders: senders, Archived: v.Archived != nil && *v.Archived, Snoozed: v.Snoozed != nil && *v.Snoozed}, problems
-}
-
-// archivedAndSnoozed is the problem of v's archived and snoozed both
-// true, not_allowed on snoozed (M8 P5 spec §2.7, R5): archived lists the
-// archived ones snoozed or not, and snoozed applies to the ones not
-// archived alone, so it would select nothing it says. Its own function,
-// not newFilter's, so that it comes after the booleans' problems, which
-// ParseListFilter reports after newFilter's: the order tab, type, read,
-// archived, snoozed (re-115 m11). A boolean not given, or one that is no
-// boolean, is not true.
-func archivedAndSnoozed(v FilterValues) []shared.FieldError {
-	if v.Archived == nil || !*v.Archived || v.Snoozed == nil || !*v.Snoozed {
-		return nil
+	f := Filter{Senders: senders, Archived: v.Archived != nil && *v.Archived, Snoozed: v.Snoozed != nil && *v.Snoozed}
+	if f.Archived && f.Snoozed {
+		problems = append(problems, shared.FieldError{Field: "snoozed", Code: shared.FieldNotAllowed,
+			Message: "is not allowed with archived=true, which lists the snoozed too"})
 	}
-	return []shared.FieldError{{Field: "snoozed", Code: shared.FieldNotAllowed, Message: "is not allowed with archived=true, which lists the snoozed too"}}
+	if len(problems) > 0 {
+		return Filter{}, shared.Invalid(problems...)
+	}
+	return f, nil
 }
 
 // isTypeSet tells whether types is a filter's type: one or more of
@@ -136,47 +127,12 @@ func isTypeSet(types []Sender) bool {
 	return len(types) > 0
 }
 
-// ListQuery is the list's filter as its query string carries it (spec
-// 2.3): each parameter nil when it is absent, else its one value, a
-// string. Whether a parameter is one of the list's and given once is the
-// handler's.
-type ListQuery struct {
-	Tab, Type, Read, Archived, Snoozed *string
-}
-
-// ParseListFilter is the list's filter of q (spec 2.3): NewFilter's rules
-// on its tab, its type, split at each comma, and its archived and
-// snoozed; and its read. A boolean is true or false. Every problem is
-// reported at once, as one 422 validation_failed, in the order tab, type,
-// read, archived, snoozed: newFilter's, the booleans', then
-// archivedAndSnoozed's.
-func ParseListFilter(q ListQuery) (ListFilter, error) {
-	var problems []shared.FieldError
-	boolean := func(field string, value *string) *bool {
-		if value == nil {
-			return nil
-		}
-		switch *value {
-		case "true":
-			return new(true)
-		case "false":
-			return new(false)
-		}
-		problems = append(problems, shared.FieldError{Field: field, Code: shared.FieldInvalidFormat, Message: "must be true or false"})
-		return nil
+// NewListFilter is the list's filter of v (spec 2.3): NewFilter's, and its
+// read.
+func NewListFilter(v ListValues) (ListFilter, error) {
+	f, err := NewFilter(v.FilterValues)
+	if err != nil {
+		return ListFilter{}, err
 	}
-	read, archived, snoozed := boolean("read", q.Read), boolean("archived", q.Archived), boolean("snoozed", q.Snoozed)
-	v := FilterValues{Tab: (*Tab)(q.Tab), Archived: archived, Snoozed: snoozed}
-	if q.Type != nil {
-		var types []Sender
-		for member := range strings.SplitSeq(*q.Type, ",") {
-			types = append(types, Sender(member))
-		}
-		v.Type = &types
-	}
-	f, invalid := newFilter(v)
-	if invalid = append(append(invalid, problems...), archivedAndSnoozed(v)...); len(invalid) > 0 {
-		return ListFilter{}, shared.Invalid(invalid...)
-	}
-	return ListFilter{Filter: f, Read: read}, nil
+	return ListFilter{Filter: f, Read: v.Read}, nil
 }

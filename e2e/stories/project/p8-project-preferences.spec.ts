@@ -199,7 +199,7 @@ test("P8 (API): the admin opens a project on its modules tab, moves views under 
   expect(await stored(db, web.id, adminEmail)).toEqual(row);
 
   // Saved issue-list settings round-trip through the API and the three real JSONB columns.
-  const display = {
+  const display: ProjectPreferences["display_filters"] = {
     ...issueDefaults.display_filters,
     layout: "calendar",
     sub_issue: false,

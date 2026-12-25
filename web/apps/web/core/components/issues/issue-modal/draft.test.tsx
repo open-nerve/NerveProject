@@ -135,7 +135,7 @@ beforeEach(async () => {
     payload: {
       name: "before",
       description_html: "<p>Keep unresolved content</p>",
-      priority: "future-invalid-priority",
+      priority: "urgent",
       state_id: "missing-state",
       parent_id: "missing-parent",
       assignee_ids: ["missing-member"],
@@ -194,7 +194,7 @@ const submit = () =>
   act(async () =>
     container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   );
-it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves unknown priority and all unresolved references", async () => {
+it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the priority and all unresolved references", async () => {
   await render();
   expect(container.querySelector('[aria-label="description"]')).not.toBeNull();
   await input('input[name="name"]', "");

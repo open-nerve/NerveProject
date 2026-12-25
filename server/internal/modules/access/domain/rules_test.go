@@ -2,10 +2,13 @@ package domain_test
 
 import (
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/access/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -308,6 +311,22 @@ func TestAnActionWithoutARowHasNoRule(t *testing.T) {
 	for _, action := range []shared.Action{"", "no.such.action", "WORKSPACE.READ", "workspace.read "} {
 		if rule, ok := domain.RuleFor(action); ok {
 			t.Errorf("RuleFor(%q) = %+v, want none", action, rule)
+		}
+	}
+}
+
+// The actions are nerve's own names for what a role may do: the contract
+// says who may in words, for its readers find no such name in it.
+func TestTheContractNamesNoAction(t *testing.T) {
+	var actions []string
+	for action := range tableCells {
+		actions = append(actions, regexp.QuoteMeta(string(action)))
+	}
+	named := regexp.MustCompile(`\b(?:` + strings.Join(actions, "|") + `)\b`)
+	texts := apitest.Load(t).Texts(t)
+	for _, where := range slices.Sorted(maps.Keys(texts)) {
+		if action := named.FindString(texts[where]); action != "" {
+			t.Errorf("%s names the action %q; say who may", where, action)
 		}
 	}
 }

@@ -79,7 +79,7 @@ func TestParseListQueryGroups(t *testing.T) {
 		}
 	}
 	q, err := ParseListQuery(map[string][]string{"label_id": {id.String()}, "group_by": {"label_id"}, "group_key": {"none"}, "target_date": {"2026-01-01"}}, ProjectList, id)
-	if err != nil || len(q.Filters.Labels.IDs) != 1 || q.Filters.Labels.IDs[0] != id || q.Filters.Labels.None || len(q.Filters.Target) != 1 {
+	if err != nil || len(q.Filters.Labels.IDs) != 1 || q.Filters.Labels.IDs[0] != id || q.Filters.Labels.None || shownDates(q.Filters.Target) != "2026-01-01..2026-01-01" {
 		t.Fatalf("group key replaced filters: %+v %v", q, err)
 	}
 	for _, raw := range []map[string][]string{{"cursor": {""}}, {"cursor": {"broken"}}, {"cursor": {cursor}, "order_by": {"priority"}}} {

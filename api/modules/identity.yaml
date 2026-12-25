@@ -356,7 +356,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -382,7 +383,7 @@ components:
         email:
           description: >-
             The sign-in address; stored trimmed and in lower case. ASCII only;
-            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+            an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -413,8 +414,7 @@ components:
         email:
           description: >-
             The sign-in address, in any case, with or without surrounding blanks.
-            ASCII only; an internationalised domain in its xn-- form (M2 design
-            4.2, M8 §14).
+            ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -468,7 +468,7 @@ components:
           type: string
           format: uuid
         email:
-          description: ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+          description: ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         first_name:
@@ -515,11 +515,17 @@ components:
       additionalProperties: false
       properties:
         avatar_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_AVATAR preparation to replace.
+          description: >-
+            An image the caller prepared as USER_AVATAR and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         cover_image_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_COVER preparation to replace.
+          description: >-
+            An image the caller prepared as USER_COVER and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         first_name:
@@ -621,7 +627,7 @@ components:
         only in ApiTokenCreated.
       type: object
       additionalProperties: false
-      required: [id, label, description, expired_at, last_used, created_at]
+      required: [id, label, description, expires_at, last_used_at, created_at]
       properties:
         id:
           type: string
@@ -630,11 +636,11 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type: [string, 'null']
           format: date-time
-        last_used:
+        last_used_at:
           description: When the token last authenticated a request, to the minute; null when it never has.
           type: [string, 'null']
           format: date-time
@@ -650,7 +656,7 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: A time in the future; absent or null for a token that never expires.
           type: [string, 'null']
           format: date-time
@@ -660,7 +666,7 @@ components:
         itself, which is shown this once and cannot be read again.
       type: object
       additionalProperties: false
-      required: [id, label, description, expired_at, last_used, created_at, token]
+      required: [id, label, description, expires_at, last_used_at, created_at, token]
       properties:
         id:
           type: string
@@ -669,11 +675,11 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type: [string, 'null']
           format: date-time
-        last_used:
+        last_used_at:
           description: Null; the token has not been used yet.
           type: [string, 'null']
           format: date-time

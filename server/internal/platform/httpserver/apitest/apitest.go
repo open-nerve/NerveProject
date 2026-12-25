@@ -14,7 +14,9 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -27,6 +29,9 @@ import (
 type Contract struct {
 	doc    *openapi3.T
 	router routers.Router
+	// statuses are the statuses of the problem codes (api/problem-codes.json),
+	// nil for a document of this package's own tests that gives none.
+	statuses map[string]int
 }
 
 // Load reads api/dist/openapi.yaml and fails t unless it is a valid OpenAPI
@@ -37,14 +42,17 @@ func Load(t testing.TB) *Contract {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if c.statuses, err = problemStatuses(filepath.Join(apiDir(), "problem-codes.json")); err != nil {
+		t.Fatal(err)
+	}
 	return c
 }
 
 // CheckResponse fails t unless res, the response to req, is documented by
 // req's operation: the status, the Content-Type, the body schema and, for a
 // problem, a code the operation may answer (x-problem-codes, M2 design
-// 3.11). The code is recorded for Main. res.Body stays readable for the
-// caller.
+// 3.11) under the code's one status. The code is recorded for Main.
+// res.Body stays readable for the caller.
 func (c *Contract) CheckResponse(t testing.TB, req *http.Request, res *http.Response) {
 	t.Helper()
 	body, err := io.ReadAll(res.Body)
@@ -79,7 +87,9 @@ func (c *Contract) CheckSchema(t testing.TB, name string, body []byte) {
 
 // Enum returns the string enum of property in components.schemas[name], e.g.
 // Enum(t, "FieldError", "code") for the field codes, and fails t unless the
-// property has one.
+// property has one. Of a property that may be null too, written as the
+// authoring rules ask (oneOf or anyOf with {type: 'null'}), it is the enum
+// of the other schema.
 func (c *Contract) Enum(t testing.TB, name, property string) []string {
 	t.Helper()
 	values, err := c.enum(name, property)
@@ -88,6 +98,85 @@ func (c *Contract) Enum(t testing.TB, name, property string) []string {
 	}
 	return values
 }
+
+// ParameterEnum returns the string enum of a query parameter, e.g.
+// ParameterEnum(t, "searchIssues", "for"), or of the items of one that takes
+// several, and fails t unless the operation has the parameter and there is
+// an enum.
+func (c *Contract) ParameterEnum(t testing.TB, operationID, name string) []string {
+	t.Helper()
+	values, err := c.parameterEnum(operationID, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return values
+}
+
+// Description returns the description of property in components.schemas[name],
+// and fails t unless the property has one. A list of words that grows with
+// nerve is there, not in an enum; Words reads it.
+func (c *Contract) Description(t testing.TB, name, property string) string {
+	t.Helper()
+	schema, ok := c.doc.Components.Schemas[name]
+	if !ok || schema.Value.Properties[property] == nil || schema.Value.Properties[property].Value.Description == "" {
+		t.Fatalf("the contract describes no %s.%s", name, property)
+	}
+	return schema.Value.Properties[property].Value.Description
+}
+
+// Texts returns the contract's descriptions and summaries, by where they
+// stand.
+func (c *Contract) Texts(t testing.TB) map[string]string {
+	t.Helper()
+	texts, err := textsOf(c.doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return texts
+}
+
+func textsOf(doc *openapi3.T) (map[string]string, error) {
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	var tree any
+	if err := json.Unmarshal(raw, &tree); err != nil {
+		return nil, err
+	}
+	texts := map[string]string{}
+	var walk func(where string, node any)
+	walk = func(where string, node any) {
+		switch node := node.(type) {
+		case map[string]any:
+			for key, value := range node {
+				if text, ok := value.(string); ok && (key == "description" || key == "summary") {
+					texts[where+"/"+key] = text
+					continue
+				}
+				walk(where+"/"+key, value)
+			}
+		case []any:
+			for n, value := range node {
+				walk(fmt.Sprintf("%s/%d", where, n), value)
+			}
+		}
+	}
+	walk("", tree)
+	return texts, nil
+}
+
+// Words returns the words a description gives in backticks, sorted.
+func Words(description string) []string {
+	var words []string
+	for _, match := range wordInText.FindAllStringSubmatch(description, -1) {
+		words = append(words, match[1])
+	}
+	slices.Sort(words)
+	return words
+}
+
+var wordInText = regexp.MustCompile("`([a-z_]+)`")
 
 // apiDir locates the repository's api/ from this file, five directories below
 // the repository root (tests run without -trimpath).
@@ -151,7 +240,7 @@ func (c *Contract) validateResponse(req *http.Request, status int, header http.H
 	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
 		return err
 	}
-	return c.checkProblemCode(route.Operation, header, body)
+	return c.checkProblemCode(route.Operation, status, header, body)
 }
 
 func (c *Contract) validateRequest(req *http.Request) error {
@@ -205,16 +294,53 @@ func (c *Contract) enum(name, property string) ([]string, error) {
 		return nil, fmt.Errorf("no schema %q in the contract", name)
 	}
 	prop, ok := schema.Value.Properties[property]
-	if !ok || len(prop.Value.Enum) == 0 {
-		return nil, fmt.Errorf("%s.%s has no enum", name, property)
+	if !ok {
+		return nil, fmt.Errorf("%s has no property %s", name, property)
 	}
-	values := make([]string, len(prop.Value.Enum))
-	for i, v := range prop.Value.Enum {
-		s, ok := v.(string)
-		if !ok {
-			return nil, fmt.Errorf("%s.%s: enum value %v is not a string", name, property, v)
+	return stringEnum(name+"."+property, besidesNull(prop.Value))
+}
+
+// besidesNull is what s may be other than null when it is one of two
+// schemas, null and another; else s itself.
+func besidesNull(s *openapi3.Schema) *openapi3.Schema {
+	either := slices.Concat(s.OneOf, s.AnyOf)
+	if len(either) == 2 {
+		for i, ref := range either {
+			if ref.Value.Type.Is(openapi3.TypeNull) {
+				return either[1-i].Value
+			}
 		}
-		values[i] = s
+	}
+	return s
+}
+
+func (c *Contract) parameterEnum(operationID, name string) ([]string, error) {
+	for _, op := range c.Operations() {
+		for _, p := range op.inQuery() {
+			if op.ID == operationID && p.Name == name {
+				s := p.Schema.Value
+				if s.Type.Is(openapi3.TypeArray) {
+					s = s.Items.Value
+				}
+				return stringEnum(operationID+"'s "+name, s)
+			}
+		}
+	}
+	return nil, fmt.Errorf("no operation %s with a query parameter %s in the contract", operationID, name)
+}
+
+// stringEnum is the enum of s, whose place in the contract is what.
+func stringEnum(what string, s *openapi3.Schema) ([]string, error) {
+	if len(s.Enum) == 0 {
+		return nil, fmt.Errorf("%s has no enum", what)
+	}
+	values := make([]string, len(s.Enum))
+	for i, v := range s.Enum {
+		word, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s: enum value %v is not a string", what, v)
+		}
+		values[i] = word
 	}
 	return values, nil
 }

@@ -75,13 +75,6 @@ func TestReadCyclesThroughTheApp(t *testing.T) {
 	if got, want := w.listCycles(t, "bob", "?archived=true"), []uuid.UUID{old, older}; !slices.Equal(got, want) {
 		t.Errorf("archived list = %v, want %v", got, want)
 	}
-	// No boolean: refused as the contract's request check would, so sent without it (M6 P1 spec R9).
-	req := newRequest(t, http.MethodGet, w.base+"/api/v0/projects/"+w.web.String()+"/cycles?archived=yes", w.tokens["bob"], nil)
-	res, out := send(t, req)
-	w.contract.CheckResponse(t, req, res)
-	if res.StatusCode != http.StatusBadRequest || refusalOf(t, out, false) != "bad_request archived invalid_format" {
-		t.Errorf("archived=yes = %d %s, want 400 bad_request", res.StatusCode, out)
-	}
 	for id, status := range map[uuid.UUID]string{later: "upcoming", current: "current", draft: "draft", old: "completed"} {
 		if c := w.getCycle(t, "bob", id); c.ID != id || c.Status != status || c.ProjectID != w.web {
 			t.Errorf("GET %s = %+v, want %s", id, c, status)

@@ -200,7 +200,7 @@ func TestListingHistoricalAssignees(t *testing.T) {
 				t.Fatalf("continued cell %+v %v", continued, err)
 			}
 			input.Query.Filters.Assignees = issuedomain.IDFilter{IDs: []uuid.UUID{w.ids["bob"]}}
-			input.Query.Filters.Target = []issuedomain.DateFilter{{None: true}}
+			input.Query.Filters.Target = &issuedomain.DateFilter{None: true}
 			input.Query.Cursor = &issuedomain.ListCursor{Order: input.Query.Order, Key: []byte("null"), ID: none}
 			empty, err := listing.Read(ctx, input)
 			if err != nil || empty.Total != 1 || empty.Data == nil || len(empty.Data) != 0 || empty.NextCursor != "" || empty.Groups != nil || empty.SubgroupTotals != nil {

@@ -186,5 +186,5 @@ export function savedQuery(view: View) {
   if (group_by !== null || sub_group_by !== null) {
     throw new Error(`the view ${view.name} groups its work items`);
   }
-  return { ...view.filters, order_by: order_by as IssueQuery["order_by"], sub_issue: String(sub_issue) };
+  return { ...view.filters, order_by: order_by as IssueQuery["order_by"], sub_issue };
 }

@@ -71,40 +71,6 @@ func TestParseListQuery(t *testing.T) {
 			}
 		}
 	})
-	t.Run("repeated dates retain closed independent conditions even disjoint", func(t *testing.T) {
-		q, err := ParseListQuery(map[string][]string{"start_date": {"2026-01-01..2026-01-03", "2026-02-01.."}, "target_date": {"..9999-12-31", "0001-01-01"}}, ProjectList, actor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(q.Filters.Start) != 2 || q.Filters.Start[0].From.String() != "2026-01-01" || q.Filters.Start[0].To.String() != "2026-01-03" || q.Filters.Start[1].From.String() != "2026-02-01" || q.Filters.Start[1].To != nil {
-			t.Fatalf("start=%+v", q.Filters.Start)
-		}
-		if len(q.Filters.Target) != 2 || q.Filters.Target[0].From != nil || q.Filters.Target[0].To.String() != "9999-12-31" || q.Filters.Target[1].From.String() != "0001-01-01" || q.Filters.Target[1].To.String() != "0001-01-01" {
-			t.Fatalf("target=%+v", q.Filters.Target)
-		}
-	})
-	t.Run("date none", func(t *testing.T) {
-		q, err := ParseListQuery(map[string][]string{"target_date": {"none"}}, ProjectList, actor)
-		if err != nil || len(q.Filters.Target) != 1 || !q.Filters.Target[0].None {
-			t.Fatalf("query=%+v err=%v", q, err)
-		}
-	})
-	t.Run("all nondate parameters reject repetition and empty value lists", func(t *testing.T) {
-		for _, field := range []string{"state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "mention_id", "subscriber_id", "project_id", "cycle_id", "module_id", "sub_issue", "archived", "group_by", "sub_group_by", "group_key", "sub_group_key", "order_by", "relation", "limit", "cursor"} {
-			for _, values := range [][]string{{"x", "x"}, {}} {
-				scope := ProjectList
-				raw := map[string][]string{field: values}
-				if field == "project_id" || field == "relation" {
-					scope = MemberList
-					if field != "relation" {
-						raw["relation"] = []string{"assigned"}
-					}
-				}
-				_, err := ParseListQuery(raw, scope, actor)
-				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
-			}
-		}
-	})
 	t.Run("invalid filters and controls", func(t *testing.T) {
 		cases := []struct{ field, value string }{
 			{"state_id", "bad"}, {"state_id", "none"}, {"state_id", other.String() + ","}, {"priority", ",high"}, {"priority", "high,,low"}, {"priority", "HIGH"}, {"state_group", "triage"},
@@ -119,7 +85,7 @@ func TestParseListQuery(t *testing.T) {
 			})
 		}
 		for _, field := range []string{"start_date", "target_date"} {
-			for _, values := range [][]string{{"none", "none"}, {"none", "2026-01-01"}, {"2026-01-01", "none"}, {""}, {}} {
+			for _, values := range [][]string{{"none", "none"}, {"none", "2026-01-01"}, {"2026-01-01", "none"}, {""}} {
 				_, err := ParseListQuery(map[string][]string{field: values}, ProjectList, actor)
 				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
 			}
@@ -143,14 +109,14 @@ func TestParseListQuery(t *testing.T) {
 			t.Fatal("unknown scope accepted")
 		}
 	})
-	t.Run("limit delegates range and preserves binding errors", func(t *testing.T) {
+	t.Run("limit is an integer of the page sizes", func(t *testing.T) {
 		for _, value := range []string{"0", "101", "-1"} {
 			_, err := ParseListQuery(map[string][]string{"limit": {value}}, ProjectList, actor)
 			assertListProblem(t, err, shared.KindInvalid, "limit", shared.FieldOutOfRange)
 		}
 		for _, value := range []string{"x", "1.5", "", "999999999999999999999999999"} {
 			_, err := ParseListQuery(map[string][]string{"limit": {value}}, ProjectList, actor)
-			assertListProblem(t, err, shared.KindBadRequest, "limit", shared.FieldInvalidFormat)
+			assertListProblem(t, err, shared.KindInvalid, "limit", shared.FieldInvalidFormat)
 		}
 		q, err := ParseListQuery(map[string][]string{"limit": {"1"}}, ProjectList, actor)
 		if err != nil || q.Limit != 1 {

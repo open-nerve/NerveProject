@@ -137,8 +137,11 @@ func TestProjectViewsThroughTheApp(t *testing.T) {
 		want := "validation_failed name too_short; description invalid_format; logo_props.emoji.value invalid_format; " +
 			"filters.cycle_id[0] not_allowed; filters.priority[0] not_allowed; display_filters.layout not_allowed; display_filters.order_by not_allowed"
 		before := w.listedViews(t, "alice", web)
-		w.refusedAs(t, "bob", http.MethodPost, web, bad, http.StatusUnprocessableEntity, want)
-		w.refusedAs(t, "bob", http.MethodPatch, viewPath(bobs.ID), bad, http.StatusUnprocessableEntity, want)
+		for method, path := range map[string]string{http.MethodPost: web, http.MethodPatch: viewPath(bobs.ID)} {
+			if got := refusalOf(t, []byte(draftRequest(t, w, "bob", method, path, bad, http.StatusUnprocessableEntity)), false); got != want {
+				t.Errorf("%s %s = %s; want %s", method, path, got, want)
+			}
+		}
 		// A workspace's view's key is no project view's.
 		w.refusedAs(t, "bob", http.MethodPost, web, `{"name":"Across","filters":{"project_id":["`+w.web.String()+`"]}}`,
 			http.StatusUnprocessableEntity, "validation_failed filters.project_id not_allowed")

@@ -93,7 +93,7 @@ func (w deactivationWorld) preconditions(t *testing.T) {
 		(SELECT string_agg(p.name || ' ' || m.role || CASE WHEN m.is_active THEN '' ELSE ' ended' END, ', ' ORDER BY p.name COLLATE "C")
 			FROM project_members m JOIN projects p ON p.id = m.project_id WHERE m.member_id = $3),
 		(SELECT 'Solo archived' FROM projects WHERE id = $1 AND archived_at IS NOT NULL),
-		(SELECT 'gamma declined' FROM workspace_member_invites WHERE id = $2 AND responded_at IS NOT NULL AND NOT accepted AND deleted_at IS NULL))`,
+		(SELECT 'gamma declined' FROM workspace_member_invites WHERE id = $2 AND responded_at IS NOT NULL AND deleted_at IS NULL))`,
 		w.solo, w.bobsDeclined, w.ids["bob"]).Scan(&got); err != nil {
 		t.Fatal(err)
 	}

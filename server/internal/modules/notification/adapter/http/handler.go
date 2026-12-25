@@ -16,7 +16,7 @@ import (
 
 // ListNotificationsUseCase is app.ListNotifications.
 type ListNotificationsUseCase interface {
-	Execute(ctx context.Context, slug string, q domain.ListQuery, limit *int, cursor *string) (app.NotificationPage, error)
+	Execute(ctx context.Context, slug string, v domain.ListValues, limit *int, cursor *string) (app.NotificationPage, error)
 }
 
 // GetUnreadCountUseCase is app.GetUnreadCount.
@@ -43,11 +43,10 @@ type UseCases struct {
 }
 
 // Register mounts the module's routes on router behind api's per-route
-// middlewares; api.Errors answers binding, decoding and handler errors,
-// and each workspace operation's query is held to its own parameters
-// first (query.go). Every operation needs a token.
+// middlewares; api.Errors answers binding, decoding and handler errors.
+// Every operation needs a token.
 func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
-	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, []gen.StrictMiddlewareFunc{withOwnQuery}, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  api.Errors.BodyError,
 		ResponseErrorHandlerFunc: api.Errors.Write,
 	})
@@ -56,9 +55,9 @@ func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
 		middlewares = append(middlewares, m)
 	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
-		BaseRouter:       router,
+		BaseRouter:       api.Operations(router, gen.ParamShapes()),
 		Middlewares:      middlewares,
-		ErrorHandlerFunc: listBindingError(api),
+		ErrorHandlerFunc: api.Errors.BadRequest,
 	})
 }
 

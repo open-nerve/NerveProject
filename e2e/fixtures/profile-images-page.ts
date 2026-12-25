@@ -10,6 +10,7 @@ import { bodiesSentTo } from "./settings-pages";
 import { watchPage } from "./browser";
 import type { PageFileStoryWorld } from "./file-story";
 import { fileWorld } from "./file-world";
+import { cookieProbeHeader } from "./profile-image-wire";
 import { completeFile, filePixel, readFile } from "./storage";
 
 type Prepared = components["schemas"]["PreparedAsset"];
@@ -60,10 +61,12 @@ export async function profileImagePage(world: PageFileStoryWorld, info: TestInfo
     return recorded;
   };
   const probe = async () => {
-    const sent = page.waitForRequest((request) => request.url() === `${baseURL}/api/v0/instance?image-cookie-probe=1`);
+    const sent = page.waitForRequest((request) => cookieProbeHeader in request.headers());
     expect(
       await page.evaluate(
-        async () => (await fetch("/api/v0/instance?image-cookie-probe=1", { credentials: "include" })).status
+        async (header) =>
+          (await fetch("/api/v0/instance", { credentials: "include", headers: { [header]: "1" } })).status,
+        cookieProbeHeader
       )
     ).toBe(200);
     const headers = world.wire

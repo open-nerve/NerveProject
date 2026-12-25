@@ -154,14 +154,14 @@ test("F4 (browser): private S3 transfer binds browser File length/type, returns 
   }
   for (const id of [asset.id, copied.id]) {
     // eslint-disable-next-line no-await-in-loop
-    const deleted = await world.api.DELETE("/api/v0/assets/{id}", {
-      params: { path: { id } },
+    const deleted = await world.api.DELETE("/api/v0/assets/{asset_id}", {
+      params: { path: { asset_id: id } },
       headers: bearer(w.owner.token),
     });
     expect(deleted.response.status).toBe(204);
     // eslint-disable-next-line no-await-in-loop
-    const read = await world.api.GET("/api/v0/assets/{id}/content", {
-      params: { path: { id } },
+    const read = await world.api.GET("/api/v0/assets/{asset_id}/content", {
+      params: { path: { asset_id: id } },
       headers: bearer(w.owner.token),
     });
     expect(read.response.status).toBe(404);

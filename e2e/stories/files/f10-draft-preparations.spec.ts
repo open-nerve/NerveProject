@@ -66,8 +66,8 @@ fileStory(
     expect(JSON.stringify(refused.error)).not.toContain("same.txt");
     expect(
       (
-        await api.DELETE("/api/v0/assets/{id}", {
-          params: { path: { id: recovered.id } },
+        await api.DELETE("/api/v0/assets/{asset_id}", {
+          params: { path: { asset_id: recovered.id } },
           headers: bearer(w.owner.token),
         })
       ).response.status
@@ -76,8 +76,8 @@ fileStory(
     expect(deleted[0]?.deleted_at).not.toBeNull();
     expect(
       (
-        await api.DELETE("/api/v0/assets/{id}", {
-          params: { path: { id: recovered.id } },
+        await api.DELETE("/api/v0/assets/{asset_id}", {
+          params: { path: { asset_id: recovered.id } },
           headers: bearer(w.owner.token),
         })
       ).response.status
@@ -127,8 +127,8 @@ fileStory(
       "source.png",
       uploadStatus
     );
-    const failed = await api.POST("/api/v0/assets/{id}/duplicate", {
-      params: { path: { id: source.id } },
+    const failed = await api.POST("/api/v0/assets/{asset_id}/duplicate", {
+      params: { path: { asset_id: source.id } },
       body: { purpose: "DRAFT_ISSUE_DESCRIPTION", scope: { kind: "draft", id: w.draft.id } },
       headers: bearer(w.owner.token),
     });
@@ -151,8 +151,12 @@ fileStory(
     });
     expect(await readFile(api, w.owner.token, source.id)).toEqual(bytes);
     expect(
-      (await api.DELETE("/api/v0/assets/{id}", { params: { path: { id: target.id } }, headers: bearer(w.owner.token) }))
-        .response.status
+      (
+        await api.DELETE("/api/v0/assets/{asset_id}", {
+          params: { path: { asset_id: target.id } },
+          headers: bearer(w.owner.token),
+        })
+      ).response.status
     ).toBe(204);
     expect(await draftPublished(api, w.owner.token, w.draft.id)).toMatchObject({
       status: 201,
