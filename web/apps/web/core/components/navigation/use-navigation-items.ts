@@ -35,7 +35,6 @@ function navigationItemsOf(
       icon: WorkItemsOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
       shouldRender: true,
-      sortOrder: 1,
     },
     {
       i18n_key: "sidebar.cycles",
@@ -45,7 +44,6 @@ function navigationItemsOf(
       icon: CyclesOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       shouldRender: project.cycle_view,
-      sortOrder: 2,
     },
     {
       i18n_key: "sidebar.modules",
@@ -55,7 +53,6 @@ function navigationItemsOf(
       icon: ModuleOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
       shouldRender: project.module_view,
-      sortOrder: 3,
     },
     {
       i18n_key: "sidebar.views",
@@ -65,7 +62,6 @@ function navigationItemsOf(
       icon: ViewsOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
       shouldRender: viewEntryOn(project, role),
-      sortOrder: 4,
     },
     {
       i18n_key: "sidebar.intake",
@@ -75,7 +71,6 @@ function navigationItemsOf(
       icon: IntakeOutline,
       access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
       shouldRender: intakeEntryOn(project, role),
-      sortOrder: 6,
     },
   ];
   return items.filter((item) => item.shouldRender && role !== undefined && item.access.includes(role));

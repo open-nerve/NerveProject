@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useParams, useLocation, Link } from "react-router";
 import type { ProjectTab } from "@nerve/api-client";
@@ -34,7 +34,6 @@ export type TNavigationItem = {
   icon: React.ElementType;
   access: EUserPermissions[];
   shouldRender: boolean;
-  sortOrder: number;
   i18n_key: string;
   key: ProjectTab;
 };
@@ -84,20 +83,13 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
     activeItem,
   });
 
-  // Filter and sort navigation items
-  const allNavigationItems = navigationItems
-    .filter((item) => item.shouldRender)
-    .toSorted((a: TNavigationItem, b: TNavigationItem) => a.sortOrder - b.sortOrder);
-
-  // Split items into two categories:
+  // Split items into two categories, the same arrays until an item changes: the layout measures the tabs anew then
   // 1. visibleNavigationItems: Items NOT user-hidden (may still overflow due to space)
   // 2. hiddenNavigationItems: Items user explicitly hid (always in overflow with "Show" icon)
-  const visibleNavigationItems = allNavigationItems.filter(
-    (item: TNavigationItem) => !navigation.hide_in_more_menu.includes(item.key)
-  );
-  const hiddenNavigationItems = allNavigationItems.filter((item: TNavigationItem) =>
-    navigation.hide_in_more_menu.includes(item.key)
-  );
+  const [visibleNavigationItems, hiddenNavigationItems] = useMemo(() => {
+    const isHidden = (item: TNavigationItem) => navigation.hide_in_more_menu.includes(item.key);
+    return [navigationItems.filter((item) => !isHidden(item)), navigationItems.filter(isHidden)];
+  }, [navigationItems, navigation.hide_in_more_menu]);
 
   // Responsive tab layout hook
   const { visibleItems, overflowItems, hasOverflow, itemRefs, containerRef } = useResponsiveTabLayout({
@@ -106,7 +98,7 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
     isActive,
   });
 
-  if (allNavigationItems.length === 0) return null;
+  if (navigationItems.length === 0) return null;
   if (!project) return null;
 
   // Permission checks
@@ -147,7 +139,6 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
             {/* Render visible tab items */}
             {visibleItems.map((item) => {
               const itemIsActive = isActive(item);
-              const originalIndex = allNavigationItems.indexOf(item);
 
               return (
                 <TabNavigationVisibleItem
@@ -157,7 +148,7 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
                   navigation={navigation}
                   changes={changes}
                   itemRef={(el) => {
-                    itemRefs.current[originalIndex] = el;
+                    itemRefs.current[item.key] = el;
                   }}
                 />
               );
@@ -178,12 +169,11 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
             <div className="pointer-events-none absolute -z-10 opacity-0">
               {visibleNavigationItems.map((item: TNavigationItem) => {
                 const itemIsActive = isActive(item);
-                const originalIndex = allNavigationItems.indexOf(item);
                 return (
                   <div
                     key={`measure-hidden-${item.key}`}
                     ref={(el) => {
-                      itemRefs.current[originalIndex] = el;
+                      itemRefs.current[item.key] = el;
                     }}
                     className="inline-block"
                   >

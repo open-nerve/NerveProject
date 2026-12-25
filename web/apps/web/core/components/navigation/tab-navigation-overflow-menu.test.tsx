@@ -26,13 +26,12 @@ vi.mock("@nerve/propel/menu", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** A tab of Web's header, as the header lists it. */
-const tabOf = (key: ProjectTab, sortOrder: number): TNavigationItem => ({
+const tabOf = (key: ProjectTab): TNavigationItem => ({
   name: key,
   href: `/acme/projects/p-web/${key}`,
   icon: () => null,
   access: [],
   shouldRender: true,
-  sortOrder,
   i18n_key: `sidebar.${key}`,
   key,
 });
@@ -52,7 +51,7 @@ function offered(navigation: ProjectNavigation, tabChanges: TTabChanges | undefi
   renderToStaticMarkup(
     <MemoryRouter>
       <TabNavigationOverflowMenu
-        overflowItems={[tabOf("cycles", 2), tabOf("modules", 3)]}
+        overflowItems={[tabOf("cycles"), tabOf("modules")]}
         isActive={() => false}
         navigation={navigation}
         changes={tabChanges}
