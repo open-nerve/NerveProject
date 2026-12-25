@@ -79,7 +79,7 @@ function resources(parentId: string | null, withRelations = false) {
     else if (
       (call.path === "/api/v0/issues/R1" ||
         call.path === `/api/v0/workspaces/${ws.slug}/issues/${project.identifier}-1`) &&
-      !app.issue.verification.isUncertain(source.id)
+      !app.issue.verification.isUnsettled(source.id)
     )
       call.answer(json(200, source));
   });
@@ -162,7 +162,7 @@ it("nativeLinkCountComesFromAuthorityAndReadRefusalKeepsTheConfirmedDeletion", a
   );
   creating.call.answer(json(201, link));
   await until(() => nerve.to("/api/v0/issues/R1").length === 1, "created link count");
-  expect(app.issue.issues.getIssueById(source.id)).toBeUndefined();
+  expect(app.issue.issues.getIssueById(source.id)?.link_count, "reckoned by nobody but nerve").toBe(4);
   const authoritative = { ...source, link_count: 11, updated_at: "2026-10-29T00:00:00Z" };
   nerve.to("/api/v0/issues/R1")[0]!.answer(json(200, authoritative));
   await creating.promise;

@@ -30,8 +30,8 @@ export const Attachments = observer(function Attachments({
   /** Whether a transfer is on the wire; a host that moves or publishes must wait for it. */
   onBusyChange?(busy: boolean): void;
   /**
-   * The command a host re-read confirmed while it unmounted this widget, once, so that the focus it lost returns; none
-   * where the user has given the focus to another control meanwhile.
+   * The command confirmed before this widget was drawn anew, its host's body withdrawn meanwhile: once, so that the
+   * focus it lost returns; none where the user has given the focus to another control meanwhile.
    */
   takeFocus?(): "uploaded" | "deleted" | undefined;
   /** A transfer or deletion starts: the host's notice of an earlier result ends. */

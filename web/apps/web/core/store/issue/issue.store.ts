@@ -139,7 +139,7 @@ export class IssueStore {
       this.root.permissionReads.current(this.permissionProof.get(issueId) ?? 0, issue.workspace_id, [
         issue.project_id,
       ]) &&
-      !this.root.verification.isUncertain(issueId)
+      !this.root.verification.withholds(issueId)
       ? issue
       : undefined;
   };

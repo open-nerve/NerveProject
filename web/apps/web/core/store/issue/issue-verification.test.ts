@@ -1,0 +1,153 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+// A work item held and read again by its ID, as a write that may have changed it asks for: it is shown as it is held
+// until that read ends, and no more once nerve could not confirm it, not even while it is asked again, until nerve does.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { track, until } from "@/lib/auth/fake-time";
+import { IssueListBinding } from "./helpers/issue-list-binding";
+import { issueDetailOf, issueOf, issueStoreTab } from "./fake-issues";
+
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
+
+const X = "/api/v0/issues/x";
+const EARLIER = "2026-10-27T00:00:00Z";
+const LATER = "2026-10-29T00:00:00Z";
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await issueStoreTab();
+});
+afterEach(() => {
+  tab.app.dispose();
+  vi.useRealTimers();
+});
+const root = () => tab.app.issue;
+const holds = (issue = issueDetailOf("x")) => root().issues.acceptRead(issue, root().captureRead());
+const shown = () => root().issues.getIssueById("x")?.name;
+const list = () =>
+  new IssueListBinding(root(), { scope: "project", ...root().scope("ws", "A"), query: { order_by: "sort_order" } });
+
+/** What reads the work item again: its own page, a write's confirmation, a list that needs to know where it is. */
+const again: Record<string, () => Promise<unknown>> = {
+  "its page": () => root().issues.refreshAuthoritative("x"),
+  "a write of what hangs on it": () => root().issues.refreshAuthoritative("x", { afterWrite: true }),
+  "a list": async () => root().verification.require("x", list()),
+};
+const readers = Object.keys(again);
+/** The read again begun by reader, once nerve has it. */
+async function readAgain(reader: string): Promise<{ call: Call; ended: ReturnType<typeof track> }> {
+  const at = tab.nerve.to(X).length;
+  const ended = track(again[reader]!());
+  await until(() => tab.nerve.to(X).length > at, "the read again");
+  return { call: tab.nerve.to(X)[at]!, ended };
+}
+/** The answers that do not confirm the work item held, and what is then said of it. */
+const unconfirmed = [
+  { says: "gone", answer: () => problem(404, "issue.not_found"), missing: true },
+  { says: "refused", answer: () => problem(403, "forbidden"), missing: false },
+  { says: "unavailable", answer: () => problem(503, "server_busy"), missing: false },
+];
+
+describe.each(readers)("read again for %s", (reader) => {
+  it("a work item held stays shown until the answer, which then takes its place", async () => {
+    holds();
+    const { call } = await readAgain(reader);
+    expect(shown()).toBe("x");
+    expect(root().issues.getIssueDetailById("x")?.description_html).toBe("<p>Server detail</p>");
+    call.answer(json(200, { ...issueDetailOf("x"), name: "renamed", updated_at: LATER }));
+    await until(() => shown() === "renamed", "nerve's answer");
+  });
+
+  it.each(unconfirmed)("one nerve says is $says is shown no more", async ({ answer, missing }) => {
+    holds();
+    const { call } = await readAgain(reader);
+    call.answer(answer());
+    await until(() => shown() === undefined, "its withdrawal");
+    expect(root().issues.held("x"), "kept to be shown again").toMatchObject({ name: "x" });
+    expect(root().verification.isMissing("x")).toBe(missing);
+    expect(root().verification.getError("x") !== undefined).toBe(!missing);
+  });
+});
+
+describe.each(unconfirmed)("a work item nerve said is $says", ({ answer }) => {
+  it.each(["its page", "a write of what hangs on it"] as const)(
+    "is not shown while it is read again for %s, but once nerve gives it",
+    async (reader) => {
+      holds();
+      const first = await readAgain("its page");
+      first.call.answer(answer());
+      await until(() => first.ended.settled, "the first answer");
+      const { call, ended } = await readAgain(reader);
+      expect(shown(), "asked again").toBeUndefined();
+      call.answer(json(200, issueDetailOf("x")));
+      await until(() => ended.settled, "the second answer");
+      expect(shown()).toBe("x");
+      expect(root().verification.getError("x")).toBeUndefined();
+    }
+  );
+});
+
+it("a work item of which nerve keeps giving an older copy than the one held is shown no more, nor while it is asked again", async () => {
+  holds({ ...issueDetailOf("x"), updated_at: LATER });
+  const old = () => json(200, { ...issueDetailOf("x"), name: "old", updated_at: EARLIER });
+  const { call, ended } = await readAgain("its page");
+  call.answer(old());
+  await until(() => ended.settled, "the answer");
+  expect(shown()).toBeUndefined();
+  const retry = await readAgain("its page");
+  expect(shown()).toBeUndefined();
+  retry.call.answer(json(200, { ...issueDetailOf("x"), updated_at: LATER }));
+  await until(() => retry.ended.settled, "the retry");
+  expect(shown()).toBe("x");
+});
+
+it("a work item not held yet is not shown while it is first read, and is neither gone nor refused", async () => {
+  const { call, ended } = await readAgain("its page");
+  expect(shown()).toBeUndefined();
+  expect(root().verification.isUnsettled("x")).toBe(true);
+  expect([root().verification.isMissing("x"), root().verification.getError("x")]).toEqual([false, undefined]);
+  call.answer(json(200, issueDetailOf("x")));
+  await until(() => ended.settled, "its first read");
+  expect(shown()).toBe("x");
+  expect(root().verification.isUnsettled("x")).toBe(false);
+});
+
+it("a change of a work item whose turn comes while it is read again is sent, and stays shown though that read is older", async () => {
+  holds();
+  const { call, ended } = await readAgain("its page");
+  const change = track(
+    root().writes.updateIssue("x", () => ({ priority: "high" }), undefined, root().scope("ws", "A"))
+  );
+  const patch = () => tab.nerve.calls.find(({ method }) => method === "PATCH");
+  await until(() => !!patch() || change.settled, "the change");
+  expect(change.error).toBeUndefined();
+  const changed = { ...issueDetailOf("x"), priority: "high" as const, updated_at: LATER };
+  patch()!.answer(json(200, changed));
+  await until(() => change.settled, "nerve's answer");
+  const priority = () => root().issues.getIssueById("x")?.priority;
+  expect(priority()).toBe("high");
+  // nerve read the work item before it changed it: it is asked once more what it is now.
+  call.answer(json(200, issueDetailOf("x")));
+  await until(() => tab.nerve.to(X).filter(({ method }) => method === "GET").length === 2, "the read sent again");
+  expect(priority()).toBe("high");
+  tab.nerve.to(X).at(-1)!.answer(json(200, changed));
+  await until(() => ended.settled, "the read's end");
+  expect([priority(), ended.error, root().verification.getError("x")]).toEqual(["high", undefined, undefined]);
+});
+
+it("a list keeps the row of a work item it has read again, and drops it from what it shows once nerve does not give it", async () => {
+  const rows = () => list0.group()?.rows.map((row) => root().issues.getIssueById(row.id)?.name);
+  const list0 = list();
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/projects/A/issues")
+      call.answer(json(200, { total: 2, data: [issueOf("x"), issueOf("y")], next_cursor: null }));
+  };
+  await list0.fetchFirst();
+  const { call } = await readAgain("a write of what hangs on it");
+  expect(rows()).toEqual(["x", "y"]);
+  call.answer(problem(503, "server_busy"));
+  await until(() => rows()?.[0] === undefined, "its withdrawal");
+  expect(rows()).toEqual([undefined, "y"]);
+});

@@ -9,6 +9,8 @@ import type { IssueReadToken, IssueRootStore } from "./root.store";
 type Verification = {
   id: string;
   status: "pending" | "missing" | "error" | "unconfirmed";
+  /** The last read that ended could not confirm the copy held: nobody is shown that until a read does. */
+  withheld: boolean;
   error?: unknown;
   freshnessFloor: number;
   identity: string;
@@ -37,8 +39,16 @@ export class IssueVerification {
   end(round: VerificationRound): void {
     if (--round.users === 0 && this.current === round) this.current = undefined;
   }
-  isUncertain(id: string): boolean {
-    return this.records.has(id);
+  /** Whether the copy held is not to be shown. One that is only being read again is: nothing says it is wrong. */
+  withholds(id: string): boolean {
+    return this.records.get(id)?.withheld ?? false;
+  }
+  /**
+   * Whether nerve has yet to say what the work item is: a read of it is out, or failed and can be tried again. An item
+   * not shown meanwhile is not gone.
+   */
+  isUnsettled(id: string): boolean {
+    return this.records.has(id) && !this.isMissing(id);
   }
   /** A final owner read found no visible entity; consumers may retire local input without changing verification. */
   isMissing(id: string): boolean {
@@ -99,15 +109,7 @@ export class IssueVerification {
       this.end(round);
       return;
     }
-    if (!this.records.has(id))
-      runInAction(() =>
-        this.records.set(id, {
-          id,
-          status: "pending",
-          freshnessFloor: this.root.readSerial,
-          identity: this.identity(id),
-        })
-      );
+    if (!this.records.has(id)) this.expect(id, this.root.readSerial);
     // Start after synchronous confirmation has published the authoritative write answer.
     void this.request(id, round, false)
       .catch(() => {})
@@ -152,6 +154,25 @@ export class IssueVerification {
     const held = this.root.issues.held(id);
     return this.root.permissionReads.identity(held?.workspace_id, held ? [held.project_id] : []);
   }
+  /**
+   * From now on only a read sent after serial says what the work item is. What the last one said of it, by the
+   * caller's permissions now, holds until then.
+   */
+  private expect(id: string, serial: number): void {
+    const identity = this.identity(id);
+    const last = this.records.get(id);
+    const said = last?.identity === identity ? last : undefined;
+    runInAction(() =>
+      this.records.set(id, {
+        id,
+        status: "pending",
+        withheld: said?.withheld ?? false,
+        error: said?.error,
+        freshnessFloor: serial,
+        identity,
+      })
+    );
+  }
   private request(
     id: string,
     round: VerificationRound,
@@ -164,15 +185,7 @@ export class IssueVerification {
     if (held === null || (held && !this.root.canSeeIssue(held))) return Promise.resolve(undefined);
     const identity = this.identity(id);
     // A completed resource write needs evidence sent after that write, even without list consumers.
-    if (minimumSerial !== undefined)
-      runInAction(() =>
-        this.records.set(id, {
-          id,
-          status: "pending",
-          freshnessFloor: minimumSerial,
-          identity,
-        })
-      );
+    if (minimumSerial !== undefined) this.expect(id, minimumSerial);
     const existing = [this.inFlight.get(id), round.ids.get(id)].find(
       (request) =>
         request?.identity === identity &&
@@ -186,16 +199,7 @@ export class IssueVerification {
     const record = this.records.get(id);
     if (record && record.identity === identity && record.status !== "pending" && !explicit)
       return record.error ? Promise.reject(record.error) : Promise.resolve(undefined);
-    if (!record || record.identity !== identity || explicit)
-      runInAction(() =>
-        this.records.set(id, {
-          id,
-          status: "pending",
-          error: record?.identity === identity ? record.error : undefined,
-          freshnessFloor: this.root.readSerial,
-          identity,
-        })
-      );
+    if (!record || record.identity !== identity || explicit) this.expect(id, this.root.readSerial);
     const request: VerificationRequest = { identity, promise: undefined as never };
     const job = Promise.resolve()
       .then(() => this.read(id, round, retryStaleDetail, request))
@@ -247,6 +251,7 @@ export class IssueVerification {
         this.records.set(id, {
           id,
           status: missing ? "missing" : "error",
+          withheld: true,
           error: missing ? undefined : error,
           freshnessFloor: this.root.readSerial,
           identity: this.identity(id),
@@ -267,10 +272,17 @@ export class IssueVerification {
     const uncertain = this.records.get(id);
     if (uncertain) {
       const latest = this.root.issues.held(id);
-      if (retryStaleDetail && latest && !("description_html" in latest) && this.root.canSeeIssue(latest))
-        return this.read(id, round, false, request);
+      // The copy held is newer than the answer. Taken while this read was out, a write's answer say, it is what
+      // overtook it, and a read sent now is past both; else a row alone is worth one more try for its detail.
+      const overtaken = latest !== held;
+      if (
+        latest &&
+        this.root.canSeeIssue(latest) &&
+        (overtaken || (retryStaleDetail && !("description_html" in latest)))
+      )
+        return this.read(id, round, overtaken && retryStaleDetail, request);
       const error = new Error("The issue detail was superseded; retry the read");
-      runInAction(() => this.records.set(id, { ...uncertain, status: "unconfirmed", error }));
+      runInAction(() => this.records.set(id, { ...uncertain, status: "unconfirmed", withheld: true, error }));
       for (const list of lists()) list.markVerificationStale(id, error);
       return undefined;
     }

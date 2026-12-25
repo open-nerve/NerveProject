@@ -137,9 +137,10 @@ it("directConfirmImmediatelyVerifiesAcrossCopiesWithoutResendingWrite", async ()
   const { first, second, after } = await inferredMove();
   const gets = tab.nerve.calls.filter((call) => call.path === "/api/v0/issues/x" && call.method === "GET");
   expect(gets).toHaveLength(1);
-  expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+  expect(tab.app.issue.issues.getIssueById("x")).toEqual(after);
   gets[0]!.answer(problem(403, "forbidden"));
   await until(() => !!first.error && !!second.error, "verification refusal");
+  expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
   const retry = first.retryFailed();
   await until(
@@ -476,7 +477,7 @@ it("confirmedDeleteEndsPendingVerificationAndOldGetCannotScheduleFollowup", asyn
   );
   deleting.call.answer(noContent());
   await deleting.promise;
-  expect(tab.app.issue.verification.isUncertain("x")).toBe(false);
+  expect(tab.app.issue.verification.isUnsettled("x")).toBe(false);
   oldGet.answer(json(200, after));
   await vi.advanceTimersByTimeAsync(1);
   expect(tab.nerve.calls).toHaveLength(5);

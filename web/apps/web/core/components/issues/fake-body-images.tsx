@@ -243,6 +243,22 @@ export async function bodyImagesTab() {
       await tab.app.issue.issues.refreshAuthoritative(issue.id);
     });
   };
+  /** The detail withdrawn, as a read again that nerve refused leaves it; the function returned reads it once more. */
+  const withdraw = async () => {
+    const { core } = control;
+    const read = () =>
+      act(async () => {
+        await tab.app.issue.issues.refreshAuthoritative(issue.id).catch(() => undefined);
+      });
+    control.core = (call) => call.answer(problem(503, "server_busy"));
+    await read();
+    await waitForPickerDOM(() => !editor(), "the body withdrawn");
+    return async () => {
+      control.core = core;
+      await read();
+      await waitForPickerDOM(() => !!editor(), "the body drawn anew");
+    };
+  };
   /** The work item pending in its project's intake, submitted by the caller, whose project takes an intake. */
   const toIntake = async () => {
     const { respond } = tab.nerve;
@@ -265,6 +281,7 @@ export async function bodyImagesTab() {
     debounce,
     patches,
     setBody,
+    withdraw,
     toIntake,
     replaceBody,
     typeBody,

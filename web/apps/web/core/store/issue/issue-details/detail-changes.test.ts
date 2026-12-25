@@ -37,7 +37,7 @@ it("a core parent PATCH refreshes both old and new parents without guessing eith
   await until(() => tab.nerve.to("/api/v0/issues/parent").length > 0 || sent.result.settled, "old parent read");
   expect(tab.nerve.to("/api/v0/issues/parent")).toHaveLength(1);
   expect(tab.nerve.to("/api/v0/issues/other")).toHaveLength(1);
-  expect(root.issues.getIssueById("parent")).toBeUndefined();
+  expect(root.issues.getIssueById("parent")?.sub_issues_count).toBe(8);
   tab.nerve
     .to("/api/v0/issues/parent")[0]!
     .answer(json(200, { ...parent, sub_issues_count: 3, updated_at: "2026-10-29T00:00:00Z" }));

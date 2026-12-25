@@ -137,7 +137,7 @@ it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
     expect(tab.nerve.to(path)[0]!.body).toEqual({ comment_html: "<p>changed elsewhere, then here</p>" });
   }
 );
-it("choosing Edit again during an edit keeps its input, also through a re-read that remounts the form", async () => {
+it("choosing Edit again during an edit keeps its input, also through a re-read, and one that failed and remounts the form", async () => {
   await tab.render();
   await startEdit();
   await tab.fill("<p>under way</p>", editing()!);
@@ -146,7 +146,16 @@ it("choosing Edit again during an edit keeps its input, also through a re-read t
   await act(async () => {
     await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
   });
-  await waitForPickerDOM(() => !!editing() && editing() !== form, "remounted form");
+  expect([editing(), form.value]).toEqual([form, "<p>under way</p>"]);
+  const { core } = tab.control;
+  tab.control.core = (call) => call.answer(problem(503, "server_busy"));
+  await act(async () => {
+    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined);
+  });
+  expect(commentCard(), "withdrawn").toBeNull();
+  tab.control.core = core;
+  await tab.click("read owner");
+  await waitForPickerDOM(() => !!editing(), "remounted form");
   expect(editing()!.value).toBe("<p>under way</p>");
 });
 it.each([20, 15] as const)(

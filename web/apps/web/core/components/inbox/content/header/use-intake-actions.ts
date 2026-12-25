@@ -179,7 +179,7 @@ export function useIntakeActions(
     },
     accept: async () => {
       // R29: accepted by an earlier submit of this modal, or held out of the intake (by another's), it is not triaged
-      // again; one not held, a write's read again out, is triaged: nerve refuses it as a conflict if another accepted it
+      // again; one not held, as its read again failed, is triaged: nerve refuses it as a conflict if another accepted it
       const held = getIssueDetailById(issueId);
       if (!open.current?.accepted && (held === undefined || inIntake(held))) {
         acceptedFor.current = neighbour();

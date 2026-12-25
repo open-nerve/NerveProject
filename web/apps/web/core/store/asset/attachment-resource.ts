@@ -55,9 +55,9 @@ export class AttachmentResource extends PagedContent<Attachment> {
     this.confirmed({ kind: "uploaded", id: asset.id });
     if (this.current) await this.refreshConfirmed(() => this.refresh());
   }
+  /** The list, and what the host of its files says of them, as nerve has both after a command. */
   private async refresh(): Promise<void> {
-    if (this.afterChange) await this.afterChange();
-    else await this.load();
+    await Promise.all([this.load(), this.afterChange?.()]);
   }
   override dispose(): void {
     this.deletion?.dispose();

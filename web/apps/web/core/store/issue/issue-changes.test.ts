@@ -36,11 +36,11 @@ it("postWriteEvidenceCannotReusePreWriteAuthoritativeGETWithoutFetchedLists", as
   vi.spyOn(root.issueDetail.activity, "fetchActivities").mockResolvedValue([]);
   const write = track(link.createLink("ws", "A", "x", { url: "https://example.test/", title: "link" }));
   await vi.advanceTimersByTimeAsync(10);
-  old.call.answer(json(200, { ...issueDetailOf("x"), link_count: 5 }));
+  old.call.answer(json(200, { ...issueDetailOf("x"), name: "before the link", link_count: 5 }));
   await vi.advanceTimersByTimeAsync(10);
   const reads = tab.nerve.to("/api/v0/issues/x");
   expect.soft(reads).toHaveLength(2);
-  expect.soft(root.issues.getIssueById("x")).toBeUndefined();
+  expect.soft(root.issues.getIssueById("x")?.name, "the read sent before the link is not taken").toBe("x");
   if (reads[1]) reads[1].answer(json(200, { ...issueDetailOf("x"), link_count: 6, updated_at: version(2) }));
   await until(() => write.settled, "post-write count");
   expect(write.error).toBeUndefined();
@@ -454,8 +454,7 @@ async function missingReplay() {
     () => tab.nerve.to("/api/v0/issues/x").filter((call) => call.method === "GET").length === 1,
     "one replay verification"
   );
-  expect(root.issues.held("x")).toEqual(after);
-  expect(root.issues.getIssueById("x")).toBeUndefined();
+  expect(root.issues.getIssueById("x")).toEqual(after);
   return { first, second, archive, other, after, verify: tab.nerve.calls.at(-1)! };
 }
 it.each([404, 403, 500, "retired"] as const)(
@@ -564,7 +563,7 @@ it.each([200, 404, 403, 500])("R31 superseded GET %s cannot change a completed n
   );
   await old.promise;
   expect(root.issues.getIssueDetailById("x")).toEqual(after);
-  expect(root.verification.isUncertain("x")).toBe(false);
+  expect(root.verification.isUnsettled("x")).toBe(false);
   expect(tab.nerve.to("/api/v0/issues/x")).toHaveLength(2);
 });
 it.each([403, 404, 500])("R31 old success cannot clear newer refusal %s", async (status) => {
@@ -682,9 +681,9 @@ it.each(resources)("resource %s success takes new evidence after a pre-write GET
   }
   const reads = tab.nerve.to("/api/v0/issues/x");
   expect(reads).toHaveLength(2);
-  old.call.answer(json(200, { ...issueDetailOf("x"), link_count: 5, sub_issues_count: 5 }));
+  old.call.answer(json(200, { ...issueDetailOf("x"), name: "before", link_count: 5, sub_issues_count: 5 }));
   await old.promise;
-  expect(root.issues.getIssueById("x")).toBeUndefined();
+  expect(root.issues.getIssueById("x")?.name, "the read sent before the write is not taken").toBe("x");
   reads[1]!.answer(json(200, { ...issueDetailOf("x"), link_count: 6, sub_issues_count: 6, updated_at: version(2) }));
   await until(() => write.settled, "resource confirmation");
   expect(write.error).toBeUndefined();
@@ -963,7 +962,7 @@ it.each([2, 3])("newerWholeBeforeOlderWriteAnswerPreservesLatestEvidence version
     cursorBoundary: { id: "x", key: latest.sort_order },
     stale: false,
   });
-  expect(root.verification.isUncertain("x")).toBe(false);
+  expect(root.verification.isUnsettled("x")).toBe(false);
   expect(tab.nerve.calls).toHaveLength(3);
 });
 

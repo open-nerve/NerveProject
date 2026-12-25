@@ -36,36 +36,56 @@ const snapshot = {
   dirty: true,
   failure: undefined,
 };
-it("keeps only local input and confirmed receipts through pending and a temporary owner read refusal", async () => {
+it("keeps only local input and confirmed receipts through a read again and a temporary owner read refusal", async () => {
   const tab = await fixture();
   const slot = tab.inputs.slot("title");
   slot.store(snapshot);
   tab.inputs.confirm({ kind: "uploaded", id: "uploaded-file" }, "files");
   const read = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
-  expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)).toBeUndefined();
-  expect(tab.inputs.current).toBe(true);
-  expect(slot.read()).toEqual(snapshot);
-  await until(() => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length === 1, "owner pending");
-  tab.nerve.to(`/api/v0/issues/${tab.issue.id}`)[0]!.answer(problem(503, "server_busy"));
+  const reads = () => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`);
+  await until(() => reads().length === 1, "owner pending");
+  expect([tab.inputs.current, slot.read()]).toEqual([true, snapshot]);
+  reads()[0]!.answer(problem(503, "server_busy"));
   await until(() => read.settled, "owner refused");
   expect(read.error).toMatchObject({ status: 503 });
+  expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id), "the body is withdrawn").toBeUndefined();
   expect(slot.read()).toEqual(snapshot);
   expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
   await tab.readIssue();
   expect(slot.read()).toEqual(snapshot);
-  // The focus the remount lost returns once, to the control that sent the command.
+  // The focus the command lost returns once, to the control that sent it.
   expect(tab.inputs.takeFocus("other files")).toBe(false);
   expect(tab.inputs.takeFocus("files")).toBe(true);
   expect(tab.inputs.takeFocus("files")).toBe(false);
   // The control has its focus back; the notice stays with the shown body and ends when the body is next withdrawn.
   expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
   const later = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
-  expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)).toBeUndefined();
-  expect(tab.inputs.receipts).toEqual([]);
-  const reads = () => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`);
   await until(() => reads().length === 3, "later owner read");
-  reads()[2]!.answer(json(200, tab.issue));
+  expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
+  reads()[2]!.answer(problem(503, "server_busy"));
   await until(() => later.settled, "later owner read settled");
+  expect(tab.inputs.receipts).toEqual([]);
+});
+it("a body that ends while its work item is read again saves its last edit, but not one withdrawn as that read failed", async () => {
+  const tab = await fixture();
+  const flushes = () => (["title", "description"] as const).map((key) => tab.inputs.slot(key).canFlushOnUnmount);
+  const reads = () => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`);
+  const readAgain = async (n: number) => {
+    const read = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
+    await until(() => reads().length === n, `read ${n}`);
+    return async (answer: Response) => {
+      reads()[n - 1]!.answer(answer);
+      await until(() => read.settled, `read ${n} answered`);
+    };
+  };
+  const refuse = await readAgain(1);
+  expect(flushes()).toEqual([true, true]);
+  await refuse(problem(503, "server_busy"));
+  expect(flushes(), "the user is asked instead").toEqual([false, false]);
+  const give = await readAgain(2);
+  expect(flushes(), "still withdrawn").toEqual([false, false]);
+  await give(json(200, tab.issue));
+  expect(flushes()).toEqual([true, true]);
 });
 it("a new command ends the previous result's notice and its pending focus return", async () => {
   const tab = await fixture();
@@ -86,15 +106,16 @@ it("the focus goes back once, to the control named, and never from one the user 
   expect(tab.inputs.takeFocus("composer")).toBe(false);
   row!.blur();
   expect(tab.inputs.takeFocus("composer"), "not later either").toBe(false);
-  tab.inputs.returnFocus("composer");
-  tab.inputs.dialogLeft();
+  tab.inputs.dialogLeft("composer");
   row!.focus();
+  expect(tab.inputs.returnsFocusTo("composer"), "not before the dialog has left it somewhere").toBe(false);
   await Promise.resolve();
   await Promise.resolve();
+  expect(tab.inputs.returnsFocusTo("composer")).toBe(true);
   expect(tab.inputs.takeFocus("files")).toBe(false);
   expect(tab.inputs.takeFocus("composer")).toBe(true);
   expect(document.activeElement, "nothing has it until the composer does").toBe(document.body);
-  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  expect([tab.inputs.returnsFocusTo("composer"), tab.inputs.takeFocus("composer")]).toEqual([false, false]);
   tab.inputs.returnFocus("composer");
   tab.inputs.dialogLeft();
   await Promise.resolve();

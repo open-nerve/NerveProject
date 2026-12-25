@@ -119,6 +119,7 @@ async function openFiles() {
   await act(async () => button!.click());
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "files");
 }
+const titleField = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="issue.title.label"]');
 async function title(value: string) {
   await act(async () => {
     const input = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="issue.title.label"]')!;
@@ -144,11 +145,12 @@ for (const kind of ["detail", "peek"] as const) {
     };
     await complete();
     await waitForPickerDOM(() => !!pending, "canonical verification");
-    expect(document.querySelector('textarea[aria-label="issue.title.label"]')).toBeNull();
+    expect(titleField()?.value).toBe("unsaved local title");
     expect(document.body.textContent).toContain("content_files.confirmed_upload");
     expect(tab.nerve.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
     await act(async () => pending!.answer(problem(503, "server_busy")));
     await waitForPickerDOM(() => document.body.textContent?.includes("errors.server_busy") ?? false, "read error");
+    expect(titleField(), "withdrawn").toBeNull();
     core = (call) => call.answer(json(200, { ...tab.issue, attachment_count: 2 }));
     await tab.click("common.retry");
     await waitForPickerDOM(() => !!document.querySelector('textarea[aria-label="issue.title.label"]'), "fresh body");
@@ -160,21 +162,27 @@ for (const kind of ["detail", "peek"] as const) {
     expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(1);
     expect(tab.nerve.to("/api/v0/assets")).toHaveLength(1);
   });
-  it(`${kind}: a confirmed upload and deletion return the focus the re-read took to the remounted widget`, async () => {
+  it(`${kind}: a confirmed upload and deletion show in the widget, which stays and has the focus after each`, async () => {
     await render(kind);
     await openFiles();
+    const picker = document.querySelector('input[type="file"]');
+    page = { data: [attachmentOf("file-a"), attachmentOf("uploaded")], next_cursor: null };
     await complete();
-    await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "remounted picker");
-    await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
+    await waitForPickerDOM(() => document.body.textContent?.includes("uploaded.txt") ?? false, "the file uploaded");
+    await waitForPickerDOM(() => document.activeElement === picker, "picker");
     await tab.click("content_files.remove file-a.txt");
     await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
     await tab.click("content_files.confirm_delete");
     await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+    page = { data: [attachmentOf("uploaded")], next_cursor: null };
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
     await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
     await waitForPickerDOM(() => document.activeElement === tab.button("content_files.refresh"), "refresh");
+    expect(document.querySelector('input[type="file"]')).toBe(picker);
+    expect(document.body.textContent).toContain("uploaded.txt");
+    expect(document.body.textContent).not.toContain("file-a.txt");
   });
-  it(`${kind}: a confirmed deletion gives the widget the focus its dialog left on what had it before the body`, async () => {
+  it(`${kind}: a confirmed deletion leaves the focus in the widget, not on what had it before the body`, async () => {
     const before = document.body.appendChild(document.createElement("button"));
     onTestFinished(() => before.remove());
     before.focus();
@@ -188,7 +196,7 @@ for (const kind of ["detail", "peek"] as const) {
     await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
     await waitForPickerDOM(() => document.activeElement === tab.button("content_files.refresh"), "refresh");
   });
-  it(`${kind}: a control chosen during the re-read keeps the focus when the widget remounts`, async () => {
+  it(`${kind}: the title the user writes on in while a file is on its way keeps the focus as that ends`, async () => {
     await render(kind);
     await openFiles();
     let pending: Call | undefined;
@@ -197,13 +205,12 @@ for (const kind of ["detail", "peek"] as const) {
     };
     await complete();
     await waitForPickerDOM(() => !!pending, "canonical verification");
-    const chosen = document.body.appendChild(document.createElement("button"));
-    chosen.focus();
+    const field = titleField()!;
+    field.focus();
     await act(async () => pending!.answer(json(200, tab.issue)));
-    await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "remounted picker");
     await act(async () => vi.advanceTimersByTimeAsync(100));
-    expect(document.activeElement).toBe(chosen);
-    chosen.remove();
+    expect([titleField(), document.activeElement]).toEqual([field, field]);
+    expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.disabled, "free for the next").toBe(false);
   });
   it(`${kind}: an unknown deletion found gone leaves only Close, resends nothing and leaves no unknown notice`, async () => {
     await render(kind);
@@ -231,7 +238,7 @@ for (const kind of ["detail", "peek"] as const) {
     expect(document.body.textContent).not.toContain("file-a.txt");
     expect(tab.nerve.to("/api/v0/assets/file-a").map((call) => call.method)).toEqual(["DELETE", "GET"]);
   });
-  it(`${kind}: the confirmed notice is announced once, stays through the remount that returns the focus and ends at the next`, async () => {
+  it(`${kind}: the confirmed notice is announced once, and stays while the work item is read again`, async () => {
     await render(kind);
     await openFiles();
     const shown: Node[] = [];
@@ -251,39 +258,19 @@ for (const kind of ["detail", "peek"] as const) {
     await act(async () => pending!.answer(json(200, tab.issue)));
     await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
     expect(document.body.textContent).toContain("content_files.confirmed_upload");
-    pending = undefined;
-    let reread!: Promise<unknown>;
+    core = (call) => call.answer(json(200, tab.issue));
     await act(async () => {
-      reread = tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
+      await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
     });
-    await waitForPickerDOM(() => !!pending, "later re-read");
-    expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
-    await act(async () => {
-      pending!.answer(json(200, tab.issue));
-      await reread;
-    });
-    await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "later remount");
-    expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
+    expect(document.body.textContent).toContain("content_files.confirmed_upload");
     watch.disconnect();
     expect(shown).toHaveLength(1);
   });
-  it(`${kind}: a new command on the host ends the notice whose focus the user had moved elsewhere`, async () => {
+  it(`${kind}: a new command on the host ends the notice of the last one`, async () => {
     await render(kind);
     await openFiles();
-    const [elsewhere, another] = ["elsewhere", "another"].map((name) =>
-      document.body.appendChild(Object.assign(document.createElement("button"), { name }))
-    ) as [HTMLButtonElement, HTMLButtonElement];
-    onTestFinished(() => [elsewhere, another].forEach((button) => button.remove()));
-    let pending: Call | undefined;
-    core = (call) => {
-      pending = call;
-    };
     await complete();
-    await waitForPickerDOM(() => !!pending, "upload re-read");
-    elsewhere.focus();
-    await act(async () => pending!.answer(json(200, tab.issue)));
-    await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "remounted after upload");
-    expect(document.activeElement).toBe(elsewhere);
+    await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
     expect(document.body.textContent).toContain("content_files.confirmed_upload");
     await tab.click("content_files.remove file-a.txt");
     await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
@@ -291,14 +278,8 @@ for (const kind of ["detail", "peek"] as const) {
     await tab.click("content_files.confirm_delete");
     await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
     expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
-    pending = undefined;
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
-    await waitForPickerDOM(() => !!pending, "delete re-read");
-    // Not elsewhere again: the dialog has left the focus there, unchosen.
-    another.focus();
-    await act(async () => pending!.answer(json(200, tab.issue)));
-    await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "remounted after delete");
-    expect(document.activeElement).toBe(another);
+    await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
     expect(document.body.textContent).toContain("content_files.confirmed_delete");
     await tab.select([new File(["next"], "next.txt", { type: "text/plain" })]);
     await tab.click("content_files.upload");

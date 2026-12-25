@@ -112,6 +112,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const { t } = useTranslation();
   const {
     value: localDescription,
+    unsaved,
     change,
     failure,
     retry,
@@ -217,7 +218,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           <PreservedInput reason={paused} resume={() => void recover()} discard={discard} />
         </div>
       )}
-      {paused && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
+      {unsaved && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
       <AutosaveError failure={failure} retry={paused ? undefined : retry} />
     </>
   );

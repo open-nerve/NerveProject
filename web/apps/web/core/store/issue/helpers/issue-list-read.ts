@@ -169,7 +169,7 @@ export async function readPage(
           .value,
         read: answer.read,
       };
-    else if (list.root.verification.isUncertain(issue.id))
+    else if (list.root.verification.isUnsettled(issue.id))
       for (const affected of issueParts(issue, list.context)) {
         const group = answer.groups.get(affected.group);
         const cell = affected.subgroup === undefined ? group : group?.subgroups?.get(affected.subgroup);

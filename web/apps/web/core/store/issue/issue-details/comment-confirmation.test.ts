@@ -18,10 +18,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 it.each(["create", "update"] as const)(
-  "%s publishes its confirmed comment before canonical verification can unmount its form",
+  "%s says its comment is confirmed before the work item is read again, whose failure withdraws the form",
   async (kind) => {
     const store = tab.app.issue.issueDetail.comment;
-    const confirmed = vi.fn(() => expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)).toBeDefined());
+    const itsIssue = () => tab.app.issue.issues.getIssueDetailById(tab.issue.id);
+    const confirmed = vi.fn(() =>
+      expect([itsIssue() !== undefined, tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length]).toEqual([true, 0])
+    );
     const result = track(
       kind === "create"
         ? store.createComment("ws", "A", tab.issue.id, { comment_html: "<p>saved</p>" }, confirmed)
@@ -34,9 +37,10 @@ it.each(["create", "update"] as const)(
     tab.nerve.to(path)[0]!.answer(json(kind === "create" ? 201 : 200, answer));
     await until(() => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length === 1, "owner verification");
     expect(confirmed).toHaveBeenCalledExactlyOnceWith(answer);
-    expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)).toBeUndefined();
+    expect(itsIssue(), "while it is read again").toBeDefined();
     tab.nerve.to(`/api/v0/issues/${tab.issue.id}`)[0]!.answer(problem(503, "server_busy"));
     await until(() => result.settled, "confirmed result after failed read");
+    expect(itsIssue(), "once that read failed").toBeUndefined();
     expect(result.error).toBeUndefined();
     expect(result.value).toEqual(answer);
   }

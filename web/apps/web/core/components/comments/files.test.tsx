@@ -61,10 +61,12 @@ it("uploads privately and sends HTML plus the selected ordinary ID once, without
   tab.control.comments = () => [{ ...tab.comment, id: "created", comment_html: "<p>my comment</p>" }];
   const field = text();
   await act(async () => posts()[0]!.answer(json(201, tab.control.comments()[0])));
-  await waitForPickerDOM(() => !!text() && text() !== field, "fresh form");
-  expect(text()!.value).toBe("<p></p>");
-  await waitForPickerDOM(() => document.activeElement === text(), "the focus, back in the composer");
+  await waitForPickerDOM(() => document.activeElement === field, "the focus, back in the composer");
+  expect([text(), field!.value]).toEqual([field, "<p></p>"]);
+  // Its picker is the next comment's: nothing is chosen in it, and nothing was stopped.
   expect(document.body.textContent).not.toContain("comment.txt");
+  expect(document.body.textContent).toContain("content_files.phases.idle");
+  expect(document.body.textContent).not.toContain("content_files.phases.cancelled");
   expect(tab.nerve.calls.some((c) => c.path.includes("bulk") || c.path.includes("/api/assets"))).toBe(false);
   expect(posts()).toHaveLength(1);
 });

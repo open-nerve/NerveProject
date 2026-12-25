@@ -35,11 +35,10 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
   const error = root.verification.getError(issueId);
   const present = !!root.issues.getIssueById(issueId);
-  // A terminal canonical conclusion starts a new empty owner; temporary verification preserves this owner.
+  // A terminal canonical conclusion starts a new empty owner; one that may still change preserves this owner.
   const unavailable =
-    root.verification.isMissing(issueId) ||
     (error instanceof ApiError && [401, 403, 404].includes(error.status)) ||
-    (!present && !root.verification.isUncertain(issueId));
+    (!present && !root.verification.isUnsettled(issueId));
   const workspaceID = workspace?.id ?? "";
   const scope = JSON.stringify([workspaceSlug, workspaceID, projectId, issueId, identity, unavailable]);
   const refusedLate = useLateRefusal(root, projectId, issueId);
@@ -52,8 +51,9 @@ export const IssueDetailHost = observer(function IssueDetailHost({
     }),
     [root, scope, workspaceID, projectId, issueId, refusedLate]
   );
-  // Dialogs are drawn in the body that a canonical re-read withdraws, and their forms end with it. Their switches
-  // end there too, so the body shown again opens none of them; only the input kept above outlives the withdrawal.
+  // Dialogs are drawn in the body, which is withdrawn once the work item could not be read again, and their forms end
+  // with it. Their switches end there too, so the body shown again opens none of them; only the input kept above
+  // outlives the withdrawal.
   const body = useMemo(
     () => ({ owner, present, modals: new IssueDetailModals(setLastWidgetAction) }),
     [owner, present, setLastWidgetAction]

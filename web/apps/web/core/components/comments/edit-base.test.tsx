@@ -9,7 +9,7 @@ import type { RootStore } from "@/store/root.store";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { bodyImagesTab } from "@/components/issues/fake-body-images";
 import { contentAssetOf } from "@/store/asset/fake-assets";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "comments" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "comments" }) }));
@@ -88,27 +88,12 @@ async function editing() {
   await tab.render("edit-comment");
   await waitForPickerDOM(() => !!tab.editor()?.querySelector("h2"), "the stored comment");
 }
-/** The comment written elsewhere while the form is open, or while a canonical re-read has withdrawn it. */
+/** The comment written elsewhere while the form is open, or while a read again that failed has withdrawn it. */
 async function changed(when: "open" | "withdrawn", html: string) {
   if (when === "open") return writtenElsewhere(html);
-  let read: Call | undefined;
-  const { core } = tab.control;
-  tab.control.core = (call) => {
-    read = call;
-  };
-  let reread!: Promise<unknown>;
-  await act(async () => {
-    reread = tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
-    await vi.advanceTimersByTimeAsync(0);
-  });
-  expect(tab.editor(), "the form, withdrawn").toBeNull();
+  const redraw = await tab.withdraw();
   await writtenElsewhere(html);
-  tab.control.core = core;
-  await act(async () => {
-    core(read!);
-    await reread;
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "the form again");
+  await redraw();
 }
 
 it("a comment written elsewhere with an image is shown whole in the open form", async () => {
