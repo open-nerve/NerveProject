@@ -1,12 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useContext, useEffect, useRef, useState } from "react";
+import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
+import { oneAtATime } from "@/lib/one-at-a-time";
 import { useContentUpload } from "@/hooks/use-content-assets";
+import { useSends } from "@/hooks/use-sends";
 import type { ContentView } from "@/store/asset/content-view";
 import type { AttachmentResource } from "@/store/asset/attachment-resource";
 import { AttachmentPicker } from "./picker";
@@ -32,21 +35,23 @@ export const Attachments = observer(function Attachments({
   const upload = useContentUpload(readOnly ? undefined : view, "attachment");
   const refresh = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
-  // whether the user has asked for the read that is out
-  const [asked, setAsked] = useState(false);
-  useEffect(() => {
-    if (!resource.loading) setAsked(false);
-  }, [resource.loading]);
+  // the reads the user has asked for
+  const { sending: asked, send } = useSends();
+  const [inTurn] = useState(oneAtATime);
   useEffect(() => {
     void resource.load().catch(() => undefined);
   }, [resource]);
   if (!view.current) return null;
   const selected = selection?.resource === resource ? selection.row : undefined;
   const unread = resource.nextCursor === undefined;
-  const ask = (read: () => Promise<void>) => {
-    setAsked(true);
-    if (!resource.loading) void read().catch(() => undefined);
-  };
+  /** Reads what the user asks for once nothing is being read: it would take the place of a read that is out. */
+  const ask = (what: "again" | "more", read: () => Promise<void>) =>
+    void send(what, () =>
+      inTurn(async () => {
+        await when(() => !resource.loading);
+        await read();
+      })
+    ).catch(() => undefined);
   /** In a toast, as what this stands in may leave the page: the work item is read again after each change to its files. */
   const say = (key: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(key) });
   return (
@@ -67,13 +72,18 @@ export const Attachments = observer(function Attachments({
       <div className="flex items-center justify-between">
         {/* What is held stays as it is read again: that is said only to the user who asked for it. */}
         <p aria-live="polite" className="text-13 text-secondary">
-          {resource.loading && (unread || asked)
+          {asked.size > 0 || (resource.loading && unread)
             ? t("content_files.reading")
             : !unread && resource.rows.length === 0
               ? t("content_files.empty")
               : null}
         </p>
-        <Button ref={refresh} type="button" variant="secondary" onClick={() => ask(() => resource.retryRead())}>
+        <Button
+          ref={refresh}
+          type="button"
+          variant="secondary"
+          onClick={() => ask("again", () => resource.retryRead())}
+        >
           {t("content_files.refresh")}
         </Button>
       </div>
@@ -99,7 +109,7 @@ export const Attachments = observer(function Attachments({
         }
       />
       {resource.nextCursor && (
-        <Button type="button" variant="secondary" onClick={() => ask(() => resource.more())}>
+        <Button type="button" variant="secondary" onClick={() => ask("more", () => resource.more())}>
           {t("content_files.more")}
         </Button>
       )}

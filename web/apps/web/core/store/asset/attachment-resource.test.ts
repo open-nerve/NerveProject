@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { when } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
@@ -151,6 +152,25 @@ it("confirmed deletion survives an older first-page answer; refresh errors never
   );
   expect(tab.nerve.to("/api/v0/assets/a")).toHaveLength(1);
 });
+it.each(["issue", "draft"] as const)(
+  "%s: the failure of the read after a change is not said of a read sent as soon as that was over",
+  async (kind) => {
+    const tab = await fixture(kind);
+    await tab.load();
+    const change = track(tab.resource.refreshConfirmed());
+    await until(() => tab.nerve.to(tab.path).length === 2, "the read after it");
+    when(
+      () => !tab.resource.loading,
+      () => void tab.resource.load()
+    );
+    tab.nerve.to(tab.path)[1]!.answer(problem(503, "server_busy"));
+    await until(() => change.settled && tab.nerve.to(tab.path).length === 3, "the next read");
+    expect(tab.resource.error).toBeUndefined();
+    tab.nerve.to(tab.path)[2]!.answer(json(200, { data: [attachmentOf("c")], next_cursor: null }));
+    await until(() => !tab.resource.loading, "its answer");
+    expect([tab.resource.error, tab.resource.rows.map((row) => row.id)]).toEqual([undefined, ["c"]]);
+  }
+);
 it("a refused delete keeps its row, confirms nothing and does not start a refresh", async () => {
   const tab = await fixture();
   await tab.load();

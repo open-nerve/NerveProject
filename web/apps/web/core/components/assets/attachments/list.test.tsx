@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
@@ -38,7 +38,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-async function render() {
+async function render(next_cursor: string | null = null) {
   await act(async () =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
@@ -47,7 +47,7 @@ async function render() {
     )
   );
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "attachment read"));
-  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor: null }));
+  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor }));
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "attachment rendered");
 }
 async function open() {
@@ -69,6 +69,7 @@ it("only reads the first page on mount, shows native metadata with neutral contr
   expect(tab.nerve.calls).toHaveLength(1);
 });
 const says = () => document.body.textContent!.includes("content_files.reading");
+const names = () => [...document.querySelectorAll("li")].map((row) => /file-\w/.exec(row.textContent!)![0]);
 it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
   await render();
   const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
@@ -85,6 +86,71 @@ it("says that it reads the files once the user asks for that, those it has and t
   );
   expect([...shown(), says()]).toEqual([true, true, false, false]);
   expect(tab.nerve.calls).toHaveLength(2);
+});
+describe("what the user asks for while the files are read again after a change of them", () => {
+  const files = (ids: string[], next_cursor: string | null) => json(200, { data: ids.map(attachmentOf), next_cursor });
+  const reads = () => tab.nerve.to(tab.path);
+  const cursors = () => reads().map(({ query }) => query.cursor);
+  const answer = (at: number, reply: Response) => act(async () => reads()[at]!.answer(reply));
+  const sent = (count: number) => act(async () => until(() => reads().length === count, `read ${count}`));
+  /** The files are shown, with more of them to be read, and are being read again without the user having asked. */
+  async function readingAgain() {
+    await render("one");
+    await act(async () => void tab.resource.refreshConfirmed());
+    await sent(2);
+    expect([says(), names()]).toEqual([false, ["file-a"]]);
+  }
+  const press = (name: string) => act(async () => tab.button(`content_files.${name}`).click());
+
+  it("reads them again after that, once, and says that it reads until then", async () => {
+    await readingAgain();
+    await press("refresh");
+    await press("refresh");
+    expect([says(), reads().length]).toEqual([true, 2]);
+    await answer(1, files(["file-a", "file-b"], null));
+    await sent(3);
+    expect([says(), names()]).toEqual([true, ["file-a", "file-b"]]);
+    await answer(2, files(["file-c"], null));
+    expect([says(), names(), cursors()]).toEqual([false, ["file-c"], [undefined, undefined, undefined]]);
+  });
+
+  it("reads the next page after that, by the cursor nerve has given then", async () => {
+    await readingAgain();
+    await press("more");
+    await press("more");
+    expect([says(), reads().length]).toEqual([true, 2]);
+    await answer(1, files(["file-a"], "two"));
+    await sent(3);
+    expect([says(), names()]).toEqual([true, ["file-a"]]);
+    await answer(2, files(["file-b"], null));
+    expect([says(), names(), cursors()]).toEqual([false, ["file-a", "file-b"], [undefined, undefined, "two"]]);
+  });
+
+  it("does both after that, in the order they were asked for", async () => {
+    await readingAgain();
+    await press("refresh");
+    await press("more");
+    await answer(1, files(["file-a"], "two"));
+    await sent(3);
+    await answer(2, files(["file-b"], "three"));
+    await sent(4);
+    expect([says(), names()]).toEqual([true, ["file-b"]]);
+    await answer(3, files(["file-c"], null));
+    expect([says(), names(), cursors()]).toEqual([
+      false,
+      ["file-b", "file-c"],
+      [undefined, undefined, undefined, "three"],
+    ]);
+  });
+
+  it("does it though that failed, which it then says no more", async () => {
+    await readingAgain();
+    await press("refresh");
+    await answer(1, problem(503, "server_busy"));
+    await sent(3);
+    await answer(2, files(["file-c"], null));
+    expect([says(), names(), document.querySelector('[role="alert"]')]).toEqual([false, ["file-c"], null]);
+  });
 });
 it("is busy, and says nothing of it, as the files are read again after a deletion", async () => {
   await render();
