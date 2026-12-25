@@ -119,14 +119,14 @@ export class IssueListBinding {
       const value = part && !first ? await this.pages.next(part, current) : await this.pages.first(part);
       if (value === undefined || !current()) return undefined;
       // Shown from now on, whatever work item of it is still being read again.
-      if (part === null)
+      if (part === null) {
+        this.failedReads.clear();
         runInAction(() => {
           this.permissionStale = false;
         });
+      } else this.failedReads.delete(pageKey(page));
       await this.root.verification.drain(this, round);
       if (!current()) return undefined;
-      if (part === null) this.failedReads.clear();
-      else this.failedReads.delete(pageKey(page));
       if (!this.failedReads.size)
         runInAction(() => {
           this.error = undefined;
@@ -151,25 +151,28 @@ export class IssueListBinding {
     return this.pages.loader(part);
   }
   fetchFirst = () => this.fetch({ part: null, first: true });
+  /**
+   * Asks again for all that failed: the work items first, as a page sent before nerve has answered for them is not
+   * taken, then the pages, even where nerve still cannot give one of the work items.
+   */
   retryFailed = async (): Promise<void> => {
     this.root.assertActive();
     if (this.permissionStale) {
       await this.fetchFirst();
       return;
     }
-    const verified = await this.root.verification.retry(this);
-    const wanted = [...this.failedReads.values()];
-    if (!wanted.length) {
-      if (!verified) await this.fetchFirst();
-      return;
-    }
-    await Promise.all(
-      wanted
+    const verifying = this.root.verification.retry(this);
+    await verifying.catch(() => undefined);
+    const failed = [...this.failedReads.values()];
+    const [verified] = await Promise.all([
+      verifying,
+      ...failed
         // A next page waits for the reads from a start that are out: those begin first.
         .toSorted((a, b) => Number(b.first) - Number(a.first))
         .filter(({ part, first }) => !this.pages.isAskedFor(part, first))
-        .map((page) => this.fetch(page))
-    );
+        .map((page) => this.fetch(page)),
+    ]);
+    if (!verified && !failed.length) await this.fetchFirst();
   };
   /** Asks for part's next page, once however often it is asked before that is in. */
   fetchNext = (group = "", subgroup?: string) => {

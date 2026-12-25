@@ -210,6 +210,29 @@ describe.each(["first", "next"])("a list whose %s page failed as well as a work 
     expect(asked.group()?.rows.map((row) => row.id)).toEqual(which === "next" ? ["y", "z"] : ["z"]);
   });
 
+  it("is read by a retry though nerve still cannot give the work item, and is not asked for by the next", async () => {
+    const { asked, wanted } = await refusedBoth();
+    const at = tab.nerve.to(LIST).length;
+    const retry = track(asked.retryFailed());
+    await until(() => tab.nerve.to(X).length === 2, "the work item, once more");
+    tab.nerve.to(X)[1]!.answer(problem(503, "server_busy"));
+    await until(() => tab.nerve.to(LIST).length === at + 1, "the page, once more");
+    expect(tab.nerve.to(LIST)[at]!.query).toEqual(wanted);
+    tab.nerve.to(LIST)[at]!.answer(page("z"));
+    const rows = () => asked.group()?.rows.map((row) => row.id);
+    await until(() => rows()?.at(-1) === "z", "the page");
+    expect(rows()).toEqual(which === "next" ? ["y", "z"] : ["z"]);
+    expect([retry.error, asked.error]).toEqual([
+      expect.objectContaining({ status: 503 }),
+      expect.objectContaining({ status: 503 }),
+    ]);
+    const last = track(asked.retryFailed());
+    await until(() => tab.nerve.to(X).length === 3, "the work item alone");
+    tab.nerve.to(X)[2]!.answer(json(200, issueDetailOf("x")));
+    await until(() => last.settled, "the last retry");
+    expect([last.error, asked.error, tab.nerve.to(LIST).length]).toEqual([undefined, undefined, at + 1]);
+  });
+
   it("still says that it could not be read once nerve gives the work item", async () => {
     const { asked } = await refusedBoth();
     const { call, ended } = await readAgain("its page");
