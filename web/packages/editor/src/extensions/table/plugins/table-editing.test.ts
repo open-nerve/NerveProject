@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { TableMap } from "@tiptap/pm/tables";
+import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditor, destroyEditors, tableRows, typeText } from "../../../editor-test-fixture";
 
@@ -104,8 +104,8 @@ const press = (label: string) => (editor: Editor) => {
   window.removeEventListener("error", onError);
   expect(onError).not.toHaveBeenCalled();
 };
-const tab = (editor: Editor) => {
-  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+const key = (editor: Editor, name: string, shiftKey = false) => {
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: name, shiftKey, bubbles: true, cancelable: true }));
 };
 const caretIn = (editor: Editor, text: string) => {
   let at = 0;
@@ -153,10 +153,10 @@ describe("a change of the rows or columns of a table that lacks cells", () => {
   it("goes to the cell that the last row lacks with Tab, and then to a new row", async () => {
     const editor = await createEditor({ content: rows("a b c", "d e") });
     caretIn(editor, "e");
-    tab(editor);
+    key(editor, "Tab");
     typeText(editor, "f");
     expect(tableRows(editor)).toEqual(["a b c", "d e f"]);
-    tab(editor);
+    key(editor, "Tab");
     typeText(editor, "g");
     expect(tableRows(editor)).toEqual(["a b c", "d e f", "g _ _"]);
   });
@@ -165,7 +165,7 @@ describe("a change of the rows or columns of a table that lacks cells", () => {
     const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
     const { doc } = editor.state;
     caretIn(editor, "e");
-    tab(editor);
+    key(editor, "Tab");
     expect(editor.state.selection.$from.parent.textContent).toBe("f");
     expect(editor.state.doc.eq(doc)).toBe(true);
   });
@@ -226,7 +226,7 @@ describe("a change of the rows or columns of a table that lacks cells", () => {
     caretIn(editor, "e");
     const seen: boolean[] = [];
     editor.on("transaction", ({ transaction }) => seen.push(transaction.scrolledIntoView));
-    tab(editor);
+    key(editor, "Tab");
     expect(seen).toContain(true);
   });
 
@@ -246,5 +246,68 @@ describe("a change of the rows or columns of a table that lacks cells", () => {
     editor.commands.addRowAfter();
     expect(tableRows(editor)).toEqual(["a b", "c", "_ _"]);
     expect(editor.state.doc.firstChild!.firstChild!.firstChild!.attrs.rowspan).toBe(2);
+  });
+});
+
+const cellOf = (editor: Editor, text: string) => {
+  let at = 0;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === text) at = pos - 2;
+  });
+  return at;
+};
+
+describe("a selection of cells with a missing one among them", () => {
+  const select = (editor: Editor, from: string, to: string) => {
+    const { doc, tr } = editor.state;
+    editor.view.dispatch(tr.setSelection(CellSelection.create(doc, cellOf(editor, from), cellOf(editor, to))));
+  };
+  const selected = (editor: Editor) => {
+    const texts: string[] = [];
+    (editor.state.selection as CellSelection).forEachCell((cell) => texts.push(cell.textContent || "_"));
+    return texts.join(" ");
+  };
+
+  it("has that cell, and no row of the table", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
+    const onUpdate = vi.fn();
+    editor.on("update", onUpdate);
+    select(editor, "h", "c");
+    expect(selected(editor)).toBe("c _ h");
+    // nothing that the user has done to the text
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(editor.can().undo()).toBe(false);
+    key(editor, "Backspace");
+    expect(tableRows(editor)).toEqual(["a b _", "d e _", "f g _"]);
+  });
+
+  it("is one of a single cell when a key leads to the missing one, which is there then", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
+    select(editor, "e", "e");
+    key(editor, "ArrowRight", true);
+    expect(selected(editor)).toBe("e");
+    key(editor, "ArrowRight", true);
+    expect(selected(editor)).toBe("e _");
+  });
+
+  it.each([
+    { from: "b", to: "g", all: "b e g" },
+    { from: "b", to: "c", all: "b c" },
+  ])("does not fill a table for cells that are all there: $all", async ({ from, to, all }) => {
+    const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
+    const { doc } = editor.state;
+    select(editor, from, to);
+    expect(selected(editor)).toBe(all);
+    expect(editor.state.doc.eq(doc)).toBe(true);
+  });
+
+  it("is one of a single cell where too many are missing", async () => {
+    const editor = await createEditor({ content: rows("a b c", ...Array.from({ length: 301 }, () => "x y"), "f g h") });
+    const { doc } = editor.state;
+    select(editor, "c", "h");
+    expect(selected(editor)).toBe("c");
+    key(editor, "Backspace");
+    expect(tableRows(editor).filter((row) => row !== "x y")).toEqual(["a b _", "f g h"]);
+    expect(editor.state.doc.firstChild!.childCount).toBe(doc.firstChild!.childCount);
   });
 });

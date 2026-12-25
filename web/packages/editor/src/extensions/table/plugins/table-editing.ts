@@ -2,13 +2,13 @@
 import { undoDepth } from "@tiptap/pm/history";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
-import type { Command, Transaction } from "@tiptap/pm/state";
-import { removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
+import type { Command, Selection, Transaction } from "@tiptap/pm/state";
+import { CellSelection, removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
 import type { TableEditingOptions } from "@tiptap/pm/tables";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // local imports
-import { findTable } from "../table/utilities/helpers";
+import { findTable, getSelectedRect, isCellSelection } from "../table/utilities/helpers";
 
 const MAX_STEPS = 300;
 const MAX_CELLS = 10_000;
@@ -129,6 +129,18 @@ export const inWholeTable =
     );
   };
 
+/** Whether a selection of cells has a place without one in it. The first row of the table would be selected with them. */
+const isOverGap = (selection: Selection): selection is CellSelection => {
+  if (!isCellSelection(selection)) return false;
+  const map = TableMap.get(selection.$anchorCell.node(-1));
+  const { left, right, top, bottom } = getSelectedRect(selection, map);
+  return map.map.some((cell, index) => {
+    const row = Math.floor(index / map.width);
+    const column = index % map.width;
+    return !cell && row >= top && row < bottom && column >= left && column < right;
+  });
+};
+
 /**
  * The table editing of prosemirror-tables, which also makes a table whole when it is edited: it adds the cells that a row
  * lacks, and parts those that overlap. Each repair is a step that copies the list of blocks around it, and all of them are
@@ -141,15 +153,29 @@ export const TableEditingPlugin = (options: TableEditingOptions) => {
   return new Plugin({
     ...spec,
     appendTransaction(transactions, oldState, state) {
-      // An undo brings back what was there, places without a cell included.
-      if (undoDepth(state) < undoDepth(oldState)) return editing.call(this, transactions, state, state);
-      if (!needTooMuch(changedTables(oldState.doc, state.doc)))
-        return editing.call(this, transactions, oldState, state);
-      // Where a cell is missing, a command for rows or columns can put a row into a row. A repair throws at that, so the
-      // change does not happen. It does not here either.
-      state.doc.check();
-      // nothing to repair where nothing has changed; it only sees to it that a selection stays within a cell
-      return editing.call(this, transactions, state, state);
+      const repair = () => {
+        // An undo brings back what was there, places without a cell included.
+        if (undoDepth(state) < undoDepth(oldState)) return editing.call(this, transactions, state, state);
+        if (!needTooMuch(changedTables(oldState.doc, state.doc)))
+          return editing.call(this, transactions, oldState, state);
+        // Where a cell is missing, a command for rows or columns can put a row into a row. A repair throws at that, so
+        // the change does not happen. It does not here either.
+        state.doc.check();
+        // nothing to repair where nothing has changed; it only sees to it that a selection stays within a cell
+        return editing.call(this, transactions, state, state);
+      };
+      const repaired = repair();
+      const { selection } = repaired ?? state;
+      if (!isOverGap(selection)) return repaired;
+      const tr = repaired ?? state.tr;
+      const { $anchorCell, $headCell } = selection;
+      const isTooMuch = needTooMuch([$anchorCell.node(-1)]);
+      // A key that leads into the gap itself finds no cell to select up to. It does the next time.
+      if (isTooMuch || $headCell.nodeAfter?.type.spec.tableRole === "row")
+        tr.setSelection(new CellSelection($anchorCell));
+      if (!isTooMuch) makeWhole(tr, $anchorCell.before(-1));
+      // To select something is nothing to undo.
+      return tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
     },
   });
 };
