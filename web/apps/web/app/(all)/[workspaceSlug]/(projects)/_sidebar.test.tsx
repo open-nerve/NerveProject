@@ -590,7 +590,7 @@ describe.each([
 it.each([
   { on: "a narrow window", width: NARROW, kept: undefined },
   { on: "a wide one, closed by the user", width: WIDE, kept: "true" },
-])("has no button in the header of the settings, which do not show it: on $on", async ({ width, kept }) => {
+] as const)("has no button in the header of the settings, which do not show it: on $on", async ({ width, kept }) => {
   await open(width, { path: "/acme/settings", kept });
   expect(host.textContent).toContain("General");
   expect(buttonNamed("aria_labels.app_sidebar.toggle")).toBeNull();
