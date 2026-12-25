@@ -115,15 +115,15 @@ it("leaves the cycle page's list, and the project page's, as they are (R7)", asy
   expect(shown()?.issueIds).toEqual(["b", "a"]);
 });
 
-it("keeps one binding per cycle, registered once in the root, however often it is read", async () => {
-  const registered = vi.spyOn(tab.app.issue, "registerList");
+it("keeps one list per cycle, however often it is read", async () => {
+  const lists = tab.app.issue.registeredLists.size;
   await firstPage([b, a]);
   await firstPage([b]);
-  expect(registered).toHaveBeenCalledTimes(1);
+  expect(tab.app.issue.registeredLists.size).toBe(lists + 1);
   expect(shown()?.issueIds).toEqual(["b"]);
   const other = await firstPage([inCycle("d", "high", "2026-11-04T00:00:00Z", C2)], null, C2);
   expect(other.query).toEqual(priorityQueryOf(C2));
-  expect(registered).toHaveBeenCalledTimes(2);
+  expect(tab.app.issue.registeredLists.size).toBe(lists + 2);
   expect(shown(C2)?.issueIds).toEqual(["d"]);
   expect(shown()?.issueIds).toEqual(["b"]);
 });

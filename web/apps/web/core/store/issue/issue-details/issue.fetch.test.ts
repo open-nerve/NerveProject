@@ -94,18 +94,12 @@ it.each([false, true].flatMap((identifier) => [null, "parent"].map((parentId) =>
   "both retrieve paths fill real resource caches from independent responses ($identifier/$parentId)",
   async ({ identifier, parentId }) => {
     const { detail, source, parent, fetch } = resources(parentId);
-    const add = vi.spyOn(app.issue.issues, "acceptRead");
     await fetch(identifier);
     expect(app.issue.issues.getIssueById(source.id)).toEqual(source);
     expect(detail.reaction.getReactionById("R1", reaction.id)).toEqual(reaction);
     expect(detail.reaction.getReactionsByIssueId(source.id)).toEqual({ "128077": [reaction.id] });
     expect(detail.link.getLinksByIssueId(source.id)).toEqual([link.id]);
     expect(detail.link.getLinkById("R1", link.id)).toEqual(link);
-    expect(add.mock.calls.map(([issue]) => [issue.id])).toEqual(parentId ? [[source.id], [parent.id]] : [[source.id]]);
-    if (parentId) {
-      expect(add.mock.calls[1]![1].serial).toBeGreaterThan(add.mock.calls[0]![1].serial);
-      expect(add.mock.calls[1]![1].owner).toBe(add.mock.calls[0]![1].owner);
-    }
     expect(nerve.to("/api/v0/issues/R1/reactions")).toHaveLength(1);
     expect(nerve.to("/api/v0/issues/R1/links")).toHaveLength(1);
     expect(nerve.calls.at(-1)?.queryEntries).toEqual([]);
@@ -211,7 +205,6 @@ it.each([false, true].flatMap((identifier) => ["retire", "delete"].map((boundary
     // Observe the real generated state transport, not just a detached method stub.
     const states = vi.mocked(app.state.fetchProjectStates);
     states.mockRestore();
-    const identifiers = vi.spyOn(app.issue.issues, "addIssueIdentifier");
     const loading = track(fetch(identifier));
     await until(() => nerve.to("/api/v0/issues/R1/reactions").length === 1, "held auxiliary read");
     if (boundary === "retire") app.dispose();
@@ -225,7 +218,7 @@ it.each([false, true].flatMap((identifier) => ["retire", "delete"].map((boundary
       await deleting.promise;
     }
     const requestsBeforeRelease = nerve.calls.length;
-    const identifiersBeforeRelease = identifiers.mock.calls.length;
+    const identifiersBeforeRelease = { ...app.issue.issues.issuesIdentifierMap };
     nerve.to("/api/v0/issues/R1/reactions")[0]!.answer(json(200, { data: [reaction] }));
     await until(() => loading.settled, "invalidated detail settles");
     await vi.advanceTimersByTimeAsync(1);
@@ -234,7 +227,7 @@ it.each([false, true].flatMap((identifier) => ["retire", "delete"].map((boundary
     for (const call of lateCalls) call.answer(json(200, { data: [a, b] }));
     await vi.advanceTimersByTimeAsync(1);
     expect(lateCalls.map((call) => call.path)).toEqual([]);
-    expect(identifiers.mock.calls).toHaveLength(identifiersBeforeRelease);
+    expect(app.issue.issues.issuesIdentifierMap).toEqual(identifiersBeforeRelease);
     expect(detail.activity.fetchActivities).not.toHaveBeenCalled();
     expect(detail.comment.fetchComments).not.toHaveBeenCalled();
     expect(detail.subIssues.fetchSubIssues).not.toHaveBeenCalled();

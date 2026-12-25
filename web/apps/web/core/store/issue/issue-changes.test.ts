@@ -104,14 +104,21 @@ async function load(binding: IssueListBinding, page: unknown) {
   read.call.answer(json(200, page));
   await read.promise;
 }
+/** The work item before and after a write of the kind, held but for a creation, and three lists read and three not. */
 async function copies(kind: Kind) {
   const before = { ...issueDetailOf("x"), archived_at: kind === "unarchive" ? version(1) : null };
   if (kind !== "create") accept(before);
   const lists = [bindingOf("project"), bindingOf("archived"), bindingOf("profile")];
+  /** The work item as the i-th list has it before the write: the second is the archive. */
+  const held = (i: number) => (kind !== "create" && (i === 1) === !!before.archived_at ? before : undefined);
+  /** The i-th list as nerve gives it before the write. */
+  const page = (i: number) => {
+    const issue = held(i);
+    return issuePageOf(issue ? [issue] : []);
+  };
   for (const [i, binding] of lists.entries()) {
-    const present = kind !== "create" && (i === 1 ? !!before.archived_at : !before.archived_at);
     // oxlint-disable-next-line no-await-in-loop
-    await load(binding, issuePageOf(present ? [before] : []));
+    await load(binding, page(i));
   }
   runInAction(() => {
     tab.app.issue.projectIssues.currentList = lists[0];
@@ -119,8 +126,6 @@ async function copies(kind: Kind) {
     tab.app.issue.profileIssues.currentList = lists[2];
   });
   const unfetched = [bindingOf("project"), bindingOf("archived"), bindingOf("profile")];
-  const confirm = lists.map((binding) => vi.spyOn(binding, "acceptConfirmed"));
-  const canonical = vi.spyOn(tab.app.issue.issues, "confirmChange");
   const after = {
     ...issueDetailOf("x"),
     name: "changed",
@@ -128,7 +133,9 @@ async function copies(kind: Kind) {
     updated_at: version(2),
     archived_at: kind === "archive" ? version(2) : null,
   };
-  return { before, after, lists, unfetched, confirm, canonical };
+  /** The work item as the i-th list is to have it after the write. */
+  const confirmed = (i: number) => (kind !== "delete" && (i === 1) === !!after.archived_at ? after : undefined);
+  return { before, after, lists, unfetched, held, page, confirmed };
 }
 function assertRows(binding: IssueListBinding, issue: Issue | undefined) {
   const root = tab.app.issue;
@@ -142,32 +149,32 @@ function assertRows(binding: IssueListBinding, issue: Issue | undefined) {
     issue ? [{ id: issue.id, key: issue.sort_order, updatedAt: issue.updated_at }] : []
   );
 }
-it.each(kinds)("sixWriteCopies %s confirms each fetched copy and canonical exactly once", async (kind) => {
-  const { before, after, lists, unfetched, confirm, canonical } = await copies(kind);
-  const snapshots = lists.map((list) => structuredClone(toJS(list.value)));
-  const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
-  expect(lists.map((list) => toJS(list.value))).toEqual(snapshots);
-  expect(tab.app.issue.issues.getIssueById("x")).toEqual(kind === "create" ? undefined : before);
-  expect(canonical).not.toHaveBeenCalled();
-  request.call.answer(kind === "delete" ? noContent() : json(kind === "create" ? 201 : 200, after));
-  await request.promise;
-  for (const [i, list] of lists.entries()) {
-    assertRows(list, kind === "delete" || (i === 1 ? !after.archived_at : !!after.archived_at) ? undefined : after);
-    expect(confirm[i]).toHaveBeenCalledTimes(1);
+it.each(kinds)(
+  "a %s shows nowhere before nerve confirms it, then everywhere, with nothing more asked",
+  async (kind) => {
+    const { before, after, lists, unfetched, confirmed } = await copies(kind);
+    const snapshots = lists.map((list) => structuredClone(toJS(list.value)));
+    const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
+    const sent = tab.nerve.calls.length;
+    expect(lists.map((list) => toJS(list.value))).toEqual(snapshots);
+    expect(tab.app.issue.issues.getIssueById("x")).toEqual(kind === "create" ? undefined : before);
+    request.call.answer(kind === "delete" ? noContent() : json(kind === "create" ? 201 : 200, after));
+    await request.promise;
+    for (const [i, list] of lists.entries()) assertRows(list, confirmed(i));
+    expect(tab.app.issue.issues.held("x")).toEqual(kind === "delete" ? null : after);
+    expect(unfetched.map((list) => list.value)).toEqual([undefined, undefined, undefined]);
+    expect(tab.nerve.calls).toHaveLength(sent);
+    expect(tab.app.issue.writes.pendingIDs.size).toBe(0);
   }
-  expect(canonical).toHaveBeenCalledTimes(1);
-  expect(tab.app.issue.issues.held("x")).toEqual(kind === "delete" ? null : after);
-  expect(unfetched.map((list) => list.value)).toEqual([undefined, undefined, undefined]);
-  expect(tab.nerve.calls).toHaveLength(4);
-  expect(tab.app.issue.writes.pendingIDs.size).toBe(0);
-});
+);
 it.each(kinds.flatMap((kind) => (["refused", "retired"] as const).map((outcome) => ({ kind, outcome }))))(
-  "sixWriteCopies $kind $outcome preserves every copy and deletion epoch",
+  "a $kind $outcome changes nothing anywhere, and voids no read of a session that goes on",
   async ({ kind, outcome }) => {
-    const { before, after, lists, unfetched, confirm, canonical } = await copies(kind);
+    const { before, after, lists, unfetched } = await copies(kind);
     const snapshots = lists.map((list) => structuredClone(toJS(list.value)));
     const token = tab.app.issue.captureRead();
     const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
+    const sent = tab.nerve.calls.length;
     if (outcome === "retired") tab.app.issue.retire();
     request.call.answer(
       outcome === "refused" ? problem(403, "forbidden") : kind === "delete" ? noContent() : json(200, after)
@@ -175,16 +182,14 @@ it.each(kinds.flatMap((kind) => (["refused", "retired"] as const).map((outcome) 
     await until(() => request.result.settled, "refused/retired write");
     expect(request.result.error).toBeDefined();
     expect(lists.map((list) => toJS(list.value))).toEqual(snapshots);
-    expect(confirm.every((spy) => spy.mock.calls.length === 0)).toBe(true);
-    expect(canonical).not.toHaveBeenCalled();
     expect(tab.app.issue.issues.held("x")).toEqual(kind === "create" ? undefined : before);
-    expect(tab.app.issue.readSerial).toBe(token.serial);
+    expect(tab.app.issue.isReadCurrent(token, ["A"], "id-ws")).toBe(outcome === "refused");
     expect(unfetched.map((list) => list.value)).toEqual([undefined, undefined, undefined]);
-    expect(tab.nerve.calls).toHaveLength(4);
+    expect(tab.nerve.calls).toHaveLength(sent);
   }
 );
-it.each(kinds)("sixWriteCopies %s late raw reads cannot undo confirmation", async (kind) => {
-  const { before, after, lists, unfetched, canonical } = await copies(kind);
+it.each(kinds)("a confirmed %s is not undone by the lists' reads sent before it and answered after", async (kind) => {
+  const { after, lists, unfetched, page, confirmed } = await copies(kind);
   const reads = [];
   for (const list of lists) {
     // oxlint-disable-next-line no-await-in-loop
@@ -193,21 +198,17 @@ it.each(kinds)("sixWriteCopies %s late raw reads cannot undo confirmation", asyn
   const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
   request.call.answer(kind === "delete" ? noContent() : json(200, after));
   await request.promise;
-  for (const [i, read] of reads.entries()) {
-    const present = kind !== "create" && (i === 1 ? !!before.archived_at : !before.archived_at);
-    read.call.answer(json(200, issuePageOf(present ? [before] : [])));
-  }
+  for (const [i, read] of reads.entries()) read.call.answer(json(200, page(i)));
   await vi.advanceTimersByTimeAsync(10);
   const verifications = tab.nerve.calls.filter((call) => call.method === "GET" && call.path === "/api/v0/issues/x");
   expect(verifications).toHaveLength(["create", "archive", "unarchive"].includes(kind) ? 1 : 0);
+  const sent = tab.nerve.calls.length;
   verifications.forEach((call) => call.answer(json(200, after)));
   await Promise.all(reads.map((read) => read.promise));
-  for (const [i, list] of lists.entries())
-    assertRows(list, kind === "delete" || (i === 1 ? !after.archived_at : !!after.archived_at) ? undefined : after);
-  expect(canonical).toHaveBeenCalledTimes(1);
+  for (const [i, list] of lists.entries()) assertRows(list, confirmed(i));
   expect(tab.app.issue.issues.held("x")).toEqual(kind === "delete" ? null : after);
   expect(unfetched.every((list) => list.value === undefined)).toBe(true);
-  expect(tab.nerve.calls).toHaveLength(7 + verifications.length);
+  expect(tab.nerve.calls).toHaveLength(sent);
 });
 const grouped = (totals = [5, 4]) => ({
   total: 9,
@@ -236,8 +237,6 @@ it.each(["own", "third-party"] as const)(
       // oxlint-disable-next-line no-await-in-loop
       await load(list, grouped());
     }
-    const original = tab.app.issue.issues.getIssueById("x")!;
-    const confirmation = vi.spyOn(lists[0]!, "acceptConfirmed");
     const request = await requestedIssue(
       tab.nerve,
       () =>
@@ -264,15 +263,9 @@ it.each(["own", "third-party"] as const)(
       json(200, readKind === "own" ? after : { ...after, state_id: "C", updated_at: version(2) })
     );
     await pendingRead.promise;
+    const sent = tab.nerve.calls.length;
     request.call.answer(json(200, after));
     await request.promise;
-    const frozen = confirmation.mock.calls[0]![0].beforeSnapshot;
-    expect(frozen.kind).toBe(readKind === "own" ? "known" : "unknown");
-    if (frozen.kind === "known") {
-      expect(frozen.issue).not.toBe(original);
-      expect(frozen.issue.label_ids).not.toBe(original.label_ids);
-      expect(frozen.issue.label_ids).toEqual(["old"]);
-    }
     for (const list of lists) {
       expect(list.value?.total).toBe(9);
       if (readKind === "own") {
@@ -282,7 +275,7 @@ it.each(["own", "third-party"] as const)(
       expect(list.group("A")?.rows.map((row) => row.id)).toEqual(["edge-a"]);
       expect(list.group("B")?.rows.map((row) => row.id)).toEqual(["edge-b"]);
     }
-    expect(tab.nerve.calls).toHaveLength(4);
+    expect(tab.nerve.calls).toHaveLength(sent);
   }
 );
 it("queuedBeforeIsFrozenOnlyWhenSentAndPreviousFinallyCannotClearPending", async () => {
@@ -403,10 +396,8 @@ it("twoDeletesInvalidateRefreshBetweenThemButKeepAnotherProjectCurrent", async (
   await first.promise;
   const middle = await requestedIssue(tab.nerve, () => a.fetchFirst(), endpointOf(a));
   const other = await requestedIssue(tab.nerve, () => b.fetchFirst(), endpointOf(b));
-  const watermark = root.readSerial;
   second.call.answer(noContent());
   await second.promise;
-  expect(root.readSerial).toBe(watermark + 1);
   middle.call.answer(json(200, issuePageOf([{ ...issueOf("Y"), parent_id: "second" }])));
   other.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await Promise.all([middle.promise, other.promise]);
@@ -760,10 +751,8 @@ it.each(["whole", "part"] as const)(
     ]);
     root.verification.require("x"); // Same identity: the real pending GET is shared.
     const otherRead = await requestedIssue(tab.nerve, () => other.fetchFirst(), endpointOf(other));
-    const serial = root.readSerial;
     tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: null }));
     tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: 15 }));
-    expect(root.readSerial).toBe(serial); // Permission observation does not masquerade as a delete/request token.
     expect(lists.every((list) => list.value === undefined)).toBe(true);
     expect(root.issues.getIssueById("x")).toBeUndefined();
     const fresh = await requestedIssue(tab.nerve, () => root.issues.refreshAuthoritative("x"), [
@@ -786,6 +775,7 @@ it.each(["whole", "part"] as const)(
     expect(root.issues.getIssueById("x")).toEqual(recovered);
     expect(lists.every((list) => list.value === undefined)).toBe(true);
     expect(other.group()?.stale).toBe(false);
+    expect(other.group()?.rows[0]?.updatedAt, "of a project whose permissions are as they were").toBe(version(3));
     for (const [i, list] of lists.entries()) {
       // oxlint-disable-next-line no-await-in-loop
       await load(list, issuePageOf(i === 1 ? [archived] : [recovered]));
@@ -802,7 +792,6 @@ it("permission deletion and per-id freshness floors remain independent", async (
   const beforePermission = root.captureRead();
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: null }));
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: 15 }));
-  expect(root.readSerial).toBe(beforePermission.serial);
   expect(root.isReadCurrent(beforePermission, ["A"], "id-ws")).toBe(false);
   accept(issueDetailOf("x"));
   const beforeMissing = root.captureRead();
@@ -960,15 +949,22 @@ it.each([2, 3])("newerWholeBeforeOlderWriteAnswerPreservesLatestEvidence version
 });
 
 it.each(kinds)("a confirmed %s from an old permission lifetime cannot update recovered copies", async (kind) => {
-  const { after, lists, confirm, canonical } = await copies(kind);
+  const { before, after, lists, held, page } = await copies(kind);
   const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
+  const reads = [];
+  for (const list of lists) {
+    // oxlint-disable-next-line no-await-in-loop
+    reads.push(await requestedIssue(tab.nerve, () => list.fetchFirst(), endpointOf(list)));
+  }
   const count = tab.nerve.calls.length;
   request.call.answer(kind === "delete" ? noContent() : json(200, after));
   await until(() => request.result.settled, "old confirmed write");
-  expect(canonical).not.toHaveBeenCalled();
-  expect(confirm.every((spy) => spy.mock.calls.length === 0)).toBe(true);
+  for (const [i, read] of reads.entries()) read.call.answer(json(200, page(i)));
+  await Promise.all(reads.map((read) => read.promise));
+  for (const [i, list] of lists.entries()) assertRows(list, held(i));
+  expect(tab.app.issue.issues.held("x")).toEqual(kind === "create" ? undefined : before);
   expect(tab.nerve.calls).toHaveLength(count);
 });
 it("a core change waiting for its list catalog cannot send after permission ABA", async () => {

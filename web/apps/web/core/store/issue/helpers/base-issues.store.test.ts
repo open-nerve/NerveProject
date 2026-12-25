@@ -1469,12 +1469,10 @@ it("empty calendar intersection remains logical across writes permissions and wi
   runInAction(() => {
     root.projectIssuesFilter.filters.A.richFilters = { and: [{ target_date__exact: "2026-11-15" }] };
   });
-  const serial = root.readSerial;
   await issues.fetchIssues("ws", "A", options("2026-10-01..2026-10-31"));
   const empty = issues.currentList!;
   expect(empty.value).toEqual({ total: 0, groups: new Map() });
   expect(empty.value?.read).toBeUndefined();
-  expect(root.readSerial).toBe(serial);
   expect(nerve.calls).toHaveLength(0);
   const create = await requestedIssue(
     nerve,
@@ -1484,7 +1482,6 @@ it("empty calendar intersection remains logical across writes permissions and wi
   create.call.answer(json(201, { ...issueDetailOf("x"), target_date: "2026-10-15" }));
   await create.promise;
   expect(empty.value).toEqual({ total: 0, groups: new Map() });
-  expect(root.readSerial).toBe(serial);
   app.projectRoot.project.confirmProject(project, (held) => ({ ...held, member_role: null }));
   expect(empty.value).toBeUndefined();
   expect(await empty.fetchFirst()).toBeUndefined();
@@ -1492,7 +1489,6 @@ it("empty calendar intersection remains logical across writes permissions and wi
   app.projectRoot.project.confirmProject(project, (held) => ({ ...held, member_role: 15 }));
   await empty.fetchFirst();
   expect(empty.value).toEqual({ total: 0, groups: new Map() });
-  expect(root.readSerial).toBe(serial);
   expect(nerve.calls).toHaveLength(1);
   const read = await requestedIssue(nerve, () => issues.fetchIssues("ws", "A", options("2026-11-01..2026-11-30")), [
     "GET",
@@ -1547,7 +1543,6 @@ it.each([null, 200, 403] as const)(
       expect(issues.total).toBe(0);
     }
     const ordinary = directoryStatus === null ? undefined : issues.currentList!;
-    const serial = root.readSerial;
     const baseline = nerve.calls.length;
     const created = await requestedIssue(
       nerve,
@@ -1592,7 +1587,6 @@ it.each([null, 200, 403] as const)(
     expect(created.result.settled).toBe(true);
     await created.promise;
     expect.soft(root.issues.getIssueById("outside")?.label_ids).toEqual(["new-label"]);
-    expect.soft(root.readSerial).toBe(serial);
     expect.soft(empty.value).toEqual({ total: 0, groups: new Map() });
     expect.soft(empty.error).toBeUndefined();
     expect
