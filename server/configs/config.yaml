@@ -119,9 +119,10 @@ audit:
 
 # 后台任务（River）
 jobs:
-  # Concurrent jobs per queue; periodic housekeeping has its own capacity.
+  # 每个队列同时运行的任务数。周期任务有自己的队列，3 个位置：每天一次的两个长任务（自动归档、描述版本的保留）同时开跑时，
+  # 还留一个给 Webhook 每 10 秒一次的补链，等着重试的投递不会晚到
   default_workers: 10
-  periodic_workers: 2
+  periodic_workers: 3
   # Webhook 投递自己的队列（webhook）的 worker 数，慢的接收端只占这个队列；同一个工作区同时在途的投递至多比它少 1 个（至少 1 个）
   webhook_workers: 5
   # 停机时，HTTP 服务停下之后等正在运行的任务结束的时长；到期后取消它们
