@@ -1,11 +1,26 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, test } from "vitest";
-import { confirmGroups, decodePage, mergePages } from "./paged-groups";
+import type { Issue } from "@nerve/api-client";
+import { describe, expect, it, test } from "vitest";
+import {
+  confirmGroups,
+  decodePage,
+  groupAt,
+  mergePages,
+  type ConfirmedIssueChange,
+  type PageAnswer,
+  type PagedGroups,
+} from "./paged-groups";
 import { listContext, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
 import { counterSupersedes, heldCounterSources, type CounterEvidence } from "./paged-groups.evidence";
+import { replayGroups } from "./paged-groups.replay";
 
 const context = listContext({ group_by: "state_id" });
 const x = listIssue("x", 20, { state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
+const change = (before: Issue, after: Issue | null): ConfirmedIssueChange => ({
+  id: before.id,
+  beforeSnapshot: { kind: "known", issue: before },
+  after,
+});
 const whole = (sourceID: number) =>
   decodePage(
     {
@@ -137,9 +152,8 @@ test("strictNewerWholeSupersedesTheChangeForGroupsThatDoNotHoldItsRowToo", () =>
     pageMeta(),
     context
   );
-  const before = { ...x, updated_at: "2026-10-28T00:00:00Z" };
-  const change = { id: "x", beforeSnapshot: { kind: "known" as const, issue: before }, after: { ...x, state_id: "A" } };
-  expect(confirmGroups(raw, change, context, new Set([raw.read.sourceID]))).toEqual({ value: raw, verifyIds: [] });
+  const older = change({ ...x, updated_at: "2026-10-28T00:00:00Z" }, { ...x, state_id: "A" });
+  expect(confirmGroups(raw, older, context, new Set([raw.read.sourceID]))).toEqual({ value: raw, verifyIds: [] });
 });
 
 test("eachReadIsLookedThroughForALaterVersionByItself", () => {
@@ -183,4 +197,75 @@ test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () =
   expect(result.value.groups.get("A")?.total).toBe(5);
   expect(result.value.groups.get("A")?.stale).toBe(true);
   expect(result.verifyIds).toEqual([]);
+});
+
+describe("a work item changed while a page is out, which does not tell whether nerve had made the change by then", () => {
+  const one = (id: string, key: number, state_id: string, version = 0): Issue =>
+    listIssue(id, key, { state_id, updated_at: `2026-10-29T00:00:0${version}Z` });
+  const [b1, b2] = [one("b1", 6, "B"), one("b2", 8, "B")];
+  const opened = (inA: Issue[], inB: Issue[]): PagedGroups =>
+    decodePage(
+      {
+        total: inA.length + inB.length + 1,
+        groups: [
+          { key: "A", total: inA.length, data: inA, next_cursor: null },
+          { key: "B", total: inB.length + 1, data: inB, next_cursor: "B-next" },
+        ],
+      },
+      pageMeta(),
+      context
+    );
+  const nextOfB = (total: number): PageAnswer =>
+    decodePage({ total, data: [b2], next_cursor: null }, pageMeta({ group: "B" }, { id: "b1", key: 6 }), context);
+  const confirmed = (value: PagedGroups, ...changes: ConfirmedIssueChange[]): PagedGroups =>
+    changes.reduce((sofar, made) => confirmGroups(sofar, made, context, heldCounterSources(sofar)).value, value);
+  /** The value once the changes are confirmed on it and the page is in after them. */
+  const taken = (value: PagedGroups, page: PageAnswer, ...changes: ConfirmedIssueChange[]): PagedGroups =>
+    changes.reduce(
+      (sofar, made) => replayGroups(sofar, made, page, context).value,
+      mergePages(confirmed(value, ...changes), page, context)
+    );
+  const shown = (value: PagedGroups) => {
+    const { total, rows, stale } = groupAt(value, { group: "B" })!;
+    return [total, rows.map(({ id }) => id).join(" "), stale];
+  };
+  const inA = one("x", 4, "A");
+
+  it.each([
+    ["before it", 2],
+    ["after it", 3],
+  ])("is not counted out of the group it had come to, where nerve counted %s", (_, counted) => {
+    const inB = one("x", 4, "B", 1);
+    const value = taken(opened([inA], [b1]), nextOfB(counted), change(inA, inB));
+    expect(shown(value)).toEqual([counted, "x b1 b2", true]);
+    const emptied = confirmed(value, change(b1, null), change(b2, null), change(inB, one("x", 4, "C", 2)));
+    expect(shown(emptied), "as nerve counted, but for the two, until it is read again").toEqual([
+      counted - 2,
+      "",
+      true,
+    ]);
+    expect(groupAt(emptied, { group: "C" })?.total).toBe(1);
+  });
+
+  it("is counted out of the group it was in before the change and after: nerve has counted it either way", () => {
+    const [was, is] = [one("x", 4, "B"), one("x", 2, "B", 1)];
+    const value = taken(opened([], [was, b1]), nextOfB(3), change(was, is));
+    expect(shown(value)).toEqual([3, "x b1 b2", true]);
+    expect(shown(confirmed(value, change(is, null)))).toEqual([2, "b1 b2", true]);
+  });
+
+  it("is counted again from a later change on that the page does tell of", () => {
+    const [inB, reordered, inC] = [one("x", 4, "B", 1), one("x", 7, "B", 2), one("x", 7, "C", 3)];
+    const value = taken(opened([inA], [b1]), nextOfB(2), change(inA, inB), change(reordered, inC));
+    expect(shown(value)).toEqual([2, "b1 b2", true]);
+    expect(shown(confirmed(value, change(inC, one("x", 7, "B", 4))))).toEqual([3, "b1 x b2", true]);
+  });
+
+  it("is shown where a later change has put it, and is counted out by none all the same", () => {
+    const [last, first] = [one("x", 40, "B", 1), one("x", 2, "B", 2)];
+    const again = decodePage({ total: 2, data: [b1], next_cursor: "B-next" }, pageMeta({ group: "B" }), context);
+    const value = taken(opened([inA], [b1]), again, change(inA, last), change(last, first));
+    expect(shown(value)).toEqual([2, "x b1", true]);
+    expect(shown(confirmed(value, change(first, one("x", 2, "C", 3))))).toEqual([2, "b1", true]);
+  });
 });

@@ -16,6 +16,7 @@ import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {
   counterKey,
   counterSupersedes,
+  isUntold,
   priorCounterMembership,
   pageEvidence,
   priorRowMembership,
@@ -393,24 +394,30 @@ export function applyGroupChange(
         uncertain.add(pagePartKey(part));
     }
   }
+  /** Whether the counter has counted the work item, but for the change; and whether that is only inferred. */
+  function prior(ref: CounterRef, evidence: CounterEvidence, next: Membership): { old: Membership; inferred: boolean } {
+    if (options?.phase === "after") return { old: next, inferred: false };
+    if (isUntold(evidence, change.id)) return { old: undefined, inferred: false };
+    if (options) return { old: options.old(ref), inferred: false };
+    return priorCounterMembership(evidence, change, context, ref, heldSources);
+  }
   for (const ref of refs) {
     if (superseded(ref)) continue;
     const next = issueMembership(change.after, context, ref);
     const evidence = source(ref);
     draft.counterEvidence.set(counterKey(ref), evidence);
-    const proven = !options ? priorCounterMembership(evidence, change, context, ref, heldSources) : undefined;
-    if (proven?.inferred) verifyIds.add(change.id);
-    const old =
-      options?.phase === "after"
-        ? next
-        : options
-          ? options.old(ref)
-          : proven
-            ? proven.old
-            : priorRowMembership(counterRows(value, ref), change, context, ref);
+    const leave = (member: Membership) => {
+      const fact = { updatedAt: change.after?.updated_at ?? null, member };
+      const confirmed = new Map(evidence.confirmed).set(change.id, fact);
+      draft.counterEvidence.set(counterKey(ref), { ...evidence, confirmed });
+    };
+    const { old, inferred } = prior(ref, evidence, next);
+    if (inferred) verifyIds.add(change.id);
     const affected = old !== false || next !== false;
     if (options?.phase === "unknown") {
       if (affected) mark(ref);
+      // Counted as it was before the change or as after; which of the two matters only where they differ.
+      if (old !== next) leave(undefined);
       continue;
     }
     if (old === undefined || next === undefined) {
@@ -418,9 +425,7 @@ export function applyGroupChange(
       continue;
     }
     if (options?.phase !== "after") setCounter(draft, ref, counterValue(result, ref) + Number(next) - Number(old));
-    const fact = { updatedAt: change.after?.updated_at ?? null, member: next };
-    const confirmed = new Map(evidence.confirmed).set(change.id, fact);
-    draft.counterEvidence.set(counterKey(ref), { ...evidence, confirmed });
+    leave(next);
   }
   for (const part of parts) {
     const { rows } = groupAt(result, part) ?? draft.group(part);

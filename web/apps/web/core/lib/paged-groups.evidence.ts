@@ -27,7 +27,8 @@ export type CounterEvidence = Readonly<{
   sourceID: number;
   held: RowEvidence;
   read?: ReadEvidence;
-  confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: boolean }>>;
+  /** What the changes made since have left their work items as: counted or not, or untold (isUntold). */
+  confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: Membership }>>;
 }>;
 export function counterKey(ref: CounterRef): string {
   return JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
@@ -130,8 +131,15 @@ export function priorRowMembership(
   return issueMembership(beforeIssue(change.beforeSnapshot), context, ref);
 }
 /**
+ * Whether the counter's read does not tell if it has counted the work item: a change of it was confirmed while the read
+ * was out, and nerve may have counted before it or after. No later change of it tells either, only the next read.
+ */
+export function isUntold(source: CounterEvidence, id: string): boolean {
+  return source.confirmed.has(id) && source.confirmed.get(id)!.member === undefined;
+}
+/**
  * Whether an earlier change of the work item, made on what the counter was counted by, has left it counted; undefined
- * where none was made. It is past what the read gave of the work item, which says nothing of it any more.
+ * where none was made, or none tells. It is past what the read gave of the work item, which says nothing of it any more.
  */
 export function confirmedMembership(
   source: CounterEvidence | undefined,
@@ -140,9 +148,8 @@ export function confirmedMembership(
   ref: CounterRef
 ): Membership {
   const fact = source?.confirmed.get(change.id);
-  if (!fact) return undefined;
-  if (fact.updatedAt === null) return false;
-  return change.after && compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
+  if (fact?.member === undefined || fact.updatedAt === null || !change.after) return fact?.member;
+  return compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
     ? issueMembership(change.after, context, ref)
     : fact.member;
 }

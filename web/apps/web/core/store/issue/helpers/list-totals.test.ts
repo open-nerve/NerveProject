@@ -35,6 +35,8 @@ afterEach(() => {
 });
 
 const A = { state_id: "A", priority: "high" } as const;
+/** The work items the page shows of A. */
+const rowsOf = (issues: Awaited<ReturnType<typeof page>>) => issues.currentList!.group("A")?.rows.map(({ id }) => id);
 /** The project's page, its list read by the query. */
 async function page(query: ProjectIssueQuery, limit = 10) {
   const { projectIssues } = tab.app.issue;
@@ -207,6 +209,51 @@ describe("once the user has read on to the end", () => {
     await again.promise;
     expect(issues.getGroupIssueCount("A")).toBe(3);
   });
+
+  it.each([
+    ["from before that is not counted out: nerve had not counted it", "before", 3],
+    ["from after that is counted by the group's next read alone", "after", 4],
+  ])(
+    "one moved into the group while its last page is out, and on once that is in, the page %s",
+    async (_, when, says) => {
+      nerve = new FakeIssueLists([
+        ...["a1", "a2", "a3"].map((one, n) => listIssue(one, n * 10, A)),
+        listIssue("b1", 0, { ...A, state_id: "B" }),
+      ]);
+      const issues = await page({ group_by: "state_id" }, 2);
+      tab.nerve.respond = undefined;
+      const next = await requestedIssue(tab.nerve, () => issues.fetchNextIssues("ws", "A", "A"), [
+        "GET",
+        "/api/v0/projects/A/issues",
+      ]);
+      const before = json(200, nerve.page(next.call.query));
+      const { writes } = tab.app.issue;
+      const moved = async (state_id: string, updated_at: string) => {
+        const sent = await requestedIssue(
+          tab.nerve,
+          () => writes.updateIssue("b1", () => ({ state_id }), undefined, scope()),
+          ["PATCH", "/api/v0/issues/b1"]
+        );
+        const now = listIssue("b1", 5, { ...A, state_id, updated_at });
+        nerve.set(now);
+        sent.call.answer(json(200, { ...issueDetailOf("b1"), ...now }));
+        await sent.promise;
+      };
+      await moved("A", "2026-10-29T00:00:00Z");
+      next.call.answer(when === "before" ? before : json(200, nerve.page(next.call.query)));
+      await next.promise;
+      expect([rowsOf(issues), wholeView(issues.currentList!).due()]).toEqual([
+        ["a1", "b1", "a2", "a3"],
+        [{ group: "A" }],
+      ]);
+      await moved("C", "2026-10-30T00:00:00Z");
+      expect([rowsOf(issues), groups(issues)[1]]).toEqual([["a1", "a2", "a3"], says]);
+      // nerve's own count settles it
+      tab.nerve.respond = (call) => nerve.answer(call);
+      await wholeView(issues.currentList!).refreshStale();
+      expect(groups(issues)[1]).toBe(3);
+    }
+  );
 
   it("one that nerve had counted out of a list without groups is not counted out again as the user hears of it", async () => {
     const issues = await overtaken({}, () => tab.app.issue.writes.archiveIssue("a2", scope()), {

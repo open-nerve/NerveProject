@@ -9,6 +9,7 @@ import {
   type ConfirmedIssueChange,
   type PagedGroups,
 } from "./paged-groups";
+import { counterKey } from "./paged-groups.evidence";
 import { replayGroups } from "./paged-groups.replay";
 
 // Hand-built initial fixtures represent source 0 held before dispatch; decoded
@@ -109,6 +110,8 @@ test("R3-5 missingBeforePositionInfersAfterAndUnknownRangeOnlyMarksAnsweredAffec
     context
   );
   const merged = mergePages(confirmed, partial, context);
+  const key = counterKey({ kind: "group", group: "B" });
+  const untold = new Map([["x", { updatedAt: after.updated_at, member: undefined }]]);
   expect(replayGroups(merged, far, partial, context)).toEqual({
     value: {
       ...merged,
@@ -116,6 +119,10 @@ test("R3-5 missingBeforePositionInfersAfterAndUnknownRangeOnlyMarksAnsweredAffec
         ["A", merged.groups.get("A")!],
         ["B", { ...merged.groups.get("B")!, stale: true }],
       ]),
+      counterEvidence: new Map(merged.counterEvidence).set(key, {
+        ...merged.counterEvidence!.get(key)!,
+        confirmed: untold,
+      }),
     },
     verifyIds: [],
   });
