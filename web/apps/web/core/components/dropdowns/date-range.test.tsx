@@ -204,6 +204,7 @@ const saying = () =>
     button.disabled,
     button.getAttribute("aria-busy"),
     button.getAttribute("aria-disabled"),
+    button.classList.contains("cursor-progress"),
   ]);
 it("busy with the range picked last, closes its calendar, keeps the focus and takes no other until it is free", async () => {
   await shown("10 → 15", true, { isClearable: true });
@@ -212,8 +213,8 @@ it("busy with the range picked last, closes its calendar, keeps the focus and ta
   await settle();
   expect([calendar(), document.activeElement]).toEqual([null, datesButton()]);
   expect(saying()).toEqual([
-    [false, "true", "true"],
-    [false, null, "true"],
+    [false, "true", "true", true],
+    [false, null, "true", true],
   ]);
   await act(async () => datesButton().click());
   await settle();
@@ -221,8 +222,8 @@ it("busy with the range picked last, closes its calendar, keeps the focus and ta
   expect([calendar(), told]).toEqual([null, ["20 → -", "20 → 22"]]);
   await shown("10 → 15", true, { isClearable: true, busy: false });
   expect(saying()).toEqual([
-    [false, "false", null],
-    [false, null, null],
+    [false, "false", null, false],
+    [false, null, null, false],
   ]);
   await pick("25");
   expect(told.at(-1)).toBe("25 → -");

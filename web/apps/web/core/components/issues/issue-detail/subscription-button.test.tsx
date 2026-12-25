@@ -139,22 +139,23 @@ describe("IssueSubscriptionButton", () => {
       button?.textContent,
       button?.getAttribute("aria-busy"),
       button?.getAttribute("aria-disabled"),
+      button?.classList.contains("cursor-progress"),
       button?.disabled,
       document.activeElement === button,
     ];
     await act(async () => button?.focus());
     await click(button);
     const post = await sent("/api/v0/issues/x/subscribe");
-    expect(shown()).toEqual([true, "common.actions.subscribe", "true", "true", false, true]);
+    expect(shown()).toEqual([true, "common.actions.subscribe", "true", "true", true, false, true]);
     await click(button);
     post.answer(noContent());
     const read = await sent("/api/v0/issues/x");
-    expect(shown()).toEqual([true, "common.actions.subscribe", "true", "true", false, true]);
+    expect(shown()).toEqual([true, "common.actions.subscribe", "true", "true", true, false, true]);
     await click(button);
     read.answer(json(200, detail({ is_subscribed: true })));
     await settled();
     expect(tab.nerve.to("/api/v0/issues/x/subscribe")).toHaveLength(1);
-    expect(shown()).toEqual([true, "common.actions.unsubscribe", "false", null, false, true]);
+    expect(shown()).toEqual([true, "common.actions.unsubscribe", "false", null, false, false, true]);
     const [unsubscribe] = buttonSaying("common.actions.unsubscribe");
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "issue.subscription.actions.subscribed" },

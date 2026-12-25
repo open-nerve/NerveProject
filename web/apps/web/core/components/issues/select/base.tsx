@@ -18,8 +18,11 @@ import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
 export type TWorkItemLabelSelectBaseProps = {
   buttonClassName?: string;
   buttonContainerClassName?: string;
-  /** The caller has a change of the value on its way, not picked here: the picker waits for it as for its own. */
-  busy?: boolean;
+  /**
+   * The labels whose change is on its way, from a caller that sends each label's alone: these wait, and no other.
+   * Without it a selection replaces the whole value, so that the picker takes the next once that is over.
+   */
+  changing?: ReadonlySet<string>;
   className?: string;
   optionsClassName?: string;
   issueName?: string;
@@ -56,9 +59,9 @@ function PickerLifetime(props: { opened: () => void; closed: () => void }) {
 
 export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase(props: TWorkItemLabelSelectBaseProps) {
   const {
-    busy = false,
     buttonClassName,
     buttonContainerClassName,
+    changing,
     className,
     optionsClassName,
     issueName,
@@ -86,7 +89,6 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
   const [nameError, setNameError] = useState<string>();
   const errorId = useId();
   const [submitting, setSubmitting] = useState(false);
-  const waiting = busy || submitting;
   const owner = useRef<symbol | null>(null);
   const pending = useRef<symbol | null>(null);
   const [reference, setReference] = useState<HTMLButtonElement | null>(null);
@@ -115,7 +117,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
         ) ?? []
       ).map((item) => item.label);
   const begin = () => {
-    if (disabled || busy || pending.current || !owner.current) return;
+    if (disabled || pending.current || !owner.current) return;
     const current = owner.current;
     pending.current = current;
     setSubmitting(true);
@@ -127,14 +129,14 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     setSubmitting(false);
   };
   const select = async (ids: string[]) => {
-    const current = begin();
+    const current = changing ? owner.current : begin();
     if (!current) return;
     try {
       await onChange([...new Set(ids)]);
     } catch (error) {
       if (owner.current === current) onChangeError?.(error);
     } finally {
-      finish(current);
+      if (!changing) finish(current);
     }
   };
   const create = async () => {
@@ -164,19 +166,19 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
       finish(current);
     }
   };
-  // While a selection is out, begin() takes no other, and each option says so (aria-disabled): one that looked enabled
-  // took a click the picker then dropped. The search is not disabled with them: it has the focus, and keeps it.
+  // An option that takes no selection for now says so (aria-disabled): one that looked enabled took a click the picker
+  // then dropped. The search is not disabled with them: it has the focus, and keeps it.
   const option = (label: Label) => (
     <Combobox.Option
       key={label.id}
       as="li"
       value={label.id}
-      disabled={disabled || waiting}
+      disabled={disabled || (changing ? changing.has(label.id) : submitting)}
       className={({ active, disabled: unavailable }) =>
         cn(
           "flex cursor-pointer items-center justify-between gap-2 truncate rounded-sm px-1 py-1.5 text-secondary select-none",
           active && "bg-layer-1",
-          unavailable && "cursor-not-allowed opacity-60"
+          unavailable && "cursor-progress opacity-60"
         )
       }
     >
@@ -198,7 +200,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
           <Popover.Button
             type="button"
             ref={setReference}
-            aria-busy={waiting}
+            aria-busy={submitting}
             disabled={disabled}
             tabIndex={tabIndex}
             aria-label={issueName ? `${t("common.labels")}: ${issueName}` : t("common.labels")}
@@ -321,7 +323,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
                           );
                         })}
                       </ul>
-                    ) : waiting ? (
+                    ) : submitting ? (
                       <LoadingOutline className="h-3.5 w-3.5 animate-spin" />
                     ) : createLabelEnabled ? (
                       <button

@@ -13,11 +13,6 @@ import { convertPlacementToSideAndAlign } from "../utils/placement";
 import type { TPlacement, TSide, TAlign } from "../utils/placement";
 
 interface EmojiReactionPickerProps {
-  /**
-   * What was chosen last is on its way: the picker opens again once it is there. Its button says so by aria-disabled,
-   * never the native disabled, which would take the focus from it.
-   */
-  busy?: boolean;
   isOpen: boolean;
   handleToggle: (value: boolean) => void;
   buttonClassName?: string;
@@ -34,7 +29,6 @@ interface EmojiReactionPickerProps {
 
 export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
   const {
-    busy = false,
     isOpen,
     handleToggle,
     buttonClassName,
@@ -68,10 +62,8 @@ export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
   );
 
   return (
-    <Popover open={isOpen} onOpenChange={(open) => handleToggle(open && !busy)}>
-      <Popover.Button className={cn("outline-none", buttonClassName)} aria-disabled={busy || undefined}>
-        {label}
-      </Popover.Button>
+    <Popover open={isOpen} onOpenChange={handleToggle}>
+      <Popover.Button className={cn("outline-none", buttonClassName)}>{label}</Popover.Button>
       <Popover.Panel
         positionerClassName="z-50"
         className={cn("w-80 overflow-hidden rounded-md border-[0.5px] border-strong bg-surface-1", dropdownClassName)}

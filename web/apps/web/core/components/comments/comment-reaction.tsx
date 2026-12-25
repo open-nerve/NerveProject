@@ -20,13 +20,14 @@ export type TProps = {
   comment: IssueComment;
   disabled?: boolean;
   activityOperations: TCommentsOperations;
-  pending: boolean;
+  /** The reactions whose change is on its way. */
+  sending: ReadonlySet<string>;
   displayName: string;
   onReact: (value: string) => Promise<void>;
 };
 
 export const CommentReactions = observer(function CommentReactions(props: TProps) {
-  const { comment, activityOperations, disabled = false, pending, displayName, onReact } = props;
+  const { comment, activityOperations, disabled = false, sending, displayName, onReact } = props;
   const { t } = useTranslation();
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -48,9 +49,10 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
           count: reactionIds[reaction].length,
           reacted: userReactions?.includes(reaction) || false,
           users: users,
+          busy: sending.has(reaction),
         };
       });
-  }, [reactionIds, userReactions, activityOperations, comment.id]);
+  }, [reactionIds, userReactions, sending, activityOperations, comment.id]);
 
   if (!userReactions) return null;
 
@@ -59,14 +61,7 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
 
   const label = t("aria_labels.comment_add_reaction", { name: displayName });
   return (
-    // While a reaction is made no other is taken, which aria-disabled says of all of them: the native disabled would
-    // take the focus from what was pressed.
-    <fieldset
-      disabled={disabled}
-      aria-busy={pending}
-      aria-disabled={pending || undefined}
-      className="relative flex min-w-0 items-center gap-2"
-    >
+    <fieldset disabled={disabled} className="relative flex min-w-0 items-center gap-2">
       <EmojiReactionGroup
         reactions={reactions}
         onReactionClick={(emoji) => void onReact(emojiToString(emoji))}
@@ -75,7 +70,6 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
       />
       {!disabled && (
         <EmojiReactionPicker
-          busy={pending}
           isOpen={isPickerOpen}
           handleToggle={setIsPickerOpen}
           onChange={(value) => void onReact(value)}

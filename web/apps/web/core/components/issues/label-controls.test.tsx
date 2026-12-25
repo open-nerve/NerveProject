@@ -175,62 +175,73 @@ const press = (name: string) =>
       .find((option) => option.textContent === name)!
       .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
   });
-it.each(choices)("$name shows its options disabled while a selection is out, then takes the next", async (choice) => {
-  const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
-  const write = heldChange<void>();
-  changed.mockReturnValueOnce(write.sent);
-  tab.nerve.respond = (call) => {
-    if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
-  };
-  await open(choice);
-  await press("First");
-  expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
-  // One write at a time: while it is out the picker takes no selection, and each option says so.
-  expect(options().map((option) => option.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
-  // The search keeps the focus, for the next one, and neither it nor the button that opened the list turns grey.
-  const [search, trigger] = [document.querySelector("input")!, host.querySelector("button")!];
-  expect([search.disabled, document.activeElement === search, trigger.disabled]).toEqual([false, true, false]);
-  await press("Second");
-  expect(changed).toHaveBeenCalledTimes(1);
-  await act(async () => write.answer());
-  expect(options().map((option) => option.getAttribute("aria-disabled"))).toEqual([null, null]);
-  await press("Second");
-  expect(changed).toHaveBeenCalledTimes(2);
-  expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
-});
+const unavailable = (controls: HTMLElement[]) => controls.map((control) => control.getAttribute("aria-disabled"));
+it.each(choices.slice(0, 2))(
+  "$name shows its options disabled while a selection is out, then takes the next",
+  async (choice) => {
+    const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
+    const write = heldChange<void>();
+    changed.mockReturnValueOnce(write.sent);
+    tab.nerve.respond = (call) => {
+      if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
+    };
+    await open(choice);
+    await press("First");
+    expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
+    // One write at a time: while it is out the picker takes no selection, and each option says so.
+    expect(unavailable(options())).toEqual(["true", "true"]);
+    // The search keeps the focus, for the next one, and neither it nor the button that opened the list turns grey.
+    const [search, trigger] = [document.querySelector("input")!, host.querySelector("button")!];
+    expect([search.disabled, document.activeElement === search, trigger.disabled]).toEqual([false, true, false]);
+    await press("Second");
+    expect(changed).toHaveBeenCalledTimes(1);
+    await act(async () => write.answer());
+    expect(unavailable(options())).toEqual([null, null]);
+    await press("Second");
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
+  }
+);
 
-it("while a label is taken off a work item, its others and the picker's say that they wait for that, then take the next", async () => {
-  const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
-  const ids = labels.map(({ id }) => id);
+it("detail takes the next while a label's change is out, each in its turn: only what waits says so, picked or taken off", async () => {
+  const labels = ["First", "Second", "Third"].map((name, at) => labelOf(tab.project, name, at + 1));
+  const [first, second, third] = labels.map(({ id }) => id);
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
   };
   await tab.app.label.fetchProjectLabels("A");
   tab.nerve.calls.length = 0;
-  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: ids }, tab.app.issue.captureRead());
-  const write = heldChange<void>();
-  changed.mockReturnValueOnce(write.sent);
+  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: [first!] }, tab.app.issue.captureRead());
+  const writes = [heldChange<void>(), heldChange<void>(), heldChange<void>()];
+  for (const { sent } of writes) changed.mockReturnValueOnce(sent);
   await act(async () => renderer.render(choices[2]!.view()));
-  const chips = labels.map(({ name }) => namedButton(name));
-  const waiting = () => [...chips, ...options()].map((control) => control.getAttribute("aria-disabled"));
+  const chip = namedButton("First");
   await act(async () => {
-    chips[0]!.focus();
-    chips[0]!.click();
+    chip.focus();
+    chip.click();
   });
-  expect(changed).toHaveBeenCalledExactlyOnceWith([ids[1]]);
-  expect(document.activeElement).toBe(chips[0]);
+  expect([document.activeElement === chip, ...unavailable([chip])]).toEqual([true, "true"]);
   await act(async () => {
     host.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click();
     await vi.advanceTimersByTimeAsync(20);
   });
-  expect(waiting()).toEqual(["true", "true", "true", "true"]);
+  expect(unavailable(options())).toEqual(["true", null, null]);
+  await press("First");
+  await press("Third");
+  await press("Third");
   await press("Second");
-  await act(async () => chips[1]!.click());
-  expect(changed).toHaveBeenCalledTimes(1);
-  await act(async () => write.answer());
-  expect(waiting()).toEqual([null, null, null, null]);
-  await press("Second");
-  expect(changed).toHaveBeenLastCalledWith([ids[0]]);
+  expect(unavailable(options())).toEqual(["true", "true", "true"]);
+  expect(changed.mock.calls).toEqual([[[]]]);
+  const answer = async (at: number) => {
+    await act(async () => writes[at]!.answer());
+    return unavailable(options());
+  };
+  // The labels chosen come first.
+  expect(await answer(0)).toEqual([null, "true", "true"]);
+  expect(await answer(1)).toEqual([null, null, "true"]);
+  expect(await answer(2)).toEqual([null, null, null]);
+  expect(changed.mock.calls).toEqual([[[]], [[third]], [[third, second]]]);
+  expect(["Third", "Second"].map((name) => !!namedButton(name))).toEqual([true, true]);
 });
 
 it("a refused row replacement after its popup closed cannot toast into the next opening", async () => {

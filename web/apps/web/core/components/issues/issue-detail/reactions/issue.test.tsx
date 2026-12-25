@@ -33,12 +33,18 @@ vi.mock("@nerve/propel/emoji-reaction", () => ({
     reactions,
     onReactionClick,
   }: {
-    reactions: { emoji: string; count: number; users: string[] }[];
+    reactions: { emoji: string; count: number; users: string[]; busy: boolean }[];
     onReactionClick: (emoji: string) => void;
   }) => (
     <>
       {reactions.map((row) => (
-        <button key={row.emoji} data-reaction onClick={() => onReactionClick(row.emoji)}>
+        <button
+          key={row.emoji}
+          data-reaction
+          aria-busy={row.busy}
+          aria-disabled={row.busy || undefined}
+          onClick={() => onReactionClick(row.emoji)}
+        >
           {row.count} {row.users.join(",")}
         </button>
       ))}
@@ -132,10 +138,7 @@ it("a retired host never displays success or failure in its replacement", async 
   expect(container.querySelector("[data-reaction]")).toBeNull();
 });
 
-/** What the group of the reactions says of itself and of all in it: whether it is busy, and takes no press. */
-const group = () =>
-  ["aria-busy", "aria-disabled"].map((name) => container.querySelector("fieldset")!.getAttribute(name));
-it("a refused old command releases its local busy state after permission recovery", async () => {
+it("a refused old command lets the reaction be sent again after permission recovery", async () => {
   const tab = binding.tab!;
   await render();
   await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
@@ -147,7 +150,8 @@ it("a refused old command releases its local busy state after permission recover
   });
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toHaveLength(0);
-  expect(group()).toEqual(["false", null]);
+  await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
+  await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 2, "the next add"));
 });
 
 it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async () => {
@@ -163,6 +167,7 @@ it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click whil
   await loaded();
   await render();
   const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
+  const marks = () => ["aria-busy", "aria-disabled"].map((name) => button.getAttribute(name));
   await act(async () => {
     button.click();
     button.click();
@@ -170,10 +175,10 @@ it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click whil
   await act(async () =>
     until(() => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077").length === 1, "one removal")
   );
-  expect([button.matches(":disabled"), ...group()]).toEqual([false, "true", "true"]);
+  expect([button.matches(":disabled"), ...marks()]).toEqual([false, "true", "true"]);
   expect(button.textContent).toBe("2 Actor,Other");
   await act(async () => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077")[0]!.answer(noContent()));
-  expect(button.textContent).toBe("1 Other");
+  expect([button.textContent, ...marks()]).toEqual(["1 Other", "false", null]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["GET", "DELETE"]);
 });
 it("keepsCountsOnConflictOrRefusal for a 409 addition to someone else's reaction", async () => {

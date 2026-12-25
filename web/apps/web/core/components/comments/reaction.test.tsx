@@ -125,10 +125,10 @@ const button = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => !b.querySelector("button") && b.textContent?.startsWith(emoji)
   )!;
-/** What the group of the reactions says of itself and of all in it: whether it is busy, and takes no press. */
-const group = () => ["aria-busy", "aria-disabled"].map((name) => button().closest("fieldset")!.getAttribute(name));
+/** What the reaction's button says of itself: whether it is busy, and takes no press. */
+const marks = () => ["aria-busy", "aria-disabled"].map((name) => button().getAttribute(name));
 const rows = () => binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)!.reactions;
-it("removesOnlyMineAfterConfirmation, in use but busy meanwhile: neither named trigger opens before that ends", async () => {
+it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named triggers open for another", async () => {
   await loaded();
   expect(host.querySelector("button button")).toBeNull();
   const triggers = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
@@ -141,20 +141,19 @@ it("removesOnlyMineAfterConfirmation, in use but busy meanwhile: neither named t
   });
   await act(async () => until(() => binding.tab!.nerve.to(route + "/" + code).length === 1, "one reaction removal"));
   expect(button().matches(":disabled")).toBe(false);
-  expect(group()).toEqual(["true", "true"]);
+  expect(marks()).toEqual(["true", "true"]);
   const pressed = async (trigger: HTMLButtonElement) => {
     await act(async () => trigger.click());
-    const saysNotNow = trigger.closest('[aria-disabled="true"]') !== null;
-    return [trigger.matches(":disabled"), saysNotNow, trigger.getAttribute("aria-expanded")];
+    return [trigger.closest('[aria-disabled="true"], :disabled'), trigger.getAttribute("aria-expanded")];
   };
   expect([await pressed(triggers[0]!), await pressed(triggers[1]!)]).toEqual([
-    [false, true, "false"],
-    [false, true, "false"],
+    [null, "true"],
+    [null, "true"],
   ]);
   expect(rows()).toEqual([mine, theirs]);
   await act(async () => binding.tab!.nerve.to(route + "/" + code)[0]!.answer(noContent()));
   expect(rows()).toEqual([theirs]);
-  expect(await pressed(triggers[0]!)).toEqual([false, false, "true"]);
+  expect(marks()).toEqual(["false", null]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["DELETE"]);
 });
 it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmojiIsOneReaction", async (status) => {
@@ -171,7 +170,7 @@ it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmoji
   await act(async () => sent.answer(problem(status, status === 409 ? "issue.reaction_exists" : "forbidden")));
   expect(rows()).toEqual([theirs]);
   expect(toasts).toHaveLength(1);
-  expect(group()).toEqual(["false", null]);
+  expect(marks()).toEqual(["false", null]);
   await act(async () => button().click());
   await act(async () => until(() => binding.tab!.nerve.to(route).length === 2, "retry reaction addition"));
   await act(async () => binding.tab!.nerve.to(route)[1]!.answer(json(201, mine)));

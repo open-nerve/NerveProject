@@ -26,8 +26,8 @@ import type { TButtonVariants } from "./types";
 
 type Props = {
   /**
-   * A range picked here is on its way: no other is taken until it is there. The buttons say so by aria-disabled, never
-   * the native disabled, which would take the focus from them.
+   * A range picked here is on its way: no other is taken until it is there. The buttons say so by aria-disabled and by
+   * their pointer, never the native disabled, which would take the focus from them.
    */
   busy?: boolean;
   buttonClassName?: string;
@@ -170,10 +170,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
       className={cn(
         // the keyboard's ring inside its edge, as the selects' (issues/select/base.tsx, @nerve/ui's CustomSearchSelect)
         "clickable block h-full max-w-full rounded-sm focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong",
-        {
-          "cursor-not-allowed text-secondary": disabled,
-          "cursor-pointer": !disabled,
-        },
+        disabled ? "cursor-not-allowed text-secondary" : busy ? "cursor-progress" : "cursor-pointer",
         buttonContainerClassName
       )}
       disabled={disabled}
@@ -282,7 +279,11 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           type="button"
           aria-label={`${t("common.clear_date")}: ${label}`}
           aria-disabled={busy || undefined}
-          className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
+          className={cn(
+            "rounded-sm p-0.5 text-placeholder hover:text-primary",
+            busy && "cursor-progress",
+            clearIconClassName
+          )}
           onClick={(event) => {
             // in a row's link, a press here is the range's alone: it neither opens the row nor follows the link
             event.preventDefault();

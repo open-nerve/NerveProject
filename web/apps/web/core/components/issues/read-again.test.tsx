@@ -123,34 +123,50 @@ it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once i
   ]);
 });
 
+/** What a control says of itself: whether it is busy, and takes no press, by its pointer too. */
+const waits = (control: Element) => [
+  control.getAttribute("aria-busy"),
+  control.getAttribute("aria-disabled"),
+  control.classList.contains("cursor-progress"),
+];
+const WAITS = ["true", "true", true];
+const FREE = ["false", null, false];
 const chip = (name: string) => [...document.querySelectorAll("button")].find((button) => button.textContent === name);
-it.each(KINDS)("%s: the labels stay in use while one is taken off, and until that is followed", async (kind) => {
-  const labels = [labelOf(tab.project, "Bug", 1), labelOf(tab.project, "UI", 2)];
+it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay in use until then", async (kind) => {
+  const labels = ["Bug", "UI", "Docs"].map((name, at) => labelOf(tab.project, name, at + 1));
+  const [, ui, docs] = labels.map(({ id }) => id);
   const { respond } = tab.nerve;
   tab.nerve.respond = (call) =>
     call.path.endsWith("/labels") ? call.answer(json(200, { data: labels })) : respond!(call);
   await act(async () => void (await tab.app.label.fetchProjectLabels("A")));
-  const label_ids = labels.map(({ id }) => id);
-  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids }));
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids: labels.map(({ id }) => id) }));
   await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
   await open(kind);
   const patches: Call[] = [];
   tab.control.patch = (call) => void patches.push(call);
-  const group = chip("Bug")!.closest("[aria-busy]")!;
-  const shown = () => [group.getAttribute("aria-busy"), group.querySelectorAll(":disabled").length, !!chip("Bug")];
-  expect(shown()).toEqual(["false", 0, true]);
+  const made = async (at: number) => {
+    const now = { ...(patches[at]!.body as object), updated_at: `2027-01-0${at + 1}T00:00:00Z` };
+    await act(async () => patches[at]!.answer(json(200, { ...tab.canonical(), ...now })));
+    await settled();
+  };
+  const shown = () => {
+    const chips = ["Bug", "UI", "Docs"].map(chip);
+    expect(chips.filter((label) => label?.matches(":disabled"))).toEqual([]);
+    return chips.map((label) => label && waits(label));
+  };
+  expect(shown()).toEqual([FREE, FREE, FREE]);
   await press(chip("Bug")!);
-  await waitForPickerDOM(() => patches.length === 1, "the change");
-  expect(shown(), "while it is made").toEqual(["true", 0, true]);
+  await waitForPickerDOM(() => patches.length === 1, "the first change");
+  expect(shown()).toEqual([WAITS, FREE, FREE]);
   await press(chip("UI")!);
-  expect(patches).toHaveLength(1);
-  await act(async () =>
-    patches[0]!.answer(
-      json(200, { ...tab.canonical(), label_ids: [labels[1]!.id], updated_at: "2027-01-01T00:00:00Z" })
-    )
-  );
-  await settled();
-  expect([...shown(), chip("UI")!.isConnected]).toEqual(["false", 0, false, true]);
+  await press(chip("UI")!);
+  expect([shown(), document.activeElement === chip("UI")]).toEqual([[WAITS, WAITS, FREE], true]);
+  await made(0);
+  await waitForPickerDOM(() => patches.length === 2, "the second change");
+  expect(shown()).toEqual([undefined, WAITS, FREE]);
+  await made(1);
+  expect(shown()).toEqual([undefined, undefined, FREE]);
+  expect(patches.map(({ body }) => body)).toEqual([{ label_ids: [ui, docs] }, { label_ids: [docs] }]);
 });
 
 const words = () => document.body.textContent!;
@@ -246,48 +262,92 @@ it.each(["detail", "peek"] as const)(
   }
 );
 
+const PILLS = { "128077": "👍", "127881": "🎉" };
+type Emoji = keyof typeof PILLS;
 describe.each(["the work item", "its comment"] as const)("a reaction to %s", (of) => {
-  it.each(KINDS)("%s: is sent once, what was pressed keeping the focus until all is read again", async (kind) => {
+  /** Opens the details with another's reactions by these emoji; nerve keeps each of the user's, and the reads after it. */
+  async function reactions(kind: (typeof KINDS)[number], emoji: Emoji[]) {
     const comment = of === "its comment";
-    const by = (id: string, actor_id: string) => {
-      const { issue_id, ...reaction } = issueReactionOf(id, tab.issue.id, actor_id);
-      return comment ? { ...reaction, comment_id: tab.comment.id } : { ...reaction, issue_id };
+    const by = (reaction: string, actor_id: string) => {
+      const { issue_id, ...row } = { ...issueReactionOf(`${reaction}-${actor_id}`, tab.issue.id, actor_id), reaction };
+      return comment ? { ...row, comment_id: tab.comment.id } : { ...row, issue_id };
     };
-    const mine = by("mine", tab.app.issue.currentUserId!);
-    let made = false;
+    const rows = emoji.map((one) => by(one, "u-other"));
     const writes: Call[] = [];
     const reads: Call[] = [];
+    let keepsReads = false;
     const { respond } = tab.nerve;
     const answer = (call: Call) => {
-      const rows = [by("theirs", "u-other"), ...(made ? [mine] : [])];
-      const [data] = [{ ...tab.comment, comment_html: "<p>Original comment</p>", reactions: comment ? rows : [] }];
-      if (call.path.endsWith("/comments")) call.answer(json(200, { data: [data], next_cursor: null }));
+      const read = { ...tab.comment, comment_html: "<p>Original comment</p>", reactions: comment ? rows : [] };
+      if (call.path.endsWith("/comments")) call.answer(json(200, { data: [read], next_cursor: null }));
       else if (call.path.endsWith("/reactions")) call.answer(json(200, { data: comment ? [] : rows }));
       else respond!(call);
     };
     tab.nerve.respond = (call) => {
       if (call.method === "POST") writes.push(call);
-      else if (made) reads.push(call);
+      else if (keepsReads) reads.push(call);
       else answer(call);
     };
     await act(async () => void (await tab.app.issue.issueDetail.comment.fetchComments("ws", "A", tab.issue.id)));
     await open(kind);
     const within = comment ? document.getElementById(`comment-${tab.comment.id}`)! : document;
-    const button = within.querySelector<HTMLButtonElement>("fieldset button[aria-pressed]")!;
+    const buttons = [...within.querySelectorAll<HTMLButtonElement>("fieldset button[aria-pressed]")];
+    return {
+      pills: emoji.map((one) => buttons.find((button) => button.textContent!.startsWith(PILLS[one]))!),
+      sent: () => writes.map(({ body }) => (body as { reaction: string }).reaction),
+      /** nerve makes the last one sent, and is asked for what follows it. */
+      made: async () => {
+        const mine = by((writes.at(-1)!.body as { reaction: string }).reaction, tab.app.issue.currentUserId!);
+        rows.push(mine);
+        keepsReads = true;
+        await act(async () => writes.at(-1)!.answer(json(201, mine)));
+        await waitForPickerDOM(() => reads.length > 0, "what follows it, being read");
+      },
+      followed: async () => {
+        keepsReads = false;
+        await act(async () => reads.splice(0).forEach(answer));
+        await settled();
+      },
+    };
+  }
+
+  it.each(KINDS)("%s: is sent once, what was pressed keeping the focus until all is read again", async (kind) => {
+    const { pills, sent, made, followed } = await reactions(kind, ["128077"]);
+    const button = pills[0]!;
     const shown = () => [button.isConnected, button.matches(":disabled"), document.activeElement === button];
     await press(button);
-    await waitForPickerDOM(() => writes.length === 1, "the reaction");
-    expect(shown(), "while it is made").toEqual([true, false, true]);
+    await waitForPickerDOM(() => sent().length === 1, "the reaction");
+    expect([...shown(), waits(button)], "while it is made").toEqual([true, false, true, WAITS]);
     await press(button);
-    made = true;
-    await act(async () => writes[0]!.answer(json(201, mine)));
-    await waitForPickerDOM(() => reads.length > 0, "what follows it, being read");
-    expect(shown(), "while that is read").toEqual([true, false, true]);
+    await made();
+    expect([...shown(), waits(button)], "while that is read").toEqual([true, false, true, WAITS]);
     await press(button);
-    tab.nerve.respond = answer;
-    await act(async () => reads.forEach(answer));
-    await settled();
-    expect([...shown(), button.getAttribute("aria-pressed")]).toEqual([true, false, true, "true"]);
-    expect(tab.nerve.calls.filter(({ method }) => method !== "GET")).toEqual(writes.slice(0, 1));
+    await followed();
+    expect([...shown(), waits(button), button.getAttribute("aria-pressed")]).toEqual([true, false, true, FREE, "true"]);
+    expect(sent()).toEqual(["128077"]);
+  });
+
+  it.each(KINDS)("%s: another is made in its turn, pressed meanwhile; each alone says that it waits", async (kind) => {
+    const { pills, sent, made, followed } = await reactions(kind, ["128077", "127881"]);
+    await press(pills[0]!);
+    expect(pills.map(waits)).toEqual([WAITS, FREE]);
+    await press(pills[1]!);
+    await press(pills[1]!);
+    await waitForPickerDOM(() => sent().length > 0, "the first reaction");
+    expect([pills.map(waits), sent()]).toEqual([[WAITS, WAITS], ["128077"]]);
+    await made();
+    await followed();
+    await waitForPickerDOM(() => sent().length > 1, "the second reaction");
+    expect([pills.map(waits), sent()]).toEqual([
+      [FREE, WAITS],
+      ["128077", "127881"],
+    ]);
+    await made();
+    await followed();
+    expect(pills.map((pill) => [pill.isConnected, waits(pill), pill.getAttribute("aria-pressed")])).toEqual([
+      [true, FREE, "true"],
+      [true, FREE, "true"],
+    ]);
+    expect(sent()).toEqual(["128077", "127881"]);
   });
 });

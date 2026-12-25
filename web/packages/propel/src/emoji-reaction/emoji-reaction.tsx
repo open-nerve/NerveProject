@@ -16,6 +16,11 @@ export interface EmojiReactionType {
   count: number;
   reacted?: boolean;
   users?: string[];
+  /**
+   * A change of it is on its way, and it takes no other: its button says so by aria-disabled, never the native
+   * disabled, which would take the focus from it.
+   */
+  busy?: boolean;
 }
 
 interface EmojiReactionProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -23,6 +28,7 @@ interface EmojiReactionProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   count: number;
   reacted?: boolean;
   users?: string[];
+  busy?: boolean;
   onReactionClick?: (emoji: string) => void;
   className?: string;
   showCount?: boolean;
@@ -53,6 +59,7 @@ const EmojiReaction = React.forwardRef(function EmojiReaction(
     count,
     reacted = false,
     users = [],
+    busy = false,
     onReactionClick,
     className,
     showCount = true,
@@ -87,11 +94,14 @@ const EmojiReaction = React.forwardRef(function EmojiReaction(
       ref={ref}
       onClick={handleClick}
       aria-pressed={reacted}
+      aria-busy={busy}
+      aria-disabled={busy || undefined}
       className={cn(
         "inline-flex items-center gap-0.5 rounded-full border px-1.5 text-11 transition-all duration-200",
         reacted
           ? "border-accent-strong bg-accent-primary/10 text-accent-primary"
           : "border-subtle bg-surface-1 text-tertiary hover:border-strong hover:bg-surface-2",
+        busy && "cursor-progress",
         className
       )}
       {...props}
@@ -149,6 +159,7 @@ const EmojiReactionGroup = React.forwardRef(function EmojiReactionGroup(
           count={reaction.count}
           reacted={reaction.reacted}
           users={reaction.users}
+          busy={reaction.busy}
           maxDisplayUsers={maxDisplayUsers}
           onReactionClick={onReactionClick}
         />

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import type { User } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
@@ -15,6 +15,7 @@ import { cn } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useSends } from "@/hooks/use-sends";
 import { followInSession } from "@/lib/in-session";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
@@ -41,8 +42,8 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const { workspaceSlug, projectId, issueId, currentUser, disabled = false, className = "" } = props;
   const { t } = useTranslation();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const sending = useRef(false);
+  // Of this keyed host, whose busy state ends even if its permission proof expired meanwhile.
+  const { sending, send } = useSends();
   const detail = useIssueDetail();
   const { reaction } = detail;
   const { getUserDetails } = useMember();
@@ -53,28 +54,26 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
 
   const react = async (value: string) => {
     const current = scope();
-    if (disabled || sending.current || !current()) return;
-    sending.current = true;
-    setPending(true);
-    await followInSession(
-      async () =>
-        userReactions.has(value)
-          ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
-          : detail.createReaction(workspaceSlug, projectId, issueId, value),
-      {
-        failed: (error) => {
-          if (current()) refuse(error);
-        },
-      }
+    if (disabled || !current()) return;
+    await send(value, () =>
+      followInSession(
+        async () =>
+          userReactions.has(value)
+            ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
+            : detail.createReaction(workspaceSlug, projectId, issueId, value),
+        {
+          failed: (error) => {
+            if (current()) refuse(error);
+          },
+        }
+      )
     );
-    // Busy state belongs to this keyed host, even if its permission proof expired.
-    sending.current = false;
-    setPending(false);
   };
   const reactions: EmojiReactionType[] = Object.entries(reactionIds ?? {}).map(([value, ids]) => ({
     emoji: stringToEmoji(value),
     count: ids.length,
     reacted: userReactions.has(value),
+    busy: sending.has(value),
     users: ids.map((id) => {
       const row = reaction.getReactionById(issueId, id);
       return (row && getUserDetails(row.actor_id)?.display_name) || t("common.deactivated_user");
@@ -89,14 +88,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
         issueId={issueId}
         retry={() => reaction.retry(workspaceSlug, projectId, issueId)}
       />
-      {/* While a reaction is made no other is taken, which aria-disabled says of all of them: the native disabled would
-          take the focus from what was pressed. */}
-      <fieldset
-        disabled={disabled}
-        aria-busy={pending}
-        aria-disabled={pending || undefined}
-        className="flex min-w-0 items-center gap-2"
-      >
+      <fieldset disabled={disabled} className="flex min-w-0 items-center gap-2">
         <EmojiReactionGroup
           reactions={reactions}
           onReactionClick={(emoji) => void react(Array.from(emoji, (char) => char.codePointAt(0)).join("-"))}
@@ -105,7 +97,6 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
         />
         {!disabled && (
           <EmojiReactionPicker
-            busy={pending}
             isOpen={isPickerOpen}
             handleToggle={setIsPickerOpen}
             onChange={(value) => void react(value)}
