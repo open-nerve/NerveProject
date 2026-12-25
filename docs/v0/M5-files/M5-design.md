@@ -172,11 +172,11 @@ S3来源主机使用DNS或IPv4；浏览器CSP不能精确允许IPv6字面量，�
 | 操作 | 语义 |
 |---|---|
 | `POST /api/v0/assets` | 用途、宿主/准备范围、name、size、content_type；返回 201、id 和 upload |
-| `POST /api/v0/assets/{id}/complete` | 验证上传，返回资产 DTO；重复为同一资产，不重复业务写 |
-| `GET /api/v0/assets/{id}` | 授权后返回元数据及上传/绑定状态，不泄露内部 key |
-| `POST /api/v0/assets/{id}/duplicate` | 已认证源读取 + 目标写；建立独立对象和资产，失败记录供清理 |
-| `GET /api/v0/assets/{id}/content` | 已认证读取，返回 `{url, expires_at}`；不通过 GET 修改资产/使用计数 |
-| `DELETE /api/v0/assets/{id}` | 可删除的准备件/附件软删；已绑定的头像/封面须先经 owner 更新引用 |
+| `POST /api/v0/assets/{asset_id}/complete` | 验证上传，返回资产 DTO；重复为同一资产，不重复业务写 |
+| `GET /api/v0/assets/{asset_id}` | 授权后返回元数据及上传/绑定状态，不泄露内部 key |
+| `POST /api/v0/assets/{asset_id}/duplicate` | 已认证源读取 + 目标写；建立独立对象和资产，失败记录供清理 |
+| `GET /api/v0/assets/{asset_id}/content` | 已认证读取，返回 `{url, expires_at}`；不通过 GET 修改资产/使用计数 |
+| `DELETE /api/v0/assets/{asset_id}` | 可删除的准备件/附件软删；已绑定的头像/封面须先经 owner 更新引用 |
 | `GET /api/v0/issues/{id}/attachments` | 仅活附件，游标分页；在 issue 授权快照内调用 asset 的列表端口 |
 | `GET /api/v0/drafts/{id}/attachments` | 作者的活草稿附件；最终路径须与已生成 draft 路由命名一致 |
 | `GET /api/v0/drafts/{draft_id}/asset-preparations` | P7a新增：当前作者的未绑定、未删除准备件元数据，pending/uploaded均可见，有界分页；无存储key或签名能力 |

@@ -76,7 +76,7 @@
 - `FavoriteUpdate`：`parent_id`（uuid 或 null）、`sequence`（有限数）、`name`（只文件夹）。给出的字段整体替换；在规范化之后与锁下重读的行比，什么都没变（含 `{}`）→ 200 原样、不写、不动 `updated_at`。
 - 列表集合型、不分页：本人在这个工作区的全部收藏（含文件夹里的），按 `sequence DESC, id DESC`（Plane 网页按 `sequence` 降序显示）；目标看不到的不列（§2.5）。
 - 新码：`navigation.favorite_not_found`（404）、`navigation.favorite_folder_name_taken`（409）。目标或父不合格是 `validation_failed` 加已有的字段码 `not_allowed`（字段 `entity_id` 或 `parent_id`）。
-- 收藏的写不进项目的写闸门，不声明 503。
+- 收藏的写不进项目的写闸门；等锁到期（`database.lock_timeout`）答 503 `server_busy`（2026-12-25 起，原来不声明它）。
 - `createFavorite` 是契约里第一个声明两个 2xx（201、200）的操作；处理器测试两种都答，生成的回答类型两种都有。
 
 ### 2.5 目标的合格、可见与次序（设计 §3.8，DP-7、DP-8、DP-10、DP-14、PE-6、PE-7、PE-14）

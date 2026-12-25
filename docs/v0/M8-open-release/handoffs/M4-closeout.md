@@ -103,9 +103,9 @@ M4 的迁移 00029 已在 PostgreSQL 18.6 验证：非 superuser、具有数据�
 <a id="M8-04"></a>
 ## M8-04 写闸门、任务与 CLI 的代价
 
-- 当前每进程、每项目 K=2，等待队列 64，max_wait 默认 2 秒、write_lock_timeout 5 秒、server.request_timeout 15 秒；多个进程各自 K，不构成全局 K。
+- 当前每进程、每项目 K=2，等待队列 64，max_wait 默认 2 秒、`database.lock_timeout`（2026-12-25 前是 `issue.write_lock_timeout`）5 秒、server.request_timeout 15 秒；多个进程各自 K，不构成全局 K。
 - 等闸门时没有连接和数据库锁；取得后仍可能等池。热项目数达到 `ceil(pool/K)` 时，持连接等项目锁的写仍可占满池。每次数据库等锁各受 timeout，不是整个事务合计只等一次。
-- 配置 `max_wait + write_lock_timeout < request_timeout` 只保证闸门和**一次**等锁的预算；R02 已用剩余预算比较修复整数溢出。池等待/多次锁等待仍以请求期限为界；闸门/锁超时是 503 server_busy / Retry-After: 1，耗尽请求期限的写是 500，不能写成全部过载都答 503。
+- 配置 `issue.write_gate.max_wait + database.lock_timeout < server.request_timeout` 只保证闸门和**一次**等锁的预算；R02 已用剩余预算比较修复整数溢出。池等待/多次锁等待仍以请求期限为界；闸门/锁超时是 503 server_busy / Retry-After: 1，耗尽请求期限的写是 500，不能写成全部过载都答 503。
 - `nerve users set-email` 在持续写入账户上会等外键 FOR KEY SHARE；M8 给这条 CLI 增加 lock_timeout 和可操作重试说明，M4 未新增账户物理清理。
 - 删除/版本保留/purge 的周期、保留天数、批次和 worker 配置依实际 settings；Issue 删除任务的运行预算 delete_budget 默认 45 秒与请求 15 秒分开。观察失败、重试/snooze、积压和耗时；60 天 purge 每条 DELETE 至多 1000 行。自动归档在 `periodic` queue，启动运行并按配置间隔（默认 24h）调度，不写成“仅启动运行”。
 
