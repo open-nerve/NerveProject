@@ -141,7 +141,7 @@ it.each([
     name: "two properties",
     picks: [
       ["state", "Done"],
-      ["common.priority", "High"],
+      ["common.priority", "high"],
     ],
     sent: [{ state_id: "s-A-Done" }, { priority: "high" }],
     shown: { state: "state: Done", "common.priority": "common.priority: high" },
@@ -149,8 +149,8 @@ it.each([
   {
     name: "one property twice",
     picks: [
-      ["common.priority", "High"],
-      ["common.priority", "Low"],
+      ["common.priority", "high"],
+      ["common.priority", "low"],
     ],
     sent: [{ priority: "high" }, { priority: "low" }],
     shown: { "common.priority": "common.priority: low" },
@@ -195,7 +195,7 @@ async function removed() {
 }
 
 it("a removal from the parent waits for the change out, and is sent once until nerve answers it", async () => {
-  await pick(["common.priority", "High"]);
+  await pick(["common.priority", "high"]);
   await removed();
   await removed();
   await made();

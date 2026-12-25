@@ -85,7 +85,7 @@ async function change(kind: "row" | "table" | "range") {
       )
     )
   );
-  const button = kind === "range" ? clearButton("Date Range") : host.querySelector<HTMLButtonElement>("button");
+  const button = kind === "range" ? clearButton("issue.date_range") : host.querySelector<HTMLButtonElement>("button");
   await act(async () => button!.click());
   await act(async () => until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "inline write"));
   return tab.nerve.calls.find((call) => call.method === "PATCH")!;

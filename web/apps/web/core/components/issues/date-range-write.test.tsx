@@ -71,7 +71,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-const LABEL = "Date Range";
+const LABEL = "issue.date_range";
 const inputs = [
   {
     input: "two days picked",
