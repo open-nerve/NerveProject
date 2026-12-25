@@ -130,6 +130,8 @@ P7a 交付了工作项自己的迭代与模块（写入单元的 `changeIssue` �
 
 ### 2.9 “添加已有”：写、命令宿主与入口（A4、A5，R2、R5、R6、R11、R20、R21）
 
+> 2026-12-25 起，回读期间正文与列表不再撤下，分组头不再在核验时卸下。弹窗仍归命令宿主：空态在第一项确认后卸下，组在读失败或最后一项被移走时卸下。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
+
 **现状**：弹窗 `core/components/core/modals/existing-issues-list-modal.tsx`（295 行）：搜索经 `useIssueSearch`（`:83`，按会话与身份分代），提交（`:134-156`）逐项收 `confirmedIds`/`failures`（`:24-28`），失败的留在选择里、提示第一个的原因，全部确认才关（`:147-149`）；卸下时 `owner.active` 为假（`:92-97`），卸下之后的结果不报。没有迭代、模块的调用方。空态只有“新建”（`issue-layouts/empty-states/planning-page.tsx:73-89`，注释 `:17-23`）；分组头只有“+”（`list/headers/group-by-card.tsx:75-90`、`kanban/headers/group-by-card.tsx:90-104`）。空态在列表为空时、加载在核验时都渲染在 `IssueListCommandHost` 之内（`issue-layouts/issue-layout-HOC.tsx:52-62`）：弹窗若挂在空态里，第一项一确认（数目 > 0）就卸下；挂在分组头里，列表核验时卸下（P7a R16 的理由）。搜索接口（`api/modules/issue.yaml:98-118`）没有按迭代、模块排除的参数，`limit` 1–100（默认 50，`api/common.yaml:12-22`），没有分页与总数。写闸门每项目至多 2 个持连接的写，排队至多 64、各等至多 2 秒，超出 503 `server_busy`（`server/configs/config.yaml:111-116`），网页的写不重试 503。
 
 **做法**：

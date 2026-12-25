@@ -61,7 +61,7 @@ DuplicateAsset = {purpose,scope:{kind,id?},name?}
 | createAsset / POST /api/v0/assets | NewAsset | 201 {asset,upload} | 事务记录 staging 后返回签名；不会返回截小 size |
 | completeAsset / POST /api/v0/assets/{id}/complete | 必须为空的 JSON对象 `{}` | 200 Asset | 准备候选→外部检查/Seal→重验晋升；重复返回同一资产 |
 | getAsset / GET /api/v0/assets/{id} | 无 | 200 Asset | 同一只读快照授权；不返回上传 URL |
-| resolveAssetContent / GET /api/v0/assets/{id}/content | 无 | 200 Content | 必须 uploaded/final active；UTC整点读期限；不写资产 |
+| resolveAssetContent / GET /api/v0/assets/{id}/content | 无 | 200 Content | 必须 uploaded/final active；读期限5–65分钟，到期时刻按看的人错开；不写资产 |
 | duplicateAsset / POST /api/v0/assets/{id}/duplicate | DuplicateAsset | 201 Asset | 源读取先于目标准备；新对象/新ID，成功后uploaded且未绑定 |
 | deleteAsset / DELETE /api/v0/assets/{id} | 无 | 204 | 准备件软删，重复404；未来 bound 由owner规则，不能通用删头像/历史图片 |
 
@@ -108,7 +108,7 @@ duplicate 可跨用途，但目标重新执行大小/图片验证；非图片附
 - **主控：**保留asset具名actionless登记，因为所有角色判定委托owner既有Actions。没有增加一套asset.*角色规则，没有放宽目录谓词；代价是必须用完整API→owner矩阵与绕过授权变异证明委托。
 - **主控：**P2全部是准备件，绑定入口保持P4/P5；可单独证明真实文件/权限/恢复，不抢跑宿主字段/动态。代价是本段不能宣称完整附件功能已交付。
 - **主控：**metadata有界、30s候选lease、10s外部段、24h未知残留宽限；恢复与局限见recovery§7。父整批失败后逐候选，代价见protected-purge§7。
-- **主控：**新增权限门面复用原内部判定，排序一次锁范围；不跨模块传闭包。账户首锁及同一gate让撤权/签发可线性判定；代价为资产能力签发短暂序列化同账号/父范围，容量测试记录。
+- **主控：**新增权限门面复用原内部判定，排序一次锁范围；不跨模块传闭包。账户首锁及同一gate让撤权与上传签发可线性判定，读取签发不取锁（P2-access §3）；代价为上传能力签发短暂序列化同账号/父范围，容量测试记录。
 
 ## 4. 验收标准
 

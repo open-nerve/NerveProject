@@ -50,7 +50,9 @@ app/asset端口不可嵌套开事务，不取得更上层账号/工作区/项目
 | 创建/修改评论 | 同一Locks.run与commentCheck，保持guest 404优先 | A(U)→唯一At→comment INSERT/UPDATE及binding→原评论事件→commit |
 | 保存/改项目草稿 | W(S)→旧新P(S，去重升序)→D(U)→重验 | 必须先收齐整个draft集合及新增引用，再一次UUID升序A(U)→唯一At→draft+资产→commit |
 | 发布草稿 | 无连接gate→W(S)→P(N)→D(U)→锁下decode/原创建校验 | A(U)→唯一At→Issue创建+资产迁移+draft软删+精确事件→commit |
-| complete/duplicate/delete/content | asset Access：gate→caller→W(S)→P(N)→D(U，若有)→父权限重验 | A(U)→唯一At；签名仅CPU，外部封存/复制仍在两事务之间 |
+| complete/duplicate/delete | asset Access：gate→caller→W(S)→P(N)→D(U，若有)→父权限重验 | A(U)→唯一At；签名仅CPU，外部封存/复制仍在两事务之间 |
+
+content不取这些锁，在一个只读快照里判定并签发（P2-access §3）。
 
 普通issue写仍不额外锁W，不复制第二套Locks.run；账号锁仍由已有相应入口负责。资产事件消费issue行必须证明所属P(N)已持有，不重进gate、不逆向取得其他父锁。原有issue相关行插入/更新受同一P(N)串行保护。所有后续读失败原样返回。
 

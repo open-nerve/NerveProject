@@ -157,7 +157,7 @@ M3 是第一个有多个业务模块、第一次跨模块协作的里程碑，�
 | 工作项的计数：项目的 `intake_count`（M7）、`total_issues` 一类，工作区成员的 `draft_issue_count`（M4） | 3 | 不定义，删掉前端的读取，由产生它的 M 加回 |
 | `Project.is_favorite`（M7 的收藏） | 3 | 不定义。项目卡片上的收藏按钮、建项目之后"加入收藏"的一步（`core/components/projects/create/root.tsx:53`）、`project.store.ts` 的 `addProjectToFavorites`、`removeProjectFromFavorites` 和 `favoriteProjectIds` getter（`:228-245`，没有读者，成为死代码），以及 `favorite.store.ts:284-287` 移除收藏时把 `projectMap[…].is_favorite` 置为假的项目分支（`Project` 没有这个字段，不删就编译不过），在 P8b 删除，M7 随收藏的接口加回（13.2）。旧 `ProjectService` 中三个收藏方法本来就没有调用方，一并删除 |
 
-**M5/P4接续合同（分任务实施中）：** workspace logo、project自定义/预设封面和成员头像由owner现有权限返回短期URL/期限；项目一次POST原子绑定。全部同DTO出口和既有MAC邀请预览均纳入，OrganizationSize响应收紧为既有六值或null。读取账号第一把、W→P→asset，成员目标账号不倒序锁；公开预览仍仅固定workspace图标能力，MAC通过后按W(S)→该邀请S→asset序签发，以兼容撤回持W(S)+邀请U及停用按邮箱直接删邀请的既有协议。新增四条反向FK均即时NO ACTION，由identity→workspace→project条件解除，再删除eligible资产，目录逐项证明且不豁免未知边。详见[M5/P4三份合同](../M5-files/specs/P4-profile-images.md)，M3原null规则是实施前状态，M5输入交接仍开放。
+**M5/P4接续合同（分任务实施中）：** workspace logo、project自定义/预设封面和成员头像由owner现有权限返回短期URL/期限；项目一次POST原子绑定。全部同DTO出口和既有MAC邀请预览均纳入，OrganizationSize响应收紧为既有六值或null。读取在只读快照里签发，不取锁；公开预览仍仅固定workspace图标能力，MAC通过后同样在快照里读。新增四条反向FK均即时NO ACTION，由identity→workspace→project条件解除，再删除eligible资产，目录逐项证明且不豁免未知边。详见[M5/P4三份合同](../M5-files/specs/P4-profile-images.md)，M3原null规则是实施前状态，M5输入交接仍开放。
 
 ### 3.3 模块划分与跨模块的协作
 - **三个模块**，照总体设计 6.2：
@@ -203,7 +203,7 @@ M3 是第一个有多个业务模块、第一次跨模块协作的里程碑，�
     - **看得到**这个项目：工作区管理员；或项目的有效成员；或项目公开（`network = 2`）且工作区角色不低于成员。其余看不到：访客看不到自己没加入的项目，公开的也一样（Plane 的列表对访客同样隐藏，`views/project/base.py:198-222`）；成员看不到自己没加入的私密项目。
     - **能做**：是项目的有效成员，并且项目角色在允许的集合里，或者他是工作区管理员（总体设计 6.5："项目成员（角色不限），同时是工作区管理员"；Plane `permissions/base.py:19-88` 的 `allow_permission`）。看得到而不是项目成员 → 403（例如工作区管理员要先加入项目）。
   - 已删除的项目、已删除的工作区都看不到；已归档的项目看得到（3.19）。
-- **M5/P4项目图片接线**：CreateProject预检后在同一事务账号凭据N→工作区S→成员S→候选资产锁，使用最后锁后的同一At插入项目最终封面、成员、偏好及六状态，再迁移new_project准备件并签发；任一步/提交失败全回滚。UpdateProject先按原权限预检，无连接进入与issue/asset共享的项目gate，再账号N→原W/P锁与判定→真实旧引用→绑定/签发/提交。此前创建项目在事务前读时刻的M3约定由这个同At合同替代；普通label/state等锁协议不变。Get/List先取可见候选，无连接进入相同gate后以账号N→W(S)→候选P(S)升序锁定，重读权限与完整集合，只返回已锁且仍可见者，新增留到下一次；Archive/Unarchive/Join在原W/成员/P写锁前加调用者账号首锁，写后签发在提交前完成，签名失败回滚。普通M3读取不开事务的描述仅适用于不返回图片的入口。
+- **M5/P4项目图片接线**：CreateProject预检后在同一事务账号凭据N→工作区S→成员S→候选资产锁，使用最后锁后的同一At插入项目最终封面、成员、偏好及六状态，再迁移new_project准备件并签发；任一步/提交失败全回滚。UpdateProject先按原权限预检，无连接进入与issue/asset共享的项目gate，再账号N→原W/P锁与判定→真实旧引用→绑定/签发/提交。此前创建项目在事务前读时刻的M3约定由这个同At合同替代；普通label/state等锁协议不变。Get/List在只读快照里复核凭据、判定、读取并签发，不进gate、不取锁；Archive/Unarchive/Join在原W/成员/P写锁前加调用者账号首锁，写后签发在提交前完成，签名失败回滚。普通M3读取不开事务的描述仅适用于不返回图片的入口。
 
 - **判定的时机**：写操作在事务里、**取得父行的锁之后**判定（3.6 约定二）；普通读操作不开事务，直接判定；M5/P4图片签发读取例外，见3.2与6.7。
 - **规则表**（`access/domain/rules.go`）：每个操作名一行：级别和允许的角色。M3 的全部行就是 9.2 矩阵的行。表里没有的操作一律拒绝。`AllowCreator`（总体设计 6.5 的示例）没有 M3 的使用者，由 M4 随第一条用到它的规则加入（13.2）。
@@ -1103,6 +1103,7 @@ modules/access/
 | `Accounts`（按 id、按邮箱以 `FOR SHARE` 锁住账户行，交回 `AccountState{ID, Email, Active}`；没有这个账户时交回"不存在"。用例决定怎样对待停用的账户：建工作区、接受和忽略邀请要求有效，`reactivate-member` 允许，3.6 约定六。只作事务的第一把锁，约定一） | `workspace/app` | `identity`（`identity.Provide`，存储之上的薄实现；值在 `bootstrap/ports.go` 转换） | 集成测试（有效、停用、不存在三种）；交错测试 7、8、12、16、19 |
 | `MemberProfiles`（`PublicProfiles(ctx, ids) ([]PublicProfile, error)`：按 id 批量读显示名、名字、邮箱，不加锁，停用的账户也返回；`avatar_url` 在 M5 之前为空。成员列表用它；事务中途要读邮箱时也只用它，约定一） | `workspace/app` | `identity`（`identity.Provide`，一条查询；值在 `bootstrap/ports.go` 转换） | 集成测试（含停用的账户、不存在的 id）；`listWorkspaceMembers` 的用例测试核对访客看到的 `email` 为 `null` |
 | `CallerLock`（`LockCaller(ctx, actor, now) error`：锁调用者的账户行并复核凭证） | `workspace/app` | `identity` 的 `CredentialLock`（`identity.Provide`） | 交错测试 9 |
+| `CallerCheck`（`CheckCaller(ctx, actor, now) error`：同一项复核，不取锁，给签发图片地址的读在快照里用） | `workspace/app`、`project/app`、`asset/app` | `identity` 的 `CredentialCheck`（`identity.Provide`） | `signed_reads_test.go` |
 | `InvitationMAC`（`Tag`、`Verify`） | `workspace/app` | `identity/adapter/signing` 按用途派生的 MAC（`info = "nerve workspace-invitation mac v1"`，经 `identity.LoadKeys` 的结果） | 往返；改动邀请 id 任一字节不成立；换了签名密钥之后不成立；与刷新令牌的 MAC 密钥不同；比较用 `hmac.Equal` |
 | `MembershipDeactivator` | `identity/app` | `workspace/app` 的 `deactivate_memberships.go` | 停用的接口和命令两条路（3.9、9.3） |
 | `SignupPolicy`（`AllowSignup(ctx, email, invitation)`） | `identity/app` | `bootstrap` 的 `signup_policy.go`：配置开关，关闭时交给 `workspace` 的 `SignupInvitations` | 用例测试；W6 |
@@ -1113,12 +1114,12 @@ modules/access/
 
 ### 6.6 组合：没有构造的环
 模块之间的端口是双向的：`project` 要 `workspace` 的目录和成员锁，`workspace` 要 `project` 的连带和项目成员关系的个数；`access` 要两者的读取，两者又要 `access`；`identity` 要 `workspace` 的停用实现和邀请检查，`workspace` 要 `identity` 的账户锁、公开资料、凭证复核和 MAC。每个模块分两段构造：
-- **`Provide(pool)`** 只返回只依赖连接池的适配器，不建用例。唯一的例外是 `identity.Provide` 的 `CredentialLock`：它是 M2 的协议步骤（锁账户行、复核凭证版本），只用 `identity` 的存储；放进 `identity.New` 会让 `workspace.New` 等 `identity.New`，而 `identity.New` 要 `workspace` 的停用实现，成环。
+- **`Provide(pool)`** 只返回只依赖连接池的适配器，不建用例。例外只有 `identity.Provide` 的 `CredentialLock` 与 `CredentialCheck`：它们是 M2 的协议步骤（锁账户行、复核凭证版本；后者只复核、不取锁），只用 `identity` 的存储；放进 `identity.New` 会让 `workspace.New` 等 `identity.New`，而 `identity.New` 要 `workspace` 的停用实现，成环。
 - **`New(Deps)`** 建出全部用例和 HTTP 的一侧，`Deps` 里是它要的全部端口。构造之后不再登记、不再注入任何东西。
 
 `bootstrap` 按下面的顺序接线：
 1. **载入签名密钥**：`identity.LoadKeys(pem)`（原在 `identity.New` 里）。返回的值不导出密钥，只提供 `identity.New` 要的 JWT 和刷新令牌的 MAC，以及按用途派生的 MAC（刷新令牌的用途除外：它只属于 `identity.New`；3.8 的"密钥不离开 `signing`"照旧）。
-2. **适配器**：`identity.Provide(pool)`（`Accounts`、`PublicProfiles`、`CredentialLock`）、`workspace.Provide(pool)`（`WorkspaceRoles`、`WorkspaceDirectory`、`WorkspaceMembers`）、`project.Provide(pool)`（`ProjectAccess`、`ProjectMembershipCounts`）。
+2. **适配器**：`identity.Provide(pool)`（`Accounts`、`PublicProfiles`、`CredentialLock`、`CredentialCheck`）、`workspace.Provide(pool)`（`WorkspaceRoles`、`WorkspaceDirectory`、`WorkspaceMembers`）、`project.Provide(pool)`（`ProjectAccess`、`ProjectMembershipCounts`）。
 3. `access.New`（`WorkspaceRoles`、`ProjectAccess`）→ `Authorizer`。
 4. `project.New`（`Authorizer`、`WorkspaceDirectory`、`WorkspaceMembers`）→ 它的 `Cascade()`。
 5. `workspace.New`（`Authorizer`、`project` 的 `Cascade()` 和 `ProjectMembershipCounts`、`Accounts` 和 `MemberProfiles`（经 `bootstrap/ports.go` 转换）、`CallerLock`、邀请的 MAC、创建开关）→ 它的 `Deactivator()`、`SignupInvitations()`。
@@ -1169,7 +1170,7 @@ modules/access/
   - 判定每次都读（3.4），不缓存。
   - `Grant` 交回用例：需要比较两个人的用例（改项目成员的角色、移出）直接用它，不再查调用者的角色。
 - **列表**：`GET /workspaces/{slug}/projects` 先 `WorkspaceDirectory`（没有 → 404 `workspace.not_found`），再判定工作区级的 `project.list`（看不到 → 同一个 404），再由适配器的查询按 3.4 的可见性过滤（调用者的工作区角色从 `Grant` 取），`?archived` 决定只要未归档或只要已归档的。
-- **事务**：写操作一个事务，锁按 3.6；读操作不开事务，直接判定（M2 设计 6.4 的"单条语句的写入不开事务"同理，读取之间没有要一致的不变式）。M5/P4已接通的Get/ListWorkspace为图片能力例外：先预读候选，事务内CallerLock账号N→候选workspace S升序→活成员/权限重验→asset锁与批量CPU签发；列表只返回已锁且仍可见的集合，期间新增留到下次。UpdateWorkspace先账号N再workspace N，锁下读取当前Logo，原子绑定与响应签名在提交前完成；CreateWorkspace无Logo范围，返回真实null。其余图片出口按P4计划逐项接入，不为不返回图片的读写全局改锁。
+- **事务**：写操作一个事务，锁按 3.6；读操作不开事务，直接判定（M2 设计 6.4 的"单条语句的写入不开事务"同理，读取之间没有要一致的不变式）。M5/P4已接通的Get/ListWorkspace为图片能力例外：在只读快照里复核凭据、判定、读取并批量CPU签发，不取锁。UpdateWorkspace先账号N再workspace N，锁下读取当前Logo，原子绑定与响应签名在提交前完成；CreateWorkspace无Logo范围，返回真实null。其余图片出口按P4计划逐项接入，不为不返回图片的读写全局改锁。
 
 ---
 
@@ -2230,7 +2231,7 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
 - **I8**：端口名取 `ProjectCascade`，三个方法照评审。
 - **I2、I11**：评审的起点是五段，本稿是七段后端：停用单独一段（评审敏感，与成员关系合在一起约 22 个任务）；平台一段带上建、列、看工作区，使它合并的是有故事验收的接口；降为访客的连带随项目在 P4（拆分之后在 P4a，第 12 节），不让主干上出现"工作区访客是项目管理员"。
 - **M10**：在"加索引"和"M4 的清理显式删除子行"之间选加索引，M4 只需照做（13.2）。
-- **M18**：`identity.Provide` 除了适配器还返回 `CredentialLock`：它是 M2 的协议步骤，只用 `identity` 的存储；放进 `identity.New` 会成环（6.6）。
+- **M18**：`identity.Provide` 除了适配器还返回 `CredentialLock` 与 `CredentialCheck`（同一项复核，不取锁）：它们是 M2 的协议步骤，只用 `identity` 的存储；放进 `identity.New` 会成环（6.6）。
 - **M22**：选"经第二个 nerve 创建邀请"，另外在 README 写明共用密钥文件。
 - **M26**：预留段和冲突的处理两者都写。
 - **M8**：选字段可选，不为 `logo_props` 编一个默认图标。
