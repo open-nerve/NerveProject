@@ -39,12 +39,9 @@ afterEach(() => vi.useRealTimers());
 
 it("gates actual list fetches for unknown, nonmember, and guest scopes", async () => {
   const tab = await issueStoreTab();
-  const project = (_loader: never, options: never) =>
-    tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", options);
-  const archived = (_loader: never, options: never) =>
-    tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", options);
-  const profile = (_loader: never, options: never) =>
-    tab.app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", options, "assigned");
+  const project = (options: never) => tab.app.issue.projectIssues.fetchIssues("ws", "A", options);
+  const archived = (options: never) => tab.app.issue.archivedIssues.fetchIssues("ws", "A", options);
+  const profile = (options: never) => tab.app.issue.profileIssues.fetchIssues("ws", "actor", options, "assigned");
   const fetchers = [project, archived, profile] as never[];
   const types = [EIssuesStoreType.PROJECT, EIssuesStoreType.ARCHIVED, EIssuesStoreType.PROFILE];
   for (const role of [undefined, 5, 15, 20]) {
@@ -74,8 +71,7 @@ it("keys a real list by login and drops a retired session's late answer; refusal
     useIssueListMount(
       EIssuesStoreType.PROJECT,
       tab.app.issue,
-      ((_loader: never, options: never) =>
-        tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", options)) as never,
+      ((options: never) => tab.app.issue.projectIssues.fetchIssues("ws", "A", options)) as never,
       { limit: 20 }
     );
     return f.calls[0]!;

@@ -136,7 +136,7 @@ async function requestDelete(id = "parent") {
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
-it("registers kanban auto-scroll when the actual container arrives and releases it on host end", async () => {
+it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, and releases it on host end", async () => {
   await mount("kanban", false);
   expect(bound.scrolls.size).toBe(0);
   await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
@@ -149,14 +149,13 @@ it("registers kanban auto-scroll when the actual container arrives and releases 
   await act(async () => {
     verified = tab.app.issue.issues.refreshAuthoritative("parent");
   });
-  expect(bound.scrolls.has(container)).toBe(false);
+  const shown = () => [document.querySelector(".horizontal-scrollbar") === container, bound.scrolls.has(container)];
+  expect(shown()).toEqual([true, true]);
   await act(async () => {
     tab.nerve.to("/api/v0/issues/parent")[0]!.answer(json(200, { ...issueDetailOf("parent"), sub_issues_count: 1 }));
     await verified;
   });
-  const replacement = document.querySelector(".horizontal-scrollbar")!;
-  expect(replacement).not.toBe(container);
-  expect(bound.scrolls.has(replacement)).toBe(true);
+  expect(shown()).toEqual([true, true]);
   await tab.render(null);
   expect(bound.scrolls.size).toBe(0);
 });

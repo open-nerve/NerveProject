@@ -144,7 +144,7 @@ describe("the next page, asked for while the list is read again", () => {
     nerve = listed("abcdef");
     tab.app.issue.projectIssues.currentList = undefined;
     const issues = tab.app.issue.projectIssues;
-    await issues.fetchIssues("ws", "A", "init-loader", { limit: 2, query: { order_by: "sort_order" } });
+    await issues.fetchIssues("ws", "A", { limit: 2, query: { order_by: "sort_order" } });
     const list = issues.currentList!;
     holding = true;
     void list.fetchFirst();
@@ -173,6 +173,89 @@ describe("the next page, asked for while the list is read again", () => {
     expect(again.error).toMatchObject({ status: 503 });
     expect(shown(list)).toBe("abcd");
     expect(list.error, "the read again is still to be retried").toMatchObject({ status: 503 });
+  });
+});
+
+describe("what a list says it is read for", () => {
+  /** The project page's list, two rows a group, its first read still out. */
+  const opened = async (query: ProjectIssueQuery = {}) => {
+    const issues = tab.app.issue.projectIssues;
+    holding = true;
+    const read = track(issues.fetchIssues("ws", "A", { limit: 2, query: { order_by: "sort_order", ...query } }));
+    const first = await request(1);
+    return { issues, first, read };
+  };
+
+  it("is a first read only while it has nothing to show, and a read again while it has", async () => {
+    nerve = listed("abc");
+    const { issues, first, read } = await opened();
+    expect(issues.getIssueLoader()).toBe("init-loader");
+    nerve.answer(first);
+    await until(() => read.settled, "the first read");
+    expect([issues.getIssueLoader(), issues.getIssueLoader("")]).toEqual([undefined, undefined]);
+    const again = track(issues.currentList!.fetchFirst());
+    const second = await request(2);
+    expect(issues.getIssueLoader()).toBe("mutation");
+    nerve.answer(second);
+    await until(() => again.settled, "the read again");
+    expect(issues.getIssueLoader()).toBeUndefined();
+  });
+
+  it("is a first read again once the caller has lost the project and got it back", async () => {
+    nerve = listed("abc");
+    const { issues, first, read } = await opened();
+    nerve.answer(first);
+    await until(() => read.settled, "the first read");
+    const { project } = tab.app.projectRoot;
+    project.confirmProject(tab.project, (one) => ({ ...one, member_role: null }));
+    project.confirmProject(tab.project, (one) => ({ ...one, member_role: 15 }));
+    void issues.currentList!.fetchFirst();
+    await request(2);
+    expect(issues.getIssueLoader()).toBe("init-loader");
+  });
+
+  it("is a read again of the group that is read again, and none of the others", async () => {
+    nerve = new FakeIssueLists(
+      ["A", "B"].map((state_id, n) => listIssue(state_id.toLowerCase(), n * 10, { state_id }))
+    );
+    const { issues, first, read } = await opened({ group_by: "state_id" });
+    nerve.answer(first);
+    await until(() => read.settled, "the first read");
+    const list = issues.currentList!;
+    list.markMembershipStale(listIssue("a", 0, { state_id: "A" }), undefined);
+    const again = track(list.refreshStale());
+    const ofA = await request(2);
+    expect([issues.getIssueLoader(), issues.getIssueLoader("A"), issues.getIssueLoader("B")]).toEqual([
+      "mutation",
+      "mutation",
+      undefined,
+    ]);
+    nerve.answer(ofA);
+    await until(() => again.settled, "A's read again");
+    expect([issues.getIssueLoader(), issues.getIssueLoader("A")]).toEqual([undefined, undefined]);
+  });
+
+  it("is the next page of the group whose next page is read, not a read again of the list", async () => {
+    nerve = listed("abc");
+    const { issues, first, read } = await opened();
+    nerve.answer(first);
+    await until(() => read.settled, "the first read");
+    const next = track(issues.currentList!.fetchNext());
+    const second = await request(2);
+    expect([issues.getIssueLoader(), issues.getIssueLoader("")]).toEqual([undefined, "pagination"]);
+    nerve.answer(second);
+    await until(() => next.settled, "the next page");
+    expect(issues.getIssueLoader("")).toBeUndefined();
+  });
+
+  it("is nothing while one of its work items is read again", async () => {
+    nerve = listed("abc");
+    const { issues, first, read } = await opened();
+    nerve.answer(first);
+    await until(() => read.settled, "the first read");
+    void tab.app.issue.issues.refreshAuthoritative("a").catch(() => undefined);
+    await until(() => tab.nerve.to("/api/v0/issues/a").length === 1, "the work item's read again");
+    expect([issues.getIssueLoader(), issues.getIssueLoader("")]).toEqual([undefined, undefined]);
   });
 });
 

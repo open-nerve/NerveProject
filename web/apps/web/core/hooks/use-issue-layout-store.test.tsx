@@ -142,7 +142,7 @@ it("cycle actions list, create and keep preferences for the route's cycle, never
     },
     EIssuesStoreType.CYCLE,
     async (render) => {
-      const list = await requestedIssue(tab.nerve, () => actions.fetchIssues("init-loader", { limit: 1 }), [
+      const list = await requestedIssue(tab.nerve, () => actions.fetchIssues({ limit: 1 }), [
         "GET",
         "/api/v0/projects/A/issues",
       ]);
@@ -189,7 +189,7 @@ it("cycle actions list, create and keep preferences for the route's cycle, never
       await followed.promise;
       await answered(
         tab.nerve,
-        () => actions.fetchIssues("init-loader", { limit: 1 }),
+        () => actions.fetchIssues({ limit: 1 }),
         ["GET", "/api/v0/projects/A/issues"],
         issuePageOf([]),
         "second cycle"
@@ -203,7 +203,7 @@ it("reads a cycle's list for any member of its project, guests included, and nev
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: null }]);
   tab.nerve.calls.length = 0;
   await mount(() => {
-    void useIssuesActions(EIssuesStoreType.CYCLE).fetchIssues("init-loader", { limit: 20 });
+    void useIssuesActions(EIssuesStoreType.CYCLE).fetchIssues({ limit: 20 });
     void useIssuesActions(EIssuesStoreType.CYCLE).fetchNextIssues();
   });
   expect(tab.nerve.calls).toEqual([]);
@@ -220,7 +220,7 @@ it("reads a cycle's list for any member of its project, guests included, and nev
     () =>
       answered(
         tab.nerve,
-        () => actions.fetchIssues("init-loader", { limit: 20 }),
+        () => actions.fetchIssues({ limit: 20 }),
         ["GET", "/api/v0/projects/A/issues"],
         issuePageOf([]),
         "guest's cycle list"
@@ -233,9 +233,9 @@ it("does not fetch lists for unknown scopes or nonmembers", async () => {
   tab.nerve.calls.length = 0;
   fixture.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };
   await mount(() => {
-    void useIssuesActions(EIssuesStoreType.PROJECT).fetchIssues("init-loader", { limit: 20 });
-    void useIssuesActions(EIssuesStoreType.ARCHIVED).fetchIssues("init-loader", { limit: 20 });
-    void useIssuesActions(EIssuesStoreType.PROFILE).fetchIssues("init-loader", { limit: 20 }, "assigned");
+    void useIssuesActions(EIssuesStoreType.PROJECT).fetchIssues({ limit: 20 });
+    void useIssuesActions(EIssuesStoreType.ARCHIVED).fetchIssues({ limit: 20 });
+    void useIssuesActions(EIssuesStoreType.PROFILE).fetchIssues({ limit: 20 }, "assigned");
   });
   expect(tab.nerve.calls).toEqual([]);
 });
@@ -245,8 +245,8 @@ it("does not fetch archive or profile lists for guests", async () => {
   tab.nerve.calls.length = 0;
   fixture.params = { workspaceSlug: "ws", projectId: "A", userId: "actor" };
   await mount(() => {
-    void useIssuesActions(EIssuesStoreType.ARCHIVED).fetchIssues("init-loader", { limit: 20 });
-    void useIssuesActions(EIssuesStoreType.PROFILE).fetchIssues("init-loader", { limit: 20 }, "assigned");
+    void useIssuesActions(EIssuesStoreType.ARCHIVED).fetchIssues({ limit: 20 });
+    void useIssuesActions(EIssuesStoreType.PROFILE).fetchIssues({ limit: 20 }, "assigned");
   });
   expect(tab.nerve.calls).toEqual([]);
 });
@@ -287,7 +287,7 @@ it.each(["restore", "delete", "collapse"] as const)(
         }
         const read = await requestedIssue(
           tab.nerve,
-          () => actions.fetchIssues("init-loader", { limit: 20, query: { group_by: undefined } }),
+          () => actions.fetchIssues({ limit: 20, query: { group_by: undefined } }),
           ["GET", "/api/v0/projects/B/issues"]
         );
         read.call.answer(json(200, issuePageOf([archived])));

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { makeObservable, observable, runInAction } from "mobx";
-import type { TLoader, TProfileViews } from "@nerve/types";
+import type { TProfileViews } from "@nerve/types";
 import { memberListQuery, toMemberFilters, type IssueListOptions } from "@/lib/issue-filters";
 import { BaseIssuesStore } from "../helpers/base-issues.store";
 import type { IIssueRootStore } from "../root.store";
@@ -23,13 +23,7 @@ export class ProfileIssues extends BaseIssuesStore {
       this.currentView = view;
     });
   };
-  fetchIssues = (
-    workspaceSlug: string,
-    userID: string,
-    _loader: TLoader,
-    options: IssueListOptions,
-    view: TProfileViews
-  ) => {
+  fetchIssues = (workspaceSlug: string, userID: string, options: IssueListOptions, view: TProfileViews) => {
     const workspaceID = this.rootIssueStore.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
     if (!workspaceID) return Promise.resolve(undefined);
     this.setViewId(view);
@@ -47,6 +41,6 @@ export class ProfileIssues extends BaseIssuesStore {
       ? list.fetchNext(group)
       : Promise.resolve(undefined);
   };
-  fetchIssuesWithExistingPagination = (slug: string, user: string, loader: TLoader) =>
-    this.options ? this.fetchIssues(slug, user, loader, this.options, this.currentView) : Promise.resolve(undefined);
+  fetchIssuesWithExistingPagination = (slug: string, user: string) =>
+    this.options ? this.fetchIssues(slug, user, this.options, this.currentView) : Promise.resolve(undefined);
 }

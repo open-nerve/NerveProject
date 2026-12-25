@@ -108,7 +108,7 @@ export const ListGroup = observer(function ListGroup(props: Props) {
 
   const groupIssueCount = getGroupIssueCount(group.id, undefined, false) ?? 0;
   const nextCursor = getPaginationData(group.id, undefined)?.nextCursor;
-  const isPaginating = !!getIssueLoader(group.id);
+  const isPaginating = getIssueLoader(group.id) === "pagination";
 
   useIntersectionObserver(
     containerRef,

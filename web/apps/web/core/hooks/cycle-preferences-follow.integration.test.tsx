@@ -81,11 +81,10 @@ beforeEach(async () => {
   await read.promise;
   const page = { projectID: "A", entityID: C1 };
   const options = { limit: 10, query: { start_date: ["2026-01-01..2026-02-01"] } };
-  const first = await requestedIssue(
-    tab.nerve,
-    () => tab.app.issue.cycleIssues.fetchIssues("ws", page, "init-loader", options),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const first = await requestedIssue(tab.nerve, () => tab.app.issue.cycleIssues.fetchIssues("ws", page, options), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   first.call.answer(json(200, issuePageOf([issueOf("old")])));
   await first.promise;
   tab.nerve.calls.length = 0;

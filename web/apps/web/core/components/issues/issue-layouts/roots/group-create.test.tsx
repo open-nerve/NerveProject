@@ -2,8 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A group's new work item (M6 P7a spec 2.7, R16; re-72 F4): the "+" of a list group's or a kanban column's header asks
 // the layout's command host for the new work item's dialog, with what the group gives it and the page's store type.
-// While the list is checked the layout shows its loader, the groups and their headers gone, and the dialog stays open
-// with what was typed in it; it sends one request. The host holds it by the route's project; on a page of no project,
+// Once someone else has taken the last work item off the list, the groups and their headers go, and the dialog stays
+// open with what was typed in it; it sends one request. The host holds it by the route's project; on a page of no project,
 // by the group's project when grouped by project, else by the caller's workspace. It keeps a cycle's page's project,
 // not the project's page's. The pages, layouts, headers, the dialog's form, the stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
@@ -15,6 +15,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
@@ -118,7 +119,7 @@ const type = (name: string) =>
 const typed = () => form()?.querySelector<HTMLInputElement>("#name")?.value;
 
 it.each(Object.keys(pages))(
-  "keeps the new work item's dialog a state group's + opens on %s open while the list is checked, and sends it once",
+  "keeps the new work item's dialog a state group's + opens on %s open once the group is gone, and sends it once",
   async (name) => {
     await shown(name);
     await until(rowShown, "the row");
@@ -126,18 +127,19 @@ it.each(Object.keys(pages))(
     expect(form(), "the dialog").not.toBeNull();
     expect(projectField()?.disabled, "whether the form keeps the page's project").toBe(pages[name]!.locked);
     await type("Kept");
-    // the work item is checked against nerve (as its preview's read does): the list shows its loader meanwhile
-    void page.app.issue.issues.refreshAuthoritative("first").catch(() => undefined);
-    const checks = () => page.nerve.to("/api/v0/issues/first").filter((call) => call.method === "GET");
-    await until(() => checks().length === 1, "the check of the work item");
-    await act(async () => vi.advanceTimersByTimeAsync(20));
-    expect([rowShown(), plus()], "the rows and the groups' headers, while the list is checked").toEqual([false, null]);
-    expect(typed(), "the dialog, while the list is checked").toBe("Kept");
-    await act(async () => checks()[0]!.answer(json(200, first())));
-    await until(() => page.lists().length === 2, "the list's read again");
-    await act(async () => page.lists()[1]!.answer(json(200, layouts[pages[name]!.layout].page())));
-    await until(rowShown, "the row again");
-    expect(typed(), "the dialog, once the list is back").toBe("Kept");
+    // someone else has archived the group's one work item, which the page learns as its preview reads it
+    const archived = { ...first(), archived_at: "2026-12-31T11:00:00Z", updated_at: "2026-12-31T11:00:00Z" };
+    const lists = new FakeIssueLists([archived]);
+    const normal = page.nerve.respond;
+    page.nerve.respond = (call) => {
+      if (call.method === "GET" && call.path === "/api/v0/projects/A/issues") lists.answer(call);
+      else if (call.path === "/api/v0/issues/first") call.answer(json(200, archived));
+      else normal?.(call);
+    };
+    void page.app.issue.issues.refreshAuthoritative("first");
+    await act(async () => until(() => !rowShown(), "the list without the work item"));
+    expect(plus(), "the group's header").toBeNull();
+    expect(typed(), "the dialog, once the group is gone").toBe("Kept");
     await act(async () => form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     await until(() => creates().length === 1, "the creation");
     expect(creates()[0]!.body).toMatchObject({ name: "Kept", state_id: "state" });

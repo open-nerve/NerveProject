@@ -212,10 +212,14 @@ export class IssueListBinding {
     if (!value.read) throw new Error("Missing original page metadata");
     return { ...value, read: value.read };
   }
-  /** What a part, or for none the list, is read for: from its start, or its next page. */
+  /**
+   * What the list, or one part of it, is being read for: "init-loader", while the list has nothing to show; "mutation",
+   * read again under what it shows; "pagination", the part's next page. A work item read again meanwhile is none of it.
+   */
   loader(part?: PagePart): TLoader {
-    const key = keyOf(part ?? null);
-    return this.continuing.has(key) ? "pagination" : this.starting.has(key) ? "init-loader" : undefined;
+    if (!part) return this.starting.size ? (this.value ? "mutation" : "init-loader") : undefined;
+    const key = keyOf(part);
+    return this.continuing.has(key) ? "pagination" : this.starting.has(key) ? "mutation" : undefined;
   }
   fetchFirst = () => this.fetch({ part: null, first: true });
   retryFailed = async (): Promise<void> => {

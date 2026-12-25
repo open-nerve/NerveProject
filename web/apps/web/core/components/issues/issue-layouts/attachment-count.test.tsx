@@ -247,7 +247,7 @@ it("another list's page with a changed count re-reads a list sorted by it instea
   const member = () => tab.nerve.to("/api/v0/workspaces/ws/members/actor/issues");
   let other: Promise<unknown> = Promise.resolve();
   await act(async () => {
-    other = tab.app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 20 }, "assigned");
+    other = tab.app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned");
   });
   await until(() => member().length === 1, "member page");
   await act(async () => member()[0]!.answer(json(200, pageOf("list", [{ ...single, attachment_count: 60 }]))));

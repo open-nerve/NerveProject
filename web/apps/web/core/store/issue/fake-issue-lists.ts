@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // nerve's list of a project's work items as its server answers it: of the work items it holds when it is asked, those
 // the query selects, by the query's groups, in its order, a page of its limit from after its cursor; a group with no
-// work item is left out. For the tests whose pages must fit together, whatever is asked in between.
+// work item is left out. For the tests whose pages must fit together, whatever is asked in between; most is the most
+// work items it gives in a page, whatever the limit, for a page's layout whose own is more than a test should draw.
 import type { Issue, IssueListPage } from "@nerve/api-client";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 
@@ -17,7 +18,10 @@ const FILTERS = ["state_id", "priority", "label_id", "cycle_id"];
 
 export class FakeIssueLists {
   private readonly issues = new Map<string, Issue>();
-  constructor(issues: readonly Issue[]) {
+  constructor(
+    issues: readonly Issue[],
+    private readonly most = 100
+  ) {
     for (const issue of issues) this.set(issue);
   }
   /** nerve holds the work item so from now on. */
@@ -85,7 +89,7 @@ export class FakeIssueLists {
     const left = issues
       .toSorted((a, b) => compare(at(a), at(b)))
       .filter((issue) => !after || compare(at(issue), after) > 0);
-    const data = left.slice(0, Number(query.limit ?? 50));
+    const data = left.slice(0, Math.min(this.most, Number(query.limit ?? 50)));
     return { data, next_cursor: data.length < left.length ? JSON.stringify(at(data.at(-1)!)) : null };
   }
 }

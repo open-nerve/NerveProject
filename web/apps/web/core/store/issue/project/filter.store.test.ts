@@ -52,11 +52,10 @@ it.each(["attachment_count", "-attachment_count"] as const)(
     patch.call.answer(json(200, preferencesOf({ display_filters })));
     await patch.promise;
     expect(store.getIssueFilters("A")?.displayFilters?.order_by).toBe(order_by);
-    const list = await requestedIssue(
-      nerve,
-      () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-      ["GET", "/api/v0/projects/A/issues"]
-    );
+    const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
     expect(list.call.query.order_by).toBe(order_by);
     list.call.answer(json(200, { total: 0, data: [], next_cursor: null }));
     await list.promise;
@@ -108,11 +107,10 @@ it("keeps confirmed filters when a patch is refused and sends them explicitly on
   patch.call.answer(problem(403, "forbidden"));
   await expect(patch.promise).rejects.toBeDefined();
   expect(store.getIssueFilters("A")?.richFilters).toEqual({ and: [{ priority__in: "high" }] });
-  const list = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(list.call.query).toMatchObject({ priority: "high" });
   list.call.answer(json(200, { total: 0, data: [], next_cursor: null }));
   await list.promise;
@@ -266,11 +264,10 @@ it("F01 saves and reads subscriber/date AND filters through UI and the actual li
   const internal = workItemFiltersAdapter.toInternal(store.getIssueFilters("A")!.richFilters);
   if (!internal) throw new Error("Missing UI expression");
   expect(toProjectFilters(workItemFiltersAdapter.toExternal(internal))).toEqual(filters);
-  const list = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(list.call.query).toMatchObject({ subscriber_id: "me", label_id: "none,019a0000-0000-7000-8000-000000000001" });
   expect(list.call.queryEntries.filter(([key]) => key === "target_date")).toEqual([
     ["target_date", "2026-10-01.."],
@@ -286,11 +283,10 @@ it("F01 saves and reads subscriber/date AND filters through UI and the actual li
   clear.call.answer(json(200, preferencesOf()));
   await clear.promise;
   expect(store.getIssueFilters("A")?.richFilters).toEqual({});
-  const cleared = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const cleared = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(cleared.call.query).toEqual({ limit: "20", order_by: "-created_at", sub_issue: "true" });
   cleared.call.answer(json(200, { total: 0, data: [], next_cursor: null }));
   await cleared.promise;
@@ -356,11 +352,10 @@ it("fix1 I1/I3 canonicalizes saved UUIDs and clears year zero on real preference
       { subscriber_id__in: lower },
     ],
   });
-  const list = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const list = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(list.call.query).toEqual({
     limit: "20",
     order_by: "-created_at",

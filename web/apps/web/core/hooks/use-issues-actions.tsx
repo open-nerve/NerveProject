@@ -15,7 +15,7 @@ import { useCallback, useMemo } from "react";
 import { useParams } from "react-router";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EUserPermissions } from "@nerve/constants";
-import type { TLoader, TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
+import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 import type { SelectionSubmitResult } from "@/components/core/modals/existing-issues-list-modal";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -28,11 +28,7 @@ import { useProjectPreferencesFollow } from "./use-project-preferences-follow";
 import { useUserPermissions } from "./store/user";
 
 export interface IssueActions {
-  fetchIssues: (
-    loadType: TLoader,
-    options: IssueListOptions,
-    viewId?: TProfileViews
-  ) => Promise<PagedGroups | undefined>;
+  fetchIssues: (options: IssueListOptions, viewId?: TProfileViews) => Promise<PagedGroups | undefined>;
   fetchNextIssues: (groupId?: string, subGroupId?: string) => Promise<PagedGroups | undefined>;
   removeIssue: (projectId: string | undefined | null, issueId: string) => Promise<void>;
   /** A cycle's or a module's page's removal of a work item from its cycle or module (P6b spec 2.2, 2.5). */
@@ -113,9 +109,9 @@ const useProjectIssueActions = () => {
       : undefined;
 
   const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
+    async (options: IssueListOptions) => {
       if (!workspaceSlug || !routeProjectId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, loadType, options);
+      return issues.fetchIssues(workspaceSlug, routeProjectId, options);
     },
     [issues.fetchIssues, workspaceSlug, routeProjectId, role]
   );
@@ -220,9 +216,9 @@ const useProfileIssueActions = () => {
   const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 
   const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions, viewId?: TProfileViews) => {
+    async (options: IssueListOptions, viewId?: TProfileViews) => {
       if (!workspaceSlug || !userId || !viewId || !allowed) return;
-      return issues.fetchIssues(workspaceSlug, userId, loadType, options, viewId);
+      return issues.fetchIssues(workspaceSlug, userId, options, viewId);
     },
     [issues.fetchIssues, workspaceSlug, userId, allowed]
   );
@@ -307,9 +303,9 @@ const useArchivedIssueActions = () => {
   const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 
   const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
+    async (options: IssueListOptions) => {
       if (!workspaceSlug || !routeProjectId || !allowed) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, loadType, options);
+      return issues.fetchIssues(workspaceSlug, routeProjectId, options);
     },
     [issues.fetchIssues, workspaceSlug, routeProjectId, allowed]
   );

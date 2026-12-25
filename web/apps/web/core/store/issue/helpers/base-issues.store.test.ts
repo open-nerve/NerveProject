@@ -69,11 +69,10 @@ const whole = () => ({
   ],
 });
 const load = async (response = whole()) => {
-  const request = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues(ws.slug, "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const request = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues(ws.slug, "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   request.call.answer(json(200, response));
   return request.promise;
 };
@@ -178,7 +177,7 @@ it("nameOrderedListWaitsForItsRequiredDirectoryBeforePublishingAnyRows", async (
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues(ws.slug, "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues(ws.slug, "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "state_name" },
       }),
@@ -197,7 +196,7 @@ it("requiredDirectoryRefusalRejectsWithoutPublishingRowsOrNullNameKeys", async (
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues(ws.slug, "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues(ws.slug, "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "label_name" },
       }),
@@ -216,11 +215,10 @@ it("requiredDirectoryRefusalRejectsWithoutPublishingRowsOrNullNameKeys", async (
 it("malformedLastRowCannotPublishEarlierEntitiesFromTheSamePage", async () => {
   await load();
   const before = app.issue.issues.getIssueById("a");
-  const request = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues(ws.slug, "A", "mutation", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const request = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues(ws.slug, "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   const refused = expect(request.promise).rejects.toThrow("Unsafe page count");
   request.call.answer(
     json(
@@ -241,7 +239,7 @@ it("selectedCellContinuationKeepsBothGroupKeysAndAllQueryFields", async () => {
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 4,
         query: { sub_group_by: "priority", priority: ["high"] },
       }),
@@ -326,11 +324,10 @@ it("memberInitialAndNextPagesKeepRelationAndExplicitProjectScope", async () => {
     };
   });
   const store = app.issue.profileIssues;
-  const first = await requestedIssue(
-    nerve,
-    () => store.fetchIssues("ws", "actor", "init-loader", { limit: 15 }, "created"),
-    ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
-  );
+  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", "actor", { limit: 15 }, "created"), [
+    "GET",
+    "/api/v0/workspaces/ws/members/actor/issues",
+  ]);
   expect(first.call.query).toEqual({
     relation: "created",
     project_id: "019a0000-0000-7000-8000-000000000001,019a0000-0000-7000-8000-000000000002",
@@ -368,21 +365,21 @@ it("archiveAndRestoreConfirmEveryFetchedCopyOnceAndLeaveUnrelatedScopeAlone", as
   const source = { ...issueDetailOf("x"), assignee_ids: ["actor"] };
   await answered(
     nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20, query: { group_by: undefined } }),
+    () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20, query: { group_by: undefined } }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([source]),
     "project list"
   );
   await answered(
     nerve,
-    () => app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => app.issue.archivedIssues.fetchIssues("ws", "A", { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([]),
     "archive list"
   );
   await answered(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 20 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"],
     issuePageOf([source]),
     "profile list"
@@ -426,7 +423,7 @@ it("existingLabelDirectoryMissingOneReferenceIsRefetchedOnceBeforeTakingTheMinim
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "label_name" },
       }),
@@ -445,7 +442,7 @@ it("authoritativeDirectoryStillMissingAReferenceRejectsWithoutRetryLoop", async 
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "state_name" },
       }),
@@ -529,7 +526,7 @@ describe.each(["cycles", "modules"] as const)("the list's directory of the %s", 
     const request = await requestedIssue(
       nerve,
       () =>
-        app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+        app.issue.projectIssues.fetchIssues("ws", "A", {
           limit: 10,
           query: { group_by: undefined, order_by: `${direction}${order}` as const },
         }),
@@ -625,7 +622,7 @@ describe.each(["cycles", "modules"] as const)("the list's directory of the %s", 
     await answered(
       nerve,
       () =>
-        app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+        app.issue.projectIssues.fetchIssues("ws", "A", {
           limit: 10,
           query: { group_by: undefined, order_by: "sort_order" },
         }),
@@ -735,7 +732,7 @@ it.each(["cycle_name", "-module_name"] as const)("workItemInNoCycleOrModuleNeeds
   await answered(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by },
       }),
@@ -759,7 +756,7 @@ it("writeFreezesBodyBeforeAndHeldSourcesAfterRequiredDirectoryWait", async () =>
   const options = { limit: 10, query: { group_by: "state_id" as const, order_by: "state_name" as const } };
   await answered(
     nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", options),
+    () => app.issue.projectIssues.fetchIssues("ws", "A", options),
     ["GET", "/api/v0/projects/A/issues"],
     {
       total: 3,
@@ -834,7 +831,7 @@ it("assigneeNameSortKeepsInactiveMembersAndWaitsForEveryProfile", async () => {
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "assignee_name" },
       }),
@@ -867,7 +864,7 @@ it.each([200, 403])("listCreatedDuringWrite prepares directories; %s preserves t
   await answered(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "label_name" },
       }),
@@ -897,7 +894,6 @@ it.each([200, 403])("listCreatedDuringWrite prepares directories; %s preserves t
   );
   await patch.promise;
   if (status === 200) {
-    expect(app.issue.projectIssues.getIssueLoader()).toBe("init-loader");
     await until(
       () => nerve.calls.some((call) => call.path === "/api/v0/issues/x" && call.method === "GET"),
       "direct confirmation verification"
@@ -938,7 +934,7 @@ it.each([
   });
   const request = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 15 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   expect(request.call.query).toEqual({ relation: "assigned", order_by: "-created_at", sub_issue: "true", limit: "15" });
@@ -976,7 +972,7 @@ it.each([
     });
     const request = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 15 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     expect(request.call.query).toEqual({
@@ -1014,7 +1010,7 @@ it("sends the confirmed member fields after local preference save and reload", a
     });
     const request = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 15 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 15 }, "assigned"),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     expect(request.call.query).toMatchObject({ project_id: id, priority: "high" });
@@ -1031,7 +1027,7 @@ it("returns the required directory's HTTP refusal without publishing the page", 
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "state_name" },
       }),
@@ -1050,19 +1046,17 @@ it("returns the required directory's HTTP refusal without publishing the page", 
 it("losing one project during its list read does not clear another project's list", async () => {
   const b = projectOf("B", ws.id, { id: "B" });
   await loadProjects(nerve, app.projectRoot.project, ws, [project, b]);
-  const other = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "B", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/B/issues"]
-  );
+  const other = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "B", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/B/issues",
+  ]);
   other.call.answer(json(200, issuePageOf([listIssue("other", 1, { project_id: "B" })])));
   await other.promise;
   const retained = app.issue.projectIssues.currentList!;
-  const gone = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const gone = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadProjects(nerve, app.projectRoot.project, ws, [b]);
   gone.call.answer(json(200, issuePageOf([listIssue("old", 1)])));
   await gone.promise;
@@ -1081,11 +1075,10 @@ it.each(([5, 15, 20] as const).flatMap((role) => [false, true].map((detail) => (
     await load();
     expect(app.issue.issues.getIssueById("a")?.id).toBe("a");
     const token = app.issue.captureRead();
-    const delayed = await requestedIssue(
-      nerve,
-      () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-      ["GET", "/api/v0/projects/A/issues"]
-    );
+    const delayed = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
     // A complete, newer directory no longer contains the private project after the caller loses membership.
     await loadProjects(nerve, app.projectRoot.project, ws, [otherProject]);
     expect.soft(app.projectRoot.project.getProjectById("A")).toBeUndefined();
@@ -1105,18 +1098,16 @@ it("workspace admin with project guest observes the guest visibility switch and 
   await loadWorkspaces(nerve, app.workspaceRoot, [admin]);
   await loadProjects(nerve, app.projectRoot.project, admin, [guest]);
   await loadProject(nerve, app.projectRoot.project, guest);
-  const first = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const first = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   first.call.answer(json(200, issuePageOf([listIssue("held", 1)])));
   await first.promise;
-  const old = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const old = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadProjects(nerve, app.projectRoot.project, admin, [{ ...guest, guest_view_all_features: false }]);
   expect.soft(app.issue.issues.getIssueById("held")).toBeUndefined();
   expect.soft(app.issue.projectIssues.groups).toBeUndefined();
@@ -1124,11 +1115,10 @@ it("workspace admin with project guest observes the guest visibility switch and 
   await old.promise;
   expect.soft(app.issue.issues.held("old")).toBeUndefined();
   expect.soft(app.issue.projectIssues.total).toBeUndefined();
-  const fresh = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const fresh = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   fresh.call.answer(json(200, issuePageOf([listIssue("fresh", 3)])));
   await fresh.promise;
   expect(app.issue.projectIssues.getIssueIds()).toEqual(["fresh"]);
@@ -1136,11 +1126,10 @@ it("workspace admin with project guest observes the guest visibility switch and 
 
 it("R06 refreshing an unchanged permission signature does not invalidate an in-flight list", async () => {
   await loadProject(nerve, app.projectRoot.project, project);
-  const read = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const read = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadProjects(nerve, app.projectRoot.project, ws, [{ ...project, name: "renamed" }]);
   read.call.answer(json(200, issuePageOf([listIssue("valid", 1)])));
   await read.promise;
@@ -1148,11 +1137,10 @@ it("R06 refreshing an unchanged permission signature does not invalidate an in-f
 });
 
 it("workspace role change leaves a project's unchanged effective read scope valid", async () => {
-  const read = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const read = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadWorkspaces(nerve, app.workspaceRoot, [{ ...ws, role: 5 }]);
   read.call.answer(json(200, issuePageOf([listIssue("visible", 1)])));
   await read.promise;
@@ -1240,11 +1228,10 @@ it("permission loss during post-page verification cannot re-expose the invalidat
     await wait;
   });
   try {
-    const read = await requestedIssue(
-      nerve,
-      () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-      ["GET", "/api/v0/projects/A/issues"]
-    );
+    const read = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
     read.call.answer(json(200, issuePageOf([listIssue("old", 1)])));
     await until(() => started, "verification drain");
     await loadProjects(nerve, app.projectRoot.project, ws, []);
@@ -1292,11 +1279,10 @@ it("workspace loss drops its own page without invalidating an unrelated workspac
 });
 
 it("project member changing to guest invalidates an old answer although both roles can read", async () => {
-  const old = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const old = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadProjects(nerve, app.projectRoot.project, ws, [
     { ...project, member_role: 5, guest_view_all_features: true },
   ]);
@@ -1304,11 +1290,10 @@ it("project member changing to guest invalidates an old answer although both rol
   await old.promise;
   expect(app.issue.issues.held("old")).toBeUndefined();
   expect(app.issue.projectIssues.groups).toBeUndefined();
-  const fresh = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const fresh = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   fresh.call.answer(json(200, issuePageOf([listIssue("guest-visible", 2)])));
   await fresh.promise;
   expect(app.issue.projectIssues.getIssueIds()).toEqual(["guest-visible"]);
@@ -1341,7 +1326,7 @@ it.each([403, 404])(
   async (status) => {
     const read = await requestedIssue(
       nerve,
-      () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 10 }, "assigned"),
+      () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
       ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
     );
     read.call.answer(json(200, issuePageOf([listIssue("unknown", 1, { project_id: "not-loaded" })])));
@@ -1364,7 +1349,7 @@ it.each([403, 404])(
 it("a member page with a newly loaded project publishes only after its permission directory answers", async () => {
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("visible", 1, { project_id: "B" })])));
@@ -1378,7 +1363,7 @@ it("a member page with a newly loaded project publishes only after its permissio
 it("a project directory that still reports no membership rejects the whole member page", async () => {
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("unknown", 1, { project_id: "B" })])));
@@ -1398,7 +1383,7 @@ it("a permission loss while awaiting a missing project directory invalidates the
   const b = projectOf("B", ws.id, { id: "B" });
   const read = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   read.call.answer(json(200, issuePageOf([listIssue("old", 1, { project_id: "B" })])));
@@ -1412,7 +1397,7 @@ it("a permission loss while awaiting a missing project directory invalidates the
   expect(app.issue.issues.held("old")).toBeUndefined();
   const fresh = await requestedIssue(
     nerve,
-    () => app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 10 }, "assigned"),
+    () => app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 10 }, "assigned"),
     ["GET", "/api/v0/workspaces/ws/members/actor/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([])));
@@ -1467,28 +1452,14 @@ it("a member page rejects a visible project outside its explicit project scope",
 });
 
 it("losing permission ends the invalidated list loader without waiting for its old response", async () => {
-  const read = await requestedIssue(
-    nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const read = await requestedIssue(nerve, () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   await loadProjects(nerve, app.projectRoot.project, ws, []);
   expect.soft(app.issue.projectIssues.getIssueLoader()).not.toBe("init-loader");
   read.call.answer(json(200, issuePageOf([])));
   await read.promise;
-});
-
-it("a verification from a lost permission identity does not keep the list loading", async () => {
-  await load();
-  const verify = await requestedIssue(nerve, () => app.issue.issues.refreshAuthoritative("a"), [
-    "GET",
-    "/api/v0/issues/a",
-  ]);
-  expect(app.issue.projectIssues.getIssueLoader()).toBe("init-loader");
-  await loadProjects(nerve, app.projectRoot.project, ws, []);
-  expect.soft(app.issue.projectIssues.getIssueLoader()).not.toBe("init-loader");
-  verify.call.answer(json(200, issueDetailOf("a")));
-  await verify.promise;
 });
 
 const options = (range: string) => ({ limit: 4, query: { group_by: "target_date" as const, target_date: [range] } });
@@ -1499,7 +1470,7 @@ it("empty calendar intersection remains logical across writes permissions and wi
     root.projectIssuesFilter.filters.A.richFilters = { and: [{ target_date__exact: "2026-11-15" }] };
   });
   const serial = root.readSerial;
-  await issues.fetchIssues("ws", "A", "init-loader", options("2026-10-01..2026-10-31"));
+  await issues.fetchIssues("ws", "A", options("2026-10-01..2026-10-31"));
   const empty = issues.currentList!;
   expect(empty.value).toEqual({ total: 0, groups: new Map() });
   expect(empty.value?.read).toBeUndefined();
@@ -1523,17 +1494,16 @@ it("empty calendar intersection remains logical across writes permissions and wi
   expect(empty.value).toEqual({ total: 0, groups: new Map() });
   expect(root.readSerial).toBe(serial);
   expect(nerve.calls).toHaveLength(1);
-  const read = await requestedIssue(
-    nerve,
-    () => issues.fetchIssues("ws", "A", "init-loader", options("2026-11-01..2026-11-30")),
-    ["GET", "/api/v0/projects/A/issues"]
-  );
+  const read = await requestedIssue(nerve, () => issues.fetchIssues("ws", "A", options("2026-11-01..2026-11-30")), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   expect(read.call.queryEntries.filter(([key]) => key === "target_date")).toEqual([["target_date", "2026-11-15"]]);
   const row = { ...issueDetailOf("november"), target_date: "2026-11-15" };
   read.call.answer(json(200, { total: 1, groups: [{ key: "2026-11-15", total: 1, data: [row], next_cursor: null }] }));
   await read.promise;
   expect(issues.getIssueIds("2026-11-15")).toEqual(["november"]);
-  await issues.fetchIssues("ws", "A", "init-loader", options("2026-10-01..2026-10-31"));
+  await issues.fetchIssues("ws", "A", options("2026-10-01..2026-10-31"));
   expect(issues.currentList).toBe(empty);
   expect(issues.total).toBe(0);
   expect(nerve.calls).toHaveLength(2);
@@ -1553,7 +1523,7 @@ it.each([null, 200, 403] as const)(
       root.projectIssuesFilter.filters.A.richFilters = { and: [{ target_date__exact: "2026-11-15" }] };
     });
     const query = { group_by: "target_date" as const, order_by: "label_name" as const };
-    await issues.fetchIssues("ws", "A", "init-loader", {
+    await issues.fetchIssues("ws", "A", {
       limit: 4,
       query: { ...query, target_date: ["2026-10-01..2026-10-31"] },
     });
@@ -1565,7 +1535,7 @@ it.each([null, 200, 403] as const)(
       await answered(
         nerve,
         () =>
-          issues.fetchIssues("ws", "A", "init-loader", {
+          issues.fetchIssues("ws", "A", {
             limit: 4,
             query: { ...query, target_date: ["2026-11-01..2026-11-30"] },
           }),

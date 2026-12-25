@@ -194,7 +194,7 @@ it("the layout ends the pending confirmation on permission ABA without reviving 
 it("an archive confirmation stays successful when a crossing read requires verification that fails, and retry sends only GET", async () => {
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.archivedIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   const oldPage = issuePageOf([]);

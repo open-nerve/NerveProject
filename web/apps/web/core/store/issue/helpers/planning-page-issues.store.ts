@@ -1,5 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { TLoader } from "@nerve/types";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import type { IIssueRootStore } from "../root.store";
@@ -49,10 +48,10 @@ export class PlanningPageIssues extends PagePreferencesIssues<IPagePreferencesFi
   pageTotal(page: PlanningPage): number | undefined {
     return this.pageList(page)?.value?.total;
   }
-  fetchIssues = (slug: string, page: PlanningPage, _loader: TLoader, options: IssueListOptions) =>
+  fetchIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
     this.fetchPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });
   fetchNextIssues = (slug: string, page: PlanningPage, group?: string, subgroup?: string) =>
     this.pageList(page, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
-  fetchIssuesWithExistingPagination = (slug: string, page: PlanningPage, loader: TLoader = "mutation") =>
-    this.options ? this.fetchIssues(slug, page, loader, this.options) : Promise.resolve(undefined);
+  fetchIssuesWithExistingPagination = (slug: string, page: PlanningPage) =>
+    this.options ? this.fetchIssues(slug, page, this.options) : Promise.resolve(undefined);
 }

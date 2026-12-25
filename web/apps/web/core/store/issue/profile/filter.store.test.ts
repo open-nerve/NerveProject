@@ -57,7 +57,7 @@ it.each(["attachment_count", "-attachment_count"] as const)(
     expect(tab.app.issue.profileIssuesFilter.getIssueFilters("target")?.displayFilters?.order_by).toBe(order_by);
     const list = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", "init-loader", { limit: 20 }, "assigned"),
+      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "assigned"),
       ["GET", "/api/v0/workspaces/ws/members/target/issues"]
     );
     expect(list.call.query.order_by).toBe(order_by);
@@ -132,7 +132,7 @@ it("stored project restriction reaches the real member query after invalid field
     await tab.app.issue.profileIssuesFilter.fetchFilters("ws", "target");
     const list = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", "init-loader", { limit: 20 }, "assigned"),
+      () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "assigned"),
       ["GET", "/api/v0/workspaces/ws/members/target/issues"]
     );
     expect(list.call.query).toMatchObject({ project_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" });
@@ -219,7 +219,7 @@ it("returns the list read refusal without resetting saved session settings when 
   await store.fetchFilters("ws", "target");
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", "init-loader", { limit: 20 }, "created"),
+    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "created"),
     ["GET", "/api/v0/workspaces/ws/members/target/issues"]
   );
   first.call.answer(json(200, issuePageOf([])));
@@ -291,7 +291,7 @@ it("retains separate memory preferences for the same target across workspaces", 
   expect(store.getIssueFilters("target", "other")?.richFilters).toEqual({ and: [{ priority__in: "low" }] });
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", "init-loader", { limit: 20 }, "subscribed"),
+    () => tab.app.issue.profileIssues.fetchIssues("ws", "target", { limit: 20 }, "subscribed"),
     ["GET", "/api/v0/workspaces/ws/members/target/issues"]
   );
   expect(first.call.query).toMatchObject({ priority: "high", relation: "subscribed" });

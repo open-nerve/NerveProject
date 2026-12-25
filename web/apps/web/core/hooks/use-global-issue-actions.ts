@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 import type { IssueCreate } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
-import type { IssueChange, TLoader, TSupportedFilterForUpdate } from "@nerve/types";
+import type { IssueChange, TSupportedFilterForUpdate } from "@nerve/types";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { workspacePageId } from "@/store/issue/workspace/page-id";
 import { useIssues } from "./store/use-issues";
@@ -27,7 +27,7 @@ export function useGlobalIssueActions() {
   const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
 
   const fetchIssues = useCallback(
-    async (_loadType: TLoader, options: IssueListOptions) => {
+    async (options: IssueListOptions) => {
       if (!workspaceSlug || !globalViewId || role === undefined) return;
       return issues.fetchIssues(workspaceSlug, globalViewId, options);
     },

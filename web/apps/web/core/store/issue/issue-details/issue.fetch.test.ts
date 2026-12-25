@@ -273,7 +273,7 @@ it.each([false, true].flatMap((identifier) => ["initial", "next"].map((page) => 
     if (page === "next") {
       await answered(
         nerve,
-        () => projectIssues.fetchIssues(ws.slug, project.id, "init-loader", { limit: 100 }),
+        () => projectIssues.fetchIssues(ws.slug, project.id, { limit: 100 }),
         ["GET", `/api/v0/projects/${project.id}/issues`],
         { ...response, next_cursor: "next" },
         "first list page"
@@ -290,7 +290,7 @@ it.each([false, true].flatMap((identifier) => ["initial", "next"].map((page) => 
       nerve,
       () =>
         page === "initial"
-          ? projectIssues.fetchIssues(ws.slug, project.id, "init-loader", { limit: 100 })
+          ? projectIssues.fetchIssues(ws.slug, project.id, { limit: 100 })
           : projectIssues.fetchNextIssues(ws.slug, project.id),
       ["GET", `/api/v0/projects/${project.id}/issues`],
       response,

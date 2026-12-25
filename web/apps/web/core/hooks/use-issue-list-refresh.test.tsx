@@ -71,8 +71,7 @@ beforeEach(async () => {
   binding.session.loginId = "A";
   await answered(
     tab.nerve,
-    () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10, query: { group_by: "state_id" } }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10, query: { group_by: "state_id" } }),
     ["GET", "/api/v0/projects/A/issues"],
     page,
     "initial page"
@@ -246,8 +245,7 @@ it("switching binding or retiring its root suppresses old followers and new requ
   const oldRetry = binding.retry!;
   await answered(
     tab.nerve,
-    () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20, query: { group_by: "state_id" } }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20, query: { group_by: "state_id" } }),
     ["GET", "/api/v0/projects/A/issues"],
     page,
     "other binding"
@@ -275,7 +273,7 @@ it.each(["first", "next"])(
       tab.nerve,
       () =>
         (kind === "first"
-          ? tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+          ? tab.app.issue.projectIssues.fetchIssues("ws", "A", {
               limit: 11,
               query: { group_by: "state_id" },
             })

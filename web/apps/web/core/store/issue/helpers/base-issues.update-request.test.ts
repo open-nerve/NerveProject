@@ -25,7 +25,7 @@ async function initial(html?: string) {
   const issue = { ...issueOf("x"), ...(html === undefined ? {} : { description_html: html }) };
   await answered(
     nerve,
-    () => app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([issue]),
     "list"

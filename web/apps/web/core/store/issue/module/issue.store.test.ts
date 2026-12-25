@@ -74,7 +74,7 @@ async function listed(moduleID: string, rows: Issue[]) {
   const store = tab.app.issue.moduleIssues;
   await answered(
     tab.nerve,
-    () => store.fetchIssues("ws", pageOf(moduleID), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(moduleID), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf(rows),
     "the module's list"
@@ -91,7 +91,7 @@ it("lists the module as its project's list under the module page's preferences, 
   const { app, nerve } = tab;
   await highFirst(MA);
   const store = app.issue.moduleIssues;
-  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MA), "init-loader", { limit: 20 }), [
+  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -119,12 +119,12 @@ it("lists the module as its project's list under the module page's preferences, 
 it("keeps one binding per module, so a late answer for the module left does not enter the module shown", async () => {
   const { app, nerve } = tab;
   const store = app.issue.moduleIssues;
-  const one = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MA), "init-loader", { limit: 20 }), [
+  const one = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
   const listOne = store.currentList!;
-  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MB), "init-loader", { limit: 20 }), [
+  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MB), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -139,7 +139,7 @@ it("keeps one binding per module, so a late answer for the module left does not 
   expect(store.isPreferenceQueryCurrent(pageOf(MA))).toBe(false);
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(MA), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([inModules("a", MA)]),
     "back to the first module"
@@ -154,7 +154,7 @@ it("counts a module page's work items as nerve does, only while the current list
   expect(store.pageTotal(pageOf(MA)), "nothing read").toBeUndefined();
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(MA), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(MA), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     { ...issuePageOf([inModules("a", MA)]), total: 7 },
     "the first module's list"
@@ -162,7 +162,7 @@ it("counts a module page's work items as nerve does, only while the current list
   expect(store.pageTotal(pageOf(MA)), "nerve's count, though it sent one row").toBe(7);
   expect(store.pageTotal(pageOf(MB)), "another module's page").toBeUndefined();
   expect(store.pageTotal({ projectID: "B", entityID: MA }), "the module under another project").toBeUndefined();
-  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MB), "init-loader", { limit: 20 }), [
+  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(MB), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -178,7 +178,7 @@ it("reads the next page only for the module page whose list is current", async (
   const store = app.issue.moduleIssues;
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(MA), "init-loader", { limit: 1 }),
+    () => store.fetchIssues("ws", pageOf(MA), { limit: 1 }),
     ["GET", "/api/v0/projects/A/issues"],
     { ...issuePageOf([inModules("a", MA)], "next-a"), total: 2 },
     "first page"

@@ -19,7 +19,7 @@ beforeEach(async () => {
   binding.app = tab.app;
   await answered(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 20 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([issueOf("R0")]),
     "list"
@@ -75,7 +75,7 @@ it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   runInAction(() => app.router.setQuery({ workspaceSlug: "ws", projectId: "B" }));
   await answered(
     nerve,
-    () => store.fetchIssues("ws", "B", "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", "B", { limit: 20 }),
     ["GET", "/api/v0/projects/B/issues"],
     issuePageOf([issueOf("B0", "B")]),
     "B list"

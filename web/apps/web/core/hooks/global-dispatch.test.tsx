@@ -96,7 +96,7 @@ it("gives every command a list page has, save a calendar's and a drag's, the lis
       "updateIssue",
     ].toSorted()
   );
-  const read = await requestedIssue(tab.nerve, () => actions().fetchIssues("init-loader", { limit: 100 }), LIST);
+  const read = await requestedIssue(tab.nerve, () => actions().fetchIssues({ limit: 100 }), LIST);
   expect(read.call.query).toMatchObject({ assignee_id: "me", limit: "100" });
   read.call.answer(json(200, issuePageOf([issueOf("x")])));
   await read.promise;
@@ -108,7 +108,7 @@ it("reads the list for the workspace's guest too", async () => {
   tab.nerve.calls.length = 0;
   await tab.app.issue.globalIssuesFilter.fetchFilters("ws", ASSIGNED);
   const actions = await onPage(() => useIssuesActions(EIssuesStoreType.GLOBAL));
-  const read = await requestedIssue(tab.nerve, () => actions().fetchIssues("init-loader", { limit: 100 }), LIST);
+  const read = await requestedIssue(tab.nerve, () => actions().fetchIssues({ limit: 100 }), LIST);
   read.call.answer(json(200, issuePageOf([])));
   await read.promise;
 });
@@ -117,7 +117,7 @@ it("changes the route page's display whatever id its caller names, and reads the
   await tab.app.issue.globalIssuesFilter.fetchFilters("ws", ASSIGNED);
   let actions: IssueActions | undefined;
   await onPage(() => (actions = useIssuesActions(EIssuesStoreType.GLOBAL)));
-  const first = await requestedIssue(tab.nerve, () => actions!.fetchIssues("init-loader", { limit: 100 }), LIST);
+  const first = await requestedIssue(tab.nerve, () => actions!.fetchIssues({ limit: 100 }), LIST);
   first.call.answer(json(200, issuePageOf([issueOf("x")])));
   await first.promise;
   // the spreadsheet names the route's project, none on a workspace's route

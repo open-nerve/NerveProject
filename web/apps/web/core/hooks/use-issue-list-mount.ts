@@ -75,5 +75,5 @@ export function useIssueListMount(
           JSON.stringify(options),
         ] as const)
       : null;
-  return useSessionSWR(key, () => fetchIssues("init-loader", options!, viewId), { dedupingInterval: 0 });
+  return useSessionSWR(key, () => fetchIssues(options!, viewId), { dedupingInterval: 0 });
 }

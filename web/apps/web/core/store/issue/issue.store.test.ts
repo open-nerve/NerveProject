@@ -625,7 +625,7 @@ it.each([false, true])(
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
     const fresh = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+      () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
       ["GET", "/api/v0/projects/A/issues"]
     );
     fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(older ? 2 : 1) }])));
@@ -664,7 +664,7 @@ it.each([1, 2, 3])("retains the recovered whole and its usable list after an old
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -727,7 +727,7 @@ it("a current whole replaces an unproved newer stale write when the old write ar
   expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -751,7 +751,7 @@ it("an old write cannot move a recovered list using unproved membership fields",
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -766,7 +766,7 @@ it("an old write cannot move a recovered list using unproved membership fields",
 it.each([false, true])("rechecks write permission after waiting for list directories (reject=%s)", async (reject) => {
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   first.call.answer(json(200, issuePageOf([issueOf("x")])));
@@ -790,7 +790,7 @@ it.each([false, true])("rechecks write permission after waiting for list directo
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));

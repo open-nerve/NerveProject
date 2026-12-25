@@ -2,11 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A row's edit and copy dialogs on a module's page (P6b spec 2.7; P5b T13): the layout's command host opens them as
 // the module page's (its store type: a copy then joins the module while it takes work items, the module actions' tests
-// in core/hooks), and holds them. The dialog reads its work item with its resources; the read of its sub-issues checks
-// the work item itself against nerve (M4 P12 D22), and while that check is out the list takes the row off the page,
-// then reads its first page again: the dialog stays open with what it was opened with while the row goes and comes
-// back, in each layout. The layouts, rows, menus, the dialog, the stores and HTTP are real; the dialog says the store
-// type it was opened with.
+// in core/hooks), and holds them. The row stays while its work item is checked against nerve, and goes once a check has
+// failed, until one has not: the dialog stays open with what it was opened with while the row goes and comes back, in
+// each layout. The layouts, rows, menus, the dialog, the stores and HTTP are real; the dialog says the store type it
+// was opened with.
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
@@ -68,7 +67,7 @@ async function modulePage(layout: Layout) {
 }
 
 it.each(Object.keys(layouts) as Layout[])(
-  "keeps a row's edit dialog, the module page's, open with its work item in a module's %s layout while the row is checked",
+  "keeps a row's edit dialog, the module page's, open with its work item in a module's %s layout while the row is checked and gone",
   async (layout) => {
     const list = await modulePage(layout);
     await outlivesTheRow("common.actions.edit", "first", list);
@@ -76,7 +75,7 @@ it.each(Object.keys(layouts) as Layout[])(
   }
 );
 
-it("keeps a row's copy dialog, the module page's, open with the copy on a module's page while the row is checked", async () => {
+it("keeps a row's copy dialog, the module page's, open with the copy on a module's page while the row is checked and gone", async () => {
   const list = await modulePage("list");
   await outlivesTheRow("common.actions.make_a_copy", "first (copy)", list);
   expect([...bound.opened]).toEqual([EIssuesStoreType.MODULE]);

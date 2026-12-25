@@ -64,9 +64,7 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
   getPaginationData = (group?: string, subgroup?: string): Group | undefined =>
     this.currentList?.group(group, subgroup);
   getIssueLoader = (group?: string, subgroup?: string): TLoader =>
-    this.currentList?.verifying
-      ? "init-loader"
-      : this.currentList?.loader(group === undefined ? undefined : { group, subgroup });
+    this.currentList?.loader(group === undefined ? undefined : { group, subgroup });
   createIssue = (slug: string, project: string, body: IssueCreate): Promise<IssueDetail> =>
     this.rootIssueStore.writes.createIssue(this.rootIssueStore.scope(slug, project), body);
   /** A change of a work item, its modules applied in its turn to the set it then holds (P7a spec 2.2). */

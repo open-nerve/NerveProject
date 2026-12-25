@@ -64,20 +64,20 @@ export const useRestoreRequest = () => useContext(CommandsContext)?.restore;
  */
 export const useRemovalFromViewRequest = () => useContext(CommandsContext)?.removeFromView;
 /**
- * A row's edit or copy dialog. The dialog's own read of the work item ends in the work item's check against nerve
- * (its sub-issues verify their parent, M4 P12 D22), during which the list takes the row off the page: the layout holds
- * the dialog so that it stays open with what it was opened with (M6 P5b T13).
+ * A row's edit or copy dialog. The dialog reads the work item again, and the row may go with what nerve says: someone
+ * else has moved it off the list, or it could not be read. The layout holds the dialog, so that it stays open with what
+ * it was opened with (M6 P5b T13).
  */
 export const useWorkItemDialogRequest = () => useContext(CommandsContext)?.openDialog;
 /**
- * A group's new work item's dialog (P7a spec 2.7, R16): while the list is checked the layout shows its loader, its
- * groups and their headers gone, so the layout holds the dialog, as a row's.
+ * A group's new work item's dialog (P7a spec 2.7, R16): the group and its header go once someone else has taken its
+ * last work item off the list, so the layout holds the dialog, as a row's.
  */
 export const useCreateDialogRequest = () => useContext(CommandsContext)?.create;
 /**
  * The dialog of "add existing" (P7b spec 2.9, 2.10, R11): the empty state it is asked from goes once the first one
- * chosen is confirmed, a group's header or a calendar's day while the list is checked, so the layout holds the dialog,
- * as a row's, by the route's project.
+ * chosen is confirmed, a group's header once the group is empty, so the layout holds the dialog, as a row's, by the
+ * route's project.
  */
 export const useAddExistingRequest = () => useContext(CommandsContext)?.addExisting;
 
@@ -102,9 +102,9 @@ export const copyOf = (issue: Issue): IssueFormData =>
   ]);
 
 /**
- * The layout owns row command feedback and row dialogs even when a confirmation, or a check of the work item, removes
- * the initiating row; and the dialogs of its groups and its empty state, which the list's check or its first new row
- * removes.
+ * The layout owns row command feedback and row dialogs even when a confirmation, or what a check of the work item found,
+ * removes the initiating row; and the dialogs of its groups and its empty state, which the list's last row leaving it, or
+ * its first joining it, removes.
  */
 export const IssueListCommandHost = observer(function IssueListCommandHost({ children }: { children: ReactNode }) {
   const { rootIssueStore: root } = useIssueDetail();

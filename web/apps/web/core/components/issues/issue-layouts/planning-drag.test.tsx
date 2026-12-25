@@ -148,8 +148,8 @@ async function list(query: Record<string, string>, page: IssueListPage, cycle?: 
     tab.nerve,
     () =>
       cycle
-        ? issues.cycleIssues.fetchIssues("ws", { projectID: "A", entityID: cycle }, "init-loader", options)
-        : issues.projectIssues.fetchIssues("ws", "A", "init-loader", options),
+        ? issues.cycleIssues.fetchIssues("ws", { projectID: "A", entityID: cycle }, options)
+        : issues.projectIssues.fetchIssues("ws", "A", options),
     ["GET", "/api/v0/projects/A/issues"],
     page,
     "the grouped list"

@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// A row's edit and copy dialogs outlive the row (an M4 defect found in M6 P5b T13). The dialog reads its work item
-// with its resources; the read of its sub-issues checks the work item itself against nerve (M4 P12 D22), and while
-// that check is out the list takes the row off the page, then reads its first page again. The layout's command host
-// holds the dialog, so it stays open with what it was opened with while the row goes and comes back, on the project's
-// page and in each layout of a cycle's page. The pages, layouts, rows, menus, the dialog, the stores and HTTP are real.
+// A row's edit and copy dialogs outlive the row (an M4 defect found in M6 P5b T13). The row stays while its work item
+// is checked against nerve, and goes once a check has failed, until one has not. The layout's command host holds the
+// dialog, so it stays open with what it was opened with while the row goes and comes back, on the project's page and in
+// each layout of a cycle's page. The pages, layouts, rows, menus, the dialog, the stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -90,14 +89,14 @@ async function projectPage() {
 }
 
 it.each(Object.keys(layouts) as Layout[])(
-  "keeps a row's edit dialog open with its work item in a cycle's %s layout while the row is checked",
+  "keeps a row's edit dialog open with its work item in a cycle's %s layout while the row is checked and gone",
   async (layout) => {
     const list = await cyclePage(layout);
     await outlivesTheRow("common.actions.edit", "first", list);
   }
 );
 
-it("keeps a row's copy dialog open with the copy on a cycle's page while the row is checked", async () => {
+it("keeps a row's copy dialog open with the copy on a cycle's page while the row is checked and gone", async () => {
   const list = await cyclePage("list");
   await outlivesTheRow("common.actions.make_a_copy", "first (copy)", list);
 });
@@ -105,7 +104,7 @@ it("keeps a row's copy dialog open with the copy on a cycle's page while the row
 it.each([
   ["edit", "common.actions.edit", "first"],
   ["copy", "common.actions.make_a_copy", "first (copy)"],
-])("keeps a row's %s dialog open on the project's page while the row is checked", async (_, name, title) => {
+])("keeps a row's %s dialog open on the project's page while the row is checked and gone", async (_, name, title) => {
   const list = await projectPage();
   await outlivesTheRow(name, title, list);
 });

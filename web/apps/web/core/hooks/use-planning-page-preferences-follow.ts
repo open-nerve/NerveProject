@@ -36,8 +36,7 @@ export function usePlanningPagePreferencesFollow(storeType: PlanningPageStoreTyp
   );
   const relist = useCallback(
     async (slug: string, id: string) => {
-      if (projectId)
-        await issues.fetchIssuesWithExistingPagination(slug, { projectID: projectId, entityID: id }, "mutation");
+      if (projectId) await issues.fetchIssuesWithExistingPagination(slug, { projectID: projectId, entityID: id });
     },
     [issues, projectId]
   );

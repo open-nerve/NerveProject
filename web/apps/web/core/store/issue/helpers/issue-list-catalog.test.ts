@@ -66,7 +66,7 @@ it("orders a project's list by label name from the workspace's catalog, reading 
   const request = await requestedIssue(
     nerve,
     () =>
-      app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { group_by: undefined, order_by: "label_name" },
       }),

@@ -119,7 +119,7 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     loadMoreIssues(groupId, sub_group_id);
   }, [loadMoreIssues, groupId, sub_group_id]);
 
-  const isPaginating = !!getIssueLoader(groupId, sub_group_id);
+  const isPaginating = getIssueLoader(groupId, sub_group_id) === "pagination";
 
   useIntersectionObserver(
     containerRef,

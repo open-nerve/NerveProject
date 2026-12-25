@@ -79,7 +79,7 @@ beforeEach(async () => {
   await pref.promise;
   const list = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   list.call.answer(json(200, issuePageOf([issueOf("saved")])));
