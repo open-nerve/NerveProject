@@ -6,7 +6,7 @@
 import type { Issue } from "@nerve/api-client";
 import { E_SORT_ORDER } from "@nerve/constants";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { json, noContent, type Call, type Endpoint } from "@/lib/auth/fake-nerve";
+import { json, noContent, problem, type Call, type Endpoint } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { accountOf } from "@/store/member/fake-users";
@@ -387,6 +387,25 @@ it("deleting the work item itself ends all that its detail showed, and the reads
   expect(shown()).toEqual({ ...nothing, drafts: ["draft"] });
   expect(requests()).toEqual([...paths.map((path) => `GET ${path}`), `DELETE ${X}`]);
 });
+
+it.each(["before", "after"])(
+  "a work item opened by a read sent %s its deletion here fails with nerve's 404",
+  async (at) => {
+    await open();
+    parked.add(X);
+    const early = at === "before" ? track(detail().fetchIssue("ws", "A", "x")) : undefined;
+    if (early) await until(() => tab.nerve.to(X).length === 1, "the read held");
+    const held = tab.nerve.to(X)[0];
+    await deletedIssue(tab, "x");
+    tab.nerve.respond = (call) => (call.path === X ? call.answer(problem(404, "issue.not_found")) : answerRead(call));
+    held?.answer(json(200, opened));
+    const opening = early ?? track(detail().fetchIssue("ws", "A", "x"));
+    await until(() => opening.settled, "the detail");
+    expect(opening.error).toMatchObject({ status: 404, problem: { code: "issue.not_found" } });
+    expect(requests()).toEqual([...(early ? [`GET ${X}`] : []), `DELETE ${X}`, `GET ${X}`]);
+    expect(root().issues.getIssueById("x")).toBeUndefined();
+  }
+);
 
 it.each([
   { by: "id", at: X, open: () => detail().fetchIssue("ws", "A", "x") },

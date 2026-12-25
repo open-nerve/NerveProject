@@ -8,7 +8,7 @@ import { computedFn } from "mobx-utils";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueChange } from "@nerve/types";
 import type { IssueReadToken } from "../root.store";
-import { DetailResource, type DetailRead, type DetailScope } from "./resource";
+import { DetailResource, type DetailRead } from "./resource";
 import type { IIssueDetail } from "./root.store";
 
 export interface IIssueStoreActions {
@@ -39,11 +39,12 @@ export class IssueStore implements IIssueStore {
     const id = this.root.issues.getIssueIdByIdentifier(identifier);
     return id && this.root.issues.getIssueById(id) ? id : undefined;
   });
-  private resource(key: string, scope: DetailScope): DetailResource<string> {
-    const identity = JSON.stringify([scope.workspaceID, scope.projectIDs, key]);
+  /** The work item's own read, which its deletion here does not end: opened again, nerve says that it is gone. */
+  private resource(workspaceID: string, projectIDs: string[], key: string): DetailResource<string> {
+    const identity = JSON.stringify([workspaceID, projectIDs, key]);
     let resource = this.reads.get(identity);
     if (!resource) {
-      resource = new DetailResource(this.root, { ...scope, bringsIssues: true });
+      resource = new DetailResource(this.root, { workspaceID, projectIDs, bringsIssues: true });
       this.reads.set(identity, resource);
     }
     return resource;
@@ -60,11 +61,7 @@ export class IssueStore implements IIssueStore {
     const workspace = this.root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     const project = this.root.rootStore.projectRoot.project.getProjectById(projectId);
     if (!workspace || project?.workspace_id !== workspace.id) throw new SessionChangedError();
-    const resource = this.resource(issueId, {
-      workspaceID: workspace.id,
-      projectIDs: [projectId],
-      issueID: issueId,
-    });
+    const resource = this.resource(workspace.id, [projectId], issueId);
     const id = await resource.fetch(async (read) => {
       const issue = await this.root.api.get(issueId);
       if (issue.id !== issueId || issue.project_id !== projectId || issue.workspace_id !== workspace.id)
@@ -114,7 +111,7 @@ export class IssueStore implements IIssueStore {
     this.root.assertActive();
     const workspace = this.root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     if (!workspace) throw new SessionChangedError();
-    const resource = this.resource(identifier, { workspaceID: workspace.id, projectIDs: [] });
+    const resource = this.resource(workspace.id, [], identifier);
     const token = this.root.captureRead();
     const id = await resource.fetch(
       async (read) => {
