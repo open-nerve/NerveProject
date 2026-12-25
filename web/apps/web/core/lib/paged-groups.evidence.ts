@@ -125,6 +125,23 @@ export function priorRowMembership(
   if (held.complete) return false;
   return issueMembership(beforeIssue(change.beforeSnapshot), context, ref);
 }
+/**
+ * Whether an earlier change of the work item, made on what the counter was counted by, has left it counted; undefined
+ * where none was made. It is past what the read gave of the work item, which says nothing of it any more.
+ */
+export function confirmedMembership(
+  source: CounterEvidence | undefined,
+  change: ConfirmedIssueChange,
+  context: ListContext,
+  ref: CounterRef
+): Membership {
+  const fact = source?.confirmed.get(change.id);
+  if (!fact) return undefined;
+  if (fact.updatedAt === null) return false;
+  return change.after && compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
+    ? issueMembership(change.after, context, ref)
+    : fact.member;
+}
 export function priorCounterMembership(
   source: CounterEvidence,
   change: ConfirmedIssueChange,
@@ -132,17 +149,8 @@ export function priorCounterMembership(
   ref: CounterRef,
   heldSources: ReadonlySet<number>
 ): { old: Membership; inferred: boolean } {
-  const fact = source.confirmed.get(change.id);
-  if (fact)
-    return {
-      old:
-        fact.updatedAt === null
-          ? false
-          : change.after && compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
-            ? issueMembership(change.after, context, ref)
-            : fact.member,
-      inferred: false,
-    };
+  const confirmed = confirmedMembership(source, change, context, ref);
+  if (confirmed !== undefined) return { old: confirmed, inferred: false };
   if (heldSources.has(source.sourceID))
     return { old: priorRowMembership(source.held, change, context, ref), inferred: false };
   if (!source.read) return { old: undefined, inferred: false };

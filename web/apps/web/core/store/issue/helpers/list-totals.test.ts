@@ -154,3 +154,69 @@ describe("once the user has read on to the end", () => {
     expect(issues.getIssueIds()).toHaveLength(3);
   });
 });
+
+describe("a work item moved more than once while its list is read again", () => {
+  const STATES = ["Todo", "Doing", "Done"];
+  /** The board, x and so many others in Todo and one in each of the rest, read again: nerve's answer is yet to come. */
+  async function readAgain(others: number) {
+    nerve = new FakeIssueLists([
+      ...["x", "t1", "t2"].slice(0, others + 1).map((id, n) => listIssue(id, n * 10, { state_id: "Todo" })),
+      listIssue("d", 0, { state_id: "Doing" }),
+      listIssue("e", 0, { state_id: "Done" }),
+    ]);
+    const issues = await page({ group_by: "state_id" });
+    tab.nerve.respond = undefined;
+    const again = await requestedIssue(tab.nerve, () => issues.currentList!.fetchFirst(), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
+    return { issues, again };
+  }
+  /** The user has moved x to the state, by his n-th change of it. */
+  async function movedTo(state_id: string, n: number) {
+    const { writes } = tab.app.issue;
+    const sent = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue("x", () => ({ state_id }), undefined, tab.app.issue.scope("ws", "A")),
+      ["PATCH", "/api/v0/issues/x"]
+    );
+    const now = listIssue("x", 0, { state_id, updated_at: `2026-10-29T00:00:0${n}Z` });
+    nerve.set(now);
+    sent.call.answer(json(200, { ...issueDetailOf("x"), ...now }));
+    await sent.promise;
+  }
+  const says = (issues: Awaited<ReturnType<typeof page>>) => ({
+    counts: STATES.map((state) => issues.getGroupIssueCount(state)),
+    with_x: STATES.filter((state) => issues.currentList!.group(state)?.rows.some(({ id }) => id === "x")),
+    due: issues.currentList!.due(),
+  });
+
+  it.each([
+    ["the only one of its group, twice", 0, ["Doing", "Done"], [0, 1, 2]],
+    ["one of three, twice", 2, ["Doing", "Done"], [2, 1, 2]],
+    ["one of three, there and back", 2, ["Doing", "Todo"], [3, 1, 1]],
+    ["one of three, three times, back to where it was", 2, ["Doing", "Done", "Todo"], [3, 1, 1]],
+  ])("%s, is counted where it is, the answer from before the first move", async (_, others, moves, counts) => {
+    const { issues, again } = await readAgain(others);
+    const before = json(200, nerve.page(again.call.query));
+    for (const [n, state] of moves.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- Each move is sent once nerve has made the one before it.
+      await movedTo(state, n + 1);
+      expect(says(issues).with_x, "at once").toEqual([state]);
+    }
+    again.call.answer(before);
+    await again.promise;
+    expect(says(issues)).toEqual({ counts, with_x: moves.slice(-1), due: [] });
+  });
+
+  it("is counted where it is, the answer from between its moves", async () => {
+    const { issues, again } = await readAgain(2);
+    await movedTo("Doing", 1);
+    const between = json(200, nerve.page(again.call.query));
+    await movedTo("Done", 2);
+    await movedTo("Todo", 3);
+    again.call.answer(between);
+    await again.promise;
+    expect(says(issues)).toEqual({ counts: [3, 1, 1], with_x: ["Todo"], due: [] });
+  });
+});
