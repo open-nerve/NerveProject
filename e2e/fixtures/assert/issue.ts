@@ -95,7 +95,7 @@ function activityRow(
 export function changed(
   field: string,
   old: string | null,
-  now: string,
+  now: string | null,
   comment: string,
   named: string | null = null,
   was: string | null = null

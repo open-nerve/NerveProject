@@ -81,18 +81,13 @@ func TestDescriptionSavesSerialize(t *testing.T) {
 			if len(desc) != want || len(versions) != want {
 				t.Fatal("serialized coalescing", desc, versions, want)
 			}
-			var old, new string
 			var actor uuid.UUID
 			var at time.Time
-			if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT old_value,new_value,actor_id,created_at FROM issue_activities WHERE id=$1", desc[len(desc)-1]).Scan(&old, &new, &actor, &at); err != nil {
+			if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT actor_id,created_at FROM issue_activities WHERE id=$1", desc[len(desc)-1]).Scan(&actor, &at); err != nil {
 				t.Fatal(err)
 			}
-			wantOld := initialHTML
-			if want == 2 {
-				wantOld = firstHTML
-			}
-			if old != wantOld || new != secondHTML || actor != w.ids[secondActor] || !at.Equal(c.Now()) {
-				t.Fatal("lost description transition", old, new, actor, at)
+			if actor != w.ids[secondActor] || !at.Equal(c.Now()) {
+				t.Fatal("lost description transition", actor, at)
 			}
 			v := savedVersion(t, w, id)
 			if v.HTML != secondHTML || v.OwnedByID != w.ids[secondActor] || v.UpdatedByID != w.ids[secondActor] || !v.LastSavedAt.Equal(c.Now()) || !v.UpdatedAt.Equal(c.Now()) {
@@ -235,18 +230,16 @@ func TestActivityCreatedAtDoesNotGoBack(t *testing.T) {
 	w.answered(t, first, 200)
 	w.answered(t, second, 200)
 	var at time.Time
-	var value string
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT created_at,new_value FROM issue_activities WHERE issue_id=$1 AND field='description'", id).Scan(&at, &value); err != nil {
+	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT created_at FROM issue_activities WHERE issue_id=$1 AND field='description'", id).Scan(&at); err != nil {
 		t.Fatal(err)
 	}
-	if at.Before(old) || !at.Equal(c.Now()) || value != "<p>Second</p>" {
-		t.Fatal("activity time moved before lock", at, old, value)
+	if at.Before(old) || !at.Equal(c.Now()) {
+		t.Fatal("activity time moved before lock", at, old)
 	}
 	// Equal times use descending id. The eligible description has the greatest id
 	// but was inserted before the ineligible title, whose id is the smallest.
 	high, low := uuid.MustParse("ffffffff-ffff-7fff-bfff-ffffffffffff"), uuid.MustParse("00000000-0000-7000-8000-000000000001")
-	var oldValue string
-	if err := w.pool.QueryRow(pgtest.Soon(t), "UPDATE issue_activities SET id=$2 WHERE issue_id=$1 AND field='description' RETURNING old_value", id, high).Scan(&oldValue); err != nil {
+	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issue_activities SET id=$2 WHERE issue_id=$1 AND field='description'", id, high); err != nil {
 		t.Fatal(err)
 	}
 	route := newIssueRouteWithClock(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second), c)
@@ -254,16 +247,10 @@ func TestActivityCreatedAtDoesNotGoBack(t *testing.T) {
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issue_activities SET id=$2 WHERE issue_id=$1 AND field='name'", id, low); err != nil {
 		t.Fatal(err)
 	}
+	c.advance(time.Minute)
 	route.answerWithin(t, w.contract, http.MethodPatch, path, w.ids["bob"], `{"description_html":"<p>After tied candidates</p>"}`, 200)
-	rows := queryIDs(t, w.pool, "SELECT id FROM issue_activities WHERE issue_id=$1 AND field='description'", id)
+	rows := queryIDs(t, w.pool, "SELECT id FROM issue_activities WHERE issue_id=$1 AND field='description' AND created_at=$2", id, c.Now())
 	if len(rows) != 1 || rows[0] != high {
 		t.Fatal("same-time descending id did not merge eligible description", rows)
-	}
-	var retained, latest string
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT old_value,new_value FROM issue_activities WHERE id=$1", high).Scan(&retained, &latest); err != nil {
-		t.Fatal(err)
-	}
-	if retained != oldValue || latest != "<p>After tied candidates</p>" {
-		t.Fatal("tied candidate lost original transition", retained, latest)
 	}
 }

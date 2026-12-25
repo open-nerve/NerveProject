@@ -106,7 +106,7 @@ type wiring struct {
 	assets        assetComponents
 	limiter       *ratelimit.Limiter
 	businessClock clock.Offset
-	tx            *postgres.TxManager
+	tx            transactions
 	// The webhook module's sealer of its secrets and its own instance of the
 	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
 	webhookSealer   identity.Sealer
@@ -137,8 +137,6 @@ type wiring struct {
 
 	// share: what more than one module takes.
 	projectWrites writeGate
-	issueTx       shared.TxManager
-	readTx        *postgres.TxManager
 	previews      linkPreviews
 
 	// modules: the modules, in the order modules builds them.
@@ -223,7 +221,7 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	// clock from filling or draining the buckets.
 	limiter := ratelimit.New(time.Now)
 	businessClock := newClock(cfg)
-	tx := postgres.NewTxManager(pool, cfg.Database.CommitTimeout)
+	tx := newTransactions(pool, cfg.Database)
 
 	// The modules in two steps (M3 design 6.6): first the adapters each
 	// offers the others, built from the pool alone; then the modules, each

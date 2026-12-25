@@ -343,16 +343,16 @@ func TestALateSubscriptionIsDeletedWithItsProject(t *testing.T) {
 	}
 }
 
-// A subscription's wait for its work item's row ends at the work-item
-// side's write lock timeout (issue.write_lock_timeout, a second here): 503
+// A subscription's wait for its work item's row ends at the lock timeout of
+// every request (database.lock_timeout, a second here): 503
 // server_busy, Retry-After 1, nothing written (M7 P1a spec 2.3). Another
 // transaction holds alice's Fix's row FOR NO KEY UPDATE, as a write of it
 // does; bob's subscription to it and alice's unsubscription from it, sent
 // together, each answer so a second or more after they were sent; bob has
 // no row of Fix, and alice's is as it was. Once the row is let go, each is
 // answered 204.
-func TestASubscriptionWaitingPastTheWriteLockTimeoutIsBusy(t *testing.T) {
-	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Issue.WriteLockTimeout = time.Second })
+func TestASubscriptionWaitingPastTheLockTimeoutIsBusy(t *testing.T) {
+	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	fix := w.newWorkItemIn(t, w.web, `{"name":"Fix"}`)
 	hers := w.subscriptionRows(t, fix, "alice")
 	row := holding(t, w.pool, "SELECT 1 FROM issues WHERE id = $1 FOR NO KEY UPDATE", fix)

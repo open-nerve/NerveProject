@@ -19,7 +19,6 @@ import (
 	planningapp "github.com/open-nerve/NerveProject/server/internal/modules/planning/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -203,7 +202,7 @@ func freezeScaleRun(t *testing.T, pool *pgxpool.Pool, at time.Time) freezeScaleR
 	defer cancel()
 	holds := &freezeHolds{}
 	projects := planningProjects{projects: project.Provide(pool, nil).PlanningProjects}
-	tx := newIssueJobTx(pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	tx := newTransactions(pool, testDatabaseConfig).jobs
 	uc := planningapp.NewFreezeCycles(planningapp.FreezeCyclesDeps{Projects: timedFreezeLocks{projects, holds}, Groups: projects, Cycles: planningpg.New(pool),
 		Stats: planningIssues{stats: issue.Provide(pool, nil).PlanningStats}, Tx: timedFreezeTx{tx, holds}, Clock: clocktest.At(at)})
 	start := time.Now()

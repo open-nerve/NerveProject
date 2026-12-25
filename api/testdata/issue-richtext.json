@@ -1,5 +1,5 @@
 {
-  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions; all-editor input captured from editor_document JSON; raw-api cases are bare HTML as an API client writes it; Go sanitized and resanitized captured after reviewing retained attributes.",
+  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions; all-editor input captured from editor_document JSON; raw-api cases are bare HTML as an API client writes it; Go sanitized and resanitized captured after reviewing retained attributes. 2026-12-25: table-background-keys and link-protocols captured the same way.",
   "cases": [
     {
       "name": "callout-alt-injection",
@@ -644,6 +644,344 @@
       "resanitized": "<p class=\"editor-paragraph-block\"><span data-text-color=\"gray\" data-background-color=\"gray\">gray</span><span data-text-color=\"peach\" data-background-color=\"peach\">peach</span><span data-text-color=\"pink\" data-background-color=\"pink\">pink</span><span data-text-color=\"orange\" data-background-color=\"orange\">orange</span><span data-text-color=\"green\" data-background-color=\"green\">green</span><span data-text-color=\"light-blue\" data-background-color=\"light-blue\">light-blue</span><span data-text-color=\"dark-blue\" data-background-color=\"dark-blue\">dark-blue</span><span data-text-color=\"purple\" data-background-color=\"purple\">purple</span></p>",
       "expected_text": "graypeachpinkorangegreenlight-bluedark-bluepurple",
       "expected_mentions": []
+    },
+    {
+      "name": "table-background-keys",
+      "input": "<table><tbody><tr style=\"\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"gray\" style=\"\"><p class=\"editor-paragraph-block\">gray</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"peach\" style=\"\"><p class=\"editor-paragraph-block\">peach</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"pink\" style=\"\"><p class=\"editor-paragraph-block\">pink</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"light-blue\" style=\"\"><p class=\"editor-paragraph-block\">light-blue</p></th></tr><tr style=\"\"><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"orange\" style=\"\"><p class=\"editor-paragraph-block\">orange</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"green\" style=\"\"><p class=\"editor-paragraph-block\">green</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"dark-blue\" style=\"\"><p class=\"editor-paragraph-block\">dark-blue</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"purple\" style=\"\"><p class=\"editor-paragraph-block\">purple</p></td></tr></tbody></table>",
+      "sanitized": "<table><tbody><tr><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"gray\"><p class=\"editor-paragraph-block\">gray</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"peach\"><p class=\"editor-paragraph-block\">peach</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"pink\"><p class=\"editor-paragraph-block\">pink</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"light-blue\"><p class=\"editor-paragraph-block\">light-blue</p></th></tr><tr><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"orange\"><p class=\"editor-paragraph-block\">orange</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"green\"><p class=\"editor-paragraph-block\">green</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"dark-blue\"><p class=\"editor-paragraph-block\">dark-blue</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"purple\"><p class=\"editor-paragraph-block\">purple</p></td></tr></tbody></table>",
+      "reserialized": "<table><tbody><tr style=\"\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"gray\" style=\"\"><p class=\"editor-paragraph-block\">gray</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"peach\" style=\"\"><p class=\"editor-paragraph-block\">peach</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"pink\" style=\"\"><p class=\"editor-paragraph-block\">pink</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"light-blue\" style=\"\"><p class=\"editor-paragraph-block\">light-blue</p></th></tr><tr style=\"\"><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"orange\" style=\"\"><p class=\"editor-paragraph-block\">orange</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"green\" style=\"\"><p class=\"editor-paragraph-block\">green</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"dark-blue\" style=\"\"><p class=\"editor-paragraph-block\">dark-blue</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"purple\" style=\"\"><p class=\"editor-paragraph-block\">purple</p></td></tr></tbody></table>",
+      "resanitized": "<table><tbody><tr><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"gray\"><p class=\"editor-paragraph-block\">gray</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"peach\"><p class=\"editor-paragraph-block\">peach</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"pink\"><p class=\"editor-paragraph-block\">pink</p></th><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"light-blue\"><p class=\"editor-paragraph-block\">light-blue</p></th></tr><tr><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"orange\"><p class=\"editor-paragraph-block\">orange</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"green\"><p class=\"editor-paragraph-block\">green</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"dark-blue\"><p class=\"editor-paragraph-block\">dark-blue</p></td><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"purple\"><p class=\"editor-paragraph-block\">purple</p></td></tr></tbody></table>",
+      "editable": true,
+      "expected_text": "gray peach pink light-blue orange green dark-blue purple",
+      "expected_mentions": [],
+      "editor_document": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "attrs": {
+                      "background": "gray"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "gray"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "attrs": {
+                      "background": "peach"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "peach"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "attrs": {
+                      "background": "pink"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "pink"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "attrs": {
+                      "background": "light-blue"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "light-blue"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "attrs": {
+                      "background": "orange"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "orange"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "attrs": {
+                      "background": "green"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "green"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "attrs": {
+                      "background": "dark-blue"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "dark-blue"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "attrs": {
+                      "background": "purple"
+                    },
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "purple"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "preserved_elements": [
+        {
+          "selector": "th[background=\"gray\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "gray"
+        },
+        {
+          "selector": "th[background=\"peach\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "peach"
+        },
+        {
+          "selector": "th[background=\"pink\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "pink"
+        },
+        {
+          "selector": "th[background=\"light-blue\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "light-blue"
+        },
+        {
+          "selector": "td[background=\"orange\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "orange"
+        },
+        {
+          "selector": "td[background=\"green\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "green"
+        },
+        {
+          "selector": "td[background=\"dark-blue\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "dark-blue"
+        },
+        {
+          "selector": "td[background=\"purple\"]",
+          "styles": {
+            "backgroundColor": ""
+          },
+          "text": "purple"
+        }
+      ]
+    },
+    {
+      "name": "link-protocols",
+      "input": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"http://example.test/a\">http</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a?b=1&amp;c=2\">https</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"mailto:ada@example.test\">mailto</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"tel:+1234567890\">tel</a></p>",
+      "sanitized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"http://example.test/a\">http</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a?b=1&amp;c=2\">https</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"mailto:ada@example.test\">mailto</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"tel:+1234567890\">tel</a></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"http://example.test/a\">http</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a?b=1&amp;c=2\">https</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"mailto:ada@example.test\">mailto</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"tel:+1234567890\">tel</a></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"http://example.test/a\">http</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a?b=1&amp;c=2\">https</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"mailto:ada@example.test\">mailto</a> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"tel:+1234567890\">tel</a></p>",
+      "editable": true,
+      "expected_text": "http https mailto tel",
+      "expected_mentions": [],
+      "editor_document": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "http",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "http://example.test/a"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "https",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/a?b=1&c=2"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "mailto",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "mailto:ada@example.test"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "tel",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "tel:+1234567890"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "preserved_elements": [
+        {
+          "selector": "a[href=\"http://example.test/a\"]",
+          "attributes": {
+            "target": "_blank",
+            "rel": "noopener noreferrer nofollow"
+          },
+          "text": "http"
+        },
+        {
+          "selector": "a[href=\"https://example.test/a?b=1&c=2\"]",
+          "attributes": {
+            "target": "_blank",
+            "rel": "noopener noreferrer nofollow"
+          },
+          "text": "https"
+        },
+        {
+          "selector": "a[href=\"mailto:ada@example.test\"]",
+          "attributes": {
+            "target": "_blank",
+            "rel": "noopener noreferrer nofollow"
+          },
+          "text": "mailto"
+        },
+        {
+          "selector": "a[href=\"tel:+1234567890\"]",
+          "attributes": {
+            "target": "_blank",
+            "rel": "noopener noreferrer nofollow"
+          },
+          "text": "tel"
+        }
+      ]
     }
   ],
   "normalization": [

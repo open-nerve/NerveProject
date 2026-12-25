@@ -30,7 +30,7 @@ const fanoutScaleSubscribers = 1000
 
 // fanoutScaleHold bounds that fan-out's hold of its work item's row (P1b
 // spec 4), and so the wait it adds to a write of the work item, which
-// waits for the row at most issue.write_lock_timeout, 5 s.
+// waits for the row at most database.lock_timeout, 5 s.
 const fanoutScaleHold = time.Second
 
 // TestAFanoutToAThousandSubscribers measures one fan-out of a work item

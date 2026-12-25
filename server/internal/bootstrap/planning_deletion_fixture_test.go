@@ -182,6 +182,6 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 // app's: the deletion events it publishes enqueue planning.delete_rows too.
 // Its periodic freeze is not among them.
 func planningDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newIssueJobTx(pool, cfg), RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
+	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
 		DeleteBatch: cfg.Planning.DeleteBatch, DeleteBudget: cfg.Planning.DeleteBudget}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
 }

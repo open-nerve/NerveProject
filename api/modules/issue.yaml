@@ -1352,9 +1352,8 @@ paths:
         archived work item, or one of an archived project, is subscribed to
         as any other. The subscription is made by the caller at the moment
         of the request; the work item itself is not changed and has no
-        activity for it. A wait for the work item's row longer than the
-        lock timeout of the writes on work items answers server_busy, with
-        Retry-After: try again then.
+        activity for it. A wait for the work item's row that lasts too long
+        answers server_busy, with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:
@@ -1376,9 +1375,8 @@ paths:
         answered the same, and nothing is written. An archived work item,
         or one of an archived project, is unsubscribed from as any other;
         the work item itself is not changed and has no activity for it. A
-        wait for the work item's row longer than the lock timeout of the
-        writes on work items answers server_busy, with Retry-After: try
-        again then.
+        wait for the work item's row that lasts too long answers server_busy,
+        with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:
@@ -3371,8 +3369,16 @@ components:
         field:
           type: [string, 'null']
         old_value:
+          description: >-
+            The field's value before the change; null for none. A change of
+            the description carries no content, both of its values null: what
+            the description said is in the work item's description versions
+            (listDescriptionVersions), for those who may read them.
           type: [string, 'null']
         new_value:
+          description: >-
+            The field's value after the change; null for none, and for a
+            change of the description, as old_value says.
           type: [string, 'null']
         old_identifier:
           type: [string, 'null']
