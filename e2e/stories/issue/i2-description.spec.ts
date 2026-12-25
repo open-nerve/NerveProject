@@ -370,3 +370,34 @@ test("I2 (API): ordinary title/description writes audit in order and repeated sa
   if (!version) throw new Error("no merged version");
   expect((await descriptionVersion(api, admin.token, version.id)).description_html).toBe("<p>Third</p>");
 });
+
+for (const property of ["href", "checked"] as const) {
+  test(`I2 (API): a change of ${property} alone, the text the same, is recorded like any other`, async ({
+    api,
+    db,
+  }, testInfo) => {
+    const admin = await newAccount(api, testInfo, "admin");
+    const slug = slugFor(testInfo);
+    await createWorkspace(api, admin.token, { name: "Acme", slug });
+    const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
+    const beforeHtml = '<p><a href="https://example.test/a">Link</a><input type="checkbox"></p>';
+    const nextHtml =
+      property === "href"
+        ? beforeHtml.replace("/a", "/b")
+        : beforeHtml.replace('type="checkbox"', 'type="checkbox" checked');
+    const issue = await createIssue(api, admin.token, project.id, {
+      name: "Same text",
+      description_html: beforeHtml,
+    });
+    const initial = await descriptionPage(api, admin.token, issue.id);
+    const changed = await updateIssue(api, admin.token, issue.id, { description_html: nextHtml });
+    expect(instantKey(changed.updated_at) > instantKey(issue.updated_at)).toBe(true);
+    await expectDescriptionActivity(db, issue.id, issue.description_html, changed.description_html);
+    const versions = await descriptionPage(api, admin.token, issue.id);
+    expect(versions.data.map((row) => row.id)).toEqual(initial.data.map((row) => row.id));
+    const latest = versions.data[0];
+    if (!latest) throw new Error("no latest description version");
+    expect(instantKey(latest.last_saved_at) > instantKey(initial.data[0]?.last_saved_at ?? "")).toBe(true);
+    expect((await descriptionVersion(api, admin.token, latest.id)).description_html).toBe(changed.description_html);
+  });
+}
