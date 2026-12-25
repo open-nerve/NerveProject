@@ -96,7 +96,7 @@ func TestMentionsSurviveCleaningAgain(t *testing.T) {
 const (
 	blockTags = `article aside blockquote br caption center dd details div dl dt figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr
 		image-component img li nav ol p pre summary table tbody td th thead tr ul`
-	inlineTags = `a abbr acronym area b bdi bdo cite code col colgroup data del dfn em i input ins kbd label map mark mention-component q rp rt rtc ruby
+	inlineTags = `a abbr acronym area b bdo cite code col colgroup data del dfn em i input ins kbd label map mark mention-component q rp rt rtc ruby
 		s samp small span strike strong sub sup time tt u var wbr`
 )
 
