@@ -164,7 +164,7 @@ it("a refused delete keeps its row, has no receipt and does not start a refresh"
   expect(tab.receipts).toEqual([]);
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
 });
-it("says that an upload is confirmed before the work item is read again, and reads its files beside it", async () => {
+it("says that an upload is confirmed before the work item is read again, and lists it without waiting for that", async () => {
   const tab = await fixture("issue");
   await tab.load([]);
   tab.nerve.respond = (call) => {
@@ -181,6 +181,7 @@ it("says that an upload is confirmed before the work item is read again, and rea
   expect(atReceipt).toEqual([true, 1, 0]);
   expect(tab.view.current, "the work item is only being read again").toBe(true);
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
+  await until(() => resource.rows.length === 1, "the file listed, the work item not yet read");
   tab.nerve
     .to(`/api/v0/issues/${tab.issue.id}`)
     .at(-1)!

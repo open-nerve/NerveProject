@@ -142,11 +142,17 @@ async function holdNextRead(page: Page, issueID: string) {
 /** The work item's attachment widget, expanded once the description above it shows (M5-06i). */
 const openFiles = (c: Controls) => expandBelowDescription(c.document, c.trigger);
 
-/** A confirmed upload of file into the work item's own attachment widget. */
+/**
+ * A confirmed upload of file into the work item's own attachment widget, which lists it once its own read is in: the
+ * page sends that beside the work item's, and cancels it if the work item is refused meanwhile. So a story that goes on
+ * to have the work item refused leaves no request without an answer.
+ */
 async function upload(page: Page, files: Files, c: Controls, issueID: string, file: ContentFile, ordinal = 0) {
   await openFiles(c);
   await chooseAttachment(page, c.widget, file);
-  return files.transfer(ordinal, "ISSUE_ATTACHMENT", { kind: "issue", id: issueID }, file);
+  const id = await files.transfer(ordinal, "ISSUE_ATTACHMENT", { kind: "issue", id: issueID }, file);
+  await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
+  return id;
 }
 
 /** Nothing of the old input shows: the stored body, an empty composer, no preserved input and no confirmation. */
