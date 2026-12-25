@@ -223,7 +223,7 @@ export class IssueListBinding {
   }
   /** The whole of it is to be read again, once: what has changed may be anywhere in it. */
   markStale(): void {
-    this.reconciled.confirm((value) => ({ ...value, stale: true }));
+    this.markPlacesStale([null]);
   }
   /** The list cannot be told of a change, as what places its rows could not be read: the whole is to be asked for. */
   markUnavailable(error: unknown): void {

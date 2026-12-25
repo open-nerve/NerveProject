@@ -562,6 +562,18 @@ describe("a work item that a group had, and its read again does not bring", () =
   });
 });
 
+it("a list to be read again whole is the same value once it is marked so again: nothing of it is drawn anew", async () => {
+  nerve = listed("ab");
+  const list = bound();
+  await list.fetchFirst();
+  const mark = () => tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
+  mark();
+  const { value } = list;
+  mark();
+  expect(list.value).toBe(value);
+  expect(wholeView(list).due()).toEqual([null]);
+});
+
 describe("a list of a project a work item is deleted from", () => {
   it("is read again whole and once, whatever groups are displayed, each down to where the user has read it", async () => {
     nerve = states({ A: 4, B: 1, C: 1 });
