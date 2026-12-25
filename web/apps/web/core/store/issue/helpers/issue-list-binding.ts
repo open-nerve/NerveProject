@@ -212,6 +212,10 @@ export class IssueListBinding {
     if (!value.read) throw new Error("Missing original page metadata");
     return { ...value, read: value.read };
   }
+  /** Whether part is being read from its start, by itself or with the whole list. */
+  isReading(part: PagePart): boolean {
+    return this.starting.has(WHOLE) || this.starting.has(keyOf(part));
+  }
   /**
    * What the list, or one part of it, is being read for: "init-loader", while the list has nothing to show; "mutation",
    * read again under what it shows; "pagination", the part's next page. A work item read again meanwhile is none of it.

@@ -47,7 +47,7 @@ export class CyclePriorityIssues {
     return this.root.rootStore.workspaceRoot.getWorkspaceBySlug(slug)?.id;
   }
   /** The cycle's binding, in the workspace slug names now, once a read made it. */
-  private list(slug: string, page: CyclePage): IssueListBinding | undefined {
+  list(slug: string, page: CyclePage): IssueListBinding | undefined {
     const workspaceID = this.workspaceID(slug);
     return workspaceID === undefined ? undefined : this.bindings.get(CyclePriorityIssues.key(workspaceID, page));
   }

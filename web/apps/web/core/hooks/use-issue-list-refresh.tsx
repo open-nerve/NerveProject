@@ -6,9 +6,20 @@ import { followInSession } from "@/lib/in-session";
 import { pagePartKey, type PagePart } from "@/lib/paged-groups";
 import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 
-/** One attempt per visible stale period; only explicit retry or a new mount retries a refusal. */
+/** The stale parts of a layout's list, read again (useStaleParts); a toast says why nerve refused one. */
 export function useIssueListRefresh(list: IssueListBinding | undefined, visible: PagePart[]) {
-  const toastRefusal = useRefusalToast();
+  return useStaleParts(list, visible, useRefusalToast());
+}
+
+/**
+ * Has the parts of the list shown read again once they are stale, but for one being read already. One attempt per
+ * visible stale period; only explicit retry or a new mount retries a refusal, which refused, if given, says once.
+ */
+export function useStaleParts(
+  list: IssueListBinding | undefined,
+  visible: PagePart[],
+  refused?: (reason: unknown) => void
+) {
   const owner = useRef(list);
   owner.current = list;
   const reported = useRef<unknown>(undefined);
@@ -22,10 +33,10 @@ export function useIssueListRefresh(list: IssueListBinding | undefined, visible:
     (reason: unknown) => {
       if (current() && reported.current !== reason) {
         reported.current = reason;
-        toastRefusal(reason);
+        refused?.(reason);
       }
     },
-    [current, toastRefusal]
+    [current, refused]
   );
   const run = useCallback(
     async (parts: PagePart[], explicit = false) => {
@@ -65,7 +76,7 @@ export function useIssueListRefresh(list: IssueListBinding | undefined, visible:
       const [group, subgroup] = JSON.parse(key) as [string, string | null];
       if (!list.group(group, subgroup ?? undefined)?.stale) attempts.current.parts.delete(key);
     }
-    const parts = stale.filter((part) => !attempts.current.parts.has(pagePartKey(part)));
+    const parts = stale.filter((part) => !attempts.current.parts.has(pagePartKey(part)) && !list.isReading(part));
     // A refusal defers other parts; their attempt starts only when a read starts.
     if (parts.length && !error && !verifying) {
       for (const part of parts) attempts.current.parts.add(pagePartKey(part));
