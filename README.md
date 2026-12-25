@@ -417,6 +417,30 @@ rm compose.override.yaml && docker compose up -d --wait
 
   Webhook 的密钥（`nrv_whs_` 开头，接收端以它验签）以从签名密钥派生的钥封存在库里：只恢复库而没有同一把签名密钥，或换了签名密钥，全部 Webhook 在页面上显示“密钥不可用”（接口的 `secret_available: false`），投递时停用为 `secret_unavailable`；工作区管理员给每个 Webhook 换一次密钥即恢复。dev、test 没有配置签名密钥时用临时密钥，每次重启都是这样。
 - **反向代理**：nerve 前面有反向代理（例如 Caddy）时，把代理的地址写进 `server.trusted_proxies`（CIDR 列表；环境变量用逗号分隔，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`）。只有连接的对端在这个列表中时，nerve 才从 `X-Forwarded-For` 自右向左取第一个不可信的地址作为客户端 IP。不配置时，所有请求都算作代理的地址：按 IP 的限流（匿名请求、登录、注册、认证失败）让所有人共用一份额度；nerve 第一次收到不可信对端带来的 `X-Forwarded-For` 时记一条 WARN 提醒。代理必须往 `X-Forwarded-For` 里写不带端口的 IP 地址：某一项带端口或是主机名时，nerve 在转发它的那个代理处停下，这个代理后面的客户端都算作代理的地址（第一次遇到时同样记一条 WARN）。只信任你自己的代理的地址：`0.0.0.0/0`、`::/0` 这样信任所有地址的前缀让任何客户端都能自己选 IP，启动时被拒绝。IPv6 客户端按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
+  - **Caddy 的例子**：`/etc/caddy/Caddyfile` 写成下面这样，HTTPS、压缩、转发就都有了，域名换成自己的。域名要解析到这台机器，80 与 443 端口要从公网连得到：证书由 Caddy 自己申请、续期。`caddy validate --config /etc/caddy/Caddyfile` 的最后一行是 `Valid configuration` 之后，再 `sudo systemctl reload caddy`。
+
+    ```
+    nerve.example.com {
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:8080
+    }
+    ```
+
+    用别的代理时也要开压缩（上面的 `encode` 一行）：nerve 自己不压缩，第一次打开登录页要下载约 2.4 MB，压缩之后约 0.7 MB。
+  - **可信代理填什么**：代理与 nerve 在同一台机器上，nerve 是单个程序时填 `127.0.0.1/32`。nerve 在示例 compose 里时不是它：连接由 Docker 转进容器，nerve 看到的对端是 compose 网络的网关，即网段的第一个地址。网段不写明时由 Docker 分，`down` 之后再 `up` 可能换一个，所以把它一起定住：
+    1. 在 `compose.yaml` 里去掉两处的注释：`NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32` 一行，和文件末尾的 `networks` 一段（`subnet: 10.231.0.0/24`）。这台机器已经在用这一段（`ip route` 看得到）时换一段，两处一起改。
+    2. 已经起着的，先 `docker compose down`（不带 `-v`，库与文件都还在），再 `docker compose up -d --wait`。只 `up` 不行：网段换不过来，nerve 也可能起不来。
+    3. 经代理打开一次页面，再执行下面第一条命令。什么都不印就对了；印出一条告警时，里面的 `peer` 就是 nerve 看到的地址，照它填。
+
+    不想定住网段时，把第二条命令印出的地址加上 `/32` 填进去，以后每次 `down` 再 `up` 都重新看一次。两条命令都在放 `compose.yaml` 的目录里执行：
+    <!-- compose-proxy:begin -->
+    ```bash
+    docker compose logs nerve | grep 'not a trusted proxy'
+    docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q nerve)"
+    ```
+    <!-- compose-proxy:end -->
+
+    `NERVE_BIND` 保持默认的 `127.0.0.1`：放开之后，别人能绕过代理直接连进来。
 - **HTTPS**：放在公网上的部署用 HTTPS（例如在前面加 Caddy，按上一条配置 `server.trusted_proxies`）。直接用 HTTP 部署也可以，例如在局域网里打开 `http://192.168.1.20:8080`：这时浏览器不在安全上下文中，没有 `navigator.locks`，同一个浏览器的多个标签页改用 localStorage 的租约轮流续期。租约不是原子的：极少数情况下两个标签页同时续期，或者持有租约的标签页被浏览器冻结超过 10 秒、另一个标签页接着续期，都可能触发刷新令牌的重复使用检测，用户要重新登录（M2 设计 7.1、§16）。
 - **CSP**：nerve 给每个页面（HTML 响应）设 `Content-Security-Policy`：内联脚本按 `index.html` 里各自的 SHA-256 放行，请求只能发往本站（`connect-src 'self'`）；`files.driver=s3` 时只为存储的实际来源放开 `img-src` 与 `connect-src`。前端和接口必须同源；反向代理不要改写或另加这个响应头。
 - **接口文档（M8/P3b）**：`GET /api/v0/openapi.json` 公开（不要令牌），答这个实例的 OpenAPI 3.1 文档，即构建时嵌进程序的 `server/internal/platform/apidoc/openapi.json`（约 0.6 MB，原样、不压缩）。`ETag` 是这些字节的 SHA-256；200 与 304 都带 `Cache-Control: no-cache`：浏览器存一份，每次带 `If-None-Match` 重验，没变答 304、不重传——这是 `/api/` 下的回答一律 `no-store` 的特意例外，只在这一个操作（负责人 2026-12-09：这份文档公开、不带凭证、对谁都一样）。不需要配置：文档的 `servers` 是相对的 `/`，即提供它的实例本身。

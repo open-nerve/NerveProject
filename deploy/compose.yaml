@@ -25,9 +25,9 @@ x-nerve: &nerve
     # 镜像里已设 NERVE_ENV=prod 与 NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files；库只在 compose 的内部网络上
     NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}@db:5432/nerve?sslmode=disable
     NERVE_AUTH__JWT__PRIVATE_KEY_FILE: /run/secrets/nerve-signing-key
-    # 前面有反向代理时，把代理的地址（nerve 看到的连接对端）写进可信代理（CIDR，逗号分隔；README“反向代理”），
-    # 不然按 IP 的限流把所有人算作代理一个：
-    # NERVE_SERVER__TRUSTED_PROXIES: <代理的 CIDR>
+    # 前面有反向代理时，去掉下一行与文件末尾 networks 一段的注释，不然按 IP 的限流把所有人算作代理一个（README“反向代理”）。
+    # 它是 nerve 看到的连接对端：代理在这台主机上连 127.0.0.1，nerve 看到的却是 compose 网络的网关，即网段的第一个地址
+    # NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32
   secrets:
     # 只读挂到 /run/secrets/nerve-signing-key
     - nerve-signing-key
@@ -104,3 +104,12 @@ configs:
 volumes:
   db-data:
   files:
+
+# 前面有反向代理时，去掉这一段的注释，把 compose 网络的网段定住：不定的话网段由 Docker 分，down 之后再 up，网关可能就换了。
+# 网段挑一段这台机器没在用的，换掉它时上面的 NERVE_SERVER__TRUSTED_PROXIES 一起改。已经起着的要先 docker compose down 再 up。
+# Docker 说 all predefined address pools have been fully subnetted（默认的网段分完了）时，也是这样定一段
+# networks:
+#   default:
+#     ipam:
+#       config:
+#         - subnet: 10.231.0.0/24

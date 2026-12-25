@@ -8,6 +8,7 @@ import { expectInstalled } from "../../fixtures/assert/deployment";
 import { bearer, login } from "../../fixtures/auth";
 import { composeTest as test } from "../../fixtures/compose";
 import { logConfigs } from "../../fixtures/compose-project";
+import { readmeSteps } from "../../fixtures/readme";
 
 // K14's API version (M8 design §2 K14; M8 P7b spec §2.6): README's install steps on the example compose take an empty
 // database to a signed-in account and its first workspace. It runs through playwright.release-compose.config.ts only,
@@ -15,6 +16,12 @@ import { logConfigs } from "../../fixtures/compose-project";
 // ci.yml leave it out; it runs locally at checkpoints and on a Linux runner in release-build.yml's runtime (check runs,
 // with the image that job builds) and runtime-release (the upload path, with the release's image) (M8 P7b spec R13,
 // M8 P7c spec §2.12).
+
+/** README's 反向代理: how to tell what nerve sees of a proxy on the host in front of the example compose. */
+const proxySteps = [
+  ["warning", "docker compose logs nerve | grep …", /\bdocker compose logs nerve \| grep\b/],
+  ["gateway", "docker inspect -f … .Gateway …", /\bdocker inspect -f\b.*\.Gateway\b/],
+] as const;
 
 test("K14 (API): following README, the example compose takes an empty database to a signed-in account and its first workspace", async ({
   installed,
@@ -67,6 +74,17 @@ test("K14 (API): following README, the example compose takes an empty database t
   await expect(signIn("postgres"), "the superuser, with nerve's password").rejects.toThrow(
     'password authentication failed for user "postgres"'
   );
+
+  // To nerve a proxy on this host, which connects to the published port, is the gateway of compose's network: README's
+  // two lines run as it writes them, the one that finds nerve's warning and the one that prints the address to trust.
+  const proxy = readmeSteps("compose-proxy", proxySteps);
+  const forwarded = await fetch(`${installed.baseURL}/api/v0/instance`, {
+    headers: { "X-Forwarded-For": "203.0.113.7" },
+  });
+  expect(forwarded.status, "a request with X-Forwarded-For, as a proxy sends it").toBe(200);
+  const gateway = (await installed.project.shell(proxy.gateway)).trim();
+  expect(gateway, `README's ${proxy.gateway}`).toMatch(/^\d+(?:\.\d+){3}$/);
+  expect(await installed.project.shell(proxy.warning), `README's ${proxy.warning}`).toContain(`"peer":"${gateway}"`);
 
   await expectInstalled(installed.db, {
     email: installed.email,
