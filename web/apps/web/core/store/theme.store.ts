@@ -107,7 +107,6 @@ export class ThemeStore implements IThemeStore {
     } else {
       this.isExtendedProjectSidebarOpened = collapsed;
     }
-    localStorage.setItem("extended_project_sidebar_collapsed", this.isExtendedProjectSidebarOpened.toString());
   };
 
   /**
@@ -120,6 +119,5 @@ export class ThemeStore implements IThemeStore {
     } else {
       this.profileSidebarCollapsed = collapsed;
     }
-    localStorage.setItem("profile_sidebar_collapsed", this.profileSidebarCollapsed.toString());
   };
 }

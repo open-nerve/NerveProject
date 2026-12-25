@@ -293,6 +293,24 @@ it("closed by the user on a wide window, is kept closed, and stays so as the win
   expect(localStorage.getItem(KEPT)).toBe("false");
 });
 
+it("is all that is kept of the sidebars, with its width: not the extended one nor a profile's, opened or closed", async () => {
+  await open(WIDE);
+  await toggle();
+  const { theme } = app;
+  const toggleBoth = async () => {
+    await act(async () => {
+      theme.toggleExtendedProjectSidebar();
+      theme.toggleProfileSidebar();
+    });
+    return [theme.isExtendedProjectSidebarOpened, theme.profileSidebarCollapsed];
+  };
+  expect([await toggleBoth(), await toggleBoth()]).toEqual([
+    [true, true],
+    [false, false],
+  ]);
+  expect(Object.keys(localStorage).toSorted()).toEqual([KEPT, "sidebarWidth"]);
+});
+
 it("is closed as the app opens on a wide window, kept closed", async () => {
   await open(WIDE, { kept: "true" });
   expect(shown()).toMatchObject({ sidebar: false });
