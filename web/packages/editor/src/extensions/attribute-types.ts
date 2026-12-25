@@ -69,7 +69,7 @@ export const ATTRIBUTE_TYPES: Record<string, Record<string, Check>> = {
   [CORE_EXTENSIONS.EMOJI]: { name: text },
   [CORE_EXTENSIONS.CUSTOM_LINK]: { href: text },
   [CORE_EXTENSIONS.CUSTOM_COLOR]: { color, backgroundColor: color },
-  [CORE_EXTENSIONS.INLINE_TAG]: { tag: orNone(isInlineTag), title: text, level: integer },
+  [CORE_EXTENSIONS.INLINE_TAG]: { tag: orNone(isInlineTag), title: text, level: integer, place: integer },
 };
 
 /** The attributes that are what they may be. A node or a mark that is made of these has the default for the others. */
