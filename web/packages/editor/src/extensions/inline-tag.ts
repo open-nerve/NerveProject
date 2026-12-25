@@ -22,13 +22,21 @@ const MAX_LEVELS = 8;
  */
 const THIRD_SMALL = ":is(small, tt) :is(small, tt) :is(small, tt)";
 
-/** How many of these elements an element is in. */
-const levelOf = (element: HTMLElement): number => {
-  let level = 0;
-  for (let around = element.parentElement; around && level < MAX_LEVELS; around = around.parentElement)
-    if (around.matches(TAGS)) level++;
-  return level;
+/** Those of these elements that an element is in, up to as many as are kept. */
+const tagsAround = (element: HTMLElement): HTMLElement[] => {
+  const tags: HTMLElement[] = [];
+  for (let around = element.parentElement; around && tags.length < MAX_LEVELS; around = around.parentElement)
+    if (around.matches(TAGS)) tags.push(around);
+  return tags;
 };
+
+/**
+ * How many of those that are kept an element is in. An attribute can depend on nothing else around the element: while text
+ * is composed in it, ProseMirror reads it once more from the page, which has only those that are kept, and has not next to
+ * it what the document has there.
+ */
+const levelOf = (element: HTMLElement): number =>
+  tagsAround(element).filter((around) => !around.matches(THIRD_SMALL)).length;
 
 /**
  * Superscripts, keys, highlights and other inline elements that a text may come with, and that the editor has no button
@@ -60,7 +68,7 @@ export const InlineTagExtension = Mark.create({
     return [
       {
         tag: TAGS,
-        getAttrs: (element) => !element.matches(THIRD_SMALL) && levelOf(element) < MAX_LEVELS && null,
+        getAttrs: (element) => !element.matches(THIRD_SMALL) && tagsAround(element).length < MAX_LEVELS && null,
       },
     ];
   },

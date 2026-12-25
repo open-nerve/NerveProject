@@ -122,6 +122,12 @@ describe("inline tags that the editor has no button for", () => {
     expect(bare(editor.getHTML())).toBe(`<p>${stored.replace("|", "你")}</p>`);
   });
 
+  it("stay around it in one that is not kept, too", async () => {
+    const editor = await open("<p><small>a<tt>b<small>c<kbd>d|d</kbd></small></tt></small></p>");
+    compose(editor, "n", "ni", "你");
+    expect(bare(editor.getHTML())).toBe("<p><small>a<tt>bc<kbd>d你d</kbd></tt></small></p>");
+  });
+
   it("stay on both lines that Enter makes of one, and end where the second begins", async () => {
     const editor = await open("<p><small>one|two</small></p>");
     press(editor, "Enter");
