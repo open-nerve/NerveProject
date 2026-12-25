@@ -265,9 +265,9 @@ NerveProject/
   2. 执行迁移，得到一个模板库。
   3. 每个测试用 `CREATE DATABASE … TEMPLATE` 复制出自己独立的数据库，测试结束后删除；`NewEmptyDatabase` 给出一个没有执行过任何迁移的库。
   4. 容器由 testcontainers 的回收容器（Ryuk）清理，所以不能设置 `TESTCONTAINERS_RYUK_DISABLED`。
-- `go test -short` 跳过集成测试，没有 Docker 时也能跑单元测试。
+- `go test -short` 跳过集成测试，没有 Docker 时也能跑单元测试。`make test-shard` 的第 0 路另在连不上 Docker 的环境里跑一次 `-short` 的 `internal/bootstrap` 守着它。
 - **接口契约校验**（`platform/httpserver/apitest`，M0/P3）：只被测试导入，读取并校验 `api/dist/openapi.yaml`，提供 `CheckResponse`、`CheckSchema` 给各处的契约测试使用：平台写出的每一种 problem、试点模块 `instance` 的 handler、`bootstrap` 接线后的整个程序，都用它校验响应是否符合契约。
-- **`make test` 不用测试缓存**（`-count=1`）：Go 的测试缓存不跟踪 `server/` 模块根目录之外的文件，只改了 `api/` 时缓存的 `go test` 会重放旧结果，所以 `make test`（持续集成也调用它）总是加 `-count=1`。
+- **`make test` 不用测试缓存**（`-count=1`）：Go 的测试缓存不跟踪 `server/` 模块根目录之外的文件，只改了 `api/` 时缓存的 `go test` 会重放旧结果，所以 `make test` 与持续集成调用的 `make test-shard` 总是加 `-count=1`。
 
 ---
 
@@ -335,7 +335,7 @@ api/common.yaml + api/modules/*.yaml
 | `make gen` | 重新生成所有代码：Go 接口层、打包后的 OpenAPI 描述、TS 客户端 |
 | `make gen-check` | 重新生成，并检查生成物是否已提交且没有差异 |
 | `make lint` | golangci-lint；关键词守卫，前端的类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致性，`tools/` 下脚本的 lint 和格式检查（守卫和后三项的改动来自 M1/P1） |
-| `make test` | Go 单元测试、集成测试、架构测试。需要 Docker（集成测试用 testcontainers） |
+| `make test` | Go 单元测试、集成测试、架构测试，分三路依次跑，`make -j3 test` 同时跑。需要 Docker（集成测试用 testcontainers） |
 | `make test-web` | 前端单元测试（各包的 vitest，经 turbo；需要 Node；M1/P1 加入） |
 | `make build-web` | 构建前端，产物在 `web/apps/web/build/client/`（只需要 Node） |
 | `make build` | 依赖 `build-web`；把构建产物嵌入 Go 程序，编译出 `bin/nerve` |
@@ -353,7 +353,7 @@ api/common.yaml + api/modules/*.yaml
 ### 6.3 持续集成（`.github/workflows/ci.yml`）
 | 任务 | 内容 |
 |---|---|
-| `server` | 安装 Go 1.27.1 → `make gen-check-go` → `make lint-go`（锁定版本的 golangci-lint）→ `make test`（包含集成测试和架构测试；GitHub 提供的 Linux 运行环境自带 Docker） |
+| `server` | 安装 Go 1.27.1 → `make gen-check-go` → `make lint-go`（锁定版本的 golangci-lint）→ `make test`（包含集成测试和架构测试；GitHub 提供的 Linux 运行环境自带 Docker；后来分三路，各跑 `make test-shard`） |
 | `web` | `corepack enable` → 缓存 pnpm 存储（按锁文件的哈希）→ `pnpm install --frozen-lockfile` → `make gen-check-web` → `make lint-web`（关键词守卫、类型检查、oxlint 警告数等于上限、格式检查、中英文翻译键一致性、`tools/` 下脚本的 lint 和格式检查；守卫和后三项的改动来自 M1/P1）→ `make test-web`（前端单元测试，M1/P1 加入）→ `make knip`（未使用代码报告，M0/P6 加入）→ `make build-web`（M0/P5 加入） |
 | `e2e` | 在 `server` 和 `web` 通过后运行：安装 Playwright 的 Chromium Headless Shell 和 Firefox（`--with-deps`；Firefox 只跑 A4 的页面测试：A4 表明，在 Firefox 中刷新锁在任务落定时就释放，可能比这个任务写的 localStorage 先到下一个标签页，晚一个任务释放就排在写之后，M3 收尾的 F-A4）→ `make build` → `make e2e`；`VERSION=0.0.0-ci.<运行编号>`；超时 20 分钟；失败或被取消时上传 `playwright-report`、`test-results`（P6 加入） |
 

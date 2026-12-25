@@ -102,15 +102,15 @@ List token 为 adapter 自有、不透明、版本化的分页位置，非法 to
 
 单次 asset sweep 依次扫描父删除/准备件过期、候选/staging、对象清单、临时目录。游标含 version、阶段、after/token、该轮 cutoff；最大 16 KiB，不含文件名、URL、正文。每页提交后记录进度；预算耗尽返回非 Complete，River adapter 用 `RecordOutput` 写入 job metadata.output 再 `JobSnooze(0)`。重启读取相同游标，正常新周期从空开始，停止后允许重放最后未持久化页，所有操作幂等。
 
-T9 在 T5 协议上补齐 `SweepCursor{Version,Stage,After,Token,ObjectAfter,Cutoff,RuntimeCutoff}` 与 `SweepResult{Cursor,Scanned,Removed,Failed,Complete}`。清理依次为 rows→objects→tmp→done，只有 done 才 Complete。Cutoff 固定本轮业务时间，RuntimeCutoff 固定本轮真实24小时线；scope 独立使用原删除 At，RuntimeCutoff/Token/ObjectAfter 为空。After 仅用于 rows/scope；objects 的 Token 是不透明的页起点，ObjectAfter 是页内已安全尝试的最后 key，完整页后才消费 Next 并清空 ObjectAfter。对象在删除后令页内容变动也能安全续扫；预算到期的当前 key 保留待重放，普通对象失败则记已尝试并返回错误，下一周期重看。token 的 JSON 编码限制8KiB，外层 output 仍≤16KiB；页错误在外部删除前拒绝。
+T9 在 T5 协议上补齐 `SweepCursor{Version,Stage,After,Token,ObjectAfter,Cutoff,RuntimeCutoff}` 与 `SweepResult{Cursor,Scanned,Removed,Failed,Failure,Complete}`。清理依次为 rows→objects→tmp→done，只有 done 才 Complete。Cutoff 固定本轮业务时间，RuntimeCutoff 固定本轮真实24小时线；scope 独立使用原删除 At，RuntimeCutoff/Token/ObjectAfter 为空。After 仅用于 rows/scope；objects 的 Token 是不透明的页起点，ObjectAfter 是页内已安全尝试的最后 key，完整页后才消费 Next 并清空 ObjectAfter。对象在删除后令页内容变动也能安全续扫；预算到期的当前 key 保留待重放。对象清点不了或删不掉时记下、同一轮接着做，一轮做完才以错误收尾（`Failure` 是第一处的原因，2026-12-25 起，原来当场返回、靠重试继续）；清单里有不认识的项时，那一页和它后面的对象这一轮不删，直接去清临时目录。下一周期重看。token 的 JSON 编码限制8KiB，外层 output 仍≤16KiB；页错误在外部删除前拒绝。
 
-Scanned 计本次调用已安全扫描的行/对象（临时端口不提供扫描数）；Removed 在 rows 只计外部删除成功且数据库确认移除的 key，在 objects/tmp 计成功删除项，在 scope 计已提交标记的资产行。Failed 在 app 计本次明确故障，River 累加进同一 job 的 output，重试成功不抹去故障次数和 River errors；预算耗尽的正常让出不计故障。这些数值不作为穷尽判据，也不冒充跨重放的唯一实物计数。
+Scanned 计本次调用已安全扫描的行/对象（临时端口不提供扫描数）；Removed 在 rows 只计外部删除成功且数据库确认移除的 key，在 objects/tmp 计成功删除项，在 scope 计已提交标记的资产行。Failed 在 app 计本次明确故障，River 累加进同一 job 的 output，续跑成功不抹去故障次数和 River errors；预算耗尽的正常让出不计故障。这些数值不作为穷尽判据，也不冒充跨重放的唯一实物计数。
 
 已核仓库固定 River v0.47.0：RecordOutput 在 Work 中合法，Snooze 会保存 MetadataUpdates；不是修改 job.Args 后假定能持久化。实施须真实 worker 回归，不能只用 app 假实现证明。输出编码/版本错误原样失败；不通过 ClientFromContext 或二次 running client 绕过构造。
 
 既有 cleanup.purge_deleted 也改为明确的单页 owner 协议：每个模块外观提供自己的 `PurgeCursor{Table,After}` 与 `PurgeProgress{Cursor,Scanned,Deleted,Blocked,Done}`，bootstrap 转为消费方值；每次只处理一个有限页。全局 cursor 保存模块名、表名、After、单轮固定 cutoff，按 asset → issue → project → workspace → identity 推进，预算复用 cleanup_budget。资产墓碑清理先执行，受保护父候选按 protected-purge 合同跳过，下一周期重看。
 
-每页游标必须体现已经安全扫描的位置；未知 DB 错误不能越过失败候选。已独立提交的删除数与进度和 error 一同返回，River 保存进度再重试。对象故障保留记录且报错，本次 key 可在游标记为已尝试，重试继续邻域、下一周期重看；不能把故障计入 Deleted 或把整个清理写成全部成功。受保护 FK 的 blocked 是精确分类，其他错误不吞。一次 sweep/purge 未结束会阻止相同 periodic job 重叠，保留现有 uniqueness 状态集合。
+每页游标必须体现已经安全扫描的位置；未知 DB 错误不能越过失败候选。已独立提交的删除数与进度和 error 一同返回，River 保存进度再重试。对象故障保留记录且报错，本次 key 可在游标记为已尝试，下一周期重看；`asset.cleanup` 一次任务只试一次，续跑不耗次数；不能把故障计入 Deleted 或把整个清理写成全部成功。受保护 FK 的 blocked 是精确分类，其他错误不吞。一次 sweep/purge 未结束会阻止相同 periodic job 重叠，保留现有 uniqueness 状态集合。
 
 ## 7. 代价与证明范围
 

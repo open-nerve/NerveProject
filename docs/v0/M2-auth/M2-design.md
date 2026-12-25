@@ -709,6 +709,7 @@ M0-P4 交接要求在第一次建表时一次定下。这些约定改变了 Plan
   - 模块的 worker 是一个适配器（`identity/adapter/river`），只包一层用例。模块入口导出自己的 worker 和定时任务，由 `bootstrap` 汇总后交给 `platform/jobs`。
   - `platform/jobs` 在 M2 只创建服务用的客户端（配队列，调用 `Start`）。
   - 命令行用的"只投递"客户端（不配队列，不调用 `Start`，`river@v0.47.0/client.go:89-95`）推迟到 M4，随第一个投递任务的命令加入。M2 没有投递任务的命令（负责人 2026-09-26 批准，3.17、13.2）。
+- **平台对任务的约定**（2026-12-25 起，`platform/jobs`）：worker 必须有自己的期限，没有就拒绝启动；周期任务都在 `periodic` 队列、不与自己重叠、必须写次数，间隔一天的 5 次、更密的 1 次，失败之后下一个间隔照常再来；每次失败由平台记日志，还会再试的 WARN `job failed; trying again`，放弃的 ERROR `job failed; given up`；被强杀留下的任务 5 分钟后救回。
 - **第一个定时任务**：`identity.cleanup_expired_sessions`。
   - 用 `river.NewPeriodicJob(river.PeriodicInterval(auth.session_cleanup_interval), …, &river.PeriodicJobOpts{ID: …, RunOnStart: true})`。间隔默认 1 小时，test 配置为 2 秒。
   - 它删除 `expires_at` 早于用例时钟当前时刻的会话，每批最多 1000 行，行由 `SELECT … FOR UPDATE SKIP LOCKED` 取得：正被重置、续期锁住的会话跳过，下一轮再删，所以不会和 3.5 的加锁顺序形成死锁。
