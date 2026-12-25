@@ -45,7 +45,7 @@ func (s *Store) SweepTemporary(ctx context.Context, before time.Time, limit int,
 		}
 		deleted, err := removeTemporary(ctx, root, "tmp/"+name, before)
 		if err != nil {
-			return next, removed, err
+			return next, removed, fmt.Errorf("tmp/%s: %w", name, err)
 		}
 		if deleted {
 			removed++
@@ -80,15 +80,12 @@ func removeTemporary(ctx context.Context, root *os.Root, path string, before tim
 	if err != nil && !errors.Is(err, io.EOF) {
 		return false, storageError("inspect temporary layout", err)
 	}
-	if len(entries) > 2 {
-		return false, errors.New("invalid local temporary layout")
-	}
-	for _, entry := range entries {
+	for _, entry := range entries { // of three, one at least is not nerve's
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
 		if entry.Name() != "data" && entry.Name() != "meta.json" {
-			return false, errors.New("invalid local temporary file")
+			return false, fmt.Errorf("invalid local temporary file %.100q", entry.Name())
 		}
 		fi, err := entry.Info()
 		if err != nil {

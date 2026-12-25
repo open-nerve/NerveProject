@@ -69,7 +69,7 @@ func TestTemporaryCleanupIsolation(t *testing.T) {
 }
 
 func TestTemporaryCleanupRefusesUnknownLayout(t *testing.T) {
-	for _, kind := range []string{"unknown name", "unknown file", "linked directory", "linked file", "nested directory", "tmp symlink"} {
+	for _, kind := range []string{"unknown name", "unknown file", "unknown third file", "linked directory", "linked file", "nested directory", "tmp symlink"} {
 		t.Run(kind, func(t *testing.T) {
 			s := newStorageTestStore(t, t.TempDir())
 			other := newStorageTestStore(t, t.TempDir())
@@ -82,6 +82,8 @@ func TestTemporaryCleanupRefusesUnknownLayout(t *testing.T) {
 				err = os.Rename(path, filepath.Join(s.cfg.Root, "tmp", "unknown"))
 			case "unknown file":
 				err = os.WriteFile(filepath.Join(path, "unknown"), []byte("keep"), 0600)
+			case "unknown third file":
+				err = errors.Join(os.WriteFile(filepath.Join(path, "meta.json"), []byte("{}"), 0600), os.WriteFile(filepath.Join(path, "unknown"), []byte("keep"), 0600))
 			case "linked directory":
 				err = os.RemoveAll(path)
 				if err == nil {
@@ -107,8 +109,15 @@ func TestTemporaryCleanupRefusesUnknownLayout(t *testing.T) {
 			}
 			if _, n, err := s.SweepTemporary(t.Context(), cutoff, 10, ""); err == nil || n != 0 {
 				t.Fatalf("unsafe temporary cleanup: %d %v", n, err)
-			} else if kind == "unknown name" && err.Error() != `tmp: invalid local inventory entry "unknown"` {
-				t.Fatalf("the unknown entry goes unnamed: %v", err)
+			} else if want := map[string]string{
+				"unknown name":       `tmp: invalid local inventory entry "unknown"`,
+				"unknown file":       "tmp/" + filepath.Base(path) + `: invalid local temporary file "unknown"`,
+				"unknown third file": "tmp/" + filepath.Base(path) + `: invalid local temporary file "unknown"`,
+			}[kind]; want != "" && err.Error() != want {
+				t.Fatalf("%v; want the unknown entry named: %s", err, want)
+			}
+			if _, err := os.Stat(filepath.Join(path, "unknown")); kind == "unknown third file" && err != nil {
+				t.Fatalf("the unknown file is gone: %v", err)
 			}
 			if _, err := os.Stat(filepath.Join(protected, "data")); err != nil {
 				t.Fatalf("outside root changed: %v", err)
