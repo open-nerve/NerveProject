@@ -96,8 +96,8 @@ const header = (name: string) =>
   );
 /** What the page says of itself, in what it scrolls its list in. */
 const busy = () => document.querySelector("[aria-busy]")!.getAttribute("aria-busy");
-/** Whether the page is busy, and says in its corner why: its list is being read again. */
-const saysReading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
+/** Whether the page says, by the line along its list, that it is being read again. */
+const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 
@@ -256,7 +256,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, after a comment
 });
 
 describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read again", (layout) => {
-  it("keeps its rows and offers their next page, and says in its corner that it reads", async () => {
+  it("keeps its rows and offers their next page, and says by its line that it reads", async () => {
     await open(layout, "-updated_at");
     const before = { rows: rows(), placeholders: placeholders() };
     // someone else has changed the last of them, which this page learns as it reads that work item
@@ -269,7 +269,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(again.path).toBe(LIST);
     expect(rows().every((row, n) => row === before.rows[n])).toBe(true);
     expect(rows()).toHaveLength(3);
-    expect(saysReading()).toBe(true);
+    expect([busy(), saysReading()]).toEqual(["true", true]);
     expect(placeholders()).toBe(before.placeholders);
     const more = button("common.load_more")!;
     expect(more.disabled).toBe(false);
@@ -282,12 +282,12 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
       await until(() => rows().length === 5, "the next page");
     });
     expect(shown()).toEqual(["i-2", "i-4", "i-3", "i-1", "i-0"]);
-    expect(saysReading()).toBe(false);
+    expect([busy(), saysReading()]).toEqual(["false", false]);
   });
 });
 
 it.each(Object.keys(LAYOUTS))(
-  "the project's page as a %s says nothing in its corner as its list is first read, or read on: the layout shows that",
+  "the project's page as a %s says nothing by its line as its list is first read, or read on: the layout shows that",
   async (layout) => {
     hold = true;
     await render(layout, "sort_order");

@@ -114,17 +114,20 @@ it("creates nothing from its table, and shows no cycle or modules column", async
   expect(columns).not.toContain("common.modules");
 });
 
-/** Whether the page is busy, and says so in its corner. */
-const reading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
-it("stays while its list is read again, busy, and says so in its corner", async () => {
+/** Whether the list the row stands in is marked as busy, and whether its line says that it is read again. */
+const reading = (row: Element) => [
+  row.closest("[aria-busy]")!.getAttribute("aria-busy"),
+  document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null,
+];
+it("stays while its list is read again, busy, and says so by its line", async () => {
   await shown();
-  const row = document.getElementById("issue-in-a");
-  expect([row === null, reading()]).toEqual([false, false]);
+  const row = document.getElementById("issue-in-a")!;
+  expect(reading(row)).toEqual(["false", false]);
   await act(async () => {
     page.app.issue.markScopeListsStale(page.app.issue.scope("ws", "A"));
     await until(() => page.lists().length === 2, "the list, read again");
   });
-  expect([document.getElementById("issue-in-a") === row, reading()]).toEqual([true, true]);
+  expect([document.getElementById("issue-in-a") === row, ...reading(row)]).toEqual([true, "true", true]);
   await page.answerList([issueOf("in-a", "A"), issueOf("in-b", "B")]);
-  expect([document.getElementById("issue-in-a") === row, reading()]).toEqual([true, false]);
+  expect([document.getElementById("issue-in-a") === row, ...reading(row)]).toEqual([true, "false", false]);
 });

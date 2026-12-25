@@ -205,25 +205,28 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
     expect(button("common.load_more ↓")).toBeDefined();
   }
 );
-/** Whether the page is busy, and says so in its corner. */
-const reading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
+/** Whether the list the row stands in is marked as busy, and whether its line says that it is read again. */
+const reading = (row: Element) => [
+  row.closest("[aria-busy]")!.getAttribute("aria-busy"),
+  document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null,
+];
 it.each(["list", "kanban"] as const)(
-  "the %s stays while it is read again, busy, and says so in its corner",
+  "the %s stays while it is read again, busy, and says so by its line",
   async (layout) => {
     saved("u-bob", { display_filters: { layout, group_by: "priority" } });
     const list = { total: 1, groups: [{ key: "high", total: 1, data: [issueOf("shared")], next_cursor: null }] };
     respondList = (call) => call.answer(json(200, list));
     await mount();
-    const row = document.querySelector("#issue-shared");
-    expect([row === null, reading()]).toEqual([false, false]);
+    const row = document.querySelector("#issue-shared")!;
+    expect(reading(row)).toEqual(["false", false]);
     respondList = undefined;
     await act(async () => {
       tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
       await until(() => reads().length === 2, "the list, read again");
     });
-    expect([document.querySelector("#issue-shared") === row, reading()]).toEqual([true, true]);
+    expect([document.querySelector("#issue-shared") === row, ...reading(row)]).toEqual([true, "true", true]);
     await act(async () => reads()[1]!.answer(json(200, list)));
-    expect([document.querySelector("#issue-shared") === row, reading()]).toEqual([true, false]);
+    expect([document.querySelector("#issue-shared") === row, ...reading(row)]).toEqual([true, "false", false]);
   }
 );
 it("shares display settings across views of one target but isolates another target and ignores the old answer", async () => {
