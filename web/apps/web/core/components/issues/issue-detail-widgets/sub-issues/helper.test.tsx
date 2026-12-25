@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // What a sub-work item's row in its parent's detail sends, picked in its own dropdowns and its menu while an earlier
-// change of it is out: the write queue takes every change in its turn.
+// change of it is out: the write queue takes every change in its turn. And its two dates, shown as one, are worked by
+// the keyboard as by a pointer.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
+import { calendarDay, clearButton, datesButton } from "@/components/dropdowns/fake-calendar";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/lib/store-context";
@@ -208,4 +210,30 @@ it("a removal from the parent waits for the change out, and is sent once until n
   expect(patches()).toHaveLength(2);
   await removed();
   expect(patches()).toHaveLength(3);
+});
+
+/** The key pressed on a button, as a browser does it: a click, unless something on the way prevents the key's default. */
+const type = (pressed: HTMLElement, key: string) =>
+  act(async () => {
+    if (pressed.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))) pressed.click();
+    await vi.advanceTimersByTimeAsync(50);
+  });
+
+it.each(["Enter", " "])("the row's dates shown as one open, are picked and are cleared by the key %j", async (key) => {
+  const dates = "issue.date_range";
+  row = { ...row, start_date: "2026-10-01", target_date: "2026-10-10", updated_at: "2026-10-30T00:00:00Z" };
+  await act(async () => tab.app.issue.issues.acceptRead(row, tab.app.issue.captureRead()));
+
+  await type(datesButton(dates), key);
+  expect(datesButton(dates).getAttribute("aria-expanded")).toBe("true");
+  await type(calendarDay("2026-10-20"), key);
+  await type(calendarDay("2026-10-25"), key);
+  expect(patches().map((call) => call.body)).toEqual([{ start_date: "2026-10-20", target_date: "2026-10-25" }]);
+  await made();
+  await type(clearButton(dates)!, key);
+  expect(patches().map((call) => call.body)).toEqual([
+    { start_date: "2026-10-20", target_date: "2026-10-25" },
+    { start_date: null, target_date: null },
+  ]);
+  expect(tab.app.issue.issueDetail.peekIssue, "none of it opens the row's work item").toBeUndefined();
 });

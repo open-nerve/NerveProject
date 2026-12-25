@@ -7,7 +7,6 @@
 import type { Issue, IssueDetail } from "@nerve/api-client";
 
 // nerve imports
-import type { SyntheticEvent } from "react";
 import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
@@ -40,11 +39,6 @@ type Props = {
   ) => Promise<void>;
   displayProperties?: IIssueDisplayProperties;
   issue: Issue;
-};
-
-const handleEventPropagation = (e: SyntheticEvent<HTMLDivElement>) => {
-  e.stopPropagation();
-  e.preventDefault();
 };
 
 export const SubIssuesListItemProperties = observer(function SubIssuesListItemProperties(props: Props) {
@@ -129,13 +123,7 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
         displayPropertyKey={["start_date", "due_date"]}
         shouldRenderProperty={() => isDateRangeEnabled}
       >
-        <div
-          className="h-5"
-          role="group"
-          onFocus={handleEventPropagation}
-          onClick={handleEventPropagation}
-          onKeyDown={handleEventPropagation}
-        >
+        <div className="h-5">
           <DateRangeDropdown
             value={{
               from: getDate(issue.start_date) || undefined,
