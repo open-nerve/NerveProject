@@ -124,20 +124,24 @@ func TestArchiveActivity(t *testing.T) {
 	}
 }
 
-func TestUpdateDescriptionActivityOrder(t *testing.T) {
-	row := func(field, old, next, comment string) Activity {
-		return Activity{Field: &field, Verb: VerbUpdated, OldValue: &old, NewValue: &next, Comment: comment}
+// A change of the description is a row without either value, between the
+// name's and the priority's (row 4 of M4 design 3.13): every reader of a
+// work item reads its activity, while what the description said before is
+// its versions', which not everyone may read.
+func TestUpdateDescriptionActivity(t *testing.T) {
+	row := func(field string, old, next *string, comment string) Activity {
+		return Activity{Field: &field, Verb: VerbUpdated, OldValue: old, NewValue: next, Comment: comment}
 	}
 	title := Changed[string]{Old: "old", New: "new"}
 	html := Changed[string]{Old: "<p>before</p>", New: "<p>after</p>"}
 	priority := Changed[Priority]{Old: PriorityHigh, New: PriorityLow}
 	got := UpdateActivity(Update{Name: &title, Description: &html, Priority: &priority})
 	want := []Activity{
-		row("name", title.Old, title.New, "updated the name to"),
-		row("description", html.Old, html.New, "updated the description to"),
-		row("priority", "high", "low", "updated the priority to"),
+		row("name", &title.Old, &title.New, "updated the name to"),
+		row("description", nil, nil, "updated the description to"),
+		row("priority", ptr("high"), ptr("low"), "updated the priority to"),
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("UpdateActivity() = %+v, want title, cleaned HTML description, priority: %+v", got, want)
+		t.Fatalf("UpdateActivity() = %+v, want title, description without its text, priority: %+v", got, want)
 	}
 }

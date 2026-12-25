@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -77,6 +78,40 @@ func TestLockTimeoutBoundsEachWaitOfTheTransaction(t *testing.T) {
 		}); err != nil || got != tt.want {
 			t.Errorf("WithinTx() with %d options: lock_timeout %s, %v; want %s", len(tt.opts), got, err, tt.want)
 		}
+	}
+}
+
+// A nested WithinTx joins its transaction as it stands, whichever manager it
+// is of: the lock timeout is the outermost's, before, inside and after it. So
+// work that asks for a timeout waits without one inside a transaction begun
+// with none, and work that asks for none ends at the outermost's.
+func TestANestedTransactionKeepsTheOutermostLockTimeout(t *testing.T) {
+	pool := newNotes(t, 1)
+	bounded := postgres.NewTxManager(pool, commitTimeout, postgres.LockTimeout(80*time.Millisecond))
+	unbounded := postgres.NewTxManager(pool, commitTimeout)
+	for _, tt := range []struct {
+		name         string
+		outer, inner *postgres.TxManager
+		want         string
+	}{
+		{"a timeout inside none", unbounded, bounded, "0"},
+		{"none inside a timeout", bounded, unbounded, "80ms"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			var got []string
+			show := func(ctx context.Context) error {
+				got = append(got, lockTimeout(t, ctx, pool))
+				return nil
+			}
+			err := tt.outer.WithinTx(ctx, func(ctx context.Context) error {
+				return errors.Join(show(ctx), tt.inner.WithinTx(ctx, show), show(ctx))
+			})
+			if want := []string{tt.want, tt.want, tt.want}; err != nil || !slices.Equal(got, want) {
+				t.Errorf("lock_timeout before, inside and after the nested transaction = %q, %v; want %q", got, err, want)
+			}
+		})
 	}
 }
 

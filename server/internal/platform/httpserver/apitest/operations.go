@@ -18,6 +18,8 @@ type Operation struct {
 	Method string // upper case
 	Path   string
 	Public bool // security: []
+	// Problems are the codes of its own x-problem-codes.
+	Problems []string
 	// ProblemHeaders are the headers its default response, the problem,
 	// declares, sorted.
 	ProblemHeaders []string
@@ -144,6 +146,7 @@ func (c *Contract) Operations() []Operation {
 		for method, op := range item.Operations() {
 			o := Operation{ID: op.OperationID, Tags: op.Tags, Method: strings.ToUpper(method), Path: path, Public: !needsToken(op),
 				params: slices.Concat(item.Parameters, op.Parameters)}
+			o.Problems, _, _ = problemCodes(op.Extensions) // well formed: TestContractFollowsAuthoringRules
 			if rb := op.RequestBody; rb != nil && rb.Value != nil {
 				if media := rb.Value.Content.Get("application/json"); media != nil && media.Schema != nil {
 					o.body = media.Schema.Value

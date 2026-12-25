@@ -64,7 +64,7 @@ func newContentAssetTreeAt(t *testing.T, w issueWorld, base string, status int, 
 				html := issueImageHTML(file.Asset.ID)
 				switch host.kind {
 				case "issue":
-					saveIssueImage(t, w, "bob", g.issue, html, false, 200)
+					saveIssueImage(t, w, "bob", g.issue, html, 200)
 				case "comment":
 					w.send(t, "bob", "PATCH", commentPath(g.comment), commentAssetsBody(t, html), 200)
 				case "draft":

@@ -89,8 +89,10 @@ type (
 type Deps struct {
 	Pool *pgxpool.Pool
 	// Tx are the transactions of the views' and the favorites' writes and
-	// of the recent visits' recordings, which enter no write gate and
-	// answer no server_busy (P3b spec 2.4, P3c spec 2.4, P3d spec 2.4).
+	// of the recent visits' recordings, which enter no write gate (P3b spec
+	// 2.4, P3c spec 2.4, P3d spec 2.4): each lock wait at most
+	// database.lock_timeout, answered server_busy past it
+	// (bootstrap/transactions.go).
 	Tx shared.TxManager
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
 	// own.
@@ -119,8 +121,8 @@ type Deps struct {
 	// offers them (P3b spec 2.4).
 	ListSettings, WorkspaceListSettings app.ListSettings
 	// JobTx runs the deletion job's short transactions: each lock wait at
-	// most issue.write_lock_timeout, no write gate, and a lock failure kept
-	// as PostgreSQL's for River's retry (bootstrap/gate.go).
+	// most database.lock_timeout, no write gate, and a lock failure kept
+	// as PostgreSQL's for River's retry (bootstrap/transactions.go).
 	JobTx shared.TxManager
 	// RuntimeNow is the monotonic clock of the deletion job's budget.
 	RuntimeNow   func() time.Time

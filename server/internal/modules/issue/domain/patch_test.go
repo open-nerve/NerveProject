@@ -50,10 +50,11 @@ func TestCheckIssuePatchAccepts(t *testing.T) {
 	}
 }
 
-// A blank name, one of 256 characters, one with NUL, a priority outside the
-// five, in another case or given empty, an account or a label named twice,
-// a hundred and one of either: each refused, all of them in one 422 that
-// names each by its field and place, as CheckNewIssue does (M4 design 3.7).
+// A blank name, one of 256 characters, one with NUL, a description with NUL,
+// a priority outside the five, in another case or given empty, an account or
+// a label named twice, a hundred and one of either: each refused, all of
+// them in one 422 that names each by its field and place, as CheckNewIssue
+// does (M4 design 3.7).
 func TestCheckIssuePatchReportsEveryProblem(t *testing.T) {
 	a, b := uuid.NewV7(), uuid.NewV7()
 	repeats, twice := []uuid.UUID{a, b, a}, []uuid.UUID{b, b}
@@ -68,6 +69,8 @@ func TestCheckIssuePatchReportsEveryProblem(t *testing.T) {
 		{"256 characters", IssuePatch{Name: ptr(strings.Repeat("x", 256))},
 			[]shared.FieldError{{Field: "name", Code: "too_long", Message: "must be at most 255 characters"}}},
 		{"NUL", IssuePatch{Name: ptr("a\x00b")}, []shared.FieldError{{Field: "name", Code: "invalid_format", Message: "must not contain a NUL character"}}},
+		{"NUL in the description", IssuePatch{DescriptionHTML: ptr("<p>\x00</p>")},
+			[]shared.FieldError{{Field: "description_html", Code: "invalid_format", Message: "must not contain a NUL character"}}},
 		{"another case", IssuePatch{Priority: ptr[Priority]("Urgent")}, []shared.FieldError{priority}},
 		{"given empty", IssuePatch{Priority: ptr[Priority]("")}, []shared.FieldError{priority}},
 		{"repeats", IssuePatch{AssigneeIDs: &repeats, LabelIDs: &twice}, []shared.FieldError{

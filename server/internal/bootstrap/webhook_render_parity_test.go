@@ -64,9 +64,9 @@ func appRenderer(t *testing.T, cfg config.Config) (webhookRenderer, shared.TxMan
 	hooks, err := newWebhookOutbound(cfg, "test")
 	must(err)
 	w := &wiring{cfg: cfg, logger: logger, pool: pool, keys: keys, invitations: invitations, assets: assets, limiter: ratelimit.New(time.Now),
-		businessClock: newClock(cfg), tx: postgres.NewTxManager(pool, cfg.Database.CommitTimeout), webhookSealer: sealer, webhookOutbound: hooks}
+		businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database), webhookSealer: sealer, webhookOutbound: hooks}
 	must(w.wire(previews))
-	return webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()}, w.readTx
+	return webhookRenderer{issues: w.issues.WebhookRenderer(), plans: w.plans.WebhookRenderer(), projects: w.proj.WebhookRenderer()}, w.tx.snapshots
 }
 
 // parityWorld is a copy of the matrix's prepared database (prepareMatrix) served by the app, and the render ports

@@ -12,7 +12,6 @@ import (
 	issuepostgres "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -55,7 +54,7 @@ func archiveRaceJob(w issueWorld, c issueapp.Clock, e shared.EventBatchPublisher
 // archiveJobTx is the auto-archive worker's transaction manager, as the app
 // wires it; a requestProbe around it names the job's backend.
 func archiveJobTx(w issueWorld) shared.TxManager {
-	return newIssueJobTx(w.pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	return newTransactions(w.pool, testDatabaseConfig).jobs
 }
 
 // archiveRaceJobOn is archiveRaceJob in transactions of tx.

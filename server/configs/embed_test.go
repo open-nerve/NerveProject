@@ -87,7 +87,7 @@ func TestBuiltInProfiles(t *testing.T) {
 					MaxBodyBytes:      1 << 20,
 					TrustedProxies:    []netip.Prefix{}, // none: the client is the connection's peer
 				},
-				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 10, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second},
+				Database: config.DatabaseConfig{URL: tt.url, MaxConns: 10, AutoMigrate: tt.autoMigrate, CommitTimeout: 2 * time.Second, LockTimeout: 5 * time.Second},
 				Auth: config.AuthConfig{
 					SignupEnabled:          tt.signup,
 					AccessTokenTTL:         15 * time.Minute,
@@ -123,7 +123,6 @@ func TestBuiltInProfiles(t *testing.T) {
 					DeleteBatch:          1000,
 					DeleteBudget:         45 * time.Second,
 					WriteGate:            config.WriteGateConfig{PerProject: 2, MaxWait: 2 * time.Second, MaxQueue: 64},
-					WriteLockTimeout:     5 * time.Second,
 					AutoArchiveInterval:  map[string]time.Duration{"test": 2 * time.Second, "dev": 24 * time.Hour, "prod": 24 * time.Hour}[tt.env],
 				},
 				Planning: config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second,

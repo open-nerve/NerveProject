@@ -27,7 +27,7 @@ import (
 // newTestFanout is the notification module's fan-out over pool as New builds it from notificationDeps, its
 // transactions the work item's writes' (testIssueConfig's lock timeout).
 func newTestFanout(pool *pgxpool.Pool) *notificationapp.Fanout {
-	d := notificationDeps(pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	d := notificationDeps(pool, config.Config{Database: testDatabaseConfig, Issue: testIssueConfig})
 	return notificationapp.NewFanout(notificationapp.FanoutDeps{Lock: d.Issues, Issues: d.Issues, Projects: d.Projects, Readers: d.Readers,
 		GuestRule: d.Issues, Rows: notificationpg.New(pool), Tx: d.JobTx, Logger: slog.New(slog.DiscardHandler)})
 }

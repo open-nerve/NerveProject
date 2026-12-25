@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 	"uuid"
@@ -77,18 +76,8 @@ func TestCycleActivity(t *testing.T) {
 	}
 }
 
-// skip_activity goes with description_html alone, so not with the cycle,
-// given or cleared, which the description's own save would not write.
-func TestSkipActivityRefusesTheCycle(t *testing.T) {
-	html, skip, cycle := "<p>Fix</p>", true, uuid.NewV7()
-	for _, p := range []IssuePatch{{DescriptionHTML: &html, SkipActivity: &skip, SetCycleID: true, CycleID: &cycle},
-		{DescriptionHTML: &html, SkipActivity: &skip, SetCycleID: true}} {
-		_, err := CheckIssuePatch(p)
-		var e *shared.Error
-		if !errors.As(err, &e) || len(e.Fields) != 1 || e.Fields[0].Field != "skip_activity" {
-			t.Errorf("CheckIssuePatch(%+v) = %v; want skip_activity refused", p, err)
-		}
-	}
+// A patch that clears the cycle is taken as given.
+func TestCheckIssuePatchClearsTheCycle(t *testing.T) {
 	if got, err := CheckIssuePatch(IssuePatch{SetCycleID: true}); err != nil || !got.SetCycleID {
 		t.Errorf("CheckIssuePatch(cycle cleared) = %+v, %v; want it as given", got, err)
 	}

@@ -47,9 +47,8 @@ func edited(id uuid.UUID) []string {
 // the work item, no activity, no event.
 func untouched(t *testing.T, w *intakeEditWorld) {
 	t.Helper()
-	if w.issues.changed != nil || w.issues.descriptionWrites != 0 || len(w.intake.written) != 0 || len(w.events.rows) != 0 {
-		t.Errorf("after the refusal: the fields %+v, the description writes %d, the activity %+v, the events %+v; want none",
-			w.issues.changed, w.issues.descriptionWrites, w.intake.written, w.events.rows)
+	if w.issues.changed != nil || len(w.intake.written) != 0 || len(w.events.rows) != 0 {
+		t.Errorf("after the refusal: the fields %+v, the activity %+v, the events %+v; want none", w.issues.changed, w.intake.written, w.events.rows)
 	}
 }
 
@@ -96,35 +95,18 @@ func TestUpdateIntakeIssueChangesTheWorkItemThroughTheCore(t *testing.T) {
 }
 
 // The description goes through the update core as updateIssue's does: a
-// change writes its activity, its version and issue.updated; skip_activity
-// with its content as it is writes the description alone, by the same
-// rule (TestDescriptionMigrationWritesWithoutAudit).
+// change writes its activity, its version and issue.updated.
 func TestUpdateIntakeIssueWritesTheDescriptionAsUpdateIssueDoes(t *testing.T) {
-	t.Run("a change", func(t *testing.T) {
-		w := newIntakeEdit(t)
-		w.issues.issue.DescriptionHTML = "<p>Before</p>"
-		if _, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{DescriptionHTML: name("<p>After</p>")}); err != nil {
-			t.Fatalf("Execute() = %v", err)
-		}
-		wantWritten(t, w.triageWorld, domain.UpdateActivity(domain.Update{Description: &domain.Changed[string]{Old: "<p>Before</p>", New: "<p>After</p>"}})...)
-		wantIssueEvent(t, w.events, domain.EventIssueUpdated, w.id, []shared.Change{{Field: "description", Old: evptr("<p>Before</p>"), New: evptr("<p>After</p>")}})
-		if len(w.issues.versions) != 1 || w.issues.versions[0].HTML != "<p>After</p>" {
-			t.Errorf("the versions %+v, want the new description's", w.issues.versions)
-		}
-	})
-	t.Run("skip_activity, its content as it is", func(t *testing.T) {
-		w := newIntakeEdit(t)
-		w.issues.issue.DescriptionHTML = "<p>Same</p>"
-		skip := true
-		got, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{DescriptionHTML: name("<p><strong>Same</strong></p>"), SkipActivity: &skip})
-		if err != nil || got.DescriptionHTML != "<p><strong>Same</strong></p>" {
-			t.Fatalf("Execute() = %+v, %v; want the description written", got, err)
-		}
-		if w.issues.changed != nil || w.issues.descriptionWrites != 1 || len(w.intake.written) != 0 || len(w.issues.versions) != 0 || len(w.events.rows) != 0 {
-			t.Errorf("the fields %+v, the description writes %d, the activity %+v, the versions %+v, the events %+v; want the description alone",
-				w.issues.changed, w.issues.descriptionWrites, w.intake.written, w.issues.versions, w.events.rows)
-		}
-	})
+	w := newIntakeEdit(t)
+	w.issues.issue.DescriptionHTML = "<p>Before</p>"
+	if _, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{DescriptionHTML: name("<p>After</p>")}); err != nil {
+		t.Fatalf("Execute() = %v", err)
+	}
+	wantWritten(t, w.triageWorld, domain.UpdateActivity(domain.Update{Description: &domain.Changed[string]{Old: "<p>Before</p>", New: "<p>After</p>"}})...)
+	wantIssueEvent(t, w.events, domain.EventIssueUpdated, w.id, []shared.Change{{Field: "description", Old: evptr("<p>Before</p>"), New: evptr("<p>After</p>")}})
+	if len(w.issues.versions) != 1 || w.issues.versions[0].HTML != "<p>After</p>" {
+		t.Errorf("the versions %+v, want the new description's", w.issues.versions)
+	}
 }
 
 // The relative rules of intake.update (M7 P2b spec 2.4, R4, R11, DP-5,
@@ -133,12 +115,12 @@ func TestUpdateIntakeIssueWritesTheDescriptionAsUpdateIssueDoes(t *testing.T) {
 // every field, one of no known creator too, and so does the workspace's
 // admin who is only its guest, her own; any other caller only the work
 // item he submitted, its creator (Issue.CreatedByID), so that none edits
-// one of no known creator; a guest of the project, only its name, its
-// description and skip_activity: a field but those given, even as it is
-// or cleared, is refused. Each refusal is 403 forbidden, before any lock,
-// and writes nothing.
+// one of no known creator; a guest of the project, only its name and its
+// description: a field but those given, even as it is or cleared, is
+// refused. Each refusal is 403 forbidden, before any lock, and writes
+// nothing.
 func TestUpdateIntakeIssueRelativeRules(t *testing.T) {
-	low, skip := domain.PriorityLow, true
+	low := domain.PriorityLow
 	content := domain.IntakeIssueUpdate{Name: name("Mend"), DescriptionHTML: name("<p>Mine</p>")}
 	priority := domain.IntakeIssueUpdate{Name: name("Mend"), Priority: &low}
 	for _, tt := range []struct {
@@ -155,8 +137,6 @@ func TestUpdateIntakeIssueRelativeRules(t *testing.T) {
 		{"a member who did not", webMember, carol, content, shared.Forbidden()},
 		{"a member, of no known creator", webMember, uuid.UUID{}, content, shared.Forbidden()},
 		{"a guest who submitted it, its name and description", everyItem, alice, content, nil},
-		{"a guest who submitted it, its description with skip_activity", everyItem, alice,
-			domain.IntakeIssueUpdate{DescriptionHTML: name("<p>Mine</p>"), SkipActivity: &skip}, nil},
 		{"an own-only guest who submitted it, its name and description", ownOnly, alice, content, nil},
 		{"a guest who submitted it, its priority", everyItem, alice, priority, shared.Forbidden()},
 		{"an own-only guest who submitted it, its priority", ownOnly, alice, priority, shared.Forbidden()},

@@ -214,11 +214,11 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 	}
 	send(`{"name":"Initial"}`, 200)
 	send(`{"sort_order":1.0000000000000002}`, 200)
-	send(`{"description_html":"<p data-id=\"migration\">Outside</p>","skip_activity":true}`, 200)
+	send(`{"description_html":"<p>Outside</p>"}`, 200)
 	if len(received) != 6 || issueEventCount(t, w) != 6 {
-		t.Fatalf("real changes/noop/skip events=%d jobs=%d want 6", len(received), issueEventCount(t, w))
+		t.Fatalf("real changes/noop events=%d jobs=%d want 6", len(received), issueEventCount(t, w))
 	}
-	send(`{"description_html":"<p>Third</p>","skip_activity":true}`, 200)
+	send(`{"description_html":"<p>Third</p>"}`, 200)
 	want := [][]shared.Change{
 		{{Field: "description", Old: eventValue("<p>Old</p>"), New: eventValue("<p>First</p>")}},
 		{{Field: "description", Old: eventValue("<p>First</p>"), New: eventValue("<p>Second</p>")}},
@@ -226,7 +226,7 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 		{{Field: "sort_order", Old: eventValue("65535"), New: eventValue("0")}},
 		{{Field: "sort_order", Old: eventValue("0"), New: eventValue("1")}},
 		{{Field: "sort_order", Old: eventValue("1"), New: eventValue("1.0000000000000002")}},
-		{{Field: "description", Old: eventValue(`<p data-id="migration">Outside</p>`), New: eventValue("<p>Third</p>")}},
+		{{Field: "description", Old: eventValue("<p>Outside</p>"), New: eventValue("<p>Third</p>")}},
 	}
 	if len(received) != len(want) {
 		t.Fatalf("events=%d want %d", len(received), len(want))
@@ -275,10 +275,10 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 // creation's and a draft's publication's are the members it mentions, walt,
 // a guest who sees only his own, among them, olga, no member, not, in id
 // order, last; an update's are those it newly mentions, after the rest, and
-// a save written unchanged or a patch without a description has none. A
-// description save subscribes only the newly mentioned who can see the work
-// item (R7): bob, still mentioned after his subscription row was deleted
-// (as P1a's unsubscribe deletes it), is not subscribed again; wanda is.
+// a patch without a description has none. A description save subscribes only
+// the newly mentioned who can see the work item (R7): bob, still mentioned
+// after his subscription row was deleted (as P1a's unsubscribe deletes it),
+// is not subscribed again; wanda is.
 func TestIssueEventDescriptionMentions(t *testing.T) {
 	w := newIssueWorld(t)
 	w.adminGuest(t)
@@ -319,12 +319,11 @@ func TestIssueEventDescriptionMentions(t *testing.T) {
 		fmt.Sprintf(`{"description_html":%q}`, "<p>Kept</p>"+mentionHTML(w.ids["bob"], w.ids["wanda"])),
 		fmt.Sprintf(`{"description_html":%q}`, "<p>Guest</p>"+mentionHTML(w.ids["walt"], w.ids["bob"], w.ids["olga"], w.ids["wanda"])),
 		fmt.Sprintf(`{"state_id":%q}`, w.done),
-		fmt.Sprintf(`{"description_html":%q,"skip_activity":true}`, `<p data-id="kept">Guest</p>`+mentionHTML(w.ids["walt"], w.ids["bob"], w.ids["olga"], w.ids["wanda"])),
 	} {
 		route.answerWithin(t, w.contract, http.MethodPatch, "/api/v0/issues/"+id.String(), w.ids["alice"], body, 200)
 	}
 	if len(received) != 3 {
-		t.Fatalf("update events=%d, want three: none for the save written unchanged", len(received))
+		t.Fatalf("update events=%d, want three", len(received))
 	}
 	for n, want := range [][]shared.Change{mentions("wanda"), mentions("walt"), nil} {
 		e := received[n]
@@ -339,15 +338,14 @@ func TestIssueEventDescriptionMentions(t *testing.T) {
 	}
 }
 
-// A description save written unchanged (skip_activity, the same content,
-// only a block id changed) has no event yet writes the rows of whom it newly
-// mentions (R7): wanda and walt, mentioned before they were Web's members,
-// then its admin and its own-only guest, get mention rows of the write; only
-// wanda, who sees the item, a subscription; bob, unsubscribed, none again.
-func TestAnUnchangedDescriptionSaveSubscribesTheVisibleNewlyMentioned(t *testing.T) {
+// A description save writes the rows of whom it newly mentions (R7): wanda
+// and walt, mentioned before they were Web's members, then its admin and
+// its own-only guest, get mention rows of the write; only wanda, who sees
+// the item, a subscription; bob, unsubscribed, none again.
+func TestADescriptionSaveSubscribesTheVisibleNewlyMentioned(t *testing.T) {
 	w := newIssueWorld(t)
 	mentioned := mentionHTML(w.ids["bob"], w.ids["walt"], w.ids["wanda"])
-	id := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Unchanged","description_html":%q}`, "<p>Same</p>"+mentioned))
+	id := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Mentions","description_html":%q}`, "<p>Before</p>"+mentioned))
 	w.send(t, "bob", http.MethodPost, subscriptionOf(id, "unsubscribe"), "", http.StatusNoContent)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
 	w.adminGuest(t)
@@ -355,10 +353,7 @@ func TestAnUnchangedDescriptionSaveSubscribesTheVisibleNewlyMentioned(t *testing
 	var received []shared.Event
 	route := issueEventRoute(t, w, clockAt(at), &received, new(error))
 	route.answerWithin(t, w.contract, http.MethodPatch, "/api/v0/issues/"+id.String(), w.ids["alice"],
-		fmt.Sprintf(`{"description_html":%q,"skip_activity":true}`, `<p data-id="kept">Same</p>`+mentioned), 200)
-	if len(received) != 0 || issueEventCount(t, w) != 0 {
-		t.Fatalf("events=%+v jobs=%d, want none for the save written unchanged", received, issueEventCount(t, w))
-	}
+		fmt.Sprintf(`{"description_html":%q}`, "<p>After</p>"+mentioned), 200)
 	// The live rows of table are names'; ofTheWrite: those alice wrote at it.
 	live := func(table, column string, ofTheWrite bool, names ...string) {
 		t.Helper()

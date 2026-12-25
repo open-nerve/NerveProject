@@ -54,7 +54,7 @@ func TestContentAssetRetention(t *testing.T) {
 			if i%2 == 1 {
 				actor = "alice"
 			}
-			saveIssueImage(t, w, actor, published.ID, fmt.Sprintf("<p>Revision %d without images</p>", i), false, 200)
+			saveIssueImage(t, w, actor, published.ID, fmt.Sprintf("<p>Revision %d without images</p>", i), 200)
 		}
 		if n := len(trimVersionIDs(t, w.pool, published.ID)); n != 24 {
 			t.Fatal("API edits did not produce distinct versions", n)

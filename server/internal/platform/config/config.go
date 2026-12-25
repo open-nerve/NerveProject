@@ -69,6 +69,10 @@ type DatabaseConfig struct {
 	// CommitTimeout bounds COMMIT and ROLLBACK, which the request deadline
 	// does not cancel.
 	CommitTimeout time.Duration `koanf:"commit_timeout"`
+	// LockTimeout bounds each wait of a request's transaction for a lock
+	// (lock_timeout): a request that waits longer answers 503 server_busy.
+	// It plus issue.write_gate.max_wait is less than server.request_timeout.
+	LockTimeout time.Duration `koanf:"lock_timeout"`
 }
 
 // AuthConfig configures accounts and credentials (M2 design 6.5).
@@ -189,11 +193,6 @@ type IssueConfig struct {
 	// WriteGate bounds the writes on one project's work items that hold a
 	// connection at once in this process.
 	WriteGate WriteGateConfig `koanf:"write_gate"`
-	// WriteLockTimeout bounds each wait of such a write's transaction for a
-	// lock (lock_timeout): a write that waits longer answers 503
-	// server_busy. It plus WriteGate.MaxWait is less than
-	// server.request_timeout.
-	WriteLockTimeout time.Duration `koanf:"write_lock_timeout"`
 }
 
 // PlanningConfig configures the cycles' and modules' maintenance: the
@@ -334,7 +333,6 @@ func (c Config) LogValue() slog.Value {
 				slog.Duration("max_wait", c.Issue.WriteGate.MaxWait),
 				slog.Int("max_queue", c.Issue.WriteGate.MaxQueue),
 			),
-			slog.Duration("write_lock_timeout", c.Issue.WriteLockTimeout),
 			slog.Duration("auto_archive_interval", c.Issue.AutoArchiveInterval),
 		),
 		slog.Group("planning",
@@ -385,5 +383,6 @@ func (d DatabaseConfig) LogValue() slog.Value {
 		slog.Int("max_conns", int(d.MaxConns)),
 		slog.Bool("auto_migrate", d.AutoMigrate),
 		slog.Duration("commit_timeout", d.CommitTimeout),
+		slog.Duration("lock_timeout", d.LockTimeout),
 	)
 }

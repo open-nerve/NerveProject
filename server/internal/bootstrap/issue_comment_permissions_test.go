@@ -69,7 +69,7 @@ func TestCommentPermissions(t *testing.T) {
 }
 
 func TestCommentPermissionsRefuseBeforeExternalProjectLock(t *testing.T) {
-	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Issue.WriteLockTimeout = 3 * time.Second })
+	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 3 * time.Second })
 	id := w.newWorkItem(t)
 	c := w.newComment(t, "alice", id)
 	held := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)

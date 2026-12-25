@@ -27,6 +27,7 @@ database:
   max_conns: 10
   auto_migrate: true
   commit_timeout: 2s
+  lock_timeout: 5s
 auth:
   signup_enabled: false
   access_token_ttl: 15m
@@ -73,7 +74,6 @@ issue:
     per_project: 2
     max_wait: 2s
     max_queue: 64
-  write_lock_timeout: 5s
 planning:
   delete_batch: 1000
   delete_budget: 45s

@@ -61,12 +61,12 @@ func TestCheckNewIssueAccepts(t *testing.T) {
 	}
 }
 
-// A blank name, one of 256 characters, one with NUL, a priority outside the
-// five, in another case or given empty, an account or a label named twice,
-// a hundred and one of either, a start date after the target date (at
-// target_date): each refused, all of them in one 422 that names each by its
-// field and place. A list too long is reported alone: its ids, a repeat
-// among them, are not looked at.
+// A blank name, one of 256 characters, one with NUL, a description with NUL,
+// a priority outside the five, in another case or given empty, an account or
+// a label named twice, a hundred and one of either, a start date after the
+// target date (at target_date): each refused, all of them in one 422 that
+// names each by its field and place. A list too long is reported alone: its
+// ids, a repeat among them, are not looked at.
 func TestCheckNewIssueReportsEveryProblem(t *testing.T) {
 	a, b := uuid.NewV7(), uuid.NewV7()
 	many := append(ids(MaxAssignees-1), a, a)
@@ -81,6 +81,8 @@ func TestCheckNewIssueReportsEveryProblem(t *testing.T) {
 		{"256 characters", NewIssue{Name: strings.Repeat("x", 256)},
 			[]shared.FieldError{{Field: "name", Code: "too_long", Message: "must be at most 255 characters"}}},
 		{"NUL", NewIssue{Name: "a\x00b"}, []shared.FieldError{{Field: "name", Code: "invalid_format", Message: "must not contain a NUL character"}}},
+		{"NUL in the description", NewIssue{Name: "a", DescriptionHTML: ptr("<p>\x00</p>")},
+			[]shared.FieldError{{Field: "description_html", Code: "invalid_format", Message: "must not contain a NUL character"}}},
 		{"another case", NewIssue{Name: "a", Priority: ptr[Priority]("Urgent")}, priority},
 		{"given empty", NewIssue{Name: "a", Priority: ptr[Priority]("")}, priority},
 		{"repeats", NewIssue{Name: "a", AssigneeIDs: []uuid.UUID{a, b, a, b, a}, LabelIDs: []uuid.UUID{b, b}}, []shared.FieldError{

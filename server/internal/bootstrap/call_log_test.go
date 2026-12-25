@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -300,5 +302,44 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 	stop()
 	if out := logs.String(); strings.Contains(out, `msg="api call log dropped"`) || !strings.Contains(out, `msg="api call log stopped"`) {
 		t.Errorf("the writer's logs, want it stopped and nothing dropped:\n%s", out)
+	}
+}
+
+// A client that leaves while its request waits for its parent's row, of the
+// account, the workspace or the project, is no fault of nerve's: the waiting
+// statement ends with the client's connection, and the call is logged as
+// 499, not as 500. context.Canceled is what tells the two apart, so every
+// layer from the statement to the answer has to hand it on: one that kept
+// only the error's text (%v) would make this a 500.
+func TestACallWhoseClientLeftWhileItWaitedIsLoggedAs499(t *testing.T) {
+	w := newIssueWorld(t)
+	waitForStartupRuns(t, w.pool) // of the jobs, which wait for a project's row too
+	for _, tt := range []struct {
+		parent         string
+		id             uuid.UUID
+		by, path, body string
+	}{
+		{"users", w.ids["bob"], "bob", "/api/v0/me", `{"first_name":"Bob"}`},
+		{"workspaces", w.acme, "alice", "/api/v0/workspaces/acme", `{"name":"Acme Inc"}`},
+		{"projects", w.web, "alice", "/api/v0/projects/" + w.web.String(), `{"name":"Site"}`},
+	} {
+		t.Run(tt.parent, func(t *testing.T) {
+			row := holding(t, w.pool, "SELECT 1 FROM "+tt.parent+" WHERE id = $1 FOR UPDATE", tt.id)
+			ctx, leave := context.WithCancel(t.Context())
+			defer leave()
+			id := "left-waiting-for-" + tt.parent
+			req := tracedRequest(t, id, "k10-test/1.0", http.MethodPatch, w.base+tt.path, w.tokens[tt.by], tt.body)
+			answered := sendInBackground(req.WithContext(ctx))
+			pgtest.WaitForLockWaitBehind(t, w.pool, row.Conn().PgConn(), 5*time.Second)
+
+			leave()
+
+			if a := receiveWithin(t, answered, 5*time.Second, "the end of the request whose client left"); !errors.Is(a.err, context.Canceled) {
+				t.Fatalf("PATCH %s ended in %v before its client left", tt.path, a.err)
+			}
+			if got := awaitCall(t, w.pool, id); got.Status != 499 { // while the row is still held
+				t.Errorf("PATCH %s, its client gone while it waited, is logged as %d; want 499", tt.path, got.Status)
+			}
+		})
 	}
 }
