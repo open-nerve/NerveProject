@@ -26,9 +26,12 @@ export function useListRead(
     { dedupingInterval: 0 }
   );
   const name = current && JSON.stringify(current);
-  // SWR joins a read of the key still out, for which it asks nobody: the list shown might be that of the page between.
+  const { mutate } = read;
+  // SWR joins a read of the key still out, and asks nobody: the list shown might be that of the page between. That read
+  // may be of another list than the key's now, ordered otherwise since: this one is read then.
   useLayoutEffect(() => {
-    if (name) latest.current();
-  }, [name]);
+    const list = name ? latest.current() : undefined;
+    if (list && !list.loader()) void mutate();
+  }, [name, mutate]);
   return read;
 }

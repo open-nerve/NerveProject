@@ -8,12 +8,14 @@ import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EIssuesStoreType } from "@nerve/types";
+import { EIssueFilterType } from "@nerve/constants";
+import { EIssuesStoreType, type TIssueOrderByOptions } from "@nerve/types";
 import { StoreContext } from "@/lib/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { loadProjects, projectOf } from "@/store/project/fake-projects";
+import { workspacePageId } from "@/store/issue/workspace/page-id";
+import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { useIssues } from "./store/use-issues";
 import { useIssueListMount } from "./use-issue-list-mount";
@@ -119,6 +121,66 @@ describe.each(PAGES)("%s's page, opened again after another", (type, one, other)
     await answer(0, "own");
     await quiet();
     expect([host.textContent, tab.nerve.calls.length], "the first read, joined").toEqual(["own", 2]);
+  });
+});
+
+describe.each<
+  [PageType, Record<string, string>, Record<string, string>, (order_by: TIssueOrderByOptions) => Promise<void>]
+>([
+  [
+    EIssuesStoreType.PROJECT,
+    { projectId: "A" },
+    { projectId: "B" },
+    async (order_by) => {
+      const read = tab.app.issue.projectIssuesFilter.fetchFilters("ws", "A");
+      const preferences = preferencesOf();
+      preferences.display_filters.order_by = order_by;
+      await until(() => tab.nerve.calls.at(-1)!.path.endsWith("/preferences"), "A's preferences");
+      tab.nerve.calls.pop()!.answer(json(200, preferences));
+      await read;
+    },
+  ],
+  [
+    EIssuesStoreType.GLOBAL,
+    { globalViewId: "assigned" },
+    { globalViewId: "created" },
+    async (order_by) => {
+      const { globalIssuesFilter } = tab.app.issue;
+      const page = workspacePageId("ws", "assigned");
+      await globalIssuesFilter.fetchFilters("ws", page);
+      await globalIssuesFilter.updateFilters("ws", page, EIssueFilterType.DISPLAY_FILTERS, { order_by });
+    },
+  ],
+])("%s's page, ordered otherwise while it is not open", (type, one, other, ordered) => {
+  const orders = () => tab.nerve.calls.map(({ query }) => query.order_by);
+
+  it("reads the list it has by now as it is opened again, though a read of the one before is out", async () => {
+    await open(type, one);
+    await open(type, other);
+    await answer(1, "other", other.projectId);
+    await act(() => ordered("sort_order"));
+    await open(type, one);
+    expect(host.textContent).toBe("nothing yet");
+    expect(orders()).toEqual(["-created_at", "-created_at", "sort_order"]);
+    await answer(2, "own");
+    await answer(0, "before");
+    await quiet();
+    expect([host.textContent, tab.nerve.calls.length]).toEqual(["own", 3]);
+  });
+
+  it("reads the list it had shown again, though a read of the one between is out", async () => {
+    await open(type, one);
+    await answer(0, "own");
+    await act(() => ordered("sort_order"));
+    await open(type, other);
+    await open(type, one);
+    await open(type, other);
+    await act(() => ordered("-created_at"));
+    await open(type, one);
+    expect(host.textContent, "at once").toBe("own");
+    expect(orders().at(-1)).toBe("-created_at");
+    await answer(orders().length - 1, "own-later");
+    expect(host.textContent).toBe("own-later");
   });
 });
 
