@@ -63,6 +63,15 @@ export class AutosaveWrites<T> {
       if (this.listener === listener) this.listener = undefined;
     };
   }
+  /**
+   * No body draws the input any more: tells how the last write ends, whether it is out now or is sent after this, as a
+   * body sends its last edit while it ends. How an earlier one ends does not say whether nerve has the input.
+   */
+  tellLast(listener: (outcome: AutosaveOutcome<T>) => void): void {
+    this.listener = (outcome) => {
+      if (!this.out) listener(outcome);
+    };
+  }
 }
 export interface AutosaveRetention<T> {
   read(): AutosaveSnapshot<T> | undefined;

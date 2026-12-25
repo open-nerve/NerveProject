@@ -9,6 +9,7 @@ import {
   createIssueComment,
   createIssueReaction,
 } from "../../fixtures/comments";
+import { toast } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
@@ -256,6 +257,7 @@ test("I11 (page): a named comment menu lets a project administrator delete anoth
   expect(await closedByEscape(page)).toBe(false);
   await c12Evidence(page, "B16", "comment-delete-pending");
   expect((await held.release()).status()).toBe(204);
+  await expect(toast(page, "Comment removed successfully")).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("form", { name: "Add comment", exact: true })).toBeFocused();

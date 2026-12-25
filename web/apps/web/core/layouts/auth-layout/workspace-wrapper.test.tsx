@@ -20,6 +20,7 @@ const decided = vi.hoisted(() => {
   return access;
 });
 vi.mock("./use-workspace-fetch", () => ({ useWorkspaceFetch: () => decided.current }));
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ signOut: vi.fn(), data: { email: "ann@example.com" } }) }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));

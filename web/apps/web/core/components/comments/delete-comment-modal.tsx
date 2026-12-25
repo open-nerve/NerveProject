@@ -6,7 +6,7 @@ import type { TCommentsOperations } from "@nerve/types";
 import { AlertModalCore } from "@nerve/ui";
 import { useIssueDetail, useOptionalIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { COMPOSER } from "./use-comment-input";
+import { COMPOSER } from "../issues/detail-input-state";
 
 type Props = {
   comment: IssueComment;

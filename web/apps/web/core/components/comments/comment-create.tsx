@@ -22,7 +22,7 @@ import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "./use-comment-field-error";
-import { COMPOSER, COMPOSER_EDITOR, useCommentInput } from "./use-comment-input";
+import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
 import { PreparedCommentFiles } from "./prepared-files";
 import { CommentInputFeedback } from "./input-feedback";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -31,9 +31,13 @@ import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
+import { COMPOSER } from "../issues/detail-input-state";
 import { useDetailScope } from "../issues/issue-detail-widgets/use-detail-scope";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+
+/** Names the editor as what takes the focus, as COMPOSER does its form. */
+const COMPOSER_EDITOR = "new-comment-editor";
 
 type TCommentCreate = {
   entityId: string;
@@ -62,6 +66,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
   const preparations = useCommentPreparations(view, input.value.attachmentIDs, input.select);
+  useAwaitedFiles(COMPOSER, preparations.awaited || !!images?.awaits(input.value.html));
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -127,24 +132,25 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
       if (current()) setSubmitting(false);
       return;
     }
-    input.begin();
     await followInSession(
       () =>
-        activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
-          if (!current() || !view.current) return;
-          input.confirmed("<p></p>");
-          detailInput?.returnFocus(COMPOSER_EDITOR);
-          preparations.files!.clear();
-          preparations.upload?.cancel();
-          reset({ comment_html: "<p></p>" });
-          editorRef.current?.clearEditor();
-          setToast({
-            type: TOAST_TYPE.SUCCESS,
-            title: t("common.success"),
-            message: t("issue.comments.create.success"),
-          });
-          onSubmitCallback?.(comment.id);
-        }),
+        input.send((confirm) =>
+          activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
+            confirm("<p></p>");
+            if (!current() || !view.current) return;
+            detailInput?.returnFocus(COMPOSER_EDITOR);
+            preparations.files!.clear();
+            preparations.upload?.cancel();
+            reset({ comment_html: "<p></p>" });
+            editorRef.current?.clearEditor();
+            setToast({
+              type: TOAST_TYPE.SUCCESS,
+              title: t("common.success"),
+              message: t("issue.comments.create.success"),
+            });
+            onSubmitCallback?.(comment.id);
+          })
+        ),
       {
         failed: (error) => {
           if (current() && !(error instanceof SessionChangedError)) {

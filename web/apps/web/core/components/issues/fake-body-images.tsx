@@ -122,10 +122,12 @@ export async function bodyImagesTab() {
       );
     } else if (call.path.endsWith("/complete")) {
       const currentID = call.path.split("/").at(-2)!;
+      const prepared = tab.assets.get(currentID)!;
       const row = {
-        ...tab.assets.get(currentID)!,
+        ...prepared,
         state: "uploaded" as const,
-        is_bound: tab.assets.get(currentID)!.purpose.endsWith("ATTACHMENT"),
+        // what is attached to a comment not sent yet is bound as nerve takes the comment
+        is_bound: prepared.purpose.endsWith("ATTACHMENT") && prepared.scope.kind !== "new_comment",
         width: 2,
         height: 2,
       };
@@ -277,8 +279,7 @@ export async function bodyImagesTab() {
   };
 }
 export const editor = () => document.querySelector<HTMLElement>('.tiptap[contenteditable="true"]');
-export const paste = async (html?: string, files: File[] = []) => {
-  const field = editor();
+export const paste = async (html?: string, files: File[] = [], field = editor()) => {
   expect(field).not.toBeNull();
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {

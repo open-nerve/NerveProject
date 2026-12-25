@@ -8,8 +8,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { runInAction } from "mobx";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { track } from "@/lib/auth/fake-time";
 import { answerLeave, heldInput, leaveQuestion, letGo, View } from "./fake-held-input";
-import { LeaveGuardProvider, useLeave, type Leaving } from "./leave-guard";
+import { LeaveGuardProvider, useLeave, useLeaveSession, type Leaving } from "./leave-guard";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
@@ -17,11 +18,13 @@ let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
 let leave: ReturnType<typeof useLeave>;
+let leaveSession: ReturnType<typeof useLeaveSession>;
 let warned: ReturnType<typeof vi.spyOn>;
 const anotherPage = (leaving: Leaving) => leaving.kind === "page" && leaving.from.pathname !== leaving.to.pathname;
 const pageOrPeek = (leaving: Leaving) => leaving.kind === "peek" || anotherPage(leaving);
 function Page() {
   leave = useLeave();
+  leaveSession = useLeaveSession();
   return (
     <>
       <input aria-label="field" />
@@ -113,6 +116,30 @@ it("a navigation while the question of another leaving is open takes its place",
   await answerLeave("discard");
   expect([window.location.pathname, go.mock.calls.length]).toEqual(["/ws/before", 0]);
 });
+it("a navigation takes the place of a sign-out asked about too, which can then be asked for again", async () => {
+  const first = track(leaveSession());
+  await settled();
+  expect(leaveQuestion()).toBeDefined();
+  await back();
+  expect([first.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  await answerLeave("common.cancel");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/here"]);
+  const second = track(leaveSession());
+  await settled();
+  await answerLeave("discard");
+  expect(second.value).toBe(true);
+});
+it("a navigation asked about while a sign-out waits for a save has the sign-out given up", async () => {
+  await act(async () => runInAction(() => Object.assign(peek, { held: false, saving: true })));
+  const signedOut = track(leaveSession());
+  await back();
+  expect([signedOut.settled, leaveQuestion() === undefined]).toEqual([false, false]);
+  await letGo(peek);
+  await settled();
+  expect([signedOut.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  await answerLeave("discard");
+  expect(window.location.pathname, "the answer is the navigation's").toBe("/ws/before");
+});
 it("asks again after a refusal, and gives up the question with the input", async () => {
   await back();
   await answerLeave("common.cancel");
@@ -124,7 +151,7 @@ it("asks again after a refusal, and gives up the question with the input", async
   await letGo(peek);
   await settled();
   expect(leaveQuestion()).toBeUndefined();
-  await act(async () => runInAction(() => Object.assign(page, { held: true, unsaved: true })));
+  await act(async () => runInAction(() => Object.assign(page, { held: true })));
   await settled();
   expect(leaveQuestion(), "input held later is not asked about by itself").toBeUndefined();
   await back();
@@ -141,12 +168,12 @@ it("registers no blocker while nothing is held: the router would warn of an entr
   });
   expect(warned).not.toHaveBeenCalled();
 });
-it("has the browser ask before a reload while input is unsaved, held or on its way", async () => {
+it("has the browser ask before a reload while input is held or on its way", async () => {
   await letGo(page);
   expect(reload()).toBe(true);
   await letGo(peek);
   expect(reload()).toBe(false);
-  await act(async () => runInAction(() => Object.assign(peek, { unsaved: true })));
+  await act(async () => runInAction(() => Object.assign(peek, { saving: true })));
   expect(reload()).toBe(true);
   await navigate("/ws/next");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/next"]);

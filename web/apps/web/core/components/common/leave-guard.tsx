@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { computed, makeObservable, observable, runInAction } from "mobx";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { computed, makeObservable, observable, runInAction, when } from "mobx";
 import { observer } from "mobx-react";
 import { useBlocker, type BlockerFunction, type Location } from "react-router";
 // nerve imports
@@ -14,11 +14,14 @@ import { AlertModalCore } from "@nerve/ui";
 /** What the user leaves: the page, by a navigation; the peek open; the notification previewed. */
 export type Leaving = { kind: "page"; from: Location; to: Location } | { kind: "peek" } | { kind: "preview" };
 
-/** The input a view keeps, as it is when asked. */
+/** The input a view keeps that nerve does not hold yet, as it is when asked. */
 export type KeptInput = {
-  /** Whether nerve does not hold it yet: the browser's own leaving (a reload, a closed tab) may cut its save off. */
-  readonly unsaved: boolean;
-  /** Whether nothing will save it but the user himself: any leaving loses it. */
+  /**
+   * Whether some of it is on its way to nerve, or will go by itself. It goes on when the view ends, but not when the
+   * page does (a reload, a closed tab) or the session.
+   */
+  readonly saving: boolean;
+  /** Whether some of it is saved by nothing but the user: any leaving loses it. */
   readonly held: boolean;
 };
 type View = { input: KeptInput; endsWith: (leaving: Leaving) => boolean };
@@ -26,33 +29,59 @@ type View = { input: KeptInput; endsWith: (leaving: Leaving) => boolean };
 type Asked = {
   leave: () => void;
   stay?: () => void;
+  /** Whether it is the session that is left: the question then stays until its answer, though the input be saved. */
+  session?: boolean;
   /** What had the focus. */
   from: Element | null;
 };
+
+/** How long a sign-out waits for a save: longer than nerve's own 4 s + 2 s (M2 design 3.5), as the logout does. */
+const SAVE_TIMEOUT_MS = 8_000;
 
 class LeaveGuard {
   private readonly views = observable.set<View>([], { deep: false });
   question: Asked | undefined = undefined;
   /** What follows the user's answer. */
   answered: { follow: () => void } | undefined = undefined;
+  /** The sign-out that waits or is asked about, until it is known whether the user goes on with it. */
+  private leavingSession: AbortController | undefined = undefined;
   constructor() {
-    makeObservable(this, { question: observable.ref, answered: observable.ref, holding: computed });
+    makeObservable(this, {
+      question: observable.ref,
+      answered: observable.ref,
+      holding: computed,
+      saving: computed,
+    });
   }
   get holding(): boolean {
     return [...this.views].some(({ input }) => input.held);
+  }
+  get saving(): boolean {
+    return [...this.views].some(({ input }) => input.saving);
   }
   loses(leaving: Leaving): boolean {
     return [...this.views].some(({ input, endsWith }) => endsWith(leaving) && input.held);
   }
   register = (view: View): (() => void) => {
     runInAction(() => this.views.add(view));
-    return () => runInAction(() => void this.views.delete(view));
+    // What the view sends as it ends is on its way for a while more, and lost with the session until then.
+    return () =>
+      void when(
+        () => !view.input.saving,
+        () => this.views.delete(view)
+      );
   };
-  ask(leave: () => void, stay?: () => void): void {
+  /** A navigation begun while another question is open takes its place: a sign-out asked about is then given up. */
+  ask(asked: Omit<Asked, "from">): void {
     const from = this.question ? this.question.from : document.activeElement;
+    if (this.question?.session) this.question.stay?.();
     runInAction(() => {
-      this.question = { leave, stay, from };
+      this.question = { ...asked, from };
     });
+  }
+  /** What a question was about is no longer held: that leaving is given up, and asked about anew the next time. */
+  withdraw(): void {
+    if (this.question && !this.question.session) this.answer();
   }
   answer(follow?: () => void): void {
     runInAction(() => {
@@ -60,19 +89,44 @@ class LeaveGuard {
       this.answered = follow && { follow };
     });
   }
+  /**
+   * Whether the user goes on to sign out, which ends every view and what is still on its way: waits for the saves, and
+   * asks about what is not saved once they have ended, or take too long. While a question is open, or a sign-out waits
+   * already, there is no other. Not once they have left the workspace meanwhile.
+   */
+  async leaveSession(): Promise<boolean> {
+    if (this.leavingSession || this.question) return false;
+    const { signal } = (this.leavingSession = new AbortController());
+    await when(() => !this.saving, { timeout: SAVE_TIMEOUT_MS, signal }).catch(() => undefined);
+    const loses = this.saving || this.holding;
+    const leaves = !signal.aborted && (!loses || (await this.lettingGo(signal)));
+    this.leavingSession = undefined;
+    return leaves;
+  }
+  private async lettingGo(signal: AbortSignal): Promise<boolean> {
+    if (this.question) return false;
+    return new Promise((resolve) => {
+      signal.addEventListener("abort", () => resolve(false));
+      this.ask({ session: true, leave: () => resolve(true), stay: () => resolve(false) });
+    });
+  }
+  /** The workspace is left, and nothing is drawn any more to ask by: a sign-out from it is given up. */
+  end = (): void => this.leavingSession?.abort();
 }
 
 /** None outside the workspace's layout, where nothing keeps input: whatever is left there is left at once. */
 const LeaveGuardContext = createContext<LeaveGuard | undefined>(undefined);
 
 /**
- * Asks "Discard unsaved changes?" before the user leaves a view below that keeps input nothing but he will save
- * (useLeaveConfirmation), however he leaves it: by a navigation, or by what a page closes or replaces itself
- * (useLeave). One guard for the page: the router takes one blocker at a time, while a work item's page and the peek
- * above it each keep input. The workspace's layout holds it, so that it ends with the session and the workspace.
+ * Asks "Discard unsaved changes?" before the user leaves a view below that keeps input only they can save
+ * (useLeaveConfirmation), however they leave it: by a navigation, by what a page closes or replaces itself (useLeave),
+ * or by signing out (useLeaveSession). One guard for the page: the router takes one blocker at a time, while a work
+ * item's page and the peek above it each keep input. The workspace's layout holds it, around the menus that sign out
+ * too, so that it ends with the session and the workspace, and a sign-out still waiting with it.
  */
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const [guard] = useState(() => new LeaveGuard());
+  useLayoutEffect(() => guard.end, [guard]);
   return (
     <LeaveGuardContext.Provider value={guard}>
       {children}
@@ -81,34 +135,41 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
+  const { holding, question, answered } = guard;
+  // A microtask after the commit that takes the dialog away, as Headless UI has given the focus back by then: what
+  // the answer leads to finds the page as if nothing had been asked, and its own focus holds.
+  useEffect(() => {
+    if (answered) queueMicrotask(answered.follow);
+  }, [answered]);
+  return (
+    <>
+      {holding && <PageBlocker guard={guard} />}
+      {question && <LeaveQuestion guard={guard} question={question} />}
+    </>
+  );
+});
+
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
  * entry it did not make itself (an in-page anchor's). It is registered by the effects of the commit that follows the
  * input's becoming held, two commits with useBlocker's own: a navigation begun before them is not asked about.
  */
-const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
-  return guard.holding ? <LeaveQuestion guard={guard} /> : null;
-});
-
-const LeaveQuestion = observer(function LeaveQuestion({ guard }: { guard: LeaveGuard }) {
-  const { t } = useTranslation();
-  const { question, answered } = guard;
+function PageBlocker({ guard }: { guard: LeaveGuard }) {
   const blocks = useCallback<BlockerFunction>(
     ({ currentLocation, nextLocation }) => guard.loses({ kind: "page", from: currentLocation, to: nextLocation }),
     [guard]
   );
   const blocker = useBlocker(blocks);
   useEffect(() => {
-    if (blocker.state === "blocked") guard.ask(blocker.proceed, blocker.reset);
+    if (blocker.state === "blocked") guard.ask({ leave: blocker.proceed, stay: blocker.reset });
   }, [blocker, guard]);
-  // A microtask after the commit that takes the dialog away, as Headless UI has given the focus back by then: what
-  // the answer leads to finds the page as if nothing had been asked, and its own focus holds.
-  useEffect(() => {
-    if (answered) queueMicrotask(answered.follow);
-  }, [answered]);
-  useEffect(() => () => guard.answer(), [guard]);
+  useEffect(() => () => guard.withdraw(), [guard]);
+  return null;
+}
 
-  if (!question) return null;
+function LeaveQuestion({ guard, question }: { guard: LeaveGuard; question: Asked }) {
+  const { t } = useTranslation();
   const { leave, stay, from } = question;
   return (
     <AlertModalCore
@@ -129,7 +190,7 @@ const LeaveQuestion = observer(function LeaveQuestion({ guard }: { guard: LeaveG
       }
     />
   );
-});
+}
 
 /**
  * Leaves something, by go, once the user has let go of the input that would be lost: at once when there is none. key
@@ -144,10 +205,16 @@ export function useLeave(): (leaving: Leaving, go: () => void, key?: KeyboardEve
       if (guard?.question) return;
       if (!guard?.loses(leaving)) return go();
       key?.preventDefault();
-      guard.ask(go);
+      guard.ask({ leave: go });
     },
     [guard]
   );
+}
+
+/** Tells whether the user goes on to sign out (LeaveGuard's leaveSession): at once where nothing keeps input. */
+export function useLeaveSession(): () => Promise<boolean> {
+  const guard = useContext(LeaveGuardContext);
+  return useCallback(async () => !guard || guard.leaveSession(), [guard]);
 }
 
 /**
@@ -160,7 +227,7 @@ export function useLeaveConfirmation(input: KeptInput, endsWith: (leaving: Leavi
   useEffect(() => guard?.register({ input, endsWith }), [guard, input, endsWith]);
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!input.unsaved) return;
+      if (!input.saving && !input.held) return;
       event.preventDefault();
       event.returnValue = "";
     };

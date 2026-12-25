@@ -47,5 +47,8 @@ export function useCommentPreparations(
   }, [root, view, changed]);
   const files = view?.current && held?.view === view ? held.files : undefined;
   const transferIncomplete = !!upload && !["idle", "cancelled", "ready"].includes(upload.phase);
-  return { files, upload, ready: !!files?.ready && !transferIncomplete };
+  // A file that has come is the comment's once it is selected, a moment later.
+  const come = upload?.readyAsset;
+  const awaited = !!upload?.busy || (!!come && !files?.ids.includes(come.id));
+  return { files, upload, awaited, ready: !!files?.ready && !transferIncomplete };
 }
