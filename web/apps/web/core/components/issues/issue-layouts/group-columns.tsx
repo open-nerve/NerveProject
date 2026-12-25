@@ -18,7 +18,8 @@ type ColumnScope = {
   workspaceSlug: string | undefined;
   projectId: string | undefined;
   isWorkspaceLevel: boolean;
-  groupIds?: Iterable<string>;
+  /** The groups nerve's answer has, by their keys, "none" the one of the work items without a value. */
+  groupIds: string[];
 };
 
 /**
@@ -29,11 +30,14 @@ type ColumnScope = {
 export function getGroupByColumns({
   groupBy,
   includeNone,
-  ...scope
-}: ColumnScope & {
+  groupIds,
+  ...page
+}: Omit<ColumnScope, "groupIds"> & {
+  groupIds?: Iterable<string>;
   groupBy: TIssueGroupByOptions | undefined;
   includeNone: boolean;
 }): IGroupByColumn[] | undefined {
+  const scope: ColumnScope = { ...page, groupIds: [...(groupIds ?? [])] };
   const workspace = scope.workspaceSlug ? rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug) : undefined;
   if (!workspace) return undefined;
   if (!scope.isWorkspaceLevel) {
@@ -60,6 +64,15 @@ export function getGroupByColumns({
     module: (columnScope) => planningColumns("modules", columnScope),
   };
   return columns[groupBy]?.(scope);
+}
+
+/**
+ * The groups nerve's answer has that the directory does not list, None aside, in the answer's order. Each gets a column
+ * after the directory's: the layouts draw columns, so without one its work items would show nowhere on the page.
+ */
+function unlisted({ groupIds }: ColumnScope, listed: Iterable<string>): string[] {
+  const ids = new Set(listed).add("none");
+  return groupIds.filter((id) => !ids.has(id));
 }
 
 /** The groupings by a domain of the project's planning: by its cycle, by its modules. */
@@ -176,15 +189,12 @@ const PLANNING_GROUPS: Record<PlanningDomain, () => PlanningGroups> = {
  * A column nerve refuses a work item's joining says why: an archived or ended value, or any value while the project
  * has the domain turned off; None never. A list of several projects has no such columns (nerve refuses the grouping).
  */
-function planningColumns(
-  domain: PlanningDomain,
-  { projectId, isWorkspaceLevel, groupIds }: ColumnScope
-): IGroupByColumn[] | undefined {
-  const project = isWorkspaceLevel ? undefined : rootStore.projectRoot.project.getProjectById(projectId);
+function planningColumns(domain: PlanningDomain, scope: ColumnScope): IGroupByColumn[] | undefined {
+  const project = scope.isWorkspaceLevel ? undefined : rootStore.projectRoot.project.getProjectById(scope.projectId);
   if (!project) return undefined;
   const groups = PLANNING_GROUPS[domain]();
   const listed = groups.listed(project.id) ?? [];
-  const answered = [...(groupIds ?? [])].filter((id) => id !== "none" && !listed.includes(id));
+  const answered = unlisted(scope, listed);
   const archived = (groups.archive(project.id) ?? []).filter((id) => answered.includes(id));
   const on = planningOn(project, domain);
   return [
@@ -231,9 +241,11 @@ function projectColumns(scope: ColumnScope): IGroupByColumn[] {
     payload: { project_id: project.id },
   }));
 }
-function stateColumns({ projectId, isWorkspaceLevel }: ColumnScope): IGroupByColumn[] | undefined {
-  if (isWorkspaceLevel || !projectId) return undefined;
-  return rootStore.state.getProjectStates(projectId)?.map((state) => ({
+function stateColumns(scope: ColumnScope): IGroupByColumn[] | undefined {
+  const states =
+    scope.isWorkspaceLevel || !scope.projectId ? undefined : rootStore.state.getProjectStates(scope.projectId);
+  if (!states) return undefined;
+  const listed = states.map((state) => ({
     id: state.id,
     name: state.name,
     icon: (
@@ -248,6 +260,9 @@ function stateColumns({ projectId, isWorkspaceLevel }: ColumnScope): IGroupByCol
     ),
     payload: { state_id: state.id },
   }));
+  const ids = states.map(({ id }) => id);
+  // a state made since the page read the project's has no name here yet
+  return [...listed, ...unlisted(scope, ids).map((id) => ({ id, name: "—", payload: { state_id: id } }))];
 }
 function stateGroupColumns(): IGroupByColumn[] {
   return Object.values(STATE_GROUPS).map((group) => ({
@@ -269,7 +284,8 @@ function priorityColumns(): IGroupByColumn[] {
     payload: { priority: priority.key },
   }));
 }
-function labelColumns({ isWorkspaceLevel, projectId, workspaceSlug, groupIds }: ColumnScope): IGroupByColumn[] {
+function labelColumns(scope: ColumnScope): IGroupByColumn[] {
+  const { isWorkspaceLevel, projectId, workspaceSlug } = scope;
   const workspace = workspaceSlug ? rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug) : undefined;
   const labels = isWorkspaceLevel
     ? Object.values(rootStore.label.labelMap).filter((label) => {
@@ -280,53 +296,62 @@ function labelColumns({ isWorkspaceLevel, projectId, workspaceSlug, groupIds }: 
       })
     : (rootStore.label.getProjectLabels(projectId) ?? []);
   const held = new Map(labels.map((label) => [label.id, label]));
-  // The server owns group membership/counts. The workspace's label catalog names its groups (M7/P6b spec 2.12): only a
-  // label deleted after its read, or a page that holds none yet, leaves a returned group without a name.
-  const ids = new Set([...held.keys(), ...(isWorkspaceLevel ? (groupIds ?? []) : []), "none"]);
-  return [...ids].map((id) => ({
+  // The server owns group membership/counts. The workspace's label catalog names its groups (M7/P6b spec 2.12), the
+  // project's labels its project's: only a label made or deleted after its read, or a page that holds none yet, leaves
+  // a returned group without a name.
+  return [...held.keys(), ...unlisted(scope, held.keys()), "none"].map((id) => ({
     id,
     name: id === "none" ? "None" : (held.get(id)?.name ?? "—"),
     icon: <div className="h-3 w-3 rounded-full" style={{ backgroundColor: held.get(id)?.color || "#666" }} />,
     payload: id === "none" ? {} : { label_ids: [id] },
   }));
 }
-function memberIds(scope: ColumnScope): string[] {
+/** The project's members but its guests, whom nerve assigns its work items; undefined until read. */
+function memberIds(scope: ColumnScope): string[] | undefined {
   return scope.isWorkspaceLevel
     ? scope.workspaceSlug
       ? rootStore.memberRoot.workspace.getWorkspaceMemberIds(scope.workspaceSlug)
       : []
     : scope.projectId
-      ? (rootStore.memberRoot.project.getProjectMemberIds(scope.projectId, false) ?? [])
+      ? (rootStore.memberRoot.project.getProjectMemberIds(scope.projectId, false) ?? undefined)
       : [];
 }
+/**
+ * The columns of a grouping by people: the members, then everyone else the answer has, named as far as the workspace's
+ * members have him. He left the project or is its guest and keeps the work items he had (M4 design 3.6), but nerve
+ * assigns him none anew: his column among the assignees gives a new work item nothing and refuses one's joining it.
+ * While the project's members are not read no one is known to be such.
+ */
 function memberColumns(scope: ColumnScope, assignee: boolean): IGroupByColumn[] {
   const workspaceID = scope.workspaceSlug
     ? rootStore.workspaceRoot.getWorkspaceBySlug(scope.workspaceSlug)?.id
     : undefined;
-  return memberIds(scope).flatMap((id) => {
-    const member = rootStore.memberRoot.getUserDetails(id);
-    return member
-      ? [
-          {
-            id,
-            name: member.display_name,
-            icon: (
-              <ProfileAvatar
-                alt={member.display_name}
-                fallback={member.display_name?.[0]?.toUpperCase()}
-                source={{ kind: "member", workspaceID: workspaceID ?? "", memberID: id }}
-                size="xs"
-              />
-            ),
-            payload: assignee ? { assignee_ids: [id] } : {},
-          },
-        ]
-      : [];
+  const members = memberIds(scope);
+  return [...(members ?? []), ...unlisted(scope, members ?? [])].map((id) => {
+    const name = rootStore.memberRoot.getUserDetails(id)?.display_name;
+    const unassignable = assignee && !!members && !members.includes(id);
+    const column: IGroupByColumn = {
+      id,
+      name: name ?? "—",
+      icon: (
+        <ProfileAvatar
+          alt={name}
+          fallback={name?.[0]?.toUpperCase()}
+          source={{ kind: "member", workspaceID: workspaceID ?? "", memberID: id }}
+          size="xs"
+        />
+      ),
+      payload: assignee && !unassignable ? { assignee_ids: [id] } : {},
+    };
+    if (unassignable) column.refusal = "unassignable";
+    return column;
   });
 }
+const NO_ONE: IGroupByColumn = { id: "none", name: "None", icon: <Avatar size="xs" />, payload: {} };
 function assigneeColumns(scope: ColumnScope): IGroupByColumn[] {
-  return [...memberColumns(scope, true), { id: "none", name: "None", icon: <Avatar size="xs" />, payload: {} }];
+  return [...memberColumns(scope, true), NO_ONE];
 }
 function creatorColumns(scope: ColumnScope): IGroupByColumn[] {
-  return memberColumns(scope, false);
+  // every work item has a creator but one whose account nerve no longer has: None only when the answer has such
+  return [...memberColumns(scope, false), ...(scope.groupIds.includes("none") ? [NO_ONE] : [])];
 }

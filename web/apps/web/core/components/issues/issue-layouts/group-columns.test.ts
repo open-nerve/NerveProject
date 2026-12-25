@@ -2,10 +2,22 @@
 // The columns of a grouping by cycle and by module (P7b spec 2.4, R4): the project's cycles (modules) that are not
 // archived in nerve's order, then the archived ones the answer has, named once the archive is read, then those the
 // answer has that neither list does, "None" last; and the column of each that nerve refuses a work item's joining.
+// Any other grouping by a directory gives the answer's groups the directory does not list a column too, after the
+// directory's own: a person who left the project or is its guest, a label or a state made since the page read them.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module } from "@nerve/api-client";
-import type { IGroupByColumn } from "@nerve/types";
-import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
+import type { IGroupByColumn, TIssueGroupByOptions } from "@nerve/types";
+import { loadLabels, loadStates } from "@/store/fake-project-lists";
+import { loadProjectMembers, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
+import {
+  cycleOf,
+  labelOf,
+  loadProjects,
+  moduleOf,
+  projectMemberOf,
+  projectOf,
+  stateOf,
+} from "@/store/project/fake-projects";
 import { loadArchivedCycles, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/fake-modules";
 import { issueStoreTab } from "@/store/issue/fake-issues";
@@ -31,7 +43,7 @@ afterEach(() => {
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
-const columns = (groupBy: "cycle" | "module", groupIds: string[], isWorkspaceLevel = false) =>
+const columns = (groupBy: TIssueGroupByOptions, groupIds: string[], isWorkspaceLevel = false) =>
   getGroupByColumns({ groupBy, includeNone: true, isWorkspaceLevel, groupIds, workspaceSlug: "ws", projectId: "A" });
 const shown = (list: IGroupByColumn[] | undefined) =>
   list?.map(({ id, name, payload, archived, refusal }) => ({ id, name, payload, archived, refusal }));
@@ -172,6 +184,83 @@ it("refuses every column with a value while the project has the domain turned of
 it("gives no cycle or module columns to a list of several projects", async () => {
   expect(columns("cycle", ["none"], true)).toBeUndefined();
   expect(columns("module", ["none"], true)).toBeUndefined();
+});
+
+const column = (
+  id: string,
+  name: string,
+  payload: IGroupByColumn["payload"],
+  fields: Partial<IGroupByColumn> = {}
+) => ({
+  ...unnamed(id, payload),
+  name,
+  ...fields,
+});
+
+/** Ann and Bea are the project's members and Gil its guest; Leo left it, a member of the workspace still. */
+async function people() {
+  const profiles = ["Ann", "Bea", "Gil", "Leo"].map((name) => membershipOf(name, {}, "ws"));
+  await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, profiles);
+  const members = [
+    projectMemberOf(tab.project, "Bea"),
+    projectMemberOf(tab.project, "Gil", 5),
+    projectMemberOf(tab.project, "Ann"),
+  ];
+  await loadProjectMembers(tab.nerve, tab.app.memberRoot, "A", members);
+}
+/** nerve's groups, by the text of their keys: a member, the guest, one no profile names, and the one who left. */
+const answeredPeople = ["u-Ann", "u-Gil", "u-Gone", "u-Leo"];
+
+it("gives everyone the answer assigns work items to a column: the members, then the others, None last", async () => {
+  await people();
+  const refusal = "unassignable" as const;
+  expect(shown(columns("assignees", [...answeredPeople, "none"]))).toEqual([
+    column("u-Ann", "Ann", { assignee_ids: ["u-Ann"] }),
+    column("u-Bea", "Bea", { assignee_ids: ["u-Bea"] }),
+    column("u-Gil", "Gil", {}, { refusal }),
+    column("u-Gone", "—", {}, { refusal }),
+    column("u-Leo", "Leo", {}, { refusal }),
+    none,
+  ]);
+  // Who is no member and has no work item of the answer has no column.
+  expect(shown(columns("assignees", ["none"]))?.map(({ id }) => id)).toEqual(["u-Ann", "u-Bea", "none"]);
+});
+
+it("gives everyone who created a work item of the answer a column, and those of no known creator None", async () => {
+  await people();
+  const creators = [
+    column("u-Ann", "Ann", {}),
+    column("u-Bea", "Bea", {}),
+    column("u-Gil", "Gil", {}),
+    column("u-Gone", "—", {}),
+    column("u-Leo", "Leo", {}),
+  ];
+  expect(shown(columns("created_by", answeredPeople))).toEqual(creators);
+  expect(shown(columns("created_by", [...answeredPeople, "none"]))).toEqual([...creators, none]);
+});
+
+it("refuses no one an assignment while the project's members are not read: nerve decides", async () => {
+  await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, [membershipOf("Ann", {}, "ws")]);
+  expect(shown(columns("assignees", ["u-Ann", "none"]))).toEqual([
+    column("u-Ann", "Ann", { assignee_ids: ["u-Ann"] }),
+    none,
+  ]);
+});
+
+it("gives a label and a state of the answer made since the page read the project's a column, unnamed", async () => {
+  const bug = labelOf(tab.project, "Bug", 1);
+  const todo = stateOf(tab.project, "Todo", "unstarted", 1);
+  await loadLabels(tab.nerve, tab.app.label, [bug], tab.project);
+  await loadStates(tab.nerve, tab.app.state, [todo], tab.project);
+  expect(shown(columns("labels", ["new", bug.id, "none"]))).toEqual([
+    column(bug.id, "Bug", { label_ids: [bug.id] }),
+    column("new", "—", { label_ids: ["new"] }),
+    none,
+  ]);
+  expect(shown(columns("state", ["new", todo.id]))).toEqual([
+    column(todo.id, "Todo", { state_id: todo.id }),
+    column("new", "—", { state_id: "new" }),
+  ]);
 });
 
 // A grouping nerve keeps that the web has no columns for, target_date saved through the API, has none: the layouts

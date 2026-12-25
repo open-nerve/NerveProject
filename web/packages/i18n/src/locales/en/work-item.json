@@ -43,6 +43,7 @@
       }
     },
     "new": "New work item",
+    "unassignable": "Work items can only be assigned to the project's admins and members.",
     "adding": "Adding work item",
     "create": {
       "success": "Work item created successfully"

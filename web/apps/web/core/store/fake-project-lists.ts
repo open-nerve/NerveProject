@@ -11,10 +11,10 @@ import type { ApiClient, Label, LabelCreate, Project, State, StateCreate } from 
 import type { FakeNerve } from "@/lib/auth/fake-nerve";
 import { answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot } from "@/store/fake-root";
-import { LabelStore } from "@/store/label.store";
+import { LabelStore, type ILabelStore } from "@/store/label.store";
 import { labelOf, projectOf, projectTab } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
-import { StateStore } from "@/store/state.store";
+import { StateStore, type IStateStore } from "@/store/state.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
 export const acme = workspaceOf("acme");
@@ -86,13 +86,13 @@ export async function listTab<S>(Store: new (root: RootStore, api: ApiClient) =>
 }
 
 /** The store fetches the project's states, web's unless it says, and nerve lists these. */
-export function loadStates(nerve: FakeNerve, store: StateStore, states: State[], project: Project = web) {
+export function loadStates(nerve: FakeNerve, store: IStateStore, states: State[], project: Project = web) {
   const path = `/api/v0/projects/${project.id}/states`;
   return answered(nerve, () => store.fetchProjectStates(project.id), ["GET", path], { data: states }, "the states");
 }
 
 /** The store fetches the project's labels, web's unless it says, and nerve lists these. */
-export function loadLabels(nerve: FakeNerve, store: LabelStore, labels: Label[], project: Project = web) {
+export function loadLabels(nerve: FakeNerve, store: ILabelStore, labels: Label[], project: Project = web) {
   const path = `/api/v0/projects/${project.id}/labels`;
   return answered(nerve, () => store.fetchProjectLabels(project.id), ["GET", path], { data: labels }, "the labels");
 }
