@@ -58,7 +58,7 @@ make          # 查看所有命令
 - **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
   - 改 `VERSION ?=`；
   - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版；
-  - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
+  - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。接口有不兼容的改动时写明改了什么：接口文档的总说明是这样答应写程序的人的。
 
   后两样漏了，`make lint-web`（`tools/deploy-docs.mjs` 的 D4）会红。
 
