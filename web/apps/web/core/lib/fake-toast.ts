@@ -24,7 +24,14 @@ export function setToast(toast: Toast): string {
   return id;
 }
 
+const shown = (id: string) => toasts.find((toast) => ids.get(toast) === id);
+
 export function dismissToast(id: string) {
-  const at = toasts.findIndex((toast) => ids.get(toast) === id);
-  if (at !== -1) toasts.splice(at, 1);
+  const toast = shown(id);
+  if (toast) toasts.splice(toasts.indexOf(toast), 1);
+}
+
+export function retitleToast(id: string, title: string) {
+  const toast = shown(id);
+  if (toast) toast.title = title;
 }

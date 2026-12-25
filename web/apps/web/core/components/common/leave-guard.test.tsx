@@ -19,7 +19,7 @@ let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
 let leave: ReturnType<typeof useLeave>;
-let leaveSession: ReturnType<typeof useLeaveSession>;
+let leaveSession: () => Promise<boolean>;
 let warned: ReturnType<typeof vi.spyOn>;
 /** What the page at /ws/here/slow waits for before it is shown, as a page's code on its way. */
 let slow: ReturnType<typeof heldChange<null>>;
@@ -27,7 +27,8 @@ const anotherPage = (leaving: Leaving) => leaving.kind === "page" && leaving.fro
 const pageOrPeek = (leaving: Leaving) => leaving.kind === "peek" || anotherPage(leaving);
 function Page() {
   leave = useLeave();
-  leaveSession = useLeaveSession();
+  const leaves = useLeaveSession();
+  leaveSession = () => leaves(() => undefined);
   return (
     <>
       <input aria-label="field" />

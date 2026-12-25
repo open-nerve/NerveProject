@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Toast, dismissToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
+import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
 import { Tooltip } from "@nerve/propel/tooltip";
 
@@ -59,6 +59,20 @@ it("keeps the toast of what is going on until it is dismissed, while any other g
   await act(async () => dismissToast(going));
   await pass(1_000);
   expect(shown()).toEqual([]);
+});
+
+it("has the toast of what is going on say another thing where it is, and stay as before", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(<Toast theme="light" label="Notifications" closeLabel="Close" />));
+  let going = "";
+  await act(async () => {
+    going = setToast({ type: TOAST_TYPE.LOADING, title: "Going on" });
+  });
+  const dialog = document.querySelector('[role="dialog"]')!;
+  await act(async () => retitleToast(going, "Done"));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+  expect([...document.querySelectorAll('[role="dialog"]')]).toEqual([dialog]);
+  expect(dialog.textContent).toBe("Done");
 });
 
 it("a reaction reports users beyond the display limit", async () => {

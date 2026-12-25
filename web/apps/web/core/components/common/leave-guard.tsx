@@ -9,7 +9,6 @@ import { observer } from "mobx-react";
 import { useBlocker, useLocation, useNavigation, type BlockerFunction, type Location } from "react-router";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { dismissToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { AlertModalCore } from "@nerve/ui";
 
 /** What the user leaves: the page, by a navigation; the peek open; the notification previewed. */
@@ -38,23 +37,18 @@ type Asked = {
 
 /** How long a sign-out waits for a save: longer than nerve's own 4 s + 2 s (M2 design 3.5), as the logout does. */
 const SAVE_TIMEOUT_MS = 8_000;
-/** How long it waits before it says so: most saves take less. */
-const SILENT_MS = 500;
 
 class LeaveGuard {
   private readonly views = observable.set<View>([], { deep: false });
   question: Asked | undefined = undefined;
   /** What follows the user's answer. */
   answered: { follow: () => void } | undefined = undefined;
-  /** Whether a sign-out waits for a save. */
-  waiting = false;
   /** The sign-out that waits or is asked about, until it is known whether the user goes on with it. */
   private leavingSession: AbortController | undefined = undefined;
   constructor() {
     makeObservable(this, {
       question: observable.ref,
       answered: observable.ref,
-      waiting: observable,
       holding: computed,
       saving: computed,
     });
@@ -97,16 +91,15 @@ class LeaveGuard {
   }
   /**
    * Whether the user goes on to sign out, which ends every view and what is still on its way: waits for the saves, and
-   * asks about what is not saved once they have ended, or take too long. While a question is open, or a sign-out waits
-   * already, there is no other. Not once they have gone elsewhere meanwhile (end).
+   * asks about what is not saved once they have ended, or take too long; onAsk hears that it does. While a question is
+   * open, or a sign-out waits already, there is no other. Not once they have gone elsewhere meanwhile (end).
    */
-  async leaveSession(): Promise<boolean> {
+  async leaveSession(onAsk: () => void): Promise<boolean> {
     if (this.leavingSession || this.question) return false;
     const { signal } = (this.leavingSession = new AbortController());
-    runInAction(() => (this.waiting = true));
     await when(() => !this.saving, { timeout: SAVE_TIMEOUT_MS, signal }).catch(() => undefined);
-    runInAction(() => (this.waiting = false));
     const loses = this.saving || this.holding;
+    if (loses) onAsk();
     const leaves = !signal.aborted && (!loses || (await this.lettingGo(signal)));
     this.leavingSession = undefined;
     return leaves;
@@ -150,7 +143,7 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
 }
 
 const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
-  const { holding, question, answered, waiting } = guard;
+  const { holding, question, answered } = guard;
   // A microtask after the commit that takes the dialog away, as Headless UI has given the focus back by then: what
   // the answer leads to finds the page as if nothing had been asked, and its own focus holds.
   useEffect(() => {
@@ -160,26 +153,9 @@ const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
     <>
       {holding && <PageBlocker guard={guard} />}
       {question && <LeaveQuestion guard={guard} question={question} />}
-      {waiting && <SavingToast />}
     </>
   );
 });
-
-/** Says that a sign-out waits for a save, once that takes a while: nothing else on the page tells it. */
-function SavingToast() {
-  const { t } = useTranslation();
-  useEffect(() => {
-    let toast: string | undefined;
-    const timer = setTimeout(() => {
-      toast = setToast({ type: TOAST_TYPE.LOADING, title: t("auth.sign_out.toast.saving") });
-    }, SILENT_MS);
-    return () => {
-      clearTimeout(timer);
-      if (toast) dismissToast(toast);
-    };
-  }, [t]);
-  return null;
-}
 
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
@@ -243,9 +219,9 @@ export function useLeave(): (leaving: Leaving, go: () => void, key?: KeyboardEve
 }
 
 /** Tells whether the user goes on to sign out (LeaveGuard's leaveSession): at once where nothing keeps input. */
-export function useLeaveSession(): () => Promise<boolean> {
+export function useLeaveSession(): (onAsk: () => void) => Promise<boolean> {
   const guard = useContext(LeaveGuardContext);
-  return useCallback(async () => !guard || guard.leaveSession(), [guard]);
+  return useCallback(async (onAsk) => !guard || guard.leaveSession(onAsk), [guard]);
 }
 
 /**

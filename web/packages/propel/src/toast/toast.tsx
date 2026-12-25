@@ -237,6 +237,10 @@ export const setToast = (props: SetToastProps) => {
   return toastId;
 };
 
+/** Has a toast that says that something is going on say what is going on now, in its place. */
+export const retitleToast = (toastId: string, title: string): void =>
+  toastManager.update(toastId, { data: { type: TOAST_TYPE.LOADING, title } });
+
 export const dismissToast = (toastId: string): void => toastManager.close(toastId);
 
 export const setPromiseToast = <ToastData,>(
