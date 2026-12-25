@@ -94,6 +94,14 @@ const header = (name: string) =>
   [...document.querySelectorAll<HTMLElement>("button[aria-expanded]:not([aria-haspopup])")].find(
     (each) => each.getAttribute("aria-label") === name || each.textContent?.startsWith(name)
   );
+/** The headers of the groups by priority, each its name and how many work items it says it has. */
+const counted = () => [
+  ...new Set(
+    [...document.querySelectorAll("*")].flatMap(({ textContent }) =>
+      /^(urgent|high|medium|low|none)[1-9]\d*$/.test(textContent ?? "") ? [textContent] : []
+    )
+  ),
+];
 /** Whether the page says, in its corner, that it is being read again. */
 const saysReading = () => document.querySelector('.fixed [role="status"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
@@ -367,5 +375,33 @@ describe.each(["grouped list", "board", "board with lanes"])(
       await act(async () => header("high")!.click());
       expect(shown()).toEqual(["i-1", "i-0"]);
     });
+  }
+);
+
+it.each(["grouped list", "board", "board with lanes"])(
+  "a %s finds in its new group the work item someone else has moved, once the group it left is read again for another",
+  async (layout) => {
+    const [mine, moves, there] = issues as [Issue, Issue, Issue];
+    lists = new FakeIssueLists([mine, moves, { ...there, priority: "high" }]);
+    await open(layout, "-updated_at", {
+      group_by: "priority",
+      sub_group_by: layout === "board with lanes" ? "state_id" : null,
+    });
+    expect([shown(), counted()]).toEqual([
+      ["i-2", "i-1", "i-0"],
+      ["high1", "none2"],
+    ]);
+    // nobody has told the page
+    lists.set({ ...moves, priority: "high", updated_at: "2026-10-29T00:00:00Z" });
+    tab.nerve.calls.length = 0;
+    await (
+      await commented(issues[0]!)
+    )("2026-10-30T00:00:00Z");
+    await quiet();
+    expect([shown(), counted()]).toEqual([
+      ["i-1", "i-2", "i-0"],
+      ["high2", "none1"],
+    ]);
+    expect(tab.nerve.to(LIST).map(({ query }) => query.group_key)).toEqual(["none", undefined]);
   }
 );

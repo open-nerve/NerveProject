@@ -322,6 +322,18 @@ export function markStale(value: PagedGroups, places: readonly (PagePart | null)
   return draft.value;
 }
 
+/**
+ * Whether part, as a read from its start left it, was to have the work item by what is known of that: its fields do not
+ * rule it out, and it comes no later than the last row read, where part goes on.
+ */
+export function wasToHave(value: PagedGroups, part: PagePart, issue: Issue, context: ListContext): boolean {
+  if (issueMembership(issue, context, partCounter(part)) === false) return false;
+  const { nextCursor, cursorBoundary } = groupAt(value, part) ?? emptyGroup();
+  if (nextCursor === null || cursorBoundary === null) return true;
+  const order = context.query.order_by ?? "-created_at";
+  return compareRows({ id: issue.id, key: issueSortKey(issue, order, context.catalog) }, cursorBoundary, order) <= 0;
+}
+
 /** Shared placement/count mechanics; replay supplies only its response-owned write set. */
 export function applyGroupChange(
   value: PagedGroups,

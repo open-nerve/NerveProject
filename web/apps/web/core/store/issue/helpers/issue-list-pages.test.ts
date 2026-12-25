@@ -65,6 +65,9 @@ const shown = (list: IssueListBinding, group = "") =>
     .group(group)
     ?.rows.map((row) => row.id)
     .join("");
+/** nerve holds the work item so by now; nobody has told the tab. */
+const changed = (id: string, key: number, fields: Partial<Issue> = {}) =>
+  nerve.set(listIssue(id, key, { ...fields, updated_at: "2026-10-29T00:00:00Z" }));
 /** Someone else has moved the work item, of that place, a little within its group: the group is to be read again. */
 const nudged = (id: string, key: number, fields: Partial<Issue> = {}) => {
   const now = listIssue(id, key + 1, { ...fields, updated_at: "2026-10-29T00:00:00Z" });
@@ -376,10 +379,6 @@ describe("a list read again comes back as far as the user has read it", () => {
 });
 
 describe("someone else's change that a read of a list brings", () => {
-  /** nerve holds the work item so by now; nobody has told the tab. */
-  const changed = (id: string, key: number, fields: Partial<Issue> = {}) =>
-    nerve.set(listIssue(id, key, { ...fields, updated_at: "2026-10-29T00:00:00Z" }));
-
   it.each(["from its start", "on"])(
     "is in the list read %s, and to be read again in the others it moved in",
     async (how) => {
@@ -409,6 +408,69 @@ describe("someone else's change that a read of a list brings", () => {
     await list.refreshStale();
     expect(["A", "B", "C"].map((group) => shown(list, group))).toEqual(["a1b1", "b2", "c1"]);
     expect([list.due(), list.total]).toEqual([[], 5]);
+  });
+});
+
+describe("a work item that a group had, and its read again does not bring", () => {
+  /** The list by state, its group A to be read again for a1, which has moved a little in it. */
+  const opened = async (counts: Record<string, number>, query: ProjectIssueQuery = {}) => {
+    nerve = states(counts);
+    const list = bound({ group_by: "state_id", ...query });
+    await list.fetchFirst();
+    nudged("a1", 0, { state_id: "A" });
+    expect(list.due()).toEqual([{ group: "A" }]);
+    return list;
+  };
+
+  it("is looked for in the whole list, read once: someone else has moved it to another group", async () => {
+    const list = await opened({ A: 3, B: 1 }, { limit: 50 });
+    changed("a2", 15, { state_id: "B" });
+    await list.refreshStale();
+    expect([shown(list, "A"), list.due()]).toEqual(["a1a3", [null]]);
+    await list.refreshStale();
+    expect([shown(list, "A"), shown(list, "B"), list.due()]).toEqual(["a1a3", "b1a2", []]);
+    expect([list.group("A")?.total, list.group("B")?.total, list.total]).toEqual([2, 2, 4]);
+  });
+
+  it("is looked for though the group goes on: it came before the last one read", async () => {
+    const list = await opened({ A: 5, B: 1 }, { limit: 3 });
+    changed("a2", 15, { state_id: "B" });
+    await list.refreshStale();
+    expect([shown(list, "A"), list.group("A")?.nextCursor, list.due()]).toEqual(["a1a3a4", expect.any(String), [null]]);
+  });
+
+  it("is on the next page when others came before it: nothing more is read", async () => {
+    const list = await opened({ A: 3, B: 1 });
+    changed("a0", -10, { state_id: "A" });
+    await list.refreshStale();
+    expect([shown(list, "A"), list.due()]).toEqual(["a0a1", []]);
+    await list.fetchNext("A");
+    expect(shown(list, "A")).toBe("a0a1a2a3");
+  });
+
+  it("is not looked for where the tab knows why: moved on, moved elsewhere, or gone from nerve", async () => {
+    const list = await opened({ A: 6, B: 1 }, { limit: 4 });
+    // beyond the four the group shows, and to the other group, which is to be read again for it
+    nudged("a2", 45, { state_id: "A" });
+    nudged("a3", 25, { state_id: "B" });
+    nerve.remove("a4");
+    tab.nerve.respond = (
+      (respond) => (call) =>
+        call.path === "/api/v0/issues/a4" ? call.answer(problem(404, "issue.not_found")) : respond(call)
+    )(tab.nerve.respond!);
+    await tab.app.issue.issues.refreshAuthoritative("a4");
+    await list.refreshStale([{ group: "A" }]);
+    expect([shown(list, "A"), list.due()]).toEqual(["a1a5a2a6", [{ group: "B" }]]);
+  });
+
+  it("has left a list without groups, which was read whole for it", async () => {
+    nerve = listed("abc");
+    const list = bound({ limit: 50, priority: ["none"] });
+    await list.fetchFirst();
+    nudged("a", 0);
+    nerve.remove("b");
+    await list.refreshStale();
+    expect([shown(list), list.due()]).toEqual(["ac", []]);
   });
 });
 

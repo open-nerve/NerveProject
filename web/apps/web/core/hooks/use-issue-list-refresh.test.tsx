@@ -14,6 +14,7 @@ import {
   listIssue,
   requestedIssue,
 } from "@/store/issue/fake-issues";
+import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListRefresh } from "./use-issue-list-refresh";
 const binding = vi.hoisted(() => ({
@@ -41,9 +42,13 @@ const page = {
     { key: "B", total: 1, data: [listIssue("b", 10, { state_id: "B" })], next_cursor: null },
   ],
 };
-/** A work item of the page as someone else has since moved it to the group: both groups are to be read again. */
-const moved = (id: "a" | "b", state_id: "A" | "B", day = 29) =>
-  listIssue(id, 10, { state_id, updated_at: `2026-10-${day}T00:00:00Z` });
+/** nerve's list as it answers a read again of it: the work items of the page, as someone else has since moved them. */
+let nerve: FakeIssueLists;
+const moved = (id: "a" | "b", state_id: "A" | "B", day = 29) => {
+  const issue = listIssue(id, 10, { state_id, updated_at: `2026-10-${day}T00:00:00Z` });
+  nerve.set(issue);
+  return issue;
+};
 const Mounted = observer(function Mounted({ list, shown }: { list: IssueListBinding; shown: string[] }) {
   const { retry } = useIssueListRefresh(
     list,
@@ -61,20 +66,15 @@ const requestCount = async (count: number) => {
 };
 const answer = async (index: number, status = 200) => {
   await act(async () => {
-    tab.nerve.calls[index]!.answer(
-      status === 200
-        ? json(200, {
-            total: 1,
-            data: [listIssue(`fresh-${index}`, 10, { state_id: tab.nerve.calls[index]!.query.group_key })],
-            next_cursor: null,
-          })
-        : json(status, { code: "forbidden" })
-    );
+    const call = tab.nerve.calls[index]!;
+    if (status === 200) nerve.answer(call);
+    else call.answer(json(status, { code: "forbidden" }));
     await vi.advanceTimersByTimeAsync(20);
   });
 };
 beforeEach(async () => {
   vi.useFakeTimers();
+  nerve = new FakeIssueLists(page.groups.flatMap(({ data }) => data));
   tab = await issueStoreTab();
   binding.app = tab.app;
   binding.toast.mockClear();
@@ -145,9 +145,10 @@ it("a group changed once more while it is read again is read again after that, o
   await answer(1);
   await requestCount(3);
   expect(tab.nerve.calls[2]!.query).toEqual(tab.nerve.calls[1]!.query);
+  nerve.set(listIssue("late", 20, { state_id: "A" }));
   await answer(2);
   await requestCount(3);
-  expect(list.group("A")).toMatchObject({ stale: false, rows: [{ id: "fresh-2" }] });
+  expect(list.group("A")).toMatchObject({ stale: false, rows: [{ id: "late" }, { id: "a" }] });
 });
 
 it.each(["the page", "a deletion before"])(

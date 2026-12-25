@@ -2,7 +2,15 @@
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import type { Send } from "@/lib/reconciled";
-import { groupAt, mergePages, pagePartKey, type PageAnswer, type PagePart, type PagedGroups } from "@/lib/paged-groups";
+import {
+  groupAt,
+  mergePages,
+  pagePartKey,
+  wasToHave,
+  type PageAnswer,
+  type PagePart,
+  type PagedGroups,
+} from "@/lib/paged-groups";
 import type { IssueListBinding } from "./issue-list-binding";
 import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 
@@ -49,13 +57,18 @@ export class IssueListPages {
     ++this.starts;
     runInAction(() => this.starting.set(key, ended));
     const sent = list.root.readSerial;
+    const held = part ? this.rows(part) : [];
     try {
       const unread = list.value === undefined;
       if (part === null && !unread) list.reconciled.invalidate();
       const value = await (part === null && unread
         ? list.reconciled.fetch(() => this.read({ part, first: true, cursor: null, lower: null }))
         : list.reconciled.fetchPages(key, (send) => this.toWhereItWas(part, send), this.merge));
-      if (value !== undefined) return value;
+      if (value !== undefined) {
+        // Only the whole list says where to; read whole, a list has nothing left to say, and this ends there.
+        if (part && this.hasLost(part, held, value)) list.markStale();
+        return value;
+      }
       // Voided by a deletion, the read of a list that shows nothing yet is sent again, as nobody asks for that twice;
       // a list that shows something is stale since the deletion, and read again for that.
       const newest = list.root.active && this.starting.get(key) === ended;
@@ -71,6 +84,23 @@ export class IssueListPages {
       end();
     }
   }
+  /** The IDs of the work items that part shows. */
+  private rows({ group, subgroup }: PagePart): readonly string[] {
+    return this.list.group(group, subgroup)?.rows.map(({ id }) => id) ?? [];
+  }
+  /**
+   * Whether part, one of the list's groups, has been read again without one of the work items it held, and nobody has
+   * told this tab why: someone else has moved it, and no other group is stale for it.
+   */
+  private hasLost(part: PagePart, held: readonly string[], value: PagedGroups): boolean {
+    const { root, scope, context } = this.list;
+    if (!scope.query.group_by) return false;
+    const read = new Set(groupAt(value, part)?.rows.map(({ id }) => id));
+    return held.some((id) => {
+      const issue = read.has(id) ? undefined : root.issues.held(id);
+      return !!issue && !root.verification.isMissing(id) && wasToHave(value, part, issue, context);
+    });
+  }
   /**
    * Reads part, or the whole list, from its start down to where the user has read: as many rows of each group as it
    * shows him. The first page of a grouped list is its own one; a read of one part asks at once for as many of its rows
@@ -78,7 +108,7 @@ export class IssueListPages {
    */
   private async toWhereItWas(part: PagePart | null, send: Send<PagedGroups>): Promise<void> {
     const { list } = this;
-    const rows = (one: PagePart) => list.group(one.group, one.subgroup)?.rows.length ?? 0;
+    const rows = (one: PagePart) => this.rows(one).length;
     const { group_by, limit: own } = list.scope.query;
     const only = part ?? (group_by ? undefined : { group: "" });
     const limit = only && own !== undefined ? Math.max(own, Math.min(MOST, rows(only))) : own;
