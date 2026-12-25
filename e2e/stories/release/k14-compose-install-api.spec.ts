@@ -4,6 +4,7 @@ import { createApi, createWorkspace } from "../../fixtures/api";
 import { expectInstalled } from "../../fixtures/assert/deployment";
 import { bearer, login } from "../../fixtures/auth";
 import { composeTest as test } from "../../fixtures/compose";
+import { logConfigs } from "../../fixtures/compose-project";
 
 // K14's API version (M8 design §2 K14; M8 P7b spec §2.6): README's install steps on the example compose take an empty
 // database to a signed-in account and its first workspace. It runs through playwright.release-compose.config.ts only,
@@ -35,6 +36,14 @@ test("K14 (API): following README, the example compose takes an empty database t
     env: "prod",
     database: { auto_migrate: false },
     auth: { signup_enabled: false },
+  });
+
+  // README's 日志: at most five files of 10 MB for each container, so an installation left running does not fill its disk.
+  const kept = { Type: "json-file", Config: { "max-size": "10m", "max-file": "5" } };
+  expect(await logConfigs(installed.project), "how much of each container's log Docker keeps").toEqual({
+    db: kept,
+    migrate: kept,
+    nerve: kept,
   });
 
   await expectInstalled(installed.db, {

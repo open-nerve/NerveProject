@@ -353,7 +353,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
 | `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_transfers`、`transfer_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率、期限与并发 | “本地文件存储”“S3 存储” |
-| `log` | `level`、`format` | 日志的级别与格式 | — |
+| `log` | `level`、`format` | 日志的级别与格式 | “日志” |
 <!-- config-reference:end -->
 
 ### 运维
@@ -467,6 +467,12 @@ rm compose.override.yaml && docker compose up -d --wait
 - **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 1 小时后才把它当作卡住的任务重新排入重试。
 - **停机时 River 的日志**：nerve 启动后的最初几秒内停机时，River 可能记几条 ERROR：它的维护服务还在错开启动时是 `maintenance.PeriodicJobEnqueuer: Error starting transaction`（`context canceled`）；nerve 还没记 `jobs started` 时，还可能有 `notifier.Notifier: Error running listener (will attempt reconnect after backoff)` 等几条 `conn closed`。这是 River 停止时自己记的，不是故障：退出码为 0，没有任务停在 `running`，没有连接泄漏；这次没投递的会话清理，下次启动时投递。运行中的 nerve 停机，只有恰好落在清理任务投递的那几毫秒（每 `auth.session_cleanup_interval` 一次）才会出现第一条。River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建 `river_job` 的索引；停机打断重建时，River 先删掉没建完的 `*_ccnew` 索引再停下，这次删除最多等 15 秒。有访问过 `river_job` 的长事务挡住删除、超过 `jobs.shutdown_timeout` 加 1 秒时，nerve 记 ERROR（`jobs still running …`）并以退出码 1 退出；挡满 15 秒时索引留下，River 此后跳过这个索引，每次重建都记 WARN `maintenance.Reindexer: Found reindex artifact … skipping reindex`：用 `DROP INDEX CONCURRENTLY` 删掉这条 WARN 的 `artifact_names` 中列出的索引。迁移和服务分用两个角色时，索引属于表的所有者，服务的角色删不掉它（River 停机时的那次删除也会因此失败，索引留下）：由表的所有者执行这条删除。
 - **内存（M8/P7c）**：空闲的 nerve 常驻（`VmRSS`）约 55 MB，其中约 35 MB 是程序文件页（`RssFile`：程序代码与嵌入的网页资源，系统需要时可收回）；发布前的内存实测（`test:release-measure`，照“安装（示例 compose）”起镜像，K16）以空闲 600 秒的堆内存（`RssAnon`）判，须低于 50 MB。登录时每个并发的 argon2 约另占 19 MiB、至多四个约 76 MiB，几分钟后才还给系统，给容器设内存上限时照峰值留。
+- **日志**：nerve 每个请求记一行（探针 `/healthz`、`/readyz` 除外），启动、告警与出错也在里面；出了事先看这里。
+  - **去哪看**：示例 compose 里 `docker compose logs nerve`，加 `-f` 跟着看，加 `--since 1h` 只看最近一小时；数据库与迁移的把 `nerve` 换成 `db`、`migrate`。单个程序照 systemd 单元的样例跑时是 `journalctl -u nerve`。
+  - **留多少**：示例 compose 的每个容器留最近的 50 MB（5 个文件，每个 10 MB），满了自动删最旧的；一个请求约 0.3 KB，50 MB 大约是最近 15 万个请求。单个程序的由 journald 自己限制大小。
+  - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
+  - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
+  - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。
 
 ## 链接抓取与出站安全
 

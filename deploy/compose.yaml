@@ -8,10 +8,19 @@
 # - 镜像：NERVE_IMAGE，默认下面的版本，每开一版改一次。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
 name: nerve
 
+# 三个服务共用：每个容器的日志至多留 5 个 10 MB 的文件，满了删最旧的（README“日志”）。Docker 默认的 json-file 不限大小，
+# 而 nerve 每个请求记一行，一直跑下去会占满磁盘。
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 # migrate 与 nerve 共用的一段。nerve 的配置以 NERVE_<节>__<键> 的环境变量加在这里的 environment：
 # 服务里另写 environment 会整个替换这一段（YAML 的 << 只合并一层）。
 x-nerve: &nerve
   image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}
+  logging: *logging
   environment:
     # 镜像里已设 NERVE_ENV=prod 与 NERVE_FILES__LOCAL__ROOT=/var/lib/nerve/files；库只在 compose 的内部网络上
     NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set NERVE_DB_PASSWORD, letters and digits only}@db:5432/nerve?sslmode=disable
@@ -44,6 +53,7 @@ services:
       start_period: 60s
       start_interval: 2s
     restart: unless-stopped
+    logging: *logging
     # 不对外开端口：只有同一网络里的 migrate 与 nerve 连它
 
   # prod 不自动迁移：每次 up 先跑一次 migrate up（已是最新时什么也不做），成功之后 nerve 才起
