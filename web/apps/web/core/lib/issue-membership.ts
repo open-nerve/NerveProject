@@ -18,16 +18,21 @@ function dates(filter: string[] | undefined, value: string | null): boolean {
     })
   );
 }
+/** The fields of which a work item may have several: grouped by one of them, it is in as many groups as it has. */
+const SEVERAL = {
+  label_id: (issue: Issue) => issue.label_ids,
+  assignee_id: (issue: Issue) => issue.assignee_ids,
+  module_id: (issue: Issue) => issue.module_ids,
+};
+/** Whether a work item may be in several groups of a list grouped by the field. */
+export const mayBeInSeveral = (field: IssueListGroupField): field is keyof typeof SEVERAL => field in SEVERAL;
 function groupKeys(issue: Issue, field: IssueListGroupField | undefined, context: ListContext): string[] | undefined {
+  if (field === undefined) return [""];
+  if (mayBeInSeveral(field)) {
+    const keys = SEVERAL[field](issue);
+    return keys.length ? [...new Set(keys)] : ["none"];
+  }
   switch (field) {
-    case undefined:
-      return [""];
-    case "label_id":
-      return issue.label_ids.length ? [...new Set(issue.label_ids)] : ["none"];
-    case "assignee_id":
-      return issue.assignee_ids.length ? [...new Set(issue.assignee_ids)] : ["none"];
-    case "module_id":
-      return issue.module_ids.length ? [...new Set(issue.module_ids)] : ["none"];
     case "state_group": {
       const group = context.catalog.states.get(issue.state_id)?.group;
       return group ? [group] : undefined;
@@ -136,8 +141,9 @@ export function issuePlaces(issue: Issue, context: ListContext): (PagePart | nul
   return parts.length || issueMembership(issue, context) === false ? parts : [null];
 }
 
-const hasPlace = (places: readonly (PagePart | null)[], one: PagePart | null): boolean =>
-  places.some((place) => place?.group === one?.group && place?.subgroup === one?.subgroup);
+/** Whether the two are one place of a list: a group, a cell of one, or null for one that no fields name. */
+export const samePlace = (one: PagePart | null, other: PagePart | null): boolean =>
+  one?.group === other?.group && one?.subgroup === other?.subgroup;
 
 /**
  * Where a list is to be read again once a work item it held as before turns out to be after: the places it has left,
@@ -147,7 +153,8 @@ export function movedPlaces(before: Issue, after: Issue, context: ListContext): 
   const [was, is] = [issuePlaces(before, context), issuePlaces(after, context)];
   const key = (issue: Issue) => issueSortKey(issue, context.query.order_by ?? "-created_at", context.catalog);
   const reordered = key(before) !== key(after);
-  return was.filter((place) => !hasPlace(is, place)).concat(is.filter((place) => reordered || !hasPlace(was, place)));
+  const among = (places: (PagePart | null)[], place: PagePart | null) => places.some((one) => samePlace(one, place));
+  return was.filter((place) => !among(is, place)).concat(is.filter((place) => reordered || !among(was, place)));
 }
 
 /** Preserve the distinction between a create and an unavailable frozen snapshot. */

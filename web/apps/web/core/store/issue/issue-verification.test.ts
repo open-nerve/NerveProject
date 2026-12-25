@@ -7,7 +7,7 @@ import { track, until } from "@/lib/auth/fake-time";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { FakeIssueLists } from "./fake-issue-lists";
 import { IssueListBinding } from "./helpers/issue-list-binding";
-import { deletedIssue, issueDetailOf, issueOf, issueStoreTab } from "./fake-issues";
+import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "./fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -205,7 +205,7 @@ describe.each(["first", "next"])("a list whose %s page failed as well as a work 
   it("is read with it by one retry", async () => {
     const { asked, wanted } = await refusedBoth();
     const at = tab.nerve.to(LIST).length;
-    const retry = track(asked.retryFailed());
+    const retry = track(wholeView(asked).retryFailed());
     await until(() => tab.nerve.to(X).length === 2, "the work item, once more");
     tab.nerve.to(X)[1]!.answer(json(200, issueDetailOf("x")));
     await until(() => tab.nerve.to(LIST).length === at + 1, "the page, once more");
@@ -219,7 +219,7 @@ describe.each(["first", "next"])("a list whose %s page failed as well as a work 
   it("is read by a retry though nerve still cannot give the work item, and is not asked for by the next", async () => {
     const { asked, wanted } = await refusedBoth();
     const at = tab.nerve.to(LIST).length;
-    const retry = track(asked.retryFailed());
+    const retry = track(wholeView(asked).retryFailed());
     await until(() => tab.nerve.to(X).length === 2, "the work item, once more");
     tab.nerve.to(X)[1]!.answer(problem(503, "server_busy"));
     await until(() => tab.nerve.to(LIST).length === at + 1, "the page, once more");
@@ -232,7 +232,7 @@ describe.each(["first", "next"])("a list whose %s page failed as well as a work 
       expect.objectContaining({ status: 503 }),
       expect.objectContaining({ status: 503 }),
     ]);
-    const last = track(asked.retryFailed());
+    const last = track(wholeView(asked).retryFailed());
     await until(() => tab.nerve.to(X).length === 3, "the work item alone");
     tab.nerve.to(X)[2]!.answer(json(200, issueDetailOf("x")));
     await until(() => last.settled, "the last retry");
@@ -326,7 +326,7 @@ it.each([
   const { call, ended } = await readAgain("its page");
   call.answer(json(200, issueDetailOf("x")));
   await until(() => ended.settled, "the work item");
-  expect(asking.due()).toEqual(due);
+  expect(wholeView(asking).due()).toEqual(due);
 });
 
 it("a list keeps the row of a work item it has read again, and drops it from what it shows once nerve does not give it", async () => {

@@ -2,7 +2,15 @@
 import type { Issue } from "@nerve/api-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runInAction, toJS } from "mobx";
-import { issueDetailOf, issueOf, issuePageOf, issueLinkOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import {
+  issueDetailOf,
+  issueLinkOf,
+  issueOf,
+  issuePageOf,
+  issueStoreTab,
+  requestedIssue,
+  wholeView,
+} from "./fake-issues";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track, until } from "@/lib/auth/fake-time";
@@ -368,7 +376,7 @@ it.each(["whole", "part", "get", "verify"] as const)(
     expect(root.issues.held("Y")).toBeUndefined();
     for (const list of lists) {
       expect(list.group()?.rows).toEqual([]);
-      expect(list.due()).toEqual([null]);
+      expect(wholeView(list).due()).toEqual([null]);
     }
     expect(other.value).toEqual(stable);
     expect(tab.nerve.calls).toHaveLength(afterDelete + again);
@@ -402,11 +410,11 @@ it("twoDeletesInvalidateRefreshBetweenThemButKeepAnotherProjectCurrent", async (
   other.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await Promise.all([middle.promise, other.promise]);
   expect(root.issues.held("Y")).toBeUndefined();
-  expect([a.due(), b.due()]).toEqual([[null], []]);
+  expect([wholeView(a).due(), wholeView(b).due()]).toEqual([[null], []]);
   expect(a.group()?.rows).toEqual([]);
   expect(b.group()?.total).toBe(1);
   await load(a, issuePageOf([]));
-  expect(a.due()).toEqual([]);
+  expect(wholeView(a).due()).toEqual([]);
 });
 async function missingReplay() {
   const root = tab.app.issue;
@@ -460,7 +468,7 @@ it.each([404, 403, 500, "retired"] as const)(
     await vi.advanceTimersByTimeAsync(10);
     expect(root.issues.getIssueById("x")).toBeUndefined();
     expect(root.issues.held("x")).not.toBeNull();
-    expect([first.due(), second.due()], "the whole of both").toEqual([[null], [null]]);
+    expect([wholeView(first).due(), wholeView(second).due()], "the whole of both").toEqual([[null], [null]]);
     expect(archive.value).toEqual(archiveValue);
     expect(other.value).toEqual(otherValue);
     expect(tab.nerve.calls).toHaveLength(at);
@@ -477,7 +485,7 @@ it.each([404, 403, 500, "retired"] as const)(
       await load(first, issuePageOf([]));
       await load(second, issuePageOf([]));
       expect(first.group()?.total).toBe(0);
-      expect([first.due(), second.due()]).toEqual([[], []]);
+      expect([wholeView(first).due(), wholeView(second).due()]).toEqual([[], []]);
       expect(root.issues.getIssueById("x")).toBeUndefined();
       expect(root.issues.held("x")).toEqual(after);
       expect(other.value).toEqual(otherValue);
@@ -523,7 +531,7 @@ it.each(["the work item's own read", "a page with it", "a page without it"] as c
       const rows = recovery === "a page with it" ? [after] : [];
       tab.nerve.calls.slice(sent).forEach((call) => call.answer(json(200, issuePageOf(rows))));
       await Promise.all([before.promise, during.promise]);
-      for (const list of [first, second]) expect([list.total, list.due()]).toEqual([rows.length, []]);
+      for (const list of [first, second]) expect([list.total, wholeView(list).due()]).toEqual([rows.length, []]);
       expect(root.issues.getIssueById("x")).toEqual(rows[0]);
       expect(tab.nerve.calls).toHaveLength(sent + 2);
     }
@@ -822,9 +830,9 @@ it("permission deletion and per-id freshness floors remain independent", async (
 it("a list that counted a move by inference is read again once, as is the work item, however often it is asked", async () => {
   const { first, verify } = await missingReplay();
   const at = tab.nerve.calls.length;
-  const again = track(first.refreshStale());
+  const again = track(wholeView(first).refreshStale());
   await until(() => tab.nerve.calls.length === at + 1, "the list, read again");
-  const repeated = track(first.refreshStale());
+  const repeated = track(wholeView(first).refreshStale());
   await vi.advanceTimersByTimeAsync(10);
   expect(tab.nerve.calls).toHaveLength(at + 1);
   tab.nerve.calls[at]!.answer(json(200, issuePageOf([])));
@@ -836,7 +844,7 @@ it("a list that counted a move by inference is read again once, as is the work i
   expect(again.error).toMatchObject({ status: 403 });
   expect(repeated.error).toBeUndefined(); // It had nothing left to read.
   expect(first.error).toMatchObject({ status: 403 });
-  expect([first.total, first.due()]).toEqual([0, []]);
+  expect([first.total, wholeView(first).due()]).toEqual([0, []]);
 });
 
 it.each(

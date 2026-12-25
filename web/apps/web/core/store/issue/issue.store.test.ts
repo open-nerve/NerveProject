@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { autorun } from "mobx";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue, wholeView } from "./fake-issues";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
@@ -60,7 +60,7 @@ it("a changed attachment count has the list it orders read again, no other, and 
   reading.call.answer(json(200, page));
   await reading.promise;
   expect(tab.app.issue.issues.getIssueById("x")?.attachment_count).toBe(3);
-  expect([inPlace.due(), byCount.due()]).toEqual([[], [{ group: "A" }]]);
+  expect([wholeView(inPlace).due(), wholeView(byCount).due()]).toEqual([[], [{ group: "A" }]]);
 });
 it("listKeepsConfirmedDescription", () => {
   accept({ ...issueDetailOf("x"), updated_at: version(1) });
@@ -147,7 +147,7 @@ it("directConfirmImmediatelyVerifiesAcrossCopiesWithoutResendingWrite", async ()
   await until(() => !!first.error && !!second.error, "verification refusal");
   expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
-  const retry = first.retryFailed();
+  const retry = wholeView(first).retryFailed();
   await until(
     () => tab.nerve.calls.filter((call) => call.path === "/api/v0/issues/x" && call.method === "GET").length === 2,
     "explicit retry GET"
@@ -158,7 +158,7 @@ it("directConfirmImmediatelyVerifiesAcrossCopiesWithoutResendingWrite", async ()
   await until(() => lists().length === 3, "the list");
   lists()[2]!.answer(json(200, issuePageOf([after])));
   await retry;
-  expect(first.due()).toEqual([]);
+  expect(wholeView(first).due()).toEqual([]);
   expect(tab.app.issue.issues.getIssueDetailById("x")?.state_id).toBe("B");
   expect(first.error).toBeUndefined();
   expect(second.error).toBeUndefined();
@@ -183,7 +183,7 @@ it.each([403, 404])(
     await until(() => failure.settled, "the refusal");
     expect(failure.error).toEqual(status === 404 ? undefined : expect.objectContaining({ status }));
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
-    const retries = [track(first.retryFailed()), track(first.retryFailed())];
+    const retries = [track(wholeView(first).retryFailed()), track(wholeView(first).retryFailed())];
     await vi.advanceTimersByTimeAsync(10);
     expect(gets()).toHaveLength(2);
     expect(retries.map(({ settled }) => settled)).toEqual([false, false]);
@@ -224,8 +224,8 @@ it.each([404, 403, 500])(
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
     tab.nerve.calls[at]!.answer(json(200, issuePageOf([])));
     await old.promise.catch((error: unknown) => error);
-    expect([first.group()?.rows, first.total, first.due()]).toEqual([[], 0, []]);
-    expect(second.due(), "still to be read again").toEqual([null]);
+    expect([first.group()?.rows, first.total, wholeView(first).due()]).toEqual([[], 0, []]);
+    expect(wholeView(second).due(), "still to be read again").toEqual([null]);
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
     expect(first.error).toEqual(status === 404 ? undefined : expect.objectContaining({ status }));
     expect(gets()).toHaveLength(1);
@@ -236,7 +236,7 @@ it.each([404, 403, 500])(
 
 it("pendingInferenceMarksCountsUnconfirmedAndRetirementStopsFollowups", async () => {
   const { first, after } = await inferredMove();
-  expect(first.due()).toEqual([null]);
+  expect(wholeView(first).due()).toEqual([null]);
   const count = tab.nerve.calls.length;
   tab.app.dispose();
   tab.nerve.calls.find((call) => call.path === "/api/v0/issues/x" && call.method === "GET")!.answer(json(200, after));
@@ -308,12 +308,12 @@ it("someone else's move, read while a change of the work item is out that nerve 
     expect(result.error).toMatchObject({ status: 403 });
   };
   await refused(await renaming());
-  expect(binding.due(), "nothing has moved").toEqual([]);
+  expect(wholeView(binding).due(), "nothing has moved").toEqual([]);
   const writing = await renaming();
   accept({ ...before, state_id: "B", updated_at: version(3) });
-  expect(binding.due(), "nerve's answer to the change may tell").toEqual([]);
+  expect(wholeView(binding).due(), "nerve's answer to the change may tell").toEqual([]);
   await refused(writing);
-  expect(binding.due()).toEqual([{ group: "A" }, { group: "B" }]);
+  expect(wholeView(binding).due()).toEqual([{ group: "A" }, { group: "B" }]);
 });
 
 it("unknownDescendantsRefreshOnlyTheirProject", async () => {
@@ -343,7 +343,7 @@ it("unknownDescendantsRefreshOnlyTheirProject", async () => {
   readingB.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await readingB.promise;
   expect(tab.app.issue.issues.getIssueById("unknown")).toBeUndefined();
-  expect([a.due(), b.due()]).toEqual([[null], []]);
+  expect([wholeView(a).due(), wholeView(b).due()]).toEqual([[null], []]);
   expect(b.group()?.total).toBe(1);
 });
 
@@ -370,7 +370,7 @@ it("a list that counted a move by inference is read again once displayed, not by
   expect(displayed.call.query.group_key, "the whole of it").toBeUndefined();
   displayed.call.answer(json(200, issuePageOf([after])));
   await displayed.promise;
-  expect([first.total, first.due()]).toEqual([1, []]);
+  expect([first.total, wholeView(first).due()]).toEqual([1, []]);
 });
 
 it("parallelPartsShareOneVerificationRound", async () => {
@@ -471,7 +471,10 @@ it("a verified work item stays shown though its list could not be read again", a
   const { first, after } = await inferredMove();
   tab.nerve.calls.at(-1)!.answer(json(200, after));
   await vi.advanceTimersByTimeAsync(1);
-  const again = await requestedIssue(tab.nerve, () => first.refreshStale(), ["GET", "/api/v0/projects/A/issues"]);
+  const again = await requestedIssue(tab.nerve, () => wholeView(first).refreshStale(), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
   const refusal = track(again.promise);
   again.call.answer(problem(500, "internal"));
   await until(() => refusal.settled, "the list's refusal");
@@ -480,7 +483,7 @@ it("a verified work item stays shown though its list could not be read again", a
     expect.objectContaining({ status: 500 }),
   ]);
   expect(tab.app.issue.issues.getIssueDetailById("x")).toEqual(after);
-  expect([first.value?.stale, first.due()], "to be read again, but by a retry alone").toEqual([true, []]);
+  expect([first.value?.stale, wholeView(first).due()], "to be read again, but by a retry alone").toEqual([true, []]);
 });
 
 it("authoritativeFirstStaleDetailGetsOnlyOneFreshRetry", async () => {
@@ -716,7 +719,7 @@ it.each([1, 2, 3])("retains the recovered whole and its usable list after an old
   expect.soft(projectList.currentList!.error).toBeUndefined();
   expect.soft(projectList.currentList!.verifying).toBe(false);
   const before = tab.nerve.calls.length;
-  await projectList.currentList!.refreshStale();
+  await wholeView(projectList.currentList!).refreshStale();
   await vi.advanceTimersByTimeAsync(100);
   expect.soft(tab.nerve.calls).toHaveLength(before);
   expect.soft(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);

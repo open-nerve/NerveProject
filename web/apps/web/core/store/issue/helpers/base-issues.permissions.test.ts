@@ -6,7 +6,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { issuePageOf, listIssue, requestedIssue } from "../fake-issues";
+import { issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -303,7 +303,7 @@ it("R06 permission recovery leaves no obsolete failed part to retry: the page re
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   expect.soft(list.error).toBeUndefined();
   const asked = nerve.calls.length;
-  await list.retryFailed();
+  await wholeView(list).retryFailed();
   expect(nerve.calls).toHaveLength(asked);
   const read = await requestedIssue(nerve, () => list.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
   read.call.answer(json(200, issuePageOf([listIssue("new", 1)])));

@@ -1,12 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueListGroupField } from "@nerve/api-client";
+import { mayBeInSeveral } from "./issue-membership";
 import type { Group, PagedGroups } from "./paged-groups";
 
 /** What a list's query divides it by: into groups, a board's columns, and each of those into the cells of its lanes. */
 type Grouping = Readonly<{ group_by?: IssueListGroupField; sub_group_by?: IssueListGroupField }>;
-
-/** The fields of which a work item may have several: it is in as many groups as it has. */
-const SEVERAL: ReadonlySet<IssueListGroupField> = new Set(["label_id", "assignee_id", "module_id"]);
 
 /**
  * How many work items the parts hold together: the sum of what each holds, as one may have been read again by itself
@@ -15,7 +13,7 @@ const SEVERAL: ReadonlySet<IssueListGroupField> = new Set(["label_id", "assignee
  */
 function among(parts: readonly number[], counted: number, field: IssueListGroupField): number {
   const sum = parts.reduce((total, part) => total + part, 0);
-  return SEVERAL.has(field) ? Math.min(Math.max(counted, ...parts), sum) : sum;
+  return mayBeInSeveral(field) ? Math.min(Math.max(counted, ...parts), sum) : sum;
 }
 
 /** How many work items a group holds: a board's column of lanes as many as its cells. */

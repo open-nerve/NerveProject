@@ -25,6 +25,7 @@ import {
   issueReactionOf,
   issueStoreTab,
   requestedIssue,
+  wholeView,
 } from "./fake-issues";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
@@ -477,11 +478,11 @@ async function reads(list: IssueListBinding, issues: Issue[]) {
 const listed = (list: IssueListBinding) => ({
   total: list.value?.total,
   rows: list.group()?.rows.flatMap((row) => root().issues.getIssueById(row.id)?.name ?? []),
-  stale: list.due().length > 0,
+  stale: wholeView(list).due().length > 0,
 });
 /** The page's own read of a stale list again, as nerve answers it now. */
 async function readsAgain(list: IssueListBinding, issues: Issue[]) {
-  const reading = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  const reading = await requestedIssue(tab.nerve, () => wholeView(list).refreshStale(), ["GET", LIST]);
   reading.call.answer(json(200, issuePageOf(issues)));
   expect((await settle(reading.promise, "the list again")).error).toBeUndefined();
 }
@@ -577,7 +578,7 @@ it("a change confirmed while a sub-work item is hidden outlives an older read th
   );
   await deletedIssue(tab, "other");
   // nerve makes this read's answer before the change, and gives it after.
-  const again = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  const again = await requestedIssue(tab.nerve, () => wholeView(list).refreshStale(), ["GET", LIST]);
   renaming.call.answer(json(200, { ...issueDetailOf("under"), name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
   expect((await settle(renaming.promise, "the write")).error).toBeUndefined();
   expect(root().issues.getIssueById("under")).toBeUndefined();

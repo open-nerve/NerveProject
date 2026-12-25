@@ -8,7 +8,7 @@ import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, deletedIssue, issueDetailOf, issueStoreTab, listIssue } from "../fake-issues";
+import { changedElsewhere, deletedIssue, issueDetailOf, issueStoreTab, listIssue, wholeView } from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -145,7 +145,7 @@ describe("the next page, asked for while the list is read again", () => {
     await list.fetchFirst();
     nudged("a1", 0, { state_id: "A" });
     holding = true;
-    void list.refreshStale();
+    void wholeView(list).refreshStale();
     const again = await request(1);
     expect(again.query.group_key).toBe("A");
     const [ofA, ofB] = [track(list.fetchNext("A")), track(list.fetchNext("B"))];
@@ -273,7 +273,7 @@ describe("a list read again comes back as far as the user has read it", () => {
     nudged("a1", 0, { state_id: "A" });
     holding = true;
     nerve.remove("a1");
-    const again = track(list.refreshStale());
+    const again = track(wholeView(list).refreshStale());
     nerve.answer(await request(1));
     await until(() => again.settled, "the cell's read again");
     expect(list.group("A", "none")?.rows.map((row) => row.id)).toEqual(["a2", "a3", "a4", "a5"]);
@@ -345,7 +345,7 @@ describe("a list read again comes back as far as the user has read it", () => {
     await until(() => again.settled, "its failure");
     expect(again.error).toMatchObject({ status: 503 });
     expect([shown(list), list.error]).toEqual(["abcd", again.error]);
-    const retry = track(list.retryFailed());
+    const retry = track(wholeView(list).retryFailed());
     nerve.answer(await request(3));
     nerve.answer(await request(4));
     await until(() => retry.settled, "the retry");
@@ -362,20 +362,24 @@ describe("a list read again comes back as far as the user has read it", () => {
     await list.fetchNext();
     nudged("a", 0);
     holding = true;
-    const again = track(list.refreshStale());
+    const again = track(wholeView(list).refreshStale());
     nerve.answer(await request(1));
     const voided = await request(2);
     nerve.remove("a");
     await deletedIssue(tab, "a");
     nerve.answer(voided);
     await until(() => again.settled, "its end");
-    expect([shown(list), list.due(), again.error], "still to be read again").toEqual(["bcd", [null], undefined]);
-    const anew = track(list.refreshStale());
+    expect([shown(list), wholeView(list).due(), again.error], "still to be read again").toEqual([
+      "bcd",
+      [null],
+      undefined,
+    ]);
+    const anew = track(wholeView(list).refreshStale());
     nerve.answer(await request(3));
     nerve.answer(await request(4));
     await until(() => anew.settled, "the read begun anew");
     expect(held[2]!.query.cursor).toBeUndefined();
-    expect([shown(list), list.due()]).toEqual(["bcd", []]);
+    expect([shown(list), wholeView(list).due()]).toEqual(["bcd", []]);
   });
 });
 
@@ -394,7 +398,7 @@ describe("someone else's change between the requests of one read of a list", () 
     nerve.answer(await request(1));
     return { list, again, further: await request(2) };
   };
-  const whole = (list: IssueListBinding) => [shown(list, "A"), list.group("A")?.total, list.due()];
+  const whole = (list: IssueListBinding) => [shown(list, "A"), list.group("A")?.total, wholeView(list).due()];
 
   it.each([
     ["comes forward, over the place read to", () => changed("a5", -10, { state_id: "A" }), "a5a1a2a3a4a6"],
@@ -468,8 +472,8 @@ describe("someone else's change that a read of a list brings", () => {
       await other.fetchFirst();
       changed("d", how === "on" ? 15 : -5);
       await (how === "on" ? list.fetchNext() : list.fetchFirst());
-      expect([shown(list), list.due()]).toEqual([how === "on" ? "abdc" : "da", []]);
-      expect([shown(other), other.due()]).toEqual(["abcd", [{ group: "" }]]);
+      expect([shown(list), wholeView(list).due()]).toEqual([how === "on" ? "abdc" : "da", []]);
+      expect([shown(other), wholeView(other).due()]).toEqual(["abcd", [{ group: "" }]]);
     }
   );
 
@@ -479,15 +483,15 @@ describe("someone else's change that a read of a list brings", () => {
     await list.fetchFirst();
     nudged("a1", 0, { state_id: "A" });
     changed("b1", 5, { state_id: "A" });
-    await list.refreshStale();
+    await wholeView(list).refreshStale();
     expect(
       ["A", "B"].map((group) => shown(list, group)),
       "until B is read again"
     ).toEqual(["a1b1", "b1b2"]);
-    expect(list.due()).toEqual([{ group: "B" }]);
-    await list.refreshStale();
+    expect(wholeView(list).due()).toEqual([{ group: "B" }]);
+    await wholeView(list).refreshStale();
     expect(["A", "B", "C"].map((group) => shown(list, group))).toEqual(["a1b1", "b2", "c1"]);
-    expect([list.due(), list.total]).toEqual([[], 5]);
+    expect([wholeView(list).due(), list.total]).toEqual([[], 5]);
   });
 });
 
@@ -498,32 +502,36 @@ describe("a work item that a group had, and its read again does not bring", () =
     const list = bound({ group_by: "state_id", ...query });
     await list.fetchFirst();
     nudged("a1", 0, { state_id: "A" });
-    expect(list.due()).toEqual([{ group: "A" }]);
+    expect(wholeView(list).due()).toEqual([{ group: "A" }]);
     return list;
   };
 
   it("is looked for in the whole list, read once: someone else has moved it to another group", async () => {
     const list = await opened({ A: 3, B: 1 }, { limit: 50 });
     changed("a2", 15, { state_id: "B" });
-    await list.refreshStale();
-    expect([shown(list, "A"), list.due()]).toEqual(["a1a3", [null]]);
-    await list.refreshStale();
-    expect([shown(list, "A"), shown(list, "B"), list.due()]).toEqual(["a1a3", "b1a2", []]);
+    await wholeView(list).refreshStale();
+    expect([shown(list, "A"), wholeView(list).due()]).toEqual(["a1a3", [null]]);
+    await wholeView(list).refreshStale();
+    expect([shown(list, "A"), shown(list, "B"), wholeView(list).due()]).toEqual(["a1a3", "b1a2", []]);
     expect([list.group("A")?.total, list.group("B")?.total, list.total]).toEqual([2, 2, 4]);
   });
 
   it("is looked for though the group goes on: it came before the last one read", async () => {
     const list = await opened({ A: 5, B: 1 }, { limit: 3 });
     changed("a2", 15, { state_id: "B" });
-    await list.refreshStale();
-    expect([shown(list, "A"), list.group("A")?.nextCursor, list.due()]).toEqual(["a1a3a4", expect.any(String), [null]]);
+    await wholeView(list).refreshStale();
+    expect([shown(list, "A"), list.group("A")?.nextCursor, wholeView(list).due()]).toEqual([
+      "a1a3a4",
+      expect.any(String),
+      [null],
+    ]);
   });
 
   it("is on the next page when others came before it: nothing more is read", async () => {
     const list = await opened({ A: 3, B: 1 });
     changed("a0", -10, { state_id: "A" });
-    await list.refreshStale();
-    expect([shown(list, "A"), list.due()]).toEqual(["a0a1", []]);
+    await wholeView(list).refreshStale();
+    expect([shown(list, "A"), wholeView(list).due()]).toEqual(["a0a1", []]);
     await list.fetchNext("A");
     expect(shown(list, "A")).toBe("a0a1a2a3");
   });
@@ -540,7 +548,7 @@ describe("a work item that a group had, and its read again does not bring", () =
     )(tab.nerve.respond!);
     await tab.app.issue.issues.refreshAuthoritative("a4");
     await list.refreshStale([{ group: "A" }]);
-    expect([shown(list, "A"), list.due()]).toEqual(["a1a5a2a6", [{ group: "B" }]]);
+    expect([shown(list, "A"), wholeView(list).due()]).toEqual(["a1a5a2a6", [{ group: "B" }]]);
   });
 
   it("has left a list without groups, which was read whole for it", async () => {
@@ -549,8 +557,8 @@ describe("a work item that a group had, and its read again does not bring", () =
     await list.fetchFirst();
     nudged("a", 0);
     nerve.remove("b");
-    await list.refreshStale();
-    expect([shown(list), list.due()]).toEqual(["ac", []]);
+    await wholeView(list).refreshStale();
+    expect([shown(list), wholeView(list).due()]).toEqual(["ac", []]);
   });
 });
 
@@ -568,12 +576,12 @@ describe("a list of a project a work item is deleted from", () => {
     const again = track(list.refreshStale([{ group: "B" }]));
     const whole = await request(1);
     expect(whole.query).not.toHaveProperty("group_key");
-    expect(list.due(), "being read").toEqual([]);
+    expect(wholeView(list).due(), "being read").toEqual([]);
     nerve.answer(whole);
     nerve.answer(await request(2));
     await until(() => again.settled, "the list, read again");
     expect(["A", "B", "C", "D"].map((group) => shown(list, group))).toEqual(["a2a3a4", "b1", "c1", "d1"]);
-    expect([list.total, list.due(), held.length]).toEqual([6, [], 2]);
+    expect([list.total, wholeView(list).due(), held.length]).toEqual([6, [], 2]);
   });
 });
 
@@ -623,7 +631,7 @@ describe("what a list says it is read for", () => {
     nerve.answer(first);
     await until(() => read.settled, "the first read");
     nudged("a", 0, { state_id: "A" });
-    const again = track(issues.currentList!.refreshStale());
+    const again = track(wholeView(issues.currentList!).refreshStale());
     const ofA = await request(2);
     expect([issues.getIssueLoader(), issues.getIssueLoader("A"), issues.getIssueLoader("B")]).toEqual([
       "mutation",
@@ -689,7 +697,7 @@ describe("a next page that failed", () => {
     await until(() => failed.settled, "the next page's failure");
     void list.fetchFirst();
     await request(2);
-    const retry = track(list.retryFailed());
+    const retry = track(wholeView(list).retryFailed());
     await quiet();
     expect(held, "sent by the cursor of a list about to be replaced").toHaveLength(2);
     nerve.set(listIssue("x", -10));
@@ -711,7 +719,7 @@ describe("a next page that failed", () => {
     nerve.answer(held[0]!);
     (await request(3)).answer(problem(503, "server_busy"));
     await until(() => failures.every(({ settled }) => settled), "both failures");
-    const retry = track(list.retryFailed());
+    const retry = track(wholeView(list).retryFailed());
     await quiet();
     expect(held).toHaveLength(4);
     expect(held[3]!.query.cursor, "the list first").toBeUndefined();
@@ -779,7 +787,7 @@ describe("a read that failed, asked for again and overtaken", () => {
     await list.fetchFirst();
     if (what === "a group") nudged("a1", 0, { state_id: "A" });
     holding = true;
-    const failed = track<unknown>(what === "a group" ? list.refreshStale() : list.fetchFirst());
+    const failed = track<unknown>(what === "a group" ? wholeView(list).refreshStale() : list.fetchFirst());
     (await request(1)).answer(problem(503, "server_busy"));
     await until(() => failed.settled, "the refusal");
     expect(list.error).toMatchObject({ status: 503 });
@@ -791,7 +799,7 @@ describe("a read that failed, asked for again and overtaken", () => {
     "by a deletion, is no failure any more: one retry of %s reads the list as it is then",
     async (what) => {
       const list = await refused(what);
-      const retry = track(list.retryFailed());
+      const retry = track(wholeView(list).retryFailed());
       const voided = await request(2);
       nerve.remove("b1");
       await deletedIssue(tab, "b1");
@@ -799,7 +807,12 @@ describe("a read that failed, asked for again and overtaken", () => {
       nerve.answer(await request(3));
       await until(() => retry.settled, "the retry");
       expect(groups()).toEqual(what === "a group" ? ["A", "A", "all"] : ["all", "all", "all"]);
-      expect([retry.error, list.error, list.due(), shown(list, "B")]).toEqual([undefined, undefined, [], "b2"]);
+      expect([retry.error, list.error, wholeView(list).due(), shown(list, "B")]).toEqual([
+        undefined,
+        undefined,
+        [],
+        "b2",
+      ]);
     }
   );
 
@@ -811,7 +824,7 @@ describe("a read that failed, asked for again and overtaken", () => {
     await deletedIssue(tab, "b1");
     nerve.answer(voided);
     await until(() => again.settled, "its end");
-    expect([list.error, list.due()]).toEqual([undefined, [null]]);
+    expect([list.error, wholeView(list).due()]).toEqual([undefined, [null]]);
   });
 
   it("by another read that fails, is to be retried still", async () => {
@@ -832,17 +845,17 @@ it("a group nerve refused to read again is not asked for by itself, retried whil
   await list.fetchFirst();
   nudged("a1", 0, { state_id: "A" });
   holding = true;
-  const refused = track(list.refreshStale());
+  const refused = track(wholeView(list).refreshStale());
   (await request(1)).answer(problem(503, "server_busy"));
   await until(() => refused.settled, "the refusal");
   const again = track(list.fetchFirst());
   await request(2);
-  const retry = track(list.retryFailed());
+  const retry = track(wholeView(list).retryFailed());
   await quiet();
   expect(held.map(({ query }) => query.group_key)).toEqual(["A", undefined]);
   nerve.answer(held[1]!);
   await until(() => again.settled && retry.settled, "the list");
-  expect([list.error, list.due()]).toEqual([undefined, []]);
+  expect([list.error, wholeView(list).due()]).toEqual([undefined, []]);
 });
 
 it("a next page voided by the deletion of a work item is sent again", async () => {
@@ -868,7 +881,7 @@ it("a next page leaves the rows before it to be read again, when they were", asy
   await list.fetchNext();
   expect(shown(list)).toBe("abcd");
   expect(list.group()?.stale).toBe(true);
-  await list.refreshStale();
+  await wholeView(list).refreshStale();
   expect(list.group()?.stale).toBe(false);
 });
 
@@ -895,7 +908,12 @@ it.each(["first", "next"])(
     tab.nerve.to("/api/v0/issues/a")[0]!.answer(json(200, { ...issueDetailOf("a"), ...listIssue("a", 0) }));
     await until(() => page.settled && written.settled, "both reads");
     await quiet();
-    expect([list.loader(), list.loader({ group: "" }), list.due(), held.length]).toEqual([undefined, undefined, [], 2]);
+    expect([list.loader(), list.loader({ group: "" }), wholeView(list).due(), held.length]).toEqual([
+      undefined,
+      undefined,
+      [],
+      2,
+    ]);
   }
 );
 
@@ -906,9 +924,9 @@ it("a next page leaves a list to be read again whole, when it was", async () => 
   nerve.remove("a");
   await deletedIssue(tab, "a");
   await list.fetchNext();
-  expect([shown(list), list.due()]).toEqual(["bcd", [null]]);
-  await list.refreshStale();
-  expect([shown(list), list.due()]).toEqual(["bcd", []]);
+  expect([shown(list), wholeView(list).due()]).toEqual(["bcd", [null]]);
+  await wholeView(list).refreshStale();
+  expect([shown(list), wholeView(list).due()]).toEqual(["bcd", []]);
 });
 
 it("a next page asked for as the caller loses the project is not read", async () => {

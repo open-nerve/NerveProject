@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
+import { issueDetailOf, issueStoreTab, requestedIssue, wholeView } from "../fake-issues";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -124,10 +124,10 @@ it("a confirmed batch with an unknown old parent has a covered list read again w
     () => root.issueDetail.subIssues.createSubIssues("ws", "A", "parent", ["unread-child"]),
     ["POST", "/api/v0/issues/parent/sub-issues"]
   );
-  expect(list.due()).toEqual([]);
+  expect(wholeView(list).due()).toEqual([]);
   batch.call.answer(json(200, { data: [{ ...child, id: "unread-child" }] }));
   await until(() => tab.nerve.to("/api/v0/issues/parent").length > 0, "parent confirmation read");
-  expect(list.due()).toEqual([null]);
+  expect(wholeView(list).due()).toEqual([null]);
   expect(list.group("high")?.total).toBe(7);
   tab.nerve.to("/api/v0/issues/parent")[0]!.answer(problem(500, "unavailable"));
   await batch.promise;

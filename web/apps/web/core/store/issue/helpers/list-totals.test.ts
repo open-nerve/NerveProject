@@ -8,7 +8,7 @@ import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -49,7 +49,7 @@ async function another(query: ProjectIssueQuery) {
   nerve.set(moved);
   nerve.set(listIssue("b", 20, A));
   changedElsewhere(tab, moved);
-  await issues.currentList!.refreshStale();
+  await wholeView(issues.currentList!).refreshStale();
   return issues;
 }
 /** How many work items the page says it has, and its groups A and B. */
@@ -123,7 +123,7 @@ describe("once the user has read on to the end", () => {
     expect(groups(issues)).toEqual([5, 4, 1]);
     await toB(id);
     expect(groups(issues)).toEqual([5, 3, 2]);
-    expect(issues.currentList!.due()).toEqual([]);
+    expect(wholeView(issues.currentList!).due()).toEqual([]);
   });
 
   /** The user has opened the work item by a link: nerve gives it as it is by now. */
@@ -236,7 +236,7 @@ describe("once the user has read on to the end", () => {
       await until(() => sent.settled, "nerve's answer to it");
       expect(sent.error).toBeUndefined();
       expect(issues.currentList!.group(part)?.rows.map(({ id }) => id)).toEqual(["a1", "a2", "a3", "a4"]);
-      expect([issues.total, issues.currentList!.due()]).toEqual([4, []]);
+      expect([issues.total, wholeView(issues.currentList!).due()]).toEqual([4, []]);
     }
   );
 
@@ -282,7 +282,7 @@ describe("a work item moved more than once while its list is read again", () => 
   const says = (issues: Awaited<ReturnType<typeof page>>) => ({
     counts: STATES.map((state) => issues.getGroupIssueCount(state)),
     with_x: STATES.filter((state) => issues.currentList!.group(state)?.rows.some(({ id }) => id === "x")),
-    due: issues.currentList!.due(),
+    due: wholeView(issues.currentList!).due(),
   });
 
   it.each([

@@ -3,7 +3,14 @@ import type { Issue, IssueListPage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
-import { beforeIssue, issueMembership, issueParts, subgroupField, type Membership } from "./issue-membership";
+import {
+  beforeIssue,
+  issueMembership,
+  issueParts,
+  samePlace,
+  subgroupField,
+  type Membership,
+} from "./issue-membership";
 
 import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {
@@ -441,7 +448,7 @@ export function applyGroupChange(
       key: issueSortKey(change.after, context.query.order_by ?? "-created_at", context.catalog),
       updatedAt: change.after.updated_at,
     });
-    const drop = change.drop && pagePartKey(change.drop) === pagePartKey(part);
+    const drop = change.drop && samePlace(change.drop, part);
     if (drop) group.boundary = farther(group.boundary, row, context);
     if (
       drop ||

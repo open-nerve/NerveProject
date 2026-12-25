@@ -9,7 +9,6 @@ import {
   groupAt,
   markStale,
   pagePartKey,
-  rowParts,
   type ConfirmedIssueChange,
   type ListContext,
   type PagePart,
@@ -18,7 +17,7 @@ import {
 } from "@/lib/paged-groups";
 import { replayGroups } from "@/lib/paged-groups.replay";
 import { listTotal } from "@/lib/paged-groups.totals";
-import { issueMembership, issuePlaces, movedPlaces } from "@/lib/issue-membership";
+import { issueMembership, issuePlaces, movedPlaces, samePlace } from "@/lib/issue-membership";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
 import { prepareListCatalog } from "./issue-list-catalog";
 import { IssueListPages, pageAnswer } from "./issue-list-pages";
@@ -135,9 +134,6 @@ export class IssueListBinding {
   deletedSince(serial: number): boolean {
     return this.root.deletedSince(serial, this.projectIDs, this.scope.workspaceID);
   }
-  isReading(part: PagePart): boolean {
-    return this.pages.isReading(part);
-  }
   loader(part?: PagePart): TLoader {
     return this.pages.loader(part);
   }
@@ -147,7 +143,7 @@ export class IssueListBinding {
    * taken, then the pages; and then for what is due of the parts given, which has waited for this. All of it even where
    * nerve still cannot give one of the work items.
    */
-  retryFailed = async (visible?: readonly PagePart[]): Promise<void> => {
+  retryFailed = async (visible: readonly PagePart[]): Promise<void> => {
     this.root.assertActive();
     const verifying = this.root.verification.retry(this);
     await verifying.catch(() => undefined);
@@ -167,17 +163,17 @@ export class IssueListBinding {
     return this.fetch({ part, first: false });
   };
   /**
-   * What is to be asked for of the parts given, or of them all: the whole list (null), if a read of its parts would not
-   * bring all that has changed; else those of them that are stale. Not what is being read, nor what nerve has refused:
-   * only a retry asks for that again.
+   * What is to be asked for of the parts the user sees: the whole list (null), if a read of its parts would not bring
+   * all that has changed; else those of them that are stale. Not what is being read, nor what nerve has refused: only a
+   * retry asks for that again.
    */
-  due(visible?: readonly PagePart[]): readonly (PagePart | null)[] {
+  due(visible: readonly PagePart[]): readonly (PagePart | null)[] {
     const { value } = this;
     if (!value) return [];
-    const stale = value.stale ? [null] : (visible ?? rowParts(value)).filter((part) => groupAt(value, part)?.stale);
+    const stale = value.stale ? [null] : visible.filter((part) => groupAt(value, part)?.stale);
     return stale.filter((part) => !this.pages.isReading(part) && !this.failedReads.has(pageKey({ part, first: true })));
   }
-  refreshStale = async (visible?: readonly PagePart[]): Promise<void> => {
+  refreshStale = async (visible: readonly PagePart[]): Promise<void> => {
     await Promise.all(this.due(visible).map((part) => this.fetch({ part, first: true })));
   };
   acceptConfirmed(change: ConfirmedIssueChange, heldSources: ReadonlySet<number>): void {
@@ -198,7 +194,7 @@ export class IssueListBinding {
   observeRead(before: Issue, after: Issue, of?: PagePart | null): void {
     if (of === null) return;
     const moved = movedPlaces(before, after, this.context);
-    this.markPlacesStale(of ? moved.filter((place) => !place || pagePartKey(place) !== pagePartKey(of)) : moved);
+    this.markPlacesStale(of ? moved.filter((place) => !samePlace(place, of)) : moved);
   }
   /** A read of its own gave a work item: what its fields do not tell, whether it is in the list, only the list does. */
   observeConfirmed(issue: Issue): void {

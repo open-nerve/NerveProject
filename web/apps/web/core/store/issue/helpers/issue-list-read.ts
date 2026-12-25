@@ -5,6 +5,7 @@ import {
   confirmGroups,
   decodePage,
   pagePartKey,
+  rowParts,
   type PageAnswer,
   type PagePart,
   type Boundary,
@@ -149,22 +150,16 @@ export async function readPage(
   await list.prepareCatalog(issues);
   if (!returnedCurrent() || !currentScope() || !list.root.isReadCurrent(token, projects, list.scope.workspaceID))
     throw new SessionChangedError();
-  const known = list.reconciled.value;
-  const rowParts: PagePart[] = part
-    ? []
-    : [...(known?.groups ?? [])].flatMap(([group, data]) =>
-        data.subgroups ? [...data.subgroups.keys()].map((subgroup) => ({ group, subgroup })) : [{ group }]
-      );
+  // What a read of the whole empties where nerve's answer leaves it out.
+  const known = part ? undefined : list.reconciled.value;
   let answer = decodePage(
     page,
     {
       sourceID: nextSource(),
       part: list.scope.query.group_by ? part : null,
       first,
-      rowParts,
-      resetCounters: !part
-        ? [...(known?.subgroupTotals?.keys() ?? [])].map((subgroup) => ({ kind: "subgroup", subgroup }))
-        : [],
+      rowParts: known ? rowParts(known) : [],
+      resetCounters: [...(known?.subgroupTotals?.keys() ?? [])].map((subgroup) => ({ kind: "subgroup", subgroup })),
       ranges: new Map(part ? [[pagePartKey(part), { lower, upper: null, complete: false }]] : []),
     },
     list.context

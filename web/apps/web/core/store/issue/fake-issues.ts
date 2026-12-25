@@ -11,9 +11,10 @@ import type {
   Draft,
 } from "@nerve/api-client";
 import { expect } from "vitest";
-import type { Group } from "@/lib/paged-groups";
+import { rowParts, type Group } from "@/lib/paged-groups";
 import type { Endpoint, FakeNerve } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
+import type { IssueListBinding } from "./helpers/issue-list-binding";
 
 /** A complete service response fixture, never used to fill a production create request. */
 export const issueOf = (id: string, projectId = "A", workspaceId = "id-ws"): Issue => ({
@@ -179,6 +180,16 @@ export async function issueStoreTab() {
  */
 export function changedElsewhere({ app }: Awaited<ReturnType<typeof issueStoreTab>>, issue: Issue): void {
   app.issue.acceptListIssues([issue], app.issue.captureRead());
+}
+
+/** The list as a page has it that shows all of its groups or cells: what of it is due, and has it read. */
+export function wholeView(list: IssueListBinding) {
+  const visible = () => (list.value ? rowParts(list.value) : []);
+  return {
+    due: () => list.due(visible()),
+    refreshStale: () => list.refreshStale(visible()),
+    retryFailed: () => list.retryFailed(visible()),
+  };
 }
 
 /** nerve deletes the work item and this tab's stores confirm it; whatever else is out stays out. */
