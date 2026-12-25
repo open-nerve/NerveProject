@@ -70,6 +70,8 @@ it("only reads the first page on mount, shows native metadata with neutral contr
 });
 const says = () => document.body.textContent!.includes("content_files.reading");
 const names = () => [...document.querySelectorAll("li")].map((row) => /file-\w/.exec(row.textContent!)![0]);
+/** What the section says that a read failed by. */
+const failure = () => document.querySelector('[role="alert"]')?.textContent;
 it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
   await render();
   const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
@@ -149,8 +151,25 @@ describe("what the user asks for while the files are read again after a change o
     await answer(1, problem(503, "server_busy"));
     await sent(3);
     await answer(2, files(["file-c"], null));
-    expect([says(), names(), document.querySelector('[role="alert"]')]).toEqual([false, ["file-c"], null]);
+    expect([says(), names(), failure()]).toEqual([false, ["file-c"], undefined]);
   });
+
+  it.each(["refresh", "more"])(
+    "says that what %s asked for has failed, and does it on the next press",
+    async (name) => {
+      await readingAgain();
+      await answer(1, files(["file-a"], "two"));
+      await press(name);
+      await sent(3);
+      await answer(2, problem(503, "server_busy"));
+      expect([says(), names(), failure()]).toEqual([false, ["file-a"], "errors.server_busy"]);
+      await press(name);
+      await sent(4);
+      expect([says(), failure()]).toEqual([true, undefined]);
+      await answer(3, files(["file-b"], null));
+      expect([says(), names().includes("file-b"), failure()]).toEqual([false, true, undefined]);
+    }
+  );
 });
 it("is busy, and says nothing of it, as the files are read again after a deletion", async () => {
   await render();

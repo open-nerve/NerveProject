@@ -126,6 +126,10 @@ async function openFiles() {
 }
 /** What the toasts have said so far. */
 const said = () => toasts.map(({ message }) => message);
+/** What the page says that something failed by. */
+const failure = () => document.querySelector('[role="alert"]')?.textContent;
+/** Which of these files the page shows. */
+const shown = (...names: string[]) => names.filter((name) => document.body.textContent?.includes(name));
 const titleField = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="issue.title.label"]');
 async function title(value: string) {
   await act(async () => {
@@ -331,6 +335,21 @@ it("the attachment widget keeps the authoritative count of 51 while reading only
   expect(tab.nerve.to(path)).toHaveLength(1);
   expect(document.querySelectorAll('button[aria-label^="content_files.download"]')).toHaveLength(50);
   expect(tab.button("content_files.more")).toBeDefined();
+});
+it("files that cannot be read again after an upload are said to be so among those there, until they are read", async () => {
+  await render("detail");
+  await openFiles();
+  const respond = tab.nerve.respond!;
+  tab.nerve.respond = (call) => (call.path === path ? call.answer(problem(503, "server_busy")) : respond(call));
+  await complete();
+  await waitForPickerDOM(() => !!failure(), "the failure said");
+  expect([failure(), said()]).toEqual(["errors.server_busy", ["content_files.confirmed_upload"]]);
+  expect(shown("file-a.txt", "uploaded.txt")).toEqual(["file-a.txt"]);
+  tab.nerve.respond = respond;
+  page = { data: [attachmentOf("file-a"), attachmentOf("uploaded")], next_cursor: null };
+  await tab.click("content_files.refresh");
+  await waitForPickerDOM(() => shown("file-a.txt", "uploaded.txt").length === 2, "the files read");
+  expect(failure()).toBeUndefined();
 });
 it("a busy attachment confirmation prevents the underlying peek from closing on Escape or backdrop", async () => {
   await render("peek");

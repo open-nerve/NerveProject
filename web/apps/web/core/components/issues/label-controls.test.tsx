@@ -209,28 +209,35 @@ const waiting = () =>
     .filter((option) => option.getAttribute("aria-disabled") === "true")
     .map((option) => option.textContent)
     .toSorted();
-it("detail takes the next while a label's change is out, each in its turn: only what waits says so, picked or taken off", async () => {
-  const labels = ["First", "Second", "Third", "Kept"].map((name, at) => labelOf(tab.project, name, at + 1));
-  const [first, second, third, kept] = labels.map(({ id }) => id);
+/** Draws the labels of a work item which has those named its, of the project's labels, names; gives the ids of these. */
+async function detailWith(names: string[], its: string[]) {
+  const labels = names.map((name, at) => labelOf(tab.project, name, at + 1));
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
   };
   await tab.app.label.fetchProjectLabels("A");
   tab.nerve.calls.length = 0;
-  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: [first!, kept!] }, tab.app.issue.captureRead());
+  const label_ids = labels.filter(({ name }) => its.includes(name)).map(({ id }) => id);
+  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids }, tab.app.issue.captureRead());
+  await act(async () => renderer.render(choices[2]!.view()));
+  return labels.map(({ id }) => id);
+}
+const openPicker = () =>
+  act(async () => {
+    host.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click();
+    await vi.advanceTimersByTimeAsync(20);
+  });
+it("detail takes the next while a label's change is out, each in its turn: only what waits says so, picked or taken off", async () => {
+  const [, second, third, kept] = await detailWith(["First", "Second", "Third", "Kept"], ["First", "Kept"]);
   const writes = [heldChange<void>(), heldChange<void>(), heldChange<void>()];
   for (const { sent } of writes) changed.mockReturnValueOnce(sent);
-  await act(async () => renderer.render(choices[2]!.view()));
   const chip = namedButton("First");
   await act(async () => {
     chip.focus();
     chip.click();
   });
   expect([document.activeElement === chip, ...unavailable([chip, namedButton("Kept")])]).toEqual([true, "true", null]);
-  await act(async () => {
-    host.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click();
-    await vi.advanceTimersByTimeAsync(20);
-  });
+  await openPicker();
   expect([options().length, waiting()]).toEqual([4, ["First"]]);
   await press("First");
   await press("Third");
@@ -247,6 +254,19 @@ it("detail takes the next while a label's change is out, each in its turn: only 
   expect(await answer(2)).toEqual([]);
   expect(changed.mock.calls).toEqual([[[kept]], [[kept, third]], [[kept, third, second]]]);
   expect(["Kept", "Third", "Second"].map((name) => !!namedButton(name))).toEqual([true, true, true]);
+});
+it("detail's picker takes off a label the work item has, and once that is refused, on the next press of it", async () => {
+  const [first] = await detailWith(["First", "Kept"], ["First", "Kept"]);
+  const write = heldChange<void>();
+  changed.mockReturnValueOnce(write.sent);
+  await openPicker();
+  await press("Kept");
+  expect([waiting(), changed.mock.calls]).toEqual([["Kept"], [[[first]]]]);
+  await act(async () => write.refuse(new Error("refused")));
+  expect([waiting(), toasts.length, !!namedButton("Kept")]).toEqual([[], 1, true]);
+  await press("Kept");
+  expect(changed.mock.calls).toEqual([[[first]], [[first]]]);
+  expect(["First", "Kept"].map((name) => !!namedButton(name))).toEqual([true, false]);
 });
 
 it("a refused row replacement after its popup closed cannot toast into the next opening", async () => {
