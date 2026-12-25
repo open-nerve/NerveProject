@@ -208,6 +208,18 @@ test("aCountedWorkItemIsCountedOutAfterAChangeWhoseOutcomeItsFieldsDoNotTell", (
   expect(confirmGroups(unsure, change(edited, null), mentions, heldCounterSources(unsure)).value.total).toBe(1);
 });
 
+test("aCountOfNoneIsLeftToTheNextReadWhenTheUserMovesAWorkItemOutThatSomeoneElseHadPutThere", () => {
+  const inB = (id: string) => listIssue(id, 30, { state_id: "B" });
+  const page = { total: 1, data: [inB("b1")], next_cursor: "B-next" };
+  let value: PagedGroups = decodePage({ total: 1, groups: [{ key: "B", ...page }] }, pageMeta(), context);
+  for (const id of ["b1", "came1", "came2"]) {
+    const out = change(inB(id), { ...inB(id), state_id: "C", updated_at: "2026-10-30T00:00:00Z" });
+    value = confirmGroups(value, out, context, heldCounterSources(value)).value;
+  }
+  const { total, stale } = groupAt(value, { group: "B" })!;
+  expect([total, stale, groupAt(value, { group: "C" })?.total]).toEqual([0, true, 3]);
+});
+
 describe("a work item changed while a page is out, which does not tell whether nerve had made the change by then", () => {
   const one = (id: string, key: number, state_id: string, version = 0): Issue =>
     listIssue(id, key, { state_id, updated_at: `2026-10-29T00:00:0${version}Z` });

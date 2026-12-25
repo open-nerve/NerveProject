@@ -396,10 +396,14 @@ export function applyGroupChange(
     }
   }
   function prior(ref: CounterRef, evidence: CounterEvidence, next: Membership): PriorCount {
+    const untold = { old: undefined, told: true, inferred: false };
     if (options?.phase === "after") return { old: next, told: true, inferred: false };
-    if (isUntold(evidence, change.id)) return { old: undefined, told: true, inferred: false };
-    if (options) return { old: options.old(ref), told: options.phase === "before", inferred: false };
-    return priorCounterMembership(evidence, change, context, ref, heldSources);
+    if (isUntold(evidence, change.id)) return untold;
+    const found = options
+      ? { old: options.old(ref), told: options.phase === "before", inferred: false }
+      : priorCounterMembership(evidence, change, context, ref, heldSources);
+    // A count of none has not counted it, whatever says so: someone else has changed the list since nerve counted.
+    return found.old && counterValue(result, ref) === 0 ? untold : found;
   }
   for (const ref of refs) {
     if (superseded(ref)) continue;
