@@ -288,8 +288,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       {adding && holds(adding, adding.projects) && addIssuesToView && (
         <AddExistingDialog
           request={adding.request}
-          // counted as one change: at times none of the batch is out, before the next of it is sent
-          submit={(ids) => root.unanswered.count(() => addIssuesToView(ids, adding.request.extra))}
+          submit={(ids) => addIssuesToView(ids, adding.request.extra)}
           onClose={() => setAdding(undefined)}
         />
       )}

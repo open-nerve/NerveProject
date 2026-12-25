@@ -6,6 +6,7 @@ import type { Group } from "@/lib/paged-groups";
 import { groupTotal, laneTotal } from "@/lib/paged-groups.totals";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { issueMembership } from "@/lib/issue-membership";
+import type { Outcomes } from "@/lib/settle-each";
 import { changeBody } from "../issue-write-fields";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";
@@ -74,6 +75,9 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
   updateIssue = async (slug: string, project: string, id: string, change: IssueChange): Promise<void> => {
     await this.rootIssueStore.writes.changeIssue(id, change, this.rootIssueStore.scope(slug, project));
   };
+  /** The same change of each of the work items, and each one's outcome (IssueWrites.changeEach). */
+  updateEach = async (slug: string, project: string, ids: readonly string[], change: IssueChange): Promise<Outcomes> =>
+    this.rootIssueStore.writes.changeEach(ids, change, this.rootIssueStore.scope(slug, project));
   /**
    * A drop of a work item: its change, made in the write's turn from the work item then held, its modules applied to
    * the set it then holds (changeBody; P7b spec 2.7, R3), and its order among the drop's neighbors then (M4).

@@ -9,6 +9,7 @@ import type {
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
+import { settleEach, WRITES_PER_PROJECT, type Outcomes } from "@/lib/settle-each";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import type { IssueChange } from "@nerve/types";
 import { inIntake } from "./intake/status";
@@ -22,7 +23,7 @@ export type IssueDrop = NonNullable<ConfirmedIssueChange["drop"]> & { binding?: 
 class Unread extends Error {}
 
 /**
- * A change sent to nerve and, once nerve confirms it, written into every held copy: one queue per issue and the seven
+ * A change sent to nerve and, once nerve confirms it, written into every held copy: one queue per issue and the
  * commands with their request bodies (P6b R1); the writes in flight and the confirmation are its confirmation's
  * (issue-write-confirm.ts), whose observePendingRead it forwards, and those of a work item of an intake its intake
  * route's (issue-write-intake.ts).
@@ -152,6 +153,20 @@ export class IssueWrites {
    */
   changeIssue(id: string, change: IssueChange, scope: IssueWriteScope): Promise<IssueDetailAnswer> {
     return this.updateIssue(id, (held) => changeBody(change, held), undefined, scope);
+  }
+  /**
+   * Sends the change of each of the work items, no more at once than nerve takes of a project (P7b spec 2.9, R6); each
+   * one's outcome. They are counted as one until the last of them is sent, counted itself from then on as those before
+   * it were: at times nerve has answered all that were sent, and the next waits for what is read again after them.
+   */
+  changeEach(ids: readonly string[], change: IssueChange, scope: IssueWriteScope): Promise<Outcomes> {
+    return this.root.unanswered.count((allCounted) =>
+      settleEach(ids, WRITES_PER_PROJECT, (id) => {
+        const sent = this.changeIssue(id, change, scope);
+        if (id === ids.at(-1)) allCounted();
+        return sent;
+      })
+    );
   }
   deleteIssue(id: string, scope: IssueWriteScope): Promise<void> {
     return this.enqueueIssueChanges(

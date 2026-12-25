@@ -7,7 +7,6 @@ import { EIssuesStoreType } from "@nerve/types";
 import type { IssueChange, TSupportedFilterForUpdate } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueListOptions } from "@/lib/issue-filters";
-import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import { useIssues } from "./store/use-issues";
 import { useUserPermissions } from "./store/user";
@@ -84,9 +83,7 @@ export function useProjectViewIssueActions() {
   const addIssuesToView = useCallback(
     async (ids: readonly string[], extra: IssueChange = {}) => {
       if (!workspaceSlug || !routeProjectId) throw new SessionChangedError();
-      return await settleEach(ids, WRITES_PER_PROJECT, (id) =>
-        issues.updateIssue(workspaceSlug, routeProjectId, id, extra)
-      );
+      return await issues.updateEach(workspaceSlug, routeProjectId, ids, extra);
     },
     [issues, workspaceSlug, routeProjectId]
   );

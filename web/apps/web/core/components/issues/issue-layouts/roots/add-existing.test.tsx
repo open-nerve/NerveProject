@@ -14,7 +14,7 @@ import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { json, problem } from "@/lib/auth/fake-nerve";
+import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
@@ -192,9 +192,14 @@ it("reads the cycle's progress once after a batch whose dialog was closed while 
   expect(toasts).toEqual([]);
 });
 
-it("is one change that nerve has yet to answer until its last is answered, though none is out between two of them", async () => {
+it("is one change until nerve has answered its last, though none is out between two of them, and no read holds it", async () => {
   await emptyPage("cycle");
   await searched("cycle", [item("x", 1), item("y", 2), item("w", 3)]);
+  // the user has seen the last one's comments before: they are read again after each change of it
+  const { comment } = page.app.issue.issueDetail;
+  const comments = "/api/v0/issues/w/comments";
+  const none = { data: [], next_cursor: null };
+  await answered(page.nerve, () => comment.fetchComments("ws", "A", "w"), ["GET", comments], none, "the comments");
   const saving: boolean[] = [];
   const { unanswered } = page.app.issue;
   const stop = reaction(
@@ -213,11 +218,14 @@ it("is one change that nerve has yet to answer until its last is answered, thoug
     await vi.advanceTimersByTimeAsync(100);
   });
   expect([writes().length, saving]).toEqual([3, [true]]);
+  // what is read again after the last one gets no answer
+  const reads: string[] = [];
+  page.nerve.respond = (call) => reads.push(call.path);
   await act(async () => {
     answer(2, "w");
     await vi.advanceTimersByTimeAsync(100);
   });
-  expect(saving).toEqual([true, false]);
+  expect([reads, saving]).toEqual([[comments], [true, false]]);
   stop();
 });
 

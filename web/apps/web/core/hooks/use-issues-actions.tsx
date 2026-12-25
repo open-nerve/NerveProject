@@ -20,7 +20,6 @@ import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@ner
 import { EIssuesStoreType } from "@nerve/types";
 import type { SelectionSubmitResult } from "@/components/core/modals/existing-issues-list-modal";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
 import { useIssues } from "./store/use-issues";
 import { useGlobalIssueActions } from "./use-global-issue-actions";
 import { usePlanningPageIssueActions } from "./use-planning-page-issue-actions";
@@ -164,9 +163,7 @@ const useProjectIssueActions = () => {
   const addIssuesToView = useCallback(
     async (ids: readonly string[], extra: IssueChange = {}) => {
       if (!workspaceSlug || !routeProjectId) throw new SessionChangedError();
-      return await settleEach(ids, WRITES_PER_PROJECT, (id) =>
-        issues.updateIssue(workspaceSlug, routeProjectId, id, extra)
-      );
+      return await issues.updateEach(workspaceSlug, routeProjectId, ids, extra);
     },
     [issues, workspaceSlug, routeProjectId]
   );
