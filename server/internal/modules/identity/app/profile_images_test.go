@@ -61,7 +61,7 @@ func (p *profileImagePorts) ApplyImageBindings(ctx context.Context, q app.Profil
 	}
 	return p.step(ctx, "images apply")
 }
-func (p *profileImagePorts) ReadProfileImages(ctx context.Context, refs []app.ProfileImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (p *profileImagePorts) ReadProfileImages(ctx context.Context, viewer uuid.UUID, refs []app.ProfileImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if err := p.step(ctx, "images read"); err != nil {
 		return nil, err
 	}
@@ -69,11 +69,16 @@ func (p *profileImagePorts) ReadProfileImages(ctx context.Context, refs []app.Pr
 	for _, ref := range refs {
 		for _, id := range []*uuid.UUID{ref.AvatarAssetID, ref.CoverImageAssetID} {
 			if id != nil {
-				out[*id] = app.ImageURL{URL: "signed " + id.String(), ExpiresAt: p.at.Add(time.Hour)}
+				out[*id] = app.ImageURL{URL: signedFor(*id, viewer), ExpiresAt: p.at.Add(time.Hour)}
 			}
 		}
 	}
 	return out, nil
+}
+
+// signedFor is profileImagePorts' URL of the image, shown to viewer.
+func signedFor(image, viewer uuid.UUID) string {
+	return "signed " + image.String() + " for " + viewer.String()
 }
 
 type profileCommitError struct {
@@ -100,7 +105,7 @@ func TestProfileImagesProtocol(t *testing.T) {
 	if err != nil || !slices.Equal(f.log.calls, want) || !reflect.DeepEqual(p.changes, []app.ProfileImageChanges{change, change}) {
 		t.Fatalf("protocol: calls=%v changes=%+v err=%v", f.log.calls, p.changes, err)
 	}
-	if len(p.userUpdates) != 1 || p.userUpdates[0].now != p.at || got.Avatar == nil || got.Avatar.URL != "signed "+next.String() || got.CoverImage == nil || got.CoverImage.URL != "signed "+cover.String() {
+	if len(p.userUpdates) != 1 || p.userUpdates[0].now != p.at || got.Avatar == nil || got.Avatar.URL != signedFor(next, userID) || got.CoverImage == nil || got.CoverImage.URL != signedFor(cover, userID) {
 		t.Fatalf("wrong time/result %+v %+v", p.userUpdates, got)
 	}
 }

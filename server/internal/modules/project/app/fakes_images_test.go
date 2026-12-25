@@ -27,7 +27,7 @@ func (noProjectImages) ApplyImageBindings(ctx context.Context, q app.CoverImageC
 	}
 	return nil
 }
-func (noProjectImages) ReadProjectImages(ctx context.Context, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noProjectImages) ReadProjectImages(ctx context.Context, _ uuid.UUID, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("fixture signing outside transaction")
 	}

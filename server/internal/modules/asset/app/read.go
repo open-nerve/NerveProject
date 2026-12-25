@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/binary"
 	"time"
 	"uuid"
 
@@ -72,7 +73,7 @@ func (u *ResolveContent) Execute(ctx context.Context, id uuid.UUID) (domain.Sign
 		if !row.Uploaded || row.Metadata.Final == nil || row.Metadata.Final.Phase != domain.ObjectActive {
 			return domain.ErrAssetNotUploaded
 		}
-		signed, err = u.d.Signer.SignRead(ctx, domain.ReadGrant{Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name, ContentType: row.ContentType, Inline: row.Purpose.ImageRequired(), ExpiresAt: contentExpiry(u.d.RuntimeNow())})
+		signed, err = u.d.Signer.SignRead(ctx, domain.ReadGrant{Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name, ContentType: row.ContentType, Inline: row.Purpose.ImageRequired(), ExpiresAt: contentExpiry(u.d.RuntimeNow(), actor.UserID)})
 		return err
 	})
 	if err != nil {
@@ -81,9 +82,16 @@ func (u *ResolveContent) Execute(ctx context.Context, id uuid.UUID) (domain.Sign
 	return signed, nil
 }
 
-func contentExpiry(now time.Time) time.Time {
-	expires := now.UTC().Truncate(time.Hour).Add(time.Hour)
-	if expires.Sub(now) < 5*time.Minute {
+// contentExpiry is when the URLs viewer is shown at now expire: the next of
+// the moments, an hour apart, that are his own, at least five minutes away.
+// Everything he is shown meanwhile expires with them. Another viewer's moment
+// is another second of the hour, by the random bits an id ends in, so that
+// not every page reads its URLs again at the same one. It is a whole second,
+// as a signature's is.
+func contentExpiry(now time.Time, viewer uuid.UUID) time.Time {
+	second := binary.BigEndian.Uint64(viewer[8:]) % uint64(time.Hour/time.Second)
+	expires := now.UTC().Truncate(time.Hour).Add(time.Duration(second) * time.Second)
+	for expires.Sub(now) < 5*time.Minute {
 		expires = expires.Add(time.Hour)
 	}
 	return expires

@@ -34,6 +34,8 @@ func imageReadFixture(t *testing.T, purpose domain.Purpose) (*imageRows, ImageRe
 	return f, ref, now
 }
 
+// Each purpose's image is signed as an inline read, its URL expiring at the
+// viewer's moment of the hour, whoever's image it is.
 func TestReadBoundImages(t *testing.T) {
 	for _, purpose := range []domain.Purpose{domain.UserAvatar, domain.UserCover, domain.WorkspaceLogo, domain.ProjectCover} {
 		t.Run(string(purpose), func(t *testing.T) {
@@ -58,8 +60,8 @@ func TestReadBoundImages(t *testing.T) {
 					}
 					return domain.SignedRequest{URL: "signed-image", ExpiresAt: grant.ExpiresAt}, nil
 				})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref, ref})
-			if err != nil || len(got) != 1 || calls != 1 || got[ref.AssetID].URL != "signed-image" || !got[ref.AssetID].ExpiresAt.Equal(now.Truncate(time.Hour).Add(time.Hour)) {
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref, ref})
+			if err != nil || len(got) != 1 || calls != 1 || got[ref.AssetID].URL != "signed-image" || !got[ref.AssetID].ExpiresAt.Equal(now.Truncate(time.Hour).Add(20*time.Minute)) {
 				t.Fatalf("images=%+v calls=%d err=%v", got, calls, err)
 			}
 			after, err := json.Marshal(f.rows)
@@ -113,7 +115,7 @@ func TestReadBoundImagesMissingOrInvalid(t *testing.T) {
 				t.Fatal("invalid reference reached signer")
 				return domain.SignedRequest{}, nil
 			})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref})
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref})
 			if err != nil || len(got) != 0 || len(f.writes) != 0 {
 				t.Fatalf("invalid image=%+v %v", got, err)
 			}
@@ -137,7 +139,7 @@ func TestReadBoundImagesErrors(t *testing.T) {
 				calls++
 				return domain.SignedRequest{}, want
 			})})
-			got, err := u.ReadBoundImages(t.Context(), []ImageReference{ref})
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref})
 			if !errors.Is(err, want) || got != nil {
 				t.Fatalf("error swallowed: %+v %v", got, err)
 			}
@@ -168,7 +170,7 @@ func TestReadBoundImagesConflictingReferences(t *testing.T) {
 					t.Fatal("conflicting reference granted a shared capability")
 					return domain.SignedRequest{}, nil
 				})})
-				got, err := u.ReadBoundImages(t.Context(), refs)
+				got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), refs)
 				if !errors.Is(err, domain.ErrInvalidAsset) || got != nil {
 					t.Fatalf("conflict=%+v %v", got, err)
 				}

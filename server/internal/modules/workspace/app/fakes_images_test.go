@@ -29,7 +29,7 @@ func (n noWorkspaceImages) LockImageBindings(_ context.Context, q app.LogoImageC
 func (n noWorkspaceImages) ApplyImageBindings(_ context.Context, q app.LogoImageChange, _ time.Time) error {
 	return n.check(q)
 }
-func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, _ uuid.UUID, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil {
 			return nil, fmt.Errorf("unexpected logo in no-image fixture")
@@ -67,7 +67,7 @@ func callerCheckCall(user app.AccountState) string {
 	return fmt.Sprintf("CheckCaller %s session %s token %s at %s", user.ID, uuid.Nil(), uuid.Nil(), clockNow.Format(time.RFC3339Nano))
 }
 
-func (noWorkspaceImages) ReadMemberAvatars(_ context.Context, refs []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noWorkspaceImages) ReadMemberAvatars(_ context.Context, _ uuid.UUID, refs []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.AssetID != nil {
 			return nil, fmt.Errorf("unexpected avatar in no-image fixture")

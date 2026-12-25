@@ -97,35 +97,39 @@ func newSignedWorld(t *testing.T) issueWorld {
 	return newObservedIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.MaxConns = 24 })
 }
 
+// eachString calls visit with every string of value, an answer decoded, and
+// the field it is of.
+func eachString(value any, field string, visit func(field, text string)) {
+	switch v := value.(type) {
+	case map[string]any:
+		for name, value := range v {
+			eachString(value, name, visit)
+		}
+	case []any:
+		for _, value := range v {
+			eachString(value, field, visit)
+		}
+	case string:
+		visit(field, v)
+	}
+}
+
 // signedContents is what each signed URL in body answers.
 func signedContents(t *testing.T, w issueWorld, body []byte) [][]byte {
 	t.Helper()
 	var value any
 	decodeAnswer(t, string(body), &value)
 	var out [][]byte
-	var walk func(v any)
-	walk = func(v any) {
-		switch v := v.(type) {
-		case map[string]any:
-			for _, field := range v {
-				walk(field)
-			}
-		case []any:
-			for _, item := range v {
-				walk(item)
-			}
-		case string:
-			if !strings.HasPrefix(v, "/static/local/") {
-				return
-			}
-			res, content := send(t, newRequest(t, http.MethodGet, w.base+v, "", nil))
-			if res.StatusCode != http.StatusOK {
-				t.Errorf("GET %s = %d, want the file", v, res.StatusCode)
-			}
-			out = append(out, content)
+	eachString(value, "", func(_, text string) {
+		if !strings.HasPrefix(text, "/static/local/") {
+			return
 		}
-	}
-	walk(value)
+		res, content := send(t, newRequest(t, http.MethodGet, w.base+text, "", nil))
+		if res.StatusCode != http.StatusOK {
+			t.Errorf("GET %s = %d, want the file", text, res.StatusCode)
+		}
+		out = append(out, content)
+	})
 	return out
 }
 

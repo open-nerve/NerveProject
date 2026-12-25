@@ -59,7 +59,7 @@ func (u *ListWorkspaceMembers) Execute(ctx context.Context, slug string) ([]doma
 		if err != nil {
 			return err
 		}
-		out, err = withMemberAvatars(ctx, u.d.Images, members)
+		out, err = withMemberAvatars(ctx, u.d.Images, actor.UserID, members)
 		return err
 	})
 	if err != nil {

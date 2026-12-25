@@ -28,14 +28,14 @@ func (p projectImageBindings) ApplyImageBindings(ctx context.Context, q project.
 
 type projectImageReader struct{ images asset.ImageReader }
 
-func (p projectImageReader) ReadProjectImages(ctx context.Context, refs []project.ProjectImageReference) (map[uuid.UUID]project.ImageURL, error) {
+func (p projectImageReader) ReadProjectImages(ctx context.Context, viewer uuid.UUID, refs []project.ProjectImageReference) (map[uuid.UUID]project.ImageURL, error) {
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.CoverImageAssetID != nil {
 			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: assetdomain.ProjectCover, WorkspaceID: ref.WorkspaceID, ProjectID: ref.ProjectID})
 		}
 	}
-	images, err := p.images.ReadBoundImages(ctx, query)
+	images, err := p.images.ReadBoundImages(ctx, viewer, query)
 	if err != nil {
 		return nil, err
 	}

@@ -11,14 +11,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 )
 
-// coverReader signs each cover it is asked for but unreadable's, as "signed
-// <asset>", inside a transaction only; err fails it.
+// coverReader signs each cover it is asked for but unreadable's (signedFor),
+// inside a transaction only; err fails it.
 type coverReader struct {
 	unreadable uuid.UUID
 	err        error
 }
 
-func (r coverReader) ReadProjectImages(ctx context.Context, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (r coverReader) ReadProjectImages(ctx context.Context, viewer uuid.UUID, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("image read escaped transaction")
 	}
@@ -28,14 +28,19 @@ func (r coverReader) ReadProjectImages(ctx context.Context, refs []app.ProjectIm
 	out := map[uuid.UUID]app.ImageURL{}
 	for _, ref := range refs {
 		if ref.CoverImageAssetID != nil && *ref.CoverImageAssetID != r.unreadable {
-			out[*ref.CoverImageAssetID] = app.ImageURL{URL: "signed " + ref.CoverImageAssetID.String()}
+			out[*ref.CoverImageAssetID] = app.ImageURL{URL: signedFor(*ref.CoverImageAssetID, viewer)}
 		}
 	}
 	return out, nil
 }
 
-// Each project carries its own cover, null when it has none or one that may
-// not be read, in the list's order: by name, not by id.
+// signedFor is coverReader's URL of the image, shown to viewer.
+func signedFor(image, viewer uuid.UUID) string {
+	return "signed " + image.String() + " for " + viewer.String()
+}
+
+// Each project carries its own cover, signed for the caller, null when it has
+// none or one that may not be read, in the list's order: by name, not by id.
 func TestProjectImagesFollowTheList(t *testing.T) {
 	one, two, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	list := []domain.Project{
@@ -52,7 +57,7 @@ func TestProjectImagesFollowTheList(t *testing.T) {
 	if err != nil || len(got) != len(list) {
 		t.Fatal(got, err)
 	}
-	for i, want := range []string{"signed " + two.String(), "", "", "signed " + one.String()} {
+	for i, want := range []string{signedFor(two, alice), "", "", signedFor(one, alice)} {
 		url := ""
 		if got[i].CoverImage != nil {
 			url = got[i].CoverImage.URL

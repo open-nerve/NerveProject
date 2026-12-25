@@ -48,7 +48,7 @@ func TestReadBoundImagesBatch(t *testing.T) {
 				}
 				return domain.SignedRequest{URL: "image", ExpiresAt: g.ExpiresAt}, nil
 			})})
-			got, err := u.ReadBoundImages(t.Context(), refs)
+			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), refs)
 			if err != nil || len(got) != count || calls != count || len(f.reads) != blocks || clockCalls > 1 {
 				t.Fatalf("batch images=%d calls=%d reads=%d clock=%d err=%v", len(got), calls, len(f.reads), clockCalls, err)
 			}
@@ -89,7 +89,7 @@ func TestReadBoundImagesLaterBlockFailure(t *testing.T) {
 		t.Fatal("partial batch signed before later SQL error")
 		return domain.SignedRequest{}, nil
 	})})
-	got, err := u.ReadBoundImages(t.Context(), refs)
+	got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), refs)
 	if !errors.Is(err, boom) || got != nil || reads != 2 {
 		t.Fatalf("got=%+v reads=%d err=%v", got, reads, err)
 	}

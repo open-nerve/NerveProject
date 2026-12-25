@@ -33,7 +33,7 @@ func (f imageFixtureCaller) LockCaller(ctx context.Context, a shared.Actor, _ ti
 // dummy signed success; real image cases always use the fully wired app.
 type imageFixtureReader struct{}
 
-func (imageFixtureReader) ReadWorkspaceImages(_ context.Context, refs []workspaceapp.WorkspaceImageReference) (map[uuid.UUID]workspaceapp.ImageURL, error) {
+func (imageFixtureReader) ReadWorkspaceImages(_ context.Context, _ uuid.UUID, refs []workspaceapp.WorkspaceImageReference) (map[uuid.UUID]workspaceapp.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil {
 			return nil, fmt.Errorf("unexpected logo in no-image fixture")
@@ -41,7 +41,7 @@ func (imageFixtureReader) ReadWorkspaceImages(_ context.Context, refs []workspac
 	}
 	return nil, nil
 }
-func (imageFixtureReader) ReadMemberAvatars(_ context.Context, refs []workspaceapp.MemberAvatarReference) (map[uuid.UUID]workspaceapp.ImageURL, error) {
+func (imageFixtureReader) ReadMemberAvatars(_ context.Context, _ uuid.UUID, refs []workspaceapp.MemberAvatarReference) (map[uuid.UUID]workspaceapp.ImageURL, error) {
 	for _, ref := range refs {
 		if ref.AssetID != nil {
 			return nil, fmt.Errorf("unexpected avatar in no-image fixture")

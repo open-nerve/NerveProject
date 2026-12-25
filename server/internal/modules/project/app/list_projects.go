@@ -44,7 +44,7 @@ func (u *ListProjects) Execute(ctx context.Context, slug string, archived bool) 
 		if err != nil {
 			return err
 		}
-		out, err = withProjectImages(ctx, u.d.Images, list)
+		out, err = withProjectImages(ctx, u.d.Images, actor.UserID, list)
 		return err
 	})
 	if err != nil {

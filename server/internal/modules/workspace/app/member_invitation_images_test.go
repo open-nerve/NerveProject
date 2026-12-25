@@ -38,7 +38,7 @@ func TestInvitationImageReadErrors(t *testing.T) {
 
 type memberImageReader struct{ err error }
 
-func (r memberImageReader) ReadMemberAvatars(ctx context.Context, _ []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
+func (r memberImageReader) ReadMemberAvatars(ctx context.Context, _ uuid.UUID, _ []app.MemberAvatarReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("member avatars escaped transaction")
 	}

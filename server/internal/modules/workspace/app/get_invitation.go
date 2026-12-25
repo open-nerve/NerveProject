@@ -28,7 +28,8 @@ func NewGetWorkspaceInvitation(d GetInvitationDeps) *GetWorkspaceInvitation {
 
 // Execute checks the link's token, before anything is read, then reads the
 // invitation and its workspace's logo in one read-only snapshot, without a
-// row lock. There is no caller: the link alone is the credential.
+// row lock. There is no caller: the link alone is the credential, and the
+// invitation the logo's viewer.
 func (u *GetWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, token string) (domain.InvitationPreview, error) {
 	if !u.tokens.valid(id, token) {
 		return domain.InvitationPreview{}, domain.ErrInvitationNotFound
@@ -39,7 +40,7 @@ func (u *GetWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, toke
 		if err != nil {
 			return invitationNotFound(err)
 		}
-		images, err := u.d.Images.ReadWorkspaceImages(ctx, []WorkspaceImageReference{{WorkspaceID: preview.WorkspaceID, LogoAssetID: preview.LogoAssetID}})
+		images, err := u.d.Images.ReadWorkspaceImages(ctx, id, []WorkspaceImageReference{{WorkspaceID: preview.WorkspaceID, LogoAssetID: preview.LogoAssetID}})
 		if err != nil {
 			return err
 		}

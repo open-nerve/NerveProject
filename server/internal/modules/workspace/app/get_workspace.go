@@ -40,7 +40,7 @@ func (u *GetWorkspace) Execute(ctx context.Context, slug string) (domain.Workspa
 		if err != nil {
 			return err
 		}
-		list, err := withWorkspaceImages(ctx, u.d.Images, []domain.Workspace{w})
+		list, err := withWorkspaceImages(ctx, u.d.Images, actor.UserID, []domain.Workspace{w})
 		if err != nil {
 			return err
 		}

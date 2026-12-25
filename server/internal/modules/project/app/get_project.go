@@ -46,7 +46,7 @@ func (u *GetProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project,
 		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, p.ID, domain.ErrNotFound); err != nil {
 			return err
 		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{p})
+		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{p})
 		if err != nil {
 			return err
 		}

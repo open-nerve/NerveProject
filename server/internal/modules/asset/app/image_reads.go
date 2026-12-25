@@ -22,7 +22,7 @@ type BoundImageReader struct{ d ImageReadDeps }
 
 func NewImageReader(d ImageReadDeps) *BoundImageReader { return &BoundImageReader{d: d} }
 
-func (u *BoundImageReader) ReadBoundImages(ctx context.Context, references []ImageReference) (map[uuid.UUID]ImageURL, error) {
+func (u *BoundImageReader) ReadBoundImages(ctx context.Context, viewer uuid.UUID, references []ImageReference) (map[uuid.UUID]ImageURL, error) {
 	refs := make(map[uuid.UUID]ImageReference, len(references))
 	for _, ref := range references {
 		if ref.AssetID == uuid.Nil() {
@@ -50,7 +50,7 @@ func (u *BoundImageReader) ReadBoundImages(ctx context.Context, references []Ima
 		return result, nil
 	}
 	// Every SQL block has completed before any capability can be issued.
-	expires := contentExpiry(u.d.RuntimeNow())
+	expires := contentExpiry(u.d.RuntimeNow(), viewer)
 	for _, row := range eligible {
 		signed, err := u.d.Signer.SignRead(ctx, domain.ReadGrant{
 			Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name,

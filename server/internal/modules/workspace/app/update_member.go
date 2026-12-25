@@ -89,7 +89,7 @@ func (u *UpdateWorkspaceMember) Execute(ctx context.Context, id uuid.UUID, role 
 		if err != nil {
 			return err
 		}
-		images, err := withMemberAvatars(ctx, u.images, []domain.Member{updated})
+		images, err := withMemberAvatars(ctx, u.images, actor.UserID, []domain.Member{updated})
 		if err != nil {
 			return err
 		}

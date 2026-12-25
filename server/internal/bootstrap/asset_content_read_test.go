@@ -60,8 +60,8 @@ CREATE TRIGGER audit_asset_write AFTER INSERT OR UPDATE OR DELETE ON file_assets
 		if err != nil || grant.Key != key || grant.Inline || grant.Name != row.Name || grant.ContentType != row.ContentType || !grant.ExpiresAt.Equal(got.ExpiresAt) {
 			t.Fatalf("wrong read grant: %+v err=%v", grant, err)
 		}
-		if got.ExpiresAt.Location() != time.UTC || got.ExpiresAt.Minute() != 0 || got.ExpiresAt.Second() != 0 || got.ExpiresAt.Nanosecond() != 0 {
-			t.Fatalf("expiry is not a UTC whole hour: %s", got.ExpiresAt)
+		if got.ExpiresAt.Location() != time.UTC || got.ExpiresAt.Unix()%3600 != viewerMoment(w.ids["bob"]) || got.ExpiresAt.Nanosecond() != 0 {
+			t.Fatalf("expiry is not at bob's moment of an hour, in UTC: %s", got.ExpiresAt)
 		}
 		assetAPICall(t, w, "bob", "GET", "/api/v0/assets/"+row.ID.String(), "", 200)
 	}

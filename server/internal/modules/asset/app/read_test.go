@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -66,18 +68,43 @@ func (c *contentRead) execute(ctx context.Context) (domain.SignedRequest, error)
 	return u.Execute(shared.WithActor(ctx, c.actor), c.row.ID)
 }
 
-// Exercise the expiry in the use case's issued grant, not only its helper.
-// Literal boundaries catch <= instead of < and non-UTC rounding.
+// viewerAt is an account whose URLs expire second seconds past an hour: its
+// id's last eight bytes, modulo an hour, are second.
+func viewerAt(second uint64) uuid.UUID {
+	id := uuid.MustParse("0199a2b4-0000-7000-8000-000000000000")
+	low := binary.BigEndian.Uint64(id[8:])
+	binary.BigEndian.PutUint64(id[8:], low-low%3600+second)
+	return id
+}
+
+// Exercise the expiry in the use case's issued grant, not only its helper:
+// the next of the moments, an hour apart, that are the caller's own, at least
+// five minutes away. Literal boundaries catch <= instead of < and non-UTC
+// rounding, on either side of the hour.
 func TestAssetContentExpiry(t *testing.T) {
-	for _, tc := range []struct{ now, expiry string }{
-		{"2026-11-03T10:00:00Z", "2026-11-03T11:00:00Z"},
-		{"2026-11-03T10:55:00Z", "2026-11-03T11:00:00Z"},
-		{"2026-11-03T10:55:00.000000001Z", "2026-11-03T12:00:00Z"},
-		{"2026-11-03T18:59:59+08:00", "2026-11-03T12:00:00Z"},
-		{"2026-11-03T23:59:59Z", "2026-11-04T01:00:00Z"},
+	for _, tc := range []struct {
+		second      uint64
+		now, expiry string
+	}{
+		{0, "2026-11-03T10:00:00Z", "2026-11-03T11:00:00Z"},
+		{0, "2026-11-03T10:55:00Z", "2026-11-03T11:00:00Z"},
+		{0, "2026-11-03T10:55:00.000000001Z", "2026-11-03T12:00:00Z"},
+		{0, "2026-11-03T18:59:59+08:00", "2026-11-03T12:00:00Z"},
+		{0, "2026-11-03T23:59:59Z", "2026-11-04T01:00:00Z"},
+		{1800, "2026-11-03T10:00:00Z", "2026-11-03T10:30:00Z"},
+		{1800, "2026-11-03T10:25:00Z", "2026-11-03T10:30:00Z"},
+		{1800, "2026-11-03T10:25:00.000000001Z", "2026-11-03T11:30:00Z"},
+		{1800, "2026-11-03T10:30:00Z", "2026-11-03T11:30:00Z"},
+		{1800, "2026-11-03T23:45:00Z", "2026-11-04T00:30:00Z"},
+		{120, "2026-11-03T10:57:00Z", "2026-11-03T11:02:00Z"},
+		{120, "2026-11-03T10:57:00.000000001Z", "2026-11-03T12:02:00Z"},
+		{3599, "2026-11-03T10:54:59Z", "2026-11-03T10:59:59Z"},
+		{3599, "2026-11-03T10:54:59.000000001Z", "2026-11-03T11:59:59Z"},
 	} {
-		t.Run(tc.now, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%d %s", tc.second, tc.now), func(t *testing.T) {
 			c := newContentRead(t)
+			c.actor.UserID = viewerAt(tc.second)
+			c.row.Placement.UserID = c.actor.UserID
 			var err error
 			if c.now, err = time.Parse(time.RFC3339Nano, tc.now); err != nil {
 				t.Fatal(err)

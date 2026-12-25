@@ -12,14 +12,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// workspaceImageReader signs each logo it is asked for but unreadable's, as
-// "signed <asset>", inside a transaction only; err fails it.
+// workspaceImageReader signs each logo it is asked for but unreadable's
+// (signedFor), inside a transaction only; err fails it.
 type workspaceImageReader struct {
 	unreadable uuid.UUID
 	err        error
 }
 
-func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, viewer uuid.UUID, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("image read escaped transaction")
 	}
@@ -29,14 +29,20 @@ func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, refs []a
 	out := map[uuid.UUID]app.ImageURL{}
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil && *ref.LogoAssetID != r.unreadable {
-			out[*ref.LogoAssetID] = app.ImageURL{URL: "signed " + ref.LogoAssetID.String()}
+			out[*ref.LogoAssetID] = app.ImageURL{URL: signedFor(*ref.LogoAssetID, viewer)}
 		}
 	}
 	return out, nil
 }
 
-// Each workspace carries its own logo, null when it has none or one that may
-// not be read, in the list's order: by name, not by id.
+// signedFor is workspaceImageReader's URL of the image, shown to viewer.
+func signedFor(image, viewer uuid.UUID) string {
+	return "signed " + image.String() + " for " + viewer.String()
+}
+
+// Each workspace carries its own logo, signed for the caller, null when it
+// has none or one that may not be read, in the list's order: by name, not by
+// id.
 func TestWorkspaceImagesFollowTheList(t *testing.T) {
 	one, two, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	list := []domain.Workspace{
@@ -51,7 +57,7 @@ func TestWorkspaceImagesFollowTheList(t *testing.T) {
 	if err != nil || len(got) != len(list) {
 		t.Fatal(got, err)
 	}
-	for i, want := range []string{"signed " + two.String(), "", "", "signed " + one.String()} {
+	for i, want := range []string{signedFor(two, alice.ID), "", "", signedFor(one, alice.ID)} {
 		url := ""
 		if got[i].Logo != nil {
 			url = got[i].Logo.URL

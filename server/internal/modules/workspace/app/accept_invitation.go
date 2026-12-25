@@ -89,7 +89,7 @@ func (u *AcceptWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, t
 			return err
 		}
 		joined.Role = role
-		list, err := withWorkspaceImages(ctx, u.images, []domain.Workspace{joined})
+		list, err := withWorkspaceImages(ctx, u.images, actor.UserID, []domain.Workspace{joined})
 		if err != nil {
 			return err
 		}

@@ -43,8 +43,9 @@ type ProjectImageReference struct {
 type ImageURL = domain.ImageURL
 
 // ImageReader signs the covers of the projects referred to, those that may be
-// read. It reads them in the transaction of ctx, which has read the
-// references: a read's snapshot, or a write's, whose own changes it sees.
+// read, for viewer, the account they are shown to: what one viewer is shown
+// expires together. It reads them in the transaction of ctx, which has read
+// the references: a read's snapshot, or a write's, whose own changes it sees.
 type ImageReader interface {
-	ReadProjectImages(context.Context, []ProjectImageReference) (map[uuid.UUID]ImageURL, error)
+	ReadProjectImages(ctx context.Context, viewer uuid.UUID, refs []ProjectImageReference) (map[uuid.UUID]ImageURL, error)
 }

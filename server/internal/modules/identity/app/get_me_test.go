@@ -68,7 +68,7 @@ func TestGetMeReadsInOneTransactionWithoutALock(t *testing.T) {
 
 			got, err := uc.Execute(shared.WithActor(t.Context(), tt.actor))
 
-			if err != nil || got.Avatar == nil || got.Avatar.URL != "signed "+avatar.String() {
+			if err != nil || got.Avatar == nil || got.Avatar.URL != signedFor(avatar, userID) {
 				t.Fatalf("Execute() = %+v, %v; want the account with its avatar signed", got, err)
 			}
 			if want := []string{tt.check, "profile", "images read"}; !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {

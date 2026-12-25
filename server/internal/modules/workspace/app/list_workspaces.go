@@ -37,7 +37,7 @@ func (u *ListWorkspaces) Execute(ctx context.Context) ([]domain.Workspace, error
 		if err != nil {
 			return err
 		}
-		out, err = withWorkspaceImages(ctx, u.d.Images, list)
+		out, err = withWorkspaceImages(ctx, u.d.Images, actor.UserID, list)
 		return err
 	})
 	if err != nil {
