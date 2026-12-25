@@ -34,7 +34,10 @@ export class IssueStore implements IIssueStore {
   private get root() {
     return this.rootIssueDetailStore.rootIssueStore;
   }
-  /** The work item, the same object as long as it says the same: a read that found nothing new is no news of it. */
+  /**
+   * The work item, the same object as long as it says the same: a read that found nothing new is no news of it. The one
+   * the tab holds by then (root.issues.held) may be another object that says as much: do not compare the two by ===.
+   */
   getIssueById = computedFn((id: string) => this.root.issues.getIssueById(id), { equals: comparer.structural });
   getIssueDetailById = computedFn((id: string) => this.root.issues.getIssueDetailById(id));
   getIssueIdByIdentifier = computedFn((identifier: string) => {

@@ -5,7 +5,7 @@ import { act } from "react";
 import { expect, it } from "vitest";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { listIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, listIssue } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 
 it("swimlane uses unique subgroup total, independent cell cursors and one canonical entity", async () => {
@@ -78,4 +78,10 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(more("L1")).toBeUndefined();
   expect(lane?.textContent).toBe("high4");
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
+  // both cells show the one work item, as it now is
+  await act(async () => changedElsewhere(tab, { ...shared, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
+  expect([...container.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
+    expect.stringContaining("Renamed"),
+    expect.stringContaining("Renamed"),
+  ]);
 });

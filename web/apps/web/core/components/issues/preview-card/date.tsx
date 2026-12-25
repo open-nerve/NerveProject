@@ -4,10 +4,12 @@
  * See the LICENSE file for details.
  */
 
+import { observer } from "mobx-react";
 import { CalendarOutline, DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 // nerve imports
 import type { StateGroup } from "@nerve/api-client";
-import { cn, renderFormattedDate, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { cn, renderFormattedDate } from "@nerve/utils";
+import { isDue } from "@/lib/today";
 
 type Props = {
   startDate: string | null;
@@ -15,11 +17,11 @@ type Props = {
   targetDate: string | null;
 };
 
-export function WorkItemPreviewCardDate(props: Props) {
+export const WorkItemPreviewCardDate = observer(function WorkItemPreviewCardDate(props: Props) {
   const { startDate, stateGroup, targetDate } = props;
   // derived values
   const isDateRangeEnabled = Boolean(startDate && targetDate);
-  const shouldHighlightDate = shouldHighlightIssueDueDate(targetDate, stateGroup);
+  const shouldHighlightDate = isDue(targetDate, stateGroup);
 
   if (!startDate && !targetDate) return null;
 
@@ -53,4 +55,4 @@ export function WorkItemPreviewCardDate(props: Props) {
       )}
     </div>
   );
-}
+});

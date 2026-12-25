@@ -15,7 +15,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IIssueDisplayProperties, TIssuePriorities, IssueChange } from "@nerve/types";
 // ui
-import { getDate, renderFormattedPayloadDate, generateWorkItemLink, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { getDate, renderFormattedPayloadDate, generateWorkItemLink } from "@nerve/utils";
 // components
 import { DateDropdown } from "@/components/dropdowns/date";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
@@ -28,6 +28,7 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 import { Link, useParams } from "react-router";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { assigneeSetChange } from "@/lib/assignee-set";
+import { isDue } from "@/lib/today";
 // local components
 import { IssuePropertyLabels } from "./labels";
 import { useDetailCommand } from "../../issue-detail/use-issue-operations";
@@ -64,6 +65,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
   // derived values
   const stateDetails = getStateById(issue.state_id);
+  const dueDateColor = isDue(issue.target_date, stateDetails?.group) ? "text-danger-primary" : "";
   const subIssueCount = issue?.sub_issues_count ?? 0;
 
   const handleState = (stateId: string) => change({ state_id: stateId });
@@ -173,9 +175,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             isClearable
             mergeDates
             buttonVariant={issue.start_date || issue.target_date ? "border-with-text" : "border-without-text"}
-            buttonClassName={
-              shouldHighlightIssueDueDate(issue.target_date, stateDetails?.group) ? "text-danger-primary" : ""
-            }
+            buttonClassName={dueDateColor}
             clearIconClassName="text-primary!"
             disabled={isReadOnly}
             renderByDefault={isMobile}
@@ -225,9 +225,7 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
             placeholder={t("common.order_by.due_date")}
             icon={<DueDateOutline className="h-3 w-3 shrink-0" />}
             buttonVariant={issue.target_date ? "border-with-text" : "border-without-text"}
-            buttonClassName={
-              shouldHighlightIssueDueDate(issue.target_date, stateDetails?.group) ? "text-danger-primary" : ""
-            }
+            buttonClassName={dueDateColor}
             clearIconClassName="text-primary!"
             optionsClassName="z-10"
             disabled={isReadOnly}

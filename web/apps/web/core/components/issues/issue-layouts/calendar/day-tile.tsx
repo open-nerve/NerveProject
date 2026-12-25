@@ -21,6 +21,7 @@ import { cn, renderFormattedPayloadDate } from "@nerve/utils";
 import { MONTHS_LIST } from "@nerve/constants";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { isToday } from "@/lib/today";
 // types
 import type { TCalendarLayouts } from "@nerve/types";
 import type { TRenderQuickActions } from "../list/list-view-types";
@@ -123,7 +124,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
   if (!formattedDatePayload) return null;
   const issueIds = groups?.get(formattedDatePayload)?.rows.map((row) => row.id) ?? [];
 
-  const isToday = date.date.toDateString() === new Date().toDateString();
+  const isCurrentDay = isToday(formattedDatePayload);
   const isSelectedDate = date.date.toDateString() == selectedDate.toDateString();
 
   const isWeekend = [0, 6].includes(date.date.getDay());
@@ -146,7 +147,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
           } ${isWeekend ? "bg-layer-1" : "bg-layer-transparent"} `}
         >
           {date.date.getDate() === 1 && MONTHS_LIST[date.date.getMonth() + 1].shortTitle + " "}
-          {isToday ? (
+          {isCurrentDay ? (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-on-color">
               {date.date.getDate()}
             </span>
@@ -198,7 +199,7 @@ export const CalendarDayTile = observer(function CalendarDayTile(props: Props) {
           <span
             className={cn("flex size-6 items-center justify-center rounded-full", {
               "bg-accent-primary text-on-color": isSelectedDate,
-              "bg-accent-primary/10 text-accent-primary": isToday && !isSelectedDate,
+              "bg-accent-primary/10 text-accent-primary": isCurrentDay && !isSelectedDate,
             })}
           >
             {date.date.getDate()}

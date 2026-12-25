@@ -13,6 +13,7 @@ import {
   tile,
   cards,
   drop,
+  pickedUp,
 } from "./fake-calendar";
 import { act } from "react";
 import type { Profile } from "@nerve/api-client";
@@ -21,7 +22,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { loadProjects } from "@/store/project/fake-projects";
-import { issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
+import { changedElsewhere, issueDetailOf, requestedIssue } from "@/store/issue/fake-issues";
 import { HIGHLIGHT_CLASS } from "../utils";
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
@@ -63,6 +64,28 @@ it("the mobile selected-day section is mounted once", async () => {
   expect([...document.querySelectorAll("p")].filter((node) => node.textContent === "31 December, 2026")).toHaveLength(
     1
   );
+});
+it("the mobile section makes a new work item on the day chosen, not on the one it showed first", async () => {
+  await mount();
+  const pressed = (among: ParentNode, selector: string, name: string) =>
+    act(async () =>
+      [...among.querySelectorAll<HTMLElement>(selector)].find((node) => node.textContent?.trim() === name)!.click()
+    );
+  await act(async () => document.querySelector<HTMLElement>(`button[aria-label="${destinationDate}"]`)!.click());
+  const section = [...document.querySelectorAll("p")].find(
+    (node) => node.textContent === "1 January, 2027"
+  )!.parentElement!;
+  await pressed(section, "button", "issue.add.label");
+  await pressed(document, '[role="menuitem"]', "issue.add.label");
+  const name = section.querySelector<HTMLInputElement>('input[name="name"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "New");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => name.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  const created = () => tab.nerve.calls.filter((call) => call.method === "POST");
+  await until(() => created().length === 1, "the new work item");
+  expect(created()[0]!.body).toMatchObject({ name: "New", target_date: destinationDate });
 });
 it("keeps the navigated week and both date ranges when a confirmed start-of-week preference changes", async () => {
   await mount("week");
@@ -167,6 +190,20 @@ it("a date earlier than the start date is refused locally and does not patch", a
   await drop("2026-12-29");
   expect(writes()).toHaveLength(0);
   expect(toasts).toEqual([expect.objectContaining({ message: "issue.calendar.due_before_start" })]);
+});
+it("a work item that someone else has moved to another day while it was dragged stays there", async () => {
+  await mount();
+  const dragged = pickedUp();
+  const moved = { ...first, target_date: "2027-01-02", updated_at: "2026-12-31T04:00:00Z" };
+  await act(async () => changedElsewhere(tab, moved));
+  await until(() => lists().length === 2, "the list read again");
+  const groups = [{ key: "2027-01-02", total: 1, data: [moved], next_cursor: null }];
+  await act(async () => lists()[1]!.answer(json(200, { total: 1, groups })));
+  expect(cards("2027-01-02")).toEqual(["issue-first"]);
+  await drop(destinationDate, dragged);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(writes()).toEqual([]);
+  expect(cards("2027-01-02")).toEqual(["issue-first"]);
 });
 it.each([false, true])(
   "once the visible month changes, only a refusal of a drop is told of, success=%s",

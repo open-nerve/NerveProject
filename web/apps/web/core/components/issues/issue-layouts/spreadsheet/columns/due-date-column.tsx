@@ -12,11 +12,12 @@ import { observer } from "mobx-react";
 import { DueDateOutline } from "@makeplane/propel/icons";
 // types
 
-import { cn, getDate, renderFormattedPayloadDate, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { cn, getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateDropdown } from "@/components/dropdowns/date";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
+import { isDue } from "@/lib/today";
 
 type Props = {
   issue: Issue;
@@ -47,7 +48,7 @@ export const SpreadsheetDueDateColumn = observer(function SpreadsheetDueDateColu
         buttonVariant="transparent-with-text"
         buttonContainerClassName="w-full"
         buttonClassName={cn("rounded-none px-page-x text-left", {
-          "text-danger-primary": shouldHighlightIssueDueDate(issue.target_date, stateDetails?.group),
+          "text-danger-primary": isDue(issue.target_date, stateDetails?.group),
         })}
         optionsClassName="z-[9]"
         clearIconClassName="!text-primary"
