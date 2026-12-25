@@ -182,7 +182,7 @@ T12必须区分一般并发读取与写成功后的取证：某个权威GET在�
 
 #### 缺行回查的四路状态转移（B-L6）
 
-> 2026-12-25 起，本节有四处改了：正在回读、此前没有失败的工作项照给，行也留着，上一次读没能核实的才不给；读回来之后，只有它在列表里的位置变了的列表才重读，读到用户翻到的地方，凭字段判断不了成员的读一次；答 404 时，列表还数着它的那几组重读一次；没有“每 scope 刷新预算 1”了：读完才按位置标，读到什么不再标自己那一部分，所以不成环，轮次只给同一个 id 去重。`markMembershipStale(before, after)` 换成 `observeRead`、`observeConfirmed`、`observeMissing`、`markStale`，还要读什么问 `due(visible)`：读的途中又变了的，读完再读一次，失败的等重试。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
+> 2026-12-25 起，本节有四处改了：正在回读、此前没有失败的工作项照给，行也留着，上一次读没能核实的才不给；读回来之后，只有它在列表里的位置变了的列表才重读，读到用户翻到的地方，凭字段判断不了成员的读一次；答 404 时，列表还数着它的那几组重读一次；没有“每 scope 刷新预算 1”了：读完才按位置标，读到什么不再标自己那一部分，所以不成环，轮次只给同一个 id 去重。`markMembershipStale(before, after)` 换成 `observeRead`、`observeConfirmed`、`markStale`（答 404 的也经 `observeRead`），还要读什么问 `due(visible)`：读的途中又变了的，读完再读一次，失败的等重试。现状见 [frontend-changes 3.9](../../frontend-changes.md#39-发布前修复回读时留在原处2026-12-25)。
 
 **T6 首项 R17：** T5 在 fetch/replay 后发出真实核实 GET，direct-confirm 当时仅登记 verifyIds。T6 由 IssueRootStore 单独拥有 `issue-verification.ts`，将两条入口收口到下述完整 round，跨副本与并发 part 去重；已成功的业务写不能因后续核实拒绝而伪报写失败或重发。核实错误保留于不可确认状态并交给其读取/显式重试通道。真实 direct-confirm→GET、拒绝后显式新轮次及退役后无跟进已由 T6 独评和 fix1 限定复审确认关闭，证据见阶段 review §9；后续全副本矩阵仍按 T12 验收。
 
