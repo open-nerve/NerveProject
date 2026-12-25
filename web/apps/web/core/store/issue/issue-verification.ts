@@ -47,12 +47,15 @@ export class IssueVerification {
   }
   /** A final owner read found no visible entity; consumers may retire local input without changing verification. */
   isMissing(id: string): boolean {
-    const record = this.records.get(id);
-    return record?.identity === this.identity(id) && record.status === "missing";
+    return this.last(id)?.status === "missing";
+  }
+  /** Whether the last read that ended did not find the work item, though another may be out by now. */
+  wasMissing(id: string): boolean {
+    const last = this.last(id);
+    return !!last?.withheld && last.error === undefined;
   }
   getError(id: string): unknown {
-    const record = this.records.get(id);
-    return record?.identity === this.identity(id) ? record.error : undefined;
+    return this.last(id)?.error;
   }
   deleted(id: string): void {
     runInAction(() => this.records.delete(id));
@@ -123,6 +126,11 @@ export class IssueVerification {
       this.end(round);
     }
   }
+  /** What is on record of the work item, if it was said under the permissions the caller has now. */
+  private last(id: string): Verification | undefined {
+    const record = this.records.get(id);
+    return record?.identity === this.identity(id) ? record : undefined;
+  }
   private identity(id: string): string {
     const held = this.root.issues.held(id);
     return this.root.permissionReads.identity(held?.workspace_id, held ? [held.project_id] : []);
@@ -132,17 +140,15 @@ export class IssueVerification {
    * caller's permissions now, holds until then.
    */
   private expect(id: string, serial: number): void {
-    const identity = this.identity(id);
-    const last = this.records.get(id);
-    const said = last?.identity === identity ? last : undefined;
+    const last = this.last(id);
     runInAction(() =>
       this.records.set(id, {
         id,
         status: "pending",
-        withheld: said?.withheld ?? false,
-        error: said?.error,
+        withheld: last?.withheld ?? false,
+        error: last?.error,
         freshnessFloor: serial,
-        identity,
+        identity: this.identity(id),
       })
     );
   }
@@ -228,7 +234,7 @@ export class IssueVerification {
         })
       );
       // Its rows are held back with it. The lists are read again where they still count one that is not there.
-      if (missing && held) for (const list of this.root.listsForIssue(id)) list.observeMissing(held);
+      if (missing && held) for (const list of this.root.listsForIssue(id)) list.observeRead(held, null);
       if (missing) return undefined;
       throw error;
     }

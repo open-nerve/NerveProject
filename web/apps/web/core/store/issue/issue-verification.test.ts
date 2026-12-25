@@ -35,6 +35,9 @@ const list = (query: ProjectIssueQuery = {}, projectID = "A") =>
     query: { order_by: "sort_order", ...query },
   });
 
+const rowsOf = (one: IssueListBinding, group = "") => one.group(group)?.rows.map(({ id }) => id);
+const dueOf = (one: IssueListBinding) => wholeView(one).due();
+
 /** What reads the work item again: its own page, a write's confirmation, a list that needs to know where it is. */
 const again: Record<string, () => Promise<unknown>> = {
   "its page": () => root().issues.refreshAuthoritative("x"),
@@ -342,4 +345,44 @@ it("a list keeps the row of a work item it has read again, and drops it from wha
   call.answer(problem(503, "server_busy"));
   await until(() => rows()?.[0] === undefined, "its withdrawal");
   expect(rows()).toEqual([undefined, "y"]);
+});
+
+describe("a work item nerve said is not there, once it gives it again", () => {
+  let nerve: FakeIssueLists;
+  /** The project's lists by state and without groups, read again since without x, which was of the state "state". */
+  async function without() {
+    nerve = new FakeIssueLists([issueOf("x"), { ...issueOf("y"), state_id: "other" }]);
+    tab.nerve.respond = (call) => {
+      if (call.path === "/api/v0/projects/A/issues") nerve.answer(call);
+    };
+    const lists = [list({ group_by: "state_id" }), list({ limit: 50 })] as const;
+    await Promise.all(lists.map((one) => one.fetchFirst()));
+    const { call, ended } = await readAgain("its page");
+    nerve.remove("x");
+    call.answer(problem(404, "issue.not_found"));
+    await until(() => ended.settled, "nerve's word that it is not there");
+    await Promise.all(lists.map((one) => wholeView(one).refreshStale()));
+    expect([rowsOf(lists[0], "state"), rowsOf(lists[1]), lists.map(dueOf)]).toEqual([[], ["y"], [[], []]]);
+    return lists;
+  }
+  it.each([
+    ["as it was", {}, "state"],
+    ["in another state", { state_id: "other", updated_at: LATER }, "other"],
+  ])("is to be read again in the lists where it is now, %s", async (_, now, group) => {
+    const [byState, flat] = await without();
+    nerve.set({ ...issueOf("x"), ...now });
+    const { call, ended } = await readAgain("its page");
+    call.answer(json(200, { ...issueDetailOf("x"), ...now }));
+    await until(() => ended.settled, "the work item");
+    expect([dueOf(byState), dueOf(flat)]).toEqual([[{ group }], [{ group: "" }]]);
+    await wholeView(byState).refreshStale();
+    expect([rowsOf(byState, group)?.includes("x"), dueOf(byState)]).toEqual([true, []]);
+  });
+
+  it("is in the list whose page brings it, and to be read again in the other", async () => {
+    const [byState, flat] = await without();
+    nerve.set(issueOf("x"));
+    await flat.fetchFirst();
+    expect([rowsOf(flat), dueOf(flat), dueOf(byState)]).toEqual([["x", "y"], [], [{ group: "state" }]]);
+  });
 });

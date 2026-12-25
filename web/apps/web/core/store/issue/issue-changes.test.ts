@@ -531,7 +531,10 @@ it.each(["the work item's own read", "a page with it", "a page without it"] as c
       const rows = recovery === "a page with it" ? [after] : [];
       tab.nerve.calls.slice(sent).forEach((call) => call.answer(json(200, issuePageOf(rows))));
       await Promise.all([before.promise, during.promise]);
-      for (const list of [first, second]) expect([list.total, wholeView(list).due()]).toEqual([rows.length, []]);
+      expect([first.total, wholeView(first).due()]).toEqual([rows.length, []]);
+      // The first's page brought it back while the second's, which might not have it, was out.
+      const due = rows.length ? [{ group: "" }] : [];
+      expect([second.total, wholeView(second).due()]).toEqual([rows.length, due]);
       expect(root.issues.getIssueById("x")).toEqual(rows[0]);
       expect(tab.nerve.calls).toHaveLength(sent + 2);
     }

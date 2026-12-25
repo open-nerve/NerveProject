@@ -188,10 +188,11 @@ export class IssueListBinding {
     });
   }
   /**
-   * A read gave a work item that was held as before: where that moved it in the list, the list is to be read again, but
-   * for what the read was of, a part of the list or the whole (null): that is as nerve has it now.
+   * A read found a work item to be as after that was as before, null for one nerve does not give: where the list has it
+   * elsewhere now it is to be read again, but for what the read was of, a part of the list or the whole (null): that is
+   * as nerve has it.
    */
-  observeRead(before: Issue, after: Issue, of?: PagePart | null): void {
+  observeRead(before: Issue | null, after: Issue | null, of?: PagePart | null): void {
     if (of === null) return;
     const moved = movedPlaces(before, after, this.context);
     this.markPlacesStale(of ? moved.filter((place) => !samePlace(place, of)) : moved);
@@ -200,10 +201,6 @@ export class IssueListBinding {
   observeConfirmed(issue: Issue): void {
     const { context } = this;
     if (issueMembership(issue, context) === undefined) this.markPlacesStale(issuePlaces(issue, context));
-  }
-  /** nerve no longer gives a work item, which the list still counts. */
-  observeMissing(issue: Issue): void {
-    this.markPlacesStale(issuePlaces(issue, this.context));
   }
   /** nerve did not give the page. */
   fail(error: unknown, page: WantedPage): void {

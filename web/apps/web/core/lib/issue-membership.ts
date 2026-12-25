@@ -135,8 +135,11 @@ export function issueParts(issue: Issue | null | undefined, context: ListContext
   return groups.flatMap((group) => (subgroups ? subgroups.map((subgroup) => ({ group, subgroup })) : [{ group }]));
 }
 
-/** Where a list has a work item, or may have: its groups or cells; null for one that its fields do not name here. */
-export function issuePlaces(issue: Issue, context: ListContext): (PagePart | null)[] {
+/**
+ * Where a list has a work item, or may have: its groups or cells; null for one that its fields do not name here. One
+ * that nerve does not give (null) has no place.
+ */
+export function issuePlaces(issue: Issue | null, context: ListContext): (PagePart | null)[] {
   const parts = issueParts(issue, context);
   return parts.length || issueMembership(issue, context) === false ? parts : [null];
 }
@@ -146,12 +149,13 @@ export const samePlace = (one: PagePart | null, other: PagePart | null): boolean
   one?.group === other?.group && one?.subgroup === other?.subgroup;
 
 /**
- * Where a list is to be read again once a work item it held as before turns out to be after: the places it has left,
- * those it has come to, and those it has kept if it comes elsewhere in their order.
+ * Where a list is to be read again once a work item that was as before, or not there (null), turns out to be as after:
+ * the places it has left, those it has come to, and those it has kept if it comes elsewhere in their order.
  */
-export function movedPlaces(before: Issue, after: Issue, context: ListContext): (PagePart | null)[] {
+export function movedPlaces(before: Issue | null, after: Issue | null, context: ListContext): (PagePart | null)[] {
   const [was, is] = [issuePlaces(before, context), issuePlaces(after, context)];
-  const key = (issue: Issue) => issueSortKey(issue, context.query.order_by ?? "-created_at", context.catalog);
+  const order = context.query.order_by ?? "-created_at";
+  const key = (issue: Issue | null) => issue && issueSortKey(issue, order, context.catalog);
   const reordered = key(before) !== key(after);
   const among = (places: (PagePart | null)[], place: PagePart | null) => places.some((one) => samePlace(one, place));
   return was.filter((place) => !among(is, place)).concat(is.filter((place) => reordered || !among(was, place)));

@@ -75,8 +75,10 @@ export class IssueStore {
       this.permissionProof.set(answer.id, token.permission);
       this.withdrawn.delete(answer.id);
     });
-    // No list counts a withdrawn copy, and each was marked stale as it was withdrawn: its return changes none of them.
-    this.root.observeRead(withdrawn ? undefined : held, answer, from);
+    // No list has one that nerve had said is not there: they are to be read again for its return. Nor a withdrawn copy,
+    // but each list was marked stale as that was withdrawn: its return changes none of them.
+    const before = this.root.verification.wasMissing(answer.id) ? null : held;
+    this.root.observeRead(withdrawn ? undefined : before, answer, from);
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);

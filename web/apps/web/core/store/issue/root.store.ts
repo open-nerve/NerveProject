@@ -355,13 +355,16 @@ export class IssueRootStore {
   markScopeListsStale(scope: IssueWriteScope): void {
     for (const list of this.lists) if (list.covers(scope)) list.markStale();
   }
-  /** A read gave a work item that was held as before: the lists it has another place in are to be read again there. */
-  observeRead(before: Issue | undefined, after: Issue, from?: ListPageRead): void {
+  /**
+   * A read gave a work item that was held as before, null for one that nerve had said is not there: the lists it has
+   * another place in are to be read again there.
+   */
+  observeRead(before: Issue | null | undefined, after: Issue, from?: ListPageRead): void {
     const pending = this.writes.observePendingRead(after);
-    if (pending || !before) return;
-    if (before.updated_at === after.updated_at && membershipFields(before) === membershipFields(after)) return;
+    if (pending || before === undefined) return;
+    if (before?.updated_at === after.updated_at && membershipFields(before) === membershipFields(after)) return;
     for (const list of this.lists)
-      if (list.coversIssue(before) || list.coversIssue(after))
+      if ((before && list.coversIssue(before)) || list.coversIssue(after))
         list.observeRead(before, after, from?.list === list ? from.part : undefined);
   }
   /** nerve confirmed a deletion: a read sent before it brings in no work item of the project, whose lists are stale. */
