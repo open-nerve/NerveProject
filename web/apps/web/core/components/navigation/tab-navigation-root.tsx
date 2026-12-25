@@ -11,7 +11,6 @@ import type { ProjectTab } from "@nerve/api-client";
 import { EUserPermissionsLevel, EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { TabNavigationList, TabNavigationItem } from "@nerve/propel/tab-navigation";
-import type { EUserProjectRoles } from "@nerve/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
@@ -33,7 +32,7 @@ export type TNavigationItem = {
   name: string;
   href: string;
   icon: React.ElementType;
-  access: EUserPermissions[] | EUserProjectRoles[];
+  access: EUserPermissions[];
   shouldRender: boolean;
   sortOrder: number;
   i18n_key: string;
@@ -68,12 +67,7 @@ export const TabNavigationRoot = observer(function TabNavigationRoot(props: TTab
   const project = getProjectById(projectId);
 
   // Navigation items hook
-  const navigationItems = useNavigationItems({
-    workspaceSlug,
-    projectId,
-    project,
-    allowPermissions,
-  });
+  const navigationItems = useNavigationItems({ workspaceSlug, projectId, project });
 
   // Active tab hook
   const { isActive, activeItem } = useActiveTab({

@@ -7,7 +7,7 @@
 import type { ProjectNavigation, ProjectTab } from "@nerve/api-client";
 import type { NavigationChange } from "@/store/project/preferences.store";
 
-export const DEFAULT_TAB_KEY: ProjectTab = "work_items";
+const DEFAULT_TAB_KEY: ProjectTab = "work_items";
 /** nerve's tab bar until the caller changes his: the project opens on its work items, and no tab is under "more". */
 export const DEFAULT_NAVIGATION: ProjectNavigation = { default_tab: DEFAULT_TAB_KEY, hide_in_more_menu: [] };
 
@@ -28,22 +28,3 @@ export const hideTab =
 export const showTab =
   (tab: ProjectTab): NavigationChange =>
   (held) => ({ ...held, hide_in_more_menu: held.hide_in_more_menu.filter((hidden) => hidden !== tab) });
-
-/**
- * Map tab keys to their corresponding URLs
- * @param workspaceSlug - The workspace slug
- * @param projectId - The project ID
- * @param tabKey - The tab key to map
- * @returns Full URL path for the tab
- */
-export const getTabUrl = (workspaceSlug: string, projectId: string, tabKey: string): string => {
-  const baseUrl = `/${workspaceSlug}/projects/${projectId}`;
-  const tabUrlMap: Record<string, string> = {
-    work_items: `${baseUrl}/issues`,
-    cycles: `${baseUrl}/cycles`,
-    modules: `${baseUrl}/modules`,
-    views: `${baseUrl}/views`,
-    intake: `${baseUrl}/intake`,
-  };
-  return tabUrlMap[tabKey] || `${baseUrl}/issues`; // fallback to issues
-};

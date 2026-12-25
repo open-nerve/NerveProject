@@ -32,13 +32,13 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { CustomMenu, DropIndicator, DragHandle, ControlLink } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
-import { DEFAULT_TAB_KEY, getTabUrl } from "@/components/navigation/tab-navigation-utils";
-import { useTabPreferences } from "@/components/navigation/use-tab-preferences";
+import { openingUrlOf } from "@/components/navigation/use-navigation-items";
 import { LeaveProjectModal } from "@/components/project/leave-project-modal";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
+import { useProjectPreferences } from "@/hooks/store/use-project-preferences";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useProjectNavigationPreferences } from "@/hooks/use-navigation-preferences";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -46,7 +46,6 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 import { HIGHLIGHT_CLASS } from "../../issues/issue-layouts/utils";
 import { ProjectNavigation } from "./project-navigation";
-import { useNavigationItems } from "@/components/navigation/use-navigation-items";
 
 type Props = {
   workspaceSlug: string;
@@ -76,7 +75,8 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const { t } = useTranslation();
   const { getProjectById } = useProject();
   const { isMobile } = usePlatformOS();
-  const { allowPermissions } = useUserPermissions();
+  const { allowPermissions, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { getNavigation } = useProjectPreferences();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
   const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar, toggleAnySidebarDropdown } = useAppTheme();
@@ -96,22 +96,8 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const navigate = useNavigate();
   // derived values
   const project = getProjectById(projectId);
-
-  // Get available navigation items for this project
-  const navigationItems = useNavigationItems({
-    workspaceSlug,
-    projectId,
-    project,
-    allowPermissions,
-  });
-  const availableTabKeys = navigationItems.map((item) => item.key);
-
-  // Get preferences from hook
-  const { navigation } = useTabPreferences(projectId);
-  const defaultTabKey = navigation.default_tab;
-  // Validate that the default tab is available
-  const validatedDefaultTabKey = availableTabKeys.includes(defaultTabKey) ? defaultTabKey : DEFAULT_TAB_KEY;
-  const defaultTabUrl = project ? getTabUrl(workspaceSlug, project.id, validatedDefaultTabKey) : "";
+  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
+  const openingUrl = project ? openingUrlOf(workspaceSlug, project, role, getNavigation(projectId)) : "";
 
   // toggle project list open
   const setIsProjectListOpen = useCallback(
@@ -259,7 +245,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     if (projectPreferences.navigationMode === "ACCORDION") {
       setIsProjectListOpen(!isProjectListOpen);
     } else {
-      navigate(defaultTabUrl);
+      navigate(openingUrl);
     }
     // close the extended sidebar if it is open
     if (isExtendedProjectSidebarOpened && !isAccordionMode) {
@@ -313,7 +299,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
             </Tooltip>
             <>
               <ControlLink
-                href={defaultTabUrl}
+                href={openingUrl}
                 className="flex flex-grow truncate"
                 onClick={handleItemClick}
                 // the row's one stop, named by the project: in the accordion it opens and closes the project's pages

@@ -1,10 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Project } from "@nerve/api-client";
+import type { Project, ProjectTab } from "@nerve/api-client";
+import { EUserPermissions } from "@nerve/constants";
+import { projectOf } from "@/store/project/fake-projects";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
-import { useNavigationItems } from "./use-navigation-items";
+import { openingUrlOf, useNavigationItems } from "./use-navigation-items";
 
 // The tab bar's intake tab, and the sidebar's that reads the same items (P5a spec R21, M6-M7-07): offered by the intake
 // entry rule (intakeEntryOn), as the command palette offers it, so to the project's member and its guest, and to none
@@ -30,7 +32,6 @@ async function tabsOf(caller: Caller, fields: Partial<Project> = {}): Promise<st
       workspaceSlug: acme.slug,
       projectId: web.id,
       project: projects.getProjectById(web.id),
-      allowPermissions: permissions.allowPermissions,
     }).map((item) => item.key);
     return null;
   }
@@ -62,4 +63,24 @@ it("offers no views tab to the workspace's admin who has no role in the project,
 
 it("offers no views tab while the project's views are off, to its member", async () => {
   expect(await tabsOf(its.member, { issue_views_view: false })).not.toContain("views");
+});
+
+// Where a project opens, from its row in the sidebar and from the switcher in another project's header: on the tab the
+// caller chose for it, of the tabs above.
+const { ADMIN, MEMBER, GUEST } = EUserPermissions;
+it.each<[string, ProjectTab | undefined, EUserPermissions | undefined, Partial<Project>, string]>([
+  ["its work items, chosen", "work_items", MEMBER, {}, "issues"],
+  ["its cycles, chosen", "cycles", MEMBER, {}, "cycles"],
+  ["its modules, chosen", "modules", ADMIN, {}, "modules"],
+  ["its views, a guest's choice too", "views", GUEST, {}, "views"],
+  ["its intake, a guest's choice too", "intake", GUEST, { intake_view: true }, "intake"],
+  ["its work items while its cycles, chosen, are off", "cycles", MEMBER, { cycle_view: false }, "issues"],
+  ["its work items while its intake, chosen, is off", "intake", ADMIN, {}, "issues"],
+  ["its work items for a guest, who chose its cycles as a member", "cycles", GUEST, {}, "issues"],
+  ["its work items until his tab bar there is fetched", undefined, ADMIN, {}, "issues"],
+  ["its work items for one who has no role in it", "cycles", undefined, {}, "issues"],
+])("opens a project on %s", (_, chosen, role, fields, page) => {
+  const navigation = chosen && { default_tab: chosen, hide_in_more_menu: [] };
+  const project = projectOf("WEB", "w-acme", fields);
+  expect(openingUrlOf("acme", project, role, navigation)).toBe(`/acme/projects/p-web/${page}`);
 });
