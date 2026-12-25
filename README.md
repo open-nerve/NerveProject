@@ -53,7 +53,7 @@ make          # 查看所有命令
 
 ## 维护
 
-依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有四样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有四样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
 
 - **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
   - 改 `VERSION ?=`；
@@ -67,7 +67,7 @@ make          # 查看所有命令
   - npm：直接依赖改 `pnpm-workspace.yaml` 的 `catalog`。间接依赖先看 `overrides` 是不是钉着它；不是就临时钉到修好的版本、`pnpm install`，再删掉那一行装一次，锁文件会留着新版本。
 
 - **依赖更新的 PR**：Dependabot 每月开一次（`.github/dependabot.yml`）：Actions、Go、npm 的小版本与补丁各合成一个，`deploy/Dockerfile` 的基础镜像一个，示例 compose 的 PostgreSQL 一个。仓库设置里打开了 Dependabot 的安全更新时，修漏洞的 PR 随时会来，看法一样：
-  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；`typescript`、`oxlint`、`oxfmt`、`knip` 的新版本要改很多代码时，先把它们退回原来的版本，余下的照合。PostgreSQL 的一定红在 `make lint-web`：它只改 `deploy/compose.yaml`，把“备份与恢复”里两条 `docker run` 改成同一个引用就绿。
+  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；`typescript`、`oxlint`、`oxfmt`、`knip` 的新版本要改很多代码时，先把它们退回原来的版本，余下的照合。
   - 读 PR 正文里各包的变更说明，找不兼容的改动。动到编辑器（`prosemirror-*`、`@tiptap/*`）或路由（`react-router`）时，另在真的浏览器里试输入法、粘贴、光标、前进与后退。Actions 的，照下一条以 `git ls-remote` 核 SHA 就是行尾写的版本。PostgreSQL 的正文里没有说明：标题两头的版本相同，是同一个版本重新构建过（多为底下 Debian 的库修了漏洞）；版本变了，看它的[发布说明](https://www.postgresql.org/docs/18/release.html)升级之后有没有要做的事，再 `git grep` 旧版本号，说明里写到的一起改。
   - 两个镜像的 PR 一时不合就留着，不要关：Dependabot 按标签记，关掉之后，同一个标签再重新构建它也不提了，而 `deploy/Dockerfile` 的 `nonroot` 一直是同一个标签。
   - 它不管、要自己看的：Go 的工具链（`toolchain` 行）、golangci-lint、PostgreSQL 的大版本（数据要迁移）与开发、测试用的 `postgres:18.6`、`overrides` 里写死的版本、npm 的大版本（`pnpm outdated -r`），以及 `@makeplane/propel`（升级要连 `third_party/` 里的对应源码一起换）。
@@ -82,7 +82,7 @@ make          # 查看所有命令
 
 - **golangci-lint**：版本只写在 `Makefile` 的 `GOLANGCI_LINT_VERSION`；四种平台（`darwin`、`linux` 的 `amd64`、`arm64`）的发布档案的 sha256 在 `tools/golangci-lint.sha256`，`make tools` 核过才解出。升级：改版本号，从那个版本的发布页取 `checksums.txt`，把这四个档案的行换进 `tools/golangci-lint.sha256`（格式不变：`<sha256>  <档案名>`），本机 `make lint-go`（它先跑 `make tools`，下载新档案、核过才解出），推分支看 `server (0)`。持续集成按这个文件的哈希缓存档案（`ci.yml` 的 “Cache the golangci-lint archive”）：命中主键时不重存，缓存里一份坏档案不会被换掉、不会自己好，此后读到它的每次 `server (0)` 都删掉、重下、核一次（日志多一行“已有的……不符”），不失败，只多一次下载，直到 `tools/golangci-lint.sha256` 变了、换了键；要早些换掉它只能删那一项缓存（要仓库的写权限）。这一点照 [P1b 记录](docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md)维持，不另改。
 
-- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。PostgreSQL 的引用另抄在“备份与恢复”的两条 `docker run` 里，`make lint-web` 核它们与 compose 一致。更新（不用登录）：
+- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。更新（不用登录）：
 
   ```bash
   docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot
@@ -90,7 +90,7 @@ make          # 查看所有命令
   docker buildx imagetools inspect postgres:18.7
   ```
 
-  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`（PostgreSQL 的连同两条 `docker run`），推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
+  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`，推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
 
 - **第三方的登记**：`make dist` 以 `tools/notices.mjs` 写 `THIRD_PARTY_NOTICES`，对着 `tools/notices.json` 核：每个许可证都要在允许表（`allowed`，每个标识写着为什么可以随发布物发出）里；每个编进程序的 Go 模块都有一条登记（SPDX 表达式与许可证文件的 sha256，含编进去的包目录里的）；网页的生产依赖按 pnpm 读出的许可证核，没有许可证文件的包登记一行版权（`web.fallback`），捆进别的包里的第三方（`*.LICENSE.txt`）按 sha256 登记（`web.bundled`）。加或升依赖之后不合时 `make dist` 在这一步停下（工具退出 1、什么也不写），逐条点名：`… has no entry in tools/notices.json`、`… is not registered`、`… has sha256 …, registered …` 时，读那份许可证文件、核它的许可证，再在 `tools/notices.json` 写或改 SPDX 与 sha256；`… (stale)` 的登记已没有对象，删掉。`… is not allowed` 时不要顺手加进允许表：加一个允许的标识要写理由、经审查。
 
@@ -303,7 +303,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 ```
 <!-- single-backup:end -->
 
-示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 在 `db` 的镜像里以 root 跑（`docker compose config --images db` 从 `compose.yaml` 读出这个镜像，`db` 没起也行）、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
 `compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
@@ -312,14 +312,14 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 umask 077
 mkdir -p backup
 docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
-docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
 sudo cp -p nerve-jwt.pem .env backup/
 # 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件（密钥仍以 sudo cp -p，保持 65532 与 600），在那里执行；
 # 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时，新目录的 .env 另写 COMPOSE_PROJECT_NAME=<另一个名字> 与 NERVE_PORT=<另一个端口>
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
 docker compose create nerve
-docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
+docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
 # 关着投递起：同目录的 compose.override.yaml 给 nerve 加这个变量（Compose 自动读它，environment 逐键合并）
 printf 'services:\n  nerve:\n    environment:\n      NERVE_WEBHOOK__DELIVERY_ENABLED: "false"\n' > compose.override.yaml
 docker compose up -d --wait
