@@ -37,9 +37,6 @@ import { useDetailScope } from "../issues/issue-detail-widgets/use-detail-scope"
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 
-/** Names the editor as what takes the focus, as COMPOSER does its form. */
-const COMPOSER_EDITOR = "new-comment-editor";
-
 type TCommentCreate = {
   entityId: string;
   workspaceSlug: string;
@@ -72,8 +69,10 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
-  const sending = useRef(false);
+  /** The comment on its way to nerve. */
+  const sending = useRef<object>(undefined);
   const [isSubmitting, setSubmitting] = useState(false);
+  const wasSubmitting = useRef(false);
   const [imageFailure, setImageFailure] = useState(false);
   /** The comments sent from here: the next one chooses its files anew. */
   const [sent, setSent] = useState(0);
@@ -116,9 +115,13 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     if (focusReturns && detailInput?.takeFocus(COMPOSER)) formRef.current?.focus({ preventScroll: true });
   }, [focusReturns, detailInput, formRef]);
   useLayoutEffect(() => {
-    // Inert while a comment was sent and followed, the editor has lost the focus the user wrote it with.
-    if (!isSubmitting && editorRef.current && detailInput?.takeFocus(COMPOSER_EDITOR)) editorRef.current.focus("end");
-  }, [isSubmitting, detailInput]);
+    // Inert while a comment was sent, the editor has lost the focus the user wrote it with. A control they have chosen
+    // since keeps it, and what they have scrolled to stays in view: the editor's own focus would scroll to its caret.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (wasSubmitting.current && !isSubmitting && lost)
+      formRef.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus({ preventScroll: true });
+    wasSubmitting.current = isSubmitting;
+  }, [isSubmitting, formRef]);
 
   const onSubmit = async (formData: IssueCommentCreate) => {
     const current = capture();
@@ -133,8 +136,15 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     )
       return;
     const attachment_ids = preparations.files!.payload();
-    sending.current = true;
+    const turn = {};
+    sending.current = turn;
     setSubmitting(true);
+    // As soon as nerve has the comment: the next one is not kept waiting for the details to be read again after it.
+    const free = () => {
+      if (sending.current !== turn) return;
+      sending.current = undefined;
+      if (current()) setSubmitting(false);
+    };
     setImageFailure(false);
     clearErrors("comment_html");
     let verified = false;
@@ -144,18 +154,14 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     } catch (error) {
       if (current() && !(error instanceof SessionChangedError)) setImageFailure(true);
     }
-    if (!verified) {
-      sending.current = false;
-      if (current()) setSubmitting(false);
-      return;
-    }
+    if (!verified) return free();
     await followInSession(
       () =>
         input.send((confirm) =>
           activityOperations.createComment({ ...formData, attachment_ids }, (comment) => {
             confirm("<p></p>");
+            free();
             if (!current() || !view.current) return;
-            detailInput?.returnFocus(COMPOSER_EDITOR);
             preparations.upload?.reset();
             setSent((count) => count + 1);
             setToast({
@@ -173,8 +179,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
         },
       }
     );
-    sending.current = false;
-    if (current()) setSubmitting(false);
+    free();
   };
 
   if (!workspaceId) return null;
@@ -219,11 +224,6 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
               projectId={projectId}
               onEnterKeyPress={(e) => void handleSubmit(onSubmit)(e)}
               ref={editorRef}
-              handleEditorReady={(ready) => {
-                // An editor is built after the form's first commit, and again until the form has all it is built with.
-                if (ready && view?.canWrite("description") && detailInput?.takeFocus(COMPOSER_EDITOR))
-                  editorRef.current?.focus("end");
-              }}
               initialValue={value ?? "<p></p>"}
               containerClassName="min-h-min"
               onChange={(_json, comment_html) => {

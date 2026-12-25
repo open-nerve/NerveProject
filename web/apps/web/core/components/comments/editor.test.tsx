@@ -199,7 +199,7 @@ async function withdrawn() {
     await waitForPickerDOM(() => !!composer(), "the body again");
   };
 }
-/** A browser takes the focus from what becomes inert, as the composer does while its comment is sent and followed. */
+/** A browser takes the focus from what becomes inert, as the composer does while its comment is sent. */
 const inert = (field: Field) => {
   expect(field.closest("[inert]"), "the composer, sending").not.toBeNull();
   field.blur();
@@ -249,6 +249,33 @@ it.each(KINDS)("%s: a comment sent gives the focus back to the composer, empty, 
   await act(async () => until(() => sent("POST").length === 2, "the next comment"));
 });
 
+it("the composer is free for the next comment as soon as nerve has the one sent, its details still being read", async () => {
+  await show("page");
+  const field = composer()!;
+  field.focus();
+  await type(field, "First");
+  await enter(field);
+  await act(async () => until(() => sent("POST").length === 1, "the comment"));
+  inert(field);
+  comments = [...comments, { ...tab.comment, id: "comment-2" }];
+  const follow = await reread(() => act(async () => sent("POST")[0]!.answer(json(201, comments[1]))));
+  await settle();
+  const free = () => [composer() === field, field.closest("[inert]"), document.activeElement === field];
+  expect([...free(), field.textContent]).toEqual([true, null, true, ""]);
+  await type(field, "Second");
+  await enter(field);
+  await settle();
+  expect(sent("POST"), "in its turn").toHaveLength(1);
+  inert(field);
+  await follow();
+  await act(async () => until(() => sent("POST").length === 2, "the next comment"));
+  await settle();
+  expect(field.closest("[inert]"), "the first one's reads are over, the second is still sent").not.toBeNull();
+  await act(async () => sent("POST")[1]!.answer(problem(403, "forbidden")));
+  await settle();
+  expect([...free(), field.textContent], "refused").toEqual([true, null, true, "Second"]);
+});
+
 it.each(["sent", "followed"] as const)(
   "the composer leaves the focus to a control the user chooses while the comment is being %s",
   async (when) => {
@@ -263,7 +290,9 @@ it.each(["sent", "followed"] as const)(
     if (when === "sent") chosen.focus();
     comments = [...comments, { ...tab.comment, id: "comment-2" }];
     const follow = await reread(() => act(async () => sent("POST")[0]!.answer(json(201, comments[1]))));
-    if (when === "followed") chosen.focus();
+    await settle();
+    expect(document.activeElement).toBe(when === "sent" ? chosen : composer());
+    chosen.focus();
     await follow();
     await settle();
     expect(document.activeElement).toBe(chosen);
