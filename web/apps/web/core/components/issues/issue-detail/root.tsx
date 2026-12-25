@@ -128,7 +128,11 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             }}
           />
         ) : (
-          <div className="flex h-full w-full overflow-hidden">
+          <div
+            // Busy as it is read again, everything in it staying in use.
+            aria-busy={rootIssueStore.verification.isUnsettled(issueId)}
+            className="flex h-full w-full overflow-hidden"
+          >
             <div className="h-full w-full space-y-6 overflow-y-auto px-9 py-5">
               <IssueMainContent
                 workspaceSlug={workspaceSlug}
