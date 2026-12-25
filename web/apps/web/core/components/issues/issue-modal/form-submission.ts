@@ -122,14 +122,15 @@ export function useFormSubmission({
     })
       .then(() => {
         // the next one starts as the form was opened, but for what names something of a project the form has left
-        reset({
+        const next = {
           ...DEFAULT_WORK_ITEM_FORM_VALUES,
           ...(isCreateMoreToggleEnabled ? pick(data, ISSUE_FORM_FIELDS) : {}),
           ...(leftProject() ? pick(DEFAULT_WORK_ITEM_FORM_VALUES, fieldsLeft(startProject)) : {}),
-          project_id: getValues<"project_id">("project_id"),
-          description_html: data?.description_html ?? "<p></p>",
-        });
-        editorRef?.current?.clearEditor();
+          project_id: getValues("project_id"),
+        };
+        reset(next);
+        // the reset does not reach the editor, which holds a document of its own: it shows what the next one sends
+        editorRef.current?.setEditorValue(next.description_html);
       })
       .catch(() => undefined);
   };

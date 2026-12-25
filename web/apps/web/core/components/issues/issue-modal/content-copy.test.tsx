@@ -3,7 +3,7 @@
 import React, { act } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { DraftCreate, DraftUpdate, IssueCreate } from "@nerve/api-client";
+import type { DraftCreate, DraftUpdate, DuplicateAsset, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
@@ -13,6 +13,7 @@ import { moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, moduleOf } from "@/store/project/fake-projects";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
+import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { editor } from "../fake-body-images";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import { CreateUpdateIssueModalBase } from "./base";
@@ -370,3 +371,86 @@ it("a copy without images keeps the direct work item creation and makes no draft
   expect(creates()).toEqual([]);
   expect(duplicates()).toEqual([]);
 });
+
+/** Turns Create more on, with which the form stays open for the next one. */
+const createMore = () =>
+  act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
+/** What a reader sees of a description: its text, and which images it refers to. */
+const seenIn = (html: string) => ({
+  text: new DOMParser().parseFromString(html, "text/html").body.textContent,
+  images: contentImageIDs(html).ids,
+});
+/** The description's editor itself, as TipTap leaves it on its element: its document is what it shows. */
+const tiptap = () =>
+  (editor() as HTMLElement & { editor: { getHTML(): string; commands: { insertContent(text: string): boolean } } })
+    .editor;
+const shown = () => seenIn(tiptap().getHTML());
+/** Sends the form, whose next one is there once count forms have been said to be created. */
+async function sendNumber(count: number) {
+  await tab.submit();
+  await tab.waitFor(() => toasts.length === count, `form ${count}`);
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+}
+
+// The next form starts with what the form was opened with, its description as its other fields: what it shows it sends.
+it.each([
+  { form: "a work item's copy", draft: false, html: "<p>Only text</p>", next: "Only text" },
+  { form: "a new work item's form", draft: false, html: undefined, next: "" },
+  { form: "a draft's copy", draft: true, html: "<p>Only text</p>", next: "Only text" },
+  { form: "a new draft's form", draft: true, html: undefined, next: "" },
+])(
+  "with Create more on, $form shows and sends, each time after the first, the description it was opened with",
+  async ({ draft, html, next }) => {
+    const payload = { name: "Again", description_html: html };
+    await tab.render({
+      isOpen: true,
+      data: { ...payload, project_id: tab.project.id },
+      onClose: tab.close,
+      ...(draft
+        ? { isDraft: true, draftSeed: html ? payload : undefined }
+        : { sourceIssueId: html ? tab.issue.id : undefined, storeType: EIssuesStoreType.PROJECT }),
+    });
+    await tab.waitFor(() => !!editor(), "the form");
+    await createMore();
+    const sent = () =>
+      draft
+        ? creates().map((call) => (call.body as DraftCreate).payload.description_html ?? "")
+        : tab.calls("POST", /\/projects\/[^/]+\/issues$/).map((call) => (call.body as IssueCreate).description_html!);
+    await act(async () => void tiptap().commands.insertContent("Typed "));
+    await sendNumber(1);
+    expect(seenIn(sent()[0]!).text).toContain("Typed");
+    expect(shown().text).toBe(next);
+    await sendNumber(2);
+    expect(shown().text).toBe(next);
+    await sendNumber(3);
+    expect(
+      sent()
+        .slice(1)
+        .map((description) => seenIn(description).text)
+    ).toEqual([next, next]);
+  }
+);
+
+it.each(["work item", "draft"] as const)(
+  "with Create more on, the next copy of a %s shows the images it copies, and gets copies of its own",
+  async (kind) => {
+    await (kind === "draft" ? copyDraft() : copyIssue());
+    await createMore();
+    await sendNumber(1);
+    expect(shown()).toEqual({ text: "FirstSecond", images: [s1, s2] });
+    await sendNumber(2);
+    // the source's again, each into the draft made for that copy: never the first copy's, nor into its draft
+    expect(duplicates().map((call) => call.path)).toEqual(
+      [s1, s2, s1, s2].map((source) => `/api/v0/assets/${source}/duplicate`)
+    );
+    const targets = duplicates().map((call) => (call.body as DuplicateAsset).scope.id!);
+    expect(targets[2]).not.toBe(targets[0]);
+    const saves = tab.calls("PATCH", /\/api\/v0\/drafts\/[^/]+$/);
+    expect(saves.map((call) => call.path)).toEqual(
+      [targets[0], targets[2]].map((target) => `/api/v0/drafts/${target}`)
+    );
+    const images = saves.flatMap((call) => seenIn((call.body as DraftUpdate).payload!.description_html!).images);
+    expect(images.map((copy) => tab.assets.get(copy)?.scope.id)).toEqual(targets);
+    expect(new Set(images).size).toBe(4);
+  }
+);

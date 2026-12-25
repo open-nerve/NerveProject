@@ -96,9 +96,15 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     true
   );
 
-  const { description, setDescription, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead(
-    { isOpen, workspaceSlug, projectId, data, sourceIssueId, fetchIssueDetails, isDraft }
-  );
+  const { description, descriptionLoadState, retryDescription, retireDescription } = useDescriptionRead({
+    isOpen,
+    workspaceSlug,
+    projectId,
+    data,
+    sourceIssueId,
+    fetchIssueDetails,
+    isDraft,
+  });
 
   useEffect(() => {
     // if modal is closed, reset active project to null
@@ -232,7 +238,6 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // This is the confirmed command's close, not a user dismissal of a pending form.
       finishClose();
     } else issueTitleRef.current?.focus();
-    if (!data?.id) setDescription("<p></p>");
   };
   const withPending = (command: () => Promise<void>) => {
     if (submission.current) return submission.current;

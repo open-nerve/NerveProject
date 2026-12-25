@@ -85,7 +85,7 @@ vi.mock("./components/description-editor", () => ({
       if (descriptionHtmlData !== undefined) updateHtml.current(descriptionHtmlData);
     }, [descriptionHtmlData]);
     useEffect(() => {
-      Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, clearEditor: () => {} } });
+      Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, setEditorValue: () => {} } });
     }, [props.editorRef]);
     return <div data-html={props.descriptionHtmlData} />;
   },

@@ -86,7 +86,6 @@ export function useDescriptionRead({
 
   return {
     description,
-    setDescription,
     descriptionLoadState,
     retryDescription: () => setDescriptionAttempt((attempt) => attempt + 1),
     /** Retires the request on the wire, so that its answer never reaches a later opening. */
