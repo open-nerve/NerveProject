@@ -23,7 +23,6 @@ import { act } from "react";
 import { expect, it } from "vitest";
 import { problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { giveBlockIds } from "@/components/editor/fake-editor";
 
 useCreateModalFixture();
 
@@ -115,7 +114,7 @@ it.each([
 
 it.each([
   ["a name of spaces only", () => type(nameField(), "   ")],
-  ["the empty paragraph as the editor writes it once built, with its id", () => giveBlockIds(description())],
+  ["a description emptied again", () => type(description(), "<p>x</p>").then(() => type(description(), "<p></p>"))],
 ])("closes without asking with %s", async (_what, change) => {
   await openModal();
   await change();

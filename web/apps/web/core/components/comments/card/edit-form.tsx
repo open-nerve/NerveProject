@@ -173,9 +173,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           ref={editorRef}
           id={comment.id}
           initialValue={commentHTML ?? ""}
-          onChange={(_json, comment_html, options) => {
-            // The block ids the editor gives the stored comment as it opens are no edit of the user's.
-            if (options?.isMigrationUpdate && !input.edited()) return;
+          onChange={(_json, comment_html) => {
             input.change(comment_html);
             clearErrors("comment_html");
             setValue("comment_html", comment_html);

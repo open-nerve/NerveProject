@@ -101,7 +101,7 @@ afterEach(async () => {
 const s1 = "44444444-4444-4444-8444-000000000001";
 const s2 = "44444444-4444-4444-8444-000000000002";
 const image = (id: string) => `<image-component src="${id}"></image-component>`;
-const body = `<p data-id="a">First</p>${image(s1)}<p data-id="b">Second</p>${image(s2)}`;
+const body = `<p>First</p>${image(s1)}<p>Second</p>${image(s2)}`;
 const creates = () => tab.calls("POST", "/api/v0/workspaces/ws/drafts");
 const duplicates = () => tab.calls("POST", /\/duplicate$/);
 const publishes = () => tab.calls("POST", /\/drafts\/[^/]+\/publish$/);
@@ -155,9 +155,7 @@ it("an ordinary copy with images makes one target draft, copies the images in or
   await tab.waitFor(() => tab.issues.length === 1, "published copy");
   expect(creates()).toHaveLength(1);
   // The target never references the source images; only its own server copies.
-  expect((creates()[0]!.body as DraftCreate).payload.description_html).toBe(
-    '<p data-id="a">First</p><p data-id="b">Second</p>'
-  );
+  expect((creates()[0]!.body as DraftCreate).payload.description_html).toBe("<p>First</p><p>Second</p>");
   expect(duplicates().map((call) => call.path)).toEqual([
     `/api/v0/assets/${s1}/duplicate`,
     `/api/v0/assets/${s2}/duplicate`,
@@ -364,7 +362,7 @@ it.each(["unchecked", "already published"] as const)(
 );
 
 it("a copy without images keeps the direct work item creation and makes no draft", async () => {
-  await copyIssue('<p data-id="a">Only text</p>');
+  await copyIssue("<p>Only text</p>");
   await tab.submit();
   await tab.waitFor(() => tab.calls("POST", /\/projects\/[^/]+\/issues$/).length === 1, "direct creation");
   expect(creates()).toEqual([]);

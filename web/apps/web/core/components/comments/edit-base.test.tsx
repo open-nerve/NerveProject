@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// A comment changed elsewhere while its edit form is open, with the real editor: what the editor itself makes of the
-// stored comment (its block ids) is no edit of the user's.
+// A comment changed elsewhere while its edit form is open, with the real editor: that it would write the stored comment
+// in other words than an API client did is no edit of the user's.
 import { act } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -82,11 +82,11 @@ async function writtenElsewhere(html: string) {
     await tab.app.issue.issueDetail.comment.fetchComments("ws", "A", tab.issue.id);
   });
 }
-/** The edit form of a comment stored without block ids, which the editor has given it. */
+/** The edit form of a comment as an API client stored it. */
 async function editing() {
   await writtenElsewhere("<h2>Stored</h2><ul><li><p>One</p></li></ul><pre><code>two</code></pre>");
   await tab.render("edit-comment");
-  await waitForPickerDOM(() => !!tab.editor()?.querySelector("h2[data-id]"), "the block ids the editor gives");
+  await waitForPickerDOM(() => !!tab.editor()?.querySelector("h2"), "the stored comment");
 }
 /** The comment written elsewhere while the form is open, or while a canonical re-read has withdrawn it. */
 async function changed(when: "open" | "withdrawn", html: string) {
@@ -116,7 +116,7 @@ it("a comment written elsewhere with an image is shown whole in the open form", 
   const image = "33333333-3333-4333-8333-333333333333";
   tab.assets.set(image, { ...contentAssetOf(image, tab.hosts.comment, "description"), is_bound: true });
   await editing();
-  await changed("open", `<p>Elsewhere</p><image-component data-id="image" src="${image}"></image-component>`);
+  await changed("open", `<p>Elsewhere</p><image-component src="${image}"></image-component>`);
   await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "their image");
   expect(tab.editor()!.textContent).toContain("Elsewhere");
   expect(errors.mock.calls.map(([message]) => String(message))).toEqual([]);
@@ -128,9 +128,8 @@ it("a comment nobody is editing takes over what was written elsewhere without dr
   for (const id of [image, theirs])
     tab.assets.set(id, { ...contentAssetOf(id, tab.hosts.comment, "description"), is_bound: true });
   const comment = (words: string, more = "") =>
-    `<p data-id="words">${words}</p><p data-id="to"><mention-component id="m" entity_identifier="${tab.comment.actor_id}" ` +
-    `entity_name="user_mention"></mention-component></p>` +
-    `<image-component data-id="image" src="${image}"></image-component>${more}`;
+    `<p>${words}</p><p><mention-component id="m" entity_identifier="${tab.comment.actor_id}" ` +
+    `entity_name="user_mention"></mention-component></p><image-component src="${image}"></image-component>${more}`;
   await writtenElsewhere(comment("Stored"));
   await tab.render("read-comment");
   const nodes = () => [images()[0], document.querySelector(".mention-component")];
@@ -140,8 +139,8 @@ it("a comment nobody is editing takes over what was written elsewhere without dr
   const drawn = nodes();
   const reads = () => tab.nerve.to(`/api/v0/assets/${image}/content`).length;
   expect(reads()).toBe(1);
-  await writtenElsewhere(comment("Elsewhere", `<image-component data-id="theirs" src="${theirs}"></image-component>`));
-  expect(document.querySelector('[data-id="words"]')!.textContent).toBe("Elsewhere");
+  await writtenElsewhere(comment("Elsewhere", `<image-component src="${theirs}"></image-component>`));
+  expect(document.querySelector(".tiptap p")!.textContent).toBe("Elsewhere");
   await waitForPickerDOM(() => images().length === 2, "the image that came with it");
   expect(nodes().map((node, index) => node === drawn[index])).toEqual([true, true]);
   expect(reads(), "the image is not read again").toBe(1);
@@ -190,6 +189,17 @@ for (const when of ["open", "withdrawn"] as const) {
     expect(edits()).toEqual([]);
   });
 }
+
+it("what the user typed and deleted again is no edit: the comment written elsewhere is taken, and Save sends nothing", async () => {
+  await editing();
+  await tab.typeBody("x");
+  await tab.eraseBody(1);
+  await changed("open", "<p>Elsewhere</p>");
+  expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Elsewhere", false]);
+  await tab.click("save");
+  await waitForPickerDOM(() => !tab.editor(), "the edit ended");
+  expect(edits()).toEqual([]);
+});
 
 it("the editor built again under the same form, its work item archived and restored, still has the comment taken over", async () => {
   await editing();

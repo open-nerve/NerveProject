@@ -97,8 +97,8 @@ export function useFormSubmission({
       ...changed(formData),
       project_id: getValues("project_id"),
       ...(data?.id ? { id: data.id } : {}),
-      // A draft is saved whole, its description as the form holds it, the block ids its editor added too; a work item's
-      // goes only once the user edited it, as any field, so that one written elsewhere since the form opened stays.
+      // A draft is saved whole, its description as the form holds it; a work item's goes only once the user edited it,
+      // as any field, so that one written elsewhere since the form opened stays.
       ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };

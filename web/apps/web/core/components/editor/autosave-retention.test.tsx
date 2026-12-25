@@ -54,8 +54,6 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
       <output>{input.paused ?? "ready"}</output>
       <button onClick={input.resume}>resume</button>
       <button onClick={input.discard}>discard</button>
-      <button onClick={() => input.change("migrated", true)}>migrate</button>
-      <button onClick={() => input.change("migrated again", true)}>migrate again</button>
       <button onClick={input.retry}>retry</button>
       <button onClick={() => void input.replaceWith(() => send("restored"))}>restore</button>
       {input.failure && <span role="alert">refused</span>}
@@ -454,36 +452,16 @@ it("turning editable again sends neither what was refused nor what waits for the
   await turned("theirs");
   expect([sent(), state()]).toEqual([["mine"], "conflict"]);
 });
-it("never waits for the user over the editor's own value, nor while a replacement is confirmed", async () => {
+it("waits for nerve, not for the user, while a replacement of his input is confirmed", async () => {
   const nerve = heldNerve();
   await render(true);
-  await click("migrate");
-  await wait();
-  await nerve.refuse(1);
-  expect(waitsFor(), "the editor makes it again").toBeUndefined();
   await type("mine");
   await render(true, "theirs");
   expect(waitsFor()).toBe("user");
   await click("restore");
   expect(waitsFor()).toBe("nerve");
-  await nerve.answer(2, "restored");
+  await nerve.answer(1, "restored");
   expect(waitsFor()).toBeUndefined();
-});
-
-it("what the editor makes of unsaved input is the user's still, and kept as his", async () => {
-  await render(true);
-  await click("migrate");
-  await click("migrate again");
-  expect(waitsFor(), "of nothing typed").toBeUndefined();
-  await type("mine");
-  await click("migrate");
-  expect(waitsFor()).toBe("nerve");
-  canFlush = false;
-  await render(false);
-  expect(waitsFor()).toBe("user");
-  canFlush = true;
-  await render(true);
-  expect([shown(), state()]).toEqual(["migrated", "preserved"]);
 });
 
 const refusal = () => !!host.querySelector('[role="alert"]');
@@ -552,33 +530,6 @@ it("a conflict whose other change is undone leaves the input preserved, and edit
 
 describe("a body that takes the place of another in one render, as when the peek changes its style", () => {
   const next = async (initial = "original") => act(async () => root.render(<Input key="next" initial={initial} />));
-  it("goes on with what the editor alone made, refused, which is nothing of the user's to keep", async () => {
-    save.mockRejectedValueOnce(new Error("refused"));
-    await render(true);
-    await click("migrate");
-    await wait();
-    await next();
-    expect([shown(), state(), refusal(), waitsFor()]).toEqual(["migrated", "ready", true, undefined]);
-    expect(status, "nor does the header go on about it").toHaveBeenLastCalledWith("saved");
-    await wait();
-    expect(sent(), "it is not sent again by itself").toEqual(["migrated"]);
-    await next("theirs");
-    expect([shown(), state(), refusal()], "another's change").toEqual(["theirs", "ready", false]);
-    await wait();
-    expect(sent()).toEqual(["migrated"]);
-  });
-  it("sends what the editor alone made once, though the body changes while it is on its way", async () => {
-    const nerve = heldNerve();
-    await render(true);
-    await click("migrate");
-    await next();
-    expect([sent(), shown(), state(), waitsFor()]).toEqual([["migrated"], "migrated", "ready", undefined]);
-    await wait();
-    await next("migrated");
-    await nerve.answer(1, "migrated");
-    await wait();
-    expect([sent(), shown(), state(), snapshot?.dirty]).toEqual([["migrated"], "migrated", "ready", false]);
-  });
   it("knows that the last edit is on its way, sent as the other ended, and waits for the user once it is refused", async () => {
     const nerve = heldNerve();
     await render(true);
@@ -647,27 +598,5 @@ describe("another's change that comes while something is under way in the view, 
     expect(waitsFor()).toBeUndefined();
     await render(true, "theirs");
     expect([shown(), state()]).toEqual(["theirs", "ready"]);
-  });
-  it("goes on waiting through what the editor alone makes, and is in conflict with what is typed after it", async () => {
-    await busy();
-    await click("migrate");
-    expect([shown(), state()]).toEqual(["migrated", "busy"]);
-    await type("migrated and mine");
-    expect(state()).toBe("conflict");
-    await wait();
-    expect(sent()).toEqual([]);
-  });
-  it("waits beside the editor's own value too, which is not sent over theirs", async () => {
-    save.mockRejectedValueOnce(new Error("refused"));
-    await render(true);
-    await click("migrate");
-    await wait();
-    expect(refusal()).toBe(true);
-    underWay = true;
-    await render(true, "theirs");
-    expect([state(), refusal()], "nor is its refusal told").toEqual(["busy", false]);
-    await click("resume");
-    await wait();
-    expect(sent()).toEqual(["migrated"]);
   });
 });

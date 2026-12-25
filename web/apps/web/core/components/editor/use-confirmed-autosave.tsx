@@ -6,8 +6,8 @@ import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "./autosave-retention";
 
-/** Sends a value and answers what nerve stored it as; `transient` is what `change` was told of the value. */
-type Save<T> = (value: T, transient: boolean) => Promise<T>;
+/** Sends a value and answers what nerve stored it as. */
+type Save<T> = (value: T) => Promise<T>;
 
 /**
  * Why nothing is saved until the user acts. Preserved: his input outlived its body, and may be sent when he says so.
@@ -73,9 +73,8 @@ export function useConfirmedAutosave<T>({
       revision: kept?.revision ?? 0,
       attempted: kept?.attempted ?? -1,
       dirty: !!input,
-      transient: input?.transient ?? false,
       replacing: false,
-      paused: (input && !input.transient ? "preserved" : undefined) as AutosavePause | undefined,
+      paused: (input ? "preserved" : undefined) as AutosavePause | undefined,
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -110,8 +109,7 @@ export function useConfirmedAutosave<T>({
     if (owner.replacing) return "nerve";
     // What is under way in the view ends with the body.
     if (owner.paused === "busy") return owner.active ? "user" : undefined;
-    // The editor's own value is nothing to lose, saved or refused: the editor makes it again.
-    if (!owner.dirty || owner.transient) return undefined;
+    if (!owner.dirty) return undefined;
     if (flushes()) return "nerve";
     // What nerve would refuse is never sent: a write still out is then an earlier one, which does not save it.
     const sent = owner.attempted === owner.revision && !owner.unsendable;
@@ -124,7 +122,6 @@ export function useConfirmedAutosave<T>({
       revision: owner.revision,
       attempted: owner.attempted,
       dirty: owner.dirty,
-      transient: owner.transient,
       failure: owner.failure,
       waitsFor: waitsFor(),
     });
@@ -188,12 +185,6 @@ export function useConfirmedAutosave<T>({
       // Another's change is undone, if one was waited for: what is left of the pause is the input it stopped, if any.
       if (owner.paused) pause(owner.dirty ? "preserved" : undefined);
     } else {
-      if (owner.dirty && owner.transient) {
-        // The editor's own value is no input of the user's, and was made of the old base.
-        owner.dirty = false;
-        fail(undefined);
-        report("saved");
-      }
       if (owner.dirty || shown?.replaceable() === false) {
         pause(owner.dirty ? "conflict" : "busy");
         return;
@@ -201,7 +192,7 @@ export function useConfirmedAutosave<T>({
       adopt(base);
     }
     owner.newer = undefined;
-  }, [owner, holds, rest, adopt, fail, pause]);
+  }, [owner, holds, rest, adopt, pause]);
   /** The end of a write, sent by this body or by one withdrawn before it. */
   const hear = useCallback(
     (outcome: AutosaveOutcome<T>) => {
@@ -240,14 +231,10 @@ export function useConfirmedAutosave<T>({
       clearTimeout(owner.timer);
       if (flushes()) {
         owner.attempted = owner.revision;
-        const { value: input, revision, transient } = owner;
+        const { value: input, revision } = owner;
         const request = owner.prepared ?? latest.current.save;
-        void latest.current.retention.writes.send(input, revision, () =>
-          Promise.resolve().then(() => request(input, transient))
-        );
+        void latest.current.retention.writes.send(input, revision, () => Promise.resolve().then(() => request(input)));
       }
-      // The header outlives the body, and is not to go on saying that a value which is not the user's is being saved.
-      if (owner.dirty && owner.transient) latest.current.status("saved");
       remember();
     };
   }, [owner, flushes, remember]);
@@ -278,9 +265,9 @@ export function useConfirmedAutosave<T>({
     }
     fail(undefined);
     latest.current.status("submitting");
-    const { value: input, revision, transient } = owner;
+    const { value: input, revision } = owner;
     const request = owner.prepared ?? latest.current.save;
-    void latest.current.retention.writes.send(input, revision, () => request(input, transient));
+    void latest.current.retention.writes.send(input, revision, () => request(input));
     remember();
   }, [owner, fail, remember]);
   /** Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. */
@@ -295,18 +282,11 @@ export function useConfirmedAutosave<T>({
     remember();
     schedule();
   }, [disabled, judge, remember, schedule]);
-  /**
-   * @param transient True for a value only the editor makes (M8 P5 spec §2.12). It is saved like any other, and the next
-   * body goes on with it, but it is no input of the user's: nothing waits for it, it is not offered to him as preserved,
-   * and another's change takes its place.
-   */
   const change = useCallback(
-    (next: T, transient = false) => {
+    (next: T) => {
       if (!owner.active || owner.replacing || latest.current.disabled || latest.current.same(next, owner.value)) return;
       owner.prepared = latest.current.prepareSave?.();
       owner.value = next;
-      // Made of input of the user's that is not saved, it is his still.
-      owner.transient = transient && (!owner.dirty || owner.transient);
       owner.unsendable = latest.current.unsendable?.(next);
       owner.revision += 1;
       // A write that is out, or a base in conflict, is not the value even when the value is back at the confirmed one.

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A change of the work item's modules alone is an edit (M6 P7a spec 2.6, R3), which sends the modules alone: a
-// description the user did not edit, its editor's block ids added or not, stays out. A field cleared is an edit too,
-// however empty its value: sent alone, never taken for nothing changed. The form, its description and the command are
-// real; a stand-in of a field changes the form's value as the field does.
+// description the user did not edit stays out. A field cleared is an edit too, however empty its value: sent alone,
+// never taken for nothing changed. The form, its description and the command are real; a stand-in of a field changes the
+// form's value as the field does.
 import { act } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { beforeEach, expect, it } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { click, formUI, migrate, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
+import { click, formUI, mountExisting, original, submit, tab, useFormFixture, writes } from "./fake-form";
 import type { IssueFormValues } from "./types";
 
 /** The modules' field as it changes the form's set: a pick adds the module "m-added". */
@@ -30,10 +30,9 @@ beforeEach(() => {
   formUI.extra = ModulesField;
 });
 
-it("sends a module added beside a migrated description alone, as an edit with its activity", async () => {
+it("sends a module added alone", async () => {
   await mountExisting("issue");
   await click("add a module");
-  await migrate();
   await submit();
   await act(async () => until(() => writes().length === 1, "the edit"));
   expect(writes()[0]!.body).toEqual({ module_ids: ["m-added"] });

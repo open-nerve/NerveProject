@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueFormValues, IssueDescriptionChangeSource } from "../types";
+import type { IssueFormValues } from "../types";
 import React, { useEffect } from "react";
 import { observer } from "mobx-react";
 import type { Control } from "react-hook-form";
@@ -27,27 +27,20 @@ type TIssueDescriptionEditorProps = {
   images?: EditorImages;
   workspaceSlug: string;
   projectId: string | null;
-  handleDescriptionHTMLDataChange: (descriptionHtmlData: string, source?: IssueDescriptionChangeSource) => void;
+  /** The description to edit is there, or another one has taken its place. */
+  onLoad: (html: string) => void;
+  onEdit: (html: string) => void;
 };
 
 export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(props: TIssueDescriptionEditorProps) {
-  const {
-    control,
-    isDraft,
-    descriptionHtmlData,
-    editorRef,
-    images,
-    workspaceSlug,
-    projectId,
-    handleDescriptionHTMLDataChange,
-  } = props;
+  const { control, isDraft, descriptionHtmlData, editorRef, images, workspaceSlug, projectId, onLoad, onEdit } = props;
   // i18n
   const { t } = useTranslation();
   // store hooks
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id ?? "";
   useEffect(() => {
-    if (descriptionHtmlData !== undefined) handleDescriptionHTMLDataChange(descriptionHtmlData);
+    if (descriptionHtmlData !== undefined) onLoad(descriptionHtmlData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptionHtmlData]);
 
@@ -84,9 +77,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
               workspaceSlug={workspaceSlug}
               workspaceId={workspaceId}
               projectId={projectId ?? undefined}
-              onChange={(_description, description_html, options) => {
-                handleDescriptionHTMLDataChange(description_html, options?.isMigrationUpdate ? "migration" : "edit");
-              }}
+              onChange={(_description, description_html) => onEdit(description_html)}
               ref={editorRef}
               placeholder={(isFocused, description) => t(getDescriptionPlaceholderI18n(isFocused, description))}
               containerClassName="pt-3 min-h-[120px]"

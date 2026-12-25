@@ -60,8 +60,8 @@ const nameLength = (name: string | undefined) => Array.from((name ?? "").trim())
 
 /**
  * Whether the form holds something the user would lose by closing it: a name (spaces alone are none), a description
- * with content (the editor writes an empty paragraph as it is built: isEmptyHtmlString), a priority, an assignee, a
- * label or a due date (R4, R25 (1)).
+ * with content (one without is still an empty paragraph: isEmptyHtmlString), a priority, an assignee, a label or a due
+ * date (R4, R25 (1)).
  */
 const isChanged = (data: Partial<IssueDetail>) =>
   (data.name ?? "").trim() !== "" ||

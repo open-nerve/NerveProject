@@ -176,12 +176,9 @@ const discard = async () => {
   await settled();
 };
 const text = () => document.body.textContent ?? "";
-const refuse = () => {
-  tab.control.patch = (call) => call.answer(problem(500, "internal"));
-};
 /** The title typed and refused: it stays in its field, the failure beside it. */
 async function refusedTitle() {
-  refuse();
+  tab.control.patch = (call) => call.answer(problem(500, "internal"));
   await tab.typeTitle("Mine");
   await tab.debounce();
   expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
@@ -319,47 +316,6 @@ describe("the peek turned full screen, which draws its body anew", () => {
     await waitForPickerDOM(() => !!tab.editor() && tab.titleField() !== before, "the body drawn anew");
   };
 
-  it("offers nothing of what the editor alone made of the description, refused: another's takes its place", async () => {
-    await tab.setBody("<p>Original body</p>");
-    refuse();
-    await open("peek");
-    await tab.debounce();
-    expect(tab.patches(), "the block identities sent").toHaveLength(1);
-    expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
-    await fullScreen();
-    expect(document.querySelector('[role="alert"]'), "still refused").not.toBeNull();
-    expect([text().includes("content_files.input"), reloadAsks()]).toEqual([false, false]);
-    await act(async () =>
-      tab.app.issue.issues.acceptRead(
-        { ...tab.canonical(), description_html: '<p data-id="base">Theirs</p>', updated_at: new Date().toISOString() },
-        tab.app.issue.captureRead()
-      )
-    );
-    await settled();
-    expect([tab.editor()!.textContent, text().includes("content_files.input")]).toEqual(["Theirs", false]);
-    await closings.Escape();
-    expect([question(), peeked()]).toEqual([undefined, false]);
-  });
-
-  it("sends what the editor alone made of the description once, and not over another's change made since", async () => {
-    await tab.setBody("<p>Original body</p>");
-    const { patch } = tab.control;
-    const held: Parameters<typeof patch>[0][] = [];
-    tab.control.patch = (call) => void held.push(call);
-    await open("peek");
-    await tab.debounce();
-    expect(held, "the block identities, on their way").toHaveLength(1);
-    await fullScreen();
-    await settled();
-    tab.control.patch = patch;
-    await act(async () => patch(held[0]!));
-    // Another's change at nerve, which the page has not read.
-    patch({ ...held[0]!, body: { description_html: "<p>Theirs</p>" }, answer: () => undefined });
-    await tab.debounce();
-    await tab.debounce();
-    expect([tab.canonical().description_html, tab.patches().length]).toEqual(["<p>Theirs</p>", 1]);
-  });
-
   /** The title typed just before, which the body sends as it ends; nerve has yet to answer. */
   const sentAsItEnded = async () => {
     const held: Parameters<Tab["control"]["patch"]>[0][] = [];
@@ -438,7 +394,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await tab.typeBody("Mine ");
     await act(async () =>
       tab.app.issue.issues.acceptRead(
-        { ...tab.canonical(), description_html: '<p data-id="base">Theirs</p>', updated_at: new Date().toISOString() },
+        { ...tab.canonical(), description_html: "<p>Theirs</p>", updated_at: new Date().toISOString() },
         tab.app.issue.captureRead()
       )
     );
@@ -517,18 +473,6 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await go(-1);
     expect([question(), at()]).toEqual([undefined, BEFORE]);
     expect(tab.patches().map((call) => call.body)).toEqual([{ name: "Mine" }, { name: "Mine too" }]);
-  });
-
-  it("asks nothing, nor does the browser, over what the editor alone made of the description, refused", async () => {
-    await tab.setBody("<p>Original body</p>");
-    refuse();
-    await open(kind);
-    await tab.debounce();
-    await waitForPickerDOM(() => tab.patches().length === 1, "the block identities sent");
-    expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
-    expect(reloadAsks()).toBe(false);
-    await go(-1);
-    expect([question(), at()]).toEqual([undefined, BEFORE]);
   });
 
   it("asks nothing for a navigation that stays on the work item", async () => {

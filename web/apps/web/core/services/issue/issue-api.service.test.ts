@@ -73,7 +73,6 @@ it("accepts generated closed create/update bodies, never partial entities", () =
   expectTypeOf<Parameters<IssueApiService["update"]>[1]>().toEqualTypeOf<IssueUpdate>();
   expectTypeOf<Extract<keyof IssueCreate, "id" | "project_id" | "updated_at" | "created_by_id">>().toBeNever();
   expectTypeOf<Extract<keyof IssueUpdate, "id" | "project_id" | "updated_at" | "created_by_id">>().toBeNever();
-  expectTypeOf<IssueUpdate["skip_activity"]>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<{}>().not.toExtend<IssueCreate>();
 });
 
@@ -93,21 +92,6 @@ it.each(changes)(
     expect(nerve.calls).toHaveLength(1);
   }
 );
-
-it("sends skip_activity as a boolean only alongside the explicit HTML update", async () => {
-  const nerve = new FakeNerve();
-  const service = new IssueApiService(nerve.client());
-  const { call, result } = await requestedIssue(
-    nerve,
-    () => service.update("one", { description_html: "", skip_activity: true }),
-    ["PATCH", "/api/v0/issues/one"]
-  );
-  expect(call.body).toEqual({ description_html: "", skip_activity: true });
-  call.answer(json(200, { ...issueDetailOf("one"), description_html: "" }));
-  await until(() => result.settled, "HTML update");
-  expect(result.value?.description_html).toBe("");
-  expect(nerve.calls).toHaveLength(1);
-});
 
 it.each([422, 403, 404, 409])("doesNotTransformRefusals: identifier lookup / %s", async (status) => {
   const nerve = new FakeNerve();

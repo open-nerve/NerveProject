@@ -7,13 +7,7 @@
 
 import { pick } from "lodash-es";
 import { ISSUE_FORM_FIELDS } from "./types";
-import type {
-  IssueFormData,
-  IssueFormValues,
-  IssueDescriptionLoadState,
-  IssueDescriptionChangeSource,
-  IssueFormSubmitOptions,
-} from "./types";
+import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
 import React, { useState, useRef, useEffect, useImperativeHandle } from "react";
 import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -223,17 +217,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     },
   }));
 
-  const handleDescriptionChange = (html: string, source: IssueDescriptionChangeSource = "load") => {
-    const edited = getFieldState("description_html").isDirty;
-    if (source === "edit") {
-      setValue("description_html", html, { shouldDirty: true });
-    } else if (!edited) {
-      // An initial load or a pure ID migration becomes the field's baseline, preserving all other dirty fields.
-      resetField("description_html", { defaultValue: html });
-    } else if (source === "migration") {
-      setValue("description_html", html, { shouldDirty: true });
-    }
+  const loadDescription = (html: string) => {
+    // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.
+    if (!getFieldState("description_html").isDirty) resetField("description_html", { defaultValue: html });
   };
+  const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
 
   const parentId = watch("parent_id");
   const parent = parentId ? getIssueById(parentId) : undefined;
@@ -298,7 +286,8 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                     images={content?.images}
                     workspaceSlug={workspaceSlug}
                     projectId={projectId}
-                    handleDescriptionHTMLDataChange={handleDescriptionChange}
+                    onLoad={loadDescription}
+                    onEdit={editDescription}
                   />
                 )}
               </div>

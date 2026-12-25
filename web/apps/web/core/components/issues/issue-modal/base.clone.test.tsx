@@ -77,11 +77,11 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
 vi.mock("./components/description-editor", () => ({
   IssueDescriptionEditor: (props: React.ComponentProps<typeof IssueDescriptionEditor>) => {
     useFormContext().register("description_html");
-    const { descriptionHtmlData, handleDescriptionHTMLDataChange } = props;
-    const updateHtml = useRef(handleDescriptionHTMLDataChange);
-    updateHtml.current = handleDescriptionHTMLDataChange;
+    const { descriptionHtmlData, onLoad } = props;
+    const load = useRef(onLoad);
+    load.current = onLoad;
     useEffect(() => {
-      if (descriptionHtmlData !== undefined) updateHtml.current(descriptionHtmlData);
+      if (descriptionHtmlData !== undefined) load.current(descriptionHtmlData);
     }, [descriptionHtmlData]);
     useEffect(() => {
       Object.assign(props.editorRef, { current: { isEditorReadyToDiscard: () => true, clearEditor: () => {} } });

@@ -37,10 +37,10 @@ it.each(["<p>before</p>", "", undefined])("pendingAndRefusalKeepExactHTMLPresenc
   const { app, nerve } = tab;
   const request = await requestedIssue(
     nerve,
-    () => app.issue.projectIssues.updateIssue("ws", "A", "x", { description_html: "<p>new</p>", skip_activity: true }),
+    () => app.issue.projectIssues.updateIssue("ws", "A", "x", { description_html: "<p>new</p>" }),
     ["PATCH", "/api/v0/issues/x"]
   );
-  expect(request.call.body).toEqual({ description_html: "<p>new</p>", skip_activity: true });
+  expect(request.call.body).toEqual({ description_html: "<p>new</p>" });
   expect(app.issue.issues.getIssueById("x")).toEqual(before);
   expect(app.issue.projectIssues.total).toBe(1);
   const rejected = expect(request.promise).rejects.toBeDefined();
@@ -49,19 +49,18 @@ it.each(["<p>before</p>", "", undefined])("pendingAndRefusalKeepExactHTMLPresenc
   expect(app.issue.issues.getIssueById("x")).toEqual(before);
   expect(Object.hasOwn(app.issue.issues.getIssueById("x")!, "description_html")).toBe(html !== undefined);
 });
-it("confirmedServerHTMLAndVersionReplaceInputWithoutRequestContext", async () => {
+it("confirmedServerHTMLAndVersionReplaceInput", async () => {
   await initial("before");
   const { app, nerve } = tab;
   const answer = { ...issueDetailOf("x"), description_html: "", updated_at: "2026-10-29T00:00:00.000001Z" };
   await answered(
     nerve,
-    () => app.issue.projectIssues.updateIssue("ws", "A", "x", { description_html: "client", skip_activity: true }),
+    () => app.issue.projectIssues.updateIssue("ws", "A", "x", { description_html: "client" }),
     ["PATCH", "/api/v0/issues/x"],
     answer,
     "patch"
   );
   expect(app.issue.issues.getIssueDetailById("x")).toEqual(answer);
-  expect(app.issue.issues.getIssueById("x")).not.toHaveProperty("skip_activity");
   expect(app.issue.projectIssues.total).toBe(1);
 });
 it.each(["removeIssue", "archiveIssue"] as const)("detail %s returnsRootRejectionToCaller", async (method) => {
