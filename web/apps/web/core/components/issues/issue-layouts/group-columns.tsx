@@ -308,7 +308,10 @@ function labelColumns(scope: ColumnScope): IGroupByColumn[] {
     payload: id === "none" ? {} : { label_ids: [id] },
   }));
 }
-/** The project's members but its guests, whom nerve assigns its work items; undefined until read. */
+/**
+ * The project's members but its guests, whom nerve assigns its work items: undefined until read. In a list of the whole
+ * workspace, the workspace's members: none until read.
+ */
 function memberIds(scope: ColumnScope): string[] | undefined {
   return scope.isWorkspaceLevel
     ? scope.workspaceSlug
@@ -322,7 +325,8 @@ function memberIds(scope: ColumnScope): string[] | undefined {
  * The columns of a grouping by people: the members, then everyone else the answer has, named as far as the workspace's
  * members have him. He left the project or is its guest and keeps the work items he had (M4 design 3.6), but nerve
  * assigns him none anew: his column among the assignees gives a new work item nothing and refuses one's joining it.
- * While the project's members are not read no one is known to be such.
+ * While a project's members are not read no one is taken for such; in a list of the whole workspace everyone is, until
+ * its members are read (memberIds).
  */
 function memberColumns(scope: ColumnScope, assignee: boolean): IGroupByColumn[] {
   const workspaceID = scope.workspaceSlug
