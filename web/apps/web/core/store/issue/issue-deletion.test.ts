@@ -447,11 +447,18 @@ async function reads(list: IssueListBinding, issues: Issue[]) {
   reading.call.answer(json(200, issuePageOf(issues)));
   expect((await settle(reading.promise, "the list")).error).toBeUndefined();
 }
-/** The rows the list shows, as its layouts filter them, and the count beside them. */
+/** The rows the list shows, as its layouts filter them, the count beside them, and whether it is to be read again. */
 const listed = (list: IssueListBinding) => ({
   total: list.value?.total,
   rows: list.group()?.rows.flatMap((row) => root().issues.getIssueById(row.id)?.name ?? []),
+  stale: list.group()?.stale,
 });
+/** The page's own read of a stale list again, as nerve answers it now. */
+async function readsAgain(list: IssueListBinding, issues: Issue[]) {
+  const reading = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  reading.call.answer(json(200, issuePageOf(issues)));
+  expect((await settle(reading.promise, "the list again")).error).toBeUndefined();
+}
 
 it("a list whose first page is out while a work item is deleted reads that page again", async () => {
   const list = listOf();
@@ -462,7 +469,7 @@ it("a list whose first page is out while a work item is deleted reads that page 
   expect(list.loaders.get("whole")).toBe("init-loader");
   tab.nerve.to(LIST)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
   await settle(reading.promise, "the first page");
-  expect(listed(list)).toEqual({ total: 1, rows: ["stays"] });
+  expect(listed(list)).toEqual({ total: 1, rows: ["stays"], stale: false });
   expect(list.loaders.size).toBe(0);
   expect(tab.nerve.to(LIST)).toHaveLength(2);
 });
@@ -478,10 +485,10 @@ it("a sub-work item moved away elsewhere is hidden with its former parent, and t
   const below: Issue = { ...issueOf("below"), parent_id: "under" };
   await reads(list, [other, under, below]);
   await deletedIssue(tab, "other");
-  expect(listed(list)).toEqual({ total: 0, rows: [] });
+  expect(listed(list)).toEqual({ total: 0, rows: [], stale: true });
   expect(root().issues.getIssueById("under")).toBeUndefined();
-  await reads(list, [moved, below]);
-  expect(listed(list)).toEqual({ total: 2, rows: ["under", "below"] });
+  await readsAgain(list, [moved, below]);
+  expect(listed(list)).toEqual({ total: 2, rows: ["under", "below"], stale: false });
   expect(root().issues.getIssueById("under")).toEqual(moved);
   expect(root().issues.held("other")).toBeNull();
 });
@@ -530,8 +537,8 @@ it("only a read sent after the deletion brings it back, not one sent before nor 
   );
   expect((await settle(renaming.promise, "the write")).error).toBeUndefined();
   expect(root().issues.getIssueById("under")).toBeUndefined();
-  await reads(list, [{ ...moved, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }]);
-  expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"] });
+  await readsAgain(list, [{ ...moved, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }]);
+  expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"], stale: false });
 });
 
 it("a sub-work item added from under a parent deleted meanwhile is shown under its new one", async () => {

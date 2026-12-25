@@ -58,15 +58,15 @@ export class IssueStore {
     )
       return;
     const held = this.canonical.get(answer.id);
-    const heldCurrent =
-      !!held &&
-      this.root.permissionReads.current(this.permissionProof.get(answer.id) ?? 0, held.workspace_id, [held.project_id]);
+    const proof = this.permissionProof.get(answer.id) ?? 0;
+    const heldCurrent = !!held && this.root.permissionReads.current(proof, held.workspace_id, [held.project_id]);
     if (held === null || (held && heldCurrent && compareIssueTime(answer.updated_at, held.updated_at) < 0)) return;
     this.canonical.receive(answer.id, answer, (before, incoming) =>
       this.choose(heldCurrent ? before : undefined, incoming, heldCurrent)
     );
     runInAction(() => this.permissionProof.set(answer.id, token.permission));
-    this.root.observeRead(held ?? undefined, answer);
+    // No list counts a withdrawn copy, and each was marked stale as it was withdrawn: its return changes none of them.
+    this.root.observeRead(proof === WITHDRAWN ? undefined : held, answer);
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);
