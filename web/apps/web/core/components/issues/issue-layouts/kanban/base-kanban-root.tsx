@@ -168,7 +168,8 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
     [canEditPropertiesBasedOnProject, enableInlineEditing, isEditingAllowed, readOnly]
   );
 
-  // The loading/verification gate can mount or replace the actual container later.
+  // The container is drawn once the board has been read, and another one with the first read under another order or
+  // filter: a drag scrolls the one that is there.
   useEffect(() => {
     if (!scrollableContainer) return;
     return autoScrollForElements({ element: scrollableContainer });
