@@ -286,9 +286,8 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     for (const part of answer.read.rowParts) {
       if (part.subgroup !== undefined) refs.push({ kind: "subgroup", subgroup: part.subgroup });
     }
-    const [held, answered] = [counterSources(value), counterSources(answer)];
+    const held = counterSources(value);
     for (const ref of refs) draft.counterEvidence.set(counterKey(ref), held(ref));
-    for (const ref of answer.read.resetCounters) draft.counterEvidence.set(counterKey(ref), answered(ref));
   }
   const parts = answer.read.part === null ? rowParts(value).concat(answer.read.rowParts) : answer.read.rowParts;
   for (const part of parts) {
@@ -305,7 +304,13 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     // A later page says nothing of the rows before it: those to be read again still are.
     target.stale = raw.stale || (!answer.read.first && !!old?.stale);
   }
-  for (const ref of answer.read.resetCounters) setCounter(draft, ref, counterValue(answer, ref));
+  const answered = counterSources(answer);
+  for (const ref of answer.read.resetCounters) {
+    setCounter(draft, ref, counterValue(answer, ref));
+    // Counted with all the rows that its part holds by now: a page that goes on from another brings the last of them only.
+    if (answer.read.part !== null)
+      draft.counterEvidence.set(counterKey(ref), { ...answered(ref), held: counterRows(draft.value, ref) });
+  }
   if (value.stale && !answer.read.first) draft.value.stale = true;
   return draft.value;
 }

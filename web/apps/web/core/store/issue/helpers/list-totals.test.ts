@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // What a page says of how many work items its list, a board's columns and its lanes hold, after nerve gave some of its
-// groups again by themselves. nerve's list is FakeIssueLists, whose answers follow from the work items it holds.
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+// groups again by themselves, or their next pages. nerve's list is FakeIssueLists, whose answers follow from the work
+// items it holds.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json } from "@/lib/auth/fake-nerve";
 import { FakeIssueLists } from "../fake-issue-lists";
@@ -33,9 +34,9 @@ afterEach(() => {
 
 const A = { state_id: "A", priority: "high" } as const;
 /** The project's page, its list read by the query. */
-async function page(query: ProjectIssueQuery) {
+async function page(query: ProjectIssueQuery, limit = 10) {
   const { projectIssues } = tab.app.issue;
-  await projectIssues.fetchIssues("ws", "A", { limit: 10, query: { order_by: "sort_order", ...query } });
+  await projectIssues.fetchIssues("ws", "A", { limit, query: { order_by: "sort_order", ...query } });
   return projectIssues;
 }
 /** The page of the one work item, a, whose group is read again by itself as a has moved in it, and brings b too. */
@@ -49,6 +50,12 @@ async function another(query: ProjectIssueQuery) {
   await issues.currentList!.refreshStale();
   return issues;
 }
+/** How many work items the page says it has, and its groups A and B. */
+const groups = (issues: Awaited<ReturnType<typeof page>>) => [
+  issues.total,
+  issues.getGroupIssueCount("A"),
+  issues.getGroupIssueCount("B"),
+];
 async function archived(id: string) {
   const { writes } = tab.app.issue;
   const sent = await requestedIssue(tab.nerve, () => writes.archiveIssue(id, tab.app.issue.scope("ws", "A")), [
@@ -78,4 +85,72 @@ it("a board's column and lane count the cell that was read again", async () => {
   expect(counts()).toEqual([2, 2, 2, 2]);
   await archived("a");
   expect(counts()).toEqual([1, 1, 1, 1]);
+});
+
+describe("once the user has read on to the end", () => {
+  /** The page, two of the four work items of A a page, read on to the last of them. */
+  async function toItsEnd(query: ProjectIssueQuery, ...part: string[]) {
+    nerve = new FakeIssueLists([
+      ...["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)),
+      listIssue("b1", 0, { ...A, state_id: "B" }),
+    ]);
+    const issues = await page(query, 2);
+    await issues.fetchNextIssues("ws", "A", ...part);
+    return issues;
+  }
+  /** The user has the work item moved to B. */
+  async function toB(id: string) {
+    const { writes } = tab.app.issue;
+    const sent = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue(id, () => ({ state_id: "B" }), undefined, tab.app.issue.scope("ws", "A")),
+      ["PATCH", `/api/v0/issues/${id}`]
+    );
+    const now = listIssue(id, 50, { ...A, state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
+    sent.call.answer(json(200, { ...issueDetailOf(id), ...now }));
+    await sent.promise;
+  }
+
+  const pages = [
+    ["first", "a1"],
+    ["last", "a4"],
+  ] as const;
+
+  it.each(pages)("a work item of a group's %s page is counted out of it, moved to another", async (_, id) => {
+    const issues = await toItsEnd({ group_by: "state_id" }, "A");
+    expect(groups(issues)).toEqual([5, 4, 1]);
+    await toB(id);
+    expect(groups(issues)).toEqual([5, 3, 2]);
+    expect(issues.currentList!.due()).toEqual([]);
+  });
+
+  it("one that came since, which the group was not counted with, is counted in the other alone", async () => {
+    const issues = await toItsEnd({ group_by: "state_id" }, "A");
+    // the user has opened it by a link
+    tab.app.issue.issues.acceptRead({ ...issueDetailOf("a5"), ...listIssue("a5", 40, A) }, tab.app.issue.captureRead());
+    await toB("a5");
+    expect(groups(issues)).toEqual([6, 4, 2]);
+  });
+
+  it.each(pages)("one of the %s page of a board's cell is counted out of its column and lane too", async (_, id) => {
+    const issues = await toItsEnd({ group_by: "state_id", sub_group_by: "priority" }, "A", "high");
+    const counts = () => [
+      issues.total,
+      issues.getGroupIssueCount("A"),
+      issues.getGroupIssueCount("A", "high"),
+      issues.getGroupIssueCount("B", "high"),
+      issues.getGroupIssueCount(undefined, "high", true),
+    ];
+    expect(counts()).toEqual([5, 4, 4, 1, 5]);
+    await toB(id);
+    expect(counts()).toEqual([5, 3, 3, 2, 5]);
+  });
+
+  it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
+    const issues = await toItsEnd({ state_id: ["A"] });
+    expect([issues.total, issues.pageTotal("A")]).toEqual([4, 4]);
+    await archived(id);
+    expect([issues.total, issues.pageTotal("A")]).toEqual([3, 3]);
+    expect(issues.getIssueIds()).toHaveLength(3);
+  });
 });
