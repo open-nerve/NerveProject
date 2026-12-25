@@ -6,7 +6,7 @@
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TableMap, updateColumnsOnResize } from "@tiptap/pm/tables";
-import type { NodeView } from "@tiptap/pm/view";
+import type { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { h } from "jsx-dom-cjs";
 
 export class TableView implements NodeView {
@@ -44,6 +44,9 @@ export class TableView implements NodeView {
       {
         className: "table-wrapper horizontal-scrollbar scrollbar-sm",
       },
+      // ProseMirror reads a caret in this frame as one behind the rows if it has more in front of it here than tbody has in
+      // the table, where that is colgroup. Without this, a caret right behind the table would be one in front of the rows.
+      document.createComment(""),
       this.table
     );
 
@@ -72,7 +75,12 @@ export class TableView implements NodeView {
     updateColumnsOnResize(this.node, this.colgroup, this.table, this.cellMinWidth);
   }
 
-  ignoreMutation() {
-    return true;
+  /**
+   * The browser has places for its caret right before and right behind the table. What is typed there would be lost:
+   * ProseMirror has to see such a caret, to move it into the cells or on to the next text. All else that changes in this
+   * frame is ours: the widths of the columns, the buttons and the markers.
+   */
+  ignoreMutation({ type }: ViewMutationRecord) {
+    return type !== "selection";
   }
 }
