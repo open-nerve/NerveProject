@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useMatch } from "react-router";
@@ -14,7 +14,6 @@ import { useLocalStorage, useOutsideClickDetector } from "@nerve/hooks";
 import { ResizableSidebar } from "@/components/sidebar/resizable-sidebar";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
-import useSize from "@/hooks/use-window-size";
 // local imports
 import { ExtendedProjectSidebar } from "./extended-project-sidebar";
 import { AppSidebar } from "./sidebar";
@@ -22,22 +21,16 @@ import { AppSidebar } from "./sidebar";
 /** The sidebar of a workspace's pages, but the inbox's, and the extended one of all its projects, opened beside it. */
 export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // store hooks
-  const { sidebarCollapsed, toggleSidebar } = useAppTheme();
+  const { isWindowNarrow, sidebarCollapsed, toggleSidebar } = useAppTheme();
   const { storedValue, setValue } = useLocalStorage("sidebarWidth", SIDEBAR_WIDTH);
   // states
   const [sidebarWidth, setSidebarWidth] = useState<number>(storedValue ?? SIDEBAR_WIDTH);
   const sidebarsRef = useRef<HTMLDivElement>(null);
-  const [windowWidth] = useSize();
   // routes
   const isNotificationsPath = useMatch("/:workspaceSlug/notifications") !== null;
 
-  // A narrow window has no room for the page beside the sidebar, which closes as the page opens in one and as the
-  // window's width changes there (not its height, which a phone's keyboard changes), and at a press outside it
-  const isNarrow = windowWidth < 768 && !isNotificationsPath;
-  useEffect(() => {
-    if (isNarrow) toggleSidebar(true);
-  }, [isNarrow, windowWidth, toggleSidebar]);
-  useOutsideClickDetector(sidebarsRef, () => toggleSidebar(true), false, isNarrow && !sidebarCollapsed);
+  // a narrow window has no room for the page beside the sidebar, which closes there at a press outside it
+  useOutsideClickDetector(sidebarsRef, () => toggleSidebar(true), false, isWindowNarrow && !sidebarCollapsed);
 
   // handlers
   const handleWidthChange = (width: number) => setValue(width);
@@ -51,9 +44,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
           defaultWidth={storedValue ?? 250}
           width={sidebarWidth}
           setWidth={setSidebarWidth}
-          defaultCollapsed={sidebarCollapsed}
           onWidthChange={handleWidthChange}
-          onCollapsedChange={toggleSidebar}
           isCollapsed={sidebarCollapsed}
           toggleCollapsed={toggleSidebar}
         >

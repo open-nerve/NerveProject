@@ -18,10 +18,8 @@ interface ResizableSidebarProps {
   defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
-  defaultCollapsed?: boolean;
   toggleCollapsed: (value?: boolean) => void;
   onWidthChange?: (width: number) => void;
-  onCollapsedChange?: (collapsed: boolean) => void;
   className?: string;
   children?: ReactElement;
 }
@@ -29,7 +27,6 @@ interface ResizableSidebarProps {
 export function ResizableSidebar({
   isCollapsed = false,
   toggleCollapsed,
-  onCollapsedChange,
   width,
   setWidth,
   onWidthChange,
@@ -92,10 +89,6 @@ export function ResizableSidebar({
   useEffect(() => {
     onWidthChange?.(width);
   }, [width, onWidthChange]);
-
-  useEffect(() => {
-    onCollapsedChange?.(isCollapsed);
-  }, [isCollapsed, onCollapsedChange]);
 
   return (
     <div

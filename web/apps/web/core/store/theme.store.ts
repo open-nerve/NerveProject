@@ -4,17 +4,26 @@
  * See the LICENSE file for details.
  */
 
-import { action, observable, makeObservable } from "mobx";
+import { action, computed, observable, makeObservable } from "mobx";
+// lib
+import { storage } from "@/lib/local-storage";
+
+const SIDEBAR_COLLAPSED_KEY = "app_sidebar_collapsed";
 
 export interface IThemeStore {
   // observables
-  sidebarCollapsed: boolean | undefined;
+  /** Whether the window is too narrow to have the app's sidebar beside the page. */
+  isWindowNarrow: boolean;
+  /** Whether the app's sidebar is closed: on a wide window as the user chose, on a narrow one by a state of its own. */
+  readonly sidebarCollapsed: boolean;
   isExtendedProjectSidebarOpened: boolean | undefined;
   profileSidebarCollapsed: boolean | undefined;
   issueDetailSidebarCollapsed: boolean | undefined;
   /** Whether the settings' navigation is closed, on a narrow screen: closed until opened. */
   settingsSidebarCollapsed: boolean;
   // actions
+  restoreSidebar: () => void;
+  setWindowNarrow: (isNarrow: boolean) => void;
   toggleSidebar: (collapsed?: boolean) => void;
   toggleExtendedProjectSidebar: (collapsed?: boolean) => void;
   toggleProfileSidebar: (collapsed?: boolean) => void;
@@ -24,21 +33,30 @@ export interface IThemeStore {
 
 export class ThemeStore implements IThemeStore {
   // observables
-  sidebarCollapsed: boolean | undefined = undefined;
+  isWindowNarrow: boolean = false;
+  // whether the app's sidebar is closed on a wide window, which the storage keeps, and on a narrow one, which it does not
+  private wideSidebarCollapsed: boolean = false;
+  private narrowSidebarCollapsed: boolean = true;
   isExtendedProjectSidebarOpened: boolean | undefined = undefined;
   profileSidebarCollapsed: boolean | undefined = undefined;
   issueDetailSidebarCollapsed: boolean | undefined = undefined;
   settingsSidebarCollapsed: boolean = true;
 
   constructor() {
-    makeObservable(this, {
+    makeObservable<ThemeStore, "wideSidebarCollapsed" | "narrowSidebarCollapsed">(this, {
       // observable
-      sidebarCollapsed: observable.ref,
+      isWindowNarrow: observable.ref,
+      wideSidebarCollapsed: observable.ref,
+      narrowSidebarCollapsed: observable.ref,
       isExtendedProjectSidebarOpened: observable.ref,
       profileSidebarCollapsed: observable.ref,
       issueDetailSidebarCollapsed: observable.ref,
       settingsSidebarCollapsed: observable.ref,
+      // computed
+      sidebarCollapsed: computed,
       // action
+      restoreSidebar: action,
+      setWindowNarrow: action,
       toggleSidebar: action,
       toggleExtendedProjectSidebar: action,
       toggleProfileSidebar: action,
@@ -47,17 +65,38 @@ export class ThemeStore implements IThemeStore {
     });
   }
 
+  get sidebarCollapsed(): boolean {
+    return this.isWindowNarrow ? this.narrowSidebarCollapsed : this.wideSidebarCollapsed;
+  }
+
   /**
-   * Toggle the sidebar collapsed state
+   * Take the user's choice for a wide window back from the storage, whatever the window's width is now
+   */
+  restoreSidebar = () => {
+    this.wideSidebarCollapsed = storage.get(SIDEBAR_COLLAPSED_KEY) === "true";
+  };
+
+  /**
+   * Tell the store whether the window is narrow
+   * @param isNarrow
+   */
+  setWindowNarrow = (isNarrow: boolean) => {
+    this.isWindowNarrow = isNarrow;
+    // the next narrow window starts with the sidebar closed, however this one left it
+    if (!isNarrow) this.narrowSidebarCollapsed = true;
+  };
+
+  /**
+   * Toggle the sidebar collapsed state: on a wide window the user's choice, which the storage keeps, else a narrow one's
    * @param collapsed
    */
-  toggleSidebar = (collapsed?: boolean) => {
-    if (collapsed === undefined) {
-      this.sidebarCollapsed = !this.sidebarCollapsed;
+  toggleSidebar = (collapsed: boolean = !this.sidebarCollapsed) => {
+    if (this.isWindowNarrow) {
+      this.narrowSidebarCollapsed = collapsed;
     } else {
-      this.sidebarCollapsed = collapsed;
+      this.wideSidebarCollapsed = collapsed;
+      storage.set(SIDEBAR_COLLAPSED_KEY, collapsed.toString());
     }
-    localStorage.setItem("app_sidebar_collapsed", this.sidebarCollapsed.toString());
   };
 
   /**

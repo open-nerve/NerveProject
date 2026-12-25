@@ -15,6 +15,7 @@ import { setLanguage } from "@nerve/i18n";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useRouterParams } from "@/hooks/store/use-router-params";
 import { useUser, useUserProfile } from "@/hooks/store/user";
+import useSize from "@/hooks/use-window-size";
 import type { IUserStore } from "@/store/user";
 // lib
 import { useSession } from "@/lib/auth/use-session";
@@ -32,21 +33,27 @@ function StoreWrapper(props: TStoreWrapper) {
   const params = useParams();
   // store hooks
   const { setQuery } = useRouterParams();
-  const { sidebarCollapsed, toggleSidebar } = useAppTheme();
+  const { restoreSidebar, setWindowNarrow } = useAppTheme();
   const user = useUser();
   const { data: userProfile } = useUserProfile();
   const { status } = useSession();
+  const [windowWidth] = useSize();
+  const isWindowNarrow = windowWidth < 768;
   // The session whose profile's theme the page has taken: once for each session (a new one has a new user store).
   const themedBy = useRef<IUserStore | undefined>(undefined);
 
+  /** On a wide window the app's sidebar is as the user left it, which the storage keeps. */
+  useEffect(() => {
+    restoreSidebar();
+  }, [restoreSidebar]);
+
   /**
-   * Sidebar collapsed fetching from local storage
+   * On a narrow one it has a state of its own (theme.store.ts). The store is told of the window here, above every page,
+   * not by the sidebar: its shortcut and the workspace menu open and close it on the pages that do not show it too.
    */
   useEffect(() => {
-    const localValue = localStorage && localStorage.getItem("app_sidebar_collapsed");
-    const localBoolValue = localValue === "true";
-    if (localValue && sidebarCollapsed === undefined) toggleSidebar(localBoolValue);
-  }, [sidebarCollapsed, setTheme, toggleSidebar]);
+    setWindowNarrow(isWindowNarrow);
+  }, [isWindowNarrow, setWindowNarrow]);
 
   /**
    * The page's theme follows the tab's session (v0 design 7.7), here and nowhere else (session-theme.ts): without a
