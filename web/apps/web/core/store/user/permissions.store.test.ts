@@ -277,24 +277,25 @@ describe("UserPermissionStore, of a project's cycles", () => {
 });
 
 /**
- * nerve's issue.delete and issue.archive (rules.go, decide.go): web's admins delete its work items, and the workspace's
+ * nerve's rules of a project's work items (rules.go, decide.go): web's admins and members write any of them
+ * (issue.update, issue.create and issue.archive, one rule). Its admins delete them (issue.delete), and the workspace's
  * admin who is of web, whatever his role there; and who created one while his role there is a member's or above, never
- * its guest. Its admins and members alike archive and restore any of them.
+ * its guest.
  */
-const ISSUE_CALLERS: { caller: Caller; deleteAny: boolean; deleteOwn: boolean; archive: boolean }[] = [
-  { caller: its.admin, deleteAny: true, deleteOwn: true, archive: true },
-  { caller: its.member, deleteAny: false, deleteOwn: true, archive: true },
-  { caller: its.memberAdmin, deleteAny: true, deleteOwn: true, archive: true },
-  { caller: its.guest, deleteAny: false, deleteOwn: false, archive: false },
-  { caller: its.guestSeesAll, deleteAny: false, deleteOwn: false, archive: false },
-  { caller: its.guestAdmin, deleteAny: true, deleteOwn: true, archive: true },
-  { caller: its.outsider, deleteAny: false, deleteOwn: false, archive: false },
+const ISSUE_CALLERS: { caller: Caller; write: boolean; deleteAny: boolean; deleteOwn: boolean }[] = [
+  { caller: its.admin, write: true, deleteAny: true, deleteOwn: true },
+  { caller: its.member, write: true, deleteAny: false, deleteOwn: true },
+  { caller: its.memberAdmin, write: true, deleteAny: true, deleteOwn: true },
+  { caller: its.guest, write: false, deleteAny: false, deleteOwn: false },
+  { caller: its.guestSeesAll, write: false, deleteAny: false, deleteOwn: false },
+  { caller: its.guestAdmin, write: true, deleteAny: true, deleteOwn: true },
+  { caller: its.outsider, write: false, deleteAny: false, deleteOwn: false },
 ];
 
 describe("UserPermissionStore, of a project's work items", () => {
   it.each(ISSUE_CALLERS)(
-    "lets $caller.who delete another's: $deleteAny; his own: $deleteOwn; archive and restore any: $archive",
-    async ({ caller, deleteAny, deleteOwn, archive }) => {
+    "lets $caller.who write any: $write; delete another's: $deleteAny; delete his own: $deleteOwn",
+    async ({ caller, write, deleteAny, deleteOwn }) => {
       const { permissions, acme, web } = await callerInWeb(
         caller.workspaceRole,
         caller.projectRole,
@@ -303,18 +304,18 @@ describe("UserPermissionStore, of a project's work items", () => {
       const by = (created_by_id: string | null) =>
         permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id });
       expect([by("u-bob"), by(null), by("u-alice")]).toEqual([deleteAny, deleteAny, deleteOwn]);
-      expect(permissions.canArchiveIssue(acme.slug, { project_id: web.id })).toBe(archive);
+      expect(permissions.canWriteIssue(acme.slug, { project_id: web.id })).toBe(write);
     }
   );
 
-  it("lets no one delete, archive or restore a work item of an archived project, whatever his role: nerve refuses it", async () => {
+  it("lets no one write or delete a work item of an archived project, whatever his role: nerve refuses it", async () => {
     const acme = workspaceOf("acme", { role: 20 });
     const web = projectOf("WEB", acme.id, { member_role: 20 });
     const { nerve, projects, permissions } = await permissionsOver([acme], [web]);
     const may = () => [
       permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id: "u-alice" }),
       permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id: "u-bob" }),
-      permissions.canArchiveIssue(acme.slug, { project_id: web.id }),
+      permissions.canWriteIssue(acme.slug, { project_id: web.id }),
     ];
     expect(may()).toEqual([true, true, true]);
     await loadProject(nerve, projects, { ...web, archived_at: "2026-10-20T09:00:00Z" });
@@ -322,12 +323,12 @@ describe("UserPermissionStore, of a project's work items", () => {
     expect(may()).toEqual([false, false, false]);
   });
 
-  it("lets no one delete, archive or restore a work item through another workspace, or of none", async () => {
+  it("lets no one write or delete a work item through another workspace, or of none", async () => {
     const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole);
     const own = { project_id: web.id, created_by_id: "u-alice" };
     for (const slug of ["elsewhere", undefined]) {
       expect(permissions.canDeleteIssue(slug, own)).toBe(false);
-      expect(permissions.canArchiveIssue(slug, own)).toBe(false);
+      expect(permissions.canWriteIssue(slug, own)).toBe(false);
     }
   });
 });

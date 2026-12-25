@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // Whom a module page's row offers the removal of its work item from the module (P6b spec 2.7, R9, R15): whoever may
-// change the work item (an admin or a member of its project, not a guest), while the row is not read-only and the
-// module takes work items (its project's modules on, the module not archived, whatever its status). Each condition
-// alone withholds it, whatever the others say. The menu, the layout's command host and the stores are real; the dialog
-// is not opened.
+// write the work item (an admin or a member of its project, not a guest, while the project is not archived), while the
+// row is not read-only and the module takes work items (its project's modules on, the module not archived, whatever its
+// status). Each condition alone withholds it, whatever the others say. The menu, the layout's command host and the
+// stores are real; the dialog is not opened.
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
@@ -89,6 +89,12 @@ it.each([
   {
     to: "a member, while the project's modules are off",
     fields: { project: { module_view: false } },
+    readOnly: false,
+    removal: false,
+  },
+  {
+    to: "an admin, once the project is archived",
+    fields: { role: 20 as const, project: { archived_at: "2026-12-01T09:00:00Z" } },
     readOnly: false,
     removal: false,
   },

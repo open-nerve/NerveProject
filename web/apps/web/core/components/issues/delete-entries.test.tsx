@@ -26,8 +26,9 @@ import { RelationIssueListItem } from "./relations/issue-list-item";
 
 // Who is offered the deletion of a work item: its project's admins, and the member who created it, as nerve allows it;
 // another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged. And who is
-// offered to archive a completed one or to restore an archived one: its project's admins and members. No one is offered
-// any of them once the project is archived. Real menus, stores and board; the browser's drag is the test's.
+// offered to edit or copy one, to archive a completed one or to restore an archived one: its project's admins and
+// members. No one is offered any of them once the project is archived: its work items are there to be read. Real menus,
+// stores and board; the browser's drag is the test's.
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -127,12 +128,16 @@ const noop = async () => {};
 const actions = { parentRef: { current: null }, handleDelete: noop, handleArchive: noop, handleRestore: noop };
 const crud = { spacingLeft: 0, handleIssueCrudState: () => {}, subIssueOperations: {} as never };
 const header = (issue: ReturnType<typeof issueDetailOf>) => <WorkItemDetailQuickActions issue={issue} {...actions} />;
-/** Each menu of a work item, as its page draws it, and what it offers beside deleting it (moves). */
-const menus = [
+/**
+ * The menus of a work item, as their pages draw them, that go by the caller's role themselves: what each offers whoever
+ * may write the work item, beside deleting it (writes), and what it offers everyone (reads).
+ */
+const written = [
   {
     menu: "a row of the project's list",
     archived: false,
-    moves: "common.actions.archive",
+    writes: ["common.actions.edit", "common.actions.make_a_copy", "common.actions.archive"],
+    reads: ["common.actions.open_in_new_tab", "common.actions.copy_link"],
     of: (issue: ReturnType<typeof issueDetailOf>) => (
       <IssueListCommandHost>
         <ProjectIssueQuickActions issue={issue} {...actions} />
@@ -142,7 +147,8 @@ const menus = [
   {
     menu: "a row of the archive",
     archived: true,
-    moves: "common.actions.restore",
+    writes: ["common.actions.restore"],
+    reads: ["common.actions.open_in_new_tab", "common.actions.copy_link"],
     of: (issue: ReturnType<typeof issueDetailOf>) => (
       <IssueListCommandHost>
         <ArchivedIssueQuickActions issue={issue} {...actions} readOnly />
@@ -152,15 +158,21 @@ const menus = [
   {
     menu: "the work item's own header",
     archived: false,
-    moves: "common.actions.archive",
+    writes: ["common.actions.make_a_copy", "common.actions.archive"],
+    reads: ["common.actions.open_in_new_tab"],
     of: header,
   },
   {
     menu: "an archived work item's own header",
     archived: true,
-    moves: "common.actions.restore",
+    writes: ["common.actions.restore"],
+    reads: ["common.actions.open_in_new_tab"],
     of: header,
   },
+];
+/** And those of the rows on a work item's own page, which tells them whether they are read-only. */
+const menus = [
+  ...written,
   {
     menu: "a sub-work item's row",
     archived: false,
@@ -209,21 +221,21 @@ describe.each(menus)("the menu of $menu", ({ archived, of }) => {
   });
 });
 
-describe.each(menus.filter(({ moves }) => moves))("the menu of $menu", ({ archived, moves, of }) => {
+describe.each(written)("the menu of $menu", ({ archived, writes, reads, of }) => {
   it.each([
-    { who: "an admin", role: 20, projectArchived: false, offered: [moves] },
-    { who: "a member", role: 15, projectArchived: false, offered: [moves] },
+    { who: "an admin", role: 20, projectArchived: false, offered: writes },
+    { who: "a member", role: 15, projectArchived: false, offered: writes },
     { who: "a guest", role: 5, projectArchived: false, offered: [] },
     { who: "an admin of a project archived itself", role: 20, projectArchived: true, offered: [] },
-  ] as const)(`offers $who $offered of ${moves}`, async ({ role, projectArchived, offered }) => {
+  ] as const)("offers $who, beside what reads it: $offered", async ({ role, projectArchived, offered }) => {
     const done = stateOf(tab.project, "Done", "completed", 1, { id: "state" });
     tab.nerve.respond = (call) => {
       if (call.path.endsWith("/states")) call.answer(json(200, { data: [done] }));
     };
     await tab.app.state.fetchProjectStates("A");
     const [, theirs] = await caller(role, archived, projectArchived);
-    const items = await offers(of(theirs!));
-    expect(items.filter((item) => /archive|restore/.test(item))).toEqual(offered);
+    const items = (await offers(of(theirs!))).filter((item) => !item.includes("delete"));
+    expect(items.toSorted()).toEqual([...offered, ...reads].toSorted());
   });
 });
 

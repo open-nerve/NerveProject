@@ -34,11 +34,11 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   const { workspaceSlug } = useParams();
   const requestRestore = useRestoreRequest();
   // store hooks
-  const { canArchiveIssue, canDeleteIssue } = useUserPermissions();
+  const { canDeleteIssue, canWriteIssue } = useUserPermissions();
 
   // derived values
   // auth
-  const isRestoringAllowed = !!handleRestore && !!requestRestore && canArchiveIssue(workspaceSlug, issue);
+  const isRestoringAllowed = !!handleRestore && !!requestRestore && canWriteIssue(workspaceSlug, issue);
   const isDeletingAllowed = canDeleteIssue(workspaceSlug, issue);
 
   // Menu items using helper: they open no dialog, so the menu is given none

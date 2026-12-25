@@ -36,7 +36,7 @@ export interface IUserPermissionStore {
   canDeleteCycle: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
   canWriteModules: (workspaceSlug: string, projectId: string | undefined) => boolean;
   canDeleteModule: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
-  canArchiveIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">) => boolean;
+  canWriteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">) => boolean;
   canDeleteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">) => boolean;
 }
 
@@ -188,15 +188,16 @@ export class UserPermissionStore implements IUserPermissionStore {
     this.canDeletePlanning(workspaceSlug, projectId, createdByCaller, "modules");
 
   /**
-   * @description Whether the caller may archive the work item, of a project of the workspace named, or restore it once
-   * archived, as nerve's issue.archive decides (rules.go) of both: the project's admins and members may, and the
-   * workspace's admin who is of the project; none may once the project is archived (archive_issue.go). Only one that
-   * is completed or cancelled is archived (ARCHIVABLE_STATE_GROUPS), which its state says, not the caller's role
+   * @description Whether the caller may write the work item, of a project of the workspace named: edit it, take it out
+   * of its cycle or a module, copy it within its project, archive it or restore it, which nerve decides alike
+   * (issue.update, issue.create, issue.archive: rules.go): the project's admins and members may, and the workspace's
+   * admin who is of the project; none may once the project is archived. Whether it is one to archive or to restore, its
+   * state (ARCHIVABLE_STATE_GROUPS) and its own archived_at say, not the caller's role
    * @param { string } workspaceSlug
    * @param { Issue } issue
    * @returns { boolean }
    */
-  canArchiveIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean => {
+  canWriteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean => {
     const role = this.writingRole(workspaceSlug, issue);
     return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
   };
