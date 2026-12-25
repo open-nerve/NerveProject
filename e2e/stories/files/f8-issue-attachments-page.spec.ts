@@ -45,8 +45,8 @@ pageFileStory(
     await trigger(49).focus();
     await page.keyboard.press("Enter");
     await expect(trigger(49)).toHaveAttribute("aria-expanded", "true");
-    // The comment composer has its own picker: every control below belongs to the widget's own panel, which a
-    // confirmed command's canonical re-read remounts.
+    // The comment composer has its own picker: every control below belongs to the widget's own panel, which stays
+    // where it is while a confirmed command's canonical re-read is out.
     const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
     const downloads = widget.getByRole("button", { name: /^Download / });
     await expect(downloads).toHaveCount(49);
@@ -61,10 +61,10 @@ pageFileStory(
     await expect(widget.getByRole("button", { name: "Upload file", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     const chosenID = await files.transfer(0, "ISSUE_ATTACHMENT", scope, chosen);
-    // Confirmed: the host announces it, the re-read remounts the widget ready for the next file with the focus back on
-    // its input, and the count is the server's.
+    // Confirmed: the host announces it, the widget says so too and is ready for the next file, with the focus on its
+    // input, and the count is the server's.
     await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
-    await expect(widget.getByText("Choose a file.", { exact: true })).toBeVisible();
+    await expect(widget.getByText("File uploaded.", { exact: true })).toBeVisible();
     await expect(widget.getByLabel("Choose or replace file", { exact: true })).toBeFocused();
     await expect(trigger(50)).toBeVisible();
     await files.persisted(chosenID, chosen);

@@ -244,7 +244,7 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   await expectListPageQuiet(page, watch);
 });
 
-test("C12 (review): a cold sibling menu survives parent verification and an archived detail offers no parent removal", async ({
+test("C12 (review): a cold sibling menu stays open while the siblings are read and an archived detail offers no parent removal", async ({
   api,
   page,
 }, info) => {
@@ -262,7 +262,7 @@ test("C12 (review): a cold sibling menu survives parent verification and an arch
   expect((await issueArchived(api, seed.member.token, child.id)).status).toBe(200);
   const watch = await openIssueDetail(page, seed, child, child.name);
   const trigger = page.getByRole("button", { name: "Sibling work items", exact: true });
-  const held = await sentHeld(page, "GET", `/api/v0/issues/${parent.id}`, () => trigger.click());
+  const held = await sentHeld(page, "GET", `/api/v0/issues/${parent.id}/sub-issues`, () => trigger.click());
   await expect(trigger).toBeVisible();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);

@@ -95,9 +95,8 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
   expect(changes).toEqual([{ module_ids: ascendingIds(other, gone) }]);
   await quiet();
 
-  // Keep's edit dialog: it reads Keep, its sub-issues' read checks Keep and the list reads its first page again, the
-  // row off the page meanwhile; the dialog stays open with Keep, and its one change renames Keep, with no modules:
-  // Keep stays in Now and Other.
+  // Keep's edit dialog: it reads Keep and its sub-work items, the list as it was behind it; its one change renames
+  // Keep, with no modules: Keep stays in Now and Other.
   const edits = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${keep.id}`);
   await dialogReads(page, keep.id, w.web.id, () => chooseFromRow(page, "Keep", "Edit"));
   const title = modalDialog(page).getByRole("textbox", { name: "Title", exact: true });

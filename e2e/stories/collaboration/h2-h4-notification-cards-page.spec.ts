@@ -258,18 +258,17 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
   // Crash on save's card, in the intake, opened: bob's notification read, its intake detail embedded in the preview,
   // pending, with its copy and its opening and the embed's Close (the toast's close is named so too: the preview's),
   // no plain peek; bob, a member who did not submit it, has no triage. The embed reads the work item after the
-  // preview's read: its fetch, whose GET of the work item comes twice (the third and the fourth here: the fetch reads
-  // it again as its sub-work items' parent), and its description's versions; bob leaves Web below once they and the
-  // rest have answered (re-95 m12).
+  // preview's read (the second here), and its description's versions; bob leaves Web below once they and the rest have
+  // answered (re-95 m12).
   await page.getByRole("tab", { name: "All, 37 unread", exact: true }).click();
   const crashNote = all.find((n) => n.issue_id === crash.id && n.data.change.field === "assignees");
   const crashPath = `/api/v0/issues/${crash.id}`;
   let crashReads = 0;
   const embedReads = [
     page.waitForResponse(
-      (r) => r.request().method() === "GET" && new URL(r.url()).pathname === crashPath && ++crashReads === 4
+      (r) => r.request().method() === "GET" && new URL(r.url()).pathname === crashPath && ++crashReads === 2
     ),
-    page.waitForResponse((r) => crashReads >= 3 && new URL(r.url()).pathname === `${crashPath}/description-versions`),
+    page.waitForResponse((r) => crashReads >= 1 && new URL(r.url()).pathname === `${crashPath}/description-versions`),
   ];
   await cardSaying(page, "Alice assigned Bob").filter({ hasText: "Crash on save" }).getByRole("button").first().click();
   const preview = page.getByRole("region", { name: "Preview", exact: true });

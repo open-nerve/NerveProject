@@ -21,13 +21,13 @@ import { expect, test } from "../../fixtures/test";
 // H1's page version (M7 design 2, 3.1, 3.10; P4 spec 2.3, 2.6, 2.11, R13, R14): subscribing to a work item and
 // unsubscribing from it in a person's browser, by the button of the detail's header and of the peek's, and by the
 // command palette (Shift+S, or its command picked). The change is never shown before nerve has made it: while it is
-// out the button is out of use and says Loading; once nerve answers, the page reads the work item again (the detail
-// withdrawn meanwhile, M4's re-read after a write), and only that read turns the button over; a toast says it. Each is
-// a row of the subscriber's, as the API version (h1-subscription.spec.ts) asserts them. Whoever has a role in the
-// project and holds the work item's detail may: a guest of a project that shows its guests every work item on
-// another's, and a guest who sees only his own on his own, made while he was a member (a guest creates none, access
-// rules.go:133). An archived work item offers neither. Removed from the project with the page open, the person's
-// change is refused as not found, said, and no row is made. Every request is /api/v0's.
+// out, and while the page then reads the work item again, the button is out of use and says Loading, the detail in its
+// place; only that read turns the button over, and a toast says it. Each is a row of the subscriber's, as the API
+// version (h1-subscription.spec.ts) asserts them. Whoever has a role in the project and holds the work item's detail
+// may: a guest of a project that shows its guests every work item on another's, and a guest who sees only his own on
+// his own, made while he was a member (a guest creates none, access rules.go:133). An archived work item offers
+// neither. Removed from the project with the page open, the person's change is refused as not found, said, and no row
+// is made. Every request is /api/v0's.
 
 /** The subscription button of within, whichever it says. */
 function subscriptionButton(within: Page | Locator): Locator {
@@ -37,8 +37,8 @@ function subscriptionButton(within: Page | Locator): Locator {
 /**
  * Presses the subscription button of within, which says from, with nerve's answers to its write (POST path) and to the
  * work item's read that follows (GET read) held each in turn: while the write is out the button says Loading, out of
- * use, and nothing else is sent; once its answer is let through, the read follows, and while that is out the button
- * says to nowhere (the detail withdrawn); once the read is let through, the button says to and a toast says said.
+ * use, and nothing else is sent; once its answer is let through, the read follows, and while that is out the button is
+ * there still, Loading and out of use; once the read is let through, it says to and a toast says said.
  */
 async function toggleHeld(
   page: Page,
@@ -57,7 +57,8 @@ async function toggleHeld(
   expect(watch.apiRequests.slice(mark)).toEqual([`POST ${calls.write}`]);
   expect((await release()).status()).toBe(204);
   await expect.poll(() => watch.apiRequests.slice(mark)).toEqual([`POST ${calls.write}`, `GET ${calls.read}`]);
-  await expect(within.getByRole("button", { name: turn.to, exact: true })).toHaveCount(0);
+  await expect(button).toHaveText("Loading");
+  await expect(button).toBeDisabled();
   await releaseRead();
   await expect(button).toHaveText(turn.to);
   await expect(button).toBeEnabled();

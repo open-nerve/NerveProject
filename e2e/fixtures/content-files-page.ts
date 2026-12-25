@@ -139,8 +139,8 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
   page.on("requestfinished", (request) => touch(request, -1));
   page.on("requestfailed", (request) => touch(request, -1));
   /**
-   * Waits until no API request has been in flight for quietMs. A write's canonical re-read re-mounts the body, which
-   * reads its images again; a story that leaves the page before then would abort those reads.
+   * Waits until no API request has been in flight for quietMs. A write reads its work item again, and a file command its
+   * list; a story that leaves the page before then would abort those reads.
    */
   const quiet = (quietMs = 500) =>
     expect

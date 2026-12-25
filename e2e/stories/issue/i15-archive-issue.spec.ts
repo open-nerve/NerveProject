@@ -445,8 +445,8 @@ test("I15 (page): an admin deletes an archived item through its read-only detail
   await expect(page.getByRole("button", { name: "Add relation", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add link", exact: true })).toHaveCount(0);
   const path = `/api/v0/issues/${item.id}`;
-  // Header and detail each load the core; the child loader also verifies the parent before rendering.
-  // Their initial core requests may coalesce. A stable read-only interaction must not restart any of them.
+  // Header and detail each load the core, and their requests may coalesce. A stable read-only interaction must not
+  // restart any read.
   const parentReads = watch.apiRequests.filter((request) => request === `GET ${path}`).length;
   expect(await sentWithin(page, "PATCH", path, () => page.getByText(item.name, { exact: true }).dblclick())).toBe(
     false
@@ -489,7 +489,8 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(watch.apiRequests.filter((request) => request === childrenRead)).toHaveLength(1);
-  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(2);
+  // One read of the parent: its children's agrees with its count of them, and asks nothing more of it.
+  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(1);
   await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
   await page.goto(`/${seed.slug}/browse/WEB-${parent.sequence_id}`);
   await expect(page.getByText(child.name, { exact: true })).toBeVisible();
@@ -497,7 +498,8 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   await expect(page.getByRole("menuitem", { name: "Relates to", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(watch.apiRequests.filter((request) => request === childrenRead)).toHaveLength(2);
-  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(3);
+  // The browse page reads the parent by its identifier, not by its id.
+  expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
 
