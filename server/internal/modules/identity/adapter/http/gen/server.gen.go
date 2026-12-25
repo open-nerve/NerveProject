@@ -291,12 +291,12 @@ type Theme string
 type User struct {
 	AvatarAssetID nullable.Nullable[uuid.UUID] `json:"avatar_asset_id"`
 
-	// AvatarURL Short-lived authorized image URL, or null if no live bound image exists.
+	// AvatarURL Where to read the account's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar.
 	AvatarURL          nullable.Nullable[string]    `json:"avatar_url"`
 	AvatarURLExpiresAt nullable.Nullable[time.Time] `json:"avatar_url_expires_at"`
 	CoverImageAssetID  nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id"`
 
-	// CoverImageURL Short-lived authorized image URL, or null if no live bound image exists.
+	// CoverImageURL Where to read the account's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no cover image.
 	CoverImageURL          nullable.Nullable[string]    `json:"cover_image_url"`
 	CoverImageURLExpiresAt nullable.Nullable[time.Time] `json:"cover_image_url_expires_at"`
 	CreatedAt              time.Time                    `json:"created_at"`

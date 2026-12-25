@@ -487,13 +487,21 @@ components:
           type: [string, 'null']
           format: uuid
         avatar_url:
-          description: Short-lived authorized image URL, or null if no live bound image exists.
+          description: >-
+            Where to read the account's avatar until avatar_url_expires_at, with
+            a GET and without the bearer token: a URL, or a path on this
+            instance, as /static/local/…, to put after the instance's own
+            address. Null when there is no avatar.
           type: [string, 'null']
         avatar_url_expires_at:
           type: [string, 'null']
           format: date-time
         cover_image_url:
-          description: Short-lived authorized image URL, or null if no live bound image exists.
+          description: >-
+            Where to read the account's cover image until
+            cover_image_url_expires_at, with a GET and without the bearer token:
+            a URL, or a path on this instance, as /static/local/…, to put after
+            the instance's own address. Null when there is no cover image.
           type: [string, 'null']
         cover_image_url_expires_at:
           type: [string, 'null']

@@ -197,7 +197,9 @@ type AssetScopeKind string
 type Content struct {
 	// ExpiresAt Until when the address answers the bytes.
 	ExpiresAt time.Time `json:"expires_at"`
-	URL       string    `json:"url"`
+
+	// URL Where to read the bytes, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address.
+	URL string `json:"url"`
 }
 
 // DraftAssetPreparationPage defines model for DraftAssetPreparationPage.
@@ -258,11 +260,13 @@ type NewAsset struct {
 
 // PreparedAsset defines model for PreparedAsset.
 type PreparedAsset struct {
-	Asset  Asset  `json:"asset"`
+	Asset Asset `json:"asset"`
+
+	// Upload The request that sends a file's bytes: a PUT to url, with the headers given and without the bearer token. Its body is the file, exactly Asset.size bytes, and its Content-Length says so: a chunked one is refused. The bytes have arrived when it answers 204, from an instance that keeps the files itself, or 200, from an S3 store; then confirm them with completeAsset.
 	Upload Upload `json:"upload"`
 }
 
-// Upload defines model for Upload.
+// Upload The request that sends a file's bytes: a PUT to url, with the headers given and without the bearer token. Its body is the file, exactly Asset.size bytes, and its Content-Length says so: a chunked one is refused. The bytes have arrived when it answers 204, from an instance that keeps the files itself, or 200, from an S3 store; then confirm them with completeAsset.
 type Upload struct {
 	// ExpiresAt Until when the address takes the bytes.
 	ExpiresAt time.Time `json:"expires_at"`
@@ -270,7 +274,9 @@ type Upload struct {
 	// Headers The headers to send with the bytes, each once, sorted by name.
 	Headers []UploadHeader `json:"headers"`
 	Method  UploadMethod   `json:"method"`
-	URL     string         `json:"url"`
+
+	// URL Where to send the bytes: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address.
+	URL string `json:"url"`
 }
 
 // UploadMethod defines model for Upload.Method.

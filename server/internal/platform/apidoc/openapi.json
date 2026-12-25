@@ -9365,6 +9365,7 @@
         }
       },
       "Upload": {
+        "description": "The request that sends a file's bytes: a PUT to url, with the headers given and without the bearer token. Its body is the file, exactly Asset.size bytes, and its Content-Length says so: a chunked one is refused. The bytes have arrived when it answers 204, from an instance that keeps the files itself, or 200, from an S3 store; then confirm them with completeAsset.",
         "type": "object",
         "required": [
           "method",
@@ -9380,6 +9381,7 @@
             ]
           },
           "url": {
+            "description": "Where to send the bytes: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address.",
             "type": "string"
           },
           "headers": {
@@ -9439,6 +9441,7 @@
         ],
         "properties": {
           "url": {
+            "description": "Where to read the bytes, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address.",
             "type": "string"
           },
           "expires_at": {
@@ -9623,7 +9626,7 @@
             "format": "uuid"
           },
           "avatar_url": {
-            "description": "Short-lived authorized image URL, or null if no live bound image exists.",
+            "description": "Where to read the account's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar.",
             "type": [
               "string",
               "null"
@@ -9637,7 +9640,7 @@
             "format": "date-time"
           },
           "cover_image_url": {
-            "description": "Short-lived authorized image URL, or null if no live bound image exists.",
+            "description": "Where to read the account's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no cover image.",
             "type": [
               "string",
               "null"
@@ -10172,7 +10175,7 @@
             "format": "uuid"
           },
           "logo_url": {
-            "description": "A signed URL for the current valid logo; null if unavailable.",
+            "description": "Where to read the workspace's logo until logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo.",
             "type": [
               "string",
               "null"
@@ -10294,7 +10297,7 @@
             "type": "string"
           },
           "avatar_url": {
-            "description": "A signed URL for the member's current valid avatar; null if unavailable.",
+            "description": "Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar.",
             "type": [
               "string",
               "null"
@@ -10512,7 +10515,7 @@
             "type": "string"
           },
           "workspace_logo_url": {
-            "description": "A signed URL for this invitation's fixed workspace logo; null if unavailable.",
+            "description": "Where to read the workspace's logo until workspace_logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo.",
             "type": [
               "string",
               "null"
@@ -10795,7 +10798,7 @@
             ]
           },
           "cover_image_url": {
-            "description": "Signed uploaded cover URL; null for a built-in cover or unavailable asset.",
+            "description": "Where to read the project's cover image until cover_image_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when none was uploaded, as with a built-in cover (cover_builtin_id).",
             "type": [
               "string",
               "null"
