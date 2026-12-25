@@ -126,12 +126,28 @@ describe("once the user has read on to the end", () => {
     expect(issues.currentList!.due()).toEqual([]);
   });
 
-  it("one that came since, which the group was not counted with, is counted in the other alone", async () => {
+  /** The user has opened the work item by a link: nerve gives it as it is by now. */
+  const opened = (issue: Issue) =>
+    tab.app.issue.issues.acceptRead({ ...issueDetailOf(issue.id), ...issue }, tab.app.issue.captureRead());
+
+  it.each([
+    ["last", 40],
+    ["first", 5],
+  ])(
+    "one that came since, where the %s page is, was not counted with the group: it is in the other alone",
+    async (_, sort) => {
+      const issues = await toItsEnd({ group_by: "state_id" }, "A");
+      opened(listIssue("a5", sort, A));
+      await toB("a5");
+      expect(groups(issues)).toEqual([6, 4, 2]);
+    }
+  );
+
+  it("one of the first page that somebody else has put last since is counted out of its group, moved to another", async () => {
     const issues = await toItsEnd({ group_by: "state_id" }, "A");
-    // the user has opened it by a link
-    tab.app.issue.issues.acceptRead({ ...issueDetailOf("a5"), ...listIssue("a5", 40, A) }, tab.app.issue.captureRead());
-    await toB("a5");
-    expect(groups(issues)).toEqual([6, 4, 2]);
+    opened(listIssue("a1", 60, { ...A, updated_at: "2026-10-28T12:00:00Z" }));
+    await toB("a1");
+    expect(groups(issues)).toEqual([5, 3, 2]);
   });
 
   it.each(pages)("one of the %s page of a board's cell is counted out of its column and lane too", async (_, id) => {
@@ -199,6 +215,30 @@ describe("once the user has read on to the end", () => {
     expect(issues.total).toBe(3);
     expect(issues.getIssueIds()).toEqual(["a1", "a3", "a4"]);
   });
+
+  it.each([
+    ["a group", { group_by: "state_id" }, "A"],
+    ["a list without groups", {}, ""],
+  ] as const)(
+    "the late answer to a change of %s's first page, undone by somebody else since, says nothing",
+    async (_, query, part) => {
+      nerve = new FakeIssueLists(["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)));
+      const issues = await page(query, 2);
+      const sent = track(tab.app.issue.writes.archiveIssue("a2", scope()));
+      await until(() => tab.nerve.calls.some(({ method }) => method === "POST"), "the change");
+      nerve.set(listIssue("a2", 10, { ...A, updated_at: "2026-10-30T00:00:00Z" }));
+      await issues.currentList!.fetchFirst();
+      await issues.fetchNextIssues("ws", "A", part);
+      const at = "2026-10-29T00:00:00Z";
+      tab.nerve.calls
+        .find(({ method }) => method === "POST")!
+        .answer(json(200, { ...issueDetailOf("a2"), ...listIssue("a2", 10, A), archived_at: at, updated_at: at }));
+      await until(() => sent.settled, "nerve's answer to it");
+      expect(sent.error).toBeUndefined();
+      expect(issues.currentList!.group(part)?.rows.map(({ id }) => id)).toEqual(["a1", "a2", "a3", "a4"]);
+      expect([issues.total, issues.currentList!.due()]).toEqual([4, []]);
+    }
+  );
 
   it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
     const issues = await toItsEnd({ state_id: ["A"] });

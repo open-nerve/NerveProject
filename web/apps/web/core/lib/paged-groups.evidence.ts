@@ -13,7 +13,11 @@ import type {
   Row,
 } from "./paged-groups";
 
-export type RowEvidence = Readonly<{ rows: readonly Row[]; complete: boolean }>;
+/**
+ * The rows that came with a count, all that it counts if complete; earlier, those of the pages before, which the count
+ * came after: they tell that a work item was there, not that it was counted.
+ */
+export type RowEvidence = Readonly<{ rows: readonly Row[]; complete: boolean; earlier?: readonly Row[] }>;
 /** What one read gave: one for all the counters it set, in every value since. */
 export type ReadEvidence = Readonly<{
   whole: boolean;
@@ -122,7 +126,7 @@ export function priorRowMembership(
     return change.after && compareIssueTime(row.updatedAt, change.after.updated_at) === 0
       ? issueMembership(change.after, context, ref)
       : true;
-  if (held.complete) return false;
+  if (held.complete && !held.earlier?.some((item) => item.id === change.id)) return false;
   return issueMembership(beforeIssue(change.beforeSnapshot), context, ref);
 }
 /**
@@ -151,15 +155,8 @@ export function priorCounterMembership(
 ): { old: Membership; inferred: boolean } {
   const confirmed = confirmedMembership(source, change, context, ref);
   if (confirmed !== undefined) return { old: confirmed, inferred: false };
-  if (heldSources.has(source.sourceID)) {
-    const { held, read } = source;
-    // A page that goes on from another is not all of its part: of a work item before it, it says nothing.
-    const old =
-      read && read.parts.some(({ range }) => range.lower !== null)
-        ? priorAnswerMembership(read, change, context, ref)
-        : priorRowMembership(held, change, context, ref);
-    return { old, inferred: false };
-  }
+  if (heldSources.has(source.sourceID))
+    return { old: priorRowMembership(source.held, change, context, ref), inferred: false };
   if (!source.read) return { old: undefined, inferred: false };
   const timing = answerTiming(source.read, change, context);
   return {
@@ -209,6 +206,11 @@ export function counterSupersedes({ id, after }: ConfirmedIssueChange): (source:
   };
   return ({ confirmed, held, read }) => {
     const version = confirmed.get(id)?.updatedAt;
-    return (!!version && newer(version)) || hasNewer(held.rows) || (!!read && readHasNewer(read));
+    return (
+      (!!version && newer(version)) ||
+      hasNewer(held.rows) ||
+      hasNewer(held.earlier ?? []) ||
+      (!!read && readHasNewer(read))
+    );
   };
 }
