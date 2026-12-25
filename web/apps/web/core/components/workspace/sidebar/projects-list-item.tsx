@@ -55,7 +55,7 @@ type Props = {
   handleOnProjectDrop?: (
     sourceId: string | undefined,
     destinationId: string | undefined,
-    shouldDropAtEnd: boolean
+    at: "before" | "after"
   ) => void;
   projectListType: "JOINED" | "FAVORITES";
   isLastChild: boolean;
@@ -209,7 +209,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
           const sourceId = source?.data?.id as string | undefined;
           const destinationId = self?.data?.id as string | undefined;
 
-          handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW");
+          handleOnProjectDrop?.(sourceId, destinationId, currentInstruction === "DRAG_BELOW" ? "after" : "before");
 
           highlightIssueOnDrop(`sidebar-${sourceId}-${projectListType}`);
         },

@@ -203,7 +203,7 @@ describe("ProjectStore, the changes", () => {
     const { nerve, store } = await loaded();
     await loadProject(nerve, store, docs);
     // dropped on web: halfway between docs, before it, and web; nerve's answer places docs after web
-    const moving = () => store.updateProjectSortOrder(docs, web.id, false);
+    const moving = () => store.updateProjectSortOrder(docs, web.id, "before");
     const moved = await sent(nerve, moving, ["PATCH", placeOf(docs)], json(200, preferencesOf({ sort_order: 2500 })));
     expect(nerve.calls[1]?.body).toEqual({ sort_order: 1500 });
     expect(moved.error).toBeUndefined();
@@ -212,32 +212,43 @@ describe("ProjectStore, the changes", () => {
     expect(store.getProjectById(docs.id)?.sort_order).toBe(2500);
   });
 
-  it("moves a project dropped at the end of the caller's sidebar, on his last, past it", async () => {
+  it("moves a project dropped after the caller's last past it", async () => {
     const { nerve, store } = await loaded();
-    // docs dropped at the end, on web, his last: a step past web
-    const moving = () => store.updateProjectSortOrder(docs, web.id, true);
+    // docs dropped after web, his last: a step past web
+    const moving = () => store.updateProjectSortOrder(docs, web.id, "after");
     await sent(nerve, moving, ["PATCH", placeOf(docs)], json(200, preferencesOf({ sort_order: 12000 })));
     expect(nerve.calls[0]?.body).toEqual({ sort_order: 12000 });
     expect(store.joinedProjectIds).toEqual(ids([web, docs]));
   });
 
+  it("moves a project dropped after one that is not the caller's last between it and the next of all his projects", async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => projectOf(`P${i}`, acme.id, { sort_order: 1000 * (i + 1) }));
+    const { nerve, projectRoot } = await projectTab({ workspace: acme, projects: twelve }, { workspace: beta });
+    // the last dropped after the tenth, the last his sidebar shows of them: halfway to the eleventh, its place now
+    const moving = () => projectRoot.project.updateProjectSortOrder(twelve[11], twelve[9].id, "after");
+    await sent(nerve, moving, ["PATCH", placeOf(twelve[11])], json(200, preferencesOf({ sort_order: 10500 })));
+    expect(nerve.calls[0]?.body).toEqual({ sort_order: 10500 });
+    expect(projectRoot.project.joinedProjectIds).toEqual(ids([...twelve.slice(0, 10), twelve[11], twelve[10]]));
+  });
+
   it("reckons a move's place in its turn, from the places nerve gave: two moves in a row", async () => {
     const { nerve, store } = await loaded();
-    // web before docs, his first: a step before it; then docs last, which is after web once nerve placed web first
-    const first = track(store.updateProjectSortOrder(web, docs.id, false));
-    const second = track(store.updateProjectSortOrder(docs, undefined, true));
+    // web before docs, his first: a step before it; then docs before web, his first by then: a step before where nerve
+    // placed web, not where the first move asked
+    const first = track(store.updateProjectSortOrder(web, docs.id, "before"));
+    const second = track(store.updateProjectSortOrder(docs, web.id, "before"));
     await inTurn(nerve, 0, ["PATCH", placeOf(web)], json(200, preferencesOf({ sort_order: 500 })));
-    await inTurn(nerve, 1, ["PATCH", placeOf(docs)], json(200, preferencesOf({ sort_order: 11000 })));
+    await inTurn(nerve, 1, ["PATCH", placeOf(docs)], json(200, preferencesOf({ sort_order: -9500 })));
     await until(() => second.settled, "the second move");
     expect(first.error).toBeUndefined();
-    expect(nerve.calls.map((call) => call.body)).toEqual([{ sort_order: -9000 }, { sort_order: 11000 }]);
-    expect(store.joinedProjectIds).toEqual(ids([web, docs]));
+    expect(nerve.calls.map((call) => call.body)).toEqual([{ sort_order: -9000 }, { sort_order: -9500 }]);
+    expect(store.joinedProjectIds).toEqual(ids([docs, web]));
   });
 
   it("fails in its turn, asking nerve nothing, for a move of a project the caller left before it", async () => {
     const { nerve, store } = await loaded();
     const leaving = track(store.leaveProject(docs));
-    const moving = track(store.updateProjectSortOrder(docs, web.id, false));
+    const moving = track(store.updateProjectSortOrder(docs, web.id, "before"));
     await inTurn(nerve, 0, ["POST", `/api/v0/projects/${docs.id}/leave`], noContent());
     await until(() => moving.settled, "the move");
     expect(leaving.error).toBeUndefined();
@@ -301,7 +312,7 @@ describe("ProjectStore, the changes", () => {
     { change: "a leave", send: (store) => store.leaveProject(web), refusal: problem(409, "project.sole_admin") },
     {
       change: "a move in the sidebar",
-      send: (store) => store.updateProjectSortOrder(web, docs.id, false),
+      send: (store) => store.updateProjectSortOrder(web, docs.id, "before"),
       refusal: problem(403, "forbidden"),
     },
   ];
