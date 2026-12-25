@@ -87,7 +87,9 @@ func (c *Contract) CheckSchema(t testing.TB, name string, body []byte) {
 
 // Enum returns the string enum of property in components.schemas[name], e.g.
 // Enum(t, "FieldError", "code") for the field codes, and fails t unless the
-// property has one.
+// property has one. Of a property that may be null too, written as the
+// authoring rules ask (oneOf or anyOf with {type: 'null'}), it is the enum
+// of the other schema.
 func (c *Contract) Enum(t testing.TB, name, property string) []string {
 	t.Helper()
 	values, err := c.enum(name, property)
@@ -294,7 +296,21 @@ func (c *Contract) enum(name, property string) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s has no property %s", name, property)
 	}
-	return stringEnum(name+"."+property, prop.Value)
+	return stringEnum(name+"."+property, besidesNull(prop.Value))
+}
+
+// besidesNull is what s may be other than null when it is one of two
+// schemas, null and another; else s itself.
+func besidesNull(s *openapi3.Schema) *openapi3.Schema {
+	either := slices.Concat(s.OneOf, s.AnyOf)
+	if len(either) == 2 {
+		for i, ref := range either {
+			if ref.Value.Type.Is(openapi3.TypeNull) {
+				return either[1-i].Value
+			}
+		}
+	}
+	return s
 }
 
 func (c *Contract) parameterEnum(operationID, name string) ([]string, error) {

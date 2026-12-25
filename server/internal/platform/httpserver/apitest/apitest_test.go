@@ -197,6 +197,9 @@ func TestEnum(t *testing.T) {
 			t.Errorf("enum(%s, %s) = %q, want an error", tt.schema, tt.property, values)
 		}
 	}
+	if words, err := c.enum("IssueListDisplayFilters", "group_by"); err != nil || !slices.Contains(words, "state_id") || slices.Contains(words, "null") {
+		t.Errorf("enum(IssueListDisplayFilters, group_by) = %q, %v; want the groups, without null", words, err)
+	}
 	if words, err := c.parameterEnum("listMemberIssues", "relation"); err != nil || !slices.Contains(words, "assigned") {
 		t.Errorf("parameterEnum(listMemberIssues, relation) = %q, %v; want the relations", words, err)
 	}

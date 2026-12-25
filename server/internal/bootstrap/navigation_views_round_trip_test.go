@@ -11,8 +11,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/getkin/kin-openapi/openapi3"
-
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	navigationgen "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http/gen"
@@ -23,16 +21,21 @@ import (
 // m10): a view of each kind stores one word at a time, through the API,
 // and its words, read back, sent to its kind's list as its query
 // (queryOf), are taken and filter the work items the word names. Every
-// word is tried: each filter key of the contract's ViewFilters, each
-// order, group and layout the contract names (listWordsOfTheContract), and
-// sub_issue both ways. Which of them a kind stores, its words say (the issue module's settings the app checks a view
-// with: ListSettings, WorkspaceListSettings); those it does not store are
-// refused at their field, and those it stores make the round trip. A word
-// stored that the list refuses fails it, a new key, order or group too:
-// none is listed by hand.
+// word is tried: each filter key of the contract's ViewFilters, each order,
+// group and layout the contract names, and sub_issue both ways. Which of
+// them a kind stores, its words say (the issue module's settings the app
+// checks a view with: ListSettings, WorkspaceListSettings); those it does
+// not store are refused at their field, and those it stores make the round
+// trip. A word stored that the list refuses fails it, a new key, order or
+// group too: none is listed by hand. A word of the contract that neither
+// kind stores is refused by both, and passes here: that the contract's
+// words are the server's, the issue module's own tests hold
+// (TestTheContractNamesTheOrdersAndTheGroups, TestTheContractNamesTheLayouts).
 func savedViewsRoundTrip(t *testing.T, w workspaceViewsWorld) {
 	t.Helper()
-	named := listWordsOfTheContract(t)
+	word := func(schema, field string) []string { return w.contract.Enum(t, schema, field) }
+	named := listWords{orders: word("IssueListDisplayFilters", "order_by"), groups: word("IssueListDisplayFilters", "group_by"),
+		layouts: word("IssueListDisplayFilters", "layout"), calendars: word("IssueListCalendar", "layout")}
 	// One value of each filter key, and what it filters in Web's list and
 	// in acme's (newWorkspaceViewsWorld).
 	probes := map[string]struct {
@@ -229,32 +232,3 @@ func viewFilterKeys() []string {
 
 // listWords are the words a list's display filters take.
 type listWords struct{ orders, groups, layouts, calendars []string }
-
-// listWordsOfTheContract are the words as the bundled contract names them:
-// the enums IssueListOrder and IssueListGroupField, and those of the layouts
-// of IssueListDisplayFilters and of its calendar.
-func listWordsOfTheContract(t *testing.T) listWords {
-	t.Helper()
-	doc, err := openapi3.NewLoader().LoadFromFile("../../../api/dist/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	enum := func(name string, properties ...string) []string {
-		schema := doc.Components.Schemas[name]
-		for _, property := range properties {
-			if schema != nil {
-				schema = schema.Value.Properties[property]
-			}
-		}
-		if schema == nil || len(schema.Value.Enum) == 0 {
-			t.Fatalf("the contract has no enum at %s %q", name, properties)
-		}
-		values := make([]string, len(schema.Value.Enum))
-		for n, v := range schema.Value.Enum {
-			values[n] = v.(string)
-		}
-		return values
-	}
-	return listWords{orders: enum("IssueListOrder"), groups: enum("IssueListGroupField"), layouts: enum("IssueListDisplayFilters", "layout"),
-		calendars: enum("IssueListCalendar", "layout")}
-}
