@@ -67,11 +67,11 @@ it("only reads the first page on mount, shows native metadata with neutral contr
   expect(document.querySelector("img")).toBeNull();
   expect(tab.nerve.calls).toHaveLength(1);
 });
+const says = () => document.body.textContent!.includes("content_files.reading");
 it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
   await render();
   const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
   const shown = () => [document.querySelector("li") === row, document.activeElement === refresh, refresh.disabled];
-  const says = () => document.body.textContent!.includes("content_files.reading");
   await act(async () => {
     refresh.focus();
     refresh.click();

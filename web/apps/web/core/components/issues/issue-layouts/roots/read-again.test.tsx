@@ -272,6 +272,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
   });
 });
 
+const page = () => document.body.textContent!;
 it.each(["list", "grouped list", "table"])(
   "a %s says that it reads the sub-work items of a row while it has none to show, and nothing as they are read again",
   async (layout) => {
@@ -280,20 +281,19 @@ it.each(["list", "grouped list", "table"])(
     lists = new FakeIssueLists([parent]);
     await open(layout, "sort_order");
     hold = true;
-    const page = () => document.body.textContent!;
     await act(async () => document.querySelector<HTMLElement>('button[aria-label^="common.sub_work_items"]')!.click());
     const first = await request(1);
     expect(first.path).toBe(`/api/v0/issues/${parent.id}/sub-issues`);
     expect(page()).toContain("common.loading");
     await act(async () => first.answer(json(200, { data: [child] })));
-    const shown = page();
-    expect([shown.includes("Its child"), shown.includes("common.loading")]).toEqual([true, false]);
+    const withChild = page();
+    expect([withChild.includes("Its child"), withChild.includes("common.loading")]).toEqual([true, false]);
     // as a preview of the row has them read
     void tab.app.issue.issueDetail.fetchSubIssues("ws", "A", parent.id);
     const again = await request(2);
-    expect(page()).toBe(shown);
+    expect(page()).toBe(withChild);
     await act(async () => again.answer(json(200, { data: [child] })));
-    expect(page()).toBe(shown);
+    expect(page()).toBe(withChild);
   }
 );
 

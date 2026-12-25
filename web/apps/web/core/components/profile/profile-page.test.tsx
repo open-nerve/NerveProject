@@ -205,6 +205,8 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
     expect(button("common.load_more ↓")).toBeDefined();
   }
 );
+/** Whether the page is busy, and says so in its corner. */
+const reading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
 it.each(["list", "kanban"] as const)(
   "the %s stays while it is read again, busy, and says so in its corner",
   async (layout) => {
@@ -213,7 +215,6 @@ it.each(["list", "kanban"] as const)(
     respondList = (call) => call.answer(json(200, list));
     await mount();
     const row = document.querySelector("#issue-shared");
-    const reading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
     expect([row === null, reading()]).toEqual([false, false]);
     respondList = undefined;
     await act(async () => {

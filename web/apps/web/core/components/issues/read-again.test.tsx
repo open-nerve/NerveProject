@@ -100,6 +100,7 @@ it.each(KINDS)("%s: is busy while the work item is read again, every control sta
   expect(busy()).toBe("false");
 });
 
+const words = () => document.body.textContent!;
 it.each(["detail", "peek"] as const)(
   "%s: each section shows what it has while it is read again, and says nothing of that",
   async (kind) => {
@@ -138,7 +139,6 @@ it.each(["detail", "peek"] as const)(
       await tab.click(name);
     }
     await settled();
-    const words = () => document.body.textContent!;
     const before = words();
     const things = [
       "Its link",
