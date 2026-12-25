@@ -34,8 +34,10 @@ info:
     its `code`: a code has one status and one meaning. `detail` is a sentence
     for people, and `errors` names the fields of the request it refuses, at
     most 500 of them. Each operation lists the codes it can answer in
-    `x-problem-codes`; the end of its description gives them with their
-    statuses, and the end of this text every code with its meaning.
+    `x-problem-codes`. The document that an instance serves, the one the page
+    `/api-docs` shows, also has them with their statuses at the end of the
+    operation's description, and every code with its meaning at the end of
+    this text.
 
     An operation that lists `server_busy` answers it, 503, when it would wait
     too long for its turn: send the same request again after the seconds
