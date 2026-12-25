@@ -199,6 +199,15 @@ test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () =
   expect(result.verifyIds).toEqual([]);
 });
 
+test("aCountedWorkItemIsCountedOutAfterAChangeWhoseOutcomeItsFieldsDoNotTell", () => {
+  const mentions = listContext({ mention_id: ["me"] });
+  const edited = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
+  const page = decodePage({ total: 2, data: [x], next_cursor: "more" }, pageMeta(), mentions);
+  const unsure = confirmGroups(page, change(x, edited), mentions, heldCounterSources(page)).value;
+  expect([unsure.total, groupAt(unsure, { group: "" })?.stale]).toEqual([2, true]);
+  expect(confirmGroups(unsure, change(edited, null), mentions, heldCounterSources(unsure)).value.total).toBe(1);
+});
+
 describe("a work item changed while a page is out, which does not tell whether nerve had made the change by then", () => {
   const one = (id: string, key: number, state_id: string, version = 0): Issue =>
     listIssue(id, key, { state_id, updated_at: `2026-10-29T00:00:0${version}Z` });
@@ -215,8 +224,8 @@ describe("a work item changed while a page is out, which does not tell whether n
       pageMeta(),
       context
     );
-  const nextOfB = (total: number): PageAnswer =>
-    decodePage({ total, data: [b2], next_cursor: null }, pageMeta({ group: "B" }, { id: "b1", key: 6 }), context);
+  const nextOfB = (total: number, next_cursor: string | null = null): PageAnswer =>
+    decodePage({ total, data: [b2], next_cursor }, pageMeta({ group: "B" }, { id: "b1", key: 6 }), context);
   const confirmed = (value: PagedGroups, ...changes: ConfirmedIssueChange[]): PagedGroups =>
     changes.reduce((sofar, made) => confirmGroups(sofar, made, context, heldCounterSources(sofar)).value, value);
   /** The value once the changes are confirmed on it and the page is in after them. */
@@ -245,6 +254,43 @@ describe("a work item changed while a page is out, which does not tell whether n
       true,
     ]);
     expect(groupAt(emptied, { group: "C" })?.total).toBe(1);
+  });
+
+  it.each([
+    ["before it", 3],
+    ["after it", 4],
+  ])("nor where its change was sent before the page and confirmed after, nerve having counted %s", (_, counted) => {
+    const inB = one("x", 4, "B", 1);
+    const value = opened([inA], [b1]);
+    const both = mergePages(value, nextOfB(counted, "B-more"), context);
+    const late = confirmGroups(both, change(inA, inB), context, heldCounterSources(value)).value;
+    expect(shown(late)).toEqual([counted, "x b1 b2", true]);
+    expect(shown(confirmed(late, change(inB, one("x", 4, "C", 2))))).toEqual([counted, "b1 b2", true]);
+  });
+
+  it("nor out of the count of a column of lanes, which a read of its cell does not bring again", () => {
+    const lanes = listContext({ group_by: "state_id", sub_group_by: "priority" });
+    const [mine, theirs] = [one("x", 9, "B", 1), { total: 2, data: [b1], next_cursor: "more" }];
+    const group = { key: "B", total: 2, subgroups: [{ key: "none", ...theirs }] };
+    const whole2 = decodePage(
+      { total: 2, subgroup_totals: [{ key: "none", total: 2 }], groups: [group] },
+      pageMeta(),
+      lanes
+    );
+    const made: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "absent" }, after: mine };
+    const late = confirmGroups(whole2, made, lanes).value;
+    const cell = decodePage({ ...theirs, total: 3 }, pageMeta({ group: "B", subgroup: "none" }), lanes);
+    const again = mergePages(late, cell, lanes);
+    const gone = confirmGroups(again, change(mine, null), lanes, heldCounterSources(again)).value;
+    expect([gone.total, gone.subgroupTotals?.get("none"), gone.groups.get("B")?.total]).toEqual([2, 2, 2]);
+    expect(groupAt(gone, { group: "B", subgroup: "none" })?.total).toBe(2);
+  });
+
+  it("nor where nobody knows what it was before the change", () => {
+    const inB = one("x", 4, "B", 1);
+    const arrived = confirmed(opened([], [b1]), { id: "x", beforeSnapshot: { kind: "unknown" }, after: inB });
+    expect(shown(arrived)).toEqual([2, "b1", true]);
+    expect(shown(confirmed(arrived, change(inB, one("x", 4, "C", 2))))).toEqual([2, "b1", true]);
   });
 
   it("is counted out of the group it was in before the change and after: nerve has counted it either way", () => {

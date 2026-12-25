@@ -27,7 +27,7 @@ export type CounterEvidence = Readonly<{
   sourceID: number;
   held: RowEvidence;
   read?: ReadEvidence;
-  /** What the changes made since have left their work items as: counted or not, or untold (isUntold). */
+  /** What the changes made since have left of their work items: counted or not, or undefined, untold (isUntold). */
   confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: Membership }>>;
 }>;
 export function counterKey(ref: CounterRef): string {
@@ -131,8 +131,15 @@ export function priorRowMembership(
   return issueMembership(beforeIssue(change.beforeSnapshot), context, ref);
 }
 /**
- * Whether the counter's read does not tell if it has counted the work item: a change of it was confirmed while the read
- * was out, and nerve may have counted before it or after. No later change of it tells either, only the next read.
+ * Whether a counter has counted a work item as it was before a change of it (old); whether its read tells so, or nerve
+ * may as well have counted it as after the change (told); and whether that is told only by where the read lacks it
+ * (inferred).
+ */
+export type PriorCount = Readonly<{ old: Membership; told: boolean; inferred: boolean }>;
+/**
+ * Whether nobody can tell if the counter has counted the work item: nerve may have made a change of it before it counted
+ * or after, or nobody knew what it was before that. Its later changes do not tell either: none of them is counted until
+ * nerve counts again.
  */
 export function isUntold(source: CounterEvidence, id: string): boolean {
   return source.confirmed.has(id) && source.confirmed.get(id)!.member === undefined;
@@ -159,21 +166,20 @@ export function priorCounterMembership(
   context: ListContext,
   ref: CounterRef,
   heldSources: ReadonlySet<number>
-): { old: Membership; inferred: boolean } {
+): PriorCount {
   const confirmed = confirmedMembership(source, change, context, ref);
-  if (confirmed !== undefined) return { old: confirmed, inferred: false };
+  if (confirmed !== undefined) return { old: confirmed, told: true, inferred: false };
   if (heldSources.has(source.sourceID))
-    return { old: priorRowMembership(source.held, change, context, ref), inferred: false };
-  if (!source.read) return { old: undefined, inferred: false };
-  const timing = answerTiming(source.read, change, context);
+    return { old: priorRowMembership(source.held, change, context, ref), told: true, inferred: false };
+  if (!source.read) return { old: undefined, told: true, inferred: false };
+  const { phase, inferred } = answerTiming(source.read, change, context);
   return {
     old:
-      timing.phase === "unknown" || timing.phase === "newer"
-        ? undefined
-        : timing.phase === "after"
-          ? issueMembership(change.after, context, ref)
-          : priorAnswerMembership(source.read, change, context, ref),
-    inferred: timing.inferred && change.after !== null,
+      phase === "after"
+        ? issueMembership(change.after, context, ref)
+        : priorAnswerMembership(source.read, change, context, ref),
+    told: phase === "before" || phase === "after",
+    inferred: inferred && change.after !== null,
   };
 }
 

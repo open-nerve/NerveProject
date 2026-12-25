@@ -21,6 +21,7 @@ import {
   pageEvidence,
   priorRowMembership,
   type CounterEvidence,
+  type PriorCount,
   type RowEvidence,
 } from "./paged-groups.evidence";
 
@@ -394,11 +395,10 @@ export function applyGroupChange(
         uncertain.add(pagePartKey(part));
     }
   }
-  /** Whether the counter has counted the work item, but for the change; and whether that is only inferred. */
-  function prior(ref: CounterRef, evidence: CounterEvidence, next: Membership): { old: Membership; inferred: boolean } {
-    if (options?.phase === "after") return { old: next, inferred: false };
-    if (isUntold(evidence, change.id)) return { old: undefined, inferred: false };
-    if (options) return { old: options.old(ref), inferred: false };
+  function prior(ref: CounterRef, evidence: CounterEvidence, next: Membership): PriorCount {
+    if (options?.phase === "after") return { old: next, told: true, inferred: false };
+    if (isUntold(evidence, change.id)) return { old: undefined, told: true, inferred: false };
+    if (options) return { old: options.old(ref), told: options.phase === "before", inferred: false };
     return priorCounterMembership(evidence, change, context, ref, heldSources);
   }
   for (const ref of refs) {
@@ -411,17 +411,13 @@ export function applyGroupChange(
       const confirmed = new Map(evidence.confirmed).set(change.id, fact);
       draft.counterEvidence.set(counterKey(ref), { ...evidence, confirmed });
     };
-    const { old, inferred } = prior(ref, evidence, next);
+    const { old, told, inferred } = prior(ref, evidence, next);
     if (inferred) verifyIds.add(change.id);
     const affected = old !== false || next !== false;
-    if (options?.phase === "unknown") {
+    if (!told || old === undefined || next === undefined) {
       if (affected) mark(ref);
-      // Counted as it was before the change or as after; which of the two matters only where they differ.
-      if (old !== next) leave(undefined);
-      continue;
-    }
-    if (old === undefined || next === undefined) {
-      if (affected) mark(ref);
+      // nerve has counted old or, where its read does not tell, maybe next: untold, but where those are the same.
+      if (told ? old === undefined : old !== next) leave(undefined);
       continue;
     }
     if (options?.phase !== "after") setCounter(draft, ref, counterValue(result, ref) + Number(next) - Number(old));
