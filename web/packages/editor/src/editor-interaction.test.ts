@@ -21,7 +21,7 @@ import type { EditorRefApi } from "@/types";
 // editable again" is two editors here as well.
 
 import { fakeEditorImages, SOURCE_IMAGE } from "./fake-editor-images";
-import { ADA, createEditor, destroyEditors, getEditorMetaData, pasteText, typeText } from "./editor-test-fixture";
+import { ADA, bare, createEditor, destroyEditors, getEditorMetaData, pasteText, typeText } from "./editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -84,13 +84,50 @@ describe("a rich-text editor built like the kept ones", () => {
     expect(refOf(editor).getMarkDown()).toBe("# Release\n\nShip **today** and run `make`\n");
   });
 
-  it("leaves the paragraph of an empty document in place when the first character is typed into it", async () => {
-    const editor = await createEditor();
-    const paragraph = editor.view.dom.querySelector("p");
+  it.each([
+    { where: "an empty document", content: "<p></p>", text: "z" },
+    { where: "a text with an emoji", content: "<p>Live 🚀</p>", text: "Live 🚀z" },
+  ])("leaves the paragraph of $where in place when a character is typed into it", async ({ content, text }) => {
+    const editor = await createEditor({ content });
+    const paragraph = editor.view.dom.querySelector("p")!;
+    editor.commands.focus("end");
     typeText(editor, "z");
-    expect(editor.getText()).toBe("z");
-    // An input method composes in this paragraph. Drawn anew, it would end the composition and keep the "z" as typed.
+    // An input method composes in this text. Drawn anew, it would end the composition and keep the "z" as typed.
     expect(editor.view.dom.querySelector("p")).toBe(paragraph);
+    expect(Array.from(paragraph.childNodes, (node) => node.textContent)).toEqual([text]);
+  });
+
+  it("makes an emoji of a short name that is typed, but not in code", async () => {
+    const editor = await createEditor({ content: "<p>go </p><p><code>go </code></p>" });
+    for (const end of [9, 4]) {
+      editor.commands.setTextSelection(end);
+      typeText(editor, ":rocket:");
+    }
+    expect(bare(editor.getHTML())).toBe(
+      '<p>go <span data-name="rocket" data-type="emoji">🚀</span></p><p><code>go :rocket:</code></p>'
+    );
+  });
+
+  it.each([
+    {
+      what: "the cell that a table lacks",
+      content: "<table><tbody><tr><td><p>A</p></td><td><p>B</p></td></tr><tr><td><p>C</p></td></tr></tbody></table>",
+      text: "中",
+    },
+    { what: "a link to an address", content: "<p></p>", text: "https://x.test " },
+  ])("adds nothing to what an input method is composing, not $what", async ({ content, text }) => {
+    const editor = await createEditor({ content });
+    editor.commands.focus("end");
+    const { view } = editor;
+    const compose = () => {
+      const tr = view.state.tr.insertText(text);
+      view.dispatch(tr);
+      return view.state.doc.eq(tr.doc);
+    };
+    view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+    expect(compose()).toBe(true);
+    view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+    expect(compose()).toBe(false);
   });
 
   it("undoes and redoes typing with the keyboard", async () => {

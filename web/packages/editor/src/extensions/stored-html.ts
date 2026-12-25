@@ -19,7 +19,7 @@ const openedDocument = (initial: string | undefined) =>
     state: {
       init: (_config, { doc }) => (initial === undefined ? undefined : { html: initial, doc }),
       apply(tr, opened) {
-        // what other plugins append to a replacement, such as an emoji for its text form, is part of the new document
+        // what other plugins append to a replacement, such as one list for two side by side, is part of the new document
         const replacement = (tr.getMeta("appendedTransaction") ?? tr).getMeta(CORE_EDITOR_META.REPLACES_DOCUMENT);
         return replacement ? { html: replacement.html, doc: tr.doc } : opened;
       },

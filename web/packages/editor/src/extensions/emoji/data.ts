@@ -31,7 +31,3 @@ export const emojis: EmojiItem[] = data.map((item) => ({
 export function shortcodeToEmoji(shortcode: string, items: EmojiItem[]) {
   return items.find((item) => item.name === shortcode || item.shortcodes.includes(shortcode));
 }
-
-export function emojiToShortcode(emoji: string, items: EmojiItem[]) {
-  return items.find((item) => item.emoji === removeVariationSelector(emoji))?.shortcodes[0];
-}

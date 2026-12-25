@@ -32,6 +32,7 @@ import {
 // types
 import type { IEditorProps } from "@/types";
 // local imports
+import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
 import { LineBreakExtension } from "./line-breaks";
@@ -98,6 +99,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomCodeInlineExtension,
     StoredHTMLExtension(),
     LineBreakExtension,
+    CompositionExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,

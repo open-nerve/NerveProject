@@ -121,6 +121,12 @@ const STORED = [
     name: "code in a link and in marks within it",
     html: '<p><a href="https://x.test/a"><strong><s><code>foo()</code></s></strong></a> <em><u><code>x</code></u></em></p>',
   },
+  {
+    name: "emojis as the characters they are, also in a link, in bold text and in code",
+    html:
+      '<p>⚠️ 1️⃣ 🐕 🖥️ 👍🏽 👨‍👩‍👧 Acme™ <a href="https://x.test/a">🚀</a> <strong>a 🚀 b</strong> <code>echo 🚀</code></p>' +
+      "<pre><code>x = '🚀'</code></pre>",
+  },
 ];
 
 const HIGHLIGHTED_CODE = {
@@ -468,11 +474,11 @@ const typeText = (text: string) =>
 /** The HTML the host was last told. */
 const told = () => onChange.mock.lastCall?.[1];
 
-// The editor writes the same document in other words: with its classes, a task as an item of a task list, what an image
-// or a callout leaves out, and an emoji as a node, once its text is put in or edited.
+// The editor writes the same document in other words: with its classes, a task as an item of a task list, and what an image
+// or a callout leaves out.
 const IN_OTHER_WORDS =
-  `<p>Status</p>\n<ul>\n  <li>${DONE} done</li>\n</ul>\n<image-component src="asset-1"></image-component>` +
-  '<div data-block-type="callout-component"><p>Note</p></div><p>Live 🚀</p>';
+  `<p>Status 🚀</p>\n<ul>\n  <li>${DONE} done</li>\n</ul>\n<image-component src="asset-1"></image-component>` +
+  '<div data-block-type="callout-component"><p>Note</p></div>';
 
 const WAYS_BACK: Record<string, () => void> = {
   "deletes it": () => {
@@ -492,7 +498,7 @@ describe.each(Object.keys(entries))("a document opened through %s", (entry) => {
     expect(told()).toBe(IN_OTHER_WORDS);
     await typeText("y");
     expect(told()).toBe(editor!.getHTML());
-    expect(told()).toContain('<p class="editor-paragraph-block">Statusy</p><ul class="');
+    expect(told()).toContain('<p class="editor-paragraph-block">Statusy 🚀</p><ul class="');
   });
 
   it("loses the block ids it was once stored with when the user changes it, not before", async () => {
