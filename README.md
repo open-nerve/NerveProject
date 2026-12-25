@@ -265,7 +265,7 @@ psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:54
 systemctl start nerve
 ```
 
-不支持降级：旧程序连上升级过的库时，`nerve serve` 与 `nerve migrate up` 都报错退出，错误里写明库与程序各到第几个迁移；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
+不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
 
 ### 备份与恢复
 

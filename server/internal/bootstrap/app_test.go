@@ -319,6 +319,28 @@ func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// A nerve that cannot read which version its database is at serves all the
+// same, as without a database, but says that it has not made sure of it: one
+// that a newer nerve has migrated may be behind that.
+func TestAnUncheckedDatabaseVersionIsLogged(t *testing.T) {
+	migrated, emptied := pgtest.NewEmptyDatabase(t), pgtest.NewEmptyDatabase(t)
+	runCommand(t, migrated, migrateUp)
+	runCommand(t, emptied, migrateUp)
+	if _, err := openPool(t, emptied).Exec(pgtest.Soon(t), "DELETE FROM goose_db_version"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, db  string
+		unchecked bool
+	}{{"migrated", migrated, false}, {"unreachable", unreachableDB, true}, {"with no version left", emptied, true}} {
+		var logs lockedBuffer
+		startAppLogging(t, testConfig(t, tt.db, false), sampleMigrations, slog.New(slog.NewTextHandler(&logs, nil)))
+		if got := strings.Contains(logs.String(), `level=WARN msg="database version not checked" error=`); got != tt.unchecked {
+			t.Errorf("a database %s: its version said to be unchecked is %v, want %v; the log:\n%s", tt.name, got, tt.unchecked, logs.String())
+		}
+	}
+}
+
 func TestRunFailsWhenAutoMigrateFails(t *testing.T) {
 	a, err := newApp(context.Background(), testConfig(t, unreachableDB, true), slog.New(slog.DiscardHandler), sampleMigrations, testWebUI)
 	if err != nil {

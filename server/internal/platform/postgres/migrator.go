@@ -81,10 +81,14 @@ func (m *Migrator) Up(ctx context.Context) ([]Migration, error) {
 }
 
 // Down rolls back the most recently applied migration and returns it, or nil
-// when nothing is applied.
+// when nothing is applied. It leaves a database that a newer program has
+// migrated alone (CheckNotNewer).
 func (m *Migrator) Down(ctx context.Context) (*Migration, error) {
 	if m.provider == nil {
 		return nil, nil
+	}
+	if err := m.CheckNotNewer(ctx); err != nil {
+		return nil, fmt.Errorf("migrate down: %w", err)
 	}
 	result, err := m.provider.Down(ctx)
 	if errors.Is(err, goose.ErrNoNextVersion) {

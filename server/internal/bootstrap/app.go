@@ -283,14 +283,17 @@ func (a *app) run(ctx context.Context) error {
 }
 
 // refuseNewerDatabase fails if a newer nerve has migrated the database. One
-// whose version cannot be read in versionCheckTimeout passes: nerve serves
-// without its database, and /readyz says so until it is there.
+// whose version cannot be read in versionCheckTimeout passes, with a warning
+// that it went unchecked: nerve serves without its database, and /readyz says
+// so until it is there.
 func (a *app) refuseNewerDatabase(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, versionCheckTimeout)
+	check, cancel := context.WithTimeout(ctx, versionCheckTimeout)
 	defer cancel()
-	if err := a.migrator.CheckNotNewer(ctx); errors.Is(err, postgres.ErrDatabaseNewer) {
+	err := a.migrator.CheckNotNewer(check)
+	if err == nil || errors.Is(err, postgres.ErrDatabaseNewer) {
 		return err
 	}
+	a.logger.WarnContext(ctx, "database version not checked", slog.Any("error", err))
 	return nil
 }
 

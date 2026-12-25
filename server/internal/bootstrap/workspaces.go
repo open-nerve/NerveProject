@@ -10,7 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/logging"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -29,7 +28,7 @@ func Workspaces(ctx context.Context, cfg config.Config, logOut, out io.Writer, c
 	if err != nil {
 		return err
 	}
-	pool, err := postgres.NewPool(ctx, cfg.Database)
+	pool, err := openForCommand(ctx, cfg.Database)
 	if err != nil {
 		return err
 	}

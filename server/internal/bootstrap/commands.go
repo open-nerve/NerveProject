@@ -11,6 +11,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/logging"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
@@ -56,7 +58,8 @@ func MigrateDown(ctx context.Context, cfg config.Config, out io.Writer) error {
 }
 
 // MigrateStatus implements `nerve migrate status`: it prints a table of every
-// migration and whether it has been applied.
+// migration and whether it has been applied, and after it that a newer nerve
+// has migrated the database past them, if one has.
 func MigrateStatus(ctx context.Context, cfg config.Config, out io.Writer) error {
 	return runMigration(ctx, cfg, migrations.FS(), out, migrateStatus)
 }
@@ -123,7 +126,36 @@ func migrateStatus(ctx context.Context, m *postgres.Migrator, out io.Writer) err
 		}
 		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\n", s.Version, state, appliedAt, s.Source)
 	}
-	return tw.Flush()
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	err = m.CheckNotNewer(ctx)
+	if errors.Is(err, postgres.ErrDatabaseNewer) {
+		return writeLine(out, err.Error())
+	}
+	return err
+}
+
+// openForCommand is the pool of an administrator's command, nerve users or
+// nerve workspaces, on the database of cfg. It refuses one that a newer nerve
+// has migrated, as nerve serve does: the command would write this nerve's idea
+// of tables that have changed since. On a database never migrated the look at
+// its version leaves goose's own table there, empty but for its first row, as
+// migrate up would.
+func openForCommand(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
+	pool, err := postgres.NewPool(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	m, err := postgres.NewMigrator(pool, migrations.FS())
+	if err == nil {
+		err = errors.Join(m.CheckNotNewer(ctx), m.Close())
+	}
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return pool, nil
 }
 
 func writeLine(w io.Writer, line string) error {

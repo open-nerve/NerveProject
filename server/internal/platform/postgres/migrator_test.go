@@ -140,9 +140,9 @@ func TestMigratorUpStatusDown(t *testing.T) {
 }
 
 // A database that a newer program has migrated is no database with nothing to
-// apply, as goose would have it: checking it and migrating it both fail, with
-// the two versions and what to do about them, and nothing is applied, also
-// when the older program has a migration the database lacks.
+// apply, as goose would have it: checking it and migrating it up or down fail,
+// with the two versions and what to do about them, and nothing is applied or
+// rolled back, also when the older program has a migration the database lacks.
 func TestMigratorRefusesANewerDatabase(t *testing.T) {
 	ctx := context.Background()
 	pool := newPool(t, pgtest.NewEmptyDatabase(t))
@@ -162,7 +162,8 @@ func TestMigratorRefusesANewerDatabase(t *testing.T) {
 		if len(ran) != 0 {
 			t.Errorf("%s: Up() applied %+v, want nothing", name, ran)
 		}
-		for what, err := range map[string]error{"CheckNotNewer": older.CheckNotNewer(ctx), "CheckUpToDate": older.CheckUpToDate(ctx), "Up": upErr} {
+		_, downErr := older.Down(ctx)
+		for what, err := range map[string]error{"CheckNotNewer": older.CheckNotNewer(ctx), "CheckUpToDate": older.CheckUpToDate(ctx), "Up": upErr, "Down": downErr} {
 			if !errors.Is(err, postgres.ErrDatabaseNewer) || errors.Is(err, postgres.ErrPendingMigrations) {
 				t.Errorf("%s: %s() = %v, want ErrDatabaseNewer", name, what, err)
 				continue

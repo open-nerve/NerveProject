@@ -10,7 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/logging"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 // UserCommand is one `nerve users` command on the administrator's use
@@ -29,7 +28,7 @@ func Users(ctx context.Context, cfg config.Config, logOut, out io.Writer, cmd Us
 	if err != nil {
 		return err
 	}
-	pool, err := postgres.NewPool(ctx, cfg.Database)
+	pool, err := openForCommand(ctx, cfg.Database)
 	if err != nil {
 		return err
 	}

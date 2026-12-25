@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -76,12 +77,50 @@ func TestMigrateUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 }
 
 // migrate up does not take a database that a newer nerve has migrated for one
-// with nothing to apply.
-func TestMigrateUpRefusesANewerDatabase(t *testing.T) {
+// with nothing to apply, nor migrate down for one it can roll back. migrate
+// status lists the migrations this nerve knows, and says that the database is
+// past them.
+func TestMigrateOnANewerDatabase(t *testing.T) {
+	cfg := testConfig(t, newerDatabase(t), false)
+	for name, command := range map[string]migrationCommand{"up": migrateUp, "down": migrateDown} {
+		var out bytes.Buffer
+		if err := runMigration(t.Context(), cfg, sampleMigrations, &out, command); !errors.Is(err, postgres.ErrDatabaseNewer) || out.Len() != 0 {
+			t.Errorf("migrate %s = %v, printed %q; want it refused, and nothing printed", name, err, out.String())
+		}
+	}
 	var out bytes.Buffer
-	err := runMigration(t.Context(), testConfig(t, newerDatabase(t), false), sampleMigrations, &out, migrateUp)
-	if !errors.Is(err, postgres.ErrDatabaseNewer) || out.Len() != 0 {
-		t.Errorf("migrate up = %v, printed %q; want it refused, and nothing printed", err, out.String())
+	err := runMigration(t.Context(), cfg, sampleMigrations, &out, migrateStatus)
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if last := lines[len(lines)-1]; err != nil || len(lines) != 4 || !strings.Contains(last, "it is at migration 3, and this program knows them up to 2") {
+		t.Errorf("migrate status = %v, printed\n%swant the two migrations and a line on the newer database", err, out.String())
+	}
+}
+
+// nerve users and nerve workspaces do nothing on a database that a newer nerve
+// has migrated: they would write this nerve's idea of tables that have changed.
+func TestAdministratorCommandsRefuseANewerDatabase(t *testing.T) {
+	db := pgtest.NewDatabase(t)
+	pool := openPool(t, db)
+	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) SELECT max(version_id) + 1, true FROM goose_db_version"); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig(t, db, false)
+	for name, run := range map[string]func(out io.Writer) error{
+		"users create": func(out io.Writer) error {
+			return Users(t.Context(), cfg, io.Discard, out, CreateUser("ann@example.com", "Tr0ub4dor&3"))
+		},
+		"workspaces create": func(out io.Writer) error {
+			return Workspaces(t.Context(), cfg, io.Discard, out, CreateWorkspace("acme", "Acme", "ann@example.com"))
+		},
+	} {
+		var out bytes.Buffer
+		if err := run(&out); !errors.Is(err, postgres.ErrDatabaseNewer) || out.Len() != 0 {
+			t.Errorf("nerve %s = %v, printed %q; want it refused, and nothing printed", name, err, out.String())
+		}
+	}
+	var accounts int
+	if err := pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM users").Scan(&accounts); err != nil || accounts != 0 {
+		t.Errorf("%d accounts, %v; want none", accounts, err)
 	}
 }
 
