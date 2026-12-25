@@ -247,6 +247,23 @@ it.each(
   expect(reads()).toEqual(["/api/v0/projects/A"]);
 });
 
+it("takes a work item's page away with its project, and reads it anew once the project is the caller's again", async () => {
+  await open("A/archives/issues/old");
+  const { app, nerve, workspace } = tab;
+  const caller = (listed: Project[]) =>
+    act(async () => loadProjects(nerve, app.projectRoot.project, workspace, listed));
+  const shown = () => text().includes("A-1") || text().includes("issue.archive.banner_message");
+  expect(shown()).toBe(true);
+  nerve.respond = undefined;
+  await caller([]);
+  expect(shown()).toBe(false);
+  expect(text()).toContain("project_empty_state.invalid_project.title");
+  const before = nerve.to("/api/v0/issues/old").length;
+  await caller([projects.A!]);
+  await until(() => nerve.to("/api/v0/issues/old").length > before, "the work item's read");
+  expect(shown()).toBe(false);
+});
+
 /** Goes to another entry of the browser's history: -1 as Back does, 1 as Forward does. */
 const go = async (by: number) => {
   await act(async () => router.navigate(by));
