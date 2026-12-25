@@ -310,6 +310,26 @@ describe("Reconciled reads of a part in several requests", () => {
     ]);
   });
 
+  it("tells the read, and nobody else, what its answers make so far of the value as it is by then", async () => {
+    const { held, history } = watched();
+    await held.fetch(async () => initial);
+    const seen: (Value | undefined)[] = [];
+    const reading = held.fetchPages(
+      "left",
+      async (send, soFar) => {
+        seen.push(soFar());
+        await send(async () => ({ ...initial, left: 10 }));
+        held.confirm((value) => ({ ...value, mark: "since" }));
+        seen.push(soFar());
+        expect(history.at(-1)).toEqual({ ...initial, mark: "since" });
+      },
+      (value, answer) => ({ ...value, left: value.left + answer.left })
+    );
+    const last = { ...initial, left: initial.left + 10, mark: "since" };
+    expect(await reading).toEqual(last);
+    expect(seen).toEqual([initial, last]);
+  });
+
   it("keeps what another part answered, and what the value received, meanwhile", async () => {
     const { held } = watched();
     await held.fetch(async () => initial);

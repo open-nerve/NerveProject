@@ -47,12 +47,13 @@ afterEach(() => {
 const listed = (names: string) => new FakeIssueLists([...names].map((id, n) => listIssue(id, n * 10)));
 /** The IDs of a list too long for letters, in their order. */
 const nth = (n: number) => String(n).padStart(3, "0");
-/** nerve's list of so many work items of each state: a1, a2 and on of A. */
-const states = (counts: Record<string, number>) =>
+/** nerve's list of so many work items of each state: a1, a2 and on of A; most is the most it gives in a page. */
+const states = (counts: Record<string, number>, most?: number) =>
   new FakeIssueLists(
     Object.entries(counts).flatMap(([state_id, count]) =>
       Array.from({ length: count }, (_, n) => listIssue(`${state_id.toLowerCase()}${n + 1}`, n * 10, { state_id }))
-    )
+    ),
+    most
   );
 const bound = (query: ProjectIssueQuery = {}) =>
   new IssueListBinding(tab.app.issue, {
@@ -375,6 +376,85 @@ describe("a list read again comes back as far as the user has read it", () => {
     await until(() => anew.settled, "the read begun anew");
     expect(held[2]!.query.cursor).toBeUndefined();
     expect([shown(list), list.due()]).toEqual(["bcd", []]);
+  });
+});
+
+describe("someone else's change between the requests of one read of a list", () => {
+  /** The list by state, read again whole, its group A on to where it was: the request for that is out. */
+  const readingOn = async (counts: Record<string, number>, pages: number, most?: number) => {
+    nerve = states(counts, most);
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    for (let page = 1; page < pages; page++) {
+      // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
+      await list.fetchNext("A");
+    }
+    holding = true;
+    const again = track(list.fetchFirst());
+    nerve.answer(await request(1));
+    return { list, again, further: await request(2) };
+  };
+  const whole = (list: IssueListBinding) => [shown(list, "A"), list.group("A")?.total, list.due()];
+
+  it.each([
+    ["comes forward, over the place read to", () => changed("a5", -10, { state_id: "A" }), "a5a1a2a3a4a6"],
+    ["is new, before that place", () => changed("a0", -10, { state_id: "A" }), "a0a1a2a3a4a5"],
+    ["leaves the group from before that place", () => nerve.remove("a1"), "a2a3a4a5a6"],
+  ])("has the group read once more, for a work item that %s", async (_, change, after) => {
+    const { list, again, further } = await readingOn({ A: 6, B: 1 }, 3);
+    change();
+    nerve.answer(further);
+    const more = await request(3);
+    expect(more.query).toMatchObject({ group_key: "A", limit: "6" });
+    expect(more.query).not.toHaveProperty("cursor");
+    expect(shown(list, "A"), "until it is whole").toBe("a1a2a3a4a5a6");
+    nerve.answer(more);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect(whole(list)).toEqual([after, nerve.page({ group_by: "state_id", group_key: "A" }).total, []]);
+    expect(held).toHaveLength(3);
+  });
+
+  it("has the group read once more only, though it changes once more between the requests of that", async () => {
+    const { list, again, further } = await readingOn({ A: 4, B: 1 }, 2, 2);
+    changed("a4", -10, { state_id: "A" });
+    nerve.answer(further);
+    nerve.answer(await request(3));
+    const last = await request(4);
+    changed("a3", -20, { state_id: "A" });
+    nerve.answer(last);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect(whole(list)).toEqual(["a4a1a2", 4, []]);
+    expect(held).toHaveLength(4);
+  });
+
+  it("has nothing more read where it is the user's own, which the read goes by", async () => {
+    const { list, again, further } = await readingOn({ A: 4, B: 1 }, 2);
+    const { writes } = tab.app.issue;
+    const moved = listIssue("a1", 0, { state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
+    const change = track(
+      writes.updateIssue("a1", () => ({ state_id: "B" }), undefined, tab.app.issue.scope("ws", "A"))
+    );
+    await until(() => tab.nerve.calls.some(({ method }) => method === "PATCH"), "the change");
+    nerve.set(moved);
+    tab.nerve.calls.find(({ method }) => method === "PATCH")!.answer(json(200, { ...issueDetailOf("a1"), ...moved }));
+    await until(() => change.settled, "nerve's answer");
+    nerve.answer(further);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect(held).toHaveLength(2);
+    expect([shown(list, "A"), list.group("A")?.total, shown(list, "B")]).toEqual(["a2a3a4", 3, "a1b1"]);
+  });
+
+  it("has nothing more read where the group goes on: its next page says the rest", async () => {
+    const { list, again, further } = await readingOn({ A: 8, B: 1 }, 3);
+    nerve.remove("a1");
+    nerve.answer(further);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect(held).toHaveLength(2);
+    expect(list.group("A")?.nextCursor).not.toBeNull();
   });
 });
 

@@ -98,12 +98,13 @@ export class Reconciled<V> {
 
   /**
    * Reads one part in as many requests as read sends, and shows it once read has ended: what is shown is then what it
-   * would be had each answer been written as it came (fetchPart), the changes confirmed in between made on it. Nothing
-   * is sent, nor written, once another read or invalidate has taken over.
+   * would be had each answer been written as it came (fetchPart), the changes confirmed in between made on it. Read can
+   * ask what that is so far, to tell whether its answers fit together. Nothing is sent, nor written, once another read
+   * or invalidate has taken over.
    */
   async fetchPages(
     part: string,
-    read: (send: Send<V>) => Promise<unknown>,
+    read: (send: Send<V>, soFar: () => V | undefined) => Promise<unknown>,
     merge: (held: V, answer: V) => V
   ): Promise<V | undefined> {
     if (this.value === undefined) return undefined;
@@ -124,10 +125,12 @@ export class Reconciled<V> {
       reading.steps.push((value) => changes.reduce<V>((made, change) => change(made, answer), merge(value, answer)));
       return answer;
     };
+    const soFar = () =>
+      this.value === undefined ? undefined : reading.steps.reduce<V>((made, step) => step(made), this.value);
     try {
-      await read(send);
-      if (!current() || this.value === undefined) return undefined;
-      const value = reading.steps.reduce<V>((made, step) => step(made), this.value);
+      await read(send, soFar);
+      const value = current() ? soFar() : undefined;
+      if (value === undefined) return undefined;
       runInAction(() => {
         this.value = value;
         this.answeredAt = ++answersWritten;

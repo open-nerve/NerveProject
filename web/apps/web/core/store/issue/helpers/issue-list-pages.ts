@@ -63,7 +63,7 @@ export class IssueListPages {
       if (part === null && !unread) list.reconciled.invalidate();
       const value = await (part === null && unread
         ? list.reconciled.fetch(() => this.read({ part, first: true, cursor: null, lower: null }))
-        : list.reconciled.fetchPages(key, (send) => this.toWhereItWas(part, send), this.merge));
+        : list.reconciled.fetchPages(key, (send, soFar) => this.toWhereItWas(part, send, soFar), this.merge));
       if (value !== undefined) {
         // Only the whole list says where to; read whole, a list has nothing left to say, and this ends there.
         if (part && this.hasLost(part, held, value)) list.markStale();
@@ -102,32 +102,53 @@ export class IssueListPages {
     });
   }
   /**
-   * Reads part, or the whole list, from its start down to where the user has read: as many rows of each group as it
-   * shows him. The first page of a grouped list is its own one; a read of one part asks at once for as many of its rows
-   * as a page may hold. Each part then goes on by nerve's cursor, however few rows a page came with.
+   * Reads part, or the whole list, from its start down to where the user has read, each of its parts on by itself. A
+   * part whose pages do not fit together, as someone else has moved a work item over the place one ends at, is read
+   * once more: once only, for it may change again however often it is read.
    */
-  private async toWhereItWas(part: PagePart | null, send: Send<PagedGroups>): Promise<void> {
-    const { list } = this;
-    const rows = (one: PagePart) => this.rows(one).length;
-    const { group_by, limit: own } = list.scope.query;
-    const only = part ?? (group_by ? undefined : { group: "" });
-    const limit = only && own !== undefined ? Math.max(own, Math.min(MOST, rows(only))) : own;
-    const first = await send(() => this.read({ part, first: true, cursor: null, lower: null, limit }));
+  private async toWhereItWas(
+    part: PagePart | null,
+    send: Send<PagedGroups>,
+    soFar: () => PagedGroups | undefined
+  ): Promise<void> {
+    const first = await send(() => this.readStart(part));
     await Promise.all(
       pageAnswer(first).read.rowParts.map(async (one) => {
-        let page = groupAt(first, one);
-        let missing = rows(one) - (page?.rows.length ?? 0);
-        while (page?.nextCursor && missing > 0) {
-          const { nextCursor: cursor, cursorBoundary: lower } = page;
-          // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
-          const next = await send(() =>
-            this.read({ part: one, first: false, cursor, lower, limit: Math.min(MOST, missing) })
-          );
-          page = groupAt(next, one);
-          missing -= page?.rows.length ?? 0;
-        }
+        if (!(await this.readOn(one, first, send))) return;
+        const made = soFar();
+        const read = made && groupAt(made, one);
+        if (read?.nextCursor === null && read.rows.length !== read.total)
+          await this.readOn(one, await send(() => this.readStart(one)), send);
       })
     );
+  }
+  /**
+   * The first page of part, or of the whole list: a grouped list's own one of each group, but of one part as many rows as
+   * it shows, if a page may hold them.
+   */
+  private readStart(part: PagePart | null): Promise<PageAnswer> {
+    const { group_by, limit: own } = this.list.scope.query;
+    const only = part ?? (group_by ? undefined : { group: "" });
+    const limit = only && own !== undefined ? Math.max(own, Math.min(MOST, this.rows(only).length)) : own;
+    return this.read({ part, first: true, cursor: null, lower: null, limit });
+  }
+  /**
+   * Reads part on from its first page by nerve's cursor, however few rows a page comes with, to as many rows as it shows
+   * the user; gives whether that took another page.
+   */
+  private async readOn(part: PagePart, first: PagedGroups, send: Send<PagedGroups>): Promise<boolean> {
+    let page = groupAt(first, part);
+    let missing = this.rows(part).length - (page?.rows.length ?? 0);
+    let several = false;
+    while (page?.nextCursor && missing > 0) {
+      const { nextCursor: cursor, cursorBoundary: lower } = page;
+      const limit = Math.min(MOST, missing);
+      // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
+      page = groupAt(await send(() => this.read({ part, first: false, cursor, lower, limit })), part);
+      missing -= page?.rows.length ?? 0;
+      several = true;
+    }
+    return several;
   }
   /**
    * Reads part on from where it ends; gives the list as it is when part has no page more. A read of it from its start
