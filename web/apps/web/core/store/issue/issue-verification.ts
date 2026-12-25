@@ -60,18 +60,18 @@ export class IssueVerification {
   isVerifying(list: IssueListBinding): boolean {
     return [...this.inFlight.keys()].some((id) => this.belongs(id, list));
   }
-  hasRefusal(list: IssueListBinding): boolean {
-    return [...this.records.values()].some((record) => !!record.error && this.belongs(record.id, list));
+  /** Why nerve could not say what a work item of the list's projects is: the last of those it has yet to give. */
+  refusal(list: IssueListBinding): unknown {
+    return [...this.records.keys()]
+      .filter((id) => this.belongs(id, list))
+      .map((id) => this.getError(id))
+      .findLast((error) => error !== undefined);
   }
   canAccept(id: string, token: IssueReadToken): boolean {
     return token.serial > (this.records.get(id)?.freshnessFloor ?? -1);
   }
   accept(id: string, token: IssueReadToken): void {
-    if (this.canAccept(id, token)) {
-      const error = this.records.get(id)?.error;
-      if (error) for (const list of this.root.registeredLists) list.clearVerificationError(error);
-      runInAction(() => this.records.delete(id));
-    }
+    if (this.canAccept(id, token)) runInAction(() => this.records.delete(id));
   }
   blocksPage(list: IssueListBinding, token: IssueReadToken): boolean {
     return [...this.records.values()].some(
@@ -230,7 +230,6 @@ export class IssueVerification {
       // Its rows are held back with it. The lists are read again where they still count one that is not there.
       if (missing && held) for (const list of this.root.listsForIssue(id)) list.observeMissing(held);
       if (missing) return undefined;
-      for (const list of this.root.listsForIssue(id)) list.fail(error);
       throw error;
     }
     if (!ownsRequest() || !this.root.isPermitted(token, [answer.project_id], answer.workspace_id)) return undefined;
@@ -252,7 +251,6 @@ export class IssueVerification {
         return this.read(id, overtaken && retryStaleDetail, request);
       const error = new Error("The issue detail was superseded; retry the read");
       runInAction(() => this.records.set(id, { ...uncertain, status: "unconfirmed", withheld: true, error }));
-      for (const list of this.root.listsForIssue(id)) list.fail(error);
       return undefined;
     }
     // The lists it was found to have moved in know already (observeRead); some cannot tell from its fields.

@@ -28,10 +28,10 @@ afterEach(() => {
 const root = () => tab.app.issue;
 const holds = (issue = issueDetailOf("x")) => root().issues.acceptRead(issue, root().captureRead());
 const shown = () => root().issues.getIssueById("x")?.name;
-const list = (query: ProjectIssueQuery = {}) =>
+const list = (query: ProjectIssueQuery = {}, projectID = "A") =>
   new IssueListBinding(root(), {
     scope: "project",
-    ...root().scope("ws", "A"),
+    ...root().scope("ws", projectID),
     query: { order_by: "sort_order", ...query },
   });
 
@@ -245,6 +245,51 @@ describe.each(["first", "next"])("a list whose %s page failed as well as a work 
     call.answer(json(200, issueDetailOf("x")));
     await until(() => ended.settled, "the work item");
     expect(asked.error).toMatchObject({ status: 503 });
+  });
+});
+
+describe("a list, of a work item of its project that nerve could not give", () => {
+  /** The work item's page has it read again, and nerve answers so. */
+  async function answeredAgain(id: string, answer: Response) {
+    const path = `/api/v0/issues/${id}`;
+    const at = tab.nerve.to(path).length;
+    const ended = track(root().issues.refreshAuthoritative(id));
+    await until(() => tab.nerve.to(path).length > at, "the read again");
+    tab.nerve.to(path)[at]!.answer(answer);
+    await until(() => ended.settled, "its end");
+  }
+
+  it.each([
+    ["nerve gives it", () => answeredAgain("x", json(200, issueDetailOf("x")))],
+    ["nerve says that it is gone", () => answeredAgain("x", problem(404, "issue.not_found"))],
+    ["the user has deleted it", () => deletedIssue(tab, "x")],
+  ])("says so until %s", async (_, settled) => {
+    holds();
+    const asked = list();
+    await answeredAgain("x", problem(503, "server_busy"));
+    expect(asked.error).toMatchObject({ status: 503 });
+    await settled();
+    expect(asked.error).toBeUndefined();
+  });
+
+  it("says so still once nerve has given another that had failed after it", async () => {
+    holds();
+    holds(issueDetailOf("y"));
+    const asked = list();
+    await answeredAgain("x", problem(503, "server_busy"));
+    await answeredAgain("y", problem(500, "internal"));
+    expect(asked.error).toMatchObject({ status: 500 });
+    await answeredAgain("y", json(200, issueDetailOf("y")));
+    expect(asked.error).toMatchObject({ status: 503 });
+  });
+
+  it("says nothing of one of another project, nor of what the caller could not have before his permissions changed", async () => {
+    holds();
+    const [asked, other] = [list(), list({}, "B")];
+    await answeredAgain("x", problem(403, "forbidden"));
+    expect([asked.error, other.error]).toEqual([expect.objectContaining({ status: 403 }), undefined]);
+    permissionRenewed();
+    expect(asked.error).toBeUndefined();
   });
 });
 

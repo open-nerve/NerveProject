@@ -37,14 +37,12 @@ export class IssueListBinding {
     return !this.permissionStale && this.root.verification.isVerifying(this);
   }
   /** The pages nerve did not give, each with why, until it does: only an explicit retry asks for them again. */
-  private readonly failedReads = new Map<string, WantedPage & Readonly<{ error: unknown }>>();
-  /** Why the list is not shown in full, or not as new as it should be: the last thing that failed of it. */
-  error: unknown;
+  private readonly failedReads = observable.map<string, WantedPage & Readonly<{ error: unknown }>>({}, { deep: false });
   constructor(
     readonly root: IIssueRootStore,
     readonly scope: IssueListScope
   ) {
-    makeObservable<this, "permissionStale">(this, { error: observable.ref, permissionStale: observable });
+    makeObservable<this, "permissionStale">(this, { permissionStale: observable });
     for (const value of Object.values(scope.query)) if (Array.isArray(value)) Object.freeze(value);
     Object.freeze(scope.query);
     Object.freeze(scope);
@@ -68,15 +66,18 @@ export class IssueListBinding {
   }
   invalidatePermission(): void {
     this.reconciled.invalidate();
-    this.failedReads.clear();
     runInAction(() => {
       this.permissionStale = true;
-      this.error = undefined;
+      this.failedReads.clear();
       this.pages.forget();
     });
   }
   get value(): PagedGroups | undefined {
     return this.permissionStale ? undefined : this.reconciled.value;
+  }
+  /** Why the list is not shown in full, or not as new as it should be: a page nerve did not give, or a work item. */
+  get error(): unknown {
+    return [...this.failedReads.values()].at(-1)?.error ?? this.root.verification.refusal(this);
   }
   /** How many work items the list holds, those it does not show yet among them. */
   get total(): number | undefined {
@@ -104,7 +105,6 @@ export class IssueListBinding {
       runInAction(() => {
         this.reconciled.value = value;
         this.permissionStale = false;
-        this.error = undefined;
       });
       return value;
     }
@@ -115,23 +115,15 @@ export class IssueListBinding {
       const value = part && !first ? await this.pages.next(part, current) : await this.pages.first(part);
       if (value === undefined || !current()) return undefined;
       // Shown from now on, whatever work item of it is still being read again.
-      if (part === null) {
-        this.failedReads.clear();
-        runInAction(() => {
+      runInAction(() => {
+        if (part) this.failedReads.delete(pageKey(page));
+        else {
+          this.failedReads.clear();
           this.permissionStale = false;
-        });
-      } else this.failedReads.delete(pageKey(page));
+        }
+      });
       await this.root.verification.drain(this, round);
-      if (!current()) return undefined;
-      if (!this.failedReads.size)
-        runInAction(() => {
-          this.error = undefined;
-        });
-      return value;
-    } catch (error) {
-      // A page has said so itself as its read ended; a work item of the list, read again, has not.
-      this.fail(error);
-      throw error;
+      return current() ? value : undefined;
     } finally {
       this.root.verification.end(round);
     }
@@ -219,20 +211,10 @@ export class IssueListBinding {
   observeMissing(issue: Issue): void {
     this.markPlacesStale(issuePlaces(issue, this.context));
   }
-  /** Nerve did not give the page or, without one, could not say what some work item of the list is. */
-  fail(error: unknown, page?: WantedPage): void {
+  /** nerve did not give the page. */
+  fail(error: unknown, page: WantedPage): void {
     if (!this.root.active || error instanceof SessionChangedError) return;
-    if (page) this.failedReads.set(pageKey(page), { ...page, error });
-    runInAction(() => {
-      this.error = error;
-    });
-  }
-  /** nerve has said what the work item is that failed for that reason; what else failed still stands. */
-  clearVerificationError(error: unknown): void {
-    if (this.error === error)
-      runInAction(() => {
-        this.error = [...this.failedReads.values()].at(-1)?.error;
-      });
+    runInAction(() => this.failedReads.set(pageKey(page), { ...page, error }));
   }
   /** The places are to be read again; the whole list for one it has never had, which no read of its parts brings. */
   private markPlacesStale(places: readonly (PagePart | null)[]): void {
@@ -242,10 +224,10 @@ export class IssueListBinding {
   markStale(): void {
     this.reconciled.confirm((value) => ({ ...value, stale: true }));
   }
+  /** The list cannot be told of a change, as what places its rows could not be read: the whole is to be asked for. */
   markUnavailable(error: unknown): void {
-    this.failedReads.clear();
     this.reconciled.invalidate();
-    this.fail(error);
+    this.fail(error, { part: null, first: true });
     this.markStale();
   }
   group(group = "", subgroup?: string): Group | undefined {

@@ -580,6 +580,25 @@ describe("what a list says it is read for", () => {
 });
 
 describe("a next page that failed", () => {
+  it("is what the list says failed, until it is read: then another that failed before it", async () => {
+    nerve = states({ A: 4, B: 4 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    holding = true;
+    const [ofA, ofB] = [track(list.fetchNext("A")), track(list.fetchNext("B"))];
+    await request(2);
+    held[0]!.answer(problem(503, "server_busy"));
+    await until(() => ofA.settled, "A's failure");
+    held[1]!.answer(problem(500, "internal"));
+    await until(() => ofB.settled, "B's failure");
+    expect(list.error).toMatchObject({ status: 500 });
+    holding = false;
+    await list.fetchNext("B");
+    expect(list.error).toMatchObject({ status: 503 });
+    await list.fetchNext("A");
+    expect(list.error).toBeUndefined();
+  });
+
   it("is retried from where the list ends once a read again of it is in", async () => {
     nerve = listed("abcdef");
     const list = bound();

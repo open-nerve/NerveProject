@@ -211,6 +211,23 @@ it("verification refusal waits through rerenders and a new mount opens one retry
   await mount(list);
   await requestCount(3);
 });
+it("a retry that finds the work item gone has the group it was in read again, and leaves nothing to retry", async () => {
+  const list = tab.app.issue.projectIssues.currentList!;
+  await mount(list);
+  await act(async () => void tab.app.issue.issues.refreshAuthoritative("a").catch(() => {}));
+  await requestCount(2);
+  await answer(1, 503);
+  expect(list.error).toMatchObject({ status: 503 });
+  await act(async () => container.querySelector("button")!.click());
+  await requestCount(3);
+  nerve.remove("a");
+  await answer(2, 404);
+  await requestCount(4);
+  expect(tab.nerve.calls[3]).toMatchObject({ path: "/api/v0/projects/A/issues", query: { group_key: "A" } });
+  await answer(3);
+  expect([list.error, list.group("A")?.rows, list.group("A")?.stale]).toEqual([undefined, [], false]);
+  await requestCount(4);
+});
 it("remountRetriesRefusedVerificationWhileAnotherWholeIsStillPending", async () => {
   const list = tab.app.issue.projectIssues.currentList!;
   await mount(list);

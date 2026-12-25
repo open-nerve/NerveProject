@@ -57,7 +57,7 @@ export function useStaleParts(
     if (error && reported.current !== error) show(error);
     if (verifying) return;
     if (error) {
-      if (firstDisplay && list.root.verification.hasRefusal(list)) void retry();
+      if (firstDisplay && list.root.verification.refusal(list)) void retry();
     } else if (due) void followInSession<unknown>(() => list.refreshStale(visible), { failed: show });
   }, [list, error, verifying, current, retry, due, show, visible]);
   return { retry, failed: !!error };

@@ -489,7 +489,7 @@ it("authoritativeFirstStaleDetailGetsOnlyOneFreshRetry", async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect(tab.nerve.calls).toHaveLength(2);
   expect(tab.app.issue.issues.getIssueDetailById("x")).toBeUndefined();
-  expect(tab.app.issue.verification.hasRefusal(list())).toBe(true);
+  expect(tab.app.issue.verification.refusal(list())).toBeInstanceOf(Error);
 });
 
 it("confirmedDeleteEndsPendingVerificationAndOldGetCannotScheduleFollowup", async () => {
