@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 )
 
 // Job declares a worker, a periodic schedule, or both. Schedule integrity is
@@ -44,6 +45,13 @@ func Register[T river.JobArgs](worker river.Worker[T]) *WorkerRegistration {
 	r.kind = args.Kind()
 	if r.kind == "" {
 		r.err = errors.New("empty worker kind")
+		return r
+	}
+	// Every worker says how long a run may take. River would cut one that does
+	// not after a minute, however much it has to do, and one that answers -1
+	// never; nor would it rescue that one's job from a process that was killed.
+	if worker.Timeout(&river.Job[T]{JobRow: &rivertype.JobRow{}, Args: args}) <= 0 {
+		r.err = fmt.Errorf("kind %s has no timeout of its own", r.kind)
 		return r
 	}
 	r.queue = queueOf(args, nil)

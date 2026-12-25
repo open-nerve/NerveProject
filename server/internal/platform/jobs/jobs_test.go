@@ -76,6 +76,8 @@ func (w *probeWorker) Work(ctx context.Context, job *river.Job[probeArgs]) error
 	return w.work(ctx, job)
 }
 
+func (*probeWorker) Timeout(*river.Job[probeArgs]) time.Duration { return time.Minute }
+
 // probeJob is a periodic job every interval, the first at once.
 func probeJob(interval time.Duration, work func(ctx context.Context, job *river.Job[probeArgs]) error) Job {
 	return Job{

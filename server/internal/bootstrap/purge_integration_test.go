@@ -27,6 +27,8 @@ type purgeControlWorker struct {
 
 func (*purgeControlWorker) Work(context.Context, *river.Job[purgeControlArgs]) error { return nil }
 
+func (*purgeControlWorker) Timeout(*river.Job[purgeControlArgs]) time.Duration { return time.Minute }
+
 // The runner and periodic producer are real. Only the module boundary is held,
 // so removing production UniqueOpts exposes another active job immediately.
 func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {

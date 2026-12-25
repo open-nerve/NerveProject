@@ -13,6 +13,12 @@ import (
 // cycles that have ended, and the id of its schedule (M6 P4 spec 2.5).
 const FreezeCyclesKind = "planning.freeze_cycles"
 
+// freezeCyclesTimeout bounds a run: a transaction for each project with a
+// cycle that has ended, one after another. The first run of an instance that
+// was down for long, or was just upgraded, has the most to do; a project done
+// stays done, and the next run goes on with the rest.
+const freezeCyclesTimeout = 15 * time.Minute
+
 // FreezeCyclesUseCase is the use case the job runs: app.FreezeCycles.
 type FreezeCyclesUseCase interface {
 	Execute(ctx context.Context) (int, error)
@@ -41,6 +47,11 @@ func NewFreezeCyclesWorker(uc FreezeCyclesUseCase) *FreezeCyclesWorker {
 func (w *FreezeCyclesWorker) Work(ctx context.Context, _ *river.Job[FreezeCyclesArgs]) error {
 	_, err := w.uc.Execute(ctx)
 	return err
+}
+
+// Timeout is freezeCyclesTimeout.
+func (w *FreezeCyclesWorker) Timeout(*river.Job[FreezeCyclesArgs]) time.Duration {
+	return freezeCyclesTimeout
 }
 
 // FreezeCyclesJob schedules the freeze on the periodic queue when the server

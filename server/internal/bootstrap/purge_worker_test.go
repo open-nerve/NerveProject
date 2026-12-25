@@ -34,6 +34,15 @@ func TestPurgeCursorRecordOutputFailureIsNotCompletion(t *testing.T) {
 	}
 }
 
+// A run stops by itself at its budget: the worker's timeout leaves it five
+// seconds more to give its progress back.
+func TestThePurgesTimeoutIsItsBudgetAndFiveSeconds(t *testing.T) {
+	uc := newPurgeDeleted(nil, clockAt(time.Now()), time.Now, 60*24*time.Hour, 1, 2*time.Minute)
+	if got := (&purgeWorker{uc: uc}).Timeout(&river.Job[purgeArgs]{}); got != 2*time.Minute+5*time.Second {
+		t.Fatalf("timeout %s; want the budget and 5s", got)
+	}
+}
+
 func TestPurgeCursorBadOutputDoesNotCallOwner(t *testing.T) {
 	uc := newPurgeDeleted([]purgeModule{{"issue", purgeFunc(func(context.Context, time.Time, int, purge.Cursor) (purge.Progress, error) {
 		t.Fatal("owner called for bad output")

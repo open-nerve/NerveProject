@@ -13,6 +13,11 @@ import (
 // the id of its schedule.
 const TrimVersionsKind = "issue.trim_description_versions"
 
+// trimVersionsTimeout bounds a run: a transaction for each project of the
+// instance, one after another. A project done stays done, so the next
+// attempt passes over it quickly.
+const trimVersionsTimeout = 15 * time.Minute
+
 // TrimVersionsUseCase is the use case the job runs: app.TrimVersions.
 type TrimVersionsUseCase interface {
 	Execute(ctx context.Context) (int, error)
@@ -39,6 +44,11 @@ func NewTrimVersionsWorker(uc TrimVersionsUseCase) *TrimVersionsWorker {
 func (w *TrimVersionsWorker) Work(ctx context.Context, _ *river.Job[TrimVersionsArgs]) error {
 	_, err := w.uc.Execute(ctx)
 	return err
+}
+
+// Timeout is trimVersionsTimeout.
+func (w *TrimVersionsWorker) Timeout(*river.Job[TrimVersionsArgs]) time.Duration {
+	return trimVersionsTimeout
 }
 
 // TrimVersionsJob schedules description retention when the server starts, then every

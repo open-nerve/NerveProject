@@ -89,11 +89,15 @@ type failingCleanup struct{ err error }
 
 func (f failingCleanup) Execute(context.Context) (int, error) { return 3, f.err }
 
-// A failed cleanup fails the job, so that River retries it.
+// A failed cleanup fails the job, and a run has a minute.
 func TestCleanupWorkerFailsWithTheCleanup(t *testing.T) {
 	boom := errors.New("connection reset")
+	w := riveradapter.NewCleanupWorker(failingCleanup{boom})
 
-	if err := riveradapter.NewCleanupWorker(failingCleanup{boom}).Work(context.Background(), &river.Job[riveradapter.CleanupArgs]{}); !errors.Is(err, boom) {
+	if err := w.Work(context.Background(), &river.Job[riveradapter.CleanupArgs]{}); !errors.Is(err, boom) {
 		t.Errorf("Work() = %v, want %v", err, boom)
+	}
+	if got := w.Timeout(&river.Job[riveradapter.CleanupArgs]{}); got != time.Minute {
+		t.Errorf("Timeout() = %s, want 1m", got)
 	}
 }

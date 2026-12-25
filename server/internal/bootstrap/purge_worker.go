@@ -54,6 +54,12 @@ func (w *purgeWorker) Work(ctx context.Context, job *river.Job[purgeArgs]) error
 	return nil
 }
 
+// Timeout is the budget and 5 s: a run stops by itself at its budget, and
+// has the rest to give its progress back.
+func (w *purgeWorker) Timeout(*river.Job[purgeArgs]) time.Duration {
+	return w.uc.budget + 5*time.Second
+}
+
 // purgeJob excludes completed jobs from uniqueness so the next period can run,
 // while an old running or retryable job prevents a new overlapping cleanup.
 func purgeJob(uc *purgeDeleted, interval time.Duration) jobs.Job {

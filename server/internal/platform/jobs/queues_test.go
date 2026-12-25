@@ -32,6 +32,8 @@ func (w *queuedWorker) Work(ctx context.Context, job *river.Job[queuedArgs]) err
 	return w.work(ctx, job)
 }
 
+func (*queuedWorker) Timeout(*river.Job[queuedArgs]) time.Duration { return time.Minute }
+
 // A queue the config gives besides River's default and the periodic one is
 // built and worked: a job its args type puts there runs. A runner that built
 // only the two queues of before would leave it waiting (M8 P2c spec §2.3,

@@ -15,6 +15,11 @@ import (
 // the id of its schedule.
 const AutoArchiveKind = "issue.auto_archive"
 
+// autoArchiveTimeout bounds a run: a transaction for each project whose
+// policy asks for archival, one after another, however many there are. A
+// project done stays done, so the next attempt goes on where this one ended.
+const autoArchiveTimeout = 15 * time.Minute
+
 // AutoArchiveUseCase is the use case the job runs: app.AutoArchive.
 type AutoArchiveUseCase interface {
 	Execute(ctx context.Context) (int, error)
@@ -41,6 +46,11 @@ func NewAutoArchiveWorker(uc AutoArchiveUseCase) *AutoArchiveWorker {
 func (w *AutoArchiveWorker) Work(ctx context.Context, _ *river.Job[AutoArchiveArgs]) error {
 	_, err := w.uc.Execute(ctx)
 	return err
+}
+
+// Timeout is autoArchiveTimeout.
+func (w *AutoArchiveWorker) Timeout(*river.Job[AutoArchiveArgs]) time.Duration {
+	return autoArchiveTimeout
 }
 
 // AutoArchiveJob schedules archival when the server starts, then every

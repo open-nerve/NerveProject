@@ -2,6 +2,7 @@ package riveradapter
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -15,6 +16,11 @@ const CrawlLinkKind = "planning.crawl_link"
 // CrawlLinkMaxAttempts bounds the retries of a crawl's database failures,
 // as the work items' crawl.
 const CrawlLinkMaxAttempts = 3
+
+// crawlLinkTimeout bounds a run. The crawler itself gives up on the page and
+// its icon after 5 seconds; the rest is for writing what it found to the
+// link's row, which may have to wait for a request that holds it.
+const crawlLinkTimeout = 30 * time.Second
 
 // CrawlLinkArgs are the link and the exact address its metadata may be
 // written against.
@@ -49,6 +55,11 @@ func NewCrawlLinkWorker(uc CrawlLinkUseCase) *CrawlLinkWorker {
 
 func (w *CrawlLinkWorker) Work(ctx context.Context, job *river.Job[CrawlLinkArgs]) error {
 	return w.uc.Execute(ctx, job.Args.LinkID, job.Args.URL)
+}
+
+// Timeout is crawlLinkTimeout.
+func (w *CrawlLinkWorker) Timeout(*river.Job[CrawlLinkArgs]) time.Duration {
+	return crawlLinkTimeout
 }
 
 // CrawlLinkJob declares the request-driven worker, without a schedule.

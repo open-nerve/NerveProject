@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -48,7 +49,11 @@ func TestCrawlLinkWorker(t *testing.T) {
 				cancel()
 			}
 			uc := &crawlCall{err: tc.err}
-			err := riveradapter.NewCrawlLinkWorker(uc).Work(ctx, &river.Job[riveradapter.CrawlLinkArgs]{Args: args})
+			worker, task := riveradapter.NewCrawlLinkWorker(uc), &river.Job[riveradapter.CrawlLinkArgs]{Args: args}
+			if got := worker.Timeout(task); got != 30*time.Second {
+				t.Fatalf("timeout %s; want 30s", got)
+			}
+			err := worker.Work(ctx, task)
 			if !errors.Is(err, tc.err) || uc.ctx != ctx || uc.id != id || uc.url != args.URL {
 				t.Fatalf("worker err=%v ctx=%v id=%s url=%q; want original call and error %v", err, uc.ctx, uc.id, uc.url, tc.err)
 			}

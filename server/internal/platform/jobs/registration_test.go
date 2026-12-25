@@ -31,6 +31,20 @@ type otherWorker struct {
 
 func (*otherWorker) Work(context.Context, *river.Job[otherArgs]) error { return nil }
 
+func (*otherWorker) Timeout(*river.Job[otherArgs]) time.Duration { return 15 * time.Minute }
+
+// untimedWorker says nothing about how long a run may take.
+type untimedWorker struct {
+	river.WorkerDefaults[otherArgs]
+}
+
+func (*untimedWorker) Work(context.Context, *river.Job[otherArgs]) error { return nil }
+
+// endlessWorker asks River for no timeout at all, which it writes as -1.
+type endlessWorker struct{ untimedWorker }
+
+func (*endlessWorker) Timeout(*river.Job[otherArgs]) time.Duration { return -1 }
+
 func runnerConfig() Config {
 	return Config{Queues: map[string]int{river.QueueDefault: 10, "periodic": 2}, ShutdownTimeout: time.Second, Logger: slog.New(slog.DiscardHandler)}
 }
@@ -67,6 +81,8 @@ func TestJobRegistration(t *testing.T) {
 		{name: "typed nil worker", jobs: []Job{{Worker: Register(nilWorker)}}, want: "nil worker"},
 		{name: "empty descriptor", jobs: []Job{{Worker: &WorkerRegistration{}}}, want: "invalid worker registration"},
 		{name: "empty worker kind", jobs: []Job{{Worker: Register(&emptyWorker{})}}, want: "empty worker kind"},
+		{name: "worker without a timeout", jobs: []Job{{Worker: Register(&untimedWorker{})}}, want: "kind jobs_test.other has no timeout of its own"},
+		{name: "worker without end", jobs: []Job{{Worker: Register(&endlessWorker{})}}, want: "kind jobs_test.other has no timeout of its own"},
 		{name: "nil args", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(nil)}}, want: "nil periodic args"},
 		{name: "typed nil args", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(nilArgs)}}, want: "nil periodic args"},
 		{name: "empty args kind", jobs: []Job{{Worker: Register(&otherWorker{}), Periodic: periodic(emptyArgs{})}}, want: "empty periodic kind"},
