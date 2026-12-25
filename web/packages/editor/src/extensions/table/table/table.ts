@@ -242,7 +242,9 @@ export const Table = Node.create<TableOptions>({
         columnResizing({
           handleWidth: this.options.handleWidth,
           cellMinWidth: this.options.cellMinWidth,
-          // View: TableView,
+          // The plugin's own view of a table would take over once React takes ours away with the editor. It reads what is
+          // put into it, so the insert buttons would count as input: as Enter on Android, again for each table redrawn.
+          View: null,
           lastColumnResizable: this.options.lastColumnResizable,
         })
       );
