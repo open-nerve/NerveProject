@@ -13,11 +13,15 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
     appendTransaction(transactions, _old, state) {
       if (!transactions.some((tr) => tr.docChanged)) return null;
       const tr = state.tr;
+      const waiting = new Set<string>();
       state.doc.descendants((node, pos) => {
+        if (node.type.name !== "imageComponent" || node.attrs.src) return;
         const id = node.attrs.id;
         const completed = storage.completed.get(id);
-        if (node.type.name === "imageComponent" && !node.attrs.src && completed)
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: completed, status: "uploaded" });
+        if (completed) tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: completed, status: "uploaded" });
+        // A file goes to its image by the id, so the copy of an image without one yet (in a duplicated block) gets its own.
+        else if (waiting.has(id)) tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: uuid() });
+        else waiting.add(id);
       });
       return tr.docChanged ? tr.setMeta("addToHistory", false) : null;
     },
