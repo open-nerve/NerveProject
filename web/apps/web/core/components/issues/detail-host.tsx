@@ -31,6 +31,9 @@ export const IssueDetailHost = observer(function IssueDetailHost({
 }) {
   const { rootIssueStore: root, openWidget } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
+  // What was typed under one permission is saved under no other (useIssueOperations), so each change of it starts a new
+  // owner. This alone tells of one that the work item does not: it stays as it was where the user's role in the
+  // workspace alone has changed, and while it is being read again nobody knows yet whether it is gone.
   const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
   const error = root.verification.getError(issueId);
   const present = !!root.issues.getIssueById(issueId);

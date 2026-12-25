@@ -257,7 +257,6 @@ export class IssueRootStore {
     runInAction(() => {
       this.active = false;
     });
-    for (const list of this.lists) list.reconciled.invalidate();
     for (const resource of this.resources) resource.dispose();
   }
   /** From now on the list is told of every write and every read that may concern it, until it is taken off again. */

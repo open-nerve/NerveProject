@@ -125,12 +125,11 @@ export class IssueWrites {
           !root.permissionReads.current(dragPermission, operationScope.workspaceID, [operationScope.projectID], true)
         )
           throw new SessionChangedError();
-        const heldNow = root.issues.getIssueById(id);
-        if (!heldNow) throw new Error("Issue has not been read");
         // Where it goes is decided by the work item held in its turn: one accepted while this waited goes to /issues.
-        if (inIntake(root.issues.getIssueDetailById(id)))
+        const detail = root.issues.getIssueDetailById(id);
+        if (detail && inIntake(detail))
           return this.intakeRoute.edit(id, operationScope, () =>
-            root.intakeApi.update(id, intakeUpdateBody(updateBody(makeBody(heldNow)))).finally(answered)
+            root.intakeApi.update(id, intakeUpdateBody(updateBody(makeBody(detail)))).finally(answered)
           );
         return (await this.confirmation.write(
           id,
