@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import React from "react";
 // components
+import PageNotFound from "@/app/not-found";
 import { PageHead } from "@/components/core/page-title";
 import { ProfileIssuesPage } from "@/components/profile/profile-issues";
 import { parseProfileView } from "@/lib/profile-view";
@@ -19,7 +19,7 @@ const ProfilePageHeader = {
 
 function ProfileIssuesTypePage({ params }: Pick<Route.ComponentProps, "params">) {
   const profileViewId = parseProfileView(params.profileViewId);
-  if (!profileViewId) return null;
+  if (!profileViewId) return <PageNotFound />;
 
   const header = ProfilePageHeader[profileViewId];
 

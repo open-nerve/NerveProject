@@ -120,9 +120,10 @@ async function mount(view = "assigned") {
   );
 }
 it.each(["constructor", "toString", "unknown", ""])(
-  "rejects %s before mounting tools or reading member issues",
+  "says that %s is not found, before mounting tools or reading member issues",
   async (view) => {
     await mount(view);
+    expect(document.querySelector('a[href="/"]')?.textContent).toBe("Go to Home");
     expect(document.querySelector("[data-profile-view]")).toBeNull();
     expect(displays("[data-desktop]")).toBeNull();
     expect(displays("[data-mobile]")).toBeNull();
