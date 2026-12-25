@@ -66,6 +66,14 @@ function emptyGroup(): Group {
   return { total: 0, rows: [], nextCursor: null, boundary: null, cursorBoundary: null, stale: false };
 }
 
+/**
+ * The keys of the groups that hold work items. A list keeps every group it has had (mergePages), empty once its last
+ * work item has left it or nerve's answer leaves it out.
+ */
+export function nonEmptyGroups(groups: ReadonlyMap<string, Group> | undefined): string[] {
+  return [...(groups ?? [])].flatMap(([key, { total }]) => (total > 0 ? [key] : []));
+}
+
 function checkedTotal(total: number): number {
   if (!Number.isSafeInteger(total) || total < 0) throw new Error("Unsafe page count");
   return total;

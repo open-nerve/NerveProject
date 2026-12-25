@@ -20,7 +20,7 @@ type ColumnScope = {
   workspaceSlug: string | undefined;
   projectId: string | undefined;
   isWorkspaceLevel: boolean;
-  /** The groups nerve's answer has, by their keys, "none" the one of the work items without a value. */
+  /** The groups that hold work items (nonEmptyGroups), by their keys, "none" the one of those without a value. */
   groupIds: string[];
 };
 
@@ -69,7 +69,7 @@ export function getGroupByColumns({
 }
 
 /**
- * The groups nerve's answer has that the directory does not list, None aside, in the answer's order. Each gets a column
+ * The groups with work items that the directory does not list, None aside, in the answer's order. Each gets a column
  * after the directory's: the layouts draw columns, so without one its work items would show nowhere on the page.
  */
 function unlisted({ groupIds }: ColumnScope, listed: Iterable<string>): string[] {

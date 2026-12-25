@@ -3,6 +3,8 @@
 // A project's page grouped by people, by assignee or by creator, shows every work item nerve answers, whatever has
 // become of the person: one who left the project, its guest, one no profile names. nerve assigns none of them a work
 // item anew, so their group takes none from another and offers no new one; those they have reorder in it and leave it.
+// It goes with the last of them, as does the group of a label or a state deleted since: a group the project does not
+// list is on the page for its work items alone.
 // Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
 import { act } from "react";
 import type { ReactNode } from "react";
@@ -16,11 +18,13 @@ import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions } from "@nerve/types";
 import { useGroupIssuesDragNDrop } from "@/hooks/use-group-dragndrop";
 import { StoreContext } from "@/lib/store-context";
-import { answered } from "@/lib/auth/fake-nerve";
+import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-import { issueStoreTab, listIssue } from "@/store/issue/fake-issues";
+import { loadLabels, loadStates } from "@/store/fake-project-lists";
+import { sent } from "@/store/fake-queue";
+import { issueDetailOf, issueStoreTab, listIssue } from "@/store/issue/fake-issues";
 import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
-import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
+import { labelOf, loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { KanBan } from "./kanban/default";
 import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
@@ -326,4 +330,91 @@ it.each(layouts)("offers no new work item in the %s's group of a person who is n
   const quickAdds = [...host.querySelectorAll("button")].filter((button) => button.textContent === "issue.new");
   // An empty list group shows no rows and no quick add; a board's column does.
   expect(quickAdds).toHaveLength(layout === "list" ? 1 : 2);
+});
+
+/** nerve makes the one change out, a drag's: the work item as its fields leave it. */
+const confirm = (id: string, fields: Partial<Issue>) =>
+  act(async () => {
+    expect(tab.nerve.calls.map(({ method, path }) => [method, path])).toEqual([["PATCH", `/api/v0/issues/${id}`]]);
+    tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf(id), ...fields, updated_at: "2026-10-29T00:00:00Z" }));
+    await vi.advanceTimersByTimeAsync(100);
+    tab.nerve.calls.length = 0;
+  });
+/** The groups that offer a new work item, by the names their buttons say. */
+const offers = () =>
+  [...host.querySelectorAll("button[aria-label^='create_work_item: ']")].map((button) =>
+    button.getAttribute("aria-label")!.replace("create_work_item: ", "")
+  );
+
+it.each(layouts)("takes a deleted label's group away from the %s with the read after it", async (layout) => {
+  const [bug, ui] = [labelOf(tab.project, "Bug", 1), labelOf(tab.project, "UI", 2)];
+  await loadLabels(tab.nerve, tab.app.label, [bug, ui], tab.project);
+  const x = listIssue("x", 1000, { label_ids: [bug.id] });
+  const y = listIssue("y", 2000, { label_ids: [ui.id] });
+  await list({ group_by: "label_id" }, { total: 2, groups: [group(bug.id, [x]), group(ui.id, [y])] });
+  await show({ layout, grouping: "labels" });
+  expect(names()).toEqual(["Bug", "UI", "common.none"]);
+
+  // in the project's settings, and back: nerve took the label off its work items
+  await act(async () => {
+    const deletion = () => tab.app.label.deleteLabel(ui.id);
+    await sent(tab.nerve, deletion, ["DELETE", `/api/v0/labels/${ui.id}`], noContent());
+    const unlabelled = group("none", [{ ...y, label_ids: [] }]);
+    await list({ group_by: "label_id" }, { total: 2, groups: [group(bug.id, [x]), unlabelled] });
+  });
+  expect(names()).toEqual(["Bug", "common.none"]);
+  expect(offers()).toEqual(["Bug", "common.none"]);
+});
+
+it("takes the board's column of a state away once it is deleted, its last card dragged to another before", async () => {
+  const [todo, qa] = [stateOf(tab.project, "Todo", "unstarted", 1), stateOf(tab.project, "QA", "started", 2)];
+  await loadStates(tab.nerve, tab.app.state, [todo, qa], tab.project);
+  const x = listIssue("x", 1000, { state_id: todo.id });
+  const y = listIssue("y", 2000, { state_id: qa.id });
+  await list({ group_by: "state_id" }, { total: 2, groups: [group(todo.id, [x]), group(qa.id, [y])] });
+  await show({ layout: "board", grouping: "state" });
+  await drag("y", [qa.id], [todo.id]);
+  await confirm("y", { state_id: todo.id, sort_order: 66535 });
+  // the project's own column stays, empty
+  expect(rows()).toEqual([
+    [todo.id, ["x", "y"]],
+    [qa.id, []],
+  ]);
+
+  await act(async () => {
+    const deletion = () => tab.app.state.deleteState(qa.id);
+    await sent(tab.nerve, deletion, ["DELETE", `/api/v0/states/${qa.id}`], noContent());
+  });
+  expect(names()).toEqual(["Todo"]);
+  expect(offers()).toEqual(["Todo"]);
+});
+
+it.each(layouts)("takes a former member's group away from the %s with the last of his work items", async (layout) => {
+  const leos = ["x", "y"].map((id, at) => listIssue(id, 10 * (at + 1), { assignee_ids: ["u-Leo"] }));
+  await list({ group_by: "assignee_id" }, { total: 2, groups: [group("u-Leo", leos)] });
+  await show({ layout, grouping: "assignees" });
+  await drag("x", ["u-Leo"], ["u-Ann"]);
+  await confirm("x", { assignee_ids: ["u-Ann"], sort_order: 65535 });
+  expect(names()).toEqual(["Ann", "Leo", "common.none"]);
+  await drag("y", ["u-Leo"], ["u-Ann"]);
+  await confirm("y", { assignee_ids: ["u-Ann"], sort_order: 131070 });
+  expect(names()).toEqual(["Ann", "common.none"]);
+});
+
+it("takes a former member's lane away from the board with the last of his work items", async () => {
+  const x = listIssue("x", 1000, { assignee_ids: ["u-Leo"] });
+  await list(
+    { group_by: "priority", sub_group_by: "assignee_id" },
+    {
+      total: 1,
+      groups: [{ key: "none", total: 1, subgroups: [group("u-Leo", [x])] }],
+      subgroup_totals: [{ key: "u-Leo", total: 1 }],
+    }
+  );
+  await show({ layout: "lanes", grouping: "priority", lanes: "assignees" });
+  const lanes = () => [...host.querySelectorAll("button[aria-expanded] .line-clamp-1")].map((name) => name.textContent);
+  expect(lanes()).toEqual(["Ann", "Leo", "common.none"]);
+  await drag("x", ["none", "u-Leo"], ["none", "u-Ann"]);
+  await confirm("x", { assignee_ids: ["u-Ann"], sort_order: 65535 });
+  expect(lanes()).toEqual(["Ann", "common.none"]);
 });
