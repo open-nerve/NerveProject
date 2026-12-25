@@ -7,6 +7,7 @@
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
+import { listedMembers } from "@/components/dropdowns/member/listed-members";
 import type { TPowerKPageType } from "@/components/power-k/core/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -56,7 +57,7 @@ export const PowerKWorkItemContextBasedPages = observer(function PowerKWorkItemC
       {activePage === "update-work-item-assignee" && (
         <PowerKMembersMenu
           handleSelect={handleSelection}
-          userIds={memberIds ?? undefined}
+          userIds={memberIds ? listedMembers(memberIds, entityDetails.assignee_ids) : undefined}
           value={entityDetails.assignee_ids}
         />
       )}

@@ -30,7 +30,10 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
     <Command.Group>
       {userIds?.map((memberId) => {
         const memberDetails = getUserDetails(memberId);
-        if (!memberDetails) return;
+        const isSelected = value.includes(memberId);
+        // one chosen shows without a name too: a press takes them off
+        if (!memberDetails && !isSelected) return;
+        const name = memberDetails?.display_name ?? "—";
 
         return (
           <PowerKModalCommandItem
@@ -45,9 +48,9 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
             }
             // two members may share a display name: each row is valued by its member, and found by the name
             value={memberId}
-            keywords={[memberDetails.display_name]}
-            isSelected={value.includes(memberId)}
-            label={memberDetails?.display_name}
+            keywords={[name]}
+            isSelected={isSelected}
+            label={name}
             onSelect={() => handleSelect(memberId)}
           />
         );
