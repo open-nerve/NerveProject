@@ -50,13 +50,14 @@ func runLocalStorageContract(t *testing.T) {
 		}
 	})
 	logger := slog.New(slog.DiscardHandler)
-	files := config.FilesConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentTransfers: 16}
+	files := config.FilesConfig{SizeLimit: 5242880, MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, MaxConcurrentReads: 64}
 	transfer, err := httpadapter.NewTransfer(httpadapter.Deps{UploadVerifier: s, ReadVerifier: s, Uploader: s, Reader: s, RuntimeNow: func() time.Time { return now }, Files: files, Errors: httpserver.NewAPIErrors(logger)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	router := httpserver.NewRouter(logger)
-	transfer.Register(router, func(h http.Handler) http.Handler { return h })
+	unlimited := func(h http.Handler) http.Handler { return h }
+	transfer.Register(router, unlimited, unlimited)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 	put := func(ctx context.Context, grant domain.UploadGrant, body io.Reader) error {

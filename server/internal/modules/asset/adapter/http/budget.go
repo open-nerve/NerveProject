@@ -8,19 +8,34 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/gate"
 )
 
 const uploadResponseGrace = 5 * time.Second
 
-func (t *Transfer) claim(w http.ResponseWriter) (func(), bool) {
-	select {
-	case t.slots <- struct{}{}:
-		return func() { <-t.slots }, true
-	default:
+// readSlotWait is how long a read waits for a slot before it is refused. An
+// image is read in milliseconds, so the images of a page, which all come at
+// once, get their turn long before that; a read that does not is behind slow
+// downloads, and is better refused than left hanging. The server's global read
+// and write timeouts go on while it waits: this is far below the shipped ones.
+const readSlotWait = 5 * time.Second
+
+// claim takes one of slots for r and returns its release. When it gets none it
+// answers r itself: 503 server_busy, or 499 when r's client went away while it
+// waited.
+func (t *Transfer) claim(w http.ResponseWriter, r *http.Request, slots *gate.Keyed[struct{}]) (func(), bool) {
+	release, err := slots.Enter(r.Context(), struct{}{})
+	switch {
+	case err == nil:
+		return release, true
+	case errors.Is(err, gate.ErrFull), errors.Is(err, gate.ErrTimeout):
 		w.Header().Set("Retry-After", "1")
 		transferProblem(w, http.StatusServiceUnavailable, "server_busy")
-		return nil, false
+	default:
+		t.failed(w, r, err)
 	}
+	return nil, false
 }
 
 // transferBudget uses the real monotonic runtime clock: socket deadlines cannot

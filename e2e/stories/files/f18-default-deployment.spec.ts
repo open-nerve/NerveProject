@@ -48,7 +48,8 @@ test("F18 (page): a default production deployment keeps every kind of file throu
     clock: { offset: 0 },
     files: {
       driver: "local",
-      transfer_rate: { per_minute: 60, burst: 20 },
+      upload_rate: { per_minute: 60, burst: 20 },
+      read_rate: { per_minute: 1200, burst: 200 },
       size_limit: 5242880,
     },
   });

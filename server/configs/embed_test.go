@@ -135,7 +135,8 @@ func TestBuiltInProfiles(t *testing.T) {
 					SizeLimit: 5 << 20, Driver: "local", Local: config.LocalFilesConfig{Root: "./data/files"}, S3: config.S3FilesConfig{PathStyle: true},
 					MinTransferBytesPerSecond: 128 << 10, TransferGrace: 15 * time.Second,
 					TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute,
-					MaxConcurrentTransfers: 16, TransferRate: config.BucketConfig{PerMinute: 60, Burst: 20},
+					MaxConcurrentUploads: 16, UploadRate: config.BucketConfig{PerMinute: 60, Burst: 20},
+					MaxConcurrentReads: 64, ReadRate: config.BucketConfig{PerMinute: 1200, Burst: 200},
 				},
 				Log: config.LogConfig{Level: tt.level, Format: tt.format},
 			}

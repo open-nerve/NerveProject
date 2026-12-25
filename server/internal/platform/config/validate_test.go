@@ -66,7 +66,8 @@ func validConfig() Config {
 		Files: FilesConfig{
 			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 7340032, Driver: "local", Local: LocalFilesConfig{Root: "/private/config-test-files"},
 			MinTransferBytesPerSecond: 262144, TransferGrace: 16 * time.Second, TransferIdleTimeout: 21 * time.Second,
-			MaxTransferDuration: 10 * time.Minute, MaxConcurrentTransfers: 9, TransferRate: BucketConfig{PerMinute: 61, Burst: 21}},
+			MaxTransferDuration: 10 * time.Minute, MaxConcurrentUploads: 9, UploadRate: BucketConfig{PerMinute: 61, Burst: 21},
+			MaxConcurrentReads: 63, ReadRate: BucketConfig{PerMinute: 1201, Burst: 201}},
 		Log: LogConfig{Level: "info", Format: "json"},
 	}
 }
@@ -168,9 +169,12 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"files.transfer_grace: must be positive and at most 1m, got 0s",
 		"files.transfer_idle_timeout: must be positive and at most 1m, got 0s",
 		"files.max_transfer_duration: must be positive and at most 1h, got 0s",
-		"files.max_concurrent_transfers: must be from 1 to 256, got 0",
-		"files.transfer_rate.per_minute: must be at least 1, got 0",
-		"files.transfer_rate.burst: must be at least 1, got 0",
+		"files.max_concurrent_uploads: must be from 1 to 256, got 0",
+		"files.max_concurrent_reads: must be from 1 to 256, got 0",
+		"files.upload_rate.per_minute: must be at least 1, got 0",
+		"files.upload_rate.burst: must be at least 1, got 0",
+		"files.read_rate.per_minute: must be at least 1, got 0",
+		"files.read_rate.burst: must be at least 1, got 0",
 		`log.level: must be one of debug, info, warn, error, got "verbose"`,
 		`log.format: must be text or json, got "xml"`,
 	}

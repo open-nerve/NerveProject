@@ -77,11 +77,17 @@ func New(d Deps) (*Module, error) {
 	}
 	return &Module{transfer: transfer, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }
-func (m *Module) Register(router *httpserver.Router, api *httpserver.API, limiter httpserver.Limiter) {
+
+// TransferLimiters are the raw transfers' buckets by client IP: uploads and
+// reads take no unit from each other.
+type TransferLimiters struct{ Upload, Read httpserver.Limiter }
+
+func (m *Module) Register(router *httpserver.Router, api *httpserver.API, limiters TransferLimiters) {
 	httpadapter.Register(router, api, m.useCases)
+	read := api.TransferMiddleware("file_read", limiters.Read)
 	if m.transfer != nil {
-		m.transfer.Register(router, api.TransferMiddleware(limiter))
+		m.transfer.Register(router, api.TransferMiddleware("file_upload", limiters.Upload), read)
 	} else {
-		httpadapter.RegisterStorageNamespace(router, api.TransferMiddleware(limiter))
+		httpadapter.RegisterStorageNamespace(router, read)
 	}
 }

@@ -21,7 +21,7 @@ func (t *Transfer) read(w http.ResponseWriter, r *http.Request) {
 		transferProblem(w, http.StatusForbidden, "asset.invalid_signature")
 		return
 	}
-	release, ok := t.claim(w)
+	release, ok := t.claim(w, r, t.reads)
 	if !ok {
 		return
 	}
