@@ -33,11 +33,12 @@ func (f *descriptionActivities) MergeDescriptionActivity(_ context.Context, m De
 	return f.mergeErr
 }
 
+// A save moves the caller's own latest row to its moment, and only that:
+// neither the row it moves nor a new one holds what the description says.
 func TestDescriptionActivityMerge(t *testing.T) {
 	actor, other := uuid.NewV7(), uuid.NewV7()
 	description, name := "description", "name"
 	s := stamp{workspace: uuid.NewV7(), project: uuid.NewV7(), issue: uuid.NewV7(), by: actor, at: time.Now().UTC()}
-	change := domain.Changed[string]{Old: "<p>before</p>", New: "<p>after</p>"}
 	for _, tt := range []struct {
 		name         string
 		field        *string
@@ -53,14 +54,14 @@ func TestDescriptionActivityMerge(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &descriptionActivities{found: tt.found, latest: ActivityRecord{ID: uuid.NewV7(), ActorID: tt.actor, Activity: domain.Activity{Field: tt.field}}}
-			if err := writeDescriptionActivity(context.Background(), f, s, change); err != nil {
+			if err := writeDescriptionActivity(context.Background(), f, s); err != nil {
 				t.Fatal(err)
 			}
 			if f.issue != s.issue {
 				t.Fatalf("read issue %s, want %s", f.issue, s.issue)
 			}
 			if tt.merge {
-				want := []DescriptionActivityMerge{{ID: f.latest.ID, By: actor, NewHTML: change.New, At: s.at}}
+				want := []DescriptionActivityMerge{{ID: f.latest.ID, By: actor, At: s.at}}
 				if !reflect.DeepEqual(f.merged, want) || len(f.inserted) != 0 {
 					t.Fatalf("merge = %+v, inserted = %+v; want %+v only", f.merged, f.inserted, want)
 				}
@@ -72,9 +73,8 @@ func TestDescriptionActivityMerge(t *testing.T) {
 				if got.ID == (uuid.UUID{}) {
 					t.Fatal("new activity must have an id")
 				}
-				old, next := change.Old, change.New
 				want := ActivityRow{ID: got.ID, WorkspaceID: s.workspace, ProjectID: s.project, IssueID: s.issue, ActorID: &s.by, At: s.at,
-					Activity: domain.Activity{Field: &description, Verb: domain.VerbUpdated, OldValue: &old, NewValue: &next, Comment: "updated the description to"}}
+					Activity: domain.Activity{Field: &description, Verb: domain.VerbUpdated, Comment: "updated the description to"}}
 				if !reflect.DeepEqual(got, want) {
 					t.Fatalf("new activity = %+v, want %+v", got, want)
 				}
@@ -87,7 +87,7 @@ func TestDescriptionActivityMerge(t *testing.T) {
 			{readErr: sentinel}, {insertErr: sentinel},
 			{found: true, latest: ActivityRecord{ActorID: &actor, Activity: domain.Activity{Field: &description}}, mergeErr: sentinel},
 		} {
-			if err := writeDescriptionActivity(context.Background(), f, s, change); err != sentinel {
+			if err := writeDescriptionActivity(context.Background(), f, s); err != sentinel {
 				t.Fatalf("error = %v, want original %v", err, sentinel)
 			}
 			if f.readErr != nil && (len(f.inserted) != 0 || len(f.merged) != 0) {

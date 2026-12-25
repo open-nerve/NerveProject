@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 type answeredActivity struct {
@@ -86,6 +87,42 @@ func TestActivityReferencesGuest(t *testing.T) {
 	w.send(t, "walt", http.MethodGet, activitiesOf(target), "", 200)
 	w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/archive", "", 200)
 	w.send(t, "walt", http.MethodGet, activitiesOf(target), "", 200)
+}
+
+// A change of the description is in the activity as who made it and when,
+// never as what it said. walt, a guest whom Web shows every work item, reads
+// the activity but may not read the description's versions (403), so an
+// earlier text must not reach him by the activity either; nor is it in the
+// row for anyone else. bob's second save, right after his first, moves his
+// row to its time.
+func TestActivityOfADescriptionLeavesItsTextOut(t *testing.T) {
+	w := newIssueWorld(t)
+	w.makeMember(t, "walt", w.web, shared.RoleGuest)
+	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"guest_view_all_features":true}`, 200)
+	id := w.newWorkItemIn(t, w.web, `{"name":"Launch","description_html":"<p>The password is swordfish</p>"}`)
+	patchDescription(t, w, "bob", id, "<p>The password is in the vault</p>")
+	first := activityPage(t, w, "walt", activitiesOf(id)).Data
+	if len(first) != 2 || first[1].Field == nil || *first[1].Field != "description" {
+		t.Fatal("the creation and bob's change", first)
+	}
+	patchDescription(t, w, "bob", id, "<p>Ask alice</p>")
+	w.send(t, "walt", http.MethodGet, versionsOf(id), "", 403)
+	for _, reader := range []string{"walt", "bob", "alice"} {
+		answer := w.send(t, reader, http.MethodGet, activitiesOf(id), "", 200)
+		if strings.Contains(answer, "password") || strings.Contains(answer, "Ask alice") {
+			t.Errorf("%s reads the description's text in the activity: %s", reader, answer)
+		}
+	}
+	bob, description := w.ids["bob"], "description"
+	want := first[1]
+	want.Verb, want.Field, want.OldValue, want.NewValue, want.ActorID = "updated", &description, nil, nil, &bob
+	rows := activityPage(t, w, "walt", activitiesOf(id)).Data
+	if len(rows) != 2 || !rows[1].CreatedAt.After(first[1].CreatedAt) {
+		t.Fatal("bob's second save", rows, "after", first)
+	}
+	if want.CreatedAt = rows[1].CreatedAt; !reflect.DeepEqual(rows[1], want) {
+		t.Errorf("bob's two saves are the row %+v, want the first's at the second's time, who and when alone: %+v", rows[1], want)
+	}
 }
 
 func TestActivityReferencesProjectDeletion(t *testing.T) {

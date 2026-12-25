@@ -36,9 +36,9 @@ func freezeCyclesWith(pool *pgxpool.Pool, cycles planningapp.FreezeStore, tx sha
 }
 
 // freezeCyclesOn is freezeCyclesWith the store on pool, in the job's own
-// transactions as the app's (newIssueJobTx), on the clock c.
+// transactions as the app's (transactions), on the clock c.
 func freezeCyclesOn(pool *pgxpool.Pool, c planningapp.Clock) *planningapp.FreezeCycles {
-	tx := newIssueJobTx(pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	tx := newTransactions(pool, testDatabaseConfig).jobs
 	return freezeCyclesWith(pool, planningpg.New(pool), tx, c)
 }
 
@@ -181,9 +181,8 @@ func TestFreezeJobLockTimeoutPreservesPostgresError(t *testing.T) {
 	ended := w.newCycle(t, "alice", datesBody("Ended", "2044-03-01", "2044-03-10"))
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
 	defer release(t, holder)
-	cfg := config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: config.IssueConfig{WriteLockTimeout: 300 * time.Millisecond}}
 	c := &eventCountingClock{base: clocktest.At(time.Date(2044, 4, 2, 0, 0, 0, 0, time.UTC))}
-	probe := &requestProbe{TxManager: newIssueJobTx(w.pool, cfg)}
+	probe := &requestProbe{TxManager: newTransactions(w.pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 300 * time.Millisecond}).jobs}
 	uc := freezeCyclesWith(w.pool, planningpg.New(w.pool), probe, c)
 	result := make(chan error, 1)
 	go func() {
@@ -239,7 +238,7 @@ func TestFreezeJobPartialCommitAndRetry(t *testing.T) {
 	ended := w.newCycle(t, "alice", datesBody("Ended", "2044-03-01", "2044-03-10"))
 	first, second := w.cycleIn(t, ops, datesBody("First", "2044-03-01", "2044-03-05")), w.cycleIn(t, ops, datesBody("Second", "2044-03-06", "2044-03-10"))
 	at := time.Date(2044, 4, 2, 1, 2, 3, 0, time.UTC)
-	tx := newIssueJobTx(w.pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})
+	tx := newTransactions(w.pool, testDatabaseConfig).jobs
 	sentinel := errors.New("Second's freeze fails")
 	n, err := freezeCyclesWith(w.pool, failingFreezes{Store: planningpg.New(w.pool), cycle: second, err: sentinel}, tx, clocktest.At(at)).Execute(pgtest.Soon(t))
 	if n != 1 || !errors.Is(err, sentinel) {

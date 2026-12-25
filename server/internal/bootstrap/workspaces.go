@@ -37,7 +37,7 @@ func Workspaces(ctx context.Context, cfg config.Config, logOut, out io.Writer, c
 	businessClock := newClock(cfg)
 	admin := workspace.NewAdmin(workspace.AdminDeps{
 		Pool:     pool,
-		Tx:       postgres.NewTxManager(pool, cfg.Database.CommitTimeout),
+		Tx:       newCommandTx(pool, cfg.Database),
 		Clock:    businessClock,
 		Logger:   logger,
 		Accounts: workspaceAccounts{accounts: identity.Provide(pool).Accounts},

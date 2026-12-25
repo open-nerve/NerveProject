@@ -224,15 +224,15 @@ func TestTheRefusalsOfEachRecentVisitOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodPost, recordPath, `{"entity_type":"issue","entity_id":"0199a2b4-0000-7000-8000-0000000000b1"}`,
-			[]string{"invalid kind", "no issue", "no project", "failure"}},
+			[]string{"invalid kind", "no issue", "no project", "busy", "failure"}},
 		{http.MethodGet, recentPath, "", []string{"invalid kind", "no workspace", "failure"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &recentFakes{err: tt.err}
 			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			if !tt.answers(res, body) {
+				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
 			if len(f.calls) != 1 {
 				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)

@@ -9,7 +9,9 @@ info:
     use every endpoint the same way. Every operation lists the problem codes
     it can answer in x-problem-codes; the top-level x-problem-codes can come
     from every operation, and an operation that needs a bearer token can also
-    answer unauthorized.
+    answer unauthorized. An operation that lists server_busy answers it, 503,
+    when it would wait too long for its turn: send the same request again
+    after the seconds Retry-After gives.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only

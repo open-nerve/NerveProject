@@ -52,11 +52,11 @@ type unreadCounts struct {
 // unread; the unread counts are two and none; he reads one, which leaves
 // one of the all tab unread; mark-all-read marks that one, and then none.
 // A change of his notification whose row another transaction holds waits
-// at most the work items' lock timeout, a second here, and is answered 503
+// at most database.lock_timeout, a second here, and is answered 503
 // server_busy, Retry-After 1, changing nothing (busyTx); once the row is
 // let go, the same change archives it.
 func TestTheNotificationAPIThroughTheApp(t *testing.T) {
-	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Issue.WriteLockTimeout = time.Second })
+	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	fix := w.newWorkItem(t)
 	waitForFanouts(t, w.pool)
 	const list, count, mark = "/api/v0/workspaces/acme/notifications", "/api/v0/workspaces/acme/notifications/unread-count",

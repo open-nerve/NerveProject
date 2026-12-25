@@ -111,7 +111,7 @@ func newDeletionLifecycle(t *testing.T, configure func(*config.Config), runtimeN
 	logs := &lockedBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	a := buildAppLogging(t, cfg, migrations.FS(), logger)
-	tx := &deletionTransactions{TxManager: newIssueJobTx(a.pool, cfg)}
+	tx := &deletionTransactions{TxManager: newTransactions(a.pool, cfg.Database).jobs}
 	store := issuepg.New(a.pool)
 	uc := issueapp.NewDeleteRows(issueapp.DeleteRowsDeps{Rows: store, Relations: issueapp.NewRelationDeletions(store, issueProjects{projects: project.Provide(a.pool, nil).IssueProjects}), Remaining: store, Tx: tx, RuntimeNow: runtimeNow, Batch: cfg.Issue.DeleteBatch, Budget: cfg.Issue.DeleteBudget})
 	execution := &deletionExecution{DeleteRowsUseCase: uc}

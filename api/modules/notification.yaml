@@ -142,7 +142,7 @@ paths:
         or of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, validation_failed]
+      x-problem-codes: [workspace.not_found, validation_failed, server_busy]
       requestBody:
         required: true
         content:
@@ -182,9 +182,9 @@ paths:
         caller's own notification that he sees, and notification.not_found
         on any other. null for read or archived, or a value of another type,
         answers 400 bad_request. The notification is locked and the moment
-        read after the lock; a lock not had within the work items' lock wait
-        answers server_busy. The answer is the notification as
-        listNotifications answers it.
+        read after the lock; a wait for the lock that lasts too long answers
+        server_busy. The answer is the notification as listNotifications
+        answers it.
       security: [{bearer: []}]
       x-problem-codes: [notification.not_found, validation_failed, server_busy]
       requestBody:

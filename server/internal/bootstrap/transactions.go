@@ -1,0 +1,71 @@
+package bootstrap
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+// transactions are the kinds of transaction nerve serve does its work in. A
+// kind settles how long its transactions wait for a lock that another one
+// holds, and what becomes of one that has waited too long; app_modules.go
+// gives each module the kinds of its work. A transaction begun inside
+// another joins it (postgres.TxManager), so the kind that counts is the
+// outermost's: an event's subscribers wait as the write that publishes it.
+type transactions struct {
+	// requests are what a request of the API writes, and what it reads
+	// under locks: each of their waits for a lock ends at
+	// database.lock_timeout, and the request is answered 503 server_busy
+	// (busyTx) while it still can be, rather than fail at its deadline,
+	// holding a connection until then.
+	requests shared.TxManager
+	// jobs are the background jobs' that want the rows requests do: their
+	// waits end as the requests', but with PostgreSQL's error, for River to
+	// run the job again.
+	jobs shared.TxManager
+	// patient are the webhooks' deliveries', and the files' cleanup's and
+	// purge's. Their waits end only with the job, at its own timeout or
+	// budget: no request waits behind them for an answer, and a wait given
+	// up would only be begun again by the job's retry.
+	patient shared.TxManager
+	// snapshots are what a request, or a delivery, reads without a lock:
+	// each its own read-only snapshot, all of its statements in it.
+	snapshots shared.TxManager
+}
+
+// newTransactions are the kinds on pool, their timeouts c's.
+func newTransactions(pool *pgxpool.Pool, c config.DatabaseConfig) transactions {
+	bounded := postgres.NewTxManager(pool, c.CommitTimeout, postgres.LockTimeout(c.LockTimeout))
+	return transactions{
+		requests:  busyTx{tx: bounded},
+		jobs:      bounded,
+		patient:   postgres.NewTxManager(pool, c.CommitTimeout),
+		snapshots: postgres.NewTxManager(pool, c.CommitTimeout, postgres.ReadOnlySnapshot()),
+	}
+}
+
+// newCommandTx are the transactions of an administrator's command, nerve
+// users and nerve workspaces, a kind of its own: a command waits for a lock
+// until its operator interrupts it (M3 design 17.4).
+func newCommandTx(pool *pgxpool.Pool, c config.DatabaseConfig) shared.TxManager {
+	return postgres.NewTxManager(pool, c.CommitTimeout)
+}
+
+// busyTx answers a transaction of tx that a wait for a lock ended (55P03) as
+// server_busy: too much is written there now, and the client tries again
+// after Retry-After.
+type busyTx struct {
+	tx shared.TxManager
+}
+
+func (b busyTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	err := b.tx.WithinTx(ctx, fn)
+	if postgres.LockNotAvailable(err) {
+		return shared.ServerBusy(busyRetry)
+	}
+	return err
+}

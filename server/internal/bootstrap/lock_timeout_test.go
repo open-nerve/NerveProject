@@ -1,0 +1,114 @@
+package bootstrap
+
+import (
+	"context"
+	"maps"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+// A request that waits too long for its parent's row is told that nerve is
+// busy, whichever module it is of. While another transaction holds the row
+// of the account, the workspace or the project a request is under, its wait
+// ends at database.lock_timeout, a second here, well before the request's
+// own deadline: it is answered 503 server_busy, Retry-After 1, and has
+// changed nothing. Once the row is let go, the same request is done. Each
+// module is given its transactions apart (app_modules.go), so each has a
+// write here, and the two whose reads lock a parent have a read.
+func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
+	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
+	w.changeProject(t, w.web, `{"cycle_view":true,"issue_views_view":true}`)
+	item := w.newWorkItem(t) // whose creation notifies bob
+	waitForFanouts(t, w.pool)
+	waitForStartupRuns(t, w.pool)
+	const acme = "/api/v0/workspaces/acme"
+	web := "/api/v0/projects/" + w.web.String()
+	parents := map[string]uuid.UUID{"users": w.ids["bob"], "workspaces": w.acme, "projects": w.web}
+	for _, tt := range []struct {
+		name, parent           string
+		by, method, path, body string
+		done                   int
+	}{
+		{"identity reads", "users", "bob", http.MethodGet, "/api/v0/me", "", http.StatusOK},
+		{"identity", "users", "bob", http.MethodPatch, "/api/v0/me", `{"first_name":"Bob"}`, http.StatusOK},
+		{"workspace reads", "workspaces", "bob", http.MethodGet, acme, "", http.StatusOK},
+		{"workspace", "workspaces", "alice", http.MethodPatch, acme, `{"name":"Acme Inc"}`, http.StatusOK},
+		{"project", "projects", "alice", http.MethodPost, web + "/labels", `{"name":"Later"}`, http.StatusCreated},
+		{"issue", "projects", "bob", http.MethodPatch, "/api/v0/issues/" + item.String(), `{"name":"Mend"}`, http.StatusOK},
+		{"planning", "projects", "bob", http.MethodPost, web + "/cycles", `{"name":"Sprint"}`, http.StatusCreated},
+		{"navigation", "projects", "bob", http.MethodPost, web + "/views", `{"name":"Mine"}`, http.StatusCreated},
+		{"notification", "users", "bob", http.MethodPost, acme + "/notifications/mark-all-read", `{}`, http.StatusOK},
+		{"webhook", "workspaces", "alice", http.MethodPost, hooksOf("acme"), hookBody("https://127.0.0.1/nerve"), http.StatusCreated},
+		{"asset", "users", "bob", http.MethodPost, "/api/v0/assets", assetPrepareBody("USER_AVATAR", `{"kind":"user"}`, "bob.png", "image/png", 3), http.StatusCreated},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			before := tableRows(t, w.pool, writtenInTheBackground)
+			row := holding(t, w.pool, "SELECT 1 FROM "+tt.parent+" WHERE id = $1 FOR UPDATE", parents[tt.parent])
+			req := newRequest(t, tt.method, w.base+tt.path, w.tokens[tt.by], []byte(tt.body))
+			w.contract.CheckRequest(t, req)
+			sent := time.Now()
+			a := receiveWithin(t, sendInBackground(req), 4*time.Second, "answer while the parent's row is held")
+			if a.err != nil {
+				t.Fatal(a.err)
+			}
+			if took := time.Since(sent); took < time.Second {
+				t.Errorf("answered %v after it was sent, before the lock timeout, 1s", took)
+			}
+			w.wantBusy(t, tt.method+" "+tt.path, req, a.res, a.body)
+			release(t, row)
+			if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
+				t.Errorf("the tables after the busy answer:\n%v\nwant them as they were:\n%v", after, before)
+			}
+			w.send(t, tt.by, tt.method, tt.path, tt.body, tt.done)
+		})
+	}
+}
+
+// The requests' transactions and those of the jobs that want the same rows
+// have database.lock_timeout; the webhooks' deliveries', the files' cleanup's
+// and an administrator's command's have none, and wait as long as they may.
+func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
+	pool := openPool(t, pgtest.NewEmptyDatabase(t))
+	tx := newTransactions(pool, testDatabaseConfig)
+	for _, tt := range []struct {
+		name string
+		tx   shared.TxManager
+		want string
+	}{
+		{"requests", tx.requests, "4s"}, {"jobs", tx.jobs, "4s"}, {"patient", tx.patient, "0"}, {"snapshots", tx.snapshots, "0"},
+		{"a command's", newCommandTx(pool, testDatabaseConfig), "0"},
+	} {
+		var got string
+		if err := tt.tx.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
+			return postgres.DB(ctx, pool).QueryRow(ctx, "SHOW lock_timeout").Scan(&got)
+		}); err != nil || got != tt.want {
+			t.Errorf("%s: lock_timeout %q, %v; want %q", tt.name, got, err, tt.want)
+		}
+	}
+}
+
+// Every operation that writes may answer server_busy, as the contract says
+// it: its transaction may wait too long for a lock (transactions.requests).
+// Three writes begin none, and so have no lock timeout: each is one
+// statement, on a row of the caller's own (M2 design 6.4).
+func TestEveryWriteMayAnswerServerBusy(t *testing.T) {
+	var silent []string
+	for _, op := range apitest.Load(t).Operations() {
+		if op.Method != http.MethodGet && !slices.Contains(op.Problems, "server_busy") {
+			silent = append(silent, op.ID)
+		}
+	}
+	slices.Sort(silent)
+	if want := []string{"logout", "revokeApiToken", "updateProfile"}; !slices.Equal(silent, want) {
+		t.Errorf("the writes that do not declare server_busy = %q, want %q", silent, want)
+	}
+}

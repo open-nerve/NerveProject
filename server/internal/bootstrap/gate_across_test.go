@@ -13,7 +13,7 @@ import (
 
 // A write across projects waits max_wait in all at their gates, not
 // max_wait at each (M4 design 3.5, 11.11; config's rule that max_wait and
-// write_lock_timeout together stay under request_timeout counts one). In
+// lock_timeout together stay under request_timeout counts one). In
 // an app that lets one write a project in at once, queues one more, ends a
 // wait at the gate at two seconds and a write's wait for a lock at five:
 // transactions hold Web's row and Ops', and alice's change of a work item
@@ -30,8 +30,8 @@ import (
 func TestAWriteAcrossProjectsWaitsMaxWaitInAll(t *testing.T) {
 	const maxWait, freed = 2 * time.Second, 1500 * time.Millisecond
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: maxWait, MaxQueue: 1},
-			WriteLockTimeout: 5 * time.Second}
+		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: maxWait, MaxQueue: 1}}
+		cfg.Database.LockTimeout = 5 * time.Second
 	})
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	near, far := w.newWorkItem(t), w.newWorkItemIn(t, ops, `{"name":"Far"}`)
@@ -84,8 +84,8 @@ func TestAWriteAcrossProjectsWaitsMaxWaitInAll(t *testing.T) {
 // Ops' row is free, her change of Far goes through.
 func TestAWriteAcrossProjectsGivesBackEachPlaceItTook(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute},
-			WriteLockTimeout: 3 * time.Second}
+		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}}
+		cfg.Database.LockTimeout = 3 * time.Second
 	})
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	item := w.newWorkItem(t)

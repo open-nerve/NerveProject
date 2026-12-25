@@ -108,6 +108,7 @@ sql:
       - migrations/sql/00044_issue_module_issues.sql
       - migrations/sql/00050_issue_intake_issues.sql
       - migrations/sql/00051_issue_issue_activities_intake_verbs.sql
+      - migrations/sql/00060_issue_issue_activities_description_values.sql
     queries: internal/modules/issue/adapter/postgres/queries
     gen:
       go:
