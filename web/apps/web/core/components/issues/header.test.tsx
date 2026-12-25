@@ -119,7 +119,7 @@ const count = () =>
 it("counts the project's work items as nerve does while the page groups them by state (P7c spec 2.8)", async () => {
   await mount();
   await until(() => preferences().length === 1, "the page's preferences");
-  const byState = { ...preferencesOf().display_filters, group_by: "state_id" };
+  const byState = { ...preferencesOf().display_filters, group_by: "state_id" as const };
   await act(async () => preferences()[0]!.answer(json(200, preferencesOf({ display_filters: byState }))));
   const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
   await until(() => lists().length === 1, "the page's list");

@@ -126,7 +126,12 @@ test("I5 (API): two members retain different complete list settings; me follows 
   const savedB = {
     ...(await readProjectPreferences(api, b.token, project.id)),
     filters: { priority: ["low"] },
-    display_filters: { ...display, layout: "calendar", group_by: "priority", order_by: "priority" },
+    display_filters: {
+      ...display,
+      layout: "calendar",
+      group_by: "priority",
+      order_by: "priority",
+    } satisfies IssueListDisplayFilters,
     display_properties: { ...properties, labels: true, priority: false },
   };
   expect(await changeProjectPreferences(api, b.token, project.id, savedB)).toEqual({

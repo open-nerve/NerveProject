@@ -21,7 +21,7 @@ func fullView() domain.View {
 				Icon: &shared.LogoIcon{Name: new("bug"), Color: new("#f00"), BackgroundColor: new("#fff")}},
 			Filters: domain.Filters{ListFilters: shared.ListFilters{StateGroup: []string{"started", "unstarted"}, Priority: []string{}},
 				CycleID: []string{"none"}, ModuleID: []string{"0199a2b4-0000-7000-8000-0000000000f1"}},
-			DisplayFilters: shared.ListDisplayFilters{Layout: "kanban", GroupBy: new("state"), SubGroupBy: new("priority"), OrderBy: "sort_order",
+			DisplayFilters: shared.ListDisplayFilters{Layout: "kanban", GroupBy: new("state_id"), SubGroupBy: new("priority"), OrderBy: "sort_order",
 				Calendar: shared.ListCalendar{Layout: "week", ShowWeekends: true}},
 			DisplayProperties: shared.ListDisplayProperties{Assignee: true, DueDate: true, Key: true, Priority: true, State: true, Link: true,
 				CreatedOn: true, Cycle: true}}}
@@ -40,7 +40,7 @@ const (
 		`"project_id":"0199a2b4-0000-7000-8000-0000000000a1","name":"Board","description":"Open bugs, by state.",` +
 		`"logo_props":{"in_use":"icon","emoji":{"value":"1f41e"},"icon":{"name":"bug","color":"#f00","background_color":"#fff"}},` +
 		`"filters":{"state_group":["started","unstarted"],"priority":[],"cycle_id":["none"],"module_id":["0199a2b4-0000-7000-8000-0000000000f1"]},` +
-		`"display_filters":{"layout":"kanban","group_by":"state","sub_group_by":"priority","order_by":"sort_order","sub_issue":false,` +
+		`"display_filters":{"layout":"kanban","group_by":"state_id","sub_group_by":"priority","order_by":"sort_order","sub_issue":false,` +
 		`"show_empty_groups":false,"calendar":{"layout":"week","show_weekends":true}},` +
 		`"display_properties":{"assignee":true,"start_date":false,"due_date":true,"labels":false,"key":true,"priority":true,"state":true,` +
 		`"sub_issue_count":false,"link":true,"attachment_count":false,"created_on":true,"updated_on":false,"cycle":true,"modules":false},` +
@@ -57,15 +57,15 @@ const (
 // The display settings of a body, and as the use case takes them: a grouped
 // spreadsheet, none of its words checked here, and some properties hidden.
 const (
-	displayFiltersJSON = `{"layout":"spreadsheet","group_by":"labels","sub_group_by":null,"order_by":"priority","sub_issue":false,` +
-		`"show_empty_groups":true,"calendar":{"layout":"day","show_weekends":false}}`
+	displayFiltersJSON = `{"layout":"spreadsheet","group_by":"label_id","sub_group_by":null,"order_by":"priority","sub_issue":false,` +
+		`"show_empty_groups":true,"calendar":{"layout":"week","show_weekends":false}}`
 	displayPropertiesJSON = `{"assignee":false,"start_date":true,"due_date":false,"labels":true,"key":false,"priority":true,"state":false,` +
 		`"sub_issue_count":true,"link":false,"attachment_count":true,"created_on":false,"updated_on":true,"cycle":false,"modules":true}`
 )
 
 var (
-	bodyDisplayFilters = shared.ListDisplayFilters{Layout: "spreadsheet", GroupBy: new("labels"), OrderBy: "priority", ShowEmptyGroups: true,
-		Calendar: shared.ListCalendar{Layout: "day"}}
+	bodyDisplayFilters = shared.ListDisplayFilters{Layout: "spreadsheet", GroupBy: new("label_id"), OrderBy: "priority", ShowEmptyGroups: true,
+		Calendar: shared.ListCalendar{Layout: "week"}}
 	bodyDisplayProperties = shared.ListDisplayProperties{StartDate: true, Labels: true, Priority: true, SubIssueCount: true,
 		AttachmentCount: true, UpdatedOn: true, Modules: true}
 )

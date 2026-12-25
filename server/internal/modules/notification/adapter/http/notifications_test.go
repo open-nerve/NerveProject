@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -120,6 +123,24 @@ func TestListNotifications(t *testing.T) {
 		if !reflect.DeepEqual(f.list.calls, []listCall{tt.want}) || f.asked() != 1 {
 			t.Errorf("GET %s: the use cases got %+v, want the list's %+v alone", tt.query, f.list.calls, tt.want)
 		}
+	}
+}
+
+// The group of the work item's state is one a state can have or triage, the
+// group of the intake's, and the contract names them all.
+func TestTheContractNamesTheGroupsOfAStateAndTriage(t *testing.T) {
+	contract := apitest.Load(t)
+	got, want := contract.Enum(t, "NotificationIssue", "state_group"), append(contract.Enum(t, "State", "group"), "triage")
+	if !slices.Equal(got, want) {
+		t.Errorf("the contract's state_group is one of %q, want %q", got, want)
+	}
+	v := bareView()
+	v.Data.Issue.StateGroup = "triage"
+	f := newFakes()
+	f.list.answer = app.NotificationPage{Data: []app.NotificationView{v}}
+	if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, listPath, "alice", "")); res.StatusCode != http.StatusOK ||
+		!strings.Contains(body, `"state_group":"triage"`) {
+		t.Errorf("GET of a submission's notification = %d %s, want 200 with its state's group, triage", res.StatusCode, body)
 	}
 }
 

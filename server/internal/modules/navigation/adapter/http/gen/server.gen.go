@@ -196,7 +196,9 @@ type View struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	// Description Plain text; empty for none.
-	Description       string                                  `json:"description"`
+	Description string `json:"description"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -222,7 +224,9 @@ type View struct {
 // ViewCreate A new view. Left out, logo_props is {}, no icon; filters {}, none; display_filters the list's defaults, the list layout without grouping, the newest first; display_properties every property shown. Its display filters follow its kind's list: a project's view's, a project's list's layouts and groupings; a workspace's view's, the spreadsheet or list layout, with group_by and sub_group_by null. A value either refuses answers validation_failed, not_allowed on display_filters.<field>.
 type ViewCreate struct {
 	// Description Plain text of any length without NUL; empty when left out.
-	Description       *string                                  `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
@@ -267,7 +271,9 @@ type ViewList struct {
 // ViewUpdate A change of a view: each field given replaces that field whole, by ViewCreate's rules; each left out is kept.
 type ViewUpdate struct {
 	// Description Plain text of any length without NUL; empty for none.
-	Description       *string                                  `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 

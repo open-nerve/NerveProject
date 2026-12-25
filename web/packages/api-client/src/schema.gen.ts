@@ -5416,12 +5416,12 @@ export interface components {
             updated_at: string;
         };
         /**
-         * @description Project lists exclude project_id; member lists use their narrower page vocabulary. cycle_id and module_id group project lists only: a work item is in the group of its undeleted cycle membership, and in the group of each of its undeleted module memberships, an archived cycle's or module's too; one without is in the none group.
+         * @description What a list groups its work items by. A project's list takes each but project_id; a member's list state_group, priority, label_id, target_date and project_id; a workspace's list has no groups. A work item with several labels, assignees or modules is in the group of each. An archived cycle or module has its group too. A work item with no value is in the group none.
          * @enum {string}
          */
         IssueListGroupField: "state_id" | "state_group" | "priority" | "label_id" | "assignee_id" | "created_by_id" | "cycle_id" | "module_id" | "target_date" | "project_id";
         /**
-         * @description Both lists take every order. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived cycle's or module's too; one in none is last either way.
+         * @description The order of a list of work items; every list takes each. A leading minus is the other way round: created_at has the oldest first, -created_at the newest. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived one's too; a work item in none is last either way. sort_order is the order set by hand on a board (Issue.sort_order).
          * @enum {string}
          */
         IssueListOrder: "created_at" | "-created_at" | "updated_at" | "-updated_at" | "start_date" | "-start_date" | "target_date" | "-target_date" | "priority" | "-priority" | "state_name" | "-state_name" | "label_name" | "-label_name" | "assignee_name" | "-assignee_name" | "cycle_name" | "-cycle_name" | "module_name" | "-module_name" | "sub_issues_count" | "-sub_issues_count" | "link_count" | "-link_count" | "attachment_count" | "-attachment_count" | "sort_order";
@@ -5742,7 +5742,12 @@ export interface components {
             issue_id: string;
             /** Format: uuid */
             project_id: string;
-            verb: string;
+            /**
+             * @description What was done to the field. For intake it is the new status of the work item's submission: pending, snoozed, accepted, declined or duplicate.
+             * @enum {string}
+             */
+            verb: "created" | "updated" | "deleted" | "pending" | "snoozed" | "accepted" | "declined" | "duplicate";
+            /** @description What changed: `name`, `description`, `parent`, `priority`, `state`, `start_date`, `target_date`, `labels`, `assignees`, `cycles`, `modules`, `archived_at`, `link`, `attachment` or `intake`; for a relation, its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the work item's creation. */
             field: string | null;
             /** @description The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them. */
             old_value: string | null;
@@ -5887,16 +5892,24 @@ export interface components {
             /** @description The project's modules, as the list's module_id: UUID or none alternatives. */
             module_id?: string[];
         };
+        /** @description How the calendar layout shows its days. */
         IssueListCalendar: {
-            layout: string;
+            /** @enum {string} */
+            layout: "month" | "week";
             show_weekends: boolean;
         };
+        /** @description How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field. */
         IssueListDisplayFilters: {
-            layout: string;
-            group_by: string | null;
-            sub_group_by: string | null;
-            order_by: string;
+            /** @enum {string} */
+            layout: "list" | "kanban" | "calendar" | "spreadsheet";
+            /** @description What the work items are grouped by; null for no groups. */
+            group_by: components["schemas"]["IssueListGroupField"] | null;
+            /** @description What each group is split by into lanes, another field than group_by, which must be given; null for no lanes. */
+            sub_group_by: components["schemas"]["IssueListGroupField"] | null;
+            order_by: components["schemas"]["IssueListOrder"];
+            /** @description Whether work items under another work item are shown. */
             sub_issue: boolean;
+            /** @description Whether a group without work items is shown. */
             show_empty_groups: boolean;
             calendar: components["schemas"]["IssueListCalendar"];
         };
@@ -6588,7 +6601,7 @@ export interface components {
          * @enum {string}
          */
         NotificationSender: "created" | "assigned" | "subscribed" | "mentioned";
-        /** @description The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it. */
+        /** @description The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group. */
         NotificationIssue: {
             /** Format: uuid */
             id: string;
@@ -6597,7 +6610,11 @@ export interface components {
             sequence_id: number;
             identifier: string;
             state_name: string;
-            state_group: string;
+            /**
+             * @description The group of its state (StateGroup), or triage for a work item that is still in its project's intake (IssueDetail.intake).
+             * @enum {string}
+             */
+            state_group: "backlog" | "unstarted" | "started" | "completed" | "cancelled" | "triage";
         };
         /**
          * @description What the change did: created, updated or deleted, as the work item's activity says it; mentioned for a mention.
@@ -7239,7 +7256,15 @@ export interface components {
         };
         /** @description One change of a write, by its field: old_value and new_value for one of the resource's own one-line values, as written; old_id and new_id alone for a reference to another resource (a state, a label, an assignee, the parent, a cycle, a module, a lead, a member, a relation's other end, an attachment), never its name, which the webhook's owner may not read; neither for a long text or an object (a description, a comment's HTML, a logo), whose whole is in data. A side that is none is left out. */
         WebhookChange: {
-            /** @description The field as the work item's activity names it (a relation by its type as this work item reads it, a link as link, an attachment as attachment), or as the resource's shape does. */
+            /**
+             * @description What changed, by the event's resource:
+             *
+             *     - a work item: `name`, `priority`, `state`, `start_date`, `target_date`, `parent`, `labels`, `assignees`, `cycles`, `modules`, `description`, `intake`, `link`, `attachment`, and a relation by its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`
+             *     - a comment: `comment_html`
+             *     - a cycle: `name`, `start_date`, `end_date`, `description`
+             *     - a module: `name`, `start_date`, `target_date`, `status`, `lead_id`, `member_ids`, `description`
+             *     - a project: `name`, `identifier`, `network`, `cycle_view`, `module_view`, `issue_views_view`, `intake_view`, `guest_view_all_features`, `archive_in`, `timezone`, `cover_builtin_id`, `cover_image_asset_id`, `project_lead_id`, `default_assignee_id`, `description`, `logo_props`
+             */
             field: string;
             old_value?: string | null;
             new_value?: string | null;

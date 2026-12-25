@@ -73,6 +73,8 @@ const orders: IssueListOrder[] = [
   "-attachment_count",
   "sort_order",
 ];
+/** Whether a word read back from the browser is an order nerve's lists take. */
+export const isListOrder = (word: unknown): word is IssueListOrder => orders.some((entry) => entry === word);
 const names: Record<string, string> = {
   state__name: "state_name",
   labels__name: "label_name",

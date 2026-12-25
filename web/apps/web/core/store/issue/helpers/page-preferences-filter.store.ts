@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { cloneDeep, isEmpty, set } from "lodash-es";
 import { action, makeObservable, observable, runInAction } from "mobx";
-import type { IssueListDisplayFilters, ProjectPreferences } from "@nerve/api-client";
+import type { IssueListDisplayFilters, IssueListGroupField, ProjectPreferences } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssueFilterType } from "@nerve/constants";
 import type {
@@ -49,7 +49,7 @@ export interface IPagePreferencesFilter {
   ) => Promise<void>;
 }
 
-const groupWire: Record<string, string> = {
+const groupWire: Record<string, IssueListGroupField> = {
   state: "state_id",
   "state_detail.group": "state_group",
   priority: "priority",
@@ -257,18 +257,15 @@ export class PagePreferencesFilter<F extends ListPageFilters>
     switch (type) {
       case EIssueFilterType.DISPLAY_FILTERS:
         return this.merge(id, "display_filters", (held) => {
-          const update = filters as IIssueDisplayFilterOptions;
+          const { group_by, sub_group_by, order_by, calendar, ...update } = filters as IIssueDisplayFilterOptions;
           const result: IssueListDisplayFilters = {
             ...held,
             ...update,
-            calendar: { ...held.calendar, ...update.calendar },
+            calendar: { ...held.calendar, ...calendar },
           };
-          if (update.group_by !== undefined)
-            result.group_by = update.group_by ? (groupWire[update.group_by] ?? null) : null;
-          if (update.sub_group_by !== undefined)
-            result.sub_group_by = update.sub_group_by ? (groupWire[update.sub_group_by] ?? null) : null;
-          if (update.order_by !== undefined)
-            result.order_by = projectListQuery({}, { order_by: update.order_by }).order_by ?? "-created_at";
+          if (group_by !== undefined) result.group_by = group_by ? (groupWire[group_by] ?? null) : null;
+          if (sub_group_by !== undefined) result.sub_group_by = sub_group_by ? (groupWire[sub_group_by] ?? null) : null;
+          if (order_by !== undefined) result.order_by = projectListQuery({}, { order_by }).order_by ?? "-created_at";
           if (result.group_by === null) result.sub_group_by = null;
           if (result.layout === "kanban" && result.group_by === result.sub_group_by) result.sub_group_by = null;
           if (result.layout === "kanban" && result.group_by === null) result.group_by = "state_id";

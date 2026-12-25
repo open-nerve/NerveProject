@@ -238,6 +238,7 @@ type CycleListItem struct {
 
 // CyclePreferences The caller's display settings on a cycle's page.
 type CyclePreferences struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -247,6 +248,7 @@ type CyclePreferences struct {
 
 // CyclePreferencesUpdate Each named top-level field replaces that field whole; omitted fields stay unchanged.
 type CyclePreferencesUpdate struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 
@@ -546,6 +548,7 @@ type ModuleListItem struct {
 
 // ModulePreferences The caller's display settings on a module's page.
 type ModulePreferences struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    externalRef0.IssueListDisplayFilters    `json:"display_filters"`
 	DisplayProperties externalRef0.IssueListDisplayProperties `json:"display_properties"`
 
@@ -555,6 +558,7 @@ type ModulePreferences struct {
 
 // ModulePreferencesUpdate Each named top-level field replaces that field whole; omitted fields stay unchanged.
 type ModulePreferencesUpdate struct {
+	// DisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 	DisplayFilters    *externalRef0.IssueListDisplayFilters    `json:"display_filters,omitempty"`
 	DisplayProperties *externalRef0.IssueListDisplayProperties `json:"display_properties,omitempty"`
 

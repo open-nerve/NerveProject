@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { seedAccount } from "@/store/user/fake-account";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ProjectPreferences } from "@nerve/api-client";
 import { workItemFiltersAdapter } from "@nerve/shared-state";
 import { toProjectFilters } from "@/lib/issue-filters";
 import { EIssueFilterType } from "@nerve/constants";
@@ -177,7 +178,11 @@ it("translates display vocabulary between controls and persisted preferences", a
       }),
     ["PATCH", "/api/v0/me/projects/A/preferences"]
   );
-  const display = { ...initial.display_filters, group_by: "label_id", order_by: "assignee_name" };
+  const display: ProjectPreferences["display_filters"] = {
+    ...initial.display_filters,
+    group_by: "label_id",
+    order_by: "assignee_name",
+  };
   expect(patch.call.body).toEqual({ display_filters: display });
   patch.call.answer(json(200, preferencesOf({ display_filters: display })));
   await patch.promise;

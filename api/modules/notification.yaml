@@ -332,11 +332,7 @@ components:
     NotificationIssue:
       description: >-
         The work item as it was when the notification was sent: its name, its
-        number, its project's identifier, and its state's name and group, a
-        StateGroup of the project API (backlog, unstarted, started, completed
-        or cancelled), or triage, the group of the project's triage state, for
-        a work item in its project's intake (IssueDetail.intake), as a
-        submission's notifications have it.
+        number, its project's identifier, and its state's name and group.
       type: object
       additionalProperties: false
       required: [id, name, sequence_id, identifier, state_name, state_group]
@@ -354,7 +350,11 @@ components:
         state_name:
           type: string
         state_group:
+          description: >-
+            The group of its state (StateGroup), or triage for a work item that
+            is still in its project's intake (IssueDetail.intake).
           type: string
+          enum: [backlog, unstarted, started, completed, cancelled, triage]
     NotificationChange:
       description: >-
         The change the notification is of, as it was sent, but for its ids:

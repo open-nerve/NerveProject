@@ -384,14 +384,14 @@ paths:
             Groups the work items by this field: the answer has groups
             (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
           description: >-
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - name: group_key
           in: query
           description: The selected group key; checked against its grouping field.
@@ -525,7 +525,7 @@ paths:
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
@@ -675,7 +675,7 @@ paths:
             Groups the work items by this field: the answer has groups
             (IssueListPage) instead of one flat page; left out, one flat page.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: sub_group_by
           in: query
           description: >-
@@ -683,14 +683,14 @@ paths:
             (IssueListPage's subgroup_totals); it needs group_by. Left out, no
             lanes.
           schema:
-            $ref: '#/components/schemas/IssueListGroupField'
+            $ref: '../common.yaml#/components/schemas/IssueListGroupField'
         - name: order_by
           in: query
           description: >-
             The order of the work items (IssueListOrder); -created_at, the
             newest first, when left out.
           schema:
-            $ref: '#/components/schemas/IssueListOrder'
+            $ref: '../common.yaml#/components/schemas/IssueListOrder'
         - name: group_key
           in: query
           description: The selected group key; checked against its grouping field.
@@ -2875,22 +2875,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    IssueListOrder:
-      description: >-
-        Both lists take every order. cycle_name orders by the name of a work
-        item's cycle, module_name by the least of its modules' names, an
-        archived cycle's or module's too; one in none is last either way.
-      type: string
-      enum: [created_at, '-created_at', updated_at, '-updated_at', start_date, '-start_date', target_date, '-target_date', priority, '-priority', state_name, '-state_name', label_name, '-label_name', assignee_name, '-assignee_name', cycle_name, '-cycle_name', module_name, '-module_name', sub_issues_count, '-sub_issues_count', link_count, '-link_count', attachment_count, '-attachment_count', sort_order]
-    IssueListGroupField:
-      description: >-
-        Project lists exclude project_id; member lists use their narrower page
-        vocabulary. cycle_id and module_id group project lists only: a work
-        item is in the group of its undeleted cycle membership, and in the
-        group of each of its undeleted module memberships, an archived cycle's
-        or module's too; one without is in the none group.
-      type: string
-      enum: [state_id, state_group, priority, label_id, assignee_id, created_by_id, cycle_id, module_id, target_date, project_id]
     IssueListPage:
       description: >-
         Flat pages and selected group/cell pages have total, data and next_cursor.
@@ -3360,8 +3344,20 @@ components:
           type: string
           format: uuid
         verb:
+          description: >-
+            What was done to the field. For intake it is the new status of the
+            work item's submission: pending, snoozed, accepted, declined or
+            duplicate.
           type: string
+          enum: [created, updated, deleted, pending, snoozed, accepted, declined, duplicate]
         field:
+          description: >-
+            What changed: `name`, `description`, `parent`, `priority`,
+            `state`, `start_date`, `target_date`, `labels`, `assignees`,
+            `cycles`, `modules`, `archived_at`, `link`, `attachment` or
+            `intake`; for a relation, its type as this work item reads it,
+            `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the
+            work item's creation.
           type: [string, 'null']
         old_value:
           description: >-

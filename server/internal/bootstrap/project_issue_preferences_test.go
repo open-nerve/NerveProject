@@ -115,7 +115,7 @@ func checkPreferenceWords(t *testing.T, w issueWorld, path string) {
 		"filters.cycle_id[0] not_allowed", "filters.module_id[1] not_allowed")
 	// One request exercises deterministic aggregation across navigation and both new word-bearing fields.
 	body := `{"navigation":{"default_tab":"views","hide_in_more_menu":["views","views"]},"filters":{"target_date":["none","none"],"label_id":["bad-uuid","none,me"],"start_date":["2026-02-30"]},"display_filters":{"layout":"future","group_by":"project_id","sub_group_by":"project_id","order_by":"-sort_order","sub_issue":false,"show_empty_groups":false,"calendar":{"layout":"year","show_weekends":false}}}`
-	refusedWords(t, w.send(t, "bob", http.MethodPatch, path, body, 422),
+	refusedWords(t, draftRequest(t, w, "bob", http.MethodPatch, path, body, 422),
 		"navigation.hide_in_more_menu[1] duplicate", "filters.label_id[0] not_allowed", "filters.label_id[1] not_allowed", "filters.start_date[0] not_allowed", "filters.target_date[0] not_allowed", "filters.target_date[1] not_allowed", "display_filters.layout not_allowed", "display_filters.group_by not_allowed", "display_filters.sub_group_by not_allowed", "display_filters.order_by not_allowed", "display_filters.calendar.layout not_allowed")
 	if after := preferenceRow(t, w, w.ids["bob"]); after != before {
 		t.Fatal("invalid words changed stored preferences")

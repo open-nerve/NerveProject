@@ -48,135 +48,36 @@ func (e IntakeStatus) Valid() bool {
 	}
 }
 
-// Defines values for IssueListGroupField.
+// Defines values for IssueActivityVerb.
 const (
-	IssueListGroupFieldAssigneeID  IssueListGroupField = "assignee_id"
-	IssueListGroupFieldCreatedByID IssueListGroupField = "created_by_id"
-	IssueListGroupFieldCycleID     IssueListGroupField = "cycle_id"
-	IssueListGroupFieldLabelID     IssueListGroupField = "label_id"
-	IssueListGroupFieldModuleID    IssueListGroupField = "module_id"
-	IssueListGroupFieldPriority    IssueListGroupField = "priority"
-	IssueListGroupFieldProjectID   IssueListGroupField = "project_id"
-	IssueListGroupFieldStateGroup  IssueListGroupField = "state_group"
-	IssueListGroupFieldStateID     IssueListGroupField = "state_id"
-	IssueListGroupFieldTargetDate  IssueListGroupField = "target_date"
+	IssueActivityVerbAccepted  IssueActivityVerb = "accepted"
+	IssueActivityVerbCreated   IssueActivityVerb = "created"
+	IssueActivityVerbDeclined  IssueActivityVerb = "declined"
+	IssueActivityVerbDeleted   IssueActivityVerb = "deleted"
+	IssueActivityVerbDuplicate IssueActivityVerb = "duplicate"
+	IssueActivityVerbPending   IssueActivityVerb = "pending"
+	IssueActivityVerbSnoozed   IssueActivityVerb = "snoozed"
+	IssueActivityVerbUpdated   IssueActivityVerb = "updated"
 )
 
-// Valid indicates whether the value is a known member of the IssueListGroupField enum.
-func (e IssueListGroupField) Valid() bool {
+// Valid indicates whether the value is a known member of the IssueActivityVerb enum.
+func (e IssueActivityVerb) Valid() bool {
 	switch e {
-	case IssueListGroupFieldAssigneeID:
+	case IssueActivityVerbAccepted:
 		return true
-	case IssueListGroupFieldCreatedByID:
+	case IssueActivityVerbCreated:
 		return true
-	case IssueListGroupFieldCycleID:
+	case IssueActivityVerbDeclined:
 		return true
-	case IssueListGroupFieldLabelID:
+	case IssueActivityVerbDeleted:
 		return true
-	case IssueListGroupFieldModuleID:
+	case IssueActivityVerbDuplicate:
 		return true
-	case IssueListGroupFieldPriority:
+	case IssueActivityVerbPending:
 		return true
-	case IssueListGroupFieldProjectID:
+	case IssueActivityVerbSnoozed:
 		return true
-	case IssueListGroupFieldStateGroup:
-		return true
-	case IssueListGroupFieldStateID:
-		return true
-	case IssueListGroupFieldTargetDate:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueListOrder.
-const (
-	IssueListOrderAssigneeName         IssueListOrder = "assignee_name"
-	IssueListOrderAttachmentCount      IssueListOrder = "attachment_count"
-	IssueListOrderCreatedAt            IssueListOrder = "created_at"
-	IssueListOrderCycleName            IssueListOrder = "cycle_name"
-	IssueListOrderLabelName            IssueListOrder = "label_name"
-	IssueListOrderLinkCount            IssueListOrder = "link_count"
-	IssueListOrderMinusAssigneeName    IssueListOrder = "-assignee_name"
-	IssueListOrderMinusAttachmentCount IssueListOrder = "-attachment_count"
-	IssueListOrderMinusCreatedAt       IssueListOrder = "-created_at"
-	IssueListOrderMinusCycleName       IssueListOrder = "-cycle_name"
-	IssueListOrderMinusLabelName       IssueListOrder = "-label_name"
-	IssueListOrderMinusLinkCount       IssueListOrder = "-link_count"
-	IssueListOrderMinusModuleName      IssueListOrder = "-module_name"
-	IssueListOrderMinusPriority        IssueListOrder = "-priority"
-	IssueListOrderMinusStartDate       IssueListOrder = "-start_date"
-	IssueListOrderMinusStateName       IssueListOrder = "-state_name"
-	IssueListOrderMinusSubIssuesCount  IssueListOrder = "-sub_issues_count"
-	IssueListOrderMinusTargetDate      IssueListOrder = "-target_date"
-	IssueListOrderMinusUpdatedAt       IssueListOrder = "-updated_at"
-	IssueListOrderModuleName           IssueListOrder = "module_name"
-	IssueListOrderPriority             IssueListOrder = "priority"
-	IssueListOrderSortOrder            IssueListOrder = "sort_order"
-	IssueListOrderStartDate            IssueListOrder = "start_date"
-	IssueListOrderStateName            IssueListOrder = "state_name"
-	IssueListOrderSubIssuesCount       IssueListOrder = "sub_issues_count"
-	IssueListOrderTargetDate           IssueListOrder = "target_date"
-	IssueListOrderUpdatedAt            IssueListOrder = "updated_at"
-)
-
-// Valid indicates whether the value is a known member of the IssueListOrder enum.
-func (e IssueListOrder) Valid() bool {
-	switch e {
-	case IssueListOrderAssigneeName:
-		return true
-	case IssueListOrderAttachmentCount:
-		return true
-	case IssueListOrderCreatedAt:
-		return true
-	case IssueListOrderCycleName:
-		return true
-	case IssueListOrderLabelName:
-		return true
-	case IssueListOrderLinkCount:
-		return true
-	case IssueListOrderMinusAssigneeName:
-		return true
-	case IssueListOrderMinusAttachmentCount:
-		return true
-	case IssueListOrderMinusCreatedAt:
-		return true
-	case IssueListOrderMinusCycleName:
-		return true
-	case IssueListOrderMinusLabelName:
-		return true
-	case IssueListOrderMinusLinkCount:
-		return true
-	case IssueListOrderMinusModuleName:
-		return true
-	case IssueListOrderMinusPriority:
-		return true
-	case IssueListOrderMinusStartDate:
-		return true
-	case IssueListOrderMinusStateName:
-		return true
-	case IssueListOrderMinusSubIssuesCount:
-		return true
-	case IssueListOrderMinusTargetDate:
-		return true
-	case IssueListOrderMinusUpdatedAt:
-		return true
-	case IssueListOrderModuleName:
-		return true
-	case IssueListOrderPriority:
-		return true
-	case IssueListOrderSortOrder:
-		return true
-	case IssueListOrderStartDate:
-		return true
-	case IssueListOrderStateName:
-		return true
-	case IssueListOrderSubIssuesCount:
-		return true
-	case IssueListOrderTargetDate:
-		return true
-	case IssueListOrderUpdatedAt:
+	case IssueActivityVerbUpdated:
 		return true
 	default:
 		return false
@@ -550,8 +451,10 @@ type Issue struct {
 
 // IssueActivity defines model for IssueActivity.
 type IssueActivity struct {
-	ActorID       nullable.Nullable[uuid.UUID] `json:"actor_id"`
-	CreatedAt     time.Time                    `json:"created_at"`
+	ActorID   nullable.Nullable[uuid.UUID] `json:"actor_id"`
+	CreatedAt time.Time                    `json:"created_at"`
+
+	// Field What changed: `name`, `description`, `parent`, `priority`, `state`, `start_date`, `target_date`, `labels`, `assignees`, `cycles`, `modules`, `archived_at`, `link`, `attachment` or `intake`; for a relation, its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the work item's creation.
 	Field         nullable.Nullable[string]    `json:"field"`
 	ID            uuid.UUID                    `json:"id"`
 	IssueID       uuid.UUID                    `json:"issue_id"`
@@ -564,8 +467,13 @@ type IssueActivity struct {
 	// OldValue The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them.
 	OldValue  nullable.Nullable[string] `json:"old_value"`
 	ProjectID uuid.UUID                 `json:"project_id"`
-	Verb      string                    `json:"verb"`
+
+	// Verb What was done to the field. For intake it is the new status of the work item's submission: pending, snoozed, accepted, declined or duplicate.
+	Verb IssueActivityVerb `json:"verb"`
 }
+
+// IssueActivityVerb What was done to the field. For intake it is the new status of the work item's submission: pending, snoozed, accepted, declined or duplicate.
+type IssueActivityVerb string
 
 // IssueActivityPage defines model for IssueActivityPage.
 type IssueActivityPage struct {
@@ -793,12 +701,6 @@ type IssueListGroup struct {
 	Subgroups  *[]IssueListSubgroup                       `json:"subgroups,omitempty"`
 	Total      int64                                      `json:"total"`
 }
-
-// IssueListGroupField Project lists exclude project_id; member lists use their narrower page vocabulary. cycle_id and module_id group project lists only: a work item is in the group of its undeleted cycle membership, and in the group of each of its undeleted module memberships, an archived cycle's or module's too; one without is in the none group.
-type IssueListGroupField string
-
-// IssueListOrder Both lists take every order. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived cycle's or module's too; one in none is last either way.
-type IssueListOrder string
 
 // IssueListPage Flat pages and selected group/cell pages have total, data and next_cursor. Grouped pages have total and groups. Lanes have total, groups and subgroup_totals. Other branch fields are omitted. Arrays are never null.
 type IssueListPage struct {
@@ -1140,13 +1042,13 @@ type ListIssuesParams struct {
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
-	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
 	// SubGroupBy Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes.
-	SubGroupBy *IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
+	SubGroupBy *externalRef0.IssueListGroupField `form:"sub_group_by,omitempty" json:"sub_group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// GroupKey The selected group key; checked against its grouping field.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`
@@ -1233,7 +1135,7 @@ type ListWorkspaceIssuesParams struct {
 	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1269,10 +1171,10 @@ type ListMemberIssuesParams struct {
 	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
-	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
+	GroupBy *externalRef0.IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
-	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
+	OrderBy *externalRef0.IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// GroupKey The selected group key; checked against its grouping field.
 	GroupKey *string `form:"group_key,omitempty" json:"group_key,omitempty"`

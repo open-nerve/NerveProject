@@ -14,7 +14,9 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -94,6 +96,30 @@ func (c *Contract) Enum(t testing.TB, name, property string) []string {
 	}
 	return values
 }
+
+// Description returns the description of property in components.schemas[name],
+// and fails t unless the property has one. A list of words that grows with
+// nerve is there, not in an enum; Words reads it.
+func (c *Contract) Description(t testing.TB, name, property string) string {
+	t.Helper()
+	schema, ok := c.doc.Components.Schemas[name]
+	if !ok || schema.Value.Properties[property] == nil || schema.Value.Properties[property].Value.Description == "" {
+		t.Fatalf("the contract describes no %s.%s", name, property)
+	}
+	return schema.Value.Properties[property].Value.Description
+}
+
+// Words returns the words a description gives in backticks, sorted.
+func Words(description string) []string {
+	var words []string
+	for _, match := range wordInText.FindAllStringSubmatch(description, -1) {
+		words = append(words, match[1])
+	}
+	slices.Sort(words)
+	return words
+}
+
+var wordInText = regexp.MustCompile("`([a-z_]+)`")
 
 // apiDir locates the repository's api/ from this file, five directories below
 // the repository root (tests run without -trimpath).

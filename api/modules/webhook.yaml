@@ -707,10 +707,14 @@ components:
       required: [field]
       properties:
         field:
-          description: >-
-            The field as the work item's activity names it (a relation by
-            its type as this work item reads it, a link as link, an
-            attachment as attachment), or as the resource's shape does.
+          description: |-
+            What changed, by the event's resource:
+
+            - a work item: `name`, `priority`, `state`, `start_date`, `target_date`, `parent`, `labels`, `assignees`, `cycles`, `modules`, `description`, `intake`, `link`, `attachment`, and a relation by its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`
+            - a comment: `comment_html`
+            - a cycle: `name`, `start_date`, `end_date`, `description`
+            - a module: `name`, `start_date`, `target_date`, `status`, `lead_id`, `member_ids`, `description`
+            - a project: `name`, `identifier`, `network`, `cycle_view`, `module_view`, `issue_views_view`, `intake_view`, `guest_view_all_features`, `archive_in`, `timezone`, `cover_builtin_id`, `cover_image_asset_id`, `project_lead_id`, `default_assignee_id`, `description`, `logo_props`
           type: string
         old_value:
           type: [string, 'null']

@@ -84,7 +84,7 @@ func notificationOf(v app.NotificationView) gen.Notification {
 		ReadAt: orNull(v.State.ReadAt), ArchivedAt: orNull(v.State.ArchivedAt), SnoozedTill: orNull(v.State.SnoozedTill),
 		Data: gen.NotificationData{
 			Issue: gen.NotificationIssue{ID: i.ID, Name: i.Name, SequenceID: i.SequenceID, Identifier: i.Identifier, StateName: i.StateName,
-				StateGroup: i.StateGroup},
+				StateGroup: gen.NotificationIssueStateGroup(i.StateGroup)},
 			Change: gen.NotificationChange{Field: c.Field, Verb: gen.NotificationVerb(c.Verb), OldValue: orNull(c.OldValue), NewValue: orNull(c.NewValue),
 				OldID: orNull(c.OldID), NewID: orNull(c.NewID), OldIssue: orNull(issueRefOf(c.OldIssue)), NewIssue: orNull(issueRefOf(c.NewIssue)),
 				CommentID: orNull(c.CommentID), Excerpt: orNull(c.Excerpt)},

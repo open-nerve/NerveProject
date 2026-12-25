@@ -144,7 +144,7 @@ it("waits for confirmed property values and serializes two changes without losin
 it("keeps other fields, null grouping, false and nested calendar settings when independent controls save", async () => {
   await click("issue.layouts.title.spreadsheet");
   await act(async () => until(() => patches().length === 1, "layout patch"));
-  const display = { ...initial.display_filters, layout: "spreadsheet" };
+  const display = { ...initial.display_filters, layout: "spreadsheet" as const };
   expect(patches()[0].body).toEqual({ display_filters: display });
   expect(button("issue.layouts.title.list").getAttribute("aria-pressed")).toBe("true");
   expect(button("issue.layouts.title.spreadsheet").getAttribute("aria-pressed")).toBe("false");

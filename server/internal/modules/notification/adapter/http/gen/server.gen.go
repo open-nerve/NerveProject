@@ -20,6 +20,36 @@ import (
 	externalRef0 "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
 
+// Defines values for NotificationIssueStateGroup.
+const (
+	NotificationIssueStateGroupBacklog   NotificationIssueStateGroup = "backlog"
+	NotificationIssueStateGroupCancelled NotificationIssueStateGroup = "cancelled"
+	NotificationIssueStateGroupCompleted NotificationIssueStateGroup = "completed"
+	NotificationIssueStateGroupStarted   NotificationIssueStateGroup = "started"
+	NotificationIssueStateGroupTriage    NotificationIssueStateGroup = "triage"
+	NotificationIssueStateGroupUnstarted NotificationIssueStateGroup = "unstarted"
+)
+
+// Valid indicates whether the value is a known member of the NotificationIssueStateGroup enum.
+func (e NotificationIssueStateGroup) Valid() bool {
+	switch e {
+	case NotificationIssueStateGroupBacklog:
+		return true
+	case NotificationIssueStateGroupCancelled:
+		return true
+	case NotificationIssueStateGroupCompleted:
+		return true
+	case NotificationIssueStateGroupStarted:
+		return true
+	case NotificationIssueStateGroupTriage:
+		return true
+	case NotificationIssueStateGroupUnstarted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationSender.
 const (
 	NotificationSenderAssigned   NotificationSender = "assigned"
@@ -175,21 +205,26 @@ type NotificationData struct {
 	// Change The change the notification is of, as it was sent, but for its ids: old_id and new_id are an account's for assignees, a label's for labels and a state's for state; for parent and a relation's fields, a work item's, given only when the caller reads that work item now, with old_issue or new_issue; null for every other field. Every key is there; null where the change has no such value.
 	Change NotificationChange `json:"change"`
 
-	// Issue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it.
+	// Issue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group.
 	Issue NotificationIssue `json:"issue"`
 }
 
-// NotificationIssue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it.
+// NotificationIssue The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group.
 type NotificationIssue struct {
 	ID         uuid.UUID `json:"id"`
 	Identifier string    `json:"identifier"`
 	Name       string    `json:"name"`
 
 	// SequenceID Its number in its project, from 1; with the project's identifier, as in WEB-12.
-	SequenceID int    `json:"sequence_id"`
-	StateGroup string `json:"state_group"`
-	StateName  string `json:"state_name"`
+	SequenceID int `json:"sequence_id"`
+
+	// StateGroup The group of its state (StateGroup), or triage for a work item that is still in its project's intake (IssueDetail.intake).
+	StateGroup NotificationIssueStateGroup `json:"state_group"`
+	StateName  string                      `json:"state_name"`
 }
+
+// NotificationIssueStateGroup The group of its state (StateGroup), or triage for a work item that is still in its project's intake (IssueDetail.intake).
+type NotificationIssueStateGroup string
 
 // NotificationIssueRef A work item a change names, as the caller reads it now, archived or not: its number, its project's identifier and its name, now.
 type NotificationIssueRef struct {
