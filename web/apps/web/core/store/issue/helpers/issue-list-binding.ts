@@ -19,7 +19,7 @@ import { replayGroups } from "@/lib/paged-groups.replay";
 import { listTotal } from "@/lib/paged-groups.totals";
 import { issueMembership, issuePlaces, movedPlaces } from "@/lib/issue-membership";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
-import { listCatalog, prepareListCatalog } from "./issue-list-catalog";
+import { prepareListCatalog } from "./issue-list-catalog";
 import { IssueListPages, pageAnswer } from "./issue-list-pages";
 import { allowsRole, scopeRole, type IssueListScope } from "./issue-list-read";
 
@@ -54,7 +54,7 @@ export class IssueListBinding {
       ...this.scope,
       currentUserID: this.root.currentUserId ?? "",
       pendingIDs: this.root.writes.pendingIDs,
-      catalog: listCatalog(this.root),
+      catalog: this.root.listCatalog,
     };
   }
   covers(scope: IssueWriteScope): boolean {

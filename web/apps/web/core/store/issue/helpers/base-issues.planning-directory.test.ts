@@ -227,10 +227,9 @@ describe.each(["cycles", "modules"] as const)("the list's directory of the %s", 
     await loadProjects(nerve, app.projectRoot.project, ws, [project, other]);
     const theirs = row(other, "Alpha");
     await answered(nerve, () => fetches()[0](other.id), ["GET", path(other)], { data: [theirs] }, "their list");
-    const { listCatalog } = await import("./issue-list-catalog");
-    expect(lookup(listCatalog(app.issue)).get(theirs.id)?.name).toBe("Alpha");
+    expect(lookup(app.issue.listCatalog).get(theirs.id)?.name).toBe("Alpha");
     await loadProjects(nerve, app.projectRoot.project, ws, [project]);
-    expect(lookup(listCatalog(app.issue)).has(theirs.id)).toBe(false);
+    expect(lookup(app.issue.listCatalog).has(theirs.id)).toBe(false);
   });
 
   it("a member list reads a project the project store does not give first, then each project's own list", async () => {

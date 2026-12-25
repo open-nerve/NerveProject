@@ -51,6 +51,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { toCycleFilters, toModuleFilters } from "@/lib/issue-filters";
 import type { PagePart } from "@/lib/paged-groups";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
+import { ListCatalog } from "./helpers/issue-list-catalog";
 import { PermissionReads } from "./permission-reads";
 import type { DetailRegistration } from "./issue-details/resource";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
@@ -162,6 +163,8 @@ export class IssueRootStore {
   private readonly lists = new Set<IssueListBinding>();
   private readonly resources = new Set<DetailRegistration>();
   readonly permissionReads: PermissionReads;
+  /** The states, labels, members, cycles and modules by which the lists of this generation place their rows. */
+  readonly listCatalog: ListCatalog;
   /** This generation's writes: the queues, the writes in flight, the confirmation and the commands (P6b R1). */
   readonly writes = new IssueWrites(this);
   /** The lists registered in this generation, read by the writes; never a second copy. */
@@ -203,6 +206,8 @@ export class IssueRootStore {
         )
           list.invalidatePermission();
     });
+
+    this.listCatalog = new ListCatalog(this);
 
     this.issues = new IssueStore(this);
 

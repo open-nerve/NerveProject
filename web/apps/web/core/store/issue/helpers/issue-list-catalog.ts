@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Issue } from "@nerve/api-client";
+import { computed, makeObservable } from "mobx";
+import type { Issue, Label, MemberUser, State } from "@nerve/api-client";
 import type { IssueCatalog } from "@/lib/issue-order";
 import { nextPlanningList, type PlanningList } from "@/lib/planning-directory";
 import type { IPlanningStore } from "@/store/planning";
@@ -7,24 +8,33 @@ import type { IIssueRootStore } from "../root.store";
 import type { IssueListScope } from "./issue-list-read";
 
 /**
- * The planning store's lookups as a list's directory (M6 P7b spec 2.2, R17): a cycle or a module as getCycleById and
- * getModuleById give it, archived and ended ones too, of a project the project store gives; the rule is the store's.
+ * The directories the lists of a root order, group and check their rows by, as its stores hold them now. Every list asks
+ * for them at every write and every read, most often outside any reaction: a table is kept until what it holds changes.
  */
-function planningLookups({ cycles, modules }: IPlanningStore): Pick<IssueCatalog, "cycles" | "modules"> {
-  return {
-    cycles: { get: cycles.getCycleById, has: (id) => cycles.getCycleById(id) !== undefined },
-    modules: { get: modules.getModuleById, has: (id) => modules.getModuleById(id) !== undefined },
-  };
-}
-
-/** The directories a list orders, groups and checks its rows by, as the root holds them now. */
-export function listCatalog(root: IIssueRootStore): IssueCatalog {
-  return {
-    states: new Map(Object.entries(root.stateMap ?? {})),
-    labels: new Map(Object.entries(root.labelMap ?? {})),
-    members: new Map(Object.entries(root.memberMap ?? {})),
-    ...planningLookups(root.rootStore.planning),
-  };
+export class ListCatalog implements IssueCatalog {
+  /**
+   * The planning store's lookups (M6 P7b spec 2.2, R17): a cycle or a module as getCycleById and getModuleById give it,
+   * archived and ended ones too, of a project the project store gives; the rule is the store's.
+   */
+  readonly cycles: IssueCatalog["cycles"];
+  readonly modules: IssueCatalog["modules"];
+  constructor(private readonly root: IIssueRootStore) {
+    const kept = computed({ keepAlive: true });
+    makeObservable(this, { states: kept, labels: kept, members: kept });
+    const { getCycleById } = root.rootStore.planning.cycles;
+    const { getModuleById } = root.rootStore.planning.modules;
+    this.cycles = { get: getCycleById, has: (id) => getCycleById(id) !== undefined };
+    this.modules = { get: getModuleById, has: (id) => getModuleById(id) !== undefined };
+  }
+  get states(): ReadonlyMap<string, State> {
+    return new Map(Object.entries(this.root.stateMap ?? {}));
+  }
+  get labels(): ReadonlyMap<string, Label> {
+    return new Map(Object.entries(this.root.labelMap ?? {}));
+  }
+  get members(): ReadonlyMap<string, MemberUser> {
+    return new Map(Object.entries(this.root.memberMap ?? {}));
+  }
 }
 
 /**
@@ -67,10 +77,9 @@ const PLANNING_NAMES = new Map<string, PlanningNames>([
  */
 async function readPlanningNames(root: IIssueRootStore, names: PlanningNames, project: string, issues: Issue[]) {
   const planning = root.rootStore.planning;
-  const unnamed = () => {
-    const lookup = names.lookup(planningLookups(planning));
-    return issues.some((issue) => issue.project_id === project && names.values(issue).some((id) => !lookup.has(id)));
-  };
+  const lookup = names.lookup(root.listCatalog);
+  const unnamed = () =>
+    issues.some((issue) => issue.project_id === project && names.values(issue).some((id) => !lookup.has(id)));
   const read: Record<PlanningList, boolean> = { list: false, archive: false };
   for (let next = nextPlanningList(unnamed(), read); next; next = nextPlanningList(unnamed(), read)) {
     read[next] = true;
@@ -134,7 +143,7 @@ export async function prepareListCatalog(root: IIssueRootStore, scope: IssueList
       });
     root.assertActive();
   }
-  const catalog = listCatalog(root);
+  const catalog = root.listCatalog;
   if (
     issues.some(
       (issue) =>
