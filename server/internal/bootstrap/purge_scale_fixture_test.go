@@ -140,7 +140,7 @@ func seedPurgeSparseRows(t *testing.T, w issueWorld, project uuid.UUID, ids []uu
 		t.Fatal("sparse fixture needs two issues", ids)
 	}
 	w.send(t, "alice", http.MethodPatch, "/api/v0/me/projects/"+project.String()+"/preferences", `{"sort_order":3}`, 200)
-	patchDescription(t, w, "alice", ids[0], mentionHTML(w.ids["bob"]), false)
+	patchDescription(t, w, "alice", ids[0], mentionHTML(w.ids["bob"]))
 	w.send(t, "alice", http.MethodPost, "/api/v0/issues/"+ids[0].String()+"/relations", fmt.Sprintf(`{"relation_type":"relates_to","issue_ids":[%q]}`, ids[1]), 201)
 	link := createLink(t, w, "alice", ids[0], "http://169.254.169.254/purge-scale")
 	waitUniqueLinkCrawl(t, w, link)

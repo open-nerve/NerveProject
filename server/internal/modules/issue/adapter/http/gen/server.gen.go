@@ -451,7 +451,7 @@ type IntakeIssuePage struct {
 	Total      int64                                      `json:"total"`
 }
 
-// IntakeIssueUpdate Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name, description_html and skip_activity alone.
+// IntakeIssueUpdate Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name and description_html alone.
 type IntakeIssueUpdate struct {
 	// AssigneeIds The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
@@ -467,9 +467,6 @@ type IntakeIssueUpdate struct {
 
 	// Priority A work item's priority, from the most to the least urgent.
 	Priority *externalRef0.IssuePriority `json:"priority,omitempty"`
-
-	// SkipActivity Only with description_html alone; preserves audit when content identity is unchanged.
-	SkipActivity *bool `json:"skip_activity,omitempty"`
 
 	// TargetDate The day it is due, as YYYY-MM-DD; null for none.
 	TargetDate nullable.Nullable[shared.Date] `json:"target_date,omitempty"`
@@ -890,10 +887,7 @@ type IssueUpdate struct {
 	// Priority A work item's priority, from the most to the least urgent.
 	Priority *externalRef0.IssuePriority `json:"priority,omitempty"`
 
-	// SkipActivity Only with description_html alone; preserves audit when content identity is unchanged.
-	SkipActivity *bool `json:"skip_activity,omitempty"`
-
-	// SortOrder Finite sort order; zero allowed, omitted keeps the stored value. Cannot accompany skip_activity.
+	// SortOrder Finite sort order; zero allowed, omitted keeps the stored value.
 	SortOrder *float64 `json:"sort_order,omitempty"`
 
 	// StartDate The day it starts, as YYYY-MM-DD; null for none. Not after the target date the work item then has.

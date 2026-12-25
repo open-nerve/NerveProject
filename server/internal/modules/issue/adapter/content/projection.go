@@ -25,7 +25,7 @@ func project(clean string) domain.RichText {
 	if err != nil {
 		return projectUnparsed(clean)
 	}
-	result := domain.RichText{HTML: clean, Identity: domain.ContentIdentity{MentionIDs: []uuid.UUID{}, Links: []string{}, Checked: []bool{}, Images: []domain.ContentImage{}}}
+	result := domain.RichText{HTML: clean}
 	var text strings.Builder
 	var visit func(*html.Node)
 	visit = func(node *html.Node) {
@@ -46,26 +46,17 @@ func project(clean string) domain.RichText {
 			case "mention-component":
 				if attrs["entity_name"] == "user_mention" {
 					if id, err := uuid.Parse(attrs["entity_identifier"]); err == nil {
-						result.Identity.MentionIDs = append(result.Identity.MentionIDs, id)
-						result.HasMention = true
+						result.MentionIDs = append(result.MentionIDs, id)
 					}
 				}
 			case "image-component":
 				result.HasImage = true
-				result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: attrs["src"], MayNameAsset: true})
+				// Its source names an asset only when it is one's id as the server writes it.
+				if id, err := uuid.Parse(attrs["src"]); err == nil && id.String() == attrs["src"] {
+					result.ImageIDs = append(result.ImageIDs, id)
+				}
 			case "img":
 				result.HasImage = true
-				// The editor drops an img without a source when it opens the body.
-				if source, ok := attrs["src"]; ok {
-					result.Identity.Images = append(result.Identity.Images, domain.ContentImage{Source: source})
-				}
-			case "a":
-				if href, ok := attrs["href"]; ok {
-					result.Identity.Links = append(result.Identity.Links, href)
-				}
-			case "input":
-				_, checked := attrs["checked"]
-				result.Identity.Checked = append(result.Identity.Checked, checked)
 			}
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
@@ -74,13 +65,11 @@ func project(clean string) domain.RichText {
 	}
 	visit(root)
 	result.Text = singleSpaced(text.String())
-	result.Identity.Text = result.Text
 	return result
 }
 
 // projectUnparsed projects a body the parser refuses, nested more than 512
-// elements deep. Its text is read tag by tag; its mentions, links, checkboxes
-// and images are not, so its identity holds its whole HTML: any change counts.
+// elements deep. Its text is read tag by tag; its mentions and images are not.
 func projectUnparsed(clean string) domain.RichText {
 	var text strings.Builder
 	tokenizer := html.NewTokenizer(strings.NewReader(clean))
@@ -92,9 +81,7 @@ func projectUnparsed(clean string) domain.RichText {
 			text.WriteByte(' ')
 		}
 	}
-	result := domain.RichText{HTML: clean, Text: singleSpaced(text.String())}
-	result.Identity = domain.ContentIdentity{Text: result.Text, Unparsed: clean}
-	return result
+	return domain.RichText{HTML: clean, Text: singleSpaced(text.String())}
 }
 
 func singleSpaced(text string) string { return strings.Join(strings.Fields(text), " ") }

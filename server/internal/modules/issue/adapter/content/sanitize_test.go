@@ -15,8 +15,6 @@ type editorFixture struct {
 	Resanitized  string   `json:"resanitized"`
 	Text         string   `json:"expected_text"`
 	Mentions     []string `json:"expected_mentions"`
-	Links        []string `json:"expected_links"`
-	Checked      []bool   `json:"expected_checked"`
 }
 
 func TestCleanEditorHTML(t *testing.T) {
@@ -41,21 +39,12 @@ func TestCleanEditorHTML(t *testing.T) {
 				if got.Text != tc.Text {
 					t.Errorf("text=%q want %q", got.Text, tc.Text)
 				}
-				if got.Identity.Text != tc.Text {
-					t.Errorf("identity text=%q want %q", got.Identity.Text, tc.Text)
-				}
-				mentions := make([]string, 0, len(got.Identity.MentionIDs))
-				for _, id := range got.Identity.MentionIDs {
+				mentions := make([]string, 0, len(got.MentionIDs))
+				for _, id := range got.MentionIDs {
 					mentions = append(mentions, id.String())
 				}
 				if !reflect.DeepEqual(mentions, tc.Mentions) {
 					t.Errorf("mentions=%v want %v", mentions, tc.Mentions)
-				}
-				if !reflect.DeepEqual(got.Identity.Links, tc.Links) {
-					t.Errorf("links=%v want %v", got.Identity.Links, tc.Links)
-				}
-				if !reflect.DeepEqual(got.Identity.Checked, tc.Checked) {
-					t.Errorf("checked=%v want %v", got.Identity.Checked, tc.Checked)
 				}
 			}
 		})

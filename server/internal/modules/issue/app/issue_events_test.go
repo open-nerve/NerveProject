@@ -218,17 +218,14 @@ func TestIssueUpdatedEventDescriptionWindow(t *testing.T) {
 	}
 }
 
-func TestIssueUpdatedEventNoopAndSkip(t *testing.T) {
+func TestIssueUpdatedEventNoop(t *testing.T) {
 	for _, tt := range []struct {
-		name   string
-		patch  domain.IssuePatch
-		events int
+		name  string
+		patch domain.IssuePatch
 	}{
-		{"noop", domain.IssuePatch{Name: evptr("Fix")}, 0},
-		{"same sort", domain.IssuePatch{SortOrder: evptr(65535.0)}, 0},
-		{"same HTML", domain.IssuePatch{DescriptionHTML: evptr("<p>Old</p>")}, 0},
-		{"migration ids", domain.IssuePatch{DescriptionHTML: evptr(`<p data-id="new">Old</p>`), SkipActivity: evptr(true)}, 0},
-		{"skip content changed", domain.IssuePatch{DescriptionHTML: evptr("<p>New</p>"), SkipActivity: evptr(true)}, 1},
+		{"noop", domain.IssuePatch{Name: evptr("Fix")}},
+		{"same sort", domain.IssuePatch{SortOrder: evptr(65535.0)}},
+		{"same HTML", domain.IssuePatch{DescriptionHTML: evptr("<p>Old</p>")}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, w, id := newUpdate()
@@ -237,11 +234,8 @@ func TestIssueUpdatedEventNoopAndSkip(t *testing.T) {
 			if _, err := eventUpdate(w, p).Execute(as(alice), id, tt.patch); err != nil {
 				t.Fatal(err)
 			}
-			if len(p.rows) != tt.events {
-				t.Fatalf("events=%d want %d", len(p.rows), tt.events)
-			}
-			if tt.events == 1 {
-				wantIssueEvent(t, p, "issue.updated", id, []shared.Change{{Field: "description", Old: evptr("<p>Old</p>"), New: evptr("<p>New</p>")}})
+			if len(p.rows) != 0 {
+				t.Fatalf("events=%+v, want none", p.rows)
 			}
 		})
 	}

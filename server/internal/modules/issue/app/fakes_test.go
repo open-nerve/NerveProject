@@ -237,31 +237,30 @@ func (f fakeProfiles) DisplayNames(ctx context.Context, ids []uuid.UUID) (map[uu
 // when set, runs as ShareIssue's lock waits, and subscribers, when set, are
 // the accounts subscribed to the work item (fakes_subscriptions_test.go).
 type fakeIssues struct {
-	relationWrites    int
-	log               *callLog
-	versions          []domain.DescriptionVersion
-	mentions          []uuid.UUID
-	descriptionWrites int
-	greatest          map[uuid.UUID]float64
-	issue             *app.IssueRow
-	changed           *app.IssueFields
-	archival          *app.IssueArchival
-	archivedAt        *time.Time
-	assignees         []uuid.UUID
-	labels            []uuid.UUID
-	cycle             *uuid.UUID
-	modules           []uuid.UUID
-	activities        []app.ActivityRow
-	subtree           []uuid.UUID
-	deletions         []app.IssueDeletion
-	others            map[uuid.UUID]domain.Issue
-	ancestry          map[uuid.UUID][]uuid.UUID
-	counts            map[uuid.UUID]app.SubIssueCount
-	subItems          []domain.Issue
-	parented          *app.ParentRows
-	lost              bool
-	sharing           func()
-	subscribers       []uuid.UUID
+	relationWrites int
+	log            *callLog
+	versions       []domain.DescriptionVersion
+	mentions       []uuid.UUID
+	greatest       map[uuid.UUID]float64
+	issue          *app.IssueRow
+	changed        *app.IssueFields
+	archival       *app.IssueArchival
+	archivedAt     *time.Time
+	assignees      []uuid.UUID
+	labels         []uuid.UUID
+	cycle          *uuid.UUID
+	modules        []uuid.UUID
+	activities     []app.ActivityRow
+	subtree        []uuid.UUID
+	deletions      []app.IssueDeletion
+	others         map[uuid.UUID]domain.Issue
+	ancestry       map[uuid.UUID][]uuid.UUID
+	counts         map[uuid.UUID]app.SubIssueCount
+	subItems       []domain.Issue
+	parented       *app.ParentRows
+	lost           bool
+	sharing        func()
+	subscribers    []uuid.UUID
 }
 
 func (f *fakeIssues) GreatestSortOrder(ctx context.Context, projectID, stateID uuid.UUID) (*float64, error) {

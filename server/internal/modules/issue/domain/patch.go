@@ -19,7 +19,6 @@ import (
 // none (M6 P3a spec 2.3: the cycle cleared, the work item leaves it).
 type IssuePatch struct {
 	DescriptionHTML *string
-	SkipActivity    *bool
 	Name            *string
 	StateID         *uuid.UUID
 	SortOrder       *float64
@@ -48,7 +47,7 @@ type IssuePatch struct {
 // project's lock, and so is the order of the dates the change leaves
 // (DatesOutOfOrder): they are the work item's, merged with those given.
 func CheckIssuePatch(p IssuePatch) (IssuePatch, error) {
-	found := []*shared.FieldError{checkDescription(p.DescriptionHTML), checkSkipActivity(p)}
+	found := []*shared.FieldError{checkDescription(p.DescriptionHTML)}
 	if p.Name != nil {
 		name := strings.TrimSpace(*p.Name)
 		p.Name = &name
@@ -106,9 +105,11 @@ func diffOf(from, to []uuid.UUID) Diff {
 // is not given or is the same; and the accounts, the labels and the
 // modules it adds and removes (Diff), where the patch gives the new set.
 // An account, a label or a module the work item has and the new set keeps
-// is left as it is: its row is not written again.
+// is left as it is: its row is not written again. The new description, nil
+// likewise, is the update core's to set: it cleans the old and the new to
+// compare them.
 type Changes struct {
-	Description *DescriptionChange
+	Description *RichText
 	Name        *string
 	Priority    *Priority
 	StateID     *uuid.UUID
@@ -187,7 +188,7 @@ func Unassignable(asked, added []uuid.UUID, roles map[uuid.UUID]shared.Role) []s
 
 // None reports whether c changes nothing: then the update writes no row.
 func (c Changes) None() bool {
-	return (c.Description == nil || !c.Description.Write) && c.Name == nil && c.Priority == nil && c.StateID == nil && c.SortOrder == nil && c.StartDate == nil && c.TargetDate == nil && c.Parent == nil && c.Cycle == nil &&
+	return c.Description == nil && c.Name == nil && c.Priority == nil && c.StateID == nil && c.SortOrder == nil && c.StartDate == nil && c.TargetDate == nil && c.Parent == nil && c.Cycle == nil &&
 		len(c.Assignees.Added) == 0 && len(c.Assignees.Removed) == 0 && len(c.Labels.Added) == 0 && len(c.Labels.Removed) == 0 &&
 		len(c.Modules.Added) == 0 && len(c.Modules.Removed) == 0
 }

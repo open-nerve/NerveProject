@@ -56,7 +56,7 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 		}
 		q := ContentBindRequest{ActorID: actor.UserID,
 			Host:     ContentHost{WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: h.issue.ID, CommentID: current.ID},
-			ImageIDs: clean.Identity.AssetImageIDs()}
+			ImageIDs: clean.ImageIDs}
 		if current.HTML == clean.HTML {
 			// A legacy body can name a private preparation despite being unchanged.
 			if len(q.ImageIDs) > 0 {
@@ -76,7 +76,7 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 		// caller (R7). The stored body is clean already; cleaning it again
 		// answers its mentions.
 		oldHTML := current.HTML
-		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, newlyMentioned(clean.Identity.MentionIDs, u.d.Sanitizer.Clean(oldHTML).Identity.MentionIDs))
+		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, newlyMentioned(clean.MentionIDs, u.d.Sanitizer.Clean(oldHTML).MentionIDs))
 		if err != nil {
 			return err
 		}
