@@ -504,6 +504,27 @@ describe("someone else's change between the requests of one read of a list", () 
     expect(held).toHaveLength(3);
   });
 
+  it("has that group alone read once more, and none that adds up beside it", async () => {
+    nerve = states({ A: 4, B: 4 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    await list.fetchNext("A");
+    await list.fetchNext("B");
+    holding = true;
+    const again = track(list.fetchFirst());
+    nerve.answer(await request(1));
+    const further = [await request(2), await request(3)];
+    changed("a4", -10, { state_id: "A" });
+    for (const one of further) nerve.answer(one);
+    const more = await request(4);
+    expect(more.query).toMatchObject({ group_key: "A", limit: "4" });
+    nerve.answer(more);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect([shown(list, "A"), shown(list, "B")]).toEqual(["a4a1a2a3", "b1b2b3b4"]);
+    expect(held).toHaveLength(4);
+  });
+
   it("has the group read once more only, though it changes once more between the requests of that", async () => {
     const { list, again, further } = await readingOn({ A: 4, B: 1 }, 2, 2);
     changed("a4", -10, { state_id: "A" });

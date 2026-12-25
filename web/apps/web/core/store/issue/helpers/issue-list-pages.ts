@@ -138,9 +138,9 @@ export class IssueListPages {
     return this.read({ part, first: true, cursor: null, lower: null, limit });
   }
   /**
-   * Reads the parts on from their first pages by nerve's cursors, however few rows a page comes with, to as many rows as
-   * they show the user; gives what the list would then show. The rows read are those it would show by now, looked at
-   * again as the pages come: any of them may give what the user has moved away since it was asked for.
+   * Reads the parts on from their first pages to as many rows as they show the user; gives what the list would then
+   * show. The rows read are those it would show by now, counted again once those missing have come: a page may give what
+   * the user has moved away since it was asked for.
    */
   private async readOn(
     parts: readonly PagePart[],
@@ -149,16 +149,26 @@ export class IssueListPages {
   ): Promise<PagedGroups | undefined> {
     for (;;) {
       const made = soFar();
-      const requests = parts.flatMap((part): ReadRequest[] => {
+      const further = parts.flatMap((part) => {
         const read = made && groupAt(made, part);
         const missing = this.rows(part).length - (read?.rows.length ?? 0);
-        if (!read?.nextCursor || missing <= 0) return [];
-        const { nextCursor: cursor, cursorBoundary: lower } = read;
-        return [{ part, first: false, cursor, lower, limit: Math.min(MOST, missing) }];
+        return read?.nextCursor && missing > 0 ? [this.readRows(part, read, missing, send)] : [];
       });
-      if (!requests.length) return made;
+      if (!further.length) return made;
+      // oxlint-disable-next-line no-await-in-loop -- How many are missing still is known once these are in.
+      await Promise.all(further);
+    }
+  }
+  /** Reads so many rows of part from where a page of it ends, by nerve's cursors, however few each page comes with. */
+  private async readRows(part: PagePart, from: Group, count: number, send: Send<PagedGroups>): Promise<void> {
+    let page: Group | undefined = from;
+    let missing = count;
+    while (page?.nextCursor && missing > 0) {
+      const { nextCursor: cursor, cursorBoundary: lower } = page;
+      const limit = Math.min(MOST, missing);
       // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
-      await Promise.all(requests.map((request) => send(() => this.read(request))));
+      page = groupAt(await send(() => this.read({ part, first: false, cursor, lower, limit })), part);
+      missing -= page?.rows.length ?? 0;
     }
   }
   /**
