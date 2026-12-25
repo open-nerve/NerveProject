@@ -8,7 +8,7 @@ SHELL := /bin/bash
 
 DEV_COMPOSE := docker compose -f deploy/compose.dev.yaml
 # golangci-lint 的版本只写在这里；它的发布档案的校验和在 GOLANGCI_LINT_SUMS，换版本时照发布的 checksums.txt 一起换
-GOLANGCI_LINT_VERSION := 2.13.2
+GOLANGCI_LINT_VERSION := 2.14.0
 GOLANGCI_LINT_SUMS := tools/golangci-lint.sha256
 # go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，持续集成把它分路运行（test-shard）。
 GO_TEST_TIMEOUT ?= 20m
