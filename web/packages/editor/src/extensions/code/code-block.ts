@@ -49,6 +49,9 @@ declare module "@tiptap/core" {
   }
 }
 
+/** Whether a value is one word. It is written into the class of the code, where a second would be a class of its own. */
+export const isLanguage = (value: unknown): value is string => typeof value === "string" && /^\S+$/.test(value);
+
 const backtickInputRegex = /^```([a-z]+)?[\s\n]$/;
 const tildeInputRegex = /^~~~([a-z]+)?[\s\n]$/;
 
@@ -309,7 +312,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
               const vscodeData = vscode ? JSON.parse(vscode) : undefined;
               const language = vscodeData?.mode;
 
-              if (vscodeData && language) {
+              if (isLanguage(language)) {
                 const { tr } = view.state;
                 const { $from } = tr.selection;
 

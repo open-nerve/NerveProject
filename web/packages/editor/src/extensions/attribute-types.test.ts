@@ -58,6 +58,7 @@ it.each<{ of: string[]; takes: unknown[]; refuses: unknown[] }>([
   { of: ["tableHeader.colspan", "tableCell.colspan"], takes: [1, 100], refuses: [0, 101, 1.5, "2"] },
   { of: ["tableHeader.rowspan", "tableCell.rowspan"], takes: [1, 65534], refuses: [0, 65535, 1.5, "2"] },
   { of: ["inlineTag.tag"], takes: [null, "sup", "kbd"], refuses: ["SUP", "script", "sup,kbd"] },
+  { of: ["codeBlock.language"], takes: [null, "ts", "c++"], refuses: ["x fixed inset-0", "a\nb", ""] },
 ])("knows what $of.0 may be, and what not", ({ of, takes, refuses }) => {
   for (const path of of) {
     const [name, attribute] = path.split(".");
@@ -118,6 +119,12 @@ describe("pasted content that another editor or page has other values in", () =>
       name: "a cell that spans more than the server keeps",
       html: '<table><tbody><tr><td colspan="101" rowspan="65535"><p>x</p></td></tr></tbody></table>',
       left: '<table><tbody><tr><td colspan="1" rowspan="1" colwidth="150"><p>x</p></td></tr></tbody></table>',
+    },
+    {
+      name: "a code block, whose language is several classes",
+      html: copied(["codeBlock", { language: "x fixed inset-0" }], "<span>x</span>", "0 0"),
+      left: "<pre><code>x</code></pre>",
+      kept: { language: null },
     },
   ])("gets the default for $name", async ({ html, left, kept }) => {
     const editor = await createEditor({ content: "<p></p>" });

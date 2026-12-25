@@ -33,6 +33,14 @@ const chooseCode = (editor: Editor) => {
   });
 };
 
+/** A paste of what VS Code copies: the text, and what it says that the text is written in. */
+const pasteFromVSCode = (editor: Editor, mode: string, text: string) => {
+  const data: Record<string, string> = { "vscode-editor-data": JSON.stringify({ mode }), "text/plain": text };
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", { value: { files: [], getData: (type: string) => data[type] ?? "" } });
+  editor.view.dom.dispatchEvent(event);
+};
+
 // Code holds nothing but text.
 describe("mentions and emoji in what becomes code", () => {
   it.each<{ way: string; content: string; act: (editor: Editor) => void; left: string }>([
@@ -109,5 +117,19 @@ describe("mentions and emoji in what becomes code", () => {
     const editor = await open(content);
     press(editor, key);
     expect(bare(editor.getHTML()).replace(/<div data-type="horizontalRule">.*?<\/div>/, "")).toBe(bare(left));
+  });
+});
+
+describe("what is copied in VS Code", () => {
+  // The language is written into the class of the code: anything but one word is none.
+  it.each([
+    { mode: "typescript", type: "codeBlock", language: "typescript" },
+    { mode: "x fixed inset-0", type: "paragraph", language: undefined },
+  ])("is code in the language that it names, if it names one: $mode", async ({ mode, type, language }) => {
+    const editor = await open("<p>|</p>");
+    pasteFromVSCode(editor, mode, "a = 1");
+    const { firstChild } = editor.state.doc;
+    expect(firstChild!.textContent).toBe("a = 1");
+    expect([firstChild!.type.name, firstChild!.attrs.language]).toEqual([type, language]);
   });
 });

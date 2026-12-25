@@ -7,6 +7,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
 import { ECalloutAttributeNames } from "./callout/types";
+import { isLanguage } from "./code/code-block";
 import { isColor } from "./color-attribute";
 import { IMAGE_ALIGNMENT_OPTIONS } from "./custom-image/utils";
 import { isInlineTag } from "./inline-tag";
@@ -56,7 +57,7 @@ export const ATTRIBUTE_TYPES: Record<string, Record<string, Check>> = {
   [CORE_EXTENSIONS.BULLET_LIST]: { tight: flag },
   [CORE_EXTENSIONS.ORDERED_LIST]: { tight: flag, start: integer, type: text },
   [CORE_EXTENSIONS.TASK_ITEM]: { checked: flag },
-  [CORE_EXTENSIONS.CODE_BLOCK]: { language: text },
+  [CORE_EXTENSIONS.CODE_BLOCK]: { language: orNone(isLanguage) },
   [CORE_EXTENSIONS.TABLE_ROW]: { background: color, textColor: color },
   [CORE_EXTENSIONS.TABLE_HEADER]: cell,
   [CORE_EXTENSIONS.TABLE_CELL]: { ...cell, textColor: color },
