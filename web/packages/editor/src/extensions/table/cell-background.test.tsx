@@ -68,8 +68,8 @@ const cells = (html: string) =>
     style: cell.getAttribute("style"),
   }));
 
-// What the server keeps of a colour attribute and of a colour declaration (colorPattern in the issue module's content
-// policy, and the two palette keys Clean adds to it).
+// What the server keeps of a colour attribute and of a colour declaration (colors in the issue module's content adapter,
+// and the two palette keys Clean adds to it).
 const SERVER_COLOR =
   /^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]+|rgba?\([0-9.,% /]+\)|hsla?\([0-9.,% /]+\)|light-blue|dark-blue)$/i;
 

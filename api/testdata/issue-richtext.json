@@ -1,5 +1,5 @@
 {
-  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions and fixed UniqueID generator; all-editor input captured from editor_document JSON; raw-api cases intentionally lack block IDs; Go sanitized and resanitized captured after reviewing retained attributes.",
+  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions; all-editor input captured from editor_document JSON; raw-api cases are bare HTML as an API client writes it; Go sanitized and resanitized captured after reviewing retained attributes.",
   "cases": [
     {
       "name": "callout-alt-injection",

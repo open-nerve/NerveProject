@@ -436,7 +436,7 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 - 行内代码只排斥自己：链接、加粗、斜体、删除线、下划线里的代码打开后标记都在。代码里的网址不自动成链接，键入时代码里的 `*`、`~` 不当作 Markdown；光标与输入法在代码两端的行为收在 `extensions/code-inline/code-caret.ts`；在代码末尾、紧挨着代码前面按退格，一次删掉的与浏览器在别处删的一样，表情、罕用汉字都是整个。
 - 只在建成时读 `initialValue`；`value` 与它的同步 effect、没有调用方的 `insertText` 删除。之后换内容一律经 ref 的 `setEditorValue`，清空经 `clearEditor`：撤销历史从头开始，光标留在原处，焦点不变。在 React 的提交里要换内容，用应用一侧的 `components/editor/set-value-after-commit.ts`。
 - 代码之外的换行一律是 `<br>`（`extensions/line-breaks.ts`），代码块转成列表等别的块后各行还在。
-- 表格底色存调色板的键，由 `table.css` 映射到变量，表头行也能选色；十六进制等旧值照旧。文字与表格的颜色属性，读进来时只认调色板的键与 CSS 的颜色，与服务端的 `colorPattern` 同一套（`extensions/color-attribute.ts`），别的当作没有写。
+- 表格底色存调色板的键，由 `table.css` 映射到变量，表头行也能选色；十六进制等旧值照旧。文字与表格的颜色属性，读进来时只认调色板的键与 CSS 的颜色，与服务端的同一套，最长 64 个字符（`extensions/color-attribute.ts`），别的当作没有写。
 - 表格：一次改动要自动修的地方超过 300 步、或要补的格子超过 1 万个，就不修，表留着原样，仍能在里面打字；会往一行里再套一行的操作不做（`extensions/table/plugins/table-editing.ts`）。描述里表格多时，打开与打字只走一遍文档。`columnResizing` 自带的表格画面关掉（`View: null`）：离开页面时它会顶上来，把“加一行”“加一列”的按钮读成输入，在 Android 上页面停住不动。
 - 链接能不能存按服务端的规则判（`helpers/link-url.ts`：http、https、mailto、tel），填写、自动成链、粘贴、解析、点击共用；`host:port` 补 `https://`，填写的地址存成规范化的样子，服务端会丢的当场提示无效。链接只有地址取自内容，`class`、`rel`、`target` 一律是编辑器自己的。只读时点链接由浏览器打开，不再开两页；编辑时点链接里的代码、粗体也打开它。
 - 评论框的 Enter 与占位文字读宿主最近一次渲染的值；`onEnterKeyPress` 只属于 lite 编辑器，rich 编辑器从不调它。
