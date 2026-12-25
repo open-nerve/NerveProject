@@ -42,6 +42,10 @@ func TestCleanCostsAboutTheBody(t *testing.T) {
 		{"images without a source", repeat(`<image-component src="javascript:x">`)},
 		{"mentions", repeat(`<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"/>`)},
 		{"attributes", func(n int) string { return "<p" + each(` a#="x"`)(n) + ">x</p>" }},
+		{"a style of brackets", func(n int) string { return `<p style="color:` + repeat("(")(n) + `">x</p>` }},
+		{"a style of escapes", func(n int) string { return `<p style="color:` + repeat(`\61 `)(n) + `">x</p>` }},
+		{"a style of comments", func(n int) string { return `<p style="color:` + repeat("/*")(n) + `">x</p>` }},
+		{"a style of declarations", func(n int) string { return `<p style="` + repeat("color:red;")(n) + `">x</p>` }},
 		{"characters to escape", repeat("&<")},
 		{"words", repeat("x ")},
 	} {

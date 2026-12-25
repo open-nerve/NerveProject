@@ -2,14 +2,13 @@ package content
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 	"unicode"
 
 	"github.com/microcosm-cc/bluemonday"
 )
 
-func editorPolicy(color *regexp.Regexp) *bluemonday.Policy {
+func editorPolicy() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	// Plane pins nh3 0.2.18, whose ammonia 4.0.0 defaults define the base tags.
 	p.AllowElements(
@@ -33,10 +32,7 @@ func editorPolicy(color *regexp.Regexp) *bluemonday.Policy {
 	p.AllowAttrs("language").OnElements("pre", "code")
 	p.AllowAttrs("spellcheck").OnElements("code")
 	p.AllowAttrs("checked").OnElements("input")
-	p.AllowAttrs("style").OnElements("p", "h1", "h2", "h3", "h4", "h5", "h6", "span", "table", "tr", "td", "th", "col")
-	p.AllowStyles("text-align").Matching(regexp.MustCompile(`^(left|right|center|justify)$`)).Globally()
-	p.AllowStyles("color", "background-color").Matching(color).Globally()
-	p.AllowStyles("width", "min-width").Matching(regexp.MustCompile(`^([0-9]+(\.[0-9]+)?(px|%)|auto)$`)).OnElements("table", "col", "td", "th")
+	p.AllowAttrs("style").Globally() // whatever is in it: permittedStyles takes out the rest
 	p.RequireParseableURLs(true)
 	p.AllowRelativeURLs(true)
 	p.AllowURLSchemes("http", "https", "mailto", "tel")
@@ -72,11 +68,6 @@ func safeURL(value string) (string, bool) {
 func stillURL(value string) bool {
 	_, err := url.Parse(value)
 	return value != "" && err == nil
-}
-
-// colorPattern is shared by CSS declarations and attributes consumed as CSS by the editor.
-func colorPattern() *regexp.Regexp {
-	return regexp.MustCompile(`(?i)^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]+|rgba?\([0-9.,% /]+\)|hsla?\([0-9.,% /]+\))$`)
 }
 
 func editorColorAttribute(tag, key string) bool {

@@ -105,7 +105,7 @@ const (
 // list can name.
 func TestPermittedTagsAreBlockOrInline(t *testing.T) {
 	blocks, inlines := strings.Fields(blockTags), strings.Fields(inlineTags)
-	policy := reflect.ValueOf(editorPolicy(colorPattern())).Elem()
+	policy := reflect.ValueOf(editorPolicy()).Elem()
 	table := func(name string) []reflect.Value {
 		field := policy.FieldByName(name)
 		if !field.IsValid() || field.Kind() != reflect.Map {

@@ -56,7 +56,7 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 // formatting elements, its elements that bound a scope, and those that the
 // policy removes when they have no attribute.
 func TestNestingKnowsThePermittedTags(t *testing.T) {
-	policy := editorPolicy(colorPattern())
+	policy := editorPolicy()
 	ofHTML := strings.Fields("a b big code em font i nobr s small strike strong tt u")
 	bounds := strings.Fields("applet caption html marquee object table td template th")
 	for _, tag := range strings.Fields(blockTags + " " + inlineTags) {

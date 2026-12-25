@@ -1,7 +1,6 @@
 package content
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -21,15 +20,9 @@ var voidElements = map[string]bool{
 }
 
 // Sanitizer owns a policy built once and read concurrently thereafter.
-type Sanitizer struct {
-	policy *bluemonday.Policy
-	color  *regexp.Regexp
-}
+type Sanitizer struct{ policy *bluemonday.Policy }
 
-func NewSanitizer() *Sanitizer {
-	color := colorPattern()
-	return &Sanitizer{policy: editorPolicy(color), color: color}
-}
+func NewSanitizer() *Sanitizer { return &Sanitizer{policy: editorPolicy()} }
 
 // Clean removes what the policy does not permit and reads from the rest what
 // its writes need. It goes tag by tag and builds no tree, so that its cost
@@ -47,7 +40,7 @@ func (s *Sanitizer) Clean(input string) domain.RichText {
 			if closed {
 				token.Type = html.StartTagToken
 			}
-			token.Attr = s.attributes(token)
+			token.Attr = attributes(token)
 			if nesting.start(token) {
 				body.write(token)
 			}
@@ -67,7 +60,7 @@ func (s *Sanitizer) Clean(input string) domain.RichText {
 
 // attributes are those of token that are safe to keep, by rules the policy
 // has no words for.
-func (s *Sanitizer) attributes(token html.Token) []html.Attribute {
+func attributes(token html.Token) []html.Attribute {
 	attrs := token.Attr[:0]
 	for _, attr := range token.Attr {
 		switch {
@@ -81,9 +74,14 @@ func (s *Sanitizer) attributes(token html.Token) []html.Attribute {
 			if !stillURL(attr.Val) {
 				continue
 			}
+		case attr.Key == "style":
+			attr.Val = permittedStyles(token.Data, attr.Val)
+			if attr.Val == "" {
+				continue
+			}
 		case editorColorAttribute(token.Data, attr.Key):
 			attr.Val = strings.TrimSpace(attr.Val)
-			if !s.color.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
+			if !colors.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
 				continue
 			}
 		}
