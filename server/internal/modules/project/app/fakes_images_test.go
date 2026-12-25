@@ -46,6 +46,23 @@ func (f imageCaller) LockCaller(ctx context.Context, a shared.Actor, _ time.Time
 	return nil
 }
 
+// callerCheck logs whose credential it is asked of, and answers err.
+type callerCheck struct {
+	log *callLog
+	err error
+}
+
+func (f callerCheck) CheckCaller(ctx context.Context, a shared.Actor, at time.Time) error {
+	f.log.add(ctx, "CheckCaller %s at %s", a.UserID, at.Format(time.RFC3339Nano))
+	return f.err
+}
+
+// checkedCaller are the calls a read by user begins with: its snapshot, the
+// time and his credential.
+func checkedCaller(user uuid.UUID) []string {
+	return []string{"Begin", "Now", fmt.Sprintf("CheckCaller %s at %s", user, clockNow.Format(time.RFC3339Nano))}
+}
+
 type imageGate struct{ log *callLog }
 
 func (f imageGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) {

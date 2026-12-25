@@ -4,28 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// ListWorkspaceMembers lists a workspace's members: GET
-// /api/v0/workspaces/{slug}/members.
-type ListMemberRows interface {
-	MemberLister
-	ImageWorkspaceSharer
-}
 type ListMembersDeps struct {
-	Members  ListMemberRows
+	Members  MemberLister
 	Profiles MemberProfiles
 	Auth     shared.Authorizer
-	Caller   CallerLock
+	Caller   CallerCheck
 	Images   MemberAvatarReader
-	Tx       shared.TxManager
+	ReadTx   shared.TxManager
 	Clock    Clock
 }
+
+// ListWorkspaceMembers lists a workspace's members, their avatars signed:
+// GET /api/v0/workspaces/{slug}/members.
 type ListWorkspaceMembers struct{ d ListMembersDeps }
 
 func NewListWorkspaceMembers(d ListMembersDeps) *ListWorkspaceMembers {
@@ -35,31 +31,25 @@ func NewListWorkspaceMembers(d ListMembersDeps) *ListWorkspaceMembers {
 // Execute returns every undeleted membership of the workspace, ended ones
 // too, each with its member's public profile, deactivated accounts' too (M3
 // design 5.1). The addresses are there for a caller whose role sees them
-// (domain.SeesEmails), the caller's own included. Caller and workspace locks
-// protect authorization until the avatar capabilities have been signed.
+// (domain.SeesEmails), the caller's own included. The caller's credential,
+// checked again, the workspace, the decision, the memberships, the profiles
+// and the avatars are read in one read-only snapshot, without a row lock.
 func (u *ListWorkspaceMembers) Execute(ctx context.Context, slug string) ([]domain.Member, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	w, err := u.d.Members.WorkspaceBySlug(ctx, slug)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return nil, domain.ErrNotFound
-	case err != nil:
-		return nil, err
-	}
 	var out []domain.Member
-	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.d.Caller.LockCaller(ctx, actor, u.d.Clock.Now()); err != nil {
+	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := u.d.Caller.CheckCaller(ctx, actor, u.d.Clock.Now()); err != nil {
 			return err
 		}
-		locked, err := u.d.Members.ShareImageWorkspaces(ctx, []uuid.UUID{w.ID})
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(locked, w.ID) {
+		w, err := u.d.Members.WorkspaceBySlug(ctx, slug)
+		switch {
+		case errors.Is(err, ErrNotFound):
 			return domain.ErrNotFound
+		case err != nil:
+			return err
 		}
 		grant, err := decide(ctx, u.d.Auth, actor, domain.ActionMemberList, w.ID, domain.ErrNotFound)
 		if err != nil {

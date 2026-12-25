@@ -22,6 +22,13 @@ func (s *Store) FindAsset(ctx context.Context, id uuid.UUID) (domain.Asset, erro
 	}
 	return decodeAsset(row)
 }
+func (s *Store) FindAssets(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+	rows, err := s.queries(ctx).FindAssets(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return decodeAssets(rows)
+}
 func (s *Store) LockAssets(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
 	if _, ok := postgres.Tx(ctx); !ok {
 		return nil, errors.New("asset locks require a transaction")

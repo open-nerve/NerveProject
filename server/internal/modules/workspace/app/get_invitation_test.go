@@ -14,13 +14,13 @@ import (
 )
 
 func (f *invitationsFixture) get() *app.GetWorkspaceInvitation {
-	return app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: f.invitations, MAC: f.mac, Images: noWorkspaceImages{}, Tx: f.tx})
+	return app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: f.invitations, MAC: f.mac, Images: noWorkspaceImages{}, ReadTx: f.tx})
 }
 
 // The link shows the invitation's role, whether it was declined, and its
 // workspace's name and slug: the token checked by the MAC, then the
-// invitation read, then its workspace and invitation share locks, without a caller. Two
-// workspaces; a pending and a declined invitation.
+// invitation read, once, in a transaction, without a caller. Two workspaces;
+// a pending and a declined invitation.
 func TestGetWorkspaceInvitationShowsTheLinksInvitation(t *testing.T) {
 	for _, tt := range []struct {
 		inv  domain.Invitation
@@ -35,7 +35,7 @@ func TestGetWorkspaceInvitationShowsTheLinksInvitation(t *testing.T) {
 		if err != nil || got != tt.want {
 			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.inv.Email, got, err, tt.want)
 		}
-		if want := []string{"Verify " + tt.inv.ID.String(), "InvitationPreview " + tt.inv.ID.String() + " outside tx", "ShareWorkspace " + tt.inv.WorkspaceID.String(), "ShareInvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
+		if want := []string{"Verify " + tt.inv.ID.String(), "InvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", tt.inv.Email, f.log.calls, want)
 		}
 	}
@@ -113,7 +113,7 @@ func TestGetWorkspaceInvitationRefusals(t *testing.T) {
 		if !errors.Is(err, tt.want) || got != (domain.InvitationPreview{}) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
 			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
 		}
-		if want := []string{"Verify " + tt.id.String(), "InvitationPreview " + tt.id.String() + " outside tx"}; !slices.Equal(f.log.calls, want) {
+		if want := []string{"Verify " + tt.id.String(), "InvitationPreview " + tt.id.String()}; !slices.Equal(f.log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
 		}
 	}

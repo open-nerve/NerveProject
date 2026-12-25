@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -10,13 +11,17 @@ import (
 )
 
 type ImageReadDeps struct {
-	Locks      AssetLocker
+	Rows       AssetSetReader
 	Signer     ReadSigner
 	RuntimeNow func() time.Time
 }
+
+// BoundImageReader is the ImageReader over the stored assets and the storage's
+// signer.
 type BoundImageReader struct{ d ImageReadDeps }
 
 func NewImageReader(d ImageReadDeps) *BoundImageReader { return &BoundImageReader{d: d} }
+
 func (u *BoundImageReader) ReadBoundImages(ctx context.Context, references []ImageReference) (map[uuid.UUID]ImageURL, error) {
 	refs := make(map[uuid.UUID]ImageReference, len(references))
 	for _, ref := range references {
@@ -28,14 +33,9 @@ func (u *BoundImageReader) ReadBoundImages(ctx context.Context, references []Ima
 		}
 		refs[ref.AssetID] = ref
 	}
-	ids := make([]uuid.UUID, 0, len(refs))
-	for id := range refs {
-		ids = append(ids, id)
-	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
 	var eligible []domain.Asset
-	for start := 0; start < len(ids); start += 1000 {
-		rows, err := u.d.Locks.LockAssets(ctx, ids[start:min(start+1000, len(ids))])
+	for batch := range slices.Chunk(slices.Collect(maps.Keys(refs)), assetSetBatch) {
+		rows, err := u.d.Rows.FindAssets(ctx, batch)
 		if err != nil {
 			return nil, err
 		}

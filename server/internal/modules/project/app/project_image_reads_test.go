@@ -3,197 +3,99 @@ package app_test
 import (
 	"context"
 	"errors"
-	"fmt"
-	"reflect"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type imageReadRows struct {
-	rows   []domain.Project
-	fail   string
-	shared []uuid.UUID
+// coverReader signs each cover it is asked for but unreadable's, as "signed
+// <asset>", inside a transaction only; err fails it.
+type coverReader struct {
+	unreadable uuid.UUID
+	err        error
 }
 
-func (f *imageReadRows) read(ctx context.Context) ([]domain.Project, error) {
-	stage := "pre-read"
-	if ctx.Value(inTxKey{}) == true {
-		stage = "reread"
-	}
-	if f.fail == stage {
-		return nil, errDisk
-	}
-	return f.rows, nil
-}
-func (f *imageReadRows) GetProject(ctx context.Context, id, _ uuid.UUID) (domain.Project, bool, error) {
-	rows, err := f.read(ctx)
-	for _, row := range rows {
-		if row.ID == id {
-			return row, true, err
-		}
-	}
-	return domain.Project{}, false, err
-}
-func (f *imageReadRows) ListProjects(ctx context.Context, _, _ uuid.UUID, _ domain.Visibility, _ bool) ([]domain.Project, error) {
-	return f.read(ctx)
-}
-func (f *imageReadRows) ShareImageProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func (r coverReader) ReadProjectImages(ctx context.Context, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
-		return nil, errors.New("share outside transaction")
+		return nil, errors.New("image read escaped transaction")
 	}
-	f.shared = slices.Clone(ids)
-	if f.fail == "share" {
-		return nil, errDisk
+	if r.err != nil {
+		return nil, r.err
 	}
-	out := make(map[uuid.UUID]uuid.UUID)
-	for _, p := range f.rows {
-		if slices.Contains(ids, p.ID) {
-			out[p.ID] = p.WorkspaceID
+	out := map[uuid.UUID]app.ImageURL{}
+	for _, ref := range refs {
+		if ref.CoverImageAssetID != nil && *ref.CoverImageAssetID != r.unreadable {
+			out[*ref.CoverImageAssetID] = app.ImageURL{URL: "signed " + ref.CoverImageAssetID.String()}
 		}
 	}
 	return out, nil
 }
 
-type imageReadGate struct {
-	before        func()
-	err           error
-	entered, left bool
-	ids           []uuid.UUID
-}
-
-func (g *imageReadGate) Enter(ctx context.Context, ids ...uuid.UUID) (func(), error) {
-	if ctx.Value(inTxKey{}) == true {
-		return nil, errors.New("gate entered inside transaction")
+// Each project carries its own cover, null when it has none or one that may
+// not be read, in the list's order: by name, not by id.
+func TestProjectImagesFollowTheList(t *testing.T) {
+	one, two, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	list := []domain.Project{
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000003"), WorkspaceID: acme.ID, Name: "A", CoverImageAssetID: &two},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000001"), WorkspaceID: acme.ID, Name: "B"},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000004"), WorkspaceID: acme.ID, Name: "C", CoverImageAssetID: &gone},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), WorkspaceID: acme.ID, Name: "D", CoverImageAssetID: &one},
 	}
-	g.entered, g.ids = true, slices.Clone(ids)
-	if g.err != nil {
-		return nil, g.err
+	_, workspaces, projects, auth := newList()
+	projects.list = list
+	uc := app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Caller: callerCheck{log: projects.log},
+		Images: coverReader{unreadable: gone}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	got, err := uc.Execute(as(alice), "acme", false)
+	if err != nil || len(got) != len(list) {
+		t.Fatal(got, err)
 	}
-	if g.before != nil {
-		g.before()
+	for i, want := range []string{"signed " + two.String(), "", "", "signed " + one.String()} {
+		url := ""
+		if got[i].CoverImage != nil {
+			url = got[i].CoverImage.URL
+		}
+		if got[i].ID != list[i].ID || url != want {
+			t.Errorf("project %d = %s with cover %q; want %s with %q", i, got[i].Name, url, list[i].Name, want)
+		}
 	}
-	return func() { g.left = true }, nil
 }
 
-type imageReadSigner struct {
-	noProjectImages
-	err error
-}
-
-func (s imageReadSigner) ReadProjectImages(ctx context.Context, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
-	if _, err := s.noProjectImages.ReadProjectImages(ctx, refs); err != nil {
-		return nil, err
-	}
-	return nil, s.err
-}
-
-type imageReadCaller struct {
-	imageCaller
-	err error
-}
-
-func (c imageReadCaller) LockCaller(ctx context.Context, a shared.Actor, at time.Time) error {
-	if err := c.imageCaller.LockCaller(ctx, a, at); err != nil {
-		return err
-	}
-	return c.err
-}
-
-// Dropping the candidate intersection returns an unheld new owner; returning the
-// pre-read instead keeps a revoked one. Reordering output by lock ID breaks UI order.
-func TestProjectImageReadCandidates(t *testing.T) {
-	low := domain.Project{ID: uuid.MustParse("00000000-0000-4000-8000-000000000001"), WorkspaceID: acme.ID, Name: "Z"}
-	high := domain.Project{ID: uuid.MustParse("00000000-0000-4000-8000-000000000003"), WorkspaceID: acme.ID, Name: "B"}
-	added := domain.Project{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), WorkspaceID: acme.ID, Name: "A"}
-	for _, tc := range []struct {
-		name       string
-		next, want []domain.Project
-	}{
-		{"order", []domain.Project{high, low}, []domain.Project{high, low}},
-		{"added and revoked", []domain.Project{added, low}, []domain.Project{low}},
-		{"all revoked", nil, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, ws, _, auth := newList()
-			rows := &imageReadRows{rows: []domain.Project{high, low}}
-			gate := &imageReadGate{before: func() { rows.rows = tc.next }}
-			locks := app.NewImageReadLocks(imageCaller{ws.log}, ws, rows, clockAt{at: clockNow})
-			uc := app.NewListProjects(app.ListProjectsDeps{Workspaces: ws, Projects: rows, Auth: auth, Locks: locks, Gate: gate, Images: noProjectImages{}, Tx: &fakeTx{}})
-			got, err := uc.Execute(as(alice), "acme", false)
-			if err != nil || !reflect.DeepEqual(got, tc.want) || !slices.Equal(rows.shared, []uuid.UUID{low.ID, high.ID}) || !slices.Equal(gate.ids, rows.shared) || !gate.left {
-				t.Fatal("candidate/order boundary", got, rows.shared, gate, err)
+// A read that fails at any step answers the failure as itself, and no
+// project: the caller's credential refused, which stops it before it reads
+// one; the read; the signing; the transaction's end.
+func TestProjectImageReadErrors(t *testing.T) {
+	for _, stage := range []string{"caller", "read", "signer", "commit"} {
+		t.Run(stage, func(t *testing.T) {
+			_, workspaces, lister, auth := newList()
+			log := lister.log
+			reader := &fakeReader{log: log, projects: map[uuid.UUID]domain.Project{webID: lister.list[0]}}
+			caller, images, tx := callerCheck{log: log}, coverReader{}, &fakeTx{}
+			switch stage {
+			case "caller":
+				caller.err = errDisk
+			case "read":
+				reader.err, lister.err = errDisk, errDisk
+			case "signer":
+				images.err = errDisk
+			case "commit":
+				tx.commitErr = errDisk
+			}
+			list, err := app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: lister, Auth: auth, Caller: caller, Images: images,
+				ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), "acme", false)
+			if !errors.Is(err, errDisk) || list != nil {
+				t.Error("the list: a partial collection or another error", list, err)
+			}
+			one, err := app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Caller: caller, Images: images,
+				ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), webID)
+			if !errors.Is(err, errDisk) || one.ID != uuid.Nil() {
+				t.Error("the project: a partial reply or another error", one, err)
+			}
+			if check := checkedCaller(alice)[2]; stage == "caller" && !slices.Equal(log.calls, []string{check, check}) {
+				t.Errorf("calls = %q after the credential was refused, want the checks alone", log.calls)
 			}
 		})
-	}
-}
-
-// A slug that now names another workspace cannot cause signing under the old lock.
-func TestProjectImageReadSlugIdentity(t *testing.T) {
-	_, ws, rows, auth := newList()
-	gate := &imageReadGate{before: func() {
-		reused := uuid.New()
-		ws.workspaces["acme"] = app.Workspace{ID: reused}
-		auth.grants[grantKey{alice, reused}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
-	}}
-	locks := app.NewImageReadLocks(imageCaller{ws.log}, &fakeWorkspaces{log: ws.log}, rows, clockAt{at: clockNow})
-	uc := app.NewListProjects(app.ListProjectsDeps{Workspaces: ws, Projects: rows, Auth: auth, Locks: locks, Gate: gate, Images: noProjectImages{}, Tx: &fakeTx{}})
-	got, err := uc.Execute(as(alice), "acme", false)
-	if !errors.Is(err, domain.ErrWorkspaceNotFound) || got != nil || !gate.left {
-		t.Fatal(got, err, gate)
-	}
-}
-
-func TestProjectImageReadErrors(t *testing.T) {
-	for _, list := range []bool{false, true} {
-		for _, stage := range []string{"pre-read", "gate", "caller", "workspace", "share", "reread", "decision", "signer", "commit"} {
-			t.Run(fmt.Sprintf("list %v %s", list, stage), func(t *testing.T) {
-				_, ws, _, auth := newList()
-				rows := &imageReadRows{rows: []domain.Project{{ID: webID, WorkspaceID: acme.ID}}}
-				gate, tx := &imageReadGate{}, &fakeTx{}
-				caller, signer := imageReadCaller{imageCaller: imageCaller{ws.log}}, imageReadSigner{}
-				switch stage {
-				case "pre-read", "share", "reread":
-					rows.fail = stage
-				case "gate":
-					gate.err = errDisk
-				case "caller":
-					caller.err = errDisk
-				case "workspace":
-					gate.before = func() { ws.err = errDisk }
-				case "decision":
-					gate.before = func() { auth.errs = map[grantKey]error{{alice, acme.ID}: errDisk} }
-				case "signer":
-					signer.err = errDisk
-				case "commit":
-					tx.commitErr = errDisk
-				}
-				locks := app.NewImageReadLocks(caller, ws, rows, clockAt{at: clockNow})
-				var err error
-				if list {
-					uc := app.NewListProjects(app.ListProjectsDeps{Workspaces: ws, Projects: rows, Auth: auth, Locks: locks, Gate: gate, Images: signer, Tx: tx})
-					var got []domain.Project
-					got, err = uc.Execute(as(alice), "acme", false)
-					if got != nil {
-						t.Fatal("partial list after failure", got)
-					}
-				} else {
-					uc := app.NewGetProject(app.GetProjectDeps{Projects: rows, Auth: auth, Locks: locks, Gate: gate, Images: signer, Tx: tx})
-					var got domain.Project
-					got, err = uc.Execute(as(alice), webID)
-					if got.ID != uuid.Nil() {
-						t.Fatal("partial project after failure", got)
-					}
-				}
-				if err != errDisk || (gate.entered && stage != "gate" && !gate.left) {
-					t.Fatal("lost raw failure or gate", err, gate)
-				}
-			})
-		}
 	}
 }

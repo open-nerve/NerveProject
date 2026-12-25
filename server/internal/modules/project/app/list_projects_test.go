@@ -37,13 +37,14 @@ func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *fakeAuthorizer)
 	projects := &fakeLister{log: log, list: []domain.Project{{ID: webID, WorkspaceID: acme.ID, Name: "Web"}}}
 	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
-	locks := app.NewImageReadLocks(imageCaller{log}, workspaces, projects, clockAt{clockNow, log})
-	return app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Locks: locks, Gate: imageGate{log}, Images: noProjectImages{}, Tx: &fakeTx{log: log}}), workspaces, projects, auth
+	return app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{},
+		ReadTx: &fakeTx{log: log}, Clock: clockAt{clockNow, log}}), workspaces, projects, auth
 }
 
-// The use case finds the workspace without a lock, outside any
-// transaction, decides project.list in it, then lists what the role the
-// decision read sees, archived or not as asked; the answer is the list.
+// The use case checks the caller's credential, finds the workspace, decides
+// project.list in it, then lists what the role the decision read sees,
+// archived or not as asked, all in one transaction, without a lock; the
+// answer is the list.
 func TestListProjects(t *testing.T) {
 	for _, tt := range []struct {
 		user     uuid.UUID
@@ -56,13 +57,9 @@ func TestListProjects(t *testing.T) {
 	} {
 		uc, workspaces, _, _ := newList()
 		got, err := uc.Execute(as(tt.user), "acme", tt.archived)
-		want := []string{"WorkspaceBySlug acme outside tx",
-			fmt.Sprintf("Authorize %s project.list on %s/%s outside tx", tt.user, acme.ID, uuid.UUID{}),
-			fmt.Sprintf("ListProjects %s for %s %+v archived %v outside tx", acme.ID, tt.user, tt.v, tt.archived),
-			fmt.Sprintf("Enter [%s] outside tx", webID), "Begin", "Now", fmt.Sprintf("LockCaller %s", tt.user),
-			"ShareWorkspaceByID " + acme.ID.String(), fmt.Sprintf("ShareImageProjects [%s]", webID), "WorkspaceBySlug acme",
+		want := append(checkedCaller(tt.user), "WorkspaceBySlug acme",
 			fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
-			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived), fmt.Sprintf("Leave [%s]", webID)}
+			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))
 		if err != nil || len(got) != 1 || got[0].Name != "Web" || !slices.Equal(workspaces.log.calls, want) {
 			t.Errorf("Execute() as %s = %+v, %v, calls %q; want the list, calls %q", tt.user, got, err, workspaces.log.calls, want)
 		}
@@ -82,13 +79,13 @@ func TestListProjectsRefuses(t *testing.T) {
 		authErr error
 		listErr error
 		want    error
-		calls   int // the fakes' calls, in order: the directory's, the decision, the list
+		calls   int // the fakes' calls, in order: checkedCaller's, the directory's, the decision, the list
 	}{
-		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, 1},
-		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, 2},
-		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, 1},
-		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, 2},
-		{"the list failing", as(alice), "acme", nil, nil, failure, failure, 3},
+		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, 4},
+		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, 5},
+		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, 4},
+		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, 5},
+		{"the list failing", as(alice), "acme", nil, nil, failure, failure, 6},
 		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), 0},
 	}
 	for _, tt := range tests {
@@ -103,15 +100,4 @@ func TestListProjectsRefuses(t *testing.T) {
 				tt.calls)
 		}
 	}
-}
-
-func (f *fakeLister) ShareImageProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	f.log.add(ctx, "ShareImageProjects %v", ids)
-	out := make(map[uuid.UUID]uuid.UUID)
-	for _, p := range f.list {
-		if slices.Contains(ids, p.ID) {
-			out[p.ID] = p.WorkspaceID
-		}
-	}
-	return out, nil
 }

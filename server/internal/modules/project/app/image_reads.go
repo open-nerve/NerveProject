@@ -7,8 +7,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 )
 
-// withProjectImages signs the final owner facts within its locked transaction.
-// Built-in covers carry only their stable ID; the frontend owns their assets.
+// withProjectImages is projects with their covers signed. Built-in covers
+// carry only their stable ID; the frontend owns their assets.
 func withProjectImages(ctx context.Context, reader ImageReader, projects []domain.Project) ([]domain.Project, error) {
 	refs := make([]ProjectImageReference, len(projects))
 	for i, p := range projects {

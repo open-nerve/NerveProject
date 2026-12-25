@@ -155,7 +155,7 @@ func (a *account) login(h app.PasswordHasher, passwords app.PasswordHashWriter, 
 
 func (a *account) changePassword(h app.PasswordHasher) *app.ChangePassword {
 	return app.NewChangePassword(app.ChangePasswordDeps{
-		Accounts: a.store, Lock: app.CredentialLock{Locker: a.store, Sessions: a.store, APITokens: a.store},
+		Accounts: a.store, Lock: app.CredentialLock{Locker: a.store, Check: app.CredentialCheck{Sessions: a.store, APITokens: a.store}},
 		Passwords: a.store, Sessions: a.store, Hasher: h, Rules: domain.NewPasswordRules(), Tx: a.tx,
 		Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
 	})

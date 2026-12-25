@@ -9,25 +9,28 @@ import (
 )
 
 type GetMeDeps struct {
-	Users  UserReader
-	Images ImageReader
-	Lock   CredentialLock
-	Tx     shared.TxManager
-	Clock  Clock
+	Users      UserReader
+	Images     ImageReader
+	Credential CredentialCheck
+	ReadTx     shared.TxManager
+	Clock      Clock
 }
 
-// GetMe signs profile images under the caller's credential/account lock.
+// GetMe reads the caller's account, its images signed: GET /api/v0/me.
 type GetMe struct{ d GetMeDeps }
 
 func NewGetMe(d GetMeDeps) *GetMe { return &GetMe{d: d} }
+
+// Execute checks the caller's credential again and reads the account and its
+// images in one read-only snapshot, without a row lock.
 func (g *GetMe) Execute(ctx context.Context) (domain.User, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.User{}, err
 	}
 	var out domain.User
-	err = g.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if _, err := g.d.Lock.Lock(ctx, actor, g.d.Clock.Now()); err != nil {
+	err = g.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := g.d.Credential.CheckCaller(ctx, actor, g.d.Clock.Now()); err != nil {
 			return err
 		}
 		u, err := g.d.Users.GetUser(ctx, actor.UserID)

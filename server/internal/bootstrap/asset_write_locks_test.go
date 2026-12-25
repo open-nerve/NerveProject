@@ -73,8 +73,7 @@ type assetLink struct {
 // hostLinks are the rows Access.Within locks of alice's write on a draft in
 // Web before any asset's, in its transaction, in this order: her own row FOR
 // NO KEY UPDATE, acme's FOR SHARE, Web's FOR NO KEY UPDATE and the draft's FOR
-// UPDATE (TestAssetContentLockOrder's chain); then each asset it names, in id
-// order, FOR UPDATE.
+// UPDATE; then each asset it names, in id order, FOR UPDATE.
 func hostLinks(w issueWorld, draft uuid.UUID) []assetLink {
 	return []assetLink{{"users", w.ids["alice"], "FOR NO KEY UPDATE"}, {"workspaces", w.acme, "FOR SHARE"},
 		{"projects", w.web, "FOR NO KEY UPDATE"}, {"draft_issues", draft, "FOR UPDATE"}}

@@ -23,7 +23,7 @@ import (
 // own deadline: it is answered 503 server_busy, Retry-After 1, and has
 // changed nothing. Once the row is let go, the same request is done. Each
 // module is given its transactions apart (app_modules.go), so each has a
-// write here, and the two whose reads lock a parent have a read.
+// write here.
 func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	w.changeProject(t, w.web, `{"cycle_view":true,"issue_views_view":true}`)
@@ -38,9 +38,7 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 		by, method, path, body string
 		done                   int
 	}{
-		{"identity reads", "users", "bob", http.MethodGet, "/api/v0/me", "", http.StatusOK},
 		{"identity", "users", "bob", http.MethodPatch, "/api/v0/me", `{"first_name":"Bob"}`, http.StatusOK},
-		{"workspace reads", "workspaces", "bob", http.MethodGet, acme, "", http.StatusOK},
 		{"workspace", "workspaces", "alice", http.MethodPatch, acme, `{"name":"Acme Inc"}`, http.StatusOK},
 		{"project", "projects", "alice", http.MethodPost, web + "/labels", `{"name":"Later"}`, http.StatusCreated},
 		{"issue", "projects", "bob", http.MethodPatch, "/api/v0/issues/" + item.String(), `{"name":"Mend"}`, http.StatusOK},
@@ -99,16 +97,20 @@ func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
 // Every operation that writes may answer server_busy, as the contract says
 // it: its transaction may wait too long for a lock (transactions.requests).
 // Three writes begin none, and so have no lock timeout: each is one
-// statement, on a row of the caller's own (M2 design 6.4).
-func TestEveryWriteMayAnswerServerBusy(t *testing.T) {
-	var silent []string
+// statement, on a row of the caller's own (M2 design 6.4). No read answers
+// it: it takes no lock (transactions.snapshots).
+func TestTheWritesMayAnswerServerBusyAndNoReadDoes(t *testing.T) {
+	var silent, reads []string
 	for _, op := range apitest.Load(t).Operations() {
-		if op.Method != http.MethodGet && !slices.Contains(op.Problems, "server_busy") {
+		switch busy := slices.Contains(op.Problems, "server_busy"); {
+		case op.Method == http.MethodGet && busy:
+			reads = append(reads, op.ID)
+		case op.Method != http.MethodGet && !busy:
 			silent = append(silent, op.ID)
 		}
 	}
 	slices.Sort(silent)
-	if want := []string{"logout", "revokeApiToken", "updateProfile"}; !slices.Equal(silent, want) {
-		t.Errorf("the writes that do not declare server_busy = %q, want %q", silent, want)
+	if want := []string{"logout", "revokeApiToken", "updateProfile"}; !slices.Equal(silent, want) || len(reads) != 0 {
+		t.Errorf("the writes that do not declare server_busy = %q, want %q; the reads that do = %q, want none", silent, want, reads)
 	}
 }

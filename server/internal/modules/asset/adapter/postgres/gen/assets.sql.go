@@ -137,6 +137,54 @@ func (q *Queries) FindAsset(ctx context.Context, id uuid.UUID) (FileAsset, error
 	return i, err
 }
 
+const findAssets = `-- name: FindAssets :many
+SELECT id, user_id, workspace_id, project_id, issue_id, comment_id, draft_issue_id, entity_type, scope_kind, attributes, size, is_uploaded, is_deleted, bound_at, upload_expires_at, storage_metadata, storage_revision, created_by_id, updated_by_id, deleted_by_id, created_at, updated_at, deleted_at FROM file_assets WHERE id=ANY($1::uuid[])
+`
+
+func (q *Queries) FindAssets(ctx context.Context, ids []uuid.UUID) ([]FileAsset, error) {
+	rows, err := q.db.Query(ctx, findAssets, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FileAsset
+	for rows.Next() {
+		var i FileAsset
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.IssueID,
+			&i.CommentID,
+			&i.DraftIssueID,
+			&i.EntityType,
+			&i.ScopeKind,
+			&i.Attributes,
+			&i.Size,
+			&i.IsUploaded,
+			&i.IsDeleted,
+			&i.BoundAt,
+			&i.UploadExpiresAt,
+			&i.StorageMetadata,
+			&i.StorageRevision,
+			&i.CreatedByID,
+			&i.UpdatedByID,
+			&i.DeletedByID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecovery = `-- name: ListRecovery :many
 SELECT id, user_id, workspace_id, project_id, issue_id, comment_id, draft_issue_id, entity_type, scope_kind, attributes, size, is_uploaded, is_deleted, bound_at, upload_expires_at, storage_metadata, storage_revision, created_by_id, updated_by_id, deleted_by_id, created_at, updated_at, deleted_at FROM file_assets WHERE id>$1 ORDER BY id LIMIT $2
 `

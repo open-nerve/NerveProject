@@ -79,7 +79,7 @@ func TestAssetBusinessProblemMapping(t *testing.T) {
 		{domain.ErrAssetTypeUnsupported, "asset.type_unsupported", 415, []string{"prepare", "complete", "duplicate"}},
 		{shared.Invalid(shared.FieldError{Field: "name", Code: shared.FieldInvalidFormat, Message: "is invalid"}), "validation_failed", 422, []string{"prepare", "duplicate"}},
 		{shared.Invalid(shared.FieldError{Field: "limit", Code: shared.FieldInvalidFormat, Message: "is invalid"}), "validation_failed", 422, []string{"preparations"}},
-		{shared.ServerBusy(time.Second), "server_busy", 503, []string{"prepare", "content", "complete", "duplicate", "delete"}},
+		{shared.ServerBusy(time.Second), "server_busy", 503, []string{"prepare", "complete", "duplicate", "delete"}},
 		{shared.NewError(shared.KindForbidden, "issue.not_author", "Only the author may edit."), "issue.not_author", 403, []string{"prepare", "complete", "duplicate", "delete"}},
 		{shared.NewError(shared.KindConflict, "project.archived", "The project is archived."), "project.archived", 409, []string{"prepare", "complete", "duplicate", "delete"}},
 		{shared.NewError(shared.KindConflict, "issue.intake_disabled", "Intake is turned off in this project."), "issue.intake_disabled", 409, []string{"prepare", "complete", "duplicate", "delete"}},

@@ -13,12 +13,14 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
-type imageLocksFunc func(context.Context, []uuid.UUID) ([]domain.Asset, error)
+type assetSetReadFunc func(context.Context, []uuid.UUID) ([]domain.Asset, error)
 
-func (f imageLocksFunc) LockAssets(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+func (f assetSetReadFunc) FindAssets(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
 	return f(ctx, ids)
 }
 
+// Each image referred to is read once, in blocks of 1000 at most, all of them
+// before the first is signed, at one moment, without a lock.
 func TestReadBoundImagesBatch(t *testing.T) {
 	for _, count := range []int{0, 1, 1000, 1001} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
@@ -38,27 +40,28 @@ func TestReadBoundImagesBatch(t *testing.T) {
 			}
 			refs = append(refs, ImageReference{})
 			calls, clockCalls := 0, 0
-			expectedLocks := (count + 999) / 1000
-			u := NewImageReader(ImageReadDeps{Locks: f, RuntimeNow: func() time.Time { clockCalls++; return now }, Signer: readSignFunc(func(_ context.Context, g domain.ReadGrant) (domain.SignedRequest, error) {
+			blocks := (count + 999) / 1000
+			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { clockCalls++; return now }, Signer: readSignFunc(func(_ context.Context, g domain.ReadGrant) (domain.SignedRequest, error) {
 				calls++
-				if len(f.locks) != expectedLocks {
-					t.Fatalf("signed before all blocks locked: %d", len(f.locks))
+				if len(f.reads) != blocks {
+					t.Fatalf("signed before all blocks were read: %d", len(f.reads))
 				}
 				return domain.SignedRequest{URL: "image", ExpiresAt: g.ExpiresAt}, nil
 			})})
 			got, err := u.ReadBoundImages(t.Context(), refs)
-			if err != nil || len(got) != count || calls != count || len(f.locks) != expectedLocks || clockCalls > 1 {
-				t.Fatalf("batch images=%d calls=%d locks=%d clock=%d err=%v", len(got), calls, len(f.locks), clockCalls, err)
+			if err != nil || len(got) != count || calls != count || len(f.reads) != blocks || clockCalls > 1 {
+				t.Fatalf("batch images=%d calls=%d reads=%d clock=%d err=%v", len(got), calls, len(f.reads), clockCalls, err)
 			}
 			var all []uuid.UUID
-			for _, block := range f.locks {
+			for _, block := range f.reads {
 				if len(block) > 1000 {
 					t.Fatalf("unbounded SQL: %d", len(block))
 				}
 				all = append(all, block...)
 			}
-			if len(all) != count || !slices.IsSortedFunc(all, uuid.UUID.Compare) || len(slices.Compact(all)) != count || len(f.writes) != 0 {
-				t.Fatal("unordered/duplicated/incomplete locks or DML")
+			slices.SortFunc(all, uuid.UUID.Compare)
+			if len(all) != count || len(slices.Compact(all)) != count || len(f.locks) != 0 || len(f.writes) != 0 {
+				t.Fatal("duplicated/incomplete reads, a lock or DML")
 			}
 		})
 	}
@@ -73,10 +76,10 @@ func TestReadBoundImagesLaterBlockFailure(t *testing.T) {
 		refs = append(refs, r)
 	}
 	boom := errors.New("second SQL block failed")
-	locks := 0
-	u := NewImageReader(ImageReadDeps{Locks: imageLocksFunc(func(_ context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
-		locks++
-		if locks == 2 {
+	reads := 0
+	u := NewImageReader(ImageReadDeps{Rows: assetSetReadFunc(func(_ context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+		reads++
+		if reads == 2 {
 			return nil, boom
 		}
 		row := f.rows[ref.AssetID]
@@ -87,7 +90,7 @@ func TestReadBoundImagesLaterBlockFailure(t *testing.T) {
 		return domain.SignedRequest{}, nil
 	})})
 	got, err := u.ReadBoundImages(t.Context(), refs)
-	if !errors.Is(err, boom) || got != nil || locks != 2 {
-		t.Fatalf("got=%+v locks=%d err=%v", got, locks, err)
+	if !errors.Is(err, boom) || got != nil || reads != 2 {
+		t.Fatalf("got=%+v reads=%d err=%v", got, reads, err)
 	}
 }

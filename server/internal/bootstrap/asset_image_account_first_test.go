@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// All contested parent/asset tables are blocked at once. A real request's
-// first locking SQL must wait on users; observing any later table fails.
+// All contested parent/asset tables are blocked at once. The first locking
+// SQL of a write that answers images must wait on users; observing any later
+// table fails.
 func TestImageAuthAccountFirst(t *testing.T) {
 	w := newObservedIssueWorld(t)
 	p := "/api/v0/projects/" + w.web.String()
@@ -20,16 +21,10 @@ func TestImageAuthAccountFirst(t *testing.T) {
 		name, who, method, path, body string
 		status                        int
 	}{
-		{"me get", "alice", "GET", "/api/v0/me", "", 200},
 		{"me update", "alice", "PATCH", "/api/v0/me", `{}`, 200},
-		{"workspace get", "alice", "GET", "/api/v0/workspaces/acme", "", 200},
-		{"workspace list", "alice", "GET", "/api/v0/workspaces", "", 200},
 		{"workspace update", "alice", "PATCH", "/api/v0/workspaces/acme", `{}`, 200},
-		{"member list", "alice", "GET", "/api/v0/workspaces/acme/members", "", 200},
 		{"member update", "alice", "PATCH", "/api/v0/workspace-members/" + member.String(), `{"role":15}`, 200},
 		{"invitation accept", "olga", "POST", "/api/v0/workspace-invitations/" + link.id.String() + "/accept", fmt.Sprintf(`{"token":%q}`, link.token), 200},
-		{"project get", "alice", "GET", p, "", 200},
-		{"project list", "alice", "GET", "/api/v0/workspaces/acme/projects", "", 200},
 		{"project create", "alice", "POST", "/api/v0/workspaces/acme/projects", fmt.Sprintf(`{"name":"First lock","identifier":"FIRST","cover_image_asset_id":%q}`, prepared), 201},
 		{"project update", "alice", "PATCH", p, `{}`, 200},
 		{"project archive", "alice", "POST", p + "/archive", "", 200},

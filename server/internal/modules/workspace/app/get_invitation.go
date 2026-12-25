@@ -8,21 +8,15 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// InvitationImagePreviewer keeps the exact invitation valid under the parent
-// lock. Writers may share the workspace, so the invitation itself needs a lock.
-type InvitationImagePreviewer interface {
-	InvitationPreviewer
-	ShareWorkspace(context.Context, uuid.UUID) error
-	ShareInvitationPreview(context.Context, uuid.UUID) (domain.InvitationPreview, error)
-}
 type GetInvitationDeps struct {
-	Invitations InvitationImagePreviewer
+	Invitations InvitationPreviewer
 	Images      ImageReader
-	Tx          shared.TxManager
+	ReadTx      shared.TxManager
 	MAC         InvitationMAC
 }
 
-// GetWorkspaceInvitation grants only the existing MAC link's fixed preview.
+// GetWorkspaceInvitation shows an invitation to whoever holds its link, its
+// workspace's logo signed: GET /api/v0/workspace-invitations/{invitation_id}.
 type GetWorkspaceInvitation struct {
 	d      GetInvitationDeps
 	tokens invitationTokens
@@ -32,37 +26,29 @@ func NewGetWorkspaceInvitation(d GetInvitationDeps) *GetWorkspaceInvitation {
 	return &GetWorkspaceInvitation{d: d, tokens: invitationTokens{mac: d.MAC}}
 }
 
+// Execute checks the link's token, before anything is read, then reads the
+// invitation and its workspace's logo in one read-only snapshot, without a
+// row lock. There is no caller: the link alone is the credential.
 func (u *GetWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, token string) (domain.InvitationPreview, error) {
 	if !u.tokens.valid(id, token) {
 		return domain.InvitationPreview{}, domain.ErrInvitationNotFound
 	}
-	candidate, err := u.d.Invitations.InvitationPreview(ctx, id)
-	if err != nil {
-		return domain.InvitationPreview{}, invitationNotFound(err)
-	}
 	var out domain.InvitationPreview
-	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.d.Invitations.ShareWorkspace(ctx, candidate.WorkspaceID); err != nil {
-			return invitationNotFound(err)
-		}
-		current, err := u.d.Invitations.ShareInvitationPreview(ctx, id)
+	err := u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+		preview, err := u.d.Invitations.InvitationPreview(ctx, id)
 		if err != nil {
 			return invitationNotFound(err)
 		}
-		if current.WorkspaceID != candidate.WorkspaceID {
-			return domain.ErrInvitationNotFound
-		}
-		images, err := u.d.Images.ReadWorkspaceImages(ctx, []WorkspaceImageReference{{WorkspaceID: current.WorkspaceID, LogoAssetID: current.LogoAssetID}})
+		images, err := u.d.Images.ReadWorkspaceImages(ctx, []WorkspaceImageReference{{WorkspaceID: preview.WorkspaceID, LogoAssetID: preview.LogoAssetID}})
 		if err != nil {
 			return err
 		}
-		current.Logo = nil
-		if current.LogoAssetID != nil {
-			if image, ok := images[*current.LogoAssetID]; ok {
-				current.Logo = &image
+		if preview.LogoAssetID != nil {
+			if image, ok := images[*preview.LogoAssetID]; ok {
+				preview.Logo = &image
 			}
 		}
-		out = current
+		out = preview
 		return nil
 	})
 	if err != nil {

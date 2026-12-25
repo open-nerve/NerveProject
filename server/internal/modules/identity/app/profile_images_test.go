@@ -116,7 +116,7 @@ func TestProfileImagesPortErrors(t *testing.T) {
 				boom := errors.New("original profile port failure")
 				p := &profileImagePorts{fakeAccount: aliceAccount(), log: f.log, fail: stage, boom: boom, at: now}
 				if stage == "credential" {
-					f.creds.accountErr = boom
+					f.creds.accountErr, f.tokens.readErr = boom, boom // what the write locks first; what the read reads first
 				}
 				var tx shared.TxManager = f.tx
 				if stage == "commit" {
@@ -126,7 +126,7 @@ func TestProfileImagesPortErrors(t *testing.T) {
 				var got domain.User
 				var err error
 				if operation == "get" {
-					got, err = app.NewGetMe(app.GetMeDeps{Users: p, Images: p, Lock: f.lock(), Tx: tx, Clock: clocktest.At(now)}).Execute(ctx)
+					got, err = app.NewGetMe(app.GetMeDeps{Users: p, Images: p, Credential: f.check(), ReadTx: tx, Clock: clocktest.At(now)}).Execute(ctx)
 				} else {
 					got, err = app.NewUpdateMe(app.UpdateMeDeps{Users: p, Bindings: p, Images: p, Lock: f.lock(), Tx: tx, Clock: clocktest.At(now)}).Execute(ctx, domain.UserPatch{})
 				}

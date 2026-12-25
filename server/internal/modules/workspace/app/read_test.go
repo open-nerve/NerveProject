@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"uuid"
@@ -18,9 +17,10 @@ var (
 	beta = domain.Workspace{ID: uuid.NewV7(), Name: "Beta", Slug: "beta", Timezone: "UTC", TotalMembers: 1, CreatedAt: now, UpdatedAt: now}
 )
 
-// ListWorkspaces is the caller's list, asked of the store for the caller:
-// two callers, two lists. The store's failure is the answer, never an empty
-// list; without a caller it is 401 and the store is not asked.
+// ListWorkspaces is the caller's list, asked of the store for the caller,
+// once his credential has been checked, all in one transaction: two callers,
+// two lists. The store's failure is the answer, never an empty list; without
+// a caller it is 401 and the store is not asked.
 func TestListWorkspacesIsTheCallersList(t *testing.T) {
 	log := &callLog{}
 	aliceList := []domain.Workspace{acme, beta}
@@ -32,12 +32,7 @@ func TestListWorkspacesIsTheCallersList(t *testing.T) {
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: Execute() = %v, %v; want %v", user.Email, got, err, want)
 		}
-		ids := make([]uuid.UUID, len(want))
-		for i, w := range want {
-			ids[i] = w.ID
-		}
-		slices.SortFunc(ids, uuid.UUID.Compare)
-		if want := []string{"ListWorkspaces " + user.ID.String() + " outside tx", callerImageCall(user), fmt.Sprintf("ShareImageWorkspaces %v", ids), "ListWorkspaces " + user.ID.String()}; !slices.Equal(log.calls, want) {
+		if want := []string{callerCheckCall(user), "ListWorkspaces " + user.ID.String()}; !slices.Equal(log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", user.Email, log.calls, want)
 		}
 	}
@@ -52,8 +47,8 @@ func TestListWorkspacesIsTheCallersList(t *testing.T) {
 	}
 }
 
-// GetWorkspace reads the workspace, then asks the Authorizer for
-// workspace.read before and after taking the account/workspace locks: the answer
+// GetWorkspace checks the caller's credential, reads the workspace, then asks
+// the Authorizer for workspace.read on it, all in one transaction: the answer
 // carries the caller's role from the grant. Two callers, two workspaces.
 func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 	log := &callLog{}
@@ -82,9 +77,7 @@ func TestGetWorkspaceDecidesOnTheWorkspaceFound(t *testing.T) {
 			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
 		}
 		wantCalls := []string{
-			"WorkspaceBySlug " + tt.w.Slug + " outside tx",
-			"Authorize " + tt.user.ID.String() + " workspace.read on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
-			callerImageCall(tt.user), fmt.Sprintf("ShareImageWorkspaces %v", []uuid.UUID{tt.w.ID}), "WorkspaceBySlug " + tt.w.Slug,
+			callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
 			"Authorize " + tt.user.ID.String() + " workspace.read on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
 		}
 		if !slices.Equal(log.calls, wantCalls) {
@@ -113,11 +106,11 @@ func TestGetWorkspaceNotFound(t *testing.T) {
 		want  error
 		calls int
 	}{
-		{"not visible", bob, "acme", domain.ErrNotFound, 2},
-		{"no such workspace", alice, "nothing", domain.ErrNotFound, 1},
-		{"forbidden", bob, "beta", shared.Forbidden(), 2},
-		{"the Authorizer failed", carol, "beta", failure, 2},
-		{"the store failed", alice, "gamma", failure, 1},
+		{"not visible", bob, "acme", domain.ErrNotFound, 3},
+		{"no such workspace", alice, "nothing", domain.ErrNotFound, 2},
+		{"forbidden", bob, "beta", shared.Forbidden(), 3},
+		{"the Authorizer failed", carol, "beta", failure, 3},
+		{"the store failed", alice, "gamma", failure, 2},
 	}
 	for _, tt := range tests {
 		log.calls = nil

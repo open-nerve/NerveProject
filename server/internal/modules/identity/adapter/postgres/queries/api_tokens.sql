@@ -29,7 +29,7 @@ JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = sqlc.arg(token_hash);
 
 -- name: GetAPITokenByID :one
--- The same, of the token a request authenticated with: the credential lock checks it again (M2 design 3.5).
+-- The same, of the token a request authenticated with: the credential check judges it again (M2 design 3.5).
 SELECT t.id, t.user_id, t.expired_at, t.last_used, t.deleted_at, u.is_active AS user_active
 FROM api_tokens t
 JOIN users u ON u.id = t.user_id

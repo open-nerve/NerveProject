@@ -132,7 +132,7 @@ export interface paths {
         };
         /**
          * Sign a read of completed content
-         * @description Rechecks the caller's credential, asset visibility and current host read permission before signing an uploaded asset's immutable final object. Bound issue, comment and draft content follows host permissions; unbound preparations and profile images remain applicant-only. Does not write database rows. Expiry is the next UTC whole hour, or the following hour when fewer than five minutes remain. Attachments always download; verified image purposes can display inline. A previously issued URL remains a bearer capability until its expiry even if permission is subsequently revoked.
+         * @description Rechecks the caller's credential, asset visibility and current host read permission in one read-only snapshot before signing an uploaded asset's immutable final object. Bound issue, comment and draft content follows host permissions; unbound preparations and profile images remain applicant-only. Does not write database rows. Expiry is the next UTC whole hour, or the following hour when fewer than five minutes remain. Attachments always download; verified image purposes can display inline. A previously issued URL remains a bearer capability until its expiry even if permission is subsequently revoked.
          */
         get: operations["resolveAssetContent"];
         put?: never;

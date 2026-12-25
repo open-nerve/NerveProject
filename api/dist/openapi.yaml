@@ -249,7 +249,7 @@ paths:
       tags:
         - asset
       summary: Sign a read of completed content
-      description: Rechecks the caller's credential, asset visibility and current host read permission before signing an uploaded asset's immutable final object. Bound issue, comment and draft content follows host permissions; unbound preparations and profile images remain applicant-only. Does not write database rows. Expiry is the next UTC whole hour, or the following hour when fewer than five minutes remain. Attachments always download; verified image purposes can display inline. A previously issued URL remains a bearer capability until its expiry even if permission is subsequently revoked.
+      description: Rechecks the caller's credential, asset visibility and current host read permission in one read-only snapshot before signing an uploaded asset's immutable final object. Bound issue, comment and draft content follows host permissions; unbound preparations and profile images remain applicant-only. Does not write database rows. Expiry is the next UTC whole hour, or the following hour when fewer than five minutes remain. Attachments always download; verified image purposes can display inline. A previously issued URL remains a bearer capability until its expiry even if permission is subsequently revoked.
       security:
         - bearer: []
       x-problem-codes:
@@ -257,7 +257,6 @@ paths:
         - asset.not_found
         - asset.scope_changed
         - asset.not_uploaded
-        - server_busy
       responses:
         '200':
           description: Signed GET URL with its actual expiry.
@@ -377,8 +376,7 @@ paths:
       description: The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.
       security:
         - bearer: []
-      x-problem-codes:
-        - server_busy
+      x-problem-codes: []
       responses:
         '200':
           description: The caller's account.
@@ -671,8 +669,7 @@ paths:
       description: 'The workspaces of which the caller is an active member, each with the caller''s role and the number of active members, by name and then by id. The whole collection at once: collections are not paginated.'
       security:
         - bearer: []
-      x-problem-codes:
-        - server_busy
+      x-problem-codes: []
       responses:
         '200':
           description: The caller's workspaces.
@@ -723,7 +720,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       responses:
         '200':
           description: The workspace, with the caller's role.
@@ -795,7 +791,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       responses:
         '200':
           description: The workspace's memberships.
@@ -953,7 +948,6 @@ paths:
             type: string
       x-problem-codes:
         - workspace.invitation_not_found
-        - server_busy
       responses:
         '200':
           description: The invitation as its link shows it.
@@ -1150,7 +1144,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - workspace.not_found
-        - server_busy
       parameters:
         - name: archived
           in: query
@@ -1243,7 +1236,6 @@ paths:
         - bearer: []
       x-problem-codes:
         - project.not_found
-        - server_busy
       responses:
         '200':
           description: The project, as the caller sees it.

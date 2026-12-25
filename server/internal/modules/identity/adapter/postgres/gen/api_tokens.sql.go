@@ -108,7 +108,7 @@ type GetAPITokenByIDRow struct {
 	UserActive bool
 }
 
-// The same, of the token a request authenticated with: the credential lock checks it again (M2 design 3.5).
+// The same, of the token a request authenticated with: the credential check judges it again (M2 design 3.5).
 func (q *Queries) GetAPITokenByID(ctx context.Context, id uuid.UUID) (GetAPITokenByIDRow, error) {
 	row := q.db.QueryRow(ctx, getAPITokenByID, id)
 	var i GetAPITokenByIDRow

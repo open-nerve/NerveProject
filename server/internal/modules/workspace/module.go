@@ -141,9 +141,12 @@ type Deps struct {
 	Events        shared.EventPublisher
 	Pool          *pgxpool.Pool
 	Tx            shared.TxManager
-	Clock         app.Clock
-	Logger        *slog.Logger
-	Authorizer    shared.Authorizer
+	// ReadTx supplies the read-only snapshot transactions, each its own, of
+	// the reads that sign images.
+	ReadTx     shared.TxManager
+	Clock      app.Clock
+	Logger     *slog.Logger
+	Authorizer shared.Authorizer
 	// Accounts is identity's Accounts, converted (bootstrap/ports.go).
 	Accounts app.Accounts
 	// Profiles is identity's PublicProfiles, converted (bootstrap/ports.go).
@@ -152,6 +155,8 @@ type Deps struct {
 	InvitationMAC app.InvitationMAC
 	// CallerLock is identity's credential lock (identity.Provide).
 	CallerLock app.CallerLock
+	// CallerCheck is its check without the lock (identity.Provide).
+	CallerCheck app.CallerCheck
 	// Projects is the project module's Cascade (project.New).
 	Projects app.ProjectCascade
 	// CreationEnabled is workspace.creation_enabled (M3 design 3.11).
@@ -180,15 +185,15 @@ func New(d Deps) *Module {
 	store := postgresadapter.New(d.Pool)
 	deactivator := NewDeactivator(DeactivatorDeps{Pool: d.Pool, Clock: d.Clock, Projects: d.Projects})
 	return &Module{assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
-		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerLock, Images: d.Images, Tx: d.Tx, Clock: d.Clock}),
+		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		CreateWorkspace: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 			Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger, Enabled: d.CreationEnabled,
 		}),
-		GetWorkspace:      app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.Images, Tx: d.Tx, Clock: d.Clock}),
+		GetWorkspace:      app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		UpdateWorkspace:   app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.Images, Bindings: d.ImageBindings, Tx: d.Tx, Clock: d.Clock}),
 		DeleteWorkspace:   app.NewDeleteWorkspace(store, d.Projects, d.Authorizer, d.Tx, d.Clock, d.Events, d.Logger),
 		Leave:             app.NewLeaveWorkspace(store, d.Profiles, d.Projects, d.Authorizer, d.Tx, d.Clock),
-		ListMembers:       app.NewListWorkspaceMembers(app.ListMembersDeps{Members: store, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.MemberAvatars, Tx: d.Tx, Clock: d.Clock}),
+		ListMembers:       app.NewListWorkspaceMembers(app.ListMembersDeps{Members: store, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.MemberAvatars, ReadTx: d.ReadTx, Clock: d.Clock}),
 		UpdateMember:      app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: store, Projects: d.Projects, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.MemberAvatars, Tx: d.Tx, Clock: d.Clock}),
 		RemoveMember:      app.NewRemoveWorkspaceMember(store, d.Profiles, d.Projects, d.Authorizer, d.Tx, d.Clock),
 		CheckSlug:         app.NewCheckSlug(store),
@@ -198,7 +203,7 @@ func New(d Deps) *Module {
 		CreateInvitations: app.NewCreateWorkspaceInvitations(app.CreateInvitationsDeps{
 			Caller: d.CallerLock, Invitations: store, Profiles: d.Profiles, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
 		}),
-		GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, Tx: d.Tx, MAC: d.InvitationMAC}),
+		GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, ReadTx: d.ReadTx, MAC: d.InvitationMAC}),
 		UpdateInvitation: app.NewUpdateWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock, d.InvitationMAC),
 		DeleteInvitation: app.NewDeleteWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock),
 		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerLock, Images: d.Images,

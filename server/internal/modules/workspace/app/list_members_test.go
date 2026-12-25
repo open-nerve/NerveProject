@@ -55,7 +55,7 @@ func newMembers() *membersFixture {
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleGuest},
 		}}}
-	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Tx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	f.uc = app.NewListWorkspaceMembers(app.ListMembersDeps{Members: f.workspaces, Profiles: f.profiles, Auth: f.auth, Caller: &fakeCallerCheck{log: f.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
 	return f
 }
 
@@ -82,7 +82,7 @@ func sameMembers(a, b []domain.Member) bool {
 
 // The list is the workspace's memberships in the store's order, the ended
 // one too, each with its member's profile, a deactivated account's too; the
-// profiles are read once in the image transaction, without target account locks.
+// profiles are read once, and everything in one transaction.
 // An admin and a member see every address, a guest none, his own neither.
 func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 	acmeIDs := fmt.Sprint([]uuid.UUID{alice.ID, bob.ID, carol.ID})
@@ -104,7 +104,7 @@ func TestListWorkspaceMembersShowsAddressesByRole(t *testing.T) {
 			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, tt.want)
 		}
 		want := []string{
-			"WorkspaceBySlug " + tt.w.Slug + " outside tx", callerImageCall(tt.user), fmt.Sprintf("ShareImageWorkspaces %v", []uuid.UUID{tt.w.ID}),
+			callerCheckCall(tt.user), "WorkspaceBySlug " + tt.w.Slug,
 			"Authorize " + tt.user.ID.String() + " workspace_member.list on " + tt.w.ID.String() + "/" + uuid.Nil().String(),
 			"ListMembers " + tt.w.ID.String(),
 			"PublicProfiles " + tt.ids,
@@ -128,14 +128,14 @@ func TestListWorkspaceMembersRefusals(t *testing.T) {
 		want  error
 		calls int
 	}{
-		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 1},
-		{"not visible", carol, "acme", nil, domain.ErrNotFound, 2},
-		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, 2},
+		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, 2},
+		{"not visible", carol, "acme", nil, domain.ErrNotFound, 3},
+		{"alice cannot see beta", alice, "beta", nil, domain.ErrNotFound, 3},
 		{"forbidden", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), 2},
-		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, 2},
-		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, 3},
-		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, 4},
+			shared.Forbidden(), 3},
+		{"the Authorizer failed", alice, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure, 3},
+		{"the list failed", alice, "acme", func(f *membersFixture) { f.workspaces.membersErr = failure }, failure, 4},
+		{"the profiles failed", alice, "acme", func(f *membersFixture) { f.profiles.err = failure }, failure, 5},
 	}
 	for _, tt := range tests {
 		f := newMembers()
@@ -144,9 +144,6 @@ func TestListWorkspaceMembersRefusals(t *testing.T) {
 		}
 		if got, err := f.uc.Execute(as(tt.user), tt.slug); !errors.Is(err, tt.want) || got != nil {
 			t.Errorf("%s: Execute() = %+v, %v; want no list and %v", tt.name, got, err, tt.want)
-		}
-		if tt.calls > 1 {
-			tt.calls += 2
 		}
 		if len(f.log.calls) != tt.calls {
 			t.Errorf("%s: calls = %q, want %d", tt.name, f.log.calls, tt.calls)

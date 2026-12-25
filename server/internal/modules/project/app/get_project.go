@@ -11,58 +11,42 @@ import (
 type GetProjectDeps struct {
 	Projects ProjectReader
 	Auth     shared.Authorizer
-	Locks    ImageReadLocks
-	Gate     ImageGate
+	Caller   CallerCheck
 	Images   ImageReader
-	Tx       shared.TxManager
+	ReadTx   shared.TxManager
+	Clock    Clock
 }
 
-// GetProject rechecks the visible candidate under account/workspace/project
-// locks before signing. The gate is acquired without a connection or row lock.
+// GetProject reads a project as the caller sees it, its cover signed: GET
+// /api/v0/projects/{project_id}.
 type GetProject struct{ d GetProjectDeps }
 
 func NewGetProject(d GetProjectDeps) *GetProject { return &GetProject{d: d} }
 
+// Execute checks the caller's credential again, reads the project, decides
+// project.read on it and reads its cover, in one read-only snapshot, without
+// a row lock.
 func (u *GetProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.Project{}, err
 	}
-	p, found, err := u.d.Projects.GetProject(ctx, id, actor.UserID)
-	switch {
-	case err != nil:
-		return domain.Project{}, err
-	case !found:
-		return domain.Project{}, domain.ErrNotFound
-	}
-	if _, err = decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, p.ID, domain.ErrNotFound); err != nil {
-		return domain.Project{}, err
-	}
-	leave, err := u.d.Gate.Enter(ctx, id)
-	if err != nil {
-		return domain.Project{}, err
-	}
-	defer leave()
 	var out domain.Project
-	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		locked, err := u.d.Locks.lock(ctx, actor, p.WorkspaceID, []uuid.UUID{id}, domain.ErrNotFound)
-		if err != nil {
+	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := u.d.Caller.CheckCaller(ctx, actor, u.d.Clock.Now()); err != nil {
 			return err
 		}
-		if locked[id] != p.WorkspaceID {
+		p, found, err := u.d.Projects.GetProject(ctx, id, actor.UserID)
+		switch {
+		case err != nil:
+			return err
+		case !found:
 			return domain.ErrNotFound
 		}
-		current, found, err := u.d.Projects.GetProject(ctx, id, actor.UserID)
-		if err != nil {
+		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, p.ID, domain.ErrNotFound); err != nil {
 			return err
 		}
-		if !found || current.WorkspaceID != p.WorkspaceID {
-			return domain.ErrNotFound
-		}
-		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, id, domain.ErrNotFound); err != nil {
-			return err
-		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{current})
+		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{p})
 		if err != nil {
 			return err
 		}
