@@ -22,6 +22,8 @@ func TestFormattingLeftOut(t *testing.T) {
 		{"one closed makes room", eight + `x</u><small>y</small>`, eight + `x</u><small>y</small>`},
 		{"none closed, none later is kept", `<p>` + eight + `x</p><p><small>y</small></p>`, `<p>` + eight + `x</p><p>y</p>`},
 		{"an end tag is that of the last start tag", `<a>x<a href="/y">y</a>z</a>`, `x<a href="/y">y</a>z`},
+		{"of the last still open, that is", `<a>w<a href="/x">x<a>y</a>z</a>w</a>`, `w<a href="/x">xyz</a>w`},
+		{"also after two that are left out", `<a>w<a>x<a href="/y">y</a>z</a>w</a>`, `wx<a href="/y">y</a>zw`},
 		{"the fourth of one name", `<b><b><b><b>x</b></b></b></b>y`, `<b><b><b>x</b></b></b>y`},
 	} {
 		if got := NewSanitizer().Clean(tc.input).HTML; got != tc.want {
@@ -63,7 +65,8 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 		`<a href="/x"><table><caption>c<tr><td>x<table><tr><td>y</table></table></a>`,
 		`<strong><ul><li>1<li><p>2<li>3<li>4<li>5<li>6<li>7<li>8</ul></strong>`,
 		`<strong><p>1<p>2<p>3<p>4<p>5<p>6<p>7<p>8</strong>`,
-		`<strong><dl><dt>1<dd>2<dd><p>3<dt>4<dd>5<dt>6<dd>7<dt>8</dl></strong>`,
+		`<strong><dl>` + strings.Repeat(`<dt>1<dd><p>2`, 8) + `</dl></strong>`,
+		`<strong><dl>` + strings.Repeat(`<dt>1`, 8) + strings.Repeat(`<dd>2`, 8) + `</dl></strong>`,
 		`<strong><ruby>1<rp>(<rt>2<rp>)</ruby><ruby>3<rp>(<rt>4<rp>)</ruby><ruby>5<rp>(<rt>6<rp>)</ruby></strong>`,
 		// What is left open in a cell ends with it.
 		`<table><caption><a href="/x">c<tr><th><b>h</th><td><i>x<tr><td><s>y</table>`,
@@ -160,6 +163,7 @@ func TestCleanedBodiesDoNotMultiply(t *testing.T) {
 		{"opened in what is a cell only in a table, after two of which the second ended the first", `<table><table></table>` + each(100, `<div><td><b id="#"></td></div>`)},
 		{"closed inside blocks that no colgroup ends", each(100, `<table><colgroup><b id="#">`+blocks+`</colgroup></b></table>`)},
 		{"closed inside blocks between items", each(100, `<div><b id="#"><ul>`+strings.Repeat(`<li><p></li><div>`, 8)+`</b></ul></div>`)},
+		{"closed inside items that begin after their lists have ended", each(100, `<article><b id="#">`+strings.Repeat(`<nav>`, 6)+`<div><ul></div><li></ul></div><div><dl></div><dd></dl></div></b></article>`)},
 		{"closed inside eight blocks", each(100, `<div><b id="#">`+blocks+`</b>`+ends+`</div>`)},
 		{"closed inside seven blocks and a paragraph", each(100, `<div><b id="#">`+blocks[len(`<div>`):]+`<p></b></p>`+ends)},
 		{"closed inside eight blocks, opened inside as many others", each(100, `<div>`+blocks+`<b id="#">`+ends+`x`+blocks+`</b>`+ends+`</div>`)},
