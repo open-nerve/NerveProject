@@ -10,7 +10,7 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
-import { loadProjects, preferencesOf, stateOf } from "@/store/project/fake-projects";
+import { loadProject, preferencesOf, stateOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { seedAccount } from "@/store/user/fake-account";
 import { IssueDetailHost } from "./detail-host";
@@ -25,8 +25,8 @@ import {
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
 // Who is offered the deletion of a work item: its project's admins, and the member who created it, as nerve allows it;
-// another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged. Real
-// menus, stores and board; the browser's drag is the test's.
+// another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged; nor is
+// anyone once the project is archived. Real menus, stores and board; the browser's drag is the test's.
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -83,14 +83,19 @@ beforeEach(async () => {
 });
 afterEach(async () => tab.close());
 
-/** alice of role in A, and the work items his and theirs, created by alice and by another, archived or not. */
-async function caller(role: 15 | 20, archived = false) {
-  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: role }]);
+const ARCHIVED_AT = "2026-10-30T00:00:00Z";
+/**
+ * alice of role in A, archived or not itself, and the work items hers and theirs, created by alice and by another,
+ * archived or not.
+ */
+async function caller(role: 15 | 20, archived = false, projectArchived = false) {
+  const project = { ...tab.project, member_role: role, archived_at: projectArchived ? ARCHIVED_AT : null };
+  await loadProject(tab.nerve, tab.app.projectRoot.project, project);
   const { issue } = tab.app;
   const items = [
     { ...issueDetailOf("hers"), created_by_id: "u-alice" },
     { ...issueDetailOf("theirs"), created_by_id: "u-bob" },
-  ].map((one) => Object.assign(one, { archived_at: archived ? "2026-10-30T00:00:00Z" : null }));
+  ].map((one) => Object.assign(one, { archived_at: archived ? ARCHIVED_AT : null }));
   for (const item of items) issue.issues.acceptRead(item, issue.captureRead());
   return items;
 }
@@ -181,6 +186,10 @@ describe.each(menus)("the menu of $menu", ({ archived, of }) => {
   ] as const)("offers $who the deletion of what he created: $own, of another's: $others", async (says) => {
     const [hers, theirs] = await caller(says.role, archived);
     expect([await deletion(of(hers!)), await deletion(of(theirs!))]).toEqual([says.own, says.others]);
+  });
+  it("offers an admin none once the project is archived", async () => {
+    const [hers] = await caller(20, archived, true);
+    expect(await deletion(of(hers!))).toBe(false);
   });
 });
 

@@ -189,16 +189,16 @@ export class UserPermissionStore implements IUserPermissionStore {
   /**
    * @description Whether the caller may delete the work item, of a project of the workspace named, as nerve's
    * issue.delete decides (decide.go): the project's admins may, and the workspace's admin who is of the project, and
-   * who created it while his role in the project is a member's or above (AllowCreator)
+   * who created it while his role in the project is a member's or above (AllowCreator); none may once the project is
+   * archived (delete_core.go), a work item archived itself is deleted as any other
    * @param { string } workspaceSlug
    * @param { Issue } issue
    * @returns { boolean }
    */
   canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean => {
-    const role =
-      workspaceSlug === undefined
-        ? undefined
-        : this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, issue.project_id);
+    if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(issue.project_id)?.archived_at)
+      return false;
+    const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, issue.project_id);
     return (
       role === EUserPermissions.ADMIN ||
       (role === EUserPermissions.MEMBER && issue.created_by_id === this.store.user.data?.id)

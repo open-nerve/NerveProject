@@ -9,7 +9,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { inTurn } from "@/store/fake-queue";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
-import { projectOf } from "@/store/project/fake-projects";
+import { loadProject, projectOf } from "@/store/project/fake-projects";
 import { RouterStore } from "@/store/router.store";
 import { callerInWeb, its, permissionsOver, type Caller } from "@/store/user/fake-permissions";
 import { UserPermissionStore } from "@/store/user/permissions.store";
@@ -304,6 +304,20 @@ describe("UserPermissionStore, of a project's work items", () => {
       expect([by("u-bob"), by(null), by("u-alice")]).toEqual([deleteAny, deleteAny, deleteOwn]);
     }
   );
+
+  it("lets no one delete a work item of an archived project, whatever his role: nerve refuses it", async () => {
+    const acme = workspaceOf("acme", { role: 20 });
+    const web = projectOf("WEB", acme.id, { member_role: 20 });
+    const { nerve, projects, permissions } = await permissionsOver([acme], [web]);
+    const may = () =>
+      ["u-alice", "u-bob"].map((created_by_id) =>
+        permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id })
+      );
+    expect(may()).toEqual([true, true]);
+    await loadProject(nerve, projects, { ...web, archived_at: "2026-10-20T09:00:00Z" });
+    expect(permissions.getProjectRoleByWorkspaceSlugAndProjectId(acme.slug, web.id)).toBe(ADMIN);
+    expect(may()).toEqual([false, false]);
+  });
 
   it("lets no one delete a work item through another workspace, or of none", async () => {
     const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole);
