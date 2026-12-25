@@ -8,8 +8,8 @@ import { observer } from "mobx-react";
 // nerve imports
 import { PROFILE_SETTINGS_TABS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
-import type { TProfileSettingsTabs } from "@nerve/types";
 // components
+import PageNotFound from "@/app/not-found";
 import { LogoSpinner } from "@/components/common/logo-spinner";
 import { PageHead } from "@/components/core/page-title";
 import { ProfileSettingsContent } from "@/components/settings/profile/content";
@@ -29,9 +29,12 @@ function ProfileSettingsPage(props: Route.ComponentProps) {
   // translation
   const { t } = useTranslation();
   // derived values
-  const isAValidTab = PROFILE_SETTINGS_TABS.includes(profileTabId as TProfileSettingsTabs);
+  const activeTab = PROFILE_SETTINGS_TABS.find((tab) => tab === profileTabId);
 
-  if (!currentUser || !isAValidTab)
+  if (!activeTab) return <PageNotFound />;
+
+  // the account is not here yet
+  if (!currentUser)
     return (
       <div className="grid size-full place-items-center px-4">
         <LogoSpinner />
@@ -44,14 +47,11 @@ function ProfileSettingsPage(props: Route.ComponentProps) {
       <div className="relative size-full">
         <div className="flex size-full">
           <ProfileSettingsSidebarRoot
-            activeTab={profileTabId as TProfileSettingsTabs}
+            activeTab={activeTab}
             className="w-[250px]"
             updateActiveTab={(tab) => navigate(`/settings/profile/${tab}`)}
           />
-          <ProfileSettingsContent
-            activeTab={profileTabId as TProfileSettingsTabs}
-            className="mx-auto w-fit max-w-225 grow px-page-x py-20"
-          />
+          <ProfileSettingsContent activeTab={activeTab} className="mx-auto w-fit max-w-225 grow px-page-x py-20" />
         </div>
       </div>
     </>

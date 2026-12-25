@@ -62,8 +62,6 @@ function BorderButton(props: ButtonProps) {
     showTooltip,
   } = props;
 
-  const priorityDetails = ISSUE_PRIORITIES.find((p) => p.key === priority);
-
   const priorityClasses = {
     urgent: "bg-layer-2 border-priority-urgent px-1",
     high: "bg-layer-2 border-priority-high",
@@ -76,10 +74,7 @@ function BorderButton(props: ButtonProps) {
   const { t } = useTranslation();
 
   return (
-    <Tooltip
-      label={`${t("priority")}: ${priorityDetails?.title ?? t("common.none")}`}
-      disabled={!showTooltip || isMobile}
-    >
+    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
       <div
         className={cn(
           "flex h-full items-center gap-1.5 rounded-sm border-[0.5px] px-2 py-0.5",
@@ -125,7 +120,7 @@ function BorderButton(props: ButtonProps) {
               "text-placeholder": !priority || priority === "none",
             })}
           >
-            {priorityDetails?.title ?? placeholder}
+            {priority ? t(priority) : placeholder}
           </span>
         )}
         {dropdownArrow && (
@@ -149,8 +144,6 @@ function BackgroundButton(props: ButtonProps) {
     showTooltip,
   } = props;
 
-  const priorityDetails = ISSUE_PRIORITIES.find((p) => p.key === priority);
-
   const priorityClasses = {
     urgent: "bg-layer-2",
     high: "bg-layer-2",
@@ -163,7 +156,7 @@ function BackgroundButton(props: ButtonProps) {
   const { t } = useTranslation();
 
   return (
-    <Tooltip label={`${t("priority")}: ${t(priorityDetails?.key ?? "none")}`} disabled={!showTooltip || isMobile}>
+    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
       <div
         className={cn(
           "flex h-full items-center gap-1.5 rounded-sm px-2 py-0.5",
@@ -209,7 +202,7 @@ function BackgroundButton(props: ButtonProps) {
               "text-placeholder": !priority || priority === "none",
             })}
           >
-            {priorityDetails?.title ?? t("common.priority") ?? placeholder}
+            {priority ? t(priority) : placeholder}
           </span>
         )}
         {dropdownArrow && (
@@ -234,16 +227,11 @@ function TransparentButton(props: ButtonProps) {
     showTooltip,
   } = props;
 
-  const priorityDetails = ISSUE_PRIORITIES.find((p) => p.key === priority);
-
   const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
 
   return (
-    <Tooltip
-      label={`${t("priority")}: ${priorityDetails?.title ?? t("common.none")}`}
-      disabled={!showTooltip || isMobile}
-    >
+    <Tooltip label={`${t("priority")}: ${t(priority ?? "none")}`} disabled={!showTooltip || isMobile}>
       <div
         className={cn(
           "flex h-full w-full items-center gap-1.5 rounded-sm px-2 hover:bg-layer-transparent-hover",
@@ -289,7 +277,7 @@ function TransparentButton(props: ButtonProps) {
               "text-placeholder": !priority || priority === "none",
             })}
           >
-            {priorityDetails?.title ?? t("common.priority") ?? placeholder}
+            {priority ? t(priority) : placeholder}
           </span>
         )}
         {dropdownArrow && (
@@ -325,11 +313,11 @@ export function PriorityDropdown(props: Props) {
   } = props;
   const options = ISSUE_PRIORITIES.map((priority) => ({
     value: priority.key,
-    query: priority.key,
+    query: t(priority.key),
     content: (
       <div className="flex items-center gap-2">
         <PriorityIcon priority={priority.key} size={14} withContainer />
-        <span className="flex-grow truncate">{priority.title}</span>
+        <span className="flex-grow truncate">{t(priority.key)}</span>
       </div>
     ),
   }));
@@ -368,7 +356,7 @@ export function PriorityDropdown(props: Props) {
               renderToolTipByDefault={renderByDefault}
             />
           )}
-          {BUTTON_VARIANTS_WITHOUT_TEXT.includes(buttonVariant) && <span className="sr-only">{value}</span>}
+          {BUTTON_VARIANTS_WITHOUT_TEXT.includes(buttonVariant) && <span className="sr-only">{value && t(value)}</span>}
         </>
       }
       placement={placement}

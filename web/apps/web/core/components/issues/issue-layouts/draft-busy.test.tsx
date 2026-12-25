@@ -95,7 +95,7 @@ it.each([
   const trigger = buttonOf("common.options")!;
   expect(trigger.disabled).toBe(busy === true);
   await press(trigger);
-  const week = buttonOf("Week layout");
+  const week = buttonOf("issue.calendar.week_layout");
   if (week) await act(async () => week.click());
   expect(changes).toEqual(changed);
 });

@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useLayoutEffect } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
@@ -57,7 +58,21 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     link,
   } = useIssueDetail();
   const { allowPermissions } = useUserPermissions();
-  const { issueDetailSidebarCollapsed } = useAppTheme();
+  const { issueDetailSidebarCollapsed, toggleIssueDetailSidebar } = useAppTheme();
+
+  // On a narrow window (below md) the sidebar covers the work item: closed there, until the header's button opens it.
+  // Crossing that width alone closes it or opens it; a resize that does not (a phone's keyboard) leaves it as it is.
+  useLayoutEffect(() => {
+    let wasNarrow: boolean | undefined;
+    const follow = () => {
+      const narrow = window.innerWidth < 768;
+      if (narrow !== wasNarrow) toggleIssueDetailSidebar(narrow);
+      wasNarrow = narrow;
+    };
+    follow();
+    window.addEventListener("resize", follow);
+    return () => window.removeEventListener("resize", follow);
+  }, [toggleIssueDetailSidebar]);
 
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
 
@@ -127,7 +142,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             </div>
             <div
               className="fixed right-0 z-[5] h-full w-full min-w-[300px] border-l border-subtle bg-surface-1 sm:w-1/2 md:relative md:w-1/4 lg:min-w-80 xl:min-w-96"
-              style={issueDetailSidebarCollapsed ? { right: `-${window?.innerWidth || 0}px` } : {}}
+              hidden={issueDetailSidebarCollapsed}
             >
               <IssueDetailsSidebar
                 workspaceSlug={workspaceSlug}

@@ -1,7 +1,7 @@
 import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -12,6 +12,7 @@ import type { Issue, IssueDetail } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 import type {
   IGroupByColumn,
   IIssueDisplayProperties,
@@ -88,7 +89,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     orderBy,
     subGroupIndex = 0,
   } = props;
-  // i18n
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   const { workspaceSlug, projectId } = useParams();
@@ -96,12 +97,14 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
   // derived values
   const isDragDisabled = !issueKanBanView?.getCanUserDragDrop(group_by, sub_group_by);
 
-  usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
+  const groupIds = nonEmptyGroups(groups);
+  usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   const list = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
-    groupIds: groups.keys(),
+    groupIds,
     workspaceSlug,
     projectId,
   });
@@ -111,6 +114,7 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
     sub_group_id === undefined
       ? undefined
       : getGroupByColumns({
+          t,
           groupBy: sub_group_by,
           includeNone: true,
           isWorkspaceLevel: isWorkspaceLevel(storeType),

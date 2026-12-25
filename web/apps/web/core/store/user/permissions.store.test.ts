@@ -9,7 +9,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { inTurn } from "@/store/fake-queue";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
-import { projectOf } from "@/store/project/fake-projects";
+import { loadProject, projectOf } from "@/store/project/fake-projects";
 import { RouterStore } from "@/store/router.store";
 import { callerInWeb, its, permissionsOver, type Caller } from "@/store/user/fake-permissions";
 import { UserPermissionStore } from "@/store/user/permissions.store";
@@ -273,6 +273,57 @@ describe("UserPermissionStore, of a project's cycles", () => {
     expect(permissions.canDeleteCycle("elsewhere", web.id, true)).toBe(false);
     expect(permissions.canWriteCycles("acme", undefined)).toBe(false);
     expect(permissions.canDeleteCycle("acme", undefined, true)).toBe(false);
+  });
+});
+
+/**
+ * nerve's issue.delete (rules.go, decide.go): web's admins delete its work items, and the workspace's admin who is of
+ * web, whatever his role there; and who created one while his role there is a member's or above, never its guest.
+ */
+const ISSUE_CALLERS: { caller: Caller; deleteAny: boolean; deleteOwn: boolean }[] = [
+  { caller: its.admin, deleteAny: true, deleteOwn: true },
+  { caller: its.member, deleteAny: false, deleteOwn: true },
+  { caller: its.memberAdmin, deleteAny: true, deleteOwn: true },
+  { caller: its.guest, deleteAny: false, deleteOwn: false },
+  { caller: its.guestSeesAll, deleteAny: false, deleteOwn: false },
+  { caller: its.guestAdmin, deleteAny: true, deleteOwn: true },
+  { caller: its.outsider, deleteAny: false, deleteOwn: false },
+];
+
+describe("UserPermissionStore, of a project's work items", () => {
+  it.each(ISSUE_CALLERS)(
+    "lets $caller.who delete another's: $deleteAny; his own: $deleteOwn",
+    async ({ caller, deleteAny, deleteOwn }) => {
+      const { permissions, acme, web } = await callerInWeb(
+        caller.workspaceRole,
+        caller.projectRole,
+        caller.guestViewAll
+      );
+      const by = (created_by_id: string | null) =>
+        permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id });
+      expect([by("u-bob"), by(null), by("u-alice")]).toEqual([deleteAny, deleteAny, deleteOwn]);
+    }
+  );
+
+  it("lets no one delete a work item of an archived project, whatever his role: nerve refuses it", async () => {
+    const acme = workspaceOf("acme", { role: 20 });
+    const web = projectOf("WEB", acme.id, { member_role: 20 });
+    const { nerve, projects, permissions } = await permissionsOver([acme], [web]);
+    const may = () =>
+      ["u-alice", "u-bob"].map((created_by_id) =>
+        permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id })
+      );
+    expect(may()).toEqual([true, true]);
+    await loadProject(nerve, projects, { ...web, archived_at: "2026-10-20T09:00:00Z" });
+    expect(permissions.getProjectRoleByWorkspaceSlugAndProjectId(acme.slug, web.id)).toBe(ADMIN);
+    expect(may()).toEqual([false, false]);
+  });
+
+  it("lets no one delete a work item through another workspace, or of none", async () => {
+    const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole);
+    const own = { project_id: web.id, created_by_id: "u-alice" };
+    expect(permissions.canDeleteIssue("elsewhere", own)).toBe(false);
+    expect(permissions.canDeleteIssue(undefined, own)).toBe(false);
   });
 });
 

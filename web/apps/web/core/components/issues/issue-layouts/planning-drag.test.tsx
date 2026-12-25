@@ -350,6 +350,30 @@ it.each(layouts.flatMap((layout) => refusals.map((name) => ({ layout, name }))))
   }
 );
 
+// In the archived module already, x only leaves the one it is dragged from, which nerve takes; of a project whose
+// modules are turned off nerve refuses that too.
+it.each(layouts.flatMap((layout) => [false, true].map((off) => ({ layout, off }))))(
+  "drags a work item in the $layout from one of its modules to another it is in, archived: modules off $off",
+  async ({ layout, off }) => {
+    const ids = await directory();
+    if (off)
+      await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
+        projectOf("A", tab.workspace.id, { id: "A", module_view: false }),
+      ]);
+    const x = listIssue("x", 1000, { module_ids: [ids.alpha, ids.gamma] });
+    await list({ group_by: "module_id" }, answer(group(ids.alpha, [x]), group(ids.gamma, [x])));
+    await show({ layout, grouping: "module" });
+    await drag("x", [ids.alpha], [ids.gamma]);
+    if (off) {
+      expect(tab.nerve.calls).toEqual([]);
+      expect(toasts).toEqual(warning("errors.planning_modules_disabled"));
+    } else {
+      expect(toasts).toEqual([]);
+      expect(sentDrag("x").body).toEqual({ module_ids: [ids.gamma], sort_order: 65535 });
+    }
+  }
+);
+
 it("sends no drop into a board's cell whose lane nerve refuses, and says so", async () => {
   const ids = await directory();
   const x = listIssue("x", 1000, { cycle_id: ids.sprint, module_ids: [ids.alpha] });

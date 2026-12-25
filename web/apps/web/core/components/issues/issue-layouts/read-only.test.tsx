@@ -11,6 +11,7 @@ import type { CyclePreferences, IssueListDisplayFilters } from "@nerve/api-clien
 import type { RootStore } from "@/store/root.store";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { listIssue } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
@@ -80,6 +81,7 @@ beforeEach(async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   bound.drops.clear();
   bound.drags.clear();
+  toasts.length = 0;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -136,9 +138,13 @@ const layouts: Record<
   },
 };
 
-/** Shows the layout on the cycle's page with the page's display and one row. */
-async function show(layout: Layout, readOnly?: boolean) {
-  const { Root, display, page } = layouts[layout];
+/** Shows the layout on the cycle's page with the page's display and one row, grouped as said if not as the layout is. */
+async function show(layout: Layout, readOnly?: boolean, group?: { by: "created_by_id"; key: string }) {
+  const { Root } = layouts[layout];
+  const display = { ...layouts[layout].display, ...(group && { group_by: group.by }) };
+  const page = group
+    ? { total: 1, groups: [{ key: group.key, total: 1, data: [first], next_cursor: null }] }
+    : layouts[layout].page;
   const { filters, display_filters, display_properties } = preferencesOf();
   const preferences: CyclePreferences = {
     filters,
@@ -228,5 +234,33 @@ it.each([true, false])(
       path: "/api/v0/issues/first",
       body: { target_date: "2026-12-30" },
     });
+  }
+);
+
+it.each(
+  (["list", "kanban"] as const).flatMap((layout) => [
+    { layout, why: "the layout is read-only", readOnly: true, group: undefined, says: "not_allowed" },
+    {
+      layout,
+      why: "no work item is dragged between who created them",
+      readOnly: false,
+      group: { by: "created_by_id", key: "actor" } as const,
+      says: "grouping",
+    },
+  ])
+)(
+  "a row of the $layout taken by the pointer says why it does not move: $why",
+  async ({ layout, readOnly, group, says }) => {
+    await show(layout, readOnly, group);
+    expect(document.body.textContent, "where one is dropped").toContain("issue.drag.drop_to_move");
+
+    await act(async () =>
+      document.querySelector('[id^="issue-first"] *')!.dispatchEvent(new Event("dragstart", { bubbles: true }))
+    );
+
+    expect(toasts).toEqual([
+      { type: "warning", title: "issue.drag.refused.title", message: `issue.drag.refused.${says}` },
+    ]);
+    expect(writes()).toEqual([]);
   }
 );

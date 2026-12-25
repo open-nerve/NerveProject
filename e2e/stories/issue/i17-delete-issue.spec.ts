@@ -1,6 +1,7 @@
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
+import { toast } from "../../fixtures/cycle-pages";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -137,6 +138,7 @@ test("I17 (page): the confirmation names the whole subtree including archived de
     expect((await held.release()).status()).toBe(204);
   }
   await expect(dialog).toHaveCount(0);
+  await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expect(page).toHaveURL(seed.path);
   await expect(page.getByText(neighbor.name, { exact: true })).toBeVisible();
   await c12Evidence(page, "B13", "delete-confirmed-list");

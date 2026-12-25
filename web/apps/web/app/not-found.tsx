@@ -5,6 +5,7 @@
  */
 
 import { Link } from "react-router";
+import { useTranslation } from "@nerve/i18n";
 // ui
 import { Button } from "@nerve/propel/button";
 // images
@@ -18,24 +19,23 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 function PageNotFound() {
+  const { t } = useTranslation();
+
   return (
-    <div className="h-screen w-full overflow-hidden bg-surface-1">
+    <div className="h-full w-full overflow-hidden bg-surface-1">
       <div className="grid h-full place-items-center p-4">
         <div className="space-y-8 text-center">
           <div className="relative mx-auto h-60 w-60 lg:h-80 lg:w-80">
-            <img src={Image404} className="h-full w-full object-contain" alt="404- Page not found" />
+            <img src={Image404} className="h-full w-full object-contain" alt="" />
           </div>
           <div className="space-y-2">
-            <h3 className="text-16 font-semibold">Oops! Something went wrong.</h3>
-            <p className="text-13 text-secondary">
-              Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is
-              temporarily unavailable.
-            </p>
+            <h3 className="text-16 font-semibold">{t("page_not_found.title")}</h3>
+            <p className="text-13 text-secondary">{t("page_not_found.description")}</p>
           </div>
           <Link to="/">
             <span className="flex justify-center">
               <Button variant="secondary" size="lg">
-                Go to Home
+                {t("page_not_found.go_home")}
               </Button>
             </span>
           </Link>

@@ -65,11 +65,20 @@ export class CycleStore implements ICycleStore {
   constructor(rootStore: RootStore, api: ApiClient) {
     this.service = new CyclesService(api);
     this.projectOf = rootStore.projectRoot.project.getProjectById;
-    // the caller's favorites follow the cycles nerve archives, deletes or renames, read then (built after this store)
-    this.changes = new CycleChanges(this, this.service, {
-      forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "cycle", id),
-      rename: ({ workspace_id, id, name }) => rootStore.favorites.renameTarget(workspace_id, "cycle", id, { name }),
-    });
+    // the caller's favorites follow the cycles nerve archives, deletes or renames, and the lists of work items a
+    // transfer: both stores read then (built after this store)
+    this.changes = new CycleChanges(
+      this,
+      this.service,
+      {
+        forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "cycle", id),
+        rename: ({ workspace_id, id, name }) => rootStore.favorites.renameTarget(workspace_id, "cycle", id, { name }),
+      },
+      ({ workspace_id, project_id }) => {
+        const workspace = rootStore.workspaceRoot.workspaces?.find(({ id }) => id === workspace_id);
+        if (workspace) rootStore.issue.markScopeListsStale(rootStore.issue.scope(workspace.slug, project_id));
+      }
+    );
   }
 
   /**

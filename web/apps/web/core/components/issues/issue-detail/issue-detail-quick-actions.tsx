@@ -8,13 +8,14 @@ import { useRef } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
-import { LinkOutline } from "@makeplane/propel/icons";
+import { LinkOutline, RightSidePaneOutline } from "@makeplane/propel/icons";
 import { IconButton } from "@nerve/propel/icon-button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { EIssuesStoreType } from "@nerve/types";
-import { generateWorkItemLink } from "@nerve/utils";
+import { cn, generateWorkItemLink } from "@nerve/utils";
 // hooks
+import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useProject } from "@/hooks/store/use-project";
@@ -49,6 +50,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
 
   // hooks
   const { isMobile } = usePlatformOS();
+  const { issueDetailSidebarCollapsed, toggleIssueDetailSidebar } = useAppTheme();
   const { getProjectIdentifierById } = useProject();
   const {
     issue: { getIssueById },
@@ -87,8 +89,7 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
       ? `/${workspaceSlug}/projects/${projectId}/archives/issues`
       : `/${workspaceSlug}/projects/${projectId}/issues`;
     await deleteIssue(workspaceSlug, projectId, issueId);
-    if (!current()) throw new SessionChangedError();
-    navigate(redirectionPath);
+    if (current()) navigate(redirectionPath);
   };
 
   const handleArchiveIssue = () => archiveIssue(workspaceSlug, projectId, issueId);
@@ -118,6 +119,16 @@ export const IssueDetailQuickActions = observer(function IssueDetailQuickActions
                 aria-label={t("common.actions.copy_link")}
               />
             </Tooltip>
+            {/* the work item's sidebar: beside it on a wide window, where nothing closes it (IssueDetailRoot) */}
+            <IconButton
+              variant="tertiary"
+              size="lg"
+              icon={RightSidePaneOutline}
+              aria-label={t("aria_labels.toggle_details")}
+              aria-pressed={!issueDetailSidebarCollapsed}
+              onClick={() => toggleIssueDetailSidebar()}
+              className={cn("md:hidden", { "bg-accent-subtle text-accent-primary": !issueDetailSidebarCollapsed })}
+            />
             <WorkItemDetailQuickActions
               parentRef={parentRef}
               issue={issue}

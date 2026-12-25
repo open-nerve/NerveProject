@@ -97,19 +97,34 @@ export const getDestinationFromDropPayload = (payload: IPragmaticDropPayload): G
   };
 };
 
+/** A side of the group dropped on, its column's or its board's lane's: what it groups by, and why nerve refuses it. */
+type DropSide = { groupBy: TIssueGroupByOptions | null | undefined; refusal: GroupJoinRefusal | undefined };
+
 /**
  * Why nerve refuses the drop, which is then not sent (P7b spec 2.4, 2.7; R4): the refusal of the column the work item is
- * dragged into from another (column, the column's field), or of the board's cell's lane it is dragged into from another
- * (lane). A move within a column or a lane joins nothing and changes only the order, which nerve takes.
+ * dragged into from another, or of the board's cell's lane it is dragged into from another. A move within a column or a
+ * lane joins nothing and changes only the order, which nerve takes. Nor does a move into the group of an assignee or a
+ * module the work item has already, beside the one it is dragged from: it leaves that one, and nerve checks only what
+ * it joins; but of a project whose modules are turned off, nerve refuses its leaving one too.
  */
 export const dropRefusal = (
   source: GroupDropLocation,
   destination: GroupDropLocation,
-  column: GroupJoinRefusal | undefined,
-  lane?: GroupJoinRefusal
-): GroupJoinRefusal | undefined =>
-  (source.groupId === destination.groupId ? undefined : column) ??
-  (source.subGroupId === destination.subGroupId ? undefined : lane);
+  getIssueById: (id: string) => Issue | undefined,
+  column: DropSide,
+  lane?: DropSide
+): GroupJoinRefusal | undefined => {
+  const issue = source.id ? getIssueById(source.id) : undefined;
+  const refused = (side: DropSide | undefined, from: string | undefined, to: string | undefined) => {
+    if (!side || to === undefined || from === to) return undefined;
+    const held =
+      side.groupBy === "assignees" ? issue?.assignee_ids : side.groupBy === "module" ? issue?.module_ids : undefined;
+    return held?.includes(to) && side.refusal !== "planning.modules_disabled" ? undefined : side.refusal;
+  };
+  return (
+    refused(column, source.groupId, destination.groupId) ?? refused(lane, source.subGroupId, destination.subGroupId)
+  );
+};
 
 /**
  * Sends a drop as the change of the target's values (P7b spec 2.7, 2.11; R3), worked out in the write's turn from the

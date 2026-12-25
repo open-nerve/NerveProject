@@ -6,7 +6,7 @@
 
 import { computedFn } from "mobx-utils";
 // nerve imports
-import type { WorkspaceRole } from "@nerve/api-client";
+import type { Issue, WorkspaceRole } from "@nerve/api-client";
 import type { TUserPermissions, TUserPermissionsLevel } from "@nerve/constants";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import type { EUserProjectRoles } from "@nerve/types";
@@ -36,6 +36,7 @@ export interface IUserPermissionStore {
   canDeleteCycle: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
   canWriteModules: (workspaceSlug: string, projectId: string | undefined) => boolean;
   canDeleteModule: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
+  canDeleteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">) => boolean;
 }
 
 /**
@@ -184,6 +185,25 @@ export class UserPermissionStore implements IUserPermissionStore {
    */
   canDeleteModule = (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean): boolean =>
     this.canDeletePlanning(workspaceSlug, projectId, createdByCaller, "modules");
+
+  /**
+   * @description Whether the caller may delete the work item, of a project of the workspace named, as nerve's
+   * issue.delete decides (decide.go): the project's admins may, and the workspace's admin who is of the project, and
+   * who created it while his role in the project is a member's or above (AllowCreator); none may once the project is
+   * archived (delete_core.go), a work item archived itself is deleted as any other
+   * @param { string } workspaceSlug
+   * @param { Issue } issue
+   * @returns { boolean }
+   */
+  canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean => {
+    if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(issue.project_id)?.archived_at)
+      return false;
+    const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, issue.project_id);
+    return (
+      role === EUserPermissions.ADMIN ||
+      (role === EUserPermissions.MEMBER && issue.created_by_id === this.store.user.data?.id)
+    );
+  };
 
   /** Whether the caller may write the project's cycles or modules (canWriteCycles, canWriteModules). */
   private canWritePlanning(workspaceSlug: string, projectId: string | undefined, domain: PlanningDomain): boolean {

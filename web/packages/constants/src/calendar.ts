@@ -110,15 +110,15 @@ export const DAYS_LIST: {
 export const CALENDAR_LAYOUTS: {
   [layout in TCalendarLayouts]: {
     key: TCalendarLayouts;
-    title: string;
+    i18n_title: string;
   };
 } = {
   month: {
     key: "month",
-    title: "Month layout",
+    i18n_title: "issue.calendar.month_layout",
   },
   week: {
     key: "week",
-    title: "Week layout",
+    i18n_title: "issue.calendar.week_layout",
   },
 };

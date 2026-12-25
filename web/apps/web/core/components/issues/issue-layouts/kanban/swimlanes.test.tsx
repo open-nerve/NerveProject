@@ -38,7 +38,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
     "swimlanes"
   );
   await renderBoard();
-  const lane = [...container.querySelectorAll("button")].find((button) => button.textContent === "High4");
+  const lane = [...container.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
   expect(container.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
   expect(Object.keys(tab.app.issue.issues.issuesMap)).toEqual(["shared"]);
@@ -77,6 +77,6 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(tab.nerve.calls[2]!.query).toEqual(tab.nerve.calls[0]!.query);
   await act(async () => tab.nerve.calls[2]!.answer(json(200, { total: 3, data: [shared], next_cursor: null })));
   expect(more("L1")).toBeUndefined();
-  expect(lane?.textContent).toBe("High4");
+  expect(lane?.textContent).toBe("high4");
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
 });

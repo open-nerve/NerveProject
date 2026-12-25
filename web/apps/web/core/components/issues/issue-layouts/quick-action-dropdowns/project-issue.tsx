@@ -62,7 +62,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   const requestArchive = useArchiveRequest();
   const requestDialog = useWorkItemDialogRequest();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
+  const { allowPermissions, canDeleteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
@@ -78,7 +78,7 @@ export const WorkItemQuickActions = observer(function WorkItemQuickActions(
     ) && !readOnly;
   const isArchivingAllowed = handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails?.group);
-  const isDeletingAllowed = isEditingAllowed;
+  const isDeletingAllowed = !readOnly && canDeleteIssue(workspaceSlug, issue);
 
   // Menu items and modals using helper
   const menuItemProps: MenuItemFactoryProps = {

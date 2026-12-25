@@ -1,7 +1,7 @@
 import { useParams } from "react-router";
 import { getGroupByColumns, usePlanningGroupNames } from "../group-columns";
 import type { IssueCreate } from "@nerve/api-client";
-import type { Group } from "@/lib/paged-groups";
+import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -13,6 +13,7 @@ import type { Issue, IssueDetail } from "@nerve/api-client";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import type {
   IGroupByColumn,
   IIssueDisplayProperties,
@@ -275,23 +276,26 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     quickAddCallback,
     scrollableContainerRef,
   } = props;
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   const { workspaceSlug, projectId } = useParams();
-  // derived values: both levels have the groups nerve answered, an archived cycle's or module's too (P7b spec 2.4)
-  const subgroupIds = new Set<string>();
-  for (const group of groups.values()) for (const id of group.subgroups?.keys() ?? []) subgroupIds.add(id);
-  usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
+  // derived values: both levels have the groups with work items, an archived cycle's or module's too (P7b spec 2.4)
+  const groupIds = nonEmptyGroups(groups);
+  const subgroupIds = new Set([...groups.values()].flatMap((group) => nonEmptyGroups(group.subgroups)));
+  usePlanningGroupNames(workspaceSlug, projectId, group_by, groupIds);
   usePlanningGroupNames(workspaceSlug, projectId, sub_group_by, subgroupIds);
   const groupByList = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
-    groupIds: groups.keys(),
+    groupIds,
     workspaceSlug,
     projectId,
   });
   const subGroupByList = getGroupByColumns({
+    t,
     groupBy: sub_group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
