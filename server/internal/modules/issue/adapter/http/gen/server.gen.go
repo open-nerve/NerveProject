@@ -1059,19 +1059,19 @@ type ListDescriptionVersionsParams struct {
 
 // ListIntakeIssuesParams defines parameters for ListIntakeIssues.
 type ListIntakeIssuesParams struct {
-	// Status pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV; repeated parameters are not allowed.
+	// Status pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV.
 	Status *[]string `form:"status,omitempty" json:"status,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority urgent, high, medium, low or none. CSV.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID UUID or none alternatives. CSV.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID UUID, me or none alternatives. CSV.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID UUID or me alternatives. CSV.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
 	// CreatedAt A day, a..b, ..b or a.., not none, of the work item's creation: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed.
@@ -1095,34 +1095,34 @@ type ListIntakeIssuesParamsOrderBy string
 
 // ListIssuesParams defines parameters for ListIssues.
 type ListIssuesParams struct {
-	// StateID UUID alternatives. CSV; repeated parameters are not allowed.
+	// StateID UUID alternatives. CSV.
 	StateID *[]string `form:"state_id,omitempty" json:"state_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup backlog, unstarted, started, completed or cancelled. CSV.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority urgent, high, medium, low or none. CSV.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID UUID or none alternatives. CSV.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID UUID, me or none alternatives. CSV.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID UUID or me alternatives. CSV.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
-	// MentionID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// MentionID UUID or me alternatives. CSV.
 	MentionID *[]string `form:"mention_id,omitempty" json:"mention_id,omitempty"`
 
-	// SubscriberID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// SubscriberID UUID or me alternatives. CSV.
 	SubscriberID *[]string `form:"subscriber_id,omitempty" json:"subscriber_id,omitempty"`
 
-	// CycleID UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle.
+	// CycleID UUID or none alternatives. CSV. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle.
 	CycleID *[]string `form:"cycle_id,omitempty" json:"cycle_id,omitempty"`
 
-	// ModuleID UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module.
+	// ModuleID UUID or none alternatives. CSV. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module.
 	ModuleID *[]string `form:"module_id,omitempty" json:"module_id,omitempty"`
 
 	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
@@ -1131,11 +1131,11 @@ type ListIssuesParams struct {
 	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether to include child work items.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
-	// Archived Select only archived work items when true. Only the strings true and false are allowed.
-	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
+	// Archived Select only archived work items when true.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
 	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
@@ -1197,28 +1197,28 @@ type ListWorkspaceIssuesParams struct {
 	// ProjectID UUID alternatives intersected with the caller's ordinary visible projects.
 	ProjectID *[]string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// StateID UUID alternatives. CSV; repeated parameters are not allowed.
+	// StateID UUID alternatives. CSV.
 	StateID *[]string `form:"state_id,omitempty" json:"state_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup backlog, unstarted, started, completed or cancelled. CSV.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority urgent, high, medium, low or none. CSV.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID UUID or none alternatives. CSV.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// AssigneeID UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+	// AssigneeID UUID, me or none alternatives. CSV.
 	AssigneeID *[]string `form:"assignee_id,omitempty" json:"assignee_id,omitempty"`
 
-	// CreatedByID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// CreatedByID UUID or me alternatives. CSV.
 	CreatedByID *[]string `form:"created_by_id,omitempty" json:"created_by_id,omitempty"`
 
-	// MentionID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// MentionID UUID or me alternatives. CSV.
 	MentionID *[]string `form:"mention_id,omitempty" json:"mention_id,omitempty"`
 
-	// SubscriberID UUID or me alternatives. CSV; repeated parameters are not allowed.
+	// SubscriberID UUID or me alternatives. CSV.
 	SubscriberID *[]string `form:"subscriber_id,omitempty" json:"subscriber_id,omitempty"`
 
 	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
@@ -1227,8 +1227,8 @@ type ListWorkspaceIssuesParams struct {
 	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether to include child work items.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// OrderBy The order of the work items (IssueListOrder); -created_at, the newest first, when left out.
 	OrderBy *IssueListOrder `form:"order_by,omitempty" json:"order_by,omitempty"`
@@ -1248,13 +1248,13 @@ type ListMemberIssuesParams struct {
 	// ProjectID UUID alternatives intersected with the caller's ordinary visible projects.
 	ProjectID *[]string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// StateGroup backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+	// StateGroup backlog, unstarted, started, completed or cancelled. CSV.
 	StateGroup *[]string `form:"state_group,omitempty" json:"state_group,omitempty"`
 
-	// Priority urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+	// Priority urgent, high, medium, low or none. CSV.
 	Priority *[]string `form:"priority,omitempty" json:"priority,omitempty"`
 
-	// LabelID UUID or none alternatives. CSV; repeated parameters are not allowed.
+	// LabelID UUID or none alternatives. CSV.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
 	// StartDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
@@ -1263,8 +1263,8 @@ type ListMemberIssuesParams struct {
 	// TargetDate A day, a..b, ..b, a.. or none; repeated conditions use AND.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
-	// SubIssue Whether to include child work items. Only the strings true and false are allowed.
-	SubIssue *string `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
+	// SubIssue Whether to include child work items.
+	SubIssue *bool `form:"sub_issue,omitempty" json:"sub_issue,omitempty"`
 
 	// GroupBy Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page.
 	GroupBy *IssueListGroupField `form:"group_by,omitempty" json:"group_by,omitempty"`
@@ -3031,7 +3031,7 @@ func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Req
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3044,7 +3044,7 @@ func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Req
 
 	// ------------- Optional query parameter "archived" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3573,7 +3573,7 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceIssues(w http.ResponseWriter, r 
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3789,7 +3789,7 @@ func (siw *ServerInterfaceWrapper) ListMemberIssues(w http.ResponseWriter, r *ht
 
 	// ------------- Optional query parameter "sub_issue" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sub_issue", r.URL.Query(), &params.SubIssue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

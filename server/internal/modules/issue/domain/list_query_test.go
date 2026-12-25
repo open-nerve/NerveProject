@@ -89,22 +89,6 @@ func TestParseListQuery(t *testing.T) {
 			t.Fatalf("query=%+v err=%v", q, err)
 		}
 	})
-	t.Run("all nondate parameters reject repetition and empty value lists", func(t *testing.T) {
-		for _, field := range []string{"state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "mention_id", "subscriber_id", "project_id", "cycle_id", "module_id", "sub_issue", "archived", "group_by", "sub_group_by", "group_key", "sub_group_key", "order_by", "relation", "limit", "cursor"} {
-			for _, values := range [][]string{{"x", "x"}, {}} {
-				scope := ProjectList
-				raw := map[string][]string{field: values}
-				if field == "project_id" || field == "relation" {
-					scope = MemberList
-					if field != "relation" {
-						raw["relation"] = []string{"assigned"}
-					}
-				}
-				_, err := ParseListQuery(raw, scope, actor)
-				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
-			}
-		}
-	})
 	t.Run("invalid filters and controls", func(t *testing.T) {
 		cases := []struct{ field, value string }{
 			{"state_id", "bad"}, {"state_id", "none"}, {"state_id", other.String() + ","}, {"priority", ",high"}, {"priority", "high,,low"}, {"priority", "HIGH"}, {"state_group", "triage"},
@@ -119,7 +103,7 @@ func TestParseListQuery(t *testing.T) {
 			})
 		}
 		for _, field := range []string{"start_date", "target_date"} {
-			for _, values := range [][]string{{"none", "none"}, {"none", "2026-01-01"}, {"2026-01-01", "none"}, {""}, {}} {
+			for _, values := range [][]string{{"none", "none"}, {"none", "2026-01-01"}, {"2026-01-01", "none"}, {""}} {
 				_, err := ParseListQuery(map[string][]string{field: values}, ProjectList, actor)
 				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
 			}

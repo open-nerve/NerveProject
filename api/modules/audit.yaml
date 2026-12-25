@@ -24,8 +24,9 @@ paths:
         X-Request-Id, and no query string. Some calls are not seen: those that
         end at authentication or at the instance's rate limit (a 401 for a
         missing, invalid or expired token, a 429 of the failed-authentication
-        gate or of the rate limit), a 400 for a path parameter that does not
-        parse, a path that is no operation's, a file's content transferred,
+        gate or of the rate limit), those refused for their path or their
+        query (a 400 or a 422 that comes before the token is looked at), a
+        path that is no operation's, a file's content transferred,
         and a public write, such as login, which has no caller. A 401 the
         operation answers itself, for a credential revoked or an account
         deactivated while the call ran, and a 429 of an operation's own

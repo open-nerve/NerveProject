@@ -114,12 +114,4 @@ func TestParseWorkspaceListQuery(t *testing.T) {
 		_, err := ParseListQuery(map[string][]string{"group_by": {"priority"}, "group_key": {"high"}}, WorkspaceList, actor)
 		assertListProblem(t, err, shared.KindInvalid, "group_by", shared.FieldNotAllowed)
 	})
-	t.Run("repeated non-date words", func(t *testing.T) {
-		for _, field := range []string{"project_id", "state_id", "state_group", "priority", "label_id", "assignee_id", "created_by_id", "mention_id", "subscriber_id", "sub_issue", "order_by", "limit", "cursor"} {
-			for _, values := range [][]string{{"x", "x"}, {}} {
-				_, err := ParseListQuery(map[string][]string{field: values}, WorkspaceList, actor)
-				assertListProblem(t, err, shared.KindInvalid, field, shared.FieldNotAllowed)
-			}
-		}
-	})
 }

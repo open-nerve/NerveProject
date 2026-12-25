@@ -5,15 +5,16 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 )
 
 // ListIntakeIssues serves GET /api/v0/projects/{project_id}/intake-issues
-// (M7 P2b spec 2.3): the query as it came, every parameter and value,
-// which the use case reads (domain.ParseIntakeQuery); the page as the
+// (M7 P2b spec 2.3): the query as it was given, which the use case reads
+// (domain.ParseIntakeQuery); the page as the
 // use case answers it, its cursor null on the last.
 func (h handler) ListIntakeIssues(ctx context.Context, req gen.ListIntakeIssuesRequestObject) (gen.ListIntakeIssuesResponseObject, error) {
-	page, err := h.uc.ListIntakeIssues.Execute(ctx, req.ProjectID, rawListQuery(ctx))
+	page, err := h.uc.ListIntakeIssues.Execute(ctx, req.ProjectID, httpserver.QueryFrom(ctx))
 	if err != nil {
 		return nil, err
 	}

@@ -61,8 +61,11 @@ func TestMemberIssueListEnvelope(t *testing.T) {
 		})
 	}
 }
+
+// Which parameters the list takes, and how often, is the contract's, held
+// before the handler (the whole-program tests derive its cases); a value the
+// list does not take is the use case's 422 or 400.
 func TestMemberIssueListQueryBoundary(t *testing.T) {
-	values := map[string]string{"state_group": "started", "priority": "high", "label_id": bugID.String(), "project_id": webID.String(), "sub_issue": "true", "group_by": "priority", "order_by": "created_at", "group_key": "high", "limit": "1", "cursor": "bad", "relation": "assigned"}
 	check := func(t *testing.T, path, token string, status int, field, code string) {
 		t.Helper()
 		f := &fakeMemberList{}
@@ -81,30 +84,17 @@ func TestMemberIssueListQueryBoundary(t *testing.T) {
 			t.Fatal(body)
 		}
 	}
-	for field, value := range values {
-		t.Run("duplicate/"+field, func(t *testing.T) {
-			query := field + "=" + url.QueryEscape(value) + "&" + field + "=" + url.QueryEscape(value)
-			if field != "relation" {
-				query = "relation=assigned&" + query
-			}
-			check(t, memberListPath+"?"+query, "alice", 422, field, "not_allowed")
-		})
-	}
 	for _, tt := range []struct {
 		query, field, code string
 		status             int
 	}{
-		{"unknown=x", "unknown", "not_allowed", 422}, {"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"sub_issue=1", "sub_issue", "not_allowed", 422}, {"group_by=assignee_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
-		{"state_id=x", "state_id", "not_allowed", 422}, {"assignee_id=me", "assignee_id", "not_allowed", 422}, {"created_by_id=me", "created_by_id", "not_allowed", 422}, {"mention_id=me", "mention_id", "not_allowed", 422}, {"subscriber_id=me", "subscriber_id", "not_allowed", 422}, {"archived=false", "archived", "not_allowed", 422}, {"sub_group_by=priority", "sub_group_by", "not_allowed", 422}, {"sub_group_key=high", "sub_group_key", "not_allowed", 422}, {"target_member_id=x", "target_member_id", "not_allowed", 422}, {"user_id=x", "user_id", "not_allowed", 422},
+		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"group_by=assignee_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
 		{"group_key=high", "group_key", "not_allowed", 422},
 	} {
 		t.Run(tt.query, func(t *testing.T) {
 			check(t, memberListPath+"?relation=assigned&"+tt.query, "alice", tt.status, tt.field, tt.code)
 		})
 	}
-	check(t, memberListPath+"?relation=assigned&limit=1&limit=2", "", 422, "limit", "not_allowed")
-	check(t, "/api/v0/workspaces/acme/members/bad/issues?relation=assigned&limit=1&limit=2", "", 400, "user_id", "invalid_format")
-	check(t, "/api/v0/workspaces/acme/members/bad/issues?relation=assigned&user_id=a&user_id=b", "alice", 400, "user_id", "invalid_format")
 	check(t, memberListPath+"?relation=assigned", "", 401, "", "")
 	check(t, memberListPath, "alice", 400, "relation", "required")
 	check(t, memberListPath+"?relation=other", "alice", 422, "relation", "not_allowed")

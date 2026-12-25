@@ -50,8 +50,6 @@ func TestSearchQuery(t *testing.T) {
 		{name: "bad_source", raw: map[string][]string{"for": {"parent"}, "issue_id": {"none"}}, fields: field("issue_id", "invalid_format", "must be a UUID")},
 		{name: "bad_project", raw: map[string][]string{"project_id": {"me"}}, fields: field("project_id", "invalid_format", "must be a UUID")},
 		{name: "project_only", raw: map[string][]string{"project_id": {projectID.String()}}, want: SearchQuery{ProjectID: &projectID, Limit: 50}},
-		{name: "no_values", raw: map[string][]string{"q": nil}, fields: field("q", "invalid_format", "must be given once")},
-		{name: "date_no_values", raw: map[string][]string{"start_date": nil}, fields: field("start_date", "invalid_format", "must have at least one condition")},
 		{name: "aggregate", raw: map[string][]string{"zz": {"x"}, "q": {strings.Repeat("中", 101)}, "project_id": {"bad"}, "limit": {"0"}}, fields: []shared.FieldError{
 			{Field: "limit", Code: "out_of_range", Message: "must be between 1 and 100"},
 			{Field: "project_id", Code: "invalid_format", Message: "must be a UUID"},
@@ -59,13 +57,6 @@ func TestSearchQuery(t *testing.T) {
 			{Field: "zz", Code: "not_allowed", Message: "is not allowed for this search"},
 		}},
 	}
-	cases = append(cases,
-		queryCase{name: "duplicate_q", raw: map[string][]string{"q": {"first", "second"}}, fields: field("q", "invalid_format", "must be given once")},
-		queryCase{name: "duplicate_for", raw: map[string][]string{"for": {"parent", "relation"}, "issue_id": {issueID.String()}}, fields: field("for", "invalid_format", "must be given once")},
-		queryCase{name: "duplicate_project_id", raw: map[string][]string{"project_id": {projectID.String(), issueID.String()}}, fields: field("project_id", "invalid_format", "must be given once")},
-		queryCase{name: "duplicate_issue_id", raw: map[string][]string{"for": {"parent"}, "issue_id": {projectID.String(), issueID.String()}}, fields: field("issue_id", "invalid_format", "must be given once")},
-		queryCase{name: "duplicate_limit", raw: map[string][]string{"limit": {"1", "100"}}, fields: field("limit", "invalid_format", "must be given once")},
-	)
 	for _, mode := range []SearchFor{"parent", "sub_issue", "relation"} {
 		cases = append(cases, queryCase{name: string(mode), raw: map[string][]string{"for": {string(mode)}, "issue_id": {issueID.String()}, "project_id": {projectID.String()}}, want: SearchQuery{For: mode, IssueID: &issueID, ProjectID: &projectID, Limit: 50}})
 	}

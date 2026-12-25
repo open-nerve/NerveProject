@@ -166,7 +166,7 @@ test("I5 (API): two members retain different complete list settings; me follows 
     ...loaded.filters,
     group_by: "state_id",
     order_by: "sort_order",
-    sub_issue: String(loaded.display_filters.sub_issue),
+    sub_issue: loaded.display_filters.sub_issue,
   };
   const explicit: IssueQuery = {
     state_group: ["started"],
@@ -175,7 +175,7 @@ test("I5 (API): two members retain different complete list settings; me follows 
     target_date: ["2026-10-01..2026-10-31", "2026-10-15..2026-10-20"],
     group_by: "state_id",
     order_by: "sort_order",
-    sub_issue: "false",
+    sub_issue: false,
   };
   const result = await listIssues(api, a.token, project.id, fromSaved);
   expect(result).toEqual(await listIssues(api, a.token, project.id, explicit));

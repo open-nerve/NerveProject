@@ -21,8 +21,8 @@ paths:
         attachments in one snapshot. Drafts are private to their owner.
         UUID ascending pages include metadata only, without URLs or storage keys.
         The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        A malformed cursor answers 400; an integer limit outside 1..100
+        answers 422. The default limit is 50.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.not_found, forbidden]
       parameters:
@@ -52,8 +52,8 @@ paths:
         attachments in one snapshot. Drafts are private to their owner.
         UUID ascending pages include metadata only, without URLs or storage keys.
         The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        A malformed cursor answers 400; an integer limit outside 1..100
+        answers 422. The default limit is 50.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.comment_not_found, forbidden]
       parameters:
@@ -83,8 +83,8 @@ paths:
         attachments in one snapshot. Drafts are private to their owner.
         UUID ascending pages include metadata only, without URLs or storage keys.
         The host-specific v1 cursor is canonical unpadded base64url JSON.
-        Unknown or repeated parameters and malformed cursors answer 400;
-        integer limits outside 1..100 answer 422. The default limit is 50.
+        A malformed cursor answers 400; an integer limit outside 1..100
+        answers 422. The default limit is 50.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, issue.draft_not_found, forbidden]
       parameters:
@@ -109,10 +109,9 @@ paths:
         Workspace admins, members and guests search only their active memberships
         of undeleted, unarchived projects, retaining each project's OwnOnly scope.
         Work items are undeleted, unarchived and not in their project's
-        intake (IssueDetail.intake). Unknown queries answer 422;
-        repeated scalars answer 422 invalid_format. Malformed query encoding and
-        noninteger limit answer 400. UUID, date and for values are validated as
-        domain values with 422. The trimmed q is at most 100 Unicode characters.
+        intake (IssueDetail.intake). A limit that is not an integer answers
+        400; a project_id, an issue_id, a date or a for that is not one, 422.
+        The trimmed q is at most 100 Unicode characters.
         Empty q orders by updated_at then id descending. Nonempty q matches
         identifiers, sequence numbers or literal title substrings, ordered by
         match rank, similarity descending, created_at descending and id descending.
@@ -175,7 +174,7 @@ paths:
       operationId: listDrafts
       tags: [issue]
       summary: List your personal issue drafts
-      description: Personal drafts only, including archived projects. Unknown or repeated scalar queries answer 422.
+      description: Personal drafts only, including archived projects.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, forbidden, validation_failed]
       parameters:
@@ -317,10 +316,8 @@ paths:
         intersects this scope. Relationship filtering uses the path account,
         never the caller's identity or the target's project permissions.
         CSV alternatives use OR; different filters and repeated dates use AND.
-        Unknown parameters and repeated non-date parameters answer 422.
-        Binding precedes authentication: malformed paths or a missing relation
-        answer 400; repeated declared non-date queries answer 422 even without
-        a token. A group continuation retains filters and returns a flat page.
+        A missing relation answers 400. A group continuation retains filters
+        and returns a flat page.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found, workspace.member_not_found, forbidden]
       parameters:
@@ -339,7 +336,7 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: backlog, unstarted, started, completed or cancelled. CSV.
           style: form
           explode: false
           schema:
@@ -347,7 +344,7 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: urgent, high, medium, low or none. CSV.
           style: form
           explode: false
           schema:
@@ -355,7 +352,7 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -379,8 +376,8 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether to include child work items.
+          schema: {type: boolean, default: true}
         - name: group_by
           in: query
           description: >-
@@ -424,11 +421,9 @@ paths:
         role or a public project adds no project the caller is not a member
         of. Deleted, archived and triage work items are excluded. project_id
         only intersects this scope. CSV alternatives use OR; different filters
-        and repeated dates use AND. Unknown parameters, among them cycle_id,
-        module_id, archived, relation and the grouping parameters, and repeated
-        non-date parameters answer 422. Binding precedes authentication:
-        malformed parameters answer 400; repeated declared non-date queries
-        answer 422 even without a token. The answer is always a flat page.
+        and repeated dates use AND. The answer is always a flat page: this
+        list has no grouping, and no filter by cycle, by module or for
+        archived work items.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found]
       parameters:
@@ -442,7 +437,7 @@ paths:
             items: {type: string}
         - name: state_id
           in: query
-          description: UUID alternatives. CSV; repeated parameters are not allowed.
+          description: UUID alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -450,7 +445,7 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: backlog, unstarted, started, completed or cancelled. CSV.
           style: form
           explode: false
           schema:
@@ -458,7 +453,7 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: urgent, high, medium, low or none. CSV.
           style: form
           explode: false
           schema:
@@ -466,7 +461,7 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -474,7 +469,7 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID, me or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -482,7 +477,7 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -490,7 +485,7 @@ paths:
             items: {type: string}
         - name: mention_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -498,7 +493,7 @@ paths:
             items: {type: string}
         - name: subscriber_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -522,8 +517,8 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether to include child work items.
+          schema: {type: boolean, default: true}
         - name: order_by
           in: query
           description: >-
@@ -557,10 +552,8 @@ paths:
         readable. Only the explicit project's grant applies, including the
         caller's OwnOnly restriction. Deleted and triage work items are excluded.
         CSV alternatives use OR, different filters use AND; repeated date
-        conditions also use AND. Unknown parameters, invalid business values
-        and repeated non-date parameters are 422 not_allowed. Parameter binding
-        precedes authentication: malformed paths and non-integer limits are 400,
-        repeated non-date query parameters are 422 even without a token.
+        conditions also use AND. A value that a filter does not take is 422
+        not_allowed; a limit that is not an integer, 400.
         Group and cell continuation retains the original filters and returns
         the flat envelope with the selected group or cell total.
       security: [{bearer: []}]
@@ -568,7 +561,7 @@ paths:
       parameters:
         - name: state_id
           in: query
-          description: UUID alternatives. CSV; repeated parameters are not allowed.
+          description: UUID alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -576,7 +569,7 @@ paths:
             items: {type: string}
         - name: state_group
           in: query
-          description: backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed.
+          description: backlog, unstarted, started, completed or cancelled. CSV.
           style: form
           explode: false
           schema:
@@ -584,7 +577,7 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: urgent, high, medium, low or none. CSV.
           style: form
           explode: false
           schema:
@@ -592,7 +585,7 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -600,7 +593,7 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID, me or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -608,7 +601,7 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -616,7 +609,7 @@ paths:
             items: {type: string}
         - name: mention_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -624,7 +617,7 @@ paths:
             items: {type: string}
         - name: subscriber_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -633,7 +626,7 @@ paths:
         - name: cycle_id
           in: query
           description: >-
-            UUID or none alternatives. CSV; repeated parameters are not allowed.
+            UUID or none alternatives. CSV.
             A work item's undeleted cycle membership counts, an archived cycle's
             too; none selects work items in no cycle.
           style: form
@@ -644,7 +637,7 @@ paths:
         - name: module_id
           in: query
           description: >-
-            UUID or none alternatives. CSV; repeated parameters are not allowed.
+            UUID or none alternatives. CSV.
             A work item's undeleted module memberships count, an archived
             module's too; none selects work items in no module.
           style: form
@@ -670,12 +663,12 @@ paths:
             items: {type: string}
         - name: sub_issue
           in: query
-          description: Whether to include child work items. Only the strings true and false are allowed.
-          schema: {type: string, default: 'true'}
+          description: Whether to include child work items.
+          schema: {type: boolean, default: true}
         - name: archived
           in: query
-          description: Select only archived work items when true. Only the strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+          description: Select only archived work items when true.
+          schema: {type: boolean, default: false}
         - name: group_by
           in: query
           description: >-
@@ -793,11 +786,9 @@ paths:
       description: >-
         For the project's admins, members and guests, the project archived
         or not, its intake turned on or off. The query is checked first:
-        CSV alternatives use OR and different filters AND; each parameter is
-        given once. Unknown parameters, invalid business values and repeated
-        parameters are 422 not_allowed; malformed query encoding and a
-        noninteger limit are 400. Parameter binding precedes
-        authentication: repeated parameters are 422 even without a token.
+        CSV alternatives use OR and different filters AND; a value that a
+        filter does not take is 422 not_allowed, a limit that is not an
+        integer 400.
         Then a project that does not exist, is deleted, or that the caller
         does not see answers project.not_found; one he sees but whose intake
         he may not read, forbidden. The work items listed are the project's
@@ -825,7 +816,7 @@ paths:
             pending, snoozed, accepted, declined or duplicate alternatives,
             each the status at the moment of the request: pending takes a
             snooze whose time has come, snoozed one whose time has not; left
-            out, every status. CSV; repeated parameters are not allowed.
+            out, every status. CSV.
           style: form
           explode: false
           schema:
@@ -833,7 +824,7 @@ paths:
             items: {type: string}
         - name: priority
           in: query
-          description: urgent, high, medium, low or none. CSV; repeated parameters are not allowed.
+          description: urgent, high, medium, low or none. CSV.
           style: form
           explode: false
           schema:
@@ -841,7 +832,7 @@ paths:
             items: {type: string}
         - name: label_id
           in: query
-          description: UUID or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -849,7 +840,7 @@ paths:
             items: {type: string}
         - name: assignee_id
           in: query
-          description: UUID, me or none alternatives. CSV; repeated parameters are not allowed.
+          description: UUID, me or none alternatives. CSV.
           style: form
           explode: false
           schema:
@@ -857,7 +848,7 @@ paths:
             items: {type: string}
         - name: created_by_id
           in: query
-          description: UUID or me alternatives. CSV; repeated parameters are not allowed.
+          description: UUID or me alternatives. CSV.
           style: form
           explode: false
           schema:

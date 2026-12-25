@@ -30,7 +30,7 @@ it("hands nerve's refusal to the caller", async () => {
   expect(read.error).toMatchObject({ status: 404, problem: { code: "workspace.not_found" } });
 });
 
-it("lists the caller's notifications in a workspace by its slug, with the query as it is: strings, the page size a number", async () => {
+it("lists the caller's notifications in a workspace by its slug, with the query as it is", async () => {
   expectTypeOf<NotificationListQuery>().toEqualTypeOf<
     NonNullable<operations["listNotifications"]["parameters"]["query"]>
   >();
@@ -38,9 +38,9 @@ it("lists the caller's notifications in a workspace by its slug, with the query 
   expectTypeOf<Omit<NotificationListQuery, "limit">>().toEqualTypeOf<{
     tab?: string;
     type?: string;
-    read?: string;
-    archived?: string;
-    snoozed?: string;
+    read?: boolean;
+    archived?: boolean;
+    snoozed?: boolean;
     cursor?: string;
   }>();
   const nerve = new FakeNerve();
@@ -50,9 +50,9 @@ it("lists the caller's notifications in a workspace by its slug, with the query 
   const query: NotificationListQuery = {
     tab: "all",
     type: "assigned,created",
-    read: "false",
-    archived: "false",
-    snoozed: "false",
+    read: false,
+    archived: false,
+    snoozed: false,
     limit: 100,
     cursor: "opaque+/=",
   };

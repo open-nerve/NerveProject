@@ -133,7 +133,7 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
 
   expect((await listNotifications(api, session.token, slug)).data, `bob's all tab with ${session.what}`).toEqual(all);
   await shows({ all: 3, mentions: 1 }, [
-    [{ read: "false" }, all],
+    [{ read: false }, all],
     [{ tab: "mentions" }, [mention]],
   ]);
 
@@ -142,8 +142,8 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
   expect(read, "the comment read").toEqual({ ...looks, read_at: expect.any(String) });
   expect(await change(pat, looks, { read: true }), "the comment read again").toEqual(read);
   await shows({ all: 2, mentions: 1 }, [
-    [{ read: "true" }, [looks]],
-    [{ read: "false" }, listed(creation, assignment)],
+    [{ read: true }, [looks]],
+    [{ read: false }, listed(creation, assignment)],
   ]);
 
   // Archived with his token: listed only with archived=true, and no more counted, though unread.
@@ -153,7 +153,7 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
   });
   await shows({ all: 1, mentions: 1 }, [
     [{}, listed(looks, creation)],
-    [{ archived: "true" }, [assignment]],
+    [{ archived: true }, [assignment]],
   ]);
 
   // Snoozed for an hour with his session: listed only with snoozed=true, and no more counted, till then.
@@ -164,7 +164,7 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
   expect(Date.parse(snoozed.snoozed_till ?? ""), "the creation's snoozed_till").toBe(Date.parse(till));
   await shows({ all: 0, mentions: 1 }, [
     [{}, [looks]],
-    [{ snoozed: "true" }, [creation]],
+    [{ snoozed: true }, [creation]],
   ]);
 
   // A snooze till a moment past is refused on his own; alice's change of his, with that body or another, is refused as
@@ -188,7 +188,7 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
   expect(await change(pat, creation, { snoozed_till: null }), "the creation unsnoozed").toEqual(creation);
   await shows({ all: 1, mentions: 1 }, [
     [{}, listed(looks, creation)],
-    [{ snoozed: "true" }, []],
+    [{ snoozed: true }, []],
   ]);
 
   // Marking the all tab read with his session marks its unread that are neither archived nor snoozed, the creation
@@ -198,14 +198,14 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
     marked: 1,
   });
   await shows({ all: 0, mentions: 1 }, [
-    [{ read: "false" }, []],
-    [{ tab: "mentions", read: "false" }, [mention]],
-    [{ archived: "true", read: "false" }, [assignment]],
+    [{ read: false }, []],
+    [{ tab: "mentions", read: false }, [mention]],
+    [{ archived: true, read: false }, [assignment]],
   ]);
 
   // Unread again with his token.
   expect(await change(pat, looks, { read: false }), "the comment unread").toEqual(looks);
-  await shows({ all: 1, mentions: 1 }, [[{ read: "false" }, [looks]]]);
+  await shows({ all: 1, mentions: 1 }, [[{ read: false }, [looks]]]);
 
   // Snoozed till two seconds from now with his session, the comment is counted again once they are over, with no
   // write: not before, as nerve reads the snooze at the moment of each read. The change must reach nerve before the
@@ -232,8 +232,8 @@ test("H5–H7 (API): a member reads, archives, snoozes and unsnoozes his notific
     .toEqual({ all: 1, mentions: 1 });
   expect(Date.now(), "counted again only once its snooze is over").toBeGreaterThanOrEqual(soon);
   await shows({ all: 1, mentions: 1 }, [
-    [{ read: "false" }, [looks]],
-    [{ snoozed: "true" }, []],
+    [{ read: false }, [looks]],
+    [{ snoozed: true }, []],
   ]);
 });
 
@@ -285,7 +285,7 @@ test("H5 (API): a member removed from a project is listed, counted, and lets cha
     back.filter((n) => n.project_id === web.id),
     "Web's, as they were"
   ).toEqual(webs);
-  expect(ids((await listNotifications(api, bob.token, slug, { read: "true" })).data), "the read, Ops'").toEqual(
+  expect(ids((await listNotifications(api, bob.token, slug, { read: true })).data), "the read, Ops'").toEqual(
     ids(opss)
   );
   expect(await unreadNotifications(api, bob.token, slug), "bob's unread counts back in Web").toEqual({

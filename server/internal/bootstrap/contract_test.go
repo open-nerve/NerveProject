@@ -203,42 +203,63 @@ func TestTheAnswerToABrokenBodyStaysSmall(t *testing.T) {
 	}
 }
 
-// 5. Every path or query parameter whose Go type rejects some strings
-// answers a wrong value with 400 that names it, and every required query
-// parameter answers its absence with 400 required (M2 design 3.11, M0-P3
-// handoff 2, M3 design 9.4), before authentication: parameters bind first
-// (3.6), so no token is sent.
-func TestParametersThatDoNotBindAnswer400(t *testing.T) {
+// 5. The path and the query of every operation are held to the contract (M2
+// design 3.11): a path parameter that is not text, a value its Go type
+// rejects, a required query parameter left out and a query that does not
+// decode are 400; a query parameter the operation does not declare or that
+// is given twice, and a boolean that is neither true nor false, are 422.
+// Each names its parameter, before authentication (3.6): no token is sent.
+func TestParametersThatBreakTheContractAreRefused(t *testing.T) {
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
+	statuses := map[string]int{"bad_request": http.StatusBadRequest, "validation_failed": http.StatusUnprocessableEntity}
 
-	cases := 0
 	for _, op := range contract.Operations() {
 		for _, c := range op.ParamCases() {
-			cases++
 			t.Run(op.Pattern()+"/"+c.Name, func(t *testing.T) {
 				req := newRequest(t, op.Method, base+c.Target, "", nil)
 				res, body := send(t, req)
 
 				contract.CheckResponse(t, req, res)
-				var p struct {
-					Code   string                 `json:"code"`
-					Errors []apitest.FieldProblem `json:"errors"`
+				p := problemOf(t, body)
+				var got, want []apitest.FieldProblem
+				for _, f := range p.Errors {
+					got = append(got, apitest.FieldProblem{Field: f.Field, Code: f.Code})
 				}
-				if err := json.Unmarshal(body, &p); err != nil {
-					t.Fatalf("decode %s: %v", body, err)
+				if c.Field != "" {
+					want = append(want, apitest.FieldProblem{Field: c.Field, Code: c.Code})
 				}
-				want := []apitest.FieldProblem{{Field: c.Field, Code: c.Code}}
-				if res.StatusCode != http.StatusBadRequest || p.Code != "bad_request" || !slices.Equal(p.Errors, want) {
-					t.Errorf("%s = %d %s, want 400 bad_request with %v", c.Target, res.StatusCode, body, want)
+				if res.StatusCode != statuses[c.Problem] || p.Code != c.Problem || !slices.Equal(got, want) {
+					t.Errorf("%s = %d %s, want %d %s with %v", c.Target, res.StatusCode, body, statuses[c.Problem], c.Problem, want)
 				}
 			})
 		}
 	}
-	// The contract has such parameters (limit, token_id): none found means
-	// the derivation broke, not that there is nothing to test.
-	if cases == 0 {
-		t.Fatal("no parameter case derived from the contract")
+}
+
+// Every query parameter the contract declares is taken, one that repeats
+// more than once: the request gets past its parameters, so an operation
+// that needs a token asks for it.
+func TestEveryDeclaredParameterIsTaken(t *testing.T) {
+	contract := apitest.Load(t)
+	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
+
+	for _, op := range contract.Operations() {
+		if op.FullTarget() == op.Path {
+			continue
+		}
+		t.Run(op.Pattern(), func(t *testing.T) {
+			req := newRequest(t, op.Method, base+op.FullTarget(), "", nil)
+			res, body := send(t, req)
+
+			contract.CheckResponse(t, req, res)
+			if res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusUnprocessableEntity {
+				t.Errorf("%s = %d %s, want its parameters taken", op.FullTarget(), res.StatusCode, body)
+			}
+			if !op.Public && res.StatusCode != http.StatusUnauthorized {
+				t.Errorf("%s = %d %s, want 401 without a token", op.FullTarget(), res.StatusCode, body)
+			}
+		})
 	}
 }
 

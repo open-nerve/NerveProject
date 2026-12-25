@@ -83,7 +83,7 @@ func TestListNotificationsTrimsThePageToItsLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unreadMentions := domain.ListQuery{Tab: str("mentions"), Read: str("false")}
+	unreadMentions := domain.ListQuery{Tab: str("mentions"), Read: new(false)}
 	for _, c := range []struct {
 		name  string
 		rows  []app.Notification

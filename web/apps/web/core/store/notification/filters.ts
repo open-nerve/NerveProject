@@ -74,9 +74,9 @@ export function listQuery(filters: NotificationFilters, cursor?: string): Notifi
   return {
     tab: filters.tab,
     ...(types.length > 0 ? { type: types.join(",") } : {}),
-    ...(filters.unread ? { read: "false" } : {}),
-    archived: String(filters.archived),
-    snoozed: String(filters.snoozed),
+    ...(filters.unread ? { read: false } : {}),
+    archived: filters.archived,
+    snoozed: filters.snoozed,
     limit: PAGE_SIZE,
     ...(cursor === undefined ? {} : { cursor }),
   };

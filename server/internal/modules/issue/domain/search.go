@@ -27,20 +27,18 @@ type SearchQuery struct {
 	IdentifierNumber, SequenceNumber *int
 }
 
-// ParseSearchQuery preserves parameter presence and multiplicity. It validates
-// syntax only; visibility and source/project relationships belong to the reader.
+// ParseSearchQuery reads a search's query, whose parameters the HTTP boundary
+// has held to the search's own, each given once but the dates. It validates
+// syntax only; visibility and source/project relationships belong to the
+// reader.
 func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 	q := SearchQuery{Limit: shared.DefaultPageSize}
 	var fields []shared.FieldError
 	for _, key := range slices.Sorted(maps.Keys(raw)) {
 		values := raw[key]
+		value := values[0]
 		switch key {
-		case "q", "project_id", "for", "issue_id", "limit", "start_date", "target_date":
-		default:
-			fields = append(fields, searchField(key, shared.FieldNotAllowed, "is not allowed for this search"))
-			continue
-		}
-		if key == "start_date" || key == "target_date" {
+		case "start_date", "target_date":
 			conditions, invalid := parseSearchDates(key, values)
 			fields = append(fields, invalid...)
 			if key == "start_date" {
@@ -48,14 +46,6 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 			} else {
 				q.TargetDate = conditions
 			}
-			continue
-		}
-		if len(values) != 1 {
-			fields = append(fields, searchField(key, shared.FieldInvalidFormat, "must be given once"))
-			continue
-		}
-		value := values[0]
-		switch key {
 		case "q":
 			q.Text = strings.TrimSpace(value)
 			if invalid := validateSearchText(q.Text); invalid != nil {
@@ -93,6 +83,8 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 				}
 				fields = append(fields, problem.Fields...)
 			}
+		default:
+			fields = append(fields, searchField(key, shared.FieldNotAllowed, "is not allowed for this search"))
 		}
 	}
 	_, hasFor := raw["for"]
@@ -133,9 +125,6 @@ func validateSearchText(text string) *shared.FieldError {
 }
 
 func parseSearchDates(key string, values []string) ([]DateFilter, []shared.FieldError) {
-	if len(values) == 0 {
-		return nil, []shared.FieldError{searchField(key, shared.FieldInvalidFormat, "must have at least one condition")}
-	}
 	// Report the first none even if an earlier condition has bad syntax.
 	if len(values) > 1 {
 		if index := slices.Index(values, "none"); index >= 0 {

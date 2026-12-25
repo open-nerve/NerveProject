@@ -49,7 +49,7 @@ func TestTabSenders(t *testing.T) {
 	}
 }
 
-// The list's query (spec 2.3): each parameter optional, a string. tab is
+// The list's query (spec 2.3): each parameter optional. tab is
 // all by default, archived and snoozed false; read absent lists read and
 // unread alike. type, only with tab=all, is a comma-separated non-empty
 // set of assigned, created and subscribed, each once, and names exactly
@@ -70,15 +70,15 @@ func TestParseListFilter(t *testing.T) {
 		{"two types in canonical order", ListQuery{Type: ptr("subscribed,created")},
 			ListFilter{Filter: Filter{Senders: []Sender{SenderCreated, SenderSubscribed}}}},
 		{"every type", ListQuery{Type: ptr("subscribed,assigned,created")}, ListFilter{Filter: Filter{Senders: all}}},
-		{"read", ListQuery{Read: ptr("true")}, ListFilter{Filter: Filter{Senders: all}, Read: ptr(true)}},
-		{"unread", ListQuery{Read: ptr("false")}, ListFilter{Filter: Filter{Senders: all}, Read: ptr(false)}},
-		{"archived", ListQuery{Archived: ptr("true")}, ListFilter{Filter: Filter{Senders: all, Archived: true}}},
-		{"not archived", ListQuery{Archived: ptr("false")}, ListFilter{Filter: Filter{Senders: all}}},
-		{"snoozed", ListQuery{Snoozed: ptr("true")}, ListFilter{Filter: Filter{Senders: all, Snoozed: true}}},
-		{"not snoozed", ListQuery{Snoozed: ptr("false")}, ListFilter{Filter: Filter{Senders: all}}},
-		{"everything", ListQuery{Tab: ptr("all"), Type: ptr("subscribed"), Read: ptr("false"), Archived: ptr("true"), Snoozed: ptr("false")},
+		{"read", ListQuery{Read: ptr(true)}, ListFilter{Filter: Filter{Senders: all}, Read: ptr(true)}},
+		{"unread", ListQuery{Read: ptr(false)}, ListFilter{Filter: Filter{Senders: all}, Read: ptr(false)}},
+		{"archived", ListQuery{Archived: ptr(true)}, ListFilter{Filter: Filter{Senders: all, Archived: true}}},
+		{"not archived", ListQuery{Archived: ptr(false)}, ListFilter{Filter: Filter{Senders: all}}},
+		{"snoozed", ListQuery{Snoozed: ptr(true)}, ListFilter{Filter: Filter{Senders: all, Snoozed: true}}},
+		{"not snoozed", ListQuery{Snoozed: ptr(false)}, ListFilter{Filter: Filter{Senders: all}}},
+		{"everything", ListQuery{Tab: ptr("all"), Type: ptr("subscribed"), Read: ptr(false), Archived: ptr(true), Snoozed: ptr(false)},
 			ListFilter{Filter: Filter{Senders: []Sender{SenderSubscribed}, Archived: true}, Read: ptr(false)}},
-		{"mentions, read, not archived, snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr("true"), Archived: ptr("false"), Snoozed: ptr("true")},
+		{"mentions, read, not archived, snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr(true), Archived: ptr(false), Snoozed: ptr(true)},
 			ListFilter{Filter: Filter{Senders: []Sender{SenderMentioned}, Snoozed: true}, Read: ptr(true)}},
 	}
 	for _, tt := range tests {
@@ -91,14 +91,12 @@ func TestParseListFilter(t *testing.T) {
 	}
 }
 
-// A bad value is a 422 (spec 2.3): invalid_format for a tab or a boolean
-// that is not one, and for a type with an empty, an unknown or a repeated
-// member (mentioned is no type); not_allowed for any type with
-// tab=mentions, and for snoozed=true with archived=true, which lists the
-// snoozed among the archived (M8 P5 spec §2.7, R5). Every bad parameter is
-// in the one 422, in the order tab, type, read, archived, snoozed: the
-// refusal of both after read's (re-115 m11); an archived that is no
-// boolean is not true.
+// A bad value is a 422 (spec 2.3): invalid_format for a tab that is not
+// one, and for a type with an empty, an unknown or a repeated member
+// (mentioned is no type); not_allowed for any type with tab=mentions, and
+// for snoozed=true with archived=true, which lists the snoozed among the
+// archived (M8 P5 spec §2.7, R5). Every bad parameter is in the one 422, in
+// the order tab, type, snoozed.
 func TestParseListFilterRefuses(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -122,23 +120,13 @@ func TestParseListFilterRefuses(t *testing.T) {
 		{"blank in type", ListQuery{Type: ptr("assigned, created")}, []string{"type:invalid_format"}},
 		{"type under a bad tab", ListQuery{Tab: ptr("x"), Type: ptr("assigned")}, []string{"tab:invalid_format"}},
 		{"bad type under a bad tab", ListQuery{Tab: ptr("x"), Type: ptr("assigned,assigned")}, []string{"tab:invalid_format", "type:invalid_format"}},
-		{"empty read", ListQuery{Read: ptr("")}, []string{"read:invalid_format"}},
-		{"read as a number", ListQuery{Read: ptr("1")}, []string{"read:invalid_format"}},
-		{"read in another case", ListQuery{Read: ptr("TRUE")}, []string{"read:invalid_format"}},
-		{"archived as a word", ListQuery{Archived: ptr("yes")}, []string{"archived:invalid_format"}},
-		{"snoozed in another case", ListQuery{Snoozed: ptr("False")}, []string{"snoozed:invalid_format"}},
-		{"all but tab at once", ListQuery{Tab: ptr("mentions"), Type: ptr("x"), Read: ptr("x"), Archived: ptr("x"), Snoozed: ptr("x")},
-			[]string{"type:not_allowed", "read:invalid_format", "archived:invalid_format", "snoozed:invalid_format"}},
-		{"all at once", ListQuery{Tab: ptr("x"), Type: ptr(","), Read: ptr("x"), Archived: ptr("x"), Snoozed: ptr("x")},
-			[]string{"tab:invalid_format", "type:invalid_format", "read:invalid_format", "archived:invalid_format", "snoozed:invalid_format"}},
-		{"archived and snoozed", ListQuery{Archived: ptr("true"), Snoozed: ptr("true")}, []string{"snoozed:not_allowed"}},
-		{"mentions, read, archived and snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr("true"), Archived: ptr("true"), Snoozed: ptr("true")},
+		{"all at once", ListQuery{Tab: ptr("x"), Type: ptr(","), Archived: ptr(true), Snoozed: ptr(true)},
+			[]string{"tab:invalid_format", "type:invalid_format", "snoozed:not_allowed"}},
+		{"archived and snoozed", ListQuery{Archived: ptr(true), Snoozed: ptr(true)}, []string{"snoozed:not_allowed"}},
+		{"mentions, read, archived and snoozed", ListQuery{Tab: ptr("mentions"), Read: ptr(true), Archived: ptr(true), Snoozed: ptr(true)},
 			[]string{"snoozed:not_allowed"}},
-		{"a bad read, archived and snoozed", ListQuery{Read: ptr("x"), Archived: ptr("true"), Snoozed: ptr("true")},
-			[]string{"read:invalid_format", "snoozed:not_allowed"}},
-		{"a type with mentions, archived and snoozed", ListQuery{Tab: ptr("mentions"), Type: ptr("x"), Archived: ptr("true"), Snoozed: ptr("true")},
+		{"a type with mentions, archived and snoozed", ListQuery{Tab: ptr("mentions"), Type: ptr("x"), Archived: ptr(true), Snoozed: ptr(true)},
 			[]string{"type:not_allowed", "snoozed:not_allowed"}},
-		{"a bad archived and snoozed", ListQuery{Archived: ptr("x"), Snoozed: ptr("true")}, []string{"archived:invalid_format"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

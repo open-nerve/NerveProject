@@ -16,7 +16,7 @@ export interface paths {
         };
         /**
          * List the author's unbound draft preparations
-         * @description Reads the current draft authorization and its author's live unbound attachments and description images in one read-only snapshot. Includes pending uploads and completed but unbound images. Does not return storage keys or capabilities. Missing, deleted or unauthorized drafts answer asset.not_found; workspace administrators cannot read another author's preparations. Drafts without a project are supported. UUID ascending pages default to 50 rows, at most 100. The canonical v1 cursor is bound to this draft and list; each page rechecks authorization. Unknown or repeated parameters, malformed UUIDs, limits and cursors answer 400; integer limits outside 1..100 answer 422. Pages do not share a snapshot, so concurrent new preparations may require a fresh first page. This read reserves no state for a later delete or publish operation.
+         * @description Reads the current draft authorization and its author's live unbound attachments and description images in one read-only snapshot. Includes pending uploads and completed but unbound images. Does not return storage keys or capabilities. Missing, deleted or unauthorized drafts answer asset.not_found; workspace administrators cannot read another author's preparations. Drafts without a project are supported. UUID ascending pages default to 50 rows, at most 100. The canonical v1 cursor is bound to this draft and list; each page rechecks authorization. Malformed UUIDs, limits and cursors answer 400; integer limits outside 1..100 answer 422. Pages do not share a snapshot, so concurrent new preparations may require a fresh first page. This read reserves no state for a later delete or publish operation.
          */
         get: operations["listDraftAssetPreparations"];
         put?: never;
@@ -1118,7 +1118,7 @@ export interface paths {
         };
         /**
          * Search visible work items
-         * @description Workspace admins, members and guests search only their active memberships of undeleted, unarchived projects, retaining each project's OwnOnly scope. Work items are undeleted, unarchived and not in their project's intake (IssueDetail.intake). Unknown queries answer 422; repeated scalars answer 422 invalid_format. Malformed query encoding and noninteger limit answer 400. UUID, date and for values are validated as domain values with 422. The trimmed q is at most 100 Unicode characters. Empty q orders by updated_at then id descending. Nonempty q matches identifiers, sequence numbers or literal title substrings, ordered by match rank, similarity descending, created_at descending and id descending. A source that is archived or in its project's intake answers issue.not_found, as one the caller does not see. Source visibility is checked before parent/sub_issue project conflicts. Results are a bounded collection without pagination or totals.
+         * @description Workspace admins, members and guests search only their active memberships of undeleted, unarchived projects, retaining each project's OwnOnly scope. Work items are undeleted, unarchived and not in their project's intake (IssueDetail.intake). A limit that is not an integer answers 400; a project_id, an issue_id, a date or a for that is not one, 422. The trimmed q is at most 100 Unicode characters. Empty q orders by updated_at then id descending. Nonempty q matches identifiers, sequence numbers or literal title substrings, ordered by match rank, similarity descending, created_at descending and id descending. A source that is archived or in its project's intake answers issue.not_found, as one the caller does not see. Source visibility is checked before parent/sub_issue project conflicts. Results are a bounded collection without pagination or totals.
          */
         get: operations["searchIssues"];
         put?: never;
@@ -1141,7 +1141,7 @@ export interface paths {
         };
         /**
          * List ordinary issue attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. Unknown or repeated parameters and malformed cursors answer 400; integer limits outside 1..100 answer 422. The default limit is 50.
+         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
         get: operations["getIssueAttachments"];
         put?: never;
@@ -1164,7 +1164,7 @@ export interface paths {
         };
         /**
          * List ordinary comment attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. Unknown or repeated parameters and malformed cursors answer 400; integer limits outside 1..100 answer 422. The default limit is 50.
+         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
         get: operations["getCommentAttachments"];
         put?: never;
@@ -1187,7 +1187,7 @@ export interface paths {
         };
         /**
          * List ordinary draft attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. Unknown or repeated parameters and malformed cursors answer 400; integer limits outside 1..100 answer 422. The default limit is 50.
+         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
         get: operations["getDraftAttachments"];
         put?: never;
@@ -1210,7 +1210,7 @@ export interface paths {
         };
         /**
          * List your personal issue drafts
-         * @description Personal drafts only, including archived projects. Unknown or repeated scalar queries answer 422.
+         * @description Personal drafts only, including archived projects.
          */
         get: operations["listDrafts"];
         put?: never;
@@ -1293,7 +1293,7 @@ export interface paths {
         };
         /**
          * List a workspace member's work item relationships
-         * @description Workspace admins and members may read; workspace guests are forbidden. A target needs an undeleted workspace membership, active or ended. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction. Deleted, archived and triage work items are excluded. project_id only intersects this scope. Relationship filtering uses the path account, never the caller's identity or the target's project permissions. CSV alternatives use OR; different filters and repeated dates use AND. Unknown parameters and repeated non-date parameters answer 422. Binding precedes authentication: malformed paths or a missing relation answer 400; repeated declared non-date queries answer 422 even without a token. A group continuation retains filters and returns a flat page.
+         * @description Workspace admins and members may read; workspace guests are forbidden. A target needs an undeleted workspace membership, active or ended. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction. Deleted, archived and triage work items are excluded. project_id only intersects this scope. Relationship filtering uses the path account, never the caller's identity or the target's project permissions. CSV alternatives use OR; different filters and repeated dates use AND. A missing relation answers 400. A group continuation retains filters and returns a flat page.
          */
         get: operations["listMemberIssues"];
         put?: never;
@@ -1316,7 +1316,7 @@ export interface paths {
         };
         /**
          * List the work items of a workspace's projects
-         * @description Workspace admins, members and guests may read. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction in each; a workspace admin role or a public project adds no project the caller is not a member of. Deleted, archived and triage work items are excluded. project_id only intersects this scope. CSV alternatives use OR; different filters and repeated dates use AND. Unknown parameters, among them cycle_id, module_id, archived, relation and the grouping parameters, and repeated non-date parameters answer 422. Binding precedes authentication: malformed parameters answer 400; repeated declared non-date queries answer 422 even without a token. The answer is always a flat page.
+         * @description Workspace admins, members and guests may read. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction in each; a workspace admin role or a public project adds no project the caller is not a member of. Deleted, archived and triage work items are excluded. project_id only intersects this scope. CSV alternatives use OR; different filters and repeated dates use AND. The answer is always a flat page: this list has no grouping, and no filter by cycle, by module or for archived work items.
          */
         get: operations["listWorkspaceIssues"];
         put?: never;
@@ -1339,7 +1339,7 @@ export interface paths {
         };
         /**
          * List a project's work items
-         * @description Active work items require issue.read; archived=true selects archived work items and requires issue.archive. An archived project remains readable. Only the explicit project's grant applies, including the caller's OwnOnly restriction. Deleted and triage work items are excluded. CSV alternatives use OR, different filters use AND; repeated date conditions also use AND. Unknown parameters, invalid business values and repeated non-date parameters are 422 not_allowed. Parameter binding precedes authentication: malformed paths and non-integer limits are 400, repeated non-date query parameters are 422 even without a token. Group and cell continuation retains the original filters and returns the flat envelope with the selected group or cell total.
+         * @description Active work items require issue.read; archived=true selects archived work items and requires issue.archive. An archived project remains readable. Only the explicit project's grant applies, including the caller's OwnOnly restriction. Deleted and triage work items are excluded. CSV alternatives use OR, different filters use AND; repeated date conditions also use AND. A value that a filter does not take is 422 not_allowed; a limit that is not an integer, 400. Group and cell continuation retains the original filters and returns the flat envelope with the selected group or cell total.
          */
         get: operations["listIssues"];
         put?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
         };
         /**
          * List a project's intake
-         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: CSV alternatives use OR and different filters AND; each parameter is given once. Unknown parameters, invalid business values and repeated parameters are 422 not_allowed; malformed query encoding and a noninteger limit are 400. Parameter binding precedes authentication: repeated parameters are 422 even without a token. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose intake he may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those he created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake). The page is read at that one moment, in one snapshot.
+         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: CSV alternatives use OR and different filters AND; a value that a filter does not take is 422 not_allowed, a limit that is not an integer 400. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose intake he may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those he created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake). The page is read at that one moment, in one snapshot.
          */
         get: operations["listIntakeIssues"];
         put?: never;
@@ -2380,7 +2380,7 @@ export interface paths {
         };
         /**
          * List the caller's notifications in a workspace
-         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. Each is a string the server parses: a value that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. An unknown parameter answers 422 not_allowed on it, and a parameter given more than once invalid_format. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. What he reads and the page are read in one snapshot. data is each notification's snapshot as it was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
+         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. A tab or a type that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. What he reads and the page are read in one snapshot. data is each notification's snapshot as it was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -2403,7 +2403,7 @@ export interface paths {
         };
         /**
          * Count the caller's unread notifications in a workspace
-         * @description How many of the caller's notifications in the workspace, of those he sees as listNotifications lists them, are unread, not archived and not snoozed at the moment of the read (one whose snooze is over counts): one count for each of its tabs. Any query parameter answers 422 not_allowed on it. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
+         * @description How many of the caller's notifications in the workspace, of those he sees as listNotifications lists them, are unread, not archived and not snoozed at the moment of the read (one whose snooze is over counts): one count for each of its tabs. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
          */
         get: operations["getNotificationUnreadCount"];
         put?: never;
@@ -2428,7 +2428,7 @@ export interface paths {
         put?: never;
         /**
          * Mark the caller's unread notifications in a workspace read
-         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those he sees as it lists them. When it starts it reads its moment and what he sees, once: a notification of a change after that moment is not marked, nor one of a project he no longer reads, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, snoozed true with archived true not_allowed on snoozed, and any query parameter 422 not_allowed on it. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
+         * @description Marks read the caller's unread notifications in the workspace that the body's filters select, as listNotifications' filters of the same names select them, of those he sees as it lists them. When it starts it reads its moment and what he sees, once: a notification of a change after that moment is not marked, nor one of a project he no longer reads, and read_at is that moment for every one it marks. It marks them in batches, each in a transaction of its own, and never waits for a notification another write holds: it passes over one being deleted, or being changed at that moment, which it may then leave unread. A notification of a change before its moment that is sent while it runs may be marked. When a batch fails it answers that error, and the batches before it stay marked: asking again marks the rest. A tab or a type that listNotifications would refuse answers 422 validation_failed on it, and snoozed true with archived true not_allowed on snoozed. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found.
          */
         post: operations["markAllNotificationsRead"];
         delete?: never;
@@ -2778,7 +2778,7 @@ export interface paths {
         };
         /**
          * List the caller's own API calls
-         * @description The caller's own log of API calls, newest first by created_at, then by id, both descending, a page at a time. Every authenticated write (POST, PUT, PATCH or DELETE) of the caller's sessions and personal access tokens has a row, the web app's own writes among them: its method, route and path, its status, how long it took, the credential, the client's address and user agent, and its request id. No request or response body is kept, no request header but User-Agent and X-Request-Id, and no query string. Some calls are not seen: those that end at authentication or at the instance's rate limit (a 401 for a missing, invalid or expired token, a 429 of the failed-authentication gate or of the rate limit), a 400 for a path parameter that does not parse, a path that is no operation's, a file's content transferred, and a public write, such as login, which has no caller. A 401 the operation answers itself, for a credential revoked or an account deactivated while the call ran, and a 429 of an operation's own limit, such as changePassword's, have their rows. A status of 499 is a client that went away before the answer, which was never sent; 200 a call that wrote no answer; 500 one that failed while answering. Rows are written about a second after their calls: a server that stops abruptly loses at most its last second's, and one that cannot keep up drops calls and logs how many. A row is kept for the instance's audit.retention, 30 days by default.
+         * @description The caller's own log of API calls, newest first by created_at, then by id, both descending, a page at a time. Every authenticated write (POST, PUT, PATCH or DELETE) of the caller's sessions and personal access tokens has a row, the web app's own writes among them: its method, route and path, its status, how long it took, the credential, the client's address and user agent, and its request id. No request or response body is kept, no request header but User-Agent and X-Request-Id, and no query string. Some calls are not seen: those that end at authentication or at the instance's rate limit (a 401 for a missing, invalid or expired token, a 429 of the failed-authentication gate or of the rate limit), those refused for their path or their query (a 400 or a 422 that comes before the token is looked at), a path that is no operation's, a file's content transferred, and a public write, such as login, which has no caller. A 401 the operation answers itself, for a credential revoked or an account deactivated while the call ran, and a 429 of an operation's own limit, such as changePassword's, have their rows. A status of 499 is a client that went away before the answer, which was never sent; 200 a call that wrote no answer; 500 one that failed while answering. Rows are written about a second after their calls: a server that stops abruptly loses at most its last second's, and one that cannot keep up drops calls and logs how many. A row is kept for the instance's audit.retention, 30 days by default.
          */
         get: operations["listApiCalls"];
         put?: never;
@@ -9768,18 +9768,18 @@ export interface operations {
                 relation: "assigned" | "created" | "subscribed";
                 /** @description UUID alternatives intersected with the caller's ordinary visible projects. */
                 project_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed. */
+                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV; repeated parameters are not allowed. */
+                /** @description urgent, high, medium, low or none. CSV. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or none alternatives. CSV. */
                 label_id?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 start_date?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 target_date?: string[];
-                /** @description Whether to include child work items. Only the strings true and false are allowed. */
-                sub_issue?: string;
+                /** @description Whether to include child work items. */
+                sub_issue?: boolean;
                 /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
@@ -9819,28 +9819,28 @@ export interface operations {
             query?: {
                 /** @description UUID alternatives intersected with the caller's ordinary visible projects. */
                 project_id?: string[];
-                /** @description UUID alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID alternatives. CSV. */
                 state_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed. */
+                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV; repeated parameters are not allowed. */
+                /** @description urgent, high, medium, low or none. CSV. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or none alternatives. CSV. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID, me or none alternatives. CSV. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 created_by_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 mention_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 subscriber_id?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 start_date?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 target_date?: string[];
-                /** @description Whether to include child work items. Only the strings true and false are allowed. */
-                sub_issue?: string;
+                /** @description Whether to include child work items. */
+                sub_issue?: boolean;
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
@@ -9872,34 +9872,34 @@ export interface operations {
     listIssues: {
         parameters: {
             query?: {
-                /** @description UUID alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID alternatives. CSV. */
                 state_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV; repeated parameters are not allowed. */
+                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV; repeated parameters are not allowed. */
+                /** @description urgent, high, medium, low or none. CSV. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or none alternatives. CSV. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID, me or none alternatives. CSV. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 created_by_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 mention_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 subscriber_id?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle. */
+                /** @description UUID or none alternatives. CSV. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle. */
                 cycle_id?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module. */
+                /** @description UUID or none alternatives. CSV. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module. */
                 module_id?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 start_date?: string[];
                 /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
                 target_date?: string[];
-                /** @description Whether to include child work items. Only the strings true and false are allowed. */
-                sub_issue?: string;
-                /** @description Select only archived work items when true. Only the strings true and false are allowed. */
-                archived?: string;
+                /** @description Whether to include child work items. */
+                sub_issue?: boolean;
+                /** @description Select only archived work items when true. */
+                archived?: boolean;
                 /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description Splits each group by a second field, not group_by's, into lanes (IssueListPage's subgroup_totals); it needs group_by. Left out, no lanes. */
@@ -9967,15 +9967,15 @@ export interface operations {
     listIntakeIssues: {
         parameters: {
             query?: {
-                /** @description pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV; repeated parameters are not allowed. */
+                /** @description pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV. */
                 status?: string[];
-                /** @description urgent, high, medium, low or none. CSV; repeated parameters are not allowed. */
+                /** @description urgent, high, medium, low or none. CSV. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or none alternatives. CSV. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID, me or none alternatives. CSV. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV; repeated parameters are not allowed. */
+                /** @description UUID or me alternatives. CSV. */
                 created_by_id?: string[];
                 /** @description A day, a..b, ..b or a.., not none, of the work item's creation: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed. */
                 created_at?: string;
@@ -11571,12 +11571,12 @@ export interface operations {
                 tab?: string;
                 /** @description Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab. */
                 type?: string;
-                /** @description false lists the unread notifications alone, true the read ones alone; absent, both. Only the strings true and false are allowed. */
-                read?: string;
-                /** @description false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. Only the strings true and false are allowed. */
-                archived?: string;
-                /** @description A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. Only the strings true and false are allowed. */
-                snoozed?: string;
+                /** @description false lists the unread notifications alone, true the read ones alone; absent, both. */
+                read?: boolean;
+                /** @description false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. */
+                archived?: boolean;
+                /** @description A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. */
+                snoozed?: boolean;
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];
                 /** @description The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor. */

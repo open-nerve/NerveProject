@@ -143,12 +143,12 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
   });
 
   const api = world.current.api;
-  const archived = await listIssues(api, token, early, { archived: "true" });
+  const archived = await listIssues(api, token, early, { archived: true });
   expect(archived.data?.map((row) => row.id).toSorted()).toEqual(targets.map((row) => row.id).toSorted());
   const active = await listIssues(api, token, early);
   expect(active.data?.map((row) => row.id).toSorted()).toEqual(controls.map((row) => row.id).toSorted());
   expect((await listIssues(api, token, twoMonths.id)).data?.map((row) => row.id)).toEqual([twoOld.id]);
-  expect((await listIssues(api, token, twoMonths.id, { archived: "true" })).data).toEqual([]);
+  expect((await listIssues(api, token, twoMonths.id, { archived: true })).data).toEqual([]);
   await Promise.all(
     targets.map(async (target) => {
       expect(await issueRead(api, token, target.id)).toMatchObject({
@@ -236,7 +236,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   expect(freshness.length).toBeGreaterThan(0);
   for (const row of freshness) expect(row).toEqual({ after_spawn: true, after_writes: true });
   expect(
-    (await listIssues(advanced.api, tokens.access_token, seed.project.id, { archived: "true" })).data?.map(
+    (await listIssues(advanced.api, tokens.access_token, seed.project.id, { archived: true })).data?.map(
       (row) => row.id
     )
   ).toEqual([old.id]);

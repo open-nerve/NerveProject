@@ -11,8 +11,8 @@ import (
 )
 
 // ListNotifications serves GET /api/v0/workspaces/{slug}/notifications:
-// the filters go to the use case as the strings given, nil when left out
-// (the domain parses them, P1c spec 2.3), with limit and cursor.
+// the filters go to the use case as given, nil when left out (the domain
+// reads the tab and the type, P1c spec 2.3), with limit and cursor.
 func (h handler) ListNotifications(ctx context.Context, req gen.ListNotificationsRequestObject) (gen.ListNotificationsResponseObject, error) {
 	p := req.Params
 	q := domain.ListQuery{Tab: p.Tab, Type: p.Type, Read: p.Read, Archived: p.Archived, Snoozed: p.Snoozed}

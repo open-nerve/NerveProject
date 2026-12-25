@@ -53,28 +53,35 @@ type generator struct {
 	seen  map[*openapi3.Schema]int
 }
 
-// generate returns the Go source of the table for the module described by
-// specPath, in the package and with the type-mapping of configPath.
-func generate(specPath, configPath string) ([]byte, error) {
+// load reads the API description of a module and its oapi-codegen
+// configuration.
+func load(specPath, configPath string) (*openapi3.T, codegen.Configuration, error) {
 	var cfg codegen.Configuration
 	data, err := os.ReadFile(configPath)
 	if err != nil {
-		return nil, err
+		return nil, cfg, err
 	}
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("%s: %w", configPath, err)
+		return nil, cfg, fmt.Errorf("%s: %w", configPath, err)
 	}
 	if cfg.PackageName == "" {
-		return nil, fmt.Errorf("%s: no package", configPath)
+		return nil, cfg, fmt.Errorf("%s: no package", configPath)
+	}
+	doc, err := util.LoadSwagger(specPath)
+	return doc, cfg, err
+}
+
+// generate returns the Go source of the table for the module described by
+// specPath, in the package and with the type-mapping of configPath.
+func generate(specPath, configPath string) ([]byte, error) {
+	doc, cfg, err := load(specPath, configPath)
+	if err != nil {
+		return nil, err
 	}
 	// The same merge as oapi-codegen's Generate (pkg/codegen/codegen.go:162-165).
 	g := &generator{types: codegen.DefaultTypeMapping, seen: map[*openapi3.Schema]int{}}
 	if cfg.OutputOptions.TypeMapping != nil {
 		g.types = codegen.DefaultTypeMapping.Merge(*cfg.OutputOptions.TypeMapping)
-	}
-	doc, err := util.LoadSwagger(specPath)
-	if err != nil {
-		return nil, err
 	}
 
 	roots := map[string]int{}

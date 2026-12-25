@@ -1,0 +1,91 @@
+# Every query parameter bodyshapegen supports: of the operation, of its path,
+# by reference and into another file; and operations without any, which have
+# no entry.
+openapi: 3.1.0
+info:
+  title: bodyshapegen test of the query parameters
+  version: v0
+paths:
+  /api/v0/things:
+    get:
+      operationId: listThings
+      parameters:
+        - $ref: '#/components/parameters/Archived'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+        - name: day
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: kind
+          in: query
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Kind'
+        - name: due
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              format: date
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        '204':
+          description: none
+    post:
+      operationId: createThing
+      responses:
+        '204':
+          description: none
+  /api/v0/things/{thing_id}:
+    parameters:
+      - name: thing_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        schema:
+          type: string
+      - name: full
+        in: query
+        schema:
+          type: string
+    get:
+      operationId: getThing
+      parameters:
+        - name: full
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '204':
+          description: none
+    delete:
+      operationId: deleteThing
+      responses:
+        '204':
+          description: none
+components:
+  parameters:
+    Archived:
+      name: archived
+      in: query
+      schema:
+        type: boolean
+        default: false
+  schemas:
+    Kind:
+      type: string
+      enum: [large, small]

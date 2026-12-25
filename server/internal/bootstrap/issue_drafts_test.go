@@ -57,7 +57,7 @@ func draftState(t *testing.T, w issueWorld) map[string]string {
 }
 
 // Catches structural widening, create validation on save, merged payloads,
-// lost project tri-state, audit churn, and malformed/repeated raw query loss.
+// lost project tri-state, audit churn, and a page's limit or cursor ignored.
 func TestDraftHTTPShapes(t *testing.T) {
 	w := newIssueWorld(t)
 	initialIssues := collaborationState(t, w)
@@ -130,9 +130,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 		query string
 		want  int
 	}{
-		{"", 200}, {"?limit=1", 200}, {"?limit=100", 200}, {"?limit=0", 422}, {"?limit=101", 422}, {"?limit=x", 400},
-		{"?unknown=x", 422}, {"?limit=1&limit=2", 422}, {"?cursor=x&cursor=y", 422}, {"?cursor=x", 400},
-		{"?limit=1&limit=2&bad=%zz", 400}, {"?cursor=a&cursor=b&bad=%zz", 400}, {"?bad=%zz", 400}, {"?bad=1;2", 400},
+		{"", 200}, {"?limit=1", 200}, {"?limit=100", 200}, {"?limit=0", 422}, {"?limit=101", 422}, {"?limit=x", 400}, {"?cursor=x", 400},
 	} {
 		t.Run("query/"+tc.query, func(t *testing.T) { draftRequest(t, w, "alice", "GET", draftsPath+tc.query, "", tc.want) })
 	}

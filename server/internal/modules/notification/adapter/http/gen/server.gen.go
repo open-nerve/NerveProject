@@ -272,14 +272,14 @@ type ListNotificationsParams struct {
 	// Type Only in the all tab: the senders to list, a comma-separated set of one or more of assigned, created and subscribed, each once, e.g. assigned,created. Absent, every sender of the tab.
 	Type *string `form:"type,omitempty" json:"type,omitempty"`
 
-	// Read false lists the unread notifications alone, true the read ones alone; absent, both. Only the strings true and false are allowed.
-	Read *string `form:"read,omitempty" json:"read,omitempty"`
+	// Read false lists the unread notifications alone, true the read ones alone; absent, both.
+	Read *bool `form:"read,omitempty" json:"read,omitempty"`
 
-	// Archived false, the default, lists the notifications that are not archived, true every archived one, snoozed or not. Only the strings true and false are allowed.
-	Archived *string `form:"archived,omitempty" json:"archived,omitempty"`
+	// Archived false, the default, lists the notifications that are not archived, true every archived one, snoozed or not.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 
-	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed. Only the strings true and false are allowed.
-	Snoozed *string `form:"snoozed,omitempty" json:"snoozed,omitempty"`
+	// Snoozed A notification is snoozed while its snoozed_till is after the moment of the read. Of the notifications not archived, false, the default, lists those that are not snoozed, those whose snooze is over among them; true the snoozed ones alone. With archived=true it applies to nothing: false is taken, true answers 422 not_allowed.
+	Snoozed *bool `form:"snoozed,omitempty" json:"snoozed,omitempty"`
 
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -391,7 +391,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "read" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "read", r.URL.Query(), &params.Read, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "read", r.URL.Query(), &params.Read, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -404,7 +404,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "archived" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -417,7 +417,7 @@ func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *h
 
 	// ------------- Optional query parameter "snoozed" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "snoozed", r.URL.Query(), &params.Snoozed, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "snoozed", r.URL.Query(), &params.Snoozed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

@@ -35,85 +35,158 @@ func (o Operation) Pattern() string { return o.Method + " " + o.Path }
 func (o Operation) HasJSONBody() bool { return o.body != nil }
 
 // Target is the request target of an example call: the path with each path
-// parameter, and each required query parameter, set to a valid value.
-// Parameters bind before the middlewares, so a wrong one would answer 400
-// before anything else runs (M2 design 3.6).
+// parameter, and each required query parameter, set to a valid value. The
+// parameters are checked before the middlewares, so a wrong one would answer
+// 400 or 422 before anything else runs (M2 design 3.6).
 func (o Operation) Target() string {
-	return o.target("", "")
+	return o.target(nil, nil)
 }
 
-// target is Target with parameter name set to value, when name is not "".
-func (o Operation) target(name, value string) string {
-	path, query := o.Path, url.Values{}
+// FullTarget is Target with every query parameter the operation declares,
+// one that repeats given twice.
+func (o Operation) FullTarget() string {
+	return o.target(nil, func(query url.Values) {
+		for _, p := range o.inQuery() {
+			query[p.Name] = []string{example(p)}
+			if repeats(p) {
+				query.Add(p.Name, example(p))
+			}
+		}
+	})
+}
+
+// target is Target with the path parameters of path set to its values, and
+// its query edited by edit; nil for either leaves it as Target has it.
+func (o Operation) target(path map[string]string, edit func(query url.Values)) string {
+	target, query := o.Path, url.Values{}
 	for _, ref := range o.params {
 		p := ref.Value
-		v, set := fmt.Sprint(validValue(p.Schema.Value)), p.Required
-		if p.Name == name {
-			v, set = value, true
+		switch p.In {
+		case openapi3.ParameterInPath:
+			v, ok := path[p.Name]
+			if !ok {
+				v = example(p)
+			}
+			target = strings.ReplaceAll(target, "{"+p.Name+"}", url.PathEscape(v))
+		case openapi3.ParameterInQuery:
+			if p.Required {
+				query.Set(p.Name, example(p))
+			}
 		}
-		switch {
-		case p.In == openapi3.ParameterInPath:
-			path = strings.ReplaceAll(path, "{"+p.Name+"}", url.PathEscape(v))
-		case p.In == openapi3.ParameterInQuery && set:
-			query.Set(p.Name, v)
-		}
+	}
+	if edit != nil {
+		edit(query)
 	}
 	if len(query) == 0 {
-		return path
+		return target
 	}
-	return path + "?" + query.Encode()
+	return target + "?" + query.Encode()
 }
 
-// ParamCase is a request target with one parameter that cannot bind, and
-// the parameter and field code the 400 must name.
+// inQuery are the operation's query parameters, in the contract's order.
+func (o Operation) inQuery() []*openapi3.Parameter {
+	var params []*openapi3.Parameter
+	for _, ref := range o.params {
+		if ref.Value.In == openapi3.ParameterInQuery {
+			params = append(params, ref.Value)
+		}
+	}
+	return params
+}
+
+// example is a valid value of p; for an array, of one of its items.
+func example(p *openapi3.Parameter) string {
+	s := p.Schema.Value
+	if s.Type.Includes("array") {
+		s = s.Items.Value
+	}
+	return fmt.Sprint(validValue(s))
+}
+
+// repeats reports whether p may be given more than once: an array, one
+// value each, which is a query parameter's way unless explode is false.
+func repeats(p *openapi3.Parameter) bool {
+	return p.Schema.Value.Type.Includes("array") && (p.Explode == nil || *p.Explode)
+}
+
+// ParamCase is a request target whose parameters break the contract in one
+// way, and the problem that must answer it: its code, and the one parameter
+// it names with the field code; both empty for a query that does not decode.
 type ParamCase struct {
-	Name   string
-	Target string
-	Field  string
-	Code   string // invalid_format, or required for a parameter left out
+	Name    string
+	Target  string
+	Problem string // bad_request or validation_failed
+	Field   string
+	Code    string
 }
 
-// ParamCases derives the cases of the parameter binding whole-program test
-// (M2 design 3.11): for each path or query parameter whose Go type rejects
-// some strings, a number, a boolean, or a string whose format is generated
-// as a Go type, the example target with that parameter wrong; for each
-// required query parameter, the example target without it. Other strings,
-// enums too, bind whatever they are.
+// ParamCases derives the cases of the parameters' whole-program test (M2
+// design 3.11):
+//
+//   - for each path parameter, a value with a NUL and one that is not UTF-8;
+//   - for each path or query parameter whose Go type rejects some strings, a
+//     number or a string whose format is generated as a Go type, a wrong
+//     value; for a boolean, one that Go reads as true and the contract does
+//     not;
+//   - for each query parameter that does not repeat, the parameter twice;
+//     for each required one, the parameter left out;
+//   - a query parameter the operation does not declare, and a query that
+//     does not decode.
+//
+// Other strings, enums too, pass whatever they are: the domain checks them.
 func (o Operation) ParamCases() []ParamCase {
 	var cases []ParamCase
+	add := func(name, target, problem, field, code string) {
+		cases = append(cases, ParamCase{Name: name, Target: target, Problem: problem, Field: field, Code: code})
+	}
 	for _, ref := range o.params {
 		p := ref.Value
-		if p.In != openapi3.ParameterInPath && p.In != openapi3.ParameterInQuery {
+		if p.In == openapi3.ParameterInPath {
+			set := func(value string) string { return o.target(map[string]string{p.Name: value}, nil) }
+			add("NUL in "+p.Name, set("a\x00b"), "bad_request", p.Name, "invalid_format")
+			add("not UTF-8 in "+p.Name, set("\xff"), "bad_request", p.Name, "invalid_format")
+			if wrong := wrongValue(p.Schema.Value); wrong != "" {
+				add("wrong "+p.Name, set(wrong), "bad_request", p.Name, "invalid_format")
+			}
+		}
+		if p.In != openapi3.ParameterInQuery {
 			continue
 		}
-		wrong := ""
-		switch s := p.Schema.Value; {
-		case s.Type.Includes("integer"), s.Type.Includes("number"):
-			wrong = "not-a-number"
-		case s.Type.Includes("boolean"):
-			wrong = "not-a-boolean"
-		case checkedFormat(s):
-			wrong = "not-a-" + s.Format
+		set := func(values ...string) string {
+			return o.target(nil, func(query url.Values) { query[p.Name] = values })
 		}
-		if wrong != "" {
-			cases = append(cases, ParamCase{Name: "wrong " + p.Name, Target: o.target(p.Name, wrong), Field: p.Name, Code: "invalid_format"})
+		if wrong := wrongValue(p.Schema.Value); wrong != "" {
+			add("wrong "+p.Name, set(wrong), "bad_request", p.Name, "invalid_format")
 		}
-		if p.In == openapi3.ParameterInQuery && p.Required {
-			cases = append(cases, ParamCase{Name: "missing " + p.Name, Target: o.without(p.Name), Field: p.Name, Code: "required"})
+		if p.Schema.Value.Type.Includes("boolean") {
+			add("wrong "+p.Name, set("1"), "validation_failed", p.Name, "invalid_format")
+		}
+		if !repeats(p) {
+			add("twice "+p.Name, set(example(p), example(p)), "validation_failed", p.Name, "not_allowed")
+		}
+		if p.Required {
+			add("missing "+p.Name, o.target(nil, func(query url.Values) { query.Del(p.Name) }), "bad_request", p.Name, "required")
 		}
 	}
+	const unknown = "no_such_parameter"
+	add("unknown", o.target(nil, func(query url.Values) { query.Set(unknown, "1") }), "validation_failed", unknown, "not_allowed")
+	broken, separator := o.Target(), "?"
+	if strings.Contains(broken, "?") {
+		separator = "&"
+	}
+	add("broken query", broken+separator+"a=1;b=2", "bad_request", "", "")
 	return cases
 }
 
-// without is Target without the query parameter name.
-func (o Operation) without(name string) string {
-	path, query, _ := strings.Cut(o.Target(), "?")
-	values, _ := url.ParseQuery(query)
-	values.Del(name)
-	if len(values) == 0 {
-		return path
+// wrongValue is a string the Go type of s rejects, or "" when it takes any.
+func wrongValue(s *openapi3.Schema) string {
+	switch {
+	case s.Type.Includes("integer"), s.Type.Includes("number"):
+		return "not-a-number"
+	case checkedFormat(s):
+		return "not-a-" + s.Format
 	}
-	return path + "?" + values.Encode()
+	return ""
 }
 
 // Default is a parameter's default as the contract documents it: where

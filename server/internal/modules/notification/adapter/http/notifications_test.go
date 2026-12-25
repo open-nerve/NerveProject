@@ -95,8 +95,8 @@ func typeInMentions(t *testing.T) error {
 }
 
 // GET goes to the use case for the caller and the path's workspace with
-// each query value as given, the strings unparsed, and limit and cursor;
-// one left out is nil. The answer is 200 with the page's notifications in
+// each query value as given, the tab and the type unparsed, and limit and
+// cursor; one left out is nil. The answer is 200 with the page's notifications in
 // its order, each with every key, null for each value it has not, and the
 // next cursor.
 func TestListNotifications(t *testing.T) {
@@ -106,10 +106,10 @@ func TestListNotifications(t *testing.T) {
 		want  listCall
 	}{
 		{"?tab=all&type=assigned,created&read=false&archived=true&snoozed=false&limit=2&cursor=abc",
-			listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("all"), Type: new("assigned,created"), Read: new("false"),
-				Archived: new("true"), Snoozed: new("false")}, Limit: new(2), Cursor: new("abc")}},
+			listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("all"), Type: new("assigned,created"), Read: new(false),
+				Archived: new(true), Snoozed: new(false)}, Limit: new(2), Cursor: new("abc")}},
 		{"", listCall{Caller: aliceID, Slug: "acme"}},
-		{"?tab=inbox&type=&read=yes", listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("inbox"), Type: new(""), Read: new("yes")}}},
+		{"?tab=inbox&type=", listCall{Caller: aliceID, Slug: "acme", Query: domain.ListQuery{Tab: new("inbox"), Type: new("")}}},
 	} {
 		f := newFakes()
 		f.list.answer = app.NotificationPage{Data: []app.NotificationView{fullView(), bareView()}, NextCursor: &next}

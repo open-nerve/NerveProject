@@ -153,7 +153,7 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
       let cursor: string | undefined;
       await wanted.reduce(async (prior, id, n) => {
         await prior;
-        const page = await listIssues(api, admin.token, project.id, { order_by, limit: 1, sub_issue: "false", cursor });
+        const page = await listIssues(api, admin.token, project.id, { order_by, limit: 1, sub_issue: false, cursor });
         expectIssuePage(page, [id], 3, n < 2);
         seen.push(...(page.data ?? []).map((row) => row.id));
         expect(page.data?.[0]?.sub_issues_count).toBe(
@@ -168,7 +168,7 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
     });
   }, Promise.resolve());
   const range = await listIssues(api, admin.token, project.id, {
-    sub_issue: "false",
+    sub_issue: false,
     target_date: ["2026-10-01..2026-10-31"],
     group_by: "target_date",
   });
@@ -179,18 +179,16 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
   ]);
   expectIssuePage(
     await listIssues(api, admin.token, project.id, {
-      sub_issue: "false",
+      sub_issue: false,
       target_date: ["2026-10-01..2026-10-31", "..2026-10-02"],
     }),
     [r.id]
   );
-  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: "false", target_date: ["none"] }), [
-    q.id,
-  ]);
-  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: "false", start_date: ["none"] }), [r.id]);
+  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: false, target_date: ["none"] }), [q.id]);
+  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: false, start_date: ["none"] }), [r.id]);
   expectIssuePage(
     await listIssues(api, admin.token, project.id, {
-      sub_issue: "false",
+      sub_issue: false,
       target_date: ["2026-10-01..2026-10-02", "2026-10-03..2026-10-04"],
     }),
     []

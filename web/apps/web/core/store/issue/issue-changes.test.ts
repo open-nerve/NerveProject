@@ -94,7 +94,7 @@ const bindingOf = (kind: "project" | "archived" | "profile", group = false, proj
           projectID,
           query: {
             order_by: "sort_order",
-            ...(kind === "archived" ? { archived: "true" } : {}),
+            ...(kind === "archived" ? { archived: true } : {}),
             ...(group ? { group_by: "state_id" } : {}),
           },
         }

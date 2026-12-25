@@ -24,9 +24,9 @@ paths:
         preparations. Drafts without a project are supported.
         UUID ascending pages default to 50 rows, at most 100. The canonical v1
         cursor is bound to this draft and list; each page rechecks authorization.
-        Unknown or repeated parameters, malformed UUIDs, limits and cursors answer
-        400; integer limits outside 1..100 answer 422. Pages do not share a
-        snapshot, so concurrent new preparations may require a fresh first page.
+        Malformed UUIDs, limits and cursors answer 400; integer limits outside
+        1..100 answer 422. Pages do not share a snapshot, so concurrent new
+        preparations may require a fresh first page.
         This read reserves no state for a later delete or publish operation.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, asset.not_found, asset.scope_changed]

@@ -1,7 +1,6 @@
 # notification 模块的接口（M7 设计 §5、P1c spec §2）。生成的 Go 代码在
 # server/internal/modules/notification/adapter/http/gen（make gen-go）。
-# 列表的筛选参数都声明为字符串，由 domain 解析（P1c spec §2.3，预检 re-84 I6）：
-# 声明为布尔时非法值由绑定回答 400，声明为数组时网页客户端要改序列化。
+# 列表的 tab、type 声明为字符串，由 domain 解析：type 声明为数组时网页客户端要改序列化。
 openapi: 3.1.0
 info:
   title: Nerve notification API
@@ -25,13 +24,11 @@ paths:
         first page's cursor does not tell whether there are new ones. The
         filters are ANDed, but snoozed applies to the notifications not
         archived: archived=true lists every archived one, snoozed or not.
-        Each is a string the server parses: a value that is none of those
-        listed, an empty type member or one given twice answers 422
-        validation_failed, invalid_format on that parameter; type with
-        tab=mentions, not_allowed on type; and snoozed=true with
-        archived=true, not_allowed on snoozed. An unknown parameter
-        answers 422 not_allowed on it, and a parameter given more than once
-        invalid_format. A cursor that does not decode answers 400 bad_request
+        A tab or a type that is none of those listed, an empty type member
+        or one given twice answers 422 validation_failed, invalid_format on
+        that parameter; type with tab=mentions, not_allowed on type; and
+        snoozed=true with archived=true, not_allowed on snoozed. A cursor
+        that does not decode answers 400 bad_request
         on cursor; a limit that is not an integer, 400, and one outside
         1–100, 422. A workspace that does not exist, is deleted, or of which
         the caller is not an active member answers workspace.not_found. What
@@ -59,15 +56,14 @@ paths:
           in: query
           description: >-
             false lists the unread notifications alone, true the read ones
-            alone; absent, both. Only the strings true and false are allowed.
-          schema: {type: string}
+            alone; absent, both.
+          schema: {type: boolean}
         - name: archived
           in: query
           description: >-
             false, the default, lists the notifications that are not
-            archived, true every archived one, snoozed or not. Only the
-            strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+            archived, true every archived one, snoozed or not.
+          schema: {type: boolean, default: false}
         - name: snoozed
           in: query
           description: >-
@@ -76,8 +72,8 @@ paths:
             default, lists those that are not snoozed, those whose snooze is
             over among them; true the snoozed ones alone. With archived=true
             it applies to nothing: false is taken, true answers 422
-            not_allowed. Only the strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+            not_allowed.
+          schema: {type: boolean, default: false}
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
@@ -100,12 +96,11 @@ paths:
         How many of the caller's notifications in the workspace, of those he
         sees as listNotifications lists them, are unread, not archived and
         not snoozed at the moment of the read (one whose snooze is over
-        counts): one count for each of its tabs. Any query parameter answers
-        422 not_allowed on it. A workspace that does not exist, is deleted,
-        or of which the caller is not an active member answers
-        workspace.not_found.
+        counts): one count for each of its tabs. A workspace that does not
+        exist, is deleted, or of which the caller is not an active member
+        answers workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, validation_failed]
+      x-problem-codes: [workspace.not_found]
       responses:
         '200':
           description: The two counts.
@@ -136,9 +131,8 @@ paths:
         sent while it runs may be marked. When a batch fails it answers that
         error, and the batches before it stay marked: asking again marks the
         rest. A tab or a type that listNotifications would refuse answers 422
-        validation_failed on it, snoozed true with archived true not_allowed
-        on snoozed, and any query parameter 422 not_allowed on it. A
-        workspace that does not exist, is deleted,
+        validation_failed on it, and snoozed true with archived true
+        not_allowed on snoozed. A workspace that does not exist, is deleted,
         or of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]

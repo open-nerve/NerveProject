@@ -118,19 +118,11 @@ func TestIntakeListQuery(t *testing.T) {
 			t.Fatalf("GET ?%s = %d %s; want %d %s %s", query, res.StatusCode, body, status, field, code)
 		}
 	}
-	values := map[string]string{"status": "pending,snoozed", "priority": "high", "label_id": "none", "assignee_id": "me", "created_by_id": "me",
-		"created_at": "2026-10-01..2026-10-20", "updated_at": "2026-10-01..", "order_by": "-sequence_id", "limit": "1", "cursor": "bad"}
-	for field, value := range values {
-		t.Run("twice/"+field, func(t *testing.T) {
-			check(t, field+"="+url.QueryEscape(value)+"&"+field+"="+url.QueryEscape(value), "alice", 422, field, "not_allowed")
-			check(t, field+"="+url.QueryEscape(value)+"&"+field+"="+url.QueryEscape(value), "", 422, field, "not_allowed")
-		})
-	}
 	for _, tt := range []struct {
 		query, field, code string
 		status             int
 	}{
-		{"unknown=x", "unknown", "not_allowed", 422}, {"status=open", "status", "not_allowed", 422}, {"created_at=none", "created_at", "not_allowed", 422},
+		{"status=open", "status", "not_allowed", 422}, {"created_at=none", "created_at", "not_allowed", 422},
 		{"order_by=priority", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422},
 		{"cursor=bad", "cursor", "invalid_format", 400},
 	} {

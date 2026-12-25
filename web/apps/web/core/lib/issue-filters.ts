@@ -296,7 +296,7 @@ export function projectListQuery(filters: ProjectIssueFilters, display: Display 
   return {
     ...cleanFilters(filters),
     order_by: order(display.order_by),
-    sub_issue: display.sub_issue === false ? "false" : "true",
+    sub_issue: display.sub_issue !== false,
     ...(groupBy && groupBy !== "project_id" ? { group_by: groupBy } : {}),
     ...(groupBy && groupBy !== "project_id" && sub && sub !== groupBy && sub !== "project_id"
       ? { sub_group_by: sub }
@@ -317,7 +317,7 @@ export function memberListQuery(
     ...(projectIds ? { project_id: projectIds } : {}),
     ...cleaned,
     order_by: order(display.order_by),
-    sub_issue: display.sub_issue === false ? "false" : "true",
+    sub_issue: display.sub_issue !== false,
     // Groupings nerve refuses on a member list (422); the cycle and module ones with them (P7b R22).
     ...(groupBy && !["state_id", "assignee_id", "created_by_id", "cycle_id", "module_id"].includes(groupBy)
       ? { group_by: groupBy }
@@ -334,7 +334,7 @@ export function workspaceListQuery(filters: WorkspacePageFilters, display: Displ
     ...(projectIds ? { project_id: projectIds } : {}),
     ...words,
     order_by: order(display.order_by),
-    sub_issue: display.sub_issue === false ? "false" : "true",
+    sub_issue: display.sub_issue !== false,
   };
 }
 

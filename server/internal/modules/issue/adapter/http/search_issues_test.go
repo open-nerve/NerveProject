@@ -86,10 +86,8 @@ func TestSearchIssuesHTTPQueryBoundary(t *testing.T) {
 		status      int
 		field, code string
 	}{
-		{"q=a&q=b", 422, "q", "invalid_format"}, {"q=a&q=b&bad=%GG", 400, "", ""},
-		{"limit=1&limit=2", 422, "limit", "invalid_format"}, {"limit=1&limit=2&bad=%GG", 400, "", ""},
 		{"limit=x", 400, "limit", "invalid_format"}, {"project_id=not-a-uuid", 422, "project_id", "invalid_format"},
-		{"start_date=2026-02-30", 422, "start_date[0]", "invalid_format"}, {"cursor=abc", 422, "cursor", "not_allowed"},
+		{"start_date=2026-02-30", 422, "start_date[0]", "invalid_format"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{}}), request("GET", searchPath+"?"+tc.query, "alice", ""))

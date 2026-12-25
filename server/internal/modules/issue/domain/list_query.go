@@ -37,8 +37,10 @@ type ListQuery struct {
 	Cursor                *ListCursor
 }
 
-// ParseListQuery preserves raw parameter multiplicity, resolves me to the
-// caller, and checks page capabilities without looking up any referenced ID.
+// ParseListQuery reads a list's query, whose parameters the HTTP boundary
+// has held to the list's own, each given once but the dates. It resolves me
+// to the caller, and checks page capabilities without looking up any
+// referenced ID.
 func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID) (ListQuery, error) {
 	q := ListQuery{Order: "-created_at", Filters: ListFilters{SubIssues: true}}
 	if scope != ProjectList && scope != MemberList && scope != WorkspaceList {
@@ -54,10 +56,6 @@ func ParseListQuery(raw map[string][]string, scope ListScope, actorID uuid.UUID)
 	var limit *int
 	for _, field := range fields {
 		values := raw[field]
-		date := field == "start_date" || field == "target_date"
-		if len(values) == 0 || (!date && len(values) != 1) {
-			return ListQuery{}, listNotAllowed(field)
-		}
 		if ListFilterAllowed(field, scope) {
 			if err := q.Filters.parse(field, values, actorID); err != nil {
 				return ListQuery{}, err

@@ -4,14 +4,31 @@ openapi: 3.1.0
 info:
   title: Nerve API
   version: v0
-  description: >-
+  description: |-
     The HTTP API of Nerve. The web app is one client of it; every account can
-    use every endpoint the same way. Every operation lists the problem codes
-    it can answer in x-problem-codes; the top-level x-problem-codes can come
-    from every operation, and an operation that needs a bearer token can also
-    answer unauthorized. An operation that lists server_busy answers it, 503,
-    when it would wait too long for its turn: send the same request again
-    after the seconds Retry-After gives.
+    use every endpoint the same way.
+
+    ## Requests
+
+    An operation takes only the query parameters it declares, each at most
+    once. The exception is an array declared with `explode: true`, such as
+    `start_date`: it is given once for each value. A parameter the operation
+    does not declare, or one given twice, answers 422 `validation_failed` with
+    `not_allowed` on its name. A boolean is `true` or `false`; anything else
+    answers 422 `validation_failed` with `invalid_format`. A query that cannot
+    be decoded, such as one with an unescaped semicolon, and a path parameter
+    with a NUL character or with bytes that are not UTF-8 answer 400
+    `bad_request`. The path and the query are checked before the token.
+
+    ## Errors
+
+    Every operation lists the problem codes it can answer in
+    `x-problem-codes`; the top-level `x-problem-codes` can come from every
+    operation, `validation_failed` for its query parameters, and an operation
+    that needs a bearer token can also answer `unauthorized`. An operation
+    that lists `server_busy` answers it, 503, when it would wait too long for
+    its turn: send the same request again after the seconds `Retry-After`
+    gives.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -22,8 +39,9 @@ servers:
 # 文档对读者说的默认；每个操作照旧写自己的 security，webhooks: 的项一律写 []（apitest 的写作规则）
 security:
   - bearer: []
-# 所有操作都可能返回的平台错误码，只写在这里（M2 设计 3.11）
-x-problem-codes: [bad_request, payload_too_large, rate_limited, internal_error]
+# 所有操作都可能返回的平台错误码（M2 设计 3.11）。validation_failed 在这里是因为每个操作都拒绝它没有声明的、
+# 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次
+x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error]
 tags:
   - name: identity
     description: Accounts, sign-in and sessions.

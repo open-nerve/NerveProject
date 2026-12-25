@@ -243,11 +243,6 @@ func TestSearchHTTPContract(t *testing.T) {
 	} {
 		t.Run(tc.query, func(t *testing.T) { searchHTTPField(t, w, tc.query, tc.status, tc.field, tc.code) })
 	}
-	for key, value := range map[string]string{"q": "Source", "project_id": w.web.String(), "issue_id": source.String(), "for": "parent", "limit": "1"} {
-		t.Run("duplicate/"+key, func(t *testing.T) {
-			searchHTTPField(t, w, key+"="+value+"&"+key+"="+value, 422, key, "invalid_format")
-		})
-	}
 	for _, query := range []string{"q=%GG", "q=a&q=b&bad=%GG", "limit=1&limit=2&bad=%GG", "limit=x&bad=%GG"} {
 		t.Run("malformed/"+query, func(t *testing.T) { draftRequest(t, w, "alice", "GET", searchPath+"?"+query, "", 400) })
 	}

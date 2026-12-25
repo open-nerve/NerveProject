@@ -123,12 +123,12 @@ export function listReads(requests: readonly string[], projectId: string): URLSe
  */
 export function expectQueryHolds(
   query: URLSearchParams,
-  saved: Readonly<Record<string, string | readonly string[] | undefined>>
+  saved: Readonly<Record<string, string | boolean | readonly string[] | undefined>>
 ): void {
   const words = Object.fromEntries(
     Object.entries(saved).map(([key, value]) => {
       if (value === undefined) throw new Error(`the words of ${key} are not the story's`);
-      return [key, typeof value === "string" ? value : value.join(",")];
+      return [key, String(value)]; // an array's joined by commas
     })
   );
   expect(Object.fromEntries(query), "the list's query").toMatchObject(words);

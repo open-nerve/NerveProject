@@ -17,7 +17,7 @@ GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
 
 # 代码生成（见 docs/v0/M0-foundation/specs/P3-api-contract.md）
 OAPI_CODEGEN := go tool -modfile=tools/go.mod oapi-codegen
-# 请求体结构表的生成器在工具模块里（M2 设计 3.11）；go -C 切到 server/tools，所以参数都用绝对路径
+# 请求体结构表与查询参数表的生成器在工具模块里（M2 设计 3.11）；go -C 切到 server/tools，所以参数都用绝对路径
 BODYSHAPEGEN := go -C server/tools run ./bodyshapegen
 # sqlc 一律不用 cgo 运行：它改用编译成 wasm 的 libpg_query，不需要 C 编译器（M2 设计 3.14，M0-P1 交接 1）
 SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
@@ -131,15 +131,15 @@ tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过�
 gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、api/dist、TS 客户端
 
 .PHONY: gen-go
-gen-go: ## 由 api/ 生成 Go 接口层和请求体结构表，由 server/sqlc.yaml 生成查询代码（只需要 Go）
+gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码（只需要 Go）
 	rm -f server/internal/platform/httpserver/apigen/*.gen.go server/internal/modules/*/adapter/http/gen/*.gen.go server/internal/modules/*/adapter/postgres/gen/*.go
 	cd server && $(OAPI_CODEGEN) -config internal/platform/httpserver/apigen/oapi-codegen.yaml ../api/common.yaml
 	@set -e; for m in $(API_MODULES); do \
 		gen=$(CURDIR)/server/internal/modules/$$m/adapter/http/gen; \
 		echo "cd server && $(OAPI_CODEGEN) -config internal/modules/$$m/adapter/http/gen/oapi-codegen.yaml ../api/modules/$$m.yaml"; \
 		(cd server && $(OAPI_CODEGEN) -config internal/modules/$$m/adapter/http/gen/oapi-codegen.yaml ../api/modules/$$m.yaml); \
-		echo "$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -out $$gen/bodyshape.gen.go $(CURDIR)/api/modules/$$m.yaml"; \
-		$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -out $$gen/bodyshape.gen.go $(CURDIR)/api/modules/$$m.yaml; \
+		echo "$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -bodies $$gen/bodyshape.gen.go -params $$gen/paramshape.gen.go $(CURDIR)/api/modules/$$m.yaml"; \
+		$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -bodies $$gen/bodyshape.gen.go -params $$gen/paramshape.gen.go $(CURDIR)/api/modules/$$m.yaml; \
 	done
 	cd server && $(SQLC) generate
 

@@ -77,17 +77,17 @@ describe("filtersOf", () => {
 
 describe("listQuery", () => {
   it("always sends the tab, archived and snoozed as false or true (T7), and pages of 100 (T3, R21)", () => {
-    expect(listQuery(all)).toEqual({ tab: "all", archived: "false", snoozed: "false", limit: 100 });
+    expect(listQuery(all)).toEqual({ tab: "all", archived: false, snoozed: false, limit: 100 });
     expect(listQuery(withFilters({ archived: true }))).toEqual({
       tab: "all",
-      archived: "true",
-      snoozed: "false",
+      archived: true,
+      snoozed: false,
       limit: 100,
     });
     expect(listQuery(withFilters({ snoozed: true }))).toEqual({
       tab: "all",
-      archived: "false",
-      snoozed: "true",
+      archived: false,
+      snoozed: true,
       limit: 100,
     });
   });
@@ -96,15 +96,15 @@ describe("listQuery", () => {
     expect(listQuery(withFilters({ types: ["subscribed", "assigned", "subscribed"] }))).toEqual({
       tab: "all",
       type: "assigned,subscribed",
-      archived: "false",
-      snoozed: "false",
+      archived: false,
+      snoozed: false,
       limit: 100,
     });
   });
 
   it("never sends type in the mentions tab, whatever the all tab's selection (T2, R10)", () => {
     const query = listQuery(withFilters({ tab: "mentions", types: ["assigned", "created"] }));
-    expect(query).toEqual({ tab: "mentions", archived: "false", snoozed: "false", limit: 100 });
+    expect(query).toEqual({ tab: "mentions", archived: false, snoozed: false, limit: 100 });
     expect(Object.keys(query)).not.toContain("type");
   });
 
@@ -116,9 +116,9 @@ describe("listQuery", () => {
   it("asks for the unread alone with read=false, and sends no read otherwise (T5)", () => {
     expect(listQuery(withFilters({ unread: true }))).toEqual({
       tab: "all",
-      read: "false",
-      archived: "false",
-      snoozed: "false",
+      read: false,
+      archived: false,
+      snoozed: false,
       limit: 100,
     });
     expect(Object.keys(listQuery(all))).not.toContain("read");
@@ -127,20 +127,12 @@ describe("listQuery", () => {
   it("sends a cursor only when given one, as it is (T4)", () => {
     expect(listQuery(all, "opaque+/=")).toEqual({
       tab: "all",
-      archived: "false",
-      snoozed: "false",
+      archived: false,
+      snoozed: false,
       limit: 100,
       cursor: "opaque+/=",
     });
     expect(Object.keys(listQuery(all))).not.toContain("cursor");
-  });
-
-  it("names every value as a string but the page size, a number", () => {
-    const query = listQuery(withFilters({ types: ["created"], unread: true, archived: true }), "c-1");
-    const { limit, ...strings } = query;
-    expect(limit).toBe(100);
-    expect(Object.values(strings).every((value) => typeof value === "string")).toBe(true);
-    expect(Object.keys(strings).toSorted()).toEqual(["archived", "cursor", "read", "snoozed", "tab", "type"]);
   });
 });
 
