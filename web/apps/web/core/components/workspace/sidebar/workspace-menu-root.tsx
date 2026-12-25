@@ -56,7 +56,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
 
   const handleItemClick = () => {
     if (window.innerWidth < 768) {
-      toggleSidebar();
+      toggleSidebar(true);
     }
   };
   const workspacesList = workspaces && orderWorkspacesList(workspaces);
