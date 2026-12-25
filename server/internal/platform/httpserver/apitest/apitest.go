@@ -97,6 +97,18 @@ func (c *Contract) Enum(t testing.TB, name, property string) []string {
 	return values
 }
 
+// ParameterEnum returns the string enum of a query parameter, e.g.
+// ParameterEnum(t, "searchIssues", "for"), and fails t unless the operation
+// has the parameter and the parameter has an enum.
+func (c *Contract) ParameterEnum(t testing.TB, operationID, name string) []string {
+	t.Helper()
+	values, err := c.parameterEnum(operationID, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return values
+}
+
 // Description returns the description of property in components.schemas[name],
 // and fails t unless the property has one. A list of words that grows with
 // nerve is there, not in an enum; Words reads it.
@@ -279,16 +291,35 @@ func (c *Contract) enum(name, property string) ([]string, error) {
 		return nil, fmt.Errorf("no schema %q in the contract", name)
 	}
 	prop, ok := schema.Value.Properties[property]
-	if !ok || len(prop.Value.Enum) == 0 {
-		return nil, fmt.Errorf("%s.%s has no enum", name, property)
+	if !ok {
+		return nil, fmt.Errorf("%s has no property %s", name, property)
 	}
-	values := make([]string, len(prop.Value.Enum))
-	for i, v := range prop.Value.Enum {
-		s, ok := v.(string)
-		if !ok {
-			return nil, fmt.Errorf("%s.%s: enum value %v is not a string", name, property, v)
+	return stringEnum(name+"."+property, prop.Value)
+}
+
+func (c *Contract) parameterEnum(operationID, name string) ([]string, error) {
+	for _, op := range c.Operations() {
+		for _, p := range op.inQuery() {
+			if op.ID == operationID && p.Name == name {
+				return stringEnum(operationID+"'s "+name, p.Schema.Value)
+			}
 		}
-		values[i] = s
+	}
+	return nil, fmt.Errorf("no operation %s with a query parameter %s in the contract", operationID, name)
+}
+
+// stringEnum is the enum of s, whose place in the contract is what.
+func stringEnum(what string, s *openapi3.Schema) ([]string, error) {
+	if len(s.Enum) == 0 {
+		return nil, fmt.Errorf("%s has no enum", what)
+	}
+	values := make([]string, len(s.Enum))
+	for i, v := range s.Enum {
+		word, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s: enum value %v is not a string", what, v)
+		}
+		values[i] = word
 	}
 	return values, nil
 }

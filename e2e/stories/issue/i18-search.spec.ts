@@ -152,7 +152,7 @@ test("I18 (API): relation selection excludes every live stored type in both dire
     if (!relation) throw new Error("the new relation is missing");
     relations.push({ relation, target });
   }, Promise.resolve());
-  const query = { q: "Related", for: "relation", issue_id: source.id };
+  const query = { q: "Related", for: "relation" as const, issue_id: source.id };
   expectIssueList(await searchIssues(api, member.token, slug, query), [allowed.id]);
   expectIssueList(await searchIssues(api, member.token, slug, { ...query, limit: 1 }), [allowed.id]);
   const restored = relations.at(-1)!;

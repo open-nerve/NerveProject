@@ -1443,7 +1443,7 @@ export interface paths {
         };
         /**
          * Count the pending work items of a workspace's intakes
-         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found; one in which his role may not count them, forbidden. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those he created. The projects and their numbers are read at that one moment.
+         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those he created. The projects and their numbers are read at that one moment.
          */
         get: operations["getIntakeCounts"];
         put?: never;
@@ -9560,7 +9560,7 @@ export interface operations {
                  *     another project_id (not_allowed). Any other word answers
                  *     not_allowed.
                  */
-                for?: string;
+                for?: "parent" | "sub_issue" | "relation";
                 /** @description The work item that `for` is about; the two go together. */
                 issue_id?: string;
                 /** @description Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone. */

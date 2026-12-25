@@ -194,7 +194,6 @@ func TestGetIntakeCountsRefusals(t *testing.T) {
 	}{
 		{"no workspace", domain.ErrWorkspaceNotFound, http.StatusNotFound,
 			`{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
-		{"a role that may not count", shared.Forbidden(), http.StatusForbidden, forbidden},
 		{"a failure", errGone, http.StatusInternalServerError, failed},
 	} {
 		h := newServer(t, httpadapter.UseCases{CountIntakeIssues: &fakeIntakeCounts{err: tt.err}})

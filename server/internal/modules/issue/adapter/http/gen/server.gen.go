@@ -138,6 +138,27 @@ func (e ListIntakeIssuesParamsOrderBy) Valid() bool {
 	}
 }
 
+// Defines values for SearchIssuesParamsFor.
+const (
+	SearchIssuesParamsForParent   SearchIssuesParamsFor = "parent"
+	SearchIssuesParamsForRelation SearchIssuesParamsFor = "relation"
+	SearchIssuesParamsForSubIssue SearchIssuesParamsFor = "sub_issue"
+)
+
+// Valid indicates whether the value is a known member of the SearchIssuesParamsFor enum.
+func (e SearchIssuesParamsFor) Valid() bool {
+	switch e {
+	case SearchIssuesParamsForParent:
+		return true
+	case SearchIssuesParamsForRelation:
+		return true
+	case SearchIssuesParamsForSubIssue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListMemberIssuesParamsRelation.
 const (
 	ListMemberIssuesParamsRelationAssigned   ListMemberIssuesParamsRelation = "assigned"
@@ -1100,7 +1121,7 @@ type SearchIssuesParams struct {
 	// The first two find work items of its project alone, and refuse
 	// another project_id (not_allowed). Any other word answers
 	// not_allowed.
-	For *string `form:"for,omitempty" json:"for,omitempty"`
+	For *SearchIssuesParamsFor `form:"for,omitempty" json:"for,omitempty"`
 
 	// IssueID The work item that `for` is about; the two go together.
 	IssueID *string `form:"issue_id,omitempty" json:"issue_id,omitempty"`
@@ -1114,6 +1135,9 @@ type SearchIssuesParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// SearchIssuesParamsFor defines parameters for SearchIssues.
+type SearchIssuesParamsFor string
 
 // ListWorkspaceIssuesParams defines parameters for ListWorkspaceIssues.
 type ListWorkspaceIssuesParams struct {

@@ -197,6 +197,19 @@ func TestEnum(t *testing.T) {
 			t.Errorf("enum(%s, %s) = %q, want an error", tt.schema, tt.property, values)
 		}
 	}
+	if words, err := c.parameterEnum("listMemberIssues", "relation"); err != nil || !slices.Contains(words, "assigned") {
+		t.Errorf("parameterEnum(listMemberIssues, relation) = %q, %v; want the relations", words, err)
+	}
+	for _, tt := range []struct{ operation, parameter string }{
+		{"nope", "relation"},
+		{"listMemberIssues", "nope"},
+		{"listMemberIssues", "slug"},  // in the path
+		{"listMemberIssues", "limit"}, // a parameter without an enum
+	} {
+		if words, err := c.parameterEnum(tt.operation, tt.parameter); err == nil {
+			t.Errorf("parameterEnum(%s, %s) = %q, want an error", tt.operation, tt.parameter, words)
+		}
+	}
 }
 
 func TestValidateSchema(t *testing.T) {

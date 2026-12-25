@@ -74,6 +74,22 @@ func assetMatrixRows() []matrixRow {
 	}
 }
 
+// The matrix's rows read a file of the workspace. One of a work item is read
+// as the work item is (issue.read): whoever is not in its project does not
+// get it, though the project is public and he sees it, not even an admin of
+// the workspace; whoever is not in the workspace finds nothing.
+func TestAWorkItemsFileIsRefusedOutsideItsPublicProject(t *testing.T) {
+	w := newIssueWorld(t)
+	file := uploadedAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", assetScopeBody("issue", w.newWorkItem(t)), "notes.png", "image/png", assetTestPNG(t))
+	path := "/api/v0/assets/" + file.Asset.ID.String()
+	for _, read := range []string{path, path + "/content"} {
+		assetAPICall(t, w, "bob", http.MethodGet, read, "", http.StatusOK)
+		assetRefused(t, w, "walt", http.MethodGet, read, "", http.StatusForbidden, "forbidden")
+		assetRefused(t, w, "wanda", http.MethodGet, read, "", http.StatusForbidden, "forbidden")
+		assetRefused(t, w, "olga", http.MethodGet, read, "", http.StatusNotFound, "asset.not_found")
+	}
+}
+
 // asAssetHost are cells of a row on an asset's host, each 404 the asset's:
 // a host its caller does not see is not found as the asset (assetHostError).
 func asAssetHost(cells map[caller]cell) map[caller]cell {

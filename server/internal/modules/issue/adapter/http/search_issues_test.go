@@ -3,12 +3,16 @@ package httpadapter_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -62,7 +66,6 @@ func TestSearchIssuesHTTPRefusals(t *testing.T) {
 		{"workspace", domain.ErrWorkspaceNotFound, 404, `{"status":404,"code":"workspace.not_found","title":"Not Found","detail":"The workspace does not exist, or you are not a member of it."}`},
 		{"project", domain.ErrProjectNotFound, 404, `{"status":404,"code":"project.not_found","title":"Not Found","detail":"The project does not exist, or you cannot see it."}`},
 		{"source", domain.ErrIssueNotFound, 404, `{"status":404,"code":"issue.not_found","title":"Not Found","detail":"The work item does not exist, or you cannot see it."}`},
-		{"forbidden", shared.Forbidden(), 403, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 		{"invalid", shared.Invalid(shared.FieldError{Field: "project_id", Code: "not_allowed", Message: "must match the source issue's project"}), 422, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.","errors":[{"field":"project_id","code":"not_allowed","message":"must match the source issue's project"}]}`},
 		{"internal", errGone, 500, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
@@ -77,6 +80,23 @@ func TestSearchIssuesHTTPRefusals(t *testing.T) {
 	res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: f}), request("GET", searchPath, "", ""))
 	if res.StatusCode != 401 || f.raw != nil {
 		t.Fatal(res.StatusCode, body)
+	}
+}
+
+// The contract's words of for are the server's: it takes each, and its
+// refusal of another names the same ones.
+func TestTheContractNamesTheWordsOfFor(t *testing.T) {
+	words := apitest.Load(t).ParameterEnum(t, "searchIssues", "for")
+	for _, word := range words {
+		if _, err := domain.ParseSearchQuery(map[string][]string{"for": {word}, "issue_id": {webSixID.String()}}); err != nil {
+			t.Errorf("for=%s is refused: %v", word, err)
+		}
+	}
+	_, err := domain.ParseSearchQuery(map[string][]string{"for": {"another"}})
+	want := []shared.FieldError{{Field: "for", Code: shared.FieldNotAllowed, Message: "must be one of " + strings.Join(words, ", ")}}
+	var problem *shared.Error
+	if !errors.As(err, &problem) || !slices.Equal(problem.Fields, want) {
+		t.Errorf("for=another answers %+v; the contract's words want %+v", err, want)
 	}
 }
 
