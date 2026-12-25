@@ -66,6 +66,20 @@ describe("inline tags that the editor has no button for", () => {
     expect(bare(editor.getHTML())).toBe(`${nested(8)}<p></p>`);
   });
 
+  // The server keeps eight elements around a text that HTML opens again in each block. The other styles are six of them.
+  it.each([
+    { stored: "<tt><tt><tt>a</tt>b</tt>c</tt>", left: "<tt><tt>ab</tt>c</tt>" },
+    { stored: "<small>a<tt>b<small>c</small></tt></small>", left: "<small>a<tt>bc</tt></small>" },
+    {
+      stored: "<small><sup><tt><sub><small><q>a</q></small></sub></tt></sup></small>",
+      left: "<small><sup><tt><sub><q>a</q></sub></tt></sup></small>",
+    },
+    { stored: "<small>a</small> <small>b</small> <tt>c</tt>", left: "<small>a</small> <small>b</small> <tt>c</tt>" },
+  ])("are kept two deep where they are small or tt: $stored", async ({ stored, left }) => {
+    const editor = await open(`<p>${stored}</p><p>|</p>`);
+    expect(bare(editor.getHTML())).toBe(`<p>${left}</p><p></p>`);
+  });
+
   it.each([
     { caret: "behind one", content: "<p>2<sup>10|</sup></p>", left: "<p>2<sup>10</sup>x</p>" },
     { caret: "before one", content: "<p><sup>|10</sup></p>", left: "<p>x<sup>10</sup></p>" },

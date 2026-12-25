@@ -13,8 +13,14 @@ const TAGS = "abbr,acronym,bdi,bdo,cite,data,dfn,ins,kbd,mark,q,rp,rt,rtc,ruby,s
 /** Whether a value is the name of one of them. No other is made an element. */
 export const isInlineTag = (value: unknown): boolean => (TAGS.split(",") as unknown[]).includes(value);
 
-/** How many are kept around one text. Without a limit, a body of ordinary length could take minutes to open. */
+/** How many are kept around one text at most. Without a limit, a body of ordinary length could take minutes to open. */
 const MAX_LEVELS = 8;
+
+/**
+ * A third of small and tt around one text, which is not kept. The server counts these two among the elements that it
+ * keeps eight of around a text (maxFormatting in the issue module's content adapter), and the editor's own are six.
+ */
+const THIRD_SMALL = ":is(small, tt) :is(small, tt) :is(small, tt)";
 
 /** How many of these elements an element is in. */
 const levelOf = (element: HTMLElement): number => {
@@ -51,7 +57,12 @@ export const InlineTagExtension = Mark.create({
   },
 
   parseHTML() {
-    return [{ tag: TAGS, getAttrs: (element) => levelOf(element as HTMLElement) < MAX_LEVELS && null }];
+    return [
+      {
+        tag: TAGS,
+        getAttrs: (element) => !element.matches(THIRD_SMALL) && levelOf(element) < MAX_LEVELS && null,
+      },
+    ];
   },
 
   renderHTML({ mark, HTMLAttributes }) {
