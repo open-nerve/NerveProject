@@ -27,9 +27,6 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => {
   };
 });
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-app-theme", () => ({
-  useAppTheme: () => ({ issueDetailSidebarCollapsed: false, toggleIssueDetailSidebar: () => {} }),
-}));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.projectIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => undefined }));
 // Probe the ownership boundary through the actual route/peek roots. Leaf rendering is independent.

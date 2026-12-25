@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import type { Project, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { FakeNerve, noContent } from "@/lib/auth/fake-nerve";
 import { inTurn } from "@/store/fake-queue";
@@ -212,6 +212,9 @@ describe("UserPermissionStore, in a project", () => {
   });
 });
 
+/** web once archived: whatever is made in it, no page of it shows. */
+const ARCHIVED = { archived_at: "2026-10-20T09:00:00Z" };
+
 /**
  * nerve's cycle.write and cycle.delete (access/domain/rules.go, decide.go; M6 design 3.7) for the callers of acme and
  * its project web: its admins and members write its cycles, and the workspace's admin; its admins delete them, the
@@ -266,6 +269,21 @@ describe("UserPermissionStore, of a project's cycles", () => {
       ]).toEqual([false, false, false]);
     }
   );
+
+  // and once the project is archived (project.archived, lock.go), whoever writes
+  it.each(CYCLE_CALLERS)("lets $caller.who neither write nor delete them once web is archived", async ({ caller }) => {
+    const { permissions, acme, web } = await callerInWeb(
+      caller.workspaceRole,
+      caller.projectRole,
+      caller.guestViewAll,
+      ARCHIVED
+    );
+    expect([
+      permissions.canWriteCycles(acme.slug, web.id),
+      permissions.canDeleteCycle(acme.slug, web.id, false),
+      permissions.canDeleteCycle(acme.slug, web.id, true),
+    ]).toEqual([false, false, false]);
+  });
 
   it("lets no one write nor delete the cycles of a project through another workspace, or of none", async () => {
     const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole);
@@ -377,6 +395,21 @@ describe("UserPermissionStore, of a project's modules", () => {
     }
   );
 
+  // and once the project is archived, as the cycles' (project.archived, lock.go)
+  it.each(MODULE_CALLERS)("lets $caller.who neither write nor delete them once web is archived", async ({ caller }) => {
+    const { permissions, acme, web } = await callerInWeb(
+      caller.workspaceRole,
+      caller.projectRole,
+      caller.guestViewAll,
+      ARCHIVED
+    );
+    expect([
+      permissions.canWriteModules(acme.slug, web.id),
+      permissions.canDeleteModule(acme.slug, web.id, false),
+      permissions.canDeleteModule(acme.slug, web.id, true),
+    ]).toEqual([false, false, false]);
+  });
+
   // each domain by its own switch (planningOn): the cycles turned off leave the modules' writes as they are, and the
   // modules turned off the cycles'
   it("writes a project's modules by their own switch, not by the cycles'", async () => {
@@ -402,5 +435,46 @@ describe("UserPermissionStore, of a project's modules", () => {
     expect(permissions.canDeleteModule("acme", undefined, true)).toBe(false);
     expect(permissions.canWriteModules("acme", "p-not-his")).toBe(false);
     expect(permissions.canDeleteModule("acme", "p-not-his", true)).toBe(false);
+  });
+});
+
+/**
+ * Who makes a view of a project (P6a spec 2.2, R4), as nerve's view.create decides (rules.go): its admins and members,
+ * and the workspace's admin who is of it, while its views are turned on (issue_views_view, M7 design 3.11). None once it
+ * is archived: nerve would take one, which no page would then show.
+ */
+const VIEW_CALLERS: { caller: Caller; create: boolean }[] = [
+  { caller: its.admin, create: true },
+  { caller: its.member, create: true },
+  { caller: its.memberAdmin, create: true },
+  { caller: its.guest, create: false },
+  { caller: its.guestSeesAll, create: false },
+  { caller: its.guestAdmin, create: true },
+  { caller: its.outsider, create: false },
+];
+
+/** Whether the caller may make a view of web, its views on, or as fields say. */
+async function makesViews({ workspaceRole, projectRole, guestViewAll }: Caller, fields: Partial<Project> = {}) {
+  const { permissions, acme, web } = await callerInWeb(workspaceRole, projectRole, guestViewAll, {
+    issue_views_view: true,
+    ...fields,
+  });
+  return permissions.canCreateView(acme.slug, web.id);
+}
+
+describe("UserPermissionStore, of a project's views", () => {
+  it.each(VIEW_CALLERS)("lets $caller.who make one: $create", async ({ caller, create }) => {
+    expect(await makesViews(caller)).toBe(create);
+    expect(await makesViews(caller, { issue_views_view: false })).toBe(false);
+    expect(await makesViews(caller, ARCHIVED)).toBe(false);
+  });
+
+  it("lets no one make one of a project through another workspace, or of none", async () => {
+    const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole, false, {
+      issue_views_view: true,
+    });
+    expect(permissions.canCreateView("elsewhere", web.id)).toBe(false);
+    expect(permissions.canCreateView("acme", undefined)).toBe(false);
+    expect(permissions.canCreateView("acme", "p-not-his")).toBe(false);
   });
 });

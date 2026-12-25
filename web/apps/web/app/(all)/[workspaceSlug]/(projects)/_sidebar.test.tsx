@@ -293,6 +293,33 @@ it("closed by the user on a wide window, is kept closed, and stays so as the win
   expect(localStorage.getItem(KEPT)).toBe("false");
 });
 
+it("is all that is kept of the sidebars, with its width: not whether its list of projects, the extended one or a profile's is open", async () => {
+  await open(WIDE);
+  const list = () => saying("projects", "button");
+  const isListOpen = () => list().getAttribute("aria-expanded");
+  const seen = [isListOpen()];
+  await click(list());
+  seen.push(isListOpen());
+  // the projects' pages open it
+  await act(async () => navigate("/acme/projects"));
+  seen.push(isListOpen());
+  expect(seen).toEqual(["true", "false", "true"]);
+  await toggle();
+  const { theme } = app;
+  const toggleBoth = async () => {
+    await act(async () => {
+      theme.toggleExtendedProjectSidebar();
+      theme.toggleProfileSidebar();
+    });
+    return [theme.isExtendedProjectSidebarOpened, theme.profileSidebarCollapsed];
+  };
+  expect([await toggleBoth(), await toggleBoth()]).toEqual([
+    [true, true],
+    [false, false],
+  ]);
+  expect(Object.keys(localStorage).toSorted()).toEqual([KEPT, "sidebarWidth"]);
+});
+
 it("is closed as the app opens on a wide window, kept closed", async () => {
   await open(WIDE, { kept: "true" });
   expect(shown()).toMatchObject({ sidebar: false });

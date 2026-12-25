@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // "Save view" offered (P6a spec 2.2, 2.7, R7; P4 spec 2.8, R17 collapsed it until nerve had views): the filters row of
 // the project's work items page, a cycle's and a module's offers "Save view" with conditions in it to whom nerve lets
-// make a view (viewsCreatableBy): an admin or a member, the project's views on; never a guest, nor with the views off.
+// make a view (canCreateView): an admin or a member, the project's views on; never a guest, nor with the views off.
 // The row's other operations stay. Its words are keys (fake-i18n). The pages' work items, the stores and HTTP are
 // real; the preview is left out.
 import { act } from "react";

@@ -13,7 +13,7 @@ import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { accountOf } from "@/store/member/fake-users";
 import { ProjectRootStore } from "@/store/project";
-import { loadProjects, projectOf } from "@/store/project/fake-projects";
+import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RouterStore } from "@/store/router.store";
 import type { IUserStore } from "@/store/user";
 import { UserPermissionStore } from "@/store/user/permissions.store";
@@ -22,7 +22,7 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 
 /**
  * The permission store over workspaces, as nerve lists them, and their projects, each workspace's list one after
- * another; with nerve, the address and the workspaces' and the projects' stores, for a test that goes on with them.
+ * another, its archived projects in the list of those; with nerve, the address and the workspaces' and the projects' stores, for a test that goes on with them.
  * The caller is alice: her account is all the permissions read of the account's store, which imports the tab's session.
  * Nerve answers the lists in fake time (fake-time.ts): the test runs under vitest's fake timers.
  */
@@ -49,12 +49,14 @@ export async function permissionsOver(workspaces: Workspace[], projects: Project
     })
   );
   await loadWorkspaces(nerve, workspaceRoot, workspaces);
-  const listedIn = (workspaceId: string) => projects.filter((held) => held.workspace_id === workspaceId);
-  await workspaces.reduce<Promise<unknown>>(
-    (before, workspace) =>
-      before.then(() => loadProjects(nerve, projectRoot.project, workspace, listedIn(workspace.id))),
-    Promise.resolve()
-  );
+  const listed = async (workspace: Workspace) => {
+    const its = projects.filter((project) => project.workspace_id === workspace.id);
+    const archived = its.filter((project) => project.archived_at !== null);
+    const others = its.filter((project) => project.archived_at === null);
+    await loadProjects(nerve, projectRoot.project, workspace, others);
+    if (archived.length > 0) await loadArchivedProjects(nerve, projectRoot.project, workspace, archived);
+  };
+  await workspaces.reduce((before, workspace) => before.then(() => listed(workspace)), Promise.resolve());
   return { nerve, router, workspaceRoot, projects: projectRoot.project, permissions };
 }
 

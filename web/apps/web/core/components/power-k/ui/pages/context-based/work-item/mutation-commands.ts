@@ -33,10 +33,14 @@ export function useWorkItemMutationCommands(context: WorkItemCommandContext): TP
   };
   const cyclesEditable = planningEditable("cycles");
   const modulesEditable = planningEditable("modules");
-  const assign = (value: unknown) =>
-    typeof value === "string" && value
-      ? update((held) => ({ assignee_ids: toggled(held.assignee_ids, value) }))
-      : undefined;
+  // A press assigns the person, or takes off one it is assigned to as nerve confirmed it (the page's ticks): a second
+  // press before nerve answers does not ask back someone taken off, whom nerve may assign no more. The set it makes is
+  // worked out in the work item's turn (change).
+  const assign = (value: unknown) => {
+    const held = read()?.issue.assignee_ids;
+    if (typeof value !== "string" || !value || !held) return;
+    return change({ assignees: held.includes(value) ? { remove: [value] } : { add: [value] } });
+  };
   return [
     {
       id: "change_work_item_state",

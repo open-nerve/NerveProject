@@ -273,12 +273,21 @@ function SelectionCombobox<T extends string | number>({
   close: () => void;
   children: React.ReactNode;
 }) {
+  // Headless UI keeps the keyboard off a disabled option, but not off one disabled since it came there: Enter would
+  // pick that one.
+  const isDisabled = (value: T | undefined) =>
+    !!selection.options?.some((option) => option.value === value && option.disabled);
   if (selection.multiple) {
+    const before = selection.value ?? [];
     return (
       <Combobox<T[], true>
         multiple
-        value={selection.value ?? []}
-        onChange={selection.onChange}
+        value={before}
+        onChange={(after) => {
+          const pressed =
+            after.find((value) => !before.includes(value)) ?? before.find((value) => !after.includes(value));
+          if (!isDisabled(pressed)) selection.onChange(after);
+        }}
         disabled={selection.disabled}
       >
         {children}
@@ -290,7 +299,7 @@ function SelectionCombobox<T extends string | number>({
       value={selection.value}
       disabled={selection.disabled}
       onChange={(picked) => {
-        if (picked !== null) {
+        if (picked !== null && !isDisabled(picked)) {
           selection.onChange(picked);
           close();
         }

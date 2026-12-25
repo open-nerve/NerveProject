@@ -161,6 +161,25 @@ describe("the shortcuts of the commands", () => {
     expect(press({ key: "F", shiftKey: true }, button)).toEqual({ ran: ["favorite"], prevented: true });
   });
 
+  it.each(["Escape", "Tab", "ArrowDown", "Enter", "Home", "CapsLock"])(
+    "runs a command by the key pressed right after %s, which types nothing: neither by itself nor in a row with others",
+    (key) => {
+      expect(press({ key })).toEqual({ ran: [], prevented: false });
+      expect(press({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
+      press({ key });
+      expect(press({ key: "g" }).ran).toEqual([]);
+      expect(press({ key: "h" })).toEqual({ ran: ["go home"], prevented: true });
+      // it ends what was begun before it, too
+      press({ key: "g" });
+      press({ key });
+      expect(press({ key: "h" }).ran).toEqual([]);
+      press({ key });
+      press({ key: "x" });
+      press({ key });
+      expect(press({ key: "i" })).toEqual({ ran: ["assign to me"], prevented: true });
+    }
+  );
+
   it.each(["dialog", "menu", "listbox"])(
     "leaves an open %s the letters pressed in it, with Shift or without, and runs what Ctrl or Cmd is held for",
     (role) => {

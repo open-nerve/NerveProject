@@ -17,7 +17,6 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
-import useSize from "@/hooks/use-window-size";
 // services
 // local imports
 import { IssueDetailWidgets } from "../issue-detail-widgets";
@@ -38,17 +37,18 @@ type Props = {
   issueOperations: TIssueOperations;
   isEditable: boolean;
   isArchived: boolean;
+  /** Whether the work item's properties are here, before its activity: no sidebar beside it has them. */
+  showProperties: boolean;
 };
 
 export const IssueMainContent = observer(function IssueMainContent(props: Props) {
-  const { workspaceSlug, projectId, issueId, issueOperations, isEditable, isArchived } = props;
+  const { workspaceSlug, projectId, issueId, issueOperations, isEditable, isArchived, showProperties } = props;
   // refs
   const editorRef = useRef<EditorRefApi>(null);
   const descriptionInputRef = useRef<DescriptionInputHandle>(null);
   // states
   const { status: isSubmitting, setTitleStatus, setDescriptionStatus } = useIssueSaveStatus();
   // hooks
-  const windowSize = useSize();
   const { data: currentUser } = useUser();
   const {
     issue: { getIssueDetailById },
@@ -134,7 +134,7 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
         disabled={!isEditable || isArchived}
       />
 
-      {windowSize[0] < 768 && (
+      {showProperties && (
         <PeekOverviewProperties
           workspaceSlug={workspaceSlug}
           projectId={projectId}

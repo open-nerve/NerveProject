@@ -7,7 +7,6 @@ import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueIntake, Project } from "@nerve/api-client";
-import { EUserPermissions } from "@nerve/constants";
 import { toasts } from "@/lib/fake-toast";
 import { acme, beta, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -297,8 +296,8 @@ describe("the project's intake turned off (P5b T11 m2)", () => {
   });
 
   it("offers an admin, on the embed, a pending one of a project not held, its intake not known to be on: copy alone", () => {
-    // offeredOn itself (T11 O4): no page gets here, the permission store giving no role in a project it does not hold
+    // offeredOn itself (T11 O4): no page gets here, the permission store letting no one act in a project it does not hold
     const detail = detailOf("x", { intake: intakeOf("pending"), created_by_id: "u-me", sequence_id: 7 });
-    expect(offeredOn(detail, undefined, EUserPermissions.ADMIN, "u-me", "embed")).toEqual(["copy"]);
+    expect(offeredOn(detail, undefined, { triage: true, delete: true }, "embed")).toEqual(["copy"]);
   });
 });
