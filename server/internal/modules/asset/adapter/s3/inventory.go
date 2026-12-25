@@ -51,9 +51,10 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 		raw, ok := strings.CutPrefix(aws.ToString(object.Key), s.cfg.Prefix)
 		key, err := domain.ParseObjectKey(raw)
 		if ok && err != nil {
-			// Not nerve's, such as a folder made in the S3 console, which for the
-			// prefix's own leaves no name here. Whoever put it there has to take
-			// it away; the prefix is configuration, whose values are not logged.
+			// Not nerve's: a folder made in the S3 console, for one, whose name is
+			// empty here when it is the prefix's own. Whoever put it there has to
+			// take it away. The prefix is left out: it is configuration, whose
+			// values are not logged.
 			return app.ObjectPage{}, fmt.Errorf("invalid S3 inventory entry %.100q under the prefix", raw)
 		}
 		if !ok || key <= last || !validObjectMetadata(object.Size, object.ETag, object.LastModified) {
