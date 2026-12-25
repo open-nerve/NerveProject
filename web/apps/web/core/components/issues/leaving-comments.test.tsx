@@ -396,10 +396,14 @@ describe.each(Object.entries(closings))("closing the peek by %s", (_how, close) 
     await open("peek");
     await untilComments();
     await type(composer()!, "Mine");
+    // The editor takes an Escape pressed in it: the peek closes by one pressed beside it.
+    const besideEditor = () => act(async () => composer()!.blur());
+    await besideEditor();
     await close();
     expect([asked(), peeked()]).toEqual([true, true]);
     await stay();
     expect([peeked(), composer()!.textContent]).toEqual([true, "Mine"]);
+    await besideEditor();
     await close();
     await discard();
     expect([asked(), peeked(), sent()]).toEqual([false, false, []]);

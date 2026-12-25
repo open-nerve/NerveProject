@@ -132,7 +132,8 @@ export const closings = {
     return down;
   },
   Escape: async () => {
-    const down = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    // An editor takes the Escape pressed in it, which it knows by the key's code.
+    const down = new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true });
     await press(document.activeElement!, down);
     await settled();
     return down;
