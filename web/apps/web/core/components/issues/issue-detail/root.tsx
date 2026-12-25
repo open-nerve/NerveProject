@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useLayoutEffect } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
@@ -57,7 +58,21 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     link,
   } = useIssueDetail();
   const { allowPermissions } = useUserPermissions();
-  const { issueDetailSidebarCollapsed } = useAppTheme();
+  const { issueDetailSidebarCollapsed, toggleIssueDetailSidebar } = useAppTheme();
+
+  // On a narrow window (below md) the sidebar covers the work item: closed there, until the header's button opens it.
+  // Crossing that width alone closes it or opens it; a resize that does not (a phone's keyboard) leaves it as it is.
+  useLayoutEffect(() => {
+    let wasNarrow: boolean | undefined;
+    const follow = () => {
+      const narrow = window.innerWidth < 768;
+      if (narrow !== wasNarrow) toggleIssueDetailSidebar(narrow);
+      wasNarrow = narrow;
+    };
+    follow();
+    window.addEventListener("resize", follow);
+    return () => window.removeEventListener("resize", follow);
+  }, [toggleIssueDetailSidebar]);
 
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
 

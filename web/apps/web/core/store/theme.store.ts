@@ -13,7 +13,8 @@ export interface IThemeStore {
   sidebarPeek: boolean | undefined;
   isExtendedProjectSidebarOpened: boolean | undefined;
   profileSidebarCollapsed: boolean | undefined;
-  issueDetailSidebarCollapsed: boolean | undefined;
+  /** Whether the sidebar of a work item's own page is closed: by the window's width, and its header's button. */
+  issueDetailSidebarCollapsed: boolean;
   /** Whether the settings' navigation is closed, on a narrow screen: closed until opened. */
   settingsSidebarCollapsed: boolean;
   // actions
@@ -33,7 +34,7 @@ export class ThemeStore implements IThemeStore {
   sidebarPeek: boolean | undefined = undefined;
   isExtendedProjectSidebarOpened: boolean | undefined = undefined;
   profileSidebarCollapsed: boolean | undefined = undefined;
-  issueDetailSidebarCollapsed: boolean | undefined = undefined;
+  issueDetailSidebarCollapsed: boolean = false;
   settingsSidebarCollapsed: boolean = true;
 
   constructor() {
@@ -117,12 +118,7 @@ export class ThemeStore implements IThemeStore {
   };
 
   toggleIssueDetailSidebar = (collapsed?: boolean) => {
-    if (collapsed === undefined) {
-      this.issueDetailSidebarCollapsed = !this.issueDetailSidebarCollapsed;
-    } else {
-      this.issueDetailSidebarCollapsed = collapsed;
-    }
-    localStorage.setItem("issue_detail_sidebar_collapsed", this.issueDetailSidebarCollapsed.toString());
+    this.issueDetailSidebarCollapsed = collapsed ?? !this.issueDetailSidebarCollapsed;
   };
 
   /**

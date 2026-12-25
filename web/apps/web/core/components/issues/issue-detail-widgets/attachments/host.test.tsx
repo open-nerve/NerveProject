@@ -29,7 +29,9 @@ vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => tab.app.user.permission,
   useUser: () => ({ data: undefined }),
 }));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: true }) }));
+vi.mock("@/hooks/store/use-app-theme", () => ({
+  useAppTheme: () => ({ issueDetailSidebarCollapsed: true, toggleIssueDetailSidebar: () => {} }),
+}));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 // Keep the actual main/peek conditional bodies, title, widgets and asset controls; unrelated leaves are inert.
