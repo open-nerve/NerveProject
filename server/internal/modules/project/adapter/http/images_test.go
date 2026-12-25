@@ -3,7 +3,6 @@ package httpadapter_test
 import (
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -30,21 +29,5 @@ func TestProjectCoverImageProblems(t *testing.T) {
 				}
 			}
 		})
-	}
-	h := newServer(t, fakes{update: &fakeUpdate{err: shared.ServerBusy(time.Second)}})
-	res, _ := do(t, h, request(http.MethodPatch, "/api/v0/projects/"+webID.String(), "alice", `{}`))
-	if res.StatusCode != 503 || res.Header.Get("Retry-After") != "1" {
-		t.Fatal("gate refusal lost retry contract", res.StatusCode, res.Header)
-	}
-}
-
-func TestProjectImageReadBusy(t *testing.T) {
-	failure := shared.ServerBusy(time.Second)
-	h := newServer(t, fakes{get: &fakeGet{err: failure}, list: &fakeList{err: failure}})
-	for _, path := range []string{"/api/v0/projects/" + webID.String(), "/api/v0/workspaces/acme/projects"} {
-		res, _ := do(t, h, request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != 503 || res.Header.Get("Retry-After") != "1" {
-			t.Fatal("read gate lost retry contract", res.StatusCode, res.Header)
-		}
 	}
 }

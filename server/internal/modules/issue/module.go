@@ -180,7 +180,7 @@ type Deps struct {
 	BatchEvents shared.EventBatchPublisher
 	Pool        *pgxpool.Pool
 	// Tx are the transactions of the module's writes, each of which waits
-	// for a lock at most issue.write_lock_timeout (bootstrap/gate.go).
+	// for a lock at most database.lock_timeout (bootstrap/transactions.go).
 	Tx shared.TxManager
 	// JobTx retains PostgreSQL errors for River retries, with the same lock timeout.
 	JobTx                shared.TxManager

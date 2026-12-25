@@ -3,7 +3,7 @@
   "info": {
     "title": "Nerve API",
     "version": "v0",
-    "description": "The HTTP API of Nerve. The web app is one client of it; every account can use every endpoint the same way. Every operation lists the problem codes it can answer in x-problem-codes; the top-level x-problem-codes can come from every operation, and an operation that needs a bearer token can also answer unauthorized.",
+    "description": "The HTTP API of Nerve. The web app is one client of it; every account can use every endpoint the same way. Every operation lists the problem codes it can answer in x-problem-codes; the top-level x-problem-codes can come from every operation, and an operation that needs a bearer token can also answer unauthorized. An operation that lists server_busy answers it, 503, when it would wait too long for its turn: send the same request again after the seconds Retry-After gives.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -512,7 +512,8 @@
         "description": "Returns new tokens of the same session and retires the refresh token sent: the next refresh uses the refresh_token of this response. The session's end, refresh_token_expires_at, never moves. Any refresh token but the current one of a session that has not ended answers identity.refresh_token_invalid; one this session issued before under the current signing key also ends the session, since someone else holds a copy of it.",
         "security": [],
         "x-problem-codes": [
-          "identity.refresh_token_invalid"
+          "identity.refresh_token_invalid",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -584,7 +585,9 @@
             "bearer": []
           }
         ],
-        "x-problem-codes": [],
+        "x-problem-codes": [
+          "server_busy"
+        ],
         "responses": {
           "200": {
             "description": "The caller's account.",
@@ -618,7 +621,8 @@
           "asset.not_found",
           "asset.not_uploaded",
           "asset.bound",
-          "asset.scope_changed"
+          "asset.scope_changed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -662,7 +666,8 @@
         ],
         "x-problem-codes": [
           "workspace.sole_admin",
-          "project.sole_admin"
+          "project.sole_admin",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -837,7 +842,8 @@
           }
         ],
         "x-problem-codes": [
-          "validation_failed"
+          "validation_failed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1044,7 +1050,9 @@
             "bearer": []
           }
         ],
-        "x-problem-codes": [],
+        "x-problem-codes": [
+          "server_busy"
+        ],
         "responses": {
           "200": {
             "description": "The caller's workspaces.",
@@ -1076,7 +1084,8 @@
         "x-problem-codes": [
           "workspace.creation_disabled",
           "validation_failed",
-          "workspace.slug_taken"
+          "workspace.slug_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1124,7 +1133,8 @@
           }
         ],
         "x-problem-codes": [
-          "workspace.not_found"
+          "workspace.not_found",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -1161,7 +1171,8 @@
           "asset.not_found",
           "asset.not_uploaded",
           "asset.bound",
-          "asset.scope_changed"
+          "asset.scope_changed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1203,7 +1214,8 @@
         ],
         "x-problem-codes": [
           "workspace.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -1234,7 +1246,8 @@
           }
         ],
         "x-problem-codes": [
-          "workspace.not_found"
+          "workspace.not_found",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -1274,7 +1287,8 @@
         "x-problem-codes": [
           "workspace.not_found",
           "workspace.sole_admin",
-          "project.sole_admin"
+          "project.sole_admin",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -1339,7 +1353,8 @@
         "x-problem-codes": [
           "validation_failed",
           "workspace.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1397,7 +1412,8 @@
           "validation_failed",
           "workspace.member_not_found",
           "forbidden",
-          "workspace.own_membership"
+          "workspace.own_membership",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1441,7 +1457,8 @@
           "workspace.member_not_found",
           "forbidden",
           "workspace.own_membership",
-          "project.sole_admin"
+          "project.sole_admin",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -1479,7 +1496,8 @@
           }
         ],
         "x-problem-codes": [
-          "workspace.invitation_not_found"
+          "workspace.invitation_not_found",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -1513,7 +1531,8 @@
           "validation_failed",
           "workspace.invitation_not_found",
           "forbidden",
-          "workspace.invitation_responded"
+          "workspace.invitation_responded",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1555,7 +1574,8 @@
         ],
         "x-problem-codes": [
           "workspace.invitation_not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -1588,7 +1608,8 @@
         "x-problem-codes": [
           "workspace.invitation_not_found",
           "workspace.invitation_email_mismatch",
-          "workspace.invitation_responded"
+          "workspace.invitation_responded",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1638,7 +1659,8 @@
         "x-problem-codes": [
           "workspace.invitation_not_found",
           "workspace.invitation_email_mismatch",
-          "workspace.invitation_responded"
+          "workspace.invitation_responded",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1747,7 +1769,8 @@
         ],
         "x-problem-codes": [
           "validation_failed",
-          "workspace.not_found"
+          "workspace.not_found",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -1846,7 +1869,8 @@
           "asset.not_found",
           "asset.not_uploaded",
           "asset.bound",
-          "asset.scope_changed"
+          "asset.scope_changed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2026,7 +2050,8 @@
         ],
         "x-problem-codes": [
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -2058,7 +2083,8 @@
         ],
         "x-problem-codes": [
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -2097,7 +2123,8 @@
         ],
         "x-problem-codes": [
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -2136,7 +2163,8 @@
         ],
         "x-problem-codes": [
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -2176,7 +2204,8 @@
         "x-problem-codes": [
           "project.not_found",
           "forbidden",
-          "project.sole_admin"
+          "project.sole_admin",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -2241,7 +2270,8 @@
         "x-problem-codes": [
           "validation_failed",
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2293,7 +2323,8 @@
           "project.member_not_found",
           "forbidden",
           "project.own_membership",
-          "project.role_too_high"
+          "project.role_too_high",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2337,7 +2368,8 @@
           "project.member_not_found",
           "forbidden",
           "project.own_membership",
-          "project.role_too_high"
+          "project.role_too_high",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -2403,7 +2435,8 @@
           "validation_failed",
           "project.not_found",
           "forbidden",
-          "project.state_name_taken"
+          "project.state_name_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2455,7 +2488,8 @@
           "project.state_not_found",
           "forbidden",
           "project.state_name_taken",
-          "project.state_last_in_group"
+          "project.state_last_in_group",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2500,7 +2534,8 @@
           "forbidden",
           "project.state_in_use",
           "project.state_default",
-          "project.state_last_in_group"
+          "project.state_last_in_group",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -2532,7 +2567,8 @@
         ],
         "x-problem-codes": [
           "project.state_not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -2674,7 +2710,8 @@
           "validation_failed",
           "project.not_found",
           "forbidden",
-          "project.label_name_taken"
+          "project.label_name_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2725,7 +2762,8 @@
           "validation_failed",
           "project.label_not_found",
           "forbidden",
-          "project.label_name_taken"
+          "project.label_name_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -2767,7 +2805,8 @@
         ],
         "x-problem-codes": [
           "project.label_not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -4594,7 +4633,7 @@
           "issue"
         ],
         "summary": "Subscribe to a work item",
-        "description": "For the admins, members and guests of its project, as getIssue: the caller subscribes himself to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that he did not create as a guest who sees only his own answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not read, forbidden; both are answered before any lock. Then, with the work item's row locked, and not its project, the work item and the caller's sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item's row longer than the lock timeout of the writes on work items answers server_busy, with Retry-After: try again then.",
+        "description": "For the admins, members and guests of its project, as getIssue: the caller subscribes himself to the work item. A work item that does not exist, is deleted, whose project the caller does not see, whose project or workspace is being deleted, or that he did not create as a guest who sees only his own answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not read, forbidden; both are answered before any lock. Then, with the work item's row locked, and not its project, the work item and the caller's sight of it and role are decided again. A caller who subscribes already is answered the same, and nothing is written. An archived work item, or one of an archived project, is subscribed to as any other. The subscription is made by the caller at the moment of the request; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.",
         "security": [
           {
             "bearer": []
@@ -4627,7 +4666,7 @@
           "issue"
         ],
         "summary": "Unsubscribe from a work item",
-        "description": "For whom subscribeIssue is, with its refusals in its order and its lock: the caller's subscription to the work item is deleted, by him at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item's row longer than the lock timeout of the writes on work items answers server_busy, with Retry-After: try again then.",
+        "description": "For whom subscribeIssue is, with its refusals in its order and its lock: the caller's subscription to the work item is deleted, by him at the moment of the request. A caller who does not subscribe is answered the same, and nothing is written. An archived work item, or one of an archived project, is unsubscribed from as any other; the work item itself is not changed and has no activity for it. A wait for the work item's row that lasts too long answers server_busy, with Retry-After: try again then.",
         "security": [
           {
             "bearer": []
@@ -5708,7 +5747,8 @@
         "x-problem-codes": [
           "validation_failed",
           "project.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -6953,7 +6993,8 @@
         ],
         "x-problem-codes": [
           "workspace.not_found",
-          "validation_failed"
+          "validation_failed",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -6994,7 +7035,7 @@
           "notification"
         ],
         "summary": "Change the caller's notification",
-        "description": "Changes the states of the caller's own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another's, is of a workspace of which the caller is not an active member, of a project he does not read now, or, in a project where he sees only his own work items, of a work item he did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller's own notification that he sees, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a lock not had within the work items' lock wait answers server_busy. The answer is the notification as listNotifications answers it.",
+        "description": "Changes the states of the caller's own notification, each on its own: read true marks it read when it is not, with read_at the moment of the change, and keeps it as it is when it is; false marks it unread. archived does the same with archived_at. snoozed_till, a moment after now, snoozes it until then; null ends its snooze. A field left out stays as it is; {} changes nothing and answers the notification. A notification that does not exist, is deleted, is another's, is of a workspace of which the caller is not an active member, of a project he does not read now, or, in a project where he sees only his own work items, of a work item he did not create, answers notification.not_found, the same answer as an id that never was. That is decided before the values are: a snoozed_till that is not after now answers 422 must_be_future on snoozed_till on the caller's own notification that he sees, and notification.not_found on any other. null for read or archived, or a value of another type, answers 400 bad_request. The notification is locked and the moment read after the lock; a wait for the lock that lasts too long answers server_busy. The answer is the notification as listNotifications answers it.",
         "security": [
           {
             "bearer": []
@@ -7086,7 +7127,8 @@
           "validation_failed",
           "project.not_found",
           "forbidden",
-          "navigation.views_disabled"
+          "navigation.views_disabled",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7168,7 +7210,8 @@
         "x-problem-codes": [
           "validation_failed",
           "workspace.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7251,7 +7294,8 @@
           "validation_failed",
           "navigation.view_not_found",
           "forbidden",
-          "navigation.views_disabled"
+          "navigation.views_disabled",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7294,7 +7338,8 @@
         "x-problem-codes": [
           "navigation.view_not_found",
           "forbidden",
-          "navigation.views_disabled"
+          "navigation.views_disabled",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -7360,7 +7405,8 @@
           "validation_failed",
           "workspace.not_found",
           "forbidden",
-          "navigation.favorite_folder_name_taken"
+          "navigation.favorite_folder_name_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7421,7 +7467,8 @@
           "validation_failed",
           "navigation.favorite_not_found",
           "forbidden",
-          "navigation.favorite_folder_name_taken"
+          "navigation.favorite_folder_name_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7463,7 +7510,8 @@
         ],
         "x-problem-codes": [
           "navigation.favorite_not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -7491,7 +7539,8 @@
         "x-problem-codes": [
           "validation_failed",
           "issue.not_found",
-          "project.not_found"
+          "project.not_found",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7619,7 +7668,8 @@
           "webhook.url_not_allowed",
           "webhook.url_unresolvable",
           "webhook.url_taken",
-          "webhook.limit_reached"
+          "webhook.limit_reached",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7704,7 +7754,8 @@
           "forbidden",
           "webhook.url_not_allowed",
           "webhook.url_unresolvable",
-          "webhook.url_taken"
+          "webhook.url_taken",
+          "server_busy"
         ],
         "requestBody": {
           "required": true,
@@ -7746,7 +7797,8 @@
         ],
         "x-problem-codes": [
           "webhook.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "204": {
@@ -7778,7 +7830,8 @@
         ],
         "x-problem-codes": [
           "webhook.not_found",
-          "forbidden"
+          "forbidden",
+          "server_busy"
         ],
         "responses": {
           "200": {
@@ -7818,7 +7871,8 @@
         "x-problem-codes": [
           "webhook.not_found",
           "forbidden",
-          "webhook.delivery_disabled"
+          "webhook.delivery_disabled",
+          "server_busy"
         ],
         "responses": {
           "202": {

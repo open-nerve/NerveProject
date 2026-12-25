@@ -78,11 +78,12 @@ type fakes struct {
 type fakeList struct {
 	calls []string
 	lists map[string][]domain.Workspace
+	err   error
 }
 
 func (f *fakeList) Execute(ctx context.Context) ([]domain.Workspace, error) {
 	f.calls = append(f.calls, caller(ctx))
-	return f.lists[caller(ctx)], nil
+	return f.lists[caller(ctx)], f.err
 }
 
 type fakeCreate struct {
@@ -101,11 +102,15 @@ func (f *fakeCreate) Execute(ctx context.Context, w domain.NewWorkspace) (domain
 type fakeGet struct {
 	calls      []string
 	workspaces map[string]domain.Workspace // "caller slug" → workspace
+	err        error
 }
 
 func (f *fakeGet) Execute(ctx context.Context, slug string) (domain.Workspace, error) {
 	key := caller(ctx) + " " + slug
 	f.calls = append(f.calls, key)
+	if f.err != nil {
+		return domain.Workspace{}, f.err
+	}
 	w, ok := f.workspaces[key]
 	if !ok {
 		return domain.Workspace{}, domain.ErrNotFound

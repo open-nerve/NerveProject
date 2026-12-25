@@ -214,14 +214,16 @@ func TestMarkAllNotificationsRead(t *testing.T) {
 }
 
 // Mark-all-read's refusals, as the contract declares them: the
-// workspace's and a filter's; and a failure.
+// workspace's and a filter's, a lock not had in time (with Retry-After: 1);
+// and a failure.
 func TestMarkAllNotificationsReadRefusals(t *testing.T) {
-	for _, tt := range workspaceRefusals(t, typeInMentions(t)) {
+	for _, tt := range append(workspaceRefusals(t, typeInMentions(t)),
+		refusal{"a lock not had in time", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy}) {
 		f := newFakes()
 		f.mark.err = tt.err
-		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, markPath, "alice", `{"tab":"mentions","type":["assigned"]}`)); res.StatusCode != tt.status ||
-			body != tt.want+"\n" {
-			t.Errorf("%s: POST = %d %s, want %d %s", tt.name, res.StatusCode, body, tt.status, tt.want)
+		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, markPath, "alice", `{"tab":"mentions","type":["assigned"]}`))
+		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+			t.Errorf("%s: POST = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 		}
 	}
 }

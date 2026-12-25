@@ -111,9 +111,13 @@ func Provide(pool *pgxpool.Pool) Provided {
 type Deps struct {
 	Pool *pgxpool.Pool
 	// Tx are the transactions of the webhooks' writes, which enter no write
-	// gate, answer no server_busy and take no credential lock (spec R11),
-	// and of a delivery's recheck and log (M8 P2c spec R10).
+	// gate and take no credential lock (spec R11): each lock wait at most
+	// database.lock_timeout, answered server_busy past it
+	// (bootstrap/transactions.go).
 	Tx shared.TxManager
+	// JobTx are those of a delivery's recheck and log (M8 P2c spec R10) and
+	// of the relink, which wait for a lock as long as their job may.
+	JobTx shared.TxManager
 	// ReadTx supplies the reads' read-only snapshot transactions, each its
 	// own, a delivery's render's too (M8 P2c spec R6).
 	ReadTx     shared.TxManager
@@ -187,10 +191,10 @@ func New(d Deps) *Module {
 		Sealer: d.Sealer, Clock: d.Clock, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
 	drains := riveradapter.NewDrains(d.Inserter)
 	drain := app.NewDrain(app.DrainDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
-		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, time.Now), Tx: d.Tx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now,
+		Slots: app.NewLimiter(d.WorkspaceInFlight, slowHold, time.Now), Tx: d.JobTx, ReadTx: d.ReadTx, Clock: d.Clock, RuntimeNow: time.Now,
 		NewID: uuid.NewV7, Enabled: d.DeliveryEnabled, RetryDelays: d.RetryDelays, DisableAfter: d.DisableAfter, Version: d.Version,
 		Slice: slice, SlowAttempt: slowAttempt, StartedAt: d.Clock.Now(), Logger: d.Logger})
-	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.Tx, RuntimeNow: time.Now, Lease: lease,
+	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.JobTx, RuntimeNow: time.Now, Lease: lease,
 		Enabled: d.DeliveryEnabled})
 	return &Module{uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),

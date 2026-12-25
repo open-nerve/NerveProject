@@ -3,10 +3,11 @@
 # 一个 View 装两种视图（project_id 为空即工作区视图），filters 是两种键的并集（13 个），
 # 哪一种收哪些键、什么值由用例按视图的种类判（422），结构由请求体的检查判（400）。
 # 显示的两项与图标引 ../common.yaml（M6/P3b R5、P3b R5）；没有 PUT（D24）。
+# 每个写都不进写闸门，只在等锁到期（database.lock_timeout）时答 server_busy。
 # 收藏（P3c spec §2.4）：本人在工作区的收藏，五种（FavoriteKind，view 兼指两种视图）；
-# 回答平铺目标此刻的名字与图标（R8）；建在已有时答 200 原样、新建答 201；不声明 server_busy。
+# 回答平铺目标此刻的名字与图标（R8）；建在已有时答 200 原样、新建答 201。
 # 最近访问（P3d spec §2.4）：本人在工作区的最近访问，两种（RecentVisitKind），工作区与项目由目标推出；记录答 204
-# （新记与重访同），列表先过滤后取 20、带目标此刻的摘要（项目的行 issue 为 null）；三种角色都能用，不声明 forbidden、server_busy。
+# （新记与重访同），列表先过滤后取 20、带目标此刻的摘要（项目的行 issue 为 null）；三种角色都能用，不声明 forbidden。
 openapi: 3.1.0
 info:
   title: Nerve navigation API
@@ -58,7 +59,7 @@ paths:
         Everything is decided after the workspace's and the project's rows
         are locked, and written at one moment by the caller.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.not_found, forbidden, navigation.views_disabled]
+      x-problem-codes: [validation_failed, project.not_found, forbidden, navigation.views_disabled, server_busy]
       requestBody:
         required: true
         content:
@@ -115,7 +116,7 @@ paths:
         the workspace's row is locked, and written at one moment by the
         caller.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, server_busy]
       requestBody:
         required: true
         content:
@@ -179,7 +180,7 @@ paths:
         nothing and answers the view, its updated_at kept; any other is
         written at one moment by the caller.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, navigation.view_not_found, forbidden, navigation.views_disabled]
+      x-problem-codes: [validation_failed, navigation.view_not_found, forbidden, navigation.views_disabled, server_busy]
       requestBody:
         required: true
         content:
@@ -212,7 +213,7 @@ paths:
         turned off answers navigation.views_disabled. The view is deleted
         at one moment by the caller.
       security: [{bearer: []}]
-      x-problem-codes: [navigation.view_not_found, forbidden, navigation.views_disabled]
+      x-problem-codes: [navigation.view_not_found, forbidden, navigation.views_disabled, server_busy]
       responses:
         '204':
           description: The view is deleted.
@@ -281,7 +282,7 @@ paths:
         undeleted folders in the workspace has answers
         navigation.favorite_folder_name_taken.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden, navigation.favorite_folder_name_taken]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, navigation.favorite_folder_name_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -332,7 +333,7 @@ paths:
         answers navigation.favorite_folder_name_taken, its own in another
         case not.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, navigation.favorite_not_found, forbidden, navigation.favorite_folder_name_taken]
+      x-problem-codes: [validation_failed, navigation.favorite_not_found, forbidden, navigation.favorite_folder_name_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -363,7 +364,7 @@ paths:
         caller, a folder with every favorite it holds, whatever their
         targets.
       security: [{bearer: []}]
-      x-problem-codes: [navigation.favorite_not_found, forbidden]
+      x-problem-codes: [navigation.favorite_not_found, forbidden, server_busy]
       responses:
         '204':
           description: The favorite is deleted.
@@ -396,7 +397,7 @@ paths:
         the 20 latest, whether he sees their targets or not, are deleted
         for good.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, issue.not_found, project.not_found]
+      x-problem-codes: [validation_failed, issue.not_found, project.not_found, server_busy]
       requestBody:
         required: true
         content:

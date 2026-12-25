@@ -1352,9 +1352,8 @@ paths:
         archived work item, or one of an archived project, is subscribed to
         as any other. The subscription is made by the caller at the moment
         of the request; the work item itself is not changed and has no
-        activity for it. A wait for the work item's row longer than the
-        lock timeout of the writes on work items answers server_busy, with
-        Retry-After: try again then.
+        activity for it. A wait for the work item's row that lasts too long
+        answers server_busy, with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:
@@ -1376,9 +1375,8 @@ paths:
         answered the same, and nothing is written. An archived work item,
         or one of an archived project, is unsubscribed from as any other;
         the work item itself is not changed and has no activity for it. A
-        wait for the work item's row longer than the lock timeout of the
-        writes on work items answers server_busy, with Retry-After: try
-        again then.
+        wait for the work item's row that lasts too long answers server_busy,
+        with Retry-After: try again then.
       security: [{bearer: []}]
       x-problem-codes: [issue.not_found, forbidden, server_busy]
       responses:

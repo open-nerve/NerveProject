@@ -267,12 +267,12 @@ func (w deactivationWorld) carolsWithBob(t *testing.T, slug string, removed bool
 
 // The command has no deadline of its own (M3 design 3.9, README): while
 // bob's membership of Lab is held it waits, still after twice the request
-// timeout its configuration gives the server, having written his account,
-// his profile, his sessions, the invitations to his address and his
-// memberships of acme and beta; and an interruption, its context's end as
-// SIGINT or SIGTERM ends it (cmd/nerve), rolls it all back: it fails, and
-// no row of any table changes. Run again once the row is free, it
-// deactivates bob.
+// timeout and the lock timeout its configuration gives the server's
+// requests, having written his account, his profile, his sessions, the
+// invitations to his address and his memberships of acme and beta; and an
+// interruption, its context's end as SIGINT or SIGTERM ends it (cmd/nerve),
+// rolls it all back: it fails, and no row of any table changes. Run again
+// once the row is free, it deactivates bob.
 func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
 	w := newDeactivationWorld(t)
 	w.clears(t, w.ops, w.lab)
@@ -281,7 +281,7 @@ func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
 	cfg := testConfig(t, w.url, false)
-	cfg.Server.RequestTimeout = 200 * time.Millisecond
+	cfg.Server.RequestTimeout, cfg.Database.LockTimeout = 200*time.Millisecond, 200*time.Millisecond
 	done := deactivatingUser(ctx, cfg, "bob@example.com")
 	pgtest.WaitForStatementLockWaitOn(t, w.pool, "project_members", 5*time.Second, "EndMemberships")
 	select {

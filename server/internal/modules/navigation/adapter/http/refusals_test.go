@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -14,6 +15,16 @@ type refusal struct {
 	err    error
 	status int
 	want   string
+}
+
+// answers reports whether res, with body, is the refusal r: its status, its
+// problem and, when nerve is busy, the second after which to try again.
+func (r refusal) answers(res *http.Response, body string) bool {
+	retryAfter := ""
+	if r.status == http.StatusServiceUnavailable {
+		retryAfter = "1"
+	}
+	return res.StatusCode == r.status && body == r.want+"\n" && res.Header.Get("Retry-After") == retryAfter
 }
 
 // refusals are every refusal the module's operations declare, by name, and
@@ -36,6 +47,8 @@ func refusals(t *testing.T) map[string]refusal {
 		"forbidden": {shared.Forbidden(), http.StatusForbidden, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`},
 		"views off": {domain.ErrViewsDisabled, http.StatusConflict, `{"status":409,"code":"navigation.views_disabled","title":"Conflict",` +
 			`"detail":"Views are turned off in this project; turn them on to change them."}`},
+		"busy": {shared.ServerBusy(time.Second), http.StatusServiceUnavailable,
+			`{"status":503,"code":"server_busy","title":"Service Unavailable","detail":"The server is busy; retry shortly."}`},
 		"failure": {errGone, http.StatusInternalServerError, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	}
 }
@@ -49,19 +62,19 @@ func TestTheRefusalsOfEachOperation(t *testing.T) {
 		refusals           []string
 	}{
 		{http.MethodGet, projectPath, "", []string{"no project", "forbidden", "failure"}},
-		{http.MethodPost, projectPath, `{"name":" "}`, []string{"invalid", "no project", "forbidden", "views off", "failure"}},
+		{http.MethodPost, projectPath, `{"name":" "}`, []string{"invalid", "no project", "forbidden", "views off", "busy", "failure"}},
 		{http.MethodGet, workspacePath, "", []string{"no workspace", "forbidden", "failure"}},
-		{http.MethodPost, workspacePath, `{"name":" "}`, []string{"invalid", "no workspace", "forbidden", "failure"}},
+		{http.MethodPost, workspacePath, `{"name":" "}`, []string{"invalid", "no workspace", "forbidden", "busy", "failure"}},
 		{http.MethodGet, viewPath, "", []string{"no view", "forbidden", "failure"}},
-		{http.MethodPatch, viewPath, `{"name":" "}`, []string{"invalid", "no view", "forbidden", "views off", "failure"}},
-		{http.MethodDelete, viewPath, "", []string{"no view", "forbidden", "views off", "failure"}},
+		{http.MethodPatch, viewPath, `{"name":" "}`, []string{"invalid", "no view", "forbidden", "views off", "busy", "failure"}},
+		{http.MethodDelete, viewPath, "", []string{"no view", "forbidden", "views off", "busy", "failure"}},
 	} {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &fakes{err: tt.err}
 			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
-			if res.StatusCode != tt.status || body != tt.want+"\n" {
-				t.Errorf("%s %s, %s: %d %s, want %d %s", op.method, op.path, name, res.StatusCode, body, tt.status, tt.want)
+			if !tt.answers(res, body) {
+				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
 			if len(f.calls) != 1 {
 				t.Errorf("%s %s, %s: the use cases got %+v, want one call", op.method, op.path, name, f.calls)

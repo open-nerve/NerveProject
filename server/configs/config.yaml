@@ -29,6 +29,10 @@ database:
   auto_migrate: true
   # COMMIT、ROLLBACK 自己的期限：它们不随请求期限取消
   commit_timeout: 2s
+  # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。加上 issue.write_gate.max_wait
+  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期由 River 重试；投递 Webhook、清理文件的任务和
+  # 命令行（nerve users、nerve workspaces）没有这个上限
+  lock_timeout: 5s
 
 auth:
   # 是否开放注册。基础配置（也就是 prod）关闭；config.dev.yaml、config.test.yaml 覆盖为 true。
@@ -159,8 +163,6 @@ issue:
     per_project: 2
     max_wait: 2s
     max_queue: 64
-  # 这些写的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy。加上 write_gate.max_wait 必须短于 server.request_timeout
-  write_lock_timeout: 5s
 
 # 迭代与模块的维护（M6 P1、P2 spec 2.4，P3b spec 2.5）：已删除项目的迭代、模块、模块成员、模块链接与两页的个人偏好按批软删，每批一个事务，
 # 每次运行至多 delete_budget 后由 River 稍后续跑；

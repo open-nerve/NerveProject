@@ -21,7 +21,7 @@ func p5ReadsThroughFullGate(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Server.RequestTimeout = 30 * time.Second
 		cfg.Issue.WriteGate = config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}
-		cfg.Issue.WriteLockTimeout = 25 * time.Second
+		cfg.Database.LockTimeout = 25 * time.Second
 	})
 	hot := w.newWorkItem(t)
 	archived := w.doneWorkItem(t)

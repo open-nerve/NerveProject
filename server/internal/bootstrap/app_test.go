@@ -52,6 +52,14 @@ var client = &http.Client{Timeout: 5 * time.Second}
 // roomy is a rate no test here reaches; the tests of a limit set their own.
 var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
 
+// testDatabaseConfig are the timeouts of the tests' transactions, the apps'
+// (testConfig) and those a test begins itself: the lock timeout is under
+// testConfig's request timeout. It is a test-only value, which configuration
+// loading would refuse, the write gate's max_wait (testIssueConfig) and it
+// together not being under the request timeout; the test worlds'
+// configurations are never validated.
+var testDatabaseConfig = config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 4 * time.Second}
+
 // testConfig listens on a port the system picks and reports it through
 // server.addr_file. Password hashing is cheap: the tests hash many times.
 // The session cleanup runs when the app starts and then hourly: only the
@@ -72,7 +80,8 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			RequestTimeout:    5 * time.Second,
 			MaxBodyBytes:      1 << 20,
 		},
-		Database: config.DatabaseConfig{URL: dbURL, MaxConns: 4, AutoMigrate: autoMigrate, CommitTimeout: 2 * time.Second},
+		Database: config.DatabaseConfig{URL: dbURL, MaxConns: 4, AutoMigrate: autoMigrate,
+			CommitTimeout: testDatabaseConfig.CommitTimeout, LockTimeout: testDatabaseConfig.LockTimeout},
 		Auth: config.AuthConfig{
 			SignupEnabled:          true,
 			AccessTokenTTL:         15 * time.Minute,

@@ -206,10 +206,11 @@ func TestEachLockOfAReactivationIsItsStrength(t *testing.T) {
 }
 
 // The command has no deadline of its own: while acme's row is held it
-// waits, still after twice the request timeout its configuration gives the
-// server, and an interruption, its context's end as SIGINT or SIGTERM ends
-// it (cmd/nerve), rolls it back: it fails, and no row changes. Run again
-// once the row is free, it reactivates bob (README, M3 design 17.4).
+// waits, still after twice the request timeout and the lock timeout its
+// configuration gives the server's requests, and an interruption, its
+// context's end as SIGINT or SIGTERM ends it (cmd/nerve), rolls it back: it
+// fails, and no row changes. Run again once the row is free, it reactivates
+// bob (README, M3 design 17.4).
 func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
@@ -218,7 +219,7 @@ func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
 	ctx, interrupt := context.WithCancel(context.Background())
 	defer interrupt()
 	cfg := testConfig(t, url, false)
-	cfg.Server.RequestTimeout = 200 * time.Millisecond
+	cfg.Server.RequestTimeout, cfg.Database.LockTimeout = 200*time.Millisecond, 200*time.Millisecond
 	done := reactivatingBobWith(ctx, cfg)
 	pgtest.WaitForLockWaitOn(t, pool, "workspaces", 5*time.Second)
 	select {
