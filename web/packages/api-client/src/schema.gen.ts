@@ -7273,7 +7273,7 @@ export interface components {
              * @description The account whose write it was; null for the system's, as an automatic archive.
              */
             actor_id: string | null;
-            /** @description The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's (WebhookGone). Its updated_at tells an older snapshot from a newer. */
+            /** @description The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's alone (WebhookGone), without a name. Its updated_at tells an older snapshot from a newer. */
             data: components["schemas"]["WebhookIssue"] | components["schemas"]["WebhookGone"];
             /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
             changes: components["schemas"]["WebhookChange"][];
@@ -7308,7 +7308,7 @@ export interface components {
              * @description The account whose write it was; null for the system's, as an automatic archive.
              */
             actor_id: string | null;
-            /** @description The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's (WebhookCommentGone). */
+            /** @description The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's alone (WebhookCommentGone), without a comment_html. */
             data: components["schemas"]["IssueComment"] | components["schemas"]["WebhookCommentGone"];
             /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
             changes: components["schemas"]["WebhookChange"][];
@@ -7334,7 +7334,7 @@ export interface components {
              * @description The account whose write it was; null for the system's, as an automatic archive.
              */
             actor_id: string | null;
-            /** @description The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's (WebhookGone). */
+            /** @description The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's alone (WebhookGone), without a name. */
             data: components["schemas"]["Cycle"] | components["schemas"]["WebhookGone"];
             /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
             changes: components["schemas"]["WebhookChange"][];
@@ -7360,7 +7360,7 @@ export interface components {
              * @description The account whose write it was; null for the system's, as an automatic archive.
              */
             actor_id: string | null;
-            /** @description The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's (WebhookGone). */
+            /** @description The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's alone (WebhookGone), without a name. */
             data: components["schemas"]["Module"] | components["schemas"]["WebhookGone"];
             /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
             changes: components["schemas"]["WebhookChange"][];
@@ -7440,7 +7440,7 @@ export interface components {
              * @description The account whose write it was; null for the system's, as an automatic archive.
              */
             actor_id: string | null;
-            /** @description The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id (WebhookProjectGone). */
+            /** @description The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id alone (WebhookProjectGone), without a name. */
             data: components["schemas"]["WebhookProject"] | components["schemas"]["WebhookProjectGone"];
             /** @description What the write changed, in its order; empty for a creation, a deletion, an archive and an unarchive. */
             changes: components["schemas"]["WebhookChange"][];

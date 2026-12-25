@@ -760,6 +760,7 @@ components:
         id:
           type: string
           format: uuid
+    # data 是 anyOf，不是 oneOf：对外的那一份放开多余的属性，整个资源就也合“已删除”的形状，oneOf 便一个也不认
     WebhookIssueEvent:
       description: The body of a delivery of an event of a work item.
       type: object
@@ -792,8 +793,9 @@ components:
           description: >-
             The work item as it is at the attempt, read anew on each, whatever its
             reader (WebhookIssue); or, deleted by then, its id and its project's
-            (WebhookGone). Its updated_at tells an older snapshot from a newer.
-          oneOf:
+            alone (WebhookGone), without a name. Its updated_at tells an older
+            snapshot from a newer.
+          anyOf:
             - $ref: 'issue.yaml#/components/schemas/WebhookIssue'
             - $ref: '#/components/schemas/WebhookGone'
         changes:
@@ -835,8 +837,8 @@ components:
           description: >-
             The comment as it is at the attempt, read anew on each (IssueComment);
             or, it or its work item deleted by then, its id, its project's and its
-            work item's (WebhookCommentGone).
-          oneOf:
+            work item's alone (WebhookCommentGone), without a comment_html.
+          anyOf:
             - $ref: 'issue.yaml#/components/schemas/IssueComment'
             - $ref: '#/components/schemas/WebhookCommentGone'
         changes:
@@ -877,8 +879,9 @@ components:
         data:
           description: >-
             The cycle as it is at the attempt, read anew on each (Cycle); or,
-            deleted by then, its id and its project's (WebhookGone).
-          oneOf:
+            deleted by then, its id and its project's alone (WebhookGone),
+            without a name.
+          anyOf:
             - $ref: 'planning.yaml#/components/schemas/Cycle'
             - $ref: '#/components/schemas/WebhookGone'
         changes:
@@ -919,8 +922,9 @@ components:
         data:
           description: >-
             The module as it is at the attempt, read anew on each (Module); or,
-            deleted by then, its id and its project's (WebhookGone).
-          oneOf:
+            deleted by then, its id and its project's alone (WebhookGone),
+            without a name.
+          anyOf:
             - $ref: 'planning.yaml#/components/schemas/Module'
             - $ref: '#/components/schemas/WebhookGone'
         changes:
@@ -961,9 +965,9 @@ components:
         data:
           description: >-
             The project as it is at the attempt, read anew on each, whatever its
-            reader (WebhookProject); or, deleted by then, its id
-            (WebhookProjectGone).
-          oneOf:
+            reader (WebhookProject); or, deleted by then, its id alone
+            (WebhookProjectGone), without a name.
+          anyOf:
             - $ref: 'project.yaml#/components/schemas/WebhookProject'
             - $ref: '#/components/schemas/WebhookProjectGone'
         changes:

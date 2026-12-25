@@ -41,6 +41,14 @@ info:
     Every answer carries `X-Request-Id`: the one the request came with, if it
     is 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The
     instance's log has it: quote it when you report a problem.
+
+    ## Compatibility
+
+    nerve adds properties, enum values, problem codes and webhook event types
+    without changing the version in the path. A program must ignore those it
+    does not know, in an answer and in a webhook delivery. A request is the
+    other way round: a property or a query parameter that the operation does
+    not declare is refused.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -107,7 +115,20 @@ tags:
   - name: navigation
     description: Saved views of a project's or a workspace's work items, and the caller's own favorites in a workspace and his recent visits.
   - name: webhook
-    description: A workspace's webhooks, which post its events to the URLs its admins register.
+    description: |-
+      A workspace's webhooks, which post its events to the URLs its admins
+      register. What nerve posts comes after the operations, by event type.
+
+      A receiver must ignore the properties, enum values and event types it
+      does not know: nerve adds them without changing the version in the
+      path.
+
+      `data` is the resource as it is when the request is sent, not as it was
+      when the event happened. Once the resource is deleted, `data` has only
+      ids, whatever the event's type, `issue.updated` too: the resource's own
+      `id`, and the `project_id` and `issue_id` it was under. Tell the two
+      apart by a property only the whole resource has: `comment_html` for a
+      comment, `name` for all others.
   - name: audit
     description: The caller's own log of API calls.
 paths:

@@ -63,14 +63,14 @@ func TestOpenAPIHandsOutACopy(t *testing.T) {
 
 // The embedded document says what the bundled contract says: without the
 // texts written out at the end of the API's and of each operation's
-// description, and the notes on codes that go into them, kin-openapi's
-// models of the two write the same JSON. A hand
-// edit of openapi.json, or a bundle it was not written from again, shows
-// here in the server job, without waiting for gen-check-web. kin's model
-// drops four things of the text (an empty properties: {} and three
-// required: false): an edit there is for gen-check-web, which writes the
-// file again and compares; the two guards complete each other (M8 P3b spec
-// §2.6, R3).
+// description, the notes on codes that go into them, and which objects are
+// closed (TestTheDocumentClosesOnlyWhatARequestHolds), kin-openapi's models
+// of the two write the same JSON. A hand edit of openapi.json, or a bundle
+// it was not written from again, shows here in the server job, without
+// waiting for gen-check-web. kin's model drops four things of the text (an
+// empty properties: {} and three required: false): an edit there is for
+// gen-check-web, which writes the file again and compares; the two guards
+// complete each other (M8 P3b spec §2.6, R3).
 func TestTheDocumentSaysWhatTheContractSays(t *testing.T) {
 	contract, public := documents(t)
 	delete(contract.Extensions, "x-problem-code-notes")
@@ -88,11 +88,76 @@ func TestTheDocumentSaysWhatTheContractSays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("write the embedded document's model: %v", err)
 	}
-	if !bytes.Equal(got, want) {
+	closed := regexp.MustCompile(`"additionalProperties":false,?`)
+	if got, want = closed.ReplaceAll(got, nil), closed.ReplaceAll(want, nil); !bytes.Equal(got, want) {
 		at := firstDifference(got, want)
 		t.Errorf("the embedded document is not the contract's (run make gen-web): its model (%d bytes) differs from the contract's (%d) at byte %d:\n embedded %q\n contract %q",
 			len(got), len(want), at, around(got, at), around(want, at))
 	}
+}
+
+// An object a request holds is closed, as the contract closes them all:
+// nerve refuses a property it does not know there. Every other object is
+// open: a client generated from the document, or a receiver of webhooks
+// that checks against it, takes a property nerve adds later.
+func TestTheDocumentClosesOnlyWhatARequestHolds(t *testing.T) {
+	_, public := documents(t)
+	inRequests, elsewhere := map[*openapi3.Schema]bool{}, map[*openapi3.Schema]bool{}
+	for _, item := range public.Paths.Map() {
+		for _, p := range item.Parameters {
+			reach(p.Value.Schema, inRequests)
+		}
+		for _, op := range item.Operations() {
+			for _, p := range op.Parameters {
+				reach(p.Value.Schema, inRequests)
+			}
+			if op.RequestBody != nil {
+				reach(op.RequestBody.Value.Content["application/json"].Schema, inRequests)
+			}
+			for _, answer := range op.Responses.Map() {
+				for _, media := range answer.Value.Content {
+					reach(media.Schema, elsewhere)
+				}
+			}
+		}
+	}
+	for _, item := range public.Webhooks {
+		reach(item.Post.RequestBody.Value.Content["application/json"].Schema, elsewhere)
+	}
+	closed, open := 0, 0
+	for schema := range elsewhere {
+		if schema.Type.Includes("object") && !inRequests[schema] {
+			open++
+			if schema.AdditionalProperties.Has != nil {
+				t.Errorf("an object with %q, which no request holds, says additionalProperties", slices.Sorted(maps.Keys(schema.Properties)))
+			}
+		}
+	}
+	for schema := range inRequests {
+		if schema.Type.Includes("object") {
+			closed++
+			if has := schema.AdditionalProperties.Has; has == nil || *has {
+				t.Errorf("an object with %q, which a request holds, is open", slices.Sorted(maps.Keys(schema.Properties)))
+			}
+		}
+	}
+	if closed == 0 || open == 0 {
+		t.Errorf("the document has %d objects in requests and %d elsewhere: want some of each", closed, open)
+	}
+}
+
+// reach adds to seen the schema of ref and every schema under it.
+func reach(ref *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) {
+	if ref == nil || seen[ref.Value] {
+		return
+	}
+	s := ref.Value
+	seen[s] = true
+	for _, under := range slices.Concat(slices.Collect(maps.Values(s.Properties)), s.AllOf, s.OneOf, s.AnyOf) {
+		reach(under, seen)
+	}
+	reach(s.Items, seen)
+	reach(s.AdditionalProperties.Schema, seen)
 }
 
 // The texts written out are the problem codes a documentation page does not

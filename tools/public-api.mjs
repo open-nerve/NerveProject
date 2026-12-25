@@ -1,8 +1,14 @@
 // Writes server/internal/platform/apidoc/openapi.json, the API description nerve gives to those who write programs
 // against it (GET /api/v0/openapi.json, shown at /api-docs), from the bundled contract api/dist/openapi.yaml, which
-// nerve's own tests and client keep to. It says the same as the contract, with what the contract holds in extensions,
-// which a documentation page does not show, written out in the texts: the problem codes of each operation, with their
-// statuses, at the end of its description, and every code, its status and what it means at the end of the API's.
+// nerve's own tests and client keep to. It says the same as the contract but for two things.
+//
+// What the contract holds in extensions, which a documentation page does not show, is written out in the texts: the
+// problem codes of each operation, with their statuses, at the end of its description, and every code, its status and
+// what it means at the end of the API's.
+//
+// The contract closes every object, so that nerve's tests see a property an answer has and the contract does not. Here
+// only what a request holds is closed, as nerve refuses a property it does not know there. Anyone else who reads an
+// answer or a webhook delivery must let nerve add properties, and so must a client generated from this description.
 //
 // A code's status and its meaning are the server's own (api/problem-codes.json, exported from its source). Where the
 // server does not say one same sentence each time, the contract's x-problem-code-notes has it. A code without a status
@@ -64,6 +70,31 @@ const list = (codes) =>
   inOrder(codes)
     .map((code) => `- ${source[code].status} \`${code}\`: ${notes[code] ?? source[code].details[0]}`)
     .join("\n");
+
+/** The components node refers to, and those they refer to, added to found. */
+const reach = (node, found) => {
+  for (const [, kind, name] of JSON.stringify(node).matchAll(/"\$ref":"#\/components\/(\w+)\/([^"]+)"/g)) {
+    const component = contract.components[kind][name];
+    if (found.has(component)) continue;
+    found.add(component);
+    reach(component, found);
+  }
+  return found;
+};
+const inRequests = reach(
+  [
+    Object.values(contract.paths).map(({ parameters }) => parameters),
+    operations.map(({ parameters, requestBody }) => [parameters, requestBody]),
+  ],
+  new Set()
+);
+/** Opens every object of node but those a request holds. */
+const open = (node) => {
+  if (typeof node !== "object" || node === null || inRequests.has(node)) return;
+  if (node.additionalProperties === false) delete node.additionalProperties;
+  for (const child of Object.values(node)) open(child);
+};
+open([operations.map(({ responses }) => responses), contract.webhooks, contract.components]);
 
 for (const operation of operations) {
   const own = byStatus(operation["x-problem-codes"]);

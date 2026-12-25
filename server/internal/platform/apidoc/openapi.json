@@ -3,7 +3,7 @@
   "info": {
     "title": "Nerve API",
     "version": "v0",
-    "description": "The HTTP API of Nerve. The web app is one client of it; every account can\nuse every endpoint the same way.\n\n## Requests\n\nAn operation takes only the query parameters it declares, each at most\nonce. The exception is an array declared with `explode: true`, such as\n`start_date`: it is given once for each value. A parameter the operation\ndoes not declare, or one given twice, answers 422 `validation_failed` with\n`not_allowed` on its name. A boolean is `true` or `false`; anything else\nanswers 422 `validation_failed` with `invalid_format`. A query that cannot\nbe decoded, such as one with an unescaped semicolon, and a path parameter\nwith a NUL character or with bytes that are not UTF-8 answer 400\n`bad_request`. The path and the query are checked before the token.\n\nA request body is JSON of at most 1 MiB, unless the instance sets another\nlimit (`server.max_body_bytes`); a larger one answers 413\n`payload_too_large`.\n\n## Errors\n\nAn error is answered as `application/problem+json` (RFC 9457). Branch on\nits `code`: a code has one status and one meaning. `detail` is a sentence\nfor people, and `errors` names the fields of the request it refuses. Each\noperation lists the codes it can answer in `x-problem-codes`; the end of\nits description gives them with their statuses, and the end of this text\nevery code with its meaning.\n\nAn operation that lists `server_busy` answers it, 503, when it would wait\ntoo long for its turn: send the same request again after the seconds\n`Retry-After` gives.\n\nEvery answer carries `X-Request-Id`: the one the request came with, if it\nis 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The\ninstance's log has it: quote it when you report a problem.\n\n## Problem codes\n\n### Of any request\n\n`unauthorized` comes only from an operation that needs a token, `not_found` only from a path or a method that no\noperation has.\n\n- 400 `bad_request`: The request cannot be read: a parameter is missing or has the wrong form, the query cannot be decoded, or the body is not JSON of the operation's shape.\n- 500 `internal_error`: Something failed inside nerve; the instance's log has the cause.\n- 404 `not_found`: No operation has this path and method.\n- 413 `payload_too_large`: The request body, or the file sent, is larger than the instance takes.\n- 429 `rate_limited`: Too many requests; try again after the seconds `Retry-After` gives.\n- 401 `unauthorized`: There is no token, or it is invalid, expired or revoked.\n- 422 `validation_failed`: A value is refused, or a query parameter is unknown or given twice; `errors` names each.\n\n### Of single operations\n\nThe description of each operation ends with those it can answer.\n\n- 403 `forbidden`: You may see this, but your role does not let you do it.\n- 503 `server_busy`: The request would wait too long for its turn; send it again after the seconds `Retry-After` gives.\n- 409 `asset.bound`: This file is in use and cannot be deleted here.\n- 503 `asset.busy`: Previous content attempts are still being recovered. Please retry shortly.\n- 422 `asset.content_invalid`: The file does not match its declared size, type or image requirements.\n- 404 `asset.not_found`: The asset does not exist, or you cannot see it.\n- 409 `asset.not_uploaded`: The asset's content has not been completed.\n- 409 `asset.object_changed`: The content changed while it was being verified. Please try again.\n- 409 `asset.object_missing`: The source file content is not available.\n- 409 `asset.scope_changed`: The asset's scope or storage state changed. Please try again.\n- 503 `asset.storage_unavailable`: File storage is temporarily unavailable. Please retry shortly.\n- 413 `asset.too_large`: The asset exceeds the allowed file size.\n- 415 `asset.type_unsupported`: This purpose requires a JPEG, PNG, WebP or GIF image.\n- 403 `identity.account_deactivated`: This account is deactivated.\n- 404 `identity.api_token_not_found`: The API token does not exist.\n- 422 `identity.current_password_incorrect`: The current password is incorrect.\n- 409 `identity.email_taken`: An account with this e-mail address already exists.\n- 401 `identity.invalid_credentials`: The e-mail address or the password is incorrect.\n- 401 `identity.refresh_token_invalid`: The refresh token is not valid; sign in again.\n- 403 `identity.signup_disabled`: Sign-up is disabled on this instance.\n- 409 `issue.archived`: The work item is archived; unarchive it to change it.\n- 404 `issue.comment_not_found`: The comment does not exist, or you cannot see it.\n- 404 `issue.description_version_not_found`: The description version does not exist, or you cannot see it.\n- 409 `issue.draft_changed`: The draft's project changed. Please try again.\n- 404 `issue.draft_not_found`: The draft does not exist, or you cannot see it.\n- 409 `issue.in_triage`: The work item is in the project's intake; triage it before changing it.\n- 409 `issue.intake_closed`: The intake work item has been accepted, declined or marked a duplicate; it can no longer be edited in the intake.\n- 409 `issue.intake_disabled`: Intake is turned off in this project; turn it on to submit or triage work items.\n- 404 `issue.intake_not_found`: The intake work item does not exist, or you cannot see it.\n- 409 `issue.intake_transition_not_allowed`: The intake work item cannot move from its status to the one asked for.\n- 409 `issue.link_exists`: This work item already has this link.\n- 404 `issue.link_not_found`: The link does not exist, or you cannot see it.\n- 409 `issue.not_archivable`: Only a completed or cancelled work item can be archived; move it to such a state first.\n- 403 `issue.not_author`: Only the author can edit a comment; only the author or a project administrator can delete it.\n- 404 `issue.not_found`: The work item does not exist, or you cannot see it.\n- 409 `issue.reaction_exists`: You already have this reaction.\n- 404 `issue.reaction_not_found`: You do not have this reaction.\n- 404 `issue.relation_not_found`: The relation does not exist, or you cannot see either of its work items.\n- 409 `navigation.favorite_folder_name_taken`: You have a folder of this name in this workspace already.\n- 404 `navigation.favorite_not_found`: The favorite does not exist, or you cannot see it.\n- 404 `navigation.view_not_found`: The view does not exist, or you cannot see it.\n- 409 `navigation.views_disabled`: Views are turned off in this project; turn them on to change them.\n- 404 `notification.not_found`: The notification does not exist, or you cannot see it.\n- 409 `planning.archived`: The cycle or module is archived.\n- 409 `planning.cycle_completed`: The cycle is completed; it takes no work item, and only its order can change.\n- 409 `planning.cycle_dates_overlap`: The dates overlap another cycle of this project.\n- 409 `planning.cycle_not_completed`: The cycle is not completed, so it cannot be archived nor its work items transferred.\n- 404 `planning.cycle_not_found`: The cycle does not exist, or you cannot see it.\n- 409 `planning.cycles_disabled`: Cycles are turned off in this project.\n- 409 `planning.module_link_exists`: This module already has this link.\n- 404 `planning.module_link_not_found`: The link does not exist, or you cannot see it.\n- 409 `planning.module_name_taken`: A module of this project has this name.\n- 409 `planning.module_not_closed`: Only a completed or cancelled module can be archived.\n- 404 `planning.module_not_found`: The module does not exist, or you cannot see it.\n- 409 `planning.modules_disabled`: Modules are turned off in this project.\n- 409 `project.archived`: The project is archived; unarchive it to change it.\n- 409 `project.identifier_taken`: A project of the workspace has this identifier.\n- 409 `project.label_name_taken`: A label of the project has this name, in this case or another.\n- 404 `project.label_not_found`: The label does not exist, or you cannot see its project.\n- 404 `project.member_not_found`: The project member does not exist, or you cannot see the project.\n- 409 `project.name_taken`: A project of the workspace has this name.\n- 404 `project.not_found`: The project does not exist, or you cannot see it.\n- 409 `project.own_membership`: You cannot remove your own membership of the project, nor change your own role in it unless you are a workspace admin.\n- 403 `project.role_too_high`: The role is too high for you. Unless you are a workspace admin, you change only members whose project role is below yours, to roles below yours. You remove only members whose project role is not above yours.\n- 409 `project.sole_admin`: The project would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted.\n- 409 `project.state_default`: The default state cannot be deleted; make another state the default first.\n- 409 `project.state_in_use`: Work items are in the state, archived ones too, so it cannot be deleted; unarchive the archived ones and move them all to another state first.\n- 409 `project.state_last_in_group`: The state is the only one of its group, and every group keeps one; add another to the group first.\n- 409 `project.state_name_taken`: A state of the project has this name.\n- 404 `project.state_not_found`: The state does not exist, cannot be changed through this API, or you cannot see its project.\n- 409 `webhook.delivery_disabled`: Webhook deliveries are turned off on this instance.\n- 409 `webhook.limit_reached`: This workspace has as many webhooks as it may have.\n- 404 `webhook.not_found`: The webhook does not exist, or you cannot see it.\n- 422 `webhook.url_not_allowed`: This URL cannot be used for a webhook.\n- 409 `webhook.url_taken`: Another webhook of this workspace has this URL.\n- 422 `webhook.url_unresolvable`: The URL's host name could not be resolved.\n- 403 `workspace.creation_disabled`: Creating workspaces is disabled on this instance.\n- 403 `workspace.invitation_email_mismatch`: The invitation was sent to another e-mail address.\n- 404 `workspace.invitation_not_found`: The invitation does not exist, or its link is not valid.\n- 409 `workspace.invitation_responded`: The invitation has been answered already.\n- 404 `workspace.member_not_found`: The member does not exist, or you cannot see the workspace.\n- 404 `workspace.not_found`: The workspace does not exist, or you are not a member of it.\n- 409 `workspace.own_membership`: You cannot change your own membership.\n- 409 `workspace.slug_taken`: A workspace with this slug exists.\n- 409 `workspace.sole_admin`: The workspace would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted.\n\n### Of signed file addresses\n\nAn instance that keeps the files itself signs addresses of its own, under `/static/local/`, for sending and reading a\nfile's bytes. They answer errors the same way, with the codes of any request, `server_busy` and these.\n\n- 416 `asset.invalid_range`: `Range` is not one range of bytes inside the file.\n- 403 `asset.invalid_signature`: The address is not one the instance signed for this method, or it has expired.\n- 400 `asset.invalid_upload`: The file sent does not have the size or the `Content-Type` that the address was signed for.\n- 409 `asset.object_changed`: The content changed while it was being verified. Please try again.\n- 409 `asset.object_exists`: A file was sent to this address before.\n- 404 `asset.object_not_found`: No file was sent to this address, or it was removed.\n- 412 `asset.precondition_failed`: The file is not the one that `If-Match` or `If-Unmodified-Since` asks for.\n- 408 `asset.transfer_timeout`: The transfer took too long, or stood still for too long.",
+    "description": "The HTTP API of Nerve. The web app is one client of it; every account can\nuse every endpoint the same way.\n\n## Requests\n\nAn operation takes only the query parameters it declares, each at most\nonce. The exception is an array declared with `explode: true`, such as\n`start_date`: it is given once for each value. A parameter the operation\ndoes not declare, or one given twice, answers 422 `validation_failed` with\n`not_allowed` on its name. A boolean is `true` or `false`; anything else\nanswers 422 `validation_failed` with `invalid_format`. A query that cannot\nbe decoded, such as one with an unescaped semicolon, and a path parameter\nwith a NUL character or with bytes that are not UTF-8 answer 400\n`bad_request`. The path and the query are checked before the token.\n\nA request body is JSON of at most 1 MiB, unless the instance sets another\nlimit (`server.max_body_bytes`); a larger one answers 413\n`payload_too_large`.\n\n## Errors\n\nAn error is answered as `application/problem+json` (RFC 9457). Branch on\nits `code`: a code has one status and one meaning. `detail` is a sentence\nfor people, and `errors` names the fields of the request it refuses. Each\noperation lists the codes it can answer in `x-problem-codes`; the end of\nits description gives them with their statuses, and the end of this text\nevery code with its meaning.\n\nAn operation that lists `server_busy` answers it, 503, when it would wait\ntoo long for its turn: send the same request again after the seconds\n`Retry-After` gives.\n\nEvery answer carries `X-Request-Id`: the one the request came with, if it\nis 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The\ninstance's log has it: quote it when you report a problem.\n\n## Compatibility\n\nnerve adds properties, enum values, problem codes and webhook event types\nwithout changing the version in the path. A program must ignore those it\ndoes not know, in an answer and in a webhook delivery. A request is the\nother way round: a property or a query parameter that the operation does\nnot declare is refused.\n\n## Problem codes\n\n### Of any request\n\n`unauthorized` comes only from an operation that needs a token, `not_found` only from a path or a method that no\noperation has.\n\n- 400 `bad_request`: The request cannot be read: a parameter is missing or has the wrong form, the query cannot be decoded, or the body is not JSON of the operation's shape.\n- 500 `internal_error`: Something failed inside nerve; the instance's log has the cause.\n- 404 `not_found`: No operation has this path and method.\n- 413 `payload_too_large`: The request body, or the file sent, is larger than the instance takes.\n- 429 `rate_limited`: Too many requests; try again after the seconds `Retry-After` gives.\n- 401 `unauthorized`: There is no token, or it is invalid, expired or revoked.\n- 422 `validation_failed`: A value is refused, or a query parameter is unknown or given twice; `errors` names each.\n\n### Of single operations\n\nThe description of each operation ends with those it can answer.\n\n- 403 `forbidden`: You may see this, but your role does not let you do it.\n- 503 `server_busy`: The request would wait too long for its turn; send it again after the seconds `Retry-After` gives.\n- 409 `asset.bound`: This file is in use and cannot be deleted here.\n- 503 `asset.busy`: Previous content attempts are still being recovered. Please retry shortly.\n- 422 `asset.content_invalid`: The file does not match its declared size, type or image requirements.\n- 404 `asset.not_found`: The asset does not exist, or you cannot see it.\n- 409 `asset.not_uploaded`: The asset's content has not been completed.\n- 409 `asset.object_changed`: The content changed while it was being verified. Please try again.\n- 409 `asset.object_missing`: The source file content is not available.\n- 409 `asset.scope_changed`: The asset's scope or storage state changed. Please try again.\n- 503 `asset.storage_unavailable`: File storage is temporarily unavailable. Please retry shortly.\n- 413 `asset.too_large`: The asset exceeds the allowed file size.\n- 415 `asset.type_unsupported`: This purpose requires a JPEG, PNG, WebP or GIF image.\n- 403 `identity.account_deactivated`: This account is deactivated.\n- 404 `identity.api_token_not_found`: The API token does not exist.\n- 422 `identity.current_password_incorrect`: The current password is incorrect.\n- 409 `identity.email_taken`: An account with this e-mail address already exists.\n- 401 `identity.invalid_credentials`: The e-mail address or the password is incorrect.\n- 401 `identity.refresh_token_invalid`: The refresh token is not valid; sign in again.\n- 403 `identity.signup_disabled`: Sign-up is disabled on this instance.\n- 409 `issue.archived`: The work item is archived; unarchive it to change it.\n- 404 `issue.comment_not_found`: The comment does not exist, or you cannot see it.\n- 404 `issue.description_version_not_found`: The description version does not exist, or you cannot see it.\n- 409 `issue.draft_changed`: The draft's project changed. Please try again.\n- 404 `issue.draft_not_found`: The draft does not exist, or you cannot see it.\n- 409 `issue.in_triage`: The work item is in the project's intake; triage it before changing it.\n- 409 `issue.intake_closed`: The intake work item has been accepted, declined or marked a duplicate; it can no longer be edited in the intake.\n- 409 `issue.intake_disabled`: Intake is turned off in this project; turn it on to submit or triage work items.\n- 404 `issue.intake_not_found`: The intake work item does not exist, or you cannot see it.\n- 409 `issue.intake_transition_not_allowed`: The intake work item cannot move from its status to the one asked for.\n- 409 `issue.link_exists`: This work item already has this link.\n- 404 `issue.link_not_found`: The link does not exist, or you cannot see it.\n- 409 `issue.not_archivable`: Only a completed or cancelled work item can be archived; move it to such a state first.\n- 403 `issue.not_author`: Only the author can edit a comment; only the author or a project administrator can delete it.\n- 404 `issue.not_found`: The work item does not exist, or you cannot see it.\n- 409 `issue.reaction_exists`: You already have this reaction.\n- 404 `issue.reaction_not_found`: You do not have this reaction.\n- 404 `issue.relation_not_found`: The relation does not exist, or you cannot see either of its work items.\n- 409 `navigation.favorite_folder_name_taken`: You have a folder of this name in this workspace already.\n- 404 `navigation.favorite_not_found`: The favorite does not exist, or you cannot see it.\n- 404 `navigation.view_not_found`: The view does not exist, or you cannot see it.\n- 409 `navigation.views_disabled`: Views are turned off in this project; turn them on to change them.\n- 404 `notification.not_found`: The notification does not exist, or you cannot see it.\n- 409 `planning.archived`: The cycle or module is archived.\n- 409 `planning.cycle_completed`: The cycle is completed; it takes no work item, and only its order can change.\n- 409 `planning.cycle_dates_overlap`: The dates overlap another cycle of this project.\n- 409 `planning.cycle_not_completed`: The cycle is not completed, so it cannot be archived nor its work items transferred.\n- 404 `planning.cycle_not_found`: The cycle does not exist, or you cannot see it.\n- 409 `planning.cycles_disabled`: Cycles are turned off in this project.\n- 409 `planning.module_link_exists`: This module already has this link.\n- 404 `planning.module_link_not_found`: The link does not exist, or you cannot see it.\n- 409 `planning.module_name_taken`: A module of this project has this name.\n- 409 `planning.module_not_closed`: Only a completed or cancelled module can be archived.\n- 404 `planning.module_not_found`: The module does not exist, or you cannot see it.\n- 409 `planning.modules_disabled`: Modules are turned off in this project.\n- 409 `project.archived`: The project is archived; unarchive it to change it.\n- 409 `project.identifier_taken`: A project of the workspace has this identifier.\n- 409 `project.label_name_taken`: A label of the project has this name, in this case or another.\n- 404 `project.label_not_found`: The label does not exist, or you cannot see its project.\n- 404 `project.member_not_found`: The project member does not exist, or you cannot see the project.\n- 409 `project.name_taken`: A project of the workspace has this name.\n- 404 `project.not_found`: The project does not exist, or you cannot see it.\n- 409 `project.own_membership`: You cannot remove your own membership of the project, nor change your own role in it unless you are a workspace admin.\n- 403 `project.role_too_high`: The role is too high for you. Unless you are a workspace admin, you change only members whose project role is below yours, to roles below yours. You remove only members whose project role is not above yours.\n- 409 `project.sole_admin`: The project would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted.\n- 409 `project.state_default`: The default state cannot be deleted; make another state the default first.\n- 409 `project.state_in_use`: Work items are in the state, archived ones too, so it cannot be deleted; unarchive the archived ones and move them all to another state first.\n- 409 `project.state_last_in_group`: The state is the only one of its group, and every group keeps one; add another to the group first.\n- 409 `project.state_name_taken`: A state of the project has this name.\n- 404 `project.state_not_found`: The state does not exist, cannot be changed through this API, or you cannot see its project.\n- 409 `webhook.delivery_disabled`: Webhook deliveries are turned off on this instance.\n- 409 `webhook.limit_reached`: This workspace has as many webhooks as it may have.\n- 404 `webhook.not_found`: The webhook does not exist, or you cannot see it.\n- 422 `webhook.url_not_allowed`: This URL cannot be used for a webhook.\n- 409 `webhook.url_taken`: Another webhook of this workspace has this URL.\n- 422 `webhook.url_unresolvable`: The URL's host name could not be resolved.\n- 403 `workspace.creation_disabled`: Creating workspaces is disabled on this instance.\n- 403 `workspace.invitation_email_mismatch`: The invitation was sent to another e-mail address.\n- 404 `workspace.invitation_not_found`: The invitation does not exist, or its link is not valid.\n- 409 `workspace.invitation_responded`: The invitation has been answered already.\n- 404 `workspace.member_not_found`: The member does not exist, or you cannot see the workspace.\n- 404 `workspace.not_found`: The workspace does not exist, or you are not a member of it.\n- 409 `workspace.own_membership`: You cannot change your own membership.\n- 409 `workspace.slug_taken`: A workspace with this slug exists.\n- 409 `workspace.sole_admin`: The workspace would be left without an admin: its only active admin cannot leave it, and that admin's membership cannot end while it has other active members. It must first be given another admin, or be deleted.\n\n### Of signed file addresses\n\nAn instance that keeps the files itself signs addresses of its own, under `/static/local/`, for sending and reading a\nfile's bytes. They answer errors the same way, with the codes of any request, `server_busy` and these.\n\n- 416 `asset.invalid_range`: `Range` is not one range of bytes inside the file.\n- 403 `asset.invalid_signature`: The address is not one the instance signed for this method, or it has expired.\n- 400 `asset.invalid_upload`: The file sent does not have the size or the `Content-Type` that the address was signed for.\n- 409 `asset.object_changed`: The content changed while it was being verified. Please try again.\n- 409 `asset.object_exists`: A file was sent to this address before.\n- 404 `asset.object_not_found`: No file was sent to this address, or it was removed.\n- 412 `asset.precondition_failed`: The file is not the one that `If-Match` or `If-Unmodified-Since` asks for.\n- 408 `asset.transfer_timeout`: The transfer took too long, or stood still for too long.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -58,7 +58,7 @@
     },
     {
       "name": "webhook",
-      "description": "A workspace's webhooks, which post its events to the URLs its admins register."
+      "description": "A workspace's webhooks, which post its events to the URLs its admins\nregister. What nerve posts comes after the operations, by event type.\n\nA receiver must ignore the properties, enum values and event types it\ndoes not know: nerve adds them without changing the version in the\npath.\n\n`data` is the resource as it is when the request is sent, not as it was\nwhen the event happened. Once the resource is deleted, `data` has only\nids, whatever the event's type, `issue.updated` too: the resource's own\n`id`, and the `project_id` and `issue_id` it was under. Tell the two\napart by a property only the whole resource has: `comment_html` for a\ncomment, `name` for all others."
     },
     {
       "name": "audit",
@@ -9094,7 +9094,6 @@
       "FieldError": {
         "description": "One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "field",
           "code",
@@ -9130,7 +9129,6 @@
       "Problem": {
         "description": "RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "status",
           "code",
@@ -9206,7 +9204,6 @@
       },
       "Asset": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "purpose",
@@ -9287,7 +9284,6 @@
       },
       "DraftAssetPreparationPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -9338,7 +9334,6 @@
       },
       "UploadHeader": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "name",
           "value"
@@ -9355,7 +9350,6 @@
       },
       "Upload": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "method",
           "url",
@@ -9387,7 +9381,6 @@
       },
       "PreparedAsset": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "asset",
           "upload"
@@ -9422,7 +9415,6 @@
       },
       "Content": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "url",
           "expires_at"
@@ -9481,7 +9473,6 @@
       "AuthTokens": {
         "description": "A session's tokens. Send access_token as \"Authorization: Bearer\"; when it expires, exchange refresh_token for the next pair at POST /api/v0/auth/refresh.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "token_type",
           "access_token",
@@ -9560,7 +9551,6 @@
       },
       "User": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "email",
@@ -9734,7 +9724,6 @@
       },
       "OnboardingSteps": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "profile_complete",
           "workspace_create",
@@ -9758,7 +9747,6 @@
       },
       "Profile": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "theme",
           "language",
@@ -9856,7 +9844,6 @@
       "ApiToken": {
         "description": "A personal access token as lists show it. The token itself appears only in ApiTokenCreated.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "label",
@@ -9900,7 +9887,6 @@
       },
       "ApiTokenPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -9941,7 +9927,6 @@
       "ApiTokenCreated": {
         "description": "A new personal access token: the fields of ApiToken, and the token itself, which is shown this once and cannot be read again.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "label",
@@ -9990,7 +9975,6 @@
       },
       "InstanceInfo": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "product",
           "version",
@@ -10049,7 +10033,6 @@
       },
       "Timezone": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "label",
           "value",
@@ -10086,7 +10069,6 @@
       },
       "TimezoneList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -10122,7 +10104,6 @@
       },
       "Workspace": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "name",
@@ -10204,7 +10185,6 @@
       },
       "WorkspaceList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -10271,7 +10251,6 @@
       "MemberUser": {
         "description": "A member's public profile, embedded in the membership: the one way v0 shows other accounts (M3 design 5.2).",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "display_name",
@@ -10320,7 +10299,6 @@
       },
       "WorkspaceMember": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -10357,7 +10335,6 @@
       },
       "WorkspaceMemberList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -10373,7 +10350,6 @@
       "WorkspaceInvitation": {
         "description": "An invitation of an address to the workspace, pending or declined (responded_at set). Only who may manage the workspace's invitations is given one, with the token of its link: /workspace-invitations?invitation_id={id}&token={token}.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -10434,7 +10410,6 @@
       },
       "WorkspaceInvitationList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -10495,7 +10470,6 @@
       "InvitationPreview": {
         "description": "What an invitation's link shows whoever holds it. The workspace's fields are flat: the holder cannot read the workspace itself. There is no address: the holder of a link does not learn which address to register with.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "role",
@@ -10566,7 +10540,6 @@
       },
       "SlugAvailability": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "available"
         ],
@@ -10601,7 +10574,6 @@
       },
       "WorkspacePreferences": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "navigation_control_preference",
           "navigation_project_limit"
@@ -10697,7 +10669,6 @@
       "Project": {
         "description": "A project, as the caller sees it: member_role and sort_order are his, null when he is not an active member.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -10868,7 +10839,6 @@
       },
       "ProjectList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -10934,7 +10904,6 @@
       },
       "IdentifierAvailability": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "available"
         ],
@@ -11025,7 +10994,6 @@
       "ProjectMember": {
         "description": "An active membership of a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "project_id",
@@ -11060,7 +11028,6 @@
       },
       "ProjectMemberList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -11133,7 +11100,6 @@
       "State": {
         "description": "A state of a project, in one of the groups of StateGroup.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -11193,7 +11159,6 @@
       },
       "StateList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -11259,7 +11224,6 @@
       "Label": {
         "description": "A label of a project, at the top or under a label at the top.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -11315,7 +11279,6 @@
       },
       "LabelList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -11391,7 +11354,6 @@
       "Issue": {
         "description": "A work item of a project, as a list shows it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -11566,7 +11528,6 @@
       "IssueCollection": {
         "description": "Work items, all of them, without pages.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -11581,7 +11542,6 @@
       },
       "Attachment": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "name",
@@ -11621,7 +11581,6 @@
       },
       "AttachmentPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -11700,7 +11659,6 @@
       },
       "Draft": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -11740,7 +11698,6 @@
       },
       "DraftPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor",
@@ -11812,7 +11769,6 @@
       "IssueIntake": {
         "description": "A work item's intake row, as its detail and its project's intake list show it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "status",
           "snoozed_till",
@@ -11843,7 +11799,6 @@
       "IssueDetail": {
         "description": "A work item of a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "description_html",
           "is_subscribed",
@@ -12088,7 +12043,6 @@
       },
       "IssueListSubgroup": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "key",
           "total",
@@ -12117,7 +12071,6 @@
       "IssueListGroup": {
         "description": "A group page has data and next_cursor; a lane group has subgroups instead.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "key",
           "total"
@@ -12149,7 +12102,6 @@
       },
       "IssueListTotal": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "key",
           "total"
@@ -12167,7 +12119,6 @@
       "IssueListPage": {
         "description": "Flat pages and selected group/cell pages have total, data and next_cursor. Grouped pages have total and groups. Lanes have total, groups and subgroup_totals. Other branch fields are omitted. Arrays are never null.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "total"
         ],
@@ -12271,7 +12222,6 @@
       "IntakeIssue": {
         "description": "A work item of a project's intake, as the intake list shows it: the row a list of the project's work items shows (Issue), and its intake row, never null here.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "intake",
           "id",
@@ -12450,7 +12400,6 @@
       "IntakeIssuePage": {
         "description": "A page of a project's intake list: the number of work items its filters select, the cursor aside; the page's work items; and the cursor of the page after it, null on the last.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "total",
           "data",
@@ -12582,7 +12531,6 @@
       "IntakeCount": {
         "description": "A project's number of pending work items in its intake, as the caller counts them.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "project_id",
           "pending"
@@ -12603,7 +12551,6 @@
       "IntakeCounts": {
         "description": "The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -12732,7 +12679,6 @@
       },
       "CommentReaction": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "comment_id",
@@ -12764,7 +12710,6 @@
       },
       "IssueComment": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -12830,7 +12775,6 @@
       },
       "IssueReaction": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -12862,7 +12806,6 @@
       },
       "IssueReactionCollection": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -12877,7 +12820,6 @@
       },
       "IssueActivity": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -12956,7 +12898,6 @@
       },
       "IssueActivityPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -12975,7 +12916,6 @@
       },
       "DescriptionVersion": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -13008,7 +12948,6 @@
       },
       "DescriptionVersionPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -13027,7 +12966,6 @@
       },
       "DescriptionVersionDetail": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -13088,7 +13026,6 @@
       },
       "LinkMetadata": {
         "type": "object",
-        "additionalProperties": false,
         "properties": {
           "title": {
             "type": [
@@ -13128,7 +13065,6 @@
       },
       "IssueLink": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "issue_id",
@@ -13179,7 +13115,6 @@
       },
       "IssueLinkCollection": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -13214,7 +13149,6 @@
       },
       "IssueCommentPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -13268,7 +13202,6 @@
       "IssueRelation": {
         "description": "A relation of a work item to another, as the work item reads it; issue is the other, as a list shows it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "relation_type",
@@ -13295,7 +13228,6 @@
       "IssueRelationCollection": {
         "description": "Relations of a work item, all of them, without pages.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -13569,7 +13501,6 @@
       "ProjectPreferences": {
         "description": "The caller's display settings in a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "navigation",
           "sort_order",
@@ -13632,7 +13563,6 @@
       "FrozenCounts": {
         "description": "The counts of a cycle's progress as it was frozen, of every work item (FrozenProgress's), and when.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "total_issues",
           "backlog_issues",
@@ -13689,7 +13619,6 @@
       "CycleListItem": {
         "description": "A cycle of a project as its list shows it: every field of Cycle, and the numbers of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A cycle without any has every count 0 and no assignee.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -13855,7 +13784,6 @@
       },
       "CycleList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -13898,7 +13826,6 @@
       "Cycle": {
         "description": "A cycle of a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -14036,7 +13963,6 @@
       "AssigneeDistribution": {
         "description": "An assignee's work items not cancelled, or those without an assignee.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "assignee_id",
           "total_issues",
@@ -14075,7 +14001,6 @@
       "LabelDistribution": {
         "description": "A label's work items not cancelled, or those without a label.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "label_id",
           "total_issues",
@@ -14114,7 +14039,6 @@
       "BurndownPoint": {
         "description": "A day of a burndown.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "date",
           "remaining"
@@ -14138,7 +14062,6 @@
       "Burndown": {
         "description": "The work left on each day of a cycle, from its start to its end, or of a module, from its start to its target day, on the project's calendar.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "start_date",
           "end_date",
@@ -14173,7 +14096,6 @@
       "Progress": {
         "description": "The numbers of a cycle's or a module's work items: those in it by an undeleted membership, undeleted and not archived, sub-items too, that the caller sees; his own alone for a caller who sees only his own work items.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "total_issues",
           "backlog_issues",
@@ -14252,7 +14174,6 @@
       "FrozenProgress": {
         "description": "A cycle's progress as it was frozen, of every work item (Progress's fields), and when.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "total_issues",
           "backlog_issues",
@@ -14337,7 +14258,6 @@
       "CycleProgress": {
         "description": "A cycle's status and progress, live and as frozen.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "status",
           "live",
@@ -14381,7 +14301,6 @@
       "CycleTransferResult": {
         "description": "What a transfer moved.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "transferred_issues"
         ],
@@ -14409,7 +14328,6 @@
       "ModuleListItem": {
         "description": "A module of a project as its list shows it: every field of Module, and the counts of its work items that the caller sees, those in it by an undeleted membership, undeleted and not archived, sub-items too; his own alone for a caller who sees only his own work items. A work item in several modules counts in each; a module without any has every count 0.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -14563,7 +14481,6 @@
       },
       "ModuleList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -14625,7 +14542,6 @@
       "Module": {
         "description": "A module of a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -14791,7 +14707,6 @@
       "ModuleLink": {
         "description": "A link of a module.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "module_id",
@@ -14844,7 +14759,6 @@
       },
       "ModuleLinkCollection": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -14973,7 +14887,6 @@
       "CyclePreferences": {
         "description": "The caller's display settings on a cycle's page.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "filters",
           "display_filters",
@@ -15084,7 +14997,6 @@
       "ModulePreferences": {
         "description": "The caller's display settings on a module's page.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "filters",
           "display_filters",
@@ -15131,7 +15043,6 @@
       "NotificationIssue": {
         "description": "The work item as it was when the notification was sent: its name, its number, its project's identifier, and its state's name and group, a StateGroup of the project API (backlog, unstarted, started, completed or cancelled), or triage, the group of the project's triage state, for a work item in its project's intake (IssueDetail.intake), as a submission's notifications have it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "name",
@@ -15176,7 +15087,6 @@
       "NotificationIssueRef": {
         "description": "A work item a change names, as the caller reads it now, archived or not: its number, its project's identifier and its name, now.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "sequence_id",
@@ -15203,7 +15113,6 @@
       "NotificationChange": {
         "description": "The change the notification is of, as it was sent, but for its ids: old_id and new_id are an account's for assignees, a label's for labels and a state's for state; for parent and a relation's fields, a work item's, given only when the caller reads that work item now, with old_issue or new_issue; null for every other field. Every key is there; null where the change has no such value.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "field",
           "verb",
@@ -15296,7 +15205,6 @@
       "NotificationData": {
         "description": "The work item and the change, as they were when the notification was sent.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "issue",
           "change"
@@ -15313,7 +15221,6 @@
       "Notification": {
         "description": "One of the caller's notifications, of one change of a work item: why he was notified, who made the change, the work item and the change as they were when it was sent, and its three states, each changed on its own.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -15392,7 +15299,6 @@
       },
       "NotificationPage": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -15412,7 +15318,6 @@
       "NotificationUnreadCount": {
         "description": "The caller's unread notifications that are neither archived nor snoozed, of those he sees: all, of the all tab, every sender but mentioned; mentions, of the mentions tab.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "all",
           "mentions"
@@ -15469,7 +15374,6 @@
       },
       "NotificationsMarked": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "marked"
         ],
@@ -15594,7 +15498,6 @@
       "View": {
         "description": "A saved view: a project's, or, with project_id null, a workspace's; the list settings it shows its work items with, and its owner, the account that created it, who alone changes it.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -15663,7 +15566,6 @@
       },
       "ViewList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -15747,7 +15649,6 @@
       "Favorite": {
         "description": "One of the caller's favorites in a workspace, which only he reads and writes: of a target, answered with the target's name now and, a project's or a view's, its icon now, logo_props {} for a cycle and a module, which have none; or a folder, answered with its own name and logo_props {}.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -15815,7 +15716,6 @@
       },
       "FavoriteList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -15908,7 +15808,6 @@
       "RecentVisitProject": {
         "description": "A recent visit's project as it is now: the project itself, a project's visit's; the work item's project, a work item's.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "name",
@@ -15935,7 +15834,6 @@
       "RecentVisitIssue": {
         "description": "A recent visit's work item as it is now; its number is its project's identifier and its sequence_id, as in WEB-12.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "sequence_id",
@@ -15976,7 +15874,6 @@
       "RecentVisit": {
         "description": "One of the caller's recent visits in a workspace, which only he records and lists: his latest visit of a target, answered with the target as it is now.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "entity_type",
@@ -16021,7 +15918,6 @@
       },
       "RecentVisitList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -16051,7 +15947,6 @@
       "Webhook": {
         "description": "A workspace's webhook: the URL its events are posted to, the kinds of events it takes, whether it is on, and its owner, the admin whose reads decide what it delivers. Its owner is the admin who created it, or who last changed it or gave it a new secret: another admin's change takes it over, a deletion and a change of nothing do not. Its secret, which signs its deliveries, is never answered here: createWebhook and regenerateWebhookSecret answer it, once.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -16152,7 +16047,6 @@
       },
       "WebhookList": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data"
         ],
@@ -16199,7 +16093,6 @@
       "WebhookWithSecret": {
         "description": "A webhook, as Webhook, and its secret, which createWebhook and regenerateWebhookSecret answer this once: it cannot be read again.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -16325,7 +16218,6 @@
       "WebhookPingAccepted": {
         "description": "A test delivery, enqueued.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "delivery_id"
         ],
@@ -16340,7 +16232,6 @@
       "WebhookDeliveryHeaders": {
         "description": "The five headers the request was sent with, each as sent, the signature among them.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "Content-Type",
           "User-Agent",
@@ -16378,7 +16269,6 @@
       "WebhookDelivery": {
         "description": "A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "delivery_id",
@@ -16476,7 +16366,6 @@
       "WebhookDeliveryPage": {
         "description": "One page of a webhook's delivery log, its caller's rows alone.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -16496,7 +16385,6 @@
       "ApiCall": {
         "description": "An authenticated write of the caller's: what the instance knew of it, never its body, its query or a header but User-Agent and X-Request-Id.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "method",
@@ -16589,7 +16477,6 @@
       "ApiCallPage": {
         "description": "One page of the caller's API calls.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "data",
           "next_cursor"
@@ -16609,7 +16496,6 @@
       "WebhookIssue": {
         "description": "A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "description_html",
           "intake",
@@ -16796,7 +16682,6 @@
       "WebhookGone": {
         "description": "A work item, a cycle or a module deleted by the delivery's attempt, by its id and its project's.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "project_id"
@@ -16815,7 +16700,6 @@
       "WebhookChange": {
         "description": "One change of a write, by its field: old_value and new_value for one of the resource's own one-line values, as written; old_id and new_id alone for a reference to another resource (a state, a label, an assignee, the parent, a cycle, a module, a lead, a member, a relation's other end, an attachment), never its name, which the webhook's owner may not read; neither for a long text or an object (a description, a comment's HTML, a logo), whose whole is in data. A side that is none is left out.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "field"
         ],
@@ -16855,7 +16739,6 @@
       "WebhookIssueEvent": {
         "description": "The body of a delivery of an event of a work item.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -16899,8 +16782,8 @@
             "format": "uuid"
           },
           "data": {
-            "description": "The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's (WebhookGone). Its updated_at tells an older snapshot from a newer.",
-            "oneOf": [
+            "description": "The work item as it is at the attempt, read anew on each, whatever its reader (WebhookIssue); or, deleted by then, its id and its project's alone (WebhookGone), without a name. Its updated_at tells an older snapshot from a newer.",
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/WebhookIssue"
               },
@@ -16921,7 +16804,6 @@
       "WebhookCommentGone": {
         "description": "A comment deleted, or under a work item deleted, by the delivery's attempt, by its id, its project's and its work item's.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "project_id",
@@ -16945,7 +16827,6 @@
       "WebhookIssueCommentEvent": {
         "description": "The body of a delivery of an event of a comment on a work item.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -16987,8 +16868,8 @@
             "format": "uuid"
           },
           "data": {
-            "description": "The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's (WebhookCommentGone).",
-            "oneOf": [
+            "description": "The comment as it is at the attempt, read anew on each (IssueComment); or, it or its work item deleted by then, its id, its project's and its work item's alone (WebhookCommentGone), without a comment_html.",
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/IssueComment"
               },
@@ -17009,7 +16890,6 @@
       "WebhookCycleEvent": {
         "description": "The body of a delivery of an event of a cycle.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -17053,8 +16933,8 @@
             "format": "uuid"
           },
           "data": {
-            "description": "The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's (WebhookGone).",
-            "oneOf": [
+            "description": "The cycle as it is at the attempt, read anew on each (Cycle); or, deleted by then, its id and its project's alone (WebhookGone), without a name.",
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Cycle"
               },
@@ -17075,7 +16955,6 @@
       "WebhookModuleEvent": {
         "description": "The body of a delivery of an event of a module.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -17119,8 +16998,8 @@
             "format": "uuid"
           },
           "data": {
-            "description": "The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's (WebhookGone).",
-            "oneOf": [
+            "description": "The module as it is at the attempt, read anew on each (Module); or, deleted by then, its id and its project's alone (WebhookGone), without a name.",
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/Module"
               },
@@ -17141,7 +17020,6 @@
       "WebhookProject": {
         "description": "A project as a delivery gives it: Project without member_role and sort_order, which are the reader's, and without cover_image_url and cover_image_url_expires_at, as no payload carries a signed URL; its cover is cover_image_asset_id or cover_builtin_id.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "workspace_id",
@@ -17277,7 +17155,6 @@
       "WebhookProjectGone": {
         "description": "A project deleted by the delivery's attempt, by its id.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id"
         ],
@@ -17291,7 +17168,6 @@
       "WebhookProjectEvent": {
         "description": "The body of a delivery of an event of a project.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -17335,8 +17211,8 @@
             "format": "uuid"
           },
           "data": {
-            "description": "The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id (WebhookProjectGone).",
-            "oneOf": [
+            "description": "The project as it is at the attempt, read anew on each, whatever its reader (WebhookProject); or, deleted by then, its id alone (WebhookProjectGone), without a name.",
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/WebhookProject"
               },
@@ -17357,7 +17233,6 @@
       "WebhookPingEvent": {
         "description": "The body of a test delivery, which no write made and has no changes.",
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "type",
@@ -17394,7 +17269,6 @@
           },
           "data": {
             "type": "object",
-            "additionalProperties": false,
             "required": [
               "webhook_id"
             ],

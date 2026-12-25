@@ -22,6 +22,7 @@ import (
 	projectgen "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	webhookdomain "github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/apidoc"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apigen"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -125,11 +126,11 @@ func TestWebhookContractRootIsTheCatalog(t *testing.T) {
 			continue
 		}
 		var data []string
-		for _, alt := range envelope.Value.Properties["data"].Value.OneOf {
+		for _, alt := range envelope.Value.Properties["data"].Value.AnyOf {
 			data = append(data, strings.TrimPrefix(alt.Ref, "#/components/schemas/"))
 		}
 		if want := []string{e.rendered, e.gone}; !slices.Equal(data, want) {
-			t.Errorf("%s's data is one of %q, want %q", e.envelope, data, want)
+			t.Errorf("%s's data is any of %q, want %q", e.envelope, data, want)
 		}
 	}
 }
@@ -138,11 +139,17 @@ func TestWebhookContractRootIsTheCatalog(t *testing.T) {
 // resource rendered (its read shape's JSON less the fields of webhookShapes)
 // or gone (GoneData); with changes in each form a rule gives, a side that
 // is none left out, or none; by an account or the system; and the test
-// delivery's (M8 P2c spec §2.5, §2.6). What it never sends the envelopes
-// refuse: a reader's fields, another kind's data or type, an unknown key
-// in a change, a test delivery's body as an event's and the other way.
+// delivery's (M8 P2c spec §2.5, §2.6). The description nerve gives out takes
+// each with a property nerve may add later, too. What the domain never sends
+// the envelopes refuse: a reader's fields, another kind's data or type, an
+// unknown key in a change, a test delivery's body as an event's and the
+// other way.
 func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 	doc := bundledContract(t)
+	public, err := openapi3.NewLoader().LoadFromData(apidoc.OpenAPI())
+	if err != nil {
+		t.Fatal(err)
+	}
 	rendered, read := webhookRenderedSamples(t)
 	actor, other, state := webhookSampleID(3), webhookSampleID(8), webhookSampleID(9)
 	changes := []webhookdomain.Change{{Field: "priority", OldValue: new("low"), NewValue: new("high")},
@@ -171,6 +178,10 @@ func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 			if err := webhookRefusal(doc, webhookEnvelopes[kind].envelope, b); err != nil {
 				t.Errorf("%s refuses the domain's %s: %v", webhookEnvelopes[kind].envelope, b, err)
 			}
+			if more := withMore(t, b); webhookRefusal(public, webhookEnvelopes[kind].envelope, more) != nil {
+				t.Errorf("the public description's %s refuses a delivery nerve has added to, %s: %v",
+					webhookEnvelopes[kind].envelope, more, webhookRefusal(public, webhookEnvelopes[kind].envelope, more))
+			}
 		}
 	}
 	commentGone := webhookdomain.GoneData(webhookdomain.Resource{Kind: webhookdomain.KindIssueComment, ID: webhookSampleID(4)},
@@ -194,6 +205,25 @@ func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 			t.Errorf("%s takes %s: %s", c.envelope, c.what, c.body)
 		}
 	}
+}
+
+// withMore is a delivery's body with a property nerve may add later at its
+// top, in its data and in each of its changes.
+func withMore(t *testing.T, body []byte) []byte {
+	t.Helper()
+	var envelope map[string]any
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	changes, _ := envelope["changes"].([]any)
+	for _, object := range append([]any{envelope, envelope["data"]}, changes...) {
+		object.(map[string]any)["added_later"] = true
+	}
+	more, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return more
 }
 
 // webhookVector is how the X-Nerve-Signature header's description gives
