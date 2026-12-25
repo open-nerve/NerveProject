@@ -160,7 +160,8 @@ export class IssueVerification {
     minimumSerial?: number
   ): Promise<IssueDetail | undefined> {
     const held = this.root.issues.held(id);
-    if (held && !this.root.canSeeIssue(held)) return Promise.resolve(undefined);
+    // A deleted item has nothing left to verify: no read would settle a record of it.
+    if (held === null || (held && !this.root.canSeeIssue(held))) return Promise.resolve(undefined);
     const identity = this.identity(id);
     // A completed resource write needs evidence sent after that write, even without list consumers.
     if (minimumSerial !== undefined)

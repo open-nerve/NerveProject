@@ -579,19 +579,67 @@ it("a change confirmed while a sub-work item is hidden outlives an older read th
   expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"], stale: false });
 });
 
-it("a sub-work item added from under a parent deleted meanwhile is shown under its new one", async () => {
+it.each(["the addition is out", "the parents are read again"])(
+  "a sub-work item added is shown under its new parent though its former one is deleted while %s",
+  async (moment) => {
+    root().acceptListIssues([under], root().captureRead());
+    nerveHolds["/api/v0/issues/other/activities"] = { data: [], next_cursor: null };
+    await settle(detail().fetchActivities("ws", "A", "other"), "the former parent's detail, open before");
+    await open();
+    const adding = await requestedIssue(tab.nerve, () => detail().createSubIssues("ws", "A", "x", ["under"]), [
+      "POST",
+      `${X}/sub-issues`,
+    ]);
+    if (moment === "the addition is out") await deletedIssue(tab, "other");
+    else parked.add(X);
+    const added = { ...moved, parent_id: "x" };
+    nerveHolds[`${X}/sub-issues`] = { data: [kept, child, added] };
+    adding.call.answer(json(200, { data: [added] }));
+    if (moment !== "the addition is out") {
+      const former = () => tab.nerve.calls.find((call) => call.path === "/api/v0/issues/other");
+      await until(() => tab.nerve.to(X).length === 1 && former() !== undefined, "the parents' reads");
+      const read = former()!;
+      await deletedIssue(tab, "other");
+      read.answer(problem(404, "issue.not_found"));
+      parked.clear();
+      answerRead(tab.nerve.to(X)[0]!);
+    }
+    expect((await settle(adding.promise, "the addition")).error).toBeUndefined();
+    expect(shown().children).toEqual(["kept", "child", "under"]);
+    // No read would ever settle a record of the deleted one.
+    expect(root().verification.isUncertain("other")).toBe(false);
+  }
+);
+
+it.each([
+  {
+    write: "a sub-work item added",
+    of: "its former parent",
+    send: () => detail().createSubIssues("ws", "A", "x", ["under"]),
+    endpoint: ["POST", `${X}/sub-issues`] as Endpoint,
+    answer: { data: [{ ...moved, parent_id: "x" }] },
+    follows: () => detail().subIssues,
+  },
+  {
+    write: "a relation",
+    of: "the other work item",
+    send: () => detail().createRelation("ws", "A", "x", "blocking", ["other"]),
+    endpoint: ["POST", `${X}/relations`] as Endpoint,
+    answer: { data: [relationTo(other)] },
+    follows: () => detail().relation,
+  },
+])("the reads after $write, retried once $of is deleted, leave nothing of it to verify", async (target) => {
   root().acceptListIssues([under], root().captureRead());
-  nerveHolds["/api/v0/issues/other/activities"] = { data: [], next_cursor: null };
-  await settle(detail().fetchActivities("ws", "A", "other"), "the former parent's detail, open before");
+  nerveHolds["/api/v0/issues/other"] = issueDetailOf("other");
   await open();
-  const adding = await requestedIssue(tab.nerve, () => detail().createSubIssues("ws", "A", "x", ["under"]), [
-    "POST",
-    `${X}/sub-issues`,
-  ]);
+  const writing = await requestedIssue(tab.nerve, target.send as () => Promise<unknown>, target.endpoint);
+  tab.nerve.respond = (call) => (call.path === X ? call.answer(problem(503, "server_busy")) : answerRead(call));
+  writing.call.answer(json(200, target.answer));
+  expect((await settle(writing.promise, "the write")).error).toBeUndefined();
+  expect(target.follows().getError("x")).toMatchObject({ status: 503 });
   await deletedIssue(tab, "other");
-  const added = { ...moved, parent_id: "x" };
-  nerveHolds[`${X}/sub-issues`] = { data: [kept, child, added] };
-  adding.call.answer(json(200, { data: [added] }));
-  expect((await settle(adding.promise, "the addition")).error).toBeUndefined();
-  expect(shown().children).toEqual(["kept", "child", "under"]);
+  tab.nerve.respond = answerRead;
+  expect((await settle<unknown>(target.follows().retry("ws", "A", "x"), "the retry")).error).toBeUndefined();
+  expect(target.follows().getError("x")).toBeUndefined();
+  expect(root().verification.isUncertain("other")).toBe(false);
 });
