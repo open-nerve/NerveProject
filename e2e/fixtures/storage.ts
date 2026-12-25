@@ -43,8 +43,8 @@ export async function uploadFile(upload: Upload, bytes: Uint8Array, status: 200 
 }
 
 export async function completeFile(api: Api, token: string, id: string): Promise<Asset> {
-  const { data, error, response } = await api.POST("/api/v0/assets/{id}/complete", {
-    params: { path: { id } },
+  const { data, error, response } = await api.POST("/api/v0/assets/{asset_id}/complete", {
+    params: { path: { asset_id: id } },
     body: {},
     headers: bearer(token),
   });
@@ -54,8 +54,8 @@ export async function completeFile(api: Api, token: string, id: string): Promise
 }
 
 export async function fileContent(api: Api, token: string, id: string): Promise<Content> {
-  const { data, error, response } = await api.GET("/api/v0/assets/{id}/content", {
-    params: { path: { id } },
+  const { data, error, response } = await api.GET("/api/v0/assets/{asset_id}/content", {
+    params: { path: { asset_id: id } },
     headers: bearer(token),
   });
   expect(response.status, JSON.stringify(error)).toBe(200);
@@ -71,8 +71,8 @@ export async function readFile(api: Api, token: string, id: string): Promise<Buf
 }
 
 export async function duplicateFile(api: Api, token: string, id: string, body: DuplicateAsset): Promise<Asset> {
-  const { data, error, response } = await api.POST("/api/v0/assets/{id}/duplicate", {
-    params: { path: { id } },
+  const { data, error, response } = await api.POST("/api/v0/assets/{asset_id}/duplicate", {
+    params: { path: { asset_id: id } },
     body,
     headers: bearer(token),
   });
@@ -87,20 +87,20 @@ export async function filePrepared(api: Api, token: string, body: NewAsset) {
   return answer(response, error);
 }
 
-/** The answer of POST /api/v0/assets/{id}/complete by the caller of token: its status, or the problem's code. */
+/** The answer of POST /api/v0/assets/{asset_id}/complete by the caller of token: its status, or the problem's code. */
 export async function fileCompleted(api: Api, token: string, id: string) {
-  const { error, response } = await api.POST("/api/v0/assets/{id}/complete", {
-    params: { path: { id } },
+  const { error, response } = await api.POST("/api/v0/assets/{asset_id}/complete", {
+    params: { path: { asset_id: id } },
     body: {},
     headers: bearer(token),
   });
   return answer(response, error);
 }
 
-/** The answer of DELETE /api/v0/assets/{id} by the caller of token: its status, or the problem's code. */
+/** The answer of DELETE /api/v0/assets/{asset_id} by the caller of token: its status, or the problem's code. */
 export async function fileDeleted(api: Api, token: string, id: string) {
-  const { error, response } = await api.DELETE("/api/v0/assets/{id}", {
-    params: { path: { id } },
+  const { error, response } = await api.DELETE("/api/v0/assets/{asset_id}", {
+    params: { path: { asset_id: id } },
     headers: bearer(token),
   });
   return answer(response, error);
@@ -108,8 +108,8 @@ export async function fileDeleted(api: Api, token: string, id: string) {
 
 /** The asset of id, as the caller of token reads it (getAsset). */
 export async function fileMetadata(api: Api, token: string, id: string): Promise<Asset> {
-  const { data, error, response } = await api.GET("/api/v0/assets/{id}", {
-    params: { path: { id } },
+  const { data, error, response } = await api.GET("/api/v0/assets/{asset_id}", {
+    params: { path: { asset_id: id } },
     headers: bearer(token),
   });
   expect(response.status, JSON.stringify(error)).toBe(200);

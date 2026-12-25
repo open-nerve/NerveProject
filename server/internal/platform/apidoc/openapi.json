@@ -175,7 +175,7 @@
         }
       }
     },
-    "/api/v0/assets/{id}": {
+    "/api/v0/assets/{asset_id}": {
       "parameters": [
         {
           "$ref": "#/components/parameters/AssetID"
@@ -248,7 +248,7 @@
         }
       }
     },
-    "/api/v0/assets/{id}/complete": {
+    "/api/v0/assets/{asset_id}/complete": {
       "parameters": [
         {
           "$ref": "#/components/parameters/AssetID"
@@ -313,7 +313,7 @@
         }
       }
     },
-    "/api/v0/assets/{id}/duplicate": {
+    "/api/v0/assets/{asset_id}/duplicate": {
       "parameters": [
         {
           "$ref": "#/components/parameters/AssetID"
@@ -377,7 +377,7 @@
         }
       }
     },
-    "/api/v0/assets/{id}/content": {
+    "/api/v0/assets/{asset_id}/content": {
       "parameters": [
         {
           "$ref": "#/components/parameters/AssetID"
@@ -2912,7 +2912,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueCollection"
+                  "$ref": "#/components/schemas/IssueList"
                 }
               }
             }
@@ -2937,7 +2937,7 @@
         }
       ],
       "get": {
-        "operationId": "getIssueAttachments",
+        "operationId": "listIssueAttachments",
         "tags": [
           "issue"
         ],
@@ -2992,7 +2992,7 @@
         }
       ],
       "get": {
-        "operationId": "getCommentAttachments",
+        "operationId": "listCommentAttachments",
         "tags": [
           "issue"
         ],
@@ -3047,7 +3047,7 @@
         }
       ],
       "get": {
-        "operationId": "getDraftAttachments",
+        "operationId": "listDraftAttachments",
         "tags": [
           "issue"
         ],
@@ -4405,7 +4405,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IntakeCounts"
+                  "$ref": "#/components/schemas/IntakeCountList"
                 }
               }
             }
@@ -4715,7 +4715,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueCollection"
+                  "$ref": "#/components/schemas/IssueList"
                 }
               }
             }
@@ -4762,7 +4762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueCollection"
+                  "$ref": "#/components/schemas/IssueList"
                 }
               }
             }
@@ -5009,7 +5009,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueReactionCollection"
+                  "$ref": "#/components/schemas/IssueReactionList"
                 }
               }
             }
@@ -5296,7 +5296,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/IssueLinkPatch"
+                "$ref": "#/components/schemas/IssueLinkUpdate"
               }
             }
           }
@@ -5374,7 +5374,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueLinkCollection"
+                  "$ref": "#/components/schemas/IssueLinkList"
                 }
               }
             }
@@ -5558,7 +5558,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueRelationCollection"
+                  "$ref": "#/components/schemas/IssueRelationList"
                 }
               }
             }
@@ -5605,7 +5605,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IssueRelationCollection"
+                  "$ref": "#/components/schemas/IssueRelationList"
                 }
               }
             }
@@ -6534,7 +6534,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModuleLinkCollection"
+                  "$ref": "#/components/schemas/ModuleLinkList"
                 }
               }
             }
@@ -6626,7 +6626,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ModuleLinkPatch"
+                "$ref": "#/components/schemas/ModuleLinkUpdate"
               }
             }
           }
@@ -8884,7 +8884,7 @@
         }
       },
       "AssetID": {
-        "name": "id",
+        "name": "asset_id",
         "in": "path",
         "required": true,
         "description": "An asset's id (Asset.id).",
@@ -11516,7 +11516,7 @@
           }
         }
       },
-      "IssueCollection": {
+      "IssueList": {
         "description": "Work items, all of them, without pages.",
         "type": "object",
         "required": [
@@ -12539,7 +12539,7 @@
           }
         }
       },
-      "IntakeCounts": {
+      "IntakeCountList": {
         "description": "The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.",
         "type": "object",
         "required": [
@@ -12795,7 +12795,7 @@
           }
         }
       },
-      "IssueReactionCollection": {
+      "IssueReactionList": {
         "type": "object",
         "required": [
           "data"
@@ -12991,7 +12991,7 @@
           }
         }
       },
-      "IssueLinkPatch": {
+      "IssueLinkUpdate": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -13104,7 +13104,7 @@
           }
         }
       },
-      "IssueLinkCollection": {
+      "IssueLinkList": {
         "type": "object",
         "required": [
           "data"
@@ -13216,7 +13216,7 @@
           }
         }
       },
-      "IssueRelationCollection": {
+      "IssueRelationList": {
         "description": "Relations of a work item, all of them, without pages.",
         "type": "object",
         "required": [
@@ -14748,7 +14748,7 @@
           }
         }
       },
-      "ModuleLinkCollection": {
+      "ModuleLinkList": {
         "type": "object",
         "required": [
           "data"
@@ -14783,7 +14783,7 @@
           }
         }
       },
-      "ModuleLinkPatch": {
+      "ModuleLinkUpdate": {
         "type": "object",
         "additionalProperties": false,
         "properties": {

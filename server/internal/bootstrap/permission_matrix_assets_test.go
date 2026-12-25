@@ -53,7 +53,7 @@ func assetMatrixRows() []matrixRow {
 		// intake.update and its submitter rule decide (M7 P2c spec 2.2), as
 		// updateIntakeIssue's cells (bySubmitter), a host its caller does not
 		// see the asset's 404. The other writes name the column's private
-		// asset in its workspace by {id} (targetViolation), not a work item.
+		// asset in its workspace by {asset_id} (targetViolation), not a work item.
 		{op: "createAsset", variant: "a work item in the intake", write: true, columns: issueColumns, prepare: inTheIntake,
 			request: func(c caller, s seeded) (string, string, string) {
 				return "POST", "/api/v0/assets", assetPrepareBody("ISSUE_ATTACHMENT", assetScopeBody("issue", s.issue(projectOf(c), issueOf(c))), "notes.txt", "text/plain", 3)
@@ -127,7 +127,7 @@ func seedMatrixAssets(t *testing.T, pool *pgxpool.Pool, s seeded, at time.Time) 
 	}
 }
 
-// An asset path is a checked private target, never a new global {id} exemption.
+// The asset a path names is a checked private target, never an exempt one.
 func TestAssetMatrixCoverageGuards(t *testing.T) {
 	s := newSeeded().in(t)
 	var row matrixRow
@@ -136,7 +136,7 @@ func TestAssetMatrixCoverageGuards(t *testing.T) {
 			row = candidate
 		}
 	}
-	ops := []apitest.Operation{{ID: "getAsset", Tags: []string{"asset"}, Method: "GET", Path: "/api/v0/assets/{id}"}}
+	ops := []apitest.Operation{{ID: "getAsset", Tags: []string{"asset"}, Method: "GET", Path: "/api/v0/assets/{asset_id}"}}
 	if got := matrixViolations(ops, matrixExemptions{}, []matrixRow{row}, s, nil); len(got) != 0 {
 		t.Fatal(got)
 	}

@@ -14,7 +14,7 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { expectIssueCollection } from "../../fixtures/assert/issue";
+import { expectIssueList } from "../../fixtures/assert/issue";
 import { newAccount, accountId, emailFor } from "../../fixtures/auth";
 import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -69,17 +69,14 @@ test("I18 (API): visible same-sequence issues rank before title hits; hidden hig
   await createIssue(api, admin.token, hidden.id, { name: "1" });
   await createIssue(api, admin.token, hidden.id, { name: "Orbit" });
   // Equal titles have equal similarity; their known creation order settles the numeric branch.
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "1" }), [b.id, a.id, titleHit.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "1", limit: 1 }), [b.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "Orbit", limit: 1 }), [b.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "1", project_id: plain.id }), [
-    a.id,
-    titleHit.id,
-  ]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "1" }), [b.id, a.id, titleHit.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "1", limit: 1 }), [b.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "Orbit", limit: 1 }), [b.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "1", project_id: plain.id }), [a.id, titleHit.id]);
   expect(plain.identifier).toBe(folded.want);
   expect(dottedProject.identifier).toBe(dotted.want);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: `${folded.asked}-${a.sequence_id}` }), [a.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: `${dotted.asked}-${b.sequence_id}` }), [b.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: `${folded.asked}-${a.sequence_id}` }), [a.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: `${dotted.asked}-${b.sequence_id}` }), [b.id]);
 });
 
 test("I18 (API): own-only hides another author's matching issue and parent; parent and sub-issue selectors traverse a five-level tree through that hidden intermediate node", async ({
@@ -105,23 +102,21 @@ test("I18 (API): own-only hides another author's matching issue and parent; pare
   ).toEqual({ status: 200 });
   await changeRole(api, admin.token, slug, member.id, 5);
   const all = await searchIssues(api, member.token, slug, { q: "Tree" });
-  expectIssueCollection(all, [allowed.id, leaf.id, deep.id, source.id, root.id]);
+  expectIssueList(all, [allowed.id, leaf.id, deep.id, source.id, root.id]);
   expect(all.data.find((row) => row.id === deep.id)?.parent_id).toBeNull();
   expect(all.data.find((row) => row.id === source.id)?.parent_id).toBe(root.id);
-  expectIssueCollection(
-    await searchIssues(api, member.token, slug, { q: "Tree", for: "parent", issue_id: source.id }),
-    [allowed.id]
-  );
-  expectIssueCollection(
-    await searchIssues(api, member.token, slug, { q: "Tree", for: "sub_issue", issue_id: leaf.id }),
-    [allowed.id]
-  );
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "Tree", for: "parent", issue_id: source.id }), [
+    allowed.id,
+  ]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "Tree", for: "sub_issue", issue_id: leaf.id }), [
+    allowed.id,
+  ]);
   // These otherwise matching numeric/identifier branches cannot bypass the exclusions either.
-  expectIssueCollection(
+  expectIssueList(
     await searchIssues(api, member.token, slug, { q: `TREE-${leaf.sequence_id}`, for: "parent", issue_id: source.id }),
     []
   );
-  expectIssueCollection(
+  expectIssueList(
     await searchIssues(api, member.token, slug, { q: `${root.sequence_id}`, for: "sub_issue", issue_id: leaf.id }),
     []
   );
@@ -158,11 +153,11 @@ test("I18 (API): relation selection excludes every live stored type in both dire
     relations.push({ relation, target });
   }, Promise.resolve());
   const query = { q: "Related", for: "relation", issue_id: source.id };
-  expectIssueCollection(await searchIssues(api, member.token, slug, query), [allowed.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { ...query, limit: 1 }), [allowed.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, query), [allowed.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { ...query, limit: 1 }), [allowed.id]);
   const restored = relations.at(-1)!;
   expect(await issueRelationDeleted(api, member.token, restored.relation.id)).toEqual({ status: 204 });
-  expectIssueCollection(await searchIssues(api, member.token, slug, query), [restored.target.id, allowed.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, query), [restored.target.id, allowed.id]);
 });
 
 test("I18 (API): two- and three-character Chinese contains queries and literal symbols work; empty words use updated order and date none independently", async ({
@@ -184,30 +179,30 @@ test("I18 (API): two- and three-character Chinese contains queries and literal s
     description_html: "<p>中文词 literal %_\\</p>",
     target_date: "2026-10-03",
   });
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "中文" }), [short.id, long.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "中文词" }), [long.id]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "%_\\" }), [literal.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "中文" }), [short.id, long.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "中文词" }), [long.id]);
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "%_\\" }), [literal.id]);
   const changed = await updateIssue(api, member.token, short.id, { priority: "high" });
   expect(instantKey(changed.updated_at) > instantKey(descriptionOnly.updated_at)).toBe(true);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: " \t " }), [
+  expectIssueList(await searchIssues(api, member.token, slug, { q: " \t " }), [
     short.id,
     descriptionOnly.id,
     literal.id,
     dated.id,
     long.id,
   ]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { q: "", target_date: ["none"] }), [
+  expectIssueList(await searchIssues(api, member.token, slug, { q: "", target_date: ["none"] }), [
     short.id,
     literal.id,
     long.id,
   ]);
-  expectIssueCollection(await searchIssues(api, member.token, slug, { start_date: ["none"] }), [
+  expectIssueList(await searchIssues(api, member.token, slug, { start_date: ["none"] }), [
     short.id,
     descriptionOnly.id,
     literal.id,
     long.id,
   ]);
-  expectIssueCollection(
+  expectIssueList(
     await searchIssues(api, member.token, slug, { target_date: ["2026-10-01..2026-10-31", "..2026-10-02"], limit: 1 }),
     [dated.id]
   );

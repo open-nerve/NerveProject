@@ -33,14 +33,14 @@ func (h handler) CreateAsset(ctx context.Context, r gen.CreateAssetRequestObject
 	return gen.CreateAsset201JSONResponse{Asset: assetDTO(got.Asset), Upload: gen.Upload{Method: gen.UploadMethod(got.Upload.Method), URL: got.Upload.URL, Headers: headers, ExpiresAt: got.Upload.ExpiresAt}}, nil
 }
 func (h handler) GetAsset(ctx context.Context, r gen.GetAssetRequestObject) (gen.GetAssetResponseObject, error) {
-	got, err := h.uc.Get.Execute(ctx, r.ID)
+	got, err := h.uc.Get.Execute(ctx, r.AssetID)
 	if err != nil {
 		return nil, err
 	}
 	return gen.GetAsset200JSONResponse(assetDTO(got)), nil
 }
 func (h handler) ResolveAssetContent(ctx context.Context, r gen.ResolveAssetContentRequestObject) (gen.ResolveAssetContentResponseObject, error) {
-	got, err := h.uc.ResolveContent.Execute(ctx, r.ID)
+	got, err := h.uc.ResolveContent.Execute(ctx, r.AssetID)
 	if err != nil {
 		return nil, err
 	}

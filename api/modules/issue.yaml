@@ -13,7 +13,7 @@ paths:
         description: A work item's id (IssueDetail.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getIssueAttachments
+      operationId: listIssueAttachments
       tags: [issue]
       summary: List ordinary issue attachments
       description: >-
@@ -44,7 +44,7 @@ paths:
         description: A comment's id (IssueComment.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getCommentAttachments
+      operationId: listCommentAttachments
       tags: [issue]
       summary: List ordinary comment attachments
       description: >-
@@ -75,7 +75,7 @@ paths:
         description: The id of one of the caller's issue drafts (Draft.id).
         schema: {type: string, format: uuid}
     get:
-      operationId: getDraftAttachments
+      operationId: listDraftAttachments
       tags: [issue]
       summary: List ordinary draft attachments
       description: >-
@@ -164,7 +164,7 @@ paths:
           description: Success
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/IssueCollection'}
+              schema: {$ref: '#/components/schemas/IssueList'}
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/workspaces/{slug}/drafts:
@@ -1116,7 +1116,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IntakeCounts'
+                $ref: '#/components/schemas/IntakeCountList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}:
@@ -1398,7 +1398,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueCollection'
+                $ref: '#/components/schemas/IssueList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1445,7 +1445,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueCollection'
+                $ref: '#/components/schemas/IssueList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issues/{issue_id}/relations:
@@ -1473,7 +1473,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueRelationCollection'
+                $ref: '#/components/schemas/IssueRelationList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1527,7 +1527,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueRelationCollection'
+                $ref: '#/components/schemas/IssueRelationList'
         default:
           $ref: '#/components/responses/Problem'
   /api/v0/issue-relations/{relation_id}:
@@ -1617,7 +1617,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueReactionCollection'
+                $ref: '#/components/schemas/IssueReactionList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1767,7 +1767,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssueLinkCollection'
+                $ref: '#/components/schemas/IssueLinkList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -1832,7 +1832,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/IssueLinkPatch'
+              $ref: '#/components/schemas/IssueLinkUpdate'
       responses:
         '200':
           description: The current link after the update, including current metadata.
@@ -2734,7 +2734,7 @@ components:
           description: The day it is due, as YYYY-MM-DD; null for none.
           type: [string, 'null']
           format: date
-    IntakeCounts:
+    IntakeCountList:
       description: >-
         The number of pending work items of each project's intake that the
         caller counts in a workspace, each project once, in id order.
@@ -2951,7 +2951,7 @@ components:
       properties:
         key: {type: string}
         total: {type: integer, format: int64}
-    IssueCollection:
+    IssueList:
       description: Work items, all of them, without pages.
       type: object
       additionalProperties: false
@@ -2997,7 +2997,7 @@ components:
         created_at:
           type: string
           format: date-time
-    IssueRelationCollection:
+    IssueRelationList:
       description: Relations of a work item, all of them, without pages.
       type: object
       additionalProperties: false
@@ -3191,7 +3191,7 @@ components:
         created_at:
           type: string
           format: date-time
-    IssueReactionCollection:
+    IssueReactionList:
       type: object
       additionalProperties: false
       required: [data]
@@ -3211,7 +3211,7 @@ components:
         title:
           type: [string, 'null']
           maxLength: 255
-    IssueLinkPatch:
+    IssueLinkUpdate:
       type: object
       additionalProperties: false
       properties:
@@ -3247,7 +3247,7 @@ components:
         updated_at:
           type: string
           format: date-time
-    IssueLinkCollection:
+    IssueLinkList:
       type: object
       additionalProperties: false
       required: [data]

@@ -36,7 +36,7 @@ func (h handler) GetIntakeCounts(ctx context.Context, req gen.GetIntakeCountsReq
 	for n, c := range counts {
 		data[n] = gen.IntakeCount{ProjectID: c.ProjectID, Pending: c.Pending}
 	}
-	return gen.GetIntakeCounts200JSONResponse(gen.IntakeCounts{Data: data}), nil
+	return gen.GetIntakeCounts200JSONResponse(gen.IntakeCountList{Data: data}), nil
 }
 
 // intakeIssueRow is i as the intake list shows it (spec 2.3, DP-11): the

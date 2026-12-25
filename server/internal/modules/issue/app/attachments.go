@@ -12,25 +12,25 @@ import (
 type AttachmentAccess interface {
 	Inspect(context.Context, shared.Actor, AssetRequest) (AssetHost, error)
 }
-type GetAttachmentsDeps struct {
+type ListAttachmentsDeps struct {
 	Access AttachmentAccess
 	Rows   AttachmentReader
 	ReadTx shared.TxManager
 }
-type GetAttachments struct {
+type ListAttachments struct {
 	kind string
-	d    GetAttachmentsDeps
+	d    ListAttachmentsDeps
 }
 type AttachmentPage struct {
 	Data       []Attachment
 	NextCursor string
 }
 
-func NewGetAttachments(kind string, d GetAttachmentsDeps) *GetAttachments {
-	return &GetAttachments{kind: kind, d: d}
+func NewListAttachments(kind string, d ListAttachmentsDeps) *ListAttachments {
+	return &ListAttachments{kind: kind, d: d}
 }
 
-func (u *GetAttachments) Execute(ctx context.Context, id uuid.UUID, limit *int, cursor *string) (AttachmentPage, error) {
+func (u *ListAttachments) Execute(ctx context.Context, id uuid.UUID, limit *int, cursor *string) (AttachmentPage, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return AttachmentPage{}, err

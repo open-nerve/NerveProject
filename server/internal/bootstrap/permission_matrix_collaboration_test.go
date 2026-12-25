@@ -12,12 +12,12 @@ func collaborationMatrixRows() []matrixRow {
 	list := toWorkItem(http.MethodGet, "/comments", "")
 	create := toWorkItem(http.MethodPost, "/comments", `{"comment_html":"<p>New comment</p>"}`)
 	rows := []matrixRow{
-		{op: "getIssueAttachments", columns: issueColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK)},
-		{op: "getIssueAttachments", variant: "archived", columns: archivedColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: issueRows.ofArchived(cellOK, cellForbidden)},
-		{op: "getCommentAttachments", columns: issueColumns, request: func(c caller, s seeded) (string, string, string) {
+		{op: "listIssueAttachments", columns: issueColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK)},
+		{op: "listIssueAttachments", variant: "archived", columns: archivedColumns, request: toWorkItem(http.MethodGet, "/attachments", ""), cells: issueRows.ofArchived(cellOK, cellForbidden)},
+		{op: "listCommentAttachments", columns: issueColumns, request: func(c caller, s seeded) (string, string, string) {
 			return http.MethodGet, commentPath(s.comment(projectOf(c), issueOf(c))) + "/attachments", ""
 		}, cells: commentCells(onAWorkItem(cellOK, cellOK, cellOK, cellOK))},
-		{op: "getCommentAttachments", variant: "archived", columns: archivedColumns, request: func(c caller, s seeded) (string, string, string) {
+		{op: "listCommentAttachments", variant: "archived", columns: archivedColumns, request: func(c caller, s seeded) (string, string, string) {
 			return http.MethodGet, commentPath(s.comment(projectOf(c), issueOf(c))) + "/attachments", ""
 		}, cells: commentCells(issueRows.ofArchived(cellOK, cellForbidden))},
 

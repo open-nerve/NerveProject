@@ -176,9 +176,9 @@ type SearchIssuesUseCase interface {
 
 // UseCases are the use cases behind the module's operations.
 type UseCases struct {
-	GetIssueAttachments     GetAttachmentsUseCase
-	GetCommentAttachments   GetAttachmentsUseCase
-	GetDraftAttachments     GetAttachmentsUseCase
+	ListIssueAttachments    ListAttachmentsUseCase
+	ListCommentAttachments  ListAttachmentsUseCase
+	ListDraftAttachments    ListAttachmentsUseCase
 	SearchIssues            SearchIssuesUseCase
 	PublishDraft            PublishDraftUseCase
 	ListDrafts              ListDraftsUseCase

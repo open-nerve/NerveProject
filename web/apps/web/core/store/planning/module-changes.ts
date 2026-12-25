@@ -10,7 +10,7 @@ import type {
   ModuleCreate,
   ModuleLink,
   ModuleLinkCreate,
-  ModuleLinkPatch,
+  ModuleLinkUpdate,
   ModuleListItem,
   ModuleUpdate,
 } from "@nerve/api-client";
@@ -35,7 +35,7 @@ export interface IModuleChanges {
   archive: (moduleId: string) => Promise<Module>;
   unarchive: (moduleId: string) => Promise<Module>;
   addLink: (moduleId: string, body: ModuleLinkCreate) => Promise<ModuleLink>;
-  changeLink: (linkId: string, body: ModuleLinkPatch) => Promise<ModuleLink>;
+  changeLink: (linkId: string, body: ModuleLinkUpdate) => Promise<ModuleLink>;
   removeLink: (linkId: string) => Promise<void>;
 }
 
@@ -190,7 +190,7 @@ export class ModuleChanges implements IModuleChanges {
    * metadata empty). Fails, changing nothing, when nerve refuses, or asking nerve nothing when the store does not give
    * the link in its turn.
    */
-  changeLink = (linkId: string, body: ModuleLinkPatch): Promise<ModuleLink> =>
+  changeLink = (linkId: string, body: ModuleLinkUpdate): Promise<ModuleLink> =>
     this.linkInTurn(linkId, async (link) => {
       const changed = await this.service.changeLink(link.id, body);
       this.modules.links.confirm(changed.module_id, replaced(changed));

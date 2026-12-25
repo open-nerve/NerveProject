@@ -4,10 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import type { IssueLinkCreate, IssueLinkPatch } from "@nerve/api-client";
+import type { IssueLinkCreate, IssueLinkUpdate } from "@nerve/api-client";
 
 export type TLinkOperations = {
   create: (data: IssueLinkCreate) => Promise<void>;
-  update: (linkId: string, data: IssueLinkPatch) => Promise<void>;
+  update: (linkId: string, data: IssueLinkUpdate) => Promise<void>;
   remove: (linkId: string) => Promise<void>;
 };

@@ -13,5 +13,5 @@ func (h handler) SearchIssues(ctx context.Context, req gen.SearchIssuesRequestOb
 	if err != nil {
 		return nil, err
 	}
-	return gen.SearchIssues200JSONResponse(issueCollection(rows)), nil
+	return gen.SearchIssues200JSONResponse(issueList(rows)), nil
 }

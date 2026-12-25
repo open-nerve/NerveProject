@@ -32,7 +32,7 @@ func TestAttachmentListsHTTP(t *testing.T) {
 		t.Run(host, func(t *testing.T) {
 			path := "/api/v0/" + host + "/" + webSixID.String() + "/attachments"
 			f := &fakeAttachmentList{}
-			h := newServer(t, httpadapter.UseCases{GetIssueAttachments: f, GetCommentAttachments: f, GetDraftAttachments: f})
+			h := newServer(t, httpadapter.UseCases{ListIssueAttachments: f, ListCommentAttachments: f, ListDraftAttachments: f})
 			res, body := do(t, h, request("GET", path, "alice", ""))
 			if res.StatusCode != 200 || body != "{\"data\":[],\"next_cursor\":null}\n" || f.id != webSixID || f.limit != nil || f.cursor != nil {
 				t.Fatal(res.StatusCode, body, f)

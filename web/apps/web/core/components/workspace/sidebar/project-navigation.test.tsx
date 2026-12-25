@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IntakeCounts } from "@nerve/api-client";
+import type { IntakeCountList } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { countsOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -72,7 +72,7 @@ async function render(caller: Caller) {
   );
 }
 /** nerve gives counts as the pending work items of acme's intakes. */
-const counted = (counts: IntakeCounts) =>
+const counted = (counts: IntakeCountList) =>
   act(async () => {
     await answered(
       nerve,

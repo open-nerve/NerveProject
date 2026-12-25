@@ -352,8 +352,8 @@ type IntakeCount struct {
 	ProjectID uuid.UUID `json:"project_id"`
 }
 
-// IntakeCounts The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.
-type IntakeCounts struct {
+// IntakeCountList The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order.
+type IntakeCountList struct {
 	Data []IntakeCount `json:"data"`
 }
 
@@ -575,11 +575,6 @@ type IssueActivityPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
-// IssueCollection Work items, all of them, without pages.
-type IssueCollection struct {
-	Data []Issue `json:"data"`
-}
-
 // IssueComment defines model for IssueComment.
 type IssueComment struct {
 	ActorID     uuid.UUID                    `json:"actor_id"`
@@ -760,11 +755,6 @@ type IssueLink struct {
 	URL         string                       `json:"url"`
 }
 
-// IssueLinkCollection defines model for IssueLinkCollection.
-type IssueLinkCollection struct {
-	Data []IssueLink `json:"data"`
-}
-
 // IssueLinkCreate defines model for IssueLinkCreate.
 type IssueLinkCreate struct {
 	Title nullable.Nullable[string] `json:"title,omitempty"`
@@ -773,12 +763,22 @@ type IssueLinkCreate struct {
 	URL string `json:"url"`
 }
 
-// IssueLinkPatch defines model for IssueLinkPatch.
-type IssueLinkPatch struct {
+// IssueLinkList defines model for IssueLinkList.
+type IssueLinkList struct {
+	Data []IssueLink `json:"data"`
+}
+
+// IssueLinkUpdate defines model for IssueLinkUpdate.
+type IssueLinkUpdate struct {
 	Title nullable.Nullable[string] `json:"title,omitempty"`
 
 	// URL HTTP URL, at most 2048 Unicode characters after normalization.
 	URL *string `json:"url,omitempty"`
+}
+
+// IssueList Work items, all of them, without pages.
+type IssueList struct {
+	Data []Issue `json:"data"`
 }
 
 // IssueListGroup A group page has data and next_cursor; a lane group has subgroups instead.
@@ -834,8 +834,8 @@ type IssueReaction struct {
 	Reaction  string    `json:"reaction"`
 }
 
-// IssueReactionCollection defines model for IssueReactionCollection.
-type IssueReactionCollection struct {
+// IssueReactionList defines model for IssueReactionList.
+type IssueReactionList struct {
 	Data []IssueReaction `json:"data"`
 }
 
@@ -851,8 +851,8 @@ type IssueRelation struct {
 	RelationType IssueRelationType `json:"relation_type"`
 }
 
-// IssueRelationCollection Relations of a work item, all of them, without pages.
-type IssueRelationCollection struct {
+// IssueRelationList Relations of a work item, all of them, without pages.
+type IssueRelationList struct {
 	Data []IssueRelation `json:"data"`
 }
 
@@ -1003,8 +1003,8 @@ type Slug = string
 // Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
 type Problem = externalRef0.Problem
 
-// GetDraftAttachmentsParams defines parameters for GetDraftAttachments.
-type GetDraftAttachmentsParams struct {
+// ListDraftAttachmentsParams defines parameters for ListDraftAttachments.
+type ListDraftAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1012,8 +1012,8 @@ type GetDraftAttachmentsParams struct {
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
-// GetCommentAttachmentsParams defines parameters for GetCommentAttachments.
-type GetCommentAttachmentsParams struct {
+// ListCommentAttachmentsParams defines parameters for ListCommentAttachments.
+type ListCommentAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1030,8 +1030,8 @@ type ListIssueActivitiesParams struct {
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
-// GetIssueAttachmentsParams defines parameters for GetIssueAttachments.
-type GetIssueAttachmentsParams struct {
+// ListIssueAttachmentsParams defines parameters for ListIssueAttachments.
+type ListIssueAttachmentsParams struct {
 	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
 	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1301,7 +1301,7 @@ type UpdateIssueCommentJSONRequestBody = IssueCommentUpdate
 type AddCommentReactionJSONRequestBody = ReactionCreate
 
 // UpdateIssueLinkJSONRequestBody defines body for UpdateIssueLink for application/json ContentType.
-type UpdateIssueLinkJSONRequestBody = IssueLinkPatch
+type UpdateIssueLinkJSONRequestBody = IssueLinkUpdate
 
 // UpdateIssueJSONRequestBody defines body for UpdateIssue for application/json ContentType.
 type UpdateIssueJSONRequestBody = IssueUpdate
@@ -1341,9 +1341,9 @@ type ServerInterface interface {
 	// UpdateDraft Replace fields of your issue draft
 	// (PATCH /api/v0/drafts/{draft_id})
 	UpdateDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
-	// GetDraftAttachments List ordinary draft attachments
+	// ListDraftAttachments List ordinary draft attachments
 	// (GET /api/v0/drafts/{draft_id}/attachments)
-	GetDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params GetDraftAttachmentsParams)
+	ListDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAttachmentsParams)
 	// PublishDraft Publish your stored issue draft
 	// (POST /api/v0/drafts/{draft_id}/publish)
 	PublishDraft(w http.ResponseWriter, r *http.Request, draftID DraftID)
@@ -1362,9 +1362,9 @@ type ServerInterface interface {
 	// UpdateIssueComment Edit a comment as its author
 	// (PATCH /api/v0/issue-comments/{comment_id})
 	UpdateIssueComment(w http.ResponseWriter, r *http.Request, commentID uuid.UUID)
-	// GetCommentAttachments List ordinary comment attachments
+	// ListCommentAttachments List ordinary comment attachments
 	// (GET /api/v0/issue-comments/{comment_id}/attachments)
-	GetCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params GetCommentAttachmentsParams)
+	ListCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params ListCommentAttachmentsParams)
 	// AddCommentReaction Add the caller's reaction
 	// (POST /api/v0/issue-comments/{comment_id}/reactions)
 	AddCommentReaction(w http.ResponseWriter, r *http.Request, commentID uuid.UUID)
@@ -1398,9 +1398,9 @@ type ServerInterface interface {
 	// ArchiveIssue Archive a work item
 	// (POST /api/v0/issues/{issue_id}/archive)
 	ArchiveIssue(w http.ResponseWriter, r *http.Request, issueID IssueID)
-	// GetIssueAttachments List ordinary issue attachments
+	// ListIssueAttachments List ordinary issue attachments
 	// (GET /api/v0/issues/{issue_id}/attachments)
-	GetIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params GetIssueAttachmentsParams)
+	ListIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params ListIssueAttachmentsParams)
 	// ListIssueComments List comments on a visible work item
 	// (GET /api/v0/issues/{issue_id}/comments)
 	ListIssueComments(w http.ResponseWriter, r *http.Request, issueID IssueID, params ListIssueCommentsParams)
@@ -1568,8 +1568,8 @@ func (siw *ServerInterfaceWrapper) UpdateDraft(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// GetDraftAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r *http.Request) {
+// ListDraftAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListDraftAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1584,7 +1584,7 @@ func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDraftAttachmentsParams
+	var params ListDraftAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -1613,7 +1613,7 @@ func (siw *ServerInterfaceWrapper) GetDraftAttachments(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDraftAttachments(w, r, draftID, params)
+		siw.Handler.ListDraftAttachments(w, r, draftID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1779,8 +1779,8 @@ func (siw *ServerInterfaceWrapper) UpdateIssueComment(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// GetCommentAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, r *http.Request) {
+// ListCommentAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListCommentAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1795,7 +1795,7 @@ func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetCommentAttachmentsParams
+	var params ListCommentAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -1824,7 +1824,7 @@ func (siw *ServerInterfaceWrapper) GetCommentAttachments(w http.ResponseWriter, 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCommentAttachments(w, r, commentID, params)
+		siw.Handler.ListCommentAttachments(w, r, commentID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2158,8 +2158,8 @@ func (siw *ServerInterfaceWrapper) ArchiveIssue(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// GetIssueAttachments operation middleware
-func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r *http.Request) {
+// ListIssueAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListIssueAttachments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2174,7 +2174,7 @@ func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetIssueAttachmentsParams
+	var params ListIssueAttachmentsParams
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -2203,7 +2203,7 @@ func (siw *ServerInterfaceWrapper) GetIssueAttachments(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetIssueAttachments(w, r, issueID, params)
+		siw.Handler.ListIssueAttachments(w, r, issueID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3996,9 +3996,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issues/{issue_id}/attachments", wrapper.GetIssueAttachments)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issue-comments/{comment_id}/attachments", wrapper.GetCommentAttachments)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/attachments", wrapper.GetDraftAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issues/{issue_id}/attachments", wrapper.ListIssueAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/issue-comments/{comment_id}/attachments", wrapper.ListCommentAttachments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/attachments", wrapper.ListDraftAttachments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/workspaces/{slug}/issue-search", wrapper.SearchIssues)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/workspaces/{slug}/drafts", wrapper.ListDrafts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/workspaces/{slug}/drafts", wrapper.CreateDraft)
@@ -4192,18 +4192,18 @@ func (response UpdateDraftdefaultApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type GetDraftAttachmentsRequestObject struct {
+type ListDraftAttachmentsRequestObject struct {
 	DraftID uuid.UUID `json:"draft_id"`
-	Params  GetDraftAttachmentsParams
+	Params  ListDraftAttachmentsParams
 }
 
-type GetDraftAttachmentsResponseObject interface {
-	VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error
+type ListDraftAttachmentsResponseObject interface {
+	VisitListDraftAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetDraftAttachments200JSONResponse AttachmentPage
+type ListDraftAttachments200JSONResponse AttachmentPage
 
-func (response GetDraftAttachments200JSONResponse) VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListDraftAttachments200JSONResponse) VisitListDraftAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4215,13 +4215,13 @@ func (response GetDraftAttachments200JSONResponse) VisitGetDraftAttachmentsRespo
 	return err
 }
 
-type GetDraftAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListDraftAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetDraftAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetDraftAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListDraftAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListDraftAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4506,18 +4506,18 @@ func (response UpdateIssueCommentdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
-type GetCommentAttachmentsRequestObject struct {
+type ListCommentAttachmentsRequestObject struct {
 	CommentID uuid.UUID `json:"comment_id"`
-	Params    GetCommentAttachmentsParams
+	Params    ListCommentAttachmentsParams
 }
 
-type GetCommentAttachmentsResponseObject interface {
-	VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error
+type ListCommentAttachmentsResponseObject interface {
+	VisitListCommentAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetCommentAttachments200JSONResponse AttachmentPage
+type ListCommentAttachments200JSONResponse AttachmentPage
 
-func (response GetCommentAttachments200JSONResponse) VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListCommentAttachments200JSONResponse) VisitListCommentAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4529,13 +4529,13 @@ func (response GetCommentAttachments200JSONResponse) VisitGetCommentAttachmentsR
 	return err
 }
 
-type GetCommentAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListCommentAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetCommentAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetCommentAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListCommentAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListCommentAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5040,18 +5040,18 @@ func (response ArchiveIssuedefaultApplicationProblemPlusJSONResponse) VisitArchi
 	return err
 }
 
-type GetIssueAttachmentsRequestObject struct {
+type ListIssueAttachmentsRequestObject struct {
 	IssueID uuid.UUID `json:"issue_id"`
-	Params  GetIssueAttachmentsParams
+	Params  ListIssueAttachmentsParams
 }
 
-type GetIssueAttachmentsResponseObject interface {
-	VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error
+type ListIssueAttachmentsResponseObject interface {
+	VisitListIssueAttachmentsResponse(w http.ResponseWriter) error
 }
 
-type GetIssueAttachments200JSONResponse AttachmentPage
+type ListIssueAttachments200JSONResponse AttachmentPage
 
-func (response GetIssueAttachments200JSONResponse) VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListIssueAttachments200JSONResponse) VisitListIssueAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5063,13 +5063,13 @@ func (response GetIssueAttachments200JSONResponse) VisitGetIssueAttachmentsRespo
 	return err
 }
 
-type GetIssueAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
+type ListIssueAttachmentsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       externalRef0.Problem
 	Headers    ProblemResponseHeaders
 	StatusCode int
 }
 
-func (response GetIssueAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitGetIssueAttachmentsResponse(w http.ResponseWriter) error {
+func (response ListIssueAttachmentsdefaultApplicationProblemPlusJSONResponse) VisitListIssueAttachmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5236,7 +5236,7 @@ type ListIssueLinksResponseObject interface {
 	VisitListIssueLinksResponse(w http.ResponseWriter) error
 }
 
-type ListIssueLinks200JSONResponse IssueLinkCollection
+type ListIssueLinks200JSONResponse IssueLinkList
 
 func (response ListIssueLinks200JSONResponse) VisitListIssueLinksResponse(w http.ResponseWriter) error {
 
@@ -5329,7 +5329,7 @@ type ListIssueReactionsResponseObject interface {
 	VisitListIssueReactionsResponse(w http.ResponseWriter) error
 }
 
-type ListIssueReactions200JSONResponse IssueReactionCollection
+type ListIssueReactions200JSONResponse IssueReactionList
 
 func (response ListIssueReactions200JSONResponse) VisitListIssueReactionsResponse(w http.ResponseWriter) error {
 
@@ -5463,7 +5463,7 @@ type ListIssueRelationsResponseObject interface {
 	VisitListIssueRelationsResponse(w http.ResponseWriter) error
 }
 
-type ListIssueRelations200JSONResponse IssueRelationCollection
+type ListIssueRelations200JSONResponse IssueRelationList
 
 func (response ListIssueRelations200JSONResponse) VisitListIssueRelationsResponse(w http.ResponseWriter) error {
 
@@ -5510,7 +5510,7 @@ type CreateIssueRelationsResponseObject interface {
 	VisitCreateIssueRelationsResponse(w http.ResponseWriter) error
 }
 
-type CreateIssueRelations201JSONResponse IssueRelationCollection
+type CreateIssueRelations201JSONResponse IssueRelationList
 
 func (response CreateIssueRelations201JSONResponse) VisitCreateIssueRelationsResponse(w http.ResponseWriter) error {
 
@@ -5556,7 +5556,7 @@ type ListSubIssuesResponseObject interface {
 	VisitListSubIssuesResponse(w http.ResponseWriter) error
 }
 
-type ListSubIssues200JSONResponse IssueCollection
+type ListSubIssues200JSONResponse IssueList
 
 func (response ListSubIssues200JSONResponse) VisitListSubIssuesResponse(w http.ResponseWriter) error {
 
@@ -5603,7 +5603,7 @@ type AddSubIssuesResponseObject interface {
 	VisitAddSubIssuesResponse(w http.ResponseWriter) error
 }
 
-type AddSubIssues200JSONResponse IssueCollection
+type AddSubIssues200JSONResponse IssueList
 
 func (response AddSubIssues200JSONResponse) VisitAddSubIssuesResponse(w http.ResponseWriter) error {
 
@@ -6057,7 +6057,7 @@ type GetIntakeCountsResponseObject interface {
 	VisitGetIntakeCountsResponse(w http.ResponseWriter) error
 }
 
-type GetIntakeCounts200JSONResponse IntakeCounts
+type GetIntakeCounts200JSONResponse IntakeCountList
 
 func (response GetIntakeCounts200JSONResponse) VisitGetIntakeCountsResponse(w http.ResponseWriter) error {
 
@@ -6104,7 +6104,7 @@ type SearchIssuesResponseObject interface {
 	VisitSearchIssuesResponse(w http.ResponseWriter) error
 }
 
-type SearchIssues200JSONResponse IssueCollection
+type SearchIssues200JSONResponse IssueList
 
 func (response SearchIssues200JSONResponse) VisitSearchIssuesResponse(w http.ResponseWriter) error {
 
@@ -6295,9 +6295,9 @@ type StrictServerInterface interface {
 	// UpdateDraft Replace fields of your issue draft
 	// (PATCH /api/v0/drafts/{draft_id})
 	UpdateDraft(ctx context.Context, request UpdateDraftRequestObject) (UpdateDraftResponseObject, error)
-	// GetDraftAttachments List ordinary draft attachments
+	// ListDraftAttachments List ordinary draft attachments
 	// (GET /api/v0/drafts/{draft_id}/attachments)
-	GetDraftAttachments(ctx context.Context, request GetDraftAttachmentsRequestObject) (GetDraftAttachmentsResponseObject, error)
+	ListDraftAttachments(ctx context.Context, request ListDraftAttachmentsRequestObject) (ListDraftAttachmentsResponseObject, error)
 	// PublishDraft Publish your stored issue draft
 	// (POST /api/v0/drafts/{draft_id}/publish)
 	PublishDraft(ctx context.Context, request PublishDraftRequestObject) (PublishDraftResponseObject, error)
@@ -6316,9 +6316,9 @@ type StrictServerInterface interface {
 	// UpdateIssueComment Edit a comment as its author
 	// (PATCH /api/v0/issue-comments/{comment_id})
 	UpdateIssueComment(ctx context.Context, request UpdateIssueCommentRequestObject) (UpdateIssueCommentResponseObject, error)
-	// GetCommentAttachments List ordinary comment attachments
+	// ListCommentAttachments List ordinary comment attachments
 	// (GET /api/v0/issue-comments/{comment_id}/attachments)
-	GetCommentAttachments(ctx context.Context, request GetCommentAttachmentsRequestObject) (GetCommentAttachmentsResponseObject, error)
+	ListCommentAttachments(ctx context.Context, request ListCommentAttachmentsRequestObject) (ListCommentAttachmentsResponseObject, error)
 	// AddCommentReaction Add the caller's reaction
 	// (POST /api/v0/issue-comments/{comment_id}/reactions)
 	AddCommentReaction(ctx context.Context, request AddCommentReactionRequestObject) (AddCommentReactionResponseObject, error)
@@ -6352,9 +6352,9 @@ type StrictServerInterface interface {
 	// ArchiveIssue Archive a work item
 	// (POST /api/v0/issues/{issue_id}/archive)
 	ArchiveIssue(ctx context.Context, request ArchiveIssueRequestObject) (ArchiveIssueResponseObject, error)
-	// GetIssueAttachments List ordinary issue attachments
+	// ListIssueAttachments List ordinary issue attachments
 	// (GET /api/v0/issues/{issue_id}/attachments)
-	GetIssueAttachments(ctx context.Context, request GetIssueAttachmentsRequestObject) (GetIssueAttachmentsResponseObject, error)
+	ListIssueAttachments(ctx context.Context, request ListIssueAttachmentsRequestObject) (ListIssueAttachmentsResponseObject, error)
 	// ListIssueComments List comments on a visible work item
 	// (GET /api/v0/issues/{issue_id}/comments)
 	ListIssueComments(ctx context.Context, request ListIssueCommentsRequestObject) (ListIssueCommentsResponseObject, error)
@@ -6559,26 +6559,26 @@ func (sh *strictHandler) UpdateDraft(w http.ResponseWriter, r *http.Request, dra
 	}
 }
 
-// GetDraftAttachments operation middleware
-func (sh *strictHandler) GetDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params GetDraftAttachmentsParams) {
-	var request GetDraftAttachmentsRequestObject
+// ListDraftAttachments operation middleware
+func (sh *strictHandler) ListDraftAttachments(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAttachmentsParams) {
+	var request ListDraftAttachmentsRequestObject
 
 	request.DraftID = draftID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetDraftAttachments(ctx, request.(GetDraftAttachmentsRequestObject))
+		return sh.ssi.ListDraftAttachments(ctx, request.(ListDraftAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetDraftAttachments")
+		handler = middleware(handler, "ListDraftAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetDraftAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetDraftAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListDraftAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListDraftAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6763,26 +6763,26 @@ func (sh *strictHandler) UpdateIssueComment(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// GetCommentAttachments operation middleware
-func (sh *strictHandler) GetCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params GetCommentAttachmentsParams) {
-	var request GetCommentAttachmentsRequestObject
+// ListCommentAttachments operation middleware
+func (sh *strictHandler) ListCommentAttachments(w http.ResponseWriter, r *http.Request, commentID uuid.UUID, params ListCommentAttachmentsParams) {
+	var request ListCommentAttachmentsRequestObject
 
 	request.CommentID = commentID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetCommentAttachments(ctx, request.(GetCommentAttachmentsRequestObject))
+		return sh.ssi.ListCommentAttachments(ctx, request.(ListCommentAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetCommentAttachments")
+		handler = middleware(handler, "ListCommentAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetCommentAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetCommentAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListCommentAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListCommentAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7099,26 +7099,26 @@ func (sh *strictHandler) ArchiveIssue(w http.ResponseWriter, r *http.Request, is
 	}
 }
 
-// GetIssueAttachments operation middleware
-func (sh *strictHandler) GetIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params GetIssueAttachmentsParams) {
-	var request GetIssueAttachmentsRequestObject
+// ListIssueAttachments operation middleware
+func (sh *strictHandler) ListIssueAttachments(w http.ResponseWriter, r *http.Request, issueID uuid.UUID, params ListIssueAttachmentsParams) {
+	var request ListIssueAttachmentsRequestObject
 
 	request.IssueID = issueID
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetIssueAttachments(ctx, request.(GetIssueAttachmentsRequestObject))
+		return sh.ssi.ListIssueAttachments(ctx, request.(ListIssueAttachmentsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetIssueAttachments")
+		handler = middleware(handler, "ListIssueAttachments")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetIssueAttachmentsResponseObject); ok {
-		if err := validResponse.VisitGetIssueAttachmentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListIssueAttachmentsResponseObject); ok {
+		if err := validResponse.VisitListIssueAttachmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

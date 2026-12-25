@@ -47,13 +47,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v0/assets/{id}": {
+    "/api/v0/assets/{asset_id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -74,13 +74,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v0/assets/{id}/complete": {
+    "/api/v0/assets/{asset_id}/complete": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -97,13 +97,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v0/assets/{id}/duplicate": {
+    "/api/v0/assets/{asset_id}/duplicate": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -120,13 +120,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v0/assets/{id}/content": {
+    "/api/v0/assets/{asset_id}/content": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -1143,7 +1143,7 @@ export interface paths {
          * List ordinary issue attachments
          * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
-        get: operations["getIssueAttachments"];
+        get: operations["listIssueAttachments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1166,7 +1166,7 @@ export interface paths {
          * List ordinary comment attachments
          * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
-        get: operations["getCommentAttachments"];
+        get: operations["listCommentAttachments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1189,7 +1189,7 @@ export interface paths {
          * List ordinary draft attachments
          * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
          */
-        get: operations["getDraftAttachments"];
+        get: operations["listDraftAttachments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5243,7 +5243,7 @@ export interface components {
             updated_at: string;
         };
         /** @description Work items, all of them, without pages. */
-        IssueCollection: {
+        IssueList: {
             data: components["schemas"]["Issue"][];
         };
         Attachment: {
@@ -5639,7 +5639,7 @@ export interface components {
             pending: number;
         };
         /** @description The number of pending work items of each project's intake that the caller counts in a workspace, each project once, in id order. */
-        IntakeCounts: {
+        IntakeCountList: {
             data: components["schemas"]["IntakeCount"][];
         };
         /** @description Changes the fields it names; a field left out keeps its value. */
@@ -5732,7 +5732,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        IssueReactionCollection: {
+        IssueReactionList: {
             data: components["schemas"]["IssueReaction"][];
         };
         IssueActivity: {
@@ -5790,7 +5790,7 @@ export interface components {
             created_at: string;
             description_html: string;
         };
-        IssueLinkPatch: {
+        IssueLinkUpdate: {
             /** @description HTTP URL, at most 2048 Unicode characters after normalization. */
             url?: string;
             title?: string | null;
@@ -5819,7 +5819,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        IssueLinkCollection: {
+        IssueLinkList: {
             data: components["schemas"]["IssueLink"][];
         };
         IssueLinkCreate: {
@@ -5852,7 +5852,7 @@ export interface components {
             created_at: string;
         };
         /** @description Relations of a work item, all of them, without pages. */
-        IssueRelationCollection: {
+        IssueRelationList: {
             data: components["schemas"]["IssueRelation"][];
         };
         IssueRelationsCreate: {
@@ -6514,7 +6514,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        ModuleLinkCollection: {
+        ModuleLinkList: {
             data: components["schemas"]["ModuleLink"][];
         };
         ModuleLinkCreate: {
@@ -6523,7 +6523,7 @@ export interface components {
             /** @description Null, or left out, for none; empty text is kept. */
             title?: string | null;
         };
-        ModuleLinkPatch: {
+        ModuleLinkUpdate: {
             /** @description HTTP URL, at most 2048 Unicode characters after normalization. */
             url?: string;
             /** @description Null clears it; empty text is kept; left out, it is kept. */
@@ -7638,7 +7638,7 @@ export type LabelCreate = components['schemas']['LabelCreate'];
 export type LabelUpdate = components['schemas']['LabelUpdate'];
 export type IssuePriority = components['schemas']['IssuePriority'];
 export type Issue = components['schemas']['Issue'];
-export type IssueCollection = components['schemas']['IssueCollection'];
+export type IssueList = components['schemas']['IssueList'];
 export type Attachment = components['schemas']['Attachment'];
 export type AttachmentPage = components['schemas']['AttachmentPage'];
 export type IssueDraftPayload = components['schemas']['IssueDraftPayload'];
@@ -7662,7 +7662,7 @@ export type IntakeIssueCreate = components['schemas']['IntakeIssueCreate'];
 export type IntakeTriage = components['schemas']['IntakeTriage'];
 export type IntakeIssueUpdate = components['schemas']['IntakeIssueUpdate'];
 export type IntakeCount = components['schemas']['IntakeCount'];
-export type IntakeCounts = components['schemas']['IntakeCounts'];
+export type IntakeCountList = components['schemas']['IntakeCountList'];
 export type IssueUpdate = components['schemas']['IssueUpdate'];
 export type SubIssuesAdd = components['schemas']['SubIssuesAdd'];
 export type IssueCommentUpdate = components['schemas']['IssueCommentUpdate'];
@@ -7670,23 +7670,23 @@ export type CommentReaction = components['schemas']['CommentReaction'];
 export type IssueComment = components['schemas']['IssueComment'];
 export type ReactionCreate = components['schemas']['ReactionCreate'];
 export type IssueReaction = components['schemas']['IssueReaction'];
-export type IssueReactionCollection = components['schemas']['IssueReactionCollection'];
+export type IssueReactionList = components['schemas']['IssueReactionList'];
 export type IssueActivity = components['schemas']['IssueActivity'];
 export type IssueActivityPage = components['schemas']['IssueActivityPage'];
 export type DescriptionVersion = components['schemas']['DescriptionVersion'];
 export type DescriptionVersionPage = components['schemas']['DescriptionVersionPage'];
 export type DescriptionVersionDetail = components['schemas']['DescriptionVersionDetail'];
-export type IssueLinkPatch = components['schemas']['IssueLinkPatch'];
+export type IssueLinkUpdate = components['schemas']['IssueLinkUpdate'];
 export type LinkMetadataError = components['schemas']['LinkMetadataError'];
 export type LinkMetadata = components['schemas']['LinkMetadata'];
 export type IssueLink = components['schemas']['IssueLink'];
-export type IssueLinkCollection = components['schemas']['IssueLinkCollection'];
+export type IssueLinkList = components['schemas']['IssueLinkList'];
 export type IssueLinkCreate = components['schemas']['IssueLinkCreate'];
 export type IssueCommentPage = components['schemas']['IssueCommentPage'];
 export type IssueCommentCreate = components['schemas']['IssueCommentCreate'];
 export type IssueRelationType = components['schemas']['IssueRelationType'];
 export type IssueRelation = components['schemas']['IssueRelation'];
-export type IssueRelationCollection = components['schemas']['IssueRelationCollection'];
+export type IssueRelationList = components['schemas']['IssueRelationList'];
 export type IssueRelationsCreate = components['schemas']['IssueRelationsCreate'];
 export type ProjectTab = components['schemas']['ProjectTab'];
 export type ProjectNavigation = components['schemas']['ProjectNavigation'];
@@ -7719,9 +7719,9 @@ export type ModuleCreate = components['schemas']['ModuleCreate'];
 export type Module = components['schemas']['Module'];
 export type ModuleUpdate = components['schemas']['ModuleUpdate'];
 export type ModuleLink = components['schemas']['ModuleLink'];
-export type ModuleLinkCollection = components['schemas']['ModuleLinkCollection'];
+export type ModuleLinkList = components['schemas']['ModuleLinkList'];
 export type ModuleLinkCreate = components['schemas']['ModuleLinkCreate'];
-export type ModuleLinkPatch = components['schemas']['ModuleLinkPatch'];
+export type ModuleLinkUpdate = components['schemas']['ModuleLinkUpdate'];
 export type CycleIssueFilters = components['schemas']['CycleIssueFilters'];
 export type CyclePreferences = components['schemas']['CyclePreferences'];
 export type CyclePreferencesUpdate = components['schemas']['CyclePreferencesUpdate'];
@@ -7870,7 +7870,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -7894,7 +7894,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -7916,7 +7916,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -7944,7 +7944,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -7972,7 +7972,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description An asset's id (Asset.id). */
-                id: components["parameters"]["AssetID"];
+                asset_id: components["parameters"]["AssetID"];
             };
             cookie?: never;
         };
@@ -9509,13 +9509,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueCollection"];
+                    "application/json": components["schemas"]["IssueList"];
                 };
             };
             default: components["responses"]["Problem"];
         };
     };
-    getIssueAttachments: {
+    listIssueAttachments: {
         parameters: {
             query?: {
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
@@ -9544,7 +9544,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getCommentAttachments: {
+    listCommentAttachments: {
         parameters: {
             query?: {
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
@@ -9573,7 +9573,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getDraftAttachments: {
+    listDraftAttachments: {
         parameters: {
             query?: {
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
@@ -10129,7 +10129,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IntakeCounts"];
+                    "application/json": components["schemas"]["IntakeCountList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10319,7 +10319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueCollection"];
+                    "application/json": components["schemas"]["IssueList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10347,7 +10347,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueCollection"];
+                    "application/json": components["schemas"]["IssueList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10473,7 +10473,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueReactionCollection"];
+                    "application/json": components["schemas"]["IssueReactionList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10647,7 +10647,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IssueLinkPatch"];
+                "application/json": components["schemas"]["IssueLinkUpdate"];
             };
         };
         responses: {
@@ -10681,7 +10681,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueLinkCollection"];
+                    "application/json": components["schemas"]["IssueLinkList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10790,7 +10790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueRelationCollection"];
+                    "application/json": components["schemas"]["IssueRelationList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10818,7 +10818,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueRelationCollection"];
+                    "application/json": components["schemas"]["IssueRelationList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -11372,7 +11372,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModuleLinkCollection"];
+                    "application/json": components["schemas"]["ModuleLinkList"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -11440,7 +11440,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ModuleLinkPatch"];
+                "application/json": components["schemas"]["ModuleLinkUpdate"];
             };
         };
         responses: {

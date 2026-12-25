@@ -112,8 +112,9 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 // ruleCheck walks one document and collects its violations: path checks the
 // /api/v0/ prefix, operation the operationId, tags, default problem,
 // security and problem codes, outbound the webhooks: root's items,
-// parameter and requestBody the shapes the whole-program tests build, and
-// schema the keywords that oapi-codegen mistranslates and, through
+// collectionName, operationNames and parameterName the names of the kinds
+// that recur, parameter and requestBody the shapes the whole-program tests
+// build, and schema the keywords that oapi-codegen mistranslates and, through
 // closedObject, additionalProperties.
 type ruleCheck struct {
 	doc        *openapi3.T
@@ -136,6 +137,7 @@ func (r *ruleCheck) path(path string, item *openapi3.PathItem) {
 	ops := item.Operations()
 	for _, method := range slices.Sorted(maps.Keys(ops)) {
 		r.operation(method+" "+path, ops[method])
+		r.operationNames(method+" "+path, method, ops[method])
 	}
 }
 
@@ -246,6 +248,7 @@ func (r *ruleCheck) defaultIsProblem(op *openapi3.Operation) bool {
 func (r *ruleCheck) components(c *openapi3.Components) {
 	for _, name := range slices.Sorted(maps.Keys(c.Schemas)) {
 		r.schema("components/schemas/"+name, c.Schemas[name])
+		r.collectionName(name, c.Schemas[name].Value)
 	}
 	for _, name := range slices.Sorted(maps.Keys(c.Parameters)) {
 		r.parameter("components/parameters/"+name, c.Parameters[name])
@@ -292,6 +295,7 @@ func (r *ruleCheck) parameter(where string, p *openapi3.ParameterRef) {
 	if p.Ref != "" {
 		return
 	}
+	r.parameterName(where, p.Value)
 	if len(p.Value.Content) > 0 {
 		r.report(where, "declares content; write schema")
 	}

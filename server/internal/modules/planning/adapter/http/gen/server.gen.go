@@ -463,11 +463,6 @@ type ModuleLink struct {
 	URL       string                    `json:"url"`
 }
 
-// ModuleLinkCollection defines model for ModuleLinkCollection.
-type ModuleLinkCollection struct {
-	Data []ModuleLink `json:"data"`
-}
-
 // ModuleLinkCreate defines model for ModuleLinkCreate.
 type ModuleLinkCreate struct {
 	// Title Null, or left out, for none; empty text is kept.
@@ -477,8 +472,13 @@ type ModuleLinkCreate struct {
 	URL string `json:"url"`
 }
 
-// ModuleLinkPatch defines model for ModuleLinkPatch.
-type ModuleLinkPatch struct {
+// ModuleLinkList defines model for ModuleLinkList.
+type ModuleLinkList struct {
+	Data []ModuleLink `json:"data"`
+}
+
+// ModuleLinkUpdate defines model for ModuleLinkUpdate.
+type ModuleLinkUpdate struct {
 	// Title Null clears it; empty text is kept; left out, it is kept.
 	Title nullable.Nullable[string] `json:"title,omitempty"`
 
@@ -662,7 +662,7 @@ type UpdateCyclePreferencesJSONRequestBody = CyclePreferencesUpdate
 type UpdateModulePreferencesJSONRequestBody = ModulePreferencesUpdate
 
 // UpdateModuleLinkJSONRequestBody defines body for UpdateModuleLink for application/json ContentType.
-type UpdateModuleLinkJSONRequestBody = ModuleLinkPatch
+type UpdateModuleLinkJSONRequestBody = ModuleLinkUpdate
 
 // UpdateModuleJSONRequestBody defines body for UpdateModule for application/json ContentType.
 type UpdateModuleJSONRequestBody = ModuleUpdate
@@ -2383,7 +2383,7 @@ type ListModuleLinksResponseObject interface {
 	VisitListModuleLinksResponse(w http.ResponseWriter) error
 }
 
-type ListModuleLinks200JSONResponse ModuleLinkCollection
+type ListModuleLinks200JSONResponse ModuleLinkList
 
 func (response ListModuleLinks200JSONResponse) VisitListModuleLinksResponse(w http.ResponseWriter) error {
 

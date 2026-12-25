@@ -20,7 +20,7 @@ func draftMatrixRows() []matrixRow {
 		}
 	}
 	rows := []matrixRow{
-		{op: "getDraftAttachments", request: func(c caller, s seeded) (string, string, string) {
+		{op: "listDraftAttachments", request: func(c caller, s seeded) (string, string, string) {
 			return http.MethodGet, draftPath(s.drafts[workspaceOf(c)+"/"+string(c)]) + "/attachments", ""
 		}, cells: workspaceCells(cellOK, cellOK, cellForbidden, cellDraftNotFound, cellDraftNotFound, cellDraftNotFound)},
 

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { IssueLink, IssueLinkCreate, IssueLinkPatch } from "@nerve/api-client";
+import type { IssueLink, IssueLinkCreate, IssueLinkUpdate } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { dropped, upserted } from "@/lib/reconciled";
 import type { IIssueDetail } from "./root.store";
@@ -83,7 +83,7 @@ export class IssueLinkStore {
     project: string,
     id: string,
     linkId: string,
-    body: IssueLinkPatch
+    body: IssueLinkUpdate
   ): Promise<IssueLink> => {
     const result = await this.write(ws, project, id, async () => {
       if (!this.getLinkById(id, linkId)) throw new Error("Link has not been read");

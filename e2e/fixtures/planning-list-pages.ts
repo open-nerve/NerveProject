@@ -325,8 +325,8 @@ export function tableOrder(page: Page): Promise<string[]> {
 
 /** Deletes the attachment of id through the API, as the caller of token, who may change its work item. */
 export async function deleteAttachment(api: Api, token: string, id: string): Promise<void> {
-  const { error, response } = await api.DELETE("/api/v0/assets/{id}", {
-    params: { path: { id } },
+  const { error, response } = await api.DELETE("/api/v0/assets/{asset_id}", {
+    params: { path: { asset_id: id } },
     headers: bearer(token),
   });
   expect(response.status, `delete the attachment ${id}: ${JSON.stringify(error)}`).toBe(204);

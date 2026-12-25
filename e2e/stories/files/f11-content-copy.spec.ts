@@ -86,8 +86,8 @@ fileStory(
       uploadStatus
     );
     const request = (id: string, forbiddenTarget: boolean) =>
-      api.POST("/api/v0/assets/{id}/duplicate", {
-        params: { path: { id } },
+      api.POST("/api/v0/assets/{asset_id}/duplicate", {
+        params: { path: { asset_id: id } },
         headers: bearer(w.other.token),
         body: forbiddenTarget
           ? { purpose: "PROJECT_COVER", scope: { kind: "project", id: second.id } }

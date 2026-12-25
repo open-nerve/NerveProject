@@ -73,7 +73,7 @@ paths:
                 $ref: '#/components/schemas/PreparedAsset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}:
+  /api/v0/assets/{asset_id}:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     get:
@@ -122,7 +122,7 @@ paths:
           description: Asset deleted or already deleted; objects remain subject to their safe retention periods.
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/complete:
+  /api/v0/assets/{asset_id}/complete:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     post:
@@ -166,7 +166,7 @@ paths:
                 $ref: '#/components/schemas/Asset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/duplicate:
+  /api/v0/assets/{asset_id}/duplicate:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     post:
@@ -206,7 +206,7 @@ paths:
                 $ref: '#/components/schemas/Asset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/content:
+  /api/v0/assets/{asset_id}/content:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     get:
@@ -240,7 +240,7 @@ components:
       scheme: bearer
   parameters:
     AssetID:
-      name: id
+      name: asset_id
       in: path
       required: true
       description: An asset's id (Asset.id).

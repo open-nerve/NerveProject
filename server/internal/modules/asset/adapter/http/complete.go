@@ -7,7 +7,7 @@ import (
 )
 
 func (h handler) CompleteAsset(ctx context.Context, r gen.CompleteAssetRequestObject) (gen.CompleteAssetResponseObject, error) {
-	got, err := h.uc.Complete.Execute(ctx, r.ID)
+	got, err := h.uc.Complete.Execute(ctx, r.AssetID)
 	if err != nil {
 		return nil, err
 	}

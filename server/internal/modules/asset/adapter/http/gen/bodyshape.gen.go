@@ -23,9 +23,9 @@ func BodyShapes() *bodyshape.Table {
 			/* 10 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},
 		},
 		Roots: map[string]int{
-			"POST /api/v0/assets":                0,
-			"POST /api/v0/assets/{id}/complete":  8,
-			"POST /api/v0/assets/{id}/duplicate": 9,
+			"POST /api/v0/assets":                      0,
+			"POST /api/v0/assets/{asset_id}/complete":  8,
+			"POST /api/v0/assets/{asset_id}/duplicate": 9,
 		},
 	}
 }

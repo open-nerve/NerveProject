@@ -600,7 +600,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ModuleLinkCollection'
+                $ref: '#/components/schemas/ModuleLinkList'
         default:
           $ref: '#/components/responses/Problem'
     post:
@@ -672,7 +672,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ModuleLinkPatch'
+              $ref: '#/components/schemas/ModuleLinkUpdate'
       responses:
         '200':
           description: The link as changed, with its current preview metadata.
@@ -1392,7 +1392,7 @@ components:
         updated_at:
           type: string
           format: date-time
-    ModuleLinkCollection:
+    ModuleLinkList:
       type: object
       additionalProperties: false
       required: [data]
@@ -1413,7 +1413,7 @@ components:
           description: Null, or left out, for none; empty text is kept.
           type: [string, 'null']
           maxLength: 255
-    ModuleLinkPatch:
+    ModuleLinkUpdate:
       type: object
       additionalProperties: false
       properties:

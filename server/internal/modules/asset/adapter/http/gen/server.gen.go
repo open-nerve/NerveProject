@@ -256,20 +256,20 @@ type ServerInterface interface {
 	// (POST /api/v0/assets)
 	CreateAsset(w http.ResponseWriter, r *http.Request)
 	// DeleteAsset Delete an authorized attachment or private preparation
-	// (DELETE /api/v0/assets/{id})
-	DeleteAsset(w http.ResponseWriter, r *http.Request, id AssetID)
+	// (DELETE /api/v0/assets/{asset_id})
+	DeleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
 	// GetAsset Read authorized asset metadata
-	// (GET /api/v0/assets/{id})
-	GetAsset(w http.ResponseWriter, r *http.Request, id AssetID)
+	// (GET /api/v0/assets/{asset_id})
+	GetAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
 	// CompleteAsset Verify and publish immutable content
-	// (POST /api/v0/assets/{id}/complete)
-	CompleteAsset(w http.ResponseWriter, r *http.Request, id AssetID)
+	// (POST /api/v0/assets/{asset_id}/complete)
+	CompleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
 	// ResolveAssetContent Sign a read of completed content
-	// (GET /api/v0/assets/{id}/content)
-	ResolveAssetContent(w http.ResponseWriter, r *http.Request, id AssetID)
+	// (GET /api/v0/assets/{asset_id}/content)
+	ResolveAssetContent(w http.ResponseWriter, r *http.Request, assetID AssetID)
 	// DuplicateAsset Copy authorized content to a new asset
-	// (POST /api/v0/assets/{id}/duplicate)
-	DuplicateAsset(w http.ResponseWriter, r *http.Request, id AssetID)
+	// (POST /api/v0/assets/{asset_id}/duplicate)
+	DuplicateAsset(w http.ResponseWriter, r *http.Request, assetID AssetID)
 	// ListDraftAssetPreparations List the author's unbound draft preparations
 	// (GET /api/v0/drafts/{draft_id}/asset-preparations)
 	ListDraftAssetPreparations(w http.ResponseWriter, r *http.Request, draftID uuid.UUID, params ListDraftAssetPreparationsParams)
@@ -304,17 +304,17 @@ func (siw *ServerInterfaceWrapper) DeleteAsset(w http.ResponseWriter, r *http.Re
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAsset(w, r, id)
+		siw.Handler.DeleteAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -330,17 +330,17 @@ func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Reque
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAsset(w, r, id)
+		siw.Handler.GetAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -356,17 +356,17 @@ func (siw *ServerInterfaceWrapper) CompleteAsset(w http.ResponseWriter, r *http.
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CompleteAsset(w, r, id)
+		siw.Handler.CompleteAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -382,17 +382,17 @@ func (siw *ServerInterfaceWrapper) ResolveAssetContent(w http.ResponseWriter, r 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ResolveAssetContent(w, r, id)
+		siw.Handler.ResolveAssetContent(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -408,17 +408,17 @@ func (siw *ServerInterfaceWrapper) DuplicateAsset(w http.ResponseWriter, r *http
 	var err error
 	_ = err
 
-	// ------------- Path parameter "id" -------------
-	var id AssetID
+	// ------------- Path parameter "asset_id" -------------
+	var assetID AssetID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "asset_id", r.PathValue("asset_id"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asset_id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DuplicateAsset(w, r, id)
+		siw.Handler.DuplicateAsset(w, r, assetID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -605,11 +605,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/drafts/{draft_id}/asset-preparations", wrapper.ListDraftAssetPreparations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets", wrapper.CreateAsset)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v0/assets/{id}", wrapper.DeleteAsset)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{id}", wrapper.GetAsset)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{id}/complete", wrapper.CompleteAsset)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{id}/duplicate", wrapper.DuplicateAsset)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{id}/content", wrapper.ResolveAssetContent)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v0/assets/{asset_id}", wrapper.DeleteAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{asset_id}", wrapper.GetAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{asset_id}/complete", wrapper.CompleteAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/assets/{asset_id}/duplicate", wrapper.DuplicateAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/assets/{asset_id}/content", wrapper.ResolveAssetContent)
 
 	return m
 }
@@ -671,7 +671,7 @@ func (response CreateAssetdefaultApplicationProblemPlusJSONResponse) VisitCreate
 }
 
 type DeleteAssetRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type DeleteAssetResponseObject interface {
@@ -711,7 +711,7 @@ func (response DeleteAssetdefaultApplicationProblemPlusJSONResponse) VisitDelete
 }
 
 type GetAssetRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type GetAssetResponseObject interface {
@@ -757,8 +757,8 @@ func (response GetAssetdefaultApplicationProblemPlusJSONResponse) VisitGetAssetR
 }
 
 type CompleteAssetRequestObject struct {
-	ID   AssetID `json:"id"`
-	Body *CompleteAssetJSONRequestBody
+	AssetID AssetID `json:"asset_id"`
+	Body    *CompleteAssetJSONRequestBody
 }
 
 type CompleteAssetResponseObject interface {
@@ -804,7 +804,7 @@ func (response CompleteAssetdefaultApplicationProblemPlusJSONResponse) VisitComp
 }
 
 type ResolveAssetContentRequestObject struct {
-	ID AssetID `json:"id"`
+	AssetID AssetID `json:"asset_id"`
 }
 
 type ResolveAssetContentResponseObject interface {
@@ -850,8 +850,8 @@ func (response ResolveAssetContentdefaultApplicationProblemPlusJSONResponse) Vis
 }
 
 type DuplicateAssetRequestObject struct {
-	ID   AssetID `json:"id"`
-	Body *DuplicateAssetJSONRequestBody
+	AssetID AssetID `json:"asset_id"`
+	Body    *DuplicateAssetJSONRequestBody
 }
 
 type DuplicateAssetResponseObject interface {
@@ -949,19 +949,19 @@ type StrictServerInterface interface {
 	// (POST /api/v0/assets)
 	CreateAsset(ctx context.Context, request CreateAssetRequestObject) (CreateAssetResponseObject, error)
 	// DeleteAsset Delete an authorized attachment or private preparation
-	// (DELETE /api/v0/assets/{id})
+	// (DELETE /api/v0/assets/{asset_id})
 	DeleteAsset(ctx context.Context, request DeleteAssetRequestObject) (DeleteAssetResponseObject, error)
 	// GetAsset Read authorized asset metadata
-	// (GET /api/v0/assets/{id})
+	// (GET /api/v0/assets/{asset_id})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
 	// CompleteAsset Verify and publish immutable content
-	// (POST /api/v0/assets/{id}/complete)
+	// (POST /api/v0/assets/{asset_id}/complete)
 	CompleteAsset(ctx context.Context, request CompleteAssetRequestObject) (CompleteAssetResponseObject, error)
 	// ResolveAssetContent Sign a read of completed content
-	// (GET /api/v0/assets/{id}/content)
+	// (GET /api/v0/assets/{asset_id}/content)
 	ResolveAssetContent(ctx context.Context, request ResolveAssetContentRequestObject) (ResolveAssetContentResponseObject, error)
 	// DuplicateAsset Copy authorized content to a new asset
-	// (POST /api/v0/assets/{id}/duplicate)
+	// (POST /api/v0/assets/{asset_id}/duplicate)
 	DuplicateAsset(ctx context.Context, request DuplicateAssetRequestObject) (DuplicateAssetResponseObject, error)
 	// ListDraftAssetPreparations List the author's unbound draft preparations
 	// (GET /api/v0/drafts/{draft_id}/asset-preparations)
@@ -1039,10 +1039,10 @@ func (sh *strictHandler) CreateAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteAsset operation middleware
-func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request DeleteAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteAsset(ctx, request.(DeleteAssetRequestObject))
@@ -1065,10 +1065,10 @@ func (sh *strictHandler) DeleteAsset(w http.ResponseWriter, r *http.Request, id 
 }
 
 // GetAsset operation middleware
-func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request GetAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetAsset(ctx, request.(GetAssetRequestObject))
@@ -1091,10 +1091,10 @@ func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, id Ass
 }
 
 // CompleteAsset operation middleware
-func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request CompleteAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	var body CompleteAssetJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -1124,10 +1124,10 @@ func (sh *strictHandler) CompleteAsset(w http.ResponseWriter, r *http.Request, i
 }
 
 // ResolveAssetContent operation middleware
-func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request ResolveAssetContentRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ResolveAssetContent(ctx, request.(ResolveAssetContentRequestObject))
@@ -1150,10 +1150,10 @@ func (sh *strictHandler) ResolveAssetContent(w http.ResponseWriter, r *http.Requ
 }
 
 // DuplicateAsset operation middleware
-func (sh *strictHandler) DuplicateAsset(w http.ResponseWriter, r *http.Request, id AssetID) {
+func (sh *strictHandler) DuplicateAsset(w http.ResponseWriter, r *http.Request, assetID AssetID) {
 	var request DuplicateAssetRequestObject
 
-	request.ID = id
+	request.AssetID = assetID
 
 	var body DuplicateAssetJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
