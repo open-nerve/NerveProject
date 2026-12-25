@@ -182,8 +182,8 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await expect(modalButton(page, "Creating")).toBeDisabled();
   await expect(modalButton(page, "Discard")).toBeDisabled();
   await expect(createMore(page)).toBeDisabled();
-  // the button pressed is disabled now: Chromium takes the focus off it only as it next draws the page, and the modal
-  // takes it then; Firefox leaves it there
+  // the button pressed is disabled now: the browser takes the focus off it only as it next draws the page, and the modal
+  // takes it then
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await noteFocus(page, testInfo, "submitted by the pointer");
   const before = await focusedName(page);
