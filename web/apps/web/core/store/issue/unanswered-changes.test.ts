@@ -111,6 +111,24 @@ describe("the changes of a project's work items", () => {
     ]);
   });
 
+  it("are counted without a break until the last of one change of several is answered, one given twice too", async () => {
+    // the comments of the first are read again after its change, without an answer: the last waits for that
+    const seen = watched(tab);
+    const change = track(writes().changeEach(["x", "y", "x"], { priority: "high" }, scope()));
+    const high = (id: string) => json(200, { ...issueDetailOf(id), priority: "high", updated_at });
+    await until(() => patches().length === 2, "the first two");
+    patches()[1]!.answer(problem(503, "server_busy"));
+    patches()[0]!.answer(high("x"));
+    await vi.advanceTimersByTimeAsync(1);
+    expect([patches().length, seen]).toEqual([2, [true]]);
+    tab.nerve.calls.at(-1)!.answer(json(200, { data: [], next_cursor: null }));
+    await until(() => patches().length === 3, "the last");
+    expect(seen).toEqual([true]);
+    patches()[2]!.answer(high("x"));
+    await vi.advanceTimersByTimeAsync(1);
+    expect([seen, change.settled]).toEqual([[true, false], false]);
+  });
+
   it("are counted no more once nerve has refused them", async () => {
     const rename = () => writes().updateIssue("x", () => ({ name: "renamed" }), undefined, scope());
     const { error } = await made(tab, rename, problem(503, "server_busy"));

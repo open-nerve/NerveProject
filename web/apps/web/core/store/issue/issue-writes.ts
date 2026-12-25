@@ -160,10 +160,12 @@ export class IssueWrites {
    * it were: at times nerve has answered all that were sent, and the next waits for what is read again after them.
    */
   changeEach(ids: readonly string[], change: IssueChange, scope: IssueWriteScope): Promise<Outcomes> {
+    let unsent = ids.length;
     return this.root.unanswered.count((allCounted) =>
       settleEach(ids, WRITES_PER_PROJECT, (id) => {
         const sent = this.changeIssue(id, change, scope);
-        if (id === ids.at(-1)) allCounted();
+        unsent -= 1;
+        if (unsent === 0) allCounted();
         return sent;
       })
     );
