@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"maps"
 	"net/http"
 	"slices"
@@ -10,6 +11,9 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // A request that waits too long for its parent's row is told that nerve is
@@ -69,10 +73,33 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 	}
 }
 
+// The requests' transactions and those of the jobs that want the same rows
+// have database.lock_timeout; the webhooks' deliveries', the files' cleanup's
+// and an administrator's command's have none, and wait as long as they may.
+func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
+	pool := openPool(t, pgtest.NewEmptyDatabase(t))
+	tx := newTransactions(pool, testDatabaseConfig)
+	for _, tt := range []struct {
+		name string
+		tx   shared.TxManager
+		want string
+	}{
+		{"requests", tx.requests, "4s"}, {"jobs", tx.jobs, "4s"}, {"patient", tx.patient, "0"}, {"snapshots", tx.snapshots, "0"},
+		{"a command's", newCommandTx(pool, testDatabaseConfig), "0"},
+	} {
+		var got string
+		if err := tt.tx.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
+			return postgres.DB(ctx, pool).QueryRow(ctx, "SHOW lock_timeout").Scan(&got)
+		}); err != nil || got != tt.want {
+			t.Errorf("%s: lock_timeout %q, %v; want %q", tt.name, got, err, tt.want)
+		}
+	}
+}
+
 // Every operation that writes may answer server_busy, as the contract says
 // it: its transaction may wait too long for a lock (transactions.requests).
-// Three writes have none to wait in: each is one statement on a row of the
-// caller's own, which no other request keeps (M2 design 6.4).
+// Three writes begin none, and so have no lock timeout: each is one
+// statement, on a row of the caller's own (M2 design 6.4).
 func TestEveryWriteMayAnswerServerBusy(t *testing.T) {
 	var silent []string
 	for _, op := range apitest.Load(t).Operations() {
