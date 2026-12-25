@@ -63,6 +63,14 @@ function isTypingInInput(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether the event's target is in an open dialog, menu or list. The keys that type a character are that one's (a menu
+ * goes to the item so named): the page behind it takes none of them.
+ */
+function isInOverlay(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
+}
+
+/**
  * Global shortcut handler
  * Handles all keyboard shortcuts: single keys, sequences, and modifiers
  */
@@ -99,6 +107,11 @@ export class ShortcutHandler {
 
     // Don't handle shortcuts when typing in inputs (except Cmd+K)
     if (isTypingInInput(e.target)) {
+      return;
+    }
+
+    // Single keys, sequences and letters with Shift are typed, so an open dialog, menu or list keeps them
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && isInOverlay(e.target)) {
       return;
     }
 

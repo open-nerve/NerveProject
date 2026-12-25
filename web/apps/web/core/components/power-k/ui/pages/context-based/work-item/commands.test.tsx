@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { seedAccount } from "@/store/user/fake-account";
-import { act, createContext, useContext, useMemo } from "react";
+import { act, createContext, useContext, useMemo, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { AlertModalCore, CustomMenu, CustomSelect } from "@nerve/ui";
 import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
 import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
@@ -19,9 +20,19 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { usePowerKWorkItemContextBasedCommands } from "./commands";
 
+const noop = () => {};
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
 const auth = vi.hoisted(() => ({ state: { loginId: "commands-login" } }));
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+// jsdom lays nothing out: Headless UI's menus and lists watch their button's box
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: auth, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -104,6 +115,7 @@ async function setup(
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
+  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   auth.state.loginId = "commands-login";
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
@@ -270,9 +282,9 @@ function hearShortcuts() {
     handler.destroy();
   });
 }
-const press = (keys: KeyboardEventInit) =>
+const press = (keys: KeyboardEventInit, target: Element = document.body) =>
   act(async () => {
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys }));
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys }));
   });
 
 it.each([
@@ -284,6 +296,60 @@ it.each([
   hearShortcuts();
   await press({ ...keys, ctrlKey: true });
   expect(write).toHaveBeenCalledExactlyOnceWith(copied);
+});
+
+/** What opens over the page, as the app opens it, and the role it says it has. */
+const overlays: [string, string, () => ReactElement][] = [
+  [
+    "a confirmation",
+    "dialog",
+    () => (
+      <AlertModalCore isOpen title="Delete" content="" isSubmitting={false} handleClose={noop} handleSubmit={noop} />
+    ),
+  ],
+  [
+    "a row's menu",
+    "menu",
+    () => (
+      <CustomMenu label="Open">
+        <CustomMenu.MenuItem onClick={noop}>Item</CustomMenu.MenuItem>
+      </CustomMenu>
+    ),
+  ],
+  [
+    "a select's list",
+    "listbox",
+    () => (
+      <CustomSelect label="Open" value="" onChange={noop}>
+        <CustomSelect.Option value="item">Item</CustomSelect.Option>
+      </CustomSelect>
+    ),
+  ],
+];
+it.each(overlays)("sends nothing for the letters pressed in %s open over the work item", async (_, role, Overlay) => {
+  await setup();
+  hearShortcuts();
+  const over = document.createElement("div");
+  document.body.append(over);
+  const opened = createRoot(over);
+  await act(async () => opened.render(<Overlay />));
+  // a menu's or a select's button; the confirmation opens by itself
+  await act(async () => over.querySelector("button")?.click());
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  const focused = document.activeElement!;
+  expect(focused.closest(`[role="${role}"]`)).not.toBeNull();
+  // the assignment to the caller, and the subscription
+  await press({ key: "i" }, focused);
+  await press({ key: "S", shiftKey: true }, focused);
+  expect(tab.nerve.calls).toEqual([]);
+  await act(async () => opened.unmount());
+  over.remove();
+  // pressed on the page, each sends its own, the second in its turn
+  await press({ key: "i" });
+  await press({ key: "S", shiftKey: true });
+  await act(async () => until(() => patches().length === 1, "the assignment"));
+  await act(async () => patches()[0]!.answer(json(200, { ...issue, assignee_ids: ["u-actor"] })));
+  await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/subscribe").length === 1, "the subscription"));
 });
 
 it("current commands are visible on the first committed render without another store notification", async () => {

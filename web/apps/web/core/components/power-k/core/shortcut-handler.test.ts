@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { PowerKCommandRegistry } from "./registry";
 import { ShortcutHandler } from "./shortcut-handler";
 import type { TPowerKCommandConfig, TPowerKContext } from "./types";
@@ -77,8 +77,11 @@ describe("the shortcuts of the commands", () => {
     ...keys,
   });
   let handler: ShortcutHandler;
+  /** How many times the palette was opened since the test began. */
+  let opened: number;
   beforeEach(() => {
     ran = [];
+    opened = 0;
     const registry = new PowerKCommandRegistry();
     registry.registerMultiple([
       command("help", { modifierShortcut: "cmd+/" }),
@@ -86,11 +89,16 @@ describe("the shortcuts of the commands", () => {
       command("copy url", { modifierShortcut: "cmd+shift+," }),
       command("copy title", { modifierShortcut: "cmd+shift+'" }),
       command("delete", { modifierShortcut: "cmd+backspace" }),
+      command("assign to me", { shortcut: "i" }),
+      command("go home", { keySequence: "gh" }),
+      command("favorite", { modifierShortcut: "shift+f" }),
     ]);
     handler = new ShortcutHandler(
       registry,
       () => context,
-      () => {}
+      () => {
+        opened++;
+      }
     );
     document.addEventListener("keydown", handler.handleKeyDown);
   });
@@ -99,10 +107,10 @@ describe("the shortcuts of the commands", () => {
     handler.destroy();
   });
   /** Presses a key: the commands it runs, and whether its default is kept from the browser. */
-  function press(keys: KeyboardEventInit) {
+  function press(keys: KeyboardEventInit, target: Element = document.body) {
     ran = [];
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys });
-    document.body.dispatchEvent(event);
+    target.dispatchEvent(event);
     return { ran, prevented: event.defaultPrevented };
   }
 
@@ -132,4 +140,37 @@ describe("the shortcuts of the commands", () => {
   ])("leaves the browser the keys that are no shortcut: %s", (_, keys) => {
     expect(press(keys)).toEqual({ ran: [], prevented: false });
   });
+
+  /** A button on the page, in an element of role when one is given, until the test ends. */
+  function buttonIn(role?: string) {
+    const [around, button] = [document.createElement("div"), document.createElement("button")];
+    if (role) around.setAttribute("role", role);
+    around.append(button);
+    document.body.append(around);
+    onTestFinished(() => around.remove());
+    return button;
+  }
+
+  it("runs a command by one key, by two in a row, and by a letter with Shift, pressed on a button of the page", () => {
+    const button = buttonIn();
+    expect(press({ key: "i" }, button)).toEqual({ ran: ["assign to me"], prevented: true });
+    expect(press({ key: "g" }, button)).toEqual({ ran: [], prevented: false });
+    expect(press({ key: "h" }, button)).toEqual({ ran: ["go home"], prevented: true });
+    expect(press({ key: "F", shiftKey: true }, button)).toEqual({ ran: ["favorite"], prevented: true });
+  });
+
+  it.each(["dialog", "menu", "listbox"])(
+    "leaves an open %s the letters pressed in it, with Shift or without, and runs what Ctrl or Cmd is held for",
+    (role) => {
+      const button = buttonIn(role);
+      for (const target of [button, button.parentElement!]) {
+        for (const keys of [{ key: "i" }, { key: "g" }, { key: "h" }, { key: "F", shiftKey: true }])
+          expect(press(keys, target), keys.key).toEqual({ ran: [], prevented: false });
+        expect(press({ key: "/", code: "Slash", ctrlKey: true }, target)).toEqual({ ran: ["help"], prevented: true });
+      }
+      expect(opened).toBe(0);
+      expect(press({ key: "k", metaKey: true }, button)).toEqual({ ran: [], prevented: true });
+      expect(opened).toBe(1);
+    }
+  );
 });
