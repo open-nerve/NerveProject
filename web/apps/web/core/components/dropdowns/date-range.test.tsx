@@ -210,6 +210,15 @@ describe("the button that clears the days", () => {
     ]);
   });
 
+  it("pressed by keyboard, leaves the focus on the button of the days", async () => {
+    await shown("10 → 15", true, { isClearable: true });
+    // Tab brings the focus to it, and Enter is its click
+    await act(async () => clearButton()!.focus());
+    await press();
+    expect(clearButton()).toBeNull();
+    expect(document.activeElement).toBe(datesButton());
+  });
+
   // closing the calendar gives the host's days back, which moves the button from under the pointer pressing it
   it("is not offered beside a day picked alone that the host does not keep, and is again once the calendar is left", async () => {
     await shown("10 → 15", true, { isClearable: true });

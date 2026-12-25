@@ -119,6 +119,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
   // the first day of a range while the calendar waits for the other
   const [firstDay, setFirstDay] = useState<Date>();
   const returnFocus = useRef(true);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
@@ -151,6 +152,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
 
   const comboButton = (
     <Popover.Button
+      ref={trigger}
       aria-label={label}
       aria-invalid={invalid}
       aria-describedby={describedBy}
@@ -274,6 +276,8 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           onClick={(event) => {
             event.stopPropagation();
             onSelect?.({ from: undefined, to: undefined });
+            // this button goes once the days do, and would take the keyboard's focus with it
+            trigger.current?.focus();
           }}
         >
           <CloseOutline className="h-2.5 w-2.5" />

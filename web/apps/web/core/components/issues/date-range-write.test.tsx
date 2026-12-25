@@ -84,6 +84,11 @@ const inputs = [
     sends: { start_date: "2026-10-20", target_date: "2026-10-25" },
   },
   {
+    input: "another end for the start it has",
+    give: () => pickDays(datesButton(LABEL), "2026-10-01", "2026-10-12"),
+    sends: { start_date: "2026-10-01", target_date: "2026-10-12" },
+  },
+  {
     input: "both days cleared",
     give: () => act(async () => clearButton(LABEL)!.click()),
     sends: { start_date: null, target_date: null },
@@ -115,4 +120,11 @@ describe.each(["row", "child"] as const)("%s", (kind) => {
       expect(tab.nerve.calls).toEqual([]);
     }
   );
+
+  it("sends nothing for the range the work item has, picked again", async () => {
+    await act(async () => renderer.render(<Host kind={kind} />));
+    await pickDays(datesButton(LABEL), "2026-10-01", "2026-10-10");
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(tab.nerve.calls).toEqual([]);
+  });
 });
