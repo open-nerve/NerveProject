@@ -141,7 +141,7 @@ const FORMS = [
     send: () => tab.click("workspace_settings.settings.general.update_workspace"),
   },
 ];
-/** A character outside the basic plane: one to nerve, two to a string's length. */
+/** A rare character: one as nerve counts a name's, two in a string's length. */
 const RARE = "\u{20BB7}";
 const inEach = <T extends object>(cases: T[]) => FORMS.flatMap((form) => cases.map((of) => ({ ...form, ...of })));
 
