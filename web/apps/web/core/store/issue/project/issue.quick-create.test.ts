@@ -58,7 +58,6 @@ it("refusedCreationLeavesCanonicalGroupAndCountUnchanged", async () => {
   await rejected;
   expect(store.getIssueIds()).toEqual(["R0"]);
   expect(store.total).toBe(1);
-  expect(Object.keys(app.issue.issues.issuesMap)).toEqual(["R0"]);
 });
 it("lateACreationUpdatesItsBoundListWithoutEnteringSelectedB", async () => {
   const { app, nerve } = tab;

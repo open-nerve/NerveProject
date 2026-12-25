@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { Dispatch, MouseEvent, SetStateAction } from "react";
 import { useEffect, useRef } from "react";
@@ -36,7 +36,6 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 interface IssueBlockProps {
   issueId: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   groupId: string;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   quickActions: TRenderQuickActions;
@@ -53,7 +52,6 @@ interface IssueBlockProps {
 
 export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   const {
-    issuesMap,
     issueId,
     groupId,
     updateIssue,
@@ -77,7 +75,12 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   // hooks
   const { sidebarCollapsed: isSidebarCollapsed } = useAppTheme();
   const { getProjectIdentifierById } = useProject();
-  const { getIsIssuePeeked, peekIssue, subIssues: subIssuesStore } = useIssueDetail();
+  const {
+    getIsIssuePeeked,
+    issue: { getIssueById },
+    peekIssue,
+    subIssues: subIssuesStore,
+  } = useIssueDetail();
   const openIssuePeek = useOpenIssuePeek();
 
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
@@ -98,7 +101,7 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     );
 
   // derived values
-  const issue = issuesMap[issueId];
+  const issue = getIssueById(issueId);
   const subIssuesCount = issue?.sub_issues_count ?? 0;
   const canEditIssueProperties = canEditProperties(issue?.project_id ?? undefined);
   const isDraggingAllowed = canDrag && canEditIssueProperties;

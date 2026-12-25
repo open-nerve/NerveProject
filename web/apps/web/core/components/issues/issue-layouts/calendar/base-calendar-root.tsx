@@ -19,6 +19,7 @@ import { useDropHighlight } from "@/hooks/use-drop-highlight";
 import type { EIssuesStoreType } from "@nerve/types";
 // hooks
 import { useCalendarView } from "@/hooks/store/use-calendar-view";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -57,7 +58,10 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   // hooks
   const storeType = useIssueStoreType() as CalendarStoreType;
   const { allowPermissions } = useUserPermissions();
-  const { issues, issueMap } = useIssues(storeType);
+  const { issues } = useIssues(storeType);
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const {
     selectIssues,
     fetchNextIssues,
@@ -132,7 +136,11 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
     destinationDate: string | undefined
   ) => {
     if (!issueId || !destinationDate || !sourceDate || !issueProjectId || !dropIssue || isCalendarReadOnly) return;
-    if (sourceDate === destinationDate || issueProjectId !== projectId || issueMap[issueId]?.target_date !== sourceDate)
+    if (
+      sourceDate === destinationDate ||
+      issueProjectId !== projectId ||
+      getIssueById(issueId)?.target_date !== sourceDate
+    )
       return;
     const binding = issues.currentList;
     const sameHost = capture();
@@ -195,7 +203,6 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
       <div className="h-full w-full overflow-hidden bg-surface-1 pt-4">
         <CalendarChart
           readOnly={isCalendarReadOnly}
-          issues={issueMap}
           groups={groups}
           layout={layout}
           showWeekends={showWeekends}

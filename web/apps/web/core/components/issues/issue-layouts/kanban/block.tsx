@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -43,7 +43,6 @@ interface IssueBlockProps {
   issueId: string;
   groupId: string;
   subGroupId?: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   displayProperties: IIssueDisplayProperties | undefined;
   draggableId: string;
   canDropOverIssue: boolean;
@@ -122,7 +121,6 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
     issueId,
     groupId,
     subGroupId,
-    issuesMap,
     displayProperties,
     canDropOverIssue,
     canDragIssuesInCurrentGrouping,
@@ -139,7 +137,10 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
   const { workspaceSlug } = useParams();
   // hooks
   const { getProjectIdentifierById } = useProject();
-  const { getIsIssuePeeked } = useIssueDetail();
+  const {
+    getIsIssuePeeked,
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
   const { isMobile } = usePlatformOS();
 
@@ -147,7 +148,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
     handleRedirection(workspaceSlug, issue, isMobile, undefined, trigger);
 
-  const issue = issuesMap[issueId];
+  const issue = getIssueById(issueId);
 
   const { beginDrag } = useKanbanView();
 

@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
-
 import type { MutableRefObject } from "react";
 import React, { useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -32,7 +30,6 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 type Props = {
   issueId: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
   quickActions: TRenderQuickActions;
   canEditProperties: (projectId: string | undefined) => boolean;
@@ -51,7 +48,6 @@ type Props = {
 export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   const {
     issueId,
-    issuesMap,
     groupId,
     updateIssue,
     quickActions,
@@ -75,9 +71,13 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   // hooks
   const { isMobile } = usePlatformOS();
   // store hooks
-  const { subIssues: subIssuesStore } = useIssueDetail();
+  const {
+    issue: { getIssueById },
+    subIssues: subIssuesStore,
+  } = useIssueDetail();
+  const issue = getIssueById(issueId);
 
-  useRegisterIdentifierWidth(issuesMap[issueId]);
+  useRegisterIdentifierWidth(issue);
 
   const isSubIssue = nestingLevel !== 0;
 
@@ -113,7 +113,7 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
     issueBlockRef?.current?.classList?.remove(HIGHLIGHT_CLASS);
   });
 
-  if (!issueId || !issuesMap[issueId]?.created_at) return null;
+  if (!issue) return null;
 
   const subIssues = subIssuesStore.subIssuesByIssueId(issueId);
   return (
@@ -124,13 +124,12 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         root={containerRef}
         classNames={`relative ${isLastChild && !isExpanded ? "" : "border-b border-b-subtle"}`}
         verticalOffset={100}
-        defaultValue={shouldRenderByDefault || (issuesMap[issueId] ? isIssueNew(issuesMap[issueId]) : false)}
+        defaultValue={shouldRenderByDefault || isIssueNew(issue)}
         placeholderChildren={<ListLoaderItemRow shouldAnimate={false} renderForPlaceHolder defaultPropertyCount={4} />}
         shouldRecordHeights={isMobile}
       >
         <IssueBlock
           issueId={issueId}
-          issuesMap={issuesMap}
           groupId={groupId}
           updateIssue={updateIssue}
           quickActions={quickActions}
@@ -151,7 +150,6 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
           <IssueBlockRoot
             key={`${subIssueId}`}
             issueId={subIssueId}
-            issuesMap={issuesMap}
             updateIssue={updateIssue}
             quickActions={quickActions}
             canEditProperties={canEditProperties}

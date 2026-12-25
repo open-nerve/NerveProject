@@ -12,12 +12,11 @@ import { DAYS_LIST } from "@nerve/constants";
 import { useUserProfile } from "@/hooks/store/user";
 
 type Props = {
-  isLoading: boolean;
   showWeekends: boolean;
 };
 
 export const CalendarWeekHeader = observer(function CalendarWeekHeader(props: Props) {
-  const { isLoading, showWeekends } = props;
+  const { showWeekends } = props;
   // hooks
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
@@ -31,9 +30,6 @@ export const CalendarWeekHeader = observer(function CalendarWeekHeader(props: Pr
         showWeekends ? "grid-cols-7" : "grid-cols-5"
       }`}
     >
-      {isLoading && (
-        <div className="absolute h-[1.5px] w-3/4 animate-[bar-loader_2s_linear_infinite] bg-accent-primary" />
-      )}
       {orderedDays.map((day) => {
         if (!showWeekends && (day.value === EStartOfTheWeek.SUNDAY || day.value === EStartOfTheWeek.SATURDAY))
           return null;

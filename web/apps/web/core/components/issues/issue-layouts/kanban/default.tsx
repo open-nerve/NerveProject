@@ -8,7 +8,7 @@ import { nonEmptyGroups, type Group } from "@/lib/paged-groups";
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
+import type { Issue } from "@nerve/api-client";
 
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
@@ -38,7 +38,6 @@ import { HeaderGroupByCard } from "./headers/group-by-card";
 import { KanbanGroup } from "./kanban-group";
 
 export interface IKanBan {
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   groups: ReadonlyMap<string, Group>;
   getGroupIssueCount: (
     groupId: string | undefined,
@@ -67,7 +66,6 @@ export interface IKanBan {
 
 export const KanBan = observer(function KanBan(props: IKanBan) {
   const {
-    issuesMap,
     groups,
     getGroupIssueCount,
     displayProperties,
@@ -200,7 +198,6 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
                   <KanbanGroup
                     column={subList}
                     lane={lane}
-                    issuesMap={issuesMap}
                     groups={groups}
                     displayProperties={displayProperties}
                     sub_group_by={sub_group_by}

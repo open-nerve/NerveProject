@@ -17,7 +17,7 @@ import { ControlLink, CustomMenu } from "@nerve/ui";
 // helpers
 import { generateWorkItemLink } from "@nerve/utils";
 // hooks
-import { useIssues } from "@/hooks/store/use-issues";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
@@ -39,14 +39,16 @@ export const IssueParentDetail = observer(function IssueParentDetail(props: TIss
   const { workspaceSlug, projectId, issueId, issue, issueOperations, disabled } = props;
   const { t } = useTranslation();
   // hooks
-  const { issueMap } = useIssues();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { getProjectStates } = useProjectState();
   const { handleRedirection } = useIssuePeekOverviewRedirection();
   const { isMobile } = usePlatformOS();
   const { getProjectIdentifierById } = useProject();
 
   // derived values
-  const parentIssue = issueMap?.[issue.parent_id || ""] || undefined;
+  const parentIssue = issue.parent_id ? getIssueById(issue.parent_id) : undefined;
   const projectIdentifier = getProjectIdentifierById(parentIssue?.project_id);
 
   const issueParentState = getProjectStates(parentIssue?.project_id)?.find(

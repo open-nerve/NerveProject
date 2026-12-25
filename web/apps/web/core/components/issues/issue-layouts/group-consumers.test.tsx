@@ -126,7 +126,6 @@ it("hidden kanban columns render without React key warnings", async () => {
       view.render(
         <KanBan
           {...common}
-          issuesMap={{}}
           groups={new Map()}
           getGroupIssueCount={() => 0}
           group_by="priority"
@@ -164,7 +163,6 @@ it.each([false, true])("kanban continuation remains reachable with swimlane=%s",
     view.render(
       <KanBan
         {...common}
-        issuesMap={{ first: row }}
         groups={tab.app.issue.projectIssues.groups!}
         getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
         group_by="priority"
@@ -278,7 +276,6 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
               {...common}
               group={column}
               group_by={item.field}
-              issuesMap={{ existing: row }}
               groupIssueIds={["existing"]}
               getGroupIndex={() => 0}
               enableIssueQuickAdd
@@ -295,7 +292,6 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
           view.render(
             <KanBan
               {...common}
-              issuesMap={{ existing: row }}
               groups={groups!}
               getGroupIssueCount={tab.app.issue.projectIssues.getGroupIssueCount}
               group_by={lane ? "state" : item.field}
@@ -349,7 +345,7 @@ it.each(["list", "kanban", "swimlane"] as const)("%s draws no group of a groupin
     "dated"
   );
   const { groups, getGroupIssueCount } = tab.app.issue.projectIssues;
-  const board = { ...common, issuesMap: { dated: row }, groups: groups!, showEmptyGroup: true, loadMoreIssues: more };
+  const board = { ...common, groups: groups!, showEmptyGroup: true, loadMoreIssues: more };
   const kanban = { ...board, getGroupIssueCount, group_by: "target_date" as const };
   const shown = {
     list: <List {...board} group_by="target_date" enableIssueQuickAdd />,

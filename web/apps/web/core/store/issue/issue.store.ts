@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueDetail } from "@nerve/api-client";
-import { computed, makeObservable, observable, runInAction } from "mobx";
+import { makeObservable, observable, runInAction } from "mobx";
 import { ReconciledByKey } from "@/lib/reconciled";
 import { compareIssueTime } from "@/lib/issue-order";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
@@ -18,14 +18,7 @@ export class IssueStore {
   private readonly withdrawn = observable.set<string>();
   readonly issuesIdentifierMap: Record<string, string> = {};
   constructor(private readonly root: IssueRootStore) {
-    makeObservable(this, { issuesMap: computed, issuesIdentifierMap: observable });
-  }
-  get issuesMap(): Readonly<Record<string, Issue | IssueDetail>> {
-    return Object.freeze(
-      Object.fromEntries(
-        this.canonical.values().flatMap((issue) => (issue && this.getIssueById(issue.id) ? [[issue.id, issue]] : []))
-      )
-    );
+    makeObservable(this, { issuesIdentifierMap: observable });
   }
   /**
    * A list row landing over a held detail keeps the detail's own fields: its HTML, the caller's subscription, its intake
