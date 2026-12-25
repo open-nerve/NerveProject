@@ -235,7 +235,8 @@ it("an old archived deletion cannot navigate away or close the next route's conf
   await act(async () => writes()[0]!.answer(noContent()));
   expect(router!.state.location.pathname).toBe(path("old"));
   expect(dialog()).not.toBeNull();
-  expect(toasts).toEqual([]);
+  // the page left behind is left as it is; that the deletion is done is said wherever the caller now is
+  expect(toasts.map((toast) => toast.type)).toEqual(["success"]);
 });
 
 it("a non-creator project member can restore archived detail but cannot delete it", async () => {

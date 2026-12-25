@@ -128,13 +128,13 @@ it("closes once after a confirmed deletion", async () => {
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
   expect(binding.close).toHaveBeenCalledTimes(1);
 });
-it("does not close a new issue's modal when the old deletion completes", async () => {
+it("says the old deletion is done, and does not close a new issue's modal", async () => {
   await render("one");
   await act(async () => container.querySelector("button")!.click());
   await render("two");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
   expect(binding.close).not.toHaveBeenCalled();
-  expect(toasts).toHaveLength(0);
+  expect(toasts.map((toast) => toast.type)).toEqual(["success"]);
 });
 
 it.each(["en", "zh"] as const)(
@@ -162,14 +162,14 @@ it("keeps the owner open under a same-turn double submit and close until confirm
   expect(binding.close).toHaveBeenCalledTimes(1);
 });
 
-it("does not close or unlock the reopened same issue when the old deletion answers", async () => {
+it("says the old deletion is done, and does not close or unlock the reopened same issue", async () => {
   await render("one");
   await act(async () => container.querySelector("button")!.click());
   await render("one", false);
   await render("one");
   await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
   expect(binding.close).not.toHaveBeenCalled();
-  expect(toasts).toHaveLength(0);
+  expect(toasts.map((toast) => toast.type)).toEqual(["success"]);
 });
 
 it.each([true, false])("does not follow an old session's deletion settlement (confirmed=%s)", async (confirmed) => {

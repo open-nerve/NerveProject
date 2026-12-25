@@ -81,8 +81,8 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
       return;
     }
     await followInSession(onSubmit, {
+      // a deletion may take off what it was asked from, this dialog with it: its success is said all the same
       done: () => {
-        if (!current()) return;
         setToast({
           type: TOAST_TYPE.SUCCESS,
           title: t("common.success"),
@@ -90,7 +90,7 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
             entity: isSubIssue ? t("common.sub_work_item") : t("common.work_item"),
           }),
         });
-        finishClose();
+        if (current()) finishClose();
       },
       failed: (error) => {
         if (current() && !(error instanceof SessionChangedError)) refusal(error);
