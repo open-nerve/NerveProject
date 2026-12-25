@@ -2,7 +2,7 @@
 import { Node } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { createEditor, destroyEditors, typeText } from "../../../../editor-test-fixture";
+import { createEditor, destroyEditors, tableRows, typeText } from "../../../../editor-test-fixture";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -31,6 +31,22 @@ it("gives each table its buttons, also one that comes later or is in the cell of
   editor.commands.insertContentAt(0, table("<p>new</p>"));
   editor.commands.deleteRange({ from: editor.state.doc.firstChild!.nodeSize, to: editor.state.doc.content.size });
   expect(buttons(editor)).toEqual([["new", 2]]);
+});
+
+it.each([
+  { name: "Insert columns", left: ["a", "b c _", "d _ _"] },
+  { name: "Insert rows", left: ["a", "b c", "d _", "_ _"] },
+])("changes the table that a button is in, and not the one with the caret: $name", async ({ name, left }) => {
+  const short = "<table><tbody><tr><td><p>b</p></td><td><p>c</p></td></tr><tr><td><p>d</p></td></tr></tbody></table>";
+  const editor = await createEditor({ content: `${table("<p>a</p>")}<p>x</p>${short}` });
+  editor.commands.setTextSelection(4);
+  const [, button] = editor.view.dom.querySelectorAll(`button[aria-label="${name}"]`);
+  button!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  document.dispatchEvent(new MouseEvent("mouseup"));
+  expect(tableRows(editor)).toEqual(left);
+  expect(editor.state.selection.from).toBe(4);
+  editor.commands.undo();
+  expect(tableRows(editor)).toEqual(["a", "b c", "d"]);
 });
 
 it("walks through the document as often for many tables as for one, when it opens and for a letter", async () => {

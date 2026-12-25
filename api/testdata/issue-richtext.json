@@ -982,11 +982,39 @@
           "text": "tel"
         }
       ]
+    },
+    {
+      "name": "inline-tags",
+      "input": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "sanitized": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var></p>",
+      "expected_text": "abbr acronym bdo cite data dfn ins kbd mark q samp small sub sup time tt var",
+      "expected_mentions": []
+    },
+    {
+      "name": "annotations-that-only-the-server-keeps",
+      "input": "<p><ruby>東<rp>（</rp><rt>とう</rt><rp>）</rp></ruby><ruby>京<rtc>きょう</rtc></ruby>へ</p>",
+      "sanitized": "<p><ruby>東<rp>（</rp><rt>とう</rt><rp>）</rp></ruby><ruby>京<rtc>きょう</rtc></ruby>へ</p>",
+      "reserialized": "<p class=\"editor-paragraph-block\">東（とう）京きょうへ</p>",
+      "resanitized": "<p class=\"editor-paragraph-block\">東（とう）京きょうへ</p>",
+      "expected_text": "東（とう）京きょうへ",
+      "expected_mentions": []
+    },
+    {
+      "name": "inline-tags-in-one-another",
+      "input": "<p>2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "sanitized": "<p>2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\">2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\">2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "expected_text": "210, xy2, a bold Ctrl, CO2 now",
+      "expected_mentions": []
     }
   ],
   "normalization": [
     "CSS trailing semicolons are removed by bluemonday and restored by DOM serialization; all declarations and their values are checked separately.",
     "The current attribute-free textStyle mark exports an unstyled span and disappears on reparse; its empty schema attrs and preserved text are explicitly characterized.",
-    "Editor serialization adds its configured classes, callout defaults, table tbody and fixed block IDs in editable mode."
+    "Editor serialization adds its configured classes, callout defaults, table tbody and fixed block IDs in editable mode.",
+    "The editor keeps only the text of ruby, rp, rt and rtc, which the server keeps: behind two of them in a line, a Backspace in Chromium deletes the whole line."
   ]
 }

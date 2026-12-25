@@ -114,6 +114,14 @@ export const CustomKeymap = Extension.create({
   },
   addKeyboardShortcuts() {
     return {
+      // ProseMirror deletes a mention or an emoji before the caret by itself, but where the browser says that the caret is
+      // at the start of the paragraph. Firefox says so right behind one that a right-to-left paragraph begins with.
+      Backspace: ({ editor }) => {
+        const { empty, from, $from } = editor.state.selection;
+        const node = $from.nodeBefore;
+        if (!empty || !node || node.isText || !editor.view.endOfTextblock("backward")) return false;
+        return editor.commands.deleteRange({ from: from - node.nodeSize, to: from });
+      },
       "Mod-a": ({ editor }) => {
         const { state } = editor;
         const { tr } = state;

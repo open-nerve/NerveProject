@@ -11,99 +11,69 @@ import type { Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 import type { CellSelection } from "@tiptap/pm/tables";
 // extensions
+import { getSelectedRect } from "@/extensions/table/table/utilities/helpers";
 import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
 
 type TableRow = (ProseMirrorNode | null)[];
 type TableRows = TableRow[];
 
+type Axis = "row" | "column";
+
+/** Whether a merged cell is on both sides of the line before a row, or before a column. */
+const isAcross = ({ map, width, height }: TableMap, axis: Axis, line: number) => {
+  const isRow = axis === "row";
+  if (line <= 0 || line >= (isRow ? height : width)) return false;
+  return Array.from({ length: isRow ? width : height }, (_, i) => (isRow ? line * width + i : i * width + line)).some(
+    (at) => map[at] > 0 && map[at] === map[at - (isRow ? width : 1)]
+  );
+};
+
 /**
- * Move the selected columns to the specified index.
- * @param {Editor} editor - The editor instance.
- * @param {TableNodeLocation} table - The table node location.
- * @param {CellSelection} selection - The cell selection.
- * @param {number} to - The index to move the columns to.
- * @param {Transaction} tr - The transaction.
- * @returns {Transaction} The updated transaction.
+ * What is moved with the selected rows or columns, from the line `start` to the line `end`, and the lines that it can be
+ * put at. A merged cell goes along as a whole, and nothing goes in between the rows or columns of one.
  */
+export const getMove = (table: TableNodeLocation, selection: CellSelection, axis: Axis) => {
+  const map = TableMap.get(table.node);
+  const rect = getSelectedRect(selection, map);
+  let [start, end] = axis === "row" ? [rect.top, rect.bottom] : [rect.left, rect.right];
+  while (isAcross(map, axis, start)) start--;
+  while (isAcross(map, axis, end)) end++;
+  const lines = Array.from({ length: (axis === "row" ? map.height : map.width) + 1 }, (_, line) => line).filter(
+    (line) => !isAcross(map, axis, line)
+  );
+  return { start, end, lines };
+};
+
+/** Puts the selected columns at one of the lines that they can go to. */
 export const moveSelectedColumns = (
   editor: Editor,
   table: TableNodeLocation,
   selection: CellSelection,
-  to: number,
+  line: number,
   tr: Transaction
 ): Transaction => {
-  const tableMap = TableMap.get(table.node);
-
-  let columnStart = -1;
-  let columnEnd = -1;
-
-  selection.forEachCell((_node, pos) => {
-    const cell = tableMap.findCell(pos - table.pos - 1);
-    for (let i = cell.left; i < cell.right; i++) {
-      columnStart = columnStart >= 0 ? Math.min(cell.left, columnStart) : cell.left;
-      columnEnd = columnEnd >= 0 ? Math.max(cell.right, columnEnd) : cell.right;
-    }
-  });
-
-  if (columnStart === -1 || columnEnd === -1) {
-    console.warn("Invalid column selection");
-    return tr;
-  }
-
-  if (to < 0 || to > tableMap.width || (to >= columnStart && to < columnEnd)) return tr;
-
+  const { start, end } = getMove(table, selection, "column");
   const rows = tableToCells(table);
   for (const row of rows) {
-    const range = row.splice(columnStart, columnEnd - columnStart);
-    const offset = to > columnStart ? to - (columnEnd - columnStart - 1) : to;
-    row.splice(offset, 0, ...range);
+    const moved = row.splice(start, end - start);
+    row.splice(line > start ? line - moved.length : line, 0, ...moved);
   }
-
   tableFromCells(editor, table, rows, tr);
   return tr;
 };
 
-/**
- * Move the selected rows to the specified index.
- * @param {Editor} editor - The editor instance.
- * @param {TableNodeLocation} table - The table node location.
- * @param {CellSelection} selection - The cell selection.
- * @param {number} to - The index to move the rows to.
- * @param {Transaction} tr - The transaction.
- * @returns {Transaction} The updated transaction.
- */
+/** Puts the selected rows at one of the lines that they can go to. */
 export const moveSelectedRows = (
   editor: Editor,
   table: TableNodeLocation,
   selection: CellSelection,
-  to: number,
+  line: number,
   tr: Transaction
 ): Transaction => {
-  const tableMap = TableMap.get(table.node);
-
-  let rowStart = -1;
-  let rowEnd = -1;
-
-  selection.forEachCell((_node, pos) => {
-    const cell = tableMap.findCell(pos - table.pos - 1);
-    for (let i = cell.top; i < cell.bottom; i++) {
-      rowStart = rowStart >= 0 ? Math.min(cell.top, rowStart) : cell.top;
-      rowEnd = rowEnd >= 0 ? Math.max(cell.bottom, rowEnd) : cell.bottom;
-    }
-  });
-
-  if (rowStart === -1 || rowEnd === -1) {
-    console.warn("Invalid row selection");
-    return tr;
-  }
-
-  if (to < 0 || to > tableMap.height || (to >= rowStart && to < rowEnd)) return tr;
-
+  const { start, end } = getMove(table, selection, "row");
   const rows = tableToCells(table);
-  const range = rows.splice(rowStart, rowEnd - rowStart);
-  const offset = to > rowStart ? to - (rowEnd - rowStart - 1) : to;
-  rows.splice(offset, 0, ...range);
-
+  const moved = rows.splice(start, end - start);
+  rows.splice(line > start ? line - moved.length : line, 0, ...moved);
   tableFromCells(editor, table, rows, tr);
   return tr;
 };

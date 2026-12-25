@@ -5,7 +5,6 @@
  */
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { v4 as uuid } from "uuid";
-import { insertEmptyParagraphAtNodeBoundaries } from "@/helpers/insert-empty-paragraph-at-node-boundary";
 import type { EditorImages } from "@/types";
 import type { CustomImageNodeViewProps } from "./components/node-view";
 import { CustomImageNodeView } from "./components/node-view";
@@ -45,12 +44,6 @@ export function CustomImageExtension({ images, isEditable }: { images?: EditorIm
               ? commands.insertContentAt(props.pos, content)
               : commands.insertContent(content);
           },
-      };
-    },
-    addKeyboardShortcuts() {
-      return {
-        ArrowDown: insertEmptyParagraphAtNodeBoundaries("down", this.name),
-        ArrowUp: insertEmptyParagraphAtNodeBoundaries("up", this.name),
       };
     },
     addProseMirrorPlugins() {
