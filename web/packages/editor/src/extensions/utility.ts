@@ -53,10 +53,11 @@ export const UtilityExtension = (props: Props) => {
     priority: 1000,
 
     addProseMirrorPlugins() {
-      const { code } = this.editor.schema.marks;
+      const [codeCursor, codeInputRules] = codemark({ markType: this.editor.schema.marks.code });
       return [
-        codeBackspace(code),
-        ...codemark({ markType: code }),
+        codeBackspace(codeCursor),
+        codeCursor,
+        codeInputRules,
         MarkdownClipboardPlugin({
           editor: this.editor,
           getEditorMetaData,

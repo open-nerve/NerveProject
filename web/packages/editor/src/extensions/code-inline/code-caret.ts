@@ -2,6 +2,7 @@
 import { keymap } from "@tiptap/pm/keymap";
 import type { MarkType, Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import type { CodemarkState } from "prosemirror-codemark";
 
 /** The right arrow and Delete, which on a Mac are Ctrl+F and Ctrl+D too. */
 const goesForward = ({ key, ctrlKey }: KeyboardEvent) =>
@@ -17,17 +18,20 @@ const lastCharacter = (text: string) => {
 };
 
 /**
- * Backspace in inline code. At its end prosemirror-codemark deletes by itself, always one UTF-16 unit, which would leave
- * a part of a longer character. This goes before that plugin.
+ * Backspace where prosemirror-codemark deletes by itself, at the end of code and right before it. It always takes one
+ * UTF-16 unit, which would leave a part of a longer character. This goes before its plugin and takes the character, as
+ * ProseMirror does when the browser deletes one: what is typed next has the marks that it had.
  */
-export const codeBackspace = (type: MarkType) =>
+export const codeBackspace = (codemark: Plugin<CodemarkState>) =>
   keymap({
-    Backspace: ({ selection: { $from, empty }, tr }, dispatch) => {
-      const before = $from.nodeBefore;
-      if (!empty || !before?.isText || !type.isInSet(before.marks)) return false;
-      const { length } = lastCharacter(before.text!);
+    Backspace: (state, dispatch) => {
+      const { $from } = state.selection;
+      const text = $from.nodeBefore?.text;
+      if (!text || codemark.getState(state)?.side !== -1) return false;
+      const { length } = lastCharacter(text);
       if (length === 1) return false;
-      dispatch?.(tr.delete($from.pos - length, $from.pos));
+      const $start = state.doc.resolve($from.pos - length);
+      dispatch?.(state.tr.delete($start.pos, $from.pos).ensureMarks($start.marksAcross($from)!));
       return true;
     },
   });

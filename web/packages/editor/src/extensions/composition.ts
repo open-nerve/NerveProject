@@ -5,7 +5,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 /**
  * Keeps the plugins from adding changes of their own to what an input method is composing. Where one makes ProseMirror
  * draw the text anew, the input method starts over and leaves what was spelled so far: "z中" for "中". The cell that a table
- * lacks, for one, is added with the first edit after it.
+ * lacks, for one, is added with the next edit in that table.
  */
 export const CompositionExtension = Extension.create({
   name: "composition",

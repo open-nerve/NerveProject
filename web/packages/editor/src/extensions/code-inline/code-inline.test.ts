@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { bare, createEditor, destroyEditors, pasteText, typeText } from "../../editor-test-fixture";
 
@@ -173,6 +174,9 @@ it.each([
   expect(editor.state.storedMarks?.map(({ type }) => type.name)).toEqual(marks);
 });
 
+const backspace = (editor: Editor) =>
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
+
 // As the browser takes it out anywhere else: an emoji with all that it is joined from, but an accent alone.
 it.each([
   { code: "abc", left: "ab" },
@@ -184,6 +188,7 @@ it.each([
   { code: "a👨‍👩‍👧", left: "a" },
   { code: "a🇨🇳🇨🇳", left: "a🇨🇳" },
   { code: "ae\u0301", left: "ae" },
+  { code: "🚀", left: "" },
 ])("deletes one character with one press of Backspace at the end of code: $code", async ({ code, left }) => {
   const editor = await createEditor({ content: `<p>run <code>${code}</code></p>` });
   editor
@@ -191,7 +196,21 @@ it.each([
     .setTextSelection(editor.state.doc.content.size - 1)
     .setMark("code")
     .run();
-  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
+  backspace(editor);
   typeText(editor, "x");
   expect(bare(editor.getHTML())).toBe(`<p>run <code>${left}x</code></p>`);
+});
+
+it.each([
+  { text: "ab", left: "a" },
+  { text: "a🚀", left: "a" },
+  { text: "a𠮷", left: "a" },
+  { text: "a👨‍👩‍👧", left: "a" },
+  { text: "🚀", left: "" },
+])("deletes one character with one press of Backspace right before code: $text", async ({ text, left }) => {
+  const editor = await createEditor({ content: `<p>${text}<code>cd</code></p>` });
+  editor.commands.setTextSelection(1 + text.length);
+  backspace(editor);
+  typeText(editor, "x");
+  expect(bare(editor.getHTML())).toBe(`<p>${left}x<code>cd</code></p>`);
 });
