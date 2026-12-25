@@ -171,7 +171,7 @@ export async function readPage(
   );
   // Decode every row before touching canonical; malformed trailing rows cannot partially publish a page.
   if (list.root.verification.blocksPage(list, token)) throw new PageOvertaken();
-  list.root.acceptListIssues(issues, token);
+  list.root.acceptListIssues(issues, token, { list, part });
   for (const issue of issues)
     if (list.root.issues.held(issue.id) === null)
       answer = {

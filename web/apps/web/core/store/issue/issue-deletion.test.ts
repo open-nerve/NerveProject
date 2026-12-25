@@ -473,11 +473,11 @@ async function reads(list: IssueListBinding, issues: Issue[]) {
   reading.call.answer(json(200, issuePageOf(issues)));
   expect((await settle(reading.promise, "the list")).error).toBeUndefined();
 }
-/** The rows the list shows, as its layouts filter them, the count beside them, and whether it is to be read again. */
+/** The rows the list shows, as its layouts filter them, the count beside them, and whether any of it is stale. */
 const listed = (list: IssueListBinding) => ({
   total: list.value?.total,
   rows: list.group()?.rows.flatMap((row) => root().issues.getIssueById(row.id)?.name ?? []),
-  stale: list.group()?.stale,
+  stale: list.due().length > 0,
 });
 /** The page's own read of a stale list again, as nerve answers it now. */
 async function readsAgain(list: IssueListBinding, issues: Issue[]) {

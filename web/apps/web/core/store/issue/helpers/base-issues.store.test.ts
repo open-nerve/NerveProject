@@ -910,7 +910,7 @@ it.each([200, 403])("listCreatedDuringWrite prepares directories; %s preserves t
   expect(nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
   if (status === 403) {
     expect(app.issue.projectIssues.currentList?.error).toBeDefined();
-    expect(app.issue.projectIssues.groups?.get("")?.stale).toBe(true);
+    expect(app.issue.projectIssues.currentList!.due()).toEqual([null]);
   }
 });
 

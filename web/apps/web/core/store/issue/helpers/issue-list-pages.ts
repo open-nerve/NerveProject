@@ -56,11 +56,10 @@ export class IssueListPages {
         ? list.reconciled.fetch(() => this.read({ part, first: true, cursor: null, lower: null }))
         : list.reconciled.fetchPages(key, (send) => this.toWhereItWas(part, send), this.merge));
       if (value !== undefined) return value;
-      // Voided by a deletion alone, a first page is sent again while it is still wanted, as nobody asks twice for a
-      // stale part, nor for a list that shows nothing yet.
-      const wanted = part ? list.group(part.group, part.subgroup)?.stale : list.value === undefined;
+      // Voided by a deletion, the read of a list that shows nothing yet is sent again, as nobody asks for that twice;
+      // a list that shows something is stale since the deletion, and read again for that.
       const newest = list.root.active && this.starting.get(key) === ended;
-      return wanted && newest && list.deletedSince(sent) ? await this.first(part) : undefined;
+      return list.value === undefined && newest && list.deletedSince(sent) ? await this.first(part) : undefined;
     } catch (error) {
       // Asked for again at once, as nobody else will; begun anew, as what came before is in what nerve gives now.
       if (error instanceof PageOvertaken) return await this.first(part);

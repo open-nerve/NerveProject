@@ -331,6 +331,7 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     target.stale = raw.stale || (!answer.read.first && !!old?.stale);
   }
   for (const ref of answer.read.resetCounters) setCounter(merged, ref, counterValue(answer, ref));
+  if (value.stale && !answer.read.first) merged.stale = true;
   return merged;
 }
 

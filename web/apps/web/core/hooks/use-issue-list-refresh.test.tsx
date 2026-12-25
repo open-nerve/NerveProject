@@ -150,30 +150,40 @@ it("a group changed once more while it is read again is read again after that, o
   expect(list.group("A")).toMatchObject({ stale: false, rows: [{ id: "fresh-2" }] });
 });
 
-it("the group read again after a deletion is sent once more when a second deletion voids it", async () => {
-  const list = tab.app.issue.projectIssues.currentList!;
-  await mount(list);
-  await act(async () => deletedIssue(tab, "first"));
-  await mount(list);
-  await requestCount(3);
-  await act(async () => deletedIssue(tab, "second"));
-  await mount(list);
-  await requestCount(4);
-  await answer(2);
-  await requestCount(5);
-  expect(tab.nerve.calls.map((call) => call.query.group_key ?? call.method)).toEqual([
-    "GET",
-    "DELETE",
-    "A",
-    "DELETE",
-    "A",
-  ]);
-  expect(list.group("A")?.rows.map((row) => row.id)).toEqual(["a"]);
-  await answer(4);
-  expect(list.group("A")).toMatchObject({ stale: false, rows: [{ id: "fresh-4" }] });
-  await mount(list);
-  await requestCount(5);
-});
+it.each(["the page", "a deletion before"])(
+  "the list being read again whole, as %s asked, is read once more after that when a deletion voids it",
+  async (asker) => {
+    const list = tab.app.issue.projectIssues.currentList!;
+    const reads = () => tab.nerve.to("/api/v0/projects/A/issues").slice(1);
+    const read = async (count: number) => {
+      await act(async () => until(() => reads().length >= count, `read ${count} of the list`));
+      await act(async () => vi.advanceTimersByTimeAsync(50));
+      expect(reads().map(({ query }) => query.group_key)).toEqual(Array.from({ length: count }, () => undefined));
+      return reads()[count - 1]!;
+    };
+    await mount(list);
+    await act(async () => {
+      if (asker === "the page") void list.fetchFirst();
+      else await deletedIssue(tab, "first");
+    });
+    const voided = await read(1);
+    await act(async () => deletedIssue(tab, "second"));
+    await read(1);
+    await act(async () => voided.answer(json(200, { ...page, total: 9 })));
+    expect(
+      list.group("A")?.rows.map((row) => row.id),
+      "nothing of what is void"
+    ).toEqual(["a"]);
+    const last = await read(2);
+    await act(async () =>
+      last.answer(
+        json(200, { total: 1, groups: [{ key: "B", total: 1, data: page.groups[1]!.data, next_cursor: null }] })
+      )
+    );
+    expect([list.group("A")?.rows, list.group("B")?.rows.map((row) => row.id), list.total]).toEqual([[], ["b"], 1]);
+    await read(2);
+  }
+);
 
 it("verification refusal waits through rerenders and a new mount opens one retry round", async () => {
   const list = tab.app.issue.projectIssues.currentList!;

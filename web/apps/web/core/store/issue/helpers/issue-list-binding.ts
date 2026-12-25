@@ -202,9 +202,14 @@ export class IssueListBinding {
       return verifyIds.length ? { ...changed, stale: true } : changed;
     });
   }
-  /** A read gave a work item that was held as before: where that moved it in the list, the list is to be read again. */
-  observeRead(before: Issue, after: Issue): void {
-    this.markPlacesStale(movedPlaces(before, after, this.context));
+  /**
+   * A read gave a work item that was held as before: where that moved it in the list, the list is to be read again, but
+   * for what the read was of, a part of the list or the whole (null): that is as nerve has it now.
+   */
+  observeRead(before: Issue, after: Issue, of?: PagePart | null): void {
+    if (of === null) return;
+    const moved = movedPlaces(before, after, this.context);
+    this.markPlacesStale(of ? moved.filter((place) => !place || pagePartKey(place) !== pagePartKey(of)) : moved);
   }
   /** A read of its own gave a work item: what its fields do not tell, whether it is in the list, only the list does. */
   observeConfirmed(issue: Issue): void {
@@ -239,16 +244,9 @@ export class IssueListBinding {
       return next;
     });
   }
-  /** Everything it holds is to be read again: what has changed may be anywhere in it. */
+  /** The whole of it is to be read again, once: what has changed may be anywhere in it. */
   markStale(): void {
-    this.reconciled.confirm((value) => {
-      const next = structuredClone(value);
-      for (const group of next.groups.values()) {
-        group.stale = true;
-        for (const cell of group.subgroups?.values() ?? []) cell.stale = true;
-      }
-      return next;
-    });
+    this.reconciled.confirm((value) => ({ ...value, stale: true }));
   }
   markUnavailable(error: unknown): void {
     this.failedReads.clear();

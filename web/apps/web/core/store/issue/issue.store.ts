@@ -5,7 +5,7 @@ import { ReconciledByKey } from "@/lib/reconciled";
 import { compareIssueTime } from "@/lib/issue-order";
 import type { ConfirmedIssueChange } from "@/lib/paged-groups";
 import { inIntake } from "./intake/status";
-import type { IssueReadToken, IssueRootStore } from "./root.store";
+import type { IssueReadToken, IssueRootStore, ListPageRead } from "./root.store";
 
 type Entity = Issue | IssueDetail | null;
 export type IIssueStore = IssueStore;
@@ -50,7 +50,7 @@ export class IssueStore {
     Object.freeze(merged.label_ids);
     return Object.freeze(merged);
   };
-  acceptRead(answer: Issue | IssueDetail, token: IssueReadToken): void {
+  acceptRead(answer: Issue | IssueDetail, token: IssueReadToken, from?: ListPageRead): void {
     if (
       !this.root.isReadCurrent(token, [answer.project_id], answer.workspace_id) ||
       !this.root.canSeeIssue(answer) ||
@@ -76,7 +76,7 @@ export class IssueStore {
       this.withdrawn.delete(answer.id);
     });
     // No list counts a withdrawn copy, and each was marked stale as it was withdrawn: its return changes none of them.
-    this.root.observeRead(withdrawn ? undefined : held, answer);
+    this.root.observeRead(withdrawn ? undefined : held, answer, from);
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);

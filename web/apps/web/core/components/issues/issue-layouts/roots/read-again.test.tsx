@@ -94,10 +94,14 @@ const saysReading = () => document.querySelector('.fixed [role="status"]') !== n
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 
-/** The page in the layout and the order, showing the first page of its list. */
-async function open(layout: string, order_by: IssueListOrder) {
+/** The page in the layout and the order, its display as given beside, showing the first page of its list. */
+async function open(
+  layout: string,
+  order_by: IssueListOrder,
+  display: Partial<ProjectPreferences["display_filters"]> = {}
+) {
   const preferences = preferencesOf();
-  Object.assign(preferences.display_filters, { order_by, ...LAYOUTS[layout] });
+  Object.assign(preferences.display_filters, { order_by, ...LAYOUTS[layout], ...display });
   for (const property of Object.keys(preferences.display_properties) as (keyof typeof preferences.display_properties)[])
     preferences.display_properties[property] = property === "key";
   tab.nerve.respond = (call) => {
@@ -286,3 +290,26 @@ it("a board divided into lanes reads its columns again as any other, those colla
   });
   expect(shown()).toEqual(["i-2", "i-4", "i-3"]);
 });
+
+it.each(["grouped list", "board"])(
+  "a %s without its empty groups shows the sub-work item someone else has kept from the deletion of its former parent",
+  async (layout) => {
+    const [parent, left] = issues as [Issue, Issue];
+    const child = { ...left, parent_id: parent.id, priority: "high" as const };
+    lists = new FakeIssueLists([parent, child]);
+    await open(layout, "sort_order", { group_by: "priority", show_empty_groups: false });
+    expect(shown().toSorted()).toEqual(["i-0", "i-1"]);
+    lists.set({ ...child, parent_id: null, updated_at: "2026-10-30T00:00:00Z" });
+    tab.nerve.calls.length = 0;
+    await act(async () => {
+      const deleting = tab.app.issue.writes.deleteIssue(parent.id, tab.app.issue.scope("ws", "A"));
+      await until(() => tab.nerve.to(`/api/v0/issues/${parent.id}`).length === 1, "the deletion");
+      lists.remove(parent.id);
+      tab.nerve.to(`/api/v0/issues/${parent.id}`)[0]!.answer(new Response(null, { status: 204 }));
+      await deleting;
+    });
+    await quiet();
+    expect(shown()).toEqual(["i-1"]);
+    expect(listReads(), "one read of the whole").toEqual(["from its start"]);
+  }
+);

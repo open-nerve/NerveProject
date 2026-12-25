@@ -375,7 +375,7 @@ it.each(["whole", "part", "get", "verify"] as const)(
     expect(root.issues.held("Y")).toBeUndefined();
     for (const list of lists) {
       expect(list.group()?.rows).toEqual([]);
-      expect(list.group()?.stale).toBe(true);
+      expect(list.due()).toEqual([null]);
     }
     expect(other.value).toEqual(stable);
     expect(tab.nerve.calls).toHaveLength(afterDelete + again);
@@ -411,12 +411,11 @@ it("twoDeletesInvalidateRefreshBetweenThemButKeepAnotherProjectCurrent", async (
   other.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await Promise.all([middle.promise, other.promise]);
   expect(root.issues.held("Y")).toBeUndefined();
-  expect(a.group()?.stale).toBe(true);
+  expect([a.due(), b.due()]).toEqual([[null], []]);
   expect(a.group()?.rows).toEqual([]);
-  expect(b.group()?.stale).toBe(false);
   expect(b.group()?.total).toBe(1);
   await load(a, issuePageOf([]));
-  expect(a.group()?.stale).toBe(false);
+  expect(a.due()).toEqual([]);
 });
 async function missingReplay() {
   const root = tab.app.issue;

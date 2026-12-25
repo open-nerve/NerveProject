@@ -335,8 +335,7 @@ it("unknownDescendantsRefreshOnlyTheirProject", async () => {
   readingB.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await readingB.promise;
   expect(tab.app.issue.issues.getIssueById("unknown")).toBeUndefined();
-  expect(a.group()?.stale).toBe(true);
-  expect(b.group()?.stale).toBe(false);
+  expect([a.due(), b.due()]).toEqual([[null], []]);
   expect(b.group()?.total).toBe(1);
 });
 
