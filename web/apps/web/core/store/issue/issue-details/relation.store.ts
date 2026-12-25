@@ -31,7 +31,7 @@ export class IssueRelationStore {
     return this.rootIssueDetailStore.rootIssueStore;
   }
   getRelationRows = (id: string) =>
-    this.resources.get(id)?.value?.filter((row) => this.root.issues.held(row.targetId) !== null);
+    this.resources.get(id)?.value?.filter((row) => !this.root.issues.isGone(row.targetId));
   getRelationsByIssueId = computedFn((id: string): Record<IssueRelationType, string[]> | undefined => {
     const rows = this.getRelationRows(id);
     if (!rows) return undefined;

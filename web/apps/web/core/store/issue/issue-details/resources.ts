@@ -11,8 +11,9 @@ export class IssueResources<V> {
     private readonly root: IssueRootStore,
     private readonly kind: Pick<DetailScope, "member" | "bringsIssues"> = {}
   ) {}
+  /** None once the work item is deleted: a write that also concerned it has nothing left to confirm there. */
   get(id: string): DetailResource<V> | undefined {
-    return this.entries.get(id);
+    return this.root.issues.held(id) === null ? undefined : this.entries.get(id);
   }
   entry(workspaceSlug: string, projectID: string, id: string): DetailResource<V> {
     this.root.assertProjectReadable(workspaceSlug, projectID);

@@ -8,6 +8,8 @@ import { inIntake } from "./intake/status";
 import type { IssueReadToken, IssueRootStore } from "./root.store";
 
 type Entity = Issue | IssueDetail | null;
+/** The permission proof of a copy withdrawn with a deleted ancestor: older than any read's. */
+const WITHDRAWN = -1;
 export type IIssueStore = IssueStore;
 
 /** The sole full issue copy. null is reserved for a successful delete in this session. */
@@ -69,24 +71,35 @@ export class IssueStore {
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);
   }
-  confirmChange(change: ConfirmedIssueChange, permission?: number): void {
+  confirmChange(change: ConfirmedIssueChange, permission: number): void {
     if (!this.root.active) return;
     runInAction(() => {
       const held = this.canonical.get(change.id);
+      const proof = this.permissionProof.get(change.id) ?? 0;
       if (
         change.after &&
         held &&
-        this.root.permissionReads.current(this.permissionProof.get(change.id) ?? 0, held.workspace_id, [
-          held.project_id,
-        ]) &&
-        !this.root.permissionReads.current(permission ?? -1, change.after.workspace_id, [change.after.project_id])
+        this.root.permissionReads.current(proof, held.workspace_id, [held.project_id]) &&
+        !this.root.permissionReads.current(permission, change.after.workspace_id, [change.after.project_id])
       )
         return;
       const selected = this.canonical.receive(change.id, change.after, this.choose);
-      // Publish content and its proof atomically; a rejected older answer keeps both.
-      if (change.after && selected !== held) this.permissionProof.set(change.id, permission ?? -1);
+      // Publish content and its proof atomically; a rejected older answer keeps both. nerve may have made this write
+      // before the deletion that withdrew the item, so it does not bring the item back.
+      if (change.after && selected !== held && proof !== WITHDRAWN) this.permissionProof.set(change.id, permission);
     });
     if (change.after === null) this.root.verification.deleted(change.id);
+  }
+  /**
+   * An ancestor of the item was deleted, by the parents this tab holds, which another's move may have outdated: it is
+   * hidden, and a read sent from now on shows it again if nerve still holds it.
+   */
+  withdraw(issueId: string): void {
+    runInAction(() => this.permissionProof.set(issueId, WITHDRAWN));
+  }
+  /** Deleted, or withdrawn with a deleted ancestor and brought back by no read since. */
+  isGone(issueId: string): boolean {
+    return this.canonical.get(issueId) === null || this.permissionProof.get(issueId) === WITHDRAWN;
   }
   /** Internal proof only: accessors below additionally enforce visibility and verification. */
   held(issueId: string): Entity | undefined {

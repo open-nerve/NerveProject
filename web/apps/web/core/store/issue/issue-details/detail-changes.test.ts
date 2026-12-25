@@ -80,7 +80,7 @@ it("a batch and the child's later nullable parent PATCH share the same queue", a
   expect(root.issueDetail.subIssues.subIssuesByIssueId("parent")).toEqual([]);
   expect(tab.nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
 });
-it("a child deletion uses the root's subtree tombstones and verifies its parent's count", async () => {
+it("a child deletion hides the subtree this tab knows and verifies its parent's count", async () => {
   const root = tab.app.issue;
   root.issues.acceptRead({ ...issueDetailOf("grandchild"), parent_id: "child" }, root.captureRead());
   const sent = await requestedIssue(
@@ -96,7 +96,7 @@ it("a child deletion uses the root's subtree tombstones and verifies its parent'
     .answer(json(200, { ...parent, sub_issues_count: 4, updated_at: "2026-10-29T00:00:00Z" }));
   await sent.promise;
   expect(root.issues.held("child")).toBeNull();
-  expect(root.issues.held("grandchild")).toBeNull();
+  expect(root.issues.getIssueById("grandchild")).toBeUndefined();
   expect(root.issues.getIssueById("parent")?.sub_issues_count).toBe(4);
 });
 it("a confirmed batch with an unknown old parent marks every covered group stale without guessing counts", async () => {

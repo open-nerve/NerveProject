@@ -432,24 +432,106 @@ it.each([
   }
 );
 
-it("a list whose first page is out while a work item is deleted reads that page again", async () => {
-  const list = new IssueListBinding(root(), {
+const LIST = "/api/v0/projects/A/issues";
+const listOf = () =>
+  new IssueListBinding(root(), {
     scope: "project",
     workspaceSlug: "ws",
     workspaceID: tab.workspace.id,
     projectID: "A",
     query: {},
   });
-  const path = "/api/v0/projects/A/issues";
-  const reading = await requestedIssue(tab.nerve, () => list.fetchFirst(), ["GET", path]);
+/** The list as nerve answers it now. */
+async function reads(list: IssueListBinding, issues: Issue[]) {
+  const reading = await requestedIssue(tab.nerve, () => list.fetchFirst(), ["GET", LIST]);
+  reading.call.answer(json(200, issuePageOf(issues)));
+  expect((await settle(reading.promise, "the list")).error).toBeUndefined();
+}
+/** The rows the list shows, as its layouts filter them, and the count beside them. */
+const listed = (list: IssueListBinding) => ({
+  total: list.value?.total,
+  rows: list.group()?.rows.flatMap((row) => root().issues.getIssueById(row.id)?.name ?? []),
+});
+
+it("a list whose first page is out while a work item is deleted reads that page again", async () => {
+  const list = listOf();
+  const reading = await requestedIssue(tab.nerve, () => list.fetchFirst(), ["GET", LIST]);
   await deletedIssue(tab, "other");
   reading.call.answer(json(200, issuePageOf([issueOf("stays"), other])));
-  await until(() => tab.nerve.to(path).length === 2 || reading.result.settled, "the first page again");
+  await until(() => tab.nerve.to(LIST).length === 2 || reading.result.settled, "the first page again");
   expect(list.loaders.get("whole")).toBe("init-loader");
-  tab.nerve.to(path)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
+  tab.nerve.to(LIST)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
   await settle(reading.promise, "the first page");
-  expect(list.value).toMatchObject({ total: 1 });
-  expect(list.group()?.rows.map((row) => row.id)).toEqual(["stays"]);
+  expect(listed(list)).toEqual({ total: 1, rows: ["stays"] });
   expect(list.loaders.size).toBe(0);
-  expect(tab.nerve.to(path)).toHaveLength(2);
+  expect(tab.nerve.to(LIST)).toHaveLength(2);
+});
+
+// This tab holds "under" as a sub-work item of "other", though someone may have moved it since: only nerve knows
+// whether the deletion of "other" took it along.
+const under: Issue = { ...issueOf("under"), parent_id: "other" };
+const moved: Issue = { ...issueOf("under"), updated_at: LATER };
+
+it("a sub-work item moved away elsewhere is hidden with its former parent, and the next read brings it back", async () => {
+  const list = listOf();
+  await reads(list, [other, under]);
+  await deletedIssue(tab, "other");
+  expect(listed(list)).toEqual({ total: 0, rows: [] });
+  expect(root().issues.getIssueById("under")).toBeUndefined();
+  await reads(list, [moved]);
+  expect(listed(list)).toEqual({ total: 1, rows: ["under"] });
+  expect(root().issues.getIssueById("under")).toEqual(moved);
+  expect(root().issues.held("other")).toBeNull();
+});
+
+it("a relation to a work item hidden with its former parent is not counted, until it is read again", async () => {
+  nerveHolds[`${X}/relations`] = { data: [relationTo(issueOf("related")), relationTo(under)] };
+  const relations = () => ({
+    shown: shown().relations,
+    count: detail().relation.getRelationCountByIssueId("x", { blocking: true }),
+  });
+  await settle(detail().fetchRelations("ws", "A", "x"), "the relations");
+  expect(relations()).toEqual({ shown: ["related", "under"], count: 2 });
+  await deletedIssue(tab, "other");
+  expect(relations()).toEqual({ shown: ["related"], count: 1 });
+  await reads(listOf(), [moved]);
+  expect(relations()).toEqual({ shown: ["related", "under"], count: 2 });
+});
+
+it("only a read sent after the deletion brings it back, not one sent before nor the answer to a write", async () => {
+  const list = listOf();
+  await reads(list, [other, under]);
+  const early = root().captureRead();
+  const renaming = await requestedIssue(
+    tab.nerve,
+    () => detail().updateIssue("ws", "A", "under", { name: "Renamed" }),
+    ["PATCH", "/api/v0/issues/under"]
+  );
+  await deletedIssue(tab, "other");
+  root().issues.acceptRead(moved, early);
+  expect(root().issues.getIssueById("under")).toBeUndefined();
+  renaming.call.answer(
+    json(200, { ...issueDetailOf("under"), parent_id: "other", name: "Renamed", updated_at: LATER })
+  );
+  expect((await settle(renaming.promise, "the write")).error).toBeUndefined();
+  expect(root().issues.getIssueById("under")).toBeUndefined();
+  await reads(list, [{ ...moved, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }]);
+  expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"] });
+});
+
+it("a sub-work item added from under a parent deleted meanwhile is shown under its new one", async () => {
+  root().acceptListIssues([under], root().captureRead());
+  nerveHolds["/api/v0/issues/other/activities"] = { data: [], next_cursor: null };
+  await settle(detail().fetchActivities("ws", "A", "other"), "the former parent's detail, open before");
+  await open();
+  const adding = await requestedIssue(tab.nerve, () => detail().createSubIssues("ws", "A", "x", ["under"]), [
+    "POST",
+    `${X}/sub-issues`,
+  ]);
+  await deletedIssue(tab, "other");
+  const added = { ...moved, parent_id: "x" };
+  nerveHolds[`${X}/sub-issues`] = { data: [kept, child, added] };
+  adding.call.answer(json(200, { data: [added] }));
+  expect((await settle(adding.promise, "the addition")).error).toBeUndefined();
+  expect(shown().children).toEqual(["kept", "child", "under"]);
 });
