@@ -17,3 +17,8 @@ Range.prototype.getBoundingClientRect = () => unlaidOut.getBoundingClientRect();
 globalThis.ClipboardEvent ??= class extends Event {
   readonly clipboardData = null;
 } as unknown as typeof ClipboardEvent;
+
+// jsdom has no font loading API. Without it, what waits for the font of the icons (fontfaceobserver) measures text every
+// 50 ms for three seconds, and nothing stops it: once the test file is over, it finds no document and fails the run. With
+// it, it asks once. Here each font is there at once.
+Object.defineProperty(document, "fonts", { value: { load: async () => [{}] } });
