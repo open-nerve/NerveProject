@@ -17,7 +17,7 @@ import { IssuePeekOverview } from "../issues/peek-overview/root";
 
 // The deletion of a comment from its menu, on the work item's page and in its peek: the actual hosts, activity list,
 // composer, menu, dialog, stores and HTTP client. nerve's confirmation withdraws the whole body for a canonical
-// re-read, the dialog and the comment's card with it.
+// re-read, the dialog and the comment's card with it: that it is deleted is said all the same.
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "host" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "host" }) }));
 vi.mock("@/lib/store-context", async () => ({
@@ -28,7 +28,6 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
-vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 // What stands beside the activity in the body has no part in this.
@@ -83,6 +82,8 @@ afterEach(async () => {
 });
 
 type Kind = "page" | "peek";
+const refused = { type: "error", title: "toast.error", message: "errors.server_busy" };
+const deleted = { type: "success", title: "common.success", message: "issue.comments.remove.success" };
 const card = () => document.getElementById(`comment-${tab.comment.id}`);
 const options = () => card()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
@@ -186,7 +187,7 @@ for (const kind of ["page", "peek"] as const) {
   it(`${kind}: the question is busy until nerve answers, stays for another try when nerve refuses, and goes with the deleted comment, the composer having the focus`, async () => {
     await render(kind);
     await ask();
-    const refused = await confirm();
+    const first = await confirm();
     await act(async () =>
       dialog()!
         .querySelectorAll("button")
@@ -195,13 +196,14 @@ for (const kind of ["page", "peek"] as const) {
     await escape();
     expect([...dialog()!.querySelectorAll("button")].map((button) => button.disabled)).toEqual([true, true]);
     expect(deletions()).toHaveLength(1);
-    await act(async () => refused.answer(problem(503, "server_busy")));
+    await act(async () => first.answer(problem(503, "server_busy")));
     await tick();
-    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.server_busy" }]);
+    expect(toasts).toEqual([refused]);
     expect([...dialog()!.querySelectorAll("button")].map((button) => button.disabled)).toEqual([false, false]);
     expect(card()).not.toBeNull();
     expect(deletions()).toHaveLength(1);
     const reshow = await confirmed(await confirm(2));
+    expect(toasts, "said as nerve deletes it").toEqual([refused, deleted]);
     const focus = vi.spyOn(HTMLFormElement.prototype, "focus");
     await reshow();
     await waitForPickerDOM(() => !!composer(), "the body again");
@@ -209,6 +211,21 @@ for (const kind of ["page", "peek"] as const) {
     expect(focus.mock.calls, "the view stays where it is").toEqual([[{ preventScroll: true }]]);
     expect([card(), dialog(), document.querySelector("[inert]")]).toEqual([null, null, null]);
     expect(deletions()).toHaveLength(2);
+    expect(toasts, "and once").toEqual([refused, deleted]);
+  });
+  it.each<[string, (deletion: Call) => void, (typeof toasts)[number][]]>([
+    ["says that the comment is deleted", (deletion) => deletion.answer(noContent()), [deleted]],
+    ["says nothing of a refusal", (deletion) => deletion.answer(problem(503, "server_busy")), []],
+  ])(`${kind}: left before nerve answers, it %s`, async (_what, settle, said) => {
+    await render(kind);
+    await ask();
+    const deletion = await confirm();
+    await act(async () => tab.renderer.render(null));
+    expect(card()).toBeNull();
+    comments = [];
+    await act(async () => settle(deletion));
+    await tick();
+    expect(toasts).toEqual(said);
   });
   it(`${kind}: the composer takes the focus from what had it before the body, but not from a control the user chooses during the re-read`, async () => {
     const before = document.body.appendChild(document.createElement("button"));

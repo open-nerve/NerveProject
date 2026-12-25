@@ -232,8 +232,13 @@ export class IssueDetail implements IIssueDetail {
     data: IssueCommentUpdate,
     onConfirmed?: (answer: IssueComment) => void
   ) => this.comment.updateComment(workspaceSlug, projectId, issueId, commentId, data, onConfirmed);
-  removeComment = async (workspaceSlug: string, projectId: string, issueId: string, commentId: string) =>
-    this.comment.removeComment(workspaceSlug, projectId, issueId, commentId);
+  removeComment = async (
+    workspaceSlug: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+    onConfirmed?: () => void
+  ) => this.comment.removeComment(workspaceSlug, projectId, issueId, commentId, onConfirmed);
 
   // comment reactions are owned by their comments, never a second fetched collection.
   createCommentReaction = async (
