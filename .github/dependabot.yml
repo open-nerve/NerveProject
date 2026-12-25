@@ -1,6 +1,6 @@
 # 依赖更新的 PR，每月一次；收到了怎么看、哪些东西它不管，见 README“维护”。每个 PR 都要跑一遍持续集成，改到锁文件、
-# server/go.mod、Dockerfile、compose.yaml 或发布工作流的还要跑发布物的检查运行，所以每个生态的小版本与补丁合成一个 PR。
-# 已知漏洞的提醒与修复不等每月这一次：在仓库设置里打开 Dependabot alerts 与 security updates。
+# server/go.mod、Dockerfile、compose.yaml 或发布工作流的还要跑发布物的检查运行，所以每个生态的小版本与补丁合成一个 PR，
+# 只有 npm 分成两个。已知漏洞的提醒与修复不等每月这一次：在仓库设置里打开 Dependabot alerts 与 security updates。
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -27,7 +27,13 @@ updates:
     schedule:
       interval: monthly
     groups:
+      # 查代码的四样：小版本也常要连代码一起改。单独一个 PR，不拖住别的包
+      npm-checks:
+        patterns: [typescript, oxlint, oxfmt, knip]
+        update-types: [minor, patch]
+      # 它们在这里也要排除：Dependabot 刷新已有的 PR 时，不管哪个包已归了别的组
       npm:
+        exclude-patterns: [typescript, oxlint, oxfmt, knip]
         update-types: [minor, patch]
     ignore:
       # 大版本不合并、每个包各开一个 PR，而多半要连代码一起改：不自动开
