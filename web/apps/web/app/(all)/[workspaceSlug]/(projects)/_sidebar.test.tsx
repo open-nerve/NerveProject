@@ -33,7 +33,7 @@ import WorkspaceLayout from "./layout";
 // of that is kept, and the user's own is back as the window gets wide. The wrapper of the app, the layout that shows
 // the sidebars and the settings' one, which has none, the header's toggle, the top navigation, the command palette and
 // its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
-// test's. What lies over what is the browser's to say, not this file's.
+// test's. What lies over what is the browser's to say, not this file's, but what raises the top navigation is read here.
 
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
@@ -212,6 +212,21 @@ async function escape(init: KeyboardEventInit = {}) {
   const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init });
   await act(async () => void document.activeElement!.dispatchEvent(event));
   await settled();
+}
+/** Opens the top navigation's search, as a press on its field does. */
+async function openSearch() {
+  const search = host.querySelector<HTMLElement>('input[aria-label="power_k.search_commands"]')!;
+  await press(search);
+  await act(async () => search.focus());
+}
+const topNavigation = () => host.querySelector('[class*="z-[27]"]')!;
+/** Opens the top navigation's menu at a place among its three. */
+const openTopMenu = (at: number) =>
+  click(topNavigation().querySelectorAll<HTMLElement>("button[aria-haspopup=menu]")[at]!);
+/** What raises the top navigation above the scrim: the first in it of what its class looks for. */
+function raisedBy() {
+  const [, mark] = /(?:^| )has-\[(\S+)\]:z-\[29\]/.exec(topNavigation().className)!;
+  return topNavigation().querySelector(mark!);
 }
 /** The other workspace's entry in the top navigation's menu, which it opens. */
 async function betaInTheMenu() {
@@ -411,11 +426,7 @@ it.each([
   },
   {
     what: "the search of the top navigation",
-    show: async () => {
-      const search = host.querySelector<HTMLElement>('input[aria-label="power_k.search_commands"]')!;
-      await press(search);
-      await act(async () => search.focus());
-    },
+    show: openSearch,
     opened: () => host.querySelector("[cmdk-list]"),
   },
   {
@@ -438,6 +449,28 @@ it.each([
     await act(async () => linkTo("/acme/projects").focus());
     await escape();
     expect(shown()).toMatchObject({ sidebar: false });
+  }
+);
+
+it.each([
+  { what: "the workspace menu", show: () => openTopMenu(0) },
+  { what: "the help menu", show: () => openTopMenu(1) },
+  { what: "the caller's menu", show: () => openTopMenu(2) },
+  { what: "the search", show: openSearch },
+])(
+  "lets $what of the top navigation over it and its scrim on a narrow window, while that is open",
+  async ({ show }) => {
+    await open(NARROW);
+    await toggle();
+    expect(raisedBy()).toBeNull();
+    await show();
+    await settled();
+    expect(raisedBy()).not.toBeNull();
+    // by a mark of the top navigation's own, not by one the search's list happens to make inside
+    expect(raisedBy()!.closest("[cmdk-root]")).toBeNull();
+    await escape();
+    expect(shown()).toMatchObject({ sidebar: true });
+    expect(raisedBy()).toBeNull();
   }
 );
 
