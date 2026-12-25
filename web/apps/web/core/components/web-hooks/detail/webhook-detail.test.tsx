@@ -41,11 +41,6 @@ vi.mock("@/components/settings/content-wrapper", () => ({
   SettingsContentWrapper: ({ children }: { children: unknown }) => children,
 }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
-vi.mock("@nerve/utils", async (original) => ({
-  ...(await original<typeof import("@nerve/utils")>()),
-  renderFormattedDate: (at: string) => `date(${at})`,
-  renderFormattedTime: (at: string) => `time(${at})`,
-}));
 
 /** The n-th webhook of acme's, as nerve answers it; fields say otherwise. */
 function webhookOf(n: number, fields: Partial<Webhook> = {}): Webhook {
@@ -77,6 +72,7 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
@@ -95,6 +91,7 @@ afterEach(async () => {
   router = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 /** A route module's component, given its route's params as the router gives them; the test's way to move. */
@@ -190,15 +187,16 @@ it("says why nerve could not read it otherwise, with a retry, and no action unti
   expect([host.querySelector('[role="alert"]'), url()?.value]).toEqual([null, webhook.url]);
 });
 
-const SINCE = "2026-11-30T04:00:00Z";
-const failing = { consecutive_failures: 3, failing_since: SINCE };
+// in UTC the 30th already; in the browser's Los Angeles the evening before
+const failing = { consecutive_failures: 3, failing_since: "2026-11-30T04:00:00Z" };
+const SINCE = "Nov 29, 2026 20:00";
 it.each([
   ["on", {}, [`${W}.status.on`]],
-  ["on, failing", failing, [`${W}.status.on`, `${W}.detail.failing date(${SINCE}) time(${SINCE}) 3`]],
+  ["on, failing", failing, [`${W}.status.on`, `${W}.detail.failing ${SINCE} 3`]],
   [
     "off: failures",
     { is_active: false, disabled_reason: "failures", ...failing },
-    [`${W}.detail.off.failures date(${SINCE}) time(${SINCE}) 3`, `${W}.detail.off_queued`],
+    [`${W}.detail.off.failures ${SINCE} 3`, `${W}.detail.off_queued`],
   ],
   [
     "off: owner_not_admin",

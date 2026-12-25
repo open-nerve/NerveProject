@@ -247,6 +247,22 @@ it("clearing is a named keyboard button that emits once without opening the cale
   expect(closed).not.toHaveBeenCalled();
 });
 
+function KeepsTheDay() {
+  const [value, setValue] = useState<Date | string | null>("2026-10-30");
+  return <DateDropdown buttonVariant="border-with-text" placeholder="Due date" value={value} onChange={setValue} />;
+}
+it.each(["Enter", " "])(
+  "the button that clears the date, pressed by %s, leaves the focus on the date's",
+  async (key) => {
+    await act(async () => root.render(<KeepsTheDay />));
+    const clear = host.querySelector<HTMLButtonElement>('button[aria-label="common.clear_date: Due date"]')!;
+    await act(async () => clear.focus());
+    await press(clear, key);
+    expect(clear.isConnected).toBe(false);
+    expect(document.activeElement).toBe(trigger());
+  }
+);
+
 it("the real API token form keeps tomorrow as its minimum and submits the custom day at the current local time", async () => {
   const submitted = vi.fn<ComponentProps<typeof CreateApiTokenForm>["onSubmit"]>(async () => undefined);
   await act(async () =>

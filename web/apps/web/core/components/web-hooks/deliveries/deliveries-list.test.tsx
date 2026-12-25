@@ -38,11 +38,6 @@ vi.mock("@/components/settings/content-wrapper", () => ({
   SettingsContentWrapper: ({ children }: { children: unknown }) => children,
 }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
-vi.mock("@nerve/utils", async (original) => ({
-  ...(await original<typeof import("@nerve/utils")>()),
-  renderFormattedDate: (at: string) => `date(${at})`,
-  renderFormattedTime: (at: string) => `time(${at})`,
-}));
 
 const hook: Webhook = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -96,6 +91,7 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
+  vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
@@ -114,6 +110,7 @@ afterEach(async () => {
   router = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 type RouteProps = { params: Readonly<Record<string, string | undefined>> };
@@ -163,7 +160,7 @@ const toggles = () => [...host.querySelectorAll<HTMLButtonElement>("li > button[
 /** What each row says before it is opened: when, the event, the attempt, how it ended, how long it took. */
 const rows = () => toggles().map((toggle) => [...toggle.querySelectorAll("span")].map((span) => span.textContent));
 /** When the n-th request was sent, as a row says it. */
-const at = (n: number) => `date(2026-11-30T10:0${n}:00Z) time(2026-11-30T10:0${n}:00Z)`;
+const at = (n: number) => `Nov 30, 2026 10:0${n}`;
 const said = () =>
   [...host.querySelectorAll("p")].map((line) => line.textContent).filter((text) => /\.(not_owner|empty)$/.test(text!));
 
@@ -193,6 +190,15 @@ it("lists the first page, the newest first, and the older records after it; once
   await answer(logReads, json(200, { data: [deliveryOf(0)], next_cursor: null }), 1);
   expect(rows().map((row) => row[2])).toEqual([`${D}.attempt 2`, `${D}.attempt 1`, `${D}.attempt 0`]);
   expect(button(`${D}.older`)).toBeUndefined();
+});
+
+it.each([
+  ["Asia/Shanghai", "2026-11-30T23:30:00Z", "Dec 01, 2026 07:30"],
+  ["America/Los_Angeles", "2026-12-01T01:10:00Z", "Nov 30, 2026 17:10"],
+])("says when a request was sent by the browser's clock, its date with its time: in %s", async (zone, sent, text) => {
+  vi.stubEnv("TZ", zone);
+  await shown({ data: [deliveryOf(1, { created_at: sent })], next_cursor: null });
+  expect(rows()[0]?.[0]).toBe(text);
 });
 
 it("never reads a page twice: pressed again while a page is out, it asks once that is in, with the cursor it brought", async () => {

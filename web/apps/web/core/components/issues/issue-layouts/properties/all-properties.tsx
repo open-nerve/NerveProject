@@ -160,11 +160,13 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
               from: getDate(issue.start_date) || undefined,
               to: getDate(issue.target_date) || undefined,
             }}
-            onSelect={(range) => {
-              change({
-                start_date: range?.from ? renderFormattedPayloadDate(range.from) : null,
-                target_date: range?.to ? renderFormattedPayloadDate(range.to) : null,
-              });
+            onSelect={({ from, to }) => {
+              // a day picked alone waits for the other
+              if (!from !== !to) return;
+              const start_date = renderFormattedPayloadDate(from) ?? null;
+              const target_date = renderFormattedPayloadDate(to) ?? null;
+              if (start_date === issue.start_date && target_date === issue.target_date) return;
+              change({ start_date, target_date });
             }}
             hideIcon={{
               from: false,

@@ -18,8 +18,8 @@ import { ModuleListItem } from "./module-list-item";
 // A module's star in its row and in its card (M7/P7 spec 2.5, R9): offered to the workspace's admins and members once
 // their favorites there are held, of a module not archived, whatever their role in the project; just before its quick
 // actions. The caller's permissions are the store's own (fake-permissions.ts), his favorites a
-// real store over a fake nerve, the star the real one; the modules a stand-in store's, and the days' picker and the
-// quick actions stand-ins that say which they are.
+// real store over a fake nerve, the star the real one; the modules a stand-in store's, and the quick actions a stand-in
+// that says which they are.
 
 const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
@@ -30,7 +30,10 @@ const held = vi.hoisted(() => ({
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/lib/auth/api-client", () => import("@/lib/auth/fake-tab"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => held.permissions,
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({
     getWorkspaceBySlug: (slug: string) => (slug === held.workspace?.slug ? held.workspace : null),
@@ -40,9 +43,6 @@ vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => held.favorit
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({
-  DateRangeDropdown: () => <button type="button" aria-label="days" />,
-}));
 vi.mock("./quick-actions", () => ({
   ModuleQuickActions: (props: { moduleId: string }) => (
     <button type="button" aria-label={`options of ${props.moduleId}`} />

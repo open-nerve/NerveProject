@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project, ProjectRole } from "@nerve/api-client";
+import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
 import { heldChange, signedIn, switchAccount, type HeldChange } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -14,11 +15,11 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { emptyPickers, pickers } from "./fake-module-dialog";
 import { CreateUpdateModuleModal } from "./modal";
 
-// The module's dialog as a person uses it (P6a spec 2.7): its real dialog and form, its status's real select and the
-// real members' dropdowns, the modules of a stand-in store whose changes nerve settles when the test says
-// (fake-tab.ts), the caller's permissions the store's own (fake-permissions.ts), and stand-ins for the project's and
-// the dates' pickers and for the members' lists and store (fake-module-dialog.tsx), whose props the test reads and
-// picks with.
+// The module's dialog as a person uses it (P6a spec 2.7): its real dialog and form, its status's real select, its days'
+// real calendar and the real members' dropdowns, the modules of a stand-in store whose changes nerve settles when the
+// test says (fake-tab.ts), the caller's permissions the store's own (fake-permissions.ts), and stand-ins for the
+// project's picker and for the members' lists and store (fake-module-dialog.tsx), whose props the test reads and picks
+// with.
 const ui = vi.hoisted(() => ({
   modules: new Map<string, Module>(),
   create: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock("@/hooks/store/use-modules", () => ({
 }));
 vi.mock("@/hooks/store/user/user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
 vi.mock("@/components/dropdowns/project/dropdown", () => import("./fake-module-dialog"));
-vi.mock("@/components/dropdowns/date-range", () => import("./fake-module-dialog"));
+vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("@/components/dropdowns/member/base", () => import("./fake-module-dialog"));
 vi.mock("@/hooks/store/use-member", () => import("./fake-module-dialog"));
 vi.mock("@/components/issues/issue-detail-widgets/directory-read", () => import("./fake-module-dialog"));
@@ -143,7 +144,8 @@ async function fill(name: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const pick = (from?: Date, to?: Date) => act(async () => pickers.dates!.onSelect!({ from, to }));
+/** Presses days of November 2026, one after the other, in the calendar of the days. */
+const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** Picks in the members' dropdown of its placeholder ("lead", "members"), as its list would. */
 const choose = (placeholder: string, value: string | string[] | null) =>
   act(async () => (pickers.members[placeholder].onChange as (picked: typeof value) => void)(value));
@@ -222,7 +224,7 @@ it("creates a module in a project whose modules the caller writes: its descripti
   await act(async () => pickers.project!.onChange("B"));
   await fill("name", "Checkout");
   await fill("description", "Pay and ship");
-  await pick(new Date(2026, 10, 16), new Date(2026, 10, 27));
+  await pick(16, 27);
   await choose("lead", "u-cat");
   await choose("members", ["u-cat"]);
   await submit();
@@ -242,10 +244,13 @@ it("creates a module in a project whose modules the caller writes: its descripti
   ]);
 });
 
-it("creates a module of one day picked alone: that day's key, not the other's", async () => {
+it("creates a module of one day picked alone, its calendar left: that day's key, not the other's", async () => {
   await open();
   await fill("name", "Spike");
-  await pick(new Date(2026, 10, 20), undefined);
+  await pick(20);
+  await act(async () => datesButton().click());
+  await settle();
+  expect(datesButton().textContent).toBe("Nov 20, 2026end_date");
   await submit();
   expect(ui.create.mock.calls).toStrictEqual([["A", { name: "Spike", status: "backlog", start_date: "2026-11-20" }]]);
 });
@@ -271,10 +276,14 @@ it.each([
   ["its description, cleared", async () => fill("description", ""), { description: "" }],
   [
     "its target day, sent with its start",
-    async () => pick(new Date(2026, 10, 16), new Date(2026, 10, 30)),
+    async () => pick(16, 30),
     { start_date: "2026-11-16", target_date: "2026-11-30" },
   ],
-  ["its days, cleared together", async () => pick(undefined, undefined), { start_date: null, target_date: null }],
+  [
+    "its days, cleared together",
+    async () => act(async () => clearButton()!.click()),
+    { start_date: null, target_date: null },
+  ],
   ["its status", async () => pickStatus("project_modules.status.paused"), { status: "paused" as const }],
   ["its lead, cleared", async () => choose("lead", null), { lead_id: null }],
   ["its members, all of them", async () => choose("members", ["u-bob"]), { member_ids: ["u-bob"] }],
@@ -314,7 +323,7 @@ it.each([
   async (_, error, why) => {
     await open();
     await fill("name", "Auth");
-    await pick(new Date(2026, 10, 16), new Date(2026, 10, 27));
+    await pick(16, 27);
     await choose("lead", "u-bob");
     await submit();
     await refuse(error);
@@ -322,7 +331,7 @@ it.each([
     expect(dialog()).not.toBeNull();
     // the form is not reset: what it held is still there
     expect(field("name").value).toBe("Auth");
-    expect(pickers.dates?.value.from?.toDateString()).toBe(new Date(2026, 10, 16).toDateString());
+    expect(datesButton().textContent).toBe("Nov 16, 2026Nov 27, 2026");
     expect(pickers.members.lead?.value).toBe("u-bob");
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: why }]);
     // sent again, made: it closes then, and only then says so
@@ -338,8 +347,8 @@ it.each([
 
 it.each([
   ["name", "too_long", () => field("name")],
-  ["start_date", "not_allowed", () => button("dates")],
-  ["target_date", "required", () => button("dates")],
+  ["start_date", "not_allowed", () => datesButton()],
+  ["target_date", "required", () => datesButton()],
   ["lead_id", "not_allowed", () => button("lead")],
   ["member_ids[1]", "not_allowed", () => button("members")],
 ])(
@@ -349,7 +358,7 @@ it.each([
     await fill("name", "Auth 4");
     await choose("members", ["u-ann", "u-bob"]);
     // the focus elsewhere than on the field nerve will refuse
-    await act(async () => (name === "name" ? button("dates") : field("name")).focus());
+    await act(async () => (name === "name" ? datesButton() : field("name")).focus());
     await submit();
     await refuse(refusal(422, "validation_failed", [{ field: name, code: code as "required" }]));
     expect(close).not.toHaveBeenCalled();
@@ -364,7 +373,7 @@ it.each([
 
 it("refuses a name left empty before sending anything, the name invalid and focused", async () => {
   await open();
-  await act(async () => button("dates").focus());
+  await act(async () => datesButton().focus());
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
   expect(field("name").getAttribute("aria-invalid")).toBe("true");

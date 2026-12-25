@@ -142,10 +142,15 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
               to: getDate(issue.target_date) || undefined,
             }}
             placement="top-end"
-            onSelect={(range) => {
+            onSelect={({ from, to }) => {
+              // a day picked alone waits for the other
+              if (!from !== !to) return;
+              const start_date = renderFormattedPayloadDate(from) ?? null;
+              const target_date = renderFormattedPayloadDate(to) ?? null;
+              if (start_date === issue.start_date && target_date === issue.target_date) return;
               void updateSubIssue(workspaceSlug, issue.project_id, parentIssueId, issueId, {
-                start_date: range?.from ? renderFormattedPayloadDate(range.from) : null,
-                target_date: range?.to ? renderFormattedPayloadDate(range.to) : null,
+                start_date,
+                target_date,
               }).catch(() => undefined);
             }}
             hideIcon={{

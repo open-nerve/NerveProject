@@ -69,8 +69,9 @@ export const orderProjects = (projects: Project[], orderByKey: TProjectOrderByOp
   if (orderByKey === "sort_order") orderedProjects = sortBy(projects, [(p) => p.sort_order]);
   if (orderByKey === "name") orderedProjects = sortBy(projects, [(p) => p.name.toLowerCase()]);
   if (orderByKey === "-name") orderedProjects = sortBy(projects, [(p) => p.name.toLowerCase()]).toReversed();
-  if (orderByKey === "created_at") orderedProjects = sortBy(projects, [(p) => p.created_at]);
-  if (orderByKey === "-created_at") orderedProjects = sortBy(projects, [(p) => !p.created_at]);
+  // by the moment: as a text, one of a whole second ("...:00Z") comes after another of its second ("...:00.5Z")
+  if (orderByKey === "created_at") orderedProjects = sortBy(projects, [(p) => Date.parse(p.created_at)]);
+  if (orderByKey === "-created_at") orderedProjects = sortBy(projects, [(p) => Date.parse(p.created_at)]).toReversed();
   if (orderByKey === "members_length") orderedProjects = sortBy(projects, [(p) => p.member_ids.length]);
   if (orderByKey === "-members_length") orderedProjects = sortBy(projects, [(p) => p.member_ids.length]).toReversed();
 

@@ -82,20 +82,20 @@ export const CycleSidebarHeader = observer(function CycleSidebarHeader(props: Pr
 
 /**
  * The cycle's days, calendar days (R6), which the caller changes while editable. A range picked goes to nerve, the two
- * days as a pair (a day picked alone waits for the other; the days the cycle has go nowhere); while it is out the days
- * picked show and no other range may be picked. Only once nerve has made the change does the sidebar say so, the days
- * then nerve's; refused (another cycle on those days, the cycle ended or archived meanwhile), it says why, and the days
- * are nerve's again (R12). It follows nerve's answer in the session it was sent in, while the sidebar is still there
- * (followInSession): late, the answer reaches the store alone.
+ * days as a pair (a day picked alone waits for the other; the days the cycle has go nowhere). The calendar offers the
+ * days from the browser's today on: the start of a cycle in progress stays, and one day picked ends the cycle on it.
+ * While the pair is out it shows, and no other range may be picked. Only once nerve has made the change does the sidebar
+ * say so, the days then nerve's; refused (another cycle on those days, the cycle ended or archived meanwhile), it says
+ * why, and the days are nerve's again (R12). It follows nerve's answer in the session it was sent in, while the sidebar
+ * is still there (followInSession): late, the answer reaches the store alone.
  */
 const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cycle; editable: boolean }) {
   // hooks
   const { t } = useTranslation();
   const { update } = useCycles();
   const toastRefusal = useRefusalToast();
-  // states
-  const [picked, setPicked] = useState<DateRange>();
-  const [busy, setBusy] = useState(false);
+  // states: the pair that is out
+  const [out, setOut] = useState<DateRange>();
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -104,8 +104,12 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
     };
   }, []);
 
-  const change = async (start_date: string, end_date: string) => {
-    setBusy(true);
+  const select = async (range: DateRange) => {
+    const start_date = renderFormattedPayloadDate(range.from);
+    const end_date = renderFormattedPayloadDate(range.to);
+    if (start_date === undefined || end_date === undefined) return;
+    if (start_date === cycle.start_date && end_date === cycle.end_date) return;
+    setOut(range);
     await followInSession(() => update(cycle.id, { start_date, end_date }), {
       done: () => {
         if (!mounted.current) return;
@@ -119,23 +123,10 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
         if (mounted.current) toastRefusal(error);
       },
     });
-    if (!mounted.current) return;
-    setPicked(undefined);
-    setBusy(false);
+    if (mounted.current) setOut(undefined);
   };
 
-  const select = (range: DateRange | undefined) => {
-    const start = renderFormattedPayloadDate(range?.from);
-    const end = renderFormattedPayloadDate(range?.to);
-    if (start === cycle.start_date && end === cycle.end_date) {
-      setPicked(undefined);
-      return;
-    }
-    setPicked(range);
-    if (start !== undefined && end !== undefined) void change(start, end);
-  };
-
-  const shown = picked ?? { from: getDate(cycle.start_date), to: getDate(cycle.end_date) };
+  const shown = out ?? { from: getDate(cycle.start_date), to: getDate(cycle.end_date) };
   return (
     <div className="flex items-center gap-2">
       <DateRangeDropdown
@@ -143,13 +134,13 @@ const CycleDates = observer(function CycleDates({ cycle, editable }: { cycle: Cy
         buttonVariant="border-with-text"
         minDate={new Date()}
         value={{ from: shown.from, to: shown.to }}
-        onSelect={select}
+        onSelect={(range) => void select(range)}
         placeholder={{
           from: t("project_cycles.start_date"),
           to: t("project_cycles.end_date"),
         }}
         mergeDates
-        disabled={!editable || busy}
+        disabled={!editable || out !== undefined}
       />
     </div>
   );

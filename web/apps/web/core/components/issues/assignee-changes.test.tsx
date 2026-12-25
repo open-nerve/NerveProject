@@ -49,7 +49,6 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
 vi.mock("@/components/dropdowns/state/dropdown", () => ({ StateDropdown: () => null }));
 vi.mock("@/components/dropdowns/priority", () => ({ PriorityDropdown: () => null }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
-vi.mock("@/components/dropdowns/date-range", () => ({ DateRangeDropdown: () => null }));
 vi.mock("@/components/issues/parent-select-root", () => ({ IssueParentSelectRoot: () => null }));
 vi.mock("./issue-detail/label", () => ({ IssueLabel: () => null }));
 vi.mock("./issue-detail/planning-properties", () => ({ IssuePlanningProperties: () => null }));
