@@ -284,20 +284,28 @@ function readWorkflows() {
   return new Map(names.map((name) => [`${DIR}/${name}`, fs.readFileSync(path.join(ROOT, DIR, name), "utf8")]));
 }
 
-// A sample's files: the real ones with its edits. An old text must occur exactly once; null adds a file.
+// A job's lines in a workflow's text: its key and all that is indented under it.
+const jobLines = (text, job) => new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n|\\n)*`, "m").exec(text)?.[0] ?? "";
+
+// A sample's files: the real ones with its edits. An old text must occur exactly once, in the file or, when the edit
+// names a job, in that job; null adds a file.
 function edited(real, edits) {
   const files = new Map(real);
-  for (const [file, old, text] of edits) {
+  for (const [file, old, text, job] of edits) {
     if (old === null) {
       files.set(file, text);
       continue;
     }
     const current = files.get(file) ?? "";
-    const count = current.split(old).length - 1;
-    if (count !== 1) throw new Error(`${file}: ${JSON.stringify(old.slice(0, 70))} occurs ${count} times, not once`);
+    const scope = job === undefined ? current : jobLines(current, job);
+    const count = scope.split(old).length - 1;
+    if (count !== 1) {
+      const where = job === undefined ? file : `${file}, job ${job}`;
+      throw new Error(`${where}: ${JSON.stringify(old.slice(0, 70))} occurs ${count} times, not once`);
+    }
     files.set(
       file,
-      current.replace(old, () => text)
+      current.replace(scope, () => scope.replace(old, () => text))
     );
   }
   return files;

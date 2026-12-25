@@ -11,18 +11,16 @@ export const WF = ".github/workflows";
 export const RB = `${WF}/release-build.yml`;
 export const RL = `${WF}/release.yml`;
 const read = (file) => fs.readFileSync(path.resolve(import.meta.dirname, "..", file), "utf8");
-// Read from the workflows, not copied: the tool judges neither an action's commit and version nor a comment, so a
-// change to either must leave the samples as they are. CHECKOUT is release.yml's actions/checkout as it is pinned.
-// CHECK is the whole check job, for edits to lines that other jobs repeat: only comments stand next to them.
+// release.yml's actions/checkout as it is pinned, read from it and not copied: the tool does not judge an action's
+// commit and version, so a change to them must leave the samples as they are.
 export const CHECKOUT = /actions\/checkout@.*/.exec(read(RL))[0];
-const CHECK = /^ {2}check:\n(?: {4}.*\n|\n)*/m.exec(read(RB))[0];
 // check's name line: runtime has the same if (M8 P7c spec §2.12), so check's anchors start at its name
 const CHECK_JOB = "    name: check (${{ matrix.arch }})\n";
 const RB_MATRIX =
   "        include:\n          - arch: amd64\n            runner: ubuntu-24.04\n          - arch: arm64\n            runner: ubuntu-24.04-arm\n";
 
 export const after = (file, anchor, added) => [file, anchor, anchor + added];
-export const one = (name, [file, old, text], want) => ({ name, edits: [[file, old, text]], want: `${file}: ${want}` });
+export const one = (name, edit, want) => ({ name, edits: [edit], want: `${edit[0]}: ${want}` });
 
 export const RB_SAMPLES = [
   // the drafter's 31
@@ -95,7 +93,7 @@ export const RB_SAMPLES = [
   ),
   one(
     "fix2 28 (t13-mut-persist): RB's check checkout keeps its credentials",
-    [RB, CHECK, CHECK.replace("        with:\n          persist-credentials: false\n", "")],
+    [RB, "        with:\n          persist-credentials: false\n", "", "check"],
     "job check: a checkout without persist-credentials: false"
   ),
   one(
@@ -112,7 +110,7 @@ export const RB_SAMPLES = [
   ),
   one(
     "wb D7: RB's check matrix from an input",
-    [RB, CHECK, CHECK.replace(RB_MATRIX, "        include: ${{ fromJSON(inputs.matrix) }}\n")],
+    [RB, RB_MATRIX, "        include: ${{ fromJSON(inputs.matrix) }}\n", "check"],
     "job check's strategy must be literal"
   ),
 

@@ -1,7 +1,8 @@
 // The samples of tools/workflows.mjs, kept apart from the tool as tools/parity-samples.mjs is: each one is the
 // repository's real workflows with one edit and the problem it must give (the start of one of the tool's lines). An
 // edit is [file, old, new]: the old text must occur exactly once in that file, so a sample whose anchor has moved fails
-// loudly instead of judging the real file; [file, null, text] adds a new file. They are the drafter's 31 edits
+// loudly instead of judging the real file; [file, old, new, job] looks in that job only, for lines other jobs repeat;
+// [file, null, text] adds a new file. They are the drafter's 31 edits
 // (L/probes/fix2-wf/run.sh, rewritten for the real files; "fix2 <n>"), the whole-branch review's A1, A2b, B1–B10,
 // C1–C6 and D7 ("wb", L/probes/wb/keywords/run.mjs; B1, B3, B4, B6–B10 are the same edits as fix2's) and a few for the
 // rules the review added ("fxa"), then release.yml's two guards and its release notes (G1–G3, M8 P7c spec §2.5). The
