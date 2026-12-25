@@ -167,9 +167,18 @@ describe.each<[PageType, Record<string, string>, Record<string, string>, (order_
     expect([host.textContent, tab.nerve.calls.length]).toEqual(["own", 3]);
   });
 
-  it("reads the list it had shown again, though a read of the one between is out", async () => {
+  it.each([
+    ["", false],
+    [", and one of a group of its own", true],
+  ])("reads the list it had shown again, though a read of the one between is out%s", async (_, grouped) => {
     await open(type, one);
     await answer(0, "own");
+    if (grouped) {
+      const [list] = tab.app.issue.registeredLists;
+      list!.markStale({ group: "" });
+      await act(async () => void list!.refreshStale([{ group: "" }]));
+      expect(tab.nerve.calls, "the group's read").toHaveLength(2);
+    }
     await act(() => ordered("sort_order"));
     await open(type, other);
     await open(type, one);

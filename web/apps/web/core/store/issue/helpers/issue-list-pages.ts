@@ -210,12 +210,13 @@ export class IssueListPages {
     return first ? this.isReading(part) : this.continuing.has(keyOf(part));
   }
   /**
-   * What the list, or one part of it, is being read for: "init-loader", while the list has nothing to show; "mutation",
-   * read again under what it shows; "pagination", the part's next page. A work item read again meanwhile is none of it.
+   * What the list is being read for: any of it, one part of it, or the list as a whole (null). "init-loader", while it
+   * has nothing to show; "mutation", read again under what it shows; "pagination", the part's next page. A work item
+   * read again meanwhile is none of it.
    */
-  loader(part?: PagePart): TLoader {
-    if (!part) return this.starting.size ? (this.list.value ? "mutation" : "init-loader") : undefined;
-    const key = keyOf(part);
-    return this.continuing.has(key) ? "pagination" : this.starting.has(key) ? "mutation" : undefined;
+  loader(part?: PagePart | null): TLoader {
+    if (part && this.continuing.has(keyOf(part))) return "pagination";
+    const out = part === undefined ? this.starting.size > 0 : this.starting.has(keyOf(part));
+    return out ? (this.list.value ? "mutation" : "init-loader") : undefined;
   }
 }

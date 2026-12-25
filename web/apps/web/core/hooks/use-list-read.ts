@@ -29,10 +29,10 @@ export function useListRead(
   const { mutate } = read;
   // SWR joins a read of the key still out, and asks nobody: the list shown might be that of the page between. That read
   // may be of another list than the key's now, ordered otherwise since or let go by its store (KeptLists): this one is
-  // read then.
+  // read then, though one of its groups is being read by itself.
   useLayoutEffect(() => {
     const list = name ? latest.current() : undefined;
-    if (list && !list.loader()) void mutate();
+    if (list && !list.loader(null)) void mutate();
   }, [name, mutate]);
   return read;
 }

@@ -770,16 +770,17 @@ describe("what a list says it is read for", () => {
   it("is a first read only while it has nothing to show, and a read again while it has", async () => {
     nerve = listed("abc");
     const { issues, first, read } = await opened();
-    expect(issues.getIssueLoader()).toBe("init-loader");
+    const whole = () => [issues.getIssueLoader(), issues.currentList!.loader(null)];
+    expect(whole()).toEqual(["init-loader", "init-loader"]);
     nerve.answer(first);
     await until(() => read.settled, "the first read");
     expect([issues.getIssueLoader(), issues.getIssueLoader("")]).toEqual([undefined, undefined]);
     const again = track(issues.currentList!.fetchFirst());
     const second = await request(2);
-    expect(issues.getIssueLoader()).toBe("mutation");
+    expect(whole()).toEqual(["mutation", "mutation"]);
     nerve.answer(second);
     await until(() => again.settled, "the read again");
-    expect(issues.getIssueLoader()).toBeUndefined();
+    expect(whole()).toEqual([undefined, undefined]);
   });
 
   it("is a first read again once the caller has lost the project and got it back", async () => {
@@ -795,7 +796,7 @@ describe("what a list says it is read for", () => {
     expect(issues.getIssueLoader()).toBe("init-loader");
   });
 
-  it("is a read again of the group that is read again, and none of the others", async () => {
+  it("is a read again of the group that is read again, and none of the others nor of the list as a whole", async () => {
     nerve = new FakeIssueLists(
       ["A", "B"].map((state_id, n) => listIssue(state_id.toLowerCase(), n * 10, { state_id }))
     );
@@ -810,6 +811,7 @@ describe("what a list says it is read for", () => {
       "mutation",
       undefined,
     ]);
+    expect(issues.currentList!.loader(null)).toBeUndefined();
     nerve.answer(ofA);
     await until(() => again.settled, "A's read again");
     expect([issues.getIssueLoader(), issues.getIssueLoader("A")]).toEqual([undefined, undefined]);
