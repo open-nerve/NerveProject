@@ -174,15 +174,17 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。
 
+`migrate` 与 `nerve` 以角色 `nerve` 连库，它是库的所有者，不是超级用户。超级用户是 `postgres`：口令在初始化时随机取，没有人知道，只能在 `db` 容器里用它，`docker compose exec db psql -U postgres`。
+
 <!-- install:begin -->
-1. 要求：Linux 上的 Docker Engine 与 Compose v2（已在 Compose v5.8 上实测；更早的版本上 `--wait` 若因 `migrate` 退出而报错，改 `docker compose up -d` 再等 `/readyz`）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
+1. 要求：Linux 上的 Docker Engine 25 或更高、Compose 2.23.1 或更高（`docker version`、`docker compose version` 看版本；在 Compose 2.23.1、2.26.1、5.8 上实测过，再旧的会说这个文件不合格式）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
 2. 一个目录里放 `compose.yaml`（取 `deploy/compose.yaml`），在那里生成签名密钥（Ed25519，PKCS#8 PEM）。镜像以 uid 65532 运行，挂进去的文件保留主机上的属主与权限：先 `chmod 600`、再 `chown`——照着做的人不是 root，`chown` 之后已不是属主，再 `chmod` 得 `Operation not permitted`；之后读这个文件要 `sudo`（备份时 `sudo cp -p`）。Docker Desktop 的挂载不保留属主：那里只用于本机试跑，把密钥的权限改成 `0644`。
    ```bash
    openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
    chmod 600 nerve-jwt.pem
    sudo chown 65532:65532 nerve-jwt.pem
    ```
-3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
+3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址与建角色的语句）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
    ```bash
    printf 'NERVE_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
    chmod 600 .env
@@ -300,7 +302,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 ```
 <!-- single-backup:end -->
 
-示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
 `compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->

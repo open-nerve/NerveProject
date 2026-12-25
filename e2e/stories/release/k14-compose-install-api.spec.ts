@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect } from "@playwright/test";
 
 import { createApi, createWorkspace } from "../../fixtures/api";
@@ -45,6 +48,25 @@ test("K14 (API): following README, the example compose takes an empty database t
     migrate: kept,
     nerve: kept,
   });
+
+  // The password nerve has opens the role nerve only: whoever takes nerve over cannot sign in as the superuser with it.
+  const secret = readFileSync(path.join(installed.project.dir, ".env"), "utf8").match(
+    /^NERVE_DB_PASSWORD=(\w+)$/m
+  )?.[1];
+  const signIn = (role: string) =>
+    installed.project.compose([
+      "exec",
+      "-T",
+      "db",
+      "psql",
+      `postgres://${role}:${secret}@db/nerve`,
+      "-Atc",
+      "SELECT user",
+    ]);
+  expect((await signIn("nerve")).trim(), "signed in over the network with nerve's password").toBe("nerve");
+  await expect(signIn("postgres"), "the superuser, with nerve's password").rejects.toThrow(
+    'password authentication failed for user "postgres"'
+  );
 
   await expectInstalled(installed.db, {
     email: installed.email,
