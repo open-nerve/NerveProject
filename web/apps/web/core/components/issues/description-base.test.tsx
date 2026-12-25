@@ -79,6 +79,11 @@ const priorityAnsweredWith = async (theirs: IssueUpdate) => {
   await act(async () => tab.app.issue.issueDetail.updateIssue("ws", "A", tab.issue.id, { priority: "high" }));
   tab.control.patch = accept;
 };
+/** The end of the work item as one to be changed: declined by the intake it waits in, else archived. */
+const endedAs = (kind: "detail" | "peek" | "intake"): Partial<IssueDetail> =>
+  kind === "intake"
+    ? { intake: { status: "declined", snoozed_till: null, duplicate_to_id: null } }
+    : { archived_at: "2026-10-31" };
 const imageID = "33333333-3333-4333-8333-333333333333";
 const theirBody = `<p class="editor-paragraph-block">Don't touch</p>`;
 
@@ -222,19 +227,29 @@ it.each(["detail", "peek", "intake"] as const)(
   async (kind) => {
     if (kind === "intake") await tab.toIntake();
     await tab.render(kind);
-    const ended: Partial<IssueDetail> =
-      kind === "intake"
-        ? { intake: { status: "declined", snoozed_till: null, duplicate_to_id: null } }
-        : { archived_at: "2026-10-31" };
-    await read(ended);
+    await read(endedAs(kind));
     await tab.debounce();
     const field = document.querySelector(".tiptap")!;
     expect([field.getAttribute("contenteditable"), field.textContent]).toEqual(["false", "Original body"]);
+    expect(text(), "nothing was typed").not.toContain("content_files.input.read_only");
     await read({ description_html: theirBody });
     expect([field.isConnected, field.textContent]).toEqual([true, "Don't touch"]);
     await read({ description_html: theirBody.replace("touch", "wait") });
     expect([field.isConnected, field.textContent]).toEqual([true, "Don't wait"]);
     expect(tab.patches()).toHaveLength(0);
+  }
+);
+it.each(["detail", "peek", "intake"] as const)(
+  "%s: a description that becomes read-only shows what is stored, and says that what was typed since is kept",
+  async (kind) => {
+    if (kind === "intake") await tab.toIntake();
+    await tab.render(kind);
+    await tab.typeBody("x");
+    await read(endedAs(kind));
+    const field = document.querySelector(".tiptap")!;
+    expect([field.getAttribute("contenteditable"), field.textContent]).toEqual(["false", "Original body"]);
+    expect(text()).toContain("content_files.input.read_only");
+    expect([tab.patches().length, unsaved()]).toEqual([0, true]);
   }
 );
 it("another's description with an image takes the place of what was typed and saved here", async () => {

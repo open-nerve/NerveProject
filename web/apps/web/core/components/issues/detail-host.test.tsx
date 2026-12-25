@@ -159,7 +159,7 @@ it("doesNotFinishAnOldHostsActionInTheNewScope", async () => {
   });
   expect(next.isIssueLinkModalOpen).toBe(true);
 });
-/** The canonical re-read after a write, held until the function returned gives nerve's answer to it. */
+/** The canonical read, again but for an item not held, that the function returned gives nerve's answer to. */
 const readAgain = async (id: string) => {
   const rereads: Call[] = [];
   const respond = tab.nerve.respond!;
@@ -187,6 +187,17 @@ it("a body whose work item is read again stays, with the dialogs open in it", as
   await answer(json(200, issueDetailOf("old")));
   expect([element.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
   expect([held.get("old"), modals.isAnyModalOpen]).toEqual([modals, true]);
+});
+it("the page of a work item not held yet says that it loads while that is read, not that there is none", async () => {
+  const answer = await readAgain("first");
+  await render(detail("first"));
+  expect(element.querySelector('[role="status"]')?.textContent).toBe("common.loading");
+  expect(element.textContent).not.toContain("issue.empty_state.issue_detail");
+  await answer(json(200, issueDetailOf("first")));
+  expect(element.querySelector("button")?.textContent).toBe("first:false");
+  const gone = await readAgain("first");
+  await gone(problem(404, "issue.not_found"));
+  expect(element.textContent).toContain("issue.empty_state.issue_detail");
 });
 /** A read again that fails withdraws the item: the body, with every dialog drawn in it, unmounts. */
 const withdrawn = async (id: string) => {

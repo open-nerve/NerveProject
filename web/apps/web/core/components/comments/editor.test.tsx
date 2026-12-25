@@ -132,6 +132,8 @@ async function show(kind: Kind, issue = tab.issue) {
     )
   );
   await waitForPickerDOM(() => !!composer(), "the composer");
+  // The editor says that it is ready from a timer of its own, long before a user has written anything in it.
+  await settle();
 }
 type Field = HTMLElement & {
   editor: { state: { tr: { insertText(text: string): unknown } }; view: { dispatch(tr: unknown): void } };

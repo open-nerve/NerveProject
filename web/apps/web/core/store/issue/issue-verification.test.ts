@@ -43,6 +43,11 @@ async function readAgain(reader: string): Promise<{ call: Call; ended: ReturnTyp
   await until(() => tab.nerve.to(X).length > at, "the read again");
   return { call: tab.nerve.to(X)[at]!, ended };
 }
+/** The caller loses his place in the project and is given it again: nothing read before is proof of what he may see. */
+const permissionRenewed = () => {
+  for (const member_role of [null, 15] as const)
+    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
+};
 /** The answers that do not confirm the work item held, and what is then said of it. */
 const unconfirmed = [
   { says: "gone", answer: () => problem(404, "issue.not_found"), missing: true },
@@ -100,6 +105,20 @@ it("a work item of which nerve keeps giving an older copy than the one held is s
   expect(shown()).toBeUndefined();
   retry.call.answer(json(200, { ...issueDetailOf("x"), updated_at: LATER }));
   await until(() => retry.ended.settled, "the retry");
+  expect(shown()).toBe("x");
+});
+
+it("a work item refused to the caller is not said to be so while it is read under the permissions he has now", async () => {
+  holds();
+  const refused = await readAgain("its page");
+  refused.call.answer(problem(403, "forbidden"));
+  await until(() => refused.ended.settled, "the refusal");
+  permissionRenewed();
+  const { call, ended } = await readAgain("its page");
+  expect(root().verification.getError("x")).toBeUndefined();
+  expect([shown(), root().verification.isUnsettled("x")]).toEqual([undefined, true]);
+  call.answer(json(200, issueDetailOf("x")));
+  await until(() => ended.settled, "the answer to him");
   expect(shown()).toBe("x");
 });
 
@@ -207,10 +226,7 @@ it("a list read under new permissions is shown as soon as it is in, while a work
       call.answer(json(200, { total: 1, data: [issueOf("y")], next_cursor: null }));
   };
   await asked.fetchFirst();
-  const role = (member_role: 15 | null) =>
-    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
-  role(null);
-  role(15);
+  permissionRenewed();
   expect(asked.value, "nothing of it is shown under those before").toBeUndefined();
   holds();
   const { call, ended } = await readAgain("a write of what hangs on it");
