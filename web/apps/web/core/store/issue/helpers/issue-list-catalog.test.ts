@@ -80,23 +80,23 @@ it("orders a project's list by label name from the workspace's catalog, reading 
   expect(app.issue.projectIssues.groups?.get("")?.rows[0]?.key).toBe("alpha");
 });
 
+const listOf = (limit: number) =>
+  new IssueListBinding(app.issue, {
+    scope: "project",
+    workspaceSlug: ws.slug,
+    workspaceID: ws.id,
+    projectID: project.id,
+    query: { limit },
+  });
+const tables = ({ context }: IssueListBinding) => {
+  const { states, labels, members } = context.catalog;
+  return { states, labels, members };
+};
+
 it("knows states, labels and members by one set of tables for every list, each made anew only once it has changed", async () => {
-  const [one, other] = [10, 20].map(
-    (limit) =>
-      new IssueListBinding(app.issue, {
-        scope: "project",
-        workspaceSlug: ws.slug,
-        workspaceID: ws.id,
-        projectID: project.id,
-        query: { limit },
-      })
-  );
-  const tables = (list = one!) => {
-    const { states, labels, members } = list.context.catalog;
-    return { states, labels, members };
-  };
-  const before = tables();
-  for (const again of [tables(), tables(other)])
+  const [one, other] = [listOf(10), listOf(20)];
+  const before = tables(one);
+  for (const again of [tables(one), tables(other)])
     for (const name of ["states", "labels", "members"] as const) expect(again[name], name).toBe(before[name]);
 
   const backlog = stateOf(project, "Backlog", "backlog", 1);
@@ -110,7 +110,7 @@ it("knows states, labels and members by one set of tables for every list, each m
   runInAction(() => {
     app.memberRoot.memberMap["u-2"] = { id: "u-2", display_name: "Two" } as never;
   });
-  const after = tables();
+  const after = tables(one);
   expect([before.states.size, after.states.get(backlog.id), after.members.get("u-2")?.display_name]).toEqual([
     0,
     backlog,
