@@ -120,25 +120,3 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		sortAddedActivity(t, before, descriptionRows(t, w, "issue_activities", id), "description", w.ids["bob"], got.UpdatedAt)
 	})
 }
-
-func TestSkipActivityRejectsSortOrder(t *testing.T) {
-	w := newIssueWorld(t)
-	id := w.newWorkItemIn(t, w.web, `{"name":"Skip","description_html":"<p>Original</p>"}`)
-	before := sortRows(t, w, id)
-	for _, skip := range []bool{false, true} {
-		for _, value := range []float64{0, 65535} {
-			body := w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"description_html":"<p data-id=\"migration\">Original</p>","skip_activity":%t,"sort_order":%g}`, skip, value), 422)
-			var problem struct {
-				Code   string
-				Errors []struct{ Field, Code string }
-			}
-			decodeAnswer(t, body, &problem)
-			if problem.Code != "validation_failed" || len(problem.Errors) != 1 || problem.Errors[0].Field != "skip_activity" || problem.Errors[0].Code != "not_allowed" {
-				t.Fatal("wrong skip refusal", body)
-			}
-			if !maps.Equal(before, sortRows(t, w, id)) {
-				t.Fatalf("skip=%t, sort=%g wrote rows", skip, value)
-			}
-		}
-	}
-}

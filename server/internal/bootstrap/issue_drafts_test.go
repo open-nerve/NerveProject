@@ -66,7 +66,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{}`, `{"payload":null}`, `{"payload":[]}`, `{"payload":{"unknown":1}}`, `{"payload":{"project_id":null}}`,
-		`{"payload":{"skip_activity":true}}`, `{"payload":{"sort_order":1}}`, `{"payload":{"name":null}}`,
+		`{"payload":{"sort_order":1}}`, `{"payload":{"name":null}}`,
 		`{"payload":{"description_html":null}}`, `{"payload":{"priority":null}}`, `{"payload":{"state_id":"bad"}}`,
 		`{"payload":{"parent_id":null}}`, `{"payload":{"label_ids":[null]}}`, `{"payload":{"assignee_ids":["bad"]}}`,
 		`{"payload":{"start_date":"2026-02-30"}}`, `{"payload":{"target_date":null}}`, `{"payload":{"name":3}}`, `{"payload":{"state_id":null}}`, `{"payload":{"assignee_ids":null}}`, `{"payload":{"label_ids":null}}`, `{"payload":{"start_date":null}}`,

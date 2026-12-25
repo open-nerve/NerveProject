@@ -4,6 +4,7 @@ import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixt
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { descriptionEditorMounted } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -41,6 +42,7 @@ pageFileStory(
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
     await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await descriptionEditorMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
     await trigger(49).focus();
     await page.keyboard.press("Enter");
@@ -54,8 +56,11 @@ pageFileStory(
 
     // The native chooser: the selection moves focus to the one action, which the keyboard performs.
     const chosen = text("chosen.txt", "bytes chosen through the native file chooser");
+    const picker = widget.getByLabel("Choose or replace file", { exact: true });
+    // The panel is still opening: a click would scroll the picker into the part shown so far, and miss it as that grows.
+    await expect(picker).toBeInViewport({ ratio: 1 });
     const chooser = page.waitForEvent("filechooser");
-    await widget.getByLabel("Choose or replace file", { exact: true }).click();
+    await picker.click();
     await (await chooser).setFiles({ name: chosen.name, mimeType: chosen.type, buffer: chosen.bytes });
     await expect(widget.getByText("Ready to upload.", { exact: true })).toBeVisible();
     await expect(widget.getByRole("button", { name: "Upload file", exact: true })).toBeFocused();
@@ -65,7 +70,7 @@ pageFileStory(
     // its input, and the count is the server's.
     await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
     await expect(widget.getByText("Choose a file.", { exact: true })).toBeVisible();
-    await expect(widget.getByLabel("Choose or replace file", { exact: true })).toBeFocused();
+    await expect(picker).toBeFocused();
     await expect(trigger(50)).toBeVisible();
     await files.persisted(chosenID, chosen);
 

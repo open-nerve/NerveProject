@@ -322,7 +322,7 @@ GET   /api/v0/issues/{issue_id}/comments
 draft_issues(id, workspace_id, project_id NULL, payload jsonb,
              created_by_id, updated_by_id NULL, created_at, updated_at, deleted_at NULL)
 ```
-- **payload**：`IssueDraftPayload` 使用创建工作项的九个字段及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`、`skip_activity`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
+- **payload**：`IssueDraftPayload` 使用创建工作项的九个字段及类型，但全部可省略，出现时不可 null；不含 `project_id`、`sort_order`。`project_id` 单独存列且可空。创建要求 payload 是对象；PATCH 省略 payload 保留原值，提供则整体替换，`{}` 清空；省略 project 保留，null 清空。JSONB 等值修改不推进审计。
 - **保存草稿**：检查封闭结构、UUID/date 类型及 `name`、`description_html`、`priority` 三个自由字符串的 NUL 可存性（422 `payload.<字段>/invalid_format`），不执行标题长度、优先级取值、引用有效性等创建语义，不清洗 HTML、不产生工作项事件或其他创建副作用。显式非空项目须为同工作区未删除、经 `project.read` 可见的项目，可归档；无效新参数422，旧关联项目已删除则草稿404。
 - **发布**：先 PATCH 保存，再 `POST /api/v0/drafts/{draft_id}/publish`；只能零字节请求体，任意非空正文含空白均400。发布读取锁下存储 payload，要求 `issue_draft.write` 和目标项目 `issue.create`，无项目422、等待后项目改变409 `issue.draft_changed`、归档项目409。经直接创建的同一结构检查与唯一创建核心；结构400按规范存储字节比较，业务422保持同路径。创建工作项及其全部副作用、软删草稿使用同一事务/actor/At，任一步失败全部回滚；成功201 `IssueDetail`，重复发布404。附件在同事务移交的实现仍归 M5。
 - **可见范围**：六操作统一工作区 `issue_draft.write`，管理员/成员只操作自己的草稿，别人404；工作区访客403。列表为 `(created_at DESC,id DESC)` 游标及独立 total，仅保留无项目或旧项目未删除的个人草稿，退出/归档项目不抹掉草稿。已交付与证据见 [P8 review](M4-issue-core/reviews/P8-drafts-search-review.md)。
@@ -419,7 +419,7 @@ modules/issue/
                      声明在 app/ports.go，由使用方定义（M2 设计 3.3）
   adapter/
     postgres/        仓储实现（基于 sqlc）；列表引擎这类复杂读取写成专门的查询
-    content/         HTML 清洗及内容标识提取，实现 app 声明的小接口；domain 保持纯规则
+    content/         HTML 清洗，顺带取出文字、提及与图片，实现 app 声明的小接口；domain 保持纯规则
     http/            handler：把 oapi-codegen 生成的请求类型转成用例的输入，再把结果转成响应
   module.go          模块入口：给别的模块提供只依赖连接池的适配器的模块有 Provide(pool)，返回这些适配器（6.3 第 4 条）；New(依赖)；(*Module).Register(router, api) 把模块生成的路由挂到 bootstrap 的根路由上，
                      api（httpserver.API）提供错误映射和按路由的中间件；PublicOperations() 列出不需要令牌的操作；
@@ -571,7 +571,7 @@ server/configs/
 - 详见 [M0/P2 spec](M0-foundation/specs/P2-server-platform.md) 2.3 节。
 
 ### 6.9 其他
-- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。
+- **富文本安全**：描述和评论的 HTML 用 bluemonday 清洗，只放行 Plane 编辑器用到的标签；同时提取纯文本存入 `description_stripped`，供摘要/Webhook 使用，工作项搜索不搜该列。清洗顺着标签走一遍，不建树，用时与内存随长度线性；同时开着的元素与格式标签、一个链接重写的量、表格的行、列与缺的格子都有上限（2026-12-25 起，见 [M4 设计](M4-issue-core/M4-design.md) 3.7）；清洗两遍与一遍相同。带空字节的描述与评论答 422。
 - **搜索（M4/P8）**：`GET /api/v0/workspaces/{slug}/issue-search` 返回完整 `Issue` 的 `{data:[]}`，无分页、total 或 page。q 去首尾空白后至多100个 Unicode 字符，拒非法UTF-8/NUL；未知参数、重复标量422。非空词候选为“完整项目编号精确匹配 OR 纯ASCII数字编号 OR 标题不分大小写的字面包含”，`%/_/反斜线` 不成为通配符；按精确0/数字1/标题2分级，再 similarity、created_at、id 降序。完整编号复用共享Unicode项目标识折叠与原编号规则；纯数字允许前导零，0/溢出只失去数字分支，仍可匹配标题。空词按 updated_at、id 降序。
 - **搜索范围与选择器**：同一 ReadOnlySnapshot 内完成授权、有效项目成员目录、source、SQL、隐藏父与可见子数；排除已删/归档项目和工作项，逐项目 OwnOnly，全部过滤先于 limit（默认50，1–100）。显式项目不可见404；parent/sub_issue 限source项目，分别排自己/当前父/全部后代及自己/全部祖先且只根项；relation 排自己及双向所有类型活关联。递归穿过隐藏/删除/归档中间节点。start_date/target_date 单日/闭区间/none，重复非none为AND，none不可与同字段其他条件并用。详见 [P8 spec](M4-issue-core/specs/P8-drafts-search.md) §2.6。
 - **搜索索引与计数**：标题部分 GIN 依赖 pg_trgm，但计划由实际选择性与locale决定；P8的10万中英文实测八个标题场景顺扫，单项目login使用bitmap，不承诺三字符必走索引或固定延迟。所有 Issue/IssueDetail 的 required 非负 int64 `link_count` 只数活链接，不看作者或metadata；当前排序为保留原19码并新增 ±link_count 的21码，跨请求数量变化仍可影响游标位置。
@@ -644,7 +644,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **一个实体有几份副本时显示 nerve 最后回答的那一份**：一个实体在 store 中有几份副本（自己的读取、所在的列表）时，显示 nerve 最后回答的那一份（`reconciled.ts` 的 `answeredAt`）；store 确认的修改写进持有它的每一份（nerve 不改已归档的项目，修改不写已归档的列表）。M3/P10 的项目是最先照做的（`getProjectById`，M3/P10 spec 第 3 节第 4 条）；之后的 M 有这样的副本时照做（例如 M4 的工作项，列表中的一份和自己的读取）。
 - **M4 工作项列表的共享协调**：P10b 在同一 `Reconciled` 实现增加部分取数与原回答重放；组保存行证据和独立续页边界，唯一 canonical 工作项按服务器版本接收，根协调器按会话排队并向已取列表分发确认结果。权限范围身份独立于 loginId、列表 owner、删除水位和核实 freshnessFloor；它不是第二份实体缓存。整分支原5 Important/3 Minor、修复期N1及限定新增N2均已修复并限定复审闭环；P10b最终2aaef85c已授权--no-ff合并main df5d3bbc，准确main CI40908365144三任务全绿并归档清理。详见 [P10b review](M4-issue-core/reviews/P10b-web-list-data-review.md)。
 - **页面按权限决定取数，不只决定显示**：页面只请求调用者有权读的资源；按权限隐藏的区域，它的取数同样按权限启用（没有权限时 `useSessionSWR` 的取数是 `null`）。例如工作区设置的成员页只在调用者是工作区的管理员时取邀请列表；项目包装层只在 nerve 对项目的回答说调用者是它的有效成员（`member_role` 不为 `null`）、项目属于地址的工作区之后才取项目的显示设置、标签、成员和状态（M3 设计 7.1，`use-project-fetch.ts`）；地址的工作区与工作区包装层一样，取自路由的参数、经调用者的工作区列表找到，不读随 effect 才更新的路由 store。
-- **M4详情资源与宿主**：P11沿用IssueRootStore唯一权限水位；附属资源保存原生DTO或ID及读取证明，核心事实仍由canonical提供，写入共用队列、服务端确认及旧读重放。SWR键包含会话与权限身份；关闭/换范围的弹窗只结束自己的UI状态。输入时捕获的合法保存可在普通卸载时完成末次未尝试提交，退役/权限ABA仍阻断HTTP，旧宿主不能跟进。卸载时发不出去的输入（已被拒、挂起、不能保存）不悄悄丢：宿主保留的输入一处答“离开会不会丢”（`IssueDetailInputState.held`），工作区布局下的 `LeaveGuardProvider` 是唯一的 `useBlocker`，页面自己关掉或换掉详情时经 `useLeave`；会话结束、权限变化后宿主不再有输入，不拦。自动保存的底分三类：自己的写的回声（以 nerve 存下的值认）、别人的修改（没有未存的输入时直接采纳）、与用户未存的输入相遇的别人的修改（由用户选）；编辑器补的块 id 不算用户的输入（2026-12-24）。版本恢复与本地autosave协调旧timer/revision，确认后才替换编辑器；草稿发布先保存再经root创建确认。P11已合并main ce3c39ab，准确main CI全绿、证据归档清理完成，见[P11 review§15](M4-issue-core/reviews/P11-web-detail-data-review.md#15-授权合并main-ci与归档清理2026-10-30)；本段不宣布M4总体完成。
+- **M4详情资源与宿主**：P11沿用IssueRootStore唯一权限水位；附属资源保存原生DTO或ID及读取证明，核心事实仍由canonical提供，写入共用队列、服务端确认及旧读重放。SWR键包含会话与权限身份；关闭/换范围的弹窗只结束自己的UI状态。输入时捕获的合法保存可在普通卸载时完成末次未尝试提交，退役/权限ABA仍阻断HTTP，旧宿主不能跟进。卸载时发不出去的输入（已被拒、挂起、不能保存）不悄悄丢：宿主保留的输入一处答“离开会不会丢”（`IssueDetailInputState.held`），工作区布局下的 `LeaveGuardProvider` 是唯一的 `useBlocker`，页面自己关掉或换掉详情时经 `useLeave`；会话结束、权限变化后宿主不再有输入，不拦。自动保存的底分三类：自己的写的回声（以 nerve 存下的值认）、别人的修改（没有未存的输入时直接采纳）、与用户未存的输入相遇的别人的修改（由用户选）。编辑器自己不改内容，只打开不产生保存（2026-12-25 起）。版本恢复与本地autosave协调旧timer/revision，确认后才替换编辑器；草稿发布先保存再经root创建确认。P11已合并main ce3c39ab，准确main CI全绿、证据归档清理完成，见[P11 review§15](M4-issue-core/reviews/P11-web-detail-data-review.md#15-授权合并main-ci与归档清理2026-10-30)；本段不宣布M4总体完成。
 - **一代退役时释放它的反应**：注册在跨代沿用的对象（`router` 等）上的 `reaction`、`autorun` 不会随旧的一代回收。这类反应由 `RootStore.dispose()` 释放，`store-context.tsx` 在换代时对退役的一代调用它。M3/P8a 起它释放的只有 `project_filter` 跟随 `router` 的反应；迭代、模块的筛选 store 分别在 M6/P5a、M6/P6a 改为按项目 id 存取、不跟随 `router`，于是没有要释放的反应（[P5a spec](M6-cycles-modules/specs/P5a-web-cycles.md) R4、[P6a spec](M6-cycles-modules/specs/P6a-web-modules.md) R4；模块的筛选也不再写 `localStorage`，退役的一代不再写它）；M4/P10b 的工作项路由副本 autorun 已改为读取 router 的计算属性，本身没有反应需要释放；权限读取观察器是另一项，只跟踪权限证据，由退役时幂等释放（M3 设计 7.1、13.2）；之后注册这类反应的 store 照做。只观察本代对象的反应不用释放。
 - **`SessionChangedError` 不是认证失败**：它表示请求属于标签页已经离开的会话：请求在发出之前被拦下；或者请求（或续期之后重发的副本）得到 401 时，标签页已经离开它的会话，于是不再续期、重发，也不结束标签页此刻的会话。它只出现在请求发出之前或一个 401 之后，所以操作确实没有做。调用方不退出、不跳转；后台加载忽略它，由新的一代重新取数；用户发起的操作被它截断时可以提示失败。
 - **页面级的状态跟随当前的会话**：界面语言由 `StoreWrapper`（`core/lib/wrappers/store-wrapper.tsx`）按当前一代的资料设置，store 不设。主题同样由 `StoreWrapper` 按会话设置，别处不设：没有会话时（本标签页或别的标签页退出、账户停用、续期被拒）是默认的"跟随系统"，每个会话第一次取到资料时按资料设置一次；之后由改它的组件在 nerve 应答成功之后设置，设置之前先核对标签页仍在发出修改时的会话（`core/lib/in-session.ts` 的 `sessionGuard()`：发出修改时取得核对，应答之后调用；M2/P5 spec 2.7 中 `theme-switcher.tsx` 自己的 `inSession()` 在 M3/P8a 移到这里）。store 不直接改全局状态；组件在一个 `await` 之后改页面级的状态时，都先核对会话没变：M3/P9 起经 `core/lib/in-session.ts` 的 `followInSession(change, { done?, failed })`，它在发出修改时取会话，修改兑现之后只在标签页仍在那个会话里时跟进，组件只给出跟进什么。这样旧一代迟到的应答就改不到新会话的页面（M2/P5 spec 第 3 节第 16 条）。

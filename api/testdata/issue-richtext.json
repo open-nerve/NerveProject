@@ -1,5 +1,5 @@
 {
-  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions and fixed UniqueID generator; all-editor input captured from editor_document JSON; raw-api cases intentionally lack block IDs; Go sanitized and resanitized captured after reviewing retained attributes.",
+  "source": "2026-10-25: real TipTap Editor using CoreEditorExtensions; all-editor input captured from editor_document JSON; raw-api cases are bare HTML as an API client writes it; Go sanitized and resanitized captured after reviewing retained attributes.",
   "cases": [
     {
       "name": "callout-alt-injection",
@@ -8,9 +8,7 @@
       "reserialized": "<div data-emoji-unicode=\"&quot; onerror=&quot;boom\" data-emoji-url=\"https://example.test/emoji.png\" data-logo-in-use=\"emoji\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "resanitized": "<div data-emoji-unicode=\"&#34; onerror=&#34;boom\" data-emoji-url=\"https://example.test/emoji.png\" data-logo-in-use=\"emoji\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "expected_text": "Note",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "raw-api-readonly",
@@ -20,39 +18,28 @@
       "resanitized": "<h2 class=\"editor-heading-block\">Release</h2><ul class=\"list-disc pl-7 space-y-(--list-spacing-y)\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\"><strong><em>Ship</em></strong> now</p></li></ul>",
       "editable": false,
       "expected_text": "Release Ship now",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
-      "name": "raw-api-fixed-editor-ids",
+      "name": "raw-api",
       "input": "<h2>Release</h2><ul><li><p><strong><em>Ship</em></strong> now</p></li></ul>",
       "sanitized": "<h2>Release</h2><ul><li><p><strong><em>Ship</em></strong> now</p></li></ul>",
-      "reserialized": "<h2 class=\"editor-heading-block\" data-id=\"fixed-heading-0\">Release</h2><ul class=\"list-disc pl-7 space-y-(--list-spacing-y)\" data-id=\"fixed-bulletList-9\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-10\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-11\"><strong><em>Ship</em></strong> now</p></li></ul>",
-      "resanitized": "<h2 class=\"editor-heading-block\" data-id=\"fixed-heading-0\">Release</h2><ul class=\"list-disc pl-7 space-y-(--list-spacing-y)\" data-id=\"fixed-bulletList-9\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-10\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-11\"><strong><em>Ship</em></strong> now</p></li></ul>",
+      "reserialized": "<h2 class=\"editor-heading-block\">Release</h2><ul class=\"list-disc pl-7 space-y-(--list-spacing-y)\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\"><strong><em>Ship</em></strong> now</p></li></ul>",
+      "resanitized": "<h2 class=\"editor-heading-block\">Release</h2><ul class=\"list-disc pl-7 space-y-(--list-spacing-y)\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\"><strong><em>Ship</em></strong> now</p></li></ul>",
       "editable": true,
       "expected_text": "Release Ship now",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "all-editor-nodes-and-marks",
-      "input": "<h1 class=\"editor-heading-block\" data-id=\"fixed-heading-0\" style=\"text-align: center;\">Heading</h1><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-9\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> <span>Style</span> <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239);\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote data-id=\"fixed-blockquote-69\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-70\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-id=\"fixed-horizontalRule-78\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-orderedList-79\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-80\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-81\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-bulletList-92\" data-tight=\"true\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-93\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-94\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-id=\"fixed-taskList-104\" data-type=\"taskList\"><li class=\"relative\" data-id=\"fixed-taskItem-105\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-106\">Done</p></div></li><li class=\"relative\" data-id=\"fixed-taskItem-113\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-114\">Todo</p></div></li></ul><pre class=\"\" data-id=\"fixed-codeBlock-122\"><code class=\"language-javascript\">const x = 1;</code></pre><table data-id=\"fixed-table-136\"><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238);\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-139\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-149\">Cell</p></td></tr></tbody></table><img data-id=\"fixed-image-158\" src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component data-id=\"fixed-imageComponent-159\" src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
-      "sanitized": "<h1 class=\"editor-heading-block\" data-id=\"fixed-heading-0\" style=\"text-align: center\">Heading</h1><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-9\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> <span>Style</span> <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239)\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote data-id=\"fixed-blockquote-69\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-70\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-id=\"fixed-horizontalRule-78\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-orderedList-79\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-80\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-81\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-bulletList-92\" data-tight=\"true\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-93\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-94\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-id=\"fixed-taskList-104\" data-type=\"taskList\"><li class=\"relative\" data-id=\"fixed-taskItem-105\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-106\">Done</p></div></li><li class=\"relative\" data-id=\"fixed-taskItem-113\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-114\">Todo</p></div></li></ul><pre class=\"\" data-id=\"fixed-codeBlock-122\"><code class=\"language-javascript\">const x = 1;</code></pre><table data-id=\"fixed-table-136\"><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238)\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-139\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-149\">Cell</p></td></tr></tbody></table><img data-id=\"fixed-image-158\" src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component data-id=\"fixed-imageComponent-159\" src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
-      "reserialized": "<h1 class=\"editor-heading-block\" data-id=\"fixed-heading-0\" style=\"text-align: center;\">Heading</h1><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-9\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> Style <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239);\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote data-id=\"fixed-blockquote-69\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-70\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-id=\"fixed-horizontalRule-78\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-orderedList-79\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-80\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-81\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-bulletList-92\" data-tight=\"true\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-93\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-94\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-id=\"fixed-taskList-104\" data-type=\"taskList\"><li class=\"relative\" data-id=\"fixed-taskItem-105\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-106\">Done</p></div></li><li class=\"relative\" data-id=\"fixed-taskItem-113\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-114\">Todo</p></div></li></ul><pre class=\"\" data-id=\"fixed-codeBlock-122\"><code class=\"language-javascript\">const x = 1;</code></pre><table data-id=\"fixed-table-136\"><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238);\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-139\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-149\">Cell</p></td></tr></tbody></table><img data-id=\"fixed-image-158\" src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component data-id=\"fixed-imageComponent-159\" src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
-      "resanitized": "<h1 class=\"editor-heading-block\" data-id=\"fixed-heading-0\" style=\"text-align: center\">Heading</h1><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-9\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> Style <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239)\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote data-id=\"fixed-blockquote-69\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-70\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-id=\"fixed-horizontalRule-78\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-orderedList-79\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-80\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-81\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-id=\"fixed-bulletList-92\" data-tight=\"true\"><li class=\"not-prose space-y-2\" data-id=\"fixed-listItem-93\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-94\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-id=\"fixed-taskList-104\" data-type=\"taskList\"><li class=\"relative\" data-id=\"fixed-taskItem-105\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-106\">Done</p></div></li><li class=\"relative\" data-id=\"fixed-taskItem-113\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-114\">Todo</p></div></li></ul><pre class=\"\" data-id=\"fixed-codeBlock-122\"><code class=\"language-javascript\">const x = 1;</code></pre><table data-id=\"fixed-table-136\"><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238)\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-139\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><p class=\"editor-paragraph-block\" data-id=\"fixed-paragraph-149\">Cell</p></td></tr></tbody></table><img data-id=\"fixed-image-158\" src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component data-id=\"fixed-imageComponent-159\" src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
+      "input": "<h1 class=\"editor-heading-block\" style=\"text-align: center;\">Heading</h1><p class=\"editor-paragraph-block\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> <span>Style</span> <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239);\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote><p class=\"editor-paragraph-block\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Done</p></div></li><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Todo</p></div></li></ul><pre class=\"\"><code class=\"language-javascript\">const x = 1;</code></pre><table><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238);\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table><img src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
+      "sanitized": "<h1 class=\"editor-heading-block\" style=\"text-align: center\">Heading</h1><p class=\"editor-paragraph-block\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> <span>Style</span> <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239)\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote><p class=\"editor-paragraph-block\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Done</p></div></li><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Todo</p></div></li></ul><pre class=\"\"><code class=\"language-javascript\">const x = 1;</code></pre><table><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238)\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table><img src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
+      "reserialized": "<h1 class=\"editor-heading-block\" style=\"text-align: center;\">Heading</h1><p class=\"editor-paragraph-block\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> Style <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239);\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote><p class=\"editor-paragraph-block\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Done</p></div></li><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Todo</p></div></li></ul><pre class=\"\"><code class=\"language-javascript\">const x = 1;</code></pre><table><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238);\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17);\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table><img src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
+      "resanitized": "<h1 class=\"editor-heading-block\" style=\"text-align: center\">Heading</h1><p class=\"editor-paragraph-block\"><strong>Bold</strong> <em>Italic</em> <s>Strike</s> <u>Underline</u> Style <span data-text-color=\"#123456\" style=\"color: rgb(18, 52, 86); background-color: rgb(171, 205, 239)\" data-background-color=\"#abcdef\">Color</span> <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a> <code class=\"rounded-sm bg-layer-3 px-[6px] py-[1.5px] font-code font-medium text-(--extended-color-orange-600) border-[0.5px] border-subtle\" spellcheck=\"false\">code</code><br>Next <span data-name=\"smile\" data-type=\"emoji\">😄</span><mention-component entity_identifier=\"11111111-1111-4111-8111-111111111111\" entity_name=\"user_mention\"></mention-component></p><blockquote><p class=\"editor-paragraph-block\">Quote</p></blockquote><div class=\"py-4 border-strong-1\" data-type=\"horizontalRule\"><div></div></div><ol class=\"list-decimal pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\" start=\"3\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Ordered</p></li></ol><ul class=\"list-disc pl-7 space-y-(--list-spacing-y) tight\" data-tight=\"true\"><li class=\"not-prose space-y-2\"><p class=\"editor-paragraph-block\">Bullet</p></li></ul><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Done</p></div></li><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Todo</p></div></li></ul><pre class=\"\"><code class=\"language-javascript\">const x = 1;</code></pre><table><tbody><tr background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"120\" background=\"#eeeeee\" style=\"background-color: rgb(238, 238, 238)\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"140\" background=\"#ffffff\" textcolor=\"#111111\" style=\"background-color: rgb(255, 255, 255); color: rgb(17, 17, 17)\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table><img src=\"https://example.test/photo.png\" alt=\"Photo\" title=\"Title\" width=\"35%\" alignment=\"center\"><image-component src=\"asset-1\" id=\"fixed-imageComponent-159\" width=\"35%\" height=\"auto\" alignment=\"center\" status=\"uploaded\"></image-component>",
       "editable": true,
       "expected_text": "Heading Bold Italic Strike Underline Style Color Link code Next 😄 Quote Ordered Bullet Done Todo const x = 1; Header Cell",
       "expected_mentions": [
         "11111111-1111-4111-8111-111111111111"
-      ],
-      "expected_links": [
-        "https://example.test/a"
-      ],
-      "expected_checked": [
-        true,
-        false
       ],
       "editor_document": {
         "type": "doc",
@@ -395,19 +382,10 @@
       "preserved_elements": [
         {
           "selector": "h1",
-          "attributes": {
-            "data-id": "fixed-heading-0"
-          },
           "styles": {
             "textAlign": "center"
           },
           "text": "Heading"
-        },
-        {
-          "selector": "p",
-          "attributes": {
-            "data-id": "fixed-paragraph-9"
-          }
         },
         {
           "selector": "strong",
@@ -474,16 +452,7 @@
         },
         {
           "selector": "blockquote",
-          "attributes": {
-            "data-id": "fixed-blockquote-69"
-          },
           "text": "Quote"
-        },
-        {
-          "selector": "div[data-type=\"horizontalRule\"]",
-          "attributes": {
-            "data-id": "fixed-horizontalRule-78"
-          }
         },
         {
           "selector": "ol",
@@ -496,12 +465,6 @@
         {
           "selector": "ul[data-tight=\"true\"]",
           "text": "Bullet"
-        },
-        {
-          "selector": "ul[data-type=\"taskList\"]",
-          "attributes": {
-            "data-id": "fixed-taskList-104"
-          }
         },
         {
           "selector": "li[data-checked=\"true\"] input",
@@ -521,23 +484,11 @@
           "attributes": {}
         },
         {
-          "selector": "pre",
-          "attributes": {
-            "data-id": "fixed-codeBlock-122"
-          }
-        },
-        {
           "selector": "pre code",
           "attributes": {
             "class": "language-javascript"
           },
           "text": "const x = 1;"
-        },
-        {
-          "selector": "table",
-          "attributes": {
-            "data-id": "fixed-table-136"
-          }
         },
         {
           "selector": "tr",
@@ -609,9 +560,7 @@
       "resanitized": "<div data-icon-name=\"&lt;/icon&gt;&lt;img src=x onerror=boom&gt;\" data-emoji-unicode=\"128161\" data-logo-in-use=\"icon\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "editable": false,
       "expected_text": "Note",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "callout-safe-icon",
@@ -621,9 +570,7 @@
       "resanitized": "<div data-icon-color=\"#ff0000\" data-icon-name=\"lightbulb\" data-emoji-unicode=\"128161\" data-logo-in-use=\"icon\" data-background=\"#ffffff\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "editable": false,
       "expected_text": "Note",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "callout-safe-emoji",
@@ -633,9 +580,7 @@
       "resanitized": "<div data-emoji-unicode=\"😄\" data-emoji-url=\"https://example.test/emoji.png?a=1&amp;b=2\" data-logo-in-use=\"emoji\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "editable": false,
       "expected_text": "Note",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "attribute-free-text-style",
@@ -644,9 +589,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\"><span>Style</span></p>",
       "resanitized": "<p class=\"editor-paragraph-block\"><span>Style</span></p>",
       "expected_text": "Style",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "identity-base",
@@ -655,13 +598,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "resanitized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "expected_text": "Link Task",
-      "expected_mentions": [],
-      "expected_links": [
-        "https://example.test/a"
-      ],
-      "expected_checked": [
-        false
-      ]
+      "expected_mentions": []
     },
     {
       "name": "identity-href-change",
@@ -670,13 +607,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/b\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "resanitized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/b\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "expected_text": "Link Task",
-      "expected_mentions": [],
-      "expected_links": [
-        "https://example.test/b"
-      ],
-      "expected_checked": [
-        false
-      ]
+      "expected_mentions": []
     },
     {
       "name": "identity-checked-change",
@@ -685,13 +616,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "resanitized": "<p class=\"editor-paragraph-block\"><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">Link</a></p><ul class=\"not-prose pl-2 space-y-2\" data-type=\"taskList\"><li class=\"relative\" data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p class=\"editor-paragraph-block\">Task</p></div></li></ul>",
       "expected_text": "Link Task",
-      "expected_mentions": [],
-      "expected_links": [
-        "https://example.test/a"
-      ],
-      "expected_checked": [
-        true
-      ]
+      "expected_mentions": []
     },
     {
       "name": "callout-unsafe-url",
@@ -700,9 +625,7 @@
       "reserialized": "<div data-emoji-unicode=\"😄\" data-logo-in-use=\"emoji\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "resanitized": "<div data-emoji-unicode=\"😄\" data-logo-in-use=\"emoji\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "expected_text": "Note",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "color-attribute-injection",
@@ -711,9 +634,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\">ForegroundBackground</p><table><tbody><tr style=\"\"><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"none\" style=\"\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\" style=\"\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table>",
       "resanitized": "<p class=\"editor-paragraph-block\">ForegroundBackground</p><table><tbody><tr><th colspan=\"1\" rowspan=\"1\" colwidth=\"150\" background=\"none\"><p class=\"editor-paragraph-block\">Header</p></th><td colspan=\"1\" rowspan=\"1\" colwidth=\"150\"><p class=\"editor-paragraph-block\">Cell</p></td></tr></tbody></table>",
       "expected_text": "ForegroundBackground Header Cell",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     },
     {
       "name": "palette-colors",
@@ -722,9 +643,7 @@
       "reserialized": "<p class=\"editor-paragraph-block\"><span data-text-color=\"gray\" data-background-color=\"gray\">gray</span><span data-text-color=\"peach\" data-background-color=\"peach\">peach</span><span data-text-color=\"pink\" data-background-color=\"pink\">pink</span><span data-text-color=\"orange\" data-background-color=\"orange\">orange</span><span data-text-color=\"green\" data-background-color=\"green\">green</span><span data-text-color=\"light-blue\" data-background-color=\"light-blue\">light-blue</span><span data-text-color=\"dark-blue\" data-background-color=\"dark-blue\">dark-blue</span><span data-text-color=\"purple\" data-background-color=\"purple\">purple</span></p>",
       "resanitized": "<p class=\"editor-paragraph-block\"><span data-text-color=\"gray\" data-background-color=\"gray\">gray</span><span data-text-color=\"peach\" data-background-color=\"peach\">peach</span><span data-text-color=\"pink\" data-background-color=\"pink\">pink</span><span data-text-color=\"orange\" data-background-color=\"orange\">orange</span><span data-text-color=\"green\" data-background-color=\"green\">green</span><span data-text-color=\"light-blue\" data-background-color=\"light-blue\">light-blue</span><span data-text-color=\"dark-blue\" data-background-color=\"dark-blue\">dark-blue</span><span data-text-color=\"purple\" data-background-color=\"purple\">purple</span></p>",
       "expected_text": "graypeachpinkorangegreenlight-bluedark-bluepurple",
-      "expected_mentions": [],
-      "expected_links": [],
-      "expected_checked": []
+      "expected_mentions": []
     }
   ],
   "normalization": [

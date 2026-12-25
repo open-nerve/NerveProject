@@ -30,7 +30,10 @@ const read = async (how: keyof typeof HOW, html: string) => {
 
 const ways = Object.keys(HOW) as (keyof typeof HOW)[];
 
-// colorPattern in the issue module's content policy, and the two keys of the palette that it does not match
+// A colour as CSS writes them, one character longer than the server lets one be.
+const TOO_LONG = `rgb(0.${"1".repeat(52)}, 2, 3)`;
+
+// colors in the issue module's content adapter, and the two keys of the palette that it does not match
 it.each(
   ways.flatMap((how) =>
     ["#abc", "#aabbcc80", "red", " red ", "rgb(1, 2, 3)", "hsla(120, 50%, 50%, 0.5)", "gray", "light-blue"].map(
@@ -44,7 +47,7 @@ it.each(
 
 it.each(
   ways.flatMap((how) =>
-    ["", "#ab", "red; float: right", "var(--color)", "url(https://x.test/a.png)", "a.png", "rgb(1, 2, 3"].map(
+    ["", "#ab", "red; float: right", "var(--color)", "url(https://x.test/a.png)", "a.png", "rgb(1, 2, 3", TOO_LONG].map(
       (color) => ({ how, color })
     )
   )

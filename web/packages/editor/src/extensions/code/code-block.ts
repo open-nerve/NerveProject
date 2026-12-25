@@ -8,6 +8,8 @@ import { mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// local imports
+import { trimLines } from "../markdown-paste";
 
 export type CodeBlockOptions = {
   /**
@@ -269,7 +271,7 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
               if (this.editor.isActive(CORE_EXTENSIONS.CODE_INLINE)) {
                 // Check if it's an inline code block
                 event.preventDefault();
-                const text = event.clipboardData.getData("text/plain");
+                const text = trimLines(event.clipboardData.getData("text/plain"));
 
                 if (!text) {
                   console.error("Pasted text is empty.");

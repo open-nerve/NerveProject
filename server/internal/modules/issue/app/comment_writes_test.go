@@ -201,6 +201,17 @@ func TestUnchangedCommentWritesNothing(t *testing.T) {
 		}
 	}
 }
+
+// A body stored when cleaning kept more than it does now, a block's id, is
+// unchanged when it comes back as it was answered: it is no edit.
+func TestCommentStoredWithMoreThanCleaningKeepsIsUnchanged(t *testing.T) {
+	u, _, _, f := newCommentWrites()
+	f.current.HTML = `<p data-id="block">Before</p>`
+	got, err := u.Execute(as(alice), f.current.ID, f.current.HTML)
+	if err != nil || !reflect.DeepEqual(got, f.current) || f.updated != nil || f.marked != nil || f.subscribed != nil {
+		t.Fatalf("Execute() = %+v, %v, written %+v; want the comment as it is, nothing written", got, err, f.updated)
+	}
+}
 func TestCommentWriteStampsAndOrder(t *testing.T) {
 	for _, edit := range []bool{true, false} {
 		u, d, w, f := newCommentWrites()

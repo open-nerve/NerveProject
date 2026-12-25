@@ -1426,7 +1426,7 @@ export interface paths {
         head?: never;
         /**
          * Change a work item of a project's intake
-         * @description For the project's admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name, its description and skip_activity alone. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name, the description and skip_activity, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins, and for the member or guest who submitted the work item, which he created (created_by_id): one of no known creator has no submitter. A guest changes its name and its description alone. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow updateIssue's rules (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.intake_not_found, whatever his role may do; one whose project he sees but whose intake he may not change, forbidden; then one without an intake row, never submitted, issue.intake_not_found again, the same answer; then, but for the project's admins, one the caller did not submit, forbidden, and a guest's field but the name and the description, forbidden, given even as it is; each before the project is locked, and with the project locked the role, the intake row and the submitter are decided again. Then an archived project refuses it (project.archived), then a project whose intake is turned off (issue.intake_disabled), as the project locked reads it; then a work item whose intake row is stored accepted, declined or duplicate (issue.intake_closed): pending and snoozed ones are changed, a snooze whose time has come too. Then each account the work item is newly assigned to, each label added and the description's images, as updateIssue checks them (validation_failed, asset.not_found, asset.not_uploaded). A change that changes nothing writes nothing, and the work item is answered as it is. Otherwise it is changed last by the caller, with the activity, the subscriptions, the notifications and the description versions updateIssue writes; it stays in the intake, its intake row as it was. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIntakeIssue"];
         trace?: never;
@@ -5336,7 +5336,7 @@ export interface components {
         };
         /** @description A work item of a project. */
         IssueDetail: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html: string;
             /** @description Whether the caller subscribes to the work item at the moment of the answer. A list's row does not carry it. */
             is_subscribed: boolean;
@@ -5460,7 +5460,7 @@ export interface components {
             subgroup_totals?: components["schemas"]["IssueListTotal"][];
         };
         IssueCreate: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name: string;
@@ -5586,7 +5586,7 @@ export interface components {
         };
         /** @description A work item submitted to a project's intake: createIssue's body but for the state, the start date, the parent, the cycle and the modules. */
         IntakeIssueCreate: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name: string;
@@ -5615,11 +5615,9 @@ export interface components {
              */
             duplicate_to_id?: string;
         };
-        /** @description Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name, description_html and skip_activity alone. */
+        /** @description Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name and description_html alone. */
         IntakeIssueUpdate: {
-            /** @description Only with description_html alone; preserves audit when content identity is unchanged. */
-            skip_activity?: boolean;
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name?: string;
@@ -5650,11 +5648,9 @@ export interface components {
         };
         /** @description Changes the fields it names; a field left out keeps its value. */
         IssueUpdate: {
-            /** @description Finite sort order; zero allowed, omitted keeps the stored value. Cannot accompany skip_activity. */
+            /** @description Finite sort order; zero allowed, omitted keeps the stored value. */
             sort_order?: number;
-            /** @description Only with description_html alone; preserves audit when content identity is unchanged. */
-            skip_activity?: boolean;
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name?: string;
@@ -5696,6 +5692,7 @@ export interface components {
             sub_issue_ids: string[];
         };
         IssueCommentUpdate: {
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. */
             comment_html: string;
         };
         CommentReaction: {
@@ -5837,6 +5834,7 @@ export interface components {
             next_cursor: components["schemas"]["NextCursor"];
         };
         IssueCommentCreate: {
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. */
             comment_html: string;
             /** @description Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case. */
             attachment_ids?: string[];
@@ -7155,7 +7153,7 @@ export interface components {
         };
         /** @description A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader. */
         WebhookIssue: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html: string;
             /** @description The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader. */
             intake: components["schemas"]["IssueIntake"] | null;

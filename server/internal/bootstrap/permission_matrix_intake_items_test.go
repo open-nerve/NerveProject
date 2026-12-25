@@ -39,8 +39,8 @@ func intakeItemMatrixRows() []matrixRow {
 		// admin's.
 		{op: "updateIntakeIssue", write: true, columns: issueColumns, prepare: inTheIntake, request: rename,
 			cells: bySubmitter(cellOK, cellForbidden, cellOK, cellOK), check: changesTheIntakeItem(func(i *answeredIssue) { i.Name = "Mend" })},
-		// A guest who submitted it gives its name, its description and
-		// skip_activity alone (R4): its priority is refused him.
+		// A guest who submitted it gives its name and its description alone
+		// (R4): its priority is refused him.
 		{op: "updateIntakeIssue", variant: "a field but its content", write: true, columns: issueColumns, prepare: inTheIntake, request: deprioritize,
 			cells: bySubmitter(cellOK, cellForbidden, cellOK, cellForbidden), check: changesTheIntakeItem(func(i *answeredIssue) { i.Priority = "high" })},
 		// An archived project's intake item is not changed, after the work

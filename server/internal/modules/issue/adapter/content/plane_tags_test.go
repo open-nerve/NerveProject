@@ -5,9 +5,10 @@ import (
 	"testing"
 )
 
-// These expectations are pinned independently to Plane's nh3 0.2.18 / ammonia 4.0.0 defaults.
+// These expectations are pinned independently to Plane's nh3 0.2.18 / ammonia 4.0.0 defaults,
+// but for bdi.
 func TestCleanPlaneDefaultTags(t *testing.T) {
-	for _, tag := range strings.Fields(`a abbr acronym article aside b bdi bdo blockquote caption center cite code data dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd li map mark nav ol p pre q rp rt rtc ruby s samp small span strike strong sub summary sup table tbody td th thead time tr tt u ul var`) {
+	for _, tag := range strings.Fields(`a abbr acronym article aside b bdo blockquote caption center cite code data dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd li map mark nav ol p pre q rp rt rtc ruby s samp small span strike strong sub summary sup table tbody td th thead time tr tt u ul var`) {
 		t.Run(tag, func(t *testing.T) {
 			input := `<` + tag + `>kept</` + tag + `>`
 			switch tag {
@@ -56,6 +57,23 @@ func TestCleanPlaneDefaultTags(t *testing.T) {
 		if got := NewSanitizer().Clean(input).HTML; got != input {
 			t.Errorf("empty element or table structure lost: got %q want %q", got, input)
 		}
+	}
+}
+
+// Nothing has the browser find out by itself which way a text runs. It would go
+// through all of the text again for each element in it: with one bdi before a
+// long body, that took it more than a minute.
+func TestCleanAutomaticDirection(t *testing.T) {
+	for _, tag := range strings.Fields(blockTags + " " + inlineTags) {
+		for _, dir := range []string{"auto", "rtl"} {
+			start := `<` + tag + ` id="x" dir="` + dir + `">`
+			if got, want := NewSanitizer().Clean(start+"kept").HTML, `<`+tag+` id="x">kept`; got != want {
+				t.Errorf("%s became %q, want %q", start, got, want)
+			}
+		}
+	}
+	if got, want := NewSanitizer().Clean(`<p>a <bdi id="x">b <b>c</b></bdi> d</p>`).HTML, `<p>a b <b>c</b> d</p>`; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
