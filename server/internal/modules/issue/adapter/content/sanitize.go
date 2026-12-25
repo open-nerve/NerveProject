@@ -73,7 +73,9 @@ func (c *cleaned) read(token html.Token) {
 			c.read(html.Token{Type: html.EndTagToken, Data: token.Data})
 		}
 	case html.EndTagToken:
-		if c.tables.end(token.Data) && c.nesting.end(token.Data) {
+		if token.Data == "br" { // To HTML's parser, a line break. No other end tag stands for content.
+			c.read(html.Token{Type: html.StartTagToken, Data: "br"})
+		} else if c.tables.end(token.Data) && c.nesting.end(token.Data) {
 			c.write(token)
 		}
 	default:

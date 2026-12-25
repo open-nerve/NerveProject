@@ -71,6 +71,15 @@ func TestCleanUnsafeHTML(t *testing.T) {
 	}
 }
 
+// To HTML's parser, this one end tag is a line break, and to all that reads a
+// body here.
+func TestCleanLineBreaks(t *testing.T) {
+	const input, want = `<p>a</br>b</BR title="t">c<br></br>d</p>`, `<p>a<br>b<br>c<br><br>d</p>`
+	if got := NewSanitizer().Clean(input); got.HTML != want || got.Text != "a b c d" {
+		t.Errorf("got %s and %q, want %s", got.HTML, got.Text, want)
+	}
+}
+
 // HTML ignores the slash that closes a start tag on an element that may have
 // content: a browser reads what follows it as that element's children, and the
 // editor then drops them. Only the void elements keep it.

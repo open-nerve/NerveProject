@@ -57,6 +57,7 @@ func TestLinksThroughManyBlocks(t *testing.T) {
 		{"texts with empty blocks between", ``, `x<div></div>`, ``},
 		{"non-breaking spaces with rules between", ``, "\u00a0<hr>", ``},
 		{"line breaks with rules between", ``, `<br><hr>`, ``},
+		{"line breaks written as end tags", `<ul>`, `<li></br>`, `</ul>`},
 		{"mentions with rules between", ``, `<mention-component entity_name="user_mention"></mention-component><hr>`, ``},
 	} {
 		for _, blocks := range []int{5, 7} {
@@ -67,6 +68,7 @@ func TestLinksThroughManyBlocks(t *testing.T) {
 			if blocks > 5 {
 				want = body(``, ``)
 			}
+			want = strings.ReplaceAll(want, `</br>`, `<br>`)
 			if got := NewSanitizer().Clean(body(long, `</a>`)).HTML; got != want {
 				t.Errorf("%s %s, %d of them: got %d bytes, want %d", tc.name, tc.blocks, blocks, len(got), len(want))
 			}
@@ -229,7 +231,7 @@ func repeats(t *testing.T, body string) map[string]int {
 // randomLinks is n pieces of a body, among them links with addresses of their
 // own, that begin and end anywhere.
 func randomLinks(r *rand.Rand, n int) string {
-	pieces := strings.Fields(`<p> </p> <p> </p> <div> </div> <h1> </h1> <ul> <li> </li> </ul> <blockquote> </blockquote> <table> <tr> <td> </td> </tr> </table> <caption> <b> </b> <i> </i> <span> </span> <ruby> <rt> </ruby> <col> <br> <hr> <img/src="/i"> x x x x &nbsp; </a>`)
+	pieces := strings.Fields(`<p> </p> <p> </p> <div> </div> <h1> </h1> <ul> <li> </li> </ul> <blockquote> </blockquote> <table> <tr> <td> </td> </tr> </table> <caption> <b> </b> <i> </i> <span> </span> <ruby> <rt> </ruby> <col> <br> </br> <hr> <img/src="/i"> x x x x &nbsp; </a>`)
 	r.Shuffle(len(pieces), func(i, j int) { pieces[i], pieces[j] = pieces[j], pieces[i] })
 	pieces = append(pieces[:4+r.IntN(len(pieces)-4)], " ", "\n", "x", "x", `<mention-component entity_name="user_mention"></mention-component>`)
 	var body strings.Builder
