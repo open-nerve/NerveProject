@@ -14,7 +14,7 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { usePowerK } from "@/hooks/store/use-power-k";
 import { useCopyLink } from "@/hooks/use-copy-link";
 
-export const usePowerKMiscellaneousCommands = (): TPowerKCommandConfig[] => {
+export const usePowerKMiscellaneousCommands = (hasSidebar: boolean): TPowerKCommandConfig[] => {
   // store hooks
   const { toggleSidebar } = useAppTheme();
   const { topNavInputRef, topNavSearchInputRef } = usePowerK();
@@ -41,7 +41,8 @@ export const usePowerKMiscellaneousCommands = (): TPowerKCommandConfig[] => {
       action: () => toggleSidebar(),
       modifierShortcut: "cmd+b",
       isEnabled: () => true,
-      isVisible: () => true,
+      // on a page with none it would open or close the next page's, unseen
+      isVisible: () => hasSidebar,
       closeOnSelect: true,
     },
     {

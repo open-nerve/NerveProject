@@ -22,6 +22,7 @@ import { EUserWorkspaceRoles } from "@nerve/types";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 // hooks
+import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useUser } from "@/hooks/store/user";
 // local imports
 import { baseProjectConditions } from "./project-commands";
@@ -53,6 +54,7 @@ export const usePowerKWorkspaceNavigationCommandsRecord = (): Record<
   TPowerKCommandConfig
 > => {
   // store hooks
+  const { closeNarrowSidebar } = useAppTheme();
   const {
     data: currentUser,
     permission: { allowPermissions },
@@ -76,6 +78,9 @@ export const usePowerKWorkspaceNavigationCommandsRecord = (): Record<
       page: "open-workspace",
       onSelect: (data, ctx) => {
         const workspaceDetails = data as Workspace;
+        // before going, as the workspace menu does: the other workspace's sidebar is mounted in the very commit that takes
+        // this one's away, too soon to find it closed by that
+        closeNarrowSidebar();
         handlePowerKNavigate(ctx, [workspaceDetails.slug]);
       },
       isEnabled: (ctx) => baseWorkspaceConditions(ctx),

@@ -29,6 +29,8 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
   const { isWindowNarrow, sidebarCollapsed } = useAppTheme();
   // local storage
   const { storedValue } = useLocalStorage("sidebarWidth", SIDEBAR_WIDTH);
+  // derived values: it goes with the sidebar beside it, at once, not as the effect below closes it
+  const isShown = isExtendedSidebarOpened && !sidebarCollapsed;
 
   useExtendedSidebarOutsideClickDetector(extendedSidebarRef, handleClose, excludedElementId);
 
@@ -47,8 +49,8 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
         // on a narrow window above the scrim, as the sidebar beside it is (_sidebar.tsx)
         isWindowNarrow ? "z-[28]" : "z-[21]",
         {
-          "opacity-100": isExtendedSidebarOpened,
-          "hidden opacity-0": !isExtendedSidebarOpened,
+          "opacity-100": isShown,
+          "hidden opacity-0": !isShown,
         },
         className
       )}

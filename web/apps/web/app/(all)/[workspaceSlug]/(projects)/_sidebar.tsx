@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { useLocation, useMatch } from "react-router";
+import { useLocation } from "react-router";
 import { SIDEBAR_WIDTH } from "@nerve/constants";
 import { useLocalStorage } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
@@ -23,9 +23,9 @@ import { ExtendedProjectSidebar } from "./extended-project-sidebar";
 import { AppSidebar } from "./sidebar";
 
 /**
- * The sidebar of a workspace's pages, but the inbox's, and the extended one of all its projects, opened beside it. On a
- * narrow window they lie over the page, with a scrim over all the rest of the window: a press on it, or Escape, closes
- * them and nothing else, and they close as another page is gone to.
+ * The sidebar of a workspace's pages, and the extended one of all its projects, opened beside it. On a narrow window they
+ * lie over the page, with a scrim over all the rest of the window: a press on it, or Escape, closes them and nothing else,
+ * and they close as another page is gone to.
  */
 export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // store hooks
@@ -37,18 +37,16 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   const [sidebarWidth, setSidebarWidth] = useState<number>(storedValue ?? SIDEBAR_WIDTH);
   // routes
   const { pathname } = useLocation();
-  const isNotificationsPath = useMatch("/:workspaceSlug/notifications") !== null;
   // derived values
-  const isOpenOverPage = isWindowNarrow && !sidebarCollapsed && !isNotificationsPath;
+  const isOpenOverPage = isWindowNarrow && !sidebarCollapsed;
 
   // handlers
   const handleWidthChange = (width: number) => setValue(width);
 
   // Its own links close it as they are pressed, one to the page shown already too. This is for the other ways to a page:
-  // a dialog opened from it, the palette, the browser's Back.
-  useEffect(() => {
-    closeNarrowSidebar();
-  }, [pathname, closeNarrowSidebar]);
+  // a dialog opened from it, the palette, the browser's Back. As the cleanup, it closes it too as it goes itself, to a page
+  // with none (the settings, the inbox): the next page that has it shows it closed from the first, not open and closing.
+  useEffect(() => closeNarrowSidebar, [pathname, closeNarrowSidebar]);
 
   // Listened for here, not by the scrim: the layout's listener is added before the page's own, so a work item's peek open
   // under the sidebar finds the Escape taken, and stays.
@@ -82,19 +80,16 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
           data-sidebar-scrim
         />
       )}
-      {!isNotificationsPath && (
-        <ResizableSidebar
-          defaultWidth={storedValue ?? 250}
-          width={sidebarWidth}
-          setWidth={setSidebarWidth}
-          onWidthChange={handleWidthChange}
-          isCollapsed={sidebarCollapsed}
-          isOverPage={isWindowNarrow}
-          toggleCollapsed={toggleSidebar}
-        >
-          <AppSidebar />
-        </ResizableSidebar>
-      )}
+      <ResizableSidebar
+        width={sidebarWidth}
+        setWidth={setSidebarWidth}
+        onWidthChange={handleWidthChange}
+        isCollapsed={sidebarCollapsed}
+        isOverPage={isWindowNarrow}
+        toggleCollapsed={toggleSidebar}
+      >
+        <AppSidebar />
+      </ResizableSidebar>
       <ExtendedProjectSidebar />
     </>
   );
