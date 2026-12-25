@@ -13,8 +13,14 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// ErrPendingMigrations is returned by CheckUpToDate when the schema is behind.
-var ErrPendingMigrations = errors.New("database has pending migrations")
+var (
+	// ErrPendingMigrations is returned by CheckUpToDate when the schema is
+	// behind.
+	ErrPendingMigrations = errors.New("database has pending migrations")
+	// ErrDatabaseNewer is in the error of a database that a newer program has
+	// migrated: this one does not know its schema.
+	ErrDatabaseNewer = errors.New("the database was migrated by a newer program")
+)
 
 // Migration identifies one migration file.
 type Migration struct {
@@ -54,10 +60,14 @@ func NewMigrator(pool *pgxpool.Pool, fsys fs.FS) (*Migrator, error) {
 
 // Up applies every pending migration in version order and returns them. When
 // a migration fails, the ones applied before it stay applied: Up returns them
-// together with the error.
+// together with the error. It applies none to a newer database
+// (CheckNotNewer).
 func (m *Migrator) Up(ctx context.Context) ([]Migration, error) {
 	if m.provider == nil {
 		return nil, nil
+	}
+	if err := m.CheckNotNewer(ctx); err != nil {
+		return nil, fmt.Errorf("migrate up: %w", err)
 	}
 	results, err := m.provider.Up(ctx)
 	if err != nil {
@@ -107,11 +117,33 @@ func (m *Migrator) Status(ctx context.Context) ([]MigrationStatus, error) {
 	return out, nil
 }
 
-// CheckUpToDate returns ErrPendingMigrations if any migration is pending. Its
-// signature fits a readiness check.
+// CheckNotNewer returns an error that is ErrDatabaseNewer if the database has
+// a migration past the last one known here. goose itself says of such a
+// database that nothing is pending.
+func (m *Migrator) CheckNotNewer(ctx context.Context) error {
+	if m.provider == nil {
+		return nil
+	}
+	current, known, err := m.provider.GetVersions(ctx)
+	if err != nil {
+		return fmt.Errorf("read the database's version: %w", err)
+	}
+	if current > known {
+		return fmt.Errorf("%w: it is at migration %d, and this program knows them up to %d; put the newer program back, or restore the backup taken before the upgrade",
+			ErrDatabaseNewer, current, known)
+	}
+	return nil
+}
+
+// CheckUpToDate returns ErrPendingMigrations if any migration is pending, and
+// CheckNotNewer's error for a newer database. Its signature fits a readiness
+// check.
 func (m *Migrator) CheckUpToDate(ctx context.Context) error {
 	if m.provider == nil {
 		return nil
+	}
+	if err := m.CheckNotNewer(ctx); err != nil {
+		return fmt.Errorf("check migrations: %w", err)
 	}
 	pending, err := m.provider.HasPending(ctx)
 	if err != nil {

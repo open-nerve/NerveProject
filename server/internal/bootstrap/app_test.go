@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -233,6 +234,72 @@ func TestNotReadyWhenDatabaseIsUnavailable(t *testing.T) {
 
 	status, p := getReadyz(t, base)
 	if status != http.StatusServiceUnavailable || p.Code != httpserver.CodeNotReady || p.Detail != "database is not ready" {
+		t.Errorf("GET /readyz = %d %+v, want 503 not_ready for database", status, p)
+	}
+}
+
+// newerDatabase is a database that a newer nerve has migrated: it has all of
+// sampleMigrations and the migration 3.
+func newerDatabase(t *testing.T) string {
+	t.Helper()
+	db := pgtest.NewEmptyDatabase(t)
+	runCommand(t, db, migrateUp)
+	if _, err := openPool(t, db).Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (3, true)"); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+// nerve does not serve on a database that a newer nerve has migrated, whether
+// or not it migrates at its start: it ends at once, before it listens, and
+// says which version each has.
+func TestRunRefusesANewerDatabase(t *testing.T) {
+	db := newerDatabase(t)
+	for _, autoMigrate := range []bool{false, true} {
+		cfg := testConfig(t, db, autoMigrate)
+		// Bounded: should run succeed instead, it would serve until ctx is done.
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		err := buildApp(t, cfg, sampleMigrations).run(ctx)
+		cancel()
+		if !errors.Is(err, postgres.ErrDatabaseNewer) || !strings.Contains(err.Error(), "migration 3") || !strings.Contains(err.Error(), "up to 2") {
+			t.Errorf("auto_migrate %v: run() = %v, want it refused with both versions", autoMigrate, err)
+		}
+		if _, err := os.Stat(cfg.Server.AddrFile); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("auto_migrate %v: nerve listened: %v", autoMigrate, err)
+		}
+	}
+}
+
+// A nerve whose database a newer one migrates while it runs is ready no more.
+func TestNotReadyOnceTheDatabaseIsNewer(t *testing.T) {
+	db := pgtest.NewEmptyDatabase(t)
+	base := startApp(t, testConfig(t, db, true), sampleMigrations)
+	if status, p := getReadyz(t, base); status != http.StatusOK {
+		t.Fatalf("GET /readyz = %d %+v, want 200", status, p)
+	}
+	if _, err := openPool(t, db).Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (3, true)"); err != nil {
+		t.Fatal(err)
+	}
+	if status, p := getReadyz(t, base); status != http.StatusServiceUnavailable || p.Code != httpserver.CodeNotReady || p.Detail != "migrations is not ready" {
+		t.Errorf("GET /readyz on a newer database = %d %+v, want 503 not_ready for migrations", status, p)
+	}
+}
+
+// A database that accepts connections and answers none holds the start for
+// versionCheckTimeout, not for as long as a connection may take: nerve then
+// serves and says that it is not ready, as with one that refuses them.
+func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	silent, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = silent.Close() })
+	started := time.Now()
+	base := startApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations)
+	if took := time.Since(started); took > versionCheckTimeout+3*time.Second {
+		t.Errorf("nerve served after %v, want about %v", took, versionCheckTimeout)
+	}
+	if status, p := getReadyz(t, base); status != http.StatusServiceUnavailable || p.Detail != "database is not ready" {
 		t.Errorf("GET /readyz = %d %+v, want 503 not_ready for database", status, p)
 	}
 }

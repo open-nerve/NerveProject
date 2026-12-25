@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"bytes"
 	"context"
+	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -70,6 +72,16 @@ func TestMigrateUpReportsMigrationsAppliedBeforeAFailure(t *testing.T) {
 	}
 	if got, want := out.String(), "applied 00001_probe_create_widgets.sql\n"; got != want {
 		t.Errorf("migrate up output = %q, want %q", got, want)
+	}
+}
+
+// migrate up does not take a database that a newer nerve has migrated for one
+// with nothing to apply.
+func TestMigrateUpRefusesANewerDatabase(t *testing.T) {
+	var out bytes.Buffer
+	err := runMigration(t.Context(), testConfig(t, newerDatabase(t), false), sampleMigrations, &out, migrateUp)
+	if !errors.Is(err, postgres.ErrDatabaseNewer) || out.Len() != 0 {
+		t.Errorf("migrate up = %v, printed %q; want it refused, and nothing printed", err, out.String())
 	}
 }
 

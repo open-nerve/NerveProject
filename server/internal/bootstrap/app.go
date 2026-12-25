@@ -51,6 +51,10 @@ const poolCloseTimeout = 5 * time.Second
 // call log's 5 s of the 41 s a shutdown takes at worst (README's shutdown).
 const callLogStopTimeout = 5 * time.Second
 
+// versionCheckTimeout is how long the start waits to read the database's
+// version (refuseNewerDatabase).
+const versionCheckTimeout = 5 * time.Second
+
 // app is a fully wired nerve server.
 type app struct {
 	cfg        config.Config
@@ -244,10 +248,11 @@ func newAppWithFactories(ctx context.Context, cfg config.Config, logger *slog.Lo
 	return a, nil
 }
 
-// run applies pending migrations when database.auto_migrate is on, then
-// runs the call log's writer and the jobs and serves HTTP on server.addr
-// until ctx is done. It stops in the order of M2 design 3.15 with the call
-// log's step (M8 P3a spec R6), one after the other: HTTP first (see
+// run applies pending migrations when database.auto_migrate is on, and
+// refuses a database that a newer nerve has migrated whether it is or not.
+// Then it runs the call log's writer and the jobs and serves HTTP on
+// server.addr until ctx is done. It stops in the order of M2 design 3.15 with
+// the call log's step (M8 P3a spec R6), one after the other: HTTP first (see
 // httpserver.Server.Serve), so no request is left to enqueue work or log a
 // call; then the call log's writer, which writes what its buffer holds
 // within callLogStopTimeout and only counts what it could not as dropped;
@@ -267,12 +272,26 @@ func (a *app) run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+	} else if err := a.refuseNewerDatabase(ctx); err != nil {
+		return err
 	}
 	a.callLog.Start(a.callFlushEvery)
 	a.jobs.Start(ctx)
 	served := httpserver.NewServer(a.cfg.Server, a.router, a.logger).ListenAndServe(ctx)
 	a.stopCallLog(ctx)
 	return errors.Join(served, a.jobs.Stop(ctx))
+}
+
+// refuseNewerDatabase fails if a newer nerve has migrated the database. One
+// whose version cannot be read in versionCheckTimeout passes: nerve serves
+// without its database, and /readyz says so until it is there.
+func (a *app) refuseNewerDatabase(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, versionCheckTimeout)
+	defer cancel()
+	if err := a.migrator.CheckNotNewer(ctx); errors.Is(err, postgres.ErrDatabaseNewer) {
+		return err
+	}
+	return nil
 }
 
 // stopCallLog stops the call log's writer, its last writes bounded by
