@@ -201,6 +201,17 @@ knip: ## 检查未使用的文件、导出和依赖（需要 Node；门禁）
 	pnpm --filter web exec react-router typegen
 	pnpm exec knip --treat-config-hints-as-errors
 
+# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod；./... 不含那个模块里的工具，
+# 工具另以 tool 这个模式带上。三样都跑完才定成败：先报的一样不挡住后面的。
+.PHONY: audit
+audit: ## 查依赖里已知的漏洞：两个 Go 模块（govulncheck）与 npm 的生产依赖（pnpm audit），有一样报了就失败（需要 Go、Node 和网络）
+	@failed=0; for scan in \
+		"go -C server tool -modfile=tools/go.mod govulncheck ./..." \
+		"go -C server/tools tool govulncheck ./... tool" \
+		"pnpm audit --prod"; do \
+		echo "$$scan"; $$scan || failed=1; \
+	done; exit $$failed
+
 # go test 的缓存不跟踪 server/ 之外的文件，契约测试读取的 api/dist/openapi.yaml 改了也会重放旧结果，所以不用缓存。
 # server/tools 是嵌套的独立模块，server 的 ./... 不进入它，另跑一次（M2 设计 3.11）
 .PHONY: test
