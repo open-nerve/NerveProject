@@ -44,8 +44,9 @@ export class TableView implements NodeView {
       {
         className: "table-wrapper horizontal-scrollbar scrollbar-sm",
       },
-      // ProseMirror reads a caret in this frame as one behind the rows if it has more in front of it here than tbody has in
-      // the table, where that is colgroup. Without this, a caret right behind the table would be one in front of the rows.
+      // ProseMirror's localPosFromDOM reads a caret in this frame as one behind the rows if its offset here is greater than
+      // the index of tbody in the table, where colgroup is before it. Without this, a caret right behind the table would be
+      // one in front of the rows.
       document.createComment(""),
       this.table
     );

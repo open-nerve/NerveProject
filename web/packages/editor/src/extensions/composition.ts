@@ -19,7 +19,7 @@ const deleteSelected = (tr: Transaction) => {
   const isPiece = text.isText && $to.pos - $from.pos <= text.nodeSize && Mark.sameSet(marks, text.marks);
   if (isPiece && ($to.textOffset || !marks.some(isLink))) return;
   // The paragraph may be empty until the first letter, but it is not cleared: a heading stays one.
-  tr.deleteSelection().ensureMarks(marks).setMeta("preventClearDocument", true);
+  tr.deleteSelection().setMeta("preventClearDocument", true);
 };
 
 /**

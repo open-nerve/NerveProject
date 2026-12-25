@@ -56,3 +56,11 @@ it.each([
   const editor = await typeAfter(mention(name), typed);
   expect(bare(editor.getHTML())).toBe(`<p>${mention(name)}${left}</p>`);
 });
+
+it("takes a correction of the spelling earlier in the line for no typing", async () => {
+  const { state, view } = await typeAfter("teh *a*", "");
+  const correct = () => state.tr.insertText("the", 1, 4);
+  if (!view.someProp("handleTextInput", (handle) => handle(view, 1, 4, "the", correct))) view.dispatch(correct());
+  expect(view.state.doc.textContent).toBe("the *a*");
+  expect(view.state.doc.firstChild!.childCount).toBe(1);
+});

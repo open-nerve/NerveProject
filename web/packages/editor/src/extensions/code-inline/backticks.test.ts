@@ -34,7 +34,16 @@ const rows = [
   { content: "<p>|a<br>b`</p>", typed: "<p><code>xa<br>b</code></p>" },
   { content: `<p>|${LONG}\`</p>`, typed: `<p><code>x${LONG}</code></p>` },
   { content: "<p><strong>run |make`</strong></p>", typed: "<p><strong>run <code>xmake</code></strong></p>" },
-  { content: "<p>run |a <strong>b</strong> c`</p>", typed: "<p>run <code>xa b c</code></p>" },
+  // which leaves what the text is besides code
+  {
+    content: "<p>run |a <strong>b</strong> c`</p>",
+    typed: "<p>run <code>xa </code><strong><code>b</code></strong><code> c</code></p>",
+  },
+  {
+    content: '<p>see |<a href="https://x.test/a">the docs</a> <span data-text-color="peach">now`</span></p>',
+    typed:
+      '<p>see <code>x</code><a href="https://x.test/a"><code>the docs</code></a><code> </code><span data-text-color="peach"><code>now</code></span></p>',
+  },
   // both would do
   { content: "<p>`a|b`</p>", typed: "<p><code>a</code>xb`</p>" },
   // around a selection
@@ -113,9 +122,20 @@ it.each(["<p>run |make`</p>", "<p>run `make|</p>"])(
   }
 );
 
-it("is a character while an input method composes", async () => {
-  const editor = await open("<p>run `make|</p>");
+it.each([
+  { content: "<p>run `make|</p>", composed: "<p>run `make`</p>" },
+  { content: "<p>run |make| now</p>", composed: "<p>run ` now</p>" },
+])("is a character while an input method composes: $content", async ({ content, composed }) => {
+  const editor = await open(content);
   editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
   typeText(editor, "`");
-  expect(bare(editor.getHTML())).toBe("<p>run `make`</p>");
+  expect(bare(editor.getHTML())).toBe(composed);
+});
+
+it("is a character where an input method has put it before a text that ends with one", async () => {
+  const editor = await open("<p>run |make` now</p>");
+  editor.view.dispatch(editor.state.tr.insertText("`"));
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(bare(editor.getHTML())).toBe("<p>run `make` now</p>");
 });

@@ -149,6 +149,8 @@ it.each([
   selectBars(editor);
   expect(view.dom.querySelector(".fake-cursor")).not.toBeNull();
   view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+  // the browser composes next to what is there now
+  expect(view.dom.querySelector(".fake-cursor")).toBeNull();
   typeText(editor, "中");
   expect(view.dom.querySelector(".fake-cursor")).toBeNull();
   expect(view.dom.className).not.toContain("no-cursor");

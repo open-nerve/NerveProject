@@ -40,6 +40,8 @@ describe.each([
   { content: `|${MENTION}|` },
   { content: `a|${EMOJI}|b` },
   { content: `a|b<br>c|d` },
+  // right behind that, with nothing selected
+  { content: `a ${MENTION}|` },
   // all that there is
   { content: "|<strong>ab</strong><em>cd</em>|" },
   // in a link, where it would be a text of its own
@@ -68,6 +70,17 @@ describe.each([
     expect(editor.state.selection.empty).toBe(true);
     expect(writesIn().closest("a")).toBeNull();
   });
+});
+
+it("is not in the link that was composed in before", async () => {
+  const editor = await open(`${link("ab|<strong>cd</strong>")} plain`);
+  start(editor);
+  typeText(editor, "中");
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  editor.commands.setTextSelection(8);
+  start(editor);
+  typeText(editor, "文");
+  expect(bare(editor.getHTML())).toBe(`<p>${link("ab中<strong>cd</strong>")} p文lain</p>`);
 });
 
 it("leaves the heading that is written over a heading", async () => {
