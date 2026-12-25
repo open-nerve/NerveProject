@@ -67,7 +67,8 @@ info:
     webhook event types without changing the version in the path. A program
     must ignore those it does not know, in an answer and in a webhook delivery.
     A request is the other way round: a property or a query parameter that the
-    operation does not declare is refused.
+    operation does not declare is refused, even where the schema of the object
+    does not say `additionalProperties: false`.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only

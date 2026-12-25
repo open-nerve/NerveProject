@@ -22,7 +22,7 @@ var (
 	// and a Go type have it.
 	mixedName = regexp.MustCompile(`\b[A-Za-z]*[a-z][A-Z][A-Za-z]*\b`)
 	// properNames are such words anyone who reads an OpenAPI document knows.
-	properNames = []string{"KiB", "MiB", "NerveProject", "OpenAPI", "operationId"}
+	properNames = []string{"KiB", "MiB", "NerveProject", "OpenAPI", "additionalProperties", "operationId"}
 )
 
 // texts checks every description and summary by namesOutside.
