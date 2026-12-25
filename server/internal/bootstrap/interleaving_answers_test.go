@@ -138,10 +138,11 @@ func (r answerRace) bobIn(t *testing.T) (member, acmeDeleted bool) {
 	return member, acmeDeleted
 }
 
-// answered is the invitation's state: accepted, answered, deleted.
+// answered is the invitation's state: accepted, that is deleted as it was
+// answered; answered; deleted.
 func (r answerRace) answered(t *testing.T) (accepted, responded, deleted bool) {
 	t.Helper()
-	if err := r.pool.QueryRow(pgtest.Soon(t), `SELECT accepted, responded_at IS NOT NULL, deleted_at IS NOT NULL
+	if err := r.pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(deleted_at = responded_at, false), responded_at IS NOT NULL, deleted_at IS NOT NULL
 		FROM workspace_member_invites WHERE id = $1`, r.invitation.id).Scan(&accepted, &responded, &deleted); err != nil {
 		t.Fatal(err)
 	}

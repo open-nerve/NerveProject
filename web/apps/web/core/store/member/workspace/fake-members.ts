@@ -47,7 +47,6 @@ export function invitationOf(
     workspace_id: `id-${slug}`,
     email: `${name}@example.com`,
     role: 15,
-    accepted: false,
     responded_at: null,
     created_at: "2026-10-02T09:00:00Z",
     created_by_id: "u-ann",

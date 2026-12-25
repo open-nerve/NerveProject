@@ -86,7 +86,7 @@ func TestCreateProjectKeepsTheLogo(t *testing.T) {
 		{},
 		{Emoji: &shared.LogoEmoji{Value: ptr("128640")}},
 		{Icon: &shared.LogoIcon{Name: ptr("home"), Color: ptr("#6d7b8a")}},
-		{InUse: ptr("icon"), Emoji: &shared.LogoEmoji{Value: ptr("128640"), URL: ptr("https://example.com/e.png")},
+		{InUse: ptr("icon"), Emoji: &shared.LogoEmoji{Value: ptr("128640")},
 			Icon: &shared.LogoIcon{Name: ptr("home"), Color: ptr("#6d7b8a"), BackgroundColor: ptr("#ffffff")}},
 		{InUse: ptr("emoji"), Emoji: &shared.LogoEmoji{Value: ptr("128640")}},
 	} {

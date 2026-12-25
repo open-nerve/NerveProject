@@ -141,9 +141,6 @@ components:
         value:
           description: The emoji, as the web app's picker gives it.
           type: string
-        url:
-          description: The address of a custom emoji.
-          type: string
     LogoIcon:
       type: object
       additionalProperties: false

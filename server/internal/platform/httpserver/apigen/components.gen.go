@@ -186,9 +186,6 @@ type LinkMetadataError string
 
 // LogoEmoji defines model for LogoEmoji.
 type LogoEmoji struct {
-	// URL The address of a custom emoji.
-	URL *string `json:"url,omitempty"`
-
 	// Value The emoji, as the web app's picker gives it.
 	Value *string `json:"value,omitempty"`
 }

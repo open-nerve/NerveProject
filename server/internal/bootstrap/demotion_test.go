@@ -296,7 +296,7 @@ func TestAcceptingAsAGuestAgainDemotesInTheWorkspacesProjects(t *testing.T) {
 		t.Helper()
 		var pending bool
 		if err := pool.QueryRow(context.Background(),
-			"SELECT EXISTS (SELECT 1 FROM workspace_member_invites WHERE id = $1 AND deleted_at IS NULL AND NOT accepted)", link.id).
+			"SELECT EXISTS (SELECT 1 FROM workspace_member_invites WHERE id = $1 AND deleted_at IS NULL)", link.id).
 			Scan(&pending); err != nil {
 			t.Fatal(err)
 		}

@@ -774,7 +774,7 @@ components:
         /workspace-invitations?invitation_id={id}&token={token}.
       type: object
       additionalProperties: false
-      required: [id, workspace_id, email, role, accepted, responded_at, created_at, created_by_id, token]
+      required: [id, workspace_id, email, role, responded_at, created_at, created_by_id, token]
       properties:
         id:
           description: The invitation's id, the link's invitation_id.
@@ -788,11 +788,10 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
-        accepted:
-          description: False; an invitation is deleted as it is accepted, and never listed again.
-          type: boolean
         responded_at:
-          description: When the invitation was declined; null while it is pending.
+          description: >-
+            When the invitation was declined; null while it is pending. One
+            that is accepted is deleted at once, and not listed again.
           type: [string, 'null']
           format: date-time
         created_at:

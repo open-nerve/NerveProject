@@ -94,7 +94,7 @@ func logoIn(l apigen.LogoProps) shared.LogoProps {
 		out.InUse = &inUse
 	}
 	if e := l.Emoji; e != nil {
-		out.Emoji = &shared.LogoEmoji{Value: e.Value, URL: e.URL}
+		out.Emoji = &shared.LogoEmoji{Value: e.Value}
 	}
 	if i := l.Icon; i != nil {
 		out.Icon = &shared.LogoIcon{Name: i.Name, Color: i.Color, BackgroundColor: i.BackgroundColor}
@@ -110,7 +110,7 @@ func logoOut(l shared.LogoProps) apigen.LogoProps {
 		out.InUse = &inUse
 	}
 	if e := l.Emoji; e != nil {
-		out.Emoji = &apigen.LogoEmoji{Value: e.Value, URL: e.URL}
+		out.Emoji = &apigen.LogoEmoji{Value: e.Value}
 	}
 	if i := l.Icon; i != nil {
 		out.Icon = &apigen.LogoIcon{Name: i.Name, Color: i.Color, BackgroundColor: i.BackgroundColor}

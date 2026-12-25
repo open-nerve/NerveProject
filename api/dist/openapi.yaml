@@ -6722,7 +6722,6 @@ components:
         - workspace_id
         - email
         - role
-        - accepted
         - responded_at
         - created_at
         - created_by_id
@@ -6740,11 +6739,8 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
-        accepted:
-          description: False; an invitation is deleted as it is accepted, and never listed again.
-          type: boolean
         responded_at:
-          description: When the invitation was declined; null while it is pending.
+          description: When the invitation was declined; null while it is pending. One that is accepted is deleted at once, and not listed again.
           type:
             - string
             - 'null'
@@ -6911,9 +6907,6 @@ components:
       properties:
         value:
           description: The emoji, as the web app's picker gives it.
-          type: string
-        url:
-          description: The address of a custom emoji.
           type: string
     LogoIcon:
       type: object

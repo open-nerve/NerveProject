@@ -131,11 +131,11 @@ func TestIssueViewsSchema(t *testing.T) {
 		refusedBy(t, pool, set("display_properties", value), "23514", "issue_views_display_properties_check")
 	}
 	for _, value := range []string{`{}`, `{"emoji": {"value": "128640"}}`, `{"icon": {"name": "home", "color": "#6d7b8a"}}`,
-		`{"in_use": "icon", "emoji": {"value": "128640", "url": "https://example.com/e.png"}, "icon": {"name": "home", "background_color": "#fff"}}`} {
+		`{"in_use": "icon", "emoji": {"value": "128640"}, "icon": {"name": "home", "background_color": "#fff"}}`} {
 		accepted(t, pool, set("logo_props", value))
 	}
 	for _, value := range []string{`{"unexpected": true}`, `{"in_use": "other"}`, `{"in_use": 17}`, `{"emoji": "x"}`, `{"emoji": {"value": 1}}`,
-		`{"emoji": {"url": null}}`, `{"icon": {"shape": "round"}}`, `{"icon": {"color": null}}`, `{"icon": []}`, `[]`, `"x"`, `null`} {
+		`{"emoji": {"url": "https://example.com/e.png"}}`, `{"icon": {"shape": "round"}}`, `{"icon": {"color": null}}`, `{"icon": []}`, `[]`, `"x"`, `null`} {
 		refusedBy(t, pool, set("logo_props", value), "23514", "issue_views_logo_props_check")
 	}
 	refusedBy(t, pool, set("name", ""), "23514", "issue_views_name_check")

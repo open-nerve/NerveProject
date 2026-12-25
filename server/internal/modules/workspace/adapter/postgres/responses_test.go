@@ -114,9 +114,9 @@ func TestRestoreMember(t *testing.T) {
 	}
 }
 
-// AcceptInvitation records that invitation accepted and deletes it, at the
+// AcceptInvitation records that invitation answered and deletes it, at the
 // same moment, with the accepter; its address is free again. DeclineInvitation
-// records it declined, undeleted: it holds its address. Another invitation
+// records it answered, undeleted: it holds its address. Another invitation
 // of the workspace and one to the same address in another workspace stay
 // pending; the workspace's deleted one to the same address and its declined
 // one stay as they were. A failed write is its error.
@@ -146,19 +146,17 @@ func TestAnsweringAnInvitation(t *testing.T) {
 				t.Fatalf("%s() = %v", tt.name, err)
 			}
 
-			var accepted bool
 			var responded, deleted *time.Time
 			var updatedBy uuid.UUID
 			var updatedAt time.Time
-			if err := pool.QueryRow(context.Background(), `SELECT accepted, responded_at, deleted_at, updated_by_id, updated_at
-				FROM workspace_member_invites WHERE id = $1`, answered.ID).Scan(&accepted, &responded, &deleted, &updatedBy, &updatedAt); err != nil {
+			if err := pool.QueryRow(context.Background(), `SELECT responded_at, deleted_at, updated_by_id, updated_at
+				FROM workspace_member_invites WHERE id = $1`, answered.ID).Scan(&responded, &deleted, &updatedBy, &updatedAt); err != nil {
 				t.Fatal(err)
 			}
-			wantDeleted := tt.accepted
-			if accepted != tt.accepted || responded == nil || !responded.Equal(later) || (deleted != nil) != wantDeleted ||
+			if responded == nil || !responded.Equal(later) || (deleted != nil) != tt.accepted ||
 				(deleted != nil && !deleted.Equal(later)) || updatedBy != carol || !updatedAt.Equal(later) {
-				t.Errorf("the answered invitation: accepted %v, responded %v, deleted %v, by %s at %v; want accepted %v at %v, deleted %v",
-					accepted, responded, deleted, updatedBy, updatedAt, tt.accepted, later, wantDeleted)
+				t.Errorf("the answered invitation: responded %v, deleted %v, by %s at %v; want responded at %v by carol, deleted then %v",
+					responded, deleted, updatedBy, updatedAt, later, tt.accepted)
 			}
 			wantAcme := []string{"dave@corp.com", "erin@corp.com"}
 			if !tt.accepted {
@@ -169,14 +167,14 @@ func TestAnsweringAnInvitation(t *testing.T) {
 			}
 			var pending int
 			if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM workspace_member_invites
-				WHERE id <> $1 AND responded_at IS NULL AND NOT accepted AND deleted_at IS NULL AND updated_at = created_at`, answered.ID).
+				WHERE id <> $1 AND responded_at IS NULL AND deleted_at IS NULL AND updated_at = created_at`, answered.ID).
 				Scan(&pending); err != nil || pending != 2 {
 				t.Errorf("the other invitations still pending, unchanged: %d, %v; want 2", pending, err)
 			}
 			var kept int
 			if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM workspace_member_invites
 				WHERE (id = $1 AND responded_at IS NULL AND deleted_at = $3 OR id = $2 AND responded_at = $3 AND deleted_at IS NULL)
-				  AND NOT accepted AND updated_by_id = $4 AND updated_at = $3`, withdrawn.ID, declined.ID, now, alice).
+				  AND updated_by_id = $4 AND updated_at = $3`, withdrawn.ID, declined.ID, now, alice).
 				Scan(&kept); err != nil || kept != 2 {
 				t.Errorf("the deleted and the declined invitation, unchanged: %d, %v; want 2", kept, err)
 			}

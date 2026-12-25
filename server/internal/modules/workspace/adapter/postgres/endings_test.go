@@ -136,8 +136,8 @@ func TestDeletePendingInvitations(t *testing.T) {
 			acme, beta, gamma := newWorkspace(t, s, "Acme", "acme", alice), newWorkspace(t, s, "Beta", "beta", alice),
 				newWorkspace(t, s, "Gamma", "gamma", alice)
 			earlier := func() {
-				exec(t, pool, `INSERT INTO workspace_member_invites (id, workspace_id, email, role, accepted, responded_at, created_by_id,
-					updated_by_id, created_at, updated_at, deleted_at) VALUES ($1, $2, 'bob@corp.com', 15, true, $4, $3, $3, $4, $4, $4)`,
+				exec(t, pool, `INSERT INTO workspace_member_invites (id, workspace_id, email, role, responded_at, created_by_id,
+					updated_by_id, created_at, updated_at, deleted_at) VALUES ($1, $2, 'bob@corp.com', 15, $4, $3, $3, $4, $4, $4)`,
 					uuid.NewV7(), acme.ID, alice, now.Add(-time.Hour))
 				exec(t, pool, `INSERT INTO workspace_member_invites (id, workspace_id, email, role, created_by_id, updated_by_id, created_at,
 					updated_at, deleted_at) VALUES ($1, $2, 'bob@corp.com', 5, $3, $3, $4, $4, $4)`, uuid.NewV7(), acme.ID, alice, now.Add(-time.Hour))

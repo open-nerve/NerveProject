@@ -2,8 +2,7 @@ package shared
 
 // LogoProps is an icon, a project's (M3 design 3.19, 5.2) or a view's
 // (M7/P3b spec R5): a closed structure, every field optional; the zero
-// value, {} as JSON, is no icon. It is the web app's TLogoProps
-// (web/packages/types/src/common.ts:21-32) and the contract's LogoProps
+// value, {} as JSON, is no icon. It is the contract's LogoProps
 // (api/common.yaml). A jsonb column holds it as this JSON, and its CHECK
 // takes the same keys and value types (projects.logo_props, M3 design 4.6).
 type LogoProps struct {
@@ -12,11 +11,9 @@ type LogoProps struct {
 	Icon  *LogoIcon  `json:"icon,omitempty"`
 }
 
-// LogoEmoji is an emoji icon: its value, or the address of a custom one,
-// which the web app does not request (M3 design 8.5).
+// LogoEmoji is an emoji icon.
 type LogoEmoji struct {
 	Value *string `json:"value,omitempty"`
-	URL   *string `json:"url,omitempty"`
 }
 
 // LogoIcon is a named icon and its colors.
@@ -50,7 +47,7 @@ func (l LogoProps) Check() []*FieldError {
 	}
 	var texts []text
 	if l.Emoji != nil {
-		texts = append(texts, text{"logo_props.emoji.value", l.Emoji.Value}, text{"logo_props.emoji.url", l.Emoji.URL})
+		texts = append(texts, text{"logo_props.emoji.value", l.Emoji.Value})
 	}
 	if l.Icon != nil {
 		texts = append(texts, text{"logo_props.icon.name", l.Icon.Name}, text{"logo_props.icon.color", l.Icon.Color},

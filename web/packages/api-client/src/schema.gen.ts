@@ -4794,11 +4794,9 @@ export interface components {
             /** @description The address invited, normalized. */
             email: string;
             role: components["schemas"]["WorkspaceRole"];
-            /** @description False; an invitation is deleted as it is accepted, and never listed again. */
-            accepted: boolean;
             /**
              * Format: date-time
-             * @description When the invitation was declined; null while it is pending.
+             * @description When the invitation was declined; null while it is pending. One that is accepted is deleted at once, and not listed again.
              */
             responded_at: string | null;
             /** Format: date-time */
@@ -4878,8 +4876,6 @@ export interface components {
         LogoEmoji: {
             /** @description The emoji, as the web app's picker gives it. */
             value?: string;
-            /** @description The address of a custom emoji. */
-            url?: string;
         };
         LogoIcon: {
             name?: string;

@@ -220,8 +220,6 @@ type WorkspaceCreate struct {
 
 // WorkspaceInvitation An invitation of an address to the workspace, pending or declined (responded_at set). Only who may manage the workspace's invitations is given one, with the token of its link: /workspace-invitations?invitation_id={id}&token={token}.
 type WorkspaceInvitation struct {
-	// Accepted False; an invitation is deleted as it is accepted, and never listed again.
-	Accepted  bool      `json:"accepted"`
 	CreatedAt time.Time `json:"created_at"`
 
 	// CreatedByID The account that invited; null once that account is gone.
@@ -233,7 +231,7 @@ type WorkspaceInvitation struct {
 	// ID The invitation's id, the link's invitation_id.
 	ID uuid.UUID `json:"id"`
 
-	// RespondedAt When the invitation was declined; null while it is pending.
+	// RespondedAt When the invitation was declined; null while it is pending. One that is accepted is deleted at once, and not listed again.
 	RespondedAt nullable.Nullable[time.Time] `json:"responded_at"`
 
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.

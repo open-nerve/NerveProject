@@ -18,7 +18,6 @@ type Invitation struct {
 	WorkspaceID uuid.UUID
 	Email       string // normalized (M3 design 3.13)
 	Role        shared.Role
-	Accepted    bool
 	RespondedAt *time.Time
 	CreatedAt   time.Time
 	CreatedByID *uuid.UUID

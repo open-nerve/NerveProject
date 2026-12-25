@@ -94,11 +94,11 @@ var projectNames = []string{
 // The project tables' CHECKs accept what the domain writes and reject what
 // bypasses it (M3 design 3.16, 3.17, 3.19, 4.6–4.10). projects_logo_props_check
 // takes five valid values, the four of 4.6 and the web app's create body,
-// and refuses twenty counterexamples: the ten of 4.6, Codex S5's two among
-// them; one for each conjunct those ten leave untried (the emoji's keys and
-// url; the icon an object, its name and background color); and a second
-// wrong type for each of the five texts, so that none of their checks
-// weakened to "not that one type" passes.
+// and refuses nineteen counterexamples: the ten of 4.6, Codex S5's two among
+// them; one for each conjunct those ten leave untried (the emoji's keys, the
+// address of a custom one among them; the icon an object, its name and
+// background color); and a second wrong type for each of the four texts, so
+// that none of their checks weakened to "not that one type" passes.
 func TestProjectChecksRejectCounterexamples(t *testing.T) {
 	ctx := context.Background()
 	pool := newPool(t, pgtest.NewDatabase(t))
@@ -130,7 +130,7 @@ func TestProjectChecksRejectCounterexamples(t *testing.T) {
 		"UPDATE projects SET logo_props = '{}'",
 		`UPDATE projects SET logo_props = '{"emoji": {"value": "128640"}}'`,
 		`UPDATE projects SET logo_props = '{"icon": {"name": "home", "color": "#6d7b8a"}}'`,
-		`UPDATE projects SET logo_props = '{"in_use": "icon", "emoji": {"value": "128640", "url": "https://example.com/e.png"}, ` +
+		`UPDATE projects SET logo_props = '{"in_use": "icon", "emoji": {"value": "128640"}, ` +
 			`"icon": {"name": "home", "color": "#6d7b8a", "background_color": "#ffffff"}}'`,
 		`UPDATE projects SET logo_props = '{"in_use": "emoji", "emoji": {"value": "128640"}}'`,
 		`UPDATE projects SET name = E'研发 Web_2 [beta] \\ /'`,
@@ -174,14 +174,13 @@ func TestProjectChecksRejectCounterexamples(t *testing.T) {
 		{"logo_props' icon with an unknown key", `UPDATE projects SET logo_props = '{"icon": {"shape": "round"}}'`, "projects_logo_props_check"},
 		{"logo_props' icon color null", `UPDATE projects SET logo_props = '{"icon": {"color": null}}'`, "projects_logo_props_check"},
 		{"logo_props' emoji with an unknown key", `UPDATE projects SET logo_props = '{"emoji": {"shape": "x"}}'`, "projects_logo_props_check"},
-		{"logo_props' emoji url a number", `UPDATE projects SET logo_props = '{"emoji": {"url": 1}}'`, "projects_logo_props_check"},
+		{"logo_props' emoji with an address", `UPDATE projects SET logo_props = '{"emoji": {"url": "https://example.com/e.png"}}'`, "projects_logo_props_check"},
 		{"logo_props' icon a string", `UPDATE projects SET logo_props = '{"icon": "x"}'`, "projects_logo_props_check"},
 		{"logo_props' icon name a number", `UPDATE projects SET logo_props = '{"icon": {"name": 1}}'`, "projects_logo_props_check"},
 		{"logo_props' icon background_color a number", `UPDATE projects SET logo_props = '{"icon": {"background_color": 1}}'`,
 			"projects_logo_props_check"},
 		// Each text's second wrong type.
 		{"logo_props' emoji value a boolean", `UPDATE projects SET logo_props = '{"emoji": {"value": true}}'`, "projects_logo_props_check"},
-		{"logo_props' emoji url null", `UPDATE projects SET logo_props = '{"emoji": {"url": null}}'`, "projects_logo_props_check"},
 		{"logo_props' icon name an array", `UPDATE projects SET logo_props = '{"icon": {"name": []}}'`, "projects_logo_props_check"},
 		{"logo_props' icon color a number", `UPDATE projects SET logo_props = '{"icon": {"color": 1}}'`, "projects_logo_props_check"},
 		{"logo_props' icon background_color an object", `UPDATE projects SET logo_props = '{"icon": {"background_color": {}}}'`,
