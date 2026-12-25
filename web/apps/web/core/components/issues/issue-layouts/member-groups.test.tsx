@@ -107,6 +107,12 @@ afterEach(async () => {
 });
 
 const group = (key: string, data: Issue[]) => ({ key, total: data.length, data, next_cursor: null });
+/** A column of a board's lanes, no work item in two of its cells. */
+const columnOf = (key: string, cells: ReturnType<typeof group>[]) => ({
+  key,
+  total: cells.flatMap(({ data }) => data).length,
+  subgroups: cells,
+});
 async function list(query: Record<string, string>, page: IssueListPage) {
   await answered(
     tab.nerve,
@@ -131,9 +137,15 @@ const work = (grouping: People) => {
   return list({ group_by: grouping === "assignees" ? "assignee_id" : "created_by_id" }, { total: 4, groups });
 };
 
-type Shown = { layout: "list" | "board" | "lanes"; grouping: TIssueGroupByOptions; lanes?: People };
+type Shown = {
+  layout: "list" | "board" | "lanes";
+  grouping: TIssueGroupByOptions;
+  lanes?: TIssueGroupByOptions;
+  /** The page's option to show its empty groups is off. */
+  hidesEmpty?: boolean;
+};
 /** The project page's host of its layout, its drops sent by the page's drag hook as the page's roots send them. */
-const Host = observer(function Host({ layout, grouping, lanes }: Shown) {
+const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = false }: Shown) {
   const issues = tab.app.issue.projectIssues;
   const onDrop = useGroupIssuesDragNDrop(EIssuesStoreType.PROJECT, "sort_order", grouping, lanes);
   const common = {
@@ -146,7 +158,7 @@ const Host = observer(function Host({ layout, grouping, lanes }: Shown) {
     collapsedGroups: { group_by: [], sub_group_by: [] },
     canEditProperties: () => true,
     handleOnDrop: onDrop,
-    showEmptyGroup: true,
+    showEmptyGroup: !hidesEmpty,
     loadMoreIssues: () => {},
     handleCollapsedGroups: () => {},
     disableIssueCreation: false,
@@ -197,6 +209,8 @@ const names = () =>
   [...host.querySelectorAll(".line-clamp-1.inline-block.truncate.font-medium")].map(
     (name) => name.firstChild!.nodeValue
   );
+/** The names on the headers of a board's lanes. */
+const lanes = () => [...host.querySelectorAll("button[aria-expanded] .line-clamp-1")].map((name) => name.textContent);
 /** Drags the card of the work item from its group (or cell) to the end of another one, and drops it. */
 async function drag(id: string, from: At, to: At) {
   const source = target(...from);
@@ -266,8 +280,7 @@ it("shows a board's cell whose column and whose lane are of people who are no me
   await cell();
   await show({ layout: "lanes", grouping: "assignees", lanes: "created_by" });
   expect(names()).toEqual(["Ann", "Leo", "common.none"]);
-  const lanes = [...host.querySelectorAll("button[aria-expanded] .line-clamp-1")].map((name) => name.textContent);
-  expect(lanes).toEqual(["Ann", "Gil"]);
+  expect(lanes()).toEqual(["Ann", "Gil"]);
   expect(rows().filter(([, ids]) => ids!.length > 0)).toEqual([["u-Leo u-Gil", ["x"]]]);
 });
 
@@ -368,7 +381,7 @@ it.each(layouts)("offers no new work item in the %s's group of a person who is n
 const confirm = (id: string, fields: Partial<Issue>) =>
   act(async () => {
     expect(tab.nerve.calls.map(({ method, path }) => [method, path])).toEqual([["PATCH", `/api/v0/issues/${id}`]]);
-    tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf(id), ...fields, updated_at: "2026-10-29T00:00:00Z" }));
+    tab.nerve.calls[0]!.answer(json(200, { ...issueDetailOf(id), updated_at: "2026-10-29T00:00:00Z", ...fields }));
     await vi.advanceTimersByTimeAsync(100);
     tab.nerve.calls.length = 0;
   });
@@ -444,9 +457,91 @@ it("takes a former member's lane away from the board with the last of his work i
     }
   );
   await show({ layout: "lanes", grouping: "priority", lanes: "assignees" });
-  const lanes = () => [...host.querySelectorAll("button[aria-expanded] .line-clamp-1")].map((name) => name.textContent);
   expect(lanes()).toEqual(["Ann", "Leo", "common.none"]);
   await drag("x", ["none", "u-Leo"], ["none", "u-Ann"]);
   await confirm("x", { assignee_ids: ["u-Ann"], sort_order: 65535 });
   expect(lanes()).toEqual(["Ann", "common.none"]);
+});
+
+// A cell of a board's lanes read alone brings its own total, not its column's nor its lane's, which only a read of the
+// whole list does.
+describe("a work item that came to a board of lanes by its cell's own read", () => {
+  /** The page held y archived; a read of it brings it restored, and the page reads anew the one cell it is in. */
+  async function restored(y: Issue, inside: { group_key: string; sub_group_key: string }) {
+    const { issue: issues } = tab.app;
+    await act(async () => {
+      issues.issues.acceptRead({ ...y, archived_at: "2026-10-28T00:00:00Z" }, issues.captureRead());
+      issues.issues.acceptRead({ ...y, updated_at: "2026-10-30T00:00:00Z" }, issues.captureRead());
+      await answered(
+        tab.nerve,
+        () => issues.projectIssues.currentList!.refreshStale(),
+        ["GET", "/api/v0/projects/A/issues"],
+        { total: 1, data: [y], next_cursor: null },
+        "the cell"
+      );
+    });
+    expect(tab.nerve.calls.map(({ query }) => query)).toEqual([expect.objectContaining(inside)]);
+    tab.nerve.calls.length = 0;
+  }
+
+  it("is shown in a former member's column, gone with their last work item before", async () => {
+    const a = listIssue("a", 1000, { assignee_ids: ["u-Ann"] });
+    const x = listIssue("x", 2000, { assignee_ids: ["u-Leo"] });
+    await list(
+      { group_by: "assignee_id", sub_group_by: "priority" },
+      {
+        total: 2,
+        groups: [columnOf("u-Ann", [group("none", [a])]), columnOf("u-Leo", [group("none", [x])])],
+        subgroup_totals: [{ key: "none", total: 2 }],
+      }
+    );
+    await show({ layout: "lanes", grouping: "assignees", lanes: "priority" });
+    await drag("x", ["u-Leo", "none"], ["u-Ann", "none"]);
+    await confirm("x", { assignee_ids: ["u-Ann"], sort_order: 66535 });
+    expect(names()).toEqual(["Ann", "common.none"]);
+
+    const y = listIssue("y", 3000, { assignee_ids: ["u-Leo"] });
+    await restored(y, { group_key: "u-Leo", sub_group_key: "none" });
+    expect(names()).toEqual(["Ann", "Leo", "common.none"]);
+    expect(rows()).toContainEqual(["u-Leo none", ["y"]]);
+  });
+
+  it("is shown with the empty groups hidden too, whatever its lane's and its column's totals say", async () => {
+    const w = listIssue("w", 1000, { assignee_ids: ["u-Ann"], priority: "high" });
+    const x = listIssue("x", 2000, { assignee_ids: ["u-Ann"], priority: "none" });
+    const z = listIssue("z", 3000, { assignee_ids: ["u-Leo"], priority: "none" });
+    await list(
+      { group_by: "priority", sub_group_by: "assignee_id" },
+      {
+        total: 3,
+        groups: [columnOf("high", [group("u-Ann", [w])]), columnOf("none", [group("u-Ann", [x]), group("u-Leo", [z])])],
+        subgroup_totals: [
+          { key: "u-Ann", total: 2 },
+          { key: "u-Leo", total: 1 },
+        ],
+      }
+    );
+    await show({ layout: "lanes", grouping: "priority", lanes: "assignees", hidesEmpty: true });
+    await drag("z", ["none", "u-Leo"], ["none", "u-Ann"]);
+    await confirm("z", { assignee_ids: ["u-Ann"], priority: "none", sort_order: 67535 });
+    expect(lanes()).toEqual(["Ann"]);
+
+    const y = listIssue("y", 4000, { assignee_ids: ["u-Leo"], priority: "none" });
+    await restored(y, { group_key: "none", sub_group_key: "u-Leo" });
+    expect(lanes()).toEqual(["Ann", "Leo"]);
+    expect(rows()).toContainEqual(["none u-Leo", ["y"]]);
+
+    // the others leave its column, whose total does not count it
+    await drag("x", ["none", "u-Ann"], ["high", "u-Ann"]);
+    await confirm("x", { assignee_ids: ["u-Ann"], priority: "high", sort_order: 66535 });
+    await drag("z", ["none", "u-Ann"], ["high", "u-Ann"]);
+    await confirm("z", {
+      assignee_ids: ["u-Ann"],
+      priority: "high",
+      sort_order: 68535,
+      updated_at: "2026-10-31T00:00:00Z",
+    });
+    expect(names()).toEqual(["high", "none"]);
+    expect(rows()).toContainEqual(["none u-Leo", ["y"]]);
+  });
 });

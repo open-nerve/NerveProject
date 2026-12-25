@@ -125,29 +125,11 @@ export const KanBan = observer(function KanBan(props: IKanBan) {
 
   if (!list) return null;
 
-  const visibilityGroupBy = (_list: IGroupByColumn): { showGroup: boolean; showIssues: boolean } => {
-    if (sub_group_by) {
-      const groupVisibility = {
-        showGroup: true,
-        showIssues: true,
-      };
-      if (!showEmptyGroup) {
-        groupVisibility.showGroup = (getGroupIssueCount(_list.id, undefined, false) ?? 0) > 0;
-      }
-      return groupVisibility;
-    } else {
-      const groupVisibility = {
-        showGroup: true,
-        showIssues: true,
-      };
-      if (!showEmptyGroup) {
-        if ((getGroupIssueCount(_list.id, undefined, false) ?? 0) > 0) groupVisibility.showGroup = true;
-        else groupVisibility.showGroup = false;
-      }
-      if (collapsedGroups?.group_by.includes(_list.id)) groupVisibility.showIssues = false;
-      return groupVisibility;
-    }
-  };
+  const visibilityGroupBy = (_list: IGroupByColumn): { showGroup: boolean; showIssues: boolean } => ({
+    showGroup: showEmptyGroup || groupIds.includes(_list.id),
+    // a board of lanes collapses its lanes, not its columns
+    showIssues: !!sub_group_by || !collapsedGroups?.group_by.includes(_list.id),
+  });
 
   const isGroupByCreatedBy = group_by === "created_by";
   const approximateCardHeight = getApproximateCardHeight(displayProperties);
