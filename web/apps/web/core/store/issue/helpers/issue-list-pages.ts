@@ -43,7 +43,7 @@ export class IssueListPages {
   private readonly continuing = observable.map<string, symbol>();
   private source = 0;
   constructor(private readonly list: IssueListBinding) {}
-  /** The caller's permissions have changed: nothing sent under the ones before is waited for. */
+  /** Nothing sent so far is waited for: the caller's permissions have changed, or the store keeps the list no longer. */
   forget(): void {
     runInAction(() => {
       this.starting.clear();
@@ -119,13 +119,13 @@ export class IssueListPages {
     soFar: () => PagedGroups | undefined
   ): Promise<void> {
     const first = await send(() => this.readStart(part));
-    await Promise.all(
-      pageAnswer(first).read.rowParts.map(async (one) => {
-        if (!(await this.readOn(one, first, send))) return;
-        const made = soFar();
-        if (made && !addsUp(groupAt(made, one))) await this.readOn(one, await send(() => this.readStart(one)), send);
-      })
-    );
+    // Given in one page, a part is of one piece, and has no more.
+    const further = pageAnswer(first).read.rowParts.filter((one) => groupAt(first, one)?.nextCursor);
+    const made = await this.readOn(further, send, soFar);
+    const apart = further.filter((one) => made && !addsUp(groupAt(made, one)));
+    if (!apart.length) return;
+    await Promise.all(apart.map((one) => send(() => this.readStart(one))));
+    await this.readOn(further, send, soFar);
   }
   /**
    * The first page of part, or of the whole list: a grouped list's own one of each group, but of one part as many rows as
@@ -138,22 +138,38 @@ export class IssueListPages {
     return this.read({ part, first: true, cursor: null, lower: null, limit });
   }
   /**
-   * Reads part on from its first page by nerve's cursor, however few rows a page comes with, to as many rows as it shows
-   * the user; gives whether that took another page.
+   * Reads the parts on from their first pages to as many rows as they show the user; gives what the list would then
+   * show. The rows read are those it would show by now, counted again once those missing have come: a page may give what
+   * the user has moved away since it was asked for.
    */
-  private async readOn(part: PagePart, first: PagedGroups, send: Send<PagedGroups>): Promise<boolean> {
-    let page = groupAt(first, part);
-    let missing = this.rows(part).length - (page?.rows.length ?? 0);
-    let several = false;
+  private async readOn(
+    parts: readonly PagePart[],
+    send: Send<PagedGroups>,
+    soFar: () => PagedGroups | undefined
+  ): Promise<PagedGroups | undefined> {
+    for (;;) {
+      const made = soFar();
+      const further = parts.flatMap((part) => {
+        const read = made && groupAt(made, part);
+        const missing = this.rows(part).length - (read?.rows.length ?? 0);
+        return read?.nextCursor && missing > 0 ? [this.readRows(part, read, missing, send)] : [];
+      });
+      if (!further.length) return made;
+      // oxlint-disable-next-line no-await-in-loop -- How many are missing still is known once these are in.
+      await Promise.all(further);
+    }
+  }
+  /** Reads so many rows of part from where a page of it ends, by nerve's cursors, however few each page comes with. */
+  private async readRows(part: PagePart, from: Group, count: number, send: Send<PagedGroups>): Promise<void> {
+    let page: Group | undefined = from;
+    let missing = count;
     while (page?.nextCursor && missing > 0) {
       const { nextCursor: cursor, cursorBoundary: lower } = page;
       const limit = Math.min(MOST, missing);
       // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
       page = groupAt(await send(() => this.read({ part, first: false, cursor, lower, limit })), part);
       missing -= page?.rows.length ?? 0;
-      several = true;
     }
-    return several;
   }
   /**
    * Reads part on from where it ends; gives the list as it is when part has no page more. A read of it from its start
@@ -204,12 +220,13 @@ export class IssueListPages {
     return first ? this.isReading(part) : this.continuing.has(keyOf(part));
   }
   /**
-   * What the list, or one part of it, is being read for: "init-loader", while the list has nothing to show; "mutation",
-   * read again under what it shows; "pagination", the part's next page. A work item read again meanwhile is none of it.
+   * What the list is being read for: any of it, one part of it, or the list as a whole (null). "init-loader", while it
+   * has nothing to show; "mutation", read again under what it shows; "pagination", the part's next page. A work item
+   * read again meanwhile is none of it.
    */
-  loader(part?: PagePart): TLoader {
-    if (!part) return this.starting.size ? (this.list.value ? "mutation" : "init-loader") : undefined;
-    const key = keyOf(part);
-    return this.continuing.has(key) ? "pagination" : this.starting.has(key) ? "mutation" : undefined;
+  loader(part?: PagePart | null): TLoader {
+    if (part && this.continuing.has(keyOf(part))) return "pagination";
+    const out = part === undefined ? this.starting.size > 0 : this.starting.has(keyOf(part));
+    return out ? (this.list.value ? "mutation" : "init-loader") : undefined;
   }
 }

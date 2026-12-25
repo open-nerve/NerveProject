@@ -8,7 +8,15 @@ import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { changedElsewhere, deletedIssue, issueDetailOf, issueStoreTab, listIssue, wholeView } from "../fake-issues";
+import {
+  changedElsewhere,
+  deletedIssue,
+  issueDetailOf,
+  issueStoreTab,
+  listIssue,
+  requestedIssue,
+  wholeView,
+} from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -75,6 +83,23 @@ const nudged = (id: string, key: number, fields: Partial<Issue> = {}) => {
   nerve.set(now);
   changedElsewhere(tab, now);
 };
+/** The user moves the work item, of that place, to the state, and nerve has it there; gives what brings him the answer. */
+const movingByUser = async (id: string, key: number, state_id: string) => {
+  const { writes } = tab.app.issue;
+  const sent = await requestedIssue(
+    tab.nerve,
+    () => writes.updateIssue(id, () => ({ state_id }), undefined, tab.app.issue.scope("ws", "A")),
+    ["PATCH", `/api/v0/issues/${id}`]
+  );
+  const now = listIssue(id, key, { state_id, updated_at: "2026-10-30T00:00:00Z" });
+  nerve.set(now);
+  return async () => {
+    sent.call.answer(json(200, { ...issueDetailOf(id), ...now }));
+    await sent.promise;
+  };
+};
+/** The user has moved it so. */
+const movedByUser = async (...move: Parameters<typeof movingByUser>) => (await movingByUser(...move))();
 /** The n-th request held, once it is sent. */
 const request = async (n: number) => {
   await until(() => held.length >= n, `request ${n} for the list`);
@@ -329,6 +354,66 @@ describe("a list read again comes back as far as the user has read it", () => {
     expect([list.value?.total, list.group("A")?.total, list.group("B")?.total]).toEqual([5, 3, 2]);
   });
 
+  it.each([
+    ["in one request more", 4, undefined, "a3a4"],
+    ["in as many as that takes", 6, 2, "a3a4a5a6"],
+  ])("though the user moves away meanwhile what its first page gives: %s", async (_, count, most, left) => {
+    nerve = states({ A: count + 1, B: 1 }, most);
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    for (let rows = 2; rows < count; rows += 2) {
+      // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
+      await list.fetchNext("A");
+    }
+    holding = true;
+    const again = track(list.fetchFirst());
+    const first = await request(1);
+    const before = json(200, nerve.page(first.query));
+    await movedByUser("a1", 0, "B");
+    await movedByUser("a2", 10, "B");
+    expect(shown(list, "A"), "at once").toBe(left);
+    first.answer(before);
+    for (let n = 2; n <= count / 2; n++) {
+      // oxlint-disable-next-line no-await-in-loop
+      nerve.answer(await request(n));
+    }
+    await until(() => again.settled, "the read again");
+    expect([shown(list, "A"), list.group("A")?.total]).toEqual([left, count - 1]);
+    await quiet();
+    expect(held).toHaveLength(count / 2);
+  });
+
+  it("though he hears that nerve has moved one into a group once that is read, another group still out", async () => {
+    nerve = states({ A: 5, B: 4, C: 1 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    await list.fetchNext("A");
+    await list.fetchNext("B");
+    holding = true;
+    const again = track(list.fetchFirst());
+    const first = await request(1);
+    const confirm = await movingByUser("c1", 0, "A");
+    nerve.answer(first);
+    const [ofA, ofB] = [await request(2), await request(3)];
+    nerve.answer(ofA);
+    await quiet();
+    await confirm();
+    expect(shown(list, "A"), "at once").toBe("a1c1a2a3a4");
+    nerve.answer(ofB);
+    nerve.answer(await request(4));
+    await until(() => again.settled, "the read again");
+    expect(["A", "B", "C"].map((group) => shown(list, group))).toEqual(["a1c1a2a3a4", "b1b2b3b4", ""]);
+    expect(asked().slice(1)).toEqual(
+      [
+        { group_key: "A", limit: "2" },
+        { group_key: "B", limit: "2" },
+        { group_key: "A", limit: "1" },
+      ].map((one) => expect.objectContaining(one))
+    );
+    await quiet();
+    expect(held).toHaveLength(4);
+  });
+
   it("stays as it was when one of its pages fails, and is read again whole by the retry", async () => {
     nerve = new FakeIssueLists(
       [..."abcd"].map((id, n) => listIssue(id, n * 10)),
@@ -417,6 +502,27 @@ describe("someone else's change between the requests of one read of a list", () 
     await quiet();
     expect(whole(list)).toEqual([after, nerve.page({ group_by: "state_id", group_key: "A" }).total, []]);
     expect(held).toHaveLength(3);
+  });
+
+  it("has that group alone read once more, and none that adds up beside it", async () => {
+    nerve = states({ A: 4, B: 4 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    await list.fetchNext("A");
+    await list.fetchNext("B");
+    holding = true;
+    const again = track(list.fetchFirst());
+    nerve.answer(await request(1));
+    const further = [await request(2), await request(3)];
+    changed("a4", -10, { state_id: "A" });
+    for (const one of further) nerve.answer(one);
+    const more = await request(4);
+    expect(more.query).toMatchObject({ group_key: "A", limit: "4" });
+    nerve.answer(more);
+    await until(() => again.settled, "the read again");
+    await quiet();
+    expect([shown(list, "A"), shown(list, "B")]).toEqual(["a4a1a2a3", "b1b2b3b4"]);
+    expect(held).toHaveLength(4);
   });
 
   it("has the group read once more only, though it changes once more between the requests of that", async () => {
@@ -685,16 +791,17 @@ describe("what a list says it is read for", () => {
   it("is a first read only while it has nothing to show, and a read again while it has", async () => {
     nerve = listed("abc");
     const { issues, first, read } = await opened();
-    expect(issues.getIssueLoader()).toBe("init-loader");
+    const whole = () => [issues.getIssueLoader(), issues.currentList!.loader(null)];
+    expect(whole()).toEqual(["init-loader", "init-loader"]);
     nerve.answer(first);
     await until(() => read.settled, "the first read");
     expect([issues.getIssueLoader(), issues.getIssueLoader("")]).toEqual([undefined, undefined]);
     const again = track(issues.currentList!.fetchFirst());
     const second = await request(2);
-    expect(issues.getIssueLoader()).toBe("mutation");
+    expect(whole()).toEqual(["mutation", "mutation"]);
     nerve.answer(second);
     await until(() => again.settled, "the read again");
-    expect(issues.getIssueLoader()).toBeUndefined();
+    expect(whole()).toEqual([undefined, undefined]);
   });
 
   it("is a first read again once the caller has lost the project and got it back", async () => {
@@ -710,7 +817,7 @@ describe("what a list says it is read for", () => {
     expect(issues.getIssueLoader()).toBe("init-loader");
   });
 
-  it("is a read again of the group that is read again, and none of the others", async () => {
+  it("is a read again of the group that is read again, and none of the others nor of the list as a whole", async () => {
     nerve = new FakeIssueLists(
       ["A", "B"].map((state_id, n) => listIssue(state_id.toLowerCase(), n * 10, { state_id }))
     );
@@ -725,6 +832,7 @@ describe("what a list says it is read for", () => {
       "mutation",
       undefined,
     ]);
+    expect(issues.currentList!.loader(null)).toBeUndefined();
     nerve.answer(ofA);
     await until(() => again.settled, "A's read again");
     expect([issues.getIssueLoader(), issues.getIssueLoader("A")]).toEqual([undefined, undefined]);

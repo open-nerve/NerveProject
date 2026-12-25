@@ -144,7 +144,7 @@ export class IssueListBinding {
   deletedSince(serial: number): boolean {
     return this.root.deletedSince(serial, this.projectIDs, this.scope.workspaceID);
   }
-  loader(part?: PagePart): TLoader {
+  loader(part?: PagePart | null): TLoader {
     return this.pages.loader(part);
   }
   fetchFirst = () => this.fetch({ part: null, first: true });
