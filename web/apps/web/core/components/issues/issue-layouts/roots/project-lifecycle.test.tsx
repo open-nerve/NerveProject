@@ -207,14 +207,14 @@ it("spreadsheet child refusal has an accessible expansion control and a read-onl
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   await act(async () => children()[1]!.answer(problem(403, "forbidden")));
 });
-it.each(
-  (["list", "spreadsheet"] as const).flatMap((layout) =>
-    [
-      { children: ["child"], reads: "nothing more" },
-      { children: ["child", "another"], reads: "its parent, whose row says one" },
-    ].map((read) => ({ layout, ...read }))
-  )
-)("$layout: a row expanded to $children.length reads $reads, and stays where it is", async ({ layout, children }) => {
+it.each([
+  { layout: "list", children: ["child"], reads: "nothing more" },
+  { layout: "list", children: ["child", "another"], reads: "its parent, whose row says one" },
+  { layout: "spreadsheet", children: ["child"], reads: "nothing more" },
+  { layout: "spreadsheet", children: ["child", "another"], reads: "its parent, whose row says one" },
+] as const)("$layout: a row expanded to $children.length reads $reads, and stays where it is", async (expanded) => {
+  const { layout } = expanded;
+  const children: readonly string[] = expanded.children;
   await mount(layout);
   const row = document.querySelector("#issue-parent");
   tab.nerve.respond = (call) => {
