@@ -70,6 +70,10 @@ func stillURL(value string) bool {
 	return value != "" && err == nil
 }
 
+// maxColor is how long the value of such an attribute may be. No color is that
+// long, and the editor writes a text's colors anew in every block.
+const maxColor = 64
+
 func editorColorAttribute(tag, key string) bool {
 	return key == "data-text-color" || key == "data-background-color" || ((tag == "tr" || tag == "td" || tag == "th") && (key == "background" || key == "textcolor"))
 }

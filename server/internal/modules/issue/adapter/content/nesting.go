@@ -49,6 +49,7 @@ type nesting struct {
 	count map[string]int // the formatting elements open, by name
 	total int            // the formatting elements open
 	left  map[string]int // the start tags left out whose end tags are to come, by name
+	ended bool           // whether the last tag of a link, or end tag, surely ended an element
 }
 
 func newNesting() *nesting {
@@ -66,7 +67,7 @@ func (n *nesting) start(token html.Token) bool {
 		return true
 	}
 	if name == "a" {
-		n.close(name) // A link ends where the next one begins.
+		n.ended = n.close(name) // A link ends where the next one begins.
 	}
 	if formatting[name] {
 		if n.total == maxFormatting || n.count[name] == maxAlike {
@@ -86,7 +87,7 @@ func (n *nesting) end(name string) bool {
 		n.left[name]--
 		return false
 	}
-	n.close(name)
+	n.ended = n.close(name)
 	return true
 }
 
@@ -94,8 +95,8 @@ func (n *nesting) end(name string) bool {
 // here surely closes it: a formatting element across few enough others, none
 // of them a part of a table; any other only when the elements inside it are
 // all formatting. It looks at no more than those limits allow, so an end tag
-// costs the same in a body of any depth.
-func (n *nesting) close(name string) {
+// costs the same in a body of any depth. It reports whether one is closed.
+func (n *nesting) close(name string) bool {
 	inside := 0
 	for i := len(n.open) - 1; i >= 0; i-- {
 		switch open := n.open[i]; {
@@ -105,12 +106,13 @@ func (n *nesting) close(name string) {
 				n.count[name]--
 				n.total--
 			}
-			return
+			return true
 		case formatting[open]:
 		case !formatting[name] || tableParts[open] || inside == maxInside:
-			return
+			return false
 		default:
 			inside++
 		}
 	}
+	return false
 }

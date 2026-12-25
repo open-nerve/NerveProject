@@ -26,10 +26,13 @@ var separators = map[string]bool{
 type projection struct {
 	body       domain.RichText
 	html, text strings.Builder
+	links      links
 }
 
 func (p *projection) write(token html.Token) {
+	from := p.html.Len()
 	p.html.WriteString(token.String())
+	p.links.follow(token, from, p.html.Len())
 	if token.Type == html.TextToken {
 		p.text.WriteString(token.Data)
 		return
@@ -60,7 +63,7 @@ func (p *projection) write(token html.Token) {
 }
 
 func (p *projection) richText() domain.RichText {
-	p.body.HTML = p.html.String()
+	p.body.HTML = p.links.without(p.html.String())
 	p.body.Text = strings.Join(strings.Fields(p.text.String()), " ")
 	return p.body
 }

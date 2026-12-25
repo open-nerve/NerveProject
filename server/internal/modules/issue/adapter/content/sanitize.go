@@ -30,8 +30,8 @@ func NewSanitizer() *Sanitizer { return &Sanitizer{policy: editorPolicy()} }
 // answers again changes nothing.
 func (s *Sanitizer) Clean(input string) domain.RichText {
 	tokenizer := html.NewTokenizer(strings.NewReader(s.policy.Sanitize(input)))
-	var body projection
 	nesting := newNesting()
+	body := projection{links: links{nesting: nesting}}
 	for tokenizer.Next() != html.ErrorToken {
 		token := tokenizer.Token()
 		switch token.Type {
@@ -81,7 +81,7 @@ func attributes(token html.Token) []html.Attribute {
 			}
 		case editorColorAttribute(token.Data, attr.Key):
 			attr.Val = strings.TrimSpace(attr.Val)
-			if !colors.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
+			if len(attr.Val) > maxColor || !colors.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
 				continue
 			}
 		}

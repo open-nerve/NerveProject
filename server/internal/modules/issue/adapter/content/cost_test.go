@@ -39,6 +39,13 @@ func TestCleanCostsAboutTheBody(t *testing.T) {
 		{"end tags of nothing open", repeat("</b></div>")},
 		{"elements nested as deep as the body is long", func(n int) string { return repeat("<div>")(5*n/11) + repeat("</div>")(6*n/11) }},
 		{"links without an address", repeat("<a>")},
+		{"a link through half of the body", func(n int) string {
+			return `<a href="/` + repeat("a")(n/2) + `">` + repeat("<p>x</p>")(n/2) + "</a>"
+		}},
+		{"links in a cell of a table in a link", func(n int) string {
+			return `<a href="/x"><table><tr><td>` + repeat(`x<a href="/y">y</a>`)(n) + "</td></tr></table></a>"
+		}},
+		{"links that are repeated past the limit", repeat(`<a href="/` + strings.Repeat("a", 800) + `">` + strings.Repeat("x<hr>", 90) + "</a>")},
 		{"images without a source", repeat(`<image-component src="javascript:x">`)},
 		{"mentions", repeat(`<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"/>`)},
 		{"attributes", func(n int) string { return "<p" + each(` a#="x"`)(n) + ">x</p>" }},
