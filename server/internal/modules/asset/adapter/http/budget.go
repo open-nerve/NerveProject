@@ -3,47 +3,14 @@ package httpadapter
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"sync"
 	"time"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/gate"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 const uploadResponseGrace = 5 * time.Second
-
-// readSlotWait is how long a read waits for a slot before it is refused. An
-// image is read in milliseconds, so the images of a page, which all come at
-// once, get their turn long before that; a read that does not is behind slow
-// downloads, and is better refused than left hanging. The server's global read
-// and write timeouts go on while it waits: this is far below the shipped ones.
-const readSlotWait = 5 * time.Second
-
-// slots bound how many transfers of a kind run at once.
-type slots struct {
-	kind string // "upload" or "read", for the log
-	gate *gate.Keyed[struct{}]
-}
-
-// claim takes one of s for r and returns its release. When it gets none it
-// answers r itself: 503 server_busy, whose cause goes with it for the log
-// (httpserver.APIErrors.Write), or 499 when r's client went away while it
-// waited.
-func (t *Transfer) claim(w http.ResponseWriter, r *http.Request, s slots) (func(), bool) {
-	release, err := s.gate.Enter(r.Context(), struct{}{})
-	if err == nil {
-		return release, true
-	}
-	if errors.Is(err, gate.ErrFull) || errors.Is(err, gate.ErrTimeout) {
-		err = fmt.Errorf("%w (the %s slots: %w)", shared.ServerBusy(time.Second), s.kind, err)
-	}
-	t.failed(w, r, err)
-	return nil, false
-}
 
 // transferBudget uses the real monotonic runtime clock: socket deadlines cannot
 // follow the application business clock or a clock used to test signed expiry.
