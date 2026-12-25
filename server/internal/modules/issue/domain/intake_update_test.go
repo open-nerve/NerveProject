@@ -15,7 +15,7 @@ import (
 // updateIssue's would be, checked by its rules: each field it gives, and
 // none it does not; the name trimmed; a problem in the same 422.
 func TestCheckIntakeIssueUpdate(t *testing.T) {
-	name, html, skip, high := "  Fix login  ", "<p>Steps</p>", true, Priority("high")
+	name, html, high := "  Fix login  ", "<p>Steps</p>", Priority("high")
 	ids := []uuid.UUID{uuid.NewV7()}
 	day, _ := shared.ParseDate("2026-12-01")
 	trimmed := "Fix login"
@@ -26,7 +26,7 @@ func TestCheckIntakeIssueUpdate(t *testing.T) {
 		{IntakeIssueUpdate{}, IssuePatch{}},
 		{IntakeIssueUpdate{Name: &name, Priority: &high, AssigneeIDs: &ids, LabelIDs: &ids, SetTargetDate: true, TargetDate: &day},
 			IssuePatch{Name: &trimmed, Priority: &high, AssigneeIDs: &ids, LabelIDs: &ids, SetTargetDate: true, TargetDate: &day}},
-		{IntakeIssueUpdate{DescriptionHTML: &html, SkipActivity: &skip}, IssuePatch{DescriptionHTML: &html, SkipActivity: &skip}},
+		{IntakeIssueUpdate{DescriptionHTML: &html}, IssuePatch{DescriptionHTML: &html}},
 		{IntakeIssueUpdate{SetTargetDate: true}, IssuePatch{SetTargetDate: true}},
 	} {
 		got, err := CheckIntakeIssueUpdate(tc.u)
@@ -44,8 +44,6 @@ func TestCheckIntakeIssueUpdate(t *testing.T) {
 	}{
 		{IntakeIssueUpdate{Name: &blank}, []string{"name"}},
 		{IntakeIssueUpdate{Priority: &bad, LabelIDs: &many}, []string{"priority", "label_ids"}},
-		{IntakeIssueUpdate{Name: &name, DescriptionHTML: &html, SkipActivity: &skip}, []string{"skip_activity"}},
-		{IntakeIssueUpdate{SkipActivity: &skip}, []string{"skip_activity"}},
 	} {
 		_, err := CheckIntakeIssueUpdate(tc.u)
 		var problem *shared.Error
@@ -62,11 +60,10 @@ func TestCheckIntakeIssueUpdate(t *testing.T) {
 
 // A guest who submitted a work item changes its name and its description
 // alone (spec 2.4, R4): an edit that gives nothing else is content only,
-// skip_activity, a switch of the description's save, and none at all
-// included; one that gives any other field is not, a target date cleared
-// (given as null) too.
+// one that gives none at all included; one that gives any other field is
+// not, a target date cleared (given as null) too.
 func TestIntakeIssueUpdateContentOnly(t *testing.T) {
-	name, html, skip, low, ids := "Name", "<p>x</p>", true, Priority("low"), []uuid.UUID{}
+	name, html, low, ids := "Name", "<p>x</p>", Priority("low"), []uuid.UUID{}
 	day, _ := shared.ParseDate("2026-12-01")
 	for _, tc := range []struct {
 		u    IntakeIssueUpdate
@@ -75,7 +72,6 @@ func TestIntakeIssueUpdateContentOnly(t *testing.T) {
 		{IntakeIssueUpdate{}, true},
 		{IntakeIssueUpdate{Name: &name}, true},
 		{IntakeIssueUpdate{DescriptionHTML: &html}, true},
-		{IntakeIssueUpdate{DescriptionHTML: &html, SkipActivity: &skip}, true},
 		{IntakeIssueUpdate{Name: &name, DescriptionHTML: &html}, true},
 		{IntakeIssueUpdate{Name: &name, Priority: &low}, false},
 		{IntakeIssueUpdate{AssigneeIDs: &ids}, false},

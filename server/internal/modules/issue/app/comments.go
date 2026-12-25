@@ -46,14 +46,14 @@ func (u *CreateIssueComment) Execute(ctx context.Context, id uuid.UUID, in domai
 		if h.issue.ArchivedAt != nil {
 			return domain.ErrIssueArchived
 		}
-		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, clean.Identity.MentionIDs)
+		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, clean.MentionIDs)
 		if err != nil {
 			return err
 		}
 		commentID := uuid.NewV7()
 		q := ContentBindRequest{ActorID: actor.UserID, NewComment: true,
 			Host:     ContentHost{WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: id, CommentID: commentID},
-			ImageIDs: clean.Identity.AssetImageIDs(), AttachmentIDs: in.AttachmentIDs}
+			ImageIDs: clean.ImageIDs, AttachmentIDs: in.AttachmentIDs}
 		bind := len(q.ImageIDs) > 0 || len(q.AttachmentIDs) > 0
 		var at time.Time
 		if bind {

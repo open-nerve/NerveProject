@@ -81,8 +81,8 @@ func (u *UpdateIntakeIssue) Execute(ctx context.Context, id uuid.UUID, edit doma
 // (spec 2.4, R4, R11, DP-5, DP-6): a work item without an intake row is
 // 404 issue.intake_not_found (hasIntakeRow); then the submitter rule
 // (refuseNonSubmitter); then a caller who is not the project's admin and
-// is its guest is 403 forbidden for fields but its name, its description
-// and skip_activity, given even as they are.
+// is its guest is 403 forbidden for fields but its name and its
+// description, given even as they are.
 func intakeEditor(actorID uuid.UUID, contentOnly bool) func(context.Context, domain.Issue, shared.Grant) error {
 	return func(ctx context.Context, i domain.Issue, g shared.Grant) error {
 		if err := hasIntakeRow(ctx, i, g); err != nil {

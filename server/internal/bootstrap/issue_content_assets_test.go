@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -18,9 +17,9 @@ func issueImageHTML(ids ...uuid.UUID) string {
 	}
 	return html
 }
-func saveIssueImage(t *testing.T, w issueWorld, who string, item uuid.UUID, html string, skip bool, status int) string {
+func saveIssueImage(t *testing.T, w issueWorld, who string, item uuid.UUID, html string, status int) string {
 	t.Helper()
-	return w.send(t, who, "PATCH", "/api/v0/issues/"+item.String(), fmt.Sprintf(`{"description_html":%q,"skip_activity":%t}`, html, skip), status)
+	return w.send(t, who, "PATCH", "/api/v0/issues/"+item.String(), fmt.Sprintf(`{"description_html":%q}`, html), status)
 }
 
 func TestIssueContentAssets(t *testing.T) {
@@ -35,7 +34,7 @@ func TestIssueContentAssets(t *testing.T) {
 		var result struct {
 			UpdatedAt time.Time `json:"updated_at"`
 		}
-		decodeAnswer(t, saveIssueImage(t, w, "bob", item, issueImageHTML(image.Asset.ID), true, 200), &result)
+		decodeAnswer(t, saveIssueImage(t, w, "bob", item, issueImageHTML(image.Asset.ID), 200), &result)
 		bound, err := assetpg.New(w.pool).FindAsset(t.Context(), image.Asset.ID)
 		if err != nil || bound.BoundAt == nil || !bound.BoundAt.Equal(result.UpdatedAt) || bound.UpdatedByID == nil || *bound.UpdatedByID != w.ids["bob"] {
 			t.Fatalf("content write did not bind at its one business moment: %+v %v", bound, err)
@@ -43,9 +42,9 @@ func TestIssueContentAssets(t *testing.T) {
 		if !bound.CreatedAt.Equal(before.CreatedAt) || !reflect.DeepEqual(bound.Metadata, before.Metadata) {
 			t.Fatal("binding changed origin or physical object")
 		}
-		saveIssueImage(t, w, "alice", item, issueImageHTML(image.Asset.ID, image.Asset.ID), true, 200)
-		saveIssueImage(t, w, "alice", item, "<p>Removed image</p>", false, 200)
-		saveIssueImage(t, w, "alice", item, issueImageHTML(image.Asset.ID), false, 200)
+		saveIssueImage(t, w, "alice", item, issueImageHTML(image.Asset.ID, image.Asset.ID), 200)
+		saveIssueImage(t, w, "alice", item, "<p>Removed image</p>", 200)
+		saveIssueImage(t, w, "alice", item, issueImageHTML(image.Asset.ID), 200)
 		after, err := assetpg.New(w.pool).FindAsset(t.Context(), image.Asset.ID)
 		if err != nil || !reflect.DeepEqual(after, bound) {
 			t.Fatal("history/reuse changed asset binding", err)
@@ -95,7 +94,7 @@ func TestIssueContentAssets(t *testing.T) {
 			if mode == "create cannot take existing image" || mode == "create cannot take draft image" {
 				w.send(t, "bob", "POST", "/api/v0/projects/"+w.web.String()+"/issues", fmt.Sprintf(`{"name":"Must not be created","description_html":%q}`, issueImageHTML(id)), 404)
 			} else {
-				saveIssueImage(t, w, "bob", item, issueImageHTML(id), false, status)
+				saveIssueImage(t, w, "bob", item, issueImageHTML(id), status)
 			}
 			after, err := assetpg.New(w.pool).FindAsset(t.Context(), prepared.Asset.ID)
 			if err != nil || !reflect.DeepEqual(after, before) {
@@ -105,25 +104,19 @@ func TestIssueContentAssets(t *testing.T) {
 	}
 }
 
-func TestIssueContentAssetsImageOrderIsNotMigration(t *testing.T) {
+func TestIssueContentAssetsImageOrderIsAChange(t *testing.T) {
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	a := uploadedAssetHTTP(t, w, "alice", "ISSUE_DESCRIPTION", attachmentScope("issue", id), "a.png", "image/png", assetTestPNG(t))
 	b := uploadedAssetHTTP(t, w, "alice", "ISSUE_DESCRIPTION", attachmentScope("issue", id), "b.png", "image/png", assetTestPNG(t))
-	original := issueImageHTML(a.Asset.ID, b.Asset.ID)
-	saveIssueImage(t, w, "alice", id, original, false, 200)
+	saveIssueImage(t, w, "alice", id, issueImageHTML(a.Asset.ID, b.Asset.ID), 200)
 	before := descriptionAudit(t, w, id)
 	versions := descriptionRows(t, w, "issue_description_versions", id)
 	activity := descriptionRows(t, w, "issue_activities", id)
-	migration := strings.Replace(original, "<p>", `<p data-id="body">`, 1)
-	saveIssueImage(t, w, "alice", id, migration, true, 200)
-	if descriptionAudit(t, w, id) != before || descriptionRows(t, w, "issue_description_versions", id) != versions || descriptionRows(t, w, "issue_activities", id) != activity {
-		t.Fatal("block-ID migration changed issue audit, version or activity")
-	}
 	reordered := issueImageHTML(b.Asset.ID, a.Asset.ID)
-	saveIssueImage(t, w, "alice", id, reordered, true, 200)
+	saveIssueImage(t, w, "alice", id, reordered, 200)
 	if descriptionAudit(t, w, id) == before || descriptionRows(t, w, "issue_description_versions", id) == versions || descriptionRows(t, w, "issue_activities", id) == activity || savedVersion(t, w, id).HTML != reordered {
-		t.Fatal("image order change was swallowed by skip_activity")
+		t.Fatal("image order change was not recorded")
 	}
 	for _, image := range []uuid.UUID{a.Asset.ID, b.Asset.ID} {
 		row, err := assetpg.New(w.pool).FindAsset(t.Context(), image)

@@ -6,36 +6,9 @@ import (
 	"strings"
 	"testing"
 	"uuid"
-
-	"golang.org/x/net/html"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
-func TestContentIdentity(t *testing.T) {
-	sanitizer := NewSanitizer()
-	before := sanitizer.Clean(`<h2>Title</h2><ul><li><p><strong>Task</strong> <a href="https://example.test/a">link</a><input type="checkbox"></p></li></ul>`)
-	withIDs := sanitizer.Clean(`<h2 data-id="fixed-heading">Title</h2><ul data-id="list" data-tight="true"><li data-id="item"><p data-id="p"><em>Task</em> <a href="https://example.test/a">link</a><input type="checkbox"></p></li></ul>`)
-	if !before.Identity.Equal(withIDs.Identity) {
-		t.Fatal("block ids or formatting changed identity")
-	}
-	changedHref := sanitizer.Clean(`<h2>Title</h2><ul><li><p><strong>Task</strong> <a href="https://example.test/b">link</a><input type="checkbox"></p></li></ul>`)
-	if before.Identity.Equal(changedHref.Identity) {
-		t.Fatal("href change hidden")
-	}
-	changedChecked := sanitizer.Clean(`<h2>Title</h2><ul><li><p><strong>Task</strong> <a href="https://example.test/a">link</a><input type="checkbox" checked></p></li></ul>`)
-	if before.Identity.Equal(changedChecked.Identity) {
-		t.Fatal("checked change hidden")
-	}
-	if before.Text != "Title Task link" {
-		t.Fatalf("text=%q", before.Text)
-	}
-	if got := sanitizer.Clean("<p></p>"); got.Text != "" || !got.EmptyComment() {
-		t.Fatalf("empty paragraph=%+v", got)
-	}
-}
-
-func TestContentIdentityMentions(t *testing.T) {
+func TestMentions(t *testing.T) {
 	input := `<p>` +
 		`<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>` +
 		`<mention-component entity_name="project_mention" entity_identifier="22222222-2222-4222-8222-222222222222"></mention-component>` +
@@ -44,27 +17,62 @@ func TestContentIdentityMentions(t *testing.T) {
 		`<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component></p>`
 	got := NewSanitizer().Clean(input)
 	want := []uuid.UUID{uuid.MustParse("11111111-1111-4111-8111-111111111111"), uuid.MustParse("22222222-2222-4222-8222-222222222222"), uuid.MustParse("11111111-1111-4111-8111-111111111111")}
-	if !reflect.DeepEqual(got.Identity.MentionIDs, want) {
-		t.Fatalf("mentions=%v", got.Identity.MentionIDs)
-	}
-	if !got.HasMention || got.EmptyComment() {
-		t.Fatalf("mention content lost: %+v", got)
-	}
-	for _, html := range []string{`<image-component src="https://example.test/image"></image-component>`, `<img src="https://example.test/image">`} {
-		if got := NewSanitizer().Clean(html); !got.HasImage || got.EmptyComment() {
-			t.Fatalf("image content lost: %+v", got)
-		}
+	if !slices.Equal(got.MentionIDs, want) || got.EmptyComment() {
+		t.Fatalf("mentions=%v want %v, empty=%v", got.MentionIDs, want, got.EmptyComment())
 	}
 	invalid := NewSanitizer().Clean(`<mention-component entity_name="user_mention" entity_identifier="invalid"></mention-component><mention-component entity_name="project_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>`)
-	if invalid.HasMention || !invalid.EmptyComment() {
+	if len(invalid.MentionIDs) != 0 || !invalid.EmptyComment() {
 		t.Fatalf("non-user mention treated as content: %+v", invalid)
 	}
 }
 
+// The assets a body shows are those the editor's own images name, by an id
+// written as the server writes one, in the order of the body, one shown
+// twice twice. Any other source, and an img whatever its source, is an image
+// that shows none.
+func TestImages(t *testing.T) {
+	const a, b, zero = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "00000000-0000-0000-0000-000000000000"
+	image := func(source string) string {
+		return `<image-component width="10" src="` + source + `"></image-component>`
+	}
+	for _, tc := range []struct {
+		name, html string
+		ids        []string
+		none       bool // no image at all
+	}{
+		{"in order, repeated", image(b) + image(a) + image(b), []string{b, a, b}, false},
+		{"among others", `<img src="` + a + `"><p>` + image(b) + `</p><img src="https://example.test/a">`, []string{b}, false},
+		{"white space around the id", image(" " + a + " "), []string{a}, false},
+		{"the zero id", image(zero), []string{zero}, false},
+		{"upper case", image("AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"), nil, false},
+		{"without hyphens", image("aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa"), nil, false},
+		{"in braces", image("{" + a + "}"), nil, false},
+		{"as a URN", image("urn:uuid:" + a), nil, false},
+		{"in a path", image("/" + a), nil, false},
+		{"with a query", image(a + "?x=1"), nil, false},
+		{"remote", image("https://example.test/" + a), nil, false},
+		{"unsafe", image("javascript:alert(1)"), nil, false},
+		{"empty", image(""), nil, false},
+		{"without a source", `<image-component width="10"></image-component>`, nil, false},
+		{"an img", `<img src="` + a + `">`, nil, false},
+		{"an img without a source", `<img alt="a">`, nil, false},
+		{"no image", `<p></p>`, nil, true},
+	} {
+		got := NewSanitizer().Clean(tc.html)
+		var ids []string
+		for _, id := range got.ImageIDs {
+			ids = append(ids, id.String())
+		}
+		if !slices.Equal(ids, tc.ids) || got.HasImage == tc.none || got.EmptyComment() != tc.none {
+			t.Errorf("%s: assets=%v want %v, image=%v, empty=%v; clean=%q", tc.name, ids, tc.ids, got.HasImage, got.EmptyComment(), got.HTML)
+		}
+	}
+}
+
 // A comment edit reads the mentions of the body it replaces by cleaning the
-// stored body, already clean, again (M7 P1a spec 2.2): that keeps its HTML
-// and its mentions, in their order, repetitions included.
-func TestContentIdentityMentionsSurviveCleaningAgain(t *testing.T) {
+// stored body again (M7 P1a spec 2.2). A body cleaned by these rules keeps its
+// HTML and its mentions, in their order, repetitions included.
+func TestMentionsSurviveCleaningAgain(t *testing.T) {
 	sanitizer := NewSanitizer()
 	bob, walt := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 	mention := func(id string) string {
@@ -77,8 +85,8 @@ func TestContentIdentityMentionsSurviveCleaningAgain(t *testing.T) {
 	} {
 		once := sanitizer.Clean(input)
 		twice := sanitizer.Clean(once.HTML)
-		if len(once.Identity.MentionIDs) == 0 || twice.HTML != once.HTML || !reflect.DeepEqual(twice.Identity.MentionIDs, once.Identity.MentionIDs) {
-			t.Fatalf("cleaning again changed mentions: %v -> %v\n%q -> %q", once.Identity.MentionIDs, twice.Identity.MentionIDs, once.HTML, twice.HTML)
+		if len(once.MentionIDs) == 0 || twice.HTML != once.HTML || !slices.Equal(twice.MentionIDs, once.MentionIDs) {
+			t.Fatalf("cleaning again changed mentions: %v -> %v\n%q -> %q", once.MentionIDs, twice.MentionIDs, once.HTML, twice.HTML)
 		}
 	}
 }
@@ -97,7 +105,7 @@ const (
 // list can name.
 func TestPermittedTagsAreBlockOrInline(t *testing.T) {
 	blocks, inlines := strings.Fields(blockTags), strings.Fields(inlineTags)
-	policy := reflect.ValueOf(editorPolicy(colorPattern())).Elem()
+	policy := reflect.ValueOf(editorPolicy()).Elem()
 	table := func(name string) []reflect.Value {
 		field := policy.FieldByName(name)
 		if !field.IsValid() || field.Kind() != reflect.Map {
@@ -161,58 +169,24 @@ func TestTextSeparatesBlocks(t *testing.T) {
 		{"table", `x<table><caption>a</caption><thead><tr><th>b</th><th>c</th></tr></thead><tbody><tr><td>d</td><td>e</td></tr></tbody></table>f`, "x a b c d e f"},
 		{"nested list", `<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>`, "a b c"},
 		{"end tags left out", `<p>a<p>b<ul><li>c<li>d</ul>`, "a b c d"},
-		{"stray end tag", `<p>a</div>b</p>`, "ab"},
-		{"text moved out of a table", `<table><tr><td>b</td></tr>a</table>`, "a b"},
+		{"stray end tag", `<p>a</div>b</p>`, "a b"},
+		{"text outside a table's cells", `<table><tr><td>b</td></tr>a</table>`, "b a"},
 		{"preformatted", "<pre><code>a\n\tb</code></pre>c", "a b c"},
 		{"white space around blocks", "\n<p> a </p>\n\n<p>&nbsp;b</p>\n", "a b"},
 	} {
-		if got := sanitizer.Clean(tc.input); got.Text != tc.want || got.Identity.Text != tc.want {
-			t.Errorf("%s: text=%q identity text=%q want %q", tc.name, got.Text, got.Identity.Text, tc.want)
+		if got := sanitizer.Clean(tc.input).Text; got != tc.want {
+			t.Errorf("%s: text=%q want %q", tc.name, got, tc.want)
 		}
 	}
 }
 
-// The editor writes back what it opens without the white space between blocks,
-// each block with an id and its text in a paragraph: that is no change of the
-// content, while a space more or less within a block is one.
-func TestTextIdentitySkipActivity(t *testing.T) {
-	sanitizer := NewSanitizer()
-	for _, tc := range []struct {
-		name, before, after string
-		changed             bool
-	}{
-		{"paragraphs", "<p>a</p>\n<p>b</p>", `<p data-id="1">a</p><p data-id="2">b</p>`, false},
-		{"list", "<h2>a</h2>\n<ul>\n<li>b</li>\n<li>c</li>\n</ul>", `<h2 data-id="1">a</h2><ul data-id="2" data-tight="true"><li data-id="3"><p data-id="4">b</p></li><li data-id="5"><p data-id="6">c</p></li></ul>`, false},
-		{"table", "<table>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</table>", `<table data-id="1"><tbody><tr><td colspan="1"><p data-id="2">a</p></td><td colspan="1"><p data-id="3">b</p></td></tr></tbody></table>`, false},
-		{"code block", "<pre><code>a\nb\n</code></pre>\n<p>c</p>", "<pre data-id=\"1\"><code>a\nb</code></pre><p data-id=\"2\">c</p>", false},
-		{"image within text", `<p>a<img src="https://example.test/a">b</p>`, `<p data-id="1">a</p><img src="https://example.test/a"><p data-id="2">b</p>`, false},
-		{"words joined", `<p>a <strong>b</strong></p>`, `<p data-id="1">a<strong>b</strong></p>`, true},
-		{"blocks joined", `<p>a</p><p>b</p>`, `<p data-id="1">ab</p>`, true},
-	} {
-		if got := domain.CompareDescription(sanitizer.Clean(tc.before), sanitizer.Clean(tc.after), true); got.Changed != tc.changed {
-			t.Errorf("%s: changed=%v want %v", tc.name, got.Changed, tc.changed)
-		}
-	}
-}
-
-// The parser refuses a body nested this deep, so its mentions, links, images
-// and checkboxes are not read: a save may still not hide a change to them.
-func TestContentIdentityBeyondParserDepth(t *testing.T) {
-	sanitizer := NewSanitizer()
-	nested := func(content string) domain.RichText {
-		return sanitizer.Clean(strings.Repeat("<div>", 600) + content + strings.Repeat("</div>", 600))
-	}
-	before := nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/a">d</a></p>`)
-	if before.Text != "a & bc d" || before.Identity.Text != before.Text || before.EmptyComment() {
-		t.Fatalf("text=%q identity text=%q", before.Text, before.Identity.Text)
-	}
-	if !before.Identity.Equal(sanitizer.Clean(before.HTML).Identity) {
-		t.Fatal("cleaning again changed the identity")
-	}
-	if before.Identity.Equal(nested(`<p>a &amp; <b>b</b>c</p><p><a href="https://example.test/b">d</a></p>`).Identity) {
-		t.Fatal("href change hidden")
-	}
-	if shown := sanitizer.Clean(html.EscapeString(before.HTML)); shown.Identity.Equal(before.Identity) {
-		t.Fatal("a body whose text is this one's source has its identity")
+// How deep a body nests makes no difference to what is read of it.
+func TestDeepBodies(t *testing.T) {
+	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	deep := strings.Repeat("<div>", 5000) + `<p>a &amp; <b>b</b>c</p><p>d</p><mention-component entity_name="user_mention" entity_identifier="` + id + `"></mention-component>` +
+		`<image-component src="` + id + `"></image-component>` + strings.Repeat("</div>", 5000)
+	got, ids := NewSanitizer().Clean(deep), []uuid.UUID{uuid.MustParse(id)}
+	if got.HTML != deep || got.Text != "a & bc d" || !slices.Equal(got.MentionIDs, ids) || !slices.Equal(got.ImageIDs, ids) {
+		t.Fatalf("text=%q mentions=%v images=%v, HTML as it was: %v", got.Text, got.MentionIDs, got.ImageIDs, got.HTML == deep)
 	}
 }

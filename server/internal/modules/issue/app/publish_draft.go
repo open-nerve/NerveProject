@@ -45,7 +45,7 @@ func (u *PublishDraft) Execute(ctx context.Context, id uuid.UUID) (domain.Issue,
 			return err
 		}
 		q := DraftAssetRequest{ActorID: actor.UserID, WorkspaceID: h.Draft.WorkspaceID, DraftID: id,
-			OldProjectID: h.Draft.ProjectID, NewProjectID: h.Draft.ProjectID, ImageIDs: prepared.content.Identity.AssetImageIDs(), Publish: true}
+			OldProjectID: h.Draft.ProjectID, NewProjectID: h.Draft.ProjectID, ImageIDs: prepared.content.ImageIDs, Publish: true}
 		at, err := u.d.Transfer.LockDraftAssets(ctx, q)
 		if err != nil {
 			return err

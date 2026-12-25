@@ -120,7 +120,7 @@ func draftImageIDs(raw json.RawMessage, sanitizer HTMLSanitizer) ([]uuid.UUID, e
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return nil, err
 	}
-	return sanitizer.Clean(payload.HTML).Identity.AssetImageIDs(), nil
+	return sanitizer.Clean(payload.HTML).ImageIDs, nil
 }
 
 type DeleteDraftDeps struct {
