@@ -68,7 +68,7 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
       : null,
     () => store.select(workspaceSlug, page)
   );
-  useStaleParts(store.list(workspaceSlug, page), ROWS);
+  const { retry } = useStaleParts(store.list(workspaceSlug, page), ROWS);
   const shown = store.view(workspaceSlug, page);
   const loadMore = useCallback(() => {
     void store.fetchNextIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {});
@@ -107,12 +107,7 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
         ))}
       </ul>
       {shown.error !== undefined ? (
-        <ReadFailure
-          error={shown.error}
-          onRetry={() =>
-            void store.retryIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {})
-          }
-        />
+        <ReadFailure error={shown.error} onRetry={() => void retry()} />
       ) : (
         shown.more && (
           <div

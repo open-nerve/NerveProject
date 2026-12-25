@@ -141,20 +141,20 @@ export class IssueListBinding {
   fetchFirst = () => this.fetch({ part: null, first: true });
   /**
    * Asks again for all that failed: the work items first, as a page sent before nerve has answered for them is not
-   * taken, then the pages, even where nerve still cannot give one of the work items.
+   * taken, then the pages; and then for what is due of the parts given, which has waited for this. All of it even where
+   * nerve still cannot give one of the work items.
    */
-  retryFailed = async (): Promise<void> => {
+  retryFailed = async (visible?: readonly PagePart[]): Promise<void> => {
     this.root.assertActive();
     const verifying = this.root.verification.retry(this);
     await verifying.catch(() => undefined);
-    await Promise.all([
-      verifying,
-      ...[...this.failedReads.values()]
-        // A next page waits for the reads from a start that are out: those begin first.
-        .toSorted((a, b) => Number(b.first) - Number(a.first))
-        .filter(({ part, first }) => !this.pages.isAskedFor(part, first))
-        .map((page) => this.fetch(page)),
-    ]);
+    const pages = [...this.failedReads.values()]
+      // A next page waits for the reads from a start that are out: those begin first.
+      .toSorted((a, b) => Number(b.first) - Number(a.first))
+      .filter(({ part, first }) => !this.pages.isAskedFor(part, first))
+      .map((page) => this.fetch(page));
+    await Promise.allSettled(pages);
+    await Promise.all([verifying, ...pages, this.refreshStale(visible)]);
   };
   /** Asks for part's next page, once however often it is asked before that is in. */
   fetchNext = (group = "", subgroup?: string) => {
@@ -164,14 +164,15 @@ export class IssueListBinding {
     return this.fetch({ part, first: false });
   };
   /**
-   * What is to be read again of the parts given, or of them all, and is not being read: the whole list (null), if a
-   * read of its parts would not bring all that has changed; else those of them that are stale.
+   * What is to be asked for of the parts given, or of them all: the whole list (null), if a read of its parts would not
+   * bring all that has changed; else those of them that are stale. Not what is being read, nor what nerve has refused:
+   * only a retry asks for that again.
    */
   due(visible?: readonly PagePart[]): readonly (PagePart | null)[] {
     const { value } = this;
     if (!value) return [];
-    if (value.stale) return this.pages.isReading(null) ? [] : [null];
-    return (visible ?? rowParts(value)).filter((part) => groupAt(value, part)?.stale && !this.pages.isReading(part));
+    const stale = value.stale ? [null] : (visible ?? rowParts(value)).filter((part) => groupAt(value, part)?.stale);
+    return stale.filter((part) => !this.pages.isReading(part) && !this.failedReads.has(pageKey({ part, first: true })));
   }
   refreshStale = async (visible?: readonly PagePart[]): Promise<void> => {
     await Promise.all(this.due(visible).map((part) => this.fetch({ part, first: true })));

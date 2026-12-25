@@ -153,8 +153,12 @@ it("directConfirmImmediatelyVerifiesAcrossCopiesWithoutResendingWrite", async ()
     "explicit retry GET"
   );
   tab.nerve.calls.at(-1)!.answer(json(200, after));
-  await vi.advanceTimersByTimeAsync(1);
+  // and then the list, which had counted the move by inference
+  const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
+  await until(() => lists().length === 3, "the list");
+  lists()[2]!.answer(json(200, issuePageOf([after])));
   await retry;
+  expect(first.due()).toEqual([]);
   expect(tab.app.issue.issues.getIssueDetailById("x")?.state_id).toBe("B");
   expect(first.error).toBeUndefined();
   expect(second.error).toBeUndefined();
@@ -188,6 +192,10 @@ it.each([403, 404])(
     await until(() => reads().length === 3, "the other list's page, once more");
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
     gets()[1]!.answer(json(200, issueDetailOf("x")));
+    // the list that had it is read again, once for both, where nerve had said that it was gone
+    const read = status === 404 ? 4 : 3;
+    await until(() => reads().length === read, "the list");
+    if (status === 404) reads()[3]!.answer(json(200, issuePageOf([issueOf("x")])));
     await until(() => retries.every(({ settled }) => settled), "the retries");
     expect([...retries.map(({ error }) => error), first.error]).toEqual([undefined, undefined, undefined]);
     expect(tab.app.issue.issues.getIssueDetailById("x")?.id).toBe("x");
@@ -195,7 +203,7 @@ it.each([403, 404])(
     await slow.promise;
     expect(second.group()?.rows.map((row) => row.id)).toEqual(["x"]);
     await vi.advanceTimersByTimeAsync(10);
-    expect([gets().length, reads().length]).toEqual([2, 3]);
+    expect([gets().length, reads().length]).toEqual([2, read]);
   }
 );
 
@@ -472,7 +480,7 @@ it("a verified work item stays shown though its list could not be read again", a
     expect.objectContaining({ status: 500 }),
   ]);
   expect(tab.app.issue.issues.getIssueDetailById("x")).toEqual(after);
-  expect(first.due()).toEqual([null]);
+  expect([first.value?.stale, first.due()], "to be read again, but by a retry alone").toEqual([true, []]);
 });
 
 it("authoritativeFirstStaleDetailGetsOnlyOneFreshRetry", async () => {

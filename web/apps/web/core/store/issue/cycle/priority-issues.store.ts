@@ -71,9 +71,6 @@ export class CyclePriorityIssues {
   /** Reads the cycle's next page by its cursor, after the rows held, in nerve's order: never the cycle page's (R7). */
   fetchNextIssues = (slug: string, page: CyclePage): Promise<PagedGroups | undefined> =>
     this.list(slug, page)?.fetchNext() ?? Promise.resolve(undefined);
-  /** Reads again what failed of the cycle's list. */
-  retryIssues = (slug: string, page: CyclePage): Promise<void> =>
-    this.list(slug, page)?.retryFailed() ?? Promise.resolve();
   /** What the tab shows of the cycle (PriorityIssuesView); nothing until its first read is in. */
   view(slug: string, page: CyclePage): PriorityIssuesView | undefined {
     const list = this.list(slug, page);

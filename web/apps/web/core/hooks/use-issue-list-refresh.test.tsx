@@ -228,6 +228,24 @@ it("a retry that finds the work item gone has the group it was in read again, an
   expect([list.error, list.group("A")?.rows, list.group("A")?.stale]).toEqual([undefined, [], false]);
   await requestCount(4);
 });
+it("a retry has the group shown read again that went stale beside a work item nerve still cannot give", async () => {
+  const list = tab.app.issue.projectIssues.currentList!;
+  await mount(list, ["B"]);
+  await act(async () => void tab.app.issue.issues.refreshAuthoritative("a").catch(() => {}));
+  await requestCount(2);
+  await answer(1, 503);
+  await act(async () => changedElsewhere(tab, moved("b", "A")));
+  await requestCount(2);
+  await act(async () => container.querySelector("button")!.click());
+  await requestCount(3);
+  await answer(2, 503);
+  await requestCount(4);
+  expect(tab.nerve.calls[3]).toMatchObject({ path: "/api/v0/projects/A/issues", query: { group_key: "B" } });
+  await answer(3);
+  expect([list.group("B")?.rows, list.group("A")?.stale]).toEqual([[], true]);
+  expect(list.error).toMatchObject({ status: 503 });
+  await requestCount(4);
+});
 it("remountRetriesRefusedVerificationWhileAnotherWholeIsStillPending", async () => {
   const list = tab.app.issue.projectIssues.currentList!;
   await mount(list);

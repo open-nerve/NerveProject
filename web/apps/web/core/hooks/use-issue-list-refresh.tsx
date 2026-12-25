@@ -40,8 +40,8 @@ export function useStaleParts(
     [current, refused]
   );
   const retry = useCallback(async () => {
-    if (list && current()) await followInSession<unknown>(() => list.retryFailed(), { failed: show });
-  }, [current, list, show]);
+    if (list && current()) await followInSession<unknown>(() => list.retryFailed(visible), { failed: show });
+  }, [current, list, show, visible]);
   useEffect(
     () => () => {
       owner.current = undefined;

@@ -268,7 +268,7 @@ it.each([200, 403])("listCreatedDuringWrite prepares directories; %s preserves t
   if (status === 403) {
     const list = app.issue.projectIssues.currentList!;
     expect(list.error).toMatchObject({ status: 403 });
-    expect(list.due()).toEqual([null]);
+    expect([list.value?.stale, list.due()], "to be read again, but by a retry alone").toEqual([true, []]);
     // it holds a page only, and any of its rows may have moved: a retry reads the whole
     const retry = await requestedIssue(nerve, () => list.retryFailed(), ["GET", "/api/v0/projects/A/issues"]);
     expect(retry.call.query).toMatchObject({ order_by: "label_name", limit: "10" });

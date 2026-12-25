@@ -644,6 +644,53 @@ describe("a next page that failed", () => {
   });
 });
 
+describe("a retry, nerve still unable to give one of the work items", () => {
+  /** The list by state, its work item a1 one that nerve fails to give each time it is asked. */
+  const opened = async () => {
+    nerve = states({ A: 2, B: 2, C: 2 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) =>
+      call.path === "/api/v0/issues/a1" ? call.answer(problem(503, "server_busy")) : respond(call);
+    await tab.app.issue.issues.refreshAuthoritative("a1").catch(() => {});
+    expect(list.error).toMatchObject({ status: 503 });
+    holding = true;
+    return list;
+  };
+  const groups = () => held.map(({ query }) => query.group_key);
+
+  it("reads what is stale beside it of the groups displayed, which waited for this", async () => {
+    const list = await opened();
+    nudged("b1", 0, { state_id: "B" });
+    nudged("c1", 0, { state_id: "C" });
+    const retry = track(list.retryFailed([{ group: "A" }, { group: "B" }]));
+    nerve.answer(await request(1));
+    await until(() => retry.settled, "the retry");
+    await quiet();
+    expect(groups()).toEqual(["B"]);
+    expect([list.group("B")?.stale, list.group("C")?.stale]).toEqual([false, true]);
+    expect([retry.error, list.error]).toEqual([
+      expect.objectContaining({ status: 503 }),
+      expect.objectContaining({ status: 503 }),
+    ]);
+  });
+
+  it("asks once for a group that nerve refuses again", async () => {
+    const list = await opened();
+    nudged("b1", 0, { state_id: "B" });
+    const refused = track(list.refreshStale([{ group: "B" }]));
+    (await request(1)).answer(problem(500, "internal"));
+    await until(() => refused.settled, "the refusal");
+    const retry = track(list.retryFailed([{ group: "B" }]));
+    (await request(2)).answer(problem(500, "internal"));
+    await until(() => retry.settled, "the retry");
+    await quiet();
+    expect(groups()).toEqual(["B", "B"]);
+    expect(list.group("B")?.stale).toBe(true);
+  });
+});
+
 it("a group nerve refused to read again is not asked for by itself, retried while the whole list is being read", async () => {
   nerve = states({ A: 2, B: 2 });
   const list = bound({ group_by: "state_id" });
