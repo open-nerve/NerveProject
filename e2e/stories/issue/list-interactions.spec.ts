@@ -90,7 +90,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await expect(dueCalendar).toHaveCount(0);
   await expect(due).toBeFocused();
   await searchPanel(page, row.getByRole("button", { name: "State: Todo", exact: true }), "Done");
-  await searchPanel(page, row.getByRole("button", { name: "Priority: none", exact: true }), "High");
+  await searchPanel(page, row.getByRole("button", { name: "Priority: None", exact: true }), "High");
   await searchPanel(page, row.getByRole("button", { name: "Labels: Control row", exact: true }), "Visible label");
   await searchPanel(
     page,
@@ -152,7 +152,7 @@ test("C3: a current row property refusal is announced once without an unhandled 
   const { watch } = await openIssueList(page, seed);
   const priority = page
     .locator(`[id^="issue_${seed.row.id}_"]`)
-    .getByRole("button", { name: "Priority: none", exact: true });
+    .getByRole("button", { name: "Priority: None", exact: true });
   const path = `/api/v0/issues/${seed.row.id}`;
   await page.route(`**${path}`, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();

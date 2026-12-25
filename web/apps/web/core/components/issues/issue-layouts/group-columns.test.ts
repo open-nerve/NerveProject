@@ -281,7 +281,7 @@ it("gives no columns to a grouping nerve keeps that the web has none for, target
   expect(getGroupByColumns({ ...scope, groupBy: "target_date" })).toBeUndefined();
 });
 
-it("names in the page's language what is no value of the project's: every work item, and a group of states", () => {
+it("names in the page's language what is no value of the project's: every work item, a group of states, a priority", () => {
   const scope = { t, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" };
   const names = (groupBy: TIssueGroupByOptions | undefined) =>
     getGroupByColumns({ ...scope, groupBy, includeNone: true })?.map(({ name }) => name);
@@ -291,4 +291,5 @@ it("names in the page's language what is no value of the project's: every work i
       (group) => `project_settings.states.groups.${group}`
     )
   );
+  expect(names("priority")).toEqual(["urgent", "high", "medium", "low", "none"]);
 });

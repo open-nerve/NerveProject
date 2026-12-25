@@ -278,10 +278,10 @@ function stateGroupColumns({ t }: ColumnScope): IGroupByColumn[] {
     payload: {},
   }));
 }
-function priorityColumns(): IGroupByColumn[] {
+function priorityColumns({ t }: ColumnScope): IGroupByColumn[] {
   return ISSUE_PRIORITIES.map((priority) => ({
     id: priority.key,
-    name: priority.title,
+    name: t(priority.key),
     icon: <PriorityIcon priority={priority.key} />,
     payload: { priority: priority.key },
   }));
