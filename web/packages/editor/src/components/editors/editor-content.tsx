@@ -5,7 +5,7 @@
  */
 
 import type { ImageInputError } from "@/extensions/custom-image/input";
-import { useContext } from "react";
+import { useContext, useLayoutEffect } from "react";
 import { EditorLabelsContext } from "@/components/editor-labels";
 import { EditorContent, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
@@ -23,6 +23,16 @@ export function EditorContentWrapper(props: Props) {
     editor,
     selector: ({ editor: current }): ImageInputError | undefined => current?.storage.imageComponent?.inputError,
   });
+
+  // EditorContent draws the whole text once more when it is taken away. While the browser's selection is in the old one,
+  // Chrome counts all that is before each block that goes: seconds, where there are ten thousands of them.
+  useLayoutEffect(
+    () => () => {
+      const selection = window.getSelection();
+      if (editor && selection && editor.view.dom.contains(selection.anchorNode)) selection.removeAllRanges();
+    },
+    [editor]
+  );
 
   return (
     <div
