@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { toasts } from "@/lib/fake-toast";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
@@ -34,6 +35,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
+  toasts.length = 0;
   editorDOM();
   tab = await bodyImagesTab();
   bound.app = tab.app;
@@ -261,6 +263,50 @@ it.each(["detail", "peek"] as const)(
     await act(async () => reads.forEach(answer));
     await settled();
     expect([words(), spins(), document.activeElement === toggle]).toEqual([before, 0, true]);
+  }
+);
+
+/** The field of the link's dialog, while that is open. */
+const url = () => document.querySelector<HTMLInputElement>("#url");
+it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind, first] as const)))(
+  "%s: a link and a file added at once are both said to be in, though the other's read of the timeline overtakes the %s's",
+  async (kind, first) => {
+    const { id } = tab.issue;
+    await open(kind);
+    const timeline: Call[] = [];
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) => {
+      if (call.path === `/api/v0/issues/${id}/activities`) timeline.push(call);
+      else if (call.path === `/api/v0/issues/${id}/links` && call.method === "POST")
+        call.answer(json(201, issueLinkOf("link", id)));
+      else respond(call);
+    };
+    await tab.click("content_files.title0");
+    const files = tab.button("content_files.refresh").closest<HTMLElement>("[aria-busy]")!;
+    await tab.select([new File(["body"], "note.txt", { type: "text/plain" })], files);
+    await tab.click("content_files.upload", files);
+    await waitForPickerDOM(() => tab.puts.length === 1, "the file, on its way");
+    await tab.click("issue.add.link");
+    await waitForPickerDOM(() => !!url(), "the link's dialog");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(url(), "https://example.test/");
+      url()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const add = {
+      link: () => act(async () => url()!.form!.requestSubmit()),
+      file: () => act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 }))),
+    };
+    await add[first]();
+    await waitForPickerDOM(() => timeline.length === 1, "the timeline, read after the first");
+    await add[first === "link" ? "file" : "link"]();
+    await waitForPickerDOM(() => timeline.length === 2, "the timeline, read after the second");
+    await act(async () => timeline.forEach(respond));
+    await settled();
+    expect(toasts.map(({ message }) => message).toSorted()).toEqual([
+      "content_files.confirmed_upload",
+      "links.toasts.created.message",
+    ]);
+    expect([url(), document.querySelector('[role="alert"]')?.textContent]).toEqual([null, undefined]);
   }
 );
 
