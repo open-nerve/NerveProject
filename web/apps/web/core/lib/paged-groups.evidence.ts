@@ -13,14 +13,23 @@ import type {
   Row,
 } from "./paged-groups";
 
-export type RowEvidence = { rows: Row[]; complete: boolean };
-export type ReadEvidence = { whole: boolean; parts: { part: PagePart; rows: Row[]; range: PageRange }[] };
-export type CounterEvidence = {
+/**
+ * The rows that came with a count, all that it counts if complete; earlier, those of the pages before, which the count
+ * came after: they tell that a work item was there, not that it was counted.
+ */
+export type RowEvidence = Readonly<{ rows: readonly Row[]; complete: boolean; earlier?: readonly Row[] }>;
+/** What one read gave: one for all the counters it set, in every value since. */
+export type ReadEvidence = Readonly<{
+  whole: boolean;
+  parts: readonly Readonly<{ part: Readonly<PagePart>; rows: readonly Row[]; range: Readonly<PageRange> }>[];
+}>;
+export type CounterEvidence = Readonly<{
   sourceID: number;
   held: RowEvidence;
   read?: ReadEvidence;
-  confirmed: Map<string, { updatedAt: string | null; member: boolean }>;
-};
+  /** What the changes made since have left of their work items: counted or not, or undefined, untold (isUntold). */
+  confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: Membership }>>;
+}>;
 export function counterKey(ref: CounterRef): string {
   return JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
 }
@@ -118,8 +127,38 @@ export function priorRowMembership(
     return change.after && compareIssueTime(row.updatedAt, change.after.updated_at) === 0
       ? issueMembership(change.after, context, ref)
       : true;
-  if (held.complete) return false;
+  if (held.complete && !held.earlier?.some((item) => item.id === change.id)) return false;
   return issueMembership(beforeIssue(change.beforeSnapshot), context, ref);
+}
+/**
+ * Whether a counter has counted a work item as it was before a change of it (old); whether its read tells so, or nerve
+ * may as well have counted it as after the change (told); and whether that is told only by where the read lacks it
+ * (inferred).
+ */
+export type PriorCount = Readonly<{ old: Membership; told: boolean; inferred: boolean }>;
+/**
+ * Whether nobody can tell if the counter has counted the work item: nerve may have made a change of it before it counted
+ * or after, or nobody knew what it was before that. Its later changes do not tell either: none of them is counted until
+ * nerve counts again.
+ */
+export function isUntold(source: CounterEvidence, id: string): boolean {
+  return source.confirmed.has(id) && source.confirmed.get(id)!.member === undefined;
+}
+/**
+ * Whether an earlier change of the work item, made on what the counter was counted by, has left it counted; undefined
+ * where none was made, or none tells. It is past what the read gave of the work item, which says nothing of it any more.
+ */
+export function confirmedMembership(
+  source: CounterEvidence | undefined,
+  change: ConfirmedIssueChange,
+  context: ListContext,
+  ref: CounterRef
+): Membership {
+  const fact = source?.confirmed.get(change.id);
+  if (fact?.member === undefined || fact.updatedAt === null || !change.after) return fact?.member;
+  return compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
+    ? issueMembership(change.after, context, ref)
+    : fact.member;
 }
 export function priorCounterMembership(
   source: CounterEvidence,
@@ -127,30 +166,20 @@ export function priorCounterMembership(
   context: ListContext,
   ref: CounterRef,
   heldSources: ReadonlySet<number>
-): { old: Membership; inferred: boolean } {
-  const fact = source.confirmed.get(change.id);
-  if (fact)
-    return {
-      old:
-        fact.updatedAt === null
-          ? false
-          : change.after && compareIssueTime(fact.updatedAt, change.after.updated_at) === 0
-            ? issueMembership(change.after, context, ref)
-            : fact.member,
-      inferred: false,
-    };
+): PriorCount {
+  const confirmed = confirmedMembership(source, change, context, ref);
+  if (confirmed !== undefined) return { old: confirmed, told: true, inferred: false };
   if (heldSources.has(source.sourceID))
-    return { old: priorRowMembership(source.held, change, context, ref), inferred: false };
-  if (!source.read) return { old: undefined, inferred: false };
-  const timing = answerTiming(source.read, change, context);
+    return { old: priorRowMembership(source.held, change, context, ref), told: true, inferred: false };
+  if (!source.read) return { old: undefined, told: true, inferred: false };
+  const { phase, inferred } = answerTiming(source.read, change, context);
   return {
     old:
-      timing.phase === "unknown" || timing.phase === "newer"
-        ? undefined
-        : timing.phase === "after"
-          ? issueMembership(change.after, context, ref)
-          : priorAnswerMembership(source.read, change, context, ref),
-    inferred: timing.inferred && change.after !== null,
+      phase === "after"
+        ? issueMembership(change.after, context, ref)
+        : priorAnswerMembership(source.read, change, context, ref),
+    told: phase === "before" || phase === "after",
+    inferred: inferred && change.after !== null,
   };
 }
 
@@ -164,26 +193,37 @@ export function heldCounterSources(value: PagedGroups | undefined): ReadonlySet<
   );
 }
 
-/** Extract untouched raw evidence before any rows are merged or confirmed. */
+/** Extract untouched raw evidence before any rows are merged or confirmed; frozen all through, as counters share it. */
 export function pageEvidence(answer: PageAnswer): ReadEvidence {
-  return {
-    whole: answer.read.part === null,
-    parts: answer.read.rowParts.map((part) => {
-      const group = answer.groups.get(part.group);
-      const rows = (part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup))?.rows ?? [];
-      return { part, rows, range: answer.read.ranges.get(JSON.stringify([part.group, part.subgroup]))! };
-    }),
-  };
+  const parts = answer.read.rowParts.map((part) => {
+    const group = answer.groups.get(part.group);
+    const rows = (part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup))?.rows ?? [];
+    return Object.freeze({ part, rows, range: answer.read.ranges.get(JSON.stringify([part.group, part.subgroup]))! });
+  });
+  return Object.freeze({ whole: answer.read.part === null, parts: Object.freeze(parts) });
 }
 
-/** A strictly later fact supersedes this operation only for this counter's own source. */
-export function counterSupersedes(source: CounterEvidence, change: ConfirmedIssueChange): boolean {
-  if (!change.after) return false;
-  const newer = (version: string) => compareIssueTime(version, change.after!.updated_at) > 0;
-  const fact = source.confirmed.get(change.id);
-  return Boolean(
-    (fact?.updatedAt && newer(fact.updatedAt)) ||
-    source.held.rows.some((row) => row.id === change.id && newer(row.updatedAt)) ||
-    source.read?.parts.some((entry) => entry.rows.some((row) => row.id === change.id && newer(row.updatedAt)))
-  );
+/**
+ * Whether a counter's source has a strictly later fact of the work item, which supersedes the change for this counter
+ * alone. A read is looked through once for all the counters that share it.
+ */
+export function counterSupersedes({ id, after }: ConfirmedIssueChange): (source: CounterEvidence) => boolean {
+  if (!after) return () => false;
+  const newer = (version: string) => compareIssueTime(version, after.updated_at) > 0;
+  const hasNewer = (rows: readonly Row[]) => rows.some((row) => row.id === id && newer(row.updatedAt));
+  const reads = new Map<ReadEvidence, boolean>();
+  const readHasNewer = (read: ReadEvidence): boolean => {
+    const known = reads.get(read) ?? read.parts.some((part) => hasNewer(part.rows));
+    reads.set(read, known);
+    return known;
+  };
+  return ({ confirmed, held, read }) => {
+    const version = confirmed.get(id)?.updatedAt;
+    return (
+      (!!version && newer(version)) ||
+      hasNewer(held.rows) ||
+      hasNewer(held.earlier ?? []) ||
+      (!!read && readHasNewer(read))
+    );
+  };
 }

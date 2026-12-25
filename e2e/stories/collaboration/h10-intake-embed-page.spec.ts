@@ -35,15 +35,14 @@ import { expect, test } from "../../fixtures/test";
 // does not change, and the embed shows the new status, the focus on its primary action, else on its region; the
 // project's intake turned off, it offers copy and its Close alone (T11 m2). One accepted is peeked at. Every leaving
 // of the notification (the embed's Close, its deletion, the peek's close) clears the selection, the focus on the
-// card's main button, or, the card no longer listed, on the list. The embed reads the work item twice over (the
-// preview's read that judges it, then its own: P5b R16, re-95 O1), the peek once; each fetch reads it twice, its
-// sub-work items' read checking the parent again (sub_issues.store.ts:99, since M4). H20 (page): the browse page of a
-// work item in the intake gives way to the intake page selecting it, in its tab (R14), Back never returning to it.
+// card's main button, or, the card no longer listed, on the list. The embed reads the work item twice (the preview's
+// read that judges it, then its own: P5b R16, re-95 O1), the peek once. H20 (page): the browse page of a work item in
+// the intake gives way to the intake page selecting it, in its tab (R14), Back never returning to it.
 
 /** The text of a notification of a work item's assignment to Alice by Bob. */
 const BOB_ASSIGNED_ALICE = "Bob assigned Alice";
 
-test("H10 (page): alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the work item read four times; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list unchanged, the embed saying its new status, the focus on its primary action or its region", async ({
+test("H10 (page): alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the work item read twice; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list unchanged, the embed saying its new status, the focus on its primary action or its region", async ({
   api,
   browserName,
   db,
@@ -67,9 +66,9 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await page.goto(notificationsPath(slug));
   const detail = intakeDetail(page);
 
-  // Crash on save: embedded, read four times; pending, its triages, copy, open (the intake page, selecting it), its
+  // Crash on save: embedded, read twice; pending, its triages, copy, open (the intake page, selecting it), its
   // menu, and Close; no plain peek, no previous or next; its label and its assignee shown.
-  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, crash), crash, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, crash), crash, { gets: 2, versions: true })).toBe(2);
   await expectHeaderOf(page, crash);
   await expect(shownStatus(page, "Pending")).toBeVisible();
   await expect(embedClose(page)).toBeVisible();
@@ -125,7 +124,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expect.poll(() => sent().pending).toBe(0);
 
   // Slow search snoozed by the pointer, from the menu: still selected, its snooze's days to go, the focus on Accept.
-  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, slow), slow, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, slow), slow, { gets: 2, versions: true })).toBe(2);
   await expectHeaderOf(page, slow);
   await options.click();
   await page.getByRole("menuitem", { name: "Snooze", exact: true }).click();
@@ -144,7 +143,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   // On a narrow screen, Dark mode accepted from the narrow header's menu, no list toggle beside it, through the modal,
   // its state Web's default: still selected, Accepted, the list as it was, the focus on the embed's region.
   await page.setViewportSize(NARROW);
-  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, dark), dark, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, dark), dark, { gets: 2, versions: true })).toBe(2);
   await expect(shownStatus(page, "Pending")).toBeVisible();
   await expect(page.getByRole("button", { name: "Intake list", exact: true })).toHaveCount(0);
   await optionsOf(page).click();
@@ -171,7 +170,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectQuietConsole(page, watch);
 });
 
-test("H10 (page): bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded, read four times, their headers offering him copy and open alone; the accepted one peeked at, read twice, its close leaving the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and open alone", async ({
+test("H10 (page): bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded, read twice, their headers offering him copy and open alone; the accepted one peeked at, read once, its close leaving the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and open alone", async ({
   api,
   baseURL,
   browser,
@@ -206,17 +205,17 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
     await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
   };
 
-  // Crash on save, pending, and Buy now, declined: each embedded, read four times, nothing to triage.
+  // Crash on save, pending, and Buy now, declined: each embedded, read twice, nothing to triage.
   const assigned = "Alice assigned Bob";
-  expect(await opened(page, cardButton(page, assigned, crash), crash, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, assigned, crash), crash, { gets: 2, versions: true })).toBe(2);
   await readOnly(crash, "Pending", "open");
-  expect(await opened(page, cardButton(page, assigned, spam), spam, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, assigned, spam), spam, { gets: 2, versions: true })).toBe(2);
   await readOnly(spam, "Declined", "closed");
 
-  // Dark mode, accepted: peeked at, no intake detail, read twice (the peek's read joins the preview's: SWR dedupes);
+  // Dark mode, accepted: peeked at, no intake detail, read once (the peek's read joins the preview's: SWR dedupes);
   // its close clears the selection, the focus on its card's main button (O7).
   const darkCard = cardButton(page, assigned, dark);
-  expect(await opened(page, darkCard, dark, { gets: 2, versions: true })).toBe(2);
+  expect(await opened(page, darkCard, dark, { gets: 1, versions: true })).toBe(1);
   const close = page.getByRole("button", { name: "Close the peek view", exact: true });
   await expect(close).toBeVisible();
   await expect(detail).toHaveCount(0);
@@ -228,10 +227,10 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 
-  // gus, Web's guest: his own, embedded, read four times (no description's versions, which a guest does not read).
+  // gus, Web's guest: his own, embedded, read twice (no description's versions, which a guest does not read).
   await seenBy(browser, baseURL ?? "", api, gus.email, notificationsPath(slug), async (other) => {
     const card = cardButton(other, "Alice commented", idea);
-    expect(await opened(other, card, idea, { gets: 4, versions: false })).toBe(4);
+    expect(await opened(other, card, idea, { gets: 2, versions: false })).toBe(2);
     await expectHeaderOf(other, idea);
     await expect(shownStatus(other, "Pending")).toBeVisible();
     await expect(embedClose(other)).toBeVisible();
@@ -258,10 +257,10 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   const watch = await watchPage(page);
   await page.goto(notificationsPath(slug));
   const card = (issue: typeof one) => cardButton(page, BOB_ASSIGNED_ALICE, issue);
-  const reads = { gets: 4, versions: true };
+  const reads = { gets: 2, versions: true };
 
   // One, closed by Enter on the embed's Close: nothing selected, the focus on One's card.
-  expect(await opened(page, card(one), one, reads)).toBe(4);
+  expect(await opened(page, card(one), one, reads)).toBe(2);
   await expectHeaderOf(page, one);
   await embedClose(page).focus();
   await page.keyboard.press("Enter");
@@ -271,7 +270,7 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
 
   // Two, deleted from the menu: nothing selected, its card still listed, the focus on it. The deletion's read again,
   // in its turn, finds the work item gone (nerve's 404).
-  expect(await opened(page, card(two), two, reads)).toBe(4);
+  expect(await opened(page, card(two), two, reads)).toBe(2);
   await optionsOf(page).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const gone = page.waitForResponse(
@@ -290,7 +289,7 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
 
   // Three, then the mentions tab, which lists none of them: still embedded; closed by the pointer, the focus on the
   // tab's list.
-  expect(await opened(page, card(three), three, reads)).toBe(4);
+  expect(await opened(page, card(three), three, reads)).toBe(2);
   await page.getByRole("tab", { name: /^Mentions/ }).click();
   await expect(listRegion(page)).toHaveText("Mentions for your work items will appear here");
   await expectHeaderOf(page, three);
@@ -300,7 +299,7 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
 
   // Four, from the all tab: Open goes to the intake page, its open tab selecting Four.
   await page.getByRole("tab", { name: /^All/ }).click();
-  expect(await opened(page, card(four), four, reads)).toBe(4);
+  expect(await opened(page, card(four), four, reads)).toBe(2);
   await intakeDetail(page).getByRole("link", { name: "Open work item", exact: true }).click();
   await expect(page).toHaveURL(selecting(four));
   await expect(page).toHaveURL(/[?&]currentTab=open(&|$)/);
@@ -328,7 +327,7 @@ test("H10 (page): Web's intake turned off, alice, its admin, opens the notificat
   const watch = await watchPage(page);
   await page.goto(notificationsPath(slug));
   const detail = intakeDetail(page);
-  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, crash), crash, { gets: 4, versions: true })).toBe(4);
+  expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, crash), crash, { gets: 2, versions: true })).toBe(2);
   await expectHeaderOf(page, crash);
   await expect(shownStatus(page, "Pending")).toBeVisible();
   await expect(embedClose(page)).toBeVisible();

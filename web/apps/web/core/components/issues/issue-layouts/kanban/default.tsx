@@ -39,7 +39,7 @@ import { KanbanGroup } from "./kanban-group";
 
 export interface IKanBan {
   issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   getGroupIssueCount: (
     groupId: string | undefined,
     subGroupId: string | undefined,

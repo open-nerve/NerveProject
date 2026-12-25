@@ -60,9 +60,9 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
 }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const parent = { ...issueOf("parent"), state_id: "state", sub_issues_count: 1 };
-const list = (layout: "list" | "kanban" | "spreadsheet", grouped = false) => ({
+const list = (layout: "list" | "kanban" | "spreadsheet", grouped = false, row = parent) => ({
   total: 1,
-  groups: [{ key: layout === "kanban" || grouped ? "state" : "", total: 1, data: [parent], next_cursor: null }],
+  groups: [{ key: layout === "kanban" || grouped ? "state" : "", total: 1, data: [row], next_cursor: null }],
 });
 const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
 const deletes = () => tab.nerve.calls.filter((call) => call.method === "DELETE");
@@ -136,7 +136,7 @@ async function requestDelete(id = "parent") {
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
-it("registers kanban auto-scroll when the actual container arrives and releases it on host end", async () => {
+it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, and releases it on host end", async () => {
   await mount("kanban", false);
   expect(bound.scrolls.size).toBe(0);
   await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
@@ -149,14 +149,13 @@ it("registers kanban auto-scroll when the actual container arrives and releases 
   await act(async () => {
     verified = tab.app.issue.issues.refreshAuthoritative("parent");
   });
-  expect(bound.scrolls.has(container)).toBe(false);
+  const shown = () => [document.querySelector(".horizontal-scrollbar") === container, bound.scrolls.has(container)];
+  expect(shown()).toEqual([true, true]);
   await act(async () => {
     tab.nerve.to("/api/v0/issues/parent")[0]!.answer(json(200, { ...issueDetailOf("parent"), sub_issues_count: 1 }));
     await verified;
   });
-  const replacement = document.querySelector(".horizontal-scrollbar")!;
-  expect(replacement).not.toBe(container);
-  expect(bound.scrolls.has(replacement)).toBe(true);
+  expect(shown()).toEqual([true, true]);
   await tab.render(null);
   expect(bound.scrolls.size).toBe(0);
 });
@@ -208,29 +207,39 @@ it("spreadsheet child refusal has an accessible expansion control and a read-onl
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
   await act(async () => children()[1]!.answer(problem(403, "forbidden")));
 });
-it.each(["list", "spreadsheet"] as const)(
-  "%s child expansion survives its required parent revalidation",
-  async (layout) => {
-    await mount(layout);
-    tab.nerve.respond = (call) => {
-      if (call.path.endsWith("/states"))
-        call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
-      if (call.path === "/api/v0/issues/parent/sub-issues")
-        call.answer(json(200, { data: [{ ...issueOf("child"), state_id: "state", parent_id: "parent" }] }));
-      if (call.path === "/api/v0/issues/parent")
-        call.answer(json(200, { ...issueDetailOf("parent"), state_id: "state", sub_issues_count: 1 }));
-      if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout)));
-    };
-    await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
-    await act(async () =>
-      until(
-        () => tab.app.issue.issueDetail.subIssues.subIssuesByIssueId("parent")?.includes("child") ?? false,
-        "confirmed children"
-      )
-    );
-    expect(document.querySelector("#issue-child")).not.toBeNull();
-  }
-);
+it.each([
+  { layout: "list", children: ["child"], reads: "nothing more" },
+  { layout: "list", children: ["child", "another"], reads: "its parent, whose row says one" },
+  { layout: "spreadsheet", children: ["child"], reads: "nothing more" },
+  { layout: "spreadsheet", children: ["child", "another"], reads: "its parent, whose row says one" },
+] as const)("$layout: a row expanded to $children.length reads $reads, and stays where it is", async (expanded) => {
+  const { layout } = expanded;
+  const children: readonly string[] = expanded.children;
+  await mount(layout);
+  const row = document.querySelector("#issue-parent");
+  tab.nerve.respond = (call) => {
+    if (call.path.endsWith("/states"))
+      call.answer(json(200, { data: [stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" })] }));
+    if (call.path === "/api/v0/issues/parent/sub-issues")
+      call.answer(
+        json(200, { data: children.map((id) => ({ ...issueOf(id), state_id: "state", parent_id: "parent" })) })
+      );
+    const now = { ...parent, sub_issues_count: children.length };
+    if (call.path === "/api/v0/issues/parent") call.answer(json(200, { ...issueDetailOf("parent"), ...now }));
+    if (call.path === "/api/v0/projects/A/issues") call.answer(json(200, list(layout, false, now)));
+  };
+  await act(async () => document.querySelector<HTMLButtonElement>("#issue-parent button.grid")!.click());
+  await act(async () =>
+    until(
+      () => tab.app.issue.issueDetail.subIssues.subIssuesByIssueId("parent")?.length === children.length,
+      "confirmed children"
+    )
+  );
+  expect(children.map((id) => document.querySelector(`#issue-${id}`) !== null)).toEqual(children.map(() => true));
+  expect(document.querySelector("#issue-parent")).toBe(row);
+  expect(tab.app.issue.issues.getIssueById("parent")?.sub_issues_count).toBe(children.length);
+  expect(tab.nerve.to("/api/v0/issues/parent")).toHaveLength(children.length === 1 ? 0 : 1);
+});
 
 it.each(["list", "spreadsheet"] as const)(
   "%s expanded intent ends across a permission loss and recovery",

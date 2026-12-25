@@ -1,0 +1,363 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+// What a page says of how many work items its list, a board's columns and its lanes hold, after nerve gave some of its
+// groups again by themselves, or their next pages. nerve's list is FakeIssueLists, whose answers follow from the work
+// items it holds.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Issue } from "@nerve/api-client";
+import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import { json } from "@/lib/auth/fake-nerve";
+import { track, until } from "@/lib/auth/fake-time";
+import { FakeIssueLists } from "../fake-issue-lists";
+import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
+
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+const binding = vi.hoisted(() => ({ app: undefined as unknown }));
+vi.mock("@/lib/store-context", () => ({
+  get rootStore() {
+    return binding.app;
+  },
+}));
+
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
+let nerve: FakeIssueLists;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await issueStoreTab();
+  binding.app = tab.app;
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/projects/A/issues") nerve.answer(call);
+  };
+});
+afterEach(() => {
+  tab.app.dispose();
+  vi.useRealTimers();
+});
+
+const A = { state_id: "A", priority: "high" } as const;
+/** The work items the page shows of A. */
+const rowsOf = (issues: Awaited<ReturnType<typeof page>>) => issues.currentList!.group("A")?.rows.map(({ id }) => id);
+/** The project's page, its list read by the query. */
+async function page(query: ProjectIssueQuery, limit = 10) {
+  const { projectIssues } = tab.app.issue;
+  await projectIssues.fetchIssues("ws", "A", { limit, query: { order_by: "sort_order", ...query } });
+  return projectIssues;
+}
+/** The page of the one work item, a, whose group is read again by itself as a has moved in it, and brings b too. */
+async function another(query: ProjectIssueQuery) {
+  nerve = new FakeIssueLists([listIssue("a", 10, A)]);
+  const issues = await page(query);
+  const moved = listIssue("a", 11, { ...A, updated_at: "2026-10-28T12:00:00Z" });
+  nerve.set(moved);
+  nerve.set(listIssue("b", 20, A));
+  changedElsewhere(tab, moved);
+  await wholeView(issues.currentList!).refreshStale();
+  return issues;
+}
+/** How many work items the page says it has, and its groups A and B. */
+const groups = (issues: Awaited<ReturnType<typeof page>>) => [
+  issues.total,
+  issues.getGroupIssueCount("A"),
+  issues.getGroupIssueCount("B"),
+];
+async function archived(id: string) {
+  const { writes } = tab.app.issue;
+  const sent = await requestedIssue(tab.nerve, () => writes.archiveIssue(id, tab.app.issue.scope("ws", "A")), [
+    "POST",
+    `/api/v0/issues/${id}/archive`,
+  ]);
+  const at = "2026-10-29T00:00:00Z";
+  sent.call.answer(json(200, { ...issueDetailOf(id), ...listIssue(id, 10, A), archived_at: at, updated_at: at }));
+  await sent.promise;
+}
+
+it("a list still has the work item its group was read again with, once the one it had before is archived", async () => {
+  const issues = await another({ group_by: "state_id" });
+  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
+  await archived("a");
+  expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
+});
+
+it("a board's column and lane count the cell that was read again", async () => {
+  const issues = await another({ group_by: "state_id", sub_group_by: "priority" });
+  const counts = () => [
+    issues.total,
+    issues.getGroupIssueCount("A"),
+    issues.getGroupIssueCount("A", "high"),
+    issues.getGroupIssueCount(undefined, "high", true),
+  ];
+  expect(counts()).toEqual([2, 2, 2, 2]);
+  await archived("a");
+  expect(counts()).toEqual([1, 1, 1, 1]);
+});
+
+describe("once the user has read on to the end", () => {
+  /** The page, two of the four work items of A a page, read on to the last of them. */
+  async function toItsEnd(query: ProjectIssueQuery, ...part: string[]) {
+    nerve = new FakeIssueLists([
+      ...["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)),
+      listIssue("b1", 0, { ...A, state_id: "B" }),
+    ]);
+    const issues = await page(query, 2);
+    await issues.fetchNextIssues("ws", "A", ...part);
+    return issues;
+  }
+  /** The user has the work item moved to B. */
+  async function toB(id: string) {
+    const { writes } = tab.app.issue;
+    const sent = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue(id, () => ({ state_id: "B" }), undefined, tab.app.issue.scope("ws", "A")),
+      ["PATCH", `/api/v0/issues/${id}`]
+    );
+    const now = listIssue(id, 50, { ...A, state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
+    sent.call.answer(json(200, { ...issueDetailOf(id), ...now }));
+    await sent.promise;
+  }
+
+  const pages = [
+    ["first", "a1"],
+    ["last", "a4"],
+  ] as const;
+
+  it.each(pages)("a work item of a group's %s page is counted out of it, moved to another", async (_, id) => {
+    const issues = await toItsEnd({ group_by: "state_id" }, "A");
+    expect(groups(issues)).toEqual([5, 4, 1]);
+    await toB(id);
+    expect(groups(issues)).toEqual([5, 3, 2]);
+    expect(wholeView(issues.currentList!).due()).toEqual([]);
+  });
+
+  /** The user has opened the work item by a link: nerve gives it as it is by now. */
+  const opened = (issue: Issue) =>
+    tab.app.issue.issues.acceptRead({ ...issueDetailOf(issue.id), ...issue }, tab.app.issue.captureRead());
+
+  it.each([
+    ["last", 40],
+    ["first", 5],
+  ])(
+    "one that came since, where the %s page is, was not counted with the group: it is in the other alone",
+    async (_, sort) => {
+      const issues = await toItsEnd({ group_by: "state_id" }, "A");
+      opened(listIssue("a5", sort, A));
+      await toB("a5");
+      expect(groups(issues)).toEqual([6, 4, 2]);
+    }
+  );
+
+  it("one of the first page that somebody else has put last since is counted out of its group, moved to another", async () => {
+    const issues = await toItsEnd({ group_by: "state_id" }, "A");
+    opened(listIssue("a1", 60, { ...A, updated_at: "2026-10-28T12:00:00Z" }));
+    await toB("a1");
+    expect(groups(issues)).toEqual([5, 3, 2]);
+  });
+
+  it.each(pages)("one of the %s page of a board's cell is counted out of its column and lane too", async (_, id) => {
+    const issues = await toItsEnd({ group_by: "state_id", sub_group_by: "priority" }, "A", "high");
+    const counts = () => [
+      issues.total,
+      issues.getGroupIssueCount("A"),
+      issues.getGroupIssueCount("A", "high"),
+      issues.getGroupIssueCount("B", "high"),
+      issues.getGroupIssueCount(undefined, "high", true),
+    ];
+    expect(counts()).toEqual([5, 4, 4, 1, 5]);
+    await toB(id);
+    expect(counts()).toEqual([5, 3, 3, 2, 5]);
+  });
+
+  /**
+   * The page as toItsEnd has it, but its last page comes while a change of the first page's last row, a2, is out: nerve
+   * has made it by then. Has the change answered, and gives the page.
+   */
+  async function overtaken(
+    query: ProjectIssueQuery,
+    change: () => Promise<unknown>,
+    answer: Partial<Issue>,
+    part = ""
+  ) {
+    nerve = new FakeIssueLists(["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)));
+    const issues = await page(query, 2);
+    const changed = track(change());
+    await until(() => tab.nerve.calls.some(({ method }) => method !== "GET"), "the change");
+    const now = listIssue("a2", 10, { ...A, updated_at: "2026-10-29T00:00:00Z", ...answer });
+    nerve.set(now);
+    await issues.fetchNextIssues("ws", "A", part);
+    tab.nerve.calls.find(({ method }) => method !== "GET")!.answer(json(200, { ...issueDetailOf("a2"), ...now }));
+    await until(() => changed.settled, "nerve's answer to it");
+    expect(changed.error).toBeUndefined();
+    return issues;
+  }
+  const scope = () => tab.app.issue.scope("ws", "A");
+
+  it("one that nerve had counted out already is not counted out again, moved once more", async () => {
+    const { writes } = tab.app.issue;
+    const issues = await overtaken(
+      { group_by: "state_id" },
+      () => writes.updateIssue("a2", () => ({ state_id: "B" }), undefined, scope()),
+      { state_id: "B" },
+      "A"
+    );
+    expect(issues.getGroupIssueCount("A")).toBe(3);
+    const again = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue("a2", () => ({ state_id: "C" }), undefined, scope()),
+      ["PATCH", "/api/v0/issues/a2"]
+    );
+    const now = listIssue("a2", 10, { ...A, state_id: "C", updated_at: "2026-10-30T00:00:00Z" });
+    again.call.answer(json(200, { ...issueDetailOf("a2"), ...now }));
+    await again.promise;
+    expect(issues.getGroupIssueCount("A")).toBe(3);
+  });
+
+  it.each([
+    ["from before that is not counted out: nerve had not counted it", "before", 3],
+    ["from after that is counted by the group's next read alone", "after", 4],
+  ])(
+    "one moved into the group while its last page is out, and on once that is in, the page %s",
+    async (_, when, says) => {
+      nerve = new FakeIssueLists([
+        ...["a1", "a2", "a3"].map((one, n) => listIssue(one, n * 10, A)),
+        listIssue("b1", 0, { ...A, state_id: "B" }),
+      ]);
+      const issues = await page({ group_by: "state_id" }, 2);
+      tab.nerve.respond = undefined;
+      const next = await requestedIssue(tab.nerve, () => issues.fetchNextIssues("ws", "A", "A"), [
+        "GET",
+        "/api/v0/projects/A/issues",
+      ]);
+      const before = json(200, nerve.page(next.call.query));
+      const { writes } = tab.app.issue;
+      const moved = async (state_id: string, updated_at: string) => {
+        const sent = await requestedIssue(
+          tab.nerve,
+          () => writes.updateIssue("b1", () => ({ state_id }), undefined, scope()),
+          ["PATCH", "/api/v0/issues/b1"]
+        );
+        const now = listIssue("b1", 5, { ...A, state_id, updated_at });
+        nerve.set(now);
+        sent.call.answer(json(200, { ...issueDetailOf("b1"), ...now }));
+        await sent.promise;
+      };
+      await moved("A", "2026-10-29T00:00:00Z");
+      next.call.answer(when === "before" ? before : json(200, nerve.page(next.call.query)));
+      await next.promise;
+      expect([rowsOf(issues), wholeView(issues.currentList!).due()]).toEqual([
+        ["a1", "b1", "a2", "a3"],
+        [{ group: "A" }],
+      ]);
+      await moved("C", "2026-10-30T00:00:00Z");
+      expect([rowsOf(issues), groups(issues)[1]]).toEqual([["a1", "a2", "a3"], says]);
+      // nerve's own count settles it
+      tab.nerve.respond = (call) => nerve.answer(call);
+      await wholeView(issues.currentList!).refreshStale();
+      expect(groups(issues)[1]).toBe(3);
+    }
+  );
+
+  it("one that nerve had counted out of a list without groups is not counted out again as the user hears of it", async () => {
+    const issues = await overtaken({}, () => tab.app.issue.writes.archiveIssue("a2", scope()), {
+      archived_at: "2026-10-29T00:00:00Z",
+    });
+    expect(issues.total).toBe(3);
+    expect(issues.getIssueIds()).toEqual(["a1", "a3", "a4"]);
+  });
+
+  it.each([
+    ["a group", { group_by: "state_id" }, "A"],
+    ["a list without groups", {}, ""],
+  ] as const)(
+    "the late answer to a change of %s's first page, undone by somebody else since, says nothing",
+    async (_, query, part) => {
+      nerve = new FakeIssueLists(["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)));
+      const issues = await page(query, 2);
+      const sent = track(tab.app.issue.writes.archiveIssue("a2", scope()));
+      await until(() => tab.nerve.calls.some(({ method }) => method === "POST"), "the change");
+      nerve.set(listIssue("a2", 10, { ...A, updated_at: "2026-10-30T00:00:00Z" }));
+      await issues.currentList!.fetchFirst();
+      await issues.fetchNextIssues("ws", "A", part);
+      const at = "2026-10-29T00:00:00Z";
+      tab.nerve.calls
+        .find(({ method }) => method === "POST")!
+        .answer(json(200, { ...issueDetailOf("a2"), ...listIssue("a2", 10, A), archived_at: at, updated_at: at }));
+      await until(() => sent.settled, "nerve's answer to it");
+      expect(sent.error).toBeUndefined();
+      expect(issues.currentList!.group(part)?.rows.map(({ id }) => id)).toEqual(["a1", "a2", "a3", "a4"]);
+      expect([issues.total, wholeView(issues.currentList!).due()]).toEqual([4, []]);
+    }
+  );
+
+  it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
+    const issues = await toItsEnd({ state_id: ["A"] });
+    expect([issues.total, issues.pageTotal("A")]).toEqual([4, 4]);
+    await archived(id);
+    expect([issues.total, issues.pageTotal("A")]).toEqual([3, 3]);
+    expect(issues.getIssueIds()).toHaveLength(3);
+  });
+});
+
+describe("a work item moved more than once while its list is read again", () => {
+  const STATES = ["Todo", "Doing", "Done"];
+  /** The board, x and so many others in Todo and one in each of the rest, read again: nerve's answer is yet to come. */
+  async function readAgain(others: number) {
+    nerve = new FakeIssueLists([
+      ...["x", "t1", "t2"].slice(0, others + 1).map((id, n) => listIssue(id, n * 10, { state_id: "Todo" })),
+      listIssue("d", 0, { state_id: "Doing" }),
+      listIssue("e", 0, { state_id: "Done" }),
+    ]);
+    const issues = await page({ group_by: "state_id" });
+    tab.nerve.respond = undefined;
+    const again = await requestedIssue(tab.nerve, () => issues.currentList!.fetchFirst(), [
+      "GET",
+      "/api/v0/projects/A/issues",
+    ]);
+    return { issues, again };
+  }
+  /** The user has moved x to the state, by his n-th change of it. */
+  async function movedTo(state_id: string, n: number) {
+    const { writes } = tab.app.issue;
+    const sent = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue("x", () => ({ state_id }), undefined, tab.app.issue.scope("ws", "A")),
+      ["PATCH", "/api/v0/issues/x"]
+    );
+    const now = listIssue("x", 0, { state_id, updated_at: `2026-10-29T00:00:0${n}Z` });
+    nerve.set(now);
+    sent.call.answer(json(200, { ...issueDetailOf("x"), ...now }));
+    await sent.promise;
+  }
+  const says = (issues: Awaited<ReturnType<typeof page>>) => ({
+    counts: STATES.map((state) => issues.getGroupIssueCount(state)),
+    with_x: STATES.filter((state) => issues.currentList!.group(state)?.rows.some(({ id }) => id === "x")),
+    due: wholeView(issues.currentList!).due(),
+  });
+
+  it.each([
+    ["the only one of its group, twice", 0, ["Doing", "Done"], [0, 1, 2]],
+    ["one of three, twice", 2, ["Doing", "Done"], [2, 1, 2]],
+    ["one of three, there and back", 2, ["Doing", "Todo"], [3, 1, 1]],
+    ["one of three, three times, back to where it was", 2, ["Doing", "Done", "Todo"], [3, 1, 1]],
+  ])("%s, is counted where it is, the answer from before the first move", async (_, others, moves, counts) => {
+    const { issues, again } = await readAgain(others);
+    const before = json(200, nerve.page(again.call.query));
+    for (const [n, state] of moves.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- Each move is sent once nerve has made the one before it.
+      await movedTo(state, n + 1);
+      expect(says(issues).with_x, "at once").toEqual([state]);
+    }
+    again.call.answer(before);
+    await again.promise;
+    expect(says(issues)).toEqual({ counts, with_x: moves.slice(-1), due: [] });
+  });
+
+  it("is counted where it is, the answer from between its moves", async () => {
+    const { issues, again } = await readAgain(2);
+    await movedTo("Doing", 1);
+    const between = json(200, nerve.page(again.call.query));
+    await movedTo("Done", 2);
+    await movedTo("Todo", 3);
+    again.call.answer(between);
+    await again.promise;
+    expect(says(issues)).toEqual({ counts: [3, 1, 1], with_x: ["Todo"], due: [] });
+  });
+});

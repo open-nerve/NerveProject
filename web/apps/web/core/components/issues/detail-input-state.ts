@@ -177,13 +177,13 @@ export class IssueDetailInputState implements DetailRegistration {
   /** Whether something was on its way as the host ended, until its bodies have ended too: they send the last edits then. */
   private ending = false;
   private confirmed: readonly Receipt[] = [];
-  /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
+  /** The control has taken back the focus its command lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
   /**
-   * The control that is to have the focus once the body, which the canonical re-read of a confirmed command withdraws,
-   * is shown again; and what a dialog that went with the body left the focus on, which the user did not choose.
+   * The control that is to have the focus which a confirmed command took from where it was; and what a dialog that is
+   * gone left the focus on, which the user did not choose.
    */
-  private refocus: { owner: string; left?: Element | null } | undefined;
+  private refocus: { owner: string; left?: Element | null } | undefined = undefined;
   private unregister?: () => void;
   private stopOwner?: () => void;
   constructor(
@@ -195,13 +195,14 @@ export class IssueDetailInputState implements DetailRegistration {
     private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text" | "refocus">(this, {
       active: observable,
       terminal: observable,
       ending: observable,
       epoch: observable,
       confirmed: observable.ref,
       text: observable.ref,
+      refocus: observable.ref,
     });
   }
   private permissionCurrent(): boolean {
@@ -218,7 +219,7 @@ export class IssueDetailInputState implements DetailRegistration {
       return true;
     const issue = this.root.issues.getIssueById(this.issueID);
     if (issue) return issue.workspace_id !== this.workspaceID || issue.project_id !== this.projectID;
-    return this.seen && !this.root.verification.isUncertain(this.issueID);
+    return this.seen && !this.root.verification.isUnsettled(this.issueID);
   }
   get current(): boolean {
     return this.active && !this.terminal && this.permissionCurrent() && !this.ownerInvalid();
@@ -228,7 +229,7 @@ export class IssueDetailInputState implements DetailRegistration {
       !this.terminal &&
       this.permissionCurrent() &&
       !this.ownerInvalid() &&
-      !this.root.verification.isUncertain(this.issueID)
+      !this.root.verification.withholds(this.issueID)
     );
   }
   /**
@@ -286,9 +287,9 @@ export class IssueDetailInputState implements DetailRegistration {
     this.text.description.end((error) => this.refusedLate("description", error));
     for (const form of this.forms.values()) form.end((error) => this.refusedLate("comment", error));
     this.forms.clear();
-    this.refocus = undefined;
     this.delivered = false;
     runInAction(() => {
+      this.refocus = undefined;
       this.ended.push(...this.kept);
       this.written.clear();
       this.confirmed = [];
@@ -345,7 +346,7 @@ export class IssueDetailInputState implements DetailRegistration {
   hasComment(id: string): boolean {
     return this.root.issueDetail.comment.getCommentById(this.issueID, id) !== undefined;
   }
-  /** owner names the control that sent the command, so that it can take back the focus a remount loses. */
+  /** owner names the control that sent the command, so that it can take back the focus it loses with its body. */
   confirm(receipt: Receipt, owner: string): void {
     if (!this.current) return;
     this.returnFocus(owner);
@@ -359,32 +360,45 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   /** A content command began on this host: the notice describes only the most recent confirmed result. */
   beginCommand(): void {
-    this.refocus = undefined;
+    this.aim(undefined);
     this.endNotice();
   }
-  /** A command nerve confirmed withdraws the body: owner's control is to have the focus once it is shown again. */
+  private aim(refocus: IssueDetailInputState["refocus"]): void {
+    runInAction(() => {
+      this.refocus = refocus;
+    });
+  }
+  /** A command nerve confirmed took the focus from where it was: owner's control is to have it. */
   returnFocus(owner: string): void {
-    if (this.current) this.refocus = { owner };
+    if (this.current) this.aim({ owner });
   }
   /**
-   * The dialog that sent a command goes with the withdrawn body (an effect's cleanup). A microtask after its own, which
-   * React runs after this caller's, Headless UI gives the focus back to what had it before the dialog and is still
-   * there: something outside the body, such as the row behind a peek or a link of the sidebar. The user did not choose
-   * that, so it is noted once Headless UI has.
+   * The dialog that sent a command goes with what it was about (an effect's cleanup), and owner's control is to have the
+   * focus. A microtask after its own, which React runs after this caller's, Headless UI gives the focus back to what had
+   * it before the dialog and is still there: it may be outside the body, such as the row behind a peek or a link of the
+   * sidebar. The user did not choose that, so the control is told, and what has the focus noted, once Headless UI has.
    */
-  dialogLeft(): void {
-    const { refocus } = this;
-    if (refocus) queueMicrotask(() => queueMicrotask(() => (refocus.left = document.activeElement)));
+  dialogLeft(owner = this.refocus?.owner): void {
+    if (owner === undefined) return;
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        if (this.current) this.aim({ owner, left: document.activeElement });
+      })
+    );
+  }
+  /** Whether the focus waits for owner's control, which is drawn, to take it. */
+  returnsFocusTo(owner: string): boolean {
+    return this.current && this.refocus?.owner === owner;
   }
   /**
-   * Whether owner's control, mounted with the body shown again, is to take the focus: once, and only while the focus is
-   * nowhere, or where the dialog left it. A control the user has chosen keeps it, and the notice then stays until the
-   * next command; else it stays with the body shown now and ends when that is withdrawn.
+   * Whether owner's control is to take the focus: once, and only while the focus is nowhere, or where the dialog left
+   * it. A control the user has chosen keeps it, and the notice then stays until the next command; else it stays with the
+   * body shown now and ends when that is withdrawn.
    */
   takeFocus(owner: string): boolean {
     if (!this.current || this.refocus?.owner !== owner) return false;
     const { left } = this.refocus;
-    this.refocus = undefined;
+    this.aim(undefined);
     const holder = document.activeElement;
     if (holder && holder !== document.body && holder !== left) return false;
     // The control may need a render more: nothing has the focus until then, unless the user gives it to something.

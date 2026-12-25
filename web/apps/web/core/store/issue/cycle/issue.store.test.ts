@@ -62,7 +62,7 @@ it("lists the cycle as its project's list under the cycle page's preferences, ne
   const { app, nerve } = tab;
   await highFirst(C1);
   const store = app.issue.cycleIssues;
-  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }), [
+  const first = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -91,12 +91,12 @@ it("lists the cycle as its project's list under the cycle page's preferences, ne
 it("keeps one binding per cycle, so a late answer for the cycle left does not enter the cycle shown", async () => {
   const { app, nerve } = tab;
   const store = app.issue.cycleIssues;
-  const one = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }), [
+  const one = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
   const listOne = store.currentList!;
-  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C2), "init-loader", { limit: 20 }), [
+  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C2), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -111,7 +111,7 @@ it("keeps one binding per cycle, so a late answer for the cycle left does not en
   expect(store.isPreferenceQueryCurrent(pageOf(C1))).toBe(false);
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([inCycle("a")]),
     "back to the first cycle"
@@ -126,7 +126,7 @@ it("counts a cycle page's work items as nerve does, only while the current list 
   expect(store.pageTotal(pageOf(C1)), "nothing read").toBeUndefined();
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     { ...issuePageOf([inCycle("a")]), total: 7 },
     "the first cycle's list"
@@ -134,7 +134,7 @@ it("counts a cycle page's work items as nerve does, only while the current list 
   expect(store.pageTotal(pageOf(C1)), "nerve's count, though it sent one row").toBe(7);
   expect(store.pageTotal(pageOf(C2)), "another cycle's page").toBeUndefined();
   expect(store.pageTotal({ projectID: "B", entityID: C1 }), "the cycle under another project").toBeUndefined();
-  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C2), "init-loader", { limit: 20 }), [
+  const two = await requestedIssue(nerve, () => store.fetchIssues("ws", pageOf(C2), { limit: 20 }), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -150,7 +150,7 @@ it("reads the next page only for the cycle page whose list is current", async ()
   const store = app.issue.cycleIssues;
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 1 }),
+    () => store.fetchIssues("ws", pageOf(C1), { limit: 1 }),
     ["GET", "/api/v0/projects/A/issues"],
     { ...issuePageOf([inCycle("a")], "next-a"), total: 2 },
     "first page"
@@ -175,7 +175,7 @@ it("knows when a confirmed change of the cycle page's preferences leaves its lis
   const store = app.issue.cycleIssues;
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([inCycle("a")]),
     "list"
@@ -209,7 +209,7 @@ it("creates in the cycle's project with the cycle in the one request, and elsewh
   const store = app.issue.cycleIssues;
   await answered(
     nerve,
-    () => store.fetchIssues("ws", pageOf(C1), "init-loader", { limit: 20 }),
+    () => store.fetchIssues("ws", pageOf(C1), { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([inCycle("a")]),
     "list"

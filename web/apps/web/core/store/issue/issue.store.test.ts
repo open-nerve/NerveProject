@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { autorun } from "mobx";
-import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "./fake-issues";
+import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue, wholeView } from "./fake-issues";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
@@ -43,19 +43,24 @@ it("latestServerVersionWinsAcrossAnswerOrder", () => {
   expect(tab.app.issue.issues.getIssueById("x")?.name).toBe("new");
 });
 
-it("attachment count changes invalidate held pages and survive a late old response", async () => {
-  const binding = list();
+it("a changed attachment count has the list it orders read again, no other, and survives a late old response", async () => {
   const before = { ...issueOf("x"), state_id: "A", attachment_count: 1, updated_at: version(1) };
   const page = { total: 1, groups: [{ key: "A", total: 1, data: [before], next_cursor: null }] };
-  await load(binding, page);
-  expect(binding.group("A")?.stale).toBe(false);
-  const reading = await requestedIssue(tab.nerve, () => binding.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
+  const inPlace = list();
+  const byCount = new IssueListBinding(tab.app.issue, {
+    ...inPlace.scope,
+    scope: "project",
+    projectID: "A",
+    query: { group_by: "state_id", order_by: "-attachment_count" },
+  });
+  await load(inPlace, page);
+  await load(byCount, page);
+  const reading = await requestedIssue(tab.nerve, () => byCount.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
   accept({ ...before, attachment_count: 3, updated_at: version(2) });
-  expect(binding.group("A")?.stale).toBe(true);
   reading.call.answer(json(200, page));
   await reading.promise;
   expect(tab.app.issue.issues.getIssueById("x")?.attachment_count).toBe(3);
-  expect(binding.group("A")?.stale).toBe(true);
+  expect([wholeView(inPlace).due(), wholeView(byCount).due()]).toEqual([[], [{ group: "A" }]]);
 });
 it("listKeepsConfirmedDescription", () => {
   accept({ ...issueDetailOf("x"), updated_at: version(1) });
@@ -137,102 +142,93 @@ it("directConfirmImmediatelyVerifiesAcrossCopiesWithoutResendingWrite", async ()
   const { first, second, after } = await inferredMove();
   const gets = tab.nerve.calls.filter((call) => call.path === "/api/v0/issues/x" && call.method === "GET");
   expect(gets).toHaveLength(1);
-  expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+  expect(tab.app.issue.issues.getIssueById("x")).toEqual(after);
   gets[0]!.answer(problem(403, "forbidden"));
   await until(() => !!first.error && !!second.error, "verification refusal");
+  expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
-  const retry = first.retryFailed();
+  const retry = wholeView(first).retryFailed();
   await until(
     () => tab.nerve.calls.filter((call) => call.path === "/api/v0/issues/x" && call.method === "GET").length === 2,
     "explicit retry GET"
   );
   tab.nerve.calls.at(-1)!.answer(json(200, after));
-  await vi.advanceTimersByTimeAsync(1);
+  // and then the list, which had counted the move by inference
+  const lists = () => tab.nerve.to("/api/v0/projects/A/issues");
+  await until(() => lists().length === 3, "the list");
+  lists()[2]!.answer(json(200, issuePageOf([after])));
   await retry;
+  expect(wholeView(first).due()).toEqual([]);
   expect(tab.app.issue.issues.getIssueDetailById("x")?.state_id).toBe("B");
   expect(first.error).toBeUndefined();
   expect(second.error).toBeUndefined();
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
 });
 
-it.each([403, 404])("explicitRetryStartsNewRoundWhileOldWholeRemainsPending (%s)", async (status) => {
-  const first = list();
-  const second = list(20);
-  await load(first, issuePageOf([issueOf("x")]));
-  first.setVisibleParts([{ group: "" }]);
-  const failed = await requestedIssue(tab.nerve, () => tab.app.issue.issues.refreshAuthoritative("x"), [
-    "GET",
-    "/api/v0/issues/x",
-  ]);
-  // Join the verification's own round, so it remains current even after its GET has settled.
-  const slow = await requestedIssue(tab.nerve, () => second.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
-  const failure = track(failed.promise);
-  failed.call.answer(problem(status, "refused"));
-  await vi.advanceTimersByTimeAsync(1);
-  if (status === 404) {
-    tab.nerve.calls.at(-1)!.answer(json(200, issuePageOf([])));
-    await failed.promise;
-  } else expect(failure.error).toMatchObject({ status });
-  const serialBeforeRetry = tab.app.issue.readSerial;
-  const countBeforeRetry = tab.nerve.calls.length;
-  const retry = track(first.retryFailed());
-  await vi.advanceTimersByTimeAsync(1);
-  expect(tab.nerve.calls).toHaveLength(countBeforeRetry + 1);
-  expect(tab.nerve.calls.at(-1)).toMatchObject({ method: "GET", path: "/api/v0/issues/x" });
-  expect(tab.app.issue.readSerial).toBeGreaterThan(serialBeforeRetry);
-  expect(retry.settled).toBe(false);
-  const fresh = tab.nerve.calls.at(-1)!;
-  // A concurrent explicit caller shares the actual pending GET, but joins the new round's dedupe set.
-  const shared = track(first.retryFailed());
-  await vi.advanceTimersByTimeAsync(1);
-  expect(tab.nerve.calls).toHaveLength(countBeforeRetry + 1);
-  const third = list(30);
-  const holdingNew = await requestedIssue(tab.nerve, () => third.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
-  slow.call.answer(json(200, issuePageOf([])));
-  await slow.promise;
-  fresh.answer(json(200, issueDetailOf("x")));
-  await until(() => tab.nerve.calls.length === countBeforeRetry + 3, "fresh round scope budget");
-  tab.nerve.calls.at(-1)!.answer(json(200, issuePageOf([issueOf("x")])));
-  await until(() => retry.settled && shared.settled, "shared retry settles");
-  expect(retry.error).toBeUndefined();
-  expect(shared.error).toBeUndefined();
-  expect(first.error).toBeUndefined();
-  tab.app.issue.verification.require("x", first);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(tab.nerve.calls).toHaveLength(countBeforeRetry + 3);
-  holdingNew.call.answer(json(200, issuePageOf([])));
-  await holdingNew.promise;
-  expect(tab.app.issue.issues.getIssueDetailById("x")?.id).toBe("x");
-});
+it.each([403, 404])(
+  "an explicit retry asks nerve for the work item again, once, though a list's read from before it is still out (%s)",
+  async (status) => {
+    const first = list();
+    const second = list(20);
+    await load(first, issuePageOf([issueOf("x")]));
+    const gets = () => tab.nerve.to("/api/v0/issues/x");
+    const reads = () => tab.nerve.to("/api/v0/projects/A/issues");
+    const failed = await requestedIssue(tab.nerve, () => tab.app.issue.issues.refreshAuthoritative("x"), [
+      "GET",
+      "/api/v0/issues/x",
+    ]);
+    const slow = await requestedIssue(tab.nerve, () => second.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
+    const failure = track(failed.promise);
+    failed.call.answer(problem(status, "refused"));
+    await until(() => failure.settled, "the refusal");
+    expect(failure.error).toEqual(status === 404 ? undefined : expect.objectContaining({ status }));
+    expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+    const retries = [track(wholeView(first).retryFailed()), track(wholeView(first).retryFailed())];
+    await vi.advanceTimersByTimeAsync(10);
+    expect(gets()).toHaveLength(2);
+    expect(retries.map(({ settled }) => settled)).toEqual([false, false]);
+    // sent before the refusal, the other list's page is not taken, and asked for once more
+    slow.call.answer(json(200, issuePageOf([issueOf("x")])));
+    await until(() => reads().length === 3, "the other list's page, once more");
+    expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+    gets()[1]!.answer(json(200, issueDetailOf("x")));
+    // the list that had it is read again, once for both, where nerve had said that it was gone
+    const read = status === 404 ? 4 : 3;
+    await until(() => reads().length === read, "the list");
+    if (status === 404) reads()[3]!.answer(json(200, issuePageOf([issueOf("x")])));
+    await until(() => retries.every(({ settled }) => settled), "the retries");
+    expect([...retries.map(({ error }) => error), first.error]).toEqual([undefined, undefined, undefined]);
+    expect(tab.app.issue.issues.getIssueDetailById("x")?.id).toBe("x");
+    reads()[2]!.answer(json(200, issuePageOf([issueOf("x")])));
+    await slow.promise;
+    expect(second.group()?.rows.map((row) => row.id)).toEqual(["x"]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect([gets().length, reads().length]).toEqual([2, read]);
+  }
+);
 
 it.each([404, 403, 500])(
-  "verification %s rejects all already issued evidence, including equal-version late pages",
+  "verification %s rejects all already issued evidence, including equal-version late pages, which are asked for again",
   async (status) => {
     const { first, second, after } = await inferredMove();
-    first.setVisibleParts([{ group: "A" }, { group: "B" }]);
-    second.setVisibleParts([{ group: "A" }, { group: "B" }]);
-    const verify = tab.nerve.calls.find((call) => call.path === "/api/v0/issues/x" && call.method === "GET")!;
+    const gets = () => tab.nerve.to("/api/v0/issues/x").filter(({ method }) => method === "GET");
     const old = await requestedIssue(tab.nerve, () => first.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
     const token = tab.app.issue.captureRead();
-    verify.answer(problem(status, "refused"));
+    gets()[0]!.answer(problem(status, "refused"));
     await vi.advanceTimersByTimeAsync(1);
     tab.app.issue.acceptListIssues([after], token);
     expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+    const at = tab.nerve.calls.length;
     old.call.answer(json(200, issuePageOf([after])));
-    await old.promise;
-    if (status === 404) {
-      const refreshes = tab.nerve.calls.filter((call) => call.path === "/api/v0/projects/A/issues").slice(3);
-      expect(refreshes).toHaveLength(2);
-      refreshes.forEach((call) => call.answer(json(200, issuePageOf([]))));
-      await vi.advanceTimersByTimeAsync(1);
-      expect(first.group()?.rows).toEqual([]);
-      expect(first.group()?.total).toBe(0);
-      expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
-    } else {
-      expect(first.error).toBeDefined();
-      expect(first.group("B")?.stale).toBe(true);
-    }
-    expect(tab.nerve.calls.filter((call) => call.path === "/api/v0/issues/x" && call.method === "GET")).toHaveLength(1);
+    await until(() => tab.nerve.calls.length === at + 1, "the page, once more");
+    expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+    tab.nerve.calls[at]!.answer(json(200, issuePageOf([])));
+    await old.promise.catch((error: unknown) => error);
+    expect([first.group()?.rows, first.total, wholeView(first).due()]).toEqual([[], 0, []]);
+    expect(wholeView(second).due(), "still to be read again").toEqual([null]);
+    expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
+    expect(first.error).toEqual(status === 404 ? undefined : expect.objectContaining({ status }));
+    expect(gets()).toHaveLength(1);
     accept(after);
     expect(tab.app.issue.issues.getIssueDetailById("x")?.id).toBe("x");
   }
@@ -240,7 +236,7 @@ it.each([404, 403, 500])(
 
 it("pendingInferenceMarksCountsUnconfirmedAndRetirementStopsFollowups", async () => {
   const { first, after } = await inferredMove();
-  expect(first.group("B")?.stale).toBe(true);
+  expect(wholeView(first).due()).toEqual([null]);
   const count = tab.nerve.calls.length;
   tab.app.dispose();
   tab.nerve.calls.find((call) => call.path === "/api/v0/issues/x" && call.method === "GET")!.answer(json(200, after));
@@ -290,6 +286,36 @@ it("ownPendingReadDoesNotMarkStale", async () => {
   expect(binding.group("B")?.total).toBe(1);
 });
 
+it("someone else's move, read while a change of the work item is out that nerve then refuses, has its groups read again", async () => {
+  const binding = list();
+  const before = { ...issueOf("x"), state_id: "A" };
+  await load(binding, {
+    total: 2,
+    groups: [
+      { key: "A", total: 1, data: [before], next_cursor: null },
+      { key: "B", total: 1, data: [{ ...issueOf("b"), state_id: "B" }], next_cursor: null },
+    ],
+  });
+  const renaming = () =>
+    requestedIssue(
+      tab.nerve,
+      () => tab.app.issue.writes.updateIssue("x", () => ({ name: "mine" }), undefined, tab.app.issue.scope("ws", "A")),
+      ["PATCH", "/api/v0/issues/x"]
+    );
+  const refused = async ({ call, result }: Awaited<ReturnType<typeof renaming>>) => {
+    call.answer(problem(403, "forbidden"));
+    await until(() => result.settled, "the refusal");
+    expect(result.error).toMatchObject({ status: 403 });
+  };
+  await refused(await renaming());
+  expect(wholeView(binding).due(), "nothing has moved").toEqual([]);
+  const writing = await renaming();
+  accept({ ...before, state_id: "B", updated_at: version(3) });
+  expect(wholeView(binding).due(), "nerve's answer to the change may tell").toEqual([]);
+  await refused(writing);
+  expect(wholeView(binding).due()).toEqual([{ group: "A" }, { group: "B" }]);
+});
+
 it("unknownDescendantsRefreshOnlyTheirProject", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
@@ -317,8 +343,7 @@ it("unknownDescendantsRefreshOnlyTheirProject", async () => {
   readingB.call.answer(json(200, issuePageOf([issueOf("other", "B")])));
   await readingB.promise;
   expect(tab.app.issue.issues.getIssueById("unknown")).toBeUndefined();
-  expect(a.group()?.stale).toBe(true);
-  expect(b.group()?.stale).toBe(false);
+  expect([wholeView(a).due(), wholeView(b).due()]).toEqual([[null], []]);
   expect(b.group()?.total).toBe(1);
 });
 
@@ -332,13 +357,20 @@ it("publicProjectWithoutMembershipCannotExposeCachedIssue", async () => {
   expect(tab.app.issue.issues.issuesMap.x).toBeUndefined();
 });
 
-it("hiddenVerificationScopeWaitsForDisplay", async () => {
+it("a list that counted a move by inference is read again once displayed, not by the verification itself", async () => {
   const { first, after } = await inferredMove();
   const count = tab.nerve.calls.length;
   tab.nerve.calls.at(-1)!.answer(json(200, after));
   await vi.advanceTimersByTimeAsync(1);
   expect(tab.nerve.calls).toHaveLength(count);
-  expect(first.group("B")?.stale).toBe(true);
+  const displayed = await requestedIssue(tab.nerve, () => first.refreshStale([{ group: "B" }]), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
+  expect(displayed.call.query.group_key, "the whole of it").toBeUndefined();
+  displayed.call.answer(json(200, issuePageOf([after])));
+  await displayed.promise;
+  expect([first.total, wholeView(first).due()]).toEqual([1, []]);
 });
 
 it("parallelPartsShareOneVerificationRound", async () => {
@@ -354,13 +386,13 @@ it("parallelPartsShareOneVerificationRound", async () => {
     total: 1,
     groups: ["A", "B"].map((key) => ({ key, total: 1, data: [before], next_cursor: null })),
   });
+  accept({ ...before, sort_order: 6, updated_at: version(2) });
   const writing = await requestedIssue(
     tab.nerve,
     () =>
       tab.app.issue.writes.updateIssue("x", () => ({ label_ids: ["C"] }), undefined, tab.app.issue.scope("ws", "A")),
     ["PATCH", "/api/v0/issues/x"]
   );
-  binding.markMembershipStale(before, before);
   const refreshing = binding.refreshStale([{ group: "A" }, { group: "B" }]);
   await until(() => tab.nerve.calls.length === 4, "parallel parts");
   writing.call.answer(json(200, { ...issueDetailOf("x"), label_ids: ["C"], updated_at: version(3) }));
@@ -435,17 +467,23 @@ it("treeDeleteDiscardsWholeProfilePageAndKnownDescendants", async () => {
   expect(tab.app.issue.issues.getIssueById("unknown")).toBeUndefined();
 });
 
-it("verifiedEntitySurvivesRefusedScopeRefresh", async () => {
+it("a verified work item stays shown though its list could not be read again", async () => {
   const { first, after } = await inferredMove();
-  first.setVisibleParts([{ group: "B" }]);
   tab.nerve.calls.at(-1)!.answer(json(200, after));
-  await until(() => tab.nerve.calls.length === 5, "one visible scope refresh");
-  tab.nerve.calls.at(-1)!.answer(problem(500, "internal"));
-  await until(() => !!first.error, "scope refusal");
-  expect(tab.app.issue.issues.getIssueDetailById("x")).toEqual(after);
-  expect(first.group("B")?.stale).toBe(true);
   await vi.advanceTimersByTimeAsync(1);
-  expect(tab.nerve.calls).toHaveLength(5);
+  const again = await requestedIssue(tab.nerve, () => wholeView(first).refreshStale(), [
+    "GET",
+    "/api/v0/projects/A/issues",
+  ]);
+  const refusal = track(again.promise);
+  again.call.answer(problem(500, "internal"));
+  await until(() => refusal.settled, "the list's refusal");
+  expect([refusal.error, first.error]).toEqual([
+    expect.objectContaining({ status: 500 }),
+    expect.objectContaining({ status: 500 }),
+  ]);
+  expect(tab.app.issue.issues.getIssueDetailById("x")).toEqual(after);
+  expect([first.value?.stale, wholeView(first).due()], "to be read again, but by a retry alone").toEqual([true, []]);
 });
 
 it("authoritativeFirstStaleDetailGetsOnlyOneFreshRetry", async () => {
@@ -462,12 +500,11 @@ it("authoritativeFirstStaleDetailGetsOnlyOneFreshRetry", async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect(tab.nerve.calls).toHaveLength(2);
   expect(tab.app.issue.issues.getIssueDetailById("x")).toBeUndefined();
-  expect(tab.app.issue.verification.hasRefusal(list())).toBe(true);
+  expect(tab.app.issue.verification.refusal(list())).toBeInstanceOf(Error);
 });
 
 it("confirmedDeleteEndsPendingVerificationAndOldGetCannotScheduleFollowup", async () => {
-  const { first, after } = await inferredMove();
-  first.setVisibleParts([{ group: "B" }]);
+  const { after } = await inferredMove();
   const oldGet = tab.nerve.calls.at(-1)!;
   const deleting = await requestedIssue(
     tab.nerve,
@@ -476,7 +513,7 @@ it("confirmedDeleteEndsPendingVerificationAndOldGetCannotScheduleFollowup", asyn
   );
   deleting.call.answer(noContent());
   await deleting.promise;
-  expect(tab.app.issue.verification.isUncertain("x")).toBe(false);
+  expect(tab.app.issue.verification.isUnsettled("x")).toBe(false);
   oldGet.answer(json(200, after));
   await vi.advanceTimersByTimeAsync(1);
   expect(tab.nerve.calls).toHaveLength(5);
@@ -624,7 +661,7 @@ it.each([false, true])(
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
     const fresh = await requestedIssue(
       tab.nerve,
-      () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+      () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
       ["GET", "/api/v0/projects/A/issues"]
     );
     fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(older ? 2 : 1) }])));
@@ -663,7 +700,7 @@ it.each([1, 2, 3])("retains the recovered whole and its usable list after an old
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -682,7 +719,7 @@ it.each([1, 2, 3])("retains the recovered whole and its usable list after an old
   expect.soft(projectList.currentList!.error).toBeUndefined();
   expect.soft(projectList.currentList!.verifying).toBe(false);
   const before = tab.nerve.calls.length;
-  await projectList.currentList!.refreshStale();
+  await wholeView(projectList.currentList!).refreshStale();
   await vi.advanceTimersByTimeAsync(100);
   expect.soft(tab.nerve.calls).toHaveLength(before);
   expect.soft(tab.nerve.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
@@ -726,7 +763,7 @@ it("a current whole replaces an unproved newer stale write when the old write ar
   expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -750,7 +787,7 @@ it("an old write cannot move a recovered list using unproved membership fields",
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));
@@ -765,7 +802,7 @@ it("an old write cannot move a recovered list using unproved membership fields",
 it.each([false, true])("rechecks write permission after waiting for list directories (reject=%s)", async (reject) => {
   const first = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   first.call.answer(json(200, issuePageOf([issueOf("x")])));
@@ -789,7 +826,7 @@ it.each([false, true])("rechecks write permission after waiting for list directo
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
   const fresh = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"]
   );
   fresh.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "fresh", updated_at: version(2) }])));

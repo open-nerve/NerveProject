@@ -82,7 +82,6 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     is_archived ||
     !!issue?.archived_at ||
     !!rootIssueStore.rootStore.projectRoot.project.getProjectById(projectId)?.archived_at;
-  const uncertain = rootIssueStore.verification.isUncertain(issueId);
   const readError =
     subIssues.getError(issueId) ??
     relation.getError(issueId) ??
@@ -106,7 +105,7 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     <>
       <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
         <ConfirmedContentNotice />
-        {!issue && uncertain && !rootIssueStore.verification.isMissing(issueId) ? (
+        {!issue && rootIssueStore.verification.isUnsettled(issueId) ? (
           readError ? (
             <DetailResourceError
               error={readError}

@@ -29,8 +29,8 @@ import { useProjectIssueMenuItems } from "./helper";
  * A row's quick actions on a page of its project's work items, as the project's page has them; the page names its
  * store type, which the edit and copy dialogs open with (a cycle's or a module's page's copy then joins its cycle or
  * module, re-66 L4, P6b spec 2.7), and may add the removal of the work item from its cycle or module
- * (planning-page-issue.tsx). The layout's command host holds the dialogs, as it does the confirmations: the check of
- * the work item a dialog's read starts takes the row off the page meanwhile.
+ * (planning-page-issue.tsx). The layout's command host holds the dialogs, as it does the confirmations: the row may
+ * leave the page with what the read of the work item, which a dialog starts, says of it.
  */
 export const WorkItemQuickActions = observer(function WorkItemQuickActions(
   props: IQuickActionProps & {

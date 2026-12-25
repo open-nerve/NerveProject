@@ -59,7 +59,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   const { allowPermissions } = useUserPermissions();
   const { issues, issueMap } = useIssues(storeType);
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     dropIssue,
@@ -88,7 +88,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   const calendar = usePageIssueFilters(storeType)?.displayFilters?.calendar;
 
-  const groups = (issues.groups ?? new Map()) as Map<string, Group>;
+  const groups = issues.groups ?? new Map<string, Group>();
 
   const layout = calendar?.layout ?? "month";
   const showWeekends = calendar?.show_weekends ?? false;
@@ -114,7 +114,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     startDate && endDate
       ? {
           limit: layout === "month" ? 4 : 30,

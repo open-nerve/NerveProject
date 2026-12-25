@@ -60,7 +60,7 @@ export const CalendarIssueBlocks = observer(function CalendarIssueBlocks(props: 
 
   const dayIssueCount = getGroupIssueCount(formattedDatePayload, undefined, false);
   const nextCursor = getPaginationData(formattedDatePayload, undefined)?.nextCursor;
-  const isPaginating = !!getIssueLoader(formattedDatePayload);
+  const isPaginating = getIssueLoader(formattedDatePayload) === "pagination";
 
   const shouldLoadMore =
     nextCursor === undefined && dayIssueCount !== undefined ? issueIdList?.length < dayIssueCount : !!nextCursor;

@@ -41,7 +41,7 @@ export class IssueCommentStore {
     const resource = this.resources.get(id);
     if (!resource) return;
     await resource.refreshAfterConfirmation(async () => {
-      if (verifyIssue || this.root.verification.isUncertain(id))
+      if (verifyIssue || this.root.verification.withholds(id))
         await this.root.issues.refreshAuthoritative(id, { afterWrite: true });
       await this.fetchComments(ws, project, id, true);
     }, this.root.captureRead());

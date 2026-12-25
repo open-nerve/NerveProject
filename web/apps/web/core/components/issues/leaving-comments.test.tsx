@@ -33,7 +33,7 @@ import {
   openPreview,
   peeked,
   previewed,
-  readAgain,
+  redrawn,
   reloadAsks,
   settled,
   showSecond,
@@ -146,9 +146,9 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     const before = composer();
     await type(composer()!, "First");
     await enter(composer()!);
-    await waitForPickerDOM(() => !!composer() && composer() !== before, "the body, read again");
     await settled();
-    expect([sent(), reloadAsks()]).toEqual([["First"], false]);
+    expect([sent(), composer()!.textContent, reloadAsks()]).toEqual([["First"], "", false]);
+    expect(composer(), "the same one").toBe(before);
     await type(composer()!, "Second");
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
@@ -207,17 +207,12 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     await open(kind);
     await untilComments();
     await type(composer()!, "Mine");
-    const answer = tab.control.core;
-    const reads: Call[] = [];
-    tab.control.core = (call) => void reads.push(call);
-    await act(async () => void tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined));
-    await settled();
+    const redraw = await tab.withdraw();
     expect(composer(), "withdrawn").toBeNull();
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
     await stay();
-    tab.control.core = answer;
-    await act(async () => reads.forEach(answer));
+    await redraw();
     await untilComments();
     await go(-1);
     expect([asked(), composer()!.textContent]).toEqual([true, "Mine"]);
@@ -231,7 +226,7 @@ describe("a comment sent just before its body was withdrawn", () => {
     await settled();
     expect(held).toHaveLength(1);
     const before = field();
-    await readAgain();
+    await redrawn();
     await waitForPickerDOM(() => !!field() && field() !== before, "the body drawn anew");
     return () => answer(held[0]!);
   };

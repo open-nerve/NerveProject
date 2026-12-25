@@ -1,6 +1,7 @@
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import type { PagedGroups } from "@/lib/paged-groups";
 import type { IssueListOptions } from "@/lib/issue-filters";
+import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -15,7 +16,7 @@ import { useCallback, useMemo } from "react";
 import { useParams } from "react-router";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EUserPermissions } from "@nerve/constants";
-import type { TLoader, TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
+import type { TProfileViews, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { EIssuesStoreType } from "@nerve/types";
 import type { SelectionSubmitResult } from "@/components/core/modals/existing-issues-list-modal";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -28,11 +29,8 @@ import { useProjectPreferencesFollow } from "./use-project-preferences-follow";
 import { useUserPermissions } from "./store/user";
 
 export interface IssueActions {
-  fetchIssues: (
-    loadType: TLoader,
-    options: IssueListOptions,
-    viewId?: TProfileViews
-  ) => Promise<PagedGroups | undefined>;
+  /** Makes the page's list the one its store shows, and gives it; none where the caller may not read it. */
+  selectIssues: (options: IssueListOptions, viewId?: TProfileViews) => IssueListBinding | undefined;
   fetchNextIssues: (groupId?: string, subGroupId?: string) => Promise<PagedGroups | undefined>;
   removeIssue: (projectId: string | undefined | null, issueId: string) => Promise<void>;
   /** A cycle's or a module's page's removal of a work item from its cycle or module (P6b spec 2.2, 2.5). */
@@ -112,12 +110,12 @@ const useProjectIssueActions = () => {
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, routeProjectId)
       : undefined;
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
-      if (!workspaceSlug || !routeProjectId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, loadType, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !routeProjectId || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, routeProjectId, options);
     },
-    [issues.fetchIssues, workspaceSlug, routeProjectId, role]
+    [issues.selectIssues, workspaceSlug, routeProjectId, role]
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string, subGroupId?: string) => {
@@ -185,7 +183,7 @@ const useProjectIssueActions = () => {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -197,7 +195,7 @@ const useProjectIssueActions = () => {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       updateIssue,
@@ -219,12 +217,12 @@ const useProfileIssueActions = () => {
   const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
   const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions, viewId?: TProfileViews) => {
-      if (!workspaceSlug || !userId || !viewId || !allowed) return;
-      return issues.fetchIssues(workspaceSlug, userId, loadType, options, viewId);
+  const selectIssues = useCallback(
+    (options: IssueListOptions, viewId?: TProfileViews) => {
+      if (!workspaceSlug || !userId || !viewId || !allowed) return undefined;
+      return issues.selectIssues(workspaceSlug, userId, options, viewId);
     },
-    [issues.fetchIssues, workspaceSlug, userId, allowed]
+    [issues.selectIssues, workspaceSlug, userId, allowed]
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string) => {
@@ -280,7 +278,7 @@ const useProfileIssueActions = () => {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -290,7 +288,7 @@ const useProfileIssueActions = () => {
       dropIssue,
       updateFilters,
     }),
-    [fetchIssues, fetchNextIssues, createIssue, updateIssue, removeIssue, archiveIssue, dropIssue, updateFilters]
+    [selectIssues, fetchNextIssues, createIssue, updateIssue, removeIssue, archiveIssue, dropIssue, updateFilters]
   );
 };
 
@@ -306,12 +304,12 @@ const useArchivedIssueActions = () => {
       : undefined;
   const allowed = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
-      if (!workspaceSlug || !routeProjectId || !allowed) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, loadType, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !routeProjectId || !allowed) return undefined;
+      return issues.selectIssues(workspaceSlug, routeProjectId, options);
     },
-    [issues.fetchIssues, workspaceSlug, routeProjectId, allowed]
+    [issues.selectIssues, workspaceSlug, routeProjectId, allowed]
   );
   const fetchNextIssues = useCallback(
     async (groupId?: string, subGroupId?: string) => {
@@ -346,12 +344,12 @@ const useArchivedIssueActions = () => {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       removeIssue,
       restoreIssue,
       updateFilters,
     }),
-    [fetchIssues, fetchNextIssues, removeIssue, restoreIssue, updateFilters]
+    [selectIssues, fetchNextIssues, removeIssue, restoreIssue, updateFilters]
   );
 };

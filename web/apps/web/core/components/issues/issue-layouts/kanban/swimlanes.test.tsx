@@ -21,7 +21,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         query: { order_by: "sort_order", group_by: "label_id", sub_group_by: "priority" },
         limit: 1,
       }),

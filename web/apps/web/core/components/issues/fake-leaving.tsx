@@ -222,6 +222,6 @@ export const reloadAsks = () => {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 };
-/** Reads the work item again, which withdraws the body and draws it anew. */
-export const readAgain = () => tab.setBody(tab.canonical().description_html);
+/** The body withdrawn by a read again that failed, and drawn anew by the next, with the input kept. */
+export const redrawn = async () => (await tab.withdraw())();
 export const text = () => document.body.textContent ?? "";

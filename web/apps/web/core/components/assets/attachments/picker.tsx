@@ -22,6 +22,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
 }: AttachmentPickerProps) {
   const { t } = useTranslation();
   const id = useId();
+  const frame = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(parentInput, () => input.current!);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -48,8 +49,12 @@ export const AttachmentPicker = observer(function AttachmentPicker({
   useLayoutEffect(() => {
     if (!upload.current) return;
     if (error) alert.current?.focus({ preventScroll: true });
-    else if (completed || upload.phase === "cancelled") input.current?.focus({ preventScroll: true });
-    else if (upload.phase === "selected") submit.current?.focus({ preventScroll: true });
+    else if (completed || upload.phase === "cancelled") {
+      // The user may have gone on to something else while the file was on its way, and keeps the focus there.
+      const holder = document.activeElement;
+      if (!holder || holder === document.body || frame.current?.contains(holder))
+        input.current?.focus({ preventScroll: true });
+    } else if (upload.phase === "selected") submit.current?.focus({ preventScroll: true });
   }, [error, selection, upload, upload.phase, completed]);
   const reject = (key: string) => {
     upload.cancel();
@@ -120,7 +125,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
             ? "retry_upload"
             : "upload";
   return (
-    <div className="space-y-3" aria-busy={busy}>
+    <div ref={frame} className="space-y-3" aria-busy={busy}>
       <div
         className="rounded-md border border-dashed border-subtle p-3 text-13 text-secondary"
         aria-label={t("content_files.drop")}

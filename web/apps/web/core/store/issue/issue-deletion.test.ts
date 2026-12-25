@@ -25,6 +25,7 @@ import {
   issueReactionOf,
   issueStoreTab,
   requestedIssue,
+  wholeView,
 } from "./fake-issues";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
@@ -447,14 +448,14 @@ it.each([
     parked.add(X);
     const reading = await requestedIssue(tab.nerve, () => root().issues.refreshAuthoritative("x"), ["GET", X]);
     await deletedIssue(tab, "other");
-    expect(root().issues.getIssueById("x")).toBeUndefined();
+    expect(root().issues.getIssueById("x")?.name).toBe(opened.name);
     reading.call.answer(json(status, body));
     await until(() => tab.nerve.to(X).length === 2 || reading.result.settled, "the read sent again, or its end");
     tab.nerve.to(X)[1]?.answer(json(status, body));
     await until(() => reading.result.settled, "the read's end");
     expect(root().issues.getIssueById("x")?.name).toBe(name);
     expect(root().verification.isMissing("x")).toBe(status === 404);
-    expect(root().verification.isUncertain("x")).toBe(status === 404);
+    expect(root().verification.isUnsettled("x")).toBe(false);
   }
 );
 
@@ -473,15 +474,15 @@ async function reads(list: IssueListBinding, issues: Issue[]) {
   reading.call.answer(json(200, issuePageOf(issues)));
   expect((await settle(reading.promise, "the list")).error).toBeUndefined();
 }
-/** The rows the list shows, as its layouts filter them, the count beside them, and whether it is to be read again. */
+/** The rows the list shows, as its layouts filter them, the count beside them, and whether any of it is stale. */
 const listed = (list: IssueListBinding) => ({
   total: list.value?.total,
   rows: list.group()?.rows.flatMap((row) => root().issues.getIssueById(row.id)?.name ?? []),
-  stale: list.group()?.stale,
+  stale: wholeView(list).due().length > 0,
 });
 /** The page's own read of a stale list again, as nerve answers it now. */
 async function readsAgain(list: IssueListBinding, issues: Issue[]) {
-  const reading = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  const reading = await requestedIssue(tab.nerve, () => wholeView(list).refreshStale(), ["GET", LIST]);
   reading.call.answer(json(200, issuePageOf(issues)));
   expect((await settle(reading.promise, "the list again")).error).toBeUndefined();
 }
@@ -492,11 +493,11 @@ it("a list whose first page is out while a work item is deleted reads that page 
   await deletedIssue(tab, "other");
   reading.call.answer(json(200, issuePageOf([issueOf("stays"), other])));
   await until(() => tab.nerve.to(LIST).length === 2 || reading.result.settled, "the first page again");
-  expect(list.loaders.get("whole")).toBe("init-loader");
+  expect(list.loader()).toBe("init-loader");
   tab.nerve.to(LIST)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
   await settle(reading.promise, "the first page");
   expect(listed(list)).toEqual({ total: 1, rows: ["stays"], stale: false });
-  expect(list.loaders.size).toBe(0);
+  expect(list.loader()).toBeUndefined();
   expect(tab.nerve.to(LIST)).toHaveLength(2);
 });
 
@@ -577,7 +578,7 @@ it("a change confirmed while a sub-work item is hidden outlives an older read th
   );
   await deletedIssue(tab, "other");
   // nerve makes this read's answer before the change, and gives it after.
-  const again = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  const again = await requestedIssue(tab.nerve, () => wholeView(list).refreshStale(), ["GET", LIST]);
   renaming.call.answer(json(200, { ...issueDetailOf("under"), name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
   expect((await settle(renaming.promise, "the write")).error).toBeUndefined();
   expect(root().issues.getIssueById("under")).toBeUndefined();
@@ -614,7 +615,7 @@ it.each(["the addition is out", "the parents are read again"])(
     expect((await settle(adding.promise, "the addition")).error).toBeUndefined();
     expect(shown().children).toEqual(["kept", "child", "under"]);
     // No read would ever settle a record of the deleted one.
-    expect(root().verification.isUncertain("other")).toBe(false);
+    expect(root().verification.isUnsettled("other")).toBe(false);
   }
 );
 
@@ -648,5 +649,5 @@ it.each([
   tab.nerve.respond = answerRead;
   expect((await settle<unknown>(target.follows().retry("ws", "A", "x"), "the retry")).error).toBeUndefined();
   expect(target.follows().getError("x")).toBeUndefined();
-  expect(root().verification.isUncertain("other")).toBe(false);
+  expect(root().verification.isUnsettled("other")).toBe(false);
 });

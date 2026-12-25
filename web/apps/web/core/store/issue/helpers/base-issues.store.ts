@@ -2,16 +2,17 @@
 import type { Issue, IssueCreate, IssueDetail } from "@nerve/api-client";
 import { makeObservable, observable, runInAction } from "mobx";
 import type { TLoader, IssueChange } from "@nerve/types";
-import { pagePartKey, type Group } from "@/lib/paged-groups";
+import type { Group } from "@/lib/paged-groups";
+import { groupTotal, laneTotal } from "@/lib/paged-groups.totals";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { issueMembership } from "@/lib/issue-membership";
-import { compareIssueTime } from "@/lib/issue-order";
 import { changeBody } from "../issue-write-fields";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";
 import type { IBaseIssueFilterStore } from "./issue-filter-helper.store";
 import { IssueListBinding } from "./issue-list-binding";
 import type { IssueListScope } from "./issue-list-read";
+import { KeptLists } from "./kept-lists";
 
 const sortMidpoint = (a: number, b: number): number => {
   const sum = a + b;
@@ -20,11 +21,11 @@ const sortMidpoint = (a: number, b: number): number => {
 };
 
 /**
- * The layout's selection; each query keeps its own registered reconciliation value. The page's filter store is held for
- * the page's own queries; the base reads nothing of it.
+ * The layout's selection; each query has its own registered reconciliation value, kept while it is of late use
+ * (KeptLists). The page's filter store is held for the page's own queries; the base reads nothing of it.
  */
 export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
-  private readonly bindings = new Map<string, IssueListBinding>();
+  private readonly lists = new KeptLists();
   currentList: IssueListBinding | undefined;
   protected options: IssueListOptions | undefined;
   constructor(
@@ -34,39 +35,39 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
     makeObservable(this, { currentList: observable.ref });
   }
   protected select(scope: IssueListScope, options: IssueListOptions): IssueListBinding {
-    const key = JSON.stringify(scope);
-    let list = this.bindings.get(key);
-    if (!list) {
-      list = new IssueListBinding(this.rootIssueStore, structuredClone(scope));
-      this.bindings.set(key, list);
-    }
+    const list = this.lists.use(
+      JSON.stringify(scope),
+      () => new IssueListBinding(this.rootIssueStore, structuredClone(scope))
+    );
     this.options = options;
     runInAction(() => {
       this.currentList = list;
     });
     return list;
   }
-  get groups(): Map<string, Group> | undefined {
+  get groups(): ReadonlyMap<string, Group> | undefined {
     return this.currentList?.value?.groups;
   }
   get total(): number | undefined {
-    return this.currentList?.value?.total;
+    return this.currentList?.total;
   }
   getIssueIds = (group = "", subgroup?: string): string[] | undefined =>
     this.currentList
       ?.group(group, subgroup)
       ?.rows.filter((row) => !!this.rootIssueStore.issues.getIssueById(row.id))
       .map((row) => row.id);
-  getGroupIssueCount = (group?: string, subgroup?: string, cumulative = false): number | undefined =>
-    cumulative && subgroup !== undefined
-      ? this.currentList?.value?.subgroupTotals?.get(subgroup)
-      : this.currentList?.group(group, subgroup)?.total;
+  getGroupIssueCount = (group?: string, subgroup?: string, cumulative = false): number | undefined => {
+    const list = this.currentList;
+    if (!list?.value) return undefined;
+    const { query } = list.scope;
+    if (cumulative && subgroup !== undefined) return laneTotal(list.value, subgroup, query);
+    const held = list.group(group, subgroup);
+    return held && groupTotal(held, query);
+  };
   getPaginationData = (group?: string, subgroup?: string): Group | undefined =>
     this.currentList?.group(group, subgroup);
   getIssueLoader = (group?: string, subgroup?: string): TLoader =>
-    this.currentList?.verifying
-      ? "init-loader"
-      : this.currentList?.loaders.get(group === undefined ? "whole" : pagePartKey({ group, subgroup }));
+    this.currentList?.loader(group === undefined ? undefined : { group, subgroup });
   createIssue = (slug: string, project: string, body: IssueCreate): Promise<IssueDetail> =>
     this.rootIssueStore.writes.createIssue(this.rootIssueStore.scope(slug, project), body);
   /** A change of a work item, its modules applied in its turn to the set it then holds (P7a spec 2.2). */
@@ -109,33 +110,25 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
               : { kind: "cell" as const, group: location.group, subgroup: location.subgroup };
           const membership = issueMembership(neighbor, binding.context, part);
           if (membership !== undefined) return membership ? neighbor : undefined;
-          // Unknown relations cannot be synthesized from Issue fields. Fresh rows under this immutable
-          // query are server evidence: uncertain confirmations retain stale rows instead of inventing them.
-          const row = group?.rows.find((item) => item.id === neighborID);
-          if (
-            !group?.stale &&
-            !binding.error &&
-            !binding.verifying &&
-            row &&
-            compareIssueTime(row.updatedAt, neighbor.updated_at) === 0
-          )
-            return neighbor;
+          // Unknown relations cannot be synthesized from Issue fields. A row of the last read under this immutable query
+          // is server evidence of them, whatever is read again since; that there is none is evidence of nothing.
+          if (group?.rows.some((row) => row.id === neighborID)) return neighbor;
           throw new Error("Drop neighbor requires a current list read");
         };
-        const rows = group?.rows ?? [];
-        const neighbors = rows
-          .map((row) => legal(row.id))
-          .filter((issue): issue is Issue => !!issue)
-          .toSorted((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        const neighbors = () =>
+          (group?.rows ?? [])
+            .map((row) => legal(row.id))
+            .filter((issue): issue is Issue => !!issue)
+            .toSorted((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         let before = legal(location.beforeId);
         let after = legal(location.afterId);
         if (!before && !after) {
-          if (location.beforeId && !location.afterId) before = neighbors[0];
-          else after = neighbors.at(-1);
+          if (location.beforeId && !location.afterId) before = neighbors()[0];
+          else after = neighbors().at(-1);
         } else if (!before && location.beforeId && after) {
-          before = neighbors.find((item) => item.sort_order > after!.sort_order);
+          before = neighbors().find((item) => item.sort_order > after!.sort_order);
         } else if (!after && location.afterId && before) {
-          after = neighbors.findLast((item) => item.sort_order < before!.sort_order);
+          after = neighbors().findLast((item) => item.sort_order < before!.sort_order);
         }
         body.sort_order =
           before && after

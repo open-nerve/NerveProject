@@ -4,6 +4,7 @@ import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { json } from "@/lib/auth/fake-nerve";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { IssueDetailHost } from "../detail-host";
 import { IssueParentSelect } from "../issue-detail/parent-select";
@@ -163,6 +164,17 @@ it("Escape does not dismiss the peek underneath its local confirmation dialog", 
   await act(async () => actions.toggleDeleteIssueModal!(true));
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("old");
+});
+it("the peek of a work item not held yet says that it loads while that is read, and then shows it", async () => {
+  const read = tab.app.issue.issues.refreshAuthoritative("first");
+  await render("first");
+  const loads = () => container.querySelector(".animate-pulse") !== null;
+  expect([loads(), container.querySelector('[role="alert"]')]).toEqual([true, null]);
+  await act(async () => {
+    tab.nerve.to("/api/v0/issues/first")[0]!.answer(json(200, issueDetailOf("first")));
+    await read;
+  });
+  expect([loads(), actions.issue.id]).toEqual([false, "first"]);
 });
 it("the peek layout trigger has only one native button", async () => {
   await render("old", false);

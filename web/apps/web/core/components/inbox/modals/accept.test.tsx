@@ -139,15 +139,14 @@ async function acceptedAs(detail: IssueDetail) {
   await settled();
 }
 /**
- * A comment written on x, its creation answered: its read again of x in its turn (the n-th read of x) is out, x not
- * held meanwhile; gives what answers that read and the comments' read, then waits for the comment's write to end.
+ * A comment written on x, its creation answered: its read again of x in its turn (the n-th read of x) is out; gives
+ * what answers that read and the comments' read, then waits for the comment's write to end.
  */
 async function commenting(n = 1) {
   const app = page.tab.app.issue;
   const written = app.issueDetail.comment.createComment("acme", "p-web", "i-x", { comment_html: "<p>c</p>" });
   await answer(callTo("POST", COMMENTS), json(201, issueCommentOf("c-1", "i-x")));
   await callTo("GET", ISSUE, n);
-  expect(app.issues.getIssueDetailById("i-x")).toBeUndefined();
   return async (detail: IssueDetail) => {
     await answer(callTo("GET", ISSUE, n), json(200, detail));
     await answer(callTo("GET", COMMENTS), comments);
@@ -258,13 +257,26 @@ describe("the accept modal (R12, re-94 I2)", () => {
     expect(page.where).toEqual({ search: "?currentTab=open&inboxIssueId=i-y", type: "REPLACE" });
   });
 
-  it("accepts by a triage a work item not held as it is submitted, a comment's read again out (R29 is for one held)", async () => {
+  it("accepts by a triage a work item being read again after a comment as it is submitted, in its turn", async () => {
     await accepting();
     const commented = await commenting();
     await submit();
+    expect(callsTo("POST", TRIAGE)).toEqual([]);
     await commented(detailOf("x", { state_id: "s-triage" }));
     expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
-    await acceptedAs(detailOf("x", { intake: accepted, state_id: "s-todo" }));
+  });
+
+  it("accepts by a triage a work item that could not be read again, so is not held (R29 is for one held as accepted)", async () => {
+    await accepting();
+    let again: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      again = page.tab.app.issue.issues.refreshAuthoritative("i-x").catch(() => undefined);
+    });
+    await answer(callTo("GET", ISSUE), problem(503, "server_busy"));
+    await act(async () => void (await again));
+    expect(page.tab.app.issue.issues.getIssueDetailById("i-x")).toBeUndefined();
+    await submit();
+    expect((await callTo("POST", TRIAGE)).body).toEqual({ status: "accepted" });
   });
 
   it("sends a retry's update alone, though a comment's read again is out as it is submitted: it accepted the work item", async () => {

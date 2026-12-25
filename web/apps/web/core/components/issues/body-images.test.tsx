@@ -69,6 +69,8 @@ afterEach(async () => {
   vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
+/** The body withdrawn by a read again that failed, and drawn anew by the next, with the input kept. */
+const redrawn = async () => (await tab.withdraw())();
 async function uploadImage() {
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
@@ -118,8 +120,9 @@ it.each(["detail", "peek"] as const)(
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
     await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!pending, "owner pending");
-    expect(tab.editor()).toBeNull();
+    expect(tab.editor()!.innerHTML).toContain(id);
     await act(async () => pending!.answer(problem(503, "server_busy")));
+    expect(tab.editor(), "withdrawn").toBeNull();
     tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), attachment_count: 1 }));
     await tab.click("common.retry");
     await waitForPickerDOM(() => !!tab.editor(), "fresh body");
@@ -223,10 +226,7 @@ it("a preserved comment must reauthorize its image before an explicit resend", a
   const posts = () => tab.nerve.calls.filter((call) => call.path.endsWith("/comments") && call.method === "POST");
   expect(posts()).toHaveLength(1);
   tab.control.asset = (call) => call.answer(problem(404, "asset.not_found"));
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "retained comment");
+  await redrawn();
   expect(tab.editor()!.innerHTML).not.toContain("grant=");
   await waitForPickerDOM(
     () => document.body.textContent?.includes("errors.asset_not_found") ?? false,
@@ -272,10 +272,7 @@ it("a text-only preserved description resumes autosave when editing continues", 
   await tab.paste("<p>Local text</p>");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved text");
+  await redrawn();
   expect(document.body.textContent).toContain("content_files.input.preserved");
   tab.control.patch = accept;
   await tab.paste("<p>More text</p>");
@@ -290,10 +287,7 @@ it("editing preserved text cannot bypass the explicit image verification before 
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
   tab.control.asset = (call) => call.answer(problem(404, "asset.not_found"));
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   await tab.paste("<p>Revised retained text</p>");
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
@@ -310,10 +304,7 @@ it("saving preserved input while an image uploads keeps the editor and the uploa
   const accept = tab.control.patch;
   tab.control.patch = (call) => call.answer(problem(422, "validation_failed"));
   await tab.debounce();
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   await tab.paste(undefined, [imageFile()]);
   await waitForPickerDOM(() => tab.puts.length === 2, "second image PUT");
   const field = tab.editor()!;
@@ -345,10 +336,7 @@ it("verifying preserved input blocks the same editor while it waits, and a refus
   tab.control.asset = (call) => {
     reads.push(call);
   };
-  await act(async () => {
-    await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
-  });
-  await waitForPickerDOM(() => !!tab.editor(), "preserved description");
+  await redrawn();
   const field = tab.editor()!;
   await tab.click("content_files.input.save");
   expect(reads.map((call) => call.path)).toContain(`/api/v0/assets/${id}`);
@@ -385,13 +373,13 @@ it.each(["detail", "peek"] as const)(
     await tab.select([new File(["note"], "note.txt", { type: "text/plain" })]);
     await tab.click("content_files.upload");
     await waitForPickerDOM(() => tab.puts.length === 2, "attachment PUT");
-    // Typed after the attachment PUT starts, so its debounce cannot run before the owner disappears.
+    // Typed after the attachment PUT starts, so its debounce cannot run before the body is withdrawn.
     await tab.typeTitle("Unsaved local title");
     await act(async () => tab.puts[1]!.answer(new Response(null, { status: 200 })));
     await waitForPickerDOM(() => !!pending, "owner pending");
-    expect(tab.editor()).toBeNull();
-    expect(tab.titleField()).toBeNull();
+    expect([tab.titleField()!.value, tab.editor()!.innerHTML.includes(id)]).toEqual(["Unsaved local title", true]);
     await act(async () => pending!.answer(problem(503, "server_busy")));
+    expect([tab.titleField(), tab.editor()], "withdrawn").toEqual([null, null]);
     tab.control.core = (call) =>
       call.answer(json(200, { ...tab.canonical(), attachment_count: 1, description_html: "<p>Another tab</p>" }));
     await tab.click("common.retry");

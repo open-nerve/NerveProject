@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import { EIssuesStoreType } from "@nerve/types";
-import type { IssueChange, TLoader, TSupportedFilterForUpdate } from "@nerve/types";
+import type { IssueChange, TSupportedFilterForUpdate } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
@@ -31,10 +31,10 @@ export function useProjectViewIssueActions() {
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, routeProjectId)
       : undefined;
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
-      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, viewId, loadType, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, routeProjectId, viewId, options);
     },
     [issues, workspaceSlug, routeProjectId, viewId, role]
   );
@@ -102,7 +102,7 @@ export function useProjectViewIssueActions() {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -114,7 +114,7 @@ export function useProjectViewIssueActions() {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       updateIssue,

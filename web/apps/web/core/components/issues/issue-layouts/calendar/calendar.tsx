@@ -38,7 +38,7 @@ import { CalendarWeekHeader } from "./week-header";
 
 type Props = {
   issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   /** The page's calendar display, resolved from its display filters, and how to change it (P5b spec 2.5). */
   layout: TCalendarLayouts;
   showWeekends: boolean;

@@ -77,7 +77,7 @@ beforeEach(async () => {
   const old = await requestedIssue(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { start_date: ["2026-01-01..2026-02-01"] },
       }),

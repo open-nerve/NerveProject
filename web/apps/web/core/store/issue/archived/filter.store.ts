@@ -139,7 +139,7 @@ export class ArchivedIssuesFilter extends IssueFilterHelperStore implements IArc
       { rich_filters: filters }
     );
     // Local persistence is complete. A subsequent list refusal belongs to the binding.
-    await this.rootIssueStore.archivedIssues.fetchIssuesWithExistingPagination(workspaceSlug, projectId, "mutation");
+    await this.rootIssueStore.archivedIssues.fetchIssuesWithExistingPagination(workspaceSlug, projectId);
   };
 
   updateFilters: IArchivedIssuesFilter["updateFilters"] = async (workspaceSlug, projectId, type, filters) => {
@@ -164,11 +164,7 @@ export class ArchivedIssuesFilter extends IssueFilterHelperStore implements IArc
           display_filters: next,
         });
         if (this.getShouldReFetchIssues(patch))
-          await this.rootIssueStore.archivedIssues.fetchIssuesWithExistingPagination(
-            workspaceSlug,
-            projectId,
-            "mutation"
-          );
+          await this.rootIssueStore.archivedIssues.fetchIssuesWithExistingPagination(workspaceSlug, projectId);
         break;
       }
       case EIssueFilterType.DISPLAY_PROPERTIES: {

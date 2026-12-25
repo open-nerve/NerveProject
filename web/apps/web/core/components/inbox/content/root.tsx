@@ -101,10 +101,10 @@ export const InboxContentRoot = observer(function InboxContentRoot(props: TInbox
  * intake, a triage's read again (R34) or a refused write's (spec 2.4), clears it too, unless the caller is deleting
  * it, whose clearing is the delete's. A work item it cannot show leaves the intake's lists as well (drop), so that the
  * page, which selects a list's first row once nothing is selected, selects another row rather than it again. The
- * header and the detail are drawn inside the detail host, which withdraws them while a triage reads the work item
- * again; the modals, outside it, stay. Embedded in the notifications page, its Close is drawn above its read in
- * flight or failed too, where no header is (T11 m1); not while a write's read again is out or failed, the work item
- * not held and the headers drawing nothing (left to M8).
+ * header and the detail are drawn inside the detail host, and stay while a triage reads the work item again; once such
+ * a read has failed, the host withdraws them, and the modals, outside it, stay. Embedded in the notifications page, its
+ * Close is drawn above its read in flight or failed too, where no header is (T11 m1); not once a write's read again
+ * has failed, the work item not held and the headers drawing nothing (left to M8).
  */
 const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRoot & { identity: string }) {
   const { workspaceSlug, projectId, inboxIssueId: issueId, identity, selection } = props;
@@ -148,9 +148,8 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
     settled &&
     error === undefined &&
     !leaving.current &&
-    (root.verification.isMissing(issueId) ||
-      (later instanceof ApiError && UNREADABLE.has(later.status)) ||
-      (!root.issues.getIssueById(issueId) && !root.verification.isUncertain(issueId)));
+    ((later instanceof ApiError && UNREADABLE.has(later.status)) ||
+      (!root.issues.getIssueById(issueId) && !root.verification.isUnsettled(issueId)));
   // whether the selection has said why it cannot show the work item, which it says once
   const said = useRef(false);
   useEffect(() => {
@@ -211,8 +210,8 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
 });
 
 /**
- * The modals of the selected work item's actions (P5a spec 2.8), outside the detail host, so that a triage's read
- * again does not withdraw them; each is given the work item as held when it opened.
+ * The modals of the selected work item's actions (P5a spec 2.8), outside the detail host, so that a read again that
+ * fails does not withdraw them; each is given the work item as held when it opened.
  */
 const IntakeModals = observer(function IntakeModals(props: {
   workspaceSlug: string;

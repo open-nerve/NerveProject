@@ -92,7 +92,9 @@ export class IssueSubIssuesStore {
       this.accept(answer.data, parentID, scope, read.token);
       await this.states(project);
       if (!read.isCurrent()) throw new SessionChangedError();
-      if (verifyParent) await this.root.issues.refreshAuthoritative(parentID);
+      // Its count, which its rows and its detail show, is the one thing of the parent that its children tell.
+      if (verifyParent && this.root.issues.getIssueById(parentID)?.sub_issues_count !== answer.data.length)
+        await this.root.issues.refreshAuthoritative(parentID);
       if (!read.isCurrent()) throw new SessionChangedError();
       return answer.data.map((child) => child.id);
     });

@@ -164,27 +164,31 @@ it("a refused delete keeps its row, has no receipt and does not start a refresh"
   expect(tab.receipts).toEqual([]);
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
 });
-it("publishes the successful issue attachment receipt before authoritative pending retires the view", async () => {
+it("says that an upload is confirmed before the work item is read again, and lists it without waiting for that", async () => {
   const tab = await fixture("issue");
-  await tab.load();
+  await tab.load([]);
   tab.nerve.respond = (call) => {
     if (call.path.endsWith("/comments")) call.answer(json(200, { data: [tab.comment], next_cursor: null }));
   };
   const asset = contentAssetOf("a", tab.view.host, "attachment");
-  let atReceipt: boolean | undefined;
+  const reads = () => [tab.path, `/api/v0/issues/${tab.issue.id}`].map((path) => tab.nerve.to(path).length);
+  let atReceipt: unknown;
   const resource = tab.app.asset.attachments(tab.view, () => {
-    atReceipt = tab.view.current;
+    atReceipt = [tab.view.current, ...reads()];
   });
   const work = track(resource.afterUpload(asset));
-  await until(() => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length > 0 || work.settled, "owner refresh");
-  expect(atReceipt).toBe(true);
-  expect(tab.view.current).toBe(false);
+  await until(() => work.settled || reads().join() === "2,1", "the files and the work item, read again");
+  expect(atReceipt).toEqual([true, 1, 0]);
+  expect(tab.view.current, "the work item is only being read again").toBe(true);
+  tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
+  await until(() => resource.rows.length === 1, "the file listed, the work item not yet read");
   tab.nerve
     .to(`/api/v0/issues/${tab.issue.id}`)
     .at(-1)!
     .answer(json(200, { ...tab.issue, attachment_count: 71 }));
   await until(() => work.settled, "confirmed owner");
   expect(work.error).toBeUndefined();
+  expect(resource.rows.map((row) => row.id)).toEqual(["a"]);
   expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id)?.attachment_count).toBe(71);
   expect(tab.nerve.calls.filter((call) => call.method !== "GET")).toHaveLength(0);
 });
@@ -201,6 +205,7 @@ it("an upload confirmed as another work item is deleted still reads the activity
   const work = track(tab.resource.afterUpload(contentAssetOf("a", tab.view.host, "attachment")));
   await until(() => tab.nerve.to(core).length === 1 || work.settled, "the work item read again");
   await deletedIssue(tab, "other");
+  tab.nerve.to(tab.path)[0]!.answer(json(200, { data: [], next_cursor: null }));
   tab.nerve.respond = (call) =>
     call.answer(json(200, call.path === core ? tab.issue : { data: [], next_cursor: null }));
   tab.nerve.to(core)[0]!.answer(json(200, tab.issue));

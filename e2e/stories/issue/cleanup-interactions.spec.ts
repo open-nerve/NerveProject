@@ -132,7 +132,7 @@ for (const kind of ["row", "column"] as const) {
     await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
-    // The list may have remounted during sub-issue reconciliation; its retired row is not a focus owner.
+    await expect(row).toBeFocused();
     await expect(panel).toHaveCount(0);
     await expectListPageQuiet(page, watch);
   });

@@ -45,8 +45,9 @@ type Props = {
  * item's queue (useIssueOperations), which sends a work item in the intake to its intake (R3). Who changes it is the
  * intake's rule (intakeEditableBy), which its description's images (useIssueImages, the issue host) take uploads by
  * too (P5b spec 2.2), and its attachments (IntakeWidgets, with its links, which follow the contract's issue.update,
- * P5b spec 2.3). A guest who submitted it changes its name and description alone. While the work item is not held,
- * as a triage reads it again (R34), it says that it is loading, or why the read again failed with its retry.
+ * P5b spec 2.3). A guest who submitted it changes its name and description alone. It stays while a triage reads the
+ * work item again (R34); while the work item is not held, it says that it is loading, or why the read again failed with
+ * its retry.
  */
 export const IntakeDetail = observer(function IntakeDetail(props: Props) {
   const { workspaceSlug, projectId, issueId, setTitleStatus, setDescriptionStatus } = props;
@@ -62,7 +63,7 @@ export const IntakeDetail = observer(function IntakeDetail(props: Props) {
 
   const issue = detail.getIssueDetailById(issueId);
   if (!issue) {
-    if (!root.verification.isUncertain(issueId) || root.verification.isMissing(issueId)) return null;
+    if (!root.verification.isUnsettled(issueId)) return null;
     const error = root.verification.getError(issueId);
     return error ? (
       <DetailResourceError

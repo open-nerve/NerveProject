@@ -5,8 +5,8 @@
 // cycle's or a module's page each chosen one gets the day and joins the page in one change, which nerve makes whole or
 // refuses whole (a refused one keeps no day): the search takes nerve's most at once (100) and hides those already in
 // the page's cycle or module, no more than two are out at once, and the batch reads the page's progress again once. On
-// the project's page the search and each change are as they were (M4 I4): the day alone. The host holds the dialog
-// while the list is checked, the calendar's days gone. The pages, days, menus, dialog, stores and HTTP are real.
+// the project's page the search and each change are as they were (M4 I4): the day alone. The host holds the dialog,
+// whatever the calendar's days take in or lose meanwhile. The pages, days, menus, dialog, stores and HTTP are real.
 import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -17,6 +17,7 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
+import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
@@ -210,21 +211,24 @@ it("searches and sends on the project's page the day alone, two at most at once"
   expect(page.nerve.to(cycleRequests.progress({ id: C1 })), "no page's progress").toEqual([]);
 });
 
-it("keeps the dialog a day's add existing opens while the list is checked, the calendar's days gone", async () => {
+it("keeps the dialog a day's add existing opens, and the day, once someone else has moved a work item off its day", async () => {
   await calendarOf(EIssuesStoreType.CYCLE);
   await searched(DAY, [item("u", 1)]);
-  // the work item is checked against nerve (as its preview's read does): the calendar shows its loader meanwhile
-  void page.app.issue.issues.refreshAuthoritative("first").catch(() => undefined);
-  const checks = () => page.nerve.to("/api/v0/issues/first").filter((call) => call.method === "GET");
-  await until(() => checks().length === 1, "the check of the work item");
-  await act(async () => vi.advanceTimersByTimeAsync(20));
-  expect(tileOf(DAY), "the day, while the list is checked").toBeNull();
-  expect(listed(), "the dialog, while the list is checked").toEqual(["u"]);
+  const tile = tileOf(DAY);
+  // the calendar learns of the move as the work item's preview reads it
   const [row] = (layouts.spreadsheet.page() as { data: IssueDetail[] }).data;
-  await act(async () => checks()[0]!.answer(json(200, { ...issueDetailOf("first"), ...row })));
-  await until(() => page.lists().length === 2, "the list's read again");
-  await act(async () => page.lists()[1]!.answer(json(200, page.listOf("calendar"))));
-  await until(() => tileOf(DAY) !== null, "the day again");
+  const moved = { ...issueDetailOf("first"), ...row, target_date: "2026-12-30", updated_at: "2026-12-31T11:00:00Z" };
+  const lists = new FakeIssueLists([moved]);
+  const normal = page.nerve.respond;
+  page.nerve.respond = (call) => {
+    if (call.method === "GET" && call.path === "/api/v0/projects/A/issues") lists.answer(call);
+    else if (call.path === "/api/v0/issues/first") call.answer(json(200, moved));
+    else normal?.(call);
+  };
+  void page.app.issue.issues.refreshAuthoritative("first");
+  await act(async () => until(() => cardsOf("2026-12-31").length === 0, "the day without the work item"));
+  expect(cardsOf("2026-12-30")).toEqual(["issue-first"]);
+  expect([tileOf(DAY), listed()], "the day, and its dialog").toEqual([tile, ["u"]]);
   await addAll();
   await until(() => writes().length === 1, "the write");
   expect(writes()[0]!.body).toEqual({ target_date: DAY, cycle_id: C1 });

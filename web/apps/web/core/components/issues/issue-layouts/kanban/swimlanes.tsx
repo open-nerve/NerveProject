@@ -93,7 +93,7 @@ interface ISubGroupSwimlane extends ISubGroupSwimlaneHeader {
     subGroupId: string | undefined,
     isSubGroupCumulative: boolean
   ) => number | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
@@ -196,7 +196,7 @@ export interface IKanBanSwimLanes {
     isSubGroupCumulative: boolean
   ) => number | undefined;
   group_by: TIssueGroupByOptions | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   handleCollapsedGroups: (toggle: "group_by" | "sub_group_by", value: string) => void;
   handleOnDrop: (source: GroupDropLocation, destination: GroupDropLocation) => Promise<void>;
   issuesMap: Readonly<Record<string, Issue | IssueDetail>>;

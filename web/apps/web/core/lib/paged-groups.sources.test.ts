@@ -1,11 +1,26 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, test } from "vitest";
-import { confirmGroups, decodePage, mergePages } from "./paged-groups";
-import { listContext, listIssue, pageMeta } from "@/store/issue/fake-issues";
-import { heldCounterSources } from "./paged-groups.evidence";
+import type { Issue } from "@nerve/api-client";
+import { describe, expect, it, test } from "vitest";
+import {
+  confirmGroups,
+  decodePage,
+  groupAt,
+  mergePages,
+  type ConfirmedIssueChange,
+  type PageAnswer,
+  type PagedGroups,
+} from "./paged-groups";
+import { listContext, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
+import { counterSupersedes, heldCounterSources, type CounterEvidence } from "./paged-groups.evidence";
+import { replayGroups } from "./paged-groups.replay";
 
 const context = listContext({ group_by: "state_id" });
 const x = listIssue("x", 20, { state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
+const change = (before: Issue, after: Issue | null): ConfirmedIssueChange => ({
+  id: before.id,
+  beforeSnapshot: { kind: "known", issue: before },
+  after,
+});
 const whole = (sourceID: number) =>
   decodePage(
     {
@@ -124,6 +139,44 @@ test("strictNewerWholePreservesMembershipAndAllLaneCounters", () => {
   expect(result.verifyIds).toEqual([]);
 });
 
+test("strictNewerWholeSupersedesTheChangeForGroupsThatDoNotHoldItsRowToo", () => {
+  const latest = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
+  const raw = decodePage(
+    {
+      total: 10,
+      groups: [
+        { key: "A", total: 5, data: [listIssue("a", 10, { state_id: "A" })], next_cursor: "A-next" },
+        { key: "B", total: 5, data: [latest], next_cursor: "B-next" },
+      ],
+    },
+    pageMeta(),
+    context
+  );
+  const older = change({ ...x, updated_at: "2026-10-28T00:00:00Z" }, { ...x, state_id: "A" });
+  expect(confirmGroups(raw, older, context, new Set([raw.read.sourceID]))).toEqual({ value: raw, verifyIds: [] });
+});
+
+test("eachReadIsLookedThroughForALaterVersionByItself", () => {
+  const source = (sourceID: number, version?: string): CounterEvidence => ({
+    sourceID,
+    held: { rows: [], complete: false },
+    read: {
+      whole: true,
+      parts: [
+        {
+          part: { group: "B" },
+          rows: version ? [listRow("x", 20, version)] : [],
+          range: { lower: null, upper: null, complete: false },
+        },
+      ],
+    },
+    confirmed: new Map(),
+  });
+  const [later, same, without] = [source(1, "2026-10-30T00:00:00Z"), source(2, x.updated_at), source(3)];
+  const supersedes = counterSupersedes({ id: "x", beforeSnapshot: { kind: "unknown" }, after: x });
+  expect([later, same, without, later].map(supersedes)).toEqual([true, false, false, true]);
+});
+
 test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () => {
   const initial = whole(30);
   const latest = { ...x, sort_order: 30, updated_at: "2026-10-30T00:00:00Z" };
@@ -144,4 +197,133 @@ test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () =
   expect(result.value.groups.get("A")?.total).toBe(5);
   expect(result.value.groups.get("A")?.stale).toBe(true);
   expect(result.verifyIds).toEqual([]);
+});
+
+test("aCountedWorkItemIsCountedOutAfterAChangeWhoseOutcomeItsFieldsDoNotTell", () => {
+  const mentions = listContext({ mention_id: ["me"] });
+  const edited = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
+  const page = decodePage({ total: 2, data: [x], next_cursor: "more" }, pageMeta(), mentions);
+  const unsure = confirmGroups(page, change(x, edited), mentions, heldCounterSources(page)).value;
+  expect([unsure.total, groupAt(unsure, { group: "" })?.stale]).toEqual([2, true]);
+  expect(confirmGroups(unsure, change(edited, null), mentions, heldCounterSources(unsure)).value.total).toBe(1);
+});
+
+test("aCountOfNoneIsLeftToTheNextReadWhenTheUserMovesAWorkItemOutThatSomeoneElseHadPutThere", () => {
+  const inB = (id: string) => listIssue(id, 30, { state_id: "B" });
+  const page = { total: 1, data: [inB("b1")], next_cursor: "B-next" };
+  let value: PagedGroups = decodePage({ total: 1, groups: [{ key: "B", ...page }] }, pageMeta(), context);
+  for (const id of ["b1", "came1", "came2"]) {
+    const out = change(inB(id), { ...inB(id), state_id: "C", updated_at: "2026-10-30T00:00:00Z" });
+    value = confirmGroups(value, out, context, heldCounterSources(value)).value;
+  }
+  const { total, stale } = groupAt(value, { group: "B" })!;
+  expect([total, stale, groupAt(value, { group: "C" })?.total]).toEqual([0, true, 3]);
+});
+
+describe("a work item changed while a page is out, which does not tell whether nerve had made the change by then", () => {
+  const one = (id: string, key: number, state_id: string, version = 0): Issue =>
+    listIssue(id, key, { state_id, updated_at: `2026-10-29T00:00:0${version}Z` });
+  const [b1, b2] = [one("b1", 6, "B"), one("b2", 8, "B")];
+  const opened = (inA: Issue[], inB: Issue[]): PagedGroups =>
+    decodePage(
+      {
+        total: inA.length + inB.length + 1,
+        groups: [
+          { key: "A", total: inA.length, data: inA, next_cursor: null },
+          { key: "B", total: inB.length + 1, data: inB, next_cursor: "B-next" },
+        ],
+      },
+      pageMeta(),
+      context
+    );
+  const nextOfB = (total: number, next_cursor: string | null = null): PageAnswer =>
+    decodePage({ total, data: [b2], next_cursor }, pageMeta({ group: "B" }, { id: "b1", key: 6 }), context);
+  const confirmed = (value: PagedGroups, ...changes: ConfirmedIssueChange[]): PagedGroups =>
+    changes.reduce((sofar, made) => confirmGroups(sofar, made, context, heldCounterSources(sofar)).value, value);
+  /** The value once the changes are confirmed on it and the page is in after them. */
+  const taken = (value: PagedGroups, page: PageAnswer, ...changes: ConfirmedIssueChange[]): PagedGroups =>
+    changes.reduce(
+      (sofar, made) => replayGroups(sofar, made, page, context).value,
+      mergePages(confirmed(value, ...changes), page, context)
+    );
+  const shown = (value: PagedGroups) => {
+    const { total, rows, stale } = groupAt(value, { group: "B" })!;
+    return [total, rows.map(({ id }) => id).join(" "), stale];
+  };
+  const inA = one("x", 4, "A");
+
+  it.each([
+    ["before it", 2],
+    ["after it", 3],
+  ])("is not counted out of the group it had come to, where nerve counted %s", (_, counted) => {
+    const inB = one("x", 4, "B", 1);
+    const value = taken(opened([inA], [b1]), nextOfB(counted), change(inA, inB));
+    expect(shown(value)).toEqual([counted, "x b1 b2", true]);
+    const emptied = confirmed(value, change(b1, null), change(b2, null), change(inB, one("x", 4, "C", 2)));
+    expect(shown(emptied), "as nerve counted, but for the two, until it is read again").toEqual([
+      counted - 2,
+      "",
+      true,
+    ]);
+    expect(groupAt(emptied, { group: "C" })?.total).toBe(1);
+  });
+
+  it.each([
+    ["before it", 3],
+    ["after it", 4],
+  ])("nor where its change was sent before the page and confirmed after, nerve having counted %s", (_, counted) => {
+    const inB = one("x", 4, "B", 1);
+    const value = opened([inA], [b1]);
+    const both = mergePages(value, nextOfB(counted, "B-more"), context);
+    const late = confirmGroups(both, change(inA, inB), context, heldCounterSources(value)).value;
+    expect(shown(late)).toEqual([counted, "x b1 b2", true]);
+    expect(shown(confirmed(late, change(inB, one("x", 4, "C", 2))))).toEqual([counted, "b1 b2", true]);
+  });
+
+  it("nor out of the count of a column of lanes, which a read of its cell does not bring again", () => {
+    const lanes = listContext({ group_by: "state_id", sub_group_by: "priority" });
+    const [mine, theirs] = [one("x", 9, "B", 1), { total: 2, data: [b1], next_cursor: "more" }];
+    const group = { key: "B", total: 2, subgroups: [{ key: "none", ...theirs }] };
+    const whole2 = decodePage(
+      { total: 2, subgroup_totals: [{ key: "none", total: 2 }], groups: [group] },
+      pageMeta(),
+      lanes
+    );
+    const made: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "absent" }, after: mine };
+    const late = confirmGroups(whole2, made, lanes).value;
+    const cell = decodePage({ ...theirs, total: 3 }, pageMeta({ group: "B", subgroup: "none" }), lanes);
+    const again = mergePages(late, cell, lanes);
+    const gone = confirmGroups(again, change(mine, null), lanes, heldCounterSources(again)).value;
+    expect([gone.total, gone.subgroupTotals?.get("none"), gone.groups.get("B")?.total]).toEqual([2, 2, 2]);
+    expect(groupAt(gone, { group: "B", subgroup: "none" })?.total).toBe(2);
+  });
+
+  it("nor where nobody knows what it was before the change", () => {
+    const inB = one("x", 4, "B", 1);
+    const arrived = confirmed(opened([], [b1]), { id: "x", beforeSnapshot: { kind: "unknown" }, after: inB });
+    expect(shown(arrived)).toEqual([2, "b1", true]);
+    expect(shown(confirmed(arrived, change(inB, one("x", 4, "C", 2))))).toEqual([2, "b1", true]);
+  });
+
+  it("is counted out of the group it was in before the change and after: nerve has counted it either way", () => {
+    const [was, is] = [one("x", 4, "B"), one("x", 2, "B", 1)];
+    const value = taken(opened([], [was, b1]), nextOfB(3), change(was, is));
+    expect(shown(value)).toEqual([3, "x b1 b2", true]);
+    expect(shown(confirmed(value, change(is, null)))).toEqual([2, "b1 b2", true]);
+  });
+
+  it("is counted again from a later change on that the page does tell of", () => {
+    const [inB, reordered, inC] = [one("x", 4, "B", 1), one("x", 7, "B", 2), one("x", 7, "C", 3)];
+    const value = taken(opened([inA], [b1]), nextOfB(2), change(inA, inB), change(reordered, inC));
+    expect(shown(value)).toEqual([2, "b1 b2", true]);
+    expect(shown(confirmed(value, change(inC, one("x", 7, "B", 4))))).toEqual([3, "b1 x b2", true]);
+  });
+
+  it("is shown where a later change has put it, and is counted out by none all the same", () => {
+    const [last, first] = [one("x", 40, "B", 1), one("x", 2, "B", 2)];
+    const again = decodePage({ total: 2, data: [b1], next_cursor: "B-next" }, pageMeta({ group: "B" }), context);
+    const value = taken(opened([inA], [b1]), again, change(inA, last), change(last, first));
+    expect(shown(value)).toEqual([2, "x b1", true]);
+    expect(shown(confirmed(value, change(first, one("x", 2, "C", 3))))).toEqual([2, "b1", true]);
+  });
 });

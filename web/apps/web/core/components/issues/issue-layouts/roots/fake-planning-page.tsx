@@ -21,7 +21,7 @@ import type {
   ProjectIssueFilters,
 } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { answered, json, type Call } from "@/lib/auth/fake-nerve";
+import { answered, json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { PeekOnEntry } from "@/components/cycles/peek-on-entry";
@@ -252,23 +252,21 @@ const detail = (): IssueDetail => {
   const [row] = (current().listOf("spreadsheet") as { data: IssueDetail[] }).data;
   return { ...issueDetailOf("first"), ...row };
 };
-/** The reads of the work item itself: the dialog's, then the check its sub-issues' read makes. */
-const reads = () =>
-  current()
-    .nerve.to("/api/v0/issues/first")
-    .filter((call) => call.method === "GET");
-
 /**
- * A row's edit and copy dialogs outlive the row (P5b T13): chooses the row's quick action of name and answers the
- * dialog's reads one at a time: the dialog shows title from the start, and still while a read is out with the row off
- * the page (the check of the work item); the list's read again brings the row back, and the dialog still shows title.
+ * A row's edit and copy dialogs outlive the row (P5b T13): chooses the row's quick action of name, whose dialog shows
+ * title, and has the work item checked against nerve (as its preview's read does), nerve's list being list: the row
+ * stays meanwhile, goes once the check has failed, and is back once the next has not. The dialog shows title throughout.
  */
 export async function outlivesTheRow(name: string, title: string, list: unknown) {
   const page = current();
   await until(rowShown, "the row");
   const normal = page.nerve.respond;
+  let holding = false;
   page.nerve.respond = (call: Call) => {
-    if (
+    if (call.method === "GET" && call.path === "/api/v0/projects/A/issues") call.answer(json(200, list));
+    else if (call.method === "GET" && call.path === "/api/v0/issues/first") {
+      if (!holding) call.answer(json(200, detail()));
+    } else if (
       call.method === "GET" &&
       /\/issues\/first\/(sub-issues|relations|links|reactions|activities|comments)$/.test(call.path)
     )
@@ -276,26 +274,23 @@ export async function outlivesTheRow(name: string, title: string, list: unknown)
     else normal?.(call);
   };
   await choose(name);
-  expect(dialogTitle()).toBe(title);
-  const answeredReads = new Set<Call>();
-  const out = () => reads().find((call) => !answeredReads.has(call));
-  const titlesWhileOff: (string | null)[] = [];
-  // the dialog's read, then the check of the work item, each answered as nerve reads it, until the list reads again
-  const answerReads = async (left: number): Promise<void> => {
-    await until(() => out() !== undefined || page.lists().length === 2, "a read of the work item, or of the list");
-    const read = out();
-    if (read === undefined) return;
-    if (left === 0) throw new Error("the work item was read more than five times");
-    if (!rowShown()) titlesWhileOff.push(dialogTitle());
-    answeredReads.add(read);
-    await act(async () => read.answer(json(200, detail())));
-    return answerReads(left - 1);
+  const settled = () => act(async () => vi.advanceTimersByTimeAsync(100));
+  await settled();
+  const seen = () => [dialogTitle(), rowShown()];
+  expect(seen(), "opened").toEqual([title, true]);
+  const check = async () => {
+    void page.app.issue.issues.refreshAuthoritative("first").catch(() => undefined);
+    await settled();
   };
-  await answerReads(5);
-  expect(titlesWhileOff).toEqual([title]);
-  await act(async () => page.lists()[1]!.answer(json(200, list)));
-  await until(rowShown, "the row again");
-  expect(dialogTitle()).toBe(title);
+  holding = true;
+  await check();
+  expect(seen(), "while the work item is checked").toEqual([title, true]);
+  await act(async () => page.nerve.to("/api/v0/issues/first").at(-1)!.answer(problem(503, "server_busy")));
+  await settled();
+  expect(seen(), "once the check has failed").toEqual([title, false]);
+  holding = false;
+  await check();
+  expect(seen(), "once the next has not").toEqual([title, true]);
 }
 
 /** The page's creations: what was sent to nerve to create a work item in project A. */

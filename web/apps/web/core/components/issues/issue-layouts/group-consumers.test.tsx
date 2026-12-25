@@ -148,7 +148,7 @@ it.each([false, true])("kanban continuation remains reachable with swimlane=%s",
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 1,
         query: { order_by: "sort_order", group_by: "priority", ...(lane && { sub_group_by: "label_id" as const }) },
       }),
@@ -256,7 +256,7 @@ it.each((["list", "kanban", "swimlane"] as const).flatMap((layout) => cases.map(
       await answered(
         tab.nerve,
         () =>
-          tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+          tab.app.issue.projectIssues.fetchIssues("ws", "A", {
             limit: 10,
             query: { order_by: "sort_order", group_by: outer, ...(lane && { sub_group_by: field }) },
           }),
@@ -340,7 +340,7 @@ it.each(["list", "kanban", "swimlane"] as const)("%s draws no group of a groupin
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", group_by: "target_date" },
       }),

@@ -157,7 +157,7 @@ beforeEach(() => {
       call.answer(
         json(200, { ...issueOf("parent", project.id, project.workspace_id), description_html: "<p>parent</p>" })
       );
-    else if (!app.issue.verification.isUncertain(id)) call.answer(json(200, core(id)));
+    else if (!app.issue.verification.isUnsettled(id)) call.answer(json(200, core(id)));
   });
   nerve.respond = (call) => native(call);
   container = document.createElement("div");

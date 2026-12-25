@@ -24,7 +24,7 @@ class Unread extends Error {}
 /**
  * A change sent to nerve and, once nerve confirms it, written into every held copy: one queue per issue and the seven
  * commands with their request bodies (P6b R1); the writes in flight and the confirmation are its confirmation's
- * (issue-write-confirm.ts), whose two public members it forwards, and those of a work item of an intake its intake
+ * (issue-write-confirm.ts), whose observePendingRead it forwards, and those of a work item of an intake its intake
  * route's (issue-write-intake.ts).
  */
 export class IssueWrites {
@@ -35,9 +35,6 @@ export class IssueWrites {
   constructor(private readonly root: WritesRoot) {
     this.confirmation = new IssueWriteConfirmation(root);
     this.intakeRoute = new IssueWriteIntake(root);
-  }
-  get pendingIDs(): ReadonlySet<string> {
-    return this.confirmation.pendingIDs;
   }
   /** Keeps a read that arrived while a write to its issue is out, for that write's confirmation; false if none is out. */
   observePendingRead(after: Issue): boolean {

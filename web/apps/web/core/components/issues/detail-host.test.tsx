@@ -7,7 +7,7 @@ import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { settle } from "@/lib/auth/fake-time";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
 import * as detailHooks from "@/hooks/store/use-issue-detail";
 import { IssueDetailRoot } from "./issue-detail/root";
@@ -159,43 +159,73 @@ it("doesNotFinishAnOldHostsActionInTheNewScope", async () => {
   });
   expect(next.isIssueLinkModalOpen).toBe(true);
 });
-// The canonical re-read after a write withdraws the item: the body, with every dialog drawn in it, unmounts.
-const withdrawn = async (id: string) => {
+/** The canonical read, again but for an item not held, that the function returned gives nerve's answer to. */
+const readAgain = async (id: string) => {
   const rereads: Call[] = [];
   const respond = tab.nerve.respond!;
   tab.nerve.respond = (call) => (call.path === `/api/v0/issues/${id}` ? void rereads.push(call) : respond(call));
   let reread!: Promise<unknown>;
   await act(async () => {
-    reread = tab.app.issue.issues.refreshAuthoritative(id, { afterWrite: true });
+    reread = tab.app.issue.issues.refreshAuthoritative(id, { afterWrite: true }).catch(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(rereads).toHaveLength(1);
-  expect(tab.app.issue.issues.getIssueById(id)).toBeUndefined();
-  return () =>
+  return (answer: Response) =>
     act(async () => {
       tab.nerve.respond = respond;
-      rereads[0]!.answer(json(200, issueDetailOf(id)));
+      rereads[0]!.answer(answer);
       await reread;
     });
 };
-it("a body withdrawn for a canonical re-read takes its open dialogs with it", async () => {
+it("a body whose work item is read again stays, with the dialogs open in it", async () => {
+  await render(detail("old"));
+  const modals = held.get("old")!;
+  await act(async () => openAll(modals));
+  const body = element.querySelector("button");
+  const answer = await readAgain("old");
+  expect([element.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
+  await answer(json(200, issueDetailOf("old")));
+  expect([element.querySelector("button"), body?.textContent]).toEqual([body, "old:true"]);
+  expect([held.get("old"), modals.isAnyModalOpen]).toEqual([modals, true]);
+});
+it("the page of a work item not held yet says that it loads while that is read, not that there is none", async () => {
+  const answer = await readAgain("first");
+  await render(detail("first"));
+  expect(element.querySelector('[role="status"]')?.textContent).toBe("common.loading");
+  expect(element.textContent).not.toContain("issue.empty_state.issue_detail");
+  await answer(json(200, issueDetailOf("first")));
+  expect(element.querySelector("button")?.textContent).toBe("first:false");
+  const gone = await readAgain("first");
+  await gone(problem(404, "issue.not_found"));
+  expect(element.textContent).toContain("issue.empty_state.issue_detail");
+});
+/** A read again that fails withdraws the item: the body, with every dialog drawn in it, unmounts. */
+const withdrawn = async (id: string) => {
+  await (
+    await readAgain(id)
+  )(problem(503, "server_busy"));
+  expect(tab.app.issue.issues.getIssueById(id)).toBeUndefined();
+  return async () => (await readAgain(id))(json(200, issueDetailOf(id)));
+};
+it("a body withdrawn as its work item could not be read again takes its open dialogs with it", async () => {
   await render(detail("old"));
   await act(async () => openAll(held.get("old")!));
   expect(element.querySelector("button")?.textContent).toBe("old:true");
   const reshow = await withdrawn("old");
-  expect(element.querySelector("button")).toBeNull();
+  expect([...element.querySelectorAll("button")].map((button) => button.textContent)).not.toContain("old:true");
   await reshow();
-  // The body shown after the re-read opens none of the dialogs whose own form state went with the old body.
+  // The body shown after that opens none of the dialogs whose own form state went with the old body.
   expect(element.querySelector("button")?.textContent).toBe("old:false");
   expect(held.get("old")!.isAnyModalOpen).toBe(false);
   expect(held.get("old")!.issueLinkData).toBeNull();
 });
-it("a peek whose item is withdrawn for a canonical re-read shows its body again with no dialog open", async () => {
+it("a peek whose item could not be read again shows its body again with no dialog open", async () => {
   tab.app.issue.issueDetail.setPeekIssue({ workspaceSlug: "ws", projectId: "A", issueId: "old" });
   await render(<IssuePeekOverview hostScope="one" />);
   await act(async () => openAll(held.get("peek-old")!));
-  const reshow = await withdrawn("old");
-  await reshow();
+  await (
+    await withdrawn("old")
+  )();
   expect(held.get("peek-old")!.isAnyModalOpen).toBe(false);
   expect(element.querySelector("button")?.textContent).toBe("peek-old:false");
 });

@@ -28,7 +28,7 @@ type Props = {
   calendarLayout: TCalendarLayouts;
   date: ICalendarDate;
   issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   loadMoreIssues: (dateString: string) => void;
   getPaginationData: (groupId: string | undefined) => Group | undefined;
   getGroupIssueCount: (groupId: string | undefined) => number | undefined;

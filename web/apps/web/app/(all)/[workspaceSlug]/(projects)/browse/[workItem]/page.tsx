@@ -50,8 +50,8 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: P
   const issue = getIssueById(issueId || "") || undefined;
   const project = (issue?.project_id && getProjectById(issue?.project_id)) || undefined;
   // Nothing interactive mounts before the visit's own lookup has answered (the layout's pending). Once it has, the
-  // detail host stays mounted while a write withdraws the canonical item for a re-read: the host shows that state and
-  // keeps the input it preserves, which replacing it here would destroy.
+  // detail host stays mounted, though the work item is withdrawn when it could not be read again: the host shows that
+  // state and keeps the input it preserves, which replacing it here would destroy.
   const pageTitle = project && issue ? `${project?.identifier}-${issue?.sequence_id} ${issue?.name}` : undefined;
 
   if ((error || data === undefined) && !pending) {

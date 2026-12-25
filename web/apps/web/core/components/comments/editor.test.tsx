@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueComment, IssueCommentCreate, IssueCommentUpdate, IssueDetail } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { contentAssetTab } from "@/store/asset/fake-assets";
@@ -132,6 +132,8 @@ async function show(kind: Kind, issue = tab.issue) {
     )
   );
   await waitForPickerDOM(() => !!composer(), "the composer");
+  // The editor says that it is ready from a timer of its own, long before a user has written anything in it.
+  await settle();
 }
 type Field = HTMLElement & {
   editor: { state: { tr: { insertText(text: string): unknown } }; view: { dispatch(tr: unknown): void } };
@@ -167,19 +169,41 @@ async function writtenElsewhere(comment_html: string) {
   });
 }
 
-/** The details withdrawn by the canonical re-read that change begins, held until the returned function answers it. */
-async function withdrawn(change: () => Promise<void>) {
+/** The canonical re-read that change begins, held until the returned function answers it; the details stay meanwhile. */
+async function reread(change: () => Promise<void>) {
   const answer = core;
-  let reread: Call | undefined;
+  let read: Call | undefined;
   core = (call) => {
-    reread = call;
+    read = call;
   };
+  const shown = [card(), composer()];
   await change();
-  await act(async () => until(() => !!reread, "the re-read"));
+  await act(async () => until(() => !!read, "the re-read"));
+  expect([card(), composer()], "the body, while it is read again").toEqual(shown);
+  core = answer;
+  return () => act(async () => answer(read!));
+}
+/** The details withdrawn, as a read again that nerve refused leaves them; the returned function reads once more. */
+async function withdrawn() {
+  const answer = core;
+  const read = () =>
+    act(async () => {
+      await tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined);
+    });
+  core = (call) => call.answer(problem(503, "server_busy"));
+  await read();
   expect([card(), composer()], "the body, withdrawn").toEqual([null, null]);
   core = answer;
-  return () => act(async () => answer(reread!));
+  return async () => {
+    await read();
+    await waitForPickerDOM(() => !!composer(), "the body again");
+  };
 }
+/** A browser takes the focus from what becomes inert, as the composer does while its comment is sent and followed. */
+const inert = (field: Field) => {
+  expect(field.closest("[inert]"), "the composer, sending").not.toBeNull();
+  field.blur();
+};
 
 it.each(KINDS)("%s: a comment nobody is editing shows what was written elsewhere, in the same editor", async (kind) => {
   await show(kind, tab.issue);
@@ -212,15 +236,16 @@ it.each(KINDS)("%s: a comment sent gives the focus back to the composer, empty, 
   await type(field, "First");
   await enter(field);
   await act(async () => until(() => sent("POST").length === 1, "the comment"));
+  inert(field);
   const { comment_html } = sent("POST")[0]!.body as IssueCommentCreate;
   comments = [...comments, { ...tab.comment, id: "comment-2", comment_html }];
   await act(async () => sent("POST")[0]!.answer(json(201, comments[1])));
-  await waitForPickerDOM(() => !!composer() && composer() !== field, "the body, read again");
   await settle();
-  expect(document.activeElement).toBe(composer());
-  expect(composer()!.textContent).toBe("");
-  await type(composer()!, "Second");
-  await enter(composer()!);
+  expect(composer(), "the same editor").toBe(field);
+  expect(document.activeElement).toBe(field);
+  expect(field.textContent).toBe("");
+  await type(field, "Second");
+  await enter(field);
   await act(async () => until(() => sent("POST").length === 2, "the next comment"));
 });
 
@@ -234,20 +259,18 @@ it.each(["sent", "followed"] as const)(
     await type(composer()!, "First");
     await enter(composer()!);
     await act(async () => until(() => sent("POST").length === 1, "the comment"));
+    inert(composer()!);
     if (when === "sent") chosen.focus();
     comments = [...comments, { ...tab.comment, id: "comment-2" }];
-    const reshow = await withdrawn(() => act(async () => sent("POST")[0]!.answer(json(201, comments[1]))));
+    const follow = await reread(() => act(async () => sent("POST")[0]!.answer(json(201, comments[1]))));
     if (when === "followed") chosen.focus();
-    await reshow();
-    await waitForPickerDOM(() => !!composer(), "the body again");
+    await follow();
     await settle();
     expect(document.activeElement).toBe(chosen);
     // Nor does it take the focus later, when that control has gone and something else withdraws the body.
     chosen.blur();
-    await act(async () => {
-      await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
-    });
-    await waitForPickerDOM(() => !!composer(), "the body once more");
+    const reshow = await withdrawn();
+    await reshow();
     await settle();
     expect(document.activeElement).toBe(document.body);
   }
@@ -298,11 +321,7 @@ it("an edit in conflict with the comment written elsewhere is not sent by Enter 
 it("an edit begun in the menu and left as it was starts from the comment written while its details were withdrawn", async () => {
   await show("page");
   await edit();
-  const reshow = await withdrawn(() =>
-    act(async () => {
-      void tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
-    })
-  );
+  const reshow = await withdrawn();
   await writtenElsewhere("<p>Elsewhere</p>");
   await reshow();
   await waitForPickerDOM(() => !!editing(), "the edit form again");

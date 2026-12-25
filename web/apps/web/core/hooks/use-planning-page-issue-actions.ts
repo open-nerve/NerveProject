@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useParams } from "react-router";
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
-import type { TLoader, TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
+import type { TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
@@ -39,10 +39,10 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
     [routeProjectId, entityId]
   );
 
-  const fetchIssues = useCallback(
-    async (loadType: TLoader, options: IssueListOptions) => {
-      if (!workspaceSlug || !page || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, page, loadType, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !page || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, page, options);
     },
     [issues, workspaceSlug, page, role]
   );
@@ -157,7 +157,7 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven,
@@ -170,7 +170,7 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven,

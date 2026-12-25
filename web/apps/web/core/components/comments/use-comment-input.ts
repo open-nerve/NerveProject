@@ -18,6 +18,8 @@ export function useCommentInput(key: string, baseHTML: string) {
   // The value is written by update alone: a render can be of the state before one that is still to be drawn.
   const latest = useRef({ retained, value });
   latest.current.retained = retained;
+  // A body withdrawn since sent the input this one was drawn with, and nerve has it now: another is kept in its place.
+  const superseded = (retained?.read() ?? latest.current.value).revision !== latest.current.value.revision;
   const update = useCallback((change: (previous: RetainedForm) => RetainedForm) => {
     const next = change(latest.current.value);
     latest.current.value = next;
@@ -91,6 +93,7 @@ export function useCommentInput(key: string, baseHTML: string) {
   const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
   return {
     value,
+    superseded,
     change,
     edited,
     follow,

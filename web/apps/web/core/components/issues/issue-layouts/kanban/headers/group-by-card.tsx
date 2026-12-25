@@ -105,8 +105,8 @@ export const HeaderGroupByCard = observer(function HeaderGroupByCard(props: IHea
           aria-label={`${t("create_work_item")}: ${label}`}
           className="flex h-[20px] w-[20px] flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-sm bg-layer-transparent transition-all hover:bg-layer-transparent-hover"
           onClick={() => {
-            // the layout's command host holds the dialog, which outlives the column while the list is checked
-            // (P7a spec 2.7, R16)
+            // the layout's command host holds the dialog: the column goes with its last work item, whoever takes
+            // that off the list (P7a spec 2.7, R16)
             if (!requestCreate || !isDialogStore(storeType))
               throw new Error("A group's new work item requires an IssueListCommandHost");
             requestCreate(issuePayload, storeType);

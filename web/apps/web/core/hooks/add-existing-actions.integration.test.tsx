@@ -64,7 +64,7 @@ async function opened(storeType: EIssuesStoreType, params: Record<string, string
   fixture.params = { workspaceSlug: "ws", projectId: "A", ...params };
   await answered(
     tab.nerve,
-    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", { limit: 10 }),
+    () => tab.app.issue.projectIssues.fetchIssues("ws", "A", { limit: 10 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf(held),
     "the project's work items"

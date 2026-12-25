@@ -110,8 +110,8 @@ function LinkForm({
   const handleFormSubmit = async (formData: TIssueLinkCreateFormFieldOptions) => {
     const current = capture();
     if (!current()) return;
-    // The canonical re-read after the write withdraws the body and this form with it; the detail host that sent the
-    // command outlives that, so it reports the result unless the host itself has ended.
+    // The canonical re-read after the write, if it fails, withdraws the body and this form with it; the detail host that
+    // sent the command outlives that, so it reports the result unless the host itself has ended.
     const epoch = host?.epoch;
     const reported = host ? () => host.current && host.epoch === epoch : current;
     // The API owns scheme normalization and validation; retain its exact uniqueness semantics.

@@ -113,7 +113,7 @@ async function list(query: Record<string, string>, page: IssueListPage) {
   await answered(
     tab.nerve,
     () =>
-      tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", {
+      tab.app.issue.projectIssues.fetchIssues("ws", "A", {
         limit: 10,
         query: { order_by: "sort_order", ...query },
       }),

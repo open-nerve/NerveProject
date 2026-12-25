@@ -7,7 +7,7 @@ import type { RootStore } from "@/store/root.store";
 import type { Problem } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { json } from "@/lib/auth/fake-nerve";
+import { json, problem as refusal } from "@/lib/auth/fake-nerve";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab, selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { toasts } from "@/lib/fake-toast";
@@ -150,7 +150,7 @@ it("a confirmed command from a closed instance cannot clear or close the reopene
   // The link was created in this host, which still reports it once.
   expect(toasts.map((toast) => toast.message)).toEqual(["links.toasts.created.message"]);
 });
-it("a link confirmed while the canonical re-read withdrew its form is reported once by the host", async () => {
+it("a link confirmed after a read again that failed withdrew its form is reported once by the host", async () => {
   const Body = observer(function Body() {
     return tab.app.issue.issues.getIssueById("x") ? (
       <IssueLinkCreateUpdateModal
@@ -170,19 +170,25 @@ it("a link confirmed while the canonical re-read withdrew its form is reported o
   );
   await fill("https://example.test/");
   await submit();
-  let reread!: Promise<unknown>;
-  await act(async () => {
-    reread = tab.app.issue.issues.refreshAuthoritative("x", { afterWrite: true });
-    await vi.advanceTimersByTimeAsync(0);
-  });
+  const form = document.querySelector("form");
+  const readAgain = async (n: number, answer: Response) => {
+    let reread!: Promise<unknown>;
+    await act(async () => {
+      reread = tab.app.issue.issues.refreshAuthoritative("x", { afterWrite: true }).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(document.querySelector("form"), "while it is read again").toBe(n === 1 ? form : null);
+    await act(async () => {
+      tab.nerve.to("/api/v0/issues/x")[n - 1]!.answer(answer);
+      await reread;
+    });
+  };
+  await readAgain(1, refusal(503, "server_busy"));
   expect(document.querySelector("form")).toBeNull();
   await act(async () => sent.answer());
   expect(toasts.map((toast) => toast.message)).toEqual(["links.toasts.created.message"]);
   expect(close).not.toHaveBeenCalled();
-  await act(async () => {
-    tab.nerve.to("/api/v0/issues/x")[0]!.answer(json(200, issueDetailOf("x")));
-    await reread;
-  });
+  await readAgain(2, json(200, issueDetailOf("x")));
   expect(document.querySelector("form")).not.toBeNull();
   expect(toasts).toHaveLength(1);
 });

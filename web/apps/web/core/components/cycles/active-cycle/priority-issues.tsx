@@ -21,9 +21,9 @@ import { useCyclePriorityIssues } from "@/hooks/store/use-cycle-priority-issues"
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
+import { useStaleParts } from "@/hooks/use-issue-list-refresh";
+import { useListRead } from "@/hooks/use-list-read";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
-// lib
-import { useSessionSWR } from "@/lib/use-session-swr";
 
 type Props = {
   workspaceSlug: string;
@@ -34,12 +34,16 @@ type Props = {
   openIssue: (issueId: string) => void;
 };
 
+/** What the tab shows of the list: the whole of it, in one group. */
+const ROWS = [{ group: "" }];
+
 /**
  * The tab of the card of the cycle in progress that lists its urgent and high work items (P5b spec 2.7, R7), the
  * newest first, as nerve gives them: by their own list (useCyclePriorityIssues), never the cycle page's, read by the
  * card's own gates (a member's read, of a project not archived whose cycles are on) once the tab is open. It waits for
  * nerve's answer, or says why nerve could not give it, with a retry; says how to see one when there is none; scrolled
- * to its end, it reads the next page by its cursor, and says why one failed, with a retry. A row is a button that
+ * to its end, it reads the next page by its cursor, and says why one failed, with a retry. Once the list is stale, as a
+ * transfer to the cycle from a row beside the card leaves it, it is read again under its rows. A row is a button that
  * opens its work item (openIssue).
  */
 export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIssues(props: Props) {
@@ -57,13 +61,14 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
   // a member's read, of a project not archived whose cycles are on: as the cycles list reads the project's cycles
   const { listed } = usePlanningReads(workspaceSlug, projectId, "cycles");
   const page = { projectID: projectId, cycleID: cycleId };
-  const read = useSessionSWR(
+  const read = useListRead(
+    store.root,
     listed
       ? ["CYCLE_PRIORITY_ISSUES", workspaceSlug, projectId, cycleId, store.readIdentity(workspaceSlug, page)]
       : null,
-    (slug, projectID, cycleID) => store.fetchIssues(slug, { projectID, cycleID }),
-    { dedupingInterval: 0 }
+    () => store.select(workspaceSlug, page)
   );
+  const { retry } = useStaleParts(store.list(workspaceSlug, page), ROWS);
   const shown = store.view(workspaceSlug, page);
   const loadMore = useCallback(() => {
     void store.fetchNextIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {});
@@ -102,12 +107,7 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
         ))}
       </ul>
       {shown.error !== undefined ? (
-        <ReadFailure
-          error={shown.error}
-          onRetry={() =>
-            void store.retryIssues(workspaceSlug, { projectID: projectId, cycleID: cycleId }).catch(() => {})
-          }
-        />
+        <ReadFailure error={shown.error} onRetry={() => void retry()} />
       ) : (
         shown.more && (
           <div

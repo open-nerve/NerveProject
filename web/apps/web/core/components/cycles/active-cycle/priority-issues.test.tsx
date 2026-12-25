@@ -6,8 +6,9 @@
 // project's members alone (again once the caller's role changes), of a project not archived whose cycles are on. A row
 // says the work item's identifier, name, priority, state and target date; without one, the tab says how to see one;
 // until nerve answers, it waits, and says why nerve could not, with a retry. Scrolled to its end, it reads the next
-// page by its cursor. A card mounted again makes no second list, and a late answer of a session left writes nothing
-// while the new session reads its own. The stores and HTTP are real.
+// page by its cursor. A transfer to the cycle, from an ended one's row beside the card, has it read them again under
+// the rows it shows. A card mounted again makes no second list, and a late answer of a session left writes nothing while
+// the new session reads its own. The stores and HTTP are real.
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
@@ -15,9 +16,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, Project } from "@nerve/api-client";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/lib/store-context";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { progressOf } from "@/store/planning/fake-cycles";
+import { cycleRequests, loadCycle, progressOf } from "@/store/planning/fake-cycles";
 import { cycleOf, stateOf } from "@/store/project/fake-projects";
 import { ActiveCycleStats } from "./cycle-stats";
 
@@ -31,6 +33,7 @@ vi.mock("@/lib/auth/use-session", () => ({
   useSession: () => ({ status: "signed-in", loginId: fixture.session.loginId }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const PRIORITY = "project_cycles.active_cycle.priority_issue";
@@ -76,6 +79,7 @@ beforeEach(async () => {
     }
   );
   localStorage.clear();
+  toasts.length = 0;
   intersections.clear();
   cache = new Map();
   fixture.session.loginId = "one";
@@ -231,6 +235,51 @@ it("reads the next page by its cursor once scrolled to its end, after the rows i
   expect(lists()).toHaveLength(3);
 });
 
+/** An ended cycle's work items left are transferred to C1, as from its row in the cycles' list. */
+async function transferred() {
+  const ended = cycleOf(tab.project, "Before", { id: "019a0000-0000-7000-8000-0000000000c0", status: "completed" });
+  await loadCycle(tab.nerve, tab.app.planning.cycles, ended);
+  const sent = tab.app.planning.cycles.transfer(ended.id, C1);
+  await until(() => tab.nerve.to(cycleRequests.transfer(ended)).length === 1, "the transfer");
+  await act(async () => {
+    tab.nerve.to(cycleRequests.transfer(ended))[0]!.answer(json(200, { transferred_issues: 1 }));
+    await sent;
+  });
+}
+
+it("reads them again once work items were transferred to the cycle, the rows it shows in their place meanwhile", async () => {
+  tab = await openTab();
+  await renderOpen();
+  await answerFirst([login]);
+  const row = host.querySelector('[role="tabpanel"] li');
+  await transferred();
+  await until(() => lists().length === 2, "the read again");
+  expect(host.querySelector('[role="tabpanel"] li')).toBe(row);
+  await act(async () => lists()[1]!.answer(json(200, issuePageOf([login, cache2]))));
+  expect(rows()).toEqual([LOGIN, CACHE]);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(lists()).toHaveLength(2);
+});
+
+it("says once, in the tab, why they could not be read again after a transfer, with a retry", async () => {
+  tab = await openTab();
+  await renderOpen();
+  await answerFirst([login]);
+  await transferred();
+  await until(() => lists().length === 2, "the read again");
+  await act(async () => lists()[1]!.answer(problem(503, "server_busy")));
+  expect(rows()).toEqual([LOGIN]);
+  expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
+  expect(toasts).toEqual([]);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(lists()).toHaveLength(2);
+  await act(async () => button("common.retry")?.click());
+  await until(() => lists().length === 3, "the retry");
+  await act(async () => lists()[2]!.answer(json(200, issuePageOf([login, cache2]))));
+  expect(rows()).toEqual([LOGIN, CACHE]);
+  expect(panel()?.querySelector('[role="alert"]')).toBeNull();
+});
+
 it.each([
   ["a caller who is not the project's member", { member_role: null }],
   ["an archived project", { archived_at: "2026-11-01T00:00:00Z" }],
@@ -264,6 +313,24 @@ it("reads them again once the caller's role in the project changes, as a guest s
   await until(() => lists().length === 2, "the read under the new role");
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([cache2]))));
   expect(rows()).toEqual([CACHE]);
+});
+
+it("shows the rows it had at once as the card is mounted again, and reads them again once, changed since or not", async () => {
+  tab = await openTab();
+  await renderOpen();
+  await answerFirst([login]);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  await act(async () => view.unmount());
+  // the rows left are to be read again: nobody shows them meanwhile
+  await transferred();
+  expect(lists()).toHaveLength(1);
+  view = createRoot(host);
+  await renderOpen();
+  expect([rows(), lists().length], "in the same turn").toEqual([[LOGIN], 2]);
+  await act(async () => lists()[1]!.answer(json(200, issuePageOf([login, cache2]))));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(rows()).toEqual([LOGIN, CACHE]);
+  expect(lists()).toHaveLength(2);
 });
 
 it("makes the cycle's one list, however many cards show it and however often they are mounted", async () => {

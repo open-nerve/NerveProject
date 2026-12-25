@@ -1,5 +1,4 @@
 import type { TProfileViews } from "@nerve/types";
-import type { Group } from "@/lib/paged-groups";
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -57,7 +56,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   //stores
   const { issues } = useIssues(storeType);
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     updateIssue,
@@ -84,17 +83,18 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     { limit: group_by ? 50 : 100 },
     viewId,
     String(group_by)
   );
 
-  const groups = issues?.groups as Map<string, Group> | undefined;
+  const groups = issues?.groups;
   const staleRefresh = useIssueListRefresh(
     "currentList" in issues ? issues.currentList : undefined,
+    // A collapsed group is read again as it is opened; an empty one at once, as it may have no header to open it by.
     [...(groups ?? [])]
-      .filter(([id, group]) => !collapsedGroups.group_by.includes(id) && (showEmptyGroup || group.total > 0))
+      .filter(([id, { total }]) => !total || !collapsedGroups.group_by.includes(id))
       .map(([group]) => ({ group }))
   );
 

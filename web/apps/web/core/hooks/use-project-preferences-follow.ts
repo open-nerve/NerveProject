@@ -26,7 +26,7 @@ export function useProjectPreferencesFollow() {
   );
   const listed = useCallback((id: string) => issues.isPreferenceQueryCurrent(id), [issues]);
   const relist = useCallback(
-    (slug: string, id: string) => issues.fetchIssuesWithExistingPagination(slug, id, "mutation"),
+    (slug: string, id: string) => issues.fetchIssuesWithExistingPagination(slug, id),
     [issues]
   );
   return usePagePreferencesFollow({ capture, listed, relist });

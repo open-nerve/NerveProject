@@ -52,7 +52,7 @@ import { expect, test } from "../../fixtures/test";
 // row's press, shown again by its toggle). Each modal is named, holds the focus, the page behind it inert; cancelled,
 // the focus is back on the menu's button. Sent, nerve's answer held, the modal stays (neither Escape nor a click
 // outside closes it, its Cancel out of use, the focus within it: checked on each modal's first path); once nerve
-// answers, the header drawn again, the focus lands as R35 says, where the screen shows it, never on the page's body:
+// answers and the header says so, the focus lands as R35 says, where the screen shows it, never on the page's body:
 // on the detail for a duplicate, which stays selected; on the next row for a snooze, the selection moving with it, or
 // on the detail once a narrow screen hides the list. On a narrow screen a decline, an acceptance and a deletion land
 // on the detail the page then selects, the last deletion on the list's toggle. The keys and names of the page's other
@@ -116,8 +116,8 @@ async function expectLocked(page: Page, name: string, cancel: boolean) {
 }
 
 /**
- * Waits for the focus to land on target, named name, once the header is drawn again (the page's body is never the name
- * waited for), then checks that no modal is left open. In that order: the focus lands once the triage is settled,
+ * Waits for the focus to land on target, named name (the page's body is never the name waited for), then checks that
+ * no modal is left open. In that order: the focus lands once the triage is settled,
  * while the modal closes a moment after nerve answers, so a modal still open would be seen only in passing first.
  */
 async function landsOn(page: Page, name: string, target: ReturnType<typeof intakeDetail>) {

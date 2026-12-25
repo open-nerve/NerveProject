@@ -247,7 +247,7 @@ it("another list's page with a changed count re-reads a list sorted by it instea
   const member = () => tab.nerve.to("/api/v0/workspaces/ws/members/actor/issues");
   let other: Promise<unknown> = Promise.resolve();
   await act(async () => {
-    other = tab.app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", { limit: 20 }, "assigned");
+    other = tab.app.issue.profileIssues.fetchIssues("ws", "actor", { limit: 20 }, "assigned");
   });
   await until(() => member().length === 1, "member page");
   await act(async () => member()[0]!.answer(json(200, pageOf("list", [{ ...single, attachment_count: 60 }]))));
@@ -287,7 +287,7 @@ it("a work item missing after an attachment change leaves the list through its r
   const change = await readIssue(many, problem(404, "not_found"));
   expect(chips()).not.toContain("content_files.title51");
   await until(() => lists().length === 2, "re-read for the missing row");
-  await act(async () => lists()[1]!.answer(json(200, pageOf("list", [single], "page:2", 2))));
+  await act(async () => lists()[1]!.answer(json(200, pageOf("list", [single, zero]))));
   await act(async () => change.done);
   expect(chips()).toEqual(["content_files.title1"]);
   expect(host.textContent).not.toContain("many");

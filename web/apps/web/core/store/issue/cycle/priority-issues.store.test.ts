@@ -57,7 +57,7 @@ const shown = (cycleID = C1) => tab.app.issue.cyclePriorityIssues.view("ws", pag
 async function firstPage(rows: Issue[], next: string | null = null, cycleID = C1) {
   const read = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(cycleID)),
+    () => tab.app.issue.cyclePriorityIssues.select("ws", pageOf(cycleID)).fetchFirst(),
     ["GET", "/api/v0/projects/A/issues"]
   );
   read.call.answer(json(200, { ...issuePageOf(rows, next), total: rows.length + (next ? 1 : 0) }));
@@ -100,7 +100,7 @@ it("leaves the cycle page's list, and the project page's, as they are (R7)", asy
   const page = app.issue.cycleIssues;
   await answered(
     nerve,
-    () => page.fetchIssues("ws", { projectID: "A", entityID: C1 }, "init-loader", { limit: 20 }),
+    () => page.fetchIssues("ws", { projectID: "A", entityID: C1 }, { limit: 20 }),
     ["GET", "/api/v0/projects/A/issues"],
     issuePageOf([inCycle("low", "low", "2026-11-02T00:00:00Z"), a]),
     "the cycle page's list"
@@ -115,15 +115,15 @@ it("leaves the cycle page's list, and the project page's, as they are (R7)", asy
   expect(shown()?.issueIds).toEqual(["b", "a"]);
 });
 
-it("keeps one binding per cycle, registered once in the root, however often it is read", async () => {
-  const registered = vi.spyOn(tab.app.issue, "registerList");
+it("keeps one list per cycle, however often it is read", async () => {
+  const lists = tab.app.issue.registeredLists.size;
   await firstPage([b, a]);
   await firstPage([b]);
-  expect(registered).toHaveBeenCalledTimes(1);
+  expect(tab.app.issue.registeredLists.size).toBe(lists + 1);
   expect(shown()?.issueIds).toEqual(["b"]);
   const other = await firstPage([inCycle("d", "high", "2026-11-04T00:00:00Z", C2)], null, C2);
   expect(other.query).toEqual(priorityQueryOf(C2));
-  expect(registered).toHaveBeenCalledTimes(2);
+  expect(tab.app.issue.registeredLists.size).toBe(lists + 2);
   expect(shown(C2)?.issueIds).toEqual(["d"]);
   expect(shown()?.issueIds).toEqual(["b"]);
 });
@@ -185,7 +185,7 @@ it.each([
 
 it("writes nothing of an answer that comes once the root has retired", async () => {
   const { app, nerve } = tab;
-  const read = await requestedIssue(nerve, () => app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(C1)), [
+  const read = await requestedIssue(nerve, () => app.issue.cyclePriorityIssues.select("ws", pageOf(C1)).fetchFirst(), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -194,6 +194,6 @@ it("writes nothing of an answer that comes once the root has retired", async () 
   await read.promise.catch(() => undefined);
   expect(shown()).toBeUndefined();
   expect(app.issue.issues.held("b")).toBeUndefined();
-  await expect(app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(C1))).rejects.toThrow();
+  await expect(app.issue.cyclePriorityIssues.select("ws", pageOf(C1)).fetchFirst()).rejects.toThrow();
   expect(nerve.calls).toHaveLength(1);
 });

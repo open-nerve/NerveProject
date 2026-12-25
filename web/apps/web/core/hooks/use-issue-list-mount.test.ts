@@ -5,8 +5,11 @@ import { sessionKey } from "@/lib/session-key";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
+import type { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListMount } from "./use-issue-list-mount";
+import type { IssueActions } from "./use-issues-actions";
 
+type Select = IssueActions["selectIssues"];
 const f = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   role: undefined as number | undefined,
@@ -20,10 +23,10 @@ vi.mock("@/hooks/store/user", () => ({
     getWorkspaceRoleByWorkspaceSlug: () => f.role,
   }),
 }));
-vi.mock("@/lib/use-session-swr", () => ({
-  useSessionSWR: (key: unknown, fetch: unknown) => {
-    f.calls.push([key, fetch]);
-    return {};
+// How the list is shown and read is use-list-read.test.tsx's: here, by what key, and which list it is.
+vi.mock("./use-list-read", () => ({
+  useListRead: (_root: unknown, key: unknown, select: unknown) => {
+    f.calls.push([key, select]);
   },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -39,18 +42,15 @@ afterEach(() => vi.useRealTimers());
 
 it("gates actual list fetches for unknown, nonmember, and guest scopes", async () => {
   const tab = await issueStoreTab();
-  const project = (_loader: never, options: never) =>
-    tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", options);
-  const archived = (_loader: never, options: never) =>
-    tab.app.issue.archivedIssues.fetchIssues("ws", "A", "init-loader", options);
-  const profile = (_loader: never, options: never) =>
-    tab.app.issue.profileIssues.fetchIssues("ws", "actor", "init-loader", options, "assigned");
-  const fetchers = [project, archived, profile] as never[];
+  const project: Select = (options) => tab.app.issue.projectIssues.selectIssues("ws", "A", options);
+  const archived: Select = (options) => tab.app.issue.archivedIssues.selectIssues("ws", "A", options);
+  const profile: Select = (options) => tab.app.issue.profileIssues.selectIssues("ws", "actor", options, "assigned");
+  const selects = [project, archived, profile];
   const types = [EIssuesStoreType.PROJECT, EIssuesStoreType.ARCHIVED, EIssuesStoreType.PROFILE];
   for (const role of [undefined, 5, 15, 20]) {
     f.role = role;
     f.calls = [];
-    types.forEach((type, i) => useIssueListMount(type, tab.app.issue, fetchers[i]!, { limit: 20 }, "assigned"));
+    types.forEach((type, i) => useIssueListMount(type, tab.app.issue, selects[i]!, { limit: 20 }, "assigned"));
     expect(f.calls.map(([key]) => !!key)).toEqual(
       role === undefined ? [false, false, false] : role === 5 ? [true, false, false] : [true, true, true]
     );
@@ -58,7 +58,7 @@ it("gates actual list fetches for unknown, nonmember, and guest scopes", async (
   f.params.projectId = undefined as never;
   f.role = 15;
   f.calls = [];
-  useIssueListMount(EIssuesStoreType.PROJECT, tab.app.issue, project as never, { limit: 20 });
+  useIssueListMount(EIssuesStoreType.PROJECT, tab.app.issue, project, { limit: 20 });
   const [key] = f.calls[0]!;
   expect(sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]]))).toBeNull();
   expect(tab.nerve.calls).toEqual([]);
@@ -74,18 +74,17 @@ it("keys a real list by login and drops a retired session's late answer; refusal
     useIssueListMount(
       EIssuesStoreType.PROJECT,
       tab.app.issue,
-      ((_loader: never, options: never) =>
-        tab.app.issue.projectIssues.fetchIssues("ws", "A", "init-loader", options)) as never,
+      (options) => tab.app.issue.projectIssues.selectIssues("ws", "A", options),
       { limit: 20 }
     );
     return f.calls[0]!;
   };
-  const [kx, fetchX] = run(x);
-  const [ky, fetchY] = run(y);
+  const [kx, selectX] = run(x) as [unknown, () => IssueListBinding];
+  const [ky, selectY] = run(y) as [unknown, () => IssueListBinding];
   expect(sessionKey({ status: "signed-in", loginId: "x" }, ...(kx as [string, ...string[]]))).not.toEqual(
     sessionKey({ status: "signed-in", loginId: "y" }, ...(ky as [string, ...string[]]))
   );
-  const old = track((fetchX as () => Promise<unknown>)());
+  const old = track(selectX().fetchFirst());
   await until(() => x.nerve.calls.length === 1, "old list");
   x.app.dispose();
   x.nerve.calls[0]!.answer(json(200, issuePageOf([issueOf("old")])));
@@ -93,7 +92,7 @@ it("keys a real list by login and drops a retired session's late answer; refusal
   expect(old.value).toBeUndefined();
   expect(x.app.issue.issues.held("old")).toBeUndefined();
   expect(y.app.issue.issues.held("old")).toBeUndefined();
-  const fresh = track((fetchY as () => Promise<unknown>)());
+  const fresh = track(selectY().fetchFirst());
   await until(() => y.nerve.calls.length === 1, "new list");
   y.nerve.calls[0]!.answer(problem(403, "forbidden"));
   await until(() => fresh.settled, "refusal");
@@ -105,12 +104,11 @@ it("keys a real list by login and drops a retired session's late answer; refusal
 // P5b spec 2.1: a cycle page's list is its project's, gated as the project's, and each cycle has its own key.
 it("keys a cycle page's list by its cycle and gates it as its project's list", async () => {
   const tab = await issueStoreTab();
-  const fetch = (() => Promise.resolve(undefined)) as never;
   const keyOf = (params: Record<string, string>, role: number | undefined) => {
     f.params = params;
     f.role = role;
     f.calls = [];
-    useIssueListMount(EIssuesStoreType.CYCLE, tab.app.issue, fetch, { limit: 20 });
+    useIssueListMount(EIssuesStoreType.CYCLE, tab.app.issue, () => undefined, { limit: 20 });
     const [key] = f.calls[0]!;
     return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
   };
@@ -128,12 +126,11 @@ it("keys a cycle page's list by its cycle and gates it as its project's list", a
 // key, apart from a cycle's of the same id, and none until the route names a module.
 it("keys a module page's list by its module and gates it as its project's list", async () => {
   const tab = await issueStoreTab();
-  const fetch = (() => Promise.resolve(undefined)) as never;
   const keyOf = (type: EIssuesStoreType, params: Record<string, string>, role: number | undefined) => {
     f.params = params;
     f.role = role;
     f.calls = [];
-    useIssueListMount(type, tab.app.issue, fetch, { limit: 20 });
+    useIssueListMount(type, tab.app.issue, () => undefined, { limit: 20 });
     const [key] = f.calls[0]!;
     return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
   };

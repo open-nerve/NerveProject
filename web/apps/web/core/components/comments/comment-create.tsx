@@ -6,7 +6,7 @@
 
 import type { IssueCommentCreate } from "@nerve/api-client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useForm, Controller } from "react-hook-form";
 // nerve imports
@@ -49,10 +49,17 @@ type TCommentCreate = {
 };
 
 export const CommentCreate = observer(function CommentCreate(props: TCommentCreate) {
-  return <CommentCreateForm key={`${props.workspaceSlug}:${props.projectId}:${props.entityId}`} {...props} />;
+  const [round, renew] = useReducer((count: number) => count + 1, 0);
+  const { workspaceSlug, projectId, entityId } = props;
+  return <CommentCreateForm key={[workspaceSlug, projectId, entityId, round].join(":")} {...props} renew={renew} />;
 });
 
-const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCreate) {
+const CommentCreateForm = observer(function CommentCreateForm(
+  props: TCommentCreate & {
+    /** Draws the composer anew, with the input that is kept now. */
+    renew: () => void;
+  }
+) {
   const {
     workspaceSlug,
     entityId,
@@ -60,9 +67,14 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     showToolbarInitially = false,
     projectId,
     onSubmitCallback,
+    renew,
   } = props;
   // states
   const input = useCommentInput(COMPOSER, "<p></p>");
+  const { superseded } = input;
+  useLayoutEffect(() => {
+    if (superseded) renew();
+  }, [superseded, renew]);
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
   const preparations = useCommentPreparations(view, input.value.attachmentIDs, input.select);
@@ -73,6 +85,8 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const sending = useRef(false);
   const [isSubmitting, setSubmitting] = useState(false);
   const [imageFailure, setImageFailure] = useState(false);
+  /** The comments sent from here: the next one chooses its files anew. */
+  const [sent, setSent] = useState(0);
   const capture = useDetailScope(workspaceSlug, projectId, entityId);
   const formRefusal = useFormRefusal(["comment_html"], {});
   const errorId = useId();
@@ -98,10 +112,15 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
   const detailInput = useIssueDetailInput();
+  const focusReturns = !!detailInput?.returnsFocusTo(COMPOSER);
   useLayoutEffect(() => {
     // The view stays where it is: the composer may be far from the comment whose deletion gives it the focus.
-    if (detailInput?.takeFocus(COMPOSER)) formRef.current?.focus({ preventScroll: true });
-  }, [detailInput, formRef]);
+    if (focusReturns && detailInput?.takeFocus(COMPOSER)) formRef.current?.focus({ preventScroll: true });
+  }, [focusReturns, detailInput, formRef]);
+  useLayoutEffect(() => {
+    // Inert while a comment was sent and followed, the editor has lost the focus the user wrote it with.
+    if (!isSubmitting && editorRef.current && detailInput?.takeFocus(COMPOSER_EDITOR)) editorRef.current.focus("end");
+  }, [isSubmitting, detailInput]);
 
   const onSubmit = async (formData: IssueCommentCreate) => {
     const current = capture();
@@ -140,7 +159,8 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
             if (!current() || !view.current) return;
             detailInput?.returnFocus(COMPOSER_EDITOR);
             preparations.files!.clear();
-            preparations.upload?.cancel();
+            preparations.upload?.reset();
+            setSent((count) => count + 1);
             reset({ comment_html: "<p></p>" });
             editorRef.current?.clearEditor();
             setToast({
@@ -237,7 +257,9 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
       {contentImageIDs(input.value.html).incomplete && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       <div inert={isSubmitting}>
-        {preparations.files && <PreparedCommentFiles files={preparations.files} upload={preparations.upload} />}
+        {preparations.files && (
+          <PreparedCommentFiles key={sent} files={preparations.files} upload={preparations.upload} />
+        )}
       </div>
       {!isSubmitting && (
         <CommentInputFeedback
