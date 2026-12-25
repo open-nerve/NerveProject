@@ -48,9 +48,9 @@ if ((shard == 0)); then
 	go test -count=1 -timeout="$timeout" $(go list ./... | grep -vx "$(go list -m)/internal/bootstrap") || status=1
 	go -C tools test -count=1 -timeout="$timeout" ./... || status=1
 	# README 教没有 Docker 的人跑 go test -short ./...。这里让测试连不上 Docker，照样跑一遍，只跑 bootstrap 包：要 Docker 却没有
-	# 跳过的，跳过了一部分、却仍按全数核对的，在这里红。只把 DOCKER_HOST 指到没有的地方不够：testcontainers 会改连
-	# /var/run/docker.sock；DOCKER_CERT_PATH 里读不到证书，它才连哪里都不行
-	DOCKER_CERT_PATH=/nonexistent go test -short -count=1 -timeout="$timeout" "$pkg" || status=1
+	# 跳过的，跳过了一部分、却仍按全数核对的，在这里红。两个变量各挡一种：DOCKER_HOST 挡直接调 docker 命令的；
+	# DOCKER_CERT_PATH 挡经 testcontainers 的，它连不上 DOCKER_HOST 会改连 /var/run/docker.sock，读不到证书才连哪里都不行
+	DOCKER_HOST=unix:///nonexistent DOCKER_CERT_PATH=/nonexistent go test -short -count=1 -timeout="$timeout" "$pkg" || status=1
 fi
 # -v 只给持续集成：日志每行带时间戳，=== RUN 到 --- PASS 即每个测试的墙钟（含并行子测试），切点据此复算；失败按 --- FAIL 搜
 go test -count=1 -timeout="$timeout" $verbose -run "$run" "$pkg" || status=1

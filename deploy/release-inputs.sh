@@ -1,6 +1,6 @@
 #!/bin/sh
 # 发布物的输入（M8 设计 §8.7 作业 3；M8 P7c spec §2.12、R11；P7b 记录 §7 的 O3）。release-build.yml 的 runtime 与
-# runtime-release 在跑 compose 的三条、演练与实测之前跑它（id: inputs，之后各步只在它过了时跑）；本机（GITHUB_ENV 与
+# runtime-release 在跑 compose 的四条、演练与实测之前跑它（id: inputs，之后各步只在它过了时跑）；本机（GITHUB_ENV 与
 # RUNNER_TEMP 本是 Actions 给的，这里由调用者给）：
 #   make dist VERSION=<v> && make image ARCH=<arch> VERSION=<v> &&
 #     GITHUB_ENV=<文件> RUNNER_TEMP=<目录> sh deploy/release-inputs.sh dist <arch> <v>

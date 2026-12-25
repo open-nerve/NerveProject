@@ -1,7 +1,7 @@
 # 发布物的构建与冒烟（M8 设计 §8.7 作业 1–2，M8 P7a spec §2.12；负责人 2026-12-12 Q1 (A′)）。
 # - 推送（改到下面 paths 里发布相关的文件或依赖；GitHub 按每次推送的两点差算，没有改到就不起运行）与手动（版本可空）只跑
 #   check 与 runtime：check 两种架构各在自己的原生 runner 上 make dist、make image、冒烟（deploy/smoke.sh）；runtime 在 amd64
-#   上自己构建，再跑 compose 的三条、演练、内存实测与四个基准（M8 设计 §8.7 作业 3，M8 P7c spec §2.12）。都不上传任何东西。
+#   上自己构建，再跑 compose 的四条、演练、内存实测与四个基准（M8 设计 §8.7 作业 3，M8 P7c spec §2.12）。都不上传任何东西。
 # - 只有 release.yml 以 upload 为真调用时才跑 build、smoke 与 runtime-release：在一个 runner 上构建一次，上传一个制品
 #   release（两个包、SHA256SUMS、两个镜像档案，保留天数由调用者给），再在两种 runner 上下载它、冒烟的就是将要发布的那一份；
 #   runtime-release 下载它跑与 runtime 同样的几步，实测超线即红、发布不走（负责人 2026-12-16 对 P7c Q1 的回答 (B)）。
@@ -254,7 +254,7 @@ jobs:
     name: runtime (amd64)
     if: ${{ !inputs.upload }}
     runs-on: ubuntu-24.04
-    # 起草的估计 25–29 分钟：准备约 1、构建约 2、Chromium 与系统库 1–2、compose 的三条与演练约 4、实测 16–18（回落至多
+    # 起草的估计 25–29 分钟：准备约 1、构建约 2、Chromium 与系统库 1–2、compose 的四条与演练约 4、实测 16–18（回落至多
     # 3）、基准 1–2（Go 冷编译），spec §2.13
     timeout-minutes: 40
     steps:
@@ -293,7 +293,7 @@ jobs:
       - name: Image (runtime)
         run: make image ARCH=amd64
       # 共同几步（负责人接受的条件一）：先核发布物（release-inputs.sh 以 SHA256SUMS 核包、镜像里的 /nerve 与核过的程序逐字节
-      # 相同，写出 NERVE_RELEASE_PROGRAM、NERVE_RELEASE_IMAGE 与两个原件目录）；之后 compose 的三条与演练先跑、实测与基准再跑，
+      # 相同，写出 NERVE_RELEASE_PROGRAM、NERVE_RELEASE_IMAGE 与两个原件目录）；之后 compose 的四条与演练先跑、实测与基准再跑，
       # 每步只看发布物核过没有（!cancelled()），前一步红了后一步照跑，作业仍因任一步红而红；印原件 always()：作业到期限按
       # 取消处理，那正是实测卡住、最要原件的时候（re-124 o8）。步骤名带作业的后缀（re-124 m6）
       - name: Release inputs (runtime)

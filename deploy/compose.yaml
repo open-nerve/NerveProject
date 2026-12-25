@@ -52,7 +52,7 @@ services:
     healthcheck:
       # 真的以 nerve 进 nerve 库查一句：初始化失败或被打断过的库照样接受连接，却没有这个角色与库，不能算健康。
       # 先以 postgres 看库在不在：以没有的角色直接去连，每探一次日志里就多一条 FATAL。
-      # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪
+      # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪。不带口令：靠的是镜像缺省的“容器内 127.0.0.1 免口令”
       test:
         - CMD-SHELL
         - psql -h 127.0.0.1 -U postgres -Atc "SELECT datname FROM pg_database" | grep -qx nerve
