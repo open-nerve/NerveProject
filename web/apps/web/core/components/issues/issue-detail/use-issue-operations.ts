@@ -13,17 +13,18 @@ import type { TIssueOperations } from "./root";
 
 /**
  * Runs the commands of what is shown as scope: one work item, by its ID, or a list, which names with each command the
- * work item it changes. A reported refusal remains a refusal for editors and dialogs waiting for confirmation.
+ * work item it changes, as a refusal of it then does too. A reported refusal remains a refusal for editors and dialogs
+ * waiting for confirmation.
  */
 export function useDetailCommand(workspaceSlug: string, projectId: string | undefined, scope: string) {
   const capture = useDetailScope(workspaceSlug, projectId, scope, true);
   const refusedChange = useRefusedChange();
   return useCallback(
-    async <T>(command: () => Promise<T>, issueId = scope): Promise<T> => {
+    async <T>(command: () => Promise<T>, listedId?: string): Promise<T> => {
       const current = capture();
       const inSession = sessionGuard();
       if (!current() || !inSession()) throw new SessionChangedError();
-      const refused = refusedChange(issueId, current);
+      const refused = listedId ? refusedChange(listedId) : refusedChange(scope, current);
       let result: T;
       try {
         result = await command();

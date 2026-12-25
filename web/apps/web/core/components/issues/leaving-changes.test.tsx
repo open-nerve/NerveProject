@@ -182,15 +182,12 @@ describe("labels taken off in a row", () => {
     expect([asked(), outs()]).toEqual([false, 1]);
   });
 
-  it("hold a sign-out up no longer once nerve has refused them, which is said", async () => {
+  it("hold a sign-out up no longer once nerve has refused them, which is said by the work item's number", async () => {
     const { refused } = await takeOff();
     await signOut();
     expect(outs()).toBe(0);
     await refused();
-    expect([asked(), outs(), toasts.map(({ message }) => message)]).toEqual([
-      false,
-      1,
-      NAMES.map(() => "errors.server_busy"),
-    ]);
+    const said = { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" };
+    expect([asked(), outs(), toasts]).toEqual([false, 1, NAMES.map(() => said)]);
   });
 });

@@ -166,7 +166,9 @@ it("reports a refused row restore once and permits an explicit retry", async () 
   await startRestore();
   await until(() => restores().length === 1, "restore POST");
   await act(async () => restores()[0]!.answer(problem(403, "forbidden")));
-  expect(toasts).toEqual([expect.objectContaining({ type: "error", message: "errors.forbidden" })]);
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
+  ]);
   expect(document.querySelector("#issue-old")).not.toBeNull();
   await startRestore();
   await until(() => restores().length === 2, "explicit restore retry");

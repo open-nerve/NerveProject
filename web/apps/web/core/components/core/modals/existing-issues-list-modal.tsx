@@ -16,7 +16,7 @@ import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { useRefusalMessage, useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusalMessage } from "@/hooks/use-refusal-toast";
 import { useRefusedAdditions, useRefusedChange } from "@/components/issues/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
@@ -98,7 +98,6 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const owner = useMemo(() => ({ root, permission, active: false, submitting: false }), [root, permission]);
   const [selection, setSelection] = useState<{ owner: typeof owner; choices: Choice[] }>({ owner, choices: [] });
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();
-  const refusal = useRefusalToast();
   const refusedChange = useRefusedChange();
   const refusedAdditions = useRefusedAdditions();
   const refusalMessage = useRefusalMessage();
@@ -151,7 +150,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
     const ids = selected.map((choice) => choice.id);
     // The work item that the chosen ones join, by one change of it. A page has none, and changes each of them.
     const refused = refusedChange(searchParams.issue_id ?? "", current);
-    const notAdded = refusedAdditions(workspaceID, projectIDs);
+    const notAdded = refusedAdditions(workspaceID, projectIDs, current);
     owner.submitting = true;
     setPendingOwner(owner);
     try {
@@ -166,7 +165,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
         throw new Error("Invalid selection confirmation");
       setChoices(selected.filter((choice) => !confirmed.has(choice.id)));
       if (confirmed.size === ids.length) close();
-      else refusal(answer.failures[0]?.error ?? new Error("Selection was not confirmed"));
+      else notAdded(answer.failures);
     } catch (error) {
       refused(error);
     } finally {

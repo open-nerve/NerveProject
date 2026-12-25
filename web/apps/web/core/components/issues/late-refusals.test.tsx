@@ -2,8 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A change of a work item goes on once what it was made in is gone: its page left, its peek or its dialog closed, or
 // its row scrolled away. When nerve refuses it after all, nothing is left there to say so: a toast names the work item,
-// once. While that is shown, it says so itself, as ever. The commands, the stores and HTTP are real; a text is its key,
-// then the values it was given. The title, the description and a comment: leaving-refused.test.tsx.
+// once. While that is shown, it says so itself, as ever, unless it would leave open which work item is meant. The
+// commands, the stores and HTTP are real; a text is its key, then the values it was given. The title, the description
+// and a comment: leaving-refused.test.tsx.
 import { act, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueChange } from "@nerve/types";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/lib/store-context";
@@ -189,22 +191,27 @@ function EditDialog() {
   return null;
 }
 
-/** What is drawn, and the number of the work item it changes. */
-const kinds: [string, ComponentType, number][] = [
-  ["a property, from the details", Details, X.sequence_id],
-  ["a label, from a row", RowLabels, X.sequence_id],
-  ["a label, from a cell of the table", CellLabels, X.sequence_id],
-  ["a row's removal from the page's cycle", RowOfList, X.sequence_id],
-  ["a link's removal", Links, X.sequence_id],
-  ["a sub-work item's property", SubItems, CHILD.sequence_id],
-  ["a related work item's property", Relations, RELATED.sequence_id],
-  ["a relation's removal", Relation, X.sequence_id],
-  ["a comment's removal", Comments, X.sequence_id],
-  ["a reaction to a comment", CommentReactions, X.sequence_id],
-  ["a property, from the palette", Palette, X.sequence_id],
-  ["an archival", Archival, X.sequence_id],
-  ["a deletion", Deletion, X.sequence_id],
-  ["an edit in its dialog", EditDialog, X.sequence_id],
+const THERE = "where it was made";
+const NUMBER = "by the work item's number";
+/**
+ * What is drawn, the number of the work item it changes, and how a refusal is told of while that is shown: by the
+ * number where what is shown is not the work item's own, but a list's or another's details.
+ */
+const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
+  ["a property, from the details", Details, X.sequence_id, THERE],
+  ["a label, from a row", RowLabels, X.sequence_id, THERE],
+  ["a label, from a cell of the table", CellLabels, X.sequence_id, THERE],
+  ["a row's removal from the page's cycle", RowOfList, X.sequence_id, NUMBER],
+  ["a link's removal", Links, X.sequence_id, THERE],
+  ["a sub-work item's property", SubItems, CHILD.sequence_id, NUMBER],
+  ["a related work item's property", Relations, RELATED.sequence_id, NUMBER],
+  ["a relation's removal", Relation, X.sequence_id, THERE],
+  ["a comment's removal", Comments, X.sequence_id, THERE],
+  ["a reaction to a comment", CommentReactions, X.sequence_id, THERE],
+  ["a property, from the palette", Palette, X.sequence_id, THERE],
+  ["an archival", Archival, X.sequence_id, THERE],
+  ["a deletion", Deletion, X.sequence_id, THERE],
+  ["an edit in its dialog", EditDialog, X.sequence_id, THERE],
 ];
 
 beforeEach(async () => {
@@ -300,10 +307,17 @@ const late = (sequence: number, message = "errors.forbidden") => ({
   message,
 });
 
-describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence) => {
-  it("is told of once where it was made, while that is shown", async () => {
+describe.each(kinds)("%s that nerve refuses", (_what, Drawn, sequence, how) => {
+  it(`is told of once, ${how}, while what it was made in is shown`, async () => {
     await refuse(await made(Drawn));
-    expect(toasts).toEqual([saidThere]);
+    expect(toasts).toEqual([how === THERE ? saidThere : late(sequence)]);
+  });
+  it("is told of once by the number while that is shown, once the user signs out: they are on their way", async () => {
+    const call = await made(Drawn);
+    const signOut = heldChange<boolean>();
+    void tab.app.user.signOut(() => signOut.sent);
+    await refuse(call);
+    expect(toasts).toEqual([late(sequence)]);
   });
   it("is told of once by the work item's number, once that is gone", async () => {
     const call = await made(Drawn);

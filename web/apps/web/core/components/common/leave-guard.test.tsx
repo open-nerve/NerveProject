@@ -135,6 +135,14 @@ it("a navigation while the question of another leaving is open takes its place",
   await answerLeave("discard");
   expect([window.location.pathname, go.mock.calls.length]).toEqual(["/ws/before", 0]);
 });
+it("a sign-out asked for while the question of another leaving is open is none, and that question stays", async () => {
+  await back();
+  const signedOut = track(leaveSession());
+  await settled();
+  expect([signedOut.value, onAsk.mock.calls.length]).toEqual([false, 0]);
+  await answerLeave("discard");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
+});
 it("a sign-out that waits for a save asks nothing any more once the user has gone to another page", async () => {
   await letGo(peek);
   await act(async () => runInAction(() => Object.assign(page, { held: false, saving: true })));

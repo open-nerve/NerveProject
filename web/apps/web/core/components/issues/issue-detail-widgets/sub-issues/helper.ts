@@ -27,7 +27,7 @@ export function useSubIssueOperations(workspaceSlug: string, projectId: string, 
     const run = async (id: string, operation: () => Promise<void>) => {
       const current = capture();
       if (!current()) return;
-      await followInSession(operation, { failed: refusedChange(id, current) });
+      await followInSession(operation, { failed: refusedChange(id) });
     };
     return {
       copyLink: (path) => copyLink(path, t("common.copied_to_clipboard")),

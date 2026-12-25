@@ -120,22 +120,20 @@ export function useIntakeActions(
   };
   /**
    * Sends a write of the work item, one out at a time (busy), followed in the detail's scope only: once nerve
-   * confirms, resolves; a refusal, refused, then rejects; out of the scope, a refusal is said by the work item's number
-   * (useRefusedChange), and an answer rejects as a change of session.
+   * confirms, resolves; a refusal, refused, then rejects. Out of the scope an answer rejects as a change of session, and
+   * a refusal is said by the work item's number, as it is while the user signs out (useRefusedChange).
    */
   const command = async (send: () => Promise<void>, refused: (error: unknown) => void) => {
     const current = capture();
     const inSession = sessionGuard();
     const followed = () => current() && inSession();
     if (!followed()) throw new SessionChangedError();
-    const hear = refusedChange(issueId, current, (error) => {
-      setBusy(false);
-      refused(error);
-    });
+    const hear = refusedChange(issueId, current, refused);
     setBusy(true);
     try {
       await send();
     } catch (error) {
+      if (followed()) setBusy(false);
       hear(error);
       throw error;
     }

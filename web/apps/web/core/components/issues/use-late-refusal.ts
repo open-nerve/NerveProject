@@ -18,30 +18,46 @@ function numberOf(root: IssueRootStore, issueId: string): string | undefined {
   return identifier ? `${identifier}-${issue.sequence_id}` : undefined;
 }
 
-/** Tells, whenever it is asked, whether the session and the user's permission in the projects are still those of now. */
-function sinceNow(root: IssueRootStore, workspaceID: string | undefined, projectIDs: readonly string[]) {
+/**
+ * Tells, whenever it is asked, whether the session and the user's permission in the projects are still those of now, and
+ * whether what a change is made in now is still before the user, as shown says of it. Not once they sign out, though the
+ * page is there: that waits for the change to be answered, and then only the toasts are left.
+ */
+function sinceNow(
+  root: IssueRootStore,
+  workspaceID: string | undefined,
+  projectIDs: readonly string[],
+  shown: () => boolean
+) {
   const inSession = sessionGuard();
   const permission = () => root.permissionReads.identity(workspaceID, projectIDs, true);
   const now = permission();
-  return { inSession: () => root.active && inSession(), permitted: () => permission() === now };
+  return {
+    inSession: () => root.active && inSession(),
+    permitted: () => permission() === now,
+    shown: () => shown() && !root.rootStore.user.signingOut,
+  };
 }
+const nowhere = () => false;
 
 /**
  * Gives, for a change of a work item as it is sent, what hears why nerve refused it. While what the change was made in
  * is shown, that says so: by tell, or else in a toast. The user may leave it without waiting, a row by scrolling alone,
- * and the change goes on: nothing is left there to say so then, and the toast names the work item. A change is not
- * spoken of once its session is over, or the user's permission is no longer the one it was sent under.
+ * and the change goes on: nothing is left there to say so then, and the toast names the work item. So it always does for
+ * a change without shown: a row's command, a drop, and a change of one work item in the details of another, where a
+ * toast that names none leaves open which is meant. A change is not spoken of once its session is over, or the user's
+ * permission is no longer the one it was sent under.
  */
 export function useRefusedChange() {
   const { rootIssueStore: root } = useIssueDetail();
   const refuse = useRefusalToast();
   const refuseLate = useRefusalToast("content_files.input.not_saved.change");
-  return (issueId: string, shown: () => boolean, tell: (error: unknown) => void = refuse) => {
+  return (issueId: string, shown: () => boolean = nowhere, tell: (error: unknown) => void = refuse) => {
     const issue = root.issues.held(issueId);
-    const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : []);
+    const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : [], shown);
     return (error: unknown) => {
       if (!still.inSession() || error instanceof SessionChangedError) return;
-      if (shown()) {
+      if (still.shown()) {
         tell(error);
         return;
       }
@@ -53,17 +69,23 @@ export function useRefusedChange() {
 
 /**
  * Gives, for the work items added to a page as they are sent, each by a change of its own, what hears which of them
- * nerve refused once the dialog they were chosen in is closed: until then the dialog says so, and keeps them chosen.
- * One toast tells how many were not added, and why the first was not, by the rule of a single change (useRefusedChange).
+ * nerve refused, and says in one toast why the first was. The dialog they were chosen in keeps them chosen while it is
+ * shown; after that the toast tells how many they are too, by the rule of a single change (useRefusedChange).
  */
 export function useRefusedAdditions() {
   const { rootIssueStore: root } = useIssueDetail();
-  const refuse = useRefusalToast("issue.select.not_added");
-  return (workspaceID: string | undefined, projectIDs: readonly string[]) => {
-    const still = sinceNow(root, workspaceID, projectIDs);
+  const refuse = useRefusalToast();
+  const refuseLate = useRefusalToast("issue.select.not_added");
+  return (workspaceID: string | undefined, projectIDs: readonly string[], shown: () => boolean) => {
+    const still = sinceNow(root, workspaceID, projectIDs, shown);
     return (failures: readonly { id: string; error: unknown }[]) => {
+      if (!still.inSession()) return;
+      if (still.shown()) {
+        if (failures[0]) refuse(failures[0].error);
+        return;
+      }
       const refused = failures.filter(({ id }) => !root.issues.isGone(id));
-      if (refused[0] && still.inSession() && still.permitted()) refuse(refused[0].error, { count: refused.length });
+      if (refused[0] && still.permitted()) refuseLate(refused[0].error, { count: refused.length });
     };
   };
 }

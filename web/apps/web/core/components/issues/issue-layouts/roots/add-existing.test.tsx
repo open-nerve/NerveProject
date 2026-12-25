@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { answered, json, problem } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
@@ -227,6 +228,38 @@ it("is one change until nerve has answered its last, though none is out between 
   });
   expect([reads, saving]).toEqual([[comments], [true, false]]);
   stop();
+});
+
+it("says why nerve did not add one, though it is deleted by then: the dialog, still open, shows it no more", async () => {
+  await emptyPage("cycle");
+  await searched("cycle", [item("x", 1), item("y", 2)]);
+  await act(async () => selectionButton("issue.select.select_all").click());
+  await act(async () => selectionButton("issue.select.add_selected").click());
+  await until(() => writes().length === 2, "the two writes");
+  const [x, y] = writes();
+  await act(async () => x!.answer(problem(404, "issue.not_found")));
+  await act(async () => deletedIssue(page, "x"));
+  await act(async () => {
+    y!.answer(json(200, { ...issueDetailOf("y"), sequence_id: 2, cycle_id: C1, updated_at: LATER }));
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect([dialog() !== null, listed()]).toEqual([true, []]);
+  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_not_found" }]);
+});
+
+it("says how many nerve does not add, though the dialog is open, once the user signs out: they are on their way", async () => {
+  await emptyPage("cycle");
+  await searched("cycle", [item("x", 1), item("y", 2)]);
+  await act(async () => selectionButton("issue.select.select_all").click());
+  await act(async () => selectionButton("issue.select.add_selected").click());
+  await until(() => writes().length === 2, "the two writes");
+  const signOut = heldChange<boolean>();
+  void page.app.user.signOut(() => signOut.sent);
+  await act(async () => {
+    for (const call of writes()) call.answer(problem(503, "server_busy"));
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect([dialog() !== null, toasts]).toEqual([true, notAdded(2, "server_busy")]);
 });
 
 describe("what nerve does not add once the dialog is closed", () => {

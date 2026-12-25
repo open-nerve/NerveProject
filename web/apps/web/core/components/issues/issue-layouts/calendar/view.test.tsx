@@ -143,7 +143,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
   expect(writes()).toHaveLength(1);
 });
 it.each([403, 422])(
-  "a %s refusal retains the original day and shows its localized reason without highlight",
+  "a %s refusal retains the original day and names the work item with its localized reason, without highlight",
   async (status) => {
     await mount();
     await drop();
@@ -153,7 +153,11 @@ it.each([403, 422])(
     expect(cards(sourceDate)).toEqual(["issue-first"]);
     expect(cards(destinationDate)).toEqual([]);
     expect(toasts).toEqual([
-      expect.objectContaining({ message: status === 403 ? "errors.forbidden" : "errors.validation_failed" }),
+      {
+        type: "error",
+        title: "content_files.input.not_saved.change",
+        message: status === 403 ? "errors.forbidden" : "errors.validation_failed",
+      },
     ]);
     expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
   }

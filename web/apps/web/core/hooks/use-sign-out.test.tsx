@@ -191,6 +191,23 @@ describe("useSignOut, on a page that keeps input", () => {
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
   });
 
+  it("has the user signing out from the press on, until they stay or are signed out", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    expect(user.signingOut).toBe(false);
+    await press();
+    expect(user.signingOut, "as it waits for the save").toBe(true);
+    await set(input, { saving: false, held: true });
+    expect([user.signingOut, leaveQuestion() === undefined], "as they are asked").toEqual([true, false]);
+    await answerLeave("common.cancel");
+    expect(user.signingOut, "as they stay").toBe(false);
+    const signedOut = await press();
+    await answerLeave("discard");
+    expect([user.signingOut, outs()], "with the logout on its way").toEqual([true, 1]);
+    await act(async () => logout.answer());
+    expect([user.signingOut, signedOut()]).toEqual([false, true]);
+  });
+
   it("asks about a save that nerve refuses", async () => {
     const input = keptInput({ saving: true });
     await open(input);

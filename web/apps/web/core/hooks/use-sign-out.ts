@@ -50,12 +50,14 @@ export function useSignOut(): () => Promise<boolean> {
     if (user.signingOut) return false;
     const inSession = sessionGuard();
     const toast = waitingToast();
-    try {
+    const ready = async () => {
       toast.say(t("auth.sign_out.toast.saving"));
       if (!(await leaves(toast.end)) || !inSession()) return false;
       toast.say(t("auth.sign_out.toast.signing_out"));
-      await user.signOut();
       return true;
+    };
+    try {
+      return await user.signOut(ready);
     } catch {
       setToast({
         type: TOAST_TYPE.ERROR,

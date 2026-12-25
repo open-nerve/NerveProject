@@ -92,10 +92,11 @@ class LeaveGuard {
   /**
    * Whether the user goes on to sign out, which ends every view and what is still on its way: waits for the saves, and
    * asks about what is not saved once they have ended, or take too long; onAsk hears that it does. While a question is
-   * open, or a sign-out waits already, there is no other. Not once they have gone elsewhere meanwhile (end).
+   * open there is no other. Not once they have gone elsewhere meanwhile (end). One at a time: a sign-out that waits is
+   * under way already (UserStore's signingOut).
    */
   async leaveSession(onAsk: () => void): Promise<boolean> {
-    if (this.leavingSession || this.question) return false;
+    if (this.question) return false;
     const { signal } = (this.leavingSession = new AbortController());
     await when(() => !this.saving, { timeout: SAVE_TIMEOUT_MS, signal }).catch(() => undefined);
     let leaves = !signal.aborted;

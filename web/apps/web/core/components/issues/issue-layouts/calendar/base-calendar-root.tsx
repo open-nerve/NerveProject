@@ -145,7 +145,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
         done: () => {
           if (current()) highlight(`issue-${issueId}`, false, current);
         },
-        failed: refusedChange(issueId, current),
+        failed: refusedChange(issueId),
       }
     );
   };

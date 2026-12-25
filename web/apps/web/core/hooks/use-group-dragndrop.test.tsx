@@ -147,7 +147,7 @@ it.each([
   expect(state.toasts).toEqual(said);
   if (change !== "unmount") await probe.close();
 });
-it("current refusal is localized by problem code", async () => {
+it("a refusal tells of the work item dropped, by its number and nerve's reason, while its list is shown too", async () => {
   const probe = await mounted();
   const request = await requestedIssue(
     state.tab!.nerve,
@@ -156,7 +156,7 @@ it("current refusal is localized by problem code", async () => {
   );
   request.call.answer(problem(403, "forbidden"));
   await request.promise;
-  expect(state.toasts).toEqual([{ title: "toast.error", type: "error", message: "errors.forbidden" }]);
+  expect(state.toasts).toEqual([byNumber]);
   await probe.close();
 });
 it("a non-manual sort never sends same-column manual reorder", async () => {

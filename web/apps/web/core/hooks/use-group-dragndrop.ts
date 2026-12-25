@@ -86,7 +86,7 @@ export const useGroupIssuesDragNDrop = (
               current
             );
         },
-        failed: refusedChange(source.id, current),
+        failed: refusedChange(source.id),
       }
     );
   };
