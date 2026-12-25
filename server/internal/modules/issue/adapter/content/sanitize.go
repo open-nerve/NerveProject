@@ -57,16 +57,17 @@ func (c *cleaned) read(token html.Token) {
 			token.Type = html.StartTagToken
 		}
 		token.Attr = attributes(token)
-		if !c.tables.start(&token) {
-			head := c.tables.group() == "thead" && token.Data != "caption"
-			c.read(html.Token{Type: html.EndTagToken, Data: "table"})
-			c.read(html.Token{Type: html.StartTagToken, Data: "table"})
-			if head { // Its rows go on in one. The parser opens any other part by itself.
-				c.read(html.Token{Type: html.StartTagToken, Data: "thead"})
+		if !c.nesting.leaves(token) {
+			if !c.tables.start(&token) {
+				head := c.tables.group() == "thead" && token.Data != "caption"
+				c.read(html.Token{Type: html.EndTagToken, Data: "table"})
+				c.read(html.Token{Type: html.StartTagToken, Data: "table"})
+				if head { // Its rows go on in one. The parser opens any other part by itself.
+					c.read(html.Token{Type: html.StartTagToken, Data: "thead"})
+				}
+				c.tables.start(&token)
 			}
-			c.tables.start(&token)
-		}
-		if c.nesting.start(token) {
+			c.nesting.start(token.Data)
 			c.write(token)
 		}
 		if closed {
@@ -75,10 +76,12 @@ func (c *cleaned) read(token html.Token) {
 	case html.EndTagToken:
 		if token.Data == "br" { // To HTML's parser, a line break. No other end tag stands for content.
 			c.read(html.Token{Type: html.StartTagToken, Data: "br"})
-		} else if c.tables.end(token.Data) && c.nesting.end(token.Data) {
+		} else if !c.nesting.leaves(token) && c.tables.end(token.Data) {
+			c.nesting.end(token.Data)
 			c.write(token)
 		}
 	default:
+		c.nesting.text(token.Data)
 		c.write(token)
 	}
 }

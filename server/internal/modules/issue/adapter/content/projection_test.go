@@ -180,13 +180,16 @@ func TestTextSeparatesBlocks(t *testing.T) {
 	}
 }
 
-// How deep a body nests makes no difference to what is read of it.
+// Where a body nests too deep, its text is still read, and all that follows is
+// as ever.
 func TestDeepBodies(t *testing.T) {
 	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	deep := strings.Repeat("<div>", 5000) + `<p>a &amp; <b>b</b>c</p><p>d</p><mention-component entity_name="user_mention" entity_identifier="` + id + `"></mention-component>` +
-		`<image-component src="` + id + `"></image-component>` + strings.Repeat("</div>", 5000)
-	got, ids := NewSanitizer().Clean(deep), []uuid.UUID{uuid.MustParse(id)}
-	if got.HTML != deep || got.Text != "a & bc d" || !slices.Equal(got.MentionIDs, ids) || !slices.Equal(got.ImageIDs, ids) {
-		t.Fatalf("text=%q mentions=%v images=%v, HTML as it was: %v", got.Text, got.MentionIDs, got.ImageIDs, got.HTML == deep)
+	const after = `<p>a &amp; <b>b</b>c</p><p>d</p><mention-component entity_name="user_mention" entity_identifier="` + id + `"></mention-component><image-component src="` + id + `"></image-component>`
+	body := func(deep int) string {
+		return strings.Repeat("<div>", deep) + "deep" + strings.Repeat("</div>", deep) + after
+	}
+	got, ids := NewSanitizer().Clean(body(5000)), []uuid.UUID{uuid.MustParse(id)}
+	if got.HTML != body(maxOpen) || got.Text != "deep a & bc d" || !slices.Equal(got.MentionIDs, ids) || !slices.Equal(got.ImageIDs, ids) {
+		t.Fatalf("text=%q mentions=%v images=%v, HTML cut to the limit: %v", got.Text, got.MentionIDs, got.ImageIDs, got.HTML == body(maxOpen))
 	}
 }

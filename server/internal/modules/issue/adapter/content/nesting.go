@@ -2,9 +2,52 @@ package content
 
 import (
 	"slices"
+	"strings"
 
 	"golang.org/x/net/html"
 )
+
+// nesting follows which elements HTML's parser has open, tag by tag, and
+// decides which tags to leave out so that they are never too many, nor too much
+// work for the browser. It is a small model of that parser, exact for what the
+// policy permits: a test holds it against a real one.
+//
+// These rules of the HTML standard it follows:
+//   - A block, which is what the standard calls special, ends the paragraph that
+//     it begins in, as an hr does; li, dd and dt end the item before them, and a
+//     heading one right before it. As in any document without a doctype, a table
+//     does not end a paragraph.
+//   - An end tag ends the innermost element of its name with all that is in it,
+//     that of a heading any heading. It does not reach out of a cell or caption,
+//     nor </li> out of its list, nor that of what is no block out of the block
+//     that it is in.
+//   - A formatting element that has closed with a block around it opens again
+//     with the next text, or element that is no block and no part of a ruby text.
+//     It ends with its end tag, which leaves the blocks in it open beside it, or
+//     with the cell that it began in; and an a where the next a begins.
+//   - In a ruby element, rt, rp and rtc end the part before them.
+//   - A part of a table ends the cell before it, and what is right in the table.
+//     It is nothing outside of a table. A table ends one that it begins right in.
+//
+// These it does not follow:
+//   - Of four formatting elements alike, the parser forgets the first. There are
+//     never more than maxAlike.
+//   - The body, rows and column groups of a table are only counted, as nothing
+//     but cells is ever open in them.
+//   - An element right in a table ends up before it in the tree. It is open all
+//     the same.
+//   - </p> without a paragraph makes an empty one, but leaves nothing open.
+//   - What the policy does not permit, as forms, templates and svg, never comes.
+type nesting struct {
+	open    []element         // the innermost last; of a table, only itself and the cell
+	formats []*format         // the formatting elements that no end tag has closed yet, the innermost last
+	tables  []level           // the tables open, each with the cell open in it, the innermost last
+	kept    map[string][]bool // for each start tag that no end tag has met yet, by name, whether it was kept
+	ended   []*link           // the links that have ended, until they are taken
+
+	elements int // how many have opened so far, or a few more
+	moved    int // how many of them the browser has moved
+}
 
 // formatting are the permitted elements that do not end with the block they
 // were opened in: until its end tag, HTML's parser opens such an element
@@ -28,213 +71,368 @@ const (
 	// code, em, s, strong and u.
 	maxFormatting = 8
 	// maxAlike is how many of them may have one name. Of four alike, HTML's
-	// parser forgets the first, and a later end tag may then close that one,
-	// not the one counted as closed here.
+	// parser forgets the first, which is not followed here.
 	maxAlike = 3
-	// maxInside is how many blocks may be open inside a formatting element
-	// that its end tag closes: with one more, and a paragraph, HTML's parser
-	// gives up. A paragraph ends where any block begins, so that one at most is
-	// open, and it is not followed here.
-	maxInside = 6
+	// maxOpen is how many elements may be open at once, a table with its body,
+	// a row and a cell being four. For each tag, a browser may go through all
+	// that are open: a hundred thousand took Chromium twenty seconds. And with
+	// some thousand blocks in one another, the editor cannot open the body.
+	// Browsers mean to stop at 512, but Chromium goes on in tables, and where a
+	// formatting element ends around a block. Mails lay out tables in tables,
+	// though not ten deep.
+	maxOpen = 300
+	// maxMoved is how many elements the browser may have to move for the end
+	// tags of formatting elements, all together. Where such an element ends
+	// around open blocks, the browser moves these out of it one after another,
+	// each with all that it holds: a few elements in what people and programs
+	// write, and minutes of work in a long body made for it.
+	maxMoved = 100000
 )
 
-// nesting follows the elements a body opens and closes, and decides which
-// tags to leave out so that no more than maxFormatting formatting elements
-// are open at once. HTML's parser does not heed every end tag, so an element
-// counts as closed only where the parser surely closes it: the count is never
-// below the browser's.
-type nesting struct {
-	blocks  []string         // the blocks open, the innermost last
-	formats []format         // the formatting elements open, the innermost last
-	tables  []level          // the tables open, each with the cell open in it, the innermost last
-	left    map[string][]int // for each start tag left out, by name, how many kept after it are open
-	ended   []*link          // the links that have surely ended, until they are taken
-}
-
-// format is an open formatting element.
-type format struct {
+// element is an open element. A block is what HTML calls special.
+type element struct {
 	name   string
-	blocks int   // how many of the open blocks are around it
-	link   *link // the link that ends with it
+	block  bool
+	format *format // nil if it is no formatting element
 }
 
-// level is an open table, or the cell or caption open in one, with how many
-// blocks and formatting elements are open around it.
+// format is a formatting element. It closes with a block around it, and opens
+// again with the content that follows.
+type format struct {
+	name string
+	open bool
+	from int   // how many elements had opened before it
+	link *link // the link that ends with it
+}
+
+// level is an open table, or the cell or caption open in one.
 type level struct {
-	cell            bool
-	blocks, formats int
+	cell    bool
+	open    int // where in the open elements those in it begin
+	formats int // where in the formatting elements those begin that open again in it
 }
 
-func newNesting() *nesting { return &nesting{left: map[string][]int{}} }
+func newNesting() *nesting { return &nesting{kept: map[string][]bool{}} }
 
-// start reports whether to keep a start tag.
-func (n *nesting) start(token html.Token) bool {
-	name, left := token.Data, n.left[token.Data]
-	keep := (len(token.Attr) > 0 || !attributed[name]) && n.open(name)
+// level is the innermost one. Outside of all tables is as in a cell.
+func (n *nesting) level() level {
+	if last := len(n.tables) - 1; last >= 0 {
+		return n.tables[last]
+	}
+	return level{cell: true}
+}
+
+// leaves reports whether to leave a tag out: that of an element that would be
+// nothing or one too many, its end tag, the parts of a table left out, and an
+// end tag that would not end its element. An end tag is that of the last start
+// tag of its name.
+func (n *nesting) leaves(token html.Token) bool {
+	name := token.Data
+	_, part := places[name]
+	if part {
+		name = "table"
+	}
+	kept, keep := n.kept[name], true
+	last := len(kept) - 1
+	if last >= 0 {
+		keep = kept[last]
+	}
+	switch {
+	case part:
+	case token.Type == html.StartTagToken:
+		keep = (len(token.Attr) > 0 || !attributed[name]) && n.room(name)
+		if !voidElements[name] {
+			n.kept[name] = append(kept, keep)
+		}
+	case keep && n.stays(name):
+		return true // The end tag of that element is yet to come.
+	case last >= 0:
+		n.kept[name] = kept[:last]
+	}
+	return !keep
+}
+
+// room reports whether one more element may open. Formatting has a limit of
+// its own. A link may not where it would not end the one before, nor a summary
+// in another: for each tag in many of those, Chromium may take as long as the
+// square of their number.
+func (n *nesting) room(name string) bool {
+	open := len(n.open) + len(n.tables) // A table and its cell count twice, for the body and the row.
 	switch {
 	case voidElements[name]:
-	case !keep:
-		n.left[name] = append(left, 0)
-	case len(left) > 0:
-		left[len(left)-1]++
-	}
-	return keep
-}
-
-// end reports whether to keep an end tag. It is that of the last start tag of
-// its name, and goes with it.
-func (n *nesting) end(name string) bool {
-	if left := n.left[name]; len(left) > 0 {
-		if left[len(left)-1] == 0 {
-			n.left[name] = left[:len(left)-1]
-			return false
-		}
-		left[len(left)-1]--
-	}
-	_, part := places[name]
-	switch {
-	case !part && name != "table":
-		n.close(name)
-	case len(n.tables) == 0 || name == "colgroup": // It ends no cell.
-	default:
-		n.closeCell()
-		if name == "table" {
-			n.tables = n.tables[:len(n.tables)-1]
-		}
-	}
-	return true
-}
-
-// open opens an element, and closes those that end where it begins. It
-// reports false, and does nothing, where that is one formatting element too
-// many.
-func (n *nesting) open(name string) bool {
-	place, part := places[name]
-	last := len(n.tables) - 1
-	switch {
+		return true
 	case name == "table":
-		if last >= 0 && !n.tables[last].cell {
-			n.end(name)
-		}
-		n.tables = append(n.tables, level{false, len(n.blocks), len(n.formats)})
-	case part && last >= 0:
-		n.closeCell()
-		if place == 2 || name == "caption" {
-			n.tables = append(n.tables, level{true, len(n.blocks), len(n.formats)})
-		}
-	case part, voidElements[name], name == "p":
-	case separators[name]:
-		switch name { // The end tag of an item may be left out before the next.
-		case "li":
-			n.close("li")
-		case "dd", "dt":
-			_ = n.close("dd") || n.close("dt")
-		}
-		n.blocks = append(n.blocks, name)
-	case formatting[name]:
-		return n.openFormat(name)
+		return open+4 <= maxOpen
+	case name == "summary" && slices.ContainsFunc(n.open, func(open element) bool { return open.name == name }):
+		return false
+	case !formatting[name]:
+		return open < maxOpen
+	case name == "a" && n.stays(name):
+		return false
 	}
-	return true
-}
-
-// openFormat opens a formatting element, if there is room for it.
-func (n *nesting) openFormat(name string) bool {
-	closed := name == "a" && n.close(name) // A link ends where the next one begins.
 	alike := 0
 	for _, format := range n.formats {
 		if format.name == name {
 			alike++
 		}
 	}
-	if len(n.formats) == maxFormatting || alike == maxAlike {
+	return len(n.formats) < maxFormatting && alike < maxAlike
+}
+
+// start opens the element of a start tag, and closes those that end there.
+func (n *nesting) start(name string) {
+	n.elements++
+	place, part := places[name]
+	switch {
+	case part && len(n.tables) == 0: // The parser ignores it.
+	case part:
+		n.closeCell()
+		if place == 2 || name == "caption" {
+			n.push(name, true)
+			n.tables = append(n.tables, level{true, len(n.open), len(n.formats)})
+		}
+	case name == "table":
+		if !n.level().cell {
+			n.end(name) // A table ends where another begins outside of its cells.
+		}
+		n.push(name, true)
+		n.tables = append(n.tables, level{false, len(n.open), n.level().formats})
+	case formatting[name]:
+		if name == "a" {
+			n.closeFormat(name) // A link ends where the next begins.
+		}
+		n.formats = append(n.formats, &format{name: name})
+		n.reopen()
+	case name == "hr":
+		n.close("p")
+	case voidElements[name]:
+		n.reopen()
+	case isBlock(name):
+		n.closeBefore(name)
+		n.push(name, true)
+	case name == "rp", name == "rt", name == "rtc":
+		n.closeRuby(name)
+		n.push(name, false)
+	default:
+		n.reopen()
+		n.push(name, false)
+	}
+}
+
+func (n *nesting) push(name string, block bool) {
+	n.open = append(n.open, element{name: name, block: block})
+}
+
+// text reads a text, which opens the formatting elements again. White space
+// right in a table does not.
+func (n *nesting) text(text string) {
+	if n.current() != "table" || strings.Trim(text, " \t\r\n\f") != "" {
+		n.reopen()
+	}
+}
+
+// end closes the element of an end tag.
+func (n *nesting) end(name string) {
+	_, part := places[name]
+	switch {
+	case formatting[name]:
+		n.closeFormat(name)
+	case !part && name != "table":
+		n.close(name)
+	case len(n.tables) == 0 || name == "colgroup": // It ends no cell.
+	default:
+		n.closeCell()
+		if name == "table" {
+			n.shut(n.level().open - 1)
+			n.tables = n.tables[:len(n.tables)-1]
+		}
+	}
+}
+
+func isBlock(name string) bool   { return separators[name] && name != "image-component" }
+func isHeading(name string) bool { return len(name) == 2 && name[0] == 'h' && name != "hr" }
+
+// close closes the innermost element that an end tag of the name ends. The
+// parser looks for none out of the cell, for an item not out of its list, and
+// for what is no block not out of the block that it is in.
+func (n *nesting) close(name string) {
+	block, heading := isBlock(name), isHeading(name)
+	for i := len(n.open) - 1; i >= n.level().open; i-- {
+		switch open := n.open[i]; {
+		case open.name == name, heading && isHeading(open.name):
+			n.shut(i)
+			return
+		case open.block && !block, name == "li" && (open.name == "ul" || open.name == "ol"):
+			return
+		}
+	}
+}
+
+// closeBefore closes what a block ends where it begins: the item before one,
+// a paragraph, and a heading right before another.
+func (n *nesting) closeBefore(name string) {
+	term := name == "dd" || name == "dt"
+	for i, look := len(n.open)-1, term || name == "li"; look && i >= n.level().open; i-- {
+		open := n.open[i]
+		if open.name == name || term && (open.name == "dd" || open.name == "dt") {
+			n.shut(i)
+			break
+		}
+		look = !open.block || open.name == "div" || open.name == "p"
+	}
+	n.close("p")
+	if isHeading(name) && isHeading(n.current()) {
+		n.shut(len(n.open) - 1)
+	}
+}
+
+// closeRuby closes what a part of a ruby text ends where it begins.
+func (n *nesting) closeRuby(name string) {
+	ends := []string{"dd", "dt", "li", "p", "rp", "rt"}
+	if name == "rtc" {
+		ends = append(ends, name)
+	}
+	ruby := slices.ContainsFunc(n.open[n.level().open:], func(open element) bool { return open.name == "ruby" })
+	for ruby && slices.Contains(ends, n.current()) {
+		n.shut(len(n.open) - 1)
+	}
+}
+
+// current is the innermost element.
+func (n *nesting) current() string {
+	if last := len(n.open) - 1; last >= 0 {
+		return n.open[last].name
+	}
+	return ""
+}
+
+// reopen opens the formatting elements again that have closed with a block.
+func (n *nesting) reopen() {
+	from := len(n.formats)
+	for from > n.level().formats && !n.formats[from-1].open {
+		from--
+	}
+	for _, format := range n.formats[from:] {
+		n.elements++
+		format.open, format.from = true, n.elements
+		n.open = append(n.open, element{name: format.name, format: format})
+	}
+}
+
+// last is the last formatting element of the name that is of the innermost
+// cell, and where it is open, -1 if it is not.
+func (n *nesting) last(name string) (*format, int) {
+	for _, format := range slices.Backward(n.formats[n.level().formats:]) {
+		if format.name == name {
+			return format, slices.IndexFunc(n.open, func(open element) bool { return open.format == format })
+		}
+	}
+	return nil, -1
+}
+
+// stays reports whether the last formatting element of the name stays open
+// where a tag should end it: around the table that the tag is right in; with
+// eight blocks open in it, after which the parser gives up; or for all that the
+// browser would have to move.
+func (n *nesting) stays(name string) bool {
+	format, at := n.last(name)
+	if at < 0 {
 		return false
 	}
-	if name == "a" && !closed {
-		n.forgetLinks()
+	blocks := 0
+	for _, open := range n.open[at:] {
+		if open.block {
+			blocks++
+		}
 	}
-	n.formats = append(n.formats, format{name: name, blocks: len(n.blocks)})
-	return true
+	return at < n.level().open || blocks >= 8 || n.moved+blocks*(n.elements-format.from) > maxMoved
+}
+
+// closeFormat closes a formatting element as its end tag does. The blocks in
+// it stay open, beside it: by what HTML calls the adoption agency, it goes on
+// in one after another, until none is left.
+func (n *nesting) closeFormat(name string) {
+	format, at := n.last(name)
+	if format == nil {
+		return
+	}
+	for at >= 0 {
+		block := slices.IndexFunc(n.open[at:], func(open element) bool { return open.block })
+		if block < 0 {
+			n.shut(at)
+			break
+		}
+		n.moved += n.elements - format.from
+		at = n.adopt(at, at+block)
+	}
+	n.forget(format)
+}
+
+// adopt has a formatting element go on right in the outermost block that is
+// open in it, and returns where it is open then. What is between the two
+// closes, but for formatting elements that are among the three next to the
+// block.
+func (n *nesting) adopt(at, block int) int {
+	var near []element
+	for i := at + 1; i < block; i++ {
+		switch open := n.open[i]; {
+		case open.format == nil:
+		case block-i > 3:
+			n.forget(open.format)
+		default:
+			near = append(near, open)
+		}
+	}
+	format := n.open[at].format
+	i := slices.Index(n.formats, format)
+	n.formats = slices.Delete(n.formats, i, i+1)
+	if len(near) > 0 {
+		i = slices.Index(n.formats, near[len(near)-1].format) + 1
+	}
+	n.formats = slices.Insert(n.formats, i, format)
+	n.open = slices.Replace(n.open, at, block+1, append(near, n.open[block], n.open[at])...)
+	return at + len(near) + 1
+}
+
+// closeCell closes the cell or caption open in the innermost table, with all
+// in it, and what is right in the table, out of which the browser has moved
+// it.
+func (n *nesting) closeCell() {
+	if in := n.level(); in.cell {
+		n.shut(in.open - 1)
+		for len(n.formats) > in.formats {
+			n.forget(n.formats[len(n.formats)-1])
+		}
+		n.tables = n.tables[:len(n.tables)-1]
+	}
+	n.shut(n.level().open)
+}
+
+// shut closes the open elements from one on.
+func (n *nesting) shut(from int) {
+	for _, open := range n.open[from:] {
+		if open.format != nil {
+			open.format.open = false
+		}
+	}
+	n.open = n.open[:from]
+}
+
+// forget takes out a formatting element that does not open again.
+func (n *nesting) forget(format *format) {
+	if format.link != nil {
+		n.ended = append(n.ended, format.link)
+	}
+	i := slices.Index(n.formats, format)
+	n.formats = slices.Delete(n.formats, i, i+1)
 }
 
 // attach has a link end with the formatting element that was opened last.
 func (n *nesting) attach(link *link) { n.formats[len(n.formats)-1].link = link }
 
-// takeEnded takes the links that have surely ended since it was last called.
+// takeEnded takes the links that have ended since it was last called.
 func (n *nesting) takeEnded() []*link {
 	ended := n.ended
 	n.ended = nil
 	return ended
-}
-
-// forgetLinks has the links that are open in the innermost cell never end.
-// Where another begins that does not surely end them, directly in a table,
-// the browser forgets the first one but stays in it.
-func (n *nesting) forgetLinks() {
-	from, last := 0, len(n.tables)-1
-	if last >= 0 && !n.tables[last].cell {
-		last-- // The table is in that cell, if in any: right in a table, it would have ended that.
-	}
-	if last >= 0 {
-		from = n.tables[last].formats
-	}
-	for i := from; i < len(n.formats); i++ {
-		n.formats[i].link = nil
-	}
-}
-
-// close closes the innermost block or formatting element of the name, if an
-// end tag here surely does, and reports whether it does: a block if no other
-// is open in it, a formatting element if not too many are. None reaches out of
-// a table or a cell. It looks at no more than those limits allow, so an end
-// tag costs the same in a body of any depth.
-func (n *nesting) close(name string) bool {
-	var around level
-	if last := len(n.tables) - 1; last >= 0 {
-		around = n.tables[last]
-	}
-	if last := len(n.blocks) - 1; last >= around.blocks && n.blocks[last] == name {
-		n.shut(last)
-		return true
-	}
-	for i := len(n.formats) - 1; i >= around.formats; i-- {
-		if n.formats[i].name == name {
-			if len(n.blocks)-n.formats[i].blocks > maxInside {
-				return false
-			}
-			n.drop(i, i+1)
-			return true
-		}
-	}
-	return false
-}
-
-// closeCell closes the cell or caption open in the innermost table, with all
-// in it, and the blocks right in the table, out of which the browser has
-// moved them.
-func (n *nesting) closeCell() {
-	last := n.tables[len(n.tables)-1]
-	if last.cell {
-		n.tables = n.tables[:len(n.tables)-1]
-		n.drop(last.formats, len(n.formats))
-	}
-	n.shut(last.blocks)
-}
-
-// shut closes the blocks from one on. The formatting elements in them open
-// again outside.
-func (n *nesting) shut(from int) {
-	n.blocks = n.blocks[:from]
-	for i := range n.formats {
-		n.formats[i].blocks = min(n.formats[i].blocks, from)
-	}
-}
-
-// drop takes out formatting elements that have closed.
-func (n *nesting) drop(from, to int) {
-	for _, format := range n.formats[from:to] {
-		if format.link != nil {
-			n.ended = append(n.ended, format.link)
-		}
-	}
-	n.formats = slices.Delete(n.formats, from, to)
 }
