@@ -65,7 +65,7 @@ beforeEach(async () => {
     query: { order_by: "sort_order" },
   });
   const read = await requestedIssue(state.tab.nerve, () => binding.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
-  read.call.answer(json(200, issuePageOf([issueOf("x"), { ...issueOf("n"), sort_order: 2000 }])));
+  read.call.answer(json(200, issuePageOf([issueOf("x"), { ...issueOf("n"), sequence_id: 2, sort_order: 2000 }])));
   await read.promise;
   runInAction(() => {
     root.projectIssues.currentList = binding;
