@@ -119,13 +119,13 @@ export class IssueListPages {
     soFar: () => PagedGroups | undefined
   ): Promise<void> {
     const first = await send(() => this.readStart(part));
-    await Promise.all(
-      pageAnswer(first).read.rowParts.map(async (one) => {
-        if (!(await this.readOn(one, first, send))) return;
-        const made = soFar();
-        if (made && !addsUp(groupAt(made, one))) await this.readOn(one, await send(() => this.readStart(one)), send);
-      })
-    );
+    // Given in one page, a part is of one piece, and has no more.
+    const further = pageAnswer(first).read.rowParts.filter((one) => groupAt(first, one)?.nextCursor);
+    const made = await this.readOn(further, send, soFar);
+    const apart = further.filter((one) => made && !addsUp(groupAt(made, one)));
+    if (!apart.length) return;
+    await Promise.all(apart.map((one) => send(() => this.readStart(one))));
+    await this.readOn(further, send, soFar);
   }
   /**
    * The first page of part, or of the whole list: a grouped list's own one of each group, but of one part as many rows as
@@ -138,22 +138,28 @@ export class IssueListPages {
     return this.read({ part, first: true, cursor: null, lower: null, limit });
   }
   /**
-   * Reads part on from its first page by nerve's cursor, however few rows a page comes with, to as many rows as it shows
-   * the user; gives whether that took another page.
+   * Reads the parts on from their first pages by nerve's cursors, however few rows a page comes with, to as many rows as
+   * they show the user; gives what the list would then show. The rows read are those it would show by now, looked at
+   * again as the pages come: any of them may give what the user has moved away since it was asked for.
    */
-  private async readOn(part: PagePart, first: PagedGroups, send: Send<PagedGroups>): Promise<boolean> {
-    let page = groupAt(first, part);
-    let missing = this.rows(part).length - (page?.rows.length ?? 0);
-    let several = false;
-    while (page?.nextCursor && missing > 0) {
-      const { nextCursor: cursor, cursorBoundary: lower } = page;
-      const limit = Math.min(MOST, missing);
+  private async readOn(
+    parts: readonly PagePart[],
+    send: Send<PagedGroups>,
+    soFar: () => PagedGroups | undefined
+  ): Promise<PagedGroups | undefined> {
+    for (;;) {
+      const made = soFar();
+      const requests = parts.flatMap((part): ReadRequest[] => {
+        const read = made && groupAt(made, part);
+        const missing = this.rows(part).length - (read?.rows.length ?? 0);
+        if (!read?.nextCursor || missing <= 0) return [];
+        const { nextCursor: cursor, cursorBoundary: lower } = read;
+        return [{ part, first: false, cursor, lower, limit: Math.min(MOST, missing) }];
+      });
+      if (!requests.length) return made;
       // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
-      page = groupAt(await send(() => this.read({ part, first: false, cursor, lower, limit })), part);
-      missing -= page?.rows.length ?? 0;
-      several = true;
+      await Promise.all(requests.map((request) => send(() => this.read(request))));
     }
-    return several;
   }
   /**
    * Reads part on from where it ends; gives the list as it is when part has no page more. A read of it from its start
