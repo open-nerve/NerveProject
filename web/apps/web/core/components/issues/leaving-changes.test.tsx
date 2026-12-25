@@ -2,8 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The changes of a work item's properties go to nerve one at a time. While one of them is on its way, or waits for its
 // turn, the user may go wherever he likes in the app: they go on. The end of the page or of the session would lose them:
-// the browser asks before the tab is closed, and signing out waits for them. The details, their labels, the layout and
-// its menu are real (fake-leaving.tsx); which changes count: ../../store/issue/unanswered-changes.test.ts.
+// the browser asks before the tab is closed, and signing out waits for them. The details, their labels, the layouts and
+// their menu are real (fake-leaving.tsx); which changes count: ../../store/issue/unanswered-changes.test.ts.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
@@ -13,6 +13,7 @@ import { toasts } from "@/lib/fake-toast";
 import { labelOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import {
+  ACCOUNT,
   asked,
   at,
   closeTab,
@@ -39,8 +40,8 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/layouts/auth-layout/workspace-wrapper", () => ({
-  WorkspaceAuthWrapper: ({ children }: { children: ReactNode }) => children,
+vi.mock("@/layouts/auth-layout/use-workspace-fetch", () => ({
+  useWorkspaceFetch: (slug: string) => (slug === "ws" ? { kind: "ready" } : { kind: "not-found", hasWorkspaces: true }),
 }));
 vi.mock("@/components/navigation/top-navigation-root", () => ({ TopNavigationRoot: () => <UserMenuRoot /> }));
 vi.mock("@/components/common/modal/global", () => ({ GlobalModals: () => null }));
@@ -109,9 +110,14 @@ async function takeOff(kind: "detail" | "peek" = "detail") {
     bodies: [[ui, docs], [docs], []],
   };
 }
-const entry = () => [...document.querySelectorAll("button")].find(({ textContent }) => textContent === "sign_out");
+const entry = () =>
+  [...document.querySelectorAll("button")].find(
+    (one) => (one.getAttribute("aria-label") ?? one.textContent) === "sign_out"
+  );
+/** Signs out where the user is: in a workspace by the menu, elsewhere by what the page has for it. */
 async function signOut() {
-  await act(async () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+  if (menu) await act(async () => menu.click());
   await waitForPickerDOM(() => !!entry(), "the sign-out");
   await act(async () => entry()!.click());
   await settled();
@@ -148,13 +154,18 @@ describe("labels taken off in a row", () => {
     expect([asked(), outs(), toasts, sent()]).toEqual([false, 1, [], bodies]);
   });
 
-  it("are waited for by a sign-out on another page too", async () => {
+  it.each([
+    ["another page", NEXT],
+    ["the account's settings", ACCOUNT],
+    ["the page of a workspace that is not theirs", "/another/drafts"],
+  ])("are waited for by a sign-out on %s too, and asked about by the browser", async (_where, there) => {
     const { made, sent, bodies } = await takeOff();
-    await go(NEXT);
+    await go(there);
+    expect(reloadAsks()).toBe(true);
     await signOut();
-    expect([at(), asked(), outs()]).toEqual([NEXT, false, 0]);
+    expect([at(), asked(), outs()]).toEqual([there, false, 0]);
     await made();
-    expect([asked(), outs(), sent()]).toEqual([false, 1, bodies]);
+    expect([asked(), outs(), sent(), reloadAsks()]).toEqual([false, 1, bodies, false]);
   });
 
   it("are asked about once a sign-out has waited too long: they go on, or are let go", async () => {

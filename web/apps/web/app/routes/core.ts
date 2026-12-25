@@ -18,17 +18,6 @@ export const coreRoutes: RouteConfigEntry[] = [
   // Sign Up
   layout("./(all)/sign-up/layout.tsx", [route("sign-up", "./(all)/sign-up/page.tsx")]),
 
-  // Create Workspace
-  layout("./(all)/create-workspace/layout.tsx", [route("create-workspace", "./(all)/create-workspace/page.tsx")]),
-
-  // Onboarding
-  layout("./(all)/onboarding/layout.tsx", [route("onboarding", "./(all)/onboarding/page.tsx")]),
-
-  // Workspace Invitations
-  layout("./(all)/workspace-invitations/layout.tsx", [
-    route("workspace-invitations", "./(all)/workspace-invitations/page.tsx"),
-  ]),
-
   // ========================================================================
   // ALL APP ROUTES
   // ========================================================================
@@ -301,6 +290,17 @@ export const coreRoutes: RouteConfigEntry[] = [
     // ======================================================================
     // STANDALONE ROUTES (outside workspace context)
     // ======================================================================
+
+    // Create Workspace
+    layout("./(all)/create-workspace/layout.tsx", [route("create-workspace", "./(all)/create-workspace/page.tsx")]),
+
+    // Onboarding
+    layout("./(all)/onboarding/layout.tsx", [route("onboarding", "./(all)/onboarding/page.tsx")]),
+
+    // Workspace Invitations
+    layout("./(all)/workspace-invitations/layout.tsx", [
+      route("workspace-invitations", "./(all)/workspace-invitations/page.tsx"),
+    ]),
 
     // --------------------------------------------------------------------
     // PROFILE SETTINGS

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { computed, makeObservable, observable, runInAction, when } from "mobx";
 import { observer } from "mobx-react";
 import { useBlocker, useLocation, useNavigation, type BlockerFunction, type Location } from "react-router";
@@ -119,19 +119,21 @@ class LeaveGuard {
   };
 }
 
-/** None outside the workspace's layout, where nothing keeps input: whatever is left there is left at once. */
+/** None outside the app's layout, where nothing keeps input: whatever is left there is left at once. */
 const LeaveGuardContext = createContext<LeaveGuard | undefined>(undefined);
 
 /**
  * Asks "Discard unsaved changes?" before the user leaves a view below that keeps input only they can save
  * (useLeaveConfirmation), however they leave it: by a navigation, by what a page closes or replaces itself (useLeave),
  * or by signing out (useLeaveSession). One guard for the page: the router takes one blocker at a time, while a work
- * item's page and the peek above it each keep input. The workspace's layout holds it, around the menus that sign out
- * too, so that it ends with the session and the workspace, and a sign-out still waiting with it: as with any navigation
- * inside the workspace, from its first step on.
+ * item's page and the peek above it each keep input. The app's layout holds it, above every page of a user signed in
+ * and all that signs out: what a view sends as it ends goes on wherever the user goes next, out of its workspace too.
+ * Any navigation, from its first step on, has a sign-out that waits given up.
+ * The layout outlives the session, so each session has a guard of its own: what is left of one is nothing the next is
+ * to wait for, or to be asked about.
  */
-export function LeaveGuardProvider({ children }: { children: ReactNode }) {
-  const [guard] = useState(() => new LeaveGuard());
+export function LeaveGuardProvider({ session, children }: { session: unknown; children: ReactNode }) {
+  const { guard } = useMemo(() => ({ session, guard: new LeaveGuard() }), [session]);
   const location = useLocation();
   // That of the page the user is on his way to, while its code is read; it stays the same as he arrives.
   const { key } = useNavigation().location ?? location;

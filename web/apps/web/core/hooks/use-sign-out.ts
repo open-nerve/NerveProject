@@ -35,12 +35,12 @@ function waitingToast() {
 }
 
 /**
- * Signs the caller out (the user store's signOut, M2 design 7.1): resolves true once signed out. In a workspace it
- * first waits for the saves on their way, and asks about what is not saved (useLeaveSession): resolves false when they
- * stay, have gone to another page meanwhile, or another tab has changed the session by then. The logout that follows is
- * not taken back, wherever they go: the toast stays until it is over, and asked again meanwhile, by whatever else of the
- * page signs out, this resolves false. When nerve's logout fails the session stays, and a toast says so: resolves false
- * then. Never rejects. The one place a page signs out.
+ * Signs the caller out (the user store's signOut, M2 design 7.1): resolves true once signed out. It first waits for the
+ * saves on their way, and asks about what is not saved (useLeaveSession): resolves false when they stay, have gone to
+ * another page meanwhile, or another tab has changed the session by then. The logout that follows is not taken back,
+ * wherever they go: the toast stays until it is over, and asked again meanwhile, by whatever else of the page signs out,
+ * this resolves false. When nerve's logout fails the session stays, and a toast says so: resolves false then. Never
+ * rejects. The one place a page signs out.
  */
 export function useSignOut(): () => Promise<boolean> {
   const user = useUser();
