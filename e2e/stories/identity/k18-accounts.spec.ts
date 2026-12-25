@@ -180,9 +180,11 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
     addresses.push(pathname + search);
   });
 
-  // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18).
+  // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18). The
+  // page's reads are answered first, here and for B below: nerve refuses one whose session has ended meanwhile.
   await page.goto(`/${beta}`);
   await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await settled(page, requests);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(signInPath(`/${beta}`));
   // B signs in there: B's own workspace; what the tab committed since, read as B lands, holds no address of Beta.
@@ -197,9 +199,8 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
     )
     .toEqual([]);
 
-  // B opens Beta, within the app (a load would cancel the reads of B's page still out, and signing out would have nerve
-  // refuse them, so they are answered first): Workspace not found; B signs out there: the sign-in page keeps Beta as
-  // next_path.
+  // B opens Beta, within the app (a load would cancel the reads of B's page still out): Workspace not found; B signs out
+  // there: the sign-in page keeps Beta as next_path.
   await settled(page, requests);
   await moveWithinApp(page, `/${beta}`);
   await expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible();
