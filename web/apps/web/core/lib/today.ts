@@ -14,6 +14,8 @@ const today = computed(() => format(now(60_000), "yyyy-MM-dd"));
 
 // Whoever asks one of these while being drawn is drawn again as its own answer changes, not as the day does: past
 // midnight that is the rows that fall due, not every row.
+// They are for what is drawn: in an action, with nothing on the page that asks, the clock may last have been looked at
+// days ago.
 /** Whether the day is today. */
 export const isToday = computedFn((day: string) => day === today.get());
 /** Whether a work item's due date is to stand out: its day has come, and the work is not over. */
