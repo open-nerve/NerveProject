@@ -5,6 +5,7 @@
  */
 
 import { Placeholder } from "@tiptap/extension-placeholder";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { RefObject } from "react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -16,6 +17,9 @@ type TArgs = {
   placeholder?: RefObject<IEditorProps["placeholder"]>;
   showPlaceholderOnEmpty: IEditorProps["showPlaceholderOnEmpty"];
 };
+
+/** Nothing but the one empty paragraph that a new document is. */
+const isBlank = (doc: ProseMirrorNode) => doc.eq(doc.type.createAndFill()!);
 
 export const CustomPlaceholderExtension = (args: TArgs) => {
   const { placeholder: latestPlaceholder, showPlaceholderOnEmpty = false } = args;
@@ -44,7 +48,7 @@ export const CustomPlaceholderExtension = (args: TArgs) => {
       const placeholder = latestPlaceholder?.current;
       if (placeholder) {
         if (typeof placeholder === "string") return placeholder;
-        else return placeholder(editor.isFocused, editor.getHTML());
+        else return placeholder(editor.isFocused, isBlank(editor.state.doc));
       }
 
       return "Press '/' for commands...";

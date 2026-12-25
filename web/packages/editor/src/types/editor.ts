@@ -119,7 +119,7 @@ export type IEditorProps = {
   /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
   onChange?: (json: object, html: string) => void;
   onTransaction?: () => void;
-  placeholder?: string | ((isFocused: boolean, value: string) => string);
+  placeholder?: string | ((isFocused: boolean, isEmpty: boolean) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;
 };

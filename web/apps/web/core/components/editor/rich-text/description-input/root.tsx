@@ -55,10 +55,6 @@ type Props = {
    */
   onSubmit: (value: { description_html: string }) => Promise<string>;
   /**
-   * @description Placeholder, if not provided, the placeholder will be the default placeholder
-   */
-  placeholder?: string | ((isFocused: boolean, value: string) => string);
-  /**
    * @description projectId, if not provided, the entity will be considered as a workspace entity
    */
   projectId?: string;
@@ -99,7 +95,6 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     initialValue,
     issueSequenceId,
     onSubmit,
-    placeholder,
     projectId,
     setIsSubmitting,
     workspaceSlug,
@@ -207,7 +202,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
           projectId={projectId}
           dragDropEnabled
           onChange={(_document, description_html) => change(description_html)}
-          placeholder={placeholder ?? ((isFocused, value) => t(getDescriptionPlaceholderI18n(isFocused, value)))}
+          placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
           containerClassName={containerClassName}
         />
       </div>

@@ -4,12 +4,6 @@
  * See the LICENSE file for details.
  */
 
-export const isEditorEmpty = (description: string | undefined): boolean =>
-  !description ||
-  description === "<p></p>" ||
-  description === `<p class="editor-paragraph-block"></p>` ||
-  description.trim() === "";
-
 export enum CORE_EXTENSIONS {
   BLOCKQUOTE = "blockquote",
   BOLD = "bold",
