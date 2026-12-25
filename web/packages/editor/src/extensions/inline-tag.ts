@@ -6,9 +6,10 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { stringAttribute } from "@/extensions/string-attribute";
 
 // The inline elements that the server keeps (editorPolicy in the issue module's content adapter) and that no other mark or
-// node reads. It keeps a few more, which are nothing in a text: label belongs to the checkbox of a task, map holds only
-// areas, and area and wbr hold nothing.
-const TAGS = "abbr,acronym,bdi,bdo,cite,data,dfn,ins,kbd,mark,q,rp,rt,rtc,ruby,samp,small,sub,sup,time,tt,var";
+// node reads. It keeps a few more, of which only the text is left here: label belongs to the checkbox of a task, map holds
+// only areas, area and wbr hold nothing, and behind the second ruby of a line (ruby, rp, rt, rtc), a Backspace in Chromium
+// deletes the whole line.
+const TAGS = "abbr,acronym,bdi,bdo,cite,data,dfn,ins,kbd,mark,q,samp,small,sub,sup,time,tt,var";
 
 /** Whether a value is the name of one of them. No other is made an element. */
 export const isInlineTag = (value: unknown): boolean => (TAGS.split(",") as unknown[]).includes(value);
@@ -45,7 +46,7 @@ const levelOf = (element: HTMLElement): number =>
 export const InlineTagExtension = Mark.create({
   name: CORE_EXTENSIONS.INLINE_TAG,
 
-  // Around every style but a link: in pieces, a quotation has quotation marks around each, and a ruby loses its base.
+  // around every style but a link: in pieces, a quotation has quotation marks around each
   priority: 200,
 
   // one in another

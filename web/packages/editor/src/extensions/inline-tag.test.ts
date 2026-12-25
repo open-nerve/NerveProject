@@ -45,7 +45,6 @@ describe("inline tags that the editor has no button for", () => {
     "<p>x<sup>y<sup>2</sup></sup></p>",
     "<p><q>they said <q>no</q> to it</q></p>",
     '<p><small title="a">b<small title="b">c</small></small></p>',
-    "<p><ruby>字<rp>(</rp><rt>zì</rt><rp>)</rp></ruby></p>",
     // one element around text in several styles, none for each piece
     "<p><mark>a <strong>b</strong> <code>c</code> d</mark></p>",
     '<p><a href="https://x.test/a">CO<sub>2</sub> now</a></p>',
@@ -113,7 +112,7 @@ describe("inline tags that the editor has no button for", () => {
   it.each([
     "<mark>hello <strong>wor|ld</strong></mark> tail",
     "<mark>hello <strong>wor|ld</strong> more</mark>",
-    "東<ruby>京<rt>きょ|う</rt></ruby>に",
+    "H<mark>2<sup>1|0</sup></mark>O",
     "x<sup>a<sup>b|b</sup></sup>",
     "<small>x<tt>a|a</tt></small>",
   ])("stay around a text that an input method writes in them: %s", async (stored) => {
