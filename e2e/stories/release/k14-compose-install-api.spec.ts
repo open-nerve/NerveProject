@@ -85,7 +85,10 @@ test("K14 (API): following README, the example compose takes an empty database t
   expect(forwarded.status, "a request with X-Forwarded-For, as a proxy sends it").toBe(200);
   const gateway = (await installed.project.shell(proxy.gateway)).trim();
   expect(gateway, `README's ${proxy.gateway}`).toMatch(/^\d+(?:\.\d+){3}$/);
-  expect(await installed.project.shell(proxy.warning), `README's ${proxy.warning}`).toContain(`"peer":"${gateway}"`);
+  // Docker takes in what a container writes a moment later, and until then README's grep finds nothing and exits 1
+  await expect
+    .poll(() => installed.project.shell(proxy.warning).catch(String), { message: `README's ${proxy.warning}` })
+    .toContain(`"peer":"${gateway}"`);
 
   await expectInstalled(installed.db, {
     email: installed.email,
