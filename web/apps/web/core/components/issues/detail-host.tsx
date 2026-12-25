@@ -29,7 +29,7 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   endsWith?: (leaving: Leaving) => boolean;
   children: ReactNode;
 }) {
-  const { rootIssueStore: root, setLastWidgetAction } = useIssueDetail();
+  const { rootIssueStore: root, openWidget } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
   const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
   const error = root.verification.getError(issueId);
@@ -54,8 +54,8 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   // with it. Their switches end there too, so the body shown again opens none of them; only the input kept above
   // outlives the withdrawal.
   const body = useMemo(
-    () => ({ owner, present, modals: new IssueDetailModals(setLastWidgetAction) }),
-    [owner, present, setLastWidgetAction]
+    () => ({ owner, present, modals: new IssueDetailModals(openWidget) }),
+    [owner, present, openWidget]
   );
   const { inputs } = owner;
   const { modals } = body;

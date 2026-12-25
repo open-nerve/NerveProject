@@ -227,7 +227,9 @@ for (const host of ["detail", "peek"] as const)
         await search.getByRole("option").filter({ hasText: next.name }).click();
         await search.getByRole("button", { name: "Add selected work items", exact: true }).click();
         await expect(search).toHaveCount(0);
-        await expect(button("Relations 1")).toBeVisible();
+        // Its section opens for it, beside the one the user has opened.
+        await expect(button("Relations 1")).toHaveAttribute("aria-expanded", "true");
+        await expect(attachments).toHaveAttribute("aria-expanded", "true");
       });
 
       // A comment, from the body's end. It comes in above the composer, which goes down by its height at most, and in

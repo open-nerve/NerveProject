@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -11,6 +11,7 @@ import type { TLinkOperations } from "../../issue-detail/links";
 
 export function useLinkOperations(workspaceSlug: string, projectId: string, issueId: string): TLinkOperations {
   const { createLink, updateLink, removeLink } = useIssueDetail();
+  const { openWidget } = useIssueDetailModals();
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
   const refusal = useRefusalToast();
   const { t } = useTranslation();
@@ -19,6 +20,7 @@ export function useLinkOperations(workspaceSlug: string, projectId: string, issu
       // The form owns success/close/refusal; preserve the actual command's outcome.
       create: async (data) => {
         await createLink(workspaceSlug, projectId, issueId, data);
+        openWidget("links");
       },
       update: async (linkId, data) => {
         await updateLink(workspaceSlug, projectId, issueId, linkId, data);
@@ -41,6 +43,6 @@ export function useLinkOperations(workspaceSlug: string, projectId: string, issu
         });
       },
     }),
-    [workspaceSlug, projectId, issueId, createLink, updateLink, removeLink, capture, refusal, t]
+    [workspaceSlug, projectId, issueId, createLink, updateLink, removeLink, openWidget, capture, refusal, t]
   );
 }

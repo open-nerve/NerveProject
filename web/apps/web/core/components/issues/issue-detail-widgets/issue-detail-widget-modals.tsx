@@ -47,7 +47,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     toggleSubIssuesModal,
     setRelationKey,
     setIssueCrudOperationState,
-    setLastWidgetAction,
+    openWidget,
   } = useIssueDetailModals();
 
   // helper hooks
@@ -67,7 +67,6 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
 
   const handleExistingIssuesModalClose = () => {
     handleIssueCrudState("existing", null);
-    setLastWidgetAction("sub-work-items");
     toggleSubIssuesModal(null);
   };
 
@@ -75,30 +74,29 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
     const parent = issueCrudOperationState.existing.parentIssueId;
     if (!parent) throw new SessionChangedError();
     await subIssueOperations.addSubIssue(workspaceSlug, projectId, parent, [...ids]);
+    openWidget("sub-work-items");
     return { confirmedIds: ids, failures: [] };
   };
 
   const handleCreateUpdateModalClose = () => {
     handleIssueCrudState("create", null);
     toggleCreateIssueModal(false);
-    setLastWidgetAction("sub-work-items");
   };
 
   const handleIssueLinkModalOnClose = () => {
     toggleIssueLinkModalStore(false);
-    setLastWidgetAction("links");
     setIssueLinkData(null);
   };
 
   const handleRelationOnClose = () => {
     setRelationKey(null);
     toggleRelationModal(null, null);
-    setLastWidgetAction("relations");
   };
 
   const handleExistingIssueModalOnSubmit = async (ids: readonly string[]): Promise<SelectionSubmitResult> => {
     if (!relationKey) throw new SessionChangedError();
     await createRelation(workspaceSlug, projectId, issueId, relationKey, [...ids]);
+    openWidget("relations");
     return { confirmedIds: ids, failures: [] };
   };
 
@@ -138,6 +136,7 @@ export const IssueDetailWidgetModals = observer(function IssueDetailWidgetModals
           isOpen={issueCrudOperationState?.create?.toggle}
           data={createUpdateModalData}
           onClose={handleCreateUpdateModalClose}
+          onSubmit={async () => openWidget("sub-work-items")}
           isProjectSelectionDisabled
         />
       )}

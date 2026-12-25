@@ -84,7 +84,8 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     expect((await held.release()).status()).toBe(201);
   }
   await expect(modal).toHaveCount(0);
-  await page.getByRole("button", { name: "Relations 1", exact: true }).click();
+  // The section it was added to opened for it.
+  await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(`#issue-${target.id}`)).toBeVisible();
   await page.getByRole("button", { name: "Add relation", exact: true }).click();
   await answerTo(page, "GET", searchPath, () =>
