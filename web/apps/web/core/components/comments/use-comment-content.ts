@@ -4,7 +4,7 @@ import { StoreContext } from "@/lib/store-context";
 import { useContentUpload, useContentView } from "@/hooks/use-content-assets";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { ContentView } from "@/store/asset/content-view";
-import type { CommentPreparations } from "@/store/asset/comment-preparations";
+import type { CommentPreparations, CommentSelection } from "@/store/asset/comment-preparations";
 export function useCommentView(
   workspaceSlug: string,
   projectID: string | undefined,
@@ -28,23 +28,17 @@ export function useCommentView(
       : undefined
   );
 }
-export function useCommentPreparations(
-  view: ContentView | undefined,
-  ids: readonly string[],
-  changed: (ids: string[]) => void
-) {
+export function useCommentPreparations(view: ContentView | undefined, selection: CommentSelection) {
   const root = useContext(StoreContext);
   const upload = useContentUpload(view, "attachment");
   const [held, setHeld] = useState<{ view: ContentView; files: CommentPreparations }>();
   useLayoutEffect(() => {
     if (!view?.current) return;
-    const files = root.asset.commentPreparations(view, ids, changed);
+    const files = root.asset.commentPreparations(view, selection);
     setHeld({ view, files });
     void files.load().catch(() => undefined);
     return () => files.dispose();
-    // IDs seed a new view only; current-view selection is owned by the resource.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [root, view, changed]);
+  }, [root, view, selection]);
   const files = view?.current && held?.view === view ? held.files : undefined;
   const transferIncomplete = !!upload && !["idle", "cancelled", "ready"].includes(upload.phase);
   // A file that has come is the comment's once it is selected, a moment later.

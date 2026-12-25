@@ -27,7 +27,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
 import { useIntakeLanding } from "../landing";
 import { IntakePageStateProvider } from "../page-state";
 import { acme, detailOf, intakeTab } from "@/store/issue/intake/fake-intake";
@@ -47,7 +47,7 @@ export const fixture = {
 
 /** The detail, drawn while its work item is held; it says whether it is inside the detail host. */
 const Detail = observer(function Detail({ issueId }: Pick<ComponentProps<typeof IntakeDetail>, "issueId">) {
-  const input = useIssueDetailInput();
+  const input = useContext(IssueDetailInputContext);
   return tab.app.issue.issues.getIssueDetailById(issueId) ? <p data-body={issueId} data-host={!!input} /> : null;
 });
 /** A header whose buttons take each action the model offers, drawn while the work item is held. */

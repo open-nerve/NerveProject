@@ -109,6 +109,24 @@ it("siblings re-reads after permission ABA within SWR's deduping interval", asyn
   expect(tab.nerve.to("/api/v0/issues/parent/sub-issues")).toHaveLength(3);
 });
 
+it("siblings already held are shown at once, while they are read again", async () => {
+  const held = { ...issueOf("sibling"), parent_id: "parent" };
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/issues/parent")
+      call.answer(json(200, { ...issueDetailOf("parent"), sub_issues_count: 1 }));
+    else call.answer(json(200, { data: call.path.endsWith("/sub-issues") ? [held] : [] }));
+  };
+  await act(async () => {
+    await tab.app.issue.issues.refreshAuthoritative("parent");
+    await tab.app.issue.issueDetail.fetchSubIssues("ws", "A", "parent");
+  });
+  tab.nerve.respond = undefined;
+  tab.nerve.calls.length = 0;
+  await render(siblings());
+  await act(async () => until(() => tab.nerve.calls.length === 1, "the siblings, read again"));
+  expect(host.textContent).toBe("sibling");
+});
+
 it("requests a readable archived peek for a legitimate guest", async () => {
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
   tab.nerve.calls.length = 0;

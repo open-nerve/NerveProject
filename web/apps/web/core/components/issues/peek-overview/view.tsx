@@ -14,7 +14,6 @@ import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { cn } from "@nerve/utils";
 // hooks
 import { useLeave } from "@/components/common/leave-guard";
-import { ConfirmedContentNotice } from "../detail-host";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
@@ -87,7 +86,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const missing = verification.isMissing(issueId);
   const ownerError =
     verification.getError(issueId) ??
-    (missing ? new ApiError(404, { status: 404, code: "not_found", title: "Not found" }) : undefined);
+    (missing ? new ApiError(404, { status: 404, code: "issue.not_found", title: "Not found" }) : undefined);
   const visibleError = ownerError ?? error;
   const loading = isLoading || (!issue && verification.isUnsettled(issueId) && !ownerError);
   const retryRead = ownerError ? () => detail.rootIssueStore.issues.refreshAuthoritative(issueId) : retry;
@@ -175,7 +174,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               "0px 4px 8px 0px rgba(0, 0, 0, 0.12), 0px 6px 12px 0px rgba(16, 24, 40, 0.12), 0px 1px 16px 0px rgba(16, 24, 40, 0.12)",
           }}
         >
-          <ConfirmedContentNotice />
           {visibleError ? (
             <div className="relative h-screen w-full overflow-hidden">
               <IssuePeekOverviewError
@@ -208,8 +206,11 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                 disabled={disabled}
                 embedIssue={embedIssue}
               />
-              {/* content */}
-              <div className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
+              {/* content: busy as it is read again, everything in it staying in use */}
+              <div
+                aria-busy={verification.isUnsettled(issueId)}
+                className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto"
+              >
                 {["side-peek", "modal"].includes(peekMode) ? (
                   <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
                     <PeekOverviewIssueDetails

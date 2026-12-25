@@ -159,6 +159,16 @@ it("doesNotFinishAnOldHostsActionInTheNewScope", async () => {
   });
   expect(next.isIssueLinkModalOpen).toBe(true);
 });
+it("what a dialog of an old host has added opens no section of the new one", async () => {
+  await render(detail("old"));
+  const old = held.get("old")!;
+  await render(detail("new"));
+  const open = () => tab.app.issue.issueDetail.openWidgets.includes("relations");
+  await act(async () => old.openWidget("relations"));
+  expect(open()).toBe(false);
+  await act(async () => held.get("new")!.openWidget("relations"));
+  expect(open()).toBe(true);
+});
 /** The canonical read, again but for an item not held, that the function returned gives nerve's answer to. */
 const readAgain = async (id: string) => {
   const rereads: Call[] = [];

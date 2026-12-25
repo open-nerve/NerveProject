@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 
 import { chooseAttachment, contentFilesPage, type ContentFile } from "../fixtures/content-files-page";
+import { toast } from "../fixtures/cycle-pages";
 import { pageFileStory } from "../fixtures/file-story";
 import { expect } from "../fixtures/test";
 
@@ -38,6 +39,7 @@ pageFileStory(
     await chooseAttachment(page, widget, slow);
     // The transfer runs at the line's speed; the checks of its requests below read them once it has finished.
     await expect(page.getByRole("button", { name: "Attachments 1", exact: true })).toBeVisible({ timeout: 90_000 });
+    await expect(toast(page, "File uploaded.")).toBeVisible();
     const elapsed = Date.now() - started;
     await devtools.send("Network.emulateNetworkConditions", {
       offline: false,
@@ -51,7 +53,6 @@ pageFileStory(
     expect(elapsed).toBeGreaterThan(15_000);
     expect(sent.responseEnd - sent.requestStart).toBeGreaterThan(15_000);
 
-    await expect(page.getByRole("status").filter({ hasText: "File uploaded." })).toBeVisible();
     await files.persisted(id, slow);
     await info.attach("slow-upload", {
       body: JSON.stringify({

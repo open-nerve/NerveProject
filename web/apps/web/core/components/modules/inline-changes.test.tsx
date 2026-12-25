@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
+import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -139,7 +139,7 @@ async function pickStatus(label: string) {
 /** The person presses days of November 2026, one after the other, in the calendar of the days. */
 const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 const shownDays = () => datesButton().textContent;
-const enabled = () => ({ status: statusSelect()?.disabled === false, days: !datesButton().disabled });
+const enabled = () => ({ status: statusSelect()?.disabled === false, days: takesDays() });
 const both = (on: boolean) => ({ status: on, days: on });
 
 const callers = [
@@ -201,11 +201,12 @@ describe.each(KINDS)("in its $kind", ({ Item, days }) => {
     });
     expect(enabled()).toEqual({ status: true, days: false });
     await settle();
-    expect(toasts).toEqual([]);
+    expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
     await answer({ ...auth, start_date: "2026-11-17", target_date: "2026-11-25" });
     expect(toasts).toEqual([success]);
     expect(shownDays()).toBe(days(17, 25));
     expect(enabled()).toEqual(both(true));
+    expect(document.activeElement).toBe(datesButton());
   });
 
   it("gives a module of no days both in one change", async () => {

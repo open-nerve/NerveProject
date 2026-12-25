@@ -7,7 +7,6 @@
 import type { IssueComment } from "@nerve/api-client";
 
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { useState } from "react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { observer } from "mobx-react";
 // nerve imports
@@ -29,18 +28,21 @@ type TCommentCard = {
 
 export const CommentCard = observer(function CommentCard(props: TCommentCard) {
   const { workspaceSlug, comment, activityOperations, ends, showCopyLinkOption, disabled = false, projectId } = props;
-  // states
-  const [localEditing, setLocalEditing] = useState(false);
   const inputs = useIssueDetailInput();
-  const retained = comment && inputs?.form(comment.id);
-  const isEditing = retained?.read()?.editing ?? localEditing;
+  // derived values
+  const workspaceId = useWorkspace().getWorkspaceBySlug(workspaceSlug)?.id;
+
+  if (!comment || !workspaceId) return null;
+
+  const input = inputs.form(comment.id);
+  const isEditing = !!input.read()?.editing;
   const setIsEditing = (editing: boolean) => {
-    const held = retained?.read();
+    const held = input.read();
     // Only an edit under way goes on from its own input. What an ended one left is not the next one's: that starts from
     // the comment as it is now.
-    if (held && (held.editing || !editing)) retained?.store({ ...held, editing });
-    else if (comment && editing)
-      retained?.store({
+    if (held && (held.editing || !editing)) input.store({ ...held, editing });
+    else if (editing)
+      input.store({
         html: comment.comment_html,
         baseHTML: comment.comment_html,
         attachmentIDs: [],
@@ -48,12 +50,7 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
         revision: held ? held.revision + 1 : 0,
         editing,
       });
-    setLocalEditing(editing);
   };
-  // derived values
-  const workspaceId = useWorkspace().getWorkspaceBySlug(workspaceSlug)?.id;
-
-  if (!comment || !workspaceId) return null;
 
   return (
     <CommentBlock comment={comment} ends={ends}>

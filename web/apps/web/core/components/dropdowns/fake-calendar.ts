@@ -12,6 +12,12 @@ export function datesButton(label = "project_cycles.date_range", within: ParentN
   return button;
 }
 
+/** Whether the control takes another range: not out of use, nor busy with the one picked last. */
+export const takesDays = (label?: string, within?: ParentNode) => {
+  const button = datesButton(label, within);
+  return !button.disabled && button.getAttribute("aria-disabled") !== "true";
+};
+
 /** The button that clears the control's days, when the control shows one. */
 export const clearButton = (label = "project_cycles.date_range", within: ParentNode = document) =>
   within.querySelector<HTMLButtonElement>(`button[aria-label="common.clear_date: ${label}"]`);

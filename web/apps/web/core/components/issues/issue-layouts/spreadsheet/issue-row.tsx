@@ -312,7 +312,9 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
         </ControlLink>
         {isExpanded && workspaceSlug && (
           <>
-            {subIssuesStore.getLoading(issueId) && <div role="status">{t("common.loading")}</div>}
+            {subIssuesStore.getLoading(issueId) && !subIssuesStore.subIssuesByIssueId(issueId) && (
+              <div role="status">{t("common.loading")}</div>
+            )}
             <DetailResourceError
               error={subIssuesStore.getError(issueId)}
               retry={() => subIssuesStore.retry(workspaceSlug, issueDetail.project_id, issueId)}

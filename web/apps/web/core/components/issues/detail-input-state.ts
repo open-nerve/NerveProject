@@ -11,7 +11,6 @@ import {
   type AutosaveSnapshot,
   type AutosaveWait,
 } from "@/components/editor/autosave-retention";
-import type { ContentConfirmation } from "@/store/asset/attachment-resource";
 /** The key of the comment being written; an edit's is its comment's ID. */
 export const COMPOSER = "new-comment";
 export type RetainedForm = {
@@ -19,7 +18,8 @@ export type RetainedForm = {
   baseHTML: string;
   attachmentIDs: string[];
   revision: number;
-  rejectedRevision?: number;
+  /** The sending of it that nerve has yet to answer: the answer is about no other input than the one that has it. */
+  sent?: object;
   error?: unknown;
   unknown?: boolean;
   verified?: boolean;
@@ -30,7 +30,6 @@ export const isEdited = ({ html, baseHTML }: RetainedForm): boolean => html !== 
 const isUnsent = (form: RetainedForm): boolean =>
   form.attachmentIDs.length > 0 ||
   (isEdited(form) && (contentImageIDs(form.html).ids.length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
-type Receipt = ContentConfirmation;
 class LocalInput<T> {
   private value: T | undefined;
   constructor(
@@ -176,14 +175,8 @@ export class IssueDetailInputState implements DetailRegistration {
   private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
   /** Whether something was on its way as the host ended, until its bodies have ended too: they send the last edits then. */
   private ending = false;
-  private confirmed: readonly Receipt[] = [];
-  /** The control has taken back the focus its command lost: the next withdrawal of the body ends the notice. */
-  private delivered = false;
-  /**
-   * The control that is to have the focus which a confirmed command took from where it was; and what a dialog that is
-   * gone left the focus on, which the user did not choose.
-   */
-  private refocus: { owner: string; left?: Element | null } | undefined = undefined;
+  /** What the dialog of a deleted comment left the focus on, which the user did not choose: it is to go to the composer. */
+  private left: { element: Element | null } | undefined = undefined;
   private unregister?: () => void;
   private stopOwner?: () => void;
   constructor(
@@ -195,14 +188,13 @@ export class IssueDetailInputState implements DetailRegistration {
     private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text" | "refocus">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "text" | "left">(this, {
       active: observable,
       terminal: observable,
       ending: observable,
       epoch: observable,
-      confirmed: observable.ref,
       text: observable.ref,
-      refocus: observable.ref,
+      left: observable.ref,
     });
   }
   private permissionCurrent(): boolean {
@@ -248,9 +240,6 @@ export class IssueDetailInputState implements DetailRegistration {
   get held(): boolean {
     return this.kept.some(({ waitsFor }) => waitsFor === "user");
   }
-  get receipts(): readonly Receipt[] {
-    return this.current ? this.confirmed : [];
-  }
   activate(): void {
     if (this.terminal || this.active) return;
     if (!this.permissionCurrent()) {
@@ -269,7 +258,6 @@ export class IssueDetailInputState implements DetailRegistration {
       ({ present, invalid }) => {
         if (invalid) this.retire();
         else if (present) this.seen = true;
-        else if (this.delivered) this.endNotice();
       },
       { fireImmediately: true }
     );
@@ -287,12 +275,10 @@ export class IssueDetailInputState implements DetailRegistration {
     this.text.description.end((error) => this.refusedLate("description", error));
     for (const form of this.forms.values()) form.end((error) => this.refusedLate("comment", error));
     this.forms.clear();
-    this.delivered = false;
     runInAction(() => {
-      this.refocus = undefined;
+      this.left = undefined;
       this.ended.push(...this.kept);
       this.written.clear();
-      this.confirmed = [];
       ++this.epoch;
       this.text = this.texts();
     });
@@ -346,70 +332,37 @@ export class IssueDetailInputState implements DetailRegistration {
   hasComment(id: string): boolean {
     return this.root.issueDetail.comment.getCommentById(this.issueID, id) !== undefined;
   }
-  /** owner names the control that sent the command, so that it can take back the focus it loses with its body. */
-  confirm(receipt: Receipt, owner: string): void {
-    if (!this.current) return;
-    this.returnFocus(owner);
-    this.delivered = false;
-    runInAction(() => {
-      this.confirmed = [
-        ...this.confirmed.filter((value) => value.id !== receipt.id),
-        { kind: receipt.kind, id: receipt.id },
-      ];
-    });
-  }
-  /** A content command began on this host: the notice describes only the most recent confirmed result. */
-  beginCommand(): void {
-    this.aim(undefined);
-    this.endNotice();
-  }
-  private aim(refocus: IssueDetailInputState["refocus"]): void {
-    runInAction(() => {
-      this.refocus = refocus;
-    });
-  }
-  /** A command nerve confirmed took the focus from where it was: owner's control is to have it. */
-  returnFocus(owner: string): void {
-    if (this.current) this.aim({ owner });
-  }
   /**
-   * The dialog that sent a command goes with what it was about (an effect's cleanup), and owner's control is to have the
-   * focus. A microtask after its own, which React runs after this caller's, Headless UI gives the focus back to what had
-   * it before the dialog and is still there: it may be outside the body, such as the row behind a peek or a link of the
-   * sidebar. The user did not choose that, so the control is told, and what has the focus noted, once Headless UI has.
+   * The dialog that deleted a comment goes with its card (an effect's cleanup), and the composer is to have the focus. A
+   * microtask after its own, which React runs after this caller's, Headless UI gives the focus back to what had it
+   * before the dialog and is still there: it may be outside the details, such as the row behind a peek or a link of the
+   * sidebar. The user did not choose that, so the composer is told, and what has the focus noted, once Headless UI has.
    */
-  dialogLeft(owner = this.refocus?.owner): void {
-    if (owner === undefined) return;
+  commentDeleted(): void {
     queueMicrotask(() =>
       queueMicrotask(() => {
-        if (this.current) this.aim({ owner, left: document.activeElement });
+        if (this.current)
+          runInAction(() => {
+            this.left = { element: document.activeElement };
+          });
       })
     );
   }
-  /** Whether the focus waits for owner's control, which is drawn, to take it. */
-  returnsFocusTo(owner: string): boolean {
-    return this.current && this.refocus?.owner === owner;
+  /** Whether the focus waits for the composer, which is drawn, to take it. */
+  get focusesComposer(): boolean {
+    return this.current && this.left !== undefined;
   }
   /**
-   * Whether owner's control is to take the focus: once, and only while the focus is nowhere, or where the dialog left
-   * it. A control the user has chosen keeps it, and the notice then stays until the next command; else it stays with the
-   * body shown now and ends when that is withdrawn.
+   * Whether the composer is to take the focus: once, and only while the focus is nowhere, or where the dialog left it. A
+   * control the user has chosen keeps it.
    */
-  takeFocus(owner: string): boolean {
-    if (!this.current || this.refocus?.owner !== owner) return false;
-    const { left } = this.refocus;
-    this.aim(undefined);
-    const holder = document.activeElement;
-    if (holder && holder !== document.body && holder !== left) return false;
-    // The control may need a render more: nothing has the focus until then, unless the user gives it to something.
-    if (left instanceof HTMLElement) left.blur();
-    this.delivered = true;
-    return true;
-  }
-  private endNotice(): void {
-    this.delivered = false;
+  takeFocus(): boolean {
+    if (!this.current || !this.left) return false;
+    const { element } = this.left;
     runInAction(() => {
-      this.confirmed = [];
+      this.left = undefined;
     });
+    const holder = document.activeElement;
+    return !holder || holder === document.body || holder === element;
   }
 }

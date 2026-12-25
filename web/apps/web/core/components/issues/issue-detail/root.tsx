@@ -7,7 +7,7 @@
 import { useLayoutEffect } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
+import { IssueDetailHost } from "../detail-host";
 import { useIssueOperations } from "./use-issue-operations";
 import { observer } from "mobx-react";
 // nerve imports
@@ -104,7 +104,6 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
   return (
     <>
       <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
-        <ConfirmedContentNotice />
         {!issue && rootIssueStore.verification.isUnsettled(issueId) ? (
           readError ? (
             <DetailResourceError
@@ -128,7 +127,11 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             }}
           />
         ) : (
-          <div className="flex h-full w-full overflow-hidden">
+          <div
+            // Busy as it is read again, everything in it staying in use.
+            aria-busy={rootIssueStore.verification.isUnsettled(issueId)}
+            className="flex h-full w-full overflow-hidden"
+          >
             <div className="h-full w-full space-y-6 overflow-y-auto px-9 py-5">
               <IssueMainContent
                 workspaceSlug={workspaceSlug}

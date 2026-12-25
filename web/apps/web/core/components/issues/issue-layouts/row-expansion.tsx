@@ -11,7 +11,11 @@ type Expansion = { ids: ReadonlySet<string>; set: (id: string, update: SetStateA
 const Context = createContext<Expansion | undefined>(undefined);
 const EMPTY: ReadonlySet<string> = new Set();
 
-/** UI intent survives a verification skeleton, never a different route, permission scope or layout host. */
+/**
+ * The rows the user has expanded, kept above them: they stay expanded as the first read under another order or filter,
+ * or a failed read of the row itself, takes them down and the next brings them back; never on another route, under
+ * another permission or in another layout.
+ */
 export const RowExpansionProvider = observer(function RowExpansionProvider({
   children,
   viewId,

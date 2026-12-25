@@ -18,6 +18,7 @@ import { defaultViewOfPage, workspacePageId, workspacePageWords } from "@/store/
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
 import { DraftBusyContext } from "../draft-busy";
+import { IssueListFrame } from "../list-frame";
 import { WorkspaceSpreadsheetRoot } from "../spreadsheet/roots/workspace-root";
 
 type Props = {
@@ -73,9 +74,9 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
           <DraftBusyContext.Provider value={busy}>
             <div className="relative flex h-full w-full flex-col overflow-hidden">
               {pageFilter && <WorkItemFiltersRow filter={pageFilter} disabled={busy} />}
-              <div className="relative h-full w-full overflow-auto bg-surface-1">
+              <IssueListFrame>
                 <WorkspaceSpreadsheetRoot workspaceSlug={workspaceSlug} />
-              </div>
+              </IssueListFrame>
               <IssuePeekOverview hostScope={JSON.stringify(["workspace-view", workspaceSlug, globalViewId])} />
             </div>
           </DraftBusyContext.Provider>

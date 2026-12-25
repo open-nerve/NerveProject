@@ -24,6 +24,7 @@ import { useLocalIssueFilterUpdate } from "@/hooks/use-local-issue-filter-update
 import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 // local imports
 import { IssuePeekOverview } from "../../peek-overview";
+import { IssueListFrame } from "../list-frame";
 import { ArchivedIssueListLayout } from "../list/roots/archived-issue-root";
 
 export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot() {
@@ -66,9 +67,9 @@ export const ArchivedIssueLayoutRoot = observer(function ArchivedIssueLayoutRoot
         {({ filter: archivedWorkItemsFilter }) => (
           <>
             {archivedWorkItemsFilter && <WorkItemFiltersRow filter={archivedWorkItemsFilter} />}
-            <div className="relative h-full w-full overflow-auto">
+            <IssueListFrame>
               <ArchivedIssueListLayout />
-            </div>
+            </IssueListFrame>
             <IssuePeekOverview hostScope={JSON.stringify(["archives", workspaceSlug, projectId])} />
           </>
         )}

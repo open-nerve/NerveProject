@@ -37,11 +37,10 @@ const snapshot = {
   dirty: true,
   failure: undefined,
 };
-it("keeps only local input and confirmed receipts through a read again and a temporary owner read refusal", async () => {
+it("keeps local input through a read again and a temporary owner read refusal", async () => {
   const tab = await fixture();
   const slot = tab.inputs.slot("title");
   slot.store(snapshot);
-  tab.inputs.confirm({ kind: "uploaded", id: "uploaded-file" }, "files");
   const read = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
   const reads = () => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`);
   await until(() => reads().length === 1, "owner pending");
@@ -51,21 +50,8 @@ it("keeps only local input and confirmed receipts through a read again and a tem
   expect(read.error).toMatchObject({ status: 503 });
   expect(tab.app.issue.issues.getIssueDetailById(tab.issue.id), "the body is withdrawn").toBeUndefined();
   expect(slot.read()).toEqual(snapshot);
-  expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
   await tab.readIssue();
   expect(slot.read()).toEqual(snapshot);
-  // The focus the command lost returns once, to the control that sent it.
-  expect(tab.inputs.takeFocus("other files")).toBe(false);
-  expect(tab.inputs.takeFocus("files")).toBe(true);
-  expect(tab.inputs.takeFocus("files")).toBe(false);
-  // The control has its focus back; the notice stays with the shown body and ends when the body is next withdrawn.
-  expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
-  const later = track(tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true }));
-  await until(() => reads().length === 3, "later owner read");
-  expect(tab.inputs.receipts).toEqual([{ kind: "uploaded", id: "uploaded-file" }]);
-  reads()[2]!.answer(problem(503, "server_busy"));
-  await until(() => later.settled, "later owner read settled");
-  expect(tab.inputs.receipts).toEqual([]);
 });
 it("a body that ends while its work item is read again saves its last edit, but not one withdrawn as that read failed", async () => {
   const tab = await fixture();
@@ -88,49 +74,37 @@ it("a body that ends while its work item is read again saves its last edit, but 
   await give(json(200, tab.issue));
   expect(flushes()).toEqual([true, true]);
 });
-it("a new command ends the previous result's notice and its pending focus return", async () => {
-  const tab = await fixture();
-  tab.inputs.confirm({ kind: "uploaded", id: "uploaded-file" }, "files");
-  tab.inputs.beginCommand();
-  expect(tab.inputs.receipts).toEqual([]);
-  expect(tab.inputs.takeFocus("files")).toBe(false);
-  tab.inputs.confirm({ kind: "deleted", id: "deleted-file" }, "files");
-  expect(tab.inputs.receipts).toEqual([{ kind: "deleted", id: "deleted-file" }]);
-});
-it("the focus goes back once, to the control named, and never from one the user has chosen", async () => {
+/** A comment deleted by the dialog in its card, which is gone: Headless UI puts the focus where it was before that. */
+async function commentDeleted({ inputs }: Awaited<ReturnType<typeof fixture>>, before?: HTMLElement) {
+  inputs.commentDeleted();
+  before?.focus();
+  expect(inputs.focusesComposer, "not before the dialog has left the focus somewhere").toBe(false);
+  await Promise.resolve();
+  await Promise.resolve();
+}
+it("the composer has the focus of a deleted comment once, and never from a control the user has chosen", async () => {
   const tab = await fixture();
   const [row, chosen] = ["row", "chosen"].map(() => document.body.appendChild(document.createElement("button")));
   onTestFinished(() => [row, chosen].forEach((button) => button!.remove()));
-  // The user has it on a control of his while the command is out: what a dialog leaves behind is another matter.
-  row!.focus();
-  tab.inputs.returnFocus("composer");
-  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  expect([tab.inputs.focusesComposer, tab.inputs.takeFocus()]).toEqual([false, false]);
+  await commentDeleted(tab, row);
+  expect([tab.inputs.focusesComposer, tab.inputs.takeFocus()]).toEqual([true, true]);
+  expect([tab.inputs.focusesComposer, tab.inputs.takeFocus()]).toEqual([false, false]);
   row!.blur();
-  expect(tab.inputs.takeFocus("composer"), "not later either").toBe(false);
-  tab.inputs.dialogLeft("composer");
-  row!.focus();
-  expect(tab.inputs.returnsFocusTo("composer"), "not before the dialog has left it somewhere").toBe(false);
-  await Promise.resolve();
-  await Promise.resolve();
-  expect(tab.inputs.returnsFocusTo("composer")).toBe(true);
-  expect(tab.inputs.takeFocus("files")).toBe(false);
-  expect(tab.inputs.takeFocus("composer")).toBe(true);
-  expect(document.activeElement, "nothing has it until the composer does").toBe(document.body);
-  expect([tab.inputs.returnsFocusTo("composer"), tab.inputs.takeFocus("composer")]).toEqual([false, false]);
-  tab.inputs.returnFocus("composer");
-  tab.inputs.dialogLeft();
-  await Promise.resolve();
-  await Promise.resolve();
+  await commentDeleted(tab);
+  expect(tab.inputs.takeFocus(), "from nowhere").toBe(true);
+  await commentDeleted(tab, row);
   chosen!.focus();
-  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  expect(tab.inputs.takeFocus()).toBe(false);
+  chosen!.blur();
+  expect(tab.inputs.takeFocus(), "not later either").toBe(false);
 });
 it("the end of the input ends the return of the focus with it", async () => {
   const tab = await fixture();
-  tab.inputs.returnFocus("composer");
+  await commentDeleted(tab);
   tab.inputs.deactivate();
   tab.inputs.activate();
-  expect(tab.inputs.current).toBe(true);
-  expect(tab.inputs.takeFocus("composer")).toBe(false);
+  expect([tab.inputs.current, tab.inputs.focusesComposer, tab.inputs.takeFocus()]).toEqual([true, false, false]);
 });
 it.each([401, 403, 404])(
   "a final owner %i retires local input permanently, even when the same ID returns",
@@ -144,7 +118,6 @@ it.each([401, 403, 404])(
     await until(() => read.settled, "owner refusal");
     expect(tab.inputs.current).toBe(false);
     expect(slot.read()).toBeUndefined();
-    expect(tab.inputs.receipts).toEqual([]);
     await tab.readIssue();
     slot.store(snapshot);
     expect(slot.read()).toBeUndefined();
@@ -160,9 +133,8 @@ it("permission ABA cannot revive an earlier host or its local edits", async () =
   await tab.readIssue();
   expect(tab.inputs.current).toBe(false);
   expect(slot.read()).toBeUndefined();
-  tab.inputs.confirm({ kind: "deleted", id: "old" }, "files");
-  expect(tab.inputs.receipts).toEqual([]);
-  expect(tab.inputs.takeFocus("files")).toBe(false);
+  await commentDeleted(tab);
+  expect(tab.inputs.takeFocus()).toBe(false);
   const fresh = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
   fresh.activate();
   close.push(() => fresh.deactivate());
@@ -180,7 +152,7 @@ it("a confirmed issue deletion clears input without borrowing another issue's ro
   expect(tab.inputs.current).toBe(false);
   expect(slot.read()).toBeUndefined();
 });
-it("host instances and form keys do not share local text, receipts or selected IDs", async () => {
+it("host instances and form keys do not share local text or selected IDs", async () => {
   const tab = await fixture();
   const peek = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
   peek.activate();
@@ -277,7 +249,7 @@ it.each([
   ["a new comment that is an image without its file, which keeps it from being sent", written(NO_FILE), undefined],
   ["a new comment beside an image without its file", written(TEXT + NO_FILE), "user"],
   ["a new comment that is a prepared file", written("<p></p>", { attachmentIDs: ["file"], revision: 0 }), "user"],
-  ["a new comment that nerve refused", written(TEXT, { error: new Error("refused"), rejectedRevision: 1 }), "user"],
+  ["a new comment that nerve refused", written(TEXT, { error: new Error("refused") }), "user"],
   ["a new comment that nerve may have", written(TEXT, { error: new Error("lost"), unknown: true }), "user"],
   ["an edit left as it was", edited(STORED, { revision: 0 }), undefined],
   ["an edit", edited(TEXT), "user"],

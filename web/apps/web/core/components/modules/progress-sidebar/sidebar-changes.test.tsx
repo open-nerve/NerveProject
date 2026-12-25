@@ -3,7 +3,7 @@
 import { act, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
-import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
+import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import type { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -149,7 +149,7 @@ const choose = (picker: "lead" | "members", value: string | string[] | null) =>
 /** Whether each control lets the caller change the module: its status, its days, its lead, its members. */
 const enabled = () => ({
   status: statusSelect()?.disabled === false,
-  days: !datesButton().disabled,
+  days: takesDays(),
   lead: held.pickers.lead?.disabled === false,
   members: held.pickers.members?.disabled === false,
 });
@@ -235,11 +235,12 @@ it("changes its days once both are picked, as a pair: the days picked show while
   expect(shownDays()).toBe("Nov 16, 2026Nov 25, 2026");
   expect(enabled()).toEqual({ ...all(true), days: false });
   await settle();
-  expect(toasts).toEqual([]);
+  expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
   await answer({ ...auth, target_date: "2026-11-25" });
   expect(toasts).toEqual([success]);
   expect(shownDays()).toBe("Nov 16, 2026Nov 25, 2026");
   expect(enabled()).toEqual(all(true));
+  expect(document.activeElement).toBe(datesButton());
 });
 
 it("gives a module of no days both in one change, once the other is picked (R13)", async () => {

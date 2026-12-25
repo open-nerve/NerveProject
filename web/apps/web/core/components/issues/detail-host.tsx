@@ -3,9 +3,8 @@ import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { ApiError } from "@/lib/api-error";
-import { useTranslation } from "@nerve/i18n";
 import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
-import { IssueDetailInputContext, useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
 import { IssueDetailInputState } from "./detail-input-state";
 import { useLateRefusal } from "./use-late-refusal";
 import { IssueDetailModals } from "@/store/issue/issue-details/modals";
@@ -30,7 +29,7 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   endsWith?: (leaving: Leaving) => boolean;
   children: ReactNode;
 }) {
-  const { rootIssueStore: root, setLastWidgetAction } = useIssueDetail();
+  const { rootIssueStore: root, openWidget } = useIssueDetail();
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
   const identity = root.permissionReads.identity(workspace?.id, [projectId], true);
   const error = root.verification.getError(issueId);
@@ -55,8 +54,8 @@ export const IssueDetailHost = observer(function IssueDetailHost({
   // with it. Their switches end there too, so the body shown again opens none of them; only the input kept above
   // outlives the withdrawal.
   const body = useMemo(
-    () => ({ owner, present, modals: new IssueDetailModals(setLastWidgetAction) }),
-    [owner, present, setLastWidgetAction]
+    () => ({ owner, present, modals: new IssueDetailModals(openWidget) }),
+    [owner, present, openWidget]
   );
   const { inputs } = owner;
   const { modals } = body;
@@ -76,15 +75,4 @@ export const IssueDetailHost = observer(function IssueDetailHost({
       <IssueDetailInputContext.Provider value={inputs}>{children}</IssueDetailInputContext.Provider>
     </IssueDetailModalContext.Provider>
   );
-});
-
-export const ConfirmedContentNotice = observer(function ConfirmedContentNotice() {
-  const input = useIssueDetailInput();
-  const { t } = useTranslation();
-  const receipt = input?.receipts.at(-1);
-  return receipt ? (
-    <p role="status" className="px-4 py-2 text-13">
-      {t(receipt.kind === "uploaded" ? "content_files.confirmed_upload" : "content_files.confirmed_delete")}
-    </p>
-  ) : null;
 });

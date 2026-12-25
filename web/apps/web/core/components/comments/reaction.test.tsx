@@ -14,6 +14,7 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { accountOf, userOf } from "@/store/member/fake-users";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { IssueDetailHost } from "../issues/detail-host";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
@@ -115,7 +116,9 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
-          <Card disabled={disabled} />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Card disabled={disabled} />
+          </IssueDetailHost>
         </MemoryRouter>
       </StoreContext.Provider>
     )
@@ -125,8 +128,10 @@ const button = () =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => !b.querySelector("button") && b.textContent?.startsWith(emoji)
   )!;
+/** What the reaction's button says of itself: whether it is busy, and takes no press. */
+const marks = () => ["aria-busy", "aria-disabled"].map((name) => button().getAttribute(name));
 const rows = () => binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)!.reactions;
-it("removesOnlyMineAfterConfirmation and locks both named triggers during one removal", async () => {
+it("removesOnlyMineAfterConfirmation, in use but busy meanwhile, and both named triggers open for another", async () => {
   await loaded();
   expect(host.querySelector("button button")).toBeNull();
   const triggers = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
@@ -138,11 +143,20 @@ it("removesOnlyMineAfterConfirmation and locks both named triggers during one re
     button().click();
   });
   await act(async () => until(() => binding.tab!.nerve.to(route + "/" + code).length === 1, "one reaction removal"));
-  expect(button().matches(":disabled")).toBe(true);
-  expect(triggers.every((trigger) => trigger.matches(":disabled"))).toBe(true);
+  expect(button().matches(":disabled")).toBe(false);
+  expect(marks()).toEqual(["true", "true"]);
+  const pressed = async (trigger: HTMLButtonElement) => {
+    await act(async () => trigger.click());
+    return [trigger.closest('[aria-disabled="true"], :disabled'), trigger.getAttribute("aria-expanded")];
+  };
+  expect([await pressed(triggers[0]!), await pressed(triggers[1]!)]).toEqual([
+    [null, "true"],
+    [null, "true"],
+  ]);
   expect(rows()).toEqual([mine, theirs]);
   await act(async () => binding.tab!.nerve.to(route + "/" + code)[0]!.answer(noContent()));
   expect(rows()).toEqual([theirs]);
+  expect(marks()).toEqual(["false", null]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["DELETE"]);
 });
 it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmojiIsOneReaction", async (status) => {
@@ -159,7 +173,7 @@ it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmoji
   await act(async () => sent.answer(problem(status, status === 409 ? "issue.reaction_exists" : "forbidden")));
   expect(rows()).toEqual([theirs]);
   expect(toasts).toHaveLength(1);
-  expect(button().matches(":disabled")).toBe(false);
+  expect(marks()).toEqual(["false", null]);
   await act(async () => button().click());
   await act(async () => until(() => binding.tab!.nerve.to(route).length === 2, "retry reaction addition"));
   await act(async () => binding.tab!.nerve.to(route)[1]!.answer(json(201, mine)));

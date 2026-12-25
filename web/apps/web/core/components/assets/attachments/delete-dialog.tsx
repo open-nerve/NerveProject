@@ -16,8 +16,6 @@ export type DeleteAttachmentProps = {
   verify?(): Promise<ReadonlySet<string>>;
   onClose(): void;
   onDialogOpened?(): () => void;
-  /** The dialog is gone, for the host to tell the focus it leaves from one the user chooses. */
-  onDialogLeft?(): void;
 };
 export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
   view,
@@ -28,11 +26,9 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
   verify,
   onClose,
   onDialogOpened,
-  onDialogLeft,
 }: DeleteAttachmentProps) {
   const { t } = useTranslation();
   useLayoutEffect(() => onDialogOpened?.(), [onDialogOpened]);
-  useEffect(() => () => onDialogLeft?.(), [onDialogLeft]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [verified, setVerified] = useState(false);

@@ -5,12 +5,13 @@
 // editable by the caller's role in its own project (a member's yes, a guest's no); the page creates nothing from its
 // table (no quick add), and shows no cycle or modules column, which a table of no project never has. The stores, the
 // layouts, SWR and HTTP are real (fake-view-page.tsx); the preview a stand-in that says its host and its store type.
-import { createElement, type ReactNode } from "react";
+import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
+import { until } from "@/lib/auth/fake-time";
 import { issueOf } from "@/store/issue/fake-issues";
 import { workspacePageId } from "@/store/issue/workspace/page-id";
 import type { RootStore } from "@/store/root.store";
@@ -111,4 +112,22 @@ it("creates nothing from its table, and shows no cycle or modules column", async
   expect(columns).toContain("common.priority");
   expect(columns).not.toContain("common.cycle");
   expect(columns).not.toContain("common.modules");
+});
+
+/** Whether the list the row stands in is marked as busy, and whether its line says that it is read again. */
+const reading = (row: Element) => [
+  row.closest("[aria-busy]")!.getAttribute("aria-busy"),
+  document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null,
+];
+it("stays while its list is read again, busy, and says so by its line", async () => {
+  await shown();
+  const row = document.getElementById("issue-in-a")!;
+  expect(reading(row)).toEqual(["false", false]);
+  await act(async () => {
+    page.app.issue.markScopeListsStale(page.app.issue.scope("ws", "A"));
+    await until(() => page.lists().length === 2, "the list, read again");
+  });
+  expect([document.getElementById("issue-in-a") === row, ...reading(row)]).toEqual([true, "true", true]);
+  await page.answerList([issueOf("in-a", "A"), issueOf("in-b", "B")]);
+  expect([document.getElementById("issue-in-a") === row, ...reading(row)]).toEqual([true, "false", false]);
 });

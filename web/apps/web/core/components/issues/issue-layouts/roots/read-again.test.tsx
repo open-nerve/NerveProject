@@ -13,7 +13,7 @@ import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
@@ -102,13 +102,15 @@ const counted = () => [
     )
   ),
 ];
-/** Whether the page says, in its corner, that it is being read again. */
-const saysReading = () => document.querySelector('.fixed [role="status"]') !== null;
+/** What the page says of itself, in what it scrolls its list in. */
+const busy = () => document.querySelector("[aria-busy]")!.getAttribute("aria-busy");
+/** Whether the page says, by the line along its list, that it is being read again. */
+const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 
-/** The page in the layout and the order, its display as given beside, showing the first page of its list. */
-async function open(
+/** The page in the layout and the order, its display as given beside, as it asks for its list. */
+async function render(
   layout: string,
   order_by: IssueListOrder,
   display: Partial<ProjectPreferences["display_filters"]> = {}
@@ -118,8 +120,10 @@ async function open(
   for (const property of Object.keys(preferences.display_properties) as (keyof typeof preferences.display_properties)[])
     preferences.display_properties[property] = property === "key";
   tab.nerve.respond = (call) => {
-    if (call.path === "/api/v0/me/projects/A/preferences") call.answer(json(200, preferences));
-    else if (hold) held.push(call);
+    if (call.path === "/api/v0/me/projects/A/preferences") {
+      Object.assign(preferences.display_filters, (call.body as Partial<ProjectPreferences>)?.display_filters);
+      call.answer(json(200, preferences));
+    } else if (hold) held.push(call);
     else if (call.path === LIST) lists.answer(call);
   };
   await tab.render(
@@ -129,6 +133,10 @@ async function open(
       </MemoryRouter>
     </SWRConfig>
   );
+}
+/** That page, showing the first page of its list. */
+async function open(...as: Parameters<typeof render>) {
+  await render(...as);
   await act(async () => until(() => rows().length > 0, "the first page"));
 }
 /** The n-th request held, once it is sent. */
@@ -202,6 +210,12 @@ async function prioritized(issue: Issue, priority: Issue["priority"], day: numbe
   await quiet();
   tab.nerve.respond = respond;
 }
+/** The user has chosen another order, which the page follows (useProjectPreferencesFollow). */
+const reorder = (order_by: IssueListOrder) =>
+  act(async () => {
+    await tab.app.issue.projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.DISPLAY_FILTERS, { order_by });
+    void tab.app.issue.projectIssues.fetchIssuesWithExistingPagination("ws", "A");
+  });
 const listReads = () => tab.nerve.to(LIST).map(({ query }) => (query.cursor === undefined ? "from its start" : "on"));
 /** Time for whatever the page would still ask by itself. */
 const quiet = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -250,7 +264,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, after a comment
 });
 
 describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read again", (layout) => {
-  it("keeps its rows and offers their next page, and says in its corner that it reads", async () => {
+  it("keeps its rows and offers their next page, and says by its line that it reads", async () => {
     await open(layout, "-updated_at");
     const before = { rows: rows(), placeholders: placeholders() };
     // someone else has changed the last of them, which this page learns as it reads that work item
@@ -263,7 +277,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(again.path).toBe(LIST);
     expect(rows().every((row, n) => row === before.rows[n])).toBe(true);
     expect(rows()).toHaveLength(3);
-    expect(saysReading()).toBe(true);
+    expect([busy(), saysReading()]).toEqual(["true", true]);
     expect(placeholders()).toBe(before.placeholders);
     const more = button("common.load_more")!;
     expect(more.disabled).toBe(false);
@@ -276,7 +290,99 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
       await until(() => rows().length === 5, "the next page");
     });
     expect(shown()).toEqual(["i-2", "i-4", "i-3", "i-1", "i-0"]);
-    expect(saysReading()).toBe(false);
+    expect([busy(), saysReading()]).toEqual(["false", false]);
+  });
+});
+
+it.each(Object.keys(LAYOUTS))(
+  "the project's page as a %s says nothing by its line as its list is first read, or read on: the layout shows that",
+  async (layout) => {
+    hold = true;
+    await render(layout, "sort_order");
+    const first = await request(1);
+    expect([rows().length, busy(), saysReading()]).toEqual([0, "false", false]);
+    await act(async () => {
+      lists.answer(first);
+      await until(() => rows().length > 0, "the first page");
+    });
+    await act(async () => button("common.load_more")!.click());
+    const next = await request(2);
+    expect([rows().length, busy(), saysReading()]).toEqual([3, "false", false]);
+    await act(async () => {
+      lists.answer(next);
+      await until(() => rows().length === 5, "the next page");
+    });
+  }
+);
+
+const page = () => document.body.textContent!;
+const expander = () => document.querySelector<HTMLElement>('button[aria-label^="common.sub_work_items"]');
+it.each(["list", "grouped list", "table"])(
+  "a %s says that it reads the sub-work items of a row while it has none to show, and nothing as they are read again",
+  async (layout) => {
+    const parent = { ...issues[0]!, sub_issues_count: 1 };
+    const child = { ...issueOf("child"), name: "Its child", parent_id: parent.id };
+    lists = new FakeIssueLists([parent]);
+    await open(layout, "sort_order");
+    hold = true;
+    await act(async () => expander()!.click());
+    const first = await request(1);
+    expect(first.path).toBe(`/api/v0/issues/${parent.id}/sub-issues`);
+    expect(page()).toContain("common.loading");
+    await act(async () => first.answer(json(200, { data: [child] })));
+    const withChild = page();
+    expect([withChild.includes("Its child"), withChild.includes("common.loading")]).toEqual([true, false]);
+    // as a preview of the row has them read
+    void tab.app.issue.issueDetail.fetchSubIssues("ws", "A", parent.id);
+    const again = await request(2);
+    expect(page()).toBe(withChild);
+    await act(async () => again.answer(json(200, { data: [child] })));
+    expect(page()).toBe(withChild);
+  }
+);
+
+describe.each(["list", "grouped list", "table"])("a row that the user has expanded in a %s", (layout) => {
+  const parent = { ...issues[0]!, sub_issues_count: 1 };
+  const expanded = () => [expander()?.getAttribute("aria-expanded"), page().includes("Its child")];
+  beforeEach(async () => {
+    lists = new FakeIssueLists([parent]);
+    await open(layout, "sort_order");
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) =>
+      call.path === `/api/v0/issues/${parent.id}/sub-issues`
+        ? call.answer(json(200, { data: [{ ...issueOf("child"), name: "Its child", parent_id: parent.id }] }))
+        : respond(call);
+    await act(async () => {
+      expander()!.click();
+      await until(() => page().includes("Its child"), "the sub-work item");
+    });
+  });
+
+  it("is still expanded once the list has been read in another order, which takes its rows down meanwhile", async () => {
+    hold = true;
+    await reorder("-updated_at");
+    const read = await request(1);
+    expect(expander()).toBeNull();
+    await act(async () => lists.answer(read));
+    await quiet();
+    expect(expanded()).toEqual(["true", true]);
+  });
+
+  it("is still expanded once it is shown again after a read of it that failed", async () => {
+    const read = async (answer: Response) => {
+      const done = tab.app.issue.issues.refreshAuthoritative(parent.id).catch(() => undefined);
+      const path = `/api/v0/issues/${parent.id}`;
+      await act(async () => {
+        await until(() => tab.nerve.to(path).length > 0, "the read");
+        tab.nerve.to(path).at(-1)!.answer(answer);
+        await done;
+      });
+    };
+    await read(problem(500, "internal"));
+    expect(expander()).toBeNull();
+    tab.nerve.calls.length = 0;
+    await read(json(200, { ...issueDetailOf(parent.id), ...parent }));
+    expect(expanded()).toEqual(["true", true]);
   });
 });
 

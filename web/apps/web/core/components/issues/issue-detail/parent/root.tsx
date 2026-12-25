@@ -91,7 +91,8 @@ export const IssueParentDetail = observer(function IssueParentDetail(props: TIss
           </ControlLink>
         )}
 
-        {/* The visible child's relationship owns the menu, not a parent detail temporarily under verification. */}
+        {/* The menu is the relation's, not the parent's shown beside it: it stays, open, when a read of the parent fails
+            and takes that away, with the retry in it. Another parent has another menu. */}
         <CustomMenu key={issue.parent_id} ellipsis ariaLabel={t("issue.sibling.label")} optionsClassName="p-1.5">
           <div className="border-b border-strong text-11 font-medium text-secondary">{t("issue.sibling.label")}</div>
 

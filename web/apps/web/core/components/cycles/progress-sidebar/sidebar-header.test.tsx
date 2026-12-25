@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
-import { datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
+import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -74,7 +74,6 @@ async function shown(caller: Caller, state: keyof typeof states) {
   return sprint;
 }
 const close = vi.fn();
-const datesEnabled = () => !datesButton().disabled;
 /** The person presses days of November 2026, one after the other, in the calendar of the dates. */
 const pick = (...days: number[]) => pickDays(datesButton(), ...days.map((day) => `2026-11-${day}`));
 /** The days the dates say. */
@@ -110,7 +109,7 @@ it.each([
   { ...its.admin, state: "archived, in progress", editable: false },
 ] as const)("lets $who change the days of a cycle $state: $editable", async ({ state, editable, ...caller }) => {
   await shown(caller, state);
-  expect(datesEnabled()).toBe(editable);
+  expect(takesDays()).toBe(editable);
 });
 
 it("changes the days once nerve has: no success until it answers, then nerve's days", async () => {
@@ -121,16 +120,17 @@ it("changes the days once nerve has: no success until it answers, then nerve's d
     start_date: "2026-11-16",
     end_date: "2026-11-25",
   });
-  // out: the days picked show, no other may be picked, and nothing is said yet
+  // out: the days picked show, no other may be picked, their button keeps the focus, and nothing is said yet
   expect(shownDays()).toBe("Nov 16 - 25, 2026");
-  expect(datesEnabled()).toBe(false);
+  expect(takesDays()).toBe(false);
   await settle();
-  expect(toasts).toEqual([]);
+  expect([document.activeElement, toasts]).toEqual([datesButton(), []]);
   await act(async () => held.cycles.sent[0]?.change.answer({ ...sprint, end_date: "2026-11-25" }));
   await settle();
   expect(toasts).toEqual([success]);
   expect(shownDays()).toBe("Nov 16 - 25, 2026");
-  expect(datesEnabled()).toBe(true);
+  expect(takesDays()).toBe(true);
+  expect(document.activeElement).toBe(datesButton());
 });
 
 it("says nerve's refusal of the days, never success, and shows nerve's days again", async () => {
@@ -140,7 +140,7 @@ it("says nerve's refusal of the days, never success, and shows nerve's days agai
   await settle();
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycle_dates_overlap" }]);
   expect(shownDays()).toBe("Nov 16 - 22, 2026");
-  expect(datesEnabled()).toBe(true);
+  expect(takesDays()).toBe(true);
 });
 
 it("gives a draft its days in one change, once both are picked: nerve takes the days as a pair", async () => {

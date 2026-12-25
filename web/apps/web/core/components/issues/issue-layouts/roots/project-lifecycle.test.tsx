@@ -6,6 +6,7 @@ import { runInAction } from "mobx";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
+import { EIssueFilterType } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
@@ -136,8 +137,8 @@ async function requestDelete(id = "parent") {
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]');
 const confirmDelete = () =>
   [...dialog()!.querySelectorAll("button")].find((button) => button.textContent === "delete")!;
-it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, and releases it on host end", async () => {
-  await mount("kanban", false);
+it("registers kanban auto-scroll when the actual container arrives, keeps both while a card is read again, follows it to the next one, and releases it on host end", async () => {
+  const preferences = await mount("kanban", false);
   expect(bound.scrolls.size).toBe(0);
   await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
   const container = document.querySelector(".horizontal-scrollbar")!;
@@ -156,6 +157,20 @@ it("registers kanban auto-scroll when the actual container arrives, keeps both w
     await verified;
   });
   expect(shown()).toEqual([true, true]);
+  // The first read in another order draws the board anew, in another container.
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/me/projects/A/preferences")
+      call.answer(json(200, { ...preferences, ...(call.body as object) }));
+  };
+  tab.nerve.calls.length = 0;
+  await act(async () => {
+    const { projectIssuesFilter, projectIssues } = tab.app.issue;
+    await projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.DISPLAY_FILTERS, { order_by: "-updated_at" });
+    void projectIssues.fetchIssuesWithExistingPagination("ws", "A");
+  });
+  expect([shown(), bound.scrolls.size]).toEqual([[false, false], 0]);
+  await act(async () => lists()[0]!.answer(json(200, list("kanban"))));
+  expect(bound.scrolls.has(document.querySelector(".horizontal-scrollbar")!)).toBe(true);
   await tab.render(null);
   expect(bound.scrolls.size).toBe(0);
 });

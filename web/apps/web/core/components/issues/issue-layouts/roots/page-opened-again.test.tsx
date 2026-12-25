@@ -87,8 +87,8 @@ afterEach(async () => tab.close());
 const rows = () =>
   [...document.querySelectorAll<HTMLElement>('[id^="issue-"]')].filter(({ id }) => /^issue-[A-Z]-\d$/.test(id));
 const shown = () => rows().map((row) => row.id.replace("issue-", ""));
-/** Whether the page says, in its corner, that it is being read again. */
-const saysReading = () => document.querySelector('.fixed [role="status"]') !== null;
+/** Whether the page says, by the line along its list, that it is being read again. */
+const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 const reads = () =>
   tab.nerve.calls
     .filter(({ path }) => path.endsWith("/issues"))

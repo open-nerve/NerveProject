@@ -125,38 +125,29 @@ it("a confirmed new label whose issue PATCH is refused remains unselected and pr
   expect(toasts.filter((toast) => toast.message === "errors.forbidden")).toHaveLength(1);
 });
 
-it("serializes the actual label collection controls while a confirmed replacement is pending", async () => {
-  const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
+it("takes a second label off in its turn, of the labels the work item then has, not of those shown as it was pressed", async () => {
+  const labels = ["First", "Second", "Third"].map((name, at) => labelOf(tab.project, name, at + 1));
+  const [first, second, third] = labels.map(({ id }) => id);
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
   };
   await tab.app.label.fetchProjectLabels("A");
-  tab.app.issue.issues.acceptRead(
-    { ...issueDetailOf("x"), label_ids: labels.map((label) => label.id) },
-    tab.app.issue.captureRead()
-  );
+  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: [first!, second!] }, tab.app.issue.captureRead());
   await act(async () => renderer.render(<IssueLabel workspaceSlug="ws" projectId="A" issueId="x" disabled={false} />));
-
+  const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
   await act(async () => namedButton("First").click());
-  await act(async () => until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "remove First"));
-  expect(namedButton("Second").disabled).toBe(true);
   await act(async () => namedButton("Second").click());
-  let writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
-  expect(writes).toHaveLength(1);
-  await act(async () =>
-    writes[0]!.answer(
-      json(200, { ...issueDetailOf("x"), label_ids: [labels[1]!.id], updated_at: "2026-10-30T10:00:01Z" })
-    )
-  );
-  expect(namedButton("Second").disabled).toBe(false);
-  await act(async () => namedButton("Second").click());
-  writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
-  expect(writes).toHaveLength(2);
-  expect(writes[1]!.body).toMatchObject({ label_ids: [] });
-  await act(async () =>
-    writes[1]!.answer(json(200, { ...issueDetailOf("x"), label_ids: [], updated_at: "2026-10-30T10:00:02Z" }))
-  );
-  expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([]);
+  await act(async () => until(() => writes().length === 1, "remove First"));
+  expect(writes()[0]!.body).toEqual({ label_ids: [second] });
+  const answer = (at: number, label_ids: string[]) =>
+    act(async () => {
+      writes()[at]!.answer(json(200, { ...issueDetailOf("x"), label_ids, updated_at: `2026-10-30T10:00:0${at}Z` }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+  await answer(0, [second!, third!]); // someone else has put the third on meanwhile
+  expect(writes().map(({ body }) => body)).toEqual([{ label_ids: [second] }, { label_ids: [third] }]);
+  await answer(1, [third!]);
+  expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([third]);
 });
 
 it.each([0, 1, 3])("keeps the readonly label layout inert with %s selected labels", async (count) => {

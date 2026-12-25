@@ -50,6 +50,29 @@ it("a concurrent confirmation retry keeps the newest refusal and remains retryab
   expect(held.error).toBeUndefined();
 });
 
+it("a change stays confirmed as a newer read overtakes the one after it, which leaves no failure, nor anything to retry", async () => {
+  const held = resource();
+  const older = heldChange<string[]>();
+  const change = held.refreshAfterConfirmation(async () => {
+    // As the stores' reads, which give the value and not undefined.
+    if (!(await held.fetch(() => older.sent))) throw new SessionChangedError();
+  }, tab.app.issue.captureRead());
+  await held.fetch(async () => ["newer"]);
+  older.answer(["older"]);
+  await expect(change).resolves.toBeUndefined();
+  expect([held.value, held.error]).toEqual([["newer"], undefined]);
+  expect(await held.retryConfirmationRead()).toBe(false);
+});
+it("the failure of the read after a change is not said over what the read after a later one has brought", async () => {
+  const held = resource();
+  const older = heldChange<void>();
+  const change = held.refreshAfterConfirmation(() => older.sent, tab.app.issue.captureRead());
+  await held.refreshAfterConfirmation(async () => {}, tab.app.issue.captureRead());
+  older.refuse(new Error("the older read failed"));
+  await expect(change).resolves.toBeUndefined();
+  expect(held.error).toBeUndefined();
+});
+
 it("hidesHeldResourcesImmediatelyAfterPermissionChanges", async () => {
   const held = resource();
   await held.fetch(async () => ["secret"]);

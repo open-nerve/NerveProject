@@ -11,32 +11,18 @@ import { LabelListItem } from "./label-list-item";
 import type { TLabelOperations } from "./root";
 
 type TLabelList = {
-  workspaceSlug: string;
-  projectId: string;
-  issueId: string;
   values: string[];
   labelOperations: TLabelOperations;
   disabled: boolean;
 };
 
 export const LabelList = observer(function LabelList(props: TLabelList) {
-  const { workspaceSlug, projectId, issueId, values, labelOperations, disabled } = props;
-  const issueLabels = values || undefined;
+  const { values, labelOperations, disabled } = props;
 
-  if (!issueId || !issueLabels) return <></>;
   return (
     <>
-      {issueLabels.map((labelId) => (
-        <LabelListItem
-          key={labelId}
-          workspaceSlug={workspaceSlug}
-          projectId={projectId}
-          issueId={issueId}
-          labelId={labelId}
-          values={issueLabels}
-          labelOperations={labelOperations}
-          disabled={disabled}
-        />
+      {values.map((labelId) => (
+        <LabelListItem key={labelId} labelId={labelId} labelOperations={labelOperations} disabled={disabled} />
       ))}
     </>
   );

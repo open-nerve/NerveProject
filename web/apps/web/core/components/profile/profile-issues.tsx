@@ -17,6 +17,7 @@ import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssuesStoreType, type TProfileViews } from "@nerve/types";
 // components
 import { ProfileIssuesKanBanLayout } from "@/components/issues/issue-layouts/kanban/roots/profile-issues-root";
+import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";
 import { ProfileIssuesListLayout } from "@/components/issues/issue-layouts/list/roots/profile-issues-root";
 import { IssuePeekOverview } from "@/components/issues/peek-overview";
 import { WorkspaceLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/workspace-level";
@@ -73,13 +74,13 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
           <>
             <div className="flex h-full w-full flex-col">
               {profileWorkItemsFilter && <WorkItemFiltersRow filter={profileWorkItemsFilter} />}
-              <div className="relative h-full w-full overflow-auto">
+              <IssueListFrame>
                 {activeLayout === "list" ? (
                   <ProfileIssuesListLayout viewId={type} />
                 ) : activeLayout === "kanban" ? (
                   <ProfileIssuesKanBanLayout viewId={type} />
                 ) : null}
-              </div>
+              </IssueListFrame>
             </div>
             {/* peek overview */}
             <IssuePeekOverview hostScope={JSON.stringify(["profile", workspaceSlug, userId, type])} />

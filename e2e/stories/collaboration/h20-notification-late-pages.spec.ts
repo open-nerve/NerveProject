@@ -110,7 +110,7 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   // L100's card again: the peek beside the list unsubscribes him from Many and subscribes him again; its link, the
   // clipboard refused, is said not copied.
   await l1Card.getByRole("button").first().click();
-  const subscription = page.getByRole("button", { name: /^(Subscribe|Unsubscribe|Loading)$/ });
+  const subscription = page.getByRole("button", { name: /^(Subscribe|Unsubscribe)$/ });
   await subscription.click();
   await expect(subscription).toHaveText("Subscribe");
   await expect(toast(page, "Work item unsubscribed successfully")).toBeVisible();

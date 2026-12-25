@@ -52,6 +52,8 @@ export interface IUserStore {
   signIn: (credentials: LoginRequest) => Promise<void>;
   signUp: (credentials: RegisterRequest) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Whether a signOut is on its way, whoever asked for it. */
+  readonly signingOut: boolean;
   // computed
   projectsWithCreatePermissions: { [projectId: string]: TUserPermissions };
 }
@@ -170,13 +172,15 @@ export class UserStore implements IUserStore {
     await tokenManager.signIn(await this.authService.register(credentials));
   };
 
+  signingOut = false;
   /**
    * @description signs out this browser's session; once it ends, a new RootStore without a session takes
    * over (store-context.tsx)
    * @returns {Promise<void>}
    */
   signOut = async (): Promise<void> => {
-    await tokenManager.signOut();
+    this.signingOut = true;
+    await tokenManager.signOut().finally(() => (this.signingOut = false));
   };
 
   /**
