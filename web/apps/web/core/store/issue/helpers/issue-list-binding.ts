@@ -27,7 +27,7 @@ import { allowsRole, scopeRole, type IssueListScope } from "./issue-list-read";
 type WantedPage = Readonly<{ part: PagePart | null; first: boolean }>;
 const pageKey = ({ part, first }: WantedPage) => JSON.stringify([part && pagePartKey(part), first]);
 
-/** One immutable scope/query, retained when another list is selected. */
+/** One immutable scope/query, kept for a while when another list is selected (KeptLists). */
 export class IssueListBinding {
   readonly reconciled = new Reconciled<PagedGroups>();
   private readonly pages = new IssueListPages(this);
@@ -37,6 +37,7 @@ export class IssueListBinding {
   }
   /** The pages nerve did not give, each with why, until it does: only an explicit retry asks for them again. */
   private readonly failedReads = observable.map<string, WantedPage & Readonly<{ error: unknown }>>({}, { deep: false });
+  private readonly unregister: () => void;
   constructor(
     readonly root: IIssueRootStore,
     readonly scope: IssueListScope
@@ -45,7 +46,16 @@ export class IssueListBinding {
     for (const value of Object.values(scope.query)) if (Array.isArray(value)) Object.freeze(value);
     Object.freeze(scope.query);
     Object.freeze(scope);
-    root.registerList(this);
+    this.unregister = root.registerList(this);
+  }
+  /**
+   * The store keeps the list no longer: nothing more is counted into it, read for it or asked for. What it holds stays,
+   * by which a drop made on it finds its place in its turn.
+   */
+  release(): void {
+    this.unregister();
+    this.reconciled.invalidate();
+    this.pages.forget();
   }
   get context(): ListContext {
     return { ...this.scope, currentUserID: this.root.currentUserId ?? "", catalog: this.root.listCatalog };
@@ -108,7 +118,7 @@ export class IssueListBinding {
       return value;
     }
     const { identity } = this;
-    const current = () => this.root.active && this.identity === identity;
+    const current = () => this.root.active && this.root.registeredLists.has(this) && this.identity === identity;
     const key = pageKey(page);
     const failed = this.failedReads.get(key);
     const round = this.root.verification.begin();

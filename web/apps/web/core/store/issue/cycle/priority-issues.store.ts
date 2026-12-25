@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { observable, runInAction } from "mobx";
 import type { PagedGroups } from "@/lib/paged-groups";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { IssueListBinding } from "../helpers/issue-list-binding";
+import { KeptLists } from "../helpers/kept-lists";
 import type { IIssueRootStore } from "../root.store";
 
 /** A cycle in progress, as its card names it: the cycle and the project it belongs to. */
@@ -31,12 +31,13 @@ const priorityQuery = (cycleID: string): ProjectIssueQuery => ({
  * The priority work items of cycles, for the tab of the card of the cycle in progress (P5b spec 2.7, R7; re-66 M4): a
  * list store of their own beside the cycle page's, so that reading them never changes which list that page shows. The
  * root makes one as it makes the page's, and it ends with the root. Each cycle has one binding, made as it is selected
- * and registered in the root as every list is (the root's lists only grow): the root's confirmations of writes reach
- * it, and its cycle and priorities decide whether a row stays. Asking what a cycle holds makes nothing.
+ * and registered in the root as every list is, while it is of late use (KeptLists; a page has one such card): the root's
+ * confirmations of writes reach it, and its cycle and priorities decide whether a row stays. Asking what a cycle holds
+ * makes nothing.
  */
 export class CyclePriorityIssues {
-  /** Each cycle's binding, by its workspace's id (v0 design 7.7), its project and the cycle. */
-  private readonly bindings = observable.map<string, IssueListBinding>({}, { deep: false });
+  /** The cycles' bindings, by the workspace's id (v0 design 7.7), the project and the cycle. */
+  private readonly lists = new KeptLists();
   constructor(readonly root: IIssueRootStore) {}
 
   private static key(workspaceID: string, page: CyclePage): string {
@@ -49,7 +50,7 @@ export class CyclePriorityIssues {
   /** The cycle's binding, in the workspace slug names now, once it was selected. */
   list(slug: string, page: CyclePage): IssueListBinding | undefined {
     const workspaceID = this.workspaceID(slug);
-    return workspaceID === undefined ? undefined : this.bindings.get(CyclePriorityIssues.key(workspaceID, page));
+    return workspaceID === undefined ? undefined : this.lists.get(CyclePriorityIssues.key(workspaceID, page));
   }
   /**
    * The caller's permissions in the cycle's project as the root last saw them: a read under others is read again
@@ -61,12 +62,10 @@ export class CyclePriorityIssues {
   /** The cycle's binding, made if none is, for what shows it to read. */
   select = (slug: string, page: CyclePage): IssueListBinding => {
     const scope = this.root.scope(slug, page.projectID);
-    const key = CyclePriorityIssues.key(scope.workspaceID, page);
-    const held = this.bindings.get(key);
-    if (held) return held;
-    const made = new IssueListBinding(this.root, { ...scope, scope: "project", query: priorityQuery(page.cycleID) });
-    runInAction(() => this.bindings.set(key, made));
-    return made;
+    return this.lists.use(
+      CyclePriorityIssues.key(scope.workspaceID, page),
+      () => new IssueListBinding(this.root, { ...scope, scope: "project", query: priorityQuery(page.cycleID) })
+    );
   };
   /** Reads the cycle's next page by its cursor, after the rows held, in nerve's order: never the cycle page's (R7). */
   fetchNextIssues = (slug: string, page: CyclePage): Promise<PagedGroups | undefined> =>

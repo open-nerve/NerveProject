@@ -36,7 +36,7 @@ vi.mock("@/components/core/render-if-visible-HOC", () => ({
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 const DAY = "2026-10-15";
-const PROJECTS = ["A", "B"];
+const PROJECTS = ["A", "B", "C", "D"];
 /** Five work items of a project, of one group in every layout; nerve gives them three a page. */
 const issuesOf = (project: string) =>
   Array.from({ length: 5 }, (_, n) => ({
@@ -191,6 +191,25 @@ describe.each(Object.keys(LAYOUTS))("a project's page as a %s, opened again", (l
     await quiet();
     expect(shown()).toEqual(first("A"));
     expect(reads(), "A's one read, joined").toEqual(["A from its start", "B from its start"]);
+  });
+
+  it("while its first read is still out, after three other projects' pages: is read anew, its list kept no longer", async () => {
+    hold = true;
+    await open(layout);
+    await act(async () => until(() => held.length === 1, "A's read"));
+    hold = false;
+    for (const project of ["B", "C", "D"]) {
+      // oxlint-disable-next-line no-await-in-loop -- One page after the other.
+      await go(project);
+      // oxlint-disable-next-line no-await-in-loop
+      await has(first(project), `${project}'s first page`);
+    }
+    await go("A");
+    await has(first("A"), "A's first page");
+    await act(async () => lists.A!.answer(held[0]!));
+    await quiet();
+    expect(shown(), "after the first read's answer too").toEqual(first("A"));
+    expect(reads()).toEqual(["A", "B", "C", "D", "A"].map((project) => `${project} from its start`));
   });
 });
 

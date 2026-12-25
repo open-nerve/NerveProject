@@ -257,9 +257,13 @@ export class IssueRootStore {
     for (const list of this.lists) list.reconciled.invalidate();
     for (const resource of this.resources) resource.dispose();
   }
-  registerList(list: IssueListBinding): void {
+  /** From now on the list is told of every write and every read that may concern it, until it is taken off again. */
+  registerList(list: IssueListBinding): () => void {
     this.assertActive();
     this.lists.add(list);
+    return () => {
+      this.lists.delete(list);
+    };
   }
   registerResource(resource: DetailRegistration): () => void {
     this.assertActive();

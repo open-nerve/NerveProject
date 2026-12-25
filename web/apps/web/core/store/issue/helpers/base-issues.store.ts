@@ -12,6 +12,7 @@ import type { IIssueRootStore } from "../root.store";
 import type { IBaseIssueFilterStore } from "./issue-filter-helper.store";
 import { IssueListBinding } from "./issue-list-binding";
 import type { IssueListScope } from "./issue-list-read";
+import { KeptLists } from "./kept-lists";
 
 const sortMidpoint = (a: number, b: number): number => {
   const sum = a + b;
@@ -20,11 +21,11 @@ const sortMidpoint = (a: number, b: number): number => {
 };
 
 /**
- * The layout's selection; each query keeps its own registered reconciliation value. The page's filter store is held for
- * the page's own queries; the base reads nothing of it.
+ * The layout's selection; each query has its own registered reconciliation value, kept while it is of late use
+ * (KeptLists). The page's filter store is held for the page's own queries; the base reads nothing of it.
  */
 export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
-  private readonly bindings = new Map<string, IssueListBinding>();
+  private readonly lists = new KeptLists();
   currentList: IssueListBinding | undefined;
   protected options: IssueListOptions | undefined;
   constructor(
@@ -34,12 +35,10 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
     makeObservable(this, { currentList: observable.ref });
   }
   protected select(scope: IssueListScope, options: IssueListOptions): IssueListBinding {
-    const key = JSON.stringify(scope);
-    let list = this.bindings.get(key);
-    if (!list) {
-      list = new IssueListBinding(this.rootIssueStore, structuredClone(scope));
-      this.bindings.set(key, list);
-    }
+    const list = this.lists.use(
+      JSON.stringify(scope),
+      () => new IssueListBinding(this.rootIssueStore, structuredClone(scope))
+    );
     this.options = options;
     runInAction(() => {
       this.currentList = list;
