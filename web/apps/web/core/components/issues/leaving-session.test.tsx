@@ -246,11 +246,17 @@ describe("signing out with a work item open", () => {
     expect(tab.titleField()!.value).toBe("Mine");
   });
 
-  it("waits until nerve has the comment sent just before, and asks nothing", async () => {
-    await openDetail();
-    const { held, answer } = heldComments();
+  /** The user sends a comment, which nerve does not answer before the test does. */
+  const sendComment = async () => {
+    const comments = heldComments();
     await type(composer()!, "Mine");
     await enter(composer()!);
+    await settled();
+    return comments;
+  };
+  it("waits until nerve has the comment sent just before, and asks nothing", async () => {
+    await openDetail();
+    const { held, answer } = await sendComment();
     await signOut();
     expect([held.length, asked(), outs()]).toEqual([1, false, 0]);
     await answer(held[0]!);
@@ -258,22 +264,40 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs()]).toEqual([false, 1]);
   });
 
-  describe("whose peek has closed at the press on the menu, and sent its last edit", () => {
+  it("asks about the comment sent just before once nerve refuses it", async () => {
+    await openDetail();
+    const { held } = await sendComment();
+    await signOut();
+    await act(async () => held[0]!.answer(problem(500, "internal")));
+    await settled();
+    expect([asked(), outs()]).toEqual([true, 0]);
+    await stay();
+    expect(composer()!.textContent).toBe("Mine");
+  });
+
+  const editTitle = async () => {
+    const texts = heldTexts();
+    await tab.typeTitle("Mine");
+    return texts;
+  };
+  describe.each([
+    ["its last edit", "title", editTitle, { name: "Mine" }],
+    ["a comment", "comment", sendComment, { comment_html: expect.stringContaining("Mine") }],
+  ] as const)("whose peek has closed at the press on the menu, and sent %s", (_what, text, send, body) => {
     const signingOut = async () => {
       await openDetail("peek");
-      const texts = heldTexts();
-      await tab.typeTitle("Mine");
+      const { held, answer } = await send();
       await closings["a press outside"]();
-      expect([peeked(), texts.held.map((call) => call.body)]).toEqual([false, [{ name: "Mine" }]]);
+      expect([peeked(), held.map((call) => call.body)]).toEqual([false, [expect.objectContaining(body)]]);
       await signOut();
       expect([asked(), outs()]).toEqual([false, 0]);
-      return texts;
+      return { held, answer };
     };
     it("waits until nerve has it, and asks nothing", async () => {
       const { held, answer } = await signingOut();
       await answer(held[0]!);
       await settled();
-      expect([asked(), outs(), tab.canonical().name, toasts]).toEqual([false, 1, "Mine", []]);
+      expect([asked(), outs(), toasts]).toEqual([false, 1, []]);
     });
     it("says that nerve refuses it, and signs out: staying would not bring it back", async () => {
       const { held } = await signingOut();
@@ -282,7 +306,7 @@ describe("signing out with a work item open", () => {
       expect([asked(), outs(), toasts.map(({ title }) => title)]).toEqual([
         false,
         1,
-        ["content_files.input.not_saved.title"],
+        [`content_files.input.not_saved.${text}`],
       ]);
     });
   });

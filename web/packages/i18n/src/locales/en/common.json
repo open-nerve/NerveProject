@@ -99,7 +99,8 @@
       },
       "not_saved": {
         "title": "The title of {name} was not saved",
-        "description": "The description of {name} was not saved"
+        "description": "The description of {name} was not saved",
+        "comment": "A comment on {name} was not saved"
       }
     },
     "comment": {

@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { ApiError } from "@/lib/api-error";
+import { isRefusal } from "@/lib/api-error";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
 import { isEdited, type RetainedForm } from "../issues/detail-input-state";
 /** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
@@ -56,7 +56,7 @@ export function useCommentInput(key: string, baseHTML: string) {
       ...previous,
       error,
       rejectedRevision: previous.revision,
-      unknown: !(error instanceof ApiError && error.problem),
+      unknown: !isRefusal(error),
       verified: false,
     }));
   /**
