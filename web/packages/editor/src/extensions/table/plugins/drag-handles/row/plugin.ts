@@ -10,11 +10,7 @@ import { TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReactRenderer } from "@tiptap/react";
 // extensions
-import {
-  findTable,
-  getTableCellWidgetDecorationPos,
-  haveTableRelatedChanges,
-} from "@/extensions/table/table/utilities/helpers";
+import { findTable, getTableCellWidgetDecorationPos } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import type { RowDragHandleProps } from "./drag-handle";
 import { RowDragHandle } from "./drag-handle";
@@ -35,9 +31,9 @@ export const TableRowDragHandlePlugin = (editor: Editor): Plugin<TableRowDragHan
       init: () => ({}),
       apply(tr, prev, oldState, newState) {
         const table = findTable(newState.selection);
-        if (!haveTableRelatedChanges(editor, table, oldState, newState, tr)) {
-          return table !== undefined ? prev : {};
-        }
+        if (!editor.isEditable || !table) return {};
+        // Without handles yet, this is the table that the document starts with: the caret is in it before any change.
+        if (prev.decorations && !tr.docChanged && newState.selection.eq(oldState.selection)) return prev;
 
         const tableMap = TableMap.get(table.node);
 
