@@ -76,6 +76,22 @@ it.each([
   expect(tableRows(editor)).toEqual(whole);
 });
 
+it.each([
+  { short: ["#a #b #c", "#d", "#e f g"], whole: ["#ax #b #c", "#d _ _", "#e f g"] },
+  { short: ["#a #b", "c d e"], whole: ["#ax #b #_", "c d e"] },
+  { short: ["#a b c", "#d", ""], whole: ["#ax b c", "#d _ _", "#_ _ _"] },
+  // a row of headers says nothing about the columns below it
+  { short: ["#a #b", ""], whole: ["#ax #b", "_ _"] },
+  { short: ["#a #b", "", "#c d"], whole: ["#ax #b", "#_ _", "#c d"] },
+  { short: ["#a #b", "", "#c d", "e f", "#g h"], whole: ["#ax #b", "_ _", "#c d", "e f", "#g h"] },
+  { short: ["", "a b"], whole: ["_ _", "ax b"] },
+])("fills a gap with a header only in a row or a column of headers: $short", async ({ short, whole }) => {
+  const editor = await createEditor({ content: rows(...short) });
+  caretIn(editor, "a");
+  typeText(editor, "x");
+  expect(tableRows(editor)).toEqual(whole);
+});
+
 it("makes a table within a cell of another whole, too", async () => {
   const inner = rows("a b", "c d e");
   const editor = await createEditor({
@@ -151,10 +167,14 @@ it("keeps the selection within a cell in such a table, too", async () => {
   expect(editor.state.doc.textBetween(from, to, "|")).toBe("ax");
 });
 
+/** Written as tableRows reads them: a header has a #. */
 const rows = (...lines: string[]) =>
   `<table><tbody>${lines
     .map((line) => line.split(" ").filter(Boolean))
-    .map((cells) => `<tr>${cells.map((cell) => `<td><p>${cell}</p></td>`).join("")}</tr>`)
+    .map((cells) =>
+      cells.map((cell) => (cell.startsWith("#") ? `<th><p>${cell.slice(1)}</p></th>` : `<td><p>${cell}</p></td>`))
+    )
+    .map((cells) => `<tr>${cells.join("")}</tr>`)
     .join("")}</tbody></table>`;
 
 const press = (label: string) => (editor: Editor) => {

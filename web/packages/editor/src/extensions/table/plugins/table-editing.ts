@@ -72,10 +72,27 @@ const changedTables = (old: Node, current: Node) => {
 /** Whether a table has places without a cell, or cells that overlap or go on below its end. */
 const isRagged = (table: Node) => !!TableMap.get(table).problems?.some(({ type }) => type !== "colwidth mismatch");
 
+/** Says of a place without a cell whether a header goes there: in a first row of headers, or a column of them below it. */
+const headerPlaces = (table: Node) => {
+  const { map, width } = TableMap.get(table);
+  const headers = new Set<number>();
+  table.forEach((row, start) =>
+    row.forEach(({ type }, at) => void (type.spec.tableRole === "header_cell" && headers.add(start + 1 + at)))
+  );
+  const first = map.slice(0, width).filter(Boolean);
+  const hasHeaderRow = first.length > 0 && first.every((cell) => headers.has(cell));
+  const columns = new Map<number, boolean>();
+  map.forEach((cell, at) => {
+    if (!cell || (hasHeaderRow && at < width)) return;
+    columns.set(at % width, headers.has(cell) && columns.get(at % width) !== false);
+  });
+  return (row: number, column: number) => (row === 0 && hasHeaderRow) || columns.get(column);
+};
+
 /** Gives the table at `pos` all of its cells, or removes it if it has none. */
 const makeWhole = (tr: Transaction, pos: number): void => {
   const table = tr.doc.nodeAt(pos)!;
-  const { problems, width } = TableMap.get(table);
+  const { problems, map, width } = TableMap.get(table);
   if (!width) return void tr.delete(pos, pos + table.nodeSize);
 
   const changed = new Map<number, Attrs>();
@@ -90,15 +107,22 @@ const makeWhole = (tr: Transaction, pos: number): void => {
   for (const [at, attrs] of changed) tr.setNodeMarkup(pos + 1 + at, null, attrs);
   // Only once no cells overlap is it known which places have none.
   if (changed.size) return makeWhole(tr, pos);
+  if (!problems) return;
 
   // The cells that a row lacks go to its end, where they are seen to be missing. From the last row up, so that the ends
   // of the others stay where they are.
   const $rows = tr.doc.resolve(pos + 1);
-  for (const problem of (problems ?? []).toReversed()) {
+  const isHeader = headerPlaces(table);
+  const types = tableNodeTypes(table.type.schema);
+  for (const problem of problems.toReversed()) {
     if (problem.type !== "missing") continue;
-    const cell = table.child(problem.row).lastChild?.type ?? tableNodeTypes(table.type.schema).cell;
-    const cells = Array.from({ length: problem.n }, () => cell.createAndFill()!);
-    tr.insert($rows.posAtIndex(problem.row + 1) - 1, cells);
+    const { row } = problem;
+    const cells = map
+      .slice(row * width, (row + 1) * width)
+      .flatMap((cell, column) =>
+        cell ? [] : (isHeader(row, column) ? types.header_cell : types.cell).createAndFill()!
+      );
+    tr.insert($rows.posAtIndex(row + 1) - 1, cells);
   }
 };
 
