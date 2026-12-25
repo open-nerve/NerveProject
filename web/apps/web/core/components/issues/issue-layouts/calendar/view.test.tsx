@@ -65,6 +65,28 @@ it("the mobile selected-day section is mounted once", async () => {
     1
   );
 });
+it("the mobile section makes a new work item on the day chosen, not on the one it showed first", async () => {
+  await mount();
+  const pressed = (among: ParentNode, selector: string, name: string) =>
+    act(async () =>
+      [...among.querySelectorAll<HTMLElement>(selector)].find((node) => node.textContent?.trim() === name)!.click()
+    );
+  await act(async () => document.querySelector<HTMLElement>(`button[aria-label="${destinationDate}"]`)!.click());
+  const section = [...document.querySelectorAll("p")].find(
+    (node) => node.textContent === "1 January, 2027"
+  )!.parentElement!;
+  await pressed(section, "button", "issue.add.label");
+  await pressed(document, '[role="menuitem"]', "issue.add.label");
+  const name = section.querySelector<HTMLInputElement>('input[name="name"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "New");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => name.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  const created = () => tab.nerve.calls.filter((call) => call.method === "POST");
+  await until(() => created().length === 1, "the new work item");
+  expect(created()[0]!.body).toMatchObject({ name: "New", target_date: destinationDate });
+});
 it("keeps the navigated week and both date ranges when a confirmed start-of-week preference changes", async () => {
   await mount("week");
   await act(async () =>
