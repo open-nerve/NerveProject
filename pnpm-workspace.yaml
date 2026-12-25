@@ -21,11 +21,11 @@ catalog:
   "@headlessui/react": "^2.2.10"
   "@makeplane/propel": "0.3.0"
   "@popperjs/core": "^2.11.8"
-  "@react-router/dev": "8.3.0"
-  "@react-router/node": "8.3.0"
+  "@react-router/dev": "8.5.3"
+  "@react-router/node": "8.5.3"
   "@tailwindcss/postcss": "4.1.17"
   "@tailwindcss/typography": "0.5.19"
-  "@tiptap/core": "^2.22.3"
+  "@tiptap/core": "^2.27.3"
   "@tiptap/extension-blockquote": "^2.22.3"
   "@tiptap/extension-image": "^2.22.3"
   "@tiptap/extension-mention": "^2.22.3"
@@ -57,7 +57,7 @@ catalog:
   "hast": "^1.0.0"
   "hast-util-to-mdast": "^10.1.2"
   "highlight.js": "^11.8.0"
-  "i18next": "25.10.9"
+  "i18next": "26.3.4"
   "i18next-icu": "2.4.3"
   "i18next-resources-to-backend": "1.2.1"
   "isbot": "^5.1.31"
@@ -85,7 +85,7 @@ catalog:
   "react-i18next": "16.6.6"
   "react-is": "^19.2.8"
   "react-popper": "^2.3.0"
-  "react-router": "8.3.0"
+  "react-router": "8.5.3"
   "recharts": "^2.15.4"
   "rehype-parse": "^9.0.1"
   "rehype-remark": "^10.0.1"
@@ -103,8 +103,8 @@ catalog:
   "unified": "^11.0.5"
   "use-font-face-observer": "^1.3.0"
   "uuid": "14.0.0"
-  "vite": "8.0.16"
-  "vitest": "^4.1.11"
+  "vite": "8.1.7"
+  "vitest": "^4.1.12"
 
 overrides:
   # Force a single React across the whole graph. With node-linker=isolated,
@@ -116,43 +116,39 @@ overrides:
   react-is: "catalog:"
   "@types/react": "catalog:"
   "@types/react-dom": "catalog:"
-  # @react-router/serve v8 needs Express 5 — it mounts with the Express 5 path syntax
-  # `app.all("/{*splat}")`, which Express 4 silently fails to match, 404ing every route.
-  "@react-router/serve>express": "^5.2.1"
   mdast-util-to-hast: 13.2.1
   valibot: 1.4.2
   glob: 11.1.0
-  # brace-expansion <5.0.9 has two DoS advisories (GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895,
-  # the second bypasses the first's mitigation).
-  brace-expansion: 5.0.9
+  # brace-expansion <5.0.12 has DoS advisories, the last of them GHSA-q2hr-2g5m-vwhr.
+  brace-expansion: 5.0.12
   nanoid: 3.3.18
   esbuild: 0.28.1
   "@babel/core": 7.29.7
   "@babel/helpers": 7.29.7
   "@babel/runtime": 7.29.7
   chokidar: 3.6.0
-  prosemirror-view: 1.40.0
+  prosemirror-view: 1.42.5
   typescript: "catalog:"
   vite: "catalog:"
-  qs: 6.16.0
   diff: 5.2.2
   lodash-es: "catalog:"
   lodash: 4.18.1
-  markdown-it: 14.2.0
+  markdown-it: 14.3.3
   "minimatch@10": 10.2.3
   picomatch: 2.3.2
   "yaml@2": 2.8.3
-  "router>path-to-regexp": "^8.4.2"
   defu: 6.1.5
   postcss: 8.5.25
   uuid: "catalog:"
   "js-yaml@4": 4.3.2
   linkify-it: 5.0.2
-  body-parser: 1.20.6
-  morgan: 1.12.0
   # Prototype pollution and unbounded query-cache growth, both reachable as DoS
   # (CVE-2026-73088 / CVE-2026-73089).
   browserslist: ">=4.28.7"
+  # Held at a vulnerable version by an exact pin: tinypool by oxfmt, postcss-selector-parser by
+  # @tailwindcss/typography. An entry goes once the package that pins it moves on.
+  tinypool: 2.1.2
+  postcss-selector-parser: 6.1.6
 
 allowBuilds:
   esbuild: true

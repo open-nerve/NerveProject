@@ -605,7 +605,7 @@
       "name": "callout-icon-injection",
       "input": "<div data-block-type=\"callout-component\" data-logo-in-use=\"icon\" data-icon-name=\"&lt;/icon&gt;&lt;img src=x onerror=boom&gt;\"><p>Note</p></div>",
       "sanitized": "<div data-block-type=\"callout-component\" data-logo-in-use=\"icon\" data-icon-name=\"&lt;/icon&gt;&lt;img src=x onerror=boom&gt;\"><p>Note</p></div>",
-      "reserialized": "<div data-icon-name=\"</icon><img src=x onerror=boom>\" data-emoji-unicode=\"128161\" data-logo-in-use=\"icon\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
+      "reserialized": "<div data-icon-name=\"&lt;/icon&gt;&lt;img src=x onerror=boom&gt;\" data-emoji-unicode=\"128161\" data-logo-in-use=\"icon\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "resanitized": "<div data-icon-name=\"&lt;/icon&gt;&lt;img src=x onerror=boom&gt;\" data-emoji-unicode=\"128161\" data-logo-in-use=\"icon\" data-block-type=\"callout-component\"><p class=\"editor-paragraph-block\">Note</p></div>",
       "editable": false,
       "expected_text": "Note",
