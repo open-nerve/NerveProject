@@ -287,7 +287,7 @@ it("a work item missing after an attachment change leaves the list through its r
   const change = await readIssue(many, problem(404, "not_found"));
   expect(chips()).not.toContain("content_files.title51");
   await until(() => lists().length === 2, "re-read for the missing row");
-  await act(async () => lists()[1]!.answer(json(200, pageOf("list", [single], "page:2", 2))));
+  await act(async () => lists()[1]!.answer(json(200, pageOf("list", [single, zero]))));
   await act(async () => change.done);
   expect(chips()).toEqual(["content_files.title1"]);
   expect(host.textContent).not.toContain("many");

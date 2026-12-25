@@ -34,7 +34,7 @@ function deferred() {
     resolve = done;
     reject = fail;
   });
-  return { resolve, reject, read: vi.fn(() => promise) };
+  return { resolve, reject, read: vi.fn((_after?: Value) => promise) };
 }
 
 const disposers: (() => void)[] = [];
@@ -251,6 +251,105 @@ describe("Reconciled partial reads", () => {
       { ...initial, left: 99, stale: true },
     ]);
     for (const read of [oldWhole, oldPart, next]) expect(read.read).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** Reads left in two requests, the second sent once the first is in. */
+const inTwo = (held: Reconciled<Value>, one: ReturnType<typeof deferred>, two: ReturnType<typeof deferred>) =>
+  held.fetchPages(
+    "left",
+    async (send) => {
+      const first = await send(one.read);
+      await send(() => two.read(first));
+    },
+    (value, answer) => ({ ...value, left: value.left + answer.left })
+  );
+
+// A part read in several requests is shown once all are in, as if each had been written as it came and what nerve
+// confirmed in between made on it.
+describe("Reconciled reads of a part in several requests", () => {
+  it("shows nothing of it before the last answer, which gets the one before to go on from", async () => {
+    const { held, history } = watched();
+    await held.fetch(async () => initial);
+    const [one, two] = [deferred(), deferred()];
+    const reading = inTwo(held, one, two);
+    await vi.waitFor(() => expect(one.read).toHaveBeenCalledTimes(1));
+    expect(two.read).not.toHaveBeenCalled();
+    const first = { ...initial, left: 10 };
+    one.resolve(first);
+    await vi.waitFor(() => expect(two.read).toHaveBeenCalledExactlyOnceWith(first));
+    expect(history).toEqual([undefined, initial]);
+    two.resolve({ ...initial, left: 100 });
+    expect(await reading).toEqual({ ...initial, left: initial.left + 110 });
+    expect(history).toEqual([undefined, initial, { ...initial, left: initial.left + 110 }]);
+  });
+
+  it("makes a change on the answers in when it is confirmed, and again on each one still out, by that answer alone", async () => {
+    const { held } = watched();
+    await held.fetch(async () => initial);
+    const [one, two] = [deferred(), deferred()];
+    const reading = inTwo(held, one, two);
+    const made: [name: string, left: number, answered: number | undefined][] = [];
+    const change =
+      (name: string): Change<Value> =>
+      (value, answer) => {
+        made.push([name, value.left, answer?.left]);
+        return { ...value, mark: name };
+      };
+    held.confirm(change("during the first"));
+    one.resolve({ ...initial, left: 10 });
+    await vi.waitFor(() => expect(two.read).toHaveBeenCalled());
+    held.confirm(change("during the second"));
+    made.length = 0;
+    two.resolve({ ...initial, left: 100 });
+    expect(await reading).toMatchObject({ left: initial.left + 110, mark: "during the second" });
+    expect(made).toEqual([
+      ["during the first", initial.left + 10, 10],
+      ["during the second", initial.left + 10, undefined],
+      ["during the second", initial.left + 110, 100],
+    ]);
+  });
+
+  it("keeps what another part answered, and what the value received, meanwhile", async () => {
+    const { held } = watched();
+    await held.fetch(async () => initial);
+    const [one, two] = [deferred(), deferred()];
+    const reading = inTwo(held, one, two);
+    one.resolve({ ...initial, left: 10 });
+    await vi.waitFor(() => expect(two.read).toHaveBeenCalled());
+    await held.fetchPart("right", async () => ({ ...initial, right: 20 }), mergeRight);
+    held.receive({ ...initial, mark: "received" }, (value, answer) => ({ ...value!, mark: answer.mark }));
+    two.resolve({ ...initial, left: 100 });
+    expect(await reading).toEqual({ ...initial, left: initial.left + 110, right: 20, mark: "received" });
+  });
+
+  it.each(["a newer read of the part", "an invalidation"])("sends no more once %s has taken over", async (by) => {
+    const { held } = watched();
+    await held.fetch(async () => initial);
+    const [one, two] = [deferred(), deferred()];
+    const reading = inTwo(held, one, two);
+    if (by === "an invalidation") held.invalidate();
+    else await held.fetchPart("left", async () => ({ ...initial, left: 5 }), mergeLeft);
+    one.resolve({ ...initial, left: 10 });
+    expect(await reading).toBeUndefined();
+    expect(two.read).not.toHaveBeenCalled();
+    expect(held.value?.left).toBe(by === "an invalidation" ? initial.left : 5);
+  });
+
+  it("writes nothing when one of its requests fails, and says why", async () => {
+    const { held, history } = watched();
+    await held.fetch(async () => initial);
+    const [one, two] = [deferred(), deferred()];
+    const reading = inTwo(held, one, two);
+    one.resolve({ ...initial, left: 10 });
+    await vi.waitFor(() => expect(two.read).toHaveBeenCalled());
+    const error = new Error("the second page's failure");
+    const rejection = expect(reading).rejects.toBe(error);
+    two.reject(error);
+    await rejection;
+    expect(history).toEqual([undefined, initial]);
+    held.confirm((value) => ({ ...value, mark: "later" }));
+    expect(held.value).toEqual({ ...initial, mark: "later" });
   });
 });
 

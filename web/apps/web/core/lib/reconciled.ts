@@ -15,6 +15,17 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
  */
 export type Change<V> = (value: V, answered?: V) => V;
 
+/** Sends one of the requests of a read that takes several, and gives its answer once the read has taken it up. */
+export type Send<V> = (request: () => Promise<V>) => Promise<V>;
+
+/** A read of one part, out. */
+type PartRead<V> = {
+  /** What it makes of the value held as it ends: each answer merged, and each change confirmed since the first. */
+  readonly steps: ((value: V) => V)[];
+  /** The changes confirmed while a request is out, for each request that is: they are made again on its answer. */
+  readonly out: Set<Change<V>[]>;
+};
+
 /** The answers written so far, of every Reconciled value: each fetch's answer written takes the next number. */
 let answersWritten = 0;
 
@@ -40,9 +51,8 @@ export class Reconciled<V> {
    * older fetch still out writes nothing).
    */
   private changesDuringFetch: Change<V>[] | undefined = undefined;
-  /** Monotonic identities prevent a completed/invalidated part from matching a later read of the same part. */
-  private partSequence = 0;
-  private readonly parts = new Map<string, { sequence: number; changes: Change<V>[] }>();
+  /** The newest read of each part, while it is out: the one read of the part that may write. */
+  private readonly parts = new Map<string, PartRead<V>>();
 
   constructor() {
     makeObservable(this, { value: observable.ref, answeredAt: observable });
@@ -78,21 +88,46 @@ export class Reconciled<V> {
   }
 
   /**
-   * Reads one part of an already fetched value. The newest read of each part owns its changes; independent parts
-   * merge into the value held when they answer, then replay their confirmations with the original read as proof.
-   * A whole fetch or invalidate supersedes every older part, including its failures.
+   * Reads one part of an already fetched value in one request. The newest read of each part owns its changes;
+   * independent parts merge into the value held when they answer, then replay their confirmations with the original
+   * read as proof. A whole fetch or invalidate supersedes every older part, including its failures.
    */
-  async fetchPart(part: string, read: () => Promise<V>, merge: (held: V, answer: V) => V): Promise<V | undefined> {
+  fetchPart(part: string, read: () => Promise<V>, merge: (held: V, answer: V) => V): Promise<V | undefined> {
+    return this.fetchPages(part, (send) => send(read), merge);
+  }
+
+  /**
+   * Reads one part in as many requests as read sends, and shows it once read has ended: what is shown is then what it
+   * would be had each answer been written as it came (fetchPart), the changes confirmed in between made on it. Nothing
+   * is sent, nor written, once another read or invalidate has taken over.
+   */
+  async fetchPages(
+    part: string,
+    read: (send: Send<V>) => Promise<unknown>,
+    merge: (held: V, answer: V) => V
+  ): Promise<V | undefined> {
     if (this.value === undefined) return undefined;
-    const sequence = ++this.partSequence;
-    const changes: Change<V>[] = [];
-    this.parts.set(part, { sequence, changes });
-    const current = () => this.parts.get(part)?.sequence === sequence;
+    const reading: PartRead<V> = { steps: [], out: new Set() };
+    this.parts.set(part, reading);
+    const current = () => this.parts.get(part) === reading;
+    const send: Send<V> = async (request) => {
+      if (!current()) throw new Error("Another read has taken over");
+      const changes: Change<V>[] = [];
+      reading.out.add(changes);
+      let answer: V;
+      try {
+        answer = await request();
+      } finally {
+        reading.out.delete(changes);
+      }
+      // In the same turn as the changes stop being gathered: one confirmed from now on is a step after this one.
+      reading.steps.push((value) => changes.reduce<V>((made, change) => change(made, answer), merge(value, answer)));
+      return answer;
+    };
     try {
-      const fetched = await read();
-      if (!current()) return undefined;
-      const merged = merge(this.value, fetched);
-      const value = changes.reduce<V>((made, change) => change(made, fetched), merged);
+      await read(send);
+      if (!current() || this.value === undefined) return undefined;
+      const value = reading.steps.reduce<V>((made, step) => step(made), this.value);
       runInAction(() => {
         this.value = value;
         this.answeredAt = ++answersWritten;
@@ -118,8 +153,7 @@ export class Reconciled<V> {
     runInAction(() => {
       if (this.value !== undefined) this.value = change(this.value);
     });
-    this.changesDuringFetch?.push(change);
-    for (const { changes } of this.parts.values()) changes.push(change);
+    this.keep(change);
   }
 
   /** Accept an independent answer, retaining the same merge during every outstanding read. */
@@ -130,9 +164,17 @@ export class Reconciled<V> {
       this.value = value;
       this.answeredAt = ++answersWritten;
     });
-    this.changesDuringFetch?.push(merge);
-    for (const { changes } of this.parts.values()) changes.push(merge);
+    this.keep(merge);
     return value;
+  }
+
+  /** Saves a change made on the held value for every read out, whose answers may have been given before it. */
+  private keep(change: Change<V>): void {
+    this.changesDuringFetch?.push(change);
+    for (const { steps, out } of this.parts.values()) {
+      for (const changes of out) changes.push(change);
+      if (steps.length) steps.push((value) => change(value));
+    }
   }
 }
 

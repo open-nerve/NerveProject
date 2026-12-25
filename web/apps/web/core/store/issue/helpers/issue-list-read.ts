@@ -43,6 +43,8 @@ export type ReadRequest = Readonly<{
   first: boolean;
   cursor: string | null;
   lower: Boundary | null;
+  /** How many rows of each group to ask for, where it is not the list's own page. */
+  limit?: number;
 }>;
 
 /** The user's role in the scope now; undefined without one, or when the slug no longer names the scope's workspace. */
@@ -79,8 +81,10 @@ export async function readPage(
   const currentScope = () => scopeRole(list.root, list.scope) === role && allowsRole(list.scope, role);
   const { part, first, cursor, lower } = request;
   const token = list.root.captureRead(list.scope.scope === "member");
+  const limit = request.limit === undefined ? {} : { limit: request.limit };
   const query = {
     ...list.scope.query,
+    ...limit,
     ...(part
       ? {
           ...(list.scope.query.group_by ? { group_key: part.group } : {}),
@@ -101,6 +105,7 @@ export async function readPage(
         : // flat: a later page names its cursor alone
           await list.root.listApi.listWorkspace(scope.workspaceSlug, {
             ...scope.query,
+            ...limit,
             ...(part && !first && cursor ? { cursor } : {}),
           });
   const projects = list.scope.scope === "project" ? [list.scope.projectID] : (list.scope.query.project_id ?? []);

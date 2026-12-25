@@ -1,13 +1,16 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
-import { mergePages, pagePartKey, type PageAnswer, type PagePart, type PagedGroups } from "@/lib/paged-groups";
+import type { Send } from "@/lib/reconciled";
+import { groupAt, mergePages, pagePartKey, type PageAnswer, type PagePart, type PagedGroups } from "@/lib/paged-groups";
 import type { IssueListBinding } from "./issue-list-binding";
 import { readPage, type ReadRequest } from "./issue-list-read";
 
 /** What a read from its start reads again when it is of no one part. */
 const WHOLE = "whole";
 const keyOf = (part: PagePart | null) => (part ? pagePartKey(part) : WHOLE);
+/** The most rows of a group nerve gives in a page. */
+const MOST = 100;
 
 /** A read's own answer, as nerve gave it: never a value it was merged into. */
 export function pageAnswer(value: PagedGroups): PageAnswer {
@@ -47,12 +50,11 @@ export class IssueListPages {
     runInAction(() => this.starting.set(key, ended));
     const sent = list.root.readSerial;
     try {
-      const read = () => this.read({ part, first: true, cursor: null, lower: null });
       const unread = list.value === undefined;
       if (part === null && !unread) list.reconciled.invalidate();
       const value = await (part === null && unread
-        ? list.reconciled.fetch(read)
-        : list.reconciled.fetchPart(key, read, this.merge));
+        ? list.reconciled.fetch(() => this.read({ part, first: true, cursor: null, lower: null }))
+        : list.reconciled.fetchPages(key, (send) => this.toWhereItWas(part, send), this.merge));
       if (value !== undefined) return value;
       // Voided by a deletion alone, a first page is sent again while it is still wanted, as nobody asks twice for a
       // stale part, nor for a list that shows nothing yet.
@@ -63,6 +65,34 @@ export class IssueListPages {
       if (list.root.active && this.starting.get(key) === ended) runInAction(() => this.starting.delete(key));
       end();
     }
+  }
+  /**
+   * Reads part, or the whole list, from its start down to where the user has read: as many rows of each group as it
+   * shows him. The first page of a grouped list is its own one; a read of one part asks at once for as many of its rows
+   * as a page may hold. Each part then goes on by nerve's cursor, however few rows a page came with.
+   */
+  private async toWhereItWas(part: PagePart | null, send: Send<PagedGroups>): Promise<void> {
+    const { list } = this;
+    const rows = (one: PagePart) => list.group(one.group, one.subgroup)?.rows.length ?? 0;
+    const { group_by, limit: own } = list.scope.query;
+    const only = part ?? (group_by ? undefined : { group: "" });
+    const limit = only && own !== undefined ? Math.max(own, Math.min(MOST, rows(only))) : own;
+    const first = await send(() => this.read({ part, first: true, cursor: null, lower: null, limit }));
+    await Promise.all(
+      pageAnswer(first).read.rowParts.map(async (one) => {
+        let page = groupAt(first, one);
+        let missing = rows(one) - (page?.rows.length ?? 0);
+        while (page?.nextCursor && missing > 0) {
+          const { nextCursor: cursor, cursorBoundary: lower } = page;
+          // oxlint-disable-next-line no-await-in-loop -- Each page begins where the one before it ends.
+          const next = await send(() =>
+            this.read({ part: one, first: false, cursor, lower, limit: Math.min(MOST, missing) })
+          );
+          page = groupAt(next, one);
+          missing -= page?.rows.length ?? 0;
+        }
+      })
+    );
   }
   /**
    * Reads part on from where it ends; gives the list as it is when part has no page more. A read of it from its start

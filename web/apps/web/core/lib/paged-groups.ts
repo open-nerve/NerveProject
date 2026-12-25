@@ -217,8 +217,8 @@ export type ConfirmedIssueChange = {
 };
 export type GroupChangeResult = { value: PagedGroups; verifyIds: string[] };
 
-/** Internal operations are shared with raw replay; neither path mutates its inputs. */
-function groupAt(value: PagedGroups, part: PagePart): Group | undefined {
+/** The group, or the cell of a lane, that part names. */
+export function groupAt(value: PagedGroups, part: PagePart): Group | undefined {
   const group = value.groups.get(part.group);
   return part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup);
 }
