@@ -41,7 +41,8 @@ services:
       POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
     configs:
-      # 镜像只在第一次初始化（卷还是空的）时执行它
+      # 镜像只在第一次初始化（卷还是空的）时执行它。中途失败或被打断过也算初始化过：要重来，先 docker compose down -v
+      # （README“安装（示例 compose）”第 4 步）
       - source: nerve-database
         target: /docker-entrypoint-initdb.d/nerve.sql
     volumes:
@@ -49,8 +50,13 @@ services:
       # 挂在旧的 data 子目录上数据不进卷
       - db-data:/var/lib/postgresql
     healthcheck:
+      # 真的以 nerve 进 nerve 库查一句：初始化失败或被打断过的库照样接受连接，却没有这个角色与库，不能算健康。
+      # 先以 postgres 看库在不在：以没有的角色直接去连，每探一次日志里就多一条 FATAL。
       # 走 TCP：初始化时的临时服务只听 unix 套接字，不会被当成就绪
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nerve", "-d", "nerve"]
+      test:
+        - CMD-SHELL
+        - psql -h 127.0.0.1 -U postgres -Atc "SELECT datname FROM pg_database" | grep -qx nerve
+          && psql -h 127.0.0.1 -U nerve -d nerve -Atc "SELECT 1"
       interval: 10s
       timeout: 5s
       retries: 5
