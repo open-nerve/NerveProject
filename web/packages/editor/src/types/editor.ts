@@ -117,7 +117,8 @@ export type IEditorProps = {
   isTouchDevice?: boolean;
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
-  onChange?: (json: object, html: string, options?: { isMigrationUpdate?: boolean }) => void;
+  /** The html of a document that is again the one that was opened is the HTML it was opened from, to the letter. */
+  onChange?: (json: object, html: string) => void;
   onTransaction?: () => void;
   placeholder?: string | ((isFocused: boolean, value: string) => string);
   showPlaceholderOnEmpty?: boolean;

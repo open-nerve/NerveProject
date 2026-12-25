@@ -6,7 +6,7 @@
 
 import type { Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useContext, useRef } from "react";
 // nerve utils
 import { cn } from "@nerve/utils";
 // constants
@@ -32,53 +32,6 @@ export function EditorContainer(props: Props) {
   const labels = useContext(EditorLabelsContext);
   // refs
   const containerRef = useRef<HTMLDivElement>(null);
-  const hasScrolledOnce = useRef(false);
-  const scrollFrame = useRef<number | null>(null);
-  const scrollToNode = useCallback(
-    (nodeId: string) => {
-      if (editor.isDestroyed) return false;
-
-      const doc = editor.state.doc;
-      let pos: number | null = null;
-
-      doc.descendants((node, position) => {
-        if (node.attrs && node.attrs.id === nodeId) {
-          pos = position;
-          return false;
-        }
-      });
-
-      if (pos === null) {
-        return false;
-      }
-
-      const nodePosition = pos;
-      scrollFrame.current = requestAnimationFrame(() => {
-        scrollFrame.current = null;
-        if (editor.isDestroyed || !containerRef.current?.isConnected) return;
-        const domNode = editor.view.nodeDOM(nodePosition);
-        if (domNode instanceof HTMLElement) {
-          domNode.scrollIntoView({ behavior: "instant", block: "center" });
-        }
-        hasScrolledOnce.current = true;
-      });
-
-      return true;
-    },
-
-    [editor]
-  );
-
-  useEffect(() => {
-    const nodeId = window.location.href.split("#")[1];
-    if (nodeId && !hasScrolledOnce.current) {
-      scrollToNode(nodeId);
-    }
-    return () => {
-      if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
-      scrollFrame.current = null;
-    };
-  }, [scrollToNode]);
 
   const continueWriting = () => {
     if (!editor) return;

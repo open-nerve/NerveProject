@@ -112,6 +112,15 @@ it("native image selection publishes only the confirmed ID, with busy feedback a
   expect(tab.ref.isEditorReadyToDiscard()).toBe(true);
   expect(tab.read).toHaveBeenCalledWith(TARGET_IMAGE);
 });
+it("uploads the file picked for one of the images that an API client stored without a file or an id", async () => {
+  const tab = await fixture("<image-component></image-component><image-component></image-component>");
+  const input = tab.host.querySelectorAll<HTMLInputElement>('input[type="file"]')[1]!;
+  Object.defineProperty(input, "files", { value: [nativeImage()], configurable: true });
+  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(tab.pending).toHaveLength(1);
+  await act(async () => tab.pending[0]!.resolve(TARGET_IMAGE));
+  expect(tab.editor.state.doc.children.map((image) => image.attrs.src as unknown)).toEqual([null, TARGET_IMAGE]);
+});
 it.each(["text/nerve-editor-html", "text/html"])(
   "untrusted %s pasted UUIDs always duplicate, never save the source ID",
   async (kind) => {
@@ -119,7 +128,7 @@ it.each(["text/nerve-editor-html", "text/html"])(
     await act(async () => {
       imageClipboard(
         tab.editor,
-        `<p>Copied</p><image-component src="${SOURCE_IMAGE}" status="uploaded" id="forged" data-id="same-document"></image-component>`,
+        `<p>Copied</p><image-component src="${SOURCE_IMAGE}" status="uploaded" id="forged"></image-component>`,
         kind
       );
     });
@@ -187,7 +196,7 @@ it.each(["upload", "copy"] as const)(
     const view = tab.editor.view;
     const start = onlyImage(tab.editor);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, start.pos)));
-    // A drag that starts inside this editor is a move: the block keeps its id (UniqueID treats others as pastes).
+    // A drag that starts inside this editor is a move, not a paste
     view.dom.dispatchEvent(new Event("dragstart", { bubbles: true }));
     view.dragging = { slice: view.state.selection.content(), move: true };
     vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: view.state.doc.content.size, inside: -1 });

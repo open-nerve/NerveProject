@@ -6,6 +6,6 @@
 
 export enum CORE_EDITOR_META {
   ADD_TO_HISTORY = "addToHistory",
-  /** The transaction puts another document in place of the old one, which is not to be undone to. */
+  /** The transaction puts another document, read from { html }, in place of the old one, which is not to be undone to. */
   REPLACES_DOCUMENT = "replacesDocument",
 }

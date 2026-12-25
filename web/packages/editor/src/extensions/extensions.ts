@@ -40,7 +40,6 @@ import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomStarterKitExtension } from "./starter-kit";
 import { StoredHTMLExtension } from "./stored-html";
 import { CustomTaskItemExtension, CustomTaskListExtension } from "./task-list";
-import { UniqueID } from "./unique-id/extension";
 
 type TArguments = Pick<
   IEditorProps,
@@ -97,7 +96,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     }),
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
-    StoredHTMLExtension,
+    StoredHTMLExtension(),
     LineBreakExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
@@ -121,7 +120,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
       getEditorMetaData,
       isTouchDevice,
     }),
-    UniqueID,
   ];
 
   if (!disabledExtensions.includes("image")) {

@@ -47,7 +47,7 @@ describe("the extensions every editor installs", () => {
   });
 
   it("keeps the nodes the description, the comments and the history view need", () => {
-    for (const name of ["mention", "imageComponent", "table", "markdown", "uniqueID", "emoji"]) {
+    for (const name of ["mention", "imageComponent", "table", "markdown", "emoji"]) {
       expect(names()).toContain(name);
     }
   });

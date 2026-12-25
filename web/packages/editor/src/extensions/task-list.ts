@@ -38,7 +38,6 @@ const splitByKind = (list: Element) => {
       const task = isTask(child);
       if (tasks !== undefined && task !== tasks) {
         const next = list.cloneNode() as Element;
-        next.removeAttribute("data-id");
         if (next instanceof HTMLOListElement) next.start += count;
         run.after(next);
         run = next;

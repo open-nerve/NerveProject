@@ -1,13 +1,23 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditorContent } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Selection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
-import { bare, createEditor, destroyEditors, getEditorMetaData, pasteText } from "./editor-test-fixture";
+import { getDocumentHTML } from "@/extensions/stored-html";
+import {
+  bare,
+  createEditor,
+  destroyEditors,
+  getEditorMetaData,
+  pasteText,
+  withoutBlockIds,
+} from "./editor-test-fixture";
 
 // What the server stores is HTML, written by this editor or by an API client. Opening it must show that HTML and
 // nothing else: it is never read as Markdown.
@@ -16,7 +26,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
 const noExtensionsDisabled: never[] = [];
-const onChange = vi.fn<(json: object, html: string, options?: { isMigrationUpdate?: boolean }) => void>();
+const onChange = vi.fn<(json: object, html: string) => void>();
 
 let root: Root | undefined;
 let editor: Editor | null = null;
@@ -38,14 +48,21 @@ function Host({ editable, initialValue }: Props) {
   return <EditorContent editor={editor} />;
 }
 
+/** Lets the editor do what it leaves for a later task, such as its "create" event and what follows a focus. */
+const settle = () =>
+  act(async () => {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(5_000);
+    else await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
 const render = async (props: Props) => {
   root ??= createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root!.render(<Host {...props} />));
-  // the editor finishes setting up (its block ids) in its "create" event, one task later
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  await settle();
 };
 
 afterEach(async () => {
+  vi.useRealTimers();
   await act(async () => root?.unmount());
   root = undefined;
   editor = null;
@@ -348,7 +365,7 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
       expect(read("image-component", "src", "alt", "title")).toEqual(["0010", "true", "00"]);
     });
 
-    it("gives back exactly what the editor wrote, classes and block ids included", async () => {
+    it("gives back exactly what the editor wrote, but for the block ids that it once put there", async () => {
       const html =
         '<h2 class="editor-heading-block" data-id="h">Build *once*</h2>' +
         '<pre class="" data-id="c"><code class="language-go">x := 1\n\n\tfmt.Println(x)\n\n// __init__</code></pre>' +
@@ -358,7 +375,7 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
         '<label><input type="checkbox" checked="checked"><span></span></label>' +
         '<div><p class="editor-paragraph-block" data-id="x"> one, after a space</p></div></li></ul>';
       await entries[entry](editable, html);
-      expect(editor!.getHTML()).toBe(html);
+      expect(editor!.getHTML()).toBe(withoutBlockIds(html));
     });
 
     it("reads the line breaks between an API client's blocks as layout, not as text or paragraphs", async () => {
@@ -406,30 +423,40 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
   });
 });
 
-it.each([
-  { name: "a blank line in its code", html: BLANK_LINE_IN_CODE, opened: BLANK_LINE_IN_CODE },
-  { name: "highlighted code", ...HIGHLIGHTED_CODE },
-  ...["code in a link", "code in <s>"].map((name) => {
-    const { html } = STORED.find((stored) => stored.name === name)!;
-    return { name, html, opened: html };
-  }),
-])("changes nothing but the block ids when a description with $name is only opened", async ({ html, opened }) => {
-  await render({ editable: true, initialValue: html });
-  expect(onChange).toHaveBeenCalled();
-  for (const [, saved, options] of onChange.mock.calls) {
-    expect(options).toEqual({ isMigrationUpdate: true });
-    expect(saved).toContain("data-id=");
-    expect(bare(saved)).toBe(opened);
-  }
-});
+type RichText = { name: string; input: string; sanitized: string; reserialized: string };
+const { cases } = JSON.parse(readFileSync("../../../api/testdata/issue-richtext.json", "utf8")) as {
+  cases: RichText[];
+};
 
-it("reports no change when every block of an opened description already has its id", async () => {
-  await render({
-    editable: true,
-    initialValue: '<p data-id="p">before</p><pre data-id="c"><code>a\n\nb</code></pre><p data-id="q">*after*</p>',
+// The documents above, and those that the server is tested with: as others wrote them, as it stores them, and as the
+// editor writes them back.
+const DOCUMENTS = [
+  ...STORED,
+  ...LAID_OUT,
+  ...TASKS,
+  ...[...BLOCKS_WITHOUT_A_NODE, ...CHECKBOXES].map(({ html }) => ({ name: html, html })),
+  ...cases.flatMap(({ name, input, sanitized, reserialized }) =>
+    [...new Set([input, sanitized, reserialized])].map((html, form) => ({ name: `${name} (${form + 1})`, html }))
+  ),
+];
+
+describe.each(Object.keys(entries))("a document opened through %s", (entry) => {
+  it.each(DOCUMENTS)("reports no change while the user only reads $name", async ({ html }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    await entries[entry](true, html);
+    const { view } = editor!;
+    await act(async () => view.focus());
+    // the caret in every place it can take, an image or a rule selected where it cannot stand in a text
+    for (let position = 0; position <= view.state.doc.content.size; position++) {
+      const { tr, doc } = view.state;
+      view.dispatch(tr.setSelection(Selection.near(doc.resolve(position))));
+    }
+    await act(async () => editor!.commands.selectAll());
+    await settle();
+    await act(async () => view.dom.blur());
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
   });
-  expect(editor!.getText()).toContain("*after*");
-  expect(onChange).not.toHaveBeenCalled();
 });
 
 const typeText = (text: string) =>
@@ -438,15 +465,61 @@ const typeText = (text: string) =>
     editor!.view.dispatch(editor!.state.tr.insertText(text, from, to));
   });
 
+/** The HTML the host was last told. */
+const told = () => onChange.mock.lastCall?.[1];
+
+// The editor writes the same document in other words: with its classes, a task as an item of a task list, what an image
+// or a callout leaves out, and an emoji as a node, once its text is put in or edited.
+const IN_OTHER_WORDS =
+  `<p>Status</p>\n<ul>\n  <li>${DONE} done</li>\n</ul>\n<image-component src="asset-1"></image-component>` +
+  '<div data-block-type="callout-component"><p>Note</p></div><p>Live 🚀</p>';
+
+const WAYS_BACK: Record<string, () => void> = {
+  "deletes it": () => {
+    const { from } = editor!.state.selection;
+    editor!.view.dispatch(editor!.state.tr.delete(from - 1, from));
+  },
+  "undoes it": () => void editor!.commands.undo(),
+};
+
+describe.each(Object.keys(entries))("a document opened through %s", (entry) => {
+  it.each(Object.keys(WAYS_BACK))("is again the HTML it was opened from when the user types and %s", async (way) => {
+    await entries[entry](true, IN_OTHER_WORDS);
+    await act(async () => editor!.commands.setTextSelection(7));
+    await typeText("x");
+    expect(told()).toBe(editor!.getHTML());
+    await act(async () => WAYS_BACK[way]());
+    expect(told()).toBe(IN_OTHER_WORDS);
+    await typeText("y");
+    expect(told()).toBe(editor!.getHTML());
+    expect(told()).toContain('<p class="editor-paragraph-block">Statusy</p><ul class="');
+  });
+
+  it("loses the block ids it was once stored with when the user changes it, not before", async () => {
+    const html =
+      '<h2 class="editor-heading-block" data-id="h">Plan</h2><p class="editor-paragraph-block" data-id="p">text</p>';
+    await entries[entry](true, html);
+    expect(onChange).not.toHaveBeenCalled();
+    await act(async () => editor!.commands.setTextSelection(5));
+    await typeText("s");
+    expect(told()).toBe('<h2 class="editor-heading-block">Plans</h2><p class="editor-paragraph-block">text</p>');
+    await act(async () => editor!.commands.undo());
+    expect(told()).toBe(html);
+  });
+});
+
+it("keeps apart what the editors built in one task were opened from", async () => {
+  const stored = ["<p>one</p>", "<p>two</p>"];
+  const editors = await Promise.all(stored.map((content) => createEditor({ content })));
+  expect(editors.map(getDocumentHTML)).toEqual(stored);
+});
+
 it("ends undo at a replaced document, and undoes what is typed after it", async () => {
   await render({ editable: true, initialValue: "<p>mine</p>" });
-  expect(editor!.can().undo(), "block ids are no step of the user's").toBe(false);
   await act(async () => editor!.commands.setTextSelection(5));
   await typeText(" text");
   expect(editor!.can().undo()).toBe(true);
-  // without ids, so the editor adds them to it
   await act(async () => ref.current!.setEditorValue("<p>theirs</p><p>more</p>"));
-  expect(editor!.getHTML()).toMatch(/data-id=.*data-id=/);
   expect([editor!.can().undo(), editor!.can().redo()]).toEqual([false, false]);
   await act(async () => editor!.commands.undo());
   expect(bare(editor!.getHTML())).toBe("<p>theirs</p><p>more</p>");
@@ -486,36 +559,29 @@ it.each([
 );
 
 it("keeps the other plugins working through a replaced document", async () => {
-  await render({ editable: true, initialValue: '<p data-id="a">mine</p>' });
+  await render({ editable: true, initialValue: "<p>mine</p>" });
   const { plugins } = editor!.state;
-  await act(async () => ref.current!.setEditorValue('<p data-id="b">theirs</p><p data-id="c"></p>'));
+  await act(async () => ref.current!.setEditorValue("<p>theirs</p><p></p>"));
   // the same plugins, not rebuilt: their views, such as a running image transfer, live on
   expect(editor!.state.plugins).toBe(plugins);
   await act(async () => editor!.commands.setTextSelection(9));
   expect(editor!.view.dom.querySelector("[data-placeholder]")).not.toBeNull();
-  await act(async () => editor!.commands.splitBlock());
-  const ids = editor!.state.doc.children.map((node) => node.attrs.id as string);
-  expect(ids.slice(0, 2)).toEqual(["b", "c"]);
-  expect(new Set(ids).size).toBe(3);
 });
 
 it("tells the host about replaced content only when asked to, and clears to an empty paragraph", async () => {
-  await render({ editable: true, initialValue: '<p data-id="p">before</p>' });
+  await render({ editable: true, initialValue: "<p>before</p>" });
   await act(async () => ref.current!.setEditorValue("<p>quiet</p>"));
   expect(editor!.getText()).toBe("quiet");
   expect(onChange).not.toHaveBeenCalled();
   await act(async () => ref.current!.setEditorValue("<p>told</p>", true));
-  expect(onChange.mock.calls.map(([, html]) => bare(html))).toEqual(["<p>told</p>"]);
+  expect(onChange.mock.calls.map(([, html]) => html)).toEqual(["<p>told</p>"]);
   await act(async () => ref.current!.clearEditor());
   expect(bare(editor!.getHTML())).toBe("<p></p>");
   expect(onChange).toHaveBeenCalledTimes(1);
-});
-
-it("gives an id of its own to each list that one with both tasks and plain items is split into", async () => {
-  const html = `<ol data-id="one"><li>a</li><li>${DONE} b</li><li>c</li></ol>`;
-  const { view } = await createEditor({ content: html });
-  const ids = Array.from(view.dom.querySelectorAll("ul,ol"), (list) => list.getAttribute("data-id"));
-  expect([ids.length, new Set(ids).size, ids.includes(null)]).toEqual([3, 3, false]);
+  // empty as the hosts write it, so that a text typed and deleted leaves nothing to send
+  await typeText("x");
+  await act(async () => WAYS_BACK["deletes it"]());
+  expect(told()).toBe("<p></p>");
 });
 
 it.each(TASKS)("pastes the HTML of $name with its tasks told from its plain items", async ({ html, opened }) => {
