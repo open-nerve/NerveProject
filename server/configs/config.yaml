@@ -30,7 +30,7 @@ database:
   # COMMIT、ROLLBACK 自己的期限：它们不随请求期限取消
   commit_timeout: 2s
   # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。加上 issue.write_gate.max_wait
-  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期由 River 重试；投递 Webhook、清理文件的任务和
+  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期算这一次任务失败；投递 Webhook、清理文件的任务和
   # 命令行（nerve users、nerve workspaces）没有这个上限
   lock_timeout: 5s
 
