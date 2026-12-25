@@ -11,7 +11,6 @@ import { Ban } from "lucide-react";
 import { ProfileAvatar } from "@/components/assets/profile-image";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { useTranslation } from "@nerve/i18n";
-import { EUserProjectRoles } from "@nerve/types";
 // nerve ui
 import { CustomSearchSelect } from "@nerve/ui";
 // helpers
@@ -32,17 +31,15 @@ export const MemberSelect = observer(function MemberSelect(props: Props) {
   const { projectId } = useParams();
   // store hooks
   const {
-    project: { getFilteredProjectMemberIds, getProjectMemberDetails },
+    project: { getProjectMemberIds, getProjectMemberDetails },
   } = useMember();
 
-  // the route's project's members as its members page lists them, but its guests
-  const options = (projectId ? getFilteredProjectMemberIds(projectId) : null)
+  // the route's project's members but its guests, whatever the members page's list is filtered or sorted by
+  const options = (projectId ? getProjectMemberIds(projectId, false) : null)
     ?.map((userId) => {
       const memberDetails = projectId ? getProjectMemberDetails(userId, projectId) : null;
 
       if (!memberDetails?.member) return;
-      const isGuest = memberDetails.role === EUserProjectRoles.GUEST;
-      if (isGuest) return;
 
       return {
         value: `${memberDetails?.member.id}`,
