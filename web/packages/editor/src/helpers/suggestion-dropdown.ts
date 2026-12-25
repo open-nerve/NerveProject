@@ -67,7 +67,6 @@ export const suggestionDropdown =
           if (event.key === "Enter") close();
           return false;
         }
-        event.preventDefault();
         event.stopPropagation();
         return true;
       },

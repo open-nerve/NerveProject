@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { Editor } from "@tiptap/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { bare, createEditor, destroyEditors, pasteText, selectBars } from "../../editor-test-fixture";
 
@@ -138,9 +139,7 @@ it("does not split an item for a list with an image on either side", async () =>
   expect(await paste(pasted, list("|ab", "cd"))).toBe(list("x", "ab", "cd"));
 });
 
-const drop = async (html: string, into: string, at: number) => {
-  const editor = await createEditor({ content: into });
-  selectBars(editor);
+const drop = (editor: Editor, html: string, at: number) => {
   vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: at, inside: 0 });
   const event = new Event("drop", { bubbles: true, cancelable: true });
   Object.defineProperties(event, {
@@ -150,7 +149,6 @@ const drop = async (html: string, into: string, at: number) => {
   });
   editor.view.dom.dispatchEvent(event);
   editor.state.doc.check();
-  return bare(editor.getHTML());
 };
 
 // It goes to where it is dropped, wherever the caret was, and leaves no empty item there.
@@ -158,5 +156,17 @@ it.each([
   { into: "<p>|ab</p>", at: 3, left: "<p>ab</p><ul><li><p>x</p></li></ul>" },
   { into: "<p>ab|</p>", at: 1, left: "<ul><li><p>x</p></li></ul><p>ab</p>" },
 ])("drops a list that starts with such an item at $at of $into", async ({ into, at, left }) => {
-  expect(await drop(`<ul><li>${IMAGE}</li><li>x</li></ul>`, into, at)).toBe(left);
+  const editor = await createEditor({ content: into });
+  selectBars(editor);
+  drop(editor, `<ul><li>${IMAGE}</li><li>x</li></ul>`, at);
+  expect(bare(editor.getHTML())).toBe(left);
+});
+
+it("pastes such a list where the caret is, not where something was dropped before", async () => {
+  const editor = await createEditor({ content: "<p>ab</p><p></p>" });
+  drop(editor, "<p>c</p>", 3);
+  await Promise.resolve();
+  editor.commands.focus("end");
+  pasteText(editor, `<ul><li>${IMAGE}</li><li>x</li></ul>`, "text/html");
+  expect(bare(editor.getHTML())).toBe("<p>abc</p><ul><li><p>x</p></li></ul>");
 });

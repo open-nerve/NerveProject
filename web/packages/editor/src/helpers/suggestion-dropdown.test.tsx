@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiteTextEditorWithRef, RichTextEditorWithRef } from "@/components/editors";
-import type { TMentionSection } from "@/types";
+import type { TMentionHandler, TMentionSection } from "@/types";
 import { ADA, bare, getEditorMetaData, selectBars, typeText } from "../editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,14 +52,18 @@ afterEach(async () => {
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
-const mount = async (kind: "comment" | "description", content = "<p>|</p>") => {
+const mount = async (
+  kind: "comment" | "description",
+  content = "<p>|</p>",
+  mentions: TMentionHandler = mentionHandler
+) => {
   const props = {
     id: "editor",
     editable: true,
     disabledExtensions: noExtensionsDisabled,
     getEditorMetaData,
     initialValue: content,
-    mentionHandler,
+    mentionHandler: mentions,
   };
   await act(async () =>
     root.render(
@@ -151,6 +155,37 @@ describe.each(MENUS)("the $name menu", ({ typed, shown, second, nothing, empty }
     expect(bare(editor.getHTML())).toBe(`<p>${typed}</p><p></p>`);
   });
 
+  it("keeps Escape and Enter from what is around the text, until it is closed", async () => {
+    const editor = await mount("description");
+    const around = vi.fn();
+    host.addEventListener("keydown", around);
+    for (const key of ["Enter", "Escape"]) {
+      // oxlint-disable no-await-in-loop -- one after the other
+      await act(async () => void editor.commands.clearContent());
+      await type(editor, typed);
+      await shows(shown);
+      await press(editor, key);
+      expect(menu(), key).toBeNull();
+      expect(around, key).not.toHaveBeenCalled();
+      // oxlint-enable no-await-in-loop
+    }
+    await press(editor, "Escape");
+    expect(around).toHaveBeenCalledOnce();
+  });
+
+  it("goes with the text while it is open only", async () => {
+    const editor = await mount("description");
+    await type(editor, typed);
+    await shows(shown);
+    const place = vi.spyOn(editor.view, "coordsAtPos");
+    await act(async () => void window.dispatchEvent(new Event("resize")));
+    expect(place).toHaveBeenCalled();
+    await press(editor, "Escape");
+    place.mockClear();
+    await act(async () => void window.dispatchEvent(new Event("resize")));
+    expect(place).not.toHaveBeenCalled();
+  });
+
   it("leaves the keys to the text when it has nothing to choose", async () => {
     const editor = await mount("description");
     await type(editor, nothing);
@@ -218,6 +253,24 @@ it("looks again for a name that is typed anew", async () => {
   await press(editor, "Enter");
   expect(send).not.toHaveBeenCalled();
   expect(editor.getHTML()).toContain("mention-component");
+});
+
+it("does not go on showing who was found for less of a name", async () => {
+  const editor = await mount("comment");
+  await type(editor, "@Adq");
+  await shows("No results");
+  await act(async () => void editor.commands.deleteRange({ from: 4, to: 5 }));
+  await shows("Ada Lovelace");
+  await type(editor, "q");
+  await shows("No results");
+});
+
+it("has no menu where nobody can be looked for", async () => {
+  const editor = await mount("comment", "<p>|</p>", { ...mentionHandler, searchCallback: undefined });
+  await type(editor, "@Ad");
+  expect(menu()).toBeNull();
+  await press(editor, "Enter");
+  expect(send).toHaveBeenCalledOnce();
 });
 
 it("does not send a comment while it still looks for the name", async () => {

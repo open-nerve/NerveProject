@@ -94,9 +94,6 @@ export const withAttributeTypes = ({ content, openStart, openEnd }: Slice): Slic
 export const AttributeTypesExtension = Extension.create({
   name: "attributeTypes",
 
-  // before the other plugins read the attributes
-  priority: 1001,
-
   addProseMirrorPlugins: () => [
     new Plugin({ key: new PluginKey("attributeTypes"), props: { transformPasted: withAttributeTypes } }),
   ],

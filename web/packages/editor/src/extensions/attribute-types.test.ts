@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { readFileSync } from "node:fs";
-import { Slice } from "@tiptap/pm/model";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { bare, createEditor, destroyEditors, pasteText } from "../editor-test-fixture";
 import { ATTRIBUTE_TYPES, withAttributeTypes } from "./attribute-types";
@@ -22,6 +22,12 @@ it("says what every attribute of every node and mark may be, which its default i
   expect(declared.toSorted()).toEqual(attributes.map(({ name, attribute }) => `${name}.${attribute}`).toSorted());
   for (const { name, attribute, value } of attributes)
     expect(ATTRIBUTE_TYPES[name]![attribute]!(value), `${name}.${attribute}`).toBe(true);
+});
+
+it("lets none of them be anything at all", () => {
+  for (const [name, checks] of Object.entries(ATTRIBUTE_TYPES))
+    for (const [attribute, check] of Object.entries(checks))
+      expect([{}, [{}], NaN].filter(check), `${name}.${attribute}`).toEqual([]);
 });
 
 // A colour as CSS writes them, one character longer than the server lets one be.
@@ -78,6 +84,13 @@ it.each([...cases, { name: "sizes and numbers", sanitized: SIZED }])(
     expect(withAttributeTypes(all).toJSON()).toEqual(all.toJSON());
   }
 );
+
+it("gives a mark the default for what it may not be, as a node", async () => {
+  const { schema } = await createEditor();
+  const colored = (color: string | null) =>
+    new Slice(Fragment.from(schema.text("a", [schema.mark("customColor", { color })])), 0, 0);
+  expect(withAttributeTypes(colored("red; float: right")).eq(colored(null))).toBe(true);
+});
 
 // HTML that ProseMirror wrote for the clipboard says in data-pm-slice what is around the copied text
 const copied = (around: unknown[], html: string, open = "1 1") =>
