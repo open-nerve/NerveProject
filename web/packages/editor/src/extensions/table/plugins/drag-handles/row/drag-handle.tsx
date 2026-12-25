@@ -34,7 +34,7 @@ import {
   selectRow,
 } from "@/extensions/table/table/utilities/helpers";
 // local imports
-import { moveSelectedRows } from "../actions";
+import { getMove, moveSelectedRows } from "../actions";
 import {
   DROP_MARKER_THICKNESS,
   getDropMarker,
@@ -45,9 +45,9 @@ import {
   updateRowDropMarker,
 } from "../marker-utils";
 import { inWholeTable } from "../../table-editing";
-import { selectByHandle, showCellContent } from "../utils";
+import { getDropLine, selectByHandle, showCellContent } from "../utils";
 import { RowOptionsDropdown } from "./dropdown";
-import { calculateRowDropIndex, constructRowDragPreview, getTableRowNodesInfo } from "./utils";
+import { constructRowDragPreview, getRowEdges } from "./utils";
 
 export type RowDragHandleProps = {
   editor: Editor;
@@ -141,14 +141,15 @@ export function RowDragHandle(props: RowDragHandleProps) {
       activeListenersRef.current.mousemove = undefined;
 
       const table = selectByHandle(editor, selectRow, row);
-      if (!table) return;
+      const { selection } = editor.state;
+      if (!table || !isCellSelection(selection)) return;
 
       // drag row
       const tableHeightPx = getTableHeightPx(table, editor);
-      const rows = getTableRowNodesInfo(table, editor);
+      const move = getMove(table, selection, "row");
+      const edges = getRowEdges(table, editor);
 
-      let dropIndex = row;
-      const startTop = rows[row].top ?? 0;
+      let dropLine = move.start;
       const startY = e.clientY;
       const tableElement = editor.view.nodeDOM(table.pos);
 
@@ -170,11 +171,11 @@ export function RowDragHandle(props: RowDragHandleProps) {
           showCellContent(editor);
         }
 
-        if (row !== dropIndex) {
-          inWholeTable(({ selection, tr }, dispatch) => {
-            const selectedTable = findTable(selection);
-            if (!selectedTable || !isCellSelection(selection)) return false;
-            dispatch?.(moveSelectedRows(editor, selectedTable, selection, dropIndex, tr));
+        if (dropLine !== move.start) {
+          inWholeTable((state, dispatch) => {
+            const selectedTable = findTable(state.selection);
+            if (!selectedTable || !isCellSelection(state.selection)) return false;
+            dispatch?.(moveSelectedRows(editor, selectedTable, state.selection, dropLine, state.tr));
             return true;
           })(editor.state, editor.view.dispatch);
         }
@@ -184,8 +185,8 @@ export function RowDragHandle(props: RowDragHandleProps) {
 
       const handleMove = (moveEvent: MouseEvent): void => {
         if (!dropMarker || !dragMarker) return;
-        const cursorTop = startTop + moveEvent.clientY - startY;
-        dropIndex = calculateRowDropIndex(row, rows, cursorTop);
+        const by = moveEvent.clientY - startY;
+        dropLine = getDropLine(move, edges, by);
 
         if (!pseudoRow) {
           pseudoRow = constructRowDragPreview(editor, editor.state.selection, table);
@@ -195,13 +196,12 @@ export function RowDragHandle(props: RowDragHandleProps) {
           }
         }
 
-        const dragMarkerHeightPx = rows[row].height;
-        const dragMarkerTopPx = Math.max(0, Math.min(cursorTop, tableHeightPx - dragMarkerHeightPx));
-        const dropMarkerTopPx = dropIndex <= row ? rows[dropIndex].top : rows[dropIndex].top + rows[dropIndex].height;
+        const dragMarkerHeightPx = edges[move.end] - edges[move.start];
+        const dragMarkerTopPx = Math.max(0, Math.min(edges[move.start] + by, tableHeightPx - dragMarkerHeightPx));
 
         updateRowDropMarker({
           element: dropMarker,
-          top: dropMarkerTopPx - DROP_MARKER_THICKNESS / 2,
+          top: edges[dropLine] - DROP_MARKER_THICKNESS / 2,
           height: DROP_MARKER_THICKNESS,
         });
         updateRowDragMarker({

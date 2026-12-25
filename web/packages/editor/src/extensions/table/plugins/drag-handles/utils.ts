@@ -15,6 +15,7 @@ import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpe
 // local imports
 import { updateTransactionMeta } from "../drag-state";
 import { inWholeTable } from "../table-editing";
+import type { getMove } from "./actions";
 
 /**
  * Selects the row or the column of a handle, which needs a table that has all of its cells. One that needs too many
@@ -34,6 +35,18 @@ export const selectByHandle = (
   const { dispatch } = editor.view;
   if (!inWholeTable(command)(editor.state, dispatch)) command(editor.state, dispatch);
   return findTable(editor.state.selection);
+};
+
+/**
+ * The line that rows or columns go to when they are dragged so many pixels: of those that they can be put at, the one
+ * nearest to their side that goes ahead, and halfway the one further on. `edges` has the place of each line. At both of
+ * the lines around them they stay.
+ */
+export const getDropLine = ({ start, end, lines }: ReturnType<typeof getMove>, edges: number[], by: number): number => {
+  const ahead = edges[by < 0 ? start : end] + by;
+  const distance = (line: number) => Math.abs(edges[line] - ahead);
+  const [nearest] = lines.toSorted((a, b) => distance(a) - distance(b) || (by < 0 ? a - b : b - a));
+  return nearest === end ? start : nearest;
 };
 
 /**

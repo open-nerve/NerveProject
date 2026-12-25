@@ -2,10 +2,11 @@
 import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
+import type { Rect } from "@tiptap/pm/tables";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
 import { createEditor, destroyEditors, selectBars, tableRows, typeText } from "../../../../editor-test-fixture";
 import { findTable, getSelectedColumns, getSelectedRows } from "../../table/utilities/helpers";
@@ -20,6 +21,7 @@ afterEach(async () => {
   destroyEditors();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** The caret is where the bar is, or at a place in a document that nothing is to be changed in. */
@@ -118,6 +120,125 @@ it("has the handles in the table that the caret goes to", async () => {
   await act(async () => editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 2 + 4));
   expect([handles("row").length, handles("column").length]).toEqual([2, 2]);
   expect([...handles("row"), ...handles("column")].every((button) => second!.contains(button))).toBe(true);
+});
+
+const sum = (sizes: number[], from: number, to: number) => sizes.slice(from, to).reduce((all, size) => all + size, 0);
+
+describe("while a row or a column is dragged", () => {
+  /** jsdom lays nothing out. The table is measured as if each row were as high, and each column as wide, as it says. */
+  const layOut = (heights: number[], widths: number[]) => {
+    const { node, pos, start } = findTable(editor.state.selection)!;
+    const map = TableMap.get(node);
+    const all = { top: 0, bottom: map.height, left: 0, right: map.width };
+    const boxes = new Map<Node | null | undefined, Rect>();
+    boxes.set((editor.view.nodeDOM(pos) as HTMLElement).querySelector("table"), all);
+    node.forEach((_row, offset, top) =>
+      boxes.set(editor.view.nodeDOM(start + offset), { ...all, top, bottom: top + 1 })
+    );
+    for (const cell of map.map) boxes.set(editor.view.nodeDOM(start + cell), map.findCell(cell));
+    const measure = (name: "offsetTop" | "offsetHeight" | "offsetLeft" | "offsetWidth", of: (box: Rect) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+        const box = boxes.get(this);
+        return box ? of(box) : 0;
+      });
+    measure("offsetTop", ({ top }) => sum(heights, 0, top));
+    measure("offsetHeight", ({ top, bottom }) => sum(heights, top, bottom));
+    measure("offsetLeft", ({ left }) => sum(widths, 0, left));
+    measure("offsetWidth", ({ left, right }) => sum(widths, left, right));
+  };
+
+  const mouse = async (type: string, at: number, target: EventTarget = window) =>
+    act(async () => void target.dispatchEvent(new MouseEvent(type, { clientX: at, clientY: at, bubbles: true })));
+  const marker = (kind: string) => editor.view.dom.querySelector<HTMLElement>(`.table-${kind}-marker`)!;
+
+  /** Drags by so many pixels. The line is to be where it is said, and the rows afterwards are to be as they are said. */
+  const drag = async (kind: "row" | "column", index: number, by: number, line: number, left: readonly string[]) => {
+    await mouse("mousedown", 0, handles(kind)[index]!);
+    await mouse("mousemove", by);
+    expect(marker("drop").classList).not.toContain("hidden");
+    const at = parseFloat(kind === "row" ? marker("drop").style.top : marker("drop").style.left);
+    // drawn around it
+    expect(Math.abs(at - line)).toBeLessThanOrEqual(2);
+    await mouse("mouseup", by);
+    expect(marker("drop").classList).toContain("hidden");
+    expect(tableRows(editor)).toEqual(left);
+  };
+
+  it.each([
+    { index: 0, by: 9, line: 0, left: ["a b", "c d", "e f"] },
+    { index: 0, by: 10, line: 40, left: ["c d", "a b", "e f"] },
+    { index: 2, by: -9, line: 40, left: ["a b", "c d", "e f"] },
+    { index: 2, by: -10, line: 20, left: ["a b", "e f", "c d"] },
+  ])("goes past a row from half of its height on: $index by $by", async ({ index, by, line, left }) => {
+    await show(table(row(td("a|"), td("b")), row(td("c"), td("d")), row(td("e"), td("f"))));
+    layOut([20, 20, 20], [50, 50]);
+    await drag("row", index, by, line, left);
+  });
+
+  it.each([
+    { by: 25, line: 60, left: ["d e f", "g h", "a b c", "i j k"] },
+    { by: 15, line: 0, left: ["a b c", "d e f", "g h", "i j k"] },
+  ])("has no line in a merged cell, but one at its nearest side, $line, and goes there", async ({ by, line, left }) => {
+    await show(
+      table(
+        row(td("a|"), td("b"), td("c")),
+        row(td("d"), td("e", " rowspan='2'"), td("f")),
+        row(td("g"), td("h")),
+        row(td("i"), td("j"), td("k"))
+      )
+    );
+    layOut([20, 20, 20, 20], [50, 50, 50]);
+    await drag("row", 0, by, line, left);
+  });
+
+  describe("in a table with a merged cell in the first row", () => {
+    beforeEach(async () => {
+      await show(table(row(td("a|"), td("b", " colspan='2'"), td("c")), row(td("1"), td("2"), td("3"), td("4"))));
+      layOut([20, 20], [50, 50, 50, 50]);
+    });
+
+    it.each([
+      { index: 0, by: 100, line: 150, left: ["b a c", "2 3 1 4"] },
+      { index: 2, by: -20, line: 150, left: ["a b c", "1 2 3 4"] },
+      { index: 1, by: 40, line: 200, left: ["a c b", "1 4 2 3"] },
+    ])("goes right behind that cell, too: $left", async ({ index, by, line, left }) => {
+      await drag("column", index, by, line, left);
+    });
+
+    it("shows what is dragged where it is, as wide as all of its columns", async () => {
+      await mouse("mousedown", 0, handles("column")[1]!);
+      await mouse("mousemove", 15);
+      expect(marker("col-drag").style).toMatchObject({ left: "65px", width: "100px" });
+      await mouse("mouseup", 0);
+    });
+  });
+
+  describe("in a table with rows of different heights and a merged cell in the first column", () => {
+    beforeEach(async () => {
+      await show(
+        table(row(td("a|"), td("b")), row(td("c", " rowspan='2'"), td("d")), row(td("e")), row(td("f"), td("g")))
+      );
+      layOut([20, 60, 20, 20], [50, 50]);
+    });
+
+    it.each([
+      { index: 1, by: 15, line: 120, left: ["a b", "f g", "c d", "e"] },
+      { index: 1, by: -15, line: 0, left: ["c d", "e", "a b", "f g"] },
+      { index: 2, by: -15, line: 100, left: ["a b", "c d", "e", "f g"] },
+      { index: 2, by: -50, line: 20, left: ["a b", "f g", "c d", "e"] },
+    ])("has the line where the rows are: at $line", async ({ index, by, line, left }) => {
+      await drag("row", index, by, line, left);
+    });
+
+    it("shows what is dragged where it is, as high as all of its rows", async () => {
+      await mouse("mousedown", 0, handles("row")[1]!);
+      await mouse("mousemove", 15);
+      expect(marker("row-drag").style).toMatchObject({ top: "35px", height: "80px" });
+      await mouse("mousemove", 300);
+      expect(marker("row-drag").style.top).toBe("40px");
+      await mouse("mouseup", 0);
+    });
+  });
 });
 
 describe("in a table that lacks cells", () => {
