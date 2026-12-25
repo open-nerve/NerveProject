@@ -4,6 +4,7 @@ import { SubscribeOutline, UnsubscribeOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useSubscriptionToggle } from "./use-subscription-toggle";
 
 type Props = {
@@ -26,6 +27,7 @@ export const IssueSubscriptionButton = observer(function IssueSubscriptionButton
   const { t } = useTranslation();
   const { subscription } = useIssueDetail();
   const toggle = useSubscriptionToggle();
+  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
   const detail = subscription.subscribable(workspaceSlug, projectId, issueId);
   if (!detail) return null;
   const pending = subscription.isPending(issueId);
@@ -37,7 +39,7 @@ export const IssueSubscriptionButton = observer(function IssueSubscriptionButton
       aria-busy={pending}
       aria-disabled={pending || undefined}
       className={pending ? "cursor-progress" : undefined}
-      onClick={() => void toggle(workspaceSlug, projectId, issueId)}
+      onClick={() => void toggle(workspaceSlug, projectId, issueId, capture())}
     >
       {detail.is_subscribed ? t("common.actions.unsubscribe") : t("common.actions.subscribe")}
     </Button>

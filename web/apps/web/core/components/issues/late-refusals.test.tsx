@@ -19,12 +19,15 @@ import { StoreContext } from "@/lib/store-context";
 import { deletedIssue, issueCommentOf, issueDetailOf, issueLinkOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { labelOf, loadProjects } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
+import type { TPowerKContext } from "../power-k/core/types";
 import { useWorkItemCommandContext } from "../power-k/ui/pages/context-based/work-item/context";
+import { useWorkItemSubscriptionCommand } from "../power-k/ui/pages/context-based/work-item/subscription-command";
 import { useWorkItemWrites } from "../power-k/ui/pages/context-based/work-item/writes";
 import { ArchiveIssueModal } from "./archive-issue-modal";
 import { DeleteIssueModal } from "./delete-issue-modal";
 import { IssueDetailHost } from "./detail-host";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
+import { IssueSubscriptionButton } from "./issue-detail/subscription-button";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { useLinkOperations } from "./issue-detail-widgets/links/helper";
 import { useRelationOperations } from "./issue-detail-widgets/relations/helper";
@@ -165,6 +168,15 @@ function Palette() {
   change = () => writes.change(HIGH);
   return null;
 }
+function Subscription() {
+  change = () => press("common.actions.subscribe");
+  return <IssueSubscriptionButton workspaceSlug="ws" projectId="A" issueId="x" />;
+}
+function PaletteSubscription() {
+  const command = useWorkItemSubscriptionCommand(useWorkItemCommandContext());
+  change = () => command.type === "action" && command.action({} as TPowerKContext);
+  return null;
+}
 function Archival() {
   change = () => press("common.archive");
   const archive = () => tab.app.issue.projectIssues.archiveIssue("ws", "A", "x");
@@ -209,6 +221,8 @@ const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
   ["a comment's removal", Comments, X.sequence_id, THERE],
   ["a reaction to a comment", CommentReactions, X.sequence_id, THERE],
   ["a property, from the palette", Palette, X.sequence_id, THERE],
+  ["a subscription, from the details", Subscription, X.sequence_id, THERE],
+  ["a subscription, from the palette", PaletteSubscription, X.sequence_id, THERE],
   ["an archival", Archival, X.sequence_id, THERE],
   ["a deletion", Deletion, X.sequence_id, THERE],
   ["an edit in its dialog", EditDialog, X.sequence_id, THERE],
@@ -235,6 +249,8 @@ beforeEach(async () => {
   for (const issue of [X, CHILD, RELATED]) app.issue.issues.acceptRead(issue, app.issue.captureRead());
   nerve.respond = (call) => {
     if (call.method !== "GET") return;
+    // read again once a change of the user's subscription is over, whatever came of it
+    if (call.path === "/api/v0/issues/x") return call.answer(json(200, X));
     const data = call.path.endsWith("/links")
       ? [issueLinkOf("link")]
       : call.path.endsWith("/relations")
