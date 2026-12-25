@@ -1,107 +1,72 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo } from "react";
 import { isRefusal } from "@/lib/api-error";
-import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { SessionChangedError } from "@/lib/auth/token-manager";
+import { useIssueDetailForm } from "@/hooks/use-issue-detail-input";
 import { isEdited, type RetainedForm } from "../issues/detail-input-state";
 /** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
-const rebased = (value: RetainedForm, baseHTML: string): RetainedForm =>
-  isEdited(value) ? value : { ...value, html: baseHTML, baseHTML };
+const rebased = (value: RetainedForm | undefined, baseHTML: string): RetainedForm =>
+  value && isEdited(value) ? value : { ...(value ?? { attachmentIDs: [], revision: 0 }), html: baseHTML, baseHTML };
 /**
- * Pure input and outcome bookkeeping; callers retain their own canonical view and command guards. key is COMPOSER, or
- * the ID of the comment that the input edits.
+ * The input of a comment being written (key is COMPOSER), or of the edit of the comment whose ID key is. The host of
+ * the details keeps the only copy: nerve may answer what one body sent when another draws it. The caller, an observer,
+ * puts in its editor what the input becomes; it keeps its own canonical view and command guards.
  */
 export function useCommentInput(key: string, baseHTML: string) {
-  const retained = useIssueDetailInput()?.form(key);
-  const [value, setValue] = useState<RetainedForm>(() =>
-    rebased(retained?.read() ?? { html: baseHTML, baseHTML, attachmentIDs: [], revision: 0 }, baseHTML)
+  const kept = useIssueDetailForm(key);
+  /** As it is now, not as a render had it: a callback an editor holds may be an earlier render's. */
+  const read = useCallback(() => rebased(kept.read(), baseHTML), [kept, baseHTML]);
+  const update = useCallback(
+    (change: (previous: RetainedForm) => RetainedForm) => kept.store(change(read())),
+    [kept, read]
   );
-  // The value is written by update alone: a render can be of the state before one that is still to be drawn.
-  const latest = useRef({ retained, value });
-  latest.current.retained = retained;
-  // A body withdrawn since sent the input this one was drawn with, and nerve has it now: another is kept in its place.
-  const superseded = (retained?.read() ?? latest.current.value).revision !== latest.current.value.revision;
-  const update = useCallback((change: (previous: RetainedForm) => RetainedForm) => {
-    const next = change(latest.current.value);
-    latest.current.value = next;
-    latest.current.retained?.store(next);
-    setValue(next);
-  }, []);
-  const change = useCallback(
-    (html: string) =>
-      update((previous) => ({
-        ...previous,
-        html,
-        revision: previous.revision + 1,
-        error: undefined,
-        rejectedRevision: undefined,
-      })),
-    [update]
+  const change = (html: string) =>
+    update((previous) => ({ ...previous, html, revision: previous.revision + 1, error: undefined }));
+  const attachments = useMemo(
+    () => ({
+      ids: () => read().attachmentIDs,
+      select: (attachmentIDs: string[]) =>
+        update((previous) => ({ ...previous, attachmentIDs, revision: previous.revision + 1 })),
+    }),
+    [read, update]
   );
-  /** Whether the user has changed the input, as it is now: a callback an editor holds may be an earlier render's. */
-  const edited = useCallback(() => isEdited(latest.current.value), []);
-  /** Takes an unedited input over to a new base; says whether it did, for the caller to show it. */
-  const follow = useCallback(
-    (base: string) => {
-      const next = rebased(latest.current.value, base);
-      if (next.baseHTML === latest.current.value.baseHTML) return false;
-      update(() => next);
-      return true;
-    },
-    [update]
-  );
-  const select = useCallback(
-    (attachmentIDs: string[]) => update((previous) => ({ ...previous, attachmentIDs })),
-    [update]
-  );
-  const failed = (error: unknown) =>
-    update((previous) => ({
-      ...previous,
-      error,
-      rejectedRevision: previous.revision,
-      unknown: !isRefusal(error),
-      verified: false,
-    }));
+  /** Ends the input with html, as nerve has it. */
+  const end = (html: string) =>
+    update(({ revision }) => ({ html, baseHTML: html, attachmentIDs: [], revision: revision + 1, editing: false }));
   /**
-   * Ends the input with html, as nerve has it. What the user has written on since is not this one's to end: the body
-   * that sent it may be gone, and another draw the input.
+   * Sends the input by request, which calls confirm, with what the input is to be then, once nerve has it. What the
+   * user has written on since stays, on what nerve has now; an input ended and begun again since is another, which the
+   * answer is not about.
    */
-  const confirmed = (html = baseHTML) => {
-    const mine = latest.current.value;
-    if ((retained?.read() ?? mine).revision !== mine.revision) return;
-    update(({ revision }) => ({
-      html,
-      baseHTML: html,
-      attachmentIDs: [],
-      revision: revision + 1,
-      editing: false,
-    }));
-  };
-  /**
-   * Sends the input by request, which calls confirm with what the input is to be once nerve has it. The input kept
-   * follows it until then, as the body that sends it may end before.
-   */
-  const send = <T>(request: (confirm: typeof confirmed) => Promise<T>): Promise<T> => {
+  const send = async <T>(request: (confirm: (html: string) => void) => Promise<T>): Promise<T> => {
     update((previous) => ({ ...previous, unknown: true, verified: false, error: undefined }));
-    if (!retained) return request(confirmed);
-    return retained.send((arrived) =>
-      request((html) => {
-        confirmed(html);
-        arrived();
-      })
-    );
+    const { revision } = read();
+    const settle = (outcome: Partial<RetainedForm>) =>
+      update((previous) =>
+        previous.unknown ? { ...previous, unknown: false, verified: false, ...outcome } : previous
+      );
+    try {
+      return await kept.send((arrived) =>
+        request((html) => {
+          if (read().revision === revision) end(html);
+          else settle({ baseHTML: html });
+          arrived();
+        })
+      );
+    } catch (error) {
+      if (!(error instanceof SessionChangedError)) settle({ error, unknown: !isRefusal(error) });
+      throw error;
+    }
   };
-  const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
+  const value = read();
   return {
     value,
-    superseded,
     change,
-    edited,
-    follow,
-    select,
+    edited: () => isEdited(read()),
+    attachments,
     send,
-    failed,
-    confirmed,
-    conflict,
+    end,
+    conflict: isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML,
     verify: () => update((previous) => ({ ...previous, verified: true })),
     allowResend: () =>
       update((previous) =>
@@ -112,10 +77,10 @@ export function useCommentInput(key: string, baseHTML: string) {
 }
 /** Has the input kept count the files on their way to it, which end with this body. */
 export function useAwaitedFiles(key: string, awaiting: boolean) {
-  const retained = useIssueDetailInput()?.form(key);
+  const kept = useIssueDetailForm(key);
   useLayoutEffect(() => {
     if (!awaiting) return;
-    retained?.awaitFiles(true);
-    return () => retained?.awaitFiles(false);
-  }, [retained, awaiting]);
+    kept.awaitFiles(true);
+    return () => kept.awaitFiles(false);
+  }, [kept, awaiting]);
 }

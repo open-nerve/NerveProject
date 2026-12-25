@@ -19,7 +19,6 @@ export type RetainedForm = {
   baseHTML: string;
   attachmentIDs: string[];
   revision: number;
-  rejectedRevision?: number;
   error?: unknown;
   unknown?: boolean;
   verified?: boolean;

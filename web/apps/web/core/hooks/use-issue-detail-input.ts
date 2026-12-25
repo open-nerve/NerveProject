@@ -3,13 +3,16 @@ import { createContext, useContext } from "react";
 import type { AutosaveRetention } from "@/components/editor/autosave-retention";
 import type { IssueDetailInputState } from "@/components/issues/detail-input-state";
 export const IssueDetailInputContext = createContext<IssueDetailInputState | undefined>(undefined);
-/** Optional for reusable editors outside a detail; those keep their original local lifetime. */
+/** Optional for what is also drawn outside a detail. */
 export function useIssueDetailInput() {
   return useContext(IssueDetailInputContext);
 }
-/** The title or the description as its detail's host keeps it: only a detail draws them. */
-export function useIssueDetailText(key: "title" | "description"): AutosaveRetention<string> {
+function useKept(): IssueDetailInputState {
   const inputs = useIssueDetailInput();
-  if (inputs === undefined) throw new Error("useIssueDetailText must be used within IssueDetailHost");
-  return inputs.slot(key);
+  if (inputs === undefined) throw new Error("What a detail keeps is drawn within IssueDetailHost");
+  return inputs;
 }
+/** The title or the description as its detail's host keeps it: only a detail draws them. */
+export const useIssueDetailText = (key: "title" | "description"): AutosaveRetention<string> => useKept().slot(key);
+/** The comment being written, or the edit of one, as its detail's host keeps it: only a detail draws them. */
+export const useIssueDetailForm = (key: string): ReturnType<IssueDetailInputState["form"]> => useKept().form(key);

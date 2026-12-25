@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { observable } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { contentAssetOf, contentAssetTab } from "./fake-assets";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -17,10 +18,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const asset = (id: string) => ({ ...contentAssetOf(id, tab.hosts.new_comment, "attachment"), is_bound: false });
+/** The files of a comment whose form has chosen ids, which end empties, as nerve takes the comment. */
 function resource(ids: string[] = []) {
-  const selected = vi.fn();
+  const chosen = observable.box(ids, { deep: false });
+  const selected = vi.fn((next: string[]) => chosen.set(next));
   const view = tab.app.asset.openContent(tab.hosts.new_comment);
-  return { view, selected, files: tab.app.asset.commentPreparations(view, ids, selected) };
+  const files = tab.app.asset.commentPreparations(view, { ids: () => chosen.get(), select: selected });
+  return { view, selected, files, end: () => chosen.set([]) };
 }
 it("keeps selected preparations separate from image UUIDs and caps the complete POST at 100", () => {
   const { files, selected } = resource();
@@ -77,6 +81,26 @@ it("a stale metadata answer cannot reinsert an explicitly removed selection", as
   expect(files.rows).toEqual([]);
   expect(files.payload()).toEqual([]);
 });
+it.each(["as they are read", "once nerve refuses to give them"] as const)(
+  "files that the form ends %s, nerve having them, keep nothing from the next comment",
+  async (when) => {
+    const { files, end } = resource(["sent"]);
+    const reading = track(files.load());
+    await until(() => tab.nerve.calls.length === 1, "read");
+    const answer = () => tab.nerve.calls[0]!.answer(json(200, { ...asset("sent"), is_bound: true }));
+    if (when === "as they are read") end();
+    else answer();
+    if (when === "as they are read") {
+      expect([files.loading, files.ready]).toEqual([false, true]);
+      answer();
+    }
+    await until(() => reading.settled, "settled");
+    end();
+    expect([files.error, files.unresolved, files.rows, files.ready]).toEqual([undefined, [], [], true]);
+    files.add(asset("next"));
+    expect(files.payload()).toEqual(["next"]);
+  }
+);
 it("a rejected recheck withdraws previously held metadata and allows an explicit read retry", async () => {
   const { files } = resource();
   files.add(asset("saved"));

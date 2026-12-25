@@ -65,6 +65,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     handleSubmit,
     setError,
     clearErrors,
+    getValues,
     watch,
     setValue,
   } = useForm<IssueCommentUpdate>({
@@ -74,12 +75,13 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
   const commentHTML = watch("comment_html");
-  const { follow } = input;
+  const { html } = input.value;
   useLayoutEffect(() => {
-    if (!follow(comment.comment_html)) return;
-    setValue("comment_html", comment.comment_html);
-    setValueAfterCommit(editorRef, comment.comment_html);
-  }, [follow, comment.comment_html, setValue]);
+    // Not what the user entered here: the comment was changed elsewhere, and the edit was as it was.
+    if (html === getValues("comment_html")) return;
+    setValue("comment_html", html);
+    setValueAfterCommit(editorRef, html);
+  }, [html, getValues, setValue]);
 
   const isEmpty = isCommentEmpty(commentHTML);
   const isEditorReadyToDiscard = editorRef.current?.isEditorReadyToDiscard();
@@ -106,7 +108,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     if (!current() || sending.current || input.value.unknown || !view?.canWrite("description")) return;
     // Nothing of the user's to send: a write would only put back the comment as this form last read it.
     if (!input.edited()) {
-      input.confirmed(comment.comment_html);
+      input.end(comment.comment_html);
       return finish();
     }
     if (input.conflict || isCommentEmpty(formData.comment_html) || !editorRef.current?.isEditorReadyToDiscard()) return;
@@ -136,10 +138,8 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
         ),
       {
         failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError)) {
-            input.failed(error);
+          if (current() && !(error instanceof SessionChangedError))
             refusal(error, (field, message) => setError(field, { type: "server", message }));
-          }
         },
       }
     );
@@ -206,8 +206,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           keepEditing
           resume={input.keep}
           discard={() => {
-            input.confirmed(comment.comment_html);
-            setValue("comment_html", comment.comment_html);
+            input.end(comment.comment_html);
             setIsEditing(false);
           }}
         />
@@ -245,7 +244,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             isSubmitting ? "" : "hover:bg-danger-subtle-hover"
           )}
           onClick={() => {
-            input.confirmed(comment.comment_html);
+            input.end(comment.comment_html);
             setIsEditing(false);
           }}
         >

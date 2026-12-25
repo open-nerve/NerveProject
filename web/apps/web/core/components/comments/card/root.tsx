@@ -7,7 +7,6 @@
 import type { IssueComment } from "@nerve/api-client";
 
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import { useState } from "react";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { observer } from "mobx-react";
 // nerve imports
@@ -29,11 +28,9 @@ type TCommentCard = {
 
 export const CommentCard = observer(function CommentCard(props: TCommentCard) {
   const { workspaceSlug, comment, activityOperations, ends, showCopyLinkOption, disabled = false, projectId } = props;
-  // states
-  const [localEditing, setLocalEditing] = useState(false);
   const inputs = useIssueDetailInput();
   const retained = comment && inputs?.form(comment.id);
-  const isEditing = retained?.read()?.editing ?? localEditing;
+  const isEditing = !!retained?.read()?.editing;
   const setIsEditing = (editing: boolean) => {
     const held = retained?.read();
     // Only an edit under way goes on from its own input. What an ended one left is not the next one's: that starts from
@@ -48,7 +45,6 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
         revision: held ? held.revision + 1 : 0,
         editing,
       });
-    setLocalEditing(editing);
   };
   // derived values
   const workspaceId = useWorkspace().getWorkspaceBySlug(workspaceSlug)?.id;

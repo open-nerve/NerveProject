@@ -277,7 +277,7 @@ it.each([
   ["a new comment that is an image without its file, which keeps it from being sent", written(NO_FILE), undefined],
   ["a new comment beside an image without its file", written(TEXT + NO_FILE), "user"],
   ["a new comment that is a prepared file", written("<p></p>", { attachmentIDs: ["file"], revision: 0 }), "user"],
-  ["a new comment that nerve refused", written(TEXT, { error: new Error("refused"), rejectedRevision: 1 }), "user"],
+  ["a new comment that nerve refused", written(TEXT, { error: new Error("refused") }), "user"],
   ["a new comment that nerve may have", written(TEXT, { error: new Error("lost"), unknown: true }), "user"],
   ["an edit left as it was", edited(STORED, { revision: 0 }), undefined],
   ["an edit", edited(TEXT), "user"],

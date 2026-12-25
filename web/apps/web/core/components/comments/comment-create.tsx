@@ -6,7 +6,7 @@
 
 import type { IssueCommentCreate } from "@nerve/api-client";
 
-import { useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useForm, Controller } from "react-hook-form";
 // nerve imports
@@ -15,6 +15,7 @@ import type { TCommentsOperations } from "@nerve/types";
 import { cn, isCommentEmpty, isComposing } from "@nerve/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
+import { setValueAfterCommit } from "@/components/editor/set-value-after-commit";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // services
@@ -49,17 +50,11 @@ type TCommentCreate = {
 };
 
 export const CommentCreate = observer(function CommentCreate(props: TCommentCreate) {
-  const [round, renew] = useReducer((count: number) => count + 1, 0);
   const { workspaceSlug, projectId, entityId } = props;
-  return <CommentCreateForm key={[workspaceSlug, projectId, entityId, round].join(":")} {...props} renew={renew} />;
+  return <CommentCreateForm key={[workspaceSlug, projectId, entityId].join(":")} {...props} />;
 });
 
-const CommentCreateForm = observer(function CommentCreateForm(
-  props: TCommentCreate & {
-    /** Draws the composer anew, with the input that is kept now. */
-    renew: () => void;
-  }
-) {
+const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCreate) {
   const {
     workspaceSlug,
     entityId,
@@ -67,17 +62,12 @@ const CommentCreateForm = observer(function CommentCreateForm(
     showToolbarInitially = false,
     projectId,
     onSubmitCallback,
-    renew,
   } = props;
   // states
   const input = useCommentInput(COMPOSER, "<p></p>");
-  const { superseded } = input;
-  useLayoutEffect(() => {
-    if (superseded) renew();
-  }, [superseded, renew]);
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
-  const preparations = useCommentPreparations(view, input.value.attachmentIDs, input.select);
+  const preparations = useCommentPreparations(view, input.attachments);
   useAwaitedFiles(COMPOSER, preparations.awaited || !!images?.awaits(input.value.html));
   const detail = useIssueDetail();
   // refs
@@ -102,6 +92,7 @@ const CommentCreateForm = observer(function CommentCreateForm(
     formState: { errors, submitCount },
     setError,
     clearErrors,
+    getValues,
     reset,
   } = useForm<IssueCommentCreate>({
     defaultValues: {
@@ -111,6 +102,13 @@ const CommentCreateForm = observer(function CommentCreateForm(
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
+  const { html } = input.value;
+  useLayoutEffect(() => {
+    // nerve has the comment, which this body sent, or one drawn before it.
+    if (html === getValues("comment_html")) return;
+    reset({ comment_html: html });
+    setValueAfterCommit(editorRef, html);
+  }, [html, getValues, reset]);
   const detailInput = useIssueDetailInput();
   const focusReturns = !!detailInput?.returnsFocusTo(COMPOSER);
   useLayoutEffect(() => {
@@ -158,11 +156,8 @@ const CommentCreateForm = observer(function CommentCreateForm(
             confirm("<p></p>");
             if (!current() || !view.current) return;
             detailInput?.returnFocus(COMPOSER_EDITOR);
-            preparations.files!.clear();
             preparations.upload?.reset();
             setSent((count) => count + 1);
-            reset({ comment_html: "<p></p>" });
-            editorRef.current?.clearEditor();
             setToast({
               type: TOAST_TYPE.SUCCESS,
               title: t("common.success"),
@@ -173,10 +168,8 @@ const CommentCreateForm = observer(function CommentCreateForm(
         ),
       {
         failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError)) {
-            input.failed(error);
+          if (current() && !(error instanceof SessionChangedError))
             formRefusal(error, (field, message) => setError(field, { type: "server", message }));
-          }
         },
       }
     );
