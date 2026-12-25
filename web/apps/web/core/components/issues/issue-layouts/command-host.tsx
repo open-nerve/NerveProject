@@ -82,10 +82,10 @@ export const useCreateDialogRequest = () => useContext(CommandsContext)?.create;
 export const useAddExistingRequest = () => useContext(CommandsContext)?.addExisting;
 
 /**
- * A copy of issue, as a row's copy dialog starts it: its fields, named as its copy, its cycle and modules with them,
- * of which its form keeps those it may join (P7a spec 2.7, R15).
+ * A copy of issue, as its copy dialog starts it, a row's or the work item's own menu's: its fields, named as its copy,
+ * its cycle and modules with them, of which its form keeps those it may join (P7a spec 2.7, R15).
  */
-const copyOf = (issue: Issue): IssueFormData =>
+export const copyOf = (issue: Issue): IssueFormData =>
   pick({ ...issue, name: `${issue.name} (copy)` }, [
     "name",
     "project_id",

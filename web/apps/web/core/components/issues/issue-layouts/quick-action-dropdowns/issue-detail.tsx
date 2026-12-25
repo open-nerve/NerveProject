@@ -7,7 +7,6 @@
 import type { Issue } from "@nerve/api-client";
 
 import { useState } from "react";
-import { pick } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
@@ -26,6 +25,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
+import { copyOf } from "../command-host";
 import type { IQuickActionProps } from "../list/list-view-types";
 import type { MenuItemFactoryProps } from "./helper";
 import { useWorkItemDetailMenuItems } from "./helper";
@@ -83,25 +83,6 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails.group);
   const isRestoringAllowed = !!handleRestore && !!issue.archived_at && isProjectMember;
   const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
-
-  const duplicateIssuePayload = pick(
-    {
-      ...issue,
-      name: `${issue.name} (copy)`,
-    },
-    [
-      "name",
-      "project_id",
-      "state_id",
-      "description_html",
-      "parent_id",
-      "priority",
-      "assignee_ids",
-      "label_ids",
-      "start_date",
-      "target_date",
-    ]
-  );
 
   const customEditAction = () => {
     setCreateUpdateIssueModal(true);
@@ -212,7 +193,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
           setIssueToEdit(undefined);
           if (toggleEditIssueModal) toggleEditIssueModal(false);
         }}
-        data={issueToEdit ?? duplicateIssuePayload}
+        data={issueToEdit ?? copyOf(issue)}
         sourceIssueId={issueToEdit ? undefined : issue.id}
         storeType={EIssuesStoreType.PROJECT}
         fetchIssueDetails={false}
