@@ -33,8 +33,6 @@ vi.mock("@/hooks/store/user", () => ({ useApiCalls: () => held.calls, useApiToke
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
-  renderFormattedDate: (at: string) => `date(${at})`,
-  renderFormattedTime: (at: string) => `time(${at})`,
   copyTextToClipboard: async (text: string) => void copied.push(text),
 }));
 
@@ -75,6 +73,7 @@ let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
+  vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
@@ -91,6 +90,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -219,7 +219,7 @@ it("lists each write under its column's name; a 499 is a client that went away; 
   );
   expect(rows()).toEqual([
     [
-      "date(2026-11-30T10:02:00Z) time(2026-11-30T10:02:00Z)",
+      "Nov 30, 2026 10:02",
       "POST /api/v0/issues/i-2/api/v0/issues/{issue_id}",
       `${AC}.client_gone`,
       `${AC}.duration 12`,
@@ -229,7 +229,7 @@ it("lists each write under its column's name; a 499 is a client that went away; 
       "req-2",
     ],
     [
-      "date(2026-11-30T10:01:00Z) time(2026-11-30T10:01:00Z)",
+      "Nov 30, 2026 10:01",
       "PATCH /api/v0/me",
       "200",
       `${AC}.duration 11`,
@@ -243,4 +243,13 @@ it("lists each write under its column's name; a 499 is a client that went away; 
   expect(host.querySelector("tbody tr td:nth-child(7) [title]")?.getAttribute("title")).toBe(agent);
   await press(button("req-2")!);
   expect([copied, toasts.map((toast) => toast.message)]).toEqual([["req-2"], [`${AC}.request_id_copied`]]);
+});
+
+it.each([
+  ["Asia/Shanghai", "2026-11-30T23:30:00Z", "Dec 01, 2026 07:30"],
+  ["America/Los_Angeles", "2026-12-01T01:10:00Z", "Nov 30, 2026 17:10"],
+])("says when a write was logged by the browser's clock, its date with its time: in %s", async (zone, at, said) => {
+  vi.stubEnv("TZ", zone);
+  await shown({ data: [callOf(1, null, { created_at: at })], next_cursor: null });
+  expect(rows()[0]?.[0]).toBe(said);
 });

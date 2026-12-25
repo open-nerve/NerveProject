@@ -4,8 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { differenceInDays, format, formatDistanceToNow, isValid, parseISO } from "date-fns";
-import { isNumber } from "lodash-es";
+import { differenceInCalendarDays, format, formatDistanceToNow, isValid, parseISO } from "date-fns";
 
 // Format Date Helpers
 /**
@@ -101,45 +100,13 @@ export const renderFormattedTime = (date: string | Date, timeFormat: "12-hour" |
 
 // Date Difference Helpers
 /**
- * @returns {number} total number of days in range
- * @description Returns total number of days in range
- * @param {string} startDate
- * @param {string} endDate
- * @param {boolean} inclusive
- * @example checkIfStringIsDate("2021-01-01", "2021-01-08") // 8
+ * How many days are left until date, a calendar day or a moment: the days of the browser's calendar from today to its
+ * day, whatever the hour now or then; 1 for any time tomorrow, 0 for later today. None without a date.
  */
-const findTotalDaysInRange = (
-  startDate: Date | string | undefined | null,
-  endDate: Date | string | undefined | null,
-  inclusive: boolean = true
-): number | undefined => {
-  // Parse the dates to check if they are valid
-  const parsedStartDate = getDate(startDate);
-  const parsedEndDate = getDate(endDate);
-  // return if undefined
-  if (!parsedStartDate || !parsedEndDate) return;
-  // Check if the parsed dates are valid before calculating the difference
-  if (!isValid(parsedStartDate) || !isValid(parsedEndDate)) return 0; // Return 0 for invalid dates
-  // Calculate the difference in days
-  const diffInDays = differenceInDays(parsedEndDate, parsedStartDate);
-  // Return the difference in days based on inclusive flag
-  return inclusive ? diffInDays + 1 : diffInDays;
-};
-
-/**
- * @returns {number} number of days left from today
- * @description Returns number of days left from today
- * @param {string | Date} date
- * @param {boolean} inclusive (optional) // default true
- * @example findHowManyDaysLeft("2024-01-01") // 3
- */
-export const findHowManyDaysLeft = (
-  date: Date | string | undefined | null,
-  inclusive: boolean = true
-): number | undefined => {
-  if (!date) return undefined;
-  // Pass the date to findTotalDaysInRange function to find the total number of days in range from today
-  return findTotalDaysInRange(new Date(), date, inclusive);
+export const findHowManyDaysLeft = (date: Date | string | undefined | null): number | undefined => {
+  const parsedDate = getDate(date);
+  if (!parsedDate || !isValid(parsedDate)) return undefined;
+  return differenceInCalendarDays(parsedDate, new Date());
 };
 
 // Time Difference Helpers
@@ -179,31 +146,22 @@ export const getWeekNumberOfDate = (date: Date): number => {
 };
 
 /**
- * This method returns a date from string of type yyyy-mm-dd
- * This method is recommended to use instead of new Date() as this does not introduce any timezone offsets
- * @param date
- * @returns date or undefined
+ * What a text of nerve's, or a day picked in a calendar, is in the browser's zone. A calendar day, "YYYY-MM-DD", belongs
+ * to no zone: it is that day's local midnight (new Date would take UTC's, the evening before in a zone west of it). A
+ * text with a time is a moment, read as one, so its day is that of the hour renderFormattedTime shows. A Date is given
+ * back as it is.
  */
 export const getDate = (date: string | Date | undefined | null): Date | undefined => {
-  try {
-    if (!date || date === "") return;
+  if (!date) return undefined;
+  if (typeof date !== "string") return date;
+  if (!isInDateFormat(date)) return new Date(date);
 
-    if (typeof date !== "string") return date;
-
-    const [yearString, monthString, dayString] = date.substring(0, 10).split("-");
-    const year = parseInt(yearString);
-    const month = parseInt(monthString);
-    const day = parseInt(dayString);
-    if (!isNumber(year) || !isNumber(month) || !isNumber(day)) return;
-
-    // The numeric Date constructor remaps years 0–99 to 1900–1999. API dates keep their literal year.
-    const parsed = new Date(0);
-    parsed.setFullYear(year, month - 1, day);
-    parsed.setHours(0, 0, 0, 0);
-    return parsed;
-  } catch (_e) {
-    return undefined;
-  }
+  const [year, month, day] = date.split("-").map(Number);
+  // The numeric Date constructor remaps years 0–99 to 1900–1999. API dates keep their literal year.
+  const parsed = new Date(0);
+  parsed.setFullYear(year, month - 1, day);
+  parsed.setHours(0, 0, 0, 0);
+  return parsed;
 };
 
 export const isInDateFormat = (date: string) => {
