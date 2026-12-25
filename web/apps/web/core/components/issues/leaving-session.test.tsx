@@ -17,6 +17,7 @@ import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import {
   asked,
+  at,
   closeTab,
   closings,
   composer,
@@ -261,6 +262,20 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs()]).toEqual([true, 0]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
+  });
+
+  it("is given up as the user goes to another workspace while it waits for a save", async () => {
+    await openDetail();
+    const { held, answer } = heldTexts();
+    await tab.typeTitle("Mine");
+    await signOut();
+    await go("/another/drafts");
+    expect([asked(), at(), held.length]).toEqual([false, "/another/drafts", 1]);
+    await answer(held[0]!);
+    await settled();
+    expect([outs(), tab.canonical().name]).toEqual([0, "Mine"]);
+    await signOut();
+    expect(outs(), "asked for there").toBe(1);
   });
 
   /** The user sends a comment, which nerve does not answer before the test does. */

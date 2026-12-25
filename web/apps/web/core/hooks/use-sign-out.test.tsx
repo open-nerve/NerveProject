@@ -210,6 +210,28 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([first(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
   });
 
+  it.each<[string, (input: Kept) => Promise<unknown>]>([
+    ["nerve has after that", (input) => set(input, { saving: false })],
+    ["nerve never answers", () => pass(8_100)],
+  ])("is given up when the workspace is left while it waits for a save that %s", async (_how, settle) => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await render(null);
+    expect(signedOut()).toBe(false);
+    await settle(input);
+    expect([outs(), leaveQuestion()]).toEqual([0, undefined]);
+  });
+
+  it("is given up when the workspace is left with the question open", async () => {
+    await open(keptInput({ saving: true }));
+    const signedOut = await press();
+    await pass(8_100);
+    expect([signedOut(), leaveQuestion() === undefined]).toEqual([undefined, false]);
+    await render(null);
+    expect([signedOut(), outs()]).toEqual([false, 0]);
+  });
+
   it("leaves the session alone that another tab has changed to meanwhile", async () => {
     const input = keptInput({ saving: true });
     await open(input);
