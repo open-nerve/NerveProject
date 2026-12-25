@@ -1,8 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
+import { closeHistory, undoDepth } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getDocumentHTML } from "@/extensions/stored-html";
+import { replaceDocument } from "@/helpers/replace-document";
 import { createEditor, destroyEditors, pasteText, tableRows, typeText } from "../../../editor-test-fixture";
 
 afterEach(() => {
@@ -67,6 +70,10 @@ it.each([
   expect(tableRows(editor)).toEqual(whole);
   editor.commands.undo();
   expect(tableRows(editor)).toEqual(short);
+  // after this one there is nothing to redo any more
+  caretIn(editor, "c");
+  typeText(editor, "x");
+  expect(tableRows(editor)).toEqual(whole);
 });
 
 it("makes a table within a cell of another whole, too", async () => {
@@ -95,6 +102,27 @@ it("makes another table whole next to one that needs too much", async () => {
   const editor = await createEditor({ content: `${lackingOne(301)}${lackingOne(1)}` });
   type(editor, tables(editor)[1]!.start, "a");
   expect(tables(editor).map(({ lacks }) => lacks)).toEqual([301, 0]);
+});
+
+// Both make the history shorter, as an undo does.
+it("makes a table whole at the change that the history gets too long with", async () => {
+  const editor = await createEditor({ content: `<p>x</p>${lackingOne(1)}` });
+  // each of them is one to undo
+  for (let i = 0; i < 120; i++) editor.view.dispatch(closeHistory(editor.state.tr.insertText("a", 1)));
+  const depth = undoDepth(editor.state);
+  type(editor, tables(editor)[0]!.start, "a");
+  expect(undoDepth(editor.state)).toBeLessThan(depth);
+  expect(tables(editor)[0]!.lacks).toBe(0);
+});
+
+it("makes the tables of a document whole that is put in place of one with changes", async () => {
+  const editor = await createEditor({ content: "<p>x</p>" });
+  type(editor, 1, "a");
+  replaceDocument(editor, lackingOne(1), false);
+  expect(editor.can().undo()).toBe(false);
+  expect(tables(editor)[0]!.lacks).toBe(0);
+  // which is no change of that document
+  expect(getDocumentHTML(editor)).toBe(lackingOne(1));
 });
 
 it("counts the repairs of all tables that a change brings together", async () => {

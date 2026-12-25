@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createChainableState } from "@tiptap/core";
-import { undoDepth } from "@tiptap/pm/history";
+import { redoDepth } from "@tiptap/pm/history";
 import { Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
@@ -179,8 +179,9 @@ export const TableEditingPlugin = (options: TableEditingOptions) => {
     appendTransaction(transactions, oldState, state) {
       const { tr } = state;
       const tables = changedTables(oldState.doc, state.doc);
-      // An undo brings back what was there, places without a cell included.
-      const isUndo = undoDepth(state) < undoDepth(oldState);
+      // An undo brings back what was there, places without a cell included. It alone adds something to redo. There may also
+      // be less to undo because the history has got too long, or the document is another one.
+      const isUndo = redoDepth(state) > redoDepth(oldState);
       if (!isUndo && !needTooMuch(tables.map(({ table }) => table)))
         for (const { pos } of tables.toReversed()) makeWhole(tr, pos);
 
