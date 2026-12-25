@@ -18,6 +18,14 @@ function numberOf(root: IssueRootStore, issueId: string): string | undefined {
   return identifier ? `${identifier}-${issue.sequence_id}` : undefined;
 }
 
+/** Tells, whenever it is asked, whether the session and the user's permission in the projects are still those of now. */
+function sinceNow(root: IssueRootStore, workspaceID: string | undefined, projectIDs: readonly string[]) {
+  const inSession = sessionGuard();
+  const permission = () => root.permissionReads.identity(workspaceID, projectIDs, true);
+  const now = permission();
+  return { inSession: () => root.active && inSession(), permitted: () => permission() === now };
+}
+
 /**
  * Gives, for a change of a work item as it is sent, what hears why nerve refused it. While what the change was made in
  * is shown, that says so: by tell, or else in a toast. The user may leave it without waiting, a row by scrolling alone,
@@ -29,18 +37,33 @@ export function useRefusedChange() {
   const refuse = useRefusalToast();
   const refuseLate = useRefusalToast("content_files.input.not_saved.change");
   return (issueId: string, shown: () => boolean, tell: (error: unknown) => void = refuse) => {
-    const inSession = sessionGuard();
     const issue = root.issues.held(issueId);
-    const permission = () => root.permissionReads.identity(issue?.workspace_id, issue ? [issue.project_id] : [], true);
-    const sentUnder = permission();
+    const still = sinceNow(root, issue?.workspace_id, issue ? [issue.project_id] : []);
     return (error: unknown) => {
-      if (!root.active || !inSession() || error instanceof SessionChangedError) return;
+      if (!still.inSession() || error instanceof SessionChangedError) return;
       if (shown()) {
         tell(error);
         return;
       }
-      const name = permission() === sentUnder ? numberOf(root, issueId) : undefined;
+      const name = still.permitted() ? numberOf(root, issueId) : undefined;
       if (name) refuseLate(error, { name });
+    };
+  };
+}
+
+/**
+ * Gives, for the work items added to a page as they are sent, each by a change of its own, what hears which of them
+ * nerve refused once the dialog they were chosen in is closed: until then the dialog says so, and keeps them chosen.
+ * One toast tells how many were not added, and why the first was not, by the rule of a single change (useRefusedChange).
+ */
+export function useRefusedAdditions() {
+  const { rootIssueStore: root } = useIssueDetail();
+  const refuse = useRefusalToast("issue.select.not_added");
+  return (workspaceID: string | undefined, projectIDs: readonly string[]) => {
+    const still = sinceNow(root, workspaceID, projectIDs);
+    return (failures: readonly { id: string; error: unknown }[]) => {
+      const refused = failures.filter(({ id }) => !root.issues.isGone(id));
+      if (refused[0] && still.inSession() && still.permitted()) refuse(refused[0].error, { count: refused.length });
     };
   };
 }

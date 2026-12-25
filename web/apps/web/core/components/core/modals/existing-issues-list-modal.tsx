@@ -17,7 +17,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage, useRefusalToast } from "@/hooks/use-refusal-toast";
-import { useRefusedChange } from "@/components/issues/use-late-refusal";
+import { useRefusedAdditions, useRefusedChange } from "@/components/issues/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
 import { IssueSearchModalEmptyState } from "./issue-search-modal-empty-state";
@@ -100,6 +100,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();
   const refusal = useRefusalToast();
   const refusedChange = useRefusedChange();
+  const refusedAdditions = useRefusedAdditions();
   const refusalMessage = useRefusalMessage();
   useLayoutEffect(() => {
     owner.active = isOpen;
@@ -148,14 +149,17 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const submit = async () => {
     if (!current() || owner.submitting || !selected.length) return;
     const ids = selected.map((choice) => choice.id);
-    // The work item that the chosen ones join, by one change of it. A page has none, and changes each of them: which of
-    // those are refused is said by the dialog alone, as long as it is open.
+    // The work item that the chosen ones join, by one change of it. A page has none, and changes each of them.
     const refused = refusedChange(searchParams.issue_id ?? "", current);
+    const notAdded = refusedAdditions(workspaceID, projectIDs);
     owner.submitting = true;
     setPendingOwner(owner);
     try {
       const answer = await handleOnSubmit(ids);
-      if (!current()) return;
+      if (!current()) {
+        notAdded(answer.failures);
+        return;
+      }
       const confirmed = new Set(answer.confirmedIds);
       const failed = new Set(answer.failures.map((failure) => failure.id));
       if ([...confirmed, ...failed].some((id) => !ids.includes(id)) || [...confirmed].some((id) => failed.has(id)))

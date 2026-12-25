@@ -11,14 +11,14 @@
 import { act, createElement, type ReactNode } from "react";
 import { reaction } from "mobx";
 import { MemoryRouter, useNavigate } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { selectionButton } from "@/components/core/modals/fake-issue-selection";
-import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { cycleRequests } from "@/store/planning/fake-cycles";
 import { moduleRequests } from "@/store/planning/fake-modules";
 import type { RootStore } from "@/store/root.store";
@@ -38,6 +38,7 @@ const bound = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   params: {} as Record<string, string>,
   navigate: undefined as ((to: string) => void) | undefined,
+  auth: { state: { loginId: "one" } },
 }));
 vi.mock("@/lib/store-context", async () => ({
   get rootStore() {
@@ -45,13 +46,13 @@ vi.mock("@/lib/store-context", async () => ({
   },
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } }, publicClient: {} }));
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: bound.auth, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // jsdom has no viewport geometry; rows, cards, days and HTTP are real.
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
@@ -68,6 +69,7 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   toasts.length = 0;
   bound.navigate = undefined;
+  bound.auth.state.loginId = "one";
 });
 afterEach(async () => page.close());
 
@@ -113,6 +115,11 @@ const item = (name: string, sequence: number, fields: Partial<Issue> = {}): Issu
   sequence_id: sequence,
   ...fields,
 });
+
+/** The one toast that says how many were not added, and why the first of them was not. */
+const notAdded = (count: number, why: string) => [
+  { type: "error", title: `issue.select.not_added ${count}`, message: `errors.${why}` },
+];
 
 /** Opens the dialog from the empty state; nerve answers its search with the work items. */
 async function searched(name: PageName, found: Issue[]) {
@@ -212,6 +219,63 @@ it("is one change that nerve has yet to answer until its last is answered, thoug
   });
   expect(saving).toEqual([true, false]);
   stop();
+});
+
+describe("what nerve does not add once the dialog is closed", () => {
+  const answer = (index: number, response: Response) =>
+    act(async () => {
+      writes()[index]!.answer(response);
+      await vi.advanceTimersByTimeAsync(100);
+    });
+  const added = (id: string) => json(200, { ...issueDetailOf(id), cycle_id: C1, updated_at: LATER });
+  const completed = () => problem(409, "planning.cycle_completed");
+  const busy = () => problem(503, "server_busy");
+  /** Adds x, y and w, and closes the dialog with the first two on their way: the third waits for one of them. */
+  beforeEach(async () => {
+    await emptyPage("cycle");
+    await searched("cycle", [item("x", 1), item("y", 2), item("w", 3)]);
+    await act(async () => selectionButton("issue.select.select_all").click());
+    await act(async () => selectionButton("issue.select.add_selected").click());
+    await until(() => writes().length === 2, "the first two writes");
+    await act(async () => selectionButton("common.cancel").click());
+    expect(dialog()).toBeNull();
+  });
+  it("is said once, when nerve has answered for all: how many, and why the first of them was not", async () => {
+    await answer(1, busy());
+    await answer(0, completed());
+    expect(toasts, "one is on its way still").toEqual([]);
+    await answer(2, added("w"));
+    expect(toasts).toEqual(notAdded(2, "planning_cycle_completed"));
+  });
+  it("is said wherever the user has gone since", async () => {
+    await page.render(<p>Elsewhere</p>);
+    await answer(0, added("x"));
+    await answer(1, busy());
+    await answer(2, added("w"));
+    expect(toasts).toEqual(notAdded(1, "server_busy"));
+  });
+  it("leaves out what the user has deleted since", async () => {
+    await answer(0, busy());
+    await act(async () => deletedIssue(page, "x"));
+    await answer(1, busy());
+    await answer(2, completed());
+    expect(toasts).toEqual(notAdded(2, "server_busy"));
+  });
+  it.each(["the user's role in the project has changed", "another session has started", "the session has ended"])(
+    "is not said once %s",
+    async (change) => {
+      await answer(0, busy());
+      if (change === "another session has started") bound.auth.state.loginId = "another";
+      else if (change === "the session has ended") await act(async () => page.app.issue.retire());
+      else
+        await act(async () =>
+          page.app.projectRoot.project.confirmProject(page.project, (project) => ({ ...project, member_role: 20 }))
+        );
+      await answer(1, completed());
+      if (writes().length > 2) await answer(2, completed());
+      expect(toasts).toEqual([]);
+    }
+  );
 });
 
 it("lists the project's work items but the module's, and joins one to the module, keeping its other modules", async () => {
