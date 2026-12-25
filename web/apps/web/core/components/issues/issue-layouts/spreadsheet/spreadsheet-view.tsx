@@ -7,7 +7,7 @@ import type { IssueCreate } from "@nerve/api-client";
 
 import type { Issue } from "@nerve/api-client";
 
-import React, { useRef } from "react";
+import React, { useMemo, useRef } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve constants
@@ -63,7 +63,10 @@ export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
   // The table is a project's (its list, a cycle's, a module's): its cycle and its modules columns while the project
   // has their domain turned on (P7a spec 2.5, R11).
   const project = projectId ? getProjectById(projectId) : undefined;
-  const spreadsheetColumnsList = SPREADSHEET_PROPERTY_LIST.filter((property) => listWordOn(project, property));
+  const spreadsheetColumnsList = useMemo(
+    () => SPREADSHEET_PROPERTY_LIST.filter((property) => listWordOn(project, property)),
+    [project]
+  );
 
   if (!issueIds || issueIds.length === 0) return <></>;
   return (

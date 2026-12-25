@@ -6,10 +6,10 @@ import { act, createElement, memo, Profiler, type ComponentType, type ReactNode 
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProjectPreferences } from "@nerve/api-client";
+import type { Issue, ProjectPreferences } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
-import { issueOf } from "@/store/issue/fake-issues";
+import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -38,7 +38,7 @@ vi.mock("@/components/core/render-if-visible-HOC", () => ({
     as === "tr" ? createElement(as, null, children) : children,
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-// Each layout's row is the real one, noted by its work item.
+// Each layout's row is the real one, noted by its work item; and what makes a new one in each day of the calendar.
 vi.mock("../list/block-root", async (original) => {
   const { IssueBlockRoot } = await original<typeof import("../list/block-root")>();
   return { IssueBlockRoot: noted(IssueBlockRoot, ({ issueId }) => issueId) };
@@ -54,6 +54,10 @@ vi.mock("../spreadsheet/issue-row", async (original) => {
 vi.mock("../calendar/issue-block-root", async (original) => {
   const { CalendarIssueBlockRoot } = await original<typeof import("../calendar/issue-block-root")>();
   return { CalendarIssueBlockRoot: noted(CalendarIssueBlockRoot, ({ issueId }) => issueId) };
+});
+vi.mock("../calendar/quick-add-issue-actions", async (original) => {
+  const { CalendarQuickAddIssueActions } = await original<typeof import("../calendar/quick-add-issue-actions")>();
+  return { CalendarQuickAddIssueActions: noted(CalendarQuickAddIssueActions, () => "quick add") };
 });
 
 /** What has been drawn, each time it was: "header", with its filters in it, a row by the id of its work item, and so on. */
@@ -127,6 +131,23 @@ async function open(display: Partial<ProjectPreferences["display_filters"]>) {
   await quiet();
   drawn.length = 0;
 }
+/** Has the user's write of a work item made, which nerve answers with the work item as it is then. */
+async function made(path: string, write: () => Promise<unknown>, now: Issue) {
+  await act(async () => {
+    const writing = write();
+    await until(() => tab.nerve.to(path).length === 1, "the write");
+    tab.nerve.to(path)[0]!.answer(json(200, { ...issueDetailOf(now.id), ...now, updated_at: "2026-10-30T00:00:00Z" }));
+    await writing;
+  });
+  await quiet();
+}
+/** The user has given the work item another priority. */
+const prioritized = (issue: Issue) =>
+  made(
+    `/api/v0/issues/${issue.id}`,
+    () => tab.app.issue.projectIssues.updateIssue("ws", "A", issue.id, { priority: "high" }),
+    { ...issue, priority: "high" }
+  );
 
 describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
   ["list", { layout: "list" }],
@@ -136,6 +157,11 @@ describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
 ])("a project's page as a %s", (_, display) => {
   beforeEach(() => open(display));
 
+  it("draws again only the row of the work item that the user has changed", async () => {
+    await prioritized(issues[1]!);
+    expect([...new Set(drawn)]).toEqual(["i-1"]);
+  });
+
   it("draws neither its header nor a row again as the tab reads a work item that the page does not list", async () => {
     const elsewhere = { ...issueOf("elsewhere"), archived_at: "2026-10-29T00:00:00Z" };
     await act(async () => tab.app.issue.acceptListIssues([elsewhere], tab.app.issue.captureRead()));
@@ -143,4 +169,16 @@ describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
     expect(tab.app.issue.issues.getIssueById("elsewhere")).toBeDefined();
     expect(drawn).toEqual([]);
   });
+});
+
+it("a project's header, with its filters, is drawn again as the number it says changes, not as a work item does", async () => {
+  await open({ layout: "list" });
+  await prioritized(issues[1]!);
+  expect(drawn).not.toContain("header");
+  const last = issues[4]!;
+  await made(`/api/v0/issues/${last.id}/archive`, () => tab.app.issue.projectIssues.archiveIssue("ws", "A", last.id), {
+    ...last,
+    archived_at: "2026-10-30T00:00:00Z",
+  });
+  expect(drawn).toContain("header");
 });
