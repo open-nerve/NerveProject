@@ -29,7 +29,7 @@ function judge(status, body) {
     return unreadable;
   }
   const advisories = JSON.stringify(answer) === "{}" ? [] : answer?.pnpm;
-  if (!Array.isArray(advisories)) return unreadable;
+  if (!Array.isArray(advisories) || !advisories.every((a) => a?.title && a.url)) return unreadable;
   return advisories.map((a) => `${a.severity}: ${a.title} (${a.vulnerable_versions}) ${a.url}`);
 }
 
@@ -49,6 +49,9 @@ const ANSWER_SAMPLES = [
     '{"pnpm":[{"severity":"high","title":"A","vulnerable_versions":"<2.0.0","url":"u"},{"severity":"low","title":"B","vulnerable_versions":">=1.0.0 <3.0.0","url":"v"}]}',
     ["high: A (<2.0.0) u", "low: B (>=1.0.0 <3.0.0) v"],
   ],
+  ["an advisory that is null", 200, '{"pnpm":[null]}', ['cannot read the answer: {"pnpm":[null]}']],
+  ["an advisory without a title", 200, '{"pnpm":[{"url":"u"}]}', ['cannot read the answer: {"pnpm":[{"url":"u"}]}']],
+  ["an advisory without a link", 200, '{"pnpm":[{"title":"A"}]}', ['cannot read the answer: {"pnpm":[{"title":"A"}]}']],
   ["another package's answer", 200, '{"npm":[]}', ['cannot read the answer: {"npm":[]}']],
   ["a list", 200, "[]", ["cannot read the answer: []"]],
   ["null", 200, "null", ["cannot read the answer: null"]],
@@ -70,6 +73,7 @@ async function ask(version) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pnpm: [version] }),
+      redirect: "error", // following one could end at a page that answers {}
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return [answer.status, await answer.text()];
