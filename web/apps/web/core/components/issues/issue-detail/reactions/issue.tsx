@@ -89,8 +89,14 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
         issueId={issueId}
         retry={() => reaction.retry(workspaceSlug, projectId, issueId)}
       />
-      {/* Busy, not out of use, while a reaction is made: what was pressed keeps the focus, and another waits for it. */}
-      <fieldset disabled={disabled} aria-busy={pending} className="flex min-w-0 items-center gap-2">
+      {/* While a reaction is made no other is taken, which aria-disabled says of all of them: the native disabled would
+          take the focus from what was pressed. */}
+      <fieldset
+        disabled={disabled}
+        aria-busy={pending}
+        aria-disabled={pending || undefined}
+        className="flex min-w-0 items-center gap-2"
+      >
         <EmojiReactionGroup
           reactions={reactions}
           onReactionClick={(emoji) => void react(Array.from(emoji, (char) => char.codePointAt(0)).join("-"))}
@@ -99,8 +105,9 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
         />
         {!disabled && (
           <EmojiReactionPicker
+            busy={pending}
             isOpen={isPickerOpen}
-            handleToggle={(open) => setIsPickerOpen(open && !pending)}
+            handleToggle={setIsPickerOpen}
             onChange={(value) => void react(value)}
             searchPlaceholder={t("search")}
             buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"

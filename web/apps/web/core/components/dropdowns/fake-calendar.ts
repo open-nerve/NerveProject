@@ -15,7 +15,7 @@ export function datesButton(label = "project_cycles.date_range", within: ParentN
 /** Whether the control takes another range: not out of use, nor busy with the one picked last. */
 export const takesDays = (label?: string, within?: ParentNode) => {
   const button = datesButton(label, within);
-  return !button.disabled && button.getAttribute("aria-busy") !== "true";
+  return !button.disabled && button.getAttribute("aria-disabled") !== "true";
 };
 
 /** The button that clears the control's days, when the control shows one. */

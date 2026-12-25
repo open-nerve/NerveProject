@@ -25,7 +25,10 @@ import { MergedDateDisplay } from "./merged-date";
 import type { TButtonVariants } from "./types";
 
 type Props = {
-  /** A range picked here is on its way: the button stays in use, with the focus, but no other range is taken. */
+  /**
+   * A range picked here is on its way: no other is taken until it is there. The buttons say so by aria-disabled, never
+   * the native disabled, which would take the focus from them.
+   */
   busy?: boolean;
   buttonClassName?: string;
   buttonContainerClassName?: string;
@@ -158,6 +161,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
     <Popover.Button
       ref={trigger}
       aria-busy={busy}
+      aria-disabled={busy || undefined}
       aria-label={label}
       aria-invalid={invalid}
       aria-describedby={describedBy}
@@ -277,6 +281,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
         <button
           type="button"
           aria-label={`${t("common.clear_date")}: ${label}`}
+          aria-disabled={busy || undefined}
           className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
           onClick={(event) => {
             // in a row's link, a press here is the range's alone: it neither opens the row nor follows the link

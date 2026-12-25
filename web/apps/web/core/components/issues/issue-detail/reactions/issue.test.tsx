@@ -132,6 +132,9 @@ it("a retired host never displays success or failure in its replacement", async 
   expect(container.querySelector("[data-reaction]")).toBeNull();
 });
 
+/** What the group of the reactions says of itself and of all in it: whether it is busy, and takes no press. */
+const group = () =>
+  ["aria-busy", "aria-disabled"].map((name) => container.querySelector("fieldset")!.getAttribute(name));
 it("a refused old command releases its local busy state after permission recovery", async () => {
   const tab = binding.tab!;
   await render();
@@ -144,7 +147,7 @@ it("a refused old command releases its local busy state after permission recover
   });
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toHaveLength(0);
-  expect(container.querySelector("fieldset")!.getAttribute("aria-busy")).toBe("false");
+  expect(group()).toEqual(["false", null]);
 });
 
 it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async () => {
@@ -167,7 +170,7 @@ it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click whil
   await act(async () =>
     until(() => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077").length === 1, "one removal")
   );
-  expect([button.matches(":disabled"), button.closest("fieldset")!.getAttribute("aria-busy")]).toEqual([false, "true"]);
+  expect([button.matches(":disabled"), ...group()]).toEqual([false, "true", "true"]);
   expect(button.textContent).toBe("2 Actor,Other");
   await act(async () => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077")[0]!.answer(noContent()));
   expect(button.textContent).toBe("1 Other");
