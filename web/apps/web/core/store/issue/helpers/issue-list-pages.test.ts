@@ -691,6 +691,61 @@ describe("a retry, nerve still unable to give one of the work items", () => {
   });
 });
 
+describe("a read that failed, asked for again and overtaken", () => {
+  /** The list by state, a read of its group A, or of the whole of it, refused by nerve. */
+  const refused = async (what: string) => {
+    nerve = states({ A: 3, B: 2 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    if (what === "a group") nudged("a1", 0, { state_id: "A" });
+    holding = true;
+    const failed = track<unknown>(what === "a group" ? list.refreshStale() : list.fetchFirst());
+    (await request(1)).answer(problem(503, "server_busy"));
+    await until(() => failed.settled, "the refusal");
+    expect(list.error).toMatchObject({ status: 503 });
+    return list;
+  };
+  const groups = () => held.map(({ query }) => query.group_key ?? "all");
+
+  it.each(["a group", "the whole list"])(
+    "by a deletion, is no failure any more: one retry of %s reads the list as it is then",
+    async (what) => {
+      const list = await refused(what);
+      const retry = track(list.retryFailed());
+      const voided = await request(2);
+      nerve.remove("b1");
+      await deletedIssue(tab, "b1");
+      nerve.answer(voided);
+      nerve.answer(await request(3));
+      await until(() => retry.settled, "the retry");
+      expect(groups()).toEqual(what === "a group" ? ["A", "A", "all"] : ["all", "all", "all"]);
+      expect([retry.error, list.error, list.due(), shown(list, "B")]).toEqual([undefined, undefined, [], "b2"]);
+    }
+  );
+
+  it("by a deletion, waits for no retry where the page itself had asked", async () => {
+    const list = await refused("the whole list");
+    const again = track(list.fetchFirst());
+    const voided = await request(2);
+    nerve.remove("b1");
+    await deletedIssue(tab, "b1");
+    nerve.answer(voided);
+    await until(() => again.settled, "its end");
+    expect([list.error, list.due()]).toEqual([undefined, [null]]);
+  });
+
+  it("by another read that fails, is to be retried still", async () => {
+    const list = await refused("the whole list");
+    const older = track(list.fetchFirst());
+    const newer = track(list.fetchFirst());
+    (await request(3)).answer(problem(500, "internal"));
+    await until(() => newer.settled, "the newer read's failure");
+    nerve.answer(held[1]!);
+    await until(() => older.settled, "the older read's end");
+    expect(list.error).toMatchObject({ status: 500 });
+  });
+});
+
 it("a group nerve refused to read again is not asked for by itself, retried while the whole list is being read", async () => {
   nerve = states({ A: 2, B: 2 });
   const list = bound({ group_by: "state_id" });

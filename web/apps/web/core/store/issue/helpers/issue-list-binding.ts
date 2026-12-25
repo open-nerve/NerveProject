@@ -110,18 +110,21 @@ export class IssueListBinding {
     }
     const { identity } = this;
     const current = () => this.root.active && this.identity === identity;
+    const key = pageKey(page);
+    const failed = this.failedReads.get(key);
     const round = this.root.verification.begin();
     try {
       const value = part && !first ? await this.pages.next(part, current) : await this.pages.first(part);
+      // What failed before stands no more: the page is in, or overtaken by another read or a deletion, which leaves the
+      // list stale. One that has failed since does.
+      if (this.failedReads.get(key) === failed) runInAction(() => this.failedReads.delete(key));
       if (value === undefined || !current()) return undefined;
       // Shown from now on, whatever work item of it is still being read again.
-      runInAction(() => {
-        if (part) this.failedReads.delete(pageKey(page));
-        else {
+      if (part === null)
+        runInAction(() => {
           this.failedReads.clear();
           this.permissionStale = false;
-        }
-      });
+        });
       await this.root.verification.drain(this, round);
       return current() ? value : undefined;
     } finally {
