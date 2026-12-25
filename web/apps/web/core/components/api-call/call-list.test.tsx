@@ -44,8 +44,8 @@ const tokenOf = (n: number): ApiToken => ({
   id: `00000000-0000-4000-8000-0000000000a${n}`,
   label: `deploy ${n}`,
   description: "",
-  expired_at: null,
-  last_used: null,
+  expires_at: null,
+  last_used_at: null,
   created_at: "2026-11-29T09:00:00Z",
 });
 const deploy = tokenOf(1);

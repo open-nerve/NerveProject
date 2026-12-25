@@ -354,7 +354,7 @@ it("the real API token form keeps tomorrow as its minimum and submits the custom
   expect(submitted.mock.calls[0]?.[0]).toEqual({
     label: "deploy",
     description: "",
-    expired_at: new Date(2026, 9, 31, 12).toISOString(),
+    expires_at: new Date(2026, 9, 31, 12).toISOString(),
   });
   expect(host.getAttribute("aria-hidden")).toBe("true");
 });

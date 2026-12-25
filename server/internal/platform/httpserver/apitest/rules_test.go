@@ -113,9 +113,9 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 // ruleCheck walks one document and collects its violations: path checks the
 // /api/v0/ prefix, operation the operationId, tags, default problem,
 // security and problem codes, outbound the webhooks: root's items,
-// collectionName, operationNames and parameterName the names of the kinds
-// that recur, texts the names in what the document says, parameter and
-// requestBody the shapes the whole-program tests build, and schema the
+// collectionName, operationNames, parameterName and momentName the names of
+// the kinds that recur, texts the names in what the document says, parameter
+// and requestBody the shapes the whole-program tests build, and schema the
 // keywords that oapi-codegen mistranslates and, through closedObject,
 // additionalProperties.
 type ruleCheck struct {
@@ -356,6 +356,7 @@ func (r *ruleCheck) schema(where string, ref *openapi3.SchemaRef) {
 		r.report(where, `has null in enum, which adds a "<nil>" Go constant; write oneOf: [{$ref: …}, {type: 'null'}]`)
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+		r.momentName(where+"/properties/"+name, name, s.Properties[name].Value)
 		r.schema(where+"/properties/"+name, s.Properties[name])
 	}
 	r.schema(where+"/items", s.Items)

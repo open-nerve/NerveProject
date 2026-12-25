@@ -22,8 +22,8 @@ function listed(n: number): ApiToken {
     id: `00000000-0000-4000-8000-00000000000${n}`,
     label: `token ${n}`,
     description: "",
-    expired_at: null,
-    last_used: null,
+    expires_at: null,
+    last_used_at: null,
     created_at: `2026-09-2${n}T00:00:00Z`,
   };
 }
@@ -88,7 +88,7 @@ describe("ApiTokenStore", () => {
     nerve.calls[0]?.answer(json(200, { data: [listed(1)], next_cursor: null }));
     await until(() => fetched.settled, "the list");
 
-    const body = { label: "token 2", description: "ci", expired_at: "2026-10-04T00:00:00Z" };
+    const body = { label: "token 2", description: "ci", expires_at: "2026-10-04T00:00:00Z" };
     const creating = track(store.createToken(body));
     await until(() => nerve.calls.length === 2, "the creation");
     expect(nerve.calls[1]).toMatchObject({ method: "POST", path: LIST, body });

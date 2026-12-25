@@ -13,6 +13,7 @@ sql:
       - migrations/sql/00004_identity_api_tokens.sql
       - migrations/sql/00030_identity_purge_indexes.sql
       - migrations/sql/00035_identity_users_avatar_asset.sql
+      - migrations/sql/00064_identity_api_tokens_moments.sql
     queries: internal/modules/identity/adapter/postgres/queries
     gen:
       go:

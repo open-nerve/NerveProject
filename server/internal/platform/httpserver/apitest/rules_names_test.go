@@ -72,8 +72,20 @@ func (r *ruleCheck) parameterName(where string, p *openapi3.Parameter) {
 	}
 }
 
-// nameCasesBase is ruleCasesBase with a page, a list, a change and a
-// parameter of a path, each named by the rules.
+// spanEnds are the moments that are not …_at: the last word of each says
+// which end of a span of time it is.
+var spanEnds = []string{"failing_since", "snoozed_till"}
+
+// momentName: a property that holds a moment, a date-time, is …_at, so that
+// its name tells it from a day, a length of time or a yes and no.
+func (r *ruleCheck) momentName(where, name string, s *openapi3.Schema) {
+	if s.Format == "date-time" && !strings.HasSuffix(name, "_at") && !slices.Contains(spanEnds, name) {
+		r.report(where, "is a moment; name it …_at")
+	}
+}
+
+// nameCasesBase is ruleCasesBase with a page, a list, a change that holds a
+// moment, and a parameter of a path, each named by the rules.
 var nameCasesBase = strings.Replace(ruleCasesBase, "\ncomponents:\n", `
   /api/v0/things/{thing_id}/parts:
     parameters:
@@ -127,6 +139,7 @@ components:
       additionalProperties: false
       properties:
         name: {type: string}
+        moved_at: {type: [string, 'null'], format: date-time}
 `
 
 func TestNamingRulesReportViolations(t *testing.T) {
@@ -142,6 +155,7 @@ func TestNamingRulesReportViolations(t *testing.T) {
 		{"a change named otherwise", "PartUpdate", "PartPatch", "PATCH " + parts + ": takes no schema named …Update"},
 		{"a page read, not listed", "operationId: listParts", "operationId: getParts", "GET " + parts + ": answers a PartPage; name it list…, not getParts"},
 		{"an id of no kind", "thing_id", "id", "/api/v0/things/{id}/parts parameters/id: says not whose id it is; name it <kind>_id"},
+		{"a moment named otherwise", "moved_at", "moved", "components/schemas/PartUpdate/properties/moved: is a moment; name it …_at"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if !strings.Contains(nameCasesBase, tt.old) {

@@ -20,7 +20,7 @@ func (h handler) ListAPITokens(ctx context.Context, req gen.ListAPITokensRequest
 	for i, t := range page.Tokens {
 		out.Data[i] = gen.APIToken{
 			ID: t.ID, Label: t.Label, Description: t.Description,
-			ExpiredAt: nullableTime(t.ExpiredAt), LastUsed: nullableTime(t.LastUsed), CreatedAt: t.CreatedAt,
+			ExpiresAt: nullableTime(t.ExpiresAt), LastUsedAt: nullableTime(t.LastUsedAt), CreatedAt: t.CreatedAt,
 		}
 	}
 	if page.NextCursor != "" {
@@ -35,8 +35,8 @@ func (h handler) CreateAPIToken(ctx context.Context, req gen.CreateAPITokenReque
 	if req.Body.Description != nil {
 		spec.Description = *req.Body.Description
 	}
-	if expires, err := req.Body.ExpiredAt.Get(); err == nil {
-		spec.ExpiredAt = &expires
+	if expires, err := req.Body.ExpiresAt.Get(); err == nil {
+		spec.ExpiresAt = &expires
 	}
 	t, err := h.uc.CreateAPIToken.Execute(ctx, spec)
 	if err != nil {
@@ -44,7 +44,7 @@ func (h handler) CreateAPIToken(ctx context.Context, req gen.CreateAPITokenReque
 	}
 	return gen.CreateAPIToken201JSONResponse{
 		ID: t.ID, Label: t.Label, Description: t.Description,
-		ExpiredAt: nullableTime(t.ExpiredAt), LastUsed: nullableTime(t.LastUsed), CreatedAt: t.CreatedAt,
+		ExpiresAt: nullableTime(t.ExpiresAt), LastUsedAt: nullableTime(t.LastUsedAt), CreatedAt: t.CreatedAt,
 		Token: t.Token,
 	}, nil
 }

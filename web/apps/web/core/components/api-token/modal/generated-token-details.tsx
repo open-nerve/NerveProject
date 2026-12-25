@@ -52,10 +52,10 @@ export function GeneratedTokenDetails(props: Props) {
       </button>
       <div className="mt-6 flex items-center justify-between">
         <p className="text-11 text-placeholder">
-          {tokenDetails.expired_at
+          {tokenDetails.expires_at
             ? t("account_settings.api_tokens.expires_at", {
-                date: renderFormattedDate(tokenDetails.expired_at),
-                time: renderFormattedTime(tokenDetails.expired_at),
+                date: renderFormattedDate(tokenDetails.expires_at),
+                time: renderFormattedTime(tokenDetails.expires_at),
               })
             : t("workspace_settings.settings.api_tokens.never_expires")}
         </p>

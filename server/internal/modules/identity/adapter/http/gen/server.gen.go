@@ -118,21 +118,21 @@ type APIToken struct {
 	CreatedAt   time.Time `json:"created_at"`
 	Description string    `json:"description"`
 
-	// ExpiredAt When the token stops working; null when it never does.
-	ExpiredAt nullable.Nullable[time.Time] `json:"expired_at"`
+	// ExpiresAt When the token stops working; null when it never does.
+	ExpiresAt nullable.Nullable[time.Time] `json:"expires_at"`
 	ID        uuid.UUID                    `json:"id"`
 	Label     string                       `json:"label"`
 
-	// LastUsed When the token last authenticated a request, to the minute; null when it never has.
-	LastUsed nullable.Nullable[time.Time] `json:"last_used"`
+	// LastUsedAt When the token last authenticated a request, to the minute; null when it never has.
+	LastUsedAt nullable.Nullable[time.Time] `json:"last_used_at"`
 }
 
 // APITokenCreate defines model for ApiTokenCreate.
 type APITokenCreate struct {
 	Description *string `json:"description,omitempty"`
 
-	// ExpiredAt A time in the future; absent or null for a token that never expires.
-	ExpiredAt nullable.Nullable[time.Time] `json:"expired_at,omitempty"`
+	// ExpiresAt A time in the future; absent or null for a token that never expires.
+	ExpiresAt nullable.Nullable[time.Time] `json:"expires_at,omitempty"`
 
 	// Label 1–255 characters; 32 hexadecimal digits are made up when it is absent.
 	Label *string `json:"label,omitempty"`
@@ -143,13 +143,13 @@ type APITokenCreated struct {
 	CreatedAt   time.Time `json:"created_at"`
 	Description string    `json:"description"`
 
-	// ExpiredAt When the token stops working; null when it never does.
-	ExpiredAt nullable.Nullable[time.Time] `json:"expired_at"`
+	// ExpiresAt When the token stops working; null when it never does.
+	ExpiresAt nullable.Nullable[time.Time] `json:"expires_at"`
 	ID        uuid.UUID                    `json:"id"`
 	Label     string                       `json:"label"`
 
-	// LastUsed Null; the token has not been used yet.
-	LastUsed nullable.Nullable[time.Time] `json:"last_used"`
+	// LastUsedAt Null; the token has not been used yet.
+	LastUsedAt nullable.Nullable[time.Time] `json:"last_used_at"`
 
 	// Token The token, nrv_pat_ and 43 more characters.
 	Token string `json:"token"`

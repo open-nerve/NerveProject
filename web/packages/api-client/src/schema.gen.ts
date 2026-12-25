@@ -4623,12 +4623,12 @@ export interface components {
              * Format: date-time
              * @description When the token stops working; null when it never does.
              */
-            expired_at: string | null;
+            expires_at: string | null;
             /**
              * Format: date-time
              * @description When the token last authenticated a request, to the minute; null when it never has.
              */
-            last_used: string | null;
+            last_used_at: string | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -4644,7 +4644,7 @@ export interface components {
              * Format: date-time
              * @description A time in the future; absent or null for a token that never expires.
              */
-            expired_at?: string | null;
+            expires_at?: string | null;
         };
         /** @description A new personal access token: the fields of ApiToken, and the token itself, which is shown this once and cannot be read again. */
         ApiTokenCreated: {
@@ -4656,12 +4656,12 @@ export interface components {
              * Format: date-time
              * @description When the token stops working; null when it never does.
              */
-            expired_at: string | null;
+            expires_at: string | null;
             /**
              * Format: date-time
              * @description Null; the token has not been used yet.
              */
-            last_used: string | null;
+            last_used_at: string | null;
             /** Format: date-time */
             created_at: string;
             /** @description The token, nrv_pat_ and 43 more characters. */

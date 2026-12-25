@@ -58,8 +58,8 @@ type APIToken struct {
 	ID          uuid.UUID
 	Label       string
 	Description string
-	ExpiredAt   *time.Time // nil: never expires
-	LastUsed    *time.Time // nil: never used
+	ExpiresAt   *time.Time // nil: never expires
+	LastUsedAt  *time.Time // nil: never used
 	CreatedAt   time.Time
 }
 
@@ -68,7 +68,7 @@ type APIToken struct {
 type APITokenSpec struct {
 	Label       *string
 	Description string
-	ExpiredAt   *time.Time
+	ExpiresAt   *time.Time
 }
 
 // maxLabelLength is api_tokens.label's varchar(255), in characters.
@@ -82,9 +82,9 @@ const maxLabelLength = 255
 // the database cannot store, and an expiry after now. Every problem is
 // reported at once, as one 422 validation_failed.
 func CheckAPIToken(spec APITokenSpec, now time.Time) (APITokenSpec, error) {
-	if spec.ExpiredAt != nil {
-		at := spec.ExpiredAt.UTC().Truncate(time.Microsecond)
-		spec.ExpiredAt = &at
+	if spec.ExpiresAt != nil {
+		at := spec.ExpiresAt.UTC().Truncate(time.Microsecond)
+		spec.ExpiresAt = &at
 	}
 	var fields []shared.FieldError
 	if spec.Label != nil {
@@ -95,8 +95,8 @@ func CheckAPIToken(spec APITokenSpec, now time.Time) (APITokenSpec, error) {
 	if f := checkText("description", spec.Description, false, 0); f != nil {
 		fields = append(fields, *f)
 	}
-	if spec.ExpiredAt != nil && !spec.ExpiredAt.After(now) {
-		fields = append(fields, shared.FieldError{Field: "expired_at", Code: shared.FieldMustBeFuture, Message: "must be in the future"})
+	if spec.ExpiresAt != nil && !spec.ExpiresAt.After(now) {
+		fields = append(fields, shared.FieldError{Field: "expires_at", Code: shared.FieldMustBeFuture, Message: "must be in the future"})
 	}
 	if len(fields) > 0 {
 		return APITokenSpec{}, shared.Invalid(fields...)

@@ -211,7 +211,7 @@ func TestRevokeAllAPITokens(t *testing.T) {
 	for _, n := range []app.NewAPIToken{live, expired, revoked, bobs} {
 		mustCreateToken(t, s, n)
 	}
-	exec(t, pool, "UPDATE api_tokens SET expired_at = $2 WHERE id = $1", expired.ID, now.Add(-time.Minute))
+	exec(t, pool, "UPDATE api_tokens SET expires_at = $2 WHERE id = $1", expired.ID, now.Add(-time.Minute))
 	if ok, err := s.RevokeAPIToken(context.Background(), revoked.ID, alice.ID, now); err != nil || !ok {
 		t.Fatalf("RevokeAPIToken() = %v, %v", ok, err)
 	}
@@ -246,8 +246,8 @@ func TestCountUsableAPITokens(t *testing.T) {
 	for _, n := range []app.NewAPIToken{forever, expiring, expiresNow, revoked, bobs} {
 		mustCreateToken(t, s, n)
 	}
-	exec(t, pool, "UPDATE api_tokens SET expired_at = $2 WHERE id = $1", expiring.ID, later)
-	exec(t, pool, "UPDATE api_tokens SET expired_at = $2 WHERE id = $1", expiresNow.ID, now)
+	exec(t, pool, "UPDATE api_tokens SET expires_at = $2 WHERE id = $1", expiring.ID, later)
+	exec(t, pool, "UPDATE api_tokens SET expires_at = $2 WHERE id = $1", expiresNow.ID, now)
 	exec(t, pool, "UPDATE api_tokens SET deleted_at = $2 WHERE id = $1", revoked.ID, now)
 
 	n, err := s.CountUsableAPITokens(context.Background(), alice.ID, now)

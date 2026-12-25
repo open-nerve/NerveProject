@@ -30,7 +30,7 @@ func BodyShapes() *bodyshape.Table {
 			/* 17 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},
 			/* 18 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},
 			/* 19 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},
-			/* 20 */ {Types: bodyshape.Object, Extra: bodyshape.Closed, Items: bodyshape.Open, Props: map[string]int{"description": 21, "expired_at": 22, "label": 23}},
+			/* 20 */ {Types: bodyshape.Object, Extra: bodyshape.Closed, Items: bodyshape.Open, Props: map[string]int{"description": 21, "expires_at": 22, "label": 23}},
 			/* 21 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},
 			/* 22 */ {Types: bodyshape.Null | bodyshape.String, Format: bodyshape.FormatTime, Extra: bodyshape.Open, Items: bodyshape.Open},
 			/* 23 */ {Types: bodyshape.String, Extra: bodyshape.Open, Items: bodyshape.Open},

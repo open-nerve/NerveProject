@@ -256,7 +256,7 @@ type NewAPIToken struct {
 	TokenHash   []byte // domain.PAT.Hash
 	Label       string
 	Description string
-	ExpiredAt   *time.Time
+	ExpiresAt   *time.Time
 	Now         time.Time
 }
 
@@ -301,8 +301,8 @@ type UsableAPITokenCounter interface {
 type APITokenCredential struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
-	ExpiredAt  *time.Time // nil: never expires
-	LastUsed   *time.Time
+	ExpiresAt  *time.Time // nil: never expires
+	LastUsedAt *time.Time
 	Revoked    bool
 	UserActive bool
 }
@@ -317,7 +317,7 @@ type APITokenReader interface {
 
 // APITokenToucher records that a token was used.
 type APITokenToucher interface {
-	// TouchAPIToken sets token id's last_used to now when it is unset or
+	// TouchAPIToken sets token id's last_used_at to now when it is unset or
 	// older than staleBefore.
 	TouchAPIToken(ctx context.Context, id uuid.UUID, now, staleBefore time.Time) error
 }

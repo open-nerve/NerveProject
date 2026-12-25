@@ -84,7 +84,7 @@ func TestCheckAPITokenAcceptsAValidSpec(t *testing.T) {
 	later := now.Add(time.Microsecond)
 	for _, spec := range []APITokenSpec{
 		{},
-		{Label: &label, Description: "ci", ExpiredAt: &later},
+		{Label: &label, Description: "ci", ExpiresAt: &later},
 		{Label: &max},
 	} {
 		if _, err := CheckAPIToken(spec, now); err != nil {
@@ -108,9 +108,9 @@ func TestCheckAPITokenNormalizesTheExpiry(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := CheckAPIToken(APITokenSpec{Label: &label, Description: "ci", ExpiredAt: &tt.at}, now)
+			got, err := CheckAPIToken(APITokenSpec{Label: &label, Description: "ci", ExpiresAt: &tt.at}, now)
 
-			if err != nil || got.ExpiredAt == nil || got.ExpiredAt.Location() != time.UTC || got.ExpiredAt.Format(time.RFC3339Nano) != tt.want {
+			if err != nil || got.ExpiresAt == nil || got.ExpiresAt.Location() != time.UTC || got.ExpiresAt.Format(time.RFC3339Nano) != tt.want {
 				t.Fatalf("CheckAPIToken() = %+v, %v; want the expiry %s in UTC", got, err, tt.want)
 			}
 			if got.Label != &label || got.Description != "ci" {
@@ -135,12 +135,12 @@ func TestCheckAPITokenReportsEveryField(t *testing.T) {
 		{"long label", APITokenSpec{Label: &long}, []shared.FieldError{{Field: "label", Code: "too_long", Message: "must be at most 255 characters"}}},
 		{"NUL in the label", APITokenSpec{Label: &nul}, []shared.FieldError{{Field: "label", Code: "invalid_format", Message: "must not contain a NUL character"}}},
 		{"NUL in the description", APITokenSpec{Description: nul}, []shared.FieldError{{Field: "description", Code: "invalid_format", Message: "must not contain a NUL character"}}},
-		{"expiry now", APITokenSpec{ExpiredAt: &now}, []shared.FieldError{{Field: "expired_at", Code: "must_be_future", Message: "must be in the future"}}},
-		{"expiry within now's microsecond", APITokenSpec{ExpiredAt: &withinNow}, []shared.FieldError{{Field: "expired_at", Code: "must_be_future", Message: "must be in the future"}}},
-		{"all at once", APITokenSpec{Label: &empty, Description: nul, ExpiredAt: &past}, []shared.FieldError{
+		{"expiry now", APITokenSpec{ExpiresAt: &now}, []shared.FieldError{{Field: "expires_at", Code: "must_be_future", Message: "must be in the future"}}},
+		{"expiry within now's microsecond", APITokenSpec{ExpiresAt: &withinNow}, []shared.FieldError{{Field: "expires_at", Code: "must_be_future", Message: "must be in the future"}}},
+		{"all at once", APITokenSpec{Label: &empty, Description: nul, ExpiresAt: &past}, []shared.FieldError{
 			{Field: "label", Code: "too_short", Message: "must not be empty"},
 			{Field: "description", Code: "invalid_format", Message: "must not contain a NUL character"},
-			{Field: "expired_at", Code: "must_be_future", Message: "must be in the future"},
+			{Field: "expires_at", Code: "must_be_future", Message: "must be in the future"},
 		}},
 	}
 	for _, tt := range tests {

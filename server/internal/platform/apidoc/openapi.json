@@ -9860,8 +9860,8 @@
           "id",
           "label",
           "description",
-          "expired_at",
-          "last_used",
+          "expires_at",
+          "last_used_at",
           "created_at"
         ],
         "properties": {
@@ -9875,7 +9875,7 @@
           "description": {
             "type": "string"
           },
-          "expired_at": {
+          "expires_at": {
             "description": "When the token stops working; null when it never does.",
             "type": [
               "string",
@@ -9883,7 +9883,7 @@
             ],
             "format": "date-time"
           },
-          "last_used": {
+          "last_used_at": {
             "description": "When the token last authenticated a request, to the minute; null when it never has.",
             "type": [
               "string",
@@ -9926,7 +9926,7 @@
           "description": {
             "type": "string"
           },
-          "expired_at": {
+          "expires_at": {
             "description": "A time in the future; absent or null for a token that never expires.",
             "type": [
               "string",
@@ -9943,8 +9943,8 @@
           "id",
           "label",
           "description",
-          "expired_at",
-          "last_used",
+          "expires_at",
+          "last_used_at",
           "created_at",
           "token"
         ],
@@ -9959,7 +9959,7 @@
           "description": {
             "type": "string"
           },
-          "expired_at": {
+          "expires_at": {
             "description": "When the token stops working; null when it never does.",
             "type": [
               "string",
@@ -9967,7 +9967,7 @@
             ],
             "format": "date-time"
           },
-          "last_used": {
+          "last_used_at": {
             "description": "Null; the token has not been used yet.",
             "type": [
               "string",

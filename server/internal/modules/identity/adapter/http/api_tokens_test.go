@@ -65,20 +65,20 @@ func withToken(req *http.Request) *http.Request {
 func TestCreateAPITokenAnswers201WithTheToken(t *testing.T) {
 	expires := created.Add(7 * 24 * time.Hour)
 	create := &fakeCreateToken{created: app.CreatedAPIToken{
-		APIToken: domain.APIToken{ID: tokenID, Label: "deploy", Description: "ci", ExpiredAt: &expires, CreatedAt: created},
+		APIToken: domain.APIToken{ID: tokenID, Label: "deploy", Description: "ci", ExpiresAt: &expires, CreatedAt: created},
 		Token:    "nrv_pat_x",
 	}}
-	req := withToken(postJSON("/api/v0/me/api-tokens", `{"label":"deploy","description":"ci","expired_at":"2026-10-02T10:00:00.123456Z"}`))
+	req := withToken(postJSON("/api/v0/me/api-tokens", `{"label":"deploy","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z"}`))
 	apitest.Load(t).CheckRequest(t, req)
 
 	res, body := do(t, newServer(t, fakes{createToken: create}), req)
 
-	want := `{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expired_at":"2026-10-02T10:00:00.123456Z",` +
-		`"id":"` + tokenID.String() + `","label":"deploy","last_used":null,"token":"nrv_pat_x"}` + "\n"
+	want := `{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z",` +
+		`"id":"` + tokenID.String() + `","label":"deploy","last_used_at":null,"token":"nrv_pat_x"}` + "\n"
 	if res.StatusCode != http.StatusCreated || body != want {
 		t.Errorf("POST /me/api-tokens = %d %s, want 201 %s", res.StatusCode, body, want)
 	}
-	if s := create.spec; s.Label == nil || *s.Label != "deploy" || s.Description != "ci" || s.ExpiredAt == nil || !s.ExpiredAt.Equal(expires) {
+	if s := create.spec; s.Label == nil || *s.Label != "deploy" || s.Description != "ci" || s.ExpiresAt == nil || !s.ExpiresAt.Equal(expires) {
 		t.Errorf("use case got %+v, want the label, description and expiry sent", s)
 	}
 }
@@ -86,27 +86,27 @@ func TestCreateAPITokenAnswers201WithTheToken(t *testing.T) {
 // Absent fields and a null expiry reach the use case as absent: a
 // generated label, no description, no expiry.
 func TestCreateAPITokenWithoutFields(t *testing.T) {
-	for _, body := range []string{`{}`, `{"expired_at":null}`} {
+	for _, body := range []string{`{}`, `{"expires_at":null}`} {
 		create := &fakeCreateToken{created: app.CreatedAPIToken{APIToken: domain.APIToken{ID: tokenID, Label: "l", CreatedAt: created}, Token: "nrv_pat_x"}}
 
 		res, out := do(t, newServer(t, fakes{createToken: create}), withToken(postJSON("/api/v0/me/api-tokens", body)))
 
-		if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expired_at":null`) {
+		if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expires_at":null`) {
 			t.Errorf("POST %s = %d %s, want 201 with a null expiry", body, res.StatusCode, out)
 		}
-		if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiredAt != nil {
+		if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiresAt != nil {
 			t.Errorf("POST %s: use case got %+v, want nothing set", body, s)
 		}
 	}
 }
 
 func TestCreateAPITokenInvalid(t *testing.T) {
-	create := &fakeCreateToken{err: shared.Invalid(shared.FieldError{Field: "expired_at", Code: shared.FieldMustBeFuture, Message: "must be in the future"})}
+	create := &fakeCreateToken{err: shared.Invalid(shared.FieldError{Field: "expires_at", Code: shared.FieldMustBeFuture, Message: "must be in the future"})}
 
-	res, body := do(t, newServer(t, fakes{createToken: create}), withToken(postJSON("/api/v0/me/api-tokens", `{"expired_at":"2020-01-01T00:00:00Z"}`)))
+	res, body := do(t, newServer(t, fakes{createToken: create}), withToken(postJSON("/api/v0/me/api-tokens", `{"expires_at":"2020-01-01T00:00:00Z"}`)))
 
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"field":"expired_at","code":"must_be_future"`) {
-		t.Errorf("response = %d %s, want 422 on expired_at", res.StatusCode, body)
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"field":"expires_at","code":"must_be_future"`) {
+		t.Errorf("response = %d %s, want 422 on expires_at", res.StatusCode, body)
 	}
 }
 
@@ -117,7 +117,7 @@ func TestListAPITokens(t *testing.T) {
 	unused := uuid.MustParse("0199a2b4-0000-7000-8000-000000000004")
 	list := &fakeListTokens{page: app.APITokenPage{
 		Tokens: []domain.APIToken{
-			{ID: tokenID, Label: "deploy", Description: "ci", ExpiredAt: &expires, LastUsed: &used, CreatedAt: created},
+			{ID: tokenID, Label: "deploy", Description: "ci", ExpiresAt: &expires, LastUsedAt: &used, CreatedAt: created},
 			{ID: unused, Label: "spare", CreatedAt: created},
 		},
 		NextCursor: "next",
@@ -127,10 +127,10 @@ func TestListAPITokens(t *testing.T) {
 
 	res, body := do(t, newServer(t, fakes{listTokens: list}), req)
 
-	want := `{"data":[{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expired_at":"2026-10-02T10:00:00.123456Z","id":"` + tokenID.String() +
-		`","label":"deploy","last_used":"2026-09-25T11:00:00.123456Z"},` +
-		`{"created_at":"2026-09-25T10:00:00.123456Z","description":"","expired_at":null,"id":"` + unused.String() +
-		`","label":"spare","last_used":null}],"next_cursor":"next"}` + "\n"
+	want := `{"data":[{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z","id":"` + tokenID.String() +
+		`","label":"deploy","last_used_at":"2026-09-25T11:00:00.123456Z"},` +
+		`{"created_at":"2026-09-25T10:00:00.123456Z","description":"","expires_at":null,"id":"` + unused.String() +
+		`","label":"spare","last_used_at":null}],"next_cursor":"next"}` + "\n"
 	if res.StatusCode != http.StatusOK || body != want {
 		t.Errorf("GET /me/api-tokens = %d %s, want 200 %s", res.StatusCode, body, want)
 	}

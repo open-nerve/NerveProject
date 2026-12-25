@@ -6401,8 +6401,8 @@ components:
         - id
         - label
         - description
-        - expired_at
-        - last_used
+        - expires_at
+        - last_used_at
         - created_at
       properties:
         id:
@@ -6412,13 +6412,13 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type:
             - string
             - 'null'
           format: date-time
-        last_used:
+        last_used_at:
           description: When the token last authenticated a request, to the minute; null when it never has.
           type:
             - string
@@ -6449,7 +6449,7 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: A time in the future; absent or null for a token that never expires.
           type:
             - string
@@ -6463,8 +6463,8 @@ components:
         - id
         - label
         - description
-        - expired_at
-        - last_used
+        - expires_at
+        - last_used_at
         - created_at
         - token
       properties:
@@ -6475,13 +6475,13 @@ components:
           type: string
         description:
           type: string
-        expired_at:
+        expires_at:
           description: When the token stops working; null when it never does.
           type:
             - string
             - 'null'
           format: date-time
-        last_used:
+        last_used_at:
           description: Null; the token has not been used yet.
           type:
             - string

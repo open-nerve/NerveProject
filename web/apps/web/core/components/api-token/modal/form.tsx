@@ -51,7 +51,7 @@ const defaultValues: TFormValues = {
 };
 
 /** The fields of ApiTokenCreate whose errors show under the form's fields. */
-const FIELDS = ["label", "expired_at"] as const;
+const FIELDS = ["label", "expires_at"] as const;
 
 export function CreateApiTokenForm(props: Props) {
   const { handleClose, neverExpires, toggleNeverExpires, onSubmit } = props;
@@ -78,7 +78,7 @@ export function CreateApiTokenForm(props: Props) {
   const showRefusal = (error: unknown) => {
     const fields = fieldErrorKeys(error);
     if (fields.label !== undefined) setError("label", { type: "manual", message: t(fields.label) });
-    if (fields.expired_at !== undefined) setError("expiry", { type: "manual", message: t(fields.expired_at) });
+    if (fields.expires_at !== undefined) setError("expiry", { type: "manual", message: t(fields.expires_at) });
     if (needsErrorBanner(error, FIELDS)) toastRefusal(error);
   };
 
@@ -90,7 +90,7 @@ export function CreateApiTokenForm(props: Props) {
       return;
     }
     await onSubmit(
-      { label: data.label, description: data.description, expired_at: neverExpires ? null : expiresAt?.toISOString() },
+      { label: data.label, description: data.description, expires_at: neverExpires ? null : expiresAt?.toISOString() },
       showRefusal
     );
   };
