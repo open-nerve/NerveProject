@@ -68,7 +68,7 @@ export const Attachments = observer(function Attachments({
   /** In a toast, as what this stands in may leave the page: the work item is read again after each change to its files. */
   const say = (key: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(key) });
   return (
-    <div className="space-y-3" aria-busy={resource.loading}>
+    <div className="space-y-3">
       {upload && (
         <AttachmentPicker
           upload={upload}

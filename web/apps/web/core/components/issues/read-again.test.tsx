@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
+import { withheld } from "@/lib/fake-screen-reader";
 import { toasts } from "@/lib/fake-toast";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
@@ -72,8 +73,6 @@ function heldReads() {
     },
   };
 }
-/** What the body, which holds the title, says of itself. */
-const busy = () => tab.titleField()?.closest("[aria-busy]")?.getAttribute("aria-busy");
 /** The user presses the control by the keyboard, which it has the focus of then. */
 const press = (control: HTMLElement) =>
   act(async () => {
@@ -86,21 +85,19 @@ const inUse = () =>
     (control) => !control.matches(":disabled, [inert] *")
   );
 
-it.each(KINDS)("%s: is busy while the work item is read again, every control staying, in use", async (kind) => {
+it.each(KINDS)("%s: every control stays while the work item is read again, in use, and within reach", async (kind) => {
   await open(kind);
   const before = inUse();
   expect(before.length).toBeGreaterThan(20);
-  expect(busy()).toBe("false");
   const { out, release } = heldReads();
   // As each write of what hangs on the work item has it read, once nerve has made the write.
   const read = tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
   await out();
-  expect(busy()).toBe("true");
   const now = new Set(inUse());
   expect(before.filter((control) => !now.has(control)).map((control) => control.outerHTML)).toEqual([]);
+  expect(withheld()).toEqual([]);
   await release();
   await read;
-  expect(busy()).toBe("false");
 });
 
 it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once it is read again", async (kind) => {
@@ -282,7 +279,7 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
       else respond(call);
     };
     await tab.click("content_files.title0");
-    const files = tab.button("content_files.refresh").closest<HTMLElement>("[aria-busy]")!;
+    const files = document.querySelector<HTMLElement>('input[type="file"]')!.parentElement!;
     await tab.select([new File(["body"], "note.txt", { type: "text/plain" })], files);
     await tab.click("content_files.upload", files);
     await waitForPickerDOM(() => tab.puts.length === 1, "the file, on its way");

@@ -206,11 +206,8 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                 disabled={disabled}
                 embedIssue={embedIssue}
               />
-              {/* content: busy as it is read again, everything in it staying in use */}
-              <div
-                aria-busy={verification.isUnsettled(issueId)}
-                className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto"
-              >
+              {/* content */}
+              <div className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
                 {["side-peek", "modal"].includes(peekMode) ? (
                   <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
                     <PeekOverviewIssueDetails

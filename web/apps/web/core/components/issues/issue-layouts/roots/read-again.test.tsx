@@ -15,6 +15,7 @@ import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issue
 import { preferencesOf } from "@/store/project/fake-projects";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
@@ -102,8 +103,6 @@ const counted = () => [
     )
   ),
 ];
-/** What the page says of itself, in what it scrolls its list in. */
-const busy = () => document.querySelector("[aria-busy]")!.getAttribute("aria-busy");
 /** Whether the page says, by the line along its list, that it is being read again. */
 const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
@@ -277,7 +276,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(again.path).toBe(LIST);
     expect(rows().every((row, n) => row === before.rows[n])).toBe(true);
     expect(rows()).toHaveLength(3);
-    expect([busy(), saysReading()]).toEqual(["true", true]);
+    expect([saysReading(), withheld()]).toEqual([true, []]);
     expect(placeholders()).toBe(before.placeholders);
     const more = button("common.load_more")!;
     expect(more.disabled).toBe(false);
@@ -290,7 +289,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
       await until(() => rows().length === 5, "the next page");
     });
     expect(shown()).toEqual(["i-2", "i-4", "i-3", "i-1", "i-0"]);
-    expect([busy(), saysReading()]).toEqual(["false", false]);
+    expect(saysReading()).toBe(false);
   });
 });
 
@@ -300,14 +299,14 @@ it.each(Object.keys(LAYOUTS))(
     hold = true;
     await render(layout, "sort_order");
     const first = await request(1);
-    expect([rows().length, busy(), saysReading()]).toEqual([0, "false", false]);
+    expect([rows().length, saysReading()]).toEqual([0, false]);
     await act(async () => {
       lists.answer(first);
       await until(() => rows().length > 0, "the first page");
     });
     await act(async () => button("common.load_more")!.click());
     const next = await request(2);
-    expect([rows().length, busy(), saysReading()]).toEqual([3, "false", false]);
+    expect([rows().length, saysReading(), withheld()]).toEqual([3, false, []]);
     await act(async () => {
       lists.answer(next);
       await until(() => rows().length === 5, "the next page");

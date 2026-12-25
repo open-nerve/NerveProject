@@ -121,7 +121,7 @@ export const AttachmentPicker = observer(function AttachmentPicker({
             ? "retry_upload"
             : "upload";
   return (
-    <div ref={frame} className="space-y-3" aria-busy={busy}>
+    <div ref={frame} className="space-y-3">
       <div
         className="rounded-md border border-dashed border-subtle p-3 text-13 text-secondary"
         aria-label={t("content_files.drop")}

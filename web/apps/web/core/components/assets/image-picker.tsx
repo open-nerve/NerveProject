@@ -119,7 +119,7 @@ export const ImagePicker = observer(function ImagePicker(props: ImagePickerProps
           ? "retry"
           : "upload_save";
   return (
-    <div className="space-y-4" aria-busy={busy}>
+    <div className="space-y-4">
       <div
         aria-label={t("image_upload.drop")}
         className="relative grid min-h-52 place-items-center rounded-lg border-2 border-dashed border-subtle p-4"
