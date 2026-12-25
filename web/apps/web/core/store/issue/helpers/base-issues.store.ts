@@ -5,7 +5,6 @@ import type { TLoader, IssueChange } from "@nerve/types";
 import type { Group } from "@/lib/paged-groups";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { issueMembership } from "@/lib/issue-membership";
-import { compareIssueTime } from "@/lib/issue-order";
 import { changeBody } from "../issue-write-fields";
 import type { IssueDrop } from "../issue-writes";
 import type { IIssueRootStore } from "../root.store";
@@ -107,33 +106,25 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
               : { kind: "cell" as const, group: location.group, subgroup: location.subgroup };
           const membership = issueMembership(neighbor, binding.context, part);
           if (membership !== undefined) return membership ? neighbor : undefined;
-          // Unknown relations cannot be synthesized from Issue fields. Fresh rows under this immutable
-          // query are server evidence: uncertain confirmations retain stale rows instead of inventing them.
-          const row = group?.rows.find((item) => item.id === neighborID);
-          if (
-            !group?.stale &&
-            !binding.error &&
-            !binding.verifying &&
-            row &&
-            compareIssueTime(row.updatedAt, neighbor.updated_at) === 0
-          )
-            return neighbor;
+          // Unknown relations cannot be synthesized from Issue fields. A row of the last read under this immutable query
+          // is server evidence of them, whatever is read again since; that there is none is evidence of nothing.
+          if (group?.rows.some((row) => row.id === neighborID)) return neighbor;
           throw new Error("Drop neighbor requires a current list read");
         };
-        const rows = group?.rows ?? [];
-        const neighbors = rows
-          .map((row) => legal(row.id))
-          .filter((issue): issue is Issue => !!issue)
-          .toSorted((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        const neighbors = () =>
+          (group?.rows ?? [])
+            .map((row) => legal(row.id))
+            .filter((issue): issue is Issue => !!issue)
+            .toSorted((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         let before = legal(location.beforeId);
         let after = legal(location.afterId);
         if (!before && !after) {
-          if (location.beforeId && !location.afterId) before = neighbors[0];
-          else after = neighbors.at(-1);
+          if (location.beforeId && !location.afterId) before = neighbors()[0];
+          else after = neighbors().at(-1);
         } else if (!before && location.beforeId && after) {
-          before = neighbors.find((item) => item.sort_order > after!.sort_order);
+          before = neighbors().find((item) => item.sort_order > after!.sort_order);
         } else if (!after && location.afterId && before) {
-          after = neighbors.findLast((item) => item.sort_order < before!.sort_order);
+          after = neighbors().findLast((item) => item.sort_order < before!.sort_order);
         }
         body.sort_order =
           before && after
