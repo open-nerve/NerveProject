@@ -4,7 +4,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { compareIssueTime } from "@/lib/issue-order";
 import { upserted } from "@/lib/reconciled";
 import type { IIssueDetail } from "./root.store";
-import type { IssueReadToken } from "../root.store";
 import { compareActivityOrder } from "./activity-order";
 import { IssueResources } from "./resources";
 
@@ -83,11 +82,6 @@ export class IssueCommentStore {
     if (rows.some((row) => row.issue_id !== id || row.reactions.some((reaction) => reaction.comment_id !== row.id)))
       throw new SessionChangedError();
   }
-  private current(token: IssueReadToken, ws: string, project: string) {
-    const scope = this.root.scope(ws, project);
-    if (!this.root.isReadCurrent(token, [project], scope.workspaceID)) throw new SessionChangedError();
-    this.root.assertProjectReadable(ws, project);
-  }
   private requireComment(id: string, commentId: string) {
     if (!this.getCommentById(id, commentId)) throw new Error("Comment has not been read");
   }
@@ -106,12 +100,12 @@ export class IssueCommentStore {
       async () => {
         const resource = this.resources.entry(ws, project, id);
         if (commentId) this.requireComment(id, commentId);
+        const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
         const answer = await send();
-        this.current(token, ws, project);
+        this.root.assertPermitted(token, scope);
         const initial: Comments = { data: [], complete: false };
         resource.receive(initial, token, (held) => confirm(answer, held ?? initial));
-        this.current(token, ws, project);
         onConfirmed?.(answer);
         await this.refreshAfterChange(ws, project, id, changesIssue);
         await this.rootIssueDetail.activity.refreshAfterChange(ws, project, id);

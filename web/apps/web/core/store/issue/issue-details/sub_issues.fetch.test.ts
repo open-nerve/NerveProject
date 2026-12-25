@@ -101,7 +101,7 @@ it("deletedParentDiscardsSubReadWaitingForAuthoritativeParent", async () => {
   await expect(reading.promise).rejects.toBeInstanceOf(SessionChangedError);
   expect(store().subIssuesByIssueId(parent.id)).toBeUndefined();
   expect(store().stateDistributionByIssueId(parent.id)).toBeUndefined();
-  expect(tab.app.issue.issues.held(child.id)).toBeNull();
+  expect(tab.app.issue.issues.getIssueById(child.id)).toBeUndefined();
 });
 it.each(["unknown", "revoked"])("rejects %s scope before GET", async (kind) => {
   if (kind === "revoked") await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);

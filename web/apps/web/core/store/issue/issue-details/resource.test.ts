@@ -139,7 +139,7 @@ it("invalidates only affected resources including embedded project proofs", asyn
   expect(crossProject.value).toBeUndefined();
   expect(local.value).toEqual(["local"]);
   expect(foreign.value).toEqual(["foreign"]);
-  tab.app.issue.invalidateProjectReads(tab.project.id, tab.workspace.id);
+  tab.app.projectRoot.project.confirmProject(tab.project, (p) => ({ ...p, member_role: null }));
   expect(local.value).toBeUndefined();
   expect(foreign.value).toEqual(["foreign"]);
 });

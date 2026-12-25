@@ -73,7 +73,7 @@ const DuplicateSelection = observer(function DuplicateSelection(props: Props) {
       !issue ||
       issue.project_id !== projectId ||
       issue.workspace_id !== workspace.id ||
-      !root.isReadCurrent(search.proof, [projectId], workspace.id)
+      !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
     submitted.current = true;

@@ -80,7 +80,7 @@ it("a batch and the child's later nullable parent PATCH share the same queue", a
   expect(root.issueDetail.subIssues.subIssuesByIssueId("parent")).toEqual([]);
   expect(tab.nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
 });
-it("a child deletion uses the root's subtree tombstones and verifies its parent's count", async () => {
+it("a child deletion hides the subtree this tab knows and verifies its parent's count", async () => {
   const root = tab.app.issue;
   root.issues.acceptRead({ ...issueDetailOf("grandchild"), parent_id: "child" }, root.captureRead());
   const sent = await requestedIssue(
@@ -96,38 +96,9 @@ it("a child deletion uses the root's subtree tombstones and verifies its parent'
     .answer(json(200, { ...parent, sub_issues_count: 4, updated_at: "2026-10-29T00:00:00Z" }));
   await sent.promise;
   expect(root.issues.held("child")).toBeNull();
-  expect(root.issues.held("grandchild")).toBeNull();
+  expect(root.issues.getIssueById("grandchild")).toBeUndefined();
   expect(root.issues.getIssueById("parent")?.sub_issues_count).toBe(4);
 });
-it("a loaded child collection gets a fresh read after deletion invalidates its proof", async () => {
-  const root = tab.app.issue;
-  tab.nerve.respond = (call) => {
-    if (call.method !== "GET") return;
-    if (call.path === "/api/v0/projects/A/states") call.answer(json(200, { data: [] }));
-    if (call.path === "/api/v0/issues/parent") call.answer(json(200, parent));
-  };
-  const reading = await requestedIssue(
-    tab.nerve,
-    () => root.issueDetail.subIssues.fetchSubIssues("ws", "A", "parent"),
-    ["GET", "/api/v0/issues/parent/sub-issues"]
-  );
-  reading.call.answer(json(200, { data: [child] }));
-  await reading.promise;
-  const deleting = await requestedIssue(tab.nerve, () => root.writes.deleteIssue("child", root.scope("ws", "A")), [
-    "DELETE",
-    "/api/v0/issues/child",
-  ]);
-  deleting.call.answer(noContent());
-  await until(
-    () => tab.nerve.to("/api/v0/issues/parent/sub-issues").length === 2 || deleting.result.settled,
-    "fresh children"
-  );
-  expect(tab.nerve.to("/api/v0/issues/parent/sub-issues")).toHaveLength(2);
-  tab.nerve.to("/api/v0/issues/parent/sub-issues")[1]!.answer(json(200, { data: [] }));
-  await deleting.promise;
-  expect(root.issueDetail.subIssues.subIssuesByIssueId("parent")).toEqual([]);
-});
-
 it("a confirmed batch with an unknown old parent marks every covered group stale without guessing counts", async () => {
   const root = tab.app.issue;
   const list = new IssueListBinding(root, {

@@ -6,7 +6,7 @@ import { observer } from "mobx-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { issueStoreTab, listIssue, requestedIssue } from "@/store/issue/fake-issues";
+import { deletedIssue, issueStoreTab, listIssue, requestedIssue } from "@/store/issue/fake-issues";
 import { IssueListBinding } from "@/store/issue/helpers/issue-list-binding";
 import { useIssueListRefresh } from "./use-issue-list-refresh";
 const binding = vi.hoisted(() => ({
@@ -104,6 +104,31 @@ it("visible stale is fetched once and hidden group waits until expansion", async
   await requestCount(3);
   expect(tab.nerve.calls[2]!.query.group_key).toBe("B");
   await answer(2);
+});
+
+it("the group read again after a deletion is sent once more when a second deletion voids it", async () => {
+  const list = tab.app.issue.projectIssues.currentList!;
+  await mount(list);
+  await act(async () => deletedIssue(tab, "first"));
+  await mount(list);
+  await requestCount(3);
+  await act(async () => deletedIssue(tab, "second"));
+  await mount(list);
+  await requestCount(4);
+  await answer(2);
+  await requestCount(5);
+  expect(tab.nerve.calls.map((call) => call.query.group_key ?? call.method)).toEqual([
+    "GET",
+    "DELETE",
+    "A",
+    "DELETE",
+    "A",
+  ]);
+  expect(list.group("A")?.rows.map((row) => row.id)).toEqual(["a"]);
+  await answer(4);
+  expect(list.group("A")).toMatchObject({ stale: false, rows: [{ id: "fresh-4" }] });
+  await mount(list);
+  await requestCount(5);
 });
 
 it("verification refusal waits through rerenders and a new mount opens one retry round", async () => {

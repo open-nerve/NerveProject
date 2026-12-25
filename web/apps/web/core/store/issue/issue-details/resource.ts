@@ -4,7 +4,16 @@ import { makeObservable, observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueReadToken, IssueRootStore } from "../root.store";
 
-export type DetailScope = Readonly<{ workspaceID: string; projectIDs: readonly string[]; member?: boolean }>;
+export type DetailScope = Readonly<{
+  workspaceID: string;
+  projectIDs: readonly string[];
+  member?: boolean;
+  /** The work item the value hangs on: its deletion ends the resource, another's does not. */
+  issueID?: string;
+  /** The answer carries work items: a read sent before nerve deleted one may bring back what went with it. */
+  bringsIssues?: boolean;
+}>;
+/** Taken anew each time the read is sent. */
 export type DetailRead = { token: IssueReadToken; isCurrent: (projects?: readonly string[]) => boolean };
 export interface DetailRegistration {
   affects(workspaceID: string, projectID?: string, memberOnly?: boolean): boolean;
@@ -37,6 +46,10 @@ export class DetailResource<V> implements DetailRegistration {
     });
     this.unregister = root.registerResource(this);
   }
+  private get ended(): boolean {
+    const { issueID } = this.scope;
+    return this.disposed || (issueID !== undefined && this.root.issues.held(issueID) === null);
+  }
   private readable(projects: readonly string[]): boolean {
     const stores = this.root.rootStore;
     const workspace = stores.workspaceRoot.workspaces?.find((value) => value.id === this.scope.workspaceID);
@@ -51,7 +64,7 @@ export class DetailResource<V> implements DetailRegistration {
   }
   private current(token: IssueReadToken, projects: readonly string[]): boolean {
     return (
-      !this.disposed && this.root.isReadCurrent(token, [...projects], this.scope.workspaceID) && this.readable(projects)
+      !this.ended && this.root.isPermitted(token, [...projects], this.scope.workspaceID) && this.readable(projects)
     );
   }
   private visible(held: Proven<V>): boolean {
@@ -65,32 +78,41 @@ export class DetailResource<V> implements DetailRegistration {
     read: (read: DetailRead) => Promise<V>,
     projects: (value: V) => readonly string[] = () => []
   ): Promise<V | undefined> {
-    if (this.disposed || !this.readable(this.scope.projectIDs)) throw new SessionChangedError();
-    const token = this.root.captureRead(this.scope.member);
+    if (this.ended || !this.readable(this.scope.projectIDs)) throw new SessionChangedError();
+    const first = this.root.captureRead(this.scope.member);
     const request = ++this.request;
     const lifetime = this.lifetime;
     runInAction(() => {
       this.loading = true;
       this.error = undefined;
     });
-    try {
-      const answer = await this.held.fetch(async () => {
-        const value = await read({
-          token,
-          // Unknown related projects may still need directory proof; this only checks the read's generation.
-          isCurrent: (involved = this.scope.projectIDs) =>
-            request === this.request &&
-            lifetime === this.lifetime &&
-            !this.disposed &&
-            this.root.isReadCurrent(token, [...involved], this.scope.workspaceID),
-        });
+    const send = async (token: IssueReadToken): Promise<Proven<V>> => {
+      let overtaken = false;
+      // Unknown related projects may still need directory proof; this only checks the read's generation.
+      const isCurrent = (involved: readonly string[] = this.scope.projectIDs) => {
+        if (request !== this.request || lifetime !== this.lifetime || this.ended) return false;
+        if (!this.root.isPermitted(token, [...involved], this.scope.workspaceID)) return false;
+        overtaken ||=
+          !!this.scope.bringsIssues && this.root.deletedSince(token.serial, [...involved], this.scope.workspaceID);
+        return !overtaken;
+      };
+      try {
+        const value = await read({ token, isCurrent });
         const involved = [...new Set([...this.scope.projectIDs, ...projects(value)])];
-        if (lifetime !== this.lifetime || !this.current(token, involved)) throw new SessionChangedError();
+        if (!isCurrent(involved) || !this.readable(involved)) throw new SessionChangedError();
         return { value, token, projects: involved, lifetime };
-      });
+      } catch (error) {
+        // A deletion voids only what this read brought, and nobody else asks for it: it is sent again inside the same
+        // fetch, so the value held stays shown and a change confirmed meanwhile is made on the new answer too.
+        if (overtaken && error instanceof SessionChangedError) return send(this.root.captureRead(this.scope.member));
+        throw error;
+      }
+    };
+    try {
+      const answer = await this.held.fetch(() => send(first));
       return answer && this.visible(answer) ? answer.value : undefined;
     } catch (error) {
-      if (request !== this.request || !this.current(token, this.scope.projectIDs)) return undefined;
+      if (request !== this.request || !this.current(first, this.scope.projectIDs)) return undefined;
       runInAction(() => {
         this.error = error;
       });

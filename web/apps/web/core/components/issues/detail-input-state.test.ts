@@ -151,11 +151,10 @@ it("a confirmed issue deletion clears input without borrowing another issue's ro
   const tab = await fixture();
   const slot = tab.inputs.slot("title");
   slot.store(snapshot);
-  tab.app.issue.issues.confirmChange({
-    id: tab.issue.id,
-    beforeSnapshot: { kind: "known", issue: tab.issue },
-    after: null,
-  });
+  tab.app.issue.issues.confirmChange(
+    { id: tab.issue.id, beforeSnapshot: { kind: "known", issue: tab.issue }, after: null },
+    tab.app.issue.permissionReads.capture()
+  );
   expect(tab.inputs.current).toBe(false);
   expect(slot.read()).toBeUndefined();
 });

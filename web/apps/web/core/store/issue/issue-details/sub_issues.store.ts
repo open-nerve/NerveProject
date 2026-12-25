@@ -23,7 +23,7 @@ export class IssueSubIssuesStore {
   readonly filters: WorkItemSubIssueFiltersStore;
   subIssueHelpers: Record<string, Helpers> = {};
   constructor(readonly rootIssueDetailStore: IIssueDetail) {
-    this.resources = new IssueResources(this.root);
+    this.resources = new IssueResources(this.root, { bringsIssues: true });
     this.filters = new WorkItemSubIssueFiltersStore(this);
     makeObservable(this, { subIssueHelpers: observable, setSubIssueHelpers: action });
   }
@@ -64,12 +64,8 @@ export class IssueSubIssuesStore {
     const resource = this.resources.entry(ws, project, id);
     if (!(await resource.retryConfirmationRead())) await this.fetchSubIssues(ws, project, id);
   };
-  private current(token: IssueReadToken, scope: IssueWriteScope): void {
-    if (!this.root.isReadCurrent(token, [scope.projectID], scope.workspaceID)) throw new SessionChangedError();
-    this.root.assertProjectReadable(scope.workspaceSlug, scope.projectID);
-  }
   private accept(children: Issue[], parentID: string, scope: IssueWriteScope, token: IssueReadToken): void {
-    this.current(token, scope);
+    this.root.assertPermitted(token, scope);
     if (
       children.some(
         (child) =>
@@ -111,12 +107,12 @@ export class IssueSubIssuesStore {
     reread?: () => Promise<unknown>
   ) {
     return resource.refreshAfterConfirmation(async () => {
-      this.current(token, scope);
+      this.root.assertPermitted(token, scope);
       // Start all endpoint reads so every affected list is marked stale even if one read fails.
       const results = await Promise.allSettled(
         [...new Set(ids)].map((id) => this.root.issues.refreshAuthoritative(id, { afterWrite: true }))
       );
-      this.current(token, scope);
+      this.root.assertPermitted(token, scope);
       const failed = results.find((result) => result.status === "rejected");
       if (failed?.status === "rejected") throw failed.reason;
       await this.states(scope.projectID);
@@ -143,7 +139,16 @@ export class IssueSubIssuesStore {
         for (const old of oldParents)
           if (old !== parentID)
             this.resources.get(old)?.confirm((held) => held.filter((id) => !confirmedIDs.includes(id)), token);
-        await this.refresh(resource, [parentID, ...oldParents], scope, token);
+        await this.refresh(
+          resource,
+          [parentID, ...oldParents],
+          scope,
+          token,
+          // A deletion meanwhile kept the rows the answer brought out of the store, though the change is made.
+          this.root.isReadCurrent(token, [project], scope.workspaceID)
+            ? undefined
+            : () => this.readChildren(ws, project, parentID, false)
+        );
         await Promise.all(
           [...new Set([parentID, ...oldParents, ...ids])].map((id) =>
             this.rootIssueDetailStore.refreshAfterChange(ws, project, id)
@@ -157,22 +162,16 @@ export class IssueSubIssuesStore {
     const before = change.beforeSnapshot.kind === "known" ? change.beforeSnapshot.issue.parent_id : null;
     const after = change.after?.parent_id ?? null;
     if (before === after) return;
-    const reloadChildren = !change.after && before && this.resources.get(before);
     const token = this.root.captureRead();
     if (before) this.resources.get(before)?.confirm((held) => held.filter((id) => id !== change.id), token);
-    if (after)
-      this.resources
-        .entry(scope.workspaceSlug, scope.projectID, after)
-        .receive([change.id], token, (held, added) => [...new Set([...(held ?? []), ...added])]);
-    const parents = [...new Set([before, after].filter((id): id is string => !!id))];
-    const resource = this.resources.entry(scope.workspaceSlug, scope.projectID, after ?? before!);
-    await this.refresh(
-      resource,
-      parents,
-      scope,
-      token,
-      reloadChildren ? () => this.readChildren(scope.workspaceSlug, scope.projectID, before!, false) : undefined
-    );
+    // A parent deleted meanwhile takes no child in, and has no count to read again.
+    const parents = [before, after].filter((id): id is string => !!id && this.root.issues.held(id) !== null);
+    const last = parents.at(-1);
+    if (!last) return;
+    const resource = this.resources.entry(scope.workspaceSlug, scope.projectID, last);
+    if (last === after)
+      resource.receive([change.id], token, (held, added) => [...new Set([...(held ?? []), ...added])]);
+    await this.refresh(resource, parents, scope, token);
   };
   updateSubIssue = async (
     ws: string,

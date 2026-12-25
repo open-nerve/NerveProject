@@ -14,6 +14,8 @@ export type IIssueStore = IssueStore;
 export class IssueStore {
   private readonly canonical = new ReconciledByKey<Entity>();
   private readonly permissionProof = observable.map<string, number>();
+  /** The work items hidden with a deleted ancestor (withdraw) that no read has brought back since. */
+  private readonly withdrawn = observable.set<string>();
   readonly issuesIdentifierMap: Record<string, string> = {};
   constructor(private readonly root: IssueRootStore) {
     makeObservable(this, { issuesMap: computed, issuesIdentifierMap: observable });
@@ -56,20 +58,30 @@ export class IssueStore {
     )
       return;
     const held = this.canonical.get(answer.id);
+    // Any answer brings a withdrawn copy back, as nerve still holds the work item; the newer of the two is shown.
+    const withdrawn = this.withdrawn.has(answer.id);
     const heldCurrent =
       !!held &&
       this.root.permissionReads.current(this.permissionProof.get(answer.id) ?? 0, held.workspace_id, [held.project_id]);
-    if (held === null || (held && heldCurrent && compareIssueTime(answer.updated_at, held.updated_at) < 0)) return;
+    if (
+      held === null ||
+      (held && heldCurrent && !withdrawn && compareIssueTime(answer.updated_at, held.updated_at) < 0)
+    )
+      return;
     this.canonical.receive(answer.id, answer, (before, incoming) =>
       this.choose(heldCurrent ? before : undefined, incoming, heldCurrent)
     );
-    runInAction(() => this.permissionProof.set(answer.id, token.permission));
-    this.root.observeRead(held ?? undefined, answer);
+    runInAction(() => {
+      this.permissionProof.set(answer.id, token.permission);
+      this.withdrawn.delete(answer.id);
+    });
+    // No list counts a withdrawn copy, and each was marked stale as it was withdrawn: its return changes none of them.
+    this.root.observeRead(withdrawn ? undefined : held, answer);
     this.root.verification.accept(answer.id, token);
     const identifier = this.root.rootStore.projectRoot.project.getProjectIdentifierById(answer.project_id);
     if (identifier) this.addIssueIdentifier(`${identifier}-${answer.sequence_id}`, answer.id);
   }
-  confirmChange(change: ConfirmedIssueChange, permission?: number): void {
+  confirmChange(change: ConfirmedIssueChange, permission: number): void {
     if (!this.root.active) return;
     runInAction(() => {
       const held = this.canonical.get(change.id);
@@ -79,14 +91,26 @@ export class IssueStore {
         this.root.permissionReads.current(this.permissionProof.get(change.id) ?? 0, held.workspace_id, [
           held.project_id,
         ]) &&
-        !this.root.permissionReads.current(permission ?? -1, change.after.workspace_id, [change.after.project_id])
+        !this.root.permissionReads.current(permission, change.after.workspace_id, [change.after.project_id])
       )
         return;
       const selected = this.canonical.receive(change.id, change.after, this.choose);
       // Publish content and its proof atomically; a rejected older answer keeps both.
-      if (change.after && selected !== held) this.permissionProof.set(change.id, permission ?? -1);
+      if (change.after && selected !== held) this.permissionProof.set(change.id, permission);
     });
     if (change.after === null) this.root.verification.deleted(change.id);
+  }
+  /**
+   * An ancestor of the item was deleted, by the parents this tab holds, which another's move may have outdated: it is
+   * hidden, and a read sent from now on shows it again if nerve still holds it. The answer to a write does not, as
+   * nerve may have made the write before the deletion.
+   */
+  withdraw(issueId: string): void {
+    runInAction(() => this.withdrawn.add(issueId));
+  }
+  /** Deleted, or withdrawn with a deleted ancestor and brought back by no read since. */
+  isGone(issueId: string): boolean {
+    return this.canonical.get(issueId) === null || this.withdrawn.has(issueId);
   }
   /** Internal proof only: accessors below additionally enforce visibility and verification. */
   held(issueId: string): Entity | undefined {
@@ -110,6 +134,7 @@ export class IssueStore {
   getIssueById = (issueId: string): Issue | IssueDetail | undefined => {
     const issue = this.canonical.get(issueId);
     return issue &&
+      !this.withdrawn.has(issueId) &&
       this.root.canSeeIssue(issue) &&
       this.root.permissionReads.current(this.permissionProof.get(issueId) ?? 0, issue.workspace_id, [
         issue.project_id,

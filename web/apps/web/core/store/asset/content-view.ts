@@ -97,7 +97,7 @@ export class ContentView implements DetailRegistration {
     return this.host.workspaceID === workspaceID && (!projectID || this.host.projectID === projectID);
   }
   invalidate(): void {
-    // An unrelated issue deletion can notify this project; the canonical host decides whether it still exists.
+    // A private draft rests on its workspace alone, whatever changes in the project it names.
     if (!this.current) this.dispose();
   }
   dispose(): void {

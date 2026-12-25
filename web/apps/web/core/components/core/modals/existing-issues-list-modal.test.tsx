@@ -4,7 +4,7 @@ import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { RootStore } from "@/store/root.store";
 import { heldChange } from "@/lib/auth/fake-tab";
-import { issueOf } from "@/store/issue/fake-issues";
+import { deletedIssue, issueOf } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -121,6 +121,17 @@ it.each(["project", "source", "workspace", "permission", "reopen"])(
     expect(document.querySelector('[aria-label="common.remove Selected"]')).toBeNull();
   }
 );
+it("a deleted work item leaves the selection, whose others stay in it", async () => {
+  await render();
+  await act(async () => tab.searches()[0]!.answer(json(200, { data: [issueOf("Selected"), issueOf("Deleted")] })));
+  await select();
+  await clickSelection('[role="option"][aria-selected="false"]');
+  expect(document.querySelector('[aria-label="common.remove Deleted"]')).not.toBeNull();
+  await act(async () => deletedIssue(tab, "Deleted"));
+  expect(document.body.textContent).not.toContain("Deleted");
+  await send();
+  expect(submit).toHaveBeenCalledExactlyOnceWith(["Selected"]);
+});
 it("keeps proven selections across terms while invalidating candidate rows immediately", async () => {
   await render();
   await answer();

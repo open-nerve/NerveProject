@@ -21,24 +21,18 @@ export function useSubIssueOperations(workspaceSlug: string, projectId: string, 
   const capture = useDetailScope(workspaceSlug, projectId, hostId);
   const refusal = useRefusalToast();
   const owner = useMemo(
-    () => ({ detail, workspaceSlug, projectId, hostId, pending: new Set<string>() }),
+    () => ({ detail, workspaceSlug, projectId, hostId, removing: new Set<string>() }),
     [detail, workspaceSlug, projectId, hostId]
   );
   return useMemo(() => {
-    const run = async (operation: () => Promise<void>, parent: string, child: string) => {
+    const run = async (operation: () => Promise<void>) => {
       const current = capture();
-      const key = JSON.stringify([parent, child]);
-      if (!current() || owner.pending.has(key)) return;
-      owner.pending.add(key);
-      try {
-        await followInSession(operation, {
-          failed: (error) => {
-            if (current() && !(error instanceof SessionChangedError)) refusal(error);
-          },
-        });
-      } finally {
-        owner.pending.delete(key);
-      }
+      if (!current()) return;
+      await followInSession(operation, {
+        failed: (error) => {
+          if (current() && !(error instanceof SessionChangedError)) refusal(error);
+        },
+      });
     };
     return {
       copyLink: (path) => copyLink(path, t("common.copied_to_clipboard")),
@@ -47,10 +41,19 @@ export function useSubIssueOperations(workspaceSlug: string, projectId: string, 
         await detail.fetchSubIssues(ws, project, parent);
       },
       addSubIssue: (ws, project, parent, ids) => detail.createSubIssues(ws, project, parent, ids),
+      // The work item's write queue sends every change in its turn; only a removal repeated meanwhile adds nothing.
       updateSubIssue: (ws, project, parent, id, body) =>
-        run(() => detail.updateSubIssue(ws, project, parent, id, body), parent, id),
-      removeSubIssue: (ws, project, parent, id) =>
-        run(() => detail.removeSubIssue(ws, project, parent, id), parent, id),
+        run(() => detail.updateSubIssue(ws, project, parent, id, body)),
+      removeSubIssue: async (ws, project, parent, id) => {
+        const key = JSON.stringify([parent, id]);
+        if (owner.removing.has(key)) return;
+        owner.removing.add(key);
+        try {
+          await run(() => detail.removeSubIssue(ws, project, parent, id));
+        } finally {
+          owner.removing.delete(key);
+        }
+      },
       deleteSubIssue: (ws, project, parent, id) => detail.deleteSubIssue(ws, project, parent, id),
     };
   }, [capture, detail, refusal, owner, copyLink, t]);

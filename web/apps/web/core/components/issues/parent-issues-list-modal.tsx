@@ -84,7 +84,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
       !issue ||
       issue.project_id !== projectId ||
       issue.workspace_id !== workspace.id ||
-      !root.isReadCurrent(search.proof, [projectId], workspace.id)
+      !root.isPermitted(search.proof, [projectId], workspace.id)
     )
       return;
     busy.current = true;
