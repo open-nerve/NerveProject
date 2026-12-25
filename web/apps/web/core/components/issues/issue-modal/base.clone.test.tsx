@@ -9,6 +9,7 @@ import { EIssuesStoreType } from "@nerve/types";
 import { ApiError } from "@/lib/api-error";
 import { toasts } from "@/lib/fake-toast";
 import { issueOf, issueStoreTab } from "@/store/issue/fake-issues";
+import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { StoreContext } from "@/lib/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
@@ -104,6 +105,9 @@ let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // the two projects the select below offers
+  const projectB = projectOf("B", tab.workspace.id, { id: "B" });
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, projectB]);
   vi.useRealTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", NoResize);
@@ -175,6 +179,26 @@ it("a create opened before the allowed projects arrive appears once they do, on 
   await act(async () => runInAction(() => (modal.allowed = ["A"])));
   expect(container.querySelector("form")).not.toBeNull();
   expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe("A");
+});
+
+it.each([
+  { may: ["B", "C"], opens: "B", because: "A, the page's, is not one of them" },
+  { may: ["B", "A"], opens: "A", because: "it is the page's" },
+])("a create of one who may create in $may opens on $opens, and creates there: $because", async ({ may, opens }) => {
+  runInAction(() => (modal.allowed = may));
+  await act(async () =>
+    root.render(withStore(<CreateUpdateIssueModalBase isOpen onClose={() => {}} withDraftIssueWrapper={false} />))
+  );
+  expect(container.querySelector<HTMLSelectElement>("select")!.value).toBe(opens);
+  await act(async () => {
+    const input = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "new");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () =>
+    container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+  );
+  expect(boundary.create.mock.calls.map(([project]) => project)).toEqual([opens]);
 });
 
 it.each(["create", "update"] as const)(
