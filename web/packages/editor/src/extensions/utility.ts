@@ -9,6 +9,7 @@ import codemark from "prosemirror-codemark";
 // helpers
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { withoutBackticks } from "@/extensions/code-inline/backticks";
 import { codeBackspace } from "@/extensions/code-inline/code-caret";
 // plugins
 import { DropHandlerPlugin } from "@/plugins/drop";
@@ -53,11 +54,11 @@ export const UtilityExtension = (props: Props) => {
     priority: 1000,
 
     addProseMirrorPlugins() {
-      const [codeCursor, codeInputRules] = codemark({ markType: this.editor.schema.marks.code });
+      const [codemarkCaret] = codemark({ markType: this.editor.schema.marks.code });
+      const codeCursor = withoutBackticks(codemarkCaret);
       return [
         codeBackspace(codeCursor),
         codeCursor,
-        codeInputRules,
         MarkdownClipboardPlugin({
           editor: this.editor,
           getEditorMetaData,

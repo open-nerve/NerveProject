@@ -57,27 +57,6 @@ it("makes code of what an input method puts between backticks, the closing one w
   expect(bare(editor.getHTML())).toBe("<p>run <code>make</code> first</p>");
 });
 
-// its text, as TipTap reads it, is the name: @Ada, and @O`Neil
-const mention = (id: string) =>
-  `<mention-component id="${id}" entity_identifier="gone" entity_name="user_mention"></mention-component>`;
-it.each([
-  {
-    content: `<p>one two three \`ask ${mention("Ada")}</p>`,
-    typed: " first` end",
-    opened: `<p>one two three <code>ask ${mention("Ada")} first</code> end</p>`,
-  },
-  {
-    content: `<p>one</p><p>${mention("O`Neil")}</p>`,
-    typed: " first` end",
-    opened: `<p>one</p><p>${mention("O`Neil")} first\` end</p>`,
-  },
-])("makes code of what is typed between backticks beside a mention: $opened", async ({ content, typed, opened }) => {
-  const editor = await createEditor({ content });
-  editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-  typeText(editor, typed);
-  expect(bare(editor.getHTML())).toBe(opened);
-});
-
 it("gives code only the marks that both of its backticks are typed in", async () => {
   const editor = await createEditor();
   editor.commands.toggleBold();

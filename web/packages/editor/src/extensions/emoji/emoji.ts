@@ -13,6 +13,7 @@ import type { SuggestionOptions } from "@tiptap/suggestion";
 import { Suggestion } from "@tiptap/suggestion";
 // extensions
 import { isInCode } from "@/extensions/code-inline/in-code";
+import { rulesByPosition } from "@/extensions/input-rules";
 // helpers
 import { customFindSuggestionMatch } from "@/helpers/find-suggestion-match";
 
@@ -228,7 +229,7 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
       );
     }
 
-    return inputRules;
+    return rulesByPosition(this.editor, inputRules);
   },
 
   addPasteRules() {

@@ -47,6 +47,24 @@ export const typeText = (editor: Editor, text: string) => {
   }
 };
 
+/** A key that writes a character: the keydown goes to the handleKeyDown props, and what none of them takes is typed. */
+export const typeKey = (editor: Editor, key: string) => {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  if (editor.view.dom.dispatchEvent(event)) typeText(editor, key);
+};
+
+/** Takes the bars out of the text: the caret goes where the only one was, or a selection between the two. */
+export const selectBars = (editor: Editor) => {
+  const { doc, tr } = editor.state;
+  const at: number[] = [];
+  doc.descendants((node, pos) => {
+    for (const { index } of node.text?.matchAll(/\|/g) ?? []) at.push(pos + index - at.length);
+  });
+  for (const pos of at) tr.delete(pos, pos + 1);
+  editor.view.dispatch(tr.setMeta("addToHistory", false));
+  editor.commands.setTextSelection({ from: at[0]!, to: at.at(-1)! });
+};
+
 /** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
 export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
   const event = new Event("paste", { bubbles: true, cancelable: true });
