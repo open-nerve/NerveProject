@@ -11,9 +11,15 @@
       "previous_period": "Previous period",
       "next_period": "Next period",
       "previous_year": "Previous year",
-      "next_year": "Next year"
+      "next_year": "Next year",
+      "month_layout": "Month layout",
+      "week_layout": "Week layout",
+      "week_view": "Week view"
     },
     "label": "{count, plural, one {Work item} other {Work items}}",
+    "all": "All work items",
+    "project_count": "{count, plural, one {There is # work item in this project} other {There are # work items in this project}}",
+    "date_range": "Date Range",
     "edit": "Edit work item",
     "title": {
       "label": "Work item title",
@@ -76,6 +82,15 @@
       },
       "preferences_reread_failed": "This page's preferences could not be read again; the list shows them as last read."
     },
+    "drag": {
+      "drop_to_move": "Drop here to move the work item",
+      "drop_to_delete": "Drop here to delete the work item.",
+      "refused": {
+        "title": "Cannot move work item",
+        "not_allowed": "You are not allowed to move this work item",
+        "grouping": "Drag and drop is disabled for the current grouping"
+      }
+    },
     "comments": {
       "placeholder": "Add comment",
       "create": {
@@ -115,6 +130,8 @@
     "archive": {
       "description": "Only completed or canceled work items can be archived",
       "label": "Archive Work item",
+      "list": "Archived work items",
+      "project_count": "{count, plural, one {There is # archived work item in this project} other {There are # archived work items in this project}}",
       "confirm_message": "Are you sure you want to archive the work item? All your archived work items can be restored later.",
       "success": {
         "label": "Archive success",

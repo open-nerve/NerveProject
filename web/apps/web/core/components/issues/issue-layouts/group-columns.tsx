@@ -15,6 +15,8 @@ import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { rootStore } from "@/lib/store-context";
 
 type ColumnScope = {
+  /** The page's texts, for the names no one gave: every work item, a group of states, no value. */
+  t: ReturnType<typeof useTranslation>["t"];
   workspaceSlug: string | undefined;
   projectId: string | undefined;
   isWorkspaceLevel: boolean;
@@ -49,7 +51,7 @@ export function getGroupByColumns({
     )
       return undefined;
   }
-  if (!groupBy) return includeNone ? [{ id: "", name: "All work items", payload: {} }] : undefined;
+  if (!groupBy) return includeNone ? [{ id: "", name: scope.t("issue.all"), payload: {} }] : undefined;
   const columns: Partial<
     Record<NonNullable<TIssueGroupByOptions>, (scope: ColumnScope) => IGroupByColumn[] | undefined>
   > = {
@@ -211,7 +213,7 @@ function planningColumns(domain: PlanningDomain, scope: ColumnScope): IGroupByCo
       if (refusal) column.refusal = refusal;
       return column;
     }),
-    { id: "none", name: "None", icon: groups.blank, payload: {} },
+    { id: "none", name: scope.t("common.none"), icon: groups.blank, payload: {} },
   ];
 }
 
@@ -264,10 +266,10 @@ function stateColumns(scope: ColumnScope): IGroupByColumn[] | undefined {
   // a state made since the page read the project's has no name here yet
   return [...listed, ...unlisted(scope, ids).map((id) => ({ id, name: "—", payload: { state_id: id } }))];
 }
-function stateGroupColumns(): IGroupByColumn[] {
+function stateGroupColumns({ t }: ColumnScope): IGroupByColumn[] {
   return Object.values(STATE_GROUPS).map((group) => ({
     id: group.key,
-    name: group.label,
+    name: t(group.i18n_label),
     icon: (
       <div className="size-4 rounded-full">
         <StateGroupIcon stateGroup={group.key} size={EIconSize.LG} />
@@ -301,7 +303,7 @@ function labelColumns(scope: ColumnScope): IGroupByColumn[] {
   // a returned group without a name.
   return [...held.keys(), ...unlisted(scope, held.keys()), "none"].map((id) => ({
     id,
-    name: id === "none" ? "None" : (held.get(id)?.name ?? "—"),
+    name: id === "none" ? scope.t("common.none") : (held.get(id)?.name ?? "—"),
     icon: <div className="h-3 w-3 rounded-full" style={{ backgroundColor: held.get(id)?.color || "#666" }} />,
     payload: id === "none" ? {} : { label_ids: [id] },
   }));
@@ -347,11 +349,13 @@ function memberColumns(scope: ColumnScope, assignee: boolean): IGroupByColumn[] 
     return column;
   });
 }
-const NO_ONE: IGroupByColumn = { id: "none", name: "None", icon: <Avatar size="xs" />, payload: {} };
+function noOneColumn({ t }: ColumnScope): IGroupByColumn {
+  return { id: "none", name: t("common.none"), icon: <Avatar size="xs" />, payload: {} };
+}
 function assigneeColumns(scope: ColumnScope): IGroupByColumn[] {
-  return [...memberColumns(scope, true), NO_ONE];
+  return [...memberColumns(scope, true), noOneColumn(scope)];
 }
 function creatorColumns(scope: ColumnScope): IGroupByColumn[] {
   // every work item has a creator but one whose account nerve no longer has: None only when the answer has such
-  return [...memberColumns(scope, false), ...(scope.groupIds.includes("none") ? [NO_ONE] : [])];
+  return [...memberColumns(scope, false), ...(scope.groupIds.includes("none") ? [noOneColumn(scope)] : [])];
 }

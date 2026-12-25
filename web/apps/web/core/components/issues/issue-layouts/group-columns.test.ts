@@ -44,8 +44,10 @@ afterEach(() => {
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";
+/** The page's texts, each its key. */
+const t = (key: string) => key;
 const columns = (groupBy: TIssueGroupByOptions, groupIds: string[], isWorkspaceLevel = false) =>
-  getGroupByColumns({ groupBy, includeNone: true, isWorkspaceLevel, groupIds, workspaceSlug: "ws", projectId: "A" });
+  getGroupByColumns({ t, groupBy, includeNone: true, isWorkspaceLevel, groupIds, workspaceSlug: "ws", projectId: "A" });
 const shown = (list: IGroupByColumn[] | undefined) =>
   list?.map(({ id, name, payload, archived, refusal }) => ({ id, name, payload, archived, refusal }));
 
@@ -74,7 +76,7 @@ const unnamed = (id: string, payload: IGroupByColumn["payload"]) => ({
   archived: undefined,
   refusal: undefined,
 });
-const none = { id: "none", name: "None", payload: {}, archived: undefined, refusal: undefined };
+const none = { id: "none", name: "common.none", payload: {}, archived: undefined, refusal: undefined };
 
 it("orders a cycle's columns by the directory: the list, the answer's archived and unknown ones, None last", async () => {
   const { sprint, next, ended, old, older } = cycles();
@@ -267,7 +269,26 @@ it("gives a label and a state of the answer made since the page read the project
 // A grouping nerve keeps that the web has no columns for, target_date saved through the API, has none: the layouts
 // draw no group rather than throw (M8 P5 spec §2.13, M6-14).
 it("gives no columns to a grouping nerve keeps that the web has none for, target_date, where it gives a priority's", () => {
-  const scope = { includeNone: true, isWorkspaceLevel: false, groupIds: ["none"], workspaceSlug: "ws", projectId: "A" };
+  const scope = {
+    t,
+    includeNone: true,
+    isWorkspaceLevel: false,
+    groupIds: ["none"],
+    workspaceSlug: "ws",
+    projectId: "A",
+  };
   expect(getGroupByColumns({ ...scope, groupBy: "priority" })).toBeDefined();
   expect(getGroupByColumns({ ...scope, groupBy: "target_date" })).toBeUndefined();
+});
+
+it("names in the page's language what is no value of the project's: every work item, and a group of states", () => {
+  const scope = { t, isWorkspaceLevel: false, workspaceSlug: "ws", projectId: "A" };
+  const names = (groupBy: TIssueGroupByOptions | undefined) =>
+    getGroupByColumns({ ...scope, groupBy, includeNone: true })?.map(({ name }) => name);
+  expect(names(undefined)).toEqual(["issue.all"]);
+  expect(names("state_detail.group")).toEqual(
+    ["backlog", "unstarted", "started", "completed", "cancelled"].map(
+      (group) => `project_settings.states.groups.${group}`
+    )
+  );
 });

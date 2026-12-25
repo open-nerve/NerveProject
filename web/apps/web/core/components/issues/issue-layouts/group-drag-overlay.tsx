@@ -52,7 +52,7 @@ export function GroupDragOverlay(props: Props) {
             {t("issue.layouts.ordered_by_label")} <span className="font-semibold">{t(readableOrderBy)}</span>.
           </span>
         )}
-        <span>{t("entity.drop_here_to_move", { entity: "work item" })}</span>
+        <span>{t("issue.drag.drop_to_move")}</span>
       </div>
     </div>
   );

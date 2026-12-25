@@ -13,6 +13,7 @@ import type { Issue, IssueDetail } from "@nerve/api-client";
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import type {
   IGroupByColumn,
   IIssueDisplayProperties,
@@ -275,6 +276,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     quickAddCallback,
     scrollableContainerRef,
   } = props;
+  const { t } = useTranslation();
   // store hooks
   const storeType = useIssueStoreType();
   const { workspaceSlug, projectId } = useParams();
@@ -284,6 +286,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groups.keys());
   usePlanningGroupNames(workspaceSlug, projectId, sub_group_by, subgroupIds);
   const groupByList = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),
@@ -292,6 +295,7 @@ export const KanBanSwimLanes = observer(function KanBanSwimLanes(props: IKanBanS
     projectId,
   });
   const subGroupByList = getGroupByColumns({
+    t,
     groupBy: sub_group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),

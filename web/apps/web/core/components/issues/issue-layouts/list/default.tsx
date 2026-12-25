@@ -17,6 +17,7 @@ import { IdentifierWidthScope } from "./identifier-width";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { observer } from "mobx-react";
+import { useTranslation } from "@nerve/i18n";
 // types
 import type {
   IIssueDisplayProperties,
@@ -74,6 +75,7 @@ export const List = observer(function List(props: IList) {
     collapsedGroups,
   } = props;
 
+  const { t } = useTranslation();
   const storeType = useIssueStoreType();
   const { loginId } = useSession();
   const { workspaceSlug, projectId, userId } = useParams();
@@ -86,6 +88,7 @@ export const List = observer(function List(props: IList) {
 
   usePlanningGroupNames(workspaceSlug, projectId, group_by, groups?.keys());
   const columns = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),

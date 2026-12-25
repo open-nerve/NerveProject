@@ -11,9 +11,15 @@
       "previous_period": "上一时间段",
       "next_period": "下一时间段",
       "previous_year": "上一年",
-      "next_year": "下一年"
+      "next_year": "下一年",
+      "month_layout": "月布局",
+      "week_layout": "周布局",
+      "week_view": "周视图"
     },
     "label": "{count, plural, one {工作项} other {工作项}}",
+    "all": "所有工作项",
+    "project_count": "此项目中有 {count} 个工作项",
+    "date_range": "日期范围",
     "edit": "编辑工作项",
     "title": {
       "label": "工作项标题",
@@ -76,6 +82,15 @@
       },
       "preferences_reread_failed": "未能重新读取本页的偏好，列表按上次读到的偏好显示。"
     },
+    "drag": {
+      "drop_to_move": "拖放到此处以移动工作项",
+      "drop_to_delete": "拖放到此处以删除工作项。",
+      "refused": {
+        "title": "无法移动工作项",
+        "not_allowed": "您没有权限移动此工作项",
+        "grouping": "当前的分组方式不支持拖放"
+      }
+    },
     "comments": {
       "placeholder": "添加评论",
       "create": {
@@ -115,6 +130,8 @@
     "archive": {
       "description": "只有已完成或已取消的\n工作项可以归档",
       "label": "归档工作项",
+      "list": "已归档的工作项",
+      "project_count": "此项目中有 {count} 个已归档的工作项",
       "confirm_message": "您确定要归档此工作项吗？所有已归档的工作项稍后可以恢复。",
       "success": {
         "label": "归档成功",

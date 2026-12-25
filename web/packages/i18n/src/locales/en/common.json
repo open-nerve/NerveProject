@@ -653,7 +653,6 @@
     }
   },
   "entity": {
-    "drop_here_to_move": "Drop here to move the {entity}",
     "delete": {
       "label": "Delete {entity}",
       "success": "{entity} deleted successfully",
@@ -809,5 +808,10 @@
     "random": "Random cover",
     "remove": "Remove cover",
     "upload": "Upload image"
+  },
+  "page_not_found": {
+    "title": "Page not found",
+    "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
+    "go_home": "Go to Home"
   }
 }

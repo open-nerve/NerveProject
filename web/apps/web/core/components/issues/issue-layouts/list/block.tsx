@@ -176,10 +176,10 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
             if (!isDraggingAllowed) {
               setToast({
                 type: TOAST_TYPE.WARNING,
-                title: "Cannot move work item",
+                title: t("issue.drag.refused.title"),
                 message: !canEditIssueProperties
-                  ? "You are not allowed to move this work item"
-                  : "Drag and drop is disabled for the current grouping",
+                  ? t("issue.drag.refused.not_allowed")
+                  : t("issue.drag.refused.grouping"),
               });
             }
           }}

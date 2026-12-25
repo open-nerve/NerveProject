@@ -84,6 +84,11 @@ function offered() {
 }
 const all = ["list", "kanban", "calendar", "spreadsheet"];
 
+it("names its crumb in the page's language", async () => {
+  await mount();
+  expect(document.querySelector('[data-header] a[href="/ws/projects/A/issues"]')?.textContent).toBe("work_items");
+});
+
 it("offers no layout, filter or display before nerve gives the page's preferences, and offers them once it has", async () => {
   await mount();
   await until(() => preferences().length === 1, "the page's preferences");

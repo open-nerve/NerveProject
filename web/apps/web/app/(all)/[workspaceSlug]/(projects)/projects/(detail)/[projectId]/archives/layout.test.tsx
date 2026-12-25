@@ -169,6 +169,7 @@ async function open(...paths: string[]) {
 }
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(300));
 const text = () => document.body.textContent ?? "";
+const textsOf = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
 /** The page's requests of nerve, each as "<path>", with what narrows a list. */
 const reads = () => tab.nerve.calls.map((call) => call.path + (call.query.archived ? "?archived" : ""));
 const click = (element: HTMLElement | null | undefined) =>
@@ -196,6 +197,21 @@ it.each([
     ])
   );
 });
+
+it.each([
+  { page: "issues", crumb: "work_items", title: "issue.archive.list" },
+  { page: "cycles", crumb: "cycles", title: "project_cycles.archived_cycles" },
+  { page: "modules", crumb: "modules", title: "project_module.archived_modules" },
+])(
+  "names the archive of its $page in the page's language: its crumbs, its tabs, the browser's title",
+  async (archive) => {
+    await open(`A/archives/${archive.page}`);
+    // each crumb with its tooltip, before anything else of the page
+    expect(textsOf("[aria-describedby]").slice(0, 2)).toEqual(["archives", archive.crumb]);
+    expect(textsOf('a[href^="/ws/projects/A/archives/"] > span')).toEqual(["work_items", "cycles", "modules"]);
+    expect(document.title).toBe(`${projects.A!.name} - ${archive.title}`);
+  }
+);
 
 it("shows a work item's label in the list and on its own page", async () => {
   await open("A/archives/issues");
@@ -228,7 +244,7 @@ it("grouped by labels, shows every row, each under its label", async () => {
   }));
   expect(groups).toEqual([
     { name: "Bug", rows: ["old-A"] },
-    { name: "None", rows: ["plain"] },
+    { name: "common.none", rows: ["plain"] },
   ]);
 });
 

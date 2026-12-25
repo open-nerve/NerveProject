@@ -43,6 +43,23 @@ it("names the arrows of the month picker by the years they go to", async () => {
   expect(selectionButton("December 2027")).toBeDefined();
 });
 
+it("names each layout, and a week it holds no days of, in the page's language", async () => {
+  tab.app.issue.issueCalendarView.updateCalendarFilters({
+    activeMonthDate: new Date(2026, 11, 1),
+    activeWeekDate: new Date(2030, 0, 1),
+  });
+  await tab.render(
+    <>
+      <CalendarMonthsDropdown calendarLayout="week" />
+      <CalendarOptionsDropdown calendarLayout="week" showWeekends={false} updateCalendar={() => {}} />
+    </>
+  );
+  expect(selectionButton("issue.calendar.week_view")).toBeDefined();
+  await press(named("common.options")!);
+  expect(selectionButton("issue.calendar.month_layout").querySelector("svg")).toBeNull();
+  expect(selectionButton("issue.calendar.week_layout").querySelector("svg")).not.toBeNull();
+});
+
 /** The weekends' switch and the text it stands with, its label. */
 const weekends = {
   switch: () => document.querySelector<HTMLElement>('[role="switch"]'),

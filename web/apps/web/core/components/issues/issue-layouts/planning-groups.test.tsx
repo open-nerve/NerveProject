@@ -233,7 +233,7 @@ it("keeps an archived cycle's group and an archived module's lane, by name and c
     await vi.advanceTimersByTimeAsync(20);
   });
   const lanes = [...host.querySelectorAll("button[aria-expanded]")].map((button) => button.textContent);
-  expect(lanes).toEqual(["Alpha0", "Gamma, common.archived1", "None0"]);
+  expect(lanes).toEqual(["Alpha0", "Gamma, common.archived1", "common.none0"]);
   expect(host.textContent).toContain("Sprint0");
   expect(host.textContent).toContain("Old, common.archived1");
 });

@@ -65,6 +65,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     : { "": subIssuesByIssueId(parentIssueId) ?? [] };
 
   const groups = getGroupByColumns({
+    t,
     groupBy: group_by,
     includeNone: true,
     isWorkspaceLevel: isWorkspaceLevel(storeType),

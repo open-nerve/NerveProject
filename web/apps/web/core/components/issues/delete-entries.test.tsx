@@ -221,6 +221,7 @@ it.each([
 
   const zone = [...held.drops.values()].find((drop) => drop.getData?.({} as never).type === "DELETE")!;
   const banner = zone.element.firstElementChild!;
+  expect(banner.textContent).toBe("issue.drag.drop_to_delete");
   const offered = async (id: string) => {
     const card = [...held.drags.values()].find((drag) => drag.getInitialData?.({} as never).id === id)!;
     expect(card, id).toBeDefined();

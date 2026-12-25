@@ -653,7 +653,6 @@
     }
   },
   "entity": {
-    "drop_here_to_move": "拖放到此处以移动{entity}",
     "delete": {
       "label": "删除{entity}",
       "success": "{entity}删除成功",
@@ -809,5 +808,10 @@
     "random": "随机封面",
     "remove": "移除封面",
     "upload": "上传图片"
+  },
+  "page_not_found": {
+    "title": "找不到页面",
+    "description": "找不到您要的页面：它可能已被删除、改名，或暂时无法访问。",
+    "go_home": "回到首页"
   }
 }

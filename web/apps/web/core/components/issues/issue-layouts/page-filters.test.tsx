@@ -194,15 +194,15 @@ it.each(["cycle", "project"] as const)(
     const read = await mount(<BaseCalendarRoot QuickActions={NoActions} />);
     await act(async () => read.answer(json(200, { total: 0, groups: [] })));
     await act(async () => button("common.options")?.click());
-    expect(button("Week layout")?.querySelector("svg")).not.toBeNull();
-    expect(button("Month layout")?.querySelector("svg")).toBeNull();
+    expect(button("issue.calendar.week_layout")?.querySelector("svg")).not.toBeNull();
+    expect(button("issue.calendar.month_layout")?.querySelector("svg")).toBeNull();
     await act(async () => document.querySelector<HTMLElement>('[role="switch"]')!.click());
     await until(() => writes().length === 1, "the weekends");
     const hidden = { ...page.display_filters, calendar: { layout: "week" as const, show_weekends: false } };
     expect(writes()[0]).toMatchObject({ path, body: { display_filters: hidden } });
     await act(async () => writes()[0]!.answer(json(200, { ...preferencesOf(), ...page, display_filters: hidden })));
     expect(days()).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
-    await act(async () => button("Month layout")?.click());
+    await act(async () => button("issue.calendar.month_layout")?.click());
     await until(() => writes().length === 2, "the month");
     const month = { ...hidden, calendar: { layout: "month" as const, show_weekends: false } };
     expect(writes()[1]).toMatchObject({ path, body: { display_filters: month } });

@@ -9,6 +9,7 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
+import { useTranslation } from "@nerve/i18n";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useKanbanView } from "@/hooks/store/use-kanban-view";
@@ -23,6 +24,7 @@ type Props = {
 // Isolated from BaseKanBanRoot so a drag start/end re-renders only this banner, not the whole board. It is offered, and
 // takes a drop, only while the card dragged is of a work item the caller may delete.
 export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onRequestDelete }: Props) {
+  const { t } = useTranslation();
   // refs
   const deleteAreaRef = useRef<HTMLDivElement | null>(null);
   // states
@@ -79,7 +81,7 @@ export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onR
           isDragOverDelete ? "bg-danger-primary blur-2xl" : ""
         } transition duration-300`}
       >
-        Drop here to delete the work item.
+        {t("issue.drag.drop_to_delete")}
       </div>
     </div>
   );

@@ -103,6 +103,6 @@ it("shows a sub-work item in the group of each of its assignees, whatever has be
     { name: "Ann", items: ["anns", "both"] },
     { name: "Leo", items: ["both"] },
     { name: "Gil", items: ["gils"] },
-    { name: "None", items: ["free"] },
+    { name: "common.none", items: ["free"] },
   ]);
 });

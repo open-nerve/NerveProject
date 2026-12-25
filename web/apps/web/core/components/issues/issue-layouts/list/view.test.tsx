@@ -194,6 +194,6 @@ it("ungrouped failed continuation stays quiet until explicit retry and ends at a
 it.each([false, true])("empty group visibility follows confirmed preference: %s", async (empty) => {
   await mount(grouped(), true, empty);
   const titles = [...host.querySelectorAll(".group\\/list-header")].map((node) => node.textContent);
-  expect(titles.some((name) => name?.includes("None"))).toBe(empty);
+  expect(titles.some((name) => name?.includes("common.none"))).toBe(empty);
   expect(lists()).toHaveLength(1);
 });

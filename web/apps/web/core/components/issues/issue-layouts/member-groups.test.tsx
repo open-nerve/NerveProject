@@ -219,7 +219,7 @@ it.each(layouts)(
   async (layout) => {
     await work("assignees");
     await show({ layout, grouping: "assignees" });
-    expect(names()).toEqual(["Ann", "Gil", "—", "Leo", "None"]);
+    expect(names()).toEqual(["Ann", "Gil", "—", "Leo", "common.none"]);
     expect(rows()).toEqual([
       ["u-Ann", ["Ann's work"]],
       ["u-Gil", ["Gil's work"]],
@@ -261,7 +261,7 @@ const cell = () =>
 it("shows a board's cell whose column and whose lane are of people who are no members", async () => {
   await cell();
   await show({ layout: "lanes", grouping: "assignees", lanes: "created_by" });
-  expect(names()).toEqual(["Ann", "Leo", "None"]);
+  expect(names()).toEqual(["Ann", "Leo", "common.none"]);
   const lanes = [...host.querySelectorAll("button[aria-expanded] .line-clamp-1")].map((name) => name.textContent);
   expect(lanes).toEqual(["Ann", "Gil"]);
   expect(rows().filter(([, ids]) => ids!.length > 0)).toEqual([["u-Leo u-Gil", ["x"]]]);
@@ -321,7 +321,7 @@ it.each(layouts)("offers no new work item in the %s's group of a person who is n
   const headers = [...host.querySelectorAll("button[aria-label^='create_work_item']")];
   expect(headers.map((button) => button.getAttribute("aria-label"))).toEqual([
     "create_work_item: Ann",
-    "create_work_item: None",
+    "create_work_item: common.none",
   ]);
   const quickAdds = [...host.querySelectorAll("button")].filter((button) => button.textContent === "issue.new");
   // An empty list group shows no rows and no quick add; a board's column does.

@@ -38,7 +38,6 @@ vi.mock("@/components/core/app-header", () => ({
     </header>
   ),
 }));
-vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 // This route test isolates the body rendering. Its read still uses the real actions, mount hook and RootStore.
 // Full ProfileIssuesPage/list/kanban behavior is covered by profile-page.test.tsx and I19(page).
 vi.mock("@/components/profile/profile-issues", () => ({ ProfileIssuesPage: ProfileBody }));
@@ -123,7 +122,8 @@ it.each(["constructor", "toString", "unknown", ""])(
   "says that %s is not found, before mounting tools or reading member issues",
   async (view) => {
     await mount(view);
-    expect(document.querySelector('a[href="/"]')?.textContent).toBe("Go to Home");
+    expect(document.querySelector("h3")?.textContent).toBe("page_not_found.title");
+    expect(document.querySelector('a[href="/"]')?.textContent).toBe("page_not_found.go_home");
     expect(document.querySelector("[data-profile-view]")).toBeNull();
     expect(displays("[data-desktop]")).toBeNull();
     expect(displays("[data-mobile]")).toBeNull();
@@ -134,6 +134,7 @@ it.each(["assigned", "created", "subscribed"] as const)("passes %s unchanged to 
   await mount(view);
   await act(async () => until(() => memberReads().length === 1, "member list"));
   expect(document.querySelector("[data-profile-view]")?.getAttribute("data-profile-view")).toBe(view);
+  expect(document.title).toBe(`profile.label - profile.tabs.${view}`);
   expect(memberReads()[0]?.query.relation).toBe(view);
   expect(displays("[data-desktop]")).not.toBeNull();
   expect(displays("[data-mobile]")).not.toBeNull();
