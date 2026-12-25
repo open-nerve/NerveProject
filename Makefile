@@ -10,7 +10,7 @@ DEV_COMPOSE := docker compose -f deploy/compose.dev.yaml
 # golangci-lint 的版本只写在这里；它的发布档案的校验和在 GOLANGCI_LINT_SUMS，换版本时照发布的 checksums.txt 一起换
 GOLANGCI_LINT_VERSION := 2.14.0
 GOLANGCI_LINT_SUMS := tools/golangci-lint.sha256
-# go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，持续集成把它分路运行（test-shard）。
+# go test 的期限覆盖整个包；bootstrap 包数百个组合测试的累计运行需独立于单个请求/锁等待期限，所以分路运行（test、test-shard）。
 GO_TEST_TIMEOUT ?= 20m
 BIN_DIR := $(CURDIR)/bin
 GOLANGCI_LINT := $(BIN_DIR)/golangci-lint
@@ -212,17 +212,18 @@ audit: ## 查依赖里已知的漏洞：两个 Go 模块（govulncheck）与 npm
 		echo "$$scan"; $$scan || failed=1; \
 	done; exit $$failed
 
-# go test 的缓存不跟踪 server/ 之外的文件，契约测试读取的 api/dist/openapi.yaml 改了也会重放旧结果，所以不用缓存。
-# server/tools 是嵌套的独立模块，server 的 ./... 不进入它，另跑一次（M2 设计 3.11）
-.PHONY: test
-test: ## 运行 Go 测试（server 和它的工具模块，不用测试缓存）
-	cd server && go test -count=1 -timeout=$(GO_TEST_TIMEOUT) ./...
-	go -C server/tools test -count=1 -timeout=$(GO_TEST_TIMEOUT) ./...
+# 三路合起来是 server 和它的工具模块的全部测试（分法见脚本开头）；不分路时 bootstrap 一个包就会超过 GO_TEST_TIMEOUT
+TEST_SHARDS := test-shard-0 test-shard-1 test-shard-2
 
-# 持续集成的 server 任务按矩阵分路，每路运行其中一份；各路合起来与 make test 相同（分法见脚本开头）
+.PHONY: test $(TEST_SHARDS)
+test: $(TEST_SHARDS) ## 运行 Go 测试，三路依次跑；make -j3 test 同时跑（需要 Docker）
+$(TEST_SHARDS): test-shard-%:
+	bash tools/go-test-shard.sh $* $(words $(TEST_SHARDS)) "$(GO_TEST_TIMEOUT)"
+
+# 持续集成的 server 任务按矩阵分路，每个作业运行其中一路；-v 让日志里有每个测试的起止
 .PHONY: test-shard
 test-shard: ## 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试（持续集成 server 任务）
-	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)"
+	bash tools/go-test-shard.sh "$(SHARD)" "$(SHARDS)" "$(GO_TEST_TIMEOUT)" -v
 
 .PHONY: test-web
 test-web: ## 运行全部前端单元测试（各包 test 脚本，经 turbo；需要 Node；本机用，持续集成见 test-web-shard）
