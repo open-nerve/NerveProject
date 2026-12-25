@@ -22,7 +22,7 @@ import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { OrganizationSize, Workspace, WorkspaceUpdate } from "@nerve/api-client";
 import { CustomSelect } from "@nerve/ui";
-import { cn, validateWorkspaceName } from "@nerve/utils";
+import { cn } from "@nerve/utils";
 // components
 import { WorkspaceLogo } from "@/components/workspace/logo";
 import { ImageUploadModal } from "@/components/assets/image-upload-modal";
@@ -32,11 +32,12 @@ import { TimezoneSelect } from "@/components/global/timezone-select";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // components
 import { DeleteWorkspaceSection } from "@/components/workspace/delete-workspace-section";
+import { useWorkspaceNameRule } from "@/components/workspace/use-workspace-name-rule";
 // lib
+import { useFormRefusal } from "@/lib/form-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 
@@ -47,6 +48,9 @@ import { useRefusedFocus } from "@/lib/refused-focus";
 type TWorkspaceForm = Required<Pick<WorkspaceUpdate, "name" | "timezone">> & {
   organization_size: OrganizationSize | null;
 };
+
+/** The fields the form shows nerve's refusal under. */
+const FIELDS = ["name"] as const;
 
 /** The form's values for a workspace; a size the form does not offer (none was given) shows as none. */
 const formValues = (workspace: Pick<Workspace, "name" | "organization_size" | "timezone">): TWorkspaceForm => ({
@@ -66,7 +70,8 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
   const workspace = useRouteWorkspace();
   const { allowPermissions } = useUserPermissions();
   const { t } = useTranslation();
-  const toastRefusal = useRefusalToast();
+  const refuse = useFormRefusal(FIELDS, {});
+  const nameRule = useWorkspaceNameRule();
   const copyLink = useCopyLink();
 
   // form info
@@ -74,6 +79,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
     handleSubmit,
     control,
     reset,
+    setError,
     watch,
     formState: { errors, submitCount },
   } = useForm<TWorkspaceForm>({
@@ -105,7 +111,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
             message: t("workspace_settings.settings.general.updated"),
           });
       },
-      failed: toastRefusal,
+      failed: (error) => refuse(error, (field, message) => setError(field, { type: "server", message })),
     });
     setIsLoading(false);
   };
@@ -195,9 +201,7 @@ export const WorkspaceDetails = observer(function WorkspaceDetails() {
               <Controller
                 control={control}
                 name="name"
-                rules={{
-                  validate: (value) => validateWorkspaceName(value, true),
-                }}
+                rules={{ validate: nameRule }}
                 render={({ field: { value, onChange, ref } }) => (
                   <Field name="name" invalid={Boolean(errors.name)}>
                     <InputGroup size="2xl">

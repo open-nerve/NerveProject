@@ -7,7 +7,6 @@ import { useForm, type UseFormSetError } from "react-hook-form";
 import type { OrganizationSize, SlugAvailability, Workspace, WorkspaceCreate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import { validateWorkspaceName } from "@nerve/utils";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
@@ -16,6 +15,8 @@ import { problemCode } from "@/lib/api-error";
 import { FIELD_ERROR_MESSAGES, fieldErrorKeys, needsErrorBanner } from "@/lib/error-messages";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
+// local imports
+import { useWorkspaceNameRule } from "./use-workspace-name-rule";
 
 /** A creation form's values: no size until one is chosen (null, which keeps a select of sizes controlled). */
 export type CreationForm = Pick<WorkspaceCreate, "name" | "slug"> & { organization_size: OrganizationSize | null };
@@ -141,11 +142,7 @@ export function useCreationForm(onCreated: (workspace: Workspace, values: Creati
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(form.formState.submitCount);
   const rules = {
-    name: {
-      required: t("common.errors.required"),
-      validate: (value: string) => validateWorkspaceName(value, true),
-      maxLength: { value: 80, message: t("workspace_creation.errors.validation.name_length") },
-    },
+    name: { validate: useWorkspaceNameRule() },
     slug: {
       required: t("common.errors.required"),
       maxLength: { value: 48, message: t("workspace_creation.errors.validation.url_length") },
