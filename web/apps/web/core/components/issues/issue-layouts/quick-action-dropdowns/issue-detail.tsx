@@ -65,23 +65,26 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   const [archiveIssueModal, setArchiveIssueModal] = useState(false);
   // store hooks
-  const { allowPermissions, canDeleteIssue } = useUserPermissions();
+  const { allowPermissions, canArchiveIssue, canDeleteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
   const stateDetails = getStateById(issue.state_id);
   const projectIdentifier = getProjectIdentifierById(issue?.project_id);
   // auth
-  const isProjectMember = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    issue.project_id
-  );
-  const isEditingAllowed = isProjectMember && !readOnly && !issue.archived_at;
-  const isArchivingAllowed = !!handleArchive && isEditingAllowed;
+  const isEditingAllowed =
+    !readOnly &&
+    !issue.archived_at &&
+    allowPermissions(
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+      EUserPermissionsLevel.PROJECT,
+      workspaceSlug,
+      issue.project_id
+    );
+  const isArchivingAllowed =
+    !!handleArchive && !readOnly && !issue.archived_at && canArchiveIssue(workspaceSlug, issue);
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails.group);
-  const isRestoringAllowed = !!handleRestore && !!issue.archived_at && isProjectMember;
+  const isRestoringAllowed = !!handleRestore && !!issue.archived_at && canArchiveIssue(workspaceSlug, issue);
   const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
   const customEditAction = () => {

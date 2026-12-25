@@ -36,6 +36,7 @@ export interface IUserPermissionStore {
   canDeleteCycle: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
   canWriteModules: (workspaceSlug: string, projectId: string | undefined) => boolean;
   canDeleteModule: (workspaceSlug: string, projectId: string | undefined, createdByCaller: boolean) => boolean;
+  canArchiveIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">) => boolean;
   canDeleteIssue: (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">) => boolean;
 }
 
@@ -187,23 +188,48 @@ export class UserPermissionStore implements IUserPermissionStore {
     this.canDeletePlanning(workspaceSlug, projectId, createdByCaller, "modules");
 
   /**
+   * @description Whether the caller may archive the work item, of a project of the workspace named, or restore it once
+   * archived, as nerve's issue.archive decides (rules.go) of both: the project's admins and members may, and the
+   * workspace's admin who is of the project; none may once the project is archived (archive_issue.go). Only one that
+   * is completed or cancelled is archived (ARCHIVABLE_STATE_GROUPS), which its state says, not the caller's role
+   * @param { string } workspaceSlug
+   * @param { Issue } issue
+   * @returns { boolean }
+   */
+  canArchiveIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id">): boolean => {
+    const role = this.writingRole(workspaceSlug, issue);
+    return role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
+  };
+
+  /**
    * @description Whether the caller may delete the work item, of a project of the workspace named, as nerve's
    * issue.delete decides (decide.go): the project's admins may, and the workspace's admin who is of the project, and
-   * who created it while his role in the project is a member's or above (AllowCreator); none may once the project is
+   * who created it while their role in the project is a member's or above (AllowCreator); none may once the project is
    * archived (delete_core.go), a work item archived itself is deleted as any other
    * @param { string } workspaceSlug
    * @param { Issue } issue
    * @returns { boolean }
    */
   canDeleteIssue = (workspaceSlug: string | undefined, issue: Pick<Issue, "project_id" | "created_by_id">): boolean => {
-    if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(issue.project_id)?.archived_at)
-      return false;
-    const role = this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, issue.project_id);
+    const role = this.writingRole(workspaceSlug, issue);
     return (
       role === EUserPermissions.ADMIN ||
       (role === EUserPermissions.MEMBER && issue.created_by_id === this.store.user.data?.id)
     );
   };
+
+  /**
+   * The caller's role in the work item's project, of the workspace named, by which nerve decides a write of the work
+   * item; none once the project is archived, for nerve then refuses every one (409 project.archived), whatever the role.
+   */
+  private writingRole(
+    workspaceSlug: string | undefined,
+    { project_id }: Pick<Issue, "project_id">
+  ): EUserPermissions | undefined {
+    if (workspaceSlug === undefined || this.store.projectRoot.project.getProjectById(project_id)?.archived_at)
+      return undefined;
+    return this.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project_id);
+  }
 
   /** Whether the caller may write the project's cycles or modules (canWriteCycles, canWriteModules). */
   private canWritePlanning(workspaceSlug: string, projectId: string | undefined, domain: PlanningDomain): boolean {

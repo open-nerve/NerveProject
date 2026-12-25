@@ -25,8 +25,9 @@ import {
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
 // Who is offered the deletion of a work item: its project's admins, and the member who created it, as nerve allows it;
-// another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged; nor is
-// anyone once the project is archived. Real menus, stores and board; the browser's drag is the test's.
+// another member is offered none, in no menu, nor by the board's drop zone, which goes by the card dragged. And who is
+// offered to archive a completed one or to restore an archived one: its project's admins and members. No one is offered
+// any of them once the project is archived. Real menus, stores and board; the browser's drag is the test's.
 
 type Drop = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").dropTargetForElements>[0];
 type Drag = Parameters<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter").draggable>[0];
@@ -88,7 +89,7 @@ const ARCHIVED_AT = "2026-10-30T00:00:00Z";
  * alice of role in A, archived or not itself, and the work items hers and theirs, created by alice and by another,
  * archived or not.
  */
-async function caller(role: 15 | 20, archived = false, projectArchived = false) {
+async function caller(role: 5 | 15 | 20, archived = false, projectArchived = false) {
   const project = { ...tab.project, member_role: role, archived_at: projectArchived ? ARCHIVED_AT : null };
   await loadProject(tab.nerve, tab.app.projectRoot.project, project);
   const { issue } = tab.app;
@@ -105,26 +106,33 @@ const show = (children: ReactNode) =>
       <MemoryRouter>{children}</MemoryRouter>
     </SWRConfig>
   );
-/** What the menu of the row drawn offers of deletion. */
-async function deletion(menu: ReactElement) {
+/** What the menu of the row drawn offers. */
+async function offers(menu: ReactElement) {
   await show(menu);
   await act(async () => {
     document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     await vi.advanceTimersByTimeAsync(50);
   });
-  const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent ?? "");
+  // the open menu's, not those of the context menu beside it, which stays on the page closed, inert
+  const items = [...document.querySelectorAll('[role="menuitem"]:not([inert] *)')].map(
+    (item) => item.textContent ?? ""
+  );
   expect(items.length).toBeGreaterThan(0);
   await show(null);
-  return items.some((item) => item.includes("delete"));
+  return items;
 }
+const deletion = async (menu: ReactElement) => (await offers(menu)).some((item) => item.includes("delete"));
 
-const actions = { parentRef: { current: null }, handleDelete: async () => {}, handleRestore: async () => {} };
+const noop = async () => {};
+const actions = { parentRef: { current: null }, handleDelete: noop, handleArchive: noop, handleRestore: noop };
 const crud = { spacingLeft: 0, handleIssueCrudState: () => {}, subIssueOperations: {} as never };
-/** Each menu of a work item, as its page draws it. */
+const header = (issue: ReturnType<typeof issueDetailOf>) => <WorkItemDetailQuickActions issue={issue} {...actions} />;
+/** Each menu of a work item, as its page draws it, and what it offers beside deleting it (moves). */
 const menus = [
   {
     menu: "a row of the project's list",
     archived: false,
+    moves: "common.actions.archive",
     of: (issue: ReturnType<typeof issueDetailOf>) => (
       <IssueListCommandHost>
         <ProjectIssueQuickActions issue={issue} {...actions} />
@@ -134,6 +142,7 @@ const menus = [
   {
     menu: "a row of the archive",
     archived: true,
+    moves: "common.actions.restore",
     of: (issue: ReturnType<typeof issueDetailOf>) => (
       <IssueListCommandHost>
         <ArchivedIssueQuickActions issue={issue} {...actions} readOnly />
@@ -143,7 +152,14 @@ const menus = [
   {
     menu: "the work item's own header",
     archived: false,
-    of: (issue: ReturnType<typeof issueDetailOf>) => <WorkItemDetailQuickActions issue={issue} {...actions} />,
+    moves: "common.actions.archive",
+    of: header,
+  },
+  {
+    menu: "an archived work item's own header",
+    archived: true,
+    moves: "common.actions.restore",
+    of: header,
   },
   {
     menu: "a sub-work item's row",
@@ -190,6 +206,24 @@ describe.each(menus)("the menu of $menu", ({ archived, of }) => {
   it("offers an admin none once the project is archived", async () => {
     const [hers] = await caller(20, archived, true);
     expect(await deletion(of(hers!))).toBe(false);
+  });
+});
+
+describe.each(menus.filter(({ moves }) => moves))("the menu of $menu", ({ archived, moves, of }) => {
+  it.each([
+    { who: "an admin", role: 20, projectArchived: false, offered: [moves] },
+    { who: "a member", role: 15, projectArchived: false, offered: [moves] },
+    { who: "a guest", role: 5, projectArchived: false, offered: [] },
+    { who: "an admin of a project archived itself", role: 20, projectArchived: true, offered: [] },
+  ] as const)(`offers $who $offered of ${moves}`, async ({ role, projectArchived, offered }) => {
+    const done = stateOf(tab.project, "Done", "completed", 1, { id: "state" });
+    tab.nerve.respond = (call) => {
+      if (call.path.endsWith("/states")) call.answer(json(200, { data: [done] }));
+    };
+    await tab.app.state.fetchProjectStates("A");
+    const [, theirs] = await caller(role, archived, projectArchived);
+    const items = await offers(of(theirs!));
+    expect(items.filter((item) => /archive|restore/.test(item))).toEqual(offered);
   });
 });
 

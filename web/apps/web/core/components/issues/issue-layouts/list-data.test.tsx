@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { runInAction } from "mobx";
 import { createRoot } from "react-dom/client";
@@ -13,6 +14,8 @@ import { toasts } from "@/lib/fake-toast";
 import { until } from "@/lib/auth/fake-time";
 import { issueStoreTab, issuePageOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
+import type { RootStore } from "@/store/root.store";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { getSourceFromDropPayload, getDestinationFromDropPayload } from "./group-drop";
 import { ProjectLayoutRoot } from "./roots/project-layout-root";
 import { ArchivedIssueLayoutRoot } from "./roots/archived-issue-layout-root";
@@ -51,8 +54,7 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
   },
 }));
 const fixture = vi.hoisted(() => ({
-  app: undefined as unknown,
-  role: 15 as number | undefined,
+  app: undefined as RootStore | undefined,
   params: { workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" },
 }));
 vi.mock("@/lib/store-context", async () => {
@@ -73,12 +75,7 @@ vi.mock("react-router", async (original) => ({
   useParams: () => fixture.params,
 }));
 vi.mock("@/hooks/store/user", () => ({
-  useUserPermissions: () => ({
-    getProjectRoleByWorkspaceSlugAndProjectId: () => fixture.role,
-    getWorkspaceRoleByWorkspaceSlug: () => fixture.role,
-    allowPermissions: () => true,
-    canDeleteIssue: () => true,
-  }),
+  useUserPermissions: () => fixture.app!.user.permission,
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));
@@ -103,7 +100,6 @@ beforeEach(async () => {
   toasts.length = 0;
   tab = await issueStoreTab();
   fixture.app = tab.app;
-  fixture.role = 15;
   fixture.params.projectId = "A";
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
   container = document.createElement("div");
@@ -118,6 +114,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+/** Gives the caller these roles in the workspace and in its project A (null: not of it), as nerve lists both. */
+async function callerIs(workspaceRole: WorkspaceRole, projectRole: ProjectRole | null) {
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: workspaceRole }]);
+  const project = { ...tab.project, member_role: projectRole };
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [project]);
+  tab.nerve.calls.length = 0;
+}
 function mount(child = <ProjectLayoutRoot />) {
   view.render(
     <StoreContext.Provider value={tab.app}>
@@ -146,6 +149,7 @@ it("mountedProjectListUsesGeneratedRequest waits for saved preferences and sends
 });
 
 it("the real project layout reports a last-row delete once after its row unmounts", async () => {
+  await callerIs(15, 20);
   // The observed menu and dialog are visible; jsdom does not provide layout geometry.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(1, 1, 100, 30));
   await act(async () => mount());
@@ -218,7 +222,7 @@ it.each([
   ["archived", <ArchivedIssueLayoutRoot key="archived" />],
   ["profile", <ProfileIssuesPage key="profile" type="assigned" />],
 ] as const)("guest cannot mount %s list", async (_name, child) => {
-  fixture.role = 5;
+  await callerIs(5, 5);
   await act(async () => {
     mount(child);
     await vi.advanceTimersByTimeAsync(100);
@@ -226,7 +230,7 @@ it.each([
   expect(tab.nerve.calls).toEqual([]);
 });
 it("a non-member cannot mount a project list", async () => {
-  fixture.role = undefined;
+  await callerIs(5, null);
   await act(async () => {
     mount();
     await vi.advanceTimersByTimeAsync(100);
@@ -234,7 +238,7 @@ it("a non-member cannot mount a project list", async () => {
   expect(tab.nerve.calls).toEqual([]);
 });
 it("a guest project list leaves own-only enforcement to the server", async () => {
-  fixture.role = 5;
+  await callerIs(5, 5);
   await act(async () => mount());
   await until(() => tab.nerve.calls.length === 1, "guest preferences");
   await act(async () => {

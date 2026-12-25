@@ -8,7 +8,6 @@ import { useTranslation } from "@nerve/i18n";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // ui
-import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { ContextMenu, CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
@@ -35,19 +34,11 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   const { workspaceSlug } = useParams();
   const requestRestore = useRestoreRequest();
   // store hooks
-  const { allowPermissions, canDeleteIssue } = useUserPermissions();
+  const { canArchiveIssue, canDeleteIssue } = useUserPermissions();
 
   // derived values
   // auth
-  const isProjectMember =
-    !!workspaceSlug &&
-    allowPermissions(
-      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-      EUserPermissionsLevel.PROJECT,
-      workspaceSlug,
-      issue.project_id
-    );
-  const isRestoringAllowed = !!handleRestore && !!requestRestore && isProjectMember;
+  const isRestoringAllowed = !!handleRestore && !!requestRestore && canArchiveIssue(workspaceSlug, issue);
   const isDeletingAllowed = canDeleteIssue(workspaceSlug, issue);
 
   // Menu items using helper: they open no dialog, so the menu is given none
@@ -55,7 +46,7 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
     issue,
     workspaceSlug,
     isDeletingAllowed,
-    isRestoringAllowed: !!isRestoringAllowed,
+    isRestoringAllowed,
     setDeleteIssueModal: () => {
       if (!requestDelete) throw new Error("Archived issue actions require an IssueListCommandHost");
       requestDelete(issue, handleDelete);
