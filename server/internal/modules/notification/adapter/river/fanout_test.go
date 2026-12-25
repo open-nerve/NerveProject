@@ -1,18 +1,15 @@
 package riveradapter
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"reflect"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -119,22 +116,20 @@ type fanoutCall func(context.Context, shared.Event) error
 func (f fanoutCall) Execute(ctx context.Context, e shared.Event) error { return f(ctx, e) }
 
 // The worker rebuilds the event the job carries, as River hands back its arguments, and runs the fan-out in the job's
-// context: nerve's own event, without an actor, too. A failure retries the job and its last failed attempt is logged.
-// The job's timeout is thirty seconds.
+// context: nerve's own event, without an actor, too. A failure is River's to retry. The job's timeout is thirty
+// seconds.
 func TestFanoutWorkerRunsTheRebuiltEvent(t *testing.T) {
 	failure := errors.New("lock timeout")
 	nerve := fanoutEvent()
 	nerve.ActorID = nil
 	for _, tt := range []struct {
-		name    string
-		event   shared.Event
-		err     error
-		attempt int
+		name  string
+		event shared.Event
+		err   error
 	}{
-		{"sent", fanoutEvent(), nil, 5},
-		{"nerve's", nerve, nil, 1},
-		{"retry", fanoutEvent(), failure, 4},
-		{"exhausted", fanoutEvent(), failure, 5},
+		{"sent", fanoutEvent(), nil},
+		{"nerve's", nerve, nil},
+		{"failed", fanoutEvent(), failure},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var raw []byte
@@ -148,8 +143,6 @@ func TestFanoutWorkerRunsTheRebuiltEvent(t *testing.T) {
 			if err := json.Unmarshal(raw, &args); err != nil {
 				t.Fatal(err)
 			}
-			var buf bytes.Buffer
-			logger := slog.New(slog.NewJSONHandler(&buf, nil))
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			calls := 0
@@ -162,27 +155,15 @@ func TestFanoutWorkerRunsTheRebuiltEvent(t *testing.T) {
 					t.Errorf("rebuilt %+v\nwant    %+v", e, tt.event)
 				}
 				return tt.err
-			}), logger)
-			job := &river.Job[FanoutArgs]{JobRow: &rivertype.JobRow{ID: 73, Attempt: tt.attempt, MaxAttempts: 5}, Args: args}
+			}))
+			job := &river.Job[FanoutArgs]{Args: args}
 			if worker.Timeout(job) != 30*time.Second {
 				t.Fatal("timeout")
 			}
 			if err := worker.Work(ctx, job); err != tt.err || calls != 1 {
 				t.Fatalf("Work = %v after %d calls; want %v after one", err, calls, tt.err)
 			}
-			if tt.name == "exhausted" {
-				var got map[string]any
-				if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
-					t.Fatal(err)
-				}
-				if got["msg"] != "notification fan-out exhausted" || got["level"] != "ERROR" || got["job_id"] != float64(73) ||
-					got["event_id"] != tt.event.ID.String() || got["type"] != tt.event.Type || got["error"] != failure.Error() {
-					t.Fatal(got)
-				}
-			} else if buf.Len() != 0 {
-				t.Fatalf("unexpected exhausted log %s", buf.String())
-			}
-			if declaration := FanoutJob(worker.uc, logger); declaration.Worker == nil || declaration.Periodic != nil {
+			if declaration := FanoutJob(worker.uc); declaration.Worker == nil || declaration.Periodic != nil {
 				t.Fatal(declaration)
 			}
 		})

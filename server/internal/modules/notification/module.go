@@ -120,7 +120,6 @@ type Module struct {
 	fanout       *app.Fanout
 	deleteRows   *app.DeleteRows
 	deleteBudget time.Duration
-	logger       *slog.Logger
 }
 
 // New builds the module from d.
@@ -139,7 +138,7 @@ func New(d Deps) *Module {
 			GuestRule: d.Issues, Rows: store, Tx: d.JobTx, Logger: d.Logger}),
 		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Issues: d.Issues, Rows: store, Tx: d.JobTx, RuntimeNow: d.RuntimeNow,
 			Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget, logger: d.Logger,
+		deleteBudget: d.DeleteBudget,
 	}
 }
 

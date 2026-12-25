@@ -1,17 +1,13 @@
 package riveradapter
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 )
@@ -28,11 +24,8 @@ func TestDeleteRowsWorkerMapsBudgetAndTimeout(t *testing.T) {
 		name     string
 		complete bool
 		err      error
-		attempt  int
-	}{{"complete", true, nil, 25}, {"snooze", false, nil, 25}, {"retry", false, failure, 24}, {"exhausted", false, failure, 25}} {
+	}{{"complete", true, nil}, {"snooze", false, nil}, {"failed", false, failure}} {
 		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			logger := slog.New(slog.NewJSONHandler(&buf, nil))
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			uc := deleteRowsCall(func(got context.Context, s string, id uuid.UUID, at time.Time, by uuid.UUID) (app.DeleteRowsResult, error) {
@@ -41,9 +34,9 @@ func TestDeleteRowsWorkerMapsBudgetAndTimeout(t *testing.T) {
 				}
 				return app.DeleteRowsResult{Complete: tt.complete}, tt.err
 			})
-			worker := NewDeleteRowsWorker(uc, 45*time.Second, logger)
-			job := &river.Job[DeleteRowsArgs]{JobRow: &rivertype.JobRow{ID: 73, Attempt: tt.attempt, MaxAttempts: 25}, Args: args}
-			if worker.Timeout(job) != 50*time.Second || NewDeleteRowsWorker(uc, time.Second, logger).Timeout(job) != 6*time.Second {
+			worker := NewDeleteRowsWorker(uc, 45*time.Second)
+			job := &river.Job[DeleteRowsArgs]{Args: args}
+			if worker.Timeout(job) != 50*time.Second || NewDeleteRowsWorker(uc, time.Second).Timeout(job) != 6*time.Second {
 				t.Fatal("timeout")
 			}
 			err := worker.Work(ctx, job)
@@ -59,18 +52,7 @@ func TestDeleteRowsWorkerMapsBudgetAndTimeout(t *testing.T) {
 			} else if err != nil {
 				t.Fatal(err)
 			}
-			if tt.name == "exhausted" {
-				var got map[string]any
-				if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
-					t.Fatal(err)
-				}
-				if got["msg"] != "issue row deletion exhausted" || got["level"] != "ERROR" || got["job_id"] != float64(73) || got["scope"] != args.Scope || got["id"] != args.ID.String() || got["error"] != failure.Error() {
-					t.Fatal(got)
-				}
-			} else if buf.Len() != 0 {
-				t.Fatalf("unexpected exhausted log %s", buf.String())
-			}
-			declaration := DeleteRowsJob(uc, 45*time.Second, logger)
+			declaration := DeleteRowsJob(uc, 45*time.Second)
 			if declaration.Worker == nil || declaration.Periodic != nil {
 				t.Fatal(declaration)
 			}

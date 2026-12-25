@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"time"
 
@@ -56,16 +55,15 @@ func newExpireLogs(modules []expiringLogs, clock interface{ Now() time.Time }, r
 // Execute deletes, module by module in their order, each one's rows created
 // before the business clock's now, read once, less its retention: batch
 // after batch until one comes short of its size, its share of the budget is
-// used up or the budget is, and the next run deletes on. It answers how
-// many rows it deleted. A module whose batch fails is done for this run:
-// its error is kept, the next module goes on, and the errors come back
-// joined at the end, failing the job (M8 P3a whole-branch review,
-// observation 3). The job is tried once (expireLogsJob): a run that failed
-// is discarded and the next interval's runs as planned, so a module that
-// keeps failing slows no other's expiry (M8 P3a limited review, minor 3; M8
-// P3b spec §2.2, R11). River's table shows every failure but that of a run
-// a shutdown cut short, which River puts back to run again: it shows at the
-// next start.
+// used up or the budget is, and the next run deletes on. A module whose
+// batch fails is done for this run: its error is kept, the next module goes
+// on, and the errors come back joined at the end, failing the job (M8 P3a
+// whole-branch review, observation 3). The job is tried once
+// (expireLogsJob): a run that failed is discarded and the next interval's
+// runs as planned, so a module that keeps failing slows no other's expiry
+// (M8 P3a limited review, minor 3; M8 P3b spec §2.2, R11). River's table
+// shows every failure but that of a run a shutdown cut short, which River
+// puts back to run again: it shows at the next start.
 //
 // Each module has a share of the budget (M8 P3a spec §2.8, R8), so that one
 // with many rows to delete leaves the others time: the share ends at the
@@ -82,13 +80,12 @@ func newExpireLogs(modules []expiringLogs, clock interface{ Now() time.Time }, r
 // module would need this rule looked at again (re-110 o3), as a first one
 // ending on a short batch that took long could leave the second no batch,
 // its share reckoned from the reading before that batch.
-func (e *expireLogs) Execute(ctx context.Context) (int, error) {
+func (e *expireLogs) Execute(ctx context.Context) error {
 	now := e.clock.Now()
 	read := e.runtimeNow()
 	until := read.Add(e.budget)
 	work, cancel := context.WithTimeout(ctx, e.budget)
 	defer cancel()
-	deleted := 0
 	var errs []error
 	for i, m := range e.modules {
 		share := read.Add(until.Sub(read) / time.Duration(len(e.modules)-i))
@@ -96,16 +93,15 @@ func (e *expireLogs) Execute(ctx context.Context) (int, error) {
 		for {
 			read = e.runtimeNow()
 			if !read.Before(until) {
-				return deleted, errors.Join(errs...)
+				return errors.Join(errs...)
 			}
 			if !read.Before(share) {
 				break
 			}
 			n, err := m.logs.ExpireLogs(work, before, e.batch)
-			deleted += n
 			if err != nil {
 				if errors.Is(err, context.DeadlineExceeded) && work.Err() == context.DeadlineExceeded && ctx.Err() == nil {
-					return deleted, errors.Join(errs...)
+					return errors.Join(errs...)
 				}
 				errs = append(errs, fmt.Errorf("expire the %s logs: %w", m.name, err))
 				break
@@ -115,7 +111,7 @@ func (e *expireLogs) Execute(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	return deleted, errors.Join(errs...)
+	return errors.Join(errs...)
 }
 
 type expireLogsArgs struct{}
@@ -124,29 +120,17 @@ func (expireLogsArgs) Kind() string { return expireLogsKind }
 
 type expireLogsWorker struct {
 	river.WorkerDefaults[expireLogsArgs]
-	uc     *expireLogs
-	logger *slog.Logger
+	uc *expireLogs
 }
 
 // Work runs the expiry and answers its error to River, which discards the
 // job, tried once, with the error in its row; the next interval's run is
-// inserted all the same (M8 P3b spec §2.2, R11). River logs a job's error
-// at INFO only, so while the job's context is live, a module having failed,
-// Work also logs it at ERROR, expire logs failed, with the rows deleted.
-// Once the context is done no module is to blame and Work logs nothing;
-// River then takes one of two paths (v0.47.0's reportError). The
-// shutdown's cancel, its cause River's ErrStop, River logs at INFO and puts
-// the job back to available, its attempt less one and no error kept, to
-// run again at the next start; the job's own timeout is an error like any
-// other, and the job is discarded with it. So a run where a module truly
-// failed and a shutdown then cut short logs no ERROR and keeps no error:
-// the failure shows when the run is done again at the next start.
+// inserted all the same (M8 P3b spec §2.2, R11). A run that a shutdown cut
+// short is put back with its attempt and no error kept, so one where a
+// module had truly failed before shows the failure when it is done again at
+// the next start.
 func (w *expireLogsWorker) Work(ctx context.Context, _ *river.Job[expireLogsArgs]) error {
-	deleted, err := w.uc.Execute(ctx)
-	if err != nil && ctx.Err() == nil {
-		w.logger.ErrorContext(ctx, "expire logs failed", slog.Int("deleted", deleted), slog.Any("error", err))
-	}
-	return err
+	return w.uc.Execute(ctx)
 }
 
 // Timeout is the budget and 5 s, River's default minute being shorter than
@@ -156,16 +140,15 @@ func (w *expireLogsWorker) Timeout(*river.Job[expireLogsArgs]) time.Duration {
 }
 
 // expireLogsJob is the periodic expiry: when the server starts, then every
-// interval (cleanup.expire_logs_interval), in the periodic queue, logging
-// a module's error to logger. A run still going keeps the next one out, as
-// the purge's does. Each is tried once (M8 P3b spec §2.2, R11): a failed run
-// goes to discarded, a state the unique key leaves out, so the next
-// interval's is inserted, where a run waiting for its retry would keep it
-// out and River's backoff would space the healthy modules' expiry out to
-// days.
-func expireLogsJob(uc *expireLogs, interval time.Duration, logger *slog.Logger) jobs.Job {
+// interval (cleanup.expire_logs_interval), in the periodic queue. A run
+// still going keeps the next one out, as the purge's does. Each is tried
+// once (M8 P3b spec §2.2, R11): a failed run goes to discarded, a state the
+// unique key leaves out, so the next interval's is inserted, where a run
+// waiting for its retry would keep it out and River's backoff would space
+// the healthy modules' expiry out to days.
+func expireLogsJob(uc *expireLogs, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(&expireLogsWorker{uc: uc, logger: logger}),
+		Worker: jobs.Register(&expireLogsWorker{uc: uc}),
 		Periodic: &jobs.PeriodicSpec{
 			Args: expireLogsArgs{}, ID: expireLogsKind, Interval: interval, RunOnStart: true,
 			InsertOpts: &river.InsertOpts{Queue: "periodic", MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByState: []rivertype.JobState{

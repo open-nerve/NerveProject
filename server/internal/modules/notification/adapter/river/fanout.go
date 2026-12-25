@@ -2,7 +2,6 @@ package riveradapter
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -124,25 +123,19 @@ type FanoutUseCase interface {
 	Execute(ctx context.Context, e shared.Event) error
 }
 
-// FanoutWorker runs the fan-out of the event a job carries, and logs the
-// last failed attempt.
+// FanoutWorker runs the fan-out of the event a job carries; its error makes
+// River retry the job.
 type FanoutWorker struct {
 	river.WorkerDefaults[FanoutArgs]
-	uc     FanoutUseCase
-	logger *slog.Logger
+	uc FanoutUseCase
 }
 
-func NewFanoutWorker(uc FanoutUseCase, logger *slog.Logger) *FanoutWorker {
-	return &FanoutWorker{uc: uc, logger: logger}
+func NewFanoutWorker(uc FanoutUseCase) *FanoutWorker {
+	return &FanoutWorker{uc: uc}
 }
 
 func (w *FanoutWorker) Work(ctx context.Context, job *river.Job[FanoutArgs]) error {
-	err := w.uc.Execute(ctx, job.Args.event())
-	if err != nil && job.Attempt >= job.MaxAttempts {
-		w.logger.ErrorContext(ctx, "notification fan-out exhausted", slog.Int64("job_id", job.ID), slog.String("event_id", job.Args.EventID.String()),
-			slog.String("type", job.Args.Type), slog.Any("error", err))
-	}
-	return err
+	return w.uc.Execute(ctx, job.Args.event())
 }
 
 func (w *FanoutWorker) Timeout(*river.Job[FanoutArgs]) time.Duration {
@@ -150,6 +143,6 @@ func (w *FanoutWorker) Timeout(*river.Job[FanoutArgs]) time.Duration {
 }
 
 // FanoutJob declares the request-driven worker.
-func FanoutJob(uc FanoutUseCase, logger *slog.Logger) jobs.Job {
-	return jobs.Job{Worker: jobs.Register(NewFanoutWorker(uc, logger))}
+func FanoutJob(uc FanoutUseCase) jobs.Job {
+	return jobs.Job{Worker: jobs.Register(NewFanoutWorker(uc))}
 }

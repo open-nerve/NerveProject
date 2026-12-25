@@ -2,7 +2,6 @@ package riveradapter
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -35,24 +34,20 @@ type DeleteRowsUseCase interface {
 	Execute(context.Context, string, uuid.UUID, time.Time, uuid.UUID) (app.DeleteRowsResult, error)
 }
 
-// DeleteRowsWorker snoozes budget boundaries and reports exhausted real failures.
+// DeleteRowsWorker snoozes at the budget; its error makes River retry the job.
 type DeleteRowsWorker struct {
 	river.WorkerDefaults[DeleteRowsArgs]
 	uc     DeleteRowsUseCase
 	budget time.Duration
-	logger *slog.Logger
 }
 
-func NewDeleteRowsWorker(uc DeleteRowsUseCase, budget time.Duration, logger *slog.Logger) *DeleteRowsWorker {
-	return &DeleteRowsWorker{uc: uc, budget: budget, logger: logger}
+func NewDeleteRowsWorker(uc DeleteRowsUseCase, budget time.Duration) *DeleteRowsWorker {
+	return &DeleteRowsWorker{uc: uc, budget: budget}
 }
 func (w *DeleteRowsWorker) Work(ctx context.Context, job *river.Job[DeleteRowsArgs]) error {
 	a := job.Args
 	result, err := w.uc.Execute(ctx, a.Scope, a.ID, a.At, a.By)
 	if err != nil {
-		if job.Attempt >= job.MaxAttempts {
-			w.logger.ErrorContext(ctx, "issue row deletion exhausted", slog.Int64("job_id", job.ID), slog.String("scope", a.Scope), slog.String("id", a.ID.String()), slog.Any("error", err))
-		}
 		return err
 	}
 	if !result.Complete {
@@ -63,6 +58,6 @@ func (w *DeleteRowsWorker) Work(ctx context.Context, job *river.Job[DeleteRowsAr
 func (w *DeleteRowsWorker) Timeout(*river.Job[DeleteRowsArgs]) time.Duration {
 	return w.budget + 5*time.Second
 }
-func DeleteRowsJob(uc DeleteRowsUseCase, budget time.Duration, logger *slog.Logger) jobs.Job {
-	return jobs.Job{Worker: jobs.Register(NewDeleteRowsWorker(uc, budget, logger))}
+func DeleteRowsJob(uc DeleteRowsUseCase, budget time.Duration) jobs.Job {
+	return jobs.Job{Worker: jobs.Register(NewDeleteRowsWorker(uc, budget))}
 }
