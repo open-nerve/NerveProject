@@ -151,11 +151,11 @@ export const SAMPLES = [
   ),
   one(
     "wb C4: another RL job calls RB with upload: true, needing no gate",
-    [
+    after(
       RL,
-      "  # 真发布：",
-      "  prebuild:\n    needs: version\n    uses: ./.github/workflows/release-build.yml\n    with:\n      version: ${{ needs.version.outputs.version }}\n      upload: true\n\n  # 真发布：",
-    ],
+      "\njobs:\n",
+      "  prebuild:\n    needs: version\n    uses: ./.github/workflows/release-build.yml\n    with:\n      version: ${{ needs.version.outputs.version }}\n      upload: true\n\n"
+    ),
     "job prebuild calls a reusable workflow"
   ),
   one(

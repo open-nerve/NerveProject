@@ -36,7 +36,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseDocument, visit } from "yaml";
 import { canon, isMap, jobsOf, keys, list, releaseBuild, runOf, same, stepsOf, using } from "./workflows-rb.mjs";
-import { SAMPLES } from "./workflows-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DIR = ".github/workflows";
@@ -304,11 +303,11 @@ function edited(real, edits) {
   return files;
 }
 
-function misjudgedSamples(real) {
+function misjudgedSamples(real, samples) {
   const wrong = [];
   const found = judge(real);
   if (found.length > 0) wrong.push(`the repository's workflows: ${found.join("; ")}`);
-  for (const { name, edits, want } of SAMPLES) {
+  for (const { name, edits, want } of samples) {
     let problems;
     try {
       problems = judge(edited(real, edits));
@@ -335,7 +334,9 @@ try {
   stop(`cannot read ${DIR}: ${error.message}`, 2);
 }
 if (args[0] === "--self-check") {
-  const wrong = misjudgedSamples(real);
+  // loaded only here: the samples read the workflows themselves, and a missing one is judge's to report
+  const { SAMPLES } = await import("./workflows-samples.mjs");
+  const wrong = misjudgedSamples(real, SAMPLES);
   if (wrong.length > 0) stop(`judges its samples wrongly:\n${wrong.join("\n")}`, 1);
   console.log(`workflows: the repository's workflows and ${SAMPLES.length} samples judged as expected`);
 } else {
