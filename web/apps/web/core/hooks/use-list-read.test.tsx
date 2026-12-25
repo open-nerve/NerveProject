@@ -125,9 +125,7 @@ describe.each(PAGES)("%s's page, opened again after another", (type, one, other)
   });
 });
 
-describe.each<
-  [PageType, Record<string, string>, Record<string, string>, (order_by: IssueListOrder) => Promise<void>]
->([
+describe.each<[PageType, Record<string, string>, Record<string, string>, (order_by: IssueListOrder) => Promise<void>]>([
   [
     EIssuesStoreType.PROJECT,
     { projectId: "A" },
