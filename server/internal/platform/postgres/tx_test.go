@@ -287,3 +287,24 @@ func TestWithinTxKeepsTheErrorOfAStatementItsContextEnded(t *testing.T) {
 		})
 	}
 }
+
+// A statement whose connection the server ends while it runs fails with the
+// server's own error, a fault: WithinTx returns it as it is, no failure of a
+// ROLLBACK that had nothing to roll back.
+func TestWithinTxKeepsTheErrorOfAStatementTheServerEnded(t *testing.T) {
+	pool := newNotes(t, 1)
+	var ended error
+
+	err := postgres.NewTxManager(pool, commitTimeout).WithinTx(context.Background(), func(ctx context.Context) error {
+		_, ended = postgres.DB(ctx, pool).Exec(ctx, "SELECT pg_terminate_backend(pg_backend_pid())")
+		return ended
+	})
+
+	var pgErr *pgconn.PgError
+	if err == nil || err != ended || !errors.As(err, &pgErr) || pgErr.Code != "57P01" {
+		t.Errorf("WithinTx() = %v, want the statement's own error, 57P01 admin_shutdown", err)
+	}
+	if n := countNotes(t, pool); n != 0 { // on another connection
+		t.Errorf("notes = %d, want 0", n)
+	}
+}

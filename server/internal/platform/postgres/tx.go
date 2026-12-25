@@ -54,10 +54,13 @@ func DB(ctx context.Context, pool *pgxpool.Pool) Querier {
 // the failure and keeps only the text of fn's error, so a domain error behind
 // it is answered as a logged 500, not as itself.
 //
-// A statement still running when its context ends leaves nothing to roll
-// back: pgx closes its connection, and the transaction ends with it. WithinTx
-// then returns fn's error as it is, the context's own, so that a client that
-// went away or a budget that ran out is not taken for a fault.
+// Once the connection is closed there is nothing to roll back, the
+// transaction having ended with it, and WithinTx returns fn's error as it is.
+// pgx closes it when the context ends while a statement runs: that error is
+// the context's own, so a client that went away or a budget that ran out is
+// not taken for a fault. It is closed too when the server ends it under a
+// statement, or the network breaks: that error is the statement's own, e.g.
+// 57P01 admin_shutdown, a fault still, answered as a logged 500.
 type TxManager struct {
 	pool             *pgxpool.Pool
 	commitTimeout    time.Duration
