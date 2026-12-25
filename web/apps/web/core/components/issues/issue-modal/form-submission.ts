@@ -6,7 +6,7 @@
  */
 
 import { pick } from "lodash-es";
-import { ISSUE_FORM_FIELDS } from "./types";
+import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
 import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
 import { useState } from "react";
 import type { RefObject } from "react";
@@ -72,22 +72,23 @@ export function useFormSubmission({
   // The modules the form started with, the work item's own as the modal opened it: a work item's edit sends the change
   // from them to the set the form holds, never from what a read gave the form's data since (P7a spec 2.6, R3).
   const [startModules] = useState(() => getValues("module_ids"));
+  // The project the form started in, of which what it was opened with is.
+  const [startProject] = useState(() => getValues("project_id"));
+  /** Whether the form has left that project, and with it the values it was opened with that name something of it. */
+  const leftProject = () => (getValues("project_id") ?? null) !== (startProject ?? null);
   /** nerve's refusal of what the form sent, under the fields it names, else said (R17). */
   const underFields = (error: unknown) =>
     refuse(error, (field, message) => setError(field, { type: "server", message }));
 
   /**
    * What the form changed, of a work item or of a stored or seeded draft. A draft the form moved to another project
-   * than the one it opened with leaves its cycle and modules, which are its project's, whatever wrote them since the
-   * form opened: they go as the form holds them, none unless picked since (P7a spec 2.8, R6).
+   * than the one it opened with leaves what it held of its project (PROJECT_FIELDS), whatever wrote it since the form
+   * opened: those fields go as the form holds them, none unless picked since (P7a spec 2.8, R6).
    */
-  const changed = (formData: Partial<IssueFormValues>) => {
-    const moved = isDraft && (getValues("project_id") ?? null) !== (data?.project_id ?? null);
-    return {
-      ...getChangedIssuefields(formData, dirtyFields as { [key: string]: boolean | undefined }),
-      ...(moved ? { cycle_id: formData.cycle_id ?? null, module_ids: formData.module_ids ?? [] } : {}),
-    };
-  };
+  const changed = (formData: Partial<IssueFormValues>) => ({
+    ...getChangedIssuefields(formData, dirtyFields as { [key: string]: boolean | undefined }),
+    ...(isDraft && leftProject() ? pick(formData, PROJECT_FIELDS) : {}),
+  });
 
   const submissionData = (formData: Partial<IssueFormValues>) => {
     if (!data?.id && !hasDraftSeed) return formData;
@@ -120,9 +121,11 @@ export function useFormSubmission({
       onRefused: underFields,
     })
       .then(() => {
+        // the next one starts as the form was opened, but for what names something of a project the form has left
         reset({
           ...DEFAULT_WORK_ITEM_FORM_VALUES,
           ...(isCreateMoreToggleEnabled ? pick(data, ISSUE_FORM_FIELDS) : {}),
+          ...(leftProject() ? pick(DEFAULT_WORK_ITEM_FORM_VALUES, fieldsLeft(startProject)) : {}),
           project_id: getValues<"project_id">("project_id"),
           description_html: data?.description_html ?? "<p></p>",
         });
@@ -155,5 +158,5 @@ export function useFormSubmission({
     }
   };
 
-  return { isMoving, submissionData, handleFormSubmit, handleMoveToProjects };
+  return { isMoving, leftProject, submissionData, handleFormSubmit, handleMoveToProjects };
 }

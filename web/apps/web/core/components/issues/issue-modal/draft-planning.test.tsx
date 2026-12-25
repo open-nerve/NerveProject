@@ -3,10 +3,11 @@
 // A draft's cycle and modules in its form (M6 P7a spec 2.8, R6, R17; re-72 F6). The form shows those the draft holds,
 // an ended cycle and an archived module too; what the form changed of them goes as a draft keeps them: no cycle as no
 // key (never null, never ""), no module as an empty set, which is how a draft's modules are taken out (left out, the
-// set it held would stay). A draft moved to another project leaves its cycle and modules, which are its project's,
-// whatever it held as the form saved it. nerve's refusal to publish it names the cycle or a module under its field; one
-// that names neither is said; either way the draft stays, a copy's draft too. The modal, the form and its fields, the
-// stores and HTTP are real.
+// set it held would stay). A draft moved to another project leaves them, and its state, parent, assignees and labels,
+// all its project's, whatever it held as the form saved it: nerve refuses to publish one that names another project's.
+// One of no project keeps, of its assignees and labels, those its first project has.
+// nerve's refusal to publish it names the cycle or a module under its field; one that names neither is said; either way
+// the draft stays, a copy's draft too. The modal, the form and its fields, the stores and HTTP are real.
 import React, { act } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -17,13 +18,23 @@ import { StoreContext } from "@/lib/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { moduleRowOf } from "@/store/planning/fake-modules";
-import { cycleOf, loadProjects, moduleOf, projectOf } from "@/store/project/fake-projects";
+import { membershipOf } from "@/store/member/workspace/fake-members";
+import {
+  cycleOf,
+  labelOf,
+  loadProjects,
+  moduleOf,
+  projectMemberOf,
+  projectOf,
+  stateOf,
+} from "@/store/project/fake-projects";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { draftInput } from "@/services/issue/draft-input";
 import { cycleField, form, moduleField, pick } from "../issue-layouts/roots/fake-planning-page";
 import { editor } from "../fake-body-images";
 import { CreateUpdateIssueModalBase } from "./base";
+import { draftPayloadFields } from "./draft-form";
 import { fieldRefused, refusedAs } from "./fake-dialog";
 import { draftFilesTab } from "./fake-draft-files";
 import type { IssuesModalProps } from "./modal";
@@ -119,6 +130,20 @@ const planning = () => ({
   edge: moduleOf(tab.project, "Edge"),
   gone: moduleOf(tab.project, "Gone", { status: "completed", archived_at: "2026-12-01T09:00:00Z" }),
 });
+/** A payload's fields that are project A's, which nerve checks against the draft's project as it publishes it. */
+const ofProjectA = () => {
+  const { now, core, gone } = planning();
+  return {
+    state_id: stateOf(tab.project, "Doing", "started", 2).id,
+    parent_id: "issue-of-A",
+    assignee_ids: ["u-Ann"],
+    label_ids: [labelOf(tab.project, "Bug", 1).id],
+    cycle_id: now.id,
+    module_ids: [core.id, gone.id],
+  };
+};
+/** Those fields in a payload that holds nothing of a project: its sets empty, which replace what it held, no other. */
+const OF_NO_PROJECT = { assignee_ids: [], label_ids: [], module_ids: [] };
 /** From now on nerve lists each project's cycles and modules as planning has A's; B has none. */
 function answeringPlanningLists() {
   const { now, old, core, edge, gone } = planning();
@@ -138,10 +163,10 @@ function answeringPlanningLists() {
     else respond?.(call);
   };
 }
-/** A stored draft of project A whose payload holds what fields say beside its name and description. */
-const stored = (fields: IssueDraftPayload) =>
+/** A stored draft of project A (or of project) whose payload holds what fields say beside its name and description. */
+const stored = (fields: IssueDraftPayload, project: string | null = tab.project.id) =>
   tab.seed({
-    project_id: tab.project.id,
+    project_id: project,
     payload: { name: "Draft", description_html: "<p>Draft body</p>", ...fields },
   });
 /**
@@ -174,9 +199,12 @@ async function opened(draft: Draft, publish = false) {
     onClose: tab.close,
     onSubmit: tab.confirmed,
   });
-  await tab.waitFor(() => !!editor() && cycleField() !== undefined, "the draft's form");
+  // a draft of no project shows no cycle's field
+  await tab.waitFor(() => !!editor() && (!draft.project_id || cycleField() !== undefined), "the draft's form");
   await act(async () => vi.advanceTimersByTimeAsync(50));
 }
+/** The form's labels' button: how many labels it holds, or its placeholder while it holds none. */
+const labelsShown = () => form()?.querySelector('button[aria-label^="common.labels"]')?.textContent;
 const saves = (draft: Draft) => tab.calls("PATCH", `/api/v0/drafts/${draft.id}`);
 /** Saves the open form, and what it sent to save the draft. */
 async function saved(draft: Draft) {
@@ -257,29 +285,48 @@ it.each([
   expect(body.payload).not.toHaveProperty("cycle_id");
 });
 
-it("takes the draft out of its cycle and its modules as the form moves it to another project", async () => {
-  const { now, core } = planning();
-  const draft = await stored({ cycle_id: now.id, module_ids: [core.id] });
+it("leaves all the draft holds of its project as the form moves it to another, and keeps the rest", async () => {
+  const rest = { priority: "high", start_date: "2026-12-01", target_date: "2026-12-31" };
+  const draft = await stored({ ...ofProjectA(), ...rest });
   await opened(draft);
+  expect(labelsShown()).toBe("1 Labels");
   await tab.chooseProject(projectB.id);
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label", "B's form");
   expect(moduleField()?.textContent).toBe("common.modules: module.no_module");
-  const body = await saved(draft);
-  expect(body.project_id).toBe(projectB.id);
-  expect(body.payload).not.toHaveProperty("cycle_id");
-  expect(body.payload?.module_ids).toEqual([]);
+  expect(labelsShown()).toBe("labels");
+  expect(await saved(draft)).toEqual({
+    project_id: projectB.id,
+    payload: { name: "Draft", description_html: expect.stringContaining("Draft body"), ...rest, ...OF_NO_PROJECT },
+  });
 });
 
-// re-73 M2: back at the project it opened with, the draft's cycle and modules are its own again, which its save leaves.
-it("keeps the cycle and the modules the draft holds once the form moves it to another project and back", async () => {
-  const { now, core, gone } = planning();
-  const draft = await stored({ cycle_id: now.id, module_ids: [core.id, gone.id] });
+// Left in the draft, A's label would have nerve refuse it every time, and B's list of labels has no way to take it out.
+it("publishes a draft of A's label in the project the form moved it to", async () => {
+  const draft = await stored(ofProjectA());
+  await opened(draft, true);
+  await tab.chooseProject(projectB.id);
+  const publish = tab.control.publish;
+  tab.control.publish = (call, row) =>
+    row.payload.label_ids?.length ? call.answer(fieldRefused("label_ids[0]")) : publish(call, row);
+  await tab.click("add_to_project");
+  await tab.waitFor(() => tab.calls("POST", `/api/v0/drafts/${draft.id}/publish`).length === 1, "the publish");
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(saves(draft).map((call) => (call.body as DraftUpdate).payload?.label_ids)).toEqual([[]]);
+  expect(tab.issues.map((issue) => issue.project_id)).toEqual([projectB.id]);
+  expect(tab.close).toHaveBeenCalledOnce();
+});
+
+// re-73 M2: back at the project it opened with, what the draft holds of it is its own again, which its save leaves.
+it("keeps all the draft holds once the form moves it to another project and back", async () => {
+  const own = ofProjectA();
+  const draft = await stored(own);
   await opened(draft);
   await tab.chooseProject(projectB.id);
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: cycle.label", "B's form");
   await tab.chooseProject(tab.project.id);
   await tab.waitFor(() => cycleField()?.textContent === "common.cycle: Now", "A's form again");
   expect(moduleField()?.textContent).toBe("common.modules: module.count: Core; Gone, common.archived");
+  expect(labelsShown()).toBe("1 Labels");
   await act(async () => {
     const input = form()!.querySelector<HTMLInputElement>("#name")!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Renamed");
@@ -287,28 +334,215 @@ it("keeps the cycle and the modules the draft holds once the form moves it to an
   });
   const body = await saved(draft);
   expect(body.project_id ?? tab.project.id).toBe(tab.project.id);
-  expect(body.payload).toMatchObject({ name: "Renamed", cycle_id: now.id, module_ids: [core.id, gone.id] });
+  expect(body.payload).toMatchObject({ name: "Renamed", ...own });
   await tab.waitFor(() => toasts.length === 1, "the saved draft");
-  expect(held(draft)?.payload).toMatchObject({ cycle_id: now.id, module_ids: [core.id, gone.id] });
+  expect(held(draft)?.payload).toMatchObject(own);
 });
 
-it("moved to another project, leaves the cycle and the modules a write gave the draft since its form opened", async () => {
-  const { now, core } = planning();
+it("moved to another project, leaves what a write gave the draft of its project since its form opened", async () => {
+  const written = ofProjectA();
   const draft = await stored({});
   await opened(draft);
-  // its row's pick, confirmed while the form is open
+  // its row's picks, confirmed while the form is open
   await act(async () =>
-    tab.app.issue.workspaceDraftIssues.updateIssue("ws", draft.id, (row) =>
-      draftInput({ cycle_id: now.id, module_ids: [core.id] }, row.payload)
-    )
+    tab.app.issue.workspaceDraftIssues.updateIssue("ws", draft.id, (row) => draftInput(written, row.payload))
   );
-  expect(held(draft)?.payload).toMatchObject({ cycle_id: now.id, module_ids: [core.id] });
+  expect(held(draft)?.payload).toMatchObject(written);
   tab.nerve.calls.length = 0;
   await tab.chooseProject(projectB.id);
-  const body = await saved(draft);
-  expect(body.project_id).toBe(projectB.id);
-  expect(body.payload).not.toHaveProperty("cycle_id");
-  expect(body.payload?.module_ids).toEqual([]);
+  expect(await saved(draft)).toEqual({
+    project_id: projectB.id,
+    payload: { name: "Draft", description_html: expect.stringContaining("Draft body"), ...OF_NO_PROJECT },
+  });
+});
+
+/** From now on nerve lists the workspace's members, of whom A has Ann, Cat and, its guest, Gus, and B Ann and Bob. */
+function answeringMembers() {
+  const lists: Record<string, unknown[]> = {
+    "/api/v0/workspaces/ws/members": ["Ann", "Bob", "Cat", "Gus"].map((name) => membershipOf(name, {}, "ws")),
+    "/api/v0/projects/A/members": [
+      projectMemberOf(tab.project, "Ann"),
+      projectMemberOf(tab.project, "Cat"),
+      projectMemberOf(tab.project, "Gus", 5),
+    ],
+    "/api/v0/projects/B/members": [projectMemberOf(projectB, "Ann"), projectMemberOf(projectB, "Bob")],
+    "/api/v0/projects/A/labels": [labelOf(tab.project, "Bug", 1)],
+    "/api/v0/projects/B/labels": [labelOf(projectB, "Idea", 1)],
+  };
+  const respond = tab.nerve.respond;
+  tab.nerve.respond = (call) => {
+    const list = call.method === "GET" && !tab.control.hold(call) ? lists[call.path] : undefined;
+    if (list) call.answer(json(200, { data: list }));
+    else respond?.(call);
+  };
+}
+/** What a draft of no project holds: everyone of the workspace, and a label of each project. */
+const ofAny = () => ({
+  assignee_ids: ["u-Ann", "u-Bob", "u-Cat", "u-Gus"],
+  label_ids: [labelOf(tab.project, "Bug", 1).id, labelOf(projectB, "Idea", 1).id],
+});
+/** Of those, project A's, whose guest is not to be assigned. */
+const ofAnyInA = () => ({ assignee_ids: ["u-Ann", "u-Cat"], label_ids: [labelOf(tab.project, "Bug", 1).id] });
+const assigneeField = () =>
+  [...(form()?.querySelectorAll("button") ?? [])].find((node) => node.textContent?.startsWith("assignees"));
+const labelField = () => form()?.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]') ?? undefined;
+/** The form's assignees, by their initials, and its labels, by their number; the fields' placeholders for none. */
+const peopleAndLabels = () => [assigneeField()?.textContent?.replace("assignees", ""), labelsShown()];
+
+// With no project the form offers the workspace's members and every label the tab holds, its first project's or not.
+it("keeps those of the first project picked, of the assignees and labels picked before it", async () => {
+  answeringMembers();
+  await act(async () => {
+    await Promise.all([tab.project, projectB].map(({ id }) => tab.app.label.fetchProjectLabels(id)));
+  });
+  await shown({ isOpen: true, isDraft: true, onClose: tab.close, onSubmit: tab.confirmed });
+  await tab.waitFor(() => !!editor(), "the new draft's form");
+  // a member's option is the initial of his picture, then his name
+  await pick(assigneeField, "AAnn");
+  await also("BBob");
+  await also("CCat");
+  await also("GGus");
+  await pick(labelField, "Bug");
+  await also("Idea");
+  expect(peopleAndLabels()).toEqual(["AB+2", "2 Labels"]);
+  await tab.chooseProject(tab.project.id);
+  await tab.waitFor(() => peopleAndLabels().join() === "AC,1 Labels", "A's own");
+  await act(async () => {
+    const input = form()!.querySelector<HTMLInputElement>("#name")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await tab.submit();
+  const creates = () => tab.calls("POST", "/api/v0/workspaces/ws/drafts");
+  await tab.waitFor(() => creates().length === 1, "the new draft");
+  expect(creates()[0]!.body).toMatchObject({ project_id: tab.project.id, payload: { name: "New", ...ofAnyInA() } });
+});
+
+it.each([
+  { lists: "answers with them", answer: undefined, kept: ofAnyInA, shows: ["AC", "1 Labels"] },
+  { lists: "refuses them", answer: () => problem(403, "auth.forbidden"), kept: ofAny, shows: ["AB+2", "2 Labels"] },
+])(
+  "keeps all a draft of no project holds of assignees and labels until nerve lists its first project's: nerve $lists",
+  async ({ answer, kept, shows }) => {
+    answeringMembers();
+    await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+    const draft = await stored(ofAny(), null);
+    await opened(draft);
+    const normal = tab.nerve.respond;
+    tab.control.hold = (call) => /projects\/A\/(members|labels)$/.test(call.path);
+    await tab.chooseProject(tab.project.id);
+    await tab.waitFor(() => tab.held.length === 2, "the reads of A's members and labels");
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(peopleAndLabels()).toEqual(["AB+2", "2 Labels"]);
+    tab.control.hold = () => false;
+    await act(async () => {
+      for (const call of tab.held)
+        if (answer) call.answer(answer());
+        else normal?.(call);
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(peopleAndLabels()).toEqual(shows);
+    expect(await saved(draft)).toMatchObject({ project_id: tab.project.id, payload: kept() });
+  }
+);
+
+it.each([
+  { next: "to another project holds none", project: "B", kept: () => ({ assignee_ids: [], label_ids: [] }) },
+  { next: "back to none holds all it held", project: null, kept: ofAny },
+])("of assignees and labels, a draft of no project moved to a first project, then $next", async ({ project, kept }) => {
+  answeringMembers();
+  await act(async () => tab.app.memberRoot.project.fetchProjectMembers(projectB.id));
+  const draft = await stored(ofAny(), null);
+  await opened(draft);
+  await tab.chooseProject(tab.project.id);
+  await tab.waitFor(() => labelsShown() === "1 Labels", "A's own");
+  await tab.chooseProject(project);
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(await saved(draft)).toMatchObject({ project_id: project, payload: kept() });
+});
+
+it("keeps those of the next project picked, of the assignees picked once the form's project is cleared", async () => {
+  answeringMembers();
+  const draft = await stored(ofProjectA());
+  await opened(draft);
+  await tab.chooseProject(null);
+  expect(peopleAndLabels()).toEqual(["", "labels"]);
+  await pick(assigneeField, "AAnn");
+  await also("CCat");
+  await tab.chooseProject(projectB.id);
+  await tab.waitFor(() => peopleAndLabels()[0] === "A", "B's own");
+  expect((await saved(draft)).payload).toEqual({
+    name: "Draft",
+    description_html: expect.stringContaining("Draft body"),
+    ...OF_NO_PROJECT,
+    assignee_ids: ["u-Ann"],
+  });
+});
+
+/**
+ * Opens, on project A (or on project), a new draft or work item that starts as a copy of fields, turns Create more on,
+ * moves the form to B and saves it there; gives what the form has sent so far, and sends it again.
+ */
+async function copiedToB(
+  kind: "draft" | "work item",
+  fields: IssueDraftPayload,
+  project: string | null = tab.project.id
+) {
+  const copied = { name: "Copy", description_html: "<p>Copied</p>", ...fields };
+  const sent = () => tab.calls("POST", kind === "draft" ? "/api/v0/workspaces/ws/drafts" : "/api/v0/projects/B/issues");
+  const send = async () => {
+    const before = sent().length;
+    await tab.submit();
+    await tab.waitFor(() => sent().length > before && toasts.length > before, `${kind} ${before + 1}`);
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+  };
+  await shown({
+    isOpen: true,
+    data: { ...draftPayloadFields(copied), project_id: project },
+    onClose: tab.close,
+    ...(kind === "draft" ? { isDraft: true, draftSeed: copied } : { storeType: EIssuesStoreType.PROJECT }),
+  });
+  await tab.waitFor(() => !!editor() && (!project || cycleField()?.textContent === "common.cycle: Now"), "the form");
+  await act(async () => document.querySelector<HTMLElement>('[role="switch"][aria-label="create_more"]')!.click());
+  await tab.chooseProject(projectB.id);
+  await send();
+  return { sent, send };
+}
+
+it.each([
+  { kind: "draft", nothing: OF_NO_PROJECT },
+  { kind: "work item", nothing: { assignee_ids: [], label_ids: [] } },
+] as const)(
+  "with Create more on, starts the next $kind in the project the form moved to with nothing of the one it opened in",
+  async ({ kind, nothing }) => {
+    const { sent, send } = await copiedToB(kind, ofProjectA());
+    expect(labelsShown()).toBe("labels");
+    expect(cycleField()?.textContent).toBe("common.cycle: cycle.label");
+    await send();
+    const fields = { name: "Copy", description_html: expect.any(String), ...nothing };
+    const body = kind === "draft" ? { project_id: projectB.id, payload: fields } : fields;
+    expect(sent().map((call) => call.body)).toEqual([body, body]);
+  }
+);
+
+it("with Create more on, gives the next copy of a draft all that it copied once the form is back in its project", async () => {
+  const own = ofProjectA();
+  const { sent, send } = await copiedToB("draft", own);
+  await tab.chooseProject(tab.project.id);
+  expect(labelsShown()).toBe("1 Labels");
+  await send();
+  expect(sent()[1]!.body).toMatchObject({ project_id: tab.project.id, payload: own });
+});
+
+it("with Create more on, gives each copy of a draft of no project what its first project has of what it copied", async () => {
+  answeringMembers();
+  await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+  const { sent, send } = await copiedToB("draft", ofAny(), null);
+  expect(peopleAndLabels()).toEqual(["AB", "1 Labels"]);
+  await send();
+  const payload = { assignee_ids: ["u-Ann", "u-Bob"], label_ids: [labelOf(projectB, "Idea", 1).id] };
+  for (const call of sent()) expect(call.body).toMatchObject({ project_id: projectB.id, payload });
+  expect(sent()).toHaveLength(2);
 });
 
 /** Publishes the open form's draft; nerve saves it, then refuses to publish it as answer says. */
