@@ -12,7 +12,9 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * draft's form offers every member of the workspace and every label the tab holds, and nerve refuses to publish the
  * draft with one that is not its project's. While the form holds some and the store has no list of the project's to
  * check them by, it reads that list, by the key the project's pages read it by; until nerve lists them, and if it
- * refuses to, the form keeps what it holds. No project (undefined) drops nothing. Its caller observes the stores.
+ * refuses to, the form keeps what it holds. No project (undefined) drops nothing. What it drops is no edit: a form
+ * nobody touched closes without asking, and what stays goes with all a draft's form holds of a project it was not
+ * opened in (useFormSubmission). Its caller observes the stores.
  */
 export function useOwnOfProject(projectId: string | undefined, methods: UseFormReturn<IssueFormValues>): void {
   const { watch, getValues, setValue } = methods;
@@ -33,7 +35,7 @@ export function useOwnOfProject(projectId: string | undefined, methods: UseFormR
     const ownOf = (field: "assignee_ids" | "label_ids", ids: string[] | null | undefined) => {
       const held = getValues(field);
       const own = held.filter((id) => !ids || ids.includes(id));
-      if (own.length < held.length) setValue(field, own, { shouldDirty: true });
+      if (own.length < held.length) setValue(field, own);
     };
     ownOf("assignee_ids", members);
     ownOf("label_ids", labels);

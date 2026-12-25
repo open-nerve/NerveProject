@@ -530,7 +530,8 @@ it("keeps those of the next project picked, of the assignees picked once the for
 
 /**
  * Opens, on project A (or on project), a new draft or work item that starts as a copy of fields, turns Create more on,
- * moves the form to B and saves it there; gives what the form has sent so far, and sends it again.
+ * moves the form to B and saves it there; gives what the form has sent so far, and sends it again. Closed with edits,
+ * the form asks about them, as it does wherever it is opened.
  */
 async function copiedToB(
   kind: "draft" | "work item",
@@ -549,6 +550,7 @@ async function copiedToB(
     isOpen: true,
     data: { ...draftPayloadFields(copied), project_id: project },
     onClose: tab.close,
+    withDraftIssueWrapper: true,
     ...(kind === "draft" ? { isDraft: true, draftSeed: copied } : { storeType: EIssuesStoreType.PROJECT }),
   });
   await tab.waitFor(() => !!editor() && (!project || cycleField()?.textContent === "common.cycle: Now"), "the form");
@@ -592,6 +594,16 @@ it("with Create more on, gives each copy of a draft of no project what its first
   const payload = { assignee_ids: ["u-Ann", "u-Bob"], label_ids: [labelOf(projectB, "Idea", 1).id] };
   for (const call of sent()) expect(call.body).toMatchObject({ project_id: projectB.id, payload });
   expect(sent()).toHaveLength(2);
+});
+
+it("with Create more on, closes the next copy at once while nobody touched it, though its project dropped some of it", async () => {
+  answeringMembers();
+  await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+  await copiedToB("draft", ofAny(), null);
+  expect(peopleAndLabels()).toEqual(["AB", "1 Labels"]);
+  await tab.click("discard");
+  expect(document.body.textContent).not.toContain("issue.draft.save_prompt.title");
+  expect(tab.close).toHaveBeenCalledOnce();
 });
 
 /** Publishes the open form's draft; nerve saves it, then refuses to publish it as answer says. */
