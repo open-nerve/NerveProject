@@ -16,6 +16,13 @@ import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpe
 type TableRow = (ProseMirrorNode | null)[];
 type TableRows = TableRow[];
 
+/** Whether a merged cell is on both sides of the line before a row, or before a column. Nothing else fits in there. */
+const isAcross = ({ map, width }: TableMap, axis: "row" | "column", line: number) => {
+  const step = axis === "row" ? width : 1;
+  const lineOf = (index: number) => (axis === "row" ? Math.floor(index / width) : index % width);
+  return line > 0 && map.some((pos, index) => pos > 0 && lineOf(index) === line && map[index - step] === pos);
+};
+
 /**
  * Move the selected columns to the specified index.
  * @param {Editor} editor - The editor instance.
@@ -51,6 +58,7 @@ export const moveSelectedColumns = (
   }
 
   if (to < 0 || to > tableMap.width || (to >= columnStart && to < columnEnd)) return tr;
+  if (isAcross(tableMap, "column", to > columnStart ? to + 1 : to)) return tr;
 
   const rows = tableToCells(table);
   for (const row of rows) {
@@ -98,6 +106,7 @@ export const moveSelectedRows = (
   }
 
   if (to < 0 || to > tableMap.height || (to >= rowStart && to < rowEnd)) return tr;
+  if (isAcross(tableMap, "row", to > rowStart ? to + 1 : to)) return tr;
 
   const rows = tableToCells(table);
   const range = rows.splice(rowStart, rowEnd - rowStart);
