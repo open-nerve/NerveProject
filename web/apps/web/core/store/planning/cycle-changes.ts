@@ -102,7 +102,11 @@ export class CycleChanges implements ICycleChanges {
       return cycle;
     });
 
-  /** @description changes a cycle; the store then shows nerve's answer. Fails, changing nothing, when refused. */
+  /**
+   * @description changes a cycle; the store then shows nerve's answer. A change of its days fetches its progress
+   * again, whose burndown nerve reckons over them (as transfer's fetches: a failed one leaves what the store had).
+   * Fails, changing nothing, when refused.
+   */
   update = (cycleId: string, body: CycleUpdate): Promise<Cycle> =>
     this.queue(async () => {
       const cycle = await this.service.update(cycleId, body);
@@ -112,6 +116,7 @@ export class CycleChanges implements ICycleChanges {
         this.answered(cycle);
         this.favorites.rename(cycle);
       });
+      if ("start_date" in body || "end_date" in body) void Promise.allSettled([this.cycles.fetchProgress(cycle.id)]);
       return cycle;
     });
 

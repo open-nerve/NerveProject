@@ -32,7 +32,7 @@ import { moduleOf } from "@/store/project/fake-projects";
 // that holds the module (its lists' rows, its own read) or the link, and a row keeps its counts, which only a list gives
 // (a Module has none). The tab's address is web's, a project of acme; ops is acme's other.
 
-const { list, at, archive, unarchive, links, link: linkAt } = moduleRequests;
+const { list, at, progress, archive, unarchive, links, link: linkAt } = moduleRequests;
 
 const auth = moduleOf(web, "Auth", {
   status: "in-progress",
@@ -104,10 +104,11 @@ describe("ModuleStore, the changes", () => {
 
   it("changes a module: nerve's answer in every copy, its row's and its read; a row keeps its counts (R9)", async () => {
     const { nerve, store } = await loadedModules();
+    const k = nerve.calls.length;
     const body: ModuleUpdate = { name: "Sign-in", status: "planned", target_date: "2026-12-04" };
     const changed: Module = { ...auth, ...body, updated_at: LATER };
     const changing = await sent(nerve, () => store.update(auth.id, body), ["PATCH", at(auth)], json(200, changed));
-    expect(nerve.calls.at(-1)?.body).toEqual(body);
+    expect(nerve.calls[k]?.body).toEqual(body);
     expect(changing.value).toEqual(changed);
     expect(store.unarchived.get(web.id)).toEqual([{ ...authRow, ...changed }, checkoutRow, searchRow]);
     expect(store.details.get(auth.id)).toEqual(changed);
@@ -123,6 +124,40 @@ describe("ModuleStore, the changes", () => {
     await sent(nerve, rename, ["PATCH", at(auth)], json(200, renamed));
     expect(store.archived.get(web.id)).toEqual([{ ...between, ...renamed }, shelvedRow]);
     expect(store.getModuleById(auth.id)).toEqual({ ...between, ...renamed });
+  });
+
+  it("reads the progress of a module whose days change again: nerve reckons its burndown over them; a refusal leaves the change and what the store had", async () => {
+    const { nerve, store } = await loadedModules();
+    const k = nerve.calls.length;
+    const planned: Module = { ...auth, start_date: "2026-11-09", target_date: "2026-11-15", updated_at: LATER };
+    const plan = () => store.update(auth.id, { start_date: "2026-11-09", target_date: "2026-11-15" });
+    await sent(nerve, plan, ["PATCH", at(auth)], json(200, planned));
+    await until(() => nerve.calls.length === k + 2, "the progress");
+    expect(nerve.calls[k + 1]).toMatchObject({ method: "GET", path: progress(auth) });
+    const now = {
+      ...authProgress,
+      burndown: { start_date: "2026-11-09", end_date: "2026-11-15", scope: 3, points: [] },
+    };
+    nerve.calls[k + 1]?.answer(json(200, now));
+    await until(() => store.getModuleProgress(auth.id)?.burndown != null, "the burndown");
+    expect(store.getModuleProgress(auth.id)).toEqual(now);
+
+    // nerve cannot read it this time: the day is changed all the same, and what was read stays
+    const later: Module = { ...planned, target_date: "2026-11-22", updated_at: LATEST };
+    const extend = () => store.update(auth.id, { target_date: "2026-11-22" });
+    const extending = await sent(nerve, extend, ["PATCH", at(auth)], json(200, later));
+    await until(() => nerve.calls.length === k + 4, "the progress again");
+    nerve.calls[k + 3]?.answer(problem(503, "unavailable"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(extending).toEqual({ settled: true, value: later });
+    expect(store.getModuleById(auth.id)).toEqual(later);
+    expect(store.getModuleProgress(auth.id)).toEqual(now);
+
+    // a name moves no days
+    const rename = () => store.update(auth.id, { name: "Sign-in" });
+    await sent(nerve, rename, ["PATCH", at(auth)], json(200, { ...later, name: "Sign-in" }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(nerve.calls).toHaveLength(k + 5);
   });
 
   it("adds and removes members in each change's turn, from the members nerve answered last: none is lost (R6)", async () => {
