@@ -3,7 +3,7 @@
 import { act, type ComponentType, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import ArchivedLayout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/archives/issues/(detail)/layout";
 import ArchivedPage from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/archives/issues/(detail)/[archivedIssueId]/page";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout";
@@ -19,7 +19,8 @@ import { seedAccount } from "@/store/user/fake-account";
 // The sidebar of a work item's own page, archived or not, by the window's width: beside the work item on a wide one;
 // on a narrow one it covers the work item, so it is closed until the header's button opens it, and stays as the
 // caller has it while the window changes without crossing that width (a phone's keyboard, its address bar). Real
-// pages, headers and stores; the work item's text, activity and widgets, which are not its sidebar's, are absent.
+// pages, headers and stores; the work item's text, activity and widgets, which are not its sidebar's, are absent but
+// for a menu, as their rows have.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 vi.mock("@/lib/store-context", async () => ({
@@ -37,7 +38,18 @@ vi.mock("@/components/core/app-header", () => ({
 }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
 vi.mock("@/components/breadcrumbs/project", () => ({ ProjectBreadcrumb: () => null }));
-vi.mock("./main-content", () => ({ IssueMainContent: () => <main /> }));
+vi.mock("./main-content", async () => {
+  const { CustomMenu } = await import("@nerve/ui");
+  return {
+    IssueMainContent: () => (
+      <main>
+        <CustomMenu ellipsis ariaLabel="row's menu">
+          <CustomMenu.MenuItem onClick={() => {}}>Edit</CustomMenu.MenuItem>
+        </CustomMenu>
+      </main>
+    ),
+  };
+});
 
 type RouteProps = { params: Readonly<Record<string, string | undefined>> };
 const routed = (Component: unknown) =>
@@ -97,15 +109,12 @@ async function open(path: string, archived_at: string | null) {
   );
   await act(async () => vi.advanceTimersByTimeAsync(300));
 }
-/** The sidebar: closed, it is moved out of the window, and neither Tab nor a screen reader goes into it. */
-const isOpen = () => {
-  const sidebar = [...document.querySelectorAll("h5")]
+const sidebar = () =>
+  [...document.querySelectorAll("h5")]
     .find((title) => title.textContent === "common.properties")!
     .closest<HTMLElement>(".fixed")!;
-  const closed = sidebar.style.right !== "";
-  expect(sidebar.hasAttribute("inert"), `inert while ${closed ? "closed" : "open"}`).toBe(closed);
-  return !closed;
-};
+/** Whether the page shows the sidebar: closed, it is not displayed, so neither Tab nor a screen reader goes into it. */
+const isOpen = () => getComputedStyle(sidebar()).display !== "none";
 const button = () =>
   document.querySelector<HTMLButtonElement>('header button[aria-label="aria_labels.toggle_details"]');
 const press = () => act(async () => button()!.click());
@@ -150,5 +159,35 @@ it("beside the work item from the start on a wide window, whatever a narrow one 
   await resize(1280);
   await act(async () => router.navigate("/ws/browse/A-1"));
   await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(isOpen()).toBe(true);
+});
+
+/** The menu open on the page; a closed context menu stays on it, inert. */
+const menu = () => document.querySelector('[role="menu"]:not([inert] *)');
+// An open menu makes the rest of the page inert, and as it closes gives each part the inert it found on it.
+it("takes the pointer and the keyboard once a menu of the work item, open while the window widened, is closed", async () => {
+  // oxlint-disable-next-line no-extend-native -- a browser's property of the attribute, which jsdom does not have
+  Object.defineProperty(HTMLElement.prototype, "inert", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.hasAttribute("inert");
+    },
+    set(this: HTMLElement, inert: boolean) {
+      this.toggleAttribute("inert", inert);
+    },
+  });
+  onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, "inert"));
+  await resize(700);
+  await open("/ws/browse/A-1", null);
+  await act(async () => document.querySelector<HTMLButtonElement>(`main button[aria-label="row's menu"]`)!.click());
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(menu()).not.toBeNull();
+  await resize(1280);
+  await act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(menu()).toBeNull();
+  expect(sidebar().closest("[inert]")).toBeNull();
   expect(isOpen()).toBe(true);
 });
