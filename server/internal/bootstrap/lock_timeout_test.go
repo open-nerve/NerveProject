@@ -51,6 +51,9 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 		{"asset", "users", "bob", http.MethodPost, "/api/v0/assets", assetPrepareBody("USER_AVATAR", `{"kind":"user"}`, "bob.png", "image/png", 3), http.StatusCreated},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			// The case before ends with a write, whose notifications a job writes
+			// after the answer: not between the two readings of the tables.
+			waitForFanouts(t, w.pool)
 			before := tableRows(t, w.pool, writtenInTheBackground)
 			row := holding(t, w.pool, "SELECT 1 FROM "+tt.parent+" WHERE id = $1 FOR UPDATE", parents[tt.parent])
 			req := newRequest(t, tt.method, w.base+tt.path, w.tokens[tt.by], []byte(tt.body))
