@@ -198,7 +198,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  useOwnOfProject(isDraft && leftProject() ? (projectId ?? undefined) : undefined, methods);
+  const ownPending = useOwnOfProject(isDraft && leftProject() ? (projectId ?? undefined) : undefined, methods);
 
   // Each time the lists of the project the form opened with settle (answered, or refused: a retry may answer later),
   // the modal's start of its cycle and modules (data) is what was given that is an option, beside the page's (P7a spec
@@ -342,7 +342,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 isDraft={isDraft}
                 canSaveDraft={canSaveDraft}
                 descriptionLoadState={descriptionLoadState}
-                planningLoading={planningPending}
+                listsLoading={planningPending || ownPending}
                 isCreateMoreToggleEnabled={isCreateMoreToggleEnabled}
                 onCreateMoreToggleChange={onCreateMoreToggleChange}
                 isSubmitting={isSubmitting}

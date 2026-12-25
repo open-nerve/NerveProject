@@ -418,29 +418,45 @@ it("keeps those of the first project picked, of the assignees and labels picked 
   expect(creates()[0]!.body).toMatchObject({ project_id: tab.project.id, payload: { name: "New", ...ofAnyInA() } });
 });
 
+/** Whether the form's save and its publish may be pressed. */
+const sends = () => ["update", "add_to_project"].map((name) => !tab.button(name).disabled);
+
+// The two lists answer one after the other: neither alone is what the form waits for.
 it.each([
-  { lists: "answers with them", answer: undefined, kept: ofAnyInA, shows: ["AC", "1 Labels"] },
-  { lists: "refuses them", answer: () => problem(403, "auth.forbidden"), kept: ofAny, shows: ["AB+2", "2 Labels"] },
+  { lists: "answers with them", first: "members", answer: undefined, kept: ofAnyInA, shows: ["AC", "1 Labels"] },
+  {
+    lists: "refuses them",
+    first: "labels",
+    answer: () => problem(403, "auth.forbidden"),
+    kept: ofAny,
+    shows: ["AB+2", "2 Labels"],
+  },
 ])(
-  "keeps all a draft of no project holds of assignees and labels until nerve lists its first project's: nerve $lists",
-  async ({ answer, kept, shows }) => {
+  "keeps all a draft of no project holds of assignees and labels, and sends none, until nerve lists its first project's: nerve $lists",
+  async ({ first, answer, kept, shows }) => {
     answeringMembers();
     await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
     const draft = await stored(ofAny(), null);
-    await opened(draft);
+    await opened(draft, true);
+    expect(sends()).toEqual([true, true]);
     const normal = tab.nerve.respond;
     tab.control.hold = (call) => /projects\/A\/(members|labels)$/.test(call.path);
     await tab.chooseProject(tab.project.id);
     await tab.waitFor(() => tab.held.length === 2, "the reads of A's members and labels");
     await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(peopleAndLabels()).toEqual(["AB+2", "2 Labels"]);
+    expect(sends()).toEqual([false, false]);
     tab.control.hold = () => false;
-    await act(async () => {
-      for (const call of tab.held)
-        if (answer) call.answer(answer());
-        else normal?.(call);
-      await vi.advanceTimersByTimeAsync(50);
-    });
+    const answered = (call: Call | undefined) =>
+      act(async () => {
+        if (answer) call!.answer(answer());
+        else normal?.(call!);
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    await answered(tab.held.find((call) => call.path.endsWith(first)));
+    expect(sends()).toEqual([false, false]);
+    await answered(tab.held.find((call) => !call.path.endsWith(first)));
+    expect(sends()).toEqual([true, true]);
     expect(peopleAndLabels()).toEqual(shows);
     expect(await saved(draft)).toMatchObject({ project_id: tab.project.id, payload: kept() });
   }

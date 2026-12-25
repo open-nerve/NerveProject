@@ -14,9 +14,10 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * check them by, it reads that list, by the key the project's pages read it by; until nerve lists them, and if it
  * refuses to, the form keeps what it holds. No project (undefined) drops nothing. What it drops is no edit: a form
  * nobody touched closes without asking, and what stays goes with all a draft's form holds of a project it was not
- * opened in (useFormSubmission). Its caller observes the stores.
+ * opened in (useFormSubmission). Gives whether a list is being read: until it is answered, or refused, what the form
+ * holds is not yet what it may send. Its caller observes the stores.
  */
-export function useOwnOfProject(projectId: string | undefined, methods: UseFormReturn<IssueFormValues>): void {
+export function useOwnOfProject(projectId: string | undefined, methods: UseFormReturn<IssueFormValues>): boolean {
   const { watch, getValues, setValue } = methods;
   const {
     project: { getProjectMemberIds, fetchProjectMembers },
@@ -26,10 +27,11 @@ export function useOwnOfProject(projectId: string | undefined, methods: UseFormR
   const labels = getProjectLabelIds(projectId);
   const assigneeIds = watch("assignee_ids");
   const labelIds = watch("label_ids");
-  useSessionSWR(projectId && assigneeIds.length > 0 && !members ? ["PROJECT_MEMBERS", projectId] : null, (id) =>
-    fetchProjectMembers(id)
+  const membersRead = useSessionSWR(
+    projectId && assigneeIds.length > 0 && !members ? ["PROJECT_MEMBERS", projectId] : null,
+    (id) => fetchProjectMembers(id)
   );
-  useProjectLabelsRead(labelIds.length > 0 && !labels ? projectId : undefined);
+  const labelsRead = useProjectLabelsRead(labelIds.length > 0 && !labels ? projectId : undefined);
   useEffect(() => {
     // what the form holds now: a change of its project may have emptied it since it was drawn
     const ownOf = (field: "assignee_ids" | "label_ids", ids: string[] | null | undefined) => {
@@ -40,4 +42,5 @@ export function useOwnOfProject(projectId: string | undefined, methods: UseFormR
     ownOf("assignee_ids", members);
     ownOf("label_ids", labels);
   }, [assigneeIds, labelIds, members, labels, getValues, setValue]);
+  return membersRead.isValidating || labelsRead.isValidating;
 }
