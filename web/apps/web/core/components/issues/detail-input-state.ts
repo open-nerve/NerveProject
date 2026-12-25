@@ -18,6 +18,8 @@ export type RetainedForm = {
   baseHTML: string;
   attachmentIDs: string[];
   revision: number;
+  /** The sending of it that nerve has yet to answer: the answer is about no other input than the one that has it. */
+  sent?: object;
   error?: unknown;
   unknown?: boolean;
   verified?: boolean;

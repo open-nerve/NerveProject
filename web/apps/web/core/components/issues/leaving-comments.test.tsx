@@ -261,22 +261,39 @@ describe("a comment sent just before its body was withdrawn", () => {
     await settled();
     expect([composer() === drawn, drawn!.textContent]).toEqual([true, ""]);
   });
-  it("leaves the user the file chosen since for the next one", async () => {
+  it("takes what was sent off the composer drawn since, and leaves the file chosen in it for the next one", async () => {
+    const chosen = (name: string) => !!form()!.querySelector(`button[aria-label="content_files.remove ${name}"]`);
+    const choose = async (name: string) => {
+      const { length } = tab.puts;
+      await tab.select([new File(["body"], name, { type: "text/plain" })], form()!);
+      await tab.click("content_files.upload", form()!);
+      await waitForPickerDOM(() => tab.puts.length > length, "the file's PUT");
+      await act(async () => tab.puts[length]!.answer(new Response(null, { status: 200 })));
+      await waitForPickerDOM(() => chosen(name), "the file, ready");
+    };
     await open("detail");
     await untilComments();
     await type(composer()!, "Mine");
+    await choose("first.txt");
     const answer = await sendAndRedraw(composer);
-    await tab.select([new File(["body"], "next.txt", { type: "text/plain" })], form()!);
-    await tab.click("content_files.upload", form()!);
-    await waitForPickerDOM(() => tab.puts.length === 1, "the file's PUT");
-    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
-    const chosen = () => !!form()!.querySelector('button[aria-label="content_files.remove next.txt"]');
-    await waitForPickerDOM(chosen, "the file, ready");
+    await waitForPickerDOM(() => chosen("first.txt"), "the file sent, in the body drawn since");
+    await choose("next.txt");
     await answer();
     await settled();
-    expect(chosen()).toBe(true);
+    expect([composer()!.textContent, chosen("first.txt"), chosen("next.txt")]).toEqual(["", false, true]);
     await go(-1);
     expect([asked(), at()]).toEqual([true, HERE]);
+    await stay();
+    await type(composer()!, "Next");
+    await enter(composer()!);
+    await settled();
+    expect(sent()).toEqual(["Mine", "Next"]);
+    // Their IDs count the files as they were chosen.
+    const files = tab.nerve.calls.flatMap(({ body }) => {
+      const ids = (body as Partial<IssueCommentCreate> | undefined)?.attachment_ids;
+      return ids ? [ids.map((id) => id.at(-1))] : [];
+    });
+    expect(files).toEqual([["1"], ["2"]]);
   });
   it.each([
     ["new comment", composer],
