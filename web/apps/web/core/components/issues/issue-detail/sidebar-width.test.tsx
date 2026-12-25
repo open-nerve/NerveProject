@@ -97,12 +97,14 @@ async function open(path: string, archived_at: string | null) {
   );
   await act(async () => vi.advanceTimersByTimeAsync(300));
 }
-/** The sidebar, moved out of the window by its own width when it is closed. */
+/** The sidebar: closed, it is moved out of the window, and neither Tab nor a screen reader goes into it. */
 const isOpen = () => {
   const sidebar = [...document.querySelectorAll("h5")]
     .find((title) => title.textContent === "common.properties")!
     .closest<HTMLElement>(".fixed")!;
-  return sidebar.style.right === "";
+  const closed = sidebar.style.right !== "";
+  expect(sidebar.hasAttribute("inert"), `inert while ${closed ? "closed" : "open"}`).toBe(closed);
+  return !closed;
 };
 const button = () =>
   document.querySelector<HTMLButtonElement>('header button[aria-label="aria_labels.toggle_details"]');
