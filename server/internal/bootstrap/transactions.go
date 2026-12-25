@@ -24,13 +24,13 @@ type transactions struct {
 	// holding a connection until then.
 	requests shared.TxManager
 	// jobs are the background jobs' that want the rows requests do: their
-	// waits end as the requests', but with PostgreSQL's error, for River to
-	// run the job again.
+	// waits end as the requests', but with PostgreSQL's error, which fails
+	// the job's attempt.
 	jobs shared.TxManager
 	// patient are the webhooks' deliveries', and the files' cleanup's and
 	// purge's. Their waits end only with the job, at its own timeout or
 	// budget: no request waits behind them for an answer, and a wait given
-	// up would only be begun again by the job's retry.
+	// up would only be begun again, by the job's retry or its next run.
 	patient shared.TxManager
 	// snapshots are what a request, or a delivery, reads without a lock:
 	// each its own read-only snapshot, all of its statements in it.
