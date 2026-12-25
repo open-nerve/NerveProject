@@ -18,6 +18,23 @@ const open = async (content: string) => {
 const press = (editor: Editor, key: string) =>
   editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 
+/** What an input method writes at the caret, one state of it after the other. ProseMirror reads each from the page. */
+const compose = ({ view }: Editor, ...states: string[]) => {
+  const { domObserver } = view as unknown as { domObserver: { flush: () => void } };
+  const selection = document.getSelection()!;
+  let length = 0;
+  view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+  for (const state of states) {
+    const text = selection.focusNode as Text;
+    const start = selection.focusOffset - length;
+    text.replaceData(start, length, state);
+    length = state.length;
+    selection.collapse(text, start + length);
+    domObserver.flush();
+  }
+  view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+};
+
 const nested = (depth: number) => `<p>${"<sup>".repeat(depth)}deep${"</sup>".repeat(depth)}</p>`;
 
 describe("inline tags that the editor has no button for", () => {
@@ -89,6 +106,20 @@ describe("inline tags that the editor has no button for", () => {
     const editor = await open(content);
     typeText(editor, "x");
     expect(bare(editor.getHTML())).toBe(left);
+  });
+
+  // While text is composed, ProseMirror takes the elements around it out of what it has drawn, and draws the rest anew next
+  // to them. It then reads them from the page, where they have other neighbours than in the document.
+  it.each([
+    "<mark>hello <strong>wor|ld</strong></mark> tail",
+    "<mark>hello <strong>wor|ld</strong> more</mark>",
+    "東<ruby>京<rt>きょ|う</rt></ruby>に",
+    "x<sup>a<sup>b|b</sup></sup>",
+    "<small>x<tt>a|a</tt></small>",
+  ])("stay around a text that an input method writes in them: %s", async (stored) => {
+    const editor = await open(`<p>${stored}</p>`);
+    compose(editor, "n", "ni", "你");
+    expect(bare(editor.getHTML())).toBe(`<p>${stored.replace("|", "你")}</p>`);
   });
 
   it("stay on both lines that Enter makes of one, and end where the second begins", async () => {
