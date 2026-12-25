@@ -83,7 +83,7 @@ func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []stri
 		return nil, err
 	}
 	c, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:       cfg.Logger,
+		Logger:       slog.New(riverLog{cfg.Logger.Handler()}),
 		ErrorHandler: failureLog{cfg.Logger},
 		Queues:       queues,
 		Workers:      workers,

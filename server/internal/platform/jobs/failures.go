@@ -9,9 +9,9 @@ import (
 )
 
 // failureLog logs each failed attempt of every job, so no worker logs its
-// own: River logs them at INFO, which hides a job that keeps failing. It
-// warns while the job has attempts left; the last one is an error, for the
-// job is then given up.
+// own. River's line on one is its routine, which only the debug level shows
+// (riverLog). It warns while the job has attempts left; the last one is an
+// error, for the job is then given up.
 //
 // River asks it only about the attempts it counts as failed. A snooze is
 // none, nor is a job that the shutdown cut short: River puts that one back
