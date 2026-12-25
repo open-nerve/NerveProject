@@ -178,6 +178,23 @@ it.each([
 });
 
 it.each([
+  { who: "on it", on: ["first", "second"], after: ["second"] },
+  { who: "not on it", on: ["second"], after: ["second", "first"] },
+])("two presses of one $who, before nerve answers, ask for the same as its list shows them", async ({ on, after }) => {
+  await setup();
+  issue = { ...issue, assignee_ids: on, updated_at: "2026-10-30T01:00:00Z" };
+  await act(async () => tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead()));
+  await start("change_work_item_assignees", "first");
+  await act(async () => until(() => patches().length === 1, "the first press"));
+  await start("change_work_item_assignees", "first");
+  await act(async () =>
+    patches()[0]!.answer(json(200, { ...issue, assignee_ids: after, updated_at: "2026-10-30T02:00:00Z" }))
+  );
+  await act(async () => until(() => patches().length === 2, "the second press"));
+  expect(patches().map((call) => call.body)).toEqual([{ assignee_ids: after }, { assignee_ids: after }]);
+});
+
+it.each([
   [15, 15, true, false, true, true, true],
   [15, 15, false, false, true, true, false],
   [20, 15, false, false, true, true, true],

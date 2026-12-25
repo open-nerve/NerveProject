@@ -2,8 +2,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // Whom the command palette's pages of people list, a work item's assignees and a module's members: the project's
 // members but its guests, and whoever is on it without being one of them any more, shown chosen, whom a press then takes
-// off it (the commands toggle whoever is pressed). The pages, their menu and the stores are real.
-import { act, type ReactElement } from "react";
+// off it (the commands toggle whoever is pressed) for good: nerve adds such a person to nothing. So that a second press
+// does not take off the next, they keep their place until the page is left. The pages, their menu and the stores are
+// real.
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -47,8 +49,6 @@ beforeEach(async () => {
   // Ann is the project's member and Gil its guest; Leo left it; no profile names u-Gone
   const profiles = ["Ann", "Gil", "Leo"].map((name) => membershipOf(name, {}, "ws"));
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, profiles);
-  const members = [projectMemberOf(tab.project, "Ann"), projectMemberOf(tab.project, "Gil", 5)];
-  await loadProjectMembers(tab.nerve, tab.app.memberRoot, "A", members);
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -65,25 +65,11 @@ afterEach(async () => {
 // a row says the name beside the avatar, and marks who is chosen at its end
 const name = (row: HTMLElement) => row.firstElementChild!.lastChild!.textContent;
 const chosen = (row: HTMLElement) => row.lastElementChild!.querySelector("svg") !== null;
-
-const on = ["u-Leo", "u-Gil", "u-Gone"];
-const pages: { of: string; hold: () => Promise<unknown>; page: ReactElement }[] = [
-  {
-    of: "a work item's assignees",
-    hold: async () =>
-      tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), assignee_ids: on }, tab.app.issue.captureRead()),
-    page: <PowerKWorkItemContextBasedPages activePage="update-work-item-assignee" handleSelection={pressed} />,
-  },
-  {
-    of: "a module's members",
-    hold: () =>
-      loadModule(tab.nerve, tab.app.planning.modules, moduleOf(tab.project, "Core", { id: M, member_ids: on })),
-    page: <PowerKModuleContextBasedPages activePage="update-module-member" handleSelection={pressed} />,
-  },
-];
-it.each(pages)("lists whoever is among $of and no member of the project, chosen", async ({ hold, page }) => {
-  await hold();
-  await act(async () =>
+const rows = () => [...host.querySelectorAll<HTMLElement>('[role="option"]')];
+const listed = () => rows().map((row) => [name(row), chosen(row)]);
+const click = (at: number) => act(async () => rows()[at]!.click());
+const show = (page: ReactNode) =>
+  act(async () =>
     view.render(
       <StoreContext.Provider value={tab.app}>
         <Command>
@@ -92,13 +78,71 @@ it.each(pages)("lists whoever is among $of and no member of the project, chosen"
       </StoreContext.Provider>
     )
   );
-  const rows = [...host.querySelectorAll<HTMLElement>('[role="option"]')];
-  expect(rows.map((row) => [name(row), chosen(row)])).toEqual([
+/** Reads the project's members: Ann, and Gil, its guest. */
+const readMembers = () =>
+  loadProjectMembers(tab.nerve, tab.app.memberRoot, "A", [
+    projectMemberOf(tab.project, "Ann"),
+    projectMemberOf(tab.project, "Gil", 5),
+  ]);
+
+/** Each page, and what makes nerve's answer say who is on its work item or module. */
+const pages = [
+  {
+    of: "a work item's assignees",
+    hold: async (assignee_ids: string[], updated_at = "2026-11-01T00:00:00Z") =>
+      tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), assignee_ids, updated_at }, tab.app.issue.captureRead()),
+    page: <PowerKWorkItemContextBasedPages activePage="update-work-item-assignee" handleSelection={pressed} />,
+  },
+  {
+    of: "a module's members",
+    hold: async (member_ids: string[], updated_at = "2026-11-01T00:00:00Z") => {
+      const module = moduleOf(tab.project, "Core", { id: M, member_ids, updated_at });
+      await loadModule(tab.nerve, tab.app.planning.modules, module);
+    },
+    page: <PowerKModuleContextBasedPages activePage="update-module-member" handleSelection={pressed} />,
+  },
+];
+const on = ["u-Leo", "u-Gil", "u-Gone"];
+it.each(pages)("lists whoever is among $of and no member of the project, chosen", async ({ hold, page }) => {
+  await readMembers();
+  await hold(on);
+  await show(page);
+  expect(listed()).toEqual([
     ["Ann", false],
     ["Leo", true],
     ["Gil", true],
     ["—", true],
   ]);
-  await act(async () => rows.forEach((row) => row.click()));
+  await act(async () => rows().forEach((row) => row.click()));
   expect(pressed.mock.calls).toEqual([["u-Ann"], ["u-Leo"], ["u-Gil"], ["u-Gone"]]);
 });
+
+it.each(pages)(
+  "keeps whoever was taken off $of in their place, not to be pressed, until the page is left",
+  async ({ hold, page }) => {
+    await readMembers();
+    await hold(on);
+    await show(page);
+    await click(1);
+    await act(() => hold(["u-Gil", "u-Gone"], "2026-11-02T00:00:00Z"));
+    await click(3);
+    await act(() => hold(["u-Gil"], "2026-11-03T00:00:00Z"));
+    expect(listed()).toEqual([
+      ["Ann", false],
+      ["Leo", false],
+      ["Gil", true],
+      ["—", false],
+    ]);
+    expect(rows().map((row) => row.getAttribute("aria-disabled"))).toEqual(["false", "true", "false", "true"]);
+    await click(1);
+    await click(3);
+    expect(pressed.mock.calls).toEqual([["u-Leo"], ["u-Gone"]]);
+
+    await show(null);
+    await show(page);
+    expect(listed()).toEqual([
+      ["Ann", false],
+      ["Gil", true],
+    ]);
+  }
+);

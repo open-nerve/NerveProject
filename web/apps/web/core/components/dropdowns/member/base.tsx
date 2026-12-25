@@ -5,7 +5,7 @@
  */
 
 import { observer } from "mobx-react";
-import type { ComponentType, SVGProps, ReactNode } from "react";
+import { useState, type ComponentType, type SVGProps, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { ProfileAvatar } from "@/components/assets/profile-image";
@@ -26,7 +26,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { DropdownButton } from "../buttons";
 import { BUTTON_VARIANTS_WITH_TEXT } from "../constants";
 import { ButtonAvatars } from "./avatar";
-import { listedMembers } from "./listed-members";
+import { useFormerMembers } from "./listed-members";
 import type { MemberDropdownProps } from "./types";
 
 type TMemberDropdownBaseProps = {
@@ -122,9 +122,13 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     ? { multiple: true, value: props.value, onChange: props.onChange }
     : { multiple: false, value: props.value, onChange: props.onChange };
 
-  const several = Array.isArray(value) ? value : undefined;
+  const several = Array.isArray(value) ? value : [];
+  const [isOpen, setIsOpen] = useState(false);
+  const { former, takenOff } = useFormerMembers(memberIds, several, isOpen);
+  // the former come first: a pick, which puts its member before those not picked, then moves none of them
+  const listed = memberIds && [...former, ...memberIds];
   const options = sortByCurrentUserThenSelected<ICustomSearchSelectOption>(
-    (several ? listedMembers(memberIds ?? [], several) : memberIds)?.map((userId) => {
+    listed?.map((userId) => {
       const userDetails = getUserDetails(userId);
       const suspended = isUserSuspended(userId, workspaceSlug);
       return {
@@ -155,10 +159,10 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           </div>
         ),
         // no one suspended is picked, but one who is on it already is taken off it
-        disabled: suspended && !several?.includes(userId),
+        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)),
       };
     }),
-    value,
+    former.concat(value ?? []),
     currentUser?.id
   );
 
@@ -167,8 +171,14 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
       {...selection}
       options={props.isInitializing ? undefined : props.readStatus ? [] : options}
       footerOption={props.readStatus}
-      onOpen={onDropdownOpen}
-      onClose={onClose}
+      onOpen={() => {
+        setIsOpen(true);
+        onDropdownOpen?.();
+      }}
+      onClose={() => {
+        setIsOpen(false);
+        onClose?.();
+      }}
       disabled={disabled}
       // as one of a form's fields, its button is refused and described by the field's message
       invalid={invalid}

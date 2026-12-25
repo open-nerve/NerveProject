@@ -7,6 +7,8 @@ import {
   createProject,
   createWorkspace,
   inviteAndAccept,
+  projectMembershipOf,
+  projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
 import {
@@ -26,6 +28,7 @@ import { expect, test } from "../../fixtures/test";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
+import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
 
 // I2, changing a work item (M4 design 2, 3.7, 3.13): the API version, with P1b's assertions (its name, state,
@@ -238,6 +241,77 @@ test("I2 (page): in a window 390 px wide the detail has its properties once, wit
   await expect(page.getByRole("button", { name: "Priority: High", exact: true })).toBeVisible();
   const text = await boxOf(title);
   expect((await boxOf(properties)).x).toBeGreaterThanOrEqual(text.x + text.width);
+  await expectListPageQuiet(page, watch);
+});
+
+test("I2 (page): of two assignees who have left the project, a double click takes off the one pressed alone, in the detail's assignees and in the command palette's: that one keeps their place in the list, not to be pressed, until it is opened again, and the other is on the work item still", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { token } = seed.member;
+  const [leo, gil] = [await newAccount(api, info, "leo"), await newAccount(api, info, "gil")];
+  const both = [leo.id, gil.id];
+  await Promise.all([leo, gil].map((who) => inviteAndAccept(api, token, seed.slug, who, 15)));
+  await addProjectMembers(
+    api,
+    token,
+    seed.project.id,
+    both.map((member_id) => ({ member_id, role: 15 }))
+  );
+  const picked = await createIssue(api, token, seed.project.id, { name: "In the detail", assignee_ids: both });
+  const commanded = await createIssue(api, token, seed.project.id, { name: "In the palette", assignee_ids: both });
+  const removals = await Promise.all(
+    both.map(async (id) =>
+      projectMemberWrites(api, seed.project.id).remove(
+        token,
+        await projectMembershipOf(api, token, seed.project.id, id)
+      )
+    )
+  );
+  expect(removals).toEqual([{ status: 204 }, { status: 204 }]);
+
+  const row = (who: { email: string }) => page.getByRole("option").filter({ hasText: shownNameOf(who.email) });
+  /** Double-clicks leo's row in the list open opens, presses there once more once nerve has answered, and opens it again. */
+  const takesOffLeoAlone = async (issue: { id: string }, open: () => Promise<void>) => {
+    const bodies = await bodiesSentTo(page, "PATCH", `/api/v0/issues/${issue.id}`);
+    await open();
+    const listed = await page.getByRole("option").allInnerTexts();
+    // a hover waits for the list to have come to rest
+    await row(leo).hover();
+    const at = await boxOf(row(leo));
+    const spot = [at.x + at.width / 2, at.y + at.height / 2] as const;
+    await page.mouse.dblclick(...spot);
+    await expect(row(leo)).toHaveAttribute("aria-disabled", "true");
+    await page.mouse.click(...spot);
+    expect(await page.getByRole("option").allInnerTexts()).toEqual(listed);
+    await page.keyboard.press("Escape");
+    await expect(row(gil)).toHaveCount(0);
+    await open();
+    await expect(row(leo)).toHaveCount(0);
+    // a double click quicker than nerve's answer asks for the same twice
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.filter((body) => JSON.stringify(body) !== JSON.stringify({ assignee_ids: [gil.id] }))).toEqual([]);
+    expect(
+      await db.query("SELECT assignee_id::text AS id FROM issue_assignees WHERE issue_id=$1 AND deleted_at IS NULL", [
+        issue.id,
+      ])
+    ).toEqual([{ id: gil.id }]);
+  };
+  const watch = await openIssueDetail(page, seed, picked);
+  await takesOffLeoAlone(picked, async () => {
+    await page.getByText("Assignees", { exact: true }).locator("../..").getByRole("button").click();
+    await expect(row(gil)).toHaveAttribute("aria-selected", "true");
+  });
+
+  await page.goto(`/${seed.slug}/browse/${seed.project.identifier}-${commanded.sequence_id}`);
+  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+  await takesOffLeoAlone(commanded, async () => {
+    await openCommands(page);
+    await selectCommand(page, /^Assign to(?! me)/);
+    await expect(row(gil)).toBeVisible();
+  });
   await expectListPageQuiet(page, watch);
 });
 

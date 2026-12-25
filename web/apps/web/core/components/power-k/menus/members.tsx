@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
+import { useFormerMembers } from "@/components/dropdowns/member/listed-members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
@@ -16,7 +17,8 @@ import { PowerKModalCommandItem } from "../ui/modal/command-item";
 
 type Props = {
   handleSelect: (assigneeId: string) => void;
-  userIds: string[] | undefined;
+  /** The project's members, null while they are not read. */
+  userIds: string[] | null;
   value: string[];
 };
 
@@ -25,14 +27,17 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
   const imageWorkspace = useRouteWorkspace();
   // store hooks
   const { getUserDetails } = useMember();
+  // the menu is on the page only while its list is open
+  const { former, takenOff } = useFormerMembers(userIds, value, true);
 
   return (
     <Command.Group>
-      {userIds?.map((memberId) => {
+      {[...(userIds ?? []), ...former].map((memberId) => {
         const memberDetails = getUserDetails(memberId);
         const isSelected = value.includes(memberId);
-        // one chosen shows without a name too: a press takes them off
-        if (!memberDetails && !isSelected) return;
+        const isTakenOff = takenOff.includes(memberId);
+        // one chosen shows without a name too, to be taken off, and once they are
+        if (!memberDetails && !isSelected && !isTakenOff) return;
         const name = memberDetails?.display_name ?? "—";
 
         return (
@@ -50,6 +55,7 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
             value={memberId}
             keywords={[name]}
             isSelected={isSelected}
+            isDisabled={isTakenOff}
             label={name}
             onSelect={() => handleSelect(memberId)}
           />
