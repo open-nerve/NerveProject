@@ -7,12 +7,11 @@
 import type { Issue, IssueDetail } from "@nerve/api-client";
 
 // nerve imports
-import { useMemo } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { DueDateOutline, StartDateOutline } from "@makeplane/propel/icons";
 import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
-import { getDate, renderFormattedPayloadDate, shouldHighlightIssueDueDate } from "@nerve/utils";
+import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
 import { DateDropdown } from "@/components/dropdowns/date";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
@@ -23,6 +22,7 @@ import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 import { WithDisplayPropertiesHOC } from "@/components/issues/issue-layouts/properties/with-display-properties-HOC";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { assigneeSetChange } from "@/lib/assignee-set";
+import { isDue } from "@/lib/today";
 
 type Props = {
   workspaceSlug: string;
@@ -63,11 +63,8 @@ export const SubIssuesListItemProperties = observer(function SubIssuesListItemPr
   };
 
   //derived values
-  const stateDetails = useMemo(() => getStateById(issue.state_id), [getStateById, issue.state_id]);
-  const shouldHighlight = useMemo(
-    () => shouldHighlightIssueDueDate(issue.target_date, stateDetails?.group),
-    [issue.target_date, stateDetails?.group]
-  );
+  const stateDetails = getStateById(issue.state_id);
+  const shouldHighlight = isDue(issue.target_date, stateDetails?.group);
   // date range is enabled only when both dates are available and both dates are enabled
   const isDateRangeEnabled: boolean = Boolean(
     issue.start_date && issue.target_date && displayProperties?.start_date && displayProperties?.due_date
