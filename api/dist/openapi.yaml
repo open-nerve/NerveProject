@@ -2260,7 +2260,7 @@ paths:
               type: string
         - name: start_date
           in: query
-          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.'
+          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:
@@ -2269,7 +2269,7 @@ paths:
               type: string
         - name: target_date
           in: query
-          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.'
+          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:
@@ -2406,7 +2406,7 @@ paths:
               type: string
         - name: start_date
           in: query
-          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.'
+          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:
@@ -2415,7 +2415,7 @@ paths:
               type: string
         - name: target_date
           in: query
-          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.'
+          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:
@@ -2552,7 +2552,7 @@ paths:
               type: string
         - name: start_date
           in: query
-          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.'
+          description: 'Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:
@@ -2561,7 +2561,7 @@ paths:
               type: string
         - name: target_date
           in: query
-          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.'
+          description: 'Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.'
           style: form
           explode: true
           schema:

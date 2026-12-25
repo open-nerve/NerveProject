@@ -1037,10 +1037,10 @@ type ListIssuesParams struct {
 	// ModuleID Only work items in one of these modules, by id, separated by commas, an archived one too; none for those in no module.
 	ModuleID *[]string `form:"module_id,omitempty" json:"module_id,omitempty"`
 
-	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// SubIssue Whether work items under another one are listed too.
@@ -1144,10 +1144,10 @@ type ListWorkspaceIssuesParams struct {
 	// SubscriberID Only work items one of these accounts subscribes to, by id, separated by commas; me for the caller.
 	SubscriberID *[]string `form:"subscriber_id,omitempty" json:"subscriber_id,omitempty"`
 
-	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// SubIssue Whether work items under another one are listed too.
@@ -1180,10 +1180,10 @@ type ListMemberIssuesParams struct {
 	// LabelID Only work items with one of these labels, by id, separated by commas; none for those without a label.
 	LabelID *[]string `form:"label_id,omitempty" json:"label_id,omitempty"`
 
-	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold.
+	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
 
-	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold.
+	// TargetDate Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone.
 	TargetDate *[]string `form:"target_date,omitempty" json:"target_date,omitempty"`
 
 	// SubIssue Whether work items under another one are listed too.
