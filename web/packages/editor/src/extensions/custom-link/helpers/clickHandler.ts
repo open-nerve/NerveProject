@@ -18,19 +18,12 @@ export function clickHandler(): Plugin {
           return false;
         }
 
-        let a = event.target as HTMLElement;
-        const els: HTMLElement[] = [];
-
-        while (a?.nodeName !== "DIV") {
-          els.push(a);
-          a = a?.parentNode as HTMLElement;
-        }
-
-        const link = els.find((value) => value.nodeName === "A") as HTMLAnchorElement | undefined;
+        // What was clicked on may be out of the page by now: an earlier handler of this click can have redrawn it.
+        const link = event.target instanceof Element ? event.target.closest("a") : null;
 
         // Defence in depth: catches any dangerous URI that slipped past the editor's parse- and render-time guards
         // (GHSA-v2vv-7wq3-8w2j).
-        if (!link || !isStorableHref(link.href)) {
+        if (!link || !view.dom.contains(link) || !isStorableHref(link.href)) {
           return false;
         }
 

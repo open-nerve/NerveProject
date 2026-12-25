@@ -225,45 +225,14 @@ export const createRowInsertButton = (editor: Editor, tableInfo: TableInfo): HTM
 
 export const findAllTables = (editor: Editor): TableInfo[] => {
   const tables: TableInfo[] = [];
-  const tableElements = editor.view.dom.querySelectorAll("table");
-
-  tableElements.forEach((tableElement) => {
-    // Find the table's ProseMirror position
-    let tablePos = -1;
-    let tableNode: ProseMirrorNode | null = null;
-
-    // Walk through the document to find matching table nodes
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.spec.tableRole === "table") {
-        const domAtPos = editor.view.domAtPos(pos + 1);
-        let domTable = domAtPos.node;
-
-        // Navigate to find the table element
-        while (domTable && domTable.parentNode && domTable.nodeType !== Node.ELEMENT_NODE) {
-          domTable = domTable.parentNode;
-        }
-
-        while (domTable && domTable.parentNode && (domTable as HTMLElement).tagName !== "TABLE") {
-          domTable = domTable.parentNode;
-        }
-
-        if (domTable === tableElement) {
-          tablePos = pos;
-          tableNode = node;
-          return false; // Stop iteration
-        }
-      }
-    });
-
-    if (tablePos !== -1 && tableNode) {
-      tables.push({
-        tableElement,
-        tableNode,
-        tablePos,
-      });
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.spec.tableRole === "table") {
+      const dom = editor.view.nodeDOM(pos);
+      const tableElement = dom instanceof HTMLElement ? dom.querySelector<HTMLElement>(":scope > table") : null;
+      if (tableElement) tables.push({ tableElement, tableNode: node, tablePos: pos });
     }
+    return !node.isTextblock;
   });
-
   return tables;
 };
 
