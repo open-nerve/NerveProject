@@ -128,6 +128,16 @@ describe("NotificationActions", () => {
     }
   });
 
+  it("has the sentence leave them room where they always show, which they would cover the end of", async () => {
+    await listed([one]);
+    const main = cardOf(host, "WEB-1 One")!.querySelector("button")!;
+    const classes: string[] = [];
+    for (let at = main.querySelector(".line-clamp-2"); at && at !== main; at = at.parentElement)
+      classes.push(...at.classList);
+    // three small buttons with the gaps between them: 68 pixels
+    expect(classes).toContain("[@media(hover:none)]:pr-17");
+  });
+
   it("offers no archive in the snoozed view, the snooze menu first ending the snooze (R25)", async () => {
     await listed([snoozed], (state) => state.toggleSnoozed());
     expect(names("WEB-3 Later")).toEqual([
