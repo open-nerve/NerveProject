@@ -13,7 +13,6 @@ import { errorMessageKey } from "@/lib/error-messages";
 // nerve constants
 import { ISSUE_DISPLAY_FILTERS_BY_PAGE } from "@nerve/constants";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@nerve/types";
-import { Spinner } from "@nerve/ui";
 // components
 import { ProjectLevelWorkItemFiltersHOC } from "@/components/work-item-filters/filters-hoc/project-level";
 import { WorkItemFiltersRow } from "@/components/work-item-filters/filters-row";
@@ -26,6 +25,7 @@ import { IssuesStoreContext } from "@/hooks/use-issue-layout-store";
 import { IssuePeekOverview } from "../../peek-overview";
 import { CalendarLayout } from "../calendar/roots/project-root";
 import { KanBanLayout } from "../kanban/roots/project-root";
+import { IssueListFrame } from "../list-frame";
 import { ListLayout } from "../list/roots/project-root";
 import { ProjectSpreadsheetLayout } from "../spreadsheet/roots/project-root";
 import { PreferencesRereadFailure } from "../preferences-reread-failure";
@@ -49,7 +49,7 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
   // router
   const { workspaceSlug, projectId } = useParams();
   // hooks
-  const { issues, issuesFilter } = useIssues(EIssuesStoreType.PROJECT);
+  const { issuesFilter } = useIssues(EIssuesStoreType.PROJECT);
   const follow = useProjectPreferencesFollow();
   const updateExpression = usePageFilterExpression(
     EIssuesStoreType.PROJECT,
@@ -96,15 +96,9 @@ export const ProjectLayoutRoot = observer(function ProjectLayoutRoot() {
           <div className="relative flex h-full w-full flex-col overflow-hidden">
             {error !== undefined && <PreferencesRereadFailure error={error} onRetry={() => void mutate()} />}
             {projectWorkItemsFilter && <WorkItemFiltersRow filter={projectWorkItemsFilter} />}
-            <div className="relative h-full w-full overflow-auto bg-surface-1">
-              {/* mutation loader */}
-              {issues?.getIssueLoader() === "mutation" && (
-                <div className="shadow-sm fixed top-[70px] right-[20px] z-20 flex h-[40px] w-[40px] items-center justify-center rounded-sm bg-layer-1">
-                  <Spinner className="h-4 w-4" />
-                </div>
-              )}
+            <IssueListFrame>
               <ProjectIssueLayout activeLayout={activeLayout} />
-            </div>
+            </IssueListFrame>
             {/* peek overview */}
             <IssuePeekOverview hostScope={JSON.stringify(["project", workspaceSlug, projectId])} />
           </div>

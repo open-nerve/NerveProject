@@ -256,3 +256,16 @@ it("retains an archive continuation and retries only its refused next page", asy
   expect(document.querySelector("#issue-next")).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
+it("stays while its list is read again, busy, and says so in its corner", async () => {
+  await loaded();
+  const row = document.querySelector("#issue-old");
+  const reading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
+  expect([row === null, reading()]).toEqual([false, false]);
+  await act(async () => {
+    tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
+    await until(() => lists().length === 2, "the list, read again");
+  });
+  expect([document.querySelector("#issue-old") === row, reading()]).toEqual([true, true]);
+  await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
+  expect([document.querySelector("#issue-old") === row, reading()]).toEqual([true, false]);
+});

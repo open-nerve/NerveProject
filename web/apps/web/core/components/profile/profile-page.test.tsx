@@ -205,6 +205,26 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
     expect(button("common.load_more ↓")).toBeDefined();
   }
 );
+it.each(["list", "kanban"] as const)(
+  "the %s stays while it is read again, busy, and says so in its corner",
+  async (layout) => {
+    saved("u-bob", { display_filters: { layout, group_by: "priority" } });
+    const list = { total: 1, groups: [{ key: "high", total: 1, data: [issueOf("shared")], next_cursor: null }] };
+    respondList = (call) => call.answer(json(200, list));
+    await mount();
+    const row = document.querySelector("#issue-shared");
+    const reading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
+    expect([row === null, reading()]).toEqual([false, false]);
+    respondList = undefined;
+    await act(async () => {
+      tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
+      await until(() => reads().length === 2, "the list, read again");
+    });
+    expect([document.querySelector("#issue-shared") === row, reading()]).toEqual([true, true]);
+    await act(async () => reads()[1]!.answer(json(200, list)));
+    expect([document.querySelector("#issue-shared") === row, reading()]).toEqual([true, false]);
+  }
+);
 it("shares display settings across views of one target but isolates another target and ignores the old answer", async () => {
   saved();
   respondList = (call) => call.answer(json(200, issuePageOf([issueOf("shared")])));

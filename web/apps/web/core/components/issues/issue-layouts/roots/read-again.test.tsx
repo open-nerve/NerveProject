@@ -94,8 +94,8 @@ const header = (name: string) =>
   [...document.querySelectorAll<HTMLElement>("button[aria-expanded]:not([aria-haspopup])")].find(
     (each) => each.getAttribute("aria-label") === name || each.textContent?.startsWith(name)
   );
-/** Whether the page says, in its corner, that it is being read again. */
-const saysReading = () => document.querySelector('.fixed [role="status"]') !== null;
+/** Whether the page is busy, and says in its corner why: its list is being read again. */
+const saysReading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 
