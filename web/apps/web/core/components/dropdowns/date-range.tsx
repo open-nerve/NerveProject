@@ -274,6 +274,8 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           aria-label={`${t("common.clear_date")}: ${label}`}
           className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
           onClick={(event) => {
+            // in a row's link, a press here is the range's alone: it neither opens the row nor follows the link
+            event.preventDefault();
             event.stopPropagation();
             onSelect?.({ from: undefined, to: undefined });
             // this button goes once the days do, and would take the keyboard's focus with it

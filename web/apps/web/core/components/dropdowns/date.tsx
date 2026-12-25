@@ -180,6 +180,8 @@ export const DateDropdown = observer(function DateDropdown(props: Props) {
           aria-label={`${t("common.clear_date")}: ${placeholder}`}
           className={cn("rounded-sm p-0.5 text-placeholder hover:text-primary", clearIconClassName)}
           onClick={(event) => {
+            // in a row's link, a press here is the date's alone: it neither opens the row nor follows the link
+            event.preventDefault();
             event.stopPropagation();
             onChange(null);
             // this button goes once the date does, and would take the keyboard's focus with it
