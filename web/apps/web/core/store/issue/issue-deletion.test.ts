@@ -160,8 +160,8 @@ const writes: Record<string, Write & { shows: () => unknown; expected: unknown }
     endpoint: ["POST", `${X}/comments`],
     status: 201,
     answer: () => issueCommentOf("new"),
-    shows: () => [shown().comments, confirmed.mock.calls],
-    expected: [["comment", "new"], [[issueCommentOf("new")]]],
+    shows: () => [shown().comments, confirmed.mock.calls.flat()],
+    expected: [["comment", "new"], [issueCommentOf("new")]],
   },
   "a link": {
     send: () => detail().createLink("ws", "A", "x", { url: "https://example.test/" }),
@@ -298,10 +298,17 @@ it.each(Object.keys(writes))("%s is not confirmed once the caller lost his role 
     tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
   role(null);
   role(tab.project.member_role);
+  // The page has read the detail anew under the role given back; the answer to the write from before adds nothing to
+  // it, tells its form nothing, and is not followed by any read.
+  await open();
+  const before = write.shows();
   call.answer(json(write.status, write.answer()));
   await until(() => result.settled, "the write's end");
   expect(result.error).toBeInstanceOf(SessionChangedError);
-  expect(write.shows()).not.toEqual(write.expected);
+  expect(shown()).toEqual(everything);
+  expect(write.shows()).toEqual(before);
+  expect(confirmed).not.toHaveBeenCalled();
+  expect(requests()).toEqual([]);
 });
 
 it.each([

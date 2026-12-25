@@ -47,14 +47,12 @@ export class IssueRelationStore {
     const resource = this.resources.entry(ws, project, id);
     if (!(await resource.retryConfirmationRead())) await this.fetchRelations(ws, project, id);
   };
-  private async prove(items: IssueRelation[], scope: IssueWriteScope, isCurrent: (projects: string[]) => boolean) {
+  /** The items' projects, those this tab does not know yet read; assertCurrent refuses once the answer is outdated. */
+  private async prove(items: IssueRelation[], scope: IssueWriteScope, assertCurrent: (projects: string[]) => void) {
     const projects = [...new Set(items.map((item) => item.issue.project_id))];
     const check = () => {
-      if (
-        !isCurrent([scope.projectID, ...projects]) ||
-        items.some((item) => item.issue.workspace_id !== scope.workspaceID)
-      )
-        throw new SessionChangedError();
+      assertCurrent([scope.projectID, ...projects]);
+      if (items.some((item) => item.issue.workspace_id !== scope.workspaceID)) throw new SessionChangedError();
     };
     check();
     for (const project of projects) {
@@ -84,10 +82,13 @@ export class IssueRelationStore {
     const scope = this.root.scope(ws, project);
     const answer = await resource.fetch(
       async (read) => {
+        const assertCurrent = (involved: string[]) => {
+          if (!read.isCurrent(involved)) throw new SessionChangedError();
+        };
         const result = await this.root.detailApi.listRelations(id);
-        const projects = await this.prove(result.data, scope, read.isCurrent);
+        const projects = await this.prove(result.data, scope, assertCurrent);
         await this.directories(projects, scope);
-        if (!read.isCurrent([project, ...projects])) throw new SessionChangedError();
+        assertCurrent([project, ...projects]);
         this.root.acceptListIssues(
           result.data.map((item) => item.issue),
           read.token
@@ -133,9 +134,7 @@ export class IssueRelationStore {
         await resource.refreshAfterConfirmation(async () => {
           if (first) {
             first = false;
-            await this.prove(answer.data, scope, (involved) =>
-              this.root.isPermitted(token, involved, scope.workspaceID)
-            );
+            await this.prove(answer.data, scope, (involved) => this.root.assertPermitted(token, scope, involved));
             this.root.acceptListIssues(
               answer.data.map((row) => row.issue),
               token
