@@ -39,11 +39,8 @@ function ArchivedIssueDetailsPage({ params }: Pick<Route.ComponentProps, "params
 
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
   const identity = root.permissionReads.identity(workspace?.id, [projectId]);
-  const canRead =
-    root.active &&
-    root.rootStore.user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
   const { isLoading, error, mutate } = useSessionSWR(
-    canRead ? ["ARCHIVED_ISSUE_DETAIL", identity, workspaceSlug, projectId, archivedIssueId] : null,
+    ["ARCHIVED_ISSUE_DETAIL", identity, workspaceSlug, projectId, archivedIssueId],
     (_identity, ws, project, id) => fetchIssue(ws, project, id)
   );
 
@@ -52,7 +49,6 @@ function ArchivedIssueDetailsPage({ params }: Pick<Route.ComponentProps, "params
   const project = issue ? getProjectById(issue?.project_id ?? "") : undefined;
   const pageTitle = project && issue ? `${project?.identifier}-${issue?.sequence_id} ${issue?.name}` : undefined;
 
-  if (!canRead) return null;
   if (error)
     return (
       <DetailResourceError

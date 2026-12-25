@@ -15,7 +15,6 @@ import { CycleModuleListLayoutLoader } from "@/components/ui/loader/cycle-module
 // hooks
 import { useModuleFilters } from "@/hooks/store/use-module-filters";
 import { useModules } from "@/hooks/store/use-modules";
-import { usePlanningReads } from "@/hooks/use-planning-reads";
 // lib
 import { useSessionSWR } from "@/lib/use-session-swr";
 // local imports
@@ -28,10 +27,11 @@ type Props = {
 };
 
 /**
- * A project's archive of modules (P6a spec 2.3, 2.6, R3, R12): it reads the project's archived modules, a member's
- * (its guest's too) read of a project not archived (usePlanningReads' readable), whether its modules are turned on or
- * not: nerve reads them, and the archive shows them read only. It waits for nerve's first answer, says why nerve could
- * not give it, with a retry, or that the project has none yet; else the filters applied and the modules.
+ * A project's archive of modules (P6a spec 2.3, 2.6, R3, R12): it reads the project's archived modules, whether its
+ * modules are turned on or not: nerve reads them, and the archive shows them read only; that the caller is a member of
+ * the project (its guest too), which is not archived, its wrapper has decided (ProjectAuthWrapper). It waits for
+ * nerve's first answer, says why nerve could not give it, with a retry, or that the project has none yet; else the
+ * filters applied and the modules.
  */
 export const ArchivedModuleLayoutRoot = observer(function ArchivedModuleLayoutRoot(props: Props) {
   const { workspaceSlug, projectId } = props;
@@ -40,13 +40,8 @@ export const ArchivedModuleLayoutRoot = observer(function ArchivedModuleLayoutRo
   // store hooks
   const { getArchivedModuleIds, fetchArchivedModules } = useModules();
   const { getFilters } = useModuleFilters();
-  const { readable } = usePlanningReads(workspaceSlug, projectId, "modules");
-  const archive = useSessionSWR(readable ? ["PROJECT_ARCHIVED_MODULES", projectId] : null, (id) =>
-    fetchArchivedModules(id)
-  );
+  const archive = useSessionSWR(["PROJECT_ARCHIVED_MODULES", projectId], (id) => fetchArchivedModules(id));
   const archivedModuleIds = getArchivedModuleIds(projectId);
-
-  if (!readable) return null;
 
   if (archive.error !== undefined) return <ReadFailure error={archive.error} onRetry={() => void archive.mutate()} />;
 

@@ -74,8 +74,8 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   await expectModules(db, web.id, rows);
 
   // Web's archive of modules holds none: mem's page says so as soon as nerve has answered, never a placeholder that
-  // waits for good. It asks nerve's API alone, for what a workspace's page loads and the archive (S2's archived modules
-  // entry, M6 P6a T11): the archive is not one of the project's pages that read the project and its own resources.
+  // waits for good. It asks nerve's API alone, for what a page of the project loads and the archive (S2's archived
+  // modules entry, M6 P6a T11), and records no visit.
   const page = await signedInPage(mem.tokens);
   const watch = await watchPage(page);
   const recorded = recordApi(page);
@@ -83,9 +83,15 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   await page.goto(archive);
   await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
-  const expected = [...APP, ...WORKSPACE, ...FAVORITES, `GET /api/v0/projects/{project}/modules?archived=true`].map(
-    (request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" })
-  );
+  const expected = [
+    ...APP,
+    ...WORKSPACE,
+    ...FAVORITES,
+    ...PROJECT,
+    ...PROJECT_MEMBER,
+    ...PROJECT_MODULES,
+    `GET /api/v0/projects/{project}/modules?archived=true`,
+  ].map((request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" }));
   await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
 
