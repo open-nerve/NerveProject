@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -47,7 +48,9 @@ var testWebUI = fstest.MapFS{
 
 const unreachableDB = "postgres://nobody@127.0.0.1:1/nowhere"
 
-var client = &http.Client{Timeout: 5 * time.Second}
+// client is more patient than any world's server: a request that takes too
+// long is ended by the limits of the world it is sent to.
+var client = &http.Client{Timeout: time.Minute}
 
 // roomy is a rate no test here reaches; the tests of a limit set their own.
 var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
@@ -102,7 +105,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 			LoginIP: roomy, LoginIPEmail: roomy, RegisterIP: roomy, PasswordUser: roomy,
 		},
 		Cleanup:      config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second},
-		Jobs:         config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
+		Jobs:         config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
 		Workspace:    config.WorkspaceConfig{CreationEnabled: true},
 		Issue:        testIssueConfig,
 		Planning:     config.PlanningConfig{DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: time.Hour},
@@ -113,6 +116,19 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 		Files:        testFilesConfig(t),
 		Log:          config.LogConfig{Level: "error", Format: "text"},
 	}
+}
+
+// patientRequests configures the world of a test whose requests wait on
+// purpose, behind rows it holds while it probes them or behind one another at
+// a project's write gate. How long they wait is up to the machine and not what
+// the test is about, so each limit that ends such a request ends it far past
+// the wait: any one left at testConfig's few seconds fails the test on a busy
+// machine. What a limit does when it ends a wait has tests of its own
+// (lock_timeout_test.go, gate_test.go).
+func patientRequests(cfg *config.Config) {
+	const patience = 30 * time.Second
+	cfg.Server.RequestTimeout, cfg.Server.WriteTimeout = patience, patience
+	cfg.Database.LockTimeout, cfg.Issue.WriteGate.MaxWait = patience, patience
 }
 
 // buildApp wires the app, serving testWebUI, and closes it when the test ends.
@@ -237,6 +253,94 @@ func TestNotReadyWhenDatabaseIsUnavailable(t *testing.T) {
 	}
 }
 
+// newerDatabase is a database that a newer nerve has migrated: it has all of
+// sampleMigrations and the migration 3.
+func newerDatabase(t *testing.T) string {
+	t.Helper()
+	db := pgtest.NewEmptyDatabase(t)
+	runCommand(t, db, migrateUp)
+	if _, err := openPool(t, db).Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (3, true)"); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+// nerve does not serve on a database that a newer nerve has migrated, whether
+// or not it migrates at its start: it ends at once, before it listens, and
+// says which version each has.
+func TestRunRefusesANewerDatabase(t *testing.T) {
+	db := newerDatabase(t)
+	for _, autoMigrate := range []bool{false, true} {
+		cfg := testConfig(t, db, autoMigrate)
+		// Bounded: should run succeed instead, it would serve until ctx is done.
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		err := buildApp(t, cfg, sampleMigrations).run(ctx)
+		cancel()
+		if !errors.Is(err, postgres.ErrDatabaseNewer) || !strings.Contains(err.Error(), "migration 3") || !strings.Contains(err.Error(), "up to 2") {
+			t.Errorf("auto_migrate %v: run() = %v, want it refused with both versions", autoMigrate, err)
+		}
+		if _, err := os.Stat(cfg.Server.AddrFile); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("auto_migrate %v: nerve listened: %v", autoMigrate, err)
+		}
+	}
+}
+
+// A nerve whose database a newer one migrates while it runs is ready no more.
+func TestNotReadyOnceTheDatabaseIsNewer(t *testing.T) {
+	db := pgtest.NewEmptyDatabase(t)
+	base := startApp(t, testConfig(t, db, true), sampleMigrations)
+	if status, p := getReadyz(t, base); status != http.StatusOK {
+		t.Fatalf("GET /readyz = %d %+v, want 200", status, p)
+	}
+	if _, err := openPool(t, db).Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (3, true)"); err != nil {
+		t.Fatal(err)
+	}
+	if status, p := getReadyz(t, base); status != http.StatusServiceUnavailable || p.Code != httpserver.CodeNotReady || p.Detail != "migrations is not ready" {
+		t.Errorf("GET /readyz on a newer database = %d %+v, want 503 not_ready for migrations", status, p)
+	}
+}
+
+// A database that accepts connections and answers none holds the start for
+// versionCheckTimeout, not for as long as a connection may take: nerve then
+// serves and says that it is not ready, as with one that refuses them.
+func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	silent, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = silent.Close() })
+	started := time.Now()
+	base := startApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations)
+	if took := time.Since(started); took > versionCheckTimeout+3*time.Second {
+		t.Errorf("nerve served after %v, want about %v", took, versionCheckTimeout)
+	}
+	if status, p := getReadyz(t, base); status != http.StatusServiceUnavailable || p.Detail != "database is not ready" {
+		t.Errorf("GET /readyz = %d %+v, want 503 not_ready for database", status, p)
+	}
+}
+
+// A nerve that cannot read which version its database is at serves all the
+// same, as without a database, but says that it has not made sure of it: one
+// that a newer nerve has migrated may be behind that.
+func TestAnUncheckedDatabaseVersionIsLogged(t *testing.T) {
+	migrated, emptied := pgtest.NewEmptyDatabase(t), pgtest.NewEmptyDatabase(t)
+	runCommand(t, migrated, migrateUp)
+	runCommand(t, emptied, migrateUp)
+	if _, err := openPool(t, emptied).Exec(pgtest.Soon(t), "DELETE FROM goose_db_version"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, db  string
+		unchecked bool
+	}{{"migrated", migrated, false}, {"unreachable", unreachableDB, true}, {"with no version left", emptied, true}} {
+		var logs lockedBuffer
+		startAppLogging(t, testConfig(t, tt.db, false), sampleMigrations, slog.New(slog.NewTextHandler(&logs, nil)))
+		if got := strings.Contains(logs.String(), `level=WARN msg="database version not checked" error=`); got != tt.unchecked {
+			t.Errorf("a database %s: its version said to be unchecked is %v, want %v; the log:\n%s", tt.name, got, tt.unchecked, logs.String())
+		}
+	}
+}
+
 func TestRunFailsWhenAutoMigrateFails(t *testing.T) {
 	a, err := newApp(context.Background(), testConfig(t, unreachableDB, true), slog.New(slog.DiscardHandler), sampleMigrations, testWebUI)
 	if err != nil {
@@ -282,7 +386,7 @@ func TestNewAppCrawlJobCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	module := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), Pool: pool, AutoArchiveInterval: time.Hour, TrimVersionsInterval: time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler)})
+	module := issue.New(issue.Deps{AttachmentReader: attachmentCounterOn(pool), AttachmentCounter: attachmentCounterOn(pool), AttachmentCatalog: attachmentCounterOn(pool), Pool: pool, AutoArchiveInterval: time.Hour, TrimVersionsInterval: time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, RuntimeNow: time.Now})
 	definitions := module.Jobs()
 	var periodic int
 	for _, job := range definitions {

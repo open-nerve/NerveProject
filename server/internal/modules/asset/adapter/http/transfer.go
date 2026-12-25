@@ -51,7 +51,7 @@ type Transfer struct {
 	deps Deps
 	// The slots bound how many transfers run at once, each kind apart: a page of
 	// images never keeps an upload out, nor uploads the images.
-	uploads, reads *gate.Keyed[struct{}]
+	uploads, reads slots
 }
 
 func NewTransfer(deps Deps) (*Transfer, error) {
@@ -79,9 +79,9 @@ func NewTransfer(deps Deps) (*Transfer, error) {
 	return &Transfer{
 		deps: deps,
 		// No queue: one upload too many is refused at once.
-		uploads: gate.New[struct{}](gate.Limits{PerKey: uploads}),
+		uploads: slots{"upload", gate.New[struct{}](gate.Limits{PerKey: uploads})},
 		// The queue needs no bound of its own: files.read_rate bounds what a client sends.
-		reads: gate.New[struct{}](gate.Limits{PerKey: reads, MaxQueue: math.MaxInt, MaxWait: readSlotWait}),
+		reads: slots{"read", gate.New[struct{}](gate.Limits{PerKey: reads, MaxQueue: math.MaxInt, MaxWait: readSlotWait})},
 	}, nil
 }
 

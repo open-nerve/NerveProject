@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -21,12 +22,23 @@ type SweepCursor struct {
 	RuntimeCutoff time.Time        `json:"runtime_cutoff"`
 }
 type SweepResult struct {
-	Cursor   SweepCursor `json:"cursor"`
-	Scanned  int         `json:"scanned"`
-	Removed  int         `json:"removed"`
-	Failed   int         `json:"failed"`
-	Complete bool        `json:"complete"`
+	Cursor  SweepCursor `json:"cursor"`
+	Scanned int         `json:"scanned"`
+	Removed int         `json:"removed"`
+	Failed  int         `json:"failed"`
+	// Failure is the first failure the sweep went on past (passOver).
+	Failure  string `json:"failure,omitempty"`
+	Complete bool   `json:"complete"`
 }
+
+// passOver notes a failure of the storage that the sweep goes on past: an
+// object it cannot delete, an inventory it cannot read. Stopping there would
+// keep every cycle, each of which starts over, from all that is behind it.
+func (r *SweepResult) passOver(err error) {
+	r.Failed++
+	r.Failure = cmp.Or(r.Failure, err.Error())
+}
+
 type CleanupDeps struct {
 	Rows                     RecoveryReader
 	Locks                    AssetLocker
@@ -124,7 +136,10 @@ func (u *Cleanup) cleanRowsPage(ctx context.Context, result *SweepResult, until 
 			result.Scanned++
 		}
 		if err != nil {
-			return err
+			if !attempted {
+				return err
+			}
+			result.passOver(err)
 		}
 	}
 	return nil

@@ -20,7 +20,7 @@
 ```bash
 pnpm install  # 安装 Node 依赖（代码生成和前端检查要用）
 make dev-db   # 启动本地 Postgres 18（端口 55432，可用 NERVE_DEV_DB_PORT 修改）
-make test     # 运行测试（需要 Docker：集成测试用 testcontainers 启动 Postgres）
+make test     # 运行测试（需要 Docker：集成测试用 testcontainers 启动 Postgres）；make -j3 test 更快
 make run      # 以 dev 配置运行后端，监听 127.0.0.1:8080；Ctrl-C 停止
 make          # 查看所有命令
 ```
@@ -28,7 +28,8 @@ make          # 查看所有命令
 - 只跑单元测试、跳过需要 Docker 的集成测试：在 `server/` 下执行 `go test -short ./...`。
 - `make test` 不用 Go 的测试缓存：缓存不跟踪 `server/` 之外的文件，契约测试读取的 `api/` 改了也会重放旧结果。直接执行 `go test` 时，改了 `api/` 要加 `-count=1`。
 - `server/tools` 是独立的 Go 模块（代码生成工具），`server/` 下的 `go test ./...` 不进入它；`make test` 和 `make lint-go` 都另外在它里面跑一遍。
-- 持续集成的 `server` 任务把 Go 测试分三路并行（`make test-shard SHARD=<路> SHARDS=3`，分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），带 `-v` 运行、日志里每个测试有起止两行；其他包和 `server/tools` 只在第 0 路；三路合起来与 `make test` 相同。
+- `make test` 把 Go 测试分三路依次跑，有一路红了就停；`make -j3 test` 三路同时跑（18 核的 Mac 上约 12 分钟），机器正忙时别用它：太挤的时候，有期限的测试会等不及而红。分路是因为 `internal/bootstrap` 一个包就有数百个组合测试，合在一起会超过 `go test` 给一个包的期限（20 分钟，`GO_TEST_TIMEOUT` 可改）：它的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），其他包和 `server/tools` 只在第 0 路。分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出。
+- 持续集成的 `server` 任务也是这三路，每个作业跑一路（`make test-shard SHARD=<路> SHARDS=3`），带 `-v` 运行、日志里每个测试有起止两行。
 - **本机的测试容器与 Docker**：测试容器的主机端口由测试自己选（Go 的 `pgtest`、`s3test` 与 e2e 的 `e2e/fixtures/host-port.ts`）：在 `[20000, 32767]` 里均匀随机取一个，先在 `127.0.0.1` 与 `0.0.0.0` 上试绑，再显式绑定；Docker 拒绝（别的进程抢先占了这个口）就删掉容器、换一个新口重起，至多三次。这一段在 macOS 的临时端口（49152–65535）、Docker Desktop 给容器挑口的一段（55000–65535）与 Linux 的临时端口（32768–60999）之外：让 Docker Desktop 自己挑口时，挑到的口可能正被本机的出站连接占着，端口转发静默失败，测试一直等映射端口到期限（Go 约 60 秒，e2e 10 秒）。e2e 的试绑是监听之后立即关上（Node 没有只绑定不监听的接口），开着 macOS 防火墙时系统可能问一次是否允许 node 接受传入连接。
   - 回收器（Ryuk）：e2e 的回收器也绑这一段的口（全局准备设 `TESTCONTAINERS_RYUK_PORT`，环境里已有就不动）；Go 的绑不了（testcontainers-go 的 `RYUK_PORT` 是容器里的口），每次 `go test` 仍有它一个由 Docker 挑的口。这一签名（等映射端口超时、“invalid port”）出在 Go 的回收器上时按环境处理、重跑一次；出在 Postgres 或 S3 的测试容器上就先查原因。
   - Docker 守护进程超时（`docker.sock` 上的 “context deadline exceeded”）时，记下 Docker Desktop 的后端日志 `~/Library/Containers/com.docker.docker/Data/log/host/com.docker.backend.log` 同一时刻的行，在同一 HEAD 上整套重跑一次；连续两次就停下来查 Docker 的资源（内存、磁盘、容器数）。
@@ -52,7 +53,14 @@ make          # 查看所有命令
 
 ## 维护
 
-依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`）：开一版就开一份说明，改这个默认值的同一个提交加那一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`（去掉预发布段），`make lint-web`（`tools/deploy-docs.mjs` 的 D4）没有它即红；发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
+
+- **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
+  - 改 `VERSION ?=`；
+  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版；
+  - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。接口有不兼容的改动时写明改了什么：接口文档的总说明是这样答应写程序的人的。
+
+  后两样漏了，`make lint-web`（`tools/deploy-docs.mjs` 的 D4）会红。
 
 - **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server`（发布的两种 linux 架构各一遍，在哪种系统上跑都一样）与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖，另查 pnpm 自己（`package.json` 的 `packageManager`，不在锁文件里）；四样都跑完，有一样报了就失败，查不到也算失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
   - Go：`govulncheck` 只为代码走得到的漏洞失败，升到它写的 `Fixed in`。标准库的，改两个 `go.mod` 的 `toolchain` 行和上面“开发环境”里的版本号；`make lint-go` 说读不了导出数据时，golangci-lint 也要升。
@@ -60,7 +68,7 @@ make          # 查看所有命令
   - pnpm：`corepack use pnpm@<修好的版本>`，它改好 `packageManager`（连校验和）再装一遍。持续集成也照这一行取 pnpm，别处不用改。
 
 - **依赖更新的 PR**：Dependabot 每月开一次（`.github/dependabot.yml`）：Actions、Go、npm 的小版本与补丁各合成一个，只是 npm 里查代码的四样（`typescript`、`oxlint`、`oxfmt`、`knip`）另成一个；Actions 的大版本每个单独一个；`deploy/Dockerfile` 的基础镜像一个，示例 compose 的 PostgreSQL 一个。仓库设置里打开了 Dependabot 的安全更新时，修漏洞的 PR 随时会来，看法一样：
-  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；查代码的四样，照新版本报的改代码，哪一样要改很多，先把它退回原来的版本，余下的照合。PostgreSQL 的一定红在 `make lint-web`：它只改 `deploy/compose.yaml`，把“备份与恢复”里两条 `docker run` 改成同一个引用就绿。
+  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；查代码的四样，照新版本报的改代码，哪一样要改很多，先把它退回原来的版本，余下的照合。
   - 读 PR 正文里各包的变更说明，找不兼容的改动。动到编辑器（`prosemirror-*`、`@tiptap/*`）或路由（`react-router`）时，另在真的浏览器里试输入法、粘贴、光标、前进与后退。Actions 的，照下一条以 `git ls-remote` 核 SHA 就是行尾写的版本。PostgreSQL 的正文里没有说明：标题两头的版本相同，是同一个版本重新构建过（多为底下 Debian 的库修了漏洞）；版本变了，看它的[发布说明](https://www.postgresql.org/docs/18/release.html)升级之后有没有要做的事，再 `git grep` 旧版本号，说明里写到的一起改。
   - 两个镜像的 PR 一时不合就留着，不要关：Dependabot 按标签记，关掉之后，同一个标签再重新构建它也不提了，而 `deploy/Dockerfile` 的 `nonroot` 一直是同一个标签。
   - 打了补丁的包（`pnpm-workspace.yaml` 的 `patchedDependencies`）升级不会出现在 PR 里：补丁按精确版本写，版本一变 pnpm 就不肯装，Dependabot 跳过这个包，只在它的运行记录里报错。自己升：把 `catalog` 与 `patchedDependencies` 里的版本号一起改，再 `pnpm install`。补丁打不上时，删掉它那一行装一次，用 `pnpm patch` 重做；上游已经修好的，那一行与补丁文件一起删。
@@ -76,7 +84,7 @@ make          # 查看所有命令
 
 - **golangci-lint**：版本只写在 `Makefile` 的 `GOLANGCI_LINT_VERSION`；四种平台（`darwin`、`linux` 的 `amd64`、`arm64`）的发布档案的 sha256 在 `tools/golangci-lint.sha256`，`make tools` 核过才解出。升级：改版本号，从那个版本的发布页取 `checksums.txt`，把这四个档案的行换进 `tools/golangci-lint.sha256`（格式不变：`<sha256>  <档案名>`），本机 `make lint-go`（它先跑 `make tools`，下载新档案、核过才解出），推分支看 `server (0)`。持续集成按这个文件的哈希缓存档案（`ci.yml` 的 “Cache the golangci-lint archive”）：命中主键时不重存，缓存里一份坏档案不会被换掉、不会自己好，此后读到它的每次 `server (0)` 都删掉、重下、核一次（日志多一行“已有的……不符”），不失败，只多一次下载，直到 `tools/golangci-lint.sha256` 变了、换了键；要早些换掉它只能删那一项缓存（要仓库的写权限）。这一点照 [P1b 记录](docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md)维持，不另改。
 
-- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。PostgreSQL 的引用另抄在“备份与恢复”的两条 `docker run` 里，`make lint-web` 核它们与 compose 一致。更新（不用登录）：
+- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。更新（不用登录）：
 
   ```bash
   docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot
@@ -84,7 +92,7 @@ make          # 查看所有命令
   docker buildx imagetools inspect postgres:18.7
   ```
 
-  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`（PostgreSQL 的连同两条 `docker run`），推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
+  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`，推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
 
 - **第三方的登记**：`make dist` 以 `tools/notices.mjs` 写 `THIRD_PARTY_NOTICES`，对着 `tools/notices.json` 核：每个许可证都要在允许表（`allowed`，每个标识写着为什么可以随发布物发出）里；每个编进程序的 Go 模块都有一条登记（SPDX 表达式与许可证文件的 sha256，含编进去的包目录里的）；网页的生产依赖按 pnpm 读出的许可证核，没有许可证文件的包登记一行版权（`web.fallback`），捆进别的包里的第三方（`*.LICENSE.txt`）按 sha256 登记（`web.bundled`）。加或升依赖之后不合时 `make dist` 在这一步停下（工具退出 1、什么也不写），逐条点名：`… has no entry in tools/notices.json`、`… is not registered`、`… has sha256 …, registered …` 时，读那份许可证文件、核它的许可证，再在 `tools/notices.json` 写或改 SPDX 与 sha256；`… (stale)` 的登记已没有对象，删掉。`… is not allowed` 时不要顺手加进允许表：加一个允许的标识要写理由、经审查。
 
@@ -153,7 +161,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 - **M5 的验收运行**（都不在默认 `make e2e` 中，先 `make build`）：`pnpm --filter @nerve/e2e run test:m5-demo` 是默认部署演示（F18）：在一个空库上以 `NERVE_ENV=prod` 执行 `nerve migrate up` 和 `nerve users create`，用 Node `crypto` 生成的 Ed25519 私钥（`NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）和独占的 `NERVE_FILES__LOCAL__ROOT` 启动，不注入 test 配置和放宽的限速（`startNerve` 的 `deployment` 选项）；在 Chromium、Firefox、WebKit 中登录，上传头像、工作区图标、项目封面（预设与上传）、附件、粘贴的正文图片和评论文件，在同一地址重启后全部重读。`test:m5-slow` 在 Chromium 中把页面的上行限到 72 KiB/s，上传一个大于 1 MiB、超过 15 秒的附件（local 与 S3）。Go 的全链路清理演练在 `server/` 下运行：`NERVE_FILES_DRILL=1 go test -count=1 -run '^TestFilesCleanupDrill$' ./internal/bootstrap`（local 与 S3）。
 - **M6 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build`；追加 `--list` 先核条数，M6 收尾时每种引擎 45 条、11 条）：`pnpm --filter @nerve/e2e run test:m6-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/planning/` 的页面故事（标题为 `G<n> (page)`，`playwright.m6-pages.config.ts`；默认配置只在 Chromium 中跑它们）；`test:m6-acceptance` 在三种引擎中跑 `e2e/acceptance/` 的矩阵专用核对（标题为 `G<n> (acceptance)`：迭代页、模块页上的控件以键盘到达时焦点轮廓完整，命令面板选中的行，新建表单里换项目，归档页的迭代与模块词，模块的开关，迭代、模块的弹窗点外面关上、筛选按钮 Escape 之后的焦点与模块一行右键菜单的项；`playwright.m6-acceptance.config.ts`，默认配置的 `testDir` 是 `stories`，不跑这个目录）。WebKit 照上文 M4 一段安装。Go 的三个规模测试默认跳过（`make test` 不设它们的环境变量），在 `server/` 下一次只跑一个：`NERVE_PURGE_SCALE=1 go test -count=1 -timeout=30m -run '^TestPurgeScale$' ./internal/bootstrap`（物理清理；`NERVE_PURGE_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=60m -run '^TestTheDeletionsAtTheScaleTarget$' ./internal/bootstrap`（删除项目、工作区之后的分批软删，含迭代、模块与两张归属表；M7/P8 起另含通知、视图、收藏、最近访问与收集箱条目五张表，等 `notification.delete_rows`、`navigation.delete_rows` 完成，每个任务的每一步至少两批）；同样两个变量与 `-timeout=30m -run '^TestTheFreezeAtTheScaleTarget$'`（冻结任务，5000 个项目；不给证据目录即失败）。
 - **M7 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build build-s3-fixture`；追加 `--list` 先核条数，M7/P8 时每种引擎 101 条）：`pnpm --filter @nerve/e2e run test:m7-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/collaboration/` 的页面故事（标题为 `H<n> (page)`，`playwright.m7-pages.config.ts`；默认配置只在 Chromium 中跑它们），WebKit 里 H8 (page) 扣住编辑器代码块的一条以写明的原因跳过（100 条过、1 条跳过）。上一条的 `test:m6-acceptance` 另跑 M7 的一条 `H12 (acceptance)`：项目视图列表页 700 像素宽时窄页头的筛选按钮的名字、`aria-expanded` 与 Escape 之后的焦点（`e2e/acceptance/h12-narrow-view-filters.spec.ts`），M7/P8 起每种引擎 12 条。本机跑 WebKit 时与另两种引擎分开、只用两个 worker：先 `--project=chromium --project=firefox`，再 `--project=webkit --workers=2`（负责人 2026-11-28：WebKit 的 GPU 进程反复崩溃会耗尽内核给崩溃进程的配额，本机的登录会话随之注销）；持续集成不变。Go 的规模测试默认跳过，在 `server/` 下一次只跑一个：清理与删除见上一条（删除的已含 M7 的五张表）；`NERVE_LIST_SCALE=1 go test -count=1 -timeout=60m -run '^TestIssueListScale$' ./internal/bootstrap`（项目、成员与工作区跨项目列表；`NERVE_LIST_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=30m -run '^TestAFanoutToAThousandSubscribers$' ./internal/bootstrap`（一次分发到 1000 个关注者），同样两个变量而 `-run` 换成 `'^TestTheAutoArchiveRoundWithAndWithoutNotifications$'`（自动归档的一轮，带与不带通知的订阅者）、`'^TestRequestsWhileAFanoutBacklogDrains$'`（分发的积压排空时的请求与新的通知）、`'^TestThePatchBenchmark$'`（工作项 PATCH 的写入基准）；这四个不给证据目录即失败。
-- **M8 的发布验收运行**（都不在默认 `make e2e` 与持续集成中，各要 Docker、一次只跑一个；P8 在 Linux runner 上以发布物各跑一次）：先 `make dist VERSION=<版本>`（连同 `make build` 的 `bin/nerve`）、`make image ARCH=<amd64|arm64> VERSION=<版本>`。`NERVE_VERSION=<版本> pnpm --filter @nerve/e2e run test:release-compose` 在 Chromium 里照“部署”在示例 compose 上安装（K14 的接口版与页面版）、备份与恢复，共三条，镜像是 `NERVE_RELEASE_IMAGE`，不给时是本机的 `nerve:<NERVE_VERSION>-<架构>`；`NERVE_DRILL_EVIDENCE=<目录> pnpm --filter @nerve/e2e run test:release-drill` 是部署演练（部署核对与 K15 的两条，PostgreSQL 照 compose 的 `db`），程序是 `NERVE_RELEASE_PROGRAM`，不给时是 `bin/nerve`，每条把原件写进 `NERVE_DRILL_EVIDENCE` 指的目录（不给即失败）。`--list` 不要这些变量。
+- **M8 的发布验收运行**（都不在默认 `make e2e` 与持续集成中，各要 Docker、一次只跑一个；P8 在 Linux runner 上以发布物各跑一次）：先 `make dist VERSION=<版本>`（连同 `make build` 的 `bin/nerve`）、`make image ARCH=<amd64|arm64> VERSION=<版本>`。`NERVE_VERSION=<版本> pnpm --filter @nerve/e2e run test:release-compose` 在 Chromium 里照“部署”在示例 compose 上安装（K14 的接口版与页面版）、备份与恢复、第一次起失败之后重来，共四条，镜像是 `NERVE_RELEASE_IMAGE`，不给时是本机的 `nerve:<NERVE_VERSION>-<架构>`；`NERVE_DRILL_EVIDENCE=<目录> pnpm --filter @nerve/e2e run test:release-drill` 是部署演练（部署核对与 K15 的两条，PostgreSQL 照 compose 的 `db`），程序是 `NERVE_RELEASE_PROGRAM`，不给时是 `bin/nerve`，每条把原件写进 `NERVE_DRILL_EVIDENCE` 指的目录（不给即失败）。`--list` 不要这些变量。
 - **只运行部分故事、打开浏览器调试**：先 `make build`，再直接运行 Playwright，`NERVE_VERSION`、`NERVE_COMMIT` 要与构建时的 `VERSION`、`COMMIT` 相同：
 
   ```bash
@@ -172,15 +180,17 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。
 
+`migrate` 与 `nerve` 以角色 `nerve` 连库，它是库的所有者，不是超级用户。超级用户是 `postgres`：口令在初始化时随机取，没有人知道，只能在 `db` 容器里用它，`docker compose exec db psql -U postgres`。
+
 <!-- install:begin -->
-1. 要求：Linux 上的 Docker Engine 与 Compose v2（已在 Compose v5.8 上实测；更早的版本上 `--wait` 若因 `migrate` 退出而报错，改 `docker compose up -d` 再等 `/readyz`）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
+1. 要求：Linux 上的 Docker Engine 25 或更高、Compose 2.23.1 或更高（`docker version`、`docker compose version` 看版本；在 Compose 2.23.1、2.26.1、5.8 上实测过，再旧的会说这个文件不合格式）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
 2. 一个目录里放 `compose.yaml`（取 `deploy/compose.yaml`），在那里生成签名密钥（Ed25519，PKCS#8 PEM）。镜像以 uid 65532 运行，挂进去的文件保留主机上的属主与权限：先 `chmod 600`、再 `chown`——照着做的人不是 root，`chown` 之后已不是属主，再 `chmod` 得 `Operation not permitted`；之后读这个文件要 `sudo`（备份时 `sudo cp -p`）。Docker Desktop 的挂载不保留属主：那里只用于本机试跑，把密钥的权限改成 `0644`。
    ```bash
    openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
    chmod 600 nerve-jwt.pem
    sudo chown 65532:65532 nerve-jwt.pem
    ```
-3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
+3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址与建角色的语句）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
    ```bash
    printf 'NERVE_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
    chmod 600 .env
@@ -189,6 +199,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    ```bash
    docker compose up -d --wait
    ```
+   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
 5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。`run` 不重跑已退出的 `migrate`。
    ```bash
    docker compose run --rm nerve users create --email you@example.com
@@ -268,14 +279,14 @@ psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:54
 systemctl start nerve
 ```
 
-不支持降级：迁移工具（goose）看不出库比程序新，旧程序连上升级过的库照样起来；回退就是恢复升级之前的备份。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
+不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
 
 ### 备份与恢复
 
 三样一起备份、恢复到彼此一致的时点：数据库、文件（本地的根目录，或 S3 的前缀）与签名密钥（“运维”的“本地文件存储”“签名密钥”）。
 
 - **备份**：数据库以 `pg_dump -Fc`（分用两个角色时另以超级用户存 `pg_dumpall --globals-only`：角色不在库的备份里）；文件根目录原样拷贝（`cp -a`），或 S3 前缀下的全部对象；签名密钥（示例 compose 的在 Linux 上属 65532、`600`，拷要 `sudo cp -p nerve-jwt.pem …`，连同 `.env`）。**先库后文件**：对象只由行决定、定稿之后不改写，库之后拷的文件盖住库里引用的全部对象；反过来，两步之间上传的附件有行而没有字节。S3 不能靠桶的版本（启动时拒开过版本控制的桶）。
-- **恢复**到新的库与新的目录或前缀，**不能**指向生产的根目录或前缀：清理会删掉没有行引用、存入早于 24 小时的对象，即生产在这份备份之后上传的。用同一把签名密钥，没有它时照“运维”的“签名密钥”。以超级用户执行全局对象时有一条错误 `role "postgres" already exists`，可以不管；同名的角色（`postgres` 在内）的口令变成原服务器的。备份那一刻正在运行的后台任务恢复出来仍是 `running`：同名的周期任务（例如文件的清理 `asset.cleanup`）要等 River 把它当作卡住的任务救回（它开始运行一小时之后）才再排，所以至多晚约一小时；清理因此只会少删，不会多删。
+- **恢复**到新的库与新的目录或前缀，**不能**指向生产的根目录或前缀：清理会删掉没有行引用、存入早于 24 小时的对象，即生产在这份备份之后上传的。用同一把签名密钥，没有它时照“运维”的“签名密钥”。以超级用户执行全局对象时有一条错误 `role "postgres" already exists`，可以不管；同名的角色（`postgres` 在内）的口令变成原服务器的。备份那一刻正在运行的后台任务恢复出来仍是 `running`：同名的周期任务（例如文件的清理 `asset.cleanup`）要等 River 把它当作卡住的任务收走（它开始运行 5 分钟之后）才再排，赶不上启动时的那一次就等下一个间隔，所以文件的清理至多晚约一小时；清理因此只会少删，不会多删。
 - **先以 `webhook.delivery_enabled=false` 起**（`NERVE_WEBHOOK__DELIVERY_ENABLED=false`），起来之后先看启动日志第一条的 `webhook.delivery_enabled` 是 `false`，再核对数据，之后去掉它重起。关着时写不排投递，测试投递答 409；备份那一刻排着的投递，在 nerve 当选 River leader 之后的第一次补链（通常几秒，至多二十来秒）全部丢弃，之后打开也不补投（接替生产的恢复照这个次序做，那些投递就没有了）。指向生产的 Webhook 没有服务器管理员的命令可改，要由各工作区的管理员在页面或接口上改掉或停用。预发与演练的实例一直关着，只有接替生产才打开。
 
 单个程序、两个角色（同“安装（单个程序）”），以 root 执行。M8 的部署演练照这个次序备份与恢复：库的几步以等价的命令在容器里执行，它的夹具核对其中六条库命令（存角色、存库、建库、`pg_restore`、`migrate up`、授权）依次在这里；`umask`、拷文件与密钥、`chown`、读 `nerve.env`、关投递与 `systemctl` 几行没有测试照着跑（发布说明的“本版没有运行过的”）：
@@ -298,7 +309,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 ```
 <!-- single-backup:end -->
 
-示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 在 `db` 的镜像里以 root 跑（`docker compose config --images db` 从 `compose.yaml` 读出这个镜像，`db` 没起也行）、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
 `compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
@@ -307,14 +318,14 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 umask 077
 mkdir -p backup
 docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
-docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
 sudo cp -p nerve-jwt.pem .env backup/
 # 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件（密钥仍以 sudo cp -p，保持 65532 与 600），在那里执行；
 # 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时，新目录的 .env 另写 COMPOSE_PROJECT_NAME=<另一个名字> 与 NERVE_PORT=<另一个端口>
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
 docker compose create nerve
-docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
+docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
 # 关着投递起：同目录的 compose.override.yaml 给 nerve 加这个变量（Compose 自动读它，environment 逐键合并）
 printf 'services:\n  nerve:\n    environment:\n      NERVE_WEBHOOK__DELIVERY_ENABLED: "false"\n' > compose.override.yaml
 docker compose up -d --wait
@@ -351,7 +362,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
 | `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_uploads`、`upload_rate`、`max_concurrent_reads`、`read_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率与期限、上传与读取各自的并发与限流 | “本地文件存储”“S3 存储” |
-| `log` | `level`、`format` | 日志的级别与格式 | — |
+| `log` | `level`、`format` | 日志的级别与格式 | “日志” |
 <!-- config-reference:end -->
 
 ### 运维
@@ -360,7 +371,9 @@ rm compose.override.yaml && docker compose up -d --wait
 
 - **工作项搜索扩展（M4/P8）**：PostgreSQL 镜像内须提供 `pg_trgm`（已在 `postgres:18.6` 实测）。迁移 `00029` 执行 `CREATE EXTENSION IF NOT EXISTS pg_trgm` 并建标题部分 GIN；迁移账户用有目标数据库 `CREATE` 权限的非 superuser owner 即可，不需要超级用户。Down 只删本迁移索引，保留可能预先存在或被其他对象共用的扩展。runtime 属于 `nerve_runtime` 并按 `deploy/runtime-grants.sql` 取得关系权限；`similarity` 等扩展函数依赖 PostgreSQL 默认 `PUBLIC EXECUTE`。若部署收回该默认权限，须向 runtime 显式授予搜索所需扩展函数的 EXECUTE，并核完整函数签名/授权目录，不能仅补表权限。P8的owner/runtime与生成类型实证见 [P8 review](docs/v0/M4-issue-core/reviews/P8-drafts-search-review.md)；最终locale、部署与维护交接留 M8。
 
-- **后台任务与自动归档（M4/P6–P9）**：`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认2，均须为正整数。`issue.auto_archive_interval` 默认24小时、测试环境2秒，最小1秒；River的 `periodic` 队列运行会话清理、工作项自动归档、物理清理与描述版本保留（M6/P4 起另有迭代的冻结 `planning.freeze_cycles`，见下一条），`default` 运行链接抓取与删除行任务（M6 起含模块链接的抓取与迭代、模块的删除行）。项目 `archive_in=0` 关闭自动归档，1–12按每月30天计；只归档完成/取消且 `updated_at` 到阈值的未归档工作项。系统活动和事件均无操作者。`clock.offset` 默认0，仅 `NERVE_ENV=test` 可设非零（可用 `NERVE_CLOCK__OFFSET` 覆盖），只影响业务时钟，不改变River调度、限速和等待期限；生产环境非零启动失败。配置及实测见 [P6 review](docs/v0/M4-issue-core/reviews/P6-issue-events-review.md)。
+- **后台任务与自动归档（M4/P6–P9）**：`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认4，均须为正整数；逐个项目地走、一回最多15分钟的周期任务有三种（自动归档、描述版本保留、迭代的冻结），启动时一起跑，之后每24小时又同时到点，4 是让它们之外还留一个给每10秒一次的 Webhook 补链。`issue.auto_archive_interval` 默认24小时、测试环境2秒，最小1秒；River的 `periodic` 队列运行会话清理、工作项自动归档、物理清理与描述版本保留（M6/P4 起另有迭代的冻结 `planning.freeze_cycles`，见下一条），`default` 运行链接抓取与删除行任务（M6 起含模块链接的抓取与迭代、模块的删除行）。项目 `archive_in=0` 关闭自动归档，1–12按每月30天计；只归档完成/取消且 `updated_at` 到阈值的未归档工作项。系统活动和事件均无操作者。`clock.offset` 默认0，仅 `NERVE_ENV=test` 可设非零（可用 `NERVE_CLOCK__OFFSET` 覆盖），只影响业务时钟，不改变River调度、限速和等待期限；生产环境非零启动失败。配置及实测见 [P6 review](docs/v0/M4-issue-core/reviews/P6-issue-events-review.md)。
+
+- **后台任务的失败**：每次失败记一条日志，还会再试的是 WARN `job failed; trying again`，放弃了的是 ERROR `job failed; given up`（任务里出了 panic 时是 `job panicked`，带调用栈）。都写明任务的种类（`kind`）、编号（`job_id`，即 `river_job` 的 `id`，参数在那一行的 `args` 里）、第几次、上限与原因。周期任务不与自己重叠：默认每天一次的三个（自动归档、描述版本保留、物理清理）失败之后约 6 分钟内一共试 5 次，别的只试一次；次数用完就等下一个间隔，从头再来。
 
 - **后台删除、保留与冻结（M4/P9、M6/P1、M6/P4、M7/P1b、M7/P3b）**：以下十三项支持同名环境覆盖；test的三个周期间隔（`cleanup.purge_interval`、`issue.trim_versions_interval`、`planning.freeze_interval`）为2s，其他默认值与基础配置相同。启动会记录有效配置，非法值启动失败。
 
@@ -382,21 +395,21 @@ rm compose.override.yaml && docker compose up -d --wait
 
   `cleanup.purge_deleted` 是一个无参周期任务，一次读取业务时钟固定截止点，依次调用asset→notification→navigation→issue→planning→project→workspace→identity。每表按id键集分批、每批独立提交，只选择 `deleted_at < cutoff`；精确截止点和较新的直接候选保留。父行的CASCADE可带走仍活或较新的子行。不物理删除账户；会话仍由原会话清理任务负责。
 
-  `planning.freeze_cycles`（M6/P4）在 `periodic` 队列，启动时与此后每 `planning.freeze_interval` 一次：不加锁取有未冻结、`end_date` 不晚于UTC今天的迭代的项目，再每个项目一个事务，先取项目行锁、锁后读业务时钟，把按项目时区已结束的迭代的进度（全部工作项，不按调用者过滤）写入 `cycles.progress_snapshot`，只写一次，不改 `updated_at`/`updated_by_id`；已归档的项目、关闭迭代的项目与已归档的迭代照样冻结。某个项目失败只回滚它自己的事务，任务接着做后面的项目；跑完把各项目的失败合并交River重试（只留前5个项目的错误、各带项目id，其余只计个数），已提交的项目不再是候选；任务的context结束（取消或超时）时立即停，交回此前的失败与context的错误。
+  `planning.freeze_cycles`（M6/P4）在 `periodic` 队列，启动时与此后每 `planning.freeze_interval` 一次：不加锁取有未冻结、`end_date` 不晚于UTC今天的迭代的项目，再每个项目一个事务，先取项目行锁、锁后读业务时钟，把按项目时区已结束的迭代的进度（全部工作项，不按调用者过滤）写入 `cycles.progress_snapshot`，只写一次，不改 `updated_at`/`updated_by_id`；已归档的项目、关闭迭代的项目与已归档的迭代照样冻结。某个项目失败只回滚它自己的事务，任务接着做后面的项目；跑完把各项目的失败合并成这一次的错误（只留前5个项目的错误、各带项目id，其余只计个数），没冻结成的由下一个间隔再做，已提交的项目不再是候选；任务的context结束（取消或超时）时立即停，交回此前的失败与context的错误。
 
   `issue.trim_description_versions` 对每个未删除项目分别加N锁、开事务；已归档项目和工作项仍参与。只保留活工作项的活版本按 `last_saved_at DESC,id DESC` 排序的最新20条，不产生审计改写、动态或事件。软删版本由purge回收。
 
   项目/工作区DELETE在原事务同步完成M3行，并投递 `issue.delete_rows`；每个本次删除项目一条project任务，工作区另投一条workspace_drafts任务（零项目也投，更早删除的项目不重归属）。提交后即使issue行尚未分批软删，相关API已不可见；204不表示后台任务全部完成。任务始终沿用原请求At/By。同一事务里还为每个本次删除项目投递一条 `planning.delete_rows`（参数为项目id与原At/By），按 `planning.delete_batch` 分批软删该项目的迭代、模块、模块成员、模块链接与迭代页、模块页的个人偏好（`cycles → modules → module_members → module_links → cycle_user_properties → module_user_properties`，父先于子），不取项目锁，超出 `planning.delete_budget` 时由River续跑；工作项在迭代、模块里的归属（`cycle_issues`、`module_issues`）是issue的表，随 `issue.delete_rows` 软删。
 
-  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次，末次失败记 `notification fan-out exhausted`；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `notification.delete_batch` 分批软删，超出 `notification.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
+  `notification.fanout`（M7/P1b）在 `default` 队列：工作项、评论、链接、关联、附件的写与自动归档有可通知的变化时，订阅者在写的同一事务里投递（一次发布的一批事件一次批量插入），参数是事件本身，描述与评论的 HTML 置空；nerve 自己的写（自动归档）的任务以最低优先级插入，几万个的积压在后台排空（每 100 毫秒至多取 `jobs.default_workers` 个）时，人的写的通知与别的任务排在它前面；别的任务持续到得比排空快时它们一直等，之后照常发出。任务先以 `FOR SHARE` 锁工作项行（已删除则什么都不写），之后只做不加锁的读，按此刻的 `issue.read` 与只看自己复核收件人，一条 `INSERT … ON CONFLICT DO NOTHING` 写出 `notifications`，重试不多写；超时30秒、最多5次；等锁超过 `database.lock_timeout` 时出错交River重试。工作项删除在原事务软删它的通知；项目/工作区删除为每个项目投一条 `notification.delete_rows`：先等该项目的工作项都被 `issue.delete_rows` 软删（每500毫秒snooze一次，以任务的创建时刻计满1小时仍未删完就报错交River退避），再按 `notification.delete_batch` 分批软删，超出 `notification.delete_budget` 时续跑。见 [P1b spec](docs/v0/M7-collaboration/specs/P1b-notification-core.md) §2.8、§2.9。
 
   已存视图、收藏与最近访问（M7/P3b、P3c、P3d）：项目/工作区删除在同一事务为每个本次删除项目投一条 `navigation.delete_rows`（参数为范围 `project`、项目id与原At/By），工作区另投一条范围 `workspace` 的（只删不属于项目的行：工作区视图、文件夹与工作区视图的收藏，零项目也投）；任务按表的步骤删，项目范围依次为视图、收藏、最近访问，工作区那一步先文件夹、后条目；不等工作项、不取项目或工作区的锁，按 `navigation.delete_batch` 以id升序分批加锁软删（已被连带软删的行不改写），超出 `navigation.delete_budget` 时续跑。迭代、模块的删除与归档、项目的归档、视图的删除在原事务里软删所有人对目标的收藏；工作项删除在原事务里软删所有人指向它的最近访问。见 [P3b spec](docs/v0/M7-collaboration/specs/P3b-views.md) §2.7、[P3c spec](docs/v0/M7-collaboration/specs/P3c-favorites.md) §2.6、[P3d spec](docs/v0/M7-collaboration/specs/P3d-recents.md) §2.6。
 
-  删除预算采用monotonic运行时钟；还有候选时以 `JobSnooze(0)` 继续，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试；末次失败记录 `issue row deletion exhausted`。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
+  删除预算采用monotonic运行时钟；还有候选时以 `JobSnooze(0)` 继续，不消耗真实失败attempt。worker超时为预算+5s，真实错误按River默认最多25次尝试。数据库阻塞不承诺必在额外5s内结束。任务失败/耗尽后窗口仍隐藏；超过保留期的父project/workspace物理清理可通过CASCADE回收子链，迟到任务无害。迟到软删与父purge恰好交叠允许原40P01交River重试收敛，不承诺全系统无死锁。
 
   六配置、runtime角色、失败/窗口及实测入口见 [P9 review](docs/v0/M4-issue-core/reviews/P9-purge-review.md)。六项目各660000行的规模原件和全部160个存活邻居读写样本见 [P9 spec附录B](docs/v0/M4-issue-core/specs/P9-purge.md)；数据只代表记录的机器/数据库/池/缓存与observer条件，M8继续承担部署与超目标规模评估。
 
-- **本地文件存储**：`files.driver=local`，`files.local.root` 默认为相对于 nerve **进程工作目录**的 `./data/files`；生产部署应通过 `NERVE_FILES__LOCAL__ROOT` 指定稳定的绝对路径，并让服务进程独占该目录。数据库备份不包含文件字节，备份时需一起保存文件根目录及签名密钥，恢复到彼此一致的时点。周期清理会删除没有数据库行引用、早于 24 小时的对象，所以恢复出的数据库或预发实例不能指向同一个目录（S3 时同一个前缀）。按基础配置（`files.driver: local`，出厂的大小、期限与限速），头像、工作区图标、项目封面、附件、正文图片和评论文件的字节都在这个目录里；默认部署演示（"端到端测试"一节）照本节的步骤部署，在三个浏览器中逐一上传，重启后全部重读。
+- **本地文件存储**：`files.driver=local`，`files.local.root` 默认为相对于 nerve **进程工作目录**的 `./data/files`；生产部署应通过 `NERVE_FILES__LOCAL__ROOT` 指定稳定的绝对路径，并让服务进程独占该目录。数据库备份不包含文件字节，备份时需一起保存文件根目录及签名密钥，恢复到彼此一致的时点。周期清理会删除没有数据库行引用、早于 24 小时的对象，所以恢复出的数据库或预发实例不能指向同一个目录（S3 时同一个前缀）。按基础配置（`files.driver: local`，出厂的大小、期限与限速），头像、工作区图标、项目封面、附件、正文图片和评论文件的字节都在这个目录里；默认部署演示（"端到端测试"一节）照本节的步骤部署，在三个浏览器中逐一上传，重启后全部重读。根目录的 `objects` 与 `tmp` 里（S3 是前缀之下）不能有别的东西，它们的子目录里也一样。有一个（NAS 自己建的文件夹、Finder 的 `.DS_Store`、在 S3 控制台里建的“文件夹”，替前缀本身建的也算），清理就在那里停下：在 `objects` 里的，没有数据库行引用的对象不再删；在 `tmp` 里的，没传完的残留不再删。每个 `files.cleanup_interval`（默认 1 小时）记一条 ERROR `job failed; given up`（`kind` 是 `asset.cleanup`），错误里写着它在哪、叫什么；拿走它，下一个间隔照常清理。
   - 文件签名从同一 Ed25519 密钥按用途派生；保持目录和密钥后，重启不使未过期文件链接失效。换密钥或 dev/test 使用临时密钥重启后，旧上传/读取链接失效；存储文件不会因此删除。
   - 文件传输独占 `/static/local/{key}`，`static` 从既有预留名字转为服务端路径；`/assets` 仍是构建资源。开发时由 Vite 的具名传输插件送到 Go；生产反向代理应将 `/static` 完整送到 nerve，保留方法/query/响应缓存头，不将它映射成磁盘静态目录或统一设为公共长期缓存。代理日志不得记录签名 query。
   - 普通 JSON 接口的请求体和期限保持原值；原始文件传输按文件大小、最低速率、空闲期限和最大时长单独约束，见 [M5/P1 spec](docs/v0/M5-files/specs/P1-local-storage.md#25-期限并发和配置)。上传与读取（显示图片、下载）各有自己的并发名额和按客户端 IP 的限流，互不占用：上传是 `files.max_concurrent_uploads` 与 `files.upload_rate`，名额满了立即答 503；读取是 `files.max_concurrent_reads` 与宽得多的 `files.read_rate`，名额满了先等几秒，仍等不到才答 503。同一个出口 IP 后面的人共用一份限流：页面上有图片加载失败，而日志里有 `bucket` 是 `file_read` 的 `rate limited` 时，调大 `files.read_rate`。
@@ -413,6 +426,30 @@ rm compose.override.yaml && docker compose up -d --wait
 
   Webhook 的密钥（`nrv_whs_` 开头，接收端以它验签）以从签名密钥派生的钥封存在库里：只恢复库而没有同一把签名密钥，或换了签名密钥，全部 Webhook 在页面上显示“密钥不可用”（接口的 `secret_available: false`），投递时停用为 `secret_unavailable`；工作区管理员给每个 Webhook 换一次密钥即恢复。dev、test 没有配置签名密钥时用临时密钥，每次重启都是这样。
 - **反向代理**：nerve 前面有反向代理（例如 Caddy）时，把代理的地址写进 `server.trusted_proxies`（CIDR 列表；环境变量用逗号分隔，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`）。只有连接的对端在这个列表中时，nerve 才从 `X-Forwarded-For` 自右向左取第一个不可信的地址作为客户端 IP。不配置时，所有请求都算作代理的地址：按 IP 的限流（匿名请求、登录、注册、认证失败、本地存储的上传与读取）让所有人共用一份额度；nerve 第一次收到不可信对端带来的 `X-Forwarded-For` 时记一条 WARN 提醒。代理必须往 `X-Forwarded-For` 里写不带端口的 IP 地址：某一项带端口或是主机名时，nerve 在转发它的那个代理处停下，这个代理后面的客户端都算作代理的地址（第一次遇到时同样记一条 WARN）。只信任你自己的代理的地址：`0.0.0.0/0`、`::/0` 这样信任所有地址的前缀让任何客户端都能自己选 IP，启动时被拒绝。IPv6 客户端按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
+  - **Caddy 的例子**：`/etc/caddy/Caddyfile` 写成下面这样，HTTPS、压缩、转发就都有了，域名换成自己的。域名要解析到这台机器，80 与 443 端口要从公网连得到：证书由 Caddy 自己申请、续期。`caddy validate --config /etc/caddy/Caddyfile` 的最后一行是 `Valid configuration` 之后，再 `sudo systemctl reload caddy`。
+
+    ```
+    nerve.example.com {
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:8080
+    }
+    ```
+
+    用别的代理时也要开压缩（上面的 `encode` 一行）：nerve 自己不压缩，第一次打开登录页要下载约 2.4 MB，压缩之后约 0.7 MB。
+  - **可信代理填什么**：代理与 nerve 在同一台机器上，nerve 是单个程序时填 `127.0.0.1/32`。nerve 在示例 compose 里时不是它：连接由 Docker 转进容器，nerve 看到的对端是 compose 网络的网关，即网段的第一个地址。网段不写明时由 Docker 分，`down` 之后再 `up` 可能换一个，所以把它一起定住：
+    1. 在 `compose.yaml` 里去掉两处的注释：`NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32` 一行，和文件末尾的 `networks` 一段（`subnet: 10.231.0.0/24`）。这台机器已经在用这一段（`ip route` 看得到）时换一段，两处一起改。
+    2. 已经起着的，先 `docker compose down`（不带 `-v`，库与文件都还在），再 `docker compose up -d --wait`。只 `up` 不行：网段换不过来，nerve 也可能起不来。
+    3. 经代理打开一次页面，再执行下面第一条命令。什么都不印就对了；印出一条告警时，里面的 `peer` 就是 nerve 看到的地址，照它填。
+
+    不想定住网段时，把第二条命令印出的地址加上 `/32` 填进去，以后每次 `down` 再 `up` 都重新看一次。两条命令都在放 `compose.yaml` 的目录里执行：
+    <!-- compose-proxy:begin -->
+    ```bash
+    docker compose logs nerve | grep 'not a trusted proxy'
+    docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q nerve)"
+    ```
+    <!-- compose-proxy:end -->
+
+    `NERVE_BIND` 保持默认的 `127.0.0.1`：放开之后，别人能绕过代理直接连进来。
 - **HTTPS**：放在公网上的部署用 HTTPS（例如在前面加 Caddy，按上一条配置 `server.trusted_proxies`）。直接用 HTTP 部署也可以，例如在局域网里打开 `http://192.168.1.20:8080`：这时浏览器不在安全上下文中，没有 `navigator.locks`，同一个浏览器的多个标签页改用 localStorage 的租约轮流续期。租约不是原子的：极少数情况下两个标签页同时续期，或者持有租约的标签页被浏览器冻结超过 10 秒、另一个标签页接着续期，都可能触发刷新令牌的重复使用检测，用户要重新登录（M2 设计 7.1、§16）。
 - **CSP**：nerve 给每个页面（HTML 响应）设 `Content-Security-Policy`：内联脚本按 `index.html` 里各自的 SHA-256 放行，请求只能发往本站（`connect-src 'self'`）；`files.driver=s3` 时只为存储的实际来源放开 `img-src` 与 `connect-src`。前端和接口必须同源；反向代理不要改写或另加这个响应头。
 - **接口文档（M8/P3b）**：`GET /api/v0/openapi.json` 公开（不要令牌），答这个实例的 OpenAPI 3.1 文档，即构建时嵌进程序的 `server/internal/platform/apidoc/openapi.json`（约 0.7 MB，原样、不压缩）。`ETag` 是这些字节的 SHA-256；200 与 304 都带 `Cache-Control: no-cache`：浏览器存一份，每次带 `If-None-Match` 重验，没变答 304、不重传——这是 `/api/` 下的回答一律 `no-store` 的特意例外，只在这一个操作（负责人 2026-12-09：这份文档公开、不带凭证、对谁都一样）。不需要配置：文档的 `servers` 是相对的 `/`，即提供它的实例本身。
@@ -458,14 +495,21 @@ rm compose.override.yaml && docker compose up -d --wait
 - **迁移**：prod 默认不在启动时迁移（`database.auto_migrate: false`），先执行 `nerve migrate up`，再 `nerve serve`。
   - **迁移和服务分用两个数据库角色时**（表的所有者执行迁移，服务用另一个角色），服务的角色需要的权限全部写在 [`deploy/runtime-grants.sql`](deploy/runtime-grants.sql)：业务表的读写，River 的表和序列，`river_job` 的 `MAINTAIN`（River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建它的索引，需要 PostgreSQL 17 起），`goose_db_version` 的读（`/readyz` 靠它判断迁移是否已完成）。按表给读写（DML），不给 `TRUNCATE`、`REFERENCES`、`TRIGGER` 和 DDL。函数和类型不在文件里：PostgreSQL 默认让 PUBLIC 执行函数、使用类型，River 的 `river_job_state_in_bitmask` 和 `river_job_state` 靠的就是它；迁移收回了 PUBLIC 的这些权限时，把它们加进文件。文件授权给组角色 `nerve_runtime`：先建一次组角色，服务登录用的角色加入它，例如 `CREATE ROLE nerve_runtime NOLOGIN;`、`CREATE ROLE nerve_app LOGIN PASSWORD '…' IN ROLE nerve_runtime;`。
   - **每次 `nerve migrate up` 之后**，以表的所有者执行一次这个文件，例如 `psql -v ON_ERROR_STOP=1 -f deploy/runtime-grants.sql`：新的迁移可能加了表，文件逐个列出表和序列；重复执行没有影响。
-  - 少了 River 的权限时 `/readyz` 仍是 200，River 的任务（会话清理、自动归档、迭代冻结、链接抓取、物理清理、描述版本保留、删除行）和索引重建因 `permission denied`（42501）失败，只记在日志里；少了业务表的权限时接口请求失败（只少了 `api_activity_logs` 的权限时写请求照常成功，调用日志整批丢弃（WARN `api call log dropped` 带上 `permission denied`），读它的 `GET /api/v0/me/api-calls` 答 500，`cleanup.expire_logs` 每次失败、记一条 ERROR `expire logs failed`，River 的表里是 `discarded`，投递记录照删、下一个间隔（`cleanup.expire_logs_interval`，从当选 River leader 的进程开始排期起算（单进程即进程启动），不对齐整点）照投）；少了 `goose_db_version` 的读时 `/readyz` 是 503。`server/internal/bootstrap/runtime_role_test.go` 用恰好这些权限的角色运行 nerve（就绪、会话清理、索引重建），`public` 里有表、视图、序列或函数的权限与文件不符时失败。P7 的 `issue_link_runtime_test.go` 另以受限角色验证链接真实 CRUD、自动任务 completed 和 metadata 更新，重跑 grants 后未列入授权的额外表仍报 42501。 P9的 `purge_runtime_test.go` 以真实受限角色记录四模块清理次序；`TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects` 等准确workspace_drafts任务completed后核原请求审计与邻workspace不变，权限证据见P9 review。
+  - 少了 River 的权限时 `/readyz` 仍是 200，River 的任务（会话清理、自动归档、迭代冻结、链接抓取、物理清理、描述版本保留、删除行）和索引重建因 `permission denied`（42501）失败，只记在日志里；少了业务表的权限时接口请求失败（只少了 `api_activity_logs` 的权限时写请求照常成功，调用日志整批丢弃（WARN `api call log dropped` 带上 `permission denied`），读它的 `GET /api/v0/me/api-calls` 答 500，`cleanup.expire_logs` 每次失败、记一条 ERROR `job failed; given up`，River 的表里是 `discarded`，投递记录照删、下一个间隔（`cleanup.expire_logs_interval`，从当选 River leader 的进程开始排期起算（单进程即进程启动），不对齐整点）照投）；少了 `goose_db_version` 的读时 `/readyz` 是 503，`nerve users` 与 `nerve workspaces` 报错退出（它们先核库的版本）。`server/internal/bootstrap/runtime_role_test.go` 用恰好这些权限的角色运行 nerve（就绪、会话清理、索引重建、管理命令），`public` 里有表、视图、序列或函数的权限与文件不符时失败。P7 的 `issue_link_runtime_test.go` 另以受限角色验证链接真实 CRUD、自动任务 completed 和 metadata 更新，重跑 grants 后未列入授权的额外表仍报 42501。 P9的 `purge_runtime_test.go` 以真实受限角色记录四模块清理次序；`TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects` 等准确workspace_drafts任务completed后核原请求审计与邻workspace不变，权限证据见P9 review。
 - **数据库的 locale**：用 UTF-8 的 locale 初始化数据库（官方的 PostgreSQL 镜像是 `en_US.utf8`）。标签的名称在项目内不分大小写，按数据库的 `LC_CTYPE` 折叠（`lower(name)`）：以 `C` 初始化的数据库只折叠 ASCII，`Ä` 与 `ä` 算两个名称（M3/P7b spec 第 7 节）。
-- **等锁的期限**：接口请求的事务在数据库里每一次等锁至多 `database.lock_timeout`（默认 5 秒）；到期时这个事务整个回滚，请求得到 503 `server_busy`，带 `Retry-After: 1`，客户端隔这么久重发同一个请求。通知的“全部已读”分批提交：中途得到 503 时，前面几批已经标好，重发接着标剩下的。这个期限加上 `issue.write_gate.max_wait`（下一条）必须短于 `server.request_timeout`，否则 nerve 拒绝启动。与接口争同一批行的后台任务（工作项、迭代与模块、通知、视图的）用同一个上限，到期由 River 重试；投递 Webhook、清理文件的任务和命令行（`nerve users`、`nerve workspaces`）没有这个上限，命令一直等到锁放开或被操作的人打断。
+- **等锁的期限**：接口请求的事务在数据库里每一次等锁至多 `database.lock_timeout`（默认 5 秒）；到期时这个事务整个回滚，请求得到 503 `server_busy`，带 `Retry-After: 1`，客户端隔这么久重发同一个请求。通知的“全部已读”分批提交：中途得到 503 时，前面几批已经标好，重发接着标剩下的。这个期限加上 `issue.write_gate.max_wait`（下一条）必须短于 `server.request_timeout`，否则 nerve 拒绝启动。与接口争同一批行的后台任务（工作项、迭代与模块、通知、视图的）用同一个上限，到期算那一次任务失败（“后台任务的失败”）；投递 Webhook、清理文件的任务和命令行（`nerve users`、`nerve workspaces`）没有这个上限，命令一直等到锁放开或被操作的人打断。
 - **工作项的写闸门**：一个项目上的工作项的写，每个进程里至多 `issue.write_gate.per_project`（默认 2）个同时在数据库里；多的在进程里排队，至多 `issue.write_gate.max_queue`（默认 64）个，每个至多等 `issue.write_gate.max_wait`（默认 2 秒）。排满、等不到或在闸门上请求到期的写同样得到 503 `server_busy`，带 `Retry-After: 1`。闸门让一个热的项目上的工作项的写至多占用连接池（`database.max_conns`，默认 10）里的这么多个连接：同时热的项目少于 `max_conns / per_project`（默认 5）个时，别的项目的读写不排在这些写后面；达到这个数（默认 5 个）或更多的项目同时热时（比如删除一个大的工作区，它的每个项目上都有写在等行锁），等锁的写仍能占满连接池，别的请求在池的队列里等到这些写等锁到期。部署多个 nerve 进程时每个进程各有这么多个：连接池的大小怎样配合 `per_project`、同时热的项目数和进程数，由 M8 的部署说明定。
+- **503 的原因**：接口请求（文件的上传与读取也算）答 503 时，日志里有一条 WARN `API request not served`，带请求 id、方法、路径与错误码，`error` 写明是哪一种：写闸门排满（`write gate: gate: the queue is full`）、在闸门上等得太久（`write gate: gate: waited too long`）、等锁到期（`lock timeout`）、密码哈希排满（`password hashing is saturated`）、本地文件存储上传的名额满了（`the upload slots`）、等读取的名额等得太久（`the read slots`），或者文件存储出错。回答里不写原因。要不要调 `issue.write_gate`、`database.lock_timeout`、`auth.password`、`files.max_concurrent_uploads`（上传）或 `files.max_concurrent_reads`（读取），先看它。
 - **只支持一个 nerve 进程连一个库**：Webhook 的在途上限与慢链的标记、按项目的写闸门（上一条）、接口调用日志的缓冲都在进程里；几个 nerve 进程连同一个库时这些上限各算各的，在途的投递、占用的连接与排队的写都按进程数放大。v0 不支持多副本。
-- **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 1 小时后才把它当作卡住的任务重新排入重试。
+- **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 5 分钟之后（任务自己的期限更长时，在那个期限之后）才把它当作卡住的任务：还有次数的重新排入重试，次数用完的放弃，其中的周期任务由下一个间隔重来。
 - **停机时 River 的日志**：nerve 启动后的最初几秒内停机时，River 可能记几条 ERROR：它的维护服务还在错开启动时是 `maintenance.PeriodicJobEnqueuer: Error starting transaction`（`context canceled`）；nerve 还没记 `jobs started` 时，还可能有 `notifier.Notifier: Error running listener (will attempt reconnect after backoff)` 等几条 `conn closed`。这是 River 停止时自己记的，不是故障：退出码为 0，没有任务停在 `running`，没有连接泄漏；这次没投递的会话清理，下次启动时投递。运行中的 nerve 停机，只有恰好落在清理任务投递的那几毫秒（每 `auth.session_cleanup_interval` 一次）才会出现第一条。River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建 `river_job` 的索引；停机打断重建时，River 先删掉没建完的 `*_ccnew` 索引再停下，这次删除最多等 15 秒。有访问过 `river_job` 的长事务挡住删除、超过 `jobs.shutdown_timeout` 加 1 秒时，nerve 记 ERROR（`jobs still running …`）并以退出码 1 退出；挡满 15 秒时索引留下，River 此后跳过这个索引，每次重建都记 WARN `maintenance.Reindexer: Found reindex artifact … skipping reindex`：用 `DROP INDEX CONCURRENTLY` 删掉这条 WARN 的 `artifact_names` 中列出的索引。迁移和服务分用两个角色时，索引属于表的所有者，服务的角色删不掉它（River 停机时的那次删除也会因此失败，索引留下）：由表的所有者执行这条删除。
 - **内存（M8/P7c）**：空闲的 nerve 常驻（`VmRSS`）约 55 MB，其中约 35 MB 是程序文件页（`RssFile`：程序代码与嵌入的网页资源，系统需要时可收回）；发布前的内存实测（`test:release-measure`，照“安装（示例 compose）”起镜像，K16）以空闲 600 秒的堆内存（`RssAnon`）判，须低于 50 MB。登录时每个并发的 argon2 约另占 19 MiB、至多四个约 76 MiB，几分钟后才还给系统，给容器设内存上限时照峰值留。
+- **日志**：nerve 每个请求记一行（探针 `/healthz`、`/readyz` 除外），启动、告警与出错也在里面；出了事先看这里。
+  - **去哪看**：示例 compose 里 `docker compose logs nerve`，加 `-f` 跟着看，加 `--since 1h` 只看最近一小时；数据库与迁移的把 `nerve` 换成 `db`、`migrate`。单个程序照 systemd 单元的样例跑时是 `journalctl -u nerve`。
+  - **留多少**：示例 compose 的每个容器留最近的 50 MB（5 个文件，每个 10 MB），满了自动删最旧的；一个请求约 0.3 KB，50 MB 大约是最近 15 万个请求。单个程序的由 journald 自己限制大小。
+  - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
+  - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
+  - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。
 
 ## 链接抓取与出站安全
 

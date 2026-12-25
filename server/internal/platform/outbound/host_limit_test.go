@@ -75,8 +75,8 @@ func TestParseTargetBoundsTheHostInBytes(t *testing.T) {
 // Get checks each hop's URL with parseTarget before net/http sees it, so a
 // link, or a redirect's Location, whose host is longer than 1024 bytes is
 // ErrBlocked before net/http converts it with IDNA, a conversion that
-// ignores the deadline and costs the host's distinct code points times
-// their count (the limited re-review of M8 P2b, outside its scope 1). The
+// ignores the deadline and costs more with each of the host's labels
+// (maxHostBytes; the limited re-review of M8 P2b, outside its scope 1). The
 // conversion runs right before the dial, which looks the converted name
 // up: at 1024 bytes the resolver is asked for IDNA's ASCII form, so the
 // conversion ran; at 1025 neither the resolver nor the dialer is ever

@@ -15,6 +15,11 @@ import (
 // the id of its schedule.
 const AutoArchiveKind = "issue.auto_archive"
 
+// autoArchiveTimeout bounds a run: a transaction for each project whose
+// policy asks for archival, one after another, however many there are. A
+// project done stays done, so the next attempt goes on where this one ended.
+const autoArchiveTimeout = 15 * time.Minute
+
 // AutoArchiveUseCase is the use case the job runs: app.AutoArchive.
 type AutoArchiveUseCase interface {
 	Execute(ctx context.Context) (int, error)
@@ -43,12 +48,18 @@ func (w *AutoArchiveWorker) Work(ctx context.Context, _ *river.Job[AutoArchiveAr
 	return err
 }
 
+// Timeout is autoArchiveTimeout.
+func (w *AutoArchiveWorker) Timeout(*river.Job[AutoArchiveArgs]) time.Duration {
+	return autoArchiveTimeout
+}
+
 // AutoArchiveJob schedules archival when the server starts, then every
-// interval (issue.auto_archive_interval).
+// interval (issue.auto_archive_interval), a day by default: a run that fails
+// does not wait for the next one but is tried again, five times in all, over
+// about six minutes.
 func AutoArchiveJob(uc AutoArchiveUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewAutoArchiveWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: AutoArchiveArgs{}, Interval: interval, ID: AutoArchiveKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewAutoArchiveWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: AutoArchiveArgs{}, Interval: interval, ID: AutoArchiveKind, RunOnStart: true, MaxAttempts: 5},
 	}
 }

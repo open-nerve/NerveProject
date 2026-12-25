@@ -3,6 +3,7 @@ package httpadapter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/gate"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 const uploadResponseGrace = 5 * time.Second
@@ -21,20 +23,25 @@ const uploadResponseGrace = 5 * time.Second
 // and write timeouts go on while it waits: this is far below the shipped ones.
 const readSlotWait = 5 * time.Second
 
-// claim takes one of slots for r and returns its release. When it gets none it
-// answers r itself: 503 server_busy, or 499 when r's client went away while it
+// slots bound how many transfers of a kind run at once.
+type slots struct {
+	kind string // "upload" or "read", for the log
+	gate *gate.Keyed[struct{}]
+}
+
+// claim takes one of s for r and returns its release. When it gets none it
+// answers r itself: 503 server_busy, whose cause goes with it for the log
+// (httpserver.APIErrors.Write), or 499 when r's client went away while it
 // waited.
-func (t *Transfer) claim(w http.ResponseWriter, r *http.Request, slots *gate.Keyed[struct{}]) (func(), bool) {
-	release, err := slots.Enter(r.Context(), struct{}{})
-	switch {
-	case err == nil:
+func (t *Transfer) claim(w http.ResponseWriter, r *http.Request, s slots) (func(), bool) {
+	release, err := s.gate.Enter(r.Context(), struct{}{})
+	if err == nil {
 		return release, true
-	case errors.Is(err, gate.ErrFull), errors.Is(err, gate.ErrTimeout):
-		w.Header().Set("Retry-After", "1")
-		transferProblem(w, http.StatusServiceUnavailable, "server_busy")
-	default:
-		t.failed(w, r, err)
 	}
+	if errors.Is(err, gate.ErrFull) || errors.Is(err, gate.ErrTimeout) {
+		err = fmt.Errorf("%w (the %s slots: %w)", shared.ServerBusy(time.Second), s.kind, err)
+	}
+	t.failed(w, r, err)
 	return nil, false
 }
 

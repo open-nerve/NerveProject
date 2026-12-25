@@ -152,11 +152,13 @@ func (c *Client) request(ctx context.Context, transport *http.Transport, method 
 // maxHostBytes bounds a URL's host as given, in bytes, once url.Parse has
 // decoded it and before anything converts it: net/http converts a host
 // that is not ASCII with IDNA right before it dials, a conversion that
-// ignores the request's deadline and costs the host's distinct code points
-// times their count (the limited re-review of M8 P2b, outside its scope
-// 1). It is the webhook domain's maxRawHostBytes (webhook/domain/url.go),
-// the same number for the same reason (M8 P2c spec R1); a platform package
-// imports no module, so the two are not one constant.
+// ignores the request's deadline (the limited re-review of M8 P2b, outside
+// its scope 1). Punycode costs a label its distinct code points times their
+// count; IDNA itself refuses a label of more than 256 code points, but takes
+// as many labels as the host has, and this bounds those. It is the webhook
+// domain's maxRawHostBytes (webhook/domain/url.go), the same number for the
+// same reason (M8 P2c spec R1); a platform package imports no module, so the
+// two are not one constant.
 const maxHostBytes = 1024
 
 // parseTarget is the syntax check of every hop of Get, of Admit and of

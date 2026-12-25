@@ -2,7 +2,6 @@ package riveradapter
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -41,27 +40,23 @@ type DeleteRowsUseCase interface {
 	Execute(ctx context.Context, project uuid.UUID, at time.Time, by uuid.UUID, enqueued time.Time) (app.DeleteRowsResult, error)
 }
 
-// DeleteRowsWorker hands the use case the job's enqueueing, snoozes while
-// the project's work items are being deleted and at the budget, and logs the
-// last failed attempt.
+// DeleteRowsWorker hands the use case the job's enqueueing, and snoozes while
+// the project's work items are being deleted and at the budget; its error
+// makes River retry the job.
 type DeleteRowsWorker struct {
 	river.WorkerDefaults[DeleteRowsArgs]
 	uc     DeleteRowsUseCase
 	budget time.Duration
-	logger *slog.Logger
 }
 
-func NewDeleteRowsWorker(uc DeleteRowsUseCase, budget time.Duration, logger *slog.Logger) *DeleteRowsWorker {
-	return &DeleteRowsWorker{uc: uc, budget: budget, logger: logger}
+func NewDeleteRowsWorker(uc DeleteRowsUseCase, budget time.Duration) *DeleteRowsWorker {
+	return &DeleteRowsWorker{uc: uc, budget: budget}
 }
 
 func (w *DeleteRowsWorker) Work(ctx context.Context, job *river.Job[DeleteRowsArgs]) error {
 	a := job.Args
 	result, err := w.uc.Execute(ctx, a.ProjectID, a.At, a.By, job.CreatedAt)
 	if err != nil {
-		if job.Attempt >= job.MaxAttempts {
-			w.logger.ErrorContext(ctx, "notification row deletion exhausted", slog.Int64("job_id", job.ID), slog.String("project_id", a.ProjectID.String()), slog.Any("error", err))
-		}
 		return err
 	}
 	switch {
@@ -78,6 +73,6 @@ func (w *DeleteRowsWorker) Timeout(*river.Job[DeleteRowsArgs]) time.Duration {
 }
 
 // DeleteRowsJob declares the request-driven worker.
-func DeleteRowsJob(uc DeleteRowsUseCase, budget time.Duration, logger *slog.Logger) jobs.Job {
-	return jobs.Job{Worker: jobs.Register(NewDeleteRowsWorker(uc, budget, logger))}
+func DeleteRowsJob(uc DeleteRowsUseCase, budget time.Duration) jobs.Job {
+	return jobs.Job{Worker: jobs.Register(NewDeleteRowsWorker(uc, budget))}
 }

@@ -39,8 +39,10 @@ func (noCleanupParents) Deletions(context.Context, []assetapp.Host) (map[assetap
 	return nil, errors.New("orphan fixture unexpectedly read owner facts")
 }
 
-// Actual River persists a failed physical deletion and a snoozed inventory
-// position. A newly constructed runner/store resumes the same job and cutoff.
+// Actual River persists a physical deletion that failed and a snoozed
+// inventory position. A newly constructed runner/store resumes the same job
+// and cutoff; the one attempt the job has ends, its sweep complete, with the
+// failure it went on past.
 func TestAssetSweepRestarts(t *testing.T) {
 	pool := openPool(t, pgtest.NewDatabase(t))
 	rows := assetpg.New(pool)
@@ -95,7 +97,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(context.Background()) }()
-		if err := inserter.InsertTx(t.Context(), tx, assetriver.CleanupArgs{}, &river.InsertOpts{Queue: "periodic"}); err != nil {
+		if err := inserter.InsertTx(t.Context(), tx, assetriver.CleanupArgs{}, &river.InsertOpts{Queue: "periodic", MaxAttempts: 1}); err != nil {
 			t.Fatal(err)
 		}
 		if err := tx.Commit(t.Context()); err != nil {
@@ -139,7 +141,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	awaitPurge(t, ctx, &logs, "retry then durable snooze", func() bool { read(jobID); return calls.Load() >= 4 || state == "completed" || state == "discarded" })
+	awaitPurge(t, ctx, &logs, "failure passed over then durable snooze", func() bool { read(jobID); return calls.Load() >= 4 || state == "completed" || state == "discarded" })
 	var envelope struct {
 		Output assetapp.SweepResult `json:"output"`
 	}
@@ -147,7 +149,7 @@ func TestAssetSweepRestarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	position := envelope.Output.Cursor
-	if calls.Load() < 4 || failures != 1 || envelope.Output.Failed != 1 || envelope.Output.Complete || position.Stage != "objects" || position.Token == "" || !position.Cutoff.Equal(now) || !position.RuntimeCutoff.Equal(now.Add(-24*time.Hour)) {
+	if calls.Load() < 4 || failures != 0 || envelope.Output.Failed != 1 || !strings.Contains(envelope.Output.Failure, "permission denied") || envelope.Output.Complete || position.Stage != "objects" || position.Token == "" || !position.Cutoff.Equal(now) || !position.RuntimeCutoff.Equal(now.Add(-24*time.Hour)) {
 		t.Fatalf("lost failure/snoozed position: calls=%d errors=%d state=%s metadata=%s", calls.Load(), failures, state, metadata)
 	}
 	if _, err := store.Inspect(ctx, keys[0]); err != nil {
@@ -168,12 +170,12 @@ func TestAssetSweepRestarts(t *testing.T) {
 	physical.Store(now.Add(49 * time.Hour).UnixNano())
 	reopened := open()
 	second := start(reopened, reopened, now.Add(61*24*time.Hour))
-	awaitPurge(t, ctx, &logs, "same sweep completed after restart", func() bool { read(jobID); return state == "completed" })
+	awaitPurge(t, ctx, &logs, "same sweep ended after restart", func() bool { read(jobID); return state == "discarded" || state == "completed" })
 	if err := json.Unmarshal(metadata, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if !envelope.Output.Complete || envelope.Output.Failed != 1 || !envelope.Output.Cursor.Cutoff.Equal(now) || !envelope.Output.Cursor.RuntimeCutoff.Equal(position.RuntimeCutoff) || failures < 1 {
-		t.Fatalf("completion erased failure or changed cutoff: %s errors=%d", metadata, failures)
+	if !envelope.Output.Complete || envelope.Output.Failed != 1 || !envelope.Output.Cursor.Cutoff.Equal(now) || !envelope.Output.Cursor.RuntimeCutoff.Equal(position.RuntimeCutoff) || state != "discarded" || failures != 1 {
+		t.Fatalf("completion erased failure or changed cutoff: %s %s errors=%d", state, metadata, failures)
 	}
 	for _, key := range keys[1:] {
 		if _, err := reopened.Inspect(ctx, key); !errors.Is(err, assetdomain.ErrObjectNotFound) {

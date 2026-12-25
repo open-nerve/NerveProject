@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -101,10 +100,10 @@ func TestExpireLogsKeepTheRetentionOnTheBusinessClock(t *testing.T) {
 	kept := []uuid.UUID{w.log(t, hook, 29*day), w.log(t, hook, 30*day), w.log(t, hook, time.Hour)}
 	w.log(t, hook, 30*day+time.Microsecond)
 	w.log(t, hook, 31*day)
-	deleted, err := w.expiry(w.ports.Logs, time.Now, 1000, 30*time.Second).Execute(t.Context())
+	err := w.expiry(w.ports.Logs, time.Now, 1000, 30*time.Second).Execute(t.Context())
 	slices.SortFunc(kept, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
-	if err != nil || deleted != 2 || !slices.Equal(w.left(t), kept) {
-		t.Fatalf("deleted %d, %v, left %v; want the two past 30 days gone, %v left", deleted, err, w.left(t), kept)
+	if err != nil || !slices.Equal(w.left(t), kept) {
+		t.Fatalf("Execute = %v, left %v; want the two past 30 days gone, %v left", err, w.left(t), kept)
 	}
 }
 
@@ -141,27 +140,23 @@ func TestExpireLogsDeleteInBatchesWithinTheBudget(t *testing.T) {
 		w.log(t, hook, 40*day)
 	}
 	counted := &countedLogs{logs: w.ports.Logs}
-	if deleted, err := w.expiry(counted, time.Now, 2, 30*time.Second).Execute(t.Context()); err != nil || deleted != 5 ||
+	if err := w.expiry(counted, time.Now, 2, 30*time.Second).Execute(t.Context()); err != nil ||
 		!slices.Equal(counted.batches, []int{2, 2, 1}) || !slices.Equal(w.left(t), []uuid.UUID{young}) {
-		t.Fatalf("a run with batch 2: deleted %d, %v, batches %v, left %v; want 5 in 2, 2, 1, the young one left", deleted, err, counted.batches, w.left(t))
+		t.Fatalf("a run with batch 2: %v, batches %v, left %v; want 2, 2, 1, the young one left", err, counted.batches, w.left(t))
 	}
 
 	for range 5 {
 		w.log(t, hook, 40*day)
 	}
-	counted.batches = nil
 	run := w.expiry(counted, stepping(600*time.Millisecond), 2, time.Second)
-	var runs []int
-	for range 3 {
-		deleted, err := run.Execute(t.Context())
-		if err != nil {
-			t.Fatal(err)
+	for n, want := range []int{2, 2, 1} {
+		counted.batches = nil
+		if err := run.Execute(t.Context()); err != nil || !slices.Equal(counted.batches, []int{want}) {
+			t.Fatalf("run %d with a budget of one batch: %v, batches %v; want one of %d", n+1, err, counted.batches, want)
 		}
-		runs = append(runs, deleted)
 	}
-	if !slices.Equal(runs, []int{2, 2, 1}) || !slices.Equal(counted.batches, []int{2, 2, 1}) || !slices.Equal(w.left(t), []uuid.UUID{young}) {
-		t.Fatalf("runs with a budget of one batch deleted %v in batches %v, left %v; want 2, 2, 1, one batch each, the young one left", runs,
-			counted.batches, w.left(t))
+	if left := w.left(t); !slices.Equal(left, []uuid.UUID{young}) {
+		t.Fatalf("left %v after three runs; want the young one", left)
 	}
 }
 
@@ -189,17 +184,16 @@ func TestExpireLogsLeaveACleanedUpWebhooksLogsToTheCascade(t *testing.T) {
 	}
 }
 
-// The job (M8 P2c spec §2.7, R16): cleanup.expire_logs in the periodic
-// queue, at start and every cleanup.expire_logs_interval, each tried once
-// (M8 P3b spec §2.2); River ends a run at the budget and 5 s more (re-106
-// m18 ①).
+// The job (M8 P2c spec §2.7, R16): cleanup.expire_logs at start and every
+// cleanup.expire_logs_interval, each tried once (M8 P3b spec §2.2); River
+// ends a run at the budget and 5 s more (re-106 m18 ①).
 func TestExpireLogsJob(t *testing.T) {
 	uc := newExpireLogs(nil, stoppedClock{}, time.Now, 1000, 2*time.Minute)
-	job := expireLogsJob(uc, 3*time.Hour, slog.New(slog.DiscardHandler))
+	job := expireLogsJob(uc, 3*time.Hour)
 	spec := job.Periodic
 	if spec == nil || spec.ID != "cleanup.expire_logs" || spec.Args.Kind() != "cleanup.expire_logs" || spec.Interval != 3*time.Hour || !spec.RunOnStart ||
-		spec.InsertOpts == nil || spec.InsertOpts.Queue != "periodic" || spec.InsertOpts.MaxAttempts != 1 {
-		t.Fatalf("schedule = %+v; want cleanup.expire_logs in the periodic queue, tried once, at start and every 3h", spec)
+		spec.MaxAttempts != 1 {
+		t.Fatalf("schedule = %+v; want cleanup.expire_logs at start and every 3h, tried once", spec)
 	}
 	if got := (&expireLogsWorker{uc: uc}).Timeout(&river.Job[expireLogsArgs]{}); got != 2*time.Minute+5*time.Second {
 		t.Errorf("timeout = %s; want the budget and 5s", got)

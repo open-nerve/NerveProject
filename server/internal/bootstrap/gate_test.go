@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -13,6 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	platformgate "github.com/open-nerve/NerveProject/server/internal/platform/gate"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -22,7 +25,8 @@ import (
 // second write on the project is refused at once when the queue is full,
 // and when it has waited max_wait; one whose request reaches its deadline
 // while it waits is server_busy too, and one whose request is cancelled
-// keeps context.Canceled. A write on another project and this one is
+// keeps context.Canceled. Each says why, for the log to tell them apart. A
+// write on another project and this one is
 // answered so too, and holds neither: a write on the other enters at once
 // after it. A write on another project meanwhile enters at once: each
 // project has places of its own (11.11). Once the first leaves, a write
@@ -47,9 +51,9 @@ func TestTheWriteGateAnswersItsRefusalsAsServerBusy(t *testing.T) {
 		ctx   func() (context.Context, context.CancelFunc)
 		wants func(err error) bool
 	}{
-		{"the queue full", config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}, waiting(time.Minute, false), isBusy},
-		{"at max_wait", config.WriteGateConfig{PerProject: 1, MaxWait: 30 * time.Millisecond, MaxQueue: 1}, waiting(time.Minute, false), isBusy},
-		{"at the deadline", config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute, MaxQueue: 1}, waiting(30*time.Millisecond, false), isBusy},
+		{"the queue full", config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}, waiting(time.Minute, false), busyFor(platformgate.ErrFull)},
+		{"at max_wait", config.WriteGateConfig{PerProject: 1, MaxWait: 30 * time.Millisecond, MaxQueue: 1}, waiting(time.Minute, false), busyFor(platformgate.ErrTimeout)},
+		{"at the deadline", config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute, MaxQueue: 1}, waiting(30*time.Millisecond, false), busyFor(context.DeadlineExceeded)},
 		{"cancelled", config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute, MaxQueue: 1}, waiting(30*time.Millisecond, true),
 			func(err error) bool { return errors.Is(err, context.Canceled) && !isBusy(err) }},
 	} {
@@ -112,17 +116,25 @@ func isBusy(err error) bool {
 	return errors.As(err, &e) && e.Code == shared.CodeServerBusy && e.RetryDelay == time.Second
 }
 
+// busyFor is isBusy of an error that says cause was why.
+func busyFor(cause error) func(err error) bool {
+	return func(err error) bool {
+		return isBusy(err) && errors.Is(err, cause) && strings.Contains(err.Error(), cause.Error())
+	}
+}
+
 // A request's transaction that a wait for a lock ended (lock_not_available,
-// 55P03), however wrapped, is server_busy; one that ended otherwise ends as
-// it did.
+// 55P03), however wrapped, is server_busy, and says which wait it was; one
+// that ended otherwise ends as it did.
 func TestABusyTransactionIsServerBusy(t *testing.T) {
 	deadlock := &pgconn.PgError{Code: "40P01"}
+	waited := fmt.Errorf("lock the project: %w", &pgconn.PgError{Severity: "ERROR", Message: "canceling statement due to lock timeout", Code: "55P03"})
 	for _, tt := range []struct {
 		name  string
 		end   error
 		wants func(err error) bool
 	}{
-		{"at its lock timeout", fmt.Errorf("lock the project: %w", &pgconn.PgError{Code: "55P03"}), isBusy},
+		{"at its lock timeout", waited, busyFor(waited)},
 		{"in a deadlock", deadlock, func(err error) bool { return err == deadlock }},
 		{"committed", nil, func(err error) bool { return err == nil }},
 	} {
@@ -134,6 +146,32 @@ func TestABusyTransactionIsServerBusy(t *testing.T) {
 		if !ran || !tt.wants(err) {
 			t.Errorf("%s: ran %v, ended in %v", tt.name, ran, err)
 		}
+	}
+}
+
+// A request's transaction begun inside another joins it, so what ends a wait
+// for a lock in it is the outer one's to tell: a request's as server_busy,
+// once, and a job's as PostgreSQL's error alone.
+func TestABusyTransactionInsideAnotherIsTheOuterOnes(t *testing.T) {
+	pool := openPool(t, pgtest.NewEmptyDatabase(t))
+	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE held (id int); INSERT INTO held VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	holding(t, pool, "SELECT 1 FROM held FOR UPDATE")
+	tx := newTransactions(pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 50 * time.Millisecond})
+	inside := func(outer shared.TxManager) error {
+		return outer.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
+			return tx.requests.WithinTx(ctx, func(ctx context.Context) error {
+				_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT 1 FROM held FOR UPDATE")
+				return err
+			})
+		})
+	}
+	if err := inside(tx.requests); !isBusy(err) || !postgres.LockNotAvailable(err) || strings.Count(err.Error(), shared.ServerBusy(0).Error()) != 1 {
+		t.Errorf("inside a request's: %v; want server_busy, said once, with PostgreSQL's reason", err)
+	}
+	if err := inside(tx.jobs); isBusy(err) || !postgres.LockNotAvailable(err) {
+		t.Errorf("inside a job's: %v; want PostgreSQL's error alone", err)
 	}
 }
 

@@ -76,11 +76,14 @@ func (w *probeWorker) Work(ctx context.Context, job *river.Job[probeArgs]) error
 	return w.work(ctx, job)
 }
 
-// probeJob is a periodic job every interval, the first at once.
+func (*probeWorker) Timeout(*river.Job[probeArgs]) time.Duration { return time.Minute }
+
+// probeJob is a periodic job every interval, the first at once, each tried
+// once.
 func probeJob(interval time.Duration, work func(ctx context.Context, job *river.Job[probeArgs]) error) Job {
 	return Job{
 		Worker:   Register(&probeWorker{work: work}),
-		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: interval, ID: "jobs_test.probe", RunOnStart: true},
+		Periodic: &PeriodicSpec{Args: probeArgs{}, Interval: interval, ID: "jobs_test.probe", RunOnStart: true, MaxAttempts: 1},
 	}
 }
 

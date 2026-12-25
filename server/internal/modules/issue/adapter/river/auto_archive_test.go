@@ -22,11 +22,15 @@ func TestAutoArchiveWorkerPreservesContextAndFailure(t *testing.T) {
 	cancel()
 	boom := errors.New("lock failed")
 	uc := &archiveCall{err: boom}
-	if err := riveradapter.NewAutoArchiveWorker(uc).Work(ctx, &river.Job[riveradapter.AutoArchiveArgs]{}); err != boom || uc.ctx != ctx {
+	worker := riveradapter.NewAutoArchiveWorker(uc)
+	if err := worker.Work(ctx, &river.Job[riveradapter.AutoArchiveArgs]{}); err != boom || uc.ctx != ctx {
 		t.Fatalf("worker err=%v context=%v", err, uc.ctx)
 	}
+	if got := worker.Timeout(&river.Job[riveradapter.AutoArchiveArgs]{}); got != 15*time.Minute {
+		t.Fatalf("timeout %s; want 15m", got)
+	}
 	job := riveradapter.AutoArchiveJob(uc, 2*time.Second)
-	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.auto_archive" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.auto_archive" || !job.Periodic.RunOnStart || job.Periodic.InsertOpts.Queue != "periodic" {
+	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.auto_archive" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.auto_archive" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 5 {
 		t.Fatalf("job = %+v", job)
 	}
 }

@@ -46,8 +46,8 @@ func (u *Cleanup) cleanRow(ctx context.Context, snapshot domain.Asset, facts map
 		operation, cancel := context.WithTimeout(ctx, min(remaining, u.d.OperationTimeout))
 		err = u.d.Objects.Delete(operation, key)
 		cancel()
-		// A failed object remains reclaiming. Advancing the row lets the next
-		// attempt visit its neighbours; a fresh cycle retries this bounded key set.
+		// A failed object remains reclaiming: the sweep goes on to its
+		// neighbours, and a fresh cycle retries this bounded key set.
 		if err != nil {
 			if ctx.Err() != nil {
 				return removed, false, ctx.Err()

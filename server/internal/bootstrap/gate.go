@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -13,7 +14,8 @@ import (
 
 // The projects' write gate (M4 design 3.5, 11.11), which answers its
 // refusals as 503 server_busy: a project too busy for one more write now,
-// which the client tries again after Retry-After.
+// which the client tries again after Retry-After. The gate's own error goes
+// with the answer, for the log (httpserver.APIErrors.Write).
 
 // busyRetry is the Retry-After of a request refused as server_busy, by the
 // gate or for a lock it waited too long for (busyTx).
@@ -39,7 +41,7 @@ func newWriteGate(c config.WriteGateConfig) writeGate {
 func (g writeGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), error) {
 	leave, err := g.gate.Enter(ctx, projectIDs...)
 	if errors.Is(err, platformgate.ErrFull) || errors.Is(err, platformgate.ErrTimeout) || errors.Is(err, context.DeadlineExceeded) {
-		return nil, shared.ServerBusy(busyRetry)
+		return nil, fmt.Errorf("%w (the project's write gate: %w)", shared.ServerBusy(busyRetry), err)
 	}
 	return leave, err
 }

@@ -25,7 +25,9 @@ type loggedAttempt struct {
 // A busy webhook failing for the window is turned off by elapsed time (M8 design 3.3, M8 P2d spec §2.9, R7, re-107 I5
 // (a), m13 ②): in a world whose webhooks are turned off once they have failed for 3 s (webhook.disable_after), each
 // delivery tried six times a second apart (webhook.retry_delays) and the chains relinked every second, alice's
-// webhook of acme, its receiver answering every request 500, is due a write every 200 ms until it is off. Read in the
+// webhook of acme, its receiver answering every request 500, is due a write every second until it is off. That is
+// often enough for others to be at each of their attempts when the first delivery has its last, and no more than a
+// busy machine can send: a delivery left untried for 3 s turns the webhook off for its backlog instead. Read in the
 // log's order, not against a wall clock: failing_since is the moment of the first log row; the webhook is turned off
 // on the first last attempt 3 s or more after it, a delivery's sixth, the one sixth attempt logged, every failure
 // before it counted and none judged; no request is sent after it, every pending row ends, and alice turning the
@@ -39,7 +41,7 @@ func TestWebhookFailingForTheWindowTurnsItOffWhileBusy(t *testing.T) {
 	r := newReceiver(t, answers(http.StatusInternalServerError, ""))
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
 	writes := 0
-	for deadline := time.Now().Add(30 * time.Second); storedHook(t, w.pool, hook.ID).Active; time.Sleep(200 * time.Millisecond) {
+	for deadline := time.Now().Add(30 * time.Second); storedHook(t, w.pool, hook.ID).Active; time.Sleep(time.Second) {
 		if time.Now().After(deadline) {
 			t.Fatalf("webhook %s still on 30s after its first write; want it turned off", hook.ID)
 		}

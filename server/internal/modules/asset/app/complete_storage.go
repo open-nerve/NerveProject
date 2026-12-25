@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
@@ -72,8 +73,9 @@ func inspectContent(ctx context.Context, ports SealingDeps, key domain.ObjectKey
 }
 
 // A request cancellation remains cancellation. An independent storage timeout
-// is retryable, never evidence that an object is missing. Backend messages may
-// contain paths or signed URLs, so they do not enter the public error/log path.
+// is retryable, never evidence that an object is missing. What the storage
+// failed at goes with the answer, for the log: the adapters have reduced it
+// to that (storage_ports.go).
 func publicationError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
@@ -89,6 +91,6 @@ func publicationError(ctx context.Context, err error) error {
 	case errors.Is(err, domain.ErrAssetContentInvalid), errors.Is(err, domain.ErrAssetTooLarge), errors.Is(err, domain.ErrAssetTypeUnsupported):
 		return err
 	default:
-		return domain.AssetStorageUnavailable()
+		return fmt.Errorf("%w (%w)", domain.AssetStorageUnavailable(), err)
 	}
 }

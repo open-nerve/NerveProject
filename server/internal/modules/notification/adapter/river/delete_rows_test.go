@@ -1,11 +1,9 @@
 package riveradapter
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"reflect"
 	"testing"
 	"time"
@@ -25,28 +23,24 @@ func (f deleteRowsCall) Execute(ctx context.Context, project uuid.UUID, at time.
 
 // A complete run ends the job; a run waiting for the project's work items snoozes it for half a second, a fixed
 // positive wait apart from the budget's (M7 P1b spec 2.8); a run stopped at its budget snoozes it to continue at once;
-// a failure retries it and the last failed attempt is logged. The job's enqueueing reaches the use case, which bounds
-// the wait. The job's timeout is its budget and five seconds.
+// a failure is River's to retry. The job's enqueueing reaches the use case, which bounds the wait. The job's timeout is
+// its budget and five seconds.
 func TestDeleteRowsWorkerMapsWaitBudgetAndTimeout(t *testing.T) {
 	args := DeleteRowsArgs{ProjectID: uuid.NewV7(), At: time.Now().Add(-61 * 24 * time.Hour), By: uuid.NewV7()}
 	created := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	failure := errors.New("database unavailable")
 	for _, tt := range []struct {
-		name    string
-		result  app.DeleteRowsResult
-		err     error
-		attempt int
-		snooze  time.Duration
+		name   string
+		result app.DeleteRowsResult
+		err    error
+		snooze time.Duration
 	}{
-		{"complete", app.DeleteRowsResult{Complete: true}, nil, 25, -1},
-		{"waiting", app.DeleteRowsResult{Waiting: true}, nil, 25, 500 * time.Millisecond},
-		{"budget", app.DeleteRowsResult{Deleted: 3}, nil, 25, 0},
-		{"retry", app.DeleteRowsResult{}, failure, 24, -1},
-		{"exhausted", app.DeleteRowsResult{}, failure, 25, -1},
+		{"complete", app.DeleteRowsResult{Complete: true}, nil, -1},
+		{"waiting", app.DeleteRowsResult{Waiting: true}, nil, 500 * time.Millisecond},
+		{"budget", app.DeleteRowsResult{Deleted: 3}, nil, 0},
+		{"failed", app.DeleteRowsResult{}, failure, -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			logger := slog.New(slog.NewJSONHandler(&buf, nil))
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			uc := deleteRowsCall(func(got context.Context, project uuid.UUID, at time.Time, by uuid.UUID, enqueued time.Time) (app.DeleteRowsResult, error) {
@@ -55,9 +49,9 @@ func TestDeleteRowsWorkerMapsWaitBudgetAndTimeout(t *testing.T) {
 				}
 				return tt.result, tt.err
 			})
-			worker := NewDeleteRowsWorker(uc, 45*time.Second, logger)
-			job := &river.Job[DeleteRowsArgs]{JobRow: &rivertype.JobRow{ID: 73, Attempt: tt.attempt, MaxAttempts: 25, CreatedAt: created}, Args: args}
-			if worker.Timeout(job) != 50*time.Second || NewDeleteRowsWorker(uc, time.Second, logger).Timeout(job) != 6*time.Second {
+			worker := NewDeleteRowsWorker(uc, 45*time.Second)
+			job := &river.Job[DeleteRowsArgs]{JobRow: &rivertype.JobRow{CreatedAt: created}, Args: args}
+			if worker.Timeout(job) != 50*time.Second || NewDeleteRowsWorker(uc, time.Second).Timeout(job) != 6*time.Second {
 				t.Fatal("timeout")
 			}
 			err := worker.Work(ctx, job)
@@ -74,18 +68,7 @@ func TestDeleteRowsWorkerMapsWaitBudgetAndTimeout(t *testing.T) {
 			case err != nil:
 				t.Fatal(err)
 			}
-			if tt.name == "exhausted" {
-				var got map[string]any
-				if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
-					t.Fatal(err)
-				}
-				if got["msg"] != "notification row deletion exhausted" || got["level"] != "ERROR" || got["job_id"] != float64(73) || got["project_id"] != args.ProjectID.String() || got["error"] != failure.Error() {
-					t.Fatal(got)
-				}
-			} else if buf.Len() != 0 {
-				t.Fatalf("unexpected exhausted log %s", buf.String())
-			}
-			if declaration := DeleteRowsJob(uc, 45*time.Second, logger); declaration.Worker == nil || declaration.Periodic != nil {
+			if declaration := DeleteRowsJob(uc, 45*time.Second); declaration.Worker == nil || declaration.Periodic != nil {
 				t.Fatal(declaration)
 			}
 		})

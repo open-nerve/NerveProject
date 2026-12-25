@@ -1,6 +1,8 @@
-// D4 of tools/deploy-docs.mjs, the release notes (M8 P7b spec §2.12, re-121 m11, m13): their reading and their rule.
-// A version opens with its notes: the Makefile's default VERSION ?= X.Y.Z[-…] (one line) names docs/release-notes/
-// vX.Y.Z.md, which must be there (README“维护”; release.yml's version job reads it, and it is the release page's text).
+// D4 of tools/deploy-docs.mjs, what opens with a version (README“维护”): the release notes (M8 P7b spec §2.12, re-121
+// m11, m13), their reading and their rule, and compose's default image. The Makefile's default VERSION ?= X.Y.Z[-…] (one
+// line) names docs/release-notes/vX.Y.Z.md, which must be there (release.yml's version job reads it, and it is the
+// release page's text), and the image compose installs by default is ghcr.io/open-nerve/nerve:X.Y.Z: who installs from a
+// tag's deploy/compose.yaml gets that tag's version (the releases push no latest).
 // v0.1.0.md has the seven second-level headings of spec §2.12, each once and in that order, and its 本版没有运行过的
 // names each README unrun block (<!-- unrun: <name> -->, D6) as a whole word; later versions' notes are not held to
 // those two. No notes file holds a relative Markdown link (inline, image or reference; a target not starting with
@@ -8,11 +10,12 @@
 // Code blocks are not read, nor code spans for links. Fatal (exit 2 in the tool): VERSION ?= not once, or no version.
 import fs from "node:fs";
 import path from "node:path";
-import { ROOT, README, at, outlineOf } from "./deploy-docs-read.mjs";
+import { COMPOSE, README, ROOT, SERVICE, at, outlineOf } from "./deploy-docs-read.mjs";
 
 const MAKEFILE = "Makefile";
 const NOTES = "docs/release-notes";
 const FIRST = `${NOTES}/v0.1.0.md`;
+const IMAGE = "ghcr.io/open-nerve/nerve"; // what release.yml pushes
 const HEADINGS = [
   "这是什么",
   "支持的部署",
@@ -81,10 +84,18 @@ function unnamed(prose, found, unrun, report) {
   }
 }
 
-/** D4: the default version's notes are there; no note links relatively; v0.1.0.md's headings and unrun names. */
-export function d4({ notes: { version, base, line, notes }, outline }) {
+/**
+ * D4: compose installs the default version; its notes are there; no note links relatively; v0.1.0.md's headings and
+ * unrun names.
+ */
+export function d4({ notes: { version, base, line, notes }, outline, compose }) {
   const problems = [];
   const reportIn = (file) => (n, message) => problems.push(`${at(file, n)}: D4 ${message}`);
+  const [image, opened] = [compose.services[SERVICE].image, `\${NERVE_IMAGE:-${IMAGE}:${base}}`];
+  if (image !== opened) {
+    const why = `VERSION ?= ${version} opens ${base}, which this file installs (README“维护”)`;
+    reportIn(COMPOSE)(0, `services.${SERVICE}.image is ${image}, not ${opened}: ${why}`);
+  }
   const wanted = `${NOTES}/v${base}.md`;
   if (!notes.has(wanted)) {
     reportIn(MAKEFILE)(line, `${wanted} is missing: VERSION ?= ${version} opens ${base}, its notes too (README“维护”)`);
@@ -110,6 +121,6 @@ export function d4({ notes: { version, base, line, notes }, outline }) {
   }
   return {
     problems,
-    count: `release notes: ${notes.size} in ${NOTES}, v${base} for ${version}, ${unrun.length} unrun names`,
+    count: `${version}: compose installs ${base}; release notes: ${notes.size} in ${NOTES}, ${unrun.length} unrun names`,
   };
 }

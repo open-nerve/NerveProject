@@ -26,8 +26,8 @@ interface Installation {
 /**
  * K14: the installation holds exactly one account, of email, active; the workspace of slug, named name, not deleted,
  * made by that account, whose one member is that account, active, an admin (role 20); a UTF8 database on PostgreSQL 18
- * or later whose collation and character type are locale, libc's; and every migration applied, the last the latest
- * file of server/migrations/sql.
+ * or later whose collation and character type are locale, libc's; nerve connected to it as its owner, who is no
+ * superuser; and every migration applied, the last the latest file of server/migrations/sql.
  */
 export async function expectInstalled(
   db: Pick<Database, "query">,
@@ -67,6 +67,16 @@ export async function expectInstalled(
     version: expect.any(Number),
   });
   expect(database?.version, "the PostgreSQL server's version number").toBeGreaterThanOrEqual(180000);
+
+  // nerve's connections are the ones over the network: these queries come through the socket in db's container
+  const roles = await db.query(
+    `SELECT DISTINCT r.rolname::text AS role, r.rolsuper AS superuser, r.oid = d.datdba AS owner
+       FROM pg_stat_activity a JOIN pg_roles r ON r.oid = a.usesysid JOIN pg_database d ON d.oid = a.datid
+      WHERE d.datname = current_database() AND a.client_addr IS NOT NULL`
+  );
+  expect(roles, "the role nerve is connected to its database as").toEqual([
+    { role: "nerve", superuser: false, owner: true },
+  ]);
 
   expect(migrationFiles.length).toBeGreaterThan(0);
   const [latest] = await db.query<{ version: number }>(

@@ -173,9 +173,9 @@ func TestNormalizeURLRefusesWhatRFC3986DoesNotAllowInThePathOrQuery(t *testing.T
 	}
 }
 
-// A host name longer than 1024 bytes as given never reaches asciiHost, whose cost grows with its distinct
-// code points times their count: it is webhook.url_not_allowed, as the real adapter answers a name too long
-// for DNS. One of 1024 bytes still goes through it.
+// A host name longer than 1024 bytes as given never reaches asciiHost, whose cost grows with its labels
+// (maxRawHostBytes): it is webhook.url_not_allowed, as the real adapter answers a name too long for DNS. One
+// of 1024 bytes still goes through it.
 func TestNormalizeURLRefusesALongHostBeforeIDNA(t *testing.T) {
 	for _, tt := range []struct {
 		name, host, want string

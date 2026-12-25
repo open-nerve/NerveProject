@@ -9,6 +9,21 @@ import (
 	"time"
 )
 
+// minDialTime is the least a candidate's dial is given while there is as much
+// left: a round trip to anywhere, with room. net.Dialer's own least, 2 s, is
+// all the time the link preview has to connect.
+const minDialTime = 500 * time.Millisecond
+
+// dialDeadline is when the dial of the first of remaining candidates gives up,
+// so that one that neither answers nor refuses leaves time for the ones after
+// it: at its equal part of the time from now to deadline, as net.Dialer shares
+// the time among the addresses of a name. When the parts are shorter than
+// minDialTime, the first have that and the last go without.
+func dialDeadline(now, deadline time.Time, remaining int) time.Time {
+	left := deadline.Sub(now)
+	return now.Add(min(left, max(left/time.Duration(remaining), minDialTime)))
+}
+
 func (c *Client) transport(requestContext context.Context, timeout time.Duration) (*http.Transport, func()) {
 	var mutex sync.Mutex
 	var connections []net.Conn
@@ -23,12 +38,17 @@ func (c *Client) transport(requestContext context.Context, timeout time.Duration
 		if err != nil {
 			return nil, err
 		}
-		// The same connect budget bounds all candidate dials and the TLS handshake.
+		// The same connect budget bounds all candidate dials and the TLS
+		// handshake. A dial has its share of it; the handshake, with an address
+		// that has answered, all that is left.
 		ctx, cancel := context.WithTimeout(requestContext, timeout)
 		defer cancel()
+		deadline, _ := ctx.Deadline() // the request's own, when that comes first
 		var last error
-		for _, address := range addresses {
-			conn, err := c.deps.dial(ctx, "tcp", net.JoinHostPort(address.String(), port))
+		for i, address := range addresses {
+			dialing, dialed := context.WithDeadline(ctx, dialDeadline(time.Now(), deadline, len(addresses)-i))
+			conn, err := c.deps.dial(dialing, "tcp", net.JoinHostPort(address.String(), port))
+			dialed()
 			if err != nil {
 				last = err
 				continue
