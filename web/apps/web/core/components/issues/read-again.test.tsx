@@ -123,6 +123,7 @@ it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once i
   ]);
 });
 
+const chip = (name: string) => [...document.querySelectorAll("button")].find((button) => button.textContent === name);
 it.each(KINDS)("%s: the labels stay in use while one is taken off, and until that is followed", async (kind) => {
   const labels = [labelOf(tab.project, "Bug", 1), labelOf(tab.project, "UI", 2)];
   const { respond } = tab.nerve;
@@ -135,8 +136,6 @@ it.each(KINDS)("%s: the labels stay in use while one is taken off, and until tha
   await open(kind);
   const patches: Call[] = [];
   tab.control.patch = (call) => void patches.push(call);
-  const chip = (name: string) =>
-    [...document.querySelectorAll("button")].find((button) => button.textContent === name && !button.ariaLabel);
   const group = chip("Bug")!.closest("[aria-busy]")!;
   const shown = () => [group.getAttribute("aria-busy"), group.querySelectorAll(":disabled").length, !!chip("Bug")];
   expect(shown()).toEqual(["false", 0, true]);

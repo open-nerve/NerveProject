@@ -139,7 +139,7 @@ it("serializes the actual label collection controls while a confirmed replacemen
 
   await act(async () => namedButton("First").click());
   await act(async () => until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "remove First"));
-  expect(namedButton("Second").disabled).toBe(true);
+  expect(namedButton("Second").getAttribute("aria-disabled")).toBe("true");
   await act(async () => namedButton("Second").click());
   let writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
   expect(writes).toHaveLength(1);
@@ -148,7 +148,7 @@ it("serializes the actual label collection controls while a confirmed replacemen
       json(200, { ...issueDetailOf("x"), label_ids: [labels[1]!.id], updated_at: "2026-10-30T10:00:01Z" })
     )
   );
-  expect(namedButton("Second").disabled).toBe(false);
+  expect(namedButton("Second").getAttribute("aria-disabled")).toBeNull();
   await act(async () => namedButton("Second").click());
   writes = tab.nerve.calls.filter((call) => call.method === "PATCH");
   expect(writes).toHaveLength(2);
