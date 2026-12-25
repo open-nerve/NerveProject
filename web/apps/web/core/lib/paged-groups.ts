@@ -3,14 +3,7 @@ import type { Issue, IssueListPage } from "@nerve/api-client";
 import type { MemberIssueQuery, ProjectIssueQuery, WorkspaceIssueQuery } from "@/services/issue/issue-list.service";
 import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "./issue-order";
 
-import {
-  beforeIssue,
-  issueMembership,
-  issueParts,
-  samePlace,
-  subgroupField,
-  type Membership,
-} from "./issue-membership";
+import { beforeIssue, issueMembership, issueParts, samePlace, type Membership } from "./issue-membership";
 
 import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {
@@ -420,8 +413,9 @@ export function applyGroupChange(
     const affected = old !== false || next !== false;
     if (!told || old === undefined || next === undefined) {
       if (affected) mark(ref);
-      // nerve has counted old or, where its read does not tell, maybe next: untold, but where those are the same.
-      if (told ? old === undefined : old !== next) leave(undefined);
+      // nerve has counted it as old says or, where its read does not tell, maybe as next does: the same, for some.
+      const nobodyCanTell = told ? old === undefined : old !== next;
+      if (nobodyCanTell) leave(undefined);
       continue;
     }
     if (options?.phase !== "after") setCounter(draft, ref, counterValue(result, ref) + Number(next) - Number(old));
@@ -462,12 +456,6 @@ export function applyGroupChange(
     )
       group.rows = sorted([...group.rows, row], context);
   }
-  // A lane parent has no rows but must report uncertainty in its independent count.
-  if (subgroupField(context))
-    for (const [key, group] of result.groups) {
-      if ([...(group.subgroups?.keys() ?? [])].some((subgroup) => uncertain.has(pagePartKey({ group: key, subgroup }))))
-        draft.group({ group: key }).stale = true;
-    }
   return { value: result, verifyIds: [...verifyIds] };
 }
 export function confirmGroups(

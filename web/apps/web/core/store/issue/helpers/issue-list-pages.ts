@@ -43,7 +43,7 @@ export class IssueListPages {
   private readonly continuing = observable.map<string, symbol>();
   private source = 0;
   constructor(private readonly list: IssueListBinding) {}
-  /** The caller's permissions have changed: nothing sent under the ones before is waited for. */
+  /** Nothing sent so far is waited for: the caller's permissions have changed, or the store keeps the list no longer. */
   forget(): void {
     runInAction(() => {
       this.starting.clear();

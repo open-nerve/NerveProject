@@ -58,7 +58,7 @@ function ownTerms(
     alternatives(terms.created_by_id, issue.created_by_id ? [issue.created_by_id] : [], me)
   );
 }
-export function subgroupField(context: ListContext): IssueListGroupField | undefined {
+function subgroupField(context: ListContext): IssueListGroupField | undefined {
   return "sub_group_by" in context.query ? context.query.sub_group_by : undefined;
 }
 /** Unknown relationship tables stay unknown; a row never invents mention/subscriber data. */
