@@ -142,6 +142,24 @@ it.each([
   expect(click(editor, editor.view.dom.querySelector(on)!)).toEqual(opened);
 });
 
+it("opens nothing for a click on what the click has the editor take out of the page", async () => {
+  const editor = await createEditor({ content: "<p>run <code>ls</code></p>" });
+  editor.commands.setTextSelection(7);
+  // drawn at the end of the code while the caret is in it; the click takes the caret out of the code first
+  const cursor = editor.view.dom.querySelector(".fake-cursor")!;
+  expect(click(editor, cursor)).toEqual([]);
+  expect(cursor.isConnected).toBe(false);
+});
+
+it("opens no link that the editor itself is in", async () => {
+  const editor = await createEditor({ content: "<p>see docs</p>" });
+  const around = document.createElement("a");
+  around.href = KEPT;
+  editor.view.dom.replaceWith(around);
+  around.append(editor.view.dom);
+  expect(click(editor, editor.view.dom.querySelector("p")!)).toEqual([]);
+});
+
 it.each(["a", "code"])(
   "leaves a click on a link to the browser where nothing is edited, which opens it itself: %s",
   async (on) => {
