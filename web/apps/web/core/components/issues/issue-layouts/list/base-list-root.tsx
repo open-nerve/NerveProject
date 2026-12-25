@@ -67,7 +67,6 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   } = useIssuesActions(storeType);
   // mobx store
   const { allowPermissions } = useUserPermissions();
-  const { issueMap } = useIssues();
 
   const localFilters = usePageIssueFilters(storeType);
   const displayFilters = localFilters?.displayFilters;
@@ -172,7 +171,6 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
         <div className="relative size-full bg-surface-2">
           <List
             viewId={viewId}
-            issuesMap={issueMap}
             displayProperties={displayProperties}
             group_by={group_by}
             orderBy={orderBy}

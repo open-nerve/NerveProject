@@ -37,9 +37,6 @@ vi.mock("@nerve/i18n", () => ({
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
-vi.mock("@/hooks/store/use-issues", () => ({
-  useIssues: () => ({ issueMap: binding.tab!.app.issue.issues.issuesMap }),
-}));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@nerve/ui", () => ({

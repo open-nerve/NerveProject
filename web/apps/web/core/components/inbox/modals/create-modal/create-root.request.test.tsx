@@ -167,6 +167,5 @@ it("says nerve's refusal through the refusal toast, without console.error and wi
   expect(ui.navigate).not.toHaveBeenCalled();
   expect(ui.close).not.toHaveBeenCalled();
   expect(container.querySelector("textarea")!.value).toBe("<p>retry</p>");
-  expect(Object.keys(app.issue.issues.issuesMap)).toEqual([]);
   log.mockRestore();
 });

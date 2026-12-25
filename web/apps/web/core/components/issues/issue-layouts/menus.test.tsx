@@ -25,11 +25,9 @@ const menus: [string, ComponentType<IQuickActionProps>][] = [
 ];
 it("a real list row owns one menu across responsive layouts, so a context action is sent once", async () => {
   const newTab = vi.spyOn(window, "open").mockReturnValue(null);
-  const issue = issueDetailOf("x");
   await act(async () =>
     renderer.render(
       <IssueBlock
-        issuesMap={{ x: issue }}
         issueId="x"
         groupId="todo"
         updateIssue={undefined}

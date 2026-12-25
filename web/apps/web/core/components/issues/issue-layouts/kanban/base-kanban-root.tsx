@@ -62,7 +62,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   // store hooks
   const storeType = useIssueStoreType() as KanbanStoreType;
   const { allowPermissions } = useUserPermissions();
-  const { issueMap, issues } = useIssues(storeType);
+  const { issues } = useIssues(storeType);
   const {
     issue: { getIssueById },
   } = useIssueDetail();
@@ -233,7 +233,6 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
           <div className="relative h-full w-max min-w-full bg-surface-2">
             <div className="h-full w-max">
               <KanBanView
-                issuesMap={issueMap}
                 groups={groups ?? new Map()}
                 getGroupIssueCount={issues.getGroupIssueCount}
                 displayProperties={displayProperties}

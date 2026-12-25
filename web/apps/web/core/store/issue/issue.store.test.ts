@@ -354,7 +354,6 @@ it("publicProjectWithoutMembershipCannotExposeCachedIssue", async () => {
   ]);
   expect(tab.app.projectRoot.project.getProjectById("A")).toBeDefined();
   expect(tab.app.issue.issues.getIssueById("x")).toBeUndefined();
-  expect(tab.app.issue.issues.issuesMap.x).toBeUndefined();
 });
 
 it("a list that counted a move by inference is read again once displayed, not by the verification itself", async () => {

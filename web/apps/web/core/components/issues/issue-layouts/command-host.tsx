@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pick } from "lodash-es";
 import { observer } from "mobx-react";
 import { useLocation, useParams } from "react-router";
@@ -112,6 +112,12 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
   const location = useLocation();
   const runCommand = useDetailCommand(workspaceSlug ?? "", projectId, location.key);
   const { t } = useTranslation();
+  // These are new each time the host is drawn; its commands read the latest and stay the same, as every row's menu holds
+  // them and would be drawn again with them.
+  const latest = useRef({ runCommand, t });
+  useEffect(() => {
+    latest.current = { runCommand, t };
+  });
   const owner = useMemo(() => ({ root, location: location.key, pending: new Set<string>() }), [root, location.key]);
   const [request, setRequest] = useState<{
     owner: typeof owner;
@@ -209,31 +215,35 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (owner.pending.has(key)) return false;
       owner.pending.add(key);
       try {
-        await runCommand(submit);
+        await latest.current.runCommand(submit);
         return true;
       } finally {
         owner.pending.delete(key);
       }
     },
-    [workspace, projectId, runCommand, owner, permission]
+    [workspace, projectId, owner, permission]
   );
   const requestRestore = useCallback<RequestCommand>(
     async (issue, submit) => {
       if (await runRowCommand("restore", issue, submit))
         setToast({
           type: TOAST_TYPE.SUCCESS,
-          title: t("issue.restore.success.title"),
-          message: t("issue.restore.success.message"),
+          title: latest.current.t("issue.restore.success.title"),
+          message: latest.current.t("issue.restore.success.message"),
         });
     },
-    [runRowCommand, t]
+    [runRowCommand]
   );
   const requestRemovalFromView = useCallback<RequestRemoval>(
     async (issue, submit, success) => {
       if (await runRowCommand("remove-from-view", issue, submit))
-        setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(success) });
+        setToast({
+          type: TOAST_TYPE.SUCCESS,
+          title: latest.current.t("common.success"),
+          message: latest.current.t(success),
+        });
     },
-    [runRowCommand, t]
+    [runRowCommand]
   );
   // a confirmation or a dialog of another route, or of a permission since changed, has ended
   const holds = (held: { owner: typeof owner; permission: string }, projects: readonly string[]) =>

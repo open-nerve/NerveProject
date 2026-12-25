@@ -149,7 +149,6 @@ const Host = observer(function Host({ layout, grouping, lanes, hidesEmpty = fals
   const issues = tab.app.issue.projectIssues;
   const onDrop = useGroupIssuesDragNDrop(EIssuesStoreType.PROJECT, "sort_order", grouping, lanes);
   const common = {
-    issuesMap: tab.app.issue.issues.issuesMap,
     groups: issues.groups!,
     orderBy: "sort_order" as const,
     updateIssue: undefined,

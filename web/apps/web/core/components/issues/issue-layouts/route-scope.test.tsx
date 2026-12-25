@@ -217,7 +217,6 @@ it.each(["list", "kanban"] as const)(
                 group={{ id: "", name: "All", payload: {} }}
                 group_by={null}
                 groupIssueIds={[]}
-                issuesMap={{}}
                 getGroupIndex={() => 0}
                 enableIssueQuickAdd
                 containerRef={{ current: null }}
@@ -226,7 +225,6 @@ it.each(["list", "kanban"] as const)(
               <KanBan
                 {...common}
                 groups={new Map()}
-                issuesMap={{}}
                 getGroupIssueCount={() => 0}
                 group_by="priority"
                 sub_group_by={undefined}

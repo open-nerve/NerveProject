@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue } from "@nerve/api-client";
-import { makeObservable, observable, runInAction } from "mobx";
+import { computed, makeObservable, observable, runInAction } from "mobx";
 import type { TLoader } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { Reconciled } from "@/lib/reconciled";
@@ -42,7 +42,7 @@ export class IssueListBinding {
     readonly root: IIssueRootStore,
     readonly scope: IssueListScope
   ) {
-    makeObservable<this, "permissionStale">(this, { permissionStale: observable });
+    makeObservable<this, "permissionStale">(this, { permissionStale: observable, total: computed });
     for (const value of Object.values(scope.query)) if (Array.isArray(value)) Object.freeze(value);
     Object.freeze(scope.query);
     Object.freeze(scope);
@@ -88,7 +88,7 @@ export class IssueListBinding {
   get error(): unknown {
     return [...this.failedReads.values()].at(-1)?.error ?? this.root.verification.refusal(this);
   }
-  /** How many work items the list holds, those it does not show yet among them. */
+  /** How many work items the list holds, those it does not show yet among them: news as it changes, not as they do. */
   get total(): number | undefined {
     return this.value && listTotal(this.value, this.scope.query);
   }

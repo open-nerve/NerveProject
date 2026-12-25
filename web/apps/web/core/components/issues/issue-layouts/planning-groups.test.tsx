@@ -86,7 +86,6 @@ afterEach(async () => {
 
 const archivedAt = "2026-10-20T09:00:00Z";
 const common = {
-  issuesMap: {},
   orderBy: "sort_order" as const,
   updateIssue: undefined,
   quickActions: () => null,

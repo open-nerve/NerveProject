@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
-
 import type { MutableRefObject } from "react";
 // components
 import type { IIssueDisplayProperties, IssueChange } from "@nerve/types";
@@ -15,7 +13,6 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 interface Props {
   issueIds: string[] | undefined;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   groupId: string;
   canEditProperties: (projectId: string | undefined) => boolean;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
@@ -29,7 +26,6 @@ interface Props {
 export function IssueBlocksList(props: Props) {
   const {
     issueIds,
-    issuesMap,
     groupId,
     updateIssue,
     quickActions,
@@ -48,7 +44,6 @@ export function IssueBlocksList(props: Props) {
           <IssueBlockRoot
             key={issueId}
             issueId={issueId}
-            issuesMap={issuesMap}
             updateIssue={updateIssue}
             quickActions={quickActions}
             canEditProperties={canEditProperties}

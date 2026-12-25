@@ -67,7 +67,6 @@ vi.mock("./list-group", () => ({
           <IssueBlockRoot
             key={id}
             issueId={id}
-            issuesMap={props.issuesMap}
             updateIssue={undefined}
             quickActions={() => <></>}
             canEditProperties={() => false}
@@ -145,7 +144,6 @@ const Harness = observer(function Harness({
   return (
     <List
       groups={groups(first, second)}
-      issuesMap={tab.app.issue.issues.issuesMap}
       group_by={null}
       orderBy={undefined}
       updateIssue={undefined}

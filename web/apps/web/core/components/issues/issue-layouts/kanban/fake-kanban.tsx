@@ -121,7 +121,6 @@ const Host = observer(function Host() {
     <>
       <IssueListRetry {...refresh} />
       <Component
-        issuesMap={tab.app.issue.issues.issuesMap}
         groups={issues.groups!}
         getGroupIssueCount={issues.getGroupIssueCount}
         displayProperties={{}}

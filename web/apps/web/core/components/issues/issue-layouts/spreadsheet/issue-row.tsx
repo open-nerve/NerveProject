@@ -23,7 +23,6 @@ import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssues } from "@/hooks/store/use-issues";
 import { useProject } from "@/hooks/store/use-project";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -68,11 +67,13 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
   // states
   const [isExpanded, setExpanded] = useRowExpansion(JSON.stringify([issueId, nestingLevel]));
   // store hooks
-  const { subIssues: subIssuesStore } = useIssueDetail();
-  const { issueMap } = useIssues();
+  const {
+    issue: { getIssueById },
+    subIssues: subIssuesStore,
+  } = useIssueDetail();
 
   // derived values
-  const issue = issueMap[issueId];
+  const issue = getIssueById(issueId);
   const subIssues = subIssuesStore.subIssuesByIssueId(issueId);
 
   if (!issue) return null;

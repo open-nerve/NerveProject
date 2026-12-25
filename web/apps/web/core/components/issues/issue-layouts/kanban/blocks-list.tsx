@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue, IssueDetail } from "@nerve/api-client";
-
 import type { MutableRefObject } from "react";
 import { observer } from "mobx-react";
 // nerve imports
@@ -17,7 +15,6 @@ import { KanbanIssueBlock } from "./block";
 interface IssueBlocksListProps {
   sub_group_id?: string;
   groupId: string;
-  issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   issueIds: string[];
   displayProperties: IIssueDisplayProperties | undefined;
   updateIssue: ((projectId: string | null, issueId: string, data: IssueChange) => Promise<void>) | undefined;
@@ -32,7 +29,6 @@ export const KanbanIssueBlocksList = observer(function KanbanIssueBlocksList(pro
   const {
     sub_group_id,
     groupId,
-    issuesMap,
     issueIds,
     displayProperties,
     canDropOverIssue,
@@ -61,7 +57,6 @@ export const KanbanIssueBlocksList = observer(function KanbanIssueBlocksList(pro
                 groupId={groupId}
                 subGroupId={sub_group_id}
                 shouldRenderByDefault={index <= 10}
-                issuesMap={issuesMap}
                 displayProperties={displayProperties}
                 updateIssue={updateIssue}
                 quickActions={quickActions}

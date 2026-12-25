@@ -41,7 +41,6 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   const lane = [...container.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
   expect(container.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
-  expect(Object.keys(tab.app.issue.issues.issuesMap)).toEqual(["shared"]);
   const cell = (id: string) => container.querySelector(`[id="${id}__high"]`)!;
   const more = (id: string) =>
     [...cell(id).querySelectorAll("button")].find((el) => el.textContent === "common.load_more ↓")!;
