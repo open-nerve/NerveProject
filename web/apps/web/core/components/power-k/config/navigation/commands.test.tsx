@@ -21,6 +21,7 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "me" }, permission: held.permissions }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.projects }));
+vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ closeNarrowSidebar: () => {} }) }));
 
 let commands: TPowerKCommandConfig[];
 function Consumer() {

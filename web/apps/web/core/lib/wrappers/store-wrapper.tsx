@@ -49,7 +49,7 @@ function StoreWrapper(props: TStoreWrapper) {
 
   /**
    * On a narrow one it has a state of its own (theme.store.ts). The store is told of the window here, above every page,
-   * not by the sidebar: its shortcut and the workspace menu open and close it on the pages that do not show it too.
+   * not by the sidebar: a page that shows it finds the store told already, and shows it by the right one from the first.
    */
   useEffect(() => {
     setWindowNarrow(isWindowNarrow);

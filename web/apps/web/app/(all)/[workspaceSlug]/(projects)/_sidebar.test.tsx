@@ -2,11 +2,19 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  MemoryRouter,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+  type NavigateFunction,
+} from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeaderWithSidebarToggle } from "@/components/common/header-with-sidebar-toggle";
-import { TopNavPowerK } from "@/components/navigation";
-import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
+import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
@@ -16,15 +24,16 @@ import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorite
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RootStore } from "@/store/root.store";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
+import SettingsLayout from "../(settings)/layout";
 import WorkspaceLayout from "./layout";
 
 // The app's sidebar by the window's width, whatever the device. On a wide window it stands beside the page, as the user
 // has it, which the storage keeps. On a narrow one it lies over the page, a scrim between them: it is closed until opened
 // there, and closes at a press on the scrim, at an Escape that is nothing else's, and as another page is gone to; none
 // of that is kept, and the user's own is back as the window gets wide. The wrapper of the app, the layout that shows
-// the sidebars, the header's toggle, the top navigation's workspace menu and search, the router and the stores are real,
-// over a fake nerve; the window's size and the browser's name are the test's, and the command palette is left out. What
-// lies over what is the browser's to say, not this file's.
+// the sidebars and the settings' one, which has none, the header's toggle, the top navigation, the command palette and
+// its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
+// test's. What lies over what is the browser's to say, not this file's.
 
 vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
@@ -33,7 +42,6 @@ vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "one" }) }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/power-k/projects-app-provider", () => ({ ProjectsAppPowerKProvider: () => null }));
 // the real one reads the browser's name once, as the app loads: here each test has its own browser
 vi.mock("@/hooks/use-platform-os", () => ({
   usePlatformOS: () => ({ isMobile: /Android/.test(navigator.userAgent), platform: "" }),
@@ -65,6 +73,8 @@ beforeEach(() => {
       disconnect() {}
     }
   );
+  // jsdom scrolls nothing: the palette's list asks for it
+  Object.assign(Element.prototype, { scrollIntoView: () => {} });
   localStorage.clear();
   host = document.createElement("div");
   document.body.append(host);
@@ -85,9 +95,10 @@ function App() {
   address = useLocation().pathname;
   return (
     <StoreWrapper>
-      <WorkspaceMenuRoot />
-      <TopNavPowerK />
-      <Outlet />
+      {/* keyed as the app keys it: another workspace has its layout, and its sidebar, mounted anew */}
+      <WorkspaceContentWrapper key={useParams().workspaceSlug}>
+        <Outlet />
+      </WorkspaceContentWrapper>
     </StoreWrapper>
   );
 }
@@ -132,7 +143,9 @@ async function open(width: number, { path = "/acme/drafts", kept, phone = false,
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/:workspaceSlug" element={<App />}>
-              <Route path="settings" element={null} />
+              <Route element={<SettingsLayout />}>
+                <Route path="settings" element={null} />
+              </Route>
               <Route element={<WorkspaceLayout />}>
                 <Route index element={null} />
                 <Route
@@ -154,8 +167,14 @@ async function open(width: number, { path = "/acme/drafts", kept, phone = false,
   );
 }
 const resize = (width: number, height?: number) => act(async () => size(width, height));
-/** Opens or closes the sidebar, as its buttons and its shortcut do. */
-const toggle = () => act(async () => app.theme.toggleSidebar());
+/** Presses a key on the page. */
+const key = (name: string, held: KeyboardEventInit = {}) =>
+  act(async () => {
+    const event = { key: name, code: `Key${name.toUpperCase()}`, bubbles: true, cancelable: true, ...held };
+    document.body.dispatchEvent(new KeyboardEvent("keydown", event));
+  });
+/** Presses the shortcut that opens and closes the sidebar. */
+const toggle = () => key("b", { ctrlKey: true });
 /** Which of the two sidebars are open. */
 const shown = () => ({
   sidebar: !host.querySelector("#main-sidebar")!.hasAttribute("inert"),
@@ -475,19 +494,72 @@ it.each([
   }
 );
 
-it("is closed in a page gone to from the inbox, which has none, on a narrow window", async () => {
-  await open(NARROW, { path: "/acme/notifications" });
-  expect(host.querySelector("#main-sidebar")).toBeNull();
-  await act(async () => navigate("/acme/drafts"));
-  expect(shown()).toMatchObject({ sidebar: false });
+const NEITHER = { sidebar: false, extended: false };
+/**
+ * Goes to a page whose sidebars are mounted anew, and says which of them have been open there, if only until something
+ * closed them: one mounted closed and left so has its inert and its class as they were.
+ */
+async function everShownAt(go: () => unknown) {
+  const changed = new Set<Node>();
+  const observer = new MutationObserver((records) => records.forEach(({ target }) => changed.add(target)));
+  observer.observe(document, { subtree: true, attributeFilter: ["inert", "class"] });
+  await act(async () => go());
+  await settled();
+  observer.disconnect();
+  const { sidebar, extended } = shown();
+  return {
+    sidebar: sidebar || changed.has(host.querySelector("#main-sidebar")!),
+    extended: extended || changed.has(extendedSearch().closest("#extended-project-sidebar-toggle")!),
+  };
+}
+
+describe.each([
+  { page: "the settings", path: "/acme/settings" },
+  { page: "the inbox", path: "/acme/notifications" },
+])("on $page, which has no sidebar", ({ path }) => {
+  it("the shortcut opens and closes none, not the one of the page gone to next either", async () => {
+    await open(NARROW, { path });
+    expect(host.querySelector("#main-sidebar")).toBeNull();
+    await toggle();
+    expect(await everShownAt(() => navigate("/acme/drafts"))).toEqual(NEITHER);
+    await resize(WIDE);
+    await act(async () => navigate(path));
+    await toggle();
+    await act(async () => navigate("/acme/drafts"));
+    expect(shown()).toMatchObject({ sidebar: true });
+    expect(localStorage.getItem(KEPT)).toBeNull();
+  });
+
+  it.each([
+    { from: "a page with it", at: "/acme/drafts", offered: true },
+    { from: "this one", at: path, offered: false },
+  ])("the palette opened from $from offers to open and close it: $offered", async ({ at, offered }) => {
+    await open(NARROW, { path: at });
+    await key("k", { ctrlKey: true });
+    const palette = document.querySelector("[role=dialog] [cmdk-list]")!;
+    expect(palette.textContent!.includes("power_k.miscellaneous_actions.toggle_app_sidebar")).toBe(offered);
+  });
+
+  it("come to with both open on a narrow window, by a way not their own, they are closed from the first on the way back", async () => {
+    await open(NARROW);
+    await toggle();
+    await act(async () => app.theme.toggleExtendedProjectSidebar(true));
+    expect(shown()).toEqual({ sidebar: true, extended: true });
+    await act(async () => navigate(path));
+    expect(await everShownAt(() => navigate(-1))).toEqual(NEITHER);
+  });
 });
 
-it("keeps the user's own from a narrow window's on the settings too, which show no sidebar", async () => {
-  await open(NARROW, { path: "/acme/settings" });
+it("is closed from the first in another workspace, opened from the palette with both open on a narrow window", async () => {
+  await open(NARROW);
   await toggle();
-  await click(await betaInTheMenu());
-  expect(shown()).toMatchObject({ sidebar: false });
-  expect(localStorage.getItem(KEPT)).toBeNull();
-  await resize(WIDE);
-  expect(shown()).toMatchObject({ sidebar: true });
+  await act(async () => app.theme.toggleExtendedProjectSidebar(true));
+  await key("o");
+  await key("w");
+  await settled();
+  const item = [...document.querySelectorAll<HTMLElement>("[cmdk-item]")].find(({ textContent }) =>
+    textContent!.includes(beta.name)
+  )!;
+  expect(await everShownAt(() => item.click())).toEqual(NEITHER);
+  expect(address).toBe("/beta");
 });
