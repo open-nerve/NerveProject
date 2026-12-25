@@ -170,6 +170,7 @@ it.each(KINDS)("%s: labels taken off in a row all go, each in its turn, and stay
 });
 
 const words = () => document.body.textContent!;
+const spins = () => document.querySelectorAll(".animate-spin").length;
 it.each([
   ["detail", "issue.empty_state.issue_detail.title"],
   ["peek", "errors.issue_not_found"],
@@ -246,19 +247,20 @@ it.each(["detail", "peek"] as const)(
       ])
         void read("ws", "A", id).catch(() => undefined);
     });
-    await tab.click("common.sub_work_items");
+    const toggle = tab.button("common.sub_work_items");
+    await press(toggle);
     expect(words(), "its child closed").not.toContain("Its grandchild");
-    await tab.click("common.sub_work_items");
+    await press(toggle);
     await settled();
     const paths = ["links", "activities", "comments", "reactions", "relations", "sub-issues"];
     expect(new Set(reads.map(({ path }) => path.replace("/api/v0/issues/", "")))).toEqual(
       new Set([...paths.map((path) => `${id}/${path}`), "child/sub-issues"])
     );
-    expect(words()).toBe(before);
+    expect([words(), spins(), document.activeElement === toggle]).toEqual([before, 0, true]);
     tab.nerve.respond = answer;
     await act(async () => reads.forEach(answer));
     await settled();
-    expect(words()).toBe(before);
+    expect([words(), spins(), document.activeElement === toggle]).toEqual([before, 0, true]);
   }
 );
 

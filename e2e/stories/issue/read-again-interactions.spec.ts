@@ -129,16 +129,20 @@ const atRest = (box: ElementHandle<Element>) =>
 
 /**
  * Follows region from now on through its every change, where a look made later would miss what came and went: the
- * function returned tells which of kept left the page, though the like of it was drawn at once, and whether a skeleton
- * or "Loading" was shown.
+ * function returned tells which of kept left the page, though the like of it was drawn at once, and what was shown of a
+ * read: a skeleton, a spinner, or the words of one.
  */
 async function follow(region: Locator, kept: Record<string, ElementHandle<Element>>): Promise<() => Promise<string[]>> {
   const record = await region.evaluateHandle((root, elements) => {
     const seen = new Set<string>();
     const look = (node: Node) => {
-      if (/\bLoading\b/.test(node.textContent ?? "")) seen.add('"Loading"');
-      if (node instanceof Element && (node.matches(".animate-pulse") || node.querySelector(".animate-pulse")))
-        seen.add("a skeleton");
+      for (const words of ["Loading", "Reading files…"]) if (node.textContent?.includes(words)) seen.add(`"${words}"`);
+      if (!(node instanceof Element)) return;
+      for (const [name, marks] of [
+        ["a skeleton", ".animate-pulse"],
+        ["a spinner", ".animate-spin"],
+      ] as const)
+        if (node.matches(marks) || node.querySelector(marks)) seen.add(name);
     };
     const tell = () => {
       for (const [name, element] of Object.entries(elements)) if (!element.isConnected) seen.add(`another ${name}`);
@@ -156,7 +160,7 @@ async function follow(region: Locator, kept: Record<string, ElementHandle<Elemen
 }
 
 for (const host of ["detail", "peek"] as const)
-  test(`C12 (read again): an emoji, a subscription, a link, a file, a relation and a comment leave the ${host} of a long work item as far down as it was read, its description in the same editor, with neither a skeleton nor "Loading" in between`, async ({
+  test(`C12 (read again): an emoji, a subscription, a link, a file, a relation and a comment leave the ${host} of a long work item as far down as it was read, its description in the same editor, with nothing shown of the reads after them`, async ({
     api,
     page,
   }, info) => {
@@ -168,9 +172,14 @@ for (const host of ["detail", "peek"] as const)
     source.release();
     try {
       const { recorded, watch, region, description } = await openOn(page, seed, issue, host);
+      const button = (name: string | RegExp) => region.getByRole("button", { name, exact: true });
+      // Its files are read for the first time as they are first shown, which their section says.
+      const attachments = button(/^Attachments \d+$/);
+      const files = attachments.locator("xpath=../following-sibling::*[1]");
+      await expandBelowDescription(description, attachments);
+      await expect(files.getByText("No attachments.", { exact: true })).toBeVisible();
       const body = await scrollerOf(description);
       const changed = await follow(region, { body, description: (await description.elementHandle())! });
-      const button = (name: string | RegExp) => region.getByRole("button", { name, exact: true });
       const reads = readsAfter(issue);
       /** Scrolls the body to control, and has act change the work item from there: it stays where it was scrolled. */
       const stays = async (control: Locator, following: readonly string[], act: () => Promise<void>) => {
@@ -205,11 +214,6 @@ for (const host of ["detail", "peek"] as const)
         await expect(button("Links 1").locator("../..")).toContainText("Release & notes", { timeout: 10_000 });
       });
 
-      const attachments = button(/^Attachments \d+$/);
-      const files = attachments.locator("xpath=../following-sibling::*[1]");
-      await dismissToasts(page);
-      await expandBelowDescription(description, attachments);
-      await expect(files.getByText("No attachments.", { exact: true })).toBeVisible();
       await stays(files.getByRole("button", { name: "Upload file", exact: true }), reads, async () => {
         await chooseAttachment(page, files, textFile("notes.txt", "what was read"));
         await expect(toast(page, "File uploaded.")).toBeVisible();

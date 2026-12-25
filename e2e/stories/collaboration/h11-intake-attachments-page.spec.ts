@@ -3,7 +3,7 @@ import { changeProject } from "../../fixtures/api";
 import { uploadsNamed } from "../../fixtures/assert/intake";
 import { expectQuietConsole } from "../../fixtures/browser";
 import { chooseAttachment, downloadedExactly, textFile } from "../../fixtures/content-files-page";
-import { failedLoads, toast } from "../../fixtures/cycle-pages";
+import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
@@ -100,6 +100,7 @@ pageFileStory(
       prepared = true;
     });
     const trace = textFile("trace.txt", "at Login.submit (login.ts:12)");
+    const told = await recordToasts(own.page);
     await chooseAttachment(own.page, files.panel, trace);
     await expect(files.panel.getByText("Preparing upload…", { exact: true })).toBeVisible();
     await expect.poll(() => prepared).toBe(true);
@@ -115,7 +116,7 @@ pageFileStory(
       "Intake is turned off in this project. Turn it on to submit or triage work items."
     );
     await expect(files.count(1)).toBeVisible();
-    await expect(toast(own.page, "File uploaded.")).toHaveCount(0);
+    expect(await told()).not.toContain("File uploaded.");
     expect(await uploadsNamed(db, login.id, trace.name)).toEqual([false]);
     expect(await issueAttachmentIds(api, alice.token, login.id)).toEqual([logId]);
     const traceId = assetOf(refusal);
@@ -168,6 +169,7 @@ pageFileStory(
     await expect.poll(listed).toEqual([steps.name]);
     await admin.settled();
     const uploads = await holdUploads(admin.page);
+    const told = await recordToasts(admin.page);
 
     // Stopped on its way: nothing confirmed, the list as it was.
     const stopped = textFile("stopped.txt", "bytes whose upload alice stops");
@@ -201,7 +203,7 @@ pageFileStory(
     await admin.settled();
     await expect(files.count(1)).toBeVisible();
     await expect.poll(listed).toEqual([trace.name]);
-    await expect(toast(admin.page, "File uploaded.")).toHaveCount(0);
+    expect(await told()).not.toContain("File uploaded.");
     expect(await uploadsNamed(db, signup.id, late.name)).toEqual([false]);
     expect(await issueAttachmentIds(api, alice.token, signup.id)).toEqual([stepped.id]);
     expect(await issueAttachmentIds(api, alice.token, login.id)).toEqual([traced.id]);

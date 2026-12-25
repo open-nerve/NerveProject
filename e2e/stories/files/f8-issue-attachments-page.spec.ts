@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
 import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
-import { dismissToasts, toast } from "../../fixtures/cycle-pages";
+import { dismissToasts, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
@@ -165,6 +165,7 @@ pageFileStory(
       },
       { times: 1 }
     );
+    const told = await recordToasts(page);
     await widget.getByRole("button", { name: `Delete file ${unknown.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(modalDialog(page).getByRole("alert")).toBeVisible();
@@ -192,7 +193,7 @@ pageFileStory(
     ).toHaveCount(0);
     // Nothing was sent again, and nothing says that a file is deleted whose deletion this page never saw confirmed.
     expect(files.calls("DELETE", `/api/v0/assets/${unknown.id}`)).toHaveLength(1);
-    await expect(toast(page, "File deleted.")).toHaveCount(0);
+    expect(await told()).not.toContain("File deleted.");
     expect(await issueRead(api, owner.token, issue.id)).toMatchObject({ issue: { attachment_count: 49 } });
 
     // The spreadsheet sorts by the server's count, both ways, and shows each total.

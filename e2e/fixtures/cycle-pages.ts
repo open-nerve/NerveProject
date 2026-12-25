@@ -287,6 +287,32 @@ export async function dismissToasts(page: Page): Promise<void> {
   }).toPass({ timeout: 10_000 });
 }
 
+/**
+ * Records what the toasts of page say from now on: the function returned gives it. A toast leaves by itself after a
+ * while (dismissToasts), so a story that only looks for one at its end cannot tell that it came and went from that it
+ * never came.
+ */
+export async function recordToasts(page: Page): Promise<() => Promise<string[]>> {
+  const record = await page.getByLabel("Notifications", { exact: true }).evaluateHandle((region) => {
+    const said: string[] = [];
+    const hear = (node: Node) => {
+      if (node.nodeType === Node.TEXT_NODE) said.push(node.textContent ?? "");
+      node.childNodes.forEach(hear);
+    };
+    new MutationObserver((mutations) => {
+      for (const { addedNodes, target, type } of mutations)
+        if (type === "characterData") hear(target);
+        else addedNodes.forEach(hear);
+    }).observe(region, { subtree: true, childList: true, characterData: true });
+    return { region, said };
+  });
+  return () =>
+    record.evaluate(({ region, said }) => {
+      if (!region.isConnected) throw new Error("the page has drawn its toasts anew, and nobody has recorded those");
+      return said;
+    });
+}
+
 /** What each status of an answer is called in the console's report of it. */
 const STATUS_TEXTS: Record<number, string> = {
   403: "Forbidden",

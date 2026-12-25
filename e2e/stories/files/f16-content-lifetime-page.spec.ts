@@ -16,7 +16,7 @@ import { createIssueComment } from "../../fixtures/comments";
 import { bearer, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
 import { chooseAttachment, contentFilesPage, textFile, type ContentFile } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
+import { recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
@@ -488,6 +488,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(detail.title).toHaveValue(issue.name);
   await openFiles(detail);
   const file = textFile("left-behind.txt", "bytes whose upload the person leaves behind");
+  const told = await recordToasts(page);
   await chooseAttachment(page, detail.widget, file);
   await putReached.promise;
 
@@ -511,7 +512,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   );
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
-  await expect(toast(page, "File uploaded.")).toHaveCount(0);
+  expect(await told()).not.toContain("File uploaded.");
   await expect(detail.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
   // Forward again: the other work item is as it was.
@@ -519,7 +520,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await expect(away.title).toHaveValue(next.name);
   await openFiles(away);
   await expect(away.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
-  await expect(toast(page, "File uploaded.")).toHaveCount(0);
+  expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
 
@@ -560,6 +561,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await expect(here.title).toHaveValue(issue.name);
   await openFiles(here);
   const file = textFile("left-in-files.txt", "bytes whose upload the person leaves in the first workspace");
+  const told = await recordToasts(page);
   await chooseAttachment(page, here.widget, file);
   await putReached.promise;
 
@@ -579,7 +581,6 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   );
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
-  await expect(toast(page, "File uploaded.")).toHaveCount(0);
   await openFiles(thereControls);
   await expect(thereControls.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   await expect(thereControls.widget.getByRole("button", { name: /^Download / })).toHaveCount(0);
@@ -592,6 +593,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await expect(here.title).toHaveValue(issue.name);
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
+  expect(await told()).not.toContain("File uploaded.");
   await files.finish();
 });
 
