@@ -6,6 +6,7 @@ import type { RootStore } from "@/store/root.store";
 import { StoreContext } from "@/lib/store-context";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { withheld } from "@/lib/fake-screen-reader";
 import { attachmentOf, contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { Attachments } from "./root";
@@ -171,19 +172,17 @@ describe("what the user asks for while the files are read again after a change o
     }
   );
 });
-it("is busy, and says nothing of it, as the files are read again after a deletion", async () => {
+it("says nothing of it, and stays within reach, as the files are read again after a deletion", async () => {
   await render();
   await open();
   await tab.click("content_files.confirm_delete");
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
   tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent());
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
-  const files = tab.button("content_files.refresh").closest("[aria-busy]")!;
-  const shown = () => [files.getAttribute("aria-busy"), files.textContent!.includes("content_files.reading")];
-  expect([...shown(), tab.button("content_files.refresh").disabled]).toEqual(["true", false, false]);
+  expect([says(), tab.button("content_files.refresh").disabled]).toEqual([false, false]);
+  expect(withheld()).toEqual([]);
   await act(async () => tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null })));
-  expect(shown()).toEqual(["false", false]);
-  expect(files.textContent).toContain("content_files.empty");
+  expect([says(), document.body.textContent!.includes("content_files.empty")]).toEqual([false, true]);
 });
 it("rejected deletion stays open with its row and a focused error; another explicit attempt can succeed", async () => {
   await render();
@@ -268,6 +267,24 @@ it("view retirement closes the dialog and old deletion cannot announce into the 
   await act(async () => vi.advanceTimersByTimeAsync(20));
   expect(document.activeElement).toBe(next);
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
+});
+/** Whether the browser would ask before the tab is closed. */
+const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+it("has the browser ask before the tab is closed while a file is on its way, and not once nerve has it", async () => {
+  await render();
+  tab.nerve.respond = (call) => {
+    if (call.path.endsWith("/complete"))
+      call.answer(json(200, { ...tab.assets.get("asset-1"), state: "uploaded", is_bound: true }));
+    else if (call.path !== tab.path) tab.answer(call);
+  };
+  await tab.select();
+  expect(asks(), "for one that is only chosen").toBe(false);
+  await tab.click("content_files.upload");
+  await act(async () => until(() => tab.puts.length === 1, "the transfer"));
+  expect(asks()).toBe(true);
+  await act(async () => tab.puts[0]!.answer(new Response(null, { status: 204 })));
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect(asks()).toBe(false);
 });
 it("an ordinary attachment upload confirms once and a failed list refresh can only be reread", async () => {
   await render();

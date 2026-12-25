@@ -186,12 +186,13 @@ export class IntakeStore implements IIntakeStore {
    * (countAgain); neither holds the caller up, nor fails the submission, which nerve made. A refusal fails it, every
    * value as it was
    */
-  submit = async (scope: IssueWriteScope, body: IntakeIssueCreate): Promise<IssueDetail> => {
-    const answer = await this.root.intakeApi.submit(scope.projectID, body);
-    this.readAgain(scope.projectID);
-    this.countAgain({ id: scope.workspaceID, slug: scope.workspaceSlug });
-    return answer;
-  };
+  submit = (scope: IssueWriteScope, body: IntakeIssueCreate): Promise<IssueDetail> =>
+    this.root.unanswered.count(async () => {
+      const answer = await this.root.intakeApi.submit(scope.projectID, body);
+      this.readAgain(scope.projectID);
+      this.countAgain({ id: scope.workspaceID, slug: scope.workspaceSlug });
+      return answer;
+    });
 
   /** Reads the first page of each list held of the project again, in place of its pages (fetchList); waits for none. */
   private readAgain(projectId: string): void {

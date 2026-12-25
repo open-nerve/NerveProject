@@ -181,11 +181,7 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
             />
             <IntakeMobileHeader issueId={issueId} actions={actions} isSubmitting={isSubmitting} selection={selection} />
           </div>
-          <ContentWrapper
-            // Busy as what it shows is read again, everything in it staying in use.
-            aria-busy={!!root.issues.getIssueById(issueId) && root.verification.isUnsettled(issueId)}
-            className="divide-y-2 divide-subtle-1"
-          >
+          <ContentWrapper className="divide-y-2 divide-subtle-1">
             <IntakeDetail
               workspaceSlug={workspaceSlug}
               projectId={projectId}

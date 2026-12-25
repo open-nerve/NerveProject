@@ -7,7 +7,7 @@ import collaboration from "./playwright.m4-collaboration.config";
 
 const previous = [list, filters, detail, collaboration];
 
-/** P16 prepares C12: the union of prior M4 pages, all S2 entries and the changed editor controls. */
+/** P16 prepares C12: the union of prior M4 pages, all S2 entries, the changed editor controls, and leaving a change. */
 export default defineConfig({
   ...base,
   testMatch: [
@@ -15,11 +15,12 @@ export default defineConfig({
     /issue\/cleanup-interactions\.spec\.ts$/,
     /issue\/editor-review-interactions\.spec\.ts$/,
     /issue\/editor-review-links\.spec\.ts$/,
+    /issue\/leaving-interactions\.spec\.ts$/,
     /issue\/review-interactions\.spec\.ts$/,
     /issue\/review-boundaries\.spec\.ts$/,
     /issue\/review-lifecycle\.spec\.ts$/,
   ],
-  grep: [...previous.flatMap((config) => config.grep ?? []), /S2:|C12 \((cleanup|review)\):/],
+  grep: [...previous.flatMap((config) => config.grep ?? []), /S2:|C12 \((cleanup|leaving|review)\):/],
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },

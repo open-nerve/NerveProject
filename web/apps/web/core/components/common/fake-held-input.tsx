@@ -23,7 +23,7 @@ export function View({ input, endsWith }: { input: KeptInput; endsWith: (leaving
 export function GuardedPage({ at, path = "*", children }: { at: string; path?: string; children: ReactNode }) {
   const router = useMemo(
     () =>
-      createMemoryRouter([{ path, element: <LeaveGuardProvider>{children}</LeaveGuardProvider> }], {
+      createMemoryRouter([{ path, element: <LeaveGuardProvider session="mine">{children}</LeaveGuardProvider> }], {
         initialEntries: [at],
       }),
     [at, path, children]

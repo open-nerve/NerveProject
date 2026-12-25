@@ -47,11 +47,11 @@ export class IssueLinkStore {
   ): Promise<IssueLink | void> {
     return this.root.writes.enqueueIssueChanges(
       [id],
-      async () => {
+      async (answered) => {
         const resource = this.resources.entry(ws, project, id);
         const scope = this.root.scope(ws, project);
         const token = this.root.captureRead();
-        const answer = await request();
+        const answer = await request().finally(answered);
         this.root.assertPermitted(token, scope);
         if (answer) {
           this.validate([answer], id);

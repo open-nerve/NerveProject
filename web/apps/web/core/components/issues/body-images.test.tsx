@@ -341,7 +341,7 @@ it("verifying preserved input blocks the same editor while it waits, and a refus
   await tab.click("content_files.input.save");
   expect(reads.map((call) => call.path)).toContain(`/api/v0/assets/${id}`);
   expect(tab.editor()).toBe(field);
-  expect(field.closest("[inert]")?.getAttribute("aria-busy")).toBe("true");
+  expect(field.closest("[inert]")).not.toBeNull();
   await act(async () => {
     for (const call of reads.splice(0)) call.answer(problem(404, "asset.not_found"));
   });

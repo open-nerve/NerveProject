@@ -38,7 +38,6 @@ export type TWorkItemLabelSelectBaseProps = {
   onDropdownOpen?: () => void;
   onClose?: () => void;
   onCreated?: (label: Label) => void;
-  onChangeError?: (error: unknown) => void;
   placement?: Placement;
   onCreateLabel?: IssueLabelCreation;
   tabIndex?: number;
@@ -76,7 +75,6 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     onDropdownOpen,
     onClose,
     onCreated,
-    onChangeError,
     placement,
     onCreateLabel,
     tabIndex,
@@ -133,8 +131,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     if (!current) return;
     try {
       await onChange([...new Set(ids)]);
-    } catch (error) {
-      if (owner.current === current) onChangeError?.(error);
+    } catch {
+      // The caller has said why.
     } finally {
       if (!changing) finish(current);
     }
@@ -157,8 +155,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
           try {
             await onChange([...new Set([...value, label.id])]);
             if (owner.current === current) setQuery("");
-          } catch (error) {
-            if (owner.current === current) onChangeError?.(error);
+          } catch {
+            // The caller has said why. The new label is there to be picked, by the name still typed.
           }
         }
       );

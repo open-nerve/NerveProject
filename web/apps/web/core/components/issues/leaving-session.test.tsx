@@ -17,6 +17,7 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import {
+  ACCOUNT,
   asked,
   at,
   closeTab,
@@ -142,7 +143,12 @@ const places = {
   "the caller's menu": () => menus()[1]!,
   "the command palette": () => tab.button("palette"),
 };
-const signOut = () => choose(places["the caller's menu"]());
+/** By the caller's menu, or elsewhere than in a workspace by what the page has for it. */
+const signOut = async () => {
+  if (!entry()) return choose(places["the caller's menu"]());
+  await act(async () => entry()!.click());
+  await settled();
+};
 const outs = () => session.signOut.mock.calls.length;
 const openDetail = async (kind: "detail" | "peek" = "detail") => {
   await open(kind);
@@ -296,22 +302,23 @@ describe("signing out with a work item open", () => {
     expect(tab.titleField()!.value).toBe("Mine");
   });
 
-  it.each([...ways, ["a navigation to another workspace", () => go("/another/drafts"), "/another/drafts"]] as const)(
-    "is given up as the user goes to another page by %s while it waits for a save",
-    async (_, way, there) => {
-      await openDetail();
-      const { held, answer } = heldTexts();
-      await tab.typeTitle("Mine");
-      await signOut();
-      await way();
-      expect([asked(), at(), held.length]).toEqual([false, there, 1]);
-      await answer(held[0]!);
-      await settled();
-      expect([outs(), tab.canonical().name]).toEqual([0, "Mine"]);
-      await signOut();
-      expect(outs(), "asked for there").toBe(1);
-    }
-  );
+  it.each([
+    ...ways,
+    ["a navigation to another workspace", () => go("/another/drafts"), "/another/drafts"],
+    ["a navigation out of the workspaces", () => go(ACCOUNT), ACCOUNT],
+  ] as const)("is given up as the user goes to another page by %s while it waits for a save", async (_, way, there) => {
+    await openDetail();
+    const { held, answer } = heldTexts();
+    await tab.typeTitle("Mine");
+    await signOut();
+    await way();
+    expect([asked(), at(), held.length]).toEqual([false, there, 1]);
+    await answer(held[0]!);
+    await settled();
+    expect([outs(), tab.canonical().name]).toEqual([0, "Mine"]);
+    await signOut();
+    expect(outs(), "asked for there").toBe(1);
+  });
 
   /** The user sends a comment, which nerve does not answer before the test does. */
   const sendComment = async () => {

@@ -14,6 +14,9 @@ import { problem } from "@/lib/auth/fake-nerve";
 import { settle, until } from "@/lib/auth/fake-time";
 import { IssueLabelSelect } from "./select/dropdown";
 import { IssueLabel } from "./issue-detail/label/root";
+import { IssueProperties } from "./issue-layouts/properties/all-properties";
+import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
+import type { IssueChange } from "@nerve/types";
 it.each(choices)("$name places duplicate-name refusal under the name without attaching or closing", async (choice) => {
   await open(choice);
   await enter();
@@ -108,22 +111,64 @@ it("an admin permission loss and recovery cannot revive a pending label refusal"
   expect(toasts).toHaveLength(0);
 });
 
-it("a confirmed new label whose issue PATCH is refused remains unselected and preserves the query", async () => {
-  await open({
+const LABELS = { labels: true };
+/** Changes the work item as the actions of a list do. */
+const update = (projectId: string | null, id: string, body: IssueChange) =>
+  tab.app.issue.projectIssues.updateIssue("ws", projectId!, id, body);
+it.each([
+  {
     name: "detail-native",
     view: () => <IssueLabel workspaceSlug="ws" projectId="A" issueId="x" disabled={false} />,
-  });
-  await enter();
-  const label = labelOf(tab.project, "New name", 1);
-  await act(async () => posts()[0]!.answer(json(201, label)));
-  await act(async () => until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "attach confirmed label"));
-  expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([]);
-  await act(async () => tab.nerve.calls.find((call) => call.method === "PATCH")!.answer(problem(403, "forbidden")));
-  await act(async () => vi.advanceTimersByTimeAsync(20));
-  expect(document.querySelector<HTMLInputElement>("input")?.value).toBe("New name");
-  expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([]);
-  expect(toasts.filter((toast) => toast.message === "errors.forbidden")).toHaveLength(1);
-});
+  },
+  {
+    name: "row-native",
+    view: () => (
+      <IssueProperties
+        issue={issueDetailOf("x")}
+        displayProperties={LABELS}
+        isReadOnly={false}
+        className=""
+        activeLayout="list"
+        updateIssue={update}
+      />
+    ),
+  },
+  {
+    name: "cell-native",
+    view: () => (
+      <table>
+        <tbody>
+          <tr>
+            <IssueColumn
+              issueDetail={issueDetailOf("x")}
+              displayProperties={LABELS}
+              property="labels"
+              disableUserActions={false}
+              updateIssue={update}
+            />
+          </tr>
+        </tbody>
+      </table>
+    ),
+  },
+])(
+  "$name: a confirmed new label whose issue PATCH is refused remains unselected and preserves the query",
+  async (choice) => {
+    await open(choice);
+    await enter();
+    const label = labelOf(tab.project, "New name", 1);
+    await act(async () => posts()[0]!.answer(json(201, label)));
+    await act(async () =>
+      until(() => tab.nerve.calls.some((call) => call.method === "PATCH"), "attach confirmed label")
+    );
+    expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([]);
+    await act(async () => tab.nerve.calls.find((call) => call.method === "PATCH")!.answer(problem(403, "forbidden")));
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    expect(document.querySelector<HTMLInputElement>("input")?.value).toBe("New name");
+    expect(tab.app.issue.issues.getIssueById("x")?.label_ids).toEqual([]);
+    expect(toasts.filter((toast) => toast.message === "errors.forbidden")).toHaveLength(1);
+  }
+);
 
 it("takes a second label off in its turn, of the labels the work item then has, not of those shown as it was pressed", async () => {
   const labels = ["First", "Second", "Third"].map((name, at) => labelOf(tab.project, name, at + 1));

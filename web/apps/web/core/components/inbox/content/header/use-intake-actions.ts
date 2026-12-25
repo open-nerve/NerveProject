@@ -12,6 +12,7 @@ import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
@@ -57,6 +58,7 @@ export function useIntakeActions(
   const navigate = useNavigate();
   const copyLink = useCopyLink();
   const refusalToast = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
   const {
     rootIssueStore: root,
@@ -123,21 +125,21 @@ export function useIntakeActions(
   };
   /**
    * Sends a write of the work item, one out at a time (busy), followed in the detail's scope only: once nerve
-   * confirms, resolves; a refusal, refused, then rejects; out of the scope, rejects as a change of session.
+   * confirms, resolves; a refusal, refused, then rejects. Out of the scope an answer rejects as a change of session, and
+   * a refusal is said by the work item's number, as it is while the user signs out (useRefusedChange).
    */
   const command = async (send: () => Promise<void>, refused: (error: unknown) => void) => {
     const current = capture();
     const inSession = sessionGuard();
     const followed = () => current() && inSession();
     if (!followed()) throw new SessionChangedError();
+    const hear = refusedChange(issueId, current, refused);
     setBusy(true);
     try {
       await send();
     } catch (error) {
-      if (followed() && !(error instanceof SessionChangedError)) {
-        setBusy(false);
-        refused(error);
-      }
+      if (followed()) setBusy(false);
+      hear(error);
       throw error;
     }
     if (!followed()) throw new SessionChangedError();

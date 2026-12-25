@@ -191,7 +191,7 @@ it("writes nothing of an answer that comes once the root has retired", async () 
   ]);
   app.issue.retire();
   read.call.answer(json(200, issuePageOf([b, a])));
-  await read.promise.catch(() => undefined);
+  await expect(read.promise, "no failure either").resolves.toBeUndefined();
   expect(shown()).toBeUndefined();
   expect(app.issue.issues.held("b")).toBeUndefined();
   await expect(app.issue.cyclePriorityIssues.select("ws", pageOf(C1)).fetchFirst()).rejects.toThrow();

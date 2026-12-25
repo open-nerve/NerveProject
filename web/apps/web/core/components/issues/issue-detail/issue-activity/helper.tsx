@@ -7,11 +7,11 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { followInSession } from "@/lib/in-session";
 import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../../use-late-refusal";
 
 export const useWorkItemCommentOperations = (
   workspaceSlug: string | undefined,
@@ -23,7 +23,7 @@ export const useWorkItemCommentOperations = (
   const { getUserDetails } = useMember();
   const { data: currentUser } = useUser();
   const { t } = useTranslation();
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const copyLink = useCopyLink();
   const capture = useDetailScope(workspaceSlug ?? "", projectId, issueId ?? "");
   const scope = () => {
@@ -33,11 +33,7 @@ export const useWorkItemCommentOperations = (
   const follow = async (change: () => Promise<unknown>) => {
     const current = capture();
     if (!current()) return;
-    await followInSession(change, {
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
-    });
+    await followInSession(change, { failed: refusedChange(issueId ?? "", current) });
   };
   const ops: TCommentsOperations = {
     copyCommentLink: (id) => {

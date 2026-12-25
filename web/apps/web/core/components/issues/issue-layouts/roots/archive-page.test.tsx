@@ -166,7 +166,9 @@ it("reports a refused row restore once and permits an explicit retry", async () 
   await startRestore();
   await until(() => restores().length === 1, "restore POST");
   await act(async () => restores()[0]!.answer(problem(403, "forbidden")));
-  expect(toasts).toEqual([expect.objectContaining({ type: "error", message: "errors.forbidden" })]);
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
+  ]);
   expect(document.querySelector("#issue-old")).not.toBeNull();
   await startRestore();
   await until(() => restores().length === 2, "explicit restore retry");
@@ -256,20 +258,17 @@ it("retains an archive continuation and retries only its refused next page", asy
   expect(document.querySelector("#issue-next")).not.toBeNull();
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
-/** Whether the list the row stands in is marked as busy, and whether its line says that it is read again. */
-const reading = (row: Element) => [
-  row.closest("[aria-busy]")!.getAttribute("aria-busy"),
-  document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null,
-];
-it("stays while its list is read again, busy, and says so by its line", async () => {
+/** Whether the page says, by the line along its list, that it is being read again. */
+const saysReading = () => document.querySelector('[role="progressbar"][aria-label="common.loading"]') !== null;
+it("stays while its list is read again, and says so by its line", async () => {
   await loaded();
   const row = document.querySelector("#issue-old")!;
-  expect(reading(row)).toEqual(["false", false]);
+  expect(saysReading()).toBe(false);
   await act(async () => {
     tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A"));
     await until(() => lists().length === 2, "the list, read again");
   });
-  expect([document.querySelector("#issue-old") === row, ...reading(row)]).toEqual([true, "true", true]);
+  expect([document.querySelector("#issue-old") === row, saysReading()]).toEqual([true, true]);
   await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
-  expect([document.querySelector("#issue-old") === row, ...reading(row)]).toEqual([true, "false", false]);
+  expect([document.querySelector("#issue-old") === row, saysReading()]).toEqual([true, false]);
 });

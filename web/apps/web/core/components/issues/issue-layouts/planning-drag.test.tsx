@@ -403,7 +403,9 @@ it("says nerve's reason when it refuses a drop the page let through; the row sta
     sentDrag("x").answer(problem(409, "planning.cycle_completed"));
     await vi.advanceTimersByTimeAsync(100);
   });
-  expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.planning_cycle_completed" }]);
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change", message: "errors.planning_cycle_completed" },
+  ]);
   expect(held(ids.sprint)).toEqual([["x"], [], 1, 0]);
 });
 

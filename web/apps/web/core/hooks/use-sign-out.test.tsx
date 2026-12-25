@@ -21,9 +21,9 @@ import { UserStore } from "@/store/user";
 import { useSignOut } from "./use-sign-out";
 
 // How a page signs the caller out (M2 design 7.1), with the real user store over a stand-in for the token manager, whose
-// sign-out the test makes succeed or fail; its toasts are fake-toast.ts's, its texts their keys. In a workspace, what the
-// page keeps goes with the session: the guard, the question and its dialog are real. The menus and the palette over real
-// details: ../components/issues/leaving-session.test.tsx.
+// sign-out the test makes succeed or fail; its toasts are fake-toast.ts's, its texts their keys. What the page keeps goes
+// with the session: the guard, the question and its dialog are real. The menus and the palette over real details:
+// ../components/issues/leaving-session.test.tsx.
 
 let user: UserStore;
 const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "mine" } }));
@@ -146,7 +146,7 @@ function Router() {
   return null;
 }
 const go = (to: string | number) => act(async () => void (await navigate(to as string)));
-describe("useSignOut, in a workspace whose page keeps input", () => {
+describe("useSignOut, on a page that keeps input", () => {
   /** A page of two views, the second a peek: a sign-out ends both. */
   const open = (page: Kept, peek = keptInput()) =>
     render(
@@ -189,6 +189,23 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([undefined, 0, undefined]);
     await set(input, { saving: false });
     expect([signedOut(), outs(), leaveQuestion()]).toEqual([true, 1, undefined]);
+  });
+
+  it("has the user signing out from the press on, until they stay or are signed out", async () => {
+    const [input, logout] = [keptInput({ saving: true }), heldLogout()];
+    await open(input);
+    expect(user.signingOut).toBe(false);
+    await press();
+    expect(user.signingOut, "as it waits for the save").toBe(true);
+    await set(input, { saving: false, held: true });
+    expect([user.signingOut, leaveQuestion() === undefined], "as they are asked").toEqual([true, false]);
+    await answerLeave("common.cancel");
+    expect(user.signingOut, "as they stay").toBe(false);
+    const signedOut = await press();
+    await answerLeave("discard");
+    expect([user.signingOut, outs()], "with the logout on its way").toEqual([true, 1]);
+    await act(async () => logout.answer());
+    expect([user.signingOut, signedOut()]).toEqual([false, true]);
   });
 
   it("asks about a save that nerve refuses", async () => {
@@ -318,7 +335,7 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     ["nerve refuses it, and the user is asked", (input) => set(input, { saving: false, held: true }), true],
     ["it takes too long, and the user is asked", () => pass(8_100), true],
     ["the user goes to another page", () => go("/ws/other"), false],
-    ["the workspace is left", () => render(null), false],
+    ["the guard's layout is left", () => render(null), false],
   ])("says no more that it saves once %s", async (_how, end, asks) => {
     const input = keptInput({ saving: true });
     await open(input);
@@ -333,21 +350,18 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     ["a link", () => go("/ws/other")],
     ["Back", () => go(-1)],
     ["a link to what the page shows by its address", () => go("?shown=another")],
-  ])(
-    "is given up as the user goes elsewhere in the workspace by %s, and can be asked for there",
-    async (_how, leave) => {
-      const input = keptInput({ saving: true });
-      await open(input);
-      await go("/ws/here");
-      const signedOut = await press();
-      await leave();
-      expect(signedOut()).toBe(false);
-      await set(input, { saving: false });
-      await pass(9_000);
-      expect([outs(), leaveQuestion(), toasts]).toEqual([0, undefined, []]);
-      expect((await press())()).toBe(true);
-    }
-  );
+  ])("is given up as the user goes elsewhere by %s, and can be asked for there", async (_how, leave) => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    await go("/ws/here");
+    const signedOut = await press();
+    await leave();
+    expect(signedOut()).toBe(false);
+    await set(input, { saving: false });
+    await pass(9_000);
+    expect([outs(), leaveQuestion(), toasts]).toEqual([0, undefined, []]);
+    expect((await press())()).toBe(true);
+  });
 
   it("asks nothing any more as the user goes Back with the question open", async () => {
     await open(keptInput({ saving: true }));
@@ -391,7 +405,7 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
   it.each<[string, (input: Kept) => Promise<unknown>]>([
     ["nerve has after that", (input) => set(input, { saving: false })],
     ["nerve never answers", () => pass(8_100)],
-  ])("is given up when the workspace is left while it waits for a save that %s", async (_how, settle) => {
+  ])("is given up when the guard's layout is left while it waits for a save that %s", async (_how, settle) => {
     const input = keptInput({ saving: true });
     await open(input);
     const signedOut = await press();
@@ -401,7 +415,7 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([outs(), leaveQuestion()]).toEqual([0, undefined]);
   });
 
-  it("is given up when the workspace is left with the question open", async () => {
+  it("is given up when the guard's layout is left with the question open", async () => {
     await open(keptInput({ saving: true }));
     const signedOut = await press();
     await pass(8_100);

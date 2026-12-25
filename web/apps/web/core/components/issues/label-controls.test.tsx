@@ -148,7 +148,7 @@ it("searching a grouped child keeps its parent heading and selects that child wi
   expect(posts()).toHaveLength(0);
 });
 
-it("a current row label replacement refusal is visible once and leaves the confirmed selection unchanged", async () => {
+it("a refused label replacement of a row leaves the confirmed selection unchanged, and is the row's to tell", async () => {
   const existing = labelOf(tab.project, "Existing", 1);
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: [existing] }));
@@ -163,7 +163,7 @@ it("a current row label replacement refusal is visible once and leaves the confi
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   expect(changed).toHaveBeenCalledExactlyOnceWith([existing.id]);
-  expect(toasts).toHaveLength(1);
+  expect(toasts).toHaveLength(0);
   expect(document.querySelector('[role="option"]')?.getAttribute("aria-selected")).toBe("false");
 });
 
@@ -269,7 +269,7 @@ it("detail's picker takes off a label the work item has, and once that is refuse
   expect(["First", "Kept"].map((name) => !!namedButton(name))).toEqual([true, false]);
 });
 
-it("a refused row replacement after its popup closed cannot toast into the next opening", async () => {
+it("a row replacement refused after its popup closed leaves the next opening as it is", async () => {
   const existing = labelOf(tab.project, "Existing", 1);
   const write = heldChange<void>();
   changed.mockReturnValue(write.sent);
@@ -292,6 +292,6 @@ it("a refused row replacement after its popup closed cannot toast into the next 
     await vi.advanceTimersByTimeAsync(20);
   });
   await act(async () => write.refuse(new Error("late refusal")));
-  expect(toasts).toHaveLength(0);
   expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+  expect(unavailable(options())).toEqual([null]);
 });

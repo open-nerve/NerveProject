@@ -53,11 +53,13 @@ export class IssueSubscriptionStore {
     return this.root.writes
       .enqueueIssueChanges(
         [id],
-        async () => {
-          const refused = await send().then(
-            () => undefined,
-            (error: unknown) => ({ error })
-          );
+        async (answered) => {
+          const refused = await send()
+            .finally(answered)
+            .then(
+              () => undefined,
+              (error: unknown) => ({ error })
+            );
           await this.root.issues.refreshAuthoritative(id, { afterWrite: true }).catch((error: unknown) => {
             if (error instanceof SessionChangedError) throw error;
           });

@@ -19,9 +19,8 @@ import { AlertModalCore } from "@nerve/ui";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "./use-late-refusal";
 
 type Props = {
   isOpen: boolean;
@@ -43,7 +42,7 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
   const { canDeleteIssue } = useUserPermissions();
   const { t } = useTranslation();
   const capture = useDetailScope(workspaceSlug ?? "", issue?.project_id ?? undefined, `${issue?.id ?? ""}:${isOpen}`);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
 
   useEffect(() => {
     setIsDeleting(false);
@@ -92,9 +91,7 @@ export const DeleteIssueModal = observer(function DeleteIssueModal(props: Props)
         });
         if (current()) finishClose();
       },
-      failed: (error) => {
-        if (current() && !(error instanceof SessionChangedError)) refusal(error);
-      },
+      failed: refusedChange(issue.id, current),
     });
     if (current()) {
       sending.current = false;

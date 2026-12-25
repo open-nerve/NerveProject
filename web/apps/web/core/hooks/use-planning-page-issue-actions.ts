@@ -6,7 +6,6 @@ import type { TSupportedFilterTypeForUpdate } from "@nerve/constants";
 import type { TSupportedFilterForUpdate, IssueChange } from "@nerve/types";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueListOptions } from "@/lib/issue-filters";
-import { settleEach, WRITES_PER_PROJECT } from "@/lib/settle-each";
 import type { PlanningPage } from "@/store/issue/helpers/planning-page-issues.store";
 import type { IssueDrop } from "@/store/issue/issue-writes";
 import { useIssues } from "./store/use-issues";
@@ -134,8 +133,7 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
       if (!workspaceSlug || !page) throw new SessionChangedError();
       const change = { ...extra, ...domain.join(page) };
       return await followProgress(
-        () =>
-          settleEach(ids, WRITES_PER_PROJECT, (id) => issues.updateIssue(workspaceSlug, page.projectID, id, change)),
+        () => issues.updateEach(workspaceSlug, page.projectID, ids, change),
         (outcome) => outcome.confirmedIds.length > 0
       );
     },

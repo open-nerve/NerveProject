@@ -127,14 +127,17 @@ it("a reaction read failure has a read-only retry", async () => {
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(tab.nerve.calls.map((call) => call.method)).toEqual(["GET", "GET"]);
 });
-it("a retired host never displays success or failure in its replacement", async () => {
+it("a host retired since names its work item when its reaction is refused, in place of its replacement", async () => {
   const tab = binding.tab!;
+  tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   await render();
   await act(async () => container.querySelector<HTMLButtonElement>("[data-add]")!.click());
   await act(async () => until(() => tab.nerve.to("/api/v0/issues/x/reactions").length === 1, "old add"));
   await render("other");
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
-  expect(toasts).toHaveLength(0);
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" },
+  ]);
   expect(container.querySelector("[data-reaction]")).toBeNull();
 });
 

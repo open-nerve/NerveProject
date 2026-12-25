@@ -95,12 +95,13 @@
       "keep_editing": "Keep editing my text",
       "leave": {
         "title": "Discard unsaved changes?",
-        "content": "This work item has changes that are not saved. Once you leave, they cannot be recovered."
+        "content": "There are changes that are not saved. Once you leave, they cannot be recovered."
       },
       "not_saved": {
         "title": "The title of {name} was not saved",
         "description": "The description of {name} was not saved",
-        "comment": "A comment on {name} was not saved"
+        "comment": "A comment on {name} was not saved",
+        "change": "The change to {name} was not saved"
       }
     },
     "comment": {

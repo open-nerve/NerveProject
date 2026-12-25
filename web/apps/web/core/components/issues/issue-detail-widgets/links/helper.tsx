@@ -3,9 +3,8 @@ import { useMemo } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
+import { useRefusedChange } from "../../use-late-refusal";
 import { useDetailScope } from "../use-detail-scope";
 import type { TLinkOperations } from "../../issue-detail/links";
 
@@ -13,7 +12,7 @@ export function useLinkOperations(workspaceSlug: string, projectId: string, issu
   const { createLink, updateLink, removeLink } = useIssueDetail();
   const { openWidget } = useIssueDetailModals();
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const { t } = useTranslation();
   return useMemo(
     () => ({
@@ -37,12 +36,10 @@ export function useLinkOperations(workspaceSlug: string, projectId: string, issu
                 message: t("links.toasts.removed.message"),
               });
           },
-          failed: (error) => {
-            if (current() && !(error instanceof SessionChangedError)) refusal(error);
-          },
+          failed: refusedChange(issueId, current),
         });
       },
     }),
-    [workspaceSlug, projectId, issueId, createLink, updateLink, removeLink, openWidget, capture, refusal, t]
+    [workspaceSlug, projectId, issueId, createLink, updateLink, removeLink, openWidget, capture, refusedChange, t]
   );
 }

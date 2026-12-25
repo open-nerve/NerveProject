@@ -143,7 +143,7 @@ it("date drag has no premature highlight or move, confirms only target_date and 
   expect(writes()).toHaveLength(1);
 });
 it.each([403, 422])(
-  "a %s refusal retains the original day and shows its localized reason without highlight",
+  "a %s refusal retains the original day and names the work item with its localized reason, without highlight",
   async (status) => {
     await mount();
     await drop();
@@ -153,7 +153,11 @@ it.each([403, 422])(
     expect(cards(sourceDate)).toEqual(["issue-first"]);
     expect(cards(destinationDate)).toEqual([]);
     expect(toasts).toEqual([
-      expect.objectContaining({ message: status === 403 ? "errors.forbidden" : "errors.validation_failed" }),
+      {
+        type: "error",
+        title: "content_files.input.not_saved.change",
+        message: status === 403 ? "errors.forbidden" : "errors.validation_failed",
+      },
     ]);
     expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
   }
@@ -164,31 +168,36 @@ it("a date earlier than the start date is refused locally and does not patch", a
   expect(writes()).toHaveLength(0);
   expect(toasts).toEqual([expect.objectContaining({ message: "issue.calendar.due_before_start" })]);
 });
-it.each([false, true])("changing the visible month ends late drop feedback, success=%s", async (success) => {
-  await mount();
-  await drop();
-  await until(() => writes().length === 1, "date PATCH");
-  await act(async () =>
-    document.querySelector<HTMLButtonElement>('button[aria-label="issue.calendar.next_period"]')!.click()
-  );
-  await until(() => lists().length === 2, "January");
-  await act(async () =>
-    writes()[0]!.answer(
-      success
-        ? json(200, {
-            ...issueDetailOf("first"),
-            ...first,
-            target_date: destinationDate,
-            updated_at: "2027-01-01T01:00:00Z",
-          })
-        : problem(403, "forbidden")
-    )
-  );
-  await act(async () => lists()[1]!.answer(json(200, { total: 0, groups: [] })));
-  await act(async () => vi.advanceTimersByTimeAsync(250));
-  expect(toasts).toHaveLength(0);
-  expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
-});
+it.each([false, true])(
+  "once the visible month changes, only a refusal of a drop is told of, success=%s",
+  async (success) => {
+    await mount();
+    await drop();
+    await until(() => writes().length === 1, "date PATCH");
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('button[aria-label="issue.calendar.next_period"]')!.click()
+    );
+    await until(() => lists().length === 2, "January");
+    await act(async () =>
+      writes()[0]!.answer(
+        success
+          ? json(200, {
+              ...issueDetailOf("first"),
+              ...first,
+              target_date: destinationDate,
+              updated_at: "2027-01-01T01:00:00Z",
+            })
+          : problem(403, "forbidden")
+      )
+    );
+    await act(async () => lists()[1]!.answer(json(200, { total: 0, groups: [] })));
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(toasts).toEqual(
+      success ? [] : [{ type: "error", title: "content_files.input.not_saved.change", message: "errors.forbidden" }]
+    );
+    expect(document.querySelector(`.${HIGHLIGHT_CLASS}`)).toBeNull();
+  }
+);
 it.each([false, true])(
   "a superseded month read cannot replace the new month or report its error, failure=%s",
   async (failed) => {

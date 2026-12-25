@@ -221,7 +221,11 @@ for (const kind of ["page", "peek"] as const) {
   });
   it.each<[string, (deletion: Call) => void, (typeof toasts)[number][]]>([
     ["says that the comment is deleted", (deletion) => deletion.answer(noContent()), [deleted]],
-    ["says nothing of a refusal", (deletion) => deletion.answer(problem(503, "server_busy")), []],
+    [
+      "names the work item, refused",
+      (deletion) => deletion.answer(problem(503, "server_busy")),
+      [{ ...refused, title: "content_files.input.not_saved.change" }],
+    ],
   ])(`${kind}: left before nerve answers, it %s`, async (_what, settle, said) => {
     await render(kind);
     await ask();

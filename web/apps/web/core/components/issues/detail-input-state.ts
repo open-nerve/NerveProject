@@ -4,7 +4,6 @@ import { isCommentEmpty } from "@nerve/utils";
 import { contentImageIDs, withoutContentImages } from "@/hooks/editor/verify-images";
 import { ApiError } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
-import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import {
   AutosaveWrites,
   type AutosaveRetention,
@@ -159,12 +158,11 @@ class LocalForm extends LocalInput<RetainedForm> {
   }
 }
 type Texts = Readonly<Record<"title" | "description", LocalText>>;
-/** Per mounted detail/peek; only canonical owner conclusions and the issue root end its input lifetime. */
-export class IssueDetailInputState implements DetailRegistration {
+/** Per mounted detail/peek; only canonical owner conclusions, the end of the session and its host end its input lifetime. */
+export class IssueDetailInputState {
   private active = false;
   private terminal = false;
   private seen = false;
-  private readonly permission: number;
   /** Before `text`, whose slots are made for it: fields are initialized in the order written. */
   epoch = 0;
   private text = this.texts();
@@ -177,7 +175,6 @@ export class IssueDetailInputState implements DetailRegistration {
   private ending = false;
   /** What the dialog of a deleted comment left the focus on, which the user did not choose: it is to go to the composer. */
   private left: { element: Element | null } | undefined = undefined;
-  private unregister?: () => void;
   private stopOwner?: () => void;
   constructor(
     private readonly root: IssueRootStore,
@@ -187,7 +184,6 @@ export class IssueDetailInputState implements DetailRegistration {
     /** Hears why the last save of a text, or a comment, was refused, once nothing is kept here any more to show it by. */
     private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
-    this.permission = root.permissionReads.capture();
     makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "text" | "left">(this, {
       active: observable,
       terminal: observable,
@@ -197,12 +193,8 @@ export class IssueDetailInputState implements DetailRegistration {
       left: observable.ref,
     });
   }
-  private permissionCurrent(): boolean {
-    return (
-      this.root.active && this.root.permissionReads.current(this.permission, this.workspaceID, [this.projectID], true)
-    );
-  }
   private ownerInvalid(): boolean {
+    if (!this.root.active) return true;
     const error = this.root.verification.getError(this.issueID);
     if (
       this.root.verification.isMissing(this.issueID) ||
@@ -214,15 +206,10 @@ export class IssueDetailInputState implements DetailRegistration {
     return this.seen && !this.root.verification.isUnsettled(this.issueID);
   }
   get current(): boolean {
-    return this.active && !this.terminal && this.permissionCurrent() && !this.ownerInvalid();
+    return this.active && !this.terminal && !this.ownerInvalid();
   }
   get canFlushOnUnmount(): boolean {
-    return (
-      !this.terminal &&
-      this.permissionCurrent() &&
-      !this.ownerInvalid() &&
-      !this.root.verification.withholds(this.issueID)
-    );
+    return !this.terminal && !this.ownerInvalid() && !this.root.verification.withholds(this.issueID);
   }
   /**
    * The title, the description and the comments. Whom each waits for tells the host what leaving it would lose. A
@@ -242,14 +229,9 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   activate(): void {
     if (this.terminal || this.active) return;
-    if (!this.permissionCurrent()) {
-      this.retire();
-      return;
-    }
     runInAction(() => {
       this.active = true;
     });
-    this.unregister = this.root.registerResource(this);
     this.stopOwner = reaction(
       () => {
         const issue = this.root.issues.getIssueById(this.issueID);
@@ -296,8 +278,6 @@ export class IssueDetailInputState implements DetailRegistration {
     );
     this.stopOwner?.();
     this.stopOwner = undefined;
-    this.unregister?.();
-    this.unregister = undefined;
     this.clear();
   };
   private retire(): void {
@@ -305,15 +285,6 @@ export class IssueDetailInputState implements DetailRegistration {
       this.terminal = true;
     });
     this.deactivate();
-  }
-  affects(workspace: string, project?: string): boolean {
-    return workspace === this.workspaceID && (!project || project === this.projectID);
-  }
-  invalidate(): void {
-    if (!this.permissionCurrent() || this.ownerInvalid()) this.retire();
-  }
-  dispose(): void {
-    this.retire();
   }
   slot(key: keyof Texts): LocalText {
     return this.text[key];

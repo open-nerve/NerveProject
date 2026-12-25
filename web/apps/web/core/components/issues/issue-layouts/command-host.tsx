@@ -215,7 +215,7 @@ export const IssueListCommandHost = observer(function IssueListCommandHost({ chi
       if (owner.pending.has(key)) return false;
       owner.pending.add(key);
       try {
-        await latest.current.runCommand(submit);
+        await latest.current.runCommand(submit, issue.id);
         return true;
       } finally {
         owner.pending.delete(key);

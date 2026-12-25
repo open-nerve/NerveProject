@@ -141,6 +141,16 @@ it("permission ABA cannot revive an earlier host or its local edits", async () =
   expect(fresh.current).toBe(true);
   expect(fresh.slot("title").read()).toBeUndefined();
 });
+it("ends with the session, though nobody knows then whether the work item is there: it is being read again", async () => {
+  const tab = await fixture();
+  const slot = tab.inputs.slot("title");
+  slot.store({ ...snapshot, waitsFor: "user" });
+  void tab.app.issue.issues.refreshAuthoritative(tab.issue.id).catch(() => undefined);
+  await until(() => tab.nerve.to(`/api/v0/issues/${tab.issue.id}`).length === 1, "the read");
+  expect([tab.inputs.current, tab.inputs.held]).toEqual([true, true]);
+  tab.app.dispose();
+  expect([tab.inputs.current, tab.inputs.held, slot.read()]).toEqual([false, false, undefined]);
+});
 it("a confirmed issue deletion clears input without borrowing another issue's row", async () => {
   const tab = await fixture();
   const slot = tab.inputs.slot("title");

@@ -8,15 +8,16 @@ import { cn } from "@nerve/utils";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 
 /**
- * What a page of work items scrolls its layout in, by the store type around it: busy as the list it shows is read
- * again, its rows staying in use, which a line along its top says too, however far it is scrolled. What there is to see
- * of a first read, or of a next page, the layout draws itself (IssueLayoutHOC).
+ * What a page of work items scrolls its layout in, by the store type around it. A line along its top says that the list
+ * it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as busy (aria-busy),
+ * which has a screen reader such as JAWS leave out all that it holds. What there is to see of a first read, or of a next
+ * page, the layout draws itself (IssueLayoutHOC).
  */
 export const IssueListFrame = observer(function IssueListFrame({ children }: { children: ReactNode }) {
   const { issues } = useIssuesStore();
   const reading = issues.getIssueLoader() === "mutation";
   return (
-    <div aria-busy={reading} className="relative h-full w-full overflow-auto bg-surface-1">
+    <div className="relative h-full w-full overflow-auto bg-surface-1">
       {reading && <ReadingLine />}
       {children}
     </div>
