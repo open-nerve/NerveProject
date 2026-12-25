@@ -260,11 +260,7 @@ ul[data-type="taskList"] li[data-checked="true"] {
   --tw-prose-kbd: var(--text-color-primary);
   --tw-prose-kbd-shadows: --alpha(var(--text-color-primary) / 10%);
 }
-/* a highlight is yellow in every theme, which a link's own color does not stand out from in the dark ones */
-.ProseMirror mark a {
-  color: inherit;
-}
-/* end keys, highlights */
+/* end keys */
 
 div[data-type="horizontalRule"] {
   line-height: 0;
