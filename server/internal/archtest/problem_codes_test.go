@@ -6,6 +6,7 @@ import (
 	"flag"
 	"go/ast"
 	"go/constant"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"os"
@@ -72,6 +73,10 @@ func TestProblemCodesFileIsTheSources(t *testing.T) {
 // are the type checker's, so a named code, a named status and a sentence
 // joined of two literals read as they compile. A code with two statuses
 // fails t: callers branch on the code alone.
+//
+// This holds only while a module's error is given its code and its status
+// where it is made. One written into a method of the error's type
+// (constantProblem) would be answered and missing here, so it fails t.
 func sourceProblemCodes(t *testing.T) map[string]problemCode {
 	t.Helper()
 	registerSources(t)
@@ -96,6 +101,10 @@ func sourceProblemCodes(t *testing.T) map[string]problemCode {
 		}
 		for _, file := range pkg.Syntax {
 			ast.Inspect(file, func(n ast.Node) bool {
+				if _, _, inModule := moduleOf(pkg.PkgPath); inModule && constantProblem(pkg.TypesInfo, n) {
+					t.Errorf("%s: a method says an error's code or status, where the export does not see it: give both to the error where it is made, as shared.NewError does",
+						pkg.Fset.Position(n.Pos()))
+				}
 				code, found, ok := problemOf(pkg.TypesInfo, elementsOf(n), func(s string) bool {
 					return slices.Contains(platform, s) || isModules(s)
 				})
@@ -167,6 +176,60 @@ func problemOf(info *types.Info, elements []ast.Expr, isCode func(string) bool) 
 		}
 	}
 	return code, found, code != "" && found.Status != 0
+}
+
+// constantProblem reports whether n is a method by which an error says its
+// problem's code or status, with a constant of its own in it.
+func constantProblem(info *types.Info, n ast.Node) bool {
+	method, ok := n.(*ast.FuncDecl)
+	if !ok || method.Recv == nil || method.Name.Name != "ProblemCode" && method.Name.Name != "ProblemStatus" {
+		return false
+	}
+	found := false
+	ast.Inspect(method, func(n ast.Node) bool {
+		e, ok := n.(ast.Expr)
+		found = found || ok && info.Types[e].Value != nil
+		return !found
+	})
+	return found
+}
+
+// An error's code and status may come from its fields, not from a constant
+// in the method that says them, spelled out or by name.
+func TestConstantProblem(t *testing.T) {
+	const source = `package domain
+const code = "things.taken"
+type field struct{ code string; status int }
+func (e field) ProblemCode() string { return e.code }
+func (e field) ProblemStatus() int { return e.status }
+type literal struct{}
+func (literal) ProblemCode() string { return "things.taken" }
+func (literal) ProblemStatus() int { return 409 }
+type named struct{ full bool; status int }
+func (named) ProblemCode() string { return code }
+func (e named) ProblemStatus() int { if e.full { return 409 }; return e.status }
+func (named) Error() string { return "is taken" }
+func ProblemCode() string { return "no method" }
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "domain.go", source, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+	if _, err := new(types.Config).Check("domain", fset, []*ast.File{file}, info); err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	ast.Inspect(file, func(n ast.Node) bool {
+		if constantProblem(info, n) {
+			got = append(got, fset.Position(n.Pos()).Line)
+		}
+		return true
+	})
+	if want := []int{7, 8, 10, 11}; !slices.Equal(got, want) {
+		t.Errorf("constantProblem() reports the methods at lines %v, want %v", got, want)
+	}
 }
 
 // moduleCodes tells the spelling of a module's code, "identity.email_taken":
