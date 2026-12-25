@@ -9,12 +9,16 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// A save that leaves the description as it is writes nothing, not even the
-// mention of an account that is no member since.
+// A save that sends the description back as it was answered writes nothing:
+// not though it was stored with a block's id, which cleaning removes now,
+// and mentions an account that is no member since.
 func TestAnUnchangedDescriptionSaveWritesNothing(t *testing.T) {
 	w := newIssueWorld(t)
-	html := "<p>Same</p>" + mentionHTML(w.ids["bob"])
+	html := `<p data-id="block">Same</p>` + mentionHTML(w.ids["bob"])
 	id := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Unchanged","description_html":%q}`, html))
+	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET description_html=$2 WHERE id=$1", id, html); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", w.web, w.ids["bob"]); err != nil {
 		t.Fatal(err)
 	}

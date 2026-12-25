@@ -1,0 +1,199 @@
+package content
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+
+	"golang.org/x/net/html"
+)
+
+func TestFormattingLeftOut(t *testing.T) {
+	const eight = `<a href="/x"><b><code><em><i><s><strong><u>`
+	const closed = `</u></strong></s></i></em></code></b></a>`
+	for _, tc := range []struct{ name, input, want string }{
+		{"eight at once are kept", `<p>` + eight + `x` + closed + `</p>`, `<p>` + eight + `x` + closed + `</p>`},
+		{"the ninth goes with its end tag, its text stays", `<p>` + eight + `a<small title="t">b</small>c` + closed + `d</p>`, `<p>` + eight + `abc` + closed + `d</p>`},
+		{"so do those inside it", `<p>` + eight + `<small><tt>x</tt></small>` + closed + `</p>`, `<p>` + eight + `x` + closed + `</p>`},
+		{"so does one closed by a slash", eight + `<small/>x` + closed, eight + `x` + closed},
+		{"other elements inside are kept", eight + `<small><span title="t">x</span></small>` + closed, eight + `<span title="t">x</span>` + closed},
+		{"one closed makes room", eight + `x</u><small>y</small>`, eight + `x</u><small>y</small>`},
+		{"none closed, none later is kept", `<p>` + eight + `x</p><p><small>y</small></p>`, `<p>` + eight + `x</p><p>y</p>`},
+		{"the fourth of one name", `<b><b><b><b>x</b></b></b></b>y`, `<b><b><b>x</b></b></b>y`},
+	} {
+		if got := NewSanitizer().Clean(tc.input).HTML; got != tc.want {
+			t.Errorf("%s:\ngot  %s\nwant %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// What people and programs write by mistake is kept too, however often: only
+// an element that the browser may still have open takes up room.
+func TestFormattingThatEndsIsKept(t *testing.T) {
+	for _, piece := range []string{
+		`<p><strong>x</strong> <em>y</em></p>`,
+		`<strong><p>x</p></strong>`,
+		`<strong><p>x</strong></p>`,
+		`<p><strong>x</p></strong>`,
+		`<strong><em>x</strong></em>`,
+		`<a href="/x"><div><p>x</p></div></a>`,
+		`<a href="/x"><div><p>x</a></p></div>`,
+		`<a id="x">x`, // a link ends where the next begins
+		`<ul><li><b>x</b><li><i>y</i></ul>`,
+		`<table><tr><td><b>x</b><td><i>y</i></table>`,
+		`<b><table><tbody><tr><td>x</td></tr></tbody></table></b>`,
+	} {
+		body := strings.Repeat(piece, 40)
+		if got := NewSanitizer().Clean(body).HTML; got != body {
+			t.Errorf("%s, 40 times: got %s", piece, got)
+		}
+	}
+}
+
+// The lists that nesting goes by leave out no tag the policy permits: HTML's
+// formatting elements, its elements that bound a scope, and those that the
+// policy removes when they have no attribute.
+func TestNestingKnowsThePermittedTags(t *testing.T) {
+	policy := editorPolicy(colorPattern())
+	ofHTML := strings.Fields("a b big code em font i nobr s small strike strong tt u")
+	bounds := strings.Fields("applet caption html marquee object table td template th")
+	for _, tag := range strings.Fields(blockTags + " " + inlineTags) {
+		if want := slices.Contains(ofHTML, tag); formatting[tag] != want {
+			t.Errorf("%s: formatting=%v want %v", tag, formatting[tag], want)
+		}
+		if want := slices.Contains(bounds, tag); tableParts[tag] != want {
+			t.Errorf("%s: a part of a table=%v want %v", tag, tableParts[tag], want)
+		}
+		if want := policy.Sanitize("<"+tag+">") == ""; attributed[tag] != want {
+			t.Errorf("%s: removed without an attribute=%v want %v", tag, attributed[tag], want)
+		}
+	}
+}
+
+// elements is how many elements and texts a browser makes of a body.
+func elements(t *testing.T, body string) int {
+	t.Helper()
+	root, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for range root.Descendants() {
+		n++
+	}
+	return n
+}
+
+// tags is how many tags and texts a body has.
+func tags(body string) int {
+	n, tokenizer := 0, html.NewTokenizer(strings.NewReader(body))
+	for tokenizer.Next() != html.ErrorToken {
+		n++
+	}
+	return n
+}
+
+// maxElements is how many elements and texts, for each of its tags and texts,
+// a browser may make of a cleaned body: the formatting elements it opens
+// again, that tag's own, and one that HTML implies.
+const maxElements = maxFormatting + 2
+
+// Each of these bodies leaves more formatting elements open the longer it
+// is, each in a way of its own, and the paragraphs after them would hold them
+// all: the browser makes many times more elements of the body than it has
+// tags, but not of what cleaning leaves.
+func TestCleanedBodiesDoNotMultiply(t *testing.T) {
+	each := func(n int, format string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(strings.ReplaceAll(format, "#", fmt.Sprint(i)))
+		}
+		return b.String()
+	}
+	const blocks, ends = `<div><div><div><div><div><div><div><div>`, `</div></div></div></div></div></div></div></div>`
+	paragraphs := strings.Repeat("<p>x", 1000)
+	for _, tc := range []struct{ name, body string }{
+		{"never closed", `<p>` + each(100, `<b id="#">`)},
+		{"of every name", `<p>` + each(20, `<b id="#"><code id="#"><em id="#"><i id="#"><s id="#"><small id="#"><strike id="#"><strong id="#"><tt id="#"><u id="#">`)},
+		{"closed inside a cell", each(100, `<div><b id="#"><table><tr><td></b></td></tr></table></div>`)},
+		{"closed inside a caption", each(100, `<div><b id="#"><table><caption></b></caption></table></div>`)},
+		{"closed inside eight blocks", each(100, `<div><b id="#">`+blocks+`</b>`+ends+`</div>`)},
+		{"closed inside an item that stays open", each(100, `<div><b id="#"><li><ul><ul><ul><ul><ul><ul><ul></li></b></ul></ul></ul></ul></ul></ul></ul></li></div>`)},
+		{"closed after four alike", each(40, `<b><b><b><b></b></b></b><div></b>`) + each(40, `</div><p><b id="#"></p></b>`)},
+	} {
+		body := tc.body + paragraphs
+		if got, limit := elements(t, body), maxElements*tags(body); got <= limit {
+			t.Errorf("%s: %d elements before cleaning, no more than the %d a cleaned body may have: this proves nothing", tc.name, got, limit)
+		}
+		clean := NewSanitizer().Clean(body).HTML
+		if got, limit := elements(t, clean), maxElements*tags(clean); got > limit {
+			t.Errorf("%s: %d elements, want at most %d", tc.name, got, limit)
+		}
+		if !strings.HasSuffix(clean, paragraphs) {
+			t.Errorf("%s: the paragraphs that follow changed", tc.name)
+		}
+	}
+}
+
+// randomBody is n tags and texts, of a few names: permitted ones and others,
+// opened and closed in no order, with attributes that are kept, changed and
+// removed.
+func randomBody(r *rand.Rand, n int) string {
+	names := strings.Fields(blockTags + " " + inlineTags + " font script select template tfoot textarea title unknown")
+	r.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
+	names = names[:1+r.IntN(12)]
+	attributes := []string{
+		`id="#"`, `class="a b"`, `title="a &amp; &quot;b&quot; <c>"`, `data-id="#"`, `href="/#?a=1&amp;b=2"`, `href="javascript:#"`, `href=" http://EXAMPLE.test/%7e a "`,
+		`src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"`, `src=" https://example.test/# "`, `src="javascript:#"`, `src="a:b//%zz"`, `src="#"`, `src="%2F/&quot;"`, `href="/%2F<#"`, `data-emoji-url="//example.test/../#"`,
+		`data-text-color=" red "`, `data-text-color="url(#)"`, `background="#fff"`, `background="x("`, `textcolor="light-blue"`, `onclick="x()"`, `checked`, `checked=""`,
+		`style="color: red; text-align: center"`, `style="color:RED;;x:y"`, `style="width: 10px; position: fixed"`, `style="color: \72 ed"`, `style="("`,
+		`entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"`, `ID=x id=y`, `/`, `=`, `"`,
+	}
+	texts := []string{"x", " ", "\n", "&amp;", "&lt;b&gt;", "&#0;", "&nbsp;", "<", "&", "<!-- c -->", "<!", "</", "é", "&notit;", "\r\n", "]]>", "<![CDATA[x]]>"}
+	var body strings.Builder
+	var open []string
+	ends := 0.2 + 0.5*r.Float64()
+	for i := range n {
+		switch x := r.Float64(); {
+		case x < 0.2:
+			body.WriteString(texts[r.IntN(len(texts))])
+		case x < 0.2+0.8*ends:
+			name := names[r.IntN(len(names))]
+			if len(open) > 0 && r.IntN(4) > 0 {
+				at := max(0, len(open)-1-r.IntN(3))
+				name = open[at]
+				open = slices.Delete(open, at, at+1)
+			}
+			body.WriteString("</" + name + ">")
+		default:
+			name := names[r.IntN(len(names))]
+			open = append(open, name)
+			body.WriteString("<" + name)
+			for range r.IntN(3) {
+				body.WriteString(" " + strings.ReplaceAll(attributes[r.IntN(len(attributes))], "#", fmt.Sprint(i)))
+			}
+			body.WriteString([]string{">", ">", ">", "/>"}[r.IntN(4)])
+		}
+	}
+	return body.String()
+}
+
+// Cleaning what was cleaned changes nothing, so a body sent back as it was
+// answered is the body stored; and no body multiplies in the browser.
+func TestRandomBodies(t *testing.T) {
+	sanitizer, r := NewSanitizer(), rand.New(rand.NewPCG(1, 2))
+	for i := range 10000 {
+		body := randomBody(r, 1+r.IntN(60))
+		once := sanitizer.Clean(body)
+		twice := sanitizer.Clean(once.HTML)
+		if twice.HTML != once.HTML || twice.Text != once.Text || !slices.Equal(twice.MentionIDs, once.MentionIDs) ||
+			!slices.Equal(twice.ImageIDs, once.ImageIDs) || twice.HasImage != once.HasImage {
+			t.Fatalf("body %d: cleaning again changed it\nbody  %q\nonce  %q %+v\ntwice %q %+v", i, body, once.HTML, once, twice.HTML, twice)
+		}
+		if got, limit := elements(t, once.HTML), 10+maxElements*tags(once.HTML); got > limit {
+			t.Fatalf("body %d: %d elements, want at most %d\nbody  %q\nclean %q", i, got, limit, body, once.HTML)
+		}
+	}
+}

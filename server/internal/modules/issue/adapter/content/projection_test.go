@@ -169,8 +169,8 @@ func TestTextSeparatesBlocks(t *testing.T) {
 		{"table", `x<table><caption>a</caption><thead><tr><th>b</th><th>c</th></tr></thead><tbody><tr><td>d</td><td>e</td></tr></tbody></table>f`, "x a b c d e f"},
 		{"nested list", `<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>`, "a b c"},
 		{"end tags left out", `<p>a<p>b<ul><li>c<li>d</ul>`, "a b c d"},
-		{"stray end tag", `<p>a</div>b</p>`, "ab"},
-		{"text moved out of a table", `<table><tr><td>b</td></tr>a</table>`, "a b"},
+		{"stray end tag", `<p>a</div>b</p>`, "a b"},
+		{"text outside a table's cells", `<table><tr><td>b</td></tr>a</table>`, "b a"},
 		{"preformatted", "<pre><code>a\n\tb</code></pre>c", "a b c"},
 		{"white space around blocks", "\n<p> a </p>\n\n<p>&nbsp;b</p>\n", "a b"},
 	} {
@@ -180,10 +180,13 @@ func TestTextSeparatesBlocks(t *testing.T) {
 	}
 }
 
-// The parser refuses a body nested this deep; its text is read all the same.
-func TestTextBeyondParserDepth(t *testing.T) {
-	deep := strings.Repeat("<div>", 600) + `<p>a &amp; <b>b</b>c</p><p>d</p>` + strings.Repeat("</div>", 600)
-	if got := NewSanitizer().Clean(deep); got.Text != "a & bc d" || got.EmptyComment() {
-		t.Fatalf("text=%q", got.Text)
+// How deep a body nests makes no difference to what is read of it.
+func TestDeepBodies(t *testing.T) {
+	const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	deep := strings.Repeat("<div>", 5000) + `<p>a &amp; <b>b</b>c</p><p>d</p><mention-component entity_name="user_mention" entity_identifier="` + id + `"></mention-component>` +
+		`<image-component src="` + id + `"></image-component>` + strings.Repeat("</div>", 5000)
+	got, ids := NewSanitizer().Clean(deep), []uuid.UUID{uuid.MustParse(id)}
+	if got.HTML != deep || got.Text != "a & bc d" || !slices.Equal(got.MentionIDs, ids) || !slices.Equal(got.ImageIDs, ids) {
+		t.Fatalf("text=%q mentions=%v images=%v, HTML as it was: %v", got.Text, got.MentionIDs, got.ImageIDs, got.HTML == deep)
 	}
 }

@@ -21,7 +21,7 @@ func editorPolicy(color *regexp.Regexp) *bluemonday.Policy {
 		"time", "tr", "tt", "u", "ul", "var", "wbr",
 		"mention-component", "image-component", "label", "input",
 	)
-	p.AllowAttrs("class", "id", "title", "role", "aria-label", "aria-hidden", "start", "type", "xmlns", "data-tight", "data-node-type", "data-type", "data-checked", "data-background-color", "data-text-color", "data-name", "data-id").Globally()
+	p.AllowAttrs("class", "id", "title", "role", "aria-label", "aria-hidden", "start", "type", "xmlns", "data-tight", "data-node-type", "data-type", "data-checked", "data-background-color", "data-text-color", "data-name").Globally()
 	p.AllowAttrs("data-icon-name", "data-icon-color", "data-background", "data-emoji-unicode", "data-emoji-url", "data-logo-in-use", "data-block-type").OnElements("div")
 	// These permitted tags are absent from bluemonday's implicit no-attribute set.
 	p.AllowNoAttrs().OnElements("label", "area", "bdo", "data", "map", "rtc")
@@ -46,7 +46,7 @@ func editorPolicy(color *regexp.Regexp) *bluemonday.Policy {
 // safeURL also covers URL-bearing attributes not recognized by bluemonday.
 func safeURL(value string) (string, bool) {
 	value = strings.TrimSpace(value)
-	if value == "" || strings.ContainsAny(value, `"'<>\`) {
+	if strings.ContainsAny(value, `"'<>\`) {
 		return "", false
 	}
 	for _, r := range value {
@@ -63,7 +63,15 @@ func safeURL(value string) (string, bool) {
 	default:
 		return "", false
 	}
-	return parsed.String(), true
+	value = parsed.String()
+	return value, stillURL(value)
+}
+
+// stillURL reports whether a URL that url.URL wrote reads as one again: "#"
+// comes to nothing, and "%2F/<" to "//%3C", with a host that is none.
+func stillURL(value string) bool {
+	_, err := url.Parse(value)
+	return value != "" && err == nil
 }
 
 // colorPattern is shared by CSS declarations and attributes consumed as CSS by the editor.

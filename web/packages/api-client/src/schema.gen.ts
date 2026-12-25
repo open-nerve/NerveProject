@@ -5336,7 +5336,7 @@ export interface components {
         };
         /** @description A work item of a project. */
         IssueDetail: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html: string;
             /** @description Whether the caller subscribes to the work item at the moment of the answer. A list's row does not carry it. */
             is_subscribed: boolean;
@@ -5460,7 +5460,7 @@ export interface components {
             subgroup_totals?: components["schemas"]["IssueListTotal"][];
         };
         IssueCreate: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name: string;
@@ -5586,7 +5586,7 @@ export interface components {
         };
         /** @description A work item submitted to a project's intake: createIssue's body but for the state, the start date, the parent, the cycle and the modules. */
         IntakeIssueCreate: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name: string;
@@ -5617,7 +5617,7 @@ export interface components {
         };
         /** @description Changes the content of a work item of a project's intake: the fields it names, a field left out keeping its value. Its state, its start date, its parent, its cycle and its modules stay as the submission left them, until a triage accepts it. A guest who submitted it gives name and description_html alone. */
         IntakeIssueUpdate: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name?: string;
@@ -5650,7 +5650,7 @@ export interface components {
         IssueUpdate: {
             /** @description Finite sort order; zero allowed, omitted keeps the stored value. */
             sort_order?: number;
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html?: string;
             /** @description 1–255 characters without the white space around it, which is not stored. */
             name?: string;
@@ -5692,6 +5692,7 @@ export interface components {
             sub_issue_ids: string[];
         };
         IssueCommentUpdate: {
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. */
             comment_html: string;
         };
         CommentReaction: {
@@ -5833,6 +5834,7 @@ export interface components {
             next_cursor: components["schemas"]["NextCursor"];
         };
         IssueCommentCreate: {
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. */
             comment_html: string;
             /** @description Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case. */
             attachment_ids?: string[];
@@ -7151,7 +7153,7 @@ export interface components {
         };
         /** @description A work item as a delivery gives it: IssueDetail without is_subscribed and sub_issues_count, which depend on the reader. The resources it refers to are given by their stored ids, none hidden from any reader. */
         WebhookIssue: {
-            /** @description Sanitized rich text HTML; at most 500000 characters on input. */
+            /** @description Sanitized rich text HTML; at most 500000 characters on input, no NUL. */
             description_html: string;
             /** @description The work item's intake row, as of the delivery's attempt; null for a work item never submitted to its project's intake (submitIntakeIssue). Its duplicate_to_id is the stored id, not hidden from any reader. */
             intake: components["schemas"]["IssueIntake"] | null;

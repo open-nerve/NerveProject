@@ -426,7 +426,7 @@ type IntakeIssueCreate struct {
 	// AssigneeIds At most 100 accounts, each named once, each an active member of the project who is not its guest; left out, or empty, for the project's default assignee while he is one, else no one.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML *string `json:"description_html,omitempty"`
 
 	// LabelIds At most 100 of the project's labels, each named once.
@@ -456,7 +456,7 @@ type IntakeIssueUpdate struct {
 	// AssigneeIds The work item's new assignees, empty for none: at most 100 accounts, each named once; each it is not assigned to yet an active member of the project who is not its guest.
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML *string `json:"description_html,omitempty"`
 
 	// LabelIds The work item's new labels, empty for none: at most 100 of the project's labels, each named once.
@@ -592,7 +592,9 @@ type IssueComment struct {
 type IssueCommentCreate struct {
 	// AttachmentIds Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case.
 	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
-	CommentHTML   string    `json:"comment_html"`
+
+	// CommentHTML Rich text HTML, sanitized before it is stored; no NUL.
+	CommentHTML string `json:"comment_html"`
 }
 
 // IssueCommentPage defines model for IssueCommentPage.
@@ -605,6 +607,7 @@ type IssueCommentPage struct {
 
 // IssueCommentUpdate defines model for IssueCommentUpdate.
 type IssueCommentUpdate struct {
+	// CommentHTML Rich text HTML, sanitized before it is stored; no NUL.
 	CommentHTML string `json:"comment_html"`
 }
 
@@ -616,7 +619,7 @@ type IssueCreate struct {
 	// CycleID The cycle it is created in: one of the project's, not archived, not ended on the day of the write in the project's time zone, while the project's cycles are turned on; left out for none.
 	CycleID *uuid.UUID `json:"cycle_id,omitempty"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML *string `json:"description_html,omitempty"`
 
 	// LabelIds At most 100 of the project's labels, each named once.
@@ -665,7 +668,7 @@ type IssueDetail struct {
 	// CycleID The cycle it is in, an archived one too; null for none. A work item is in one cycle at most.
 	CycleID nullable.Nullable[uuid.UUID] `json:"cycle_id"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML string    `json:"description_html"`
 	ID              uuid.UUID `json:"id"`
 
@@ -869,7 +872,7 @@ type IssueUpdate struct {
 	// CycleID The cycle it is in, null for none: another moves it there, out of the one it is in, and null takes it out, while the project's cycles are turned on. The cycle it moves to is one of the project's, not archived, not ended on the day of the write in the project's time zone; the one it leaves is not checked.
 	CycleID nullable.Nullable[uuid.UUID] `json:"cycle_id,omitempty"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML *string `json:"description_html,omitempty"`
 
 	// LabelIds The work item's new labels, empty for none: at most 100 of the project's labels, each named once.
@@ -932,7 +935,7 @@ type WebhookIssue struct {
 	// CycleID The cycle it is in, an archived one too; null for none. A work item is in one cycle at most.
 	CycleID nullable.Nullable[uuid.UUID] `json:"cycle_id"`
 
-	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input.
+	// DescriptionHTML Sanitized rich text HTML; at most 500000 characters on input, no NUL.
 	DescriptionHTML string    `json:"description_html"`
 	ID              uuid.UUID `json:"id"`
 

@@ -12,6 +12,7 @@ func TestCleanCustomURLs(t *testing.T) {
 			{"javascript:alert(1)", ""}, {"JaVaScRiPt:alert(1)", ""}, {"java&#10;script:alert(1)", ""},
 			{" data:text/html,boom ", ""}, {"vbscript:boom", ""}, {"&#106;avascript:alert(1)", ""},
 			{"https://example.test/a&quot; onerror=&quot;boom", ""}, {"https://example.test/&#10;a", ""},
+			{"", ""}, {"#", ""}, {"//", ""}, {"%2F/é]", ""},
 			{"  https://example.test/image.png  ", "https://example.test/image.png"},
 			{"https://example.test/image.png?a=1&amp;b=2", "https://example.test/image.png?a=1&amp;b=2"},
 			{"asset-1", "asset-1"}, {"mailto:ada@example.test", "mailto:ada@example.test"}, {"tel:+1234", "tel:+1234"},

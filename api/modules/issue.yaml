@@ -2256,7 +2256,7 @@ components:
         updated_by_id, created_at, updated_at]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         is_subscribed:
           description: >-
@@ -2388,7 +2388,7 @@ components:
         updated_by_id, created_at, updated_at]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         intake:
           description: >-
@@ -2531,7 +2531,7 @@ components:
       required: [name]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -2717,7 +2717,7 @@ components:
       additionalProperties: false
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -3039,7 +3039,7 @@ components:
       required: [name]
       properties:
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -3104,7 +3104,7 @@ components:
           description: Finite sort order; zero allowed, omitted keeps the stored value.
           type: number
         description_html:
-          description: Sanitized rich text HTML; at most 500000 characters on input.
+          description: Sanitized rich text HTML; at most 500000 characters on input, no NUL.
           type: string
         name:
           description: 1–255 characters without the white space around it, which is not stored.
@@ -3273,6 +3273,7 @@ components:
       required: [comment_html]
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
         attachment_ids:
@@ -3289,6 +3290,7 @@ components:
       required: [comment_html]
       properties:
         comment_html:
+          description: Rich text HTML, sanitized before it is stored; no NUL.
           type: string
           maxLength: 500000
     CommentReaction:

@@ -11822,7 +11822,7 @@
         ],
         "properties": {
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "is_subscribed": {
@@ -12154,7 +12154,7 @@
         ],
         "properties": {
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "name": {
@@ -12428,7 +12428,7 @@
         ],
         "properties": {
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "name": {
@@ -12490,7 +12490,7 @@
         "additionalProperties": false,
         "properties": {
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "name": {
@@ -12573,7 +12573,7 @@
             "type": "number"
           },
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "name": {
@@ -12671,6 +12671,7 @@
         ],
         "properties": {
           "comment_html": {
+            "description": "Rich text HTML, sanitized before it is stored; no NUL.",
             "type": "string",
             "maxLength": 500000
           }
@@ -13183,6 +13184,7 @@
         ],
         "properties": {
           "comment_html": {
+            "description": "Rich text HTML, sanitized before it is stored; no NUL.",
             "type": "string",
             "maxLength": 500000
           },
@@ -16582,7 +16584,7 @@
         ],
         "properties": {
           "description_html": {
-            "description": "Sanitized rich text HTML; at most 500000 characters on input.",
+            "description": "Sanitized rich text HTML; at most 500000 characters on input, no NUL.",
             "type": "string"
           },
           "intake": {

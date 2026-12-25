@@ -20,68 +20,56 @@ var separators = map[string]bool{
 	"th": true, "thead": true, "tr": true, "ul": true,
 }
 
-func project(clean string) domain.RichText {
-	root, err := html.Parse(strings.NewReader(clean))
-	if err != nil {
-		return projectUnparsed(clean)
-	}
-	result := domain.RichText{HTML: clean}
-	var text strings.Builder
-	var visit func(*html.Node)
-	visit = func(node *html.Node) {
-		if node.Type == html.TextNode {
-			text.WriteString(node.Data)
-			return
-		}
-		if node.Type == html.ElementNode {
-			if separators[node.Data] {
-				text.WriteByte(' ')
-				defer text.WriteByte(' ')
-			}
-			attrs := make(map[string]string, len(node.Attr))
-			for _, attr := range node.Attr {
-				attrs[attr.Key] = attr.Val
-			}
-			switch node.Data {
-			case "mention-component":
-				if attrs["entity_name"] == "user_mention" {
-					if id, err := uuid.Parse(attrs["entity_identifier"]); err == nil {
-						result.MentionIDs = append(result.MentionIDs, id)
-					}
-				}
-			case "image-component":
-				result.HasImage = true
-				// Its source names an asset only when it is one's id as the server writes it.
-				if id, err := uuid.Parse(attrs["src"]); err == nil && id.String() == attrs["src"] {
-					result.ImageIDs = append(result.ImageIDs, id)
-				}
-			case "img":
-				result.HasImage = true
-			}
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			visit(child)
-		}
-	}
-	visit(root)
-	result.Text = singleSpaced(text.String())
-	return result
+// projection writes a body tag by tag and reads from it, as it goes, what
+// the body's writes need. The order of all it reads is that of the tags:
+// where a browser would move misplaced content, this does not.
+type projection struct {
+	body       domain.RichText
+	html, text strings.Builder
 }
 
-// projectUnparsed projects a body the parser refuses, nested more than 512
-// elements deep. Its text is read tag by tag; its mentions and images are not.
-func projectUnparsed(clean string) domain.RichText {
-	var text strings.Builder
-	tokenizer := html.NewTokenizer(strings.NewReader(clean))
-	for tokenizer.Next() != html.ErrorToken {
-		token := tokenizer.Token()
-		if token.Type == html.TextToken {
-			text.WriteString(token.Data)
-		} else if separators[token.Data] {
-			text.WriteByte(' ')
-		}
+func (p *projection) write(token html.Token) {
+	p.html.WriteString(token.String())
+	if token.Type == html.TextToken {
+		p.text.WriteString(token.Data)
+		return
 	}
-	return domain.RichText{HTML: clean, Text: singleSpaced(text.String())}
+	if separators[token.Data] {
+		p.text.WriteByte(' ')
+	}
+	if token.Type == html.EndTagToken {
+		return
+	}
+	switch token.Data {
+	case "mention-component":
+		if attribute(token, "entity_name") == "user_mention" {
+			if id, err := uuid.Parse(attribute(token, "entity_identifier")); err == nil {
+				p.body.MentionIDs = append(p.body.MentionIDs, id)
+			}
+		}
+	case "image-component":
+		p.body.HasImage = true
+		// Its source names an asset only when it is one's id as the server writes it.
+		source := attribute(token, "src")
+		if id, err := uuid.Parse(source); err == nil && id.String() == source {
+			p.body.ImageIDs = append(p.body.ImageIDs, id)
+		}
+	case "img":
+		p.body.HasImage = true
+	}
 }
 
-func singleSpaced(text string) string { return strings.Join(strings.Fields(text), " ") }
+func (p *projection) richText() domain.RichText {
+	p.body.HTML = p.html.String()
+	p.body.Text = strings.Join(strings.Fields(p.text.String()), " ")
+	return p.body
+}
+
+func attribute(token html.Token, key string) string {
+	for _, attr := range token.Attr {
+		if attr.Key == key {
+			return attr.Val
+		}
+	}
+	return ""
+}

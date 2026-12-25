@@ -31,41 +31,63 @@ func NewSanitizer() *Sanitizer {
 	return &Sanitizer{policy: editorPolicy(color), color: color}
 }
 
+// Clean removes what the policy does not permit and reads from the rest what
+// its writes need. It goes tag by tag and builds no tree, so that its cost
+// is in the length of the body, whatever its shape. Cleaning the HTML it
+// answers again changes nothing.
 func (s *Sanitizer) Clean(input string) domain.RichText {
 	tokenizer := html.NewTokenizer(strings.NewReader(s.policy.Sanitize(input)))
-	var output strings.Builder
-	for {
-		kind := tokenizer.Next()
-		if kind == html.ErrorToken {
-			break
-		}
+	var body projection
+	nesting := newNesting()
+	for tokenizer.Next() != html.ErrorToken {
 		token := tokenizer.Token()
-		if kind == html.StartTagToken || kind == html.SelfClosingTagToken {
-			attrs := token.Attr[:0]
-			for _, attr := range token.Attr {
-				if (token.Data == "image-component" && attr.Key == "src") || (token.Data == "div" && attr.Key == "data-emoji-url") {
-					value, ok := safeURL(attr.Val)
-					if !ok {
-						continue
-					}
-					attr.Val = value
-				}
-				if editorColorAttribute(token.Data, attr.Key) {
-					attr.Val = strings.TrimSpace(attr.Val)
-					if !s.color.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
-						continue
-					}
-				}
-				attrs = append(attrs, attr)
+		switch token.Type {
+		case html.StartTagToken, html.SelfClosingTagToken:
+			closed := token.Type == html.SelfClosingTagToken && !voidElements[token.Data]
+			if closed {
+				token.Type = html.StartTagToken
 			}
-			token.Attr = attrs
+			token.Attr = s.attributes(token)
+			if nesting.start(token) {
+				body.write(token)
+			}
+			if closed && nesting.end(token.Data) {
+				body.write(html.Token{Type: html.EndTagToken, Data: token.Data})
+			}
+		case html.EndTagToken:
+			if nesting.end(token.Data) {
+				body.write(token)
+			}
+		default:
+			body.write(token)
 		}
-		if kind == html.SelfClosingTagToken && !voidElements[token.Data] {
-			token.Type = html.StartTagToken
-			output.WriteString(token.String() + "</" + token.Data + ">")
-			continue
-		}
-		output.WriteString(token.String())
 	}
-	return project(output.String())
+	return body.richText()
+}
+
+// attributes are those of token that are safe to keep, by rules the policy
+// has no words for.
+func (s *Sanitizer) attributes(token html.Token) []html.Attribute {
+	attrs := token.Attr[:0]
+	for _, attr := range token.Attr {
+		switch {
+		case token.Data == "image-component" && attr.Key == "src", token.Data == "div" && attr.Key == "data-emoji-url":
+			value, ok := safeURL(attr.Val)
+			if !ok {
+				continue
+			}
+			attr.Val = value
+		case attr.Key == "href" || attr.Key == "src":
+			if !stillURL(attr.Val) {
+				continue
+			}
+		case editorColorAttribute(token.Data, attr.Key):
+			attr.Val = strings.TrimSpace(attr.Val)
+			if !s.color.MatchString(attr.Val) && attr.Val != "light-blue" && attr.Val != "dark-blue" {
+				continue
+			}
+		}
+		attrs = append(attrs, attr)
+	}
+	return attrs
 }
