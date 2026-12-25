@@ -560,6 +560,25 @@ it("only a read sent after the deletion brings it back, not one sent before nor 
   expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"], stale: false });
 });
 
+it("a change confirmed while a sub-work item is hidden outlives an older read that brings it back", async () => {
+  const list = listOf();
+  await reads(list, [other, under]);
+  const renaming = await requestedIssue(
+    tab.nerve,
+    () => detail().updateIssue("ws", "A", "under", { name: "Renamed" }),
+    ["PATCH", "/api/v0/issues/under"]
+  );
+  await deletedIssue(tab, "other");
+  // nerve makes this read's answer before the change, and gives it after.
+  const again = await requestedIssue(tab.nerve, () => list.refreshStale(), ["GET", LIST]);
+  renaming.call.answer(json(200, { ...issueDetailOf("under"), name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
+  expect((await settle(renaming.promise, "the write")).error).toBeUndefined();
+  expect(root().issues.getIssueById("under")).toBeUndefined();
+  again.call.answer(json(200, issuePageOf([moved])));
+  expect((await settle(again.promise, "the list again")).error).toBeUndefined();
+  expect(listed(list)).toEqual({ total: 1, rows: ["Renamed"], stale: false });
+});
+
 it("a sub-work item added from under a parent deleted meanwhile is shown under its new one", async () => {
   root().acceptListIssues([under], root().captureRead());
   nerveHolds["/api/v0/issues/other/activities"] = { data: [], next_cursor: null };
