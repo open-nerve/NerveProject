@@ -21,7 +21,7 @@ import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
 import { contentImageIDs, verifyEditorImages } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "../use-comment-field-error";
-import { useCommentInput } from "../use-comment-input";
+import { useAwaitedFiles, useCommentInput } from "../use-comment-input";
 import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -45,9 +45,10 @@ type Props = {
 
 export const CommentCardEditForm = observer(function CommentCardEditForm(props: Props) {
   const { activityOperations, comment, isEditing, projectId, setIsEditing, workspaceId, workspaceSlug } = props;
-  const input = useCommentInput(`edit:${comment.id}`, comment.comment_html);
+  const input = useCommentInput(comment.id, comment.comment_html);
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view);
+  useAwaitedFiles(comment.id, !!images?.awaits(input.value.html));
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -91,9 +92,8 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     input.value.unknown ||
     !view?.canWrite("description");
 
-  /** Ends the edit with the comment as nerve has it. */
-  const finish = (html: string) => {
-    input.confirmed(html);
+  /** Ends the edit, its input settled as nerve has the comment. */
+  const finish = () => {
     setToast({
       type: TOAST_TYPE.SUCCESS,
       title: t("common.success"),
@@ -105,7 +105,10 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     const current = capture();
     if (!current() || sending.current || input.value.unknown || !view?.canWrite("description")) return;
     // Nothing of the user's to send: a write would only put back the comment as this form last read it.
-    if (!input.edited()) return finish(comment.comment_html);
+    if (!input.edited()) {
+      input.confirmed(comment.comment_html);
+      return finish();
+    }
     if (input.conflict || isCommentEmpty(formData.comment_html) || !editorRef.current?.isEditorReadyToDiscard()) return;
     sending.current = true;
     setSubmitting(true);
@@ -123,12 +126,14 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
       if (current()) setSubmitting(false);
       return;
     }
-    input.begin();
     await followInSession(
       () =>
-        activityOperations.updateComment(comment.id, formData, (answer) => {
-          if (current() && view.current) finish(answer.comment_html);
-        }),
+        input.send(() =>
+          activityOperations.updateComment(comment.id, formData, (answer) => {
+            input.confirmed(answer.comment_html);
+            if (current() && view.current) finish();
+          })
+        ),
       {
         failed: (error) => {
           if (current() && !(error instanceof SessionChangedError)) {

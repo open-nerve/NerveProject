@@ -7,7 +7,7 @@ import { heldChange } from "@/lib/auth/fake-tab";
 import { track, until } from "@/lib/auth/fake-time";
 import { loadProjects } from "@/store/project/fake-projects";
 import { contentAssetTab } from "@/store/asset/fake-assets";
-import { IssueDetailInputState } from "./detail-input-state";
+import { IssueDetailInputState, type RetainedForm } from "./detail-input-state";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 const close: (() => void)[] = [];
@@ -170,7 +170,7 @@ it("host instances and form keys do not share local text, receipts or selected I
     .store({ html: "<p>Comment</p>", baseHTML: "", attachmentIDs: ["asset-a"], revision: 1 });
   expect(peek.slot("title").read()).toBeUndefined();
   expect(tab.inputs.slot("description").read()?.value).toBe("<p>Body</p>");
-  expect(tab.inputs.form("edit:comment-1").read()).toBeUndefined();
+  expect(tab.inputs.form(tab.comment.id).read()).toBeUndefined();
   const form = tab.inputs.form("new-comment").read()!;
   form.attachmentIDs.push("must-not-leak");
   expect(tab.inputs.form("new-comment").read()?.attachmentIDs).toEqual(["asset-a"]);
@@ -226,4 +226,107 @@ it.each(["refused", "stored"] as const)("knows that a write was %s while no body
   await sent;
   expect([tab.inputs.unsaved, tab.inputs.held]).toEqual(how === "refused" ? [true, true] : [false, false]);
   expect(held.mock.calls.map(([now]) => now)).toEqual(how === "refused" ? [true] : []);
+});
+
+/** Whom the comments wait for: what waits for the user is lost by leaving, what waits for nerve is not. */
+const waitsFor = ({ held, unsaved }: IssueDetailInputState) => (held ? "user" : unsaved ? "nerve" : undefined);
+const STORED = "<p>Stored</p>";
+const ERASED = '<p class="editor-paragraph-block"></p>';
+const TEXT = '<p class="editor-paragraph-block">Mine</p>';
+const MENTION = '<p><mention-component entity_identifier="u-1" entity_name="user_mention"></mention-component></p>';
+const IMAGE = '<image-component id="n-1" src="11111111-1111-4111-8111-000000000001"></image-component>';
+const NO_FILE = '<image-component id="n-1" status="pending"></image-component>';
+const written = (html: string, rest: Partial<RetainedForm> = {}): RetainedForm => ({
+  html,
+  baseHTML: "<p></p>",
+  attachmentIDs: [],
+  revision: 1,
+  ...rest,
+});
+const edited = (html: string, rest: Partial<RetainedForm> = {}) =>
+  written(html, { baseHTML: STORED, editing: true, ...rest });
+it.each([
+  ["a new comment of blanks", written("<p> &nbsp;</p><p></p>"), undefined],
+  ["a new comment erased again", written(ERASED, { revision: 9 }), undefined],
+  ["a new comment", written(TEXT), "user"],
+  ["a new comment that is a mention", written(MENTION), "user"],
+  ["a new comment that is an image", written(IMAGE), "user"],
+  ["a new comment that is an image without its file, which keeps it from being sent", written(NO_FILE), undefined],
+  ["a new comment beside an image without its file", written(TEXT + NO_FILE), "user"],
+  ["a new comment that is a prepared file", written("<p></p>", { attachmentIDs: ["file"], revision: 0 }), "user"],
+  ["a new comment that nerve refused", written(TEXT, { error: new Error("refused"), rejectedRevision: 1 }), "user"],
+  ["a new comment that nerve may have", written(TEXT, { error: new Error("lost"), unknown: true }), "user"],
+  ["an edit left as it was", edited(STORED, { revision: 0 }), undefined],
+  ["an edit", edited(TEXT), "user"],
+  ["an edit taken back", edited(STORED, { revision: 2 }), undefined],
+  ["an edit that erased everything", edited(ERASED), undefined],
+  ["an edit that has ended", edited(STORED, { revision: 2, editing: false }), undefined],
+] as const)("leaving loses of %s what the user alone can send", async (_what, form, whom) => {
+  const tab = await fixture();
+  const held = vi.fn<(held: boolean) => void>();
+  close.push(reaction(() => tab.inputs.held, held));
+  const slot = tab.inputs.form(form.editing === undefined ? "new-comment" : tab.comment.id);
+  expect(waitsFor(tab.inputs), "nothing written yet").toBeUndefined();
+  slot.store(form);
+  expect(waitsFor(tab.inputs)).toBe(whom);
+  expect(
+    held.mock.calls.map(([now]) => now),
+    "whoever watches it is told"
+  ).toEqual(whom ? [true] : []);
+  tab.app.dispose();
+  expect(waitsFor(tab.inputs), "the session has ended").toBeUndefined();
+});
+it("no comment is lost once the permission to it is", async () => {
+  const tab = await fixture();
+  tab.inputs.form("new-comment").store(written(TEXT));
+  expect(waitsFor(tab.inputs)).toBe("user");
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, []);
+  expect(waitsFor(tab.inputs)).toBeUndefined();
+});
+it.each(["refused", "stored"] as const)("a comment on its way waits for nerve, until it is %s", async (how) => {
+  const tab = await fixture();
+  const comment = tab.inputs.form("new-comment");
+  comment.store(written(TEXT));
+  const write = heldChange<string>();
+  const sent = track(comment.send(() => write.sent));
+  expect(waitsFor(tab.inputs)).toBe("nerve");
+  if (how === "refused") write.refuse(new Error("refused"));
+  else {
+    comment.store(written("<p></p>", { revision: 2 }));
+    write.answer("stored");
+  }
+  await until(() => sent.settled, "the answer");
+  expect(waitsFor(tab.inputs)).toBe(how === "refused" ? "user" : undefined);
+  comment.store(written(TEXT, { revision: 3 }));
+  expect(waitsFor(tab.inputs), "the next one").toBe("user");
+});
+it("what the user writes on while the comment is on its way waits for him", async () => {
+  const tab = await fixture();
+  const comment = tab.inputs.form("new-comment");
+  comment.store(written(TEXT));
+  const write = heldChange<string>();
+  void comment.send(() => write.sent);
+  comment.store(written(TEXT + TEXT, { revision: 2 }));
+  expect(waitsFor(tab.inputs)).toBe("user");
+});
+it("leaving loses the files on their way to a comment, with nothing else in it", async () => {
+  const tab = await fixture();
+  const held = vi.fn<(held: boolean) => void>();
+  close.push(reaction(() => tab.inputs.held, held));
+  tab.inputs.form("new-comment").awaitFiles(true);
+  expect(waitsFor(tab.inputs)).toBe("user");
+  tab.inputs.form("new-comment").awaitFiles(false);
+  expect(waitsFor(tab.inputs)).toBeUndefined();
+  expect(held.mock.calls.map(([now]) => now)).toEqual([true, false]);
+});
+it("an edit ends with its comment, deleted meanwhile; a comment being written goes on", async () => {
+  const tab = await fixture();
+  tab.inputs.form(tab.comment.id).store(edited(TEXT));
+  expect(waitsFor(tab.inputs)).toBe("user");
+  await tab.readComments([]);
+  expect([waitsFor(tab.inputs), tab.inputs.form(tab.comment.id).read()]).toEqual([undefined, undefined]);
+  tab.inputs.form("new-comment").store(written(TEXT));
+  expect(waitsFor(tab.inputs)).toBe("user");
+  tab.inputs.deactivate();
+  expect(waitsFor(tab.inputs), "the detail has ended").toBeUndefined();
 });

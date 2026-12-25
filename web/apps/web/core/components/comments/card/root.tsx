@@ -31,7 +31,8 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
   const { workspaceSlug, comment, activityOperations, ends, showCopyLinkOption, disabled = false, projectId } = props;
   // states
   const [localEditing, setLocalEditing] = useState(false);
-  const retained = useIssueDetailInput()?.form(`edit:${comment?.id}`);
+  const inputs = useIssueDetailInput();
+  const retained = comment && inputs?.form(comment.id);
   const isEditing = retained?.read()?.editing ?? localEditing;
   const setIsEditing = (editing: boolean) => {
     const held = retained?.read();
@@ -43,7 +44,8 @@ export const CommentCard = observer(function CommentCard(props: TCommentCard) {
         html: comment.comment_html,
         baseHTML: comment.comment_html,
         attachmentIDs: [],
-        revision: 0,
+        // goes on counting: nerve may have yet to answer the last edit
+        revision: held ? held.revision + 1 : 0,
         editing,
       });
     setLocalEditing(editing);

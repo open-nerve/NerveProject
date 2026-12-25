@@ -2,25 +2,38 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // Leaving a work item's detail with input of the user's that nothing will save any more (a save refused, input paused
 // by a conflict or a withdrawn body, a description whose image is unfinished): it asks first, however the user leaves.
-// The real details, peek, stores, editor and dialog (fake-body-images.tsx), on a data router like the app's, under the
-// workspace's own layout, whose guard asks. What the layout draws besides is left out.
-import { act, useEffect, type ComponentProps, type ReactNode } from "react";
-import { createMemoryRouter, RouterProvider, useParams } from "react-router";
+// The page is fake-leaving.tsx's. A comment half written: leaving-comments.test.tsx.
+import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import WorkspaceLayout from "@/app/(all)/[workspaceSlug]/layout";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { NotificationsRoot } from "@/components/workspace-notifications";
-import { NotificationItem } from "@/components/workspace-notifications/card/item";
-import {
-  NotificationPageStateProvider,
-  useNotificationPageState,
-} from "@/components/workspace-notifications/page-state";
 import { problem } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
-import { notificationOf } from "@/store/notification/fake-notifications";
 import type { RootStore } from "@/store/root.store";
-import { bodyImagesTab } from "./fake-body-images";
-import { openIssuePeek, useOpenIssuePeek } from "./peek-overview/selection";
+import {
+  at,
+  BEFORE,
+  closeTab,
+  closings,
+  discard,
+  go,
+  HERE,
+  leavingTab,
+  NEXT,
+  open,
+  openPreview,
+  peeked,
+  previewed,
+  question,
+  readAgain,
+  reloadAsks,
+  settled,
+  showSecond,
+  stay,
+  text,
+  ways,
+  type LeavingTab,
+} from "./fake-leaving";
+import { openIssuePeek } from "./peek-overview/selection";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
 vi.mock("@/lib/store-context", async () => ({
@@ -52,129 +65,19 @@ vi.mock("@/components/issues/peek-overview/properties", () => ({ PeekOverviewPro
 vi.mock("@/components/inbox/content/issue-properties", () => ({ InboxIssueContentProperties: () => null }));
 vi.mock("@/components/inbox/content/widgets", () => ({ IntakeWidgets: () => null }));
 
-type Tab = Awaited<ReturnType<typeof bodyImagesTab>>;
-let tab: Tab;
-let router: ReturnType<typeof createMemoryRouter>;
+let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.stubGlobal(
-    "ClipboardEvent",
-    class extends Event {
-      readonly clipboardData = null;
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  const unlaidOut = document.createElement("div");
-  // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
-  Object.defineProperties(Range.prototype, {
-    getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
-    getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
-  });
-  tab = await bodyImagesTab();
+  tab = await leavingTab();
 });
 afterEach(async () => {
-  await tab?.dispose();
-  router?.dispose();
+  await closeTab();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-const HERE = "/ws/here";
-const BEFORE = "/ws/before";
-const NEXT = "/ws/next";
-function Workspace() {
-  return <WorkspaceLayout {...({ params: useParams() } as ComponentProps<typeof WorkspaceLayout>)} />;
-}
-/** A row of a list, which peeks at another work item. */
-function Row() {
-  const peekAt = useOpenIssuePeek();
-  return (
-    <button type="button" onClick={() => peekAt({ workspaceSlug: "ws", projectId: "A", issueId: "another" })}>
-      another
-    </button>
-  );
-}
-/** The notifications page: the cards of two notifications of the work item, the first one's preview shown. */
-function Notifications() {
-  const of = { workspace_id: tab.workspace.id, project_id: "A", issue_id: tab.issue.id };
-  return (
-    <NotificationPageStateProvider>
-      <Shown notificationId="n-first" />
-      <NotificationItem notification={notificationOf("first", of)} />
-      <NotificationItem notification={notificationOf("second", of)} />
-      <NotificationsRoot />
-    </NotificationPageStateProvider>
-  );
-}
-let previewed: string | undefined;
-function Shown({ notificationId }: { notificationId: string }) {
-  const { selected, select } = useNotificationPageState();
-  previewed = selected?.notificationId;
-  useEffect(() => select({ notificationId, issueId: tab.issue.id, projectId: "A" }), [select, notificationId]);
-  return null;
-}
-/** The page the user came to from BEFORE; it has controls outside the peek. */
-function onPage(content: ReactNode, query = "") {
-  const page = (
-    <>
-      <button type="button">outside</button>
-      <Row />
-      {content}
-    </>
-  );
-  router = createMemoryRouter(
-    [
-      {
-        path: "/:workspaceSlug",
-        element: <Workspace />,
-        children: [
-          { path: "here", element: page },
-          { path: "*", element: null },
-        ],
-      },
-    ],
-    { initialEntries: [BEFORE, HERE + query], initialIndex: 1 }
-  );
-  return <RouterProvider router={router} />;
-}
-async function open(kind: "detail" | "peek" | "intake", query = "") {
-  if (kind === "intake") await tab.toIntake();
-  await tab.render(kind, (content) => onPage(content, query));
-}
-/** The notifications page peeks at the work item it previews; at one in its project's intake, it embeds its detail. */
-async function openPreview(kind: "peek" | "intake") {
-  if (kind === "intake") await tab.toIntake();
-  await tab.render("detail", () => onPage(<Notifications />));
-}
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
-const at = () => router.state.location.pathname + router.state.location.search;
-const go = async (to: string | number) => {
-  await act(async () => void (typeof to === "number" ? router.navigate(to) : router.navigate(to)));
-  await settled();
-};
-const question = () =>
-  [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) =>
-    dialog.textContent?.includes("content_files.input.leave.title")
-  );
-const stay = async () => {
-  await tab.click("common.cancel", question());
-  await settled();
-};
-const discard = async () => {
-  await tab.click("discard", question());
-  await settled();
-};
-const text = () => document.body.textContent ?? "";
 /** The title typed and refused: it stays in its field, the failure beside it. */
 async function refusedTitle() {
   tab.control.patch = (call) => call.answer(problem(500, "internal"));
@@ -182,38 +85,6 @@ async function refusedTitle() {
   await tab.debounce();
   expect(document.querySelector('[role="alert"]'), "the refusal").not.toBeNull();
 }
-/** Reads the work item again, which withdraws the body and draws it anew. */
-const readAgain = () => tab.setBody(tab.canonical().description_html);
-const press = (target: Element | Document, event: Event) => act(async () => void target.dispatchEvent(event));
-const closings = {
-  "a press outside": async () => {
-    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    await press(tab.button("outside"), down);
-    await settled();
-    return down;
-  },
-  Escape: async () => {
-    const down = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    await press(document.activeElement!, down);
-    await settled();
-    return down;
-  },
-  "the close button": async () => {
-    await act(async () => {
-      tab.button("common.close_peek_view").focus();
-      tab.button("common.close_peek_view").click();
-    });
-    await settled();
-    return undefined;
-  },
-};
-const peeked = () => tab.app.issue.issueDetail.peekIssue !== undefined;
-/** Whether the browser would ask before a reload. */
-const reloadAsks = () => {
-  const event = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-};
 
 describe.each(Object.entries(closings))("closing the peek by %s", (how, close) => {
   it("asks first when a save was refused: the input stays, with the focus where it was, or goes once discarded", async () => {
@@ -289,7 +160,7 @@ it("a press inside the question is none outside the peek", async () => {
   await refusedTitle();
   await closings.Escape();
   const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-  await press(question()!.querySelector("h3")!, down);
+  await act(async () => void question()!.querySelector("h3")!.dispatchEvent(down));
   await settled();
   expect([down.defaultPrevented, question() === undefined, peeked()]).toEqual([false, false, true]);
 });
@@ -317,7 +188,7 @@ describe("the peek turned full screen, which draws its body anew", () => {
 
   /** The title typed just before, which the body sends as it ends; nerve has yet to answer. */
   const sentAsItEnded = async () => {
-    const held: Parameters<Tab["control"]["patch"]>[0][] = [];
+    const held: Parameters<LeavingTab["control"]["patch"]>[0][] = [];
     tab.control.patch = (call) => void held.push(call);
     await open("peek");
     await tab.typeTitle("Mine");
@@ -339,10 +210,6 @@ describe("the peek turned full screen, which draws its body anew", () => {
   });
 });
 
-const ways = [
-  ["Back", () => go(-1), BEFORE],
-  ["a navigation", () => go(NEXT), NEXT],
-] as const;
 describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s", (kind) => {
   it.each(ways)("by %s asks first when a save was refused", async (_how, leave, to) => {
     await open(kind);
@@ -451,7 +318,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   it("asks while the body is withdrawn, and when its write is refused meanwhile", async () => {
     await open(kind);
     tab.control.core = () => undefined;
-    const held: Parameters<Tab["control"]["patch"]>[0][] = [];
+    const held: Parameters<LeavingTab["control"]["patch"]>[0][] = [];
     tab.control.patch = (call) => void held.push(call);
     await tab.typeTitle("Mine");
     await tab.debounce();
@@ -495,36 +362,31 @@ describe.each([
   ["peek", "common.close_peek_view"],
   ["intake", "close"],
 ] as const)("leaving the %s that the notifications page previews", (kind, close) => {
-  const showSecond = async () => {
-    const cards = [...document.querySelectorAll("button")].filter((card) => card.textContent?.includes("Sign-in"));
-    await act(async () => cards[1]!.click());
-    await settled();
-  };
   const marked = () => tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path.includes("notification"));
 
   it("by another notification asks first; kept, that one is neither shown nor marked read", async () => {
     await openPreview(kind);
     await refusedTitle();
     await showSecond();
-    expect([question() === undefined, previewed]).toEqual([false, "n-first"]);
+    expect([question() === undefined, previewed()]).toEqual([false, "n-first"]);
     await stay();
-    expect([previewed, tab.titleField()!.value, marked()]).toEqual(["n-first", "Mine", []]);
+    expect([previewed(), tab.titleField()!.value, marked()]).toEqual(["n-first", "Mine", []]);
     await showSecond();
     await discard();
-    expect([question(), previewed, marked().length]).toEqual([undefined, "n-second", 1]);
+    expect([question(), previewed(), marked().length]).toEqual([undefined, "n-second", 1]);
   });
   it("by its close asks first", async () => {
     await openPreview(kind);
     await refusedTitle();
     await tab.click(close);
     await settled();
-    expect([question() === undefined, previewed]).toEqual([false, "n-first"]);
+    expect([question() === undefined, previewed()]).toEqual([false, "n-first"]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
     await tab.click(close);
     await settled();
     await discard();
-    expect([question(), previewed, tab.titleField()]).toEqual([undefined, undefined, null]);
+    expect([question(), previewed(), tab.titleField()]).toEqual([undefined, undefined, null]);
   });
 });
 
