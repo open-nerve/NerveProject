@@ -124,9 +124,7 @@ test("I12 (page): three real pages merge into one timeline, a confirmed descript
     comments.push(await createIssueComment(api, seed.member.token, issue.id, `<p>Comment ${n}</p>`));
     await updateIssue(api, seed.member.token, issue.id, { name: `Timeline ${n}` });
   }, Promise.resolve());
-  await updateIssue(api, seed.member.token, issue.id, {
-    description_html: '<p class="editor-paragraph-block" data-id="timeline-description">First</p>',
-  });
+  await updateIssue(api, seed.member.token, issue.id, { description_html: "<p>First</p>" });
   const between = await createIssueComment(api, seed.member.token, issue.id, "<p>Between saves</p>");
   const activities = (await exhaust((cursor) => activityPage(api, seed.member.token, issue.id, cursor, 50))).rows;
   const original = activities.find((row) => row.field === "description");

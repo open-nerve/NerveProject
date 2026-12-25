@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
@@ -17,19 +17,25 @@ import {
   descriptionPage,
   descriptionVersion,
   updateIssue,
+  type Issue,
   type IssueUpdate,
 } from "../../fixtures/issues";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
-import { answerTo } from "../../fixtures/settings-pages";
+import { expectListPageQuiet, issueListProject, openIssueList, type ListProject } from "../../fixtures/issue-list-page";
+import { composeSpelled } from "../../fixtures/dialogs";
+import { expectDecoded } from "../../fixtures/profile-images-page";
+import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { filePixel, storedFile } from "../../fixtures/storage";
 
-/** The description's audit identity, read without losing the database's sub-millisecond precision. */
+/** The description, its versions and its activity, read without losing the database's sub-millisecond precision. */
 async function descriptionAuditRows(db: Database, id: string) {
   return Promise.all([
-    db.query("SELECT description_stripped, updated_at::text, updated_by_id FROM issues WHERE id=$1", [id]),
+    db.query("SELECT description_html, description_stripped, updated_at::text, updated_by_id FROM issues WHERE id=$1", [
+      id,
+    ]),
     db.query(
       "SELECT id, description_html, last_saved_at::text, updated_at::text FROM issue_description_versions WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY id",
       [id]
@@ -41,7 +47,7 @@ async function descriptionAuditRows(db: Database, id: string) {
   ]);
 }
 
-test("I2 (page): real description editing and undo-redo keep the visible value, a refusal retains it for explicit retry, and pure block-id migration preserves audit stamps", async ({
+test("I2 (page): real description editing and undo-redo keep the visible value, and a refusal retains it for explicit retry", async ({
   api,
   db,
   page,
@@ -52,7 +58,6 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
     name: "Description lifecycle",
     description_html: "<p>First</p>",
   });
-  const beforeMigration = await descriptionAuditRows(db, issue.id);
   const path = `/api/v0/issues/${issue.id}`;
   // Chromium exposes this fetch body only with interception enabled. Its requests still go
   // to nerve unchanged. WebKit already exposes the body; early interception there refetches
@@ -66,23 +71,9 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   page.on("request", (request) => {
     if (request.method() === "PATCH" && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON());
   });
-  const migrationAnswer = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-  );
   const watch = await openIssueDetail(page, seed, issue);
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
   await expect(editor).toHaveText("First");
-  expect((await migrationAnswer).status()).toBe(200);
-  expect(bodies).toHaveLength(1);
-  const migration = bodies[0] as IssueUpdate;
-  expect(Object.keys(migration).toSorted()).toEqual(["description_html", "skip_activity"]);
-  expect(migration.skip_activity).toBe(true);
-  expect(migration.description_html).toMatch(/^<p class="editor-paragraph-block" data-id="[^"]+">First<\/p>$/);
-  expect(await db.query("SELECT description_html FROM issues WHERE id=$1", [issue.id])).toEqual([
-    { description_html: migration.description_html },
-  ]);
-  expect(await descriptionAuditRows(db, issue.id)).toEqual(beforeMigration);
-
   expect(
     (
       await answerTo(page, "PATCH", path, async () => {
@@ -92,7 +83,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
       })
     ).status()
   ).toBe(200);
-  const first = bodies[1] as IssueUpdate;
+  const first = bodies[0] as IssueUpdate;
   expect(Object.keys(first)).toEqual(["description_html"]);
   expect(first.description_html).toContain(">First edited</p>");
   await expect(editor).toHaveText("First edited");
@@ -109,7 +100,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
       timeout: 1800,
     })
   ).rejects.toThrow(/Timeout.*exceeded/);
-  expect(bodies).toHaveLength(2);
+  expect(bodies).toHaveLength(1);
   expect(await descriptionAuditRows(db, issue.id)).toEqual(beforeUndo);
 
   // Install the one controlled refusal only when the initialized editor is ready to edit.
@@ -147,12 +138,12 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   ).toBe(200);
   await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await c12Evidence(page, "B14", "description-retry-confirmed");
-  expect(bodies).toHaveLength(4);
-  const last = bodies[3] as IssueUpdate;
-  expect(bodies[2]).toEqual(last);
+  expect(bodies).toHaveLength(3);
+  const last = bodies[2] as IssueUpdate;
+  expect(bodies[1]).toEqual(last);
   expect(Object.keys(last)).toEqual(["description_html"]);
   expect(last.description_html).toContain(">Second final</p>");
-  await expectDescriptionActivity(db, issue.id, migration.description_html!, last.description_html!);
+  await expectDescriptionActivity(db, issue.id, issue.description_html, last.description_html!);
   expect(
     await db.query(
       `SELECT i.description_html, i.description_stripped, i.updated_at > i.created_at AS changed,
@@ -180,90 +171,117 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   });
 });
 
-/**
- * Opens a work item whose description another member wrote through the API, until the editor has saved the block ids it
- * gives it. That changes no content: neither the audit stamps nor the activity tell of it.
- */
-async function openAnothersDescription(
-  { api, db, page }: { api: Api; db: Database; page: Page },
-  info: TestInfo,
-  body: { name: string; description_html: string }
-) {
+/** A project of the member the page signs in as, and another member of it, who writes through the API. */
+async function projectWithAuthor(api: Api, info: TestInfo) {
   const seed = await issueListProject(api, info);
   const author = await newAccount(api, info, "author");
   await inviteAndAccept(api, seed.member.token, seed.slug, author, 15);
   await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: author.id, role: 15 }]);
-  const issue = await createIssue(api, author.token, seed.project.id, body);
-  const before = await descriptionAuditRows(db, issue.id);
-  const path = `/api/v0/issues/${issue.id}`;
-  const saved = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === path
-  );
-  const watch = await openIssueDetail(page, seed, issue);
-  expect((await saved).status()).toBe(200);
-
-  const [stored] = await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [
-    issue.id,
-  ]);
-  if (!stored) throw new Error("no stored description");
-  expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
-  expect((await activityPage(api, seed.member.token, issue.id, undefined, 100)).data.map((row) => row.field)).toEqual([
-    null,
-  ]);
-  await expect(page.getByText("created the work item.", { exact: true })).toBeVisible();
-  await expect(page.getByText("updated the description")).toHaveCount(0);
-  await expectListPageQuiet(page, watch);
-  return {
-    editor: page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`),
-    written: issue.description_html,
-    stored: stored.description_html,
-  };
+  return { seed, author };
 }
 
-/** HTML without what the editor adds to a body it opens, and without highlighting: spans with a class and nothing else. */
-const asWritten = (html: string) =>
-  html.replace(/ (?:data-id|class|target|rel|spellcheck)="[^"]*"/g, "").replace(/<\/?span>/g, "");
+/**
+ * Opens the work item issue and, once its description shows what shown checks, clicks into it and out again, and waits
+ * twice as long as an edit waits for its save: the page sends none, and the description, its versions and its activity
+ * are what they were, to the letter. Then ends the paragraph that reads text with more words, and resolves with the
+ * description as that edit's save stored it.
+ */
+async function readThenEdited(
+  { db, page }: { db: Database; page: Page },
+  seed: ListProject,
+  issue: Issue,
+  shown: (editor: Locator) => Promise<void>,
+  [text, words]: readonly [text: string, words: string]
+): Promise<string> {
+  const path = `/api/v0/issues/${issue.id}`;
+  const before = await descriptionAuditRows(db, issue.id);
+  const watch = await openIssueDetail(page, seed, issue);
+  const saves = () => watch.apiRequests.filter((request) => request === `PATCH ${path}`);
+  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  await shown(editor);
+  await editor.locator("p").first().click();
+  await expect(editor).toBeFocused();
+  await page.getByRole("textbox", { name: "Work item title", exact: true }).click();
+  await expect(editor).not.toBeFocused();
+  await page.waitForTimeout(3_500);
+  expect(saves()).toEqual([]);
+  expect(await descriptionAuditRows(db, issue.id)).toEqual(before);
 
-test("I2 (page): opening a description that another member wrote through the API saves the block ids its editor gives it and changes nothing else, neither its code with an empty line and highlighting, nor its code in a link and struck through, nor its activity", async ({
+  const saved = await answerTo(page, "PATCH", path, async () => {
+    await editor.getByText(text, { exact: true }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(words);
+  });
+  expect(saved.status()).toBe(200);
+  expect(saves()).toHaveLength(1);
+  await expectListPageQuiet(page, watch);
+  return (await saved.json()).description_html;
+}
+
+/** HTML without what the editor adds to a body it saves, and without highlighting: spans with a class and nothing else. */
+const asWritten = (html: string) =>
+  html
+    .replace(/(<image-component) [^>]*(src="[^"]*")[^>]*>/g, "$1 $2>")
+    .replace(/ (?:class|target|rel|spellcheck)="[^"]*"/g, "")
+    .replace(/<\/?span>/g, "");
+
+test("I2 (page): opening a description that another member wrote through the API, clicking into it and out again saves nothing, and what is stored, its versions and its activity stay to the letter; an edit of its last paragraph keeps the rest: its code with an empty line and highlighting, its code in a link and struck through, its image without a size", async ({
   api,
   db,
   page,
 }, info) => {
+  const { seed, author } = await projectWithAuthor(api, info);
+  const { id } = await createIssue(api, author.token, seed.project.id, { name: "Code in the description" });
+  const image = await storedFile(
+    api,
+    author.token,
+    "ISSUE_DESCRIPTION",
+    { kind: "issue", id },
+    filePixel,
+    "image/png",
+    "pixel.png"
+  );
   const setup = "const a = 1;\n\n  const b = 2;";
   const main = "// one line\nfunc main() {\n\n\treturn\n}";
-  const { editor, written, stored } = await openAnothersDescription({ api, db, page }, info, {
-    name: "Code in the description",
+  const issue = await updateIssue(api, author.token, id, {
     description_html:
       `<p>Before</p><pre><code>${setup}</code></pre>` +
       '<pre><code class="language-go"><span class="hljs-comment">// one line</span>\n' +
       '<span class="hljs-keyword">func</span> main() {\n\n\t<span class="hljs-keyword">return</span>\n}</code></pre>' +
       '<p>Call <a href="https://example.com/a"><code>foo()</code></a>, not <s><code>old_api()</code></s></p>' +
-      "<p>After</p>",
+      `<image-component src="${image.id}"></image-component><p>After</p>`,
   });
-  await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
-  expect(stored.match(/ data-id="[^"]+"/g), "an id for each block").toHaveLength(5);
-  expect(asWritten(stored)).toBe(asWritten(written));
+  const shown = async (editor: Locator) => {
+    await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
+    await expectDecoded(editor.locator("img.image-component"));
+  };
+  const stored = await readThenEdited({ db, page }, seed, issue, shown, ["After", " all"]);
+  expect(asWritten(stored)).toBe(asWritten(issue.description_html).replace("<p>After</p>", "<p>After all</p>"));
   expect(stored).toContain('<code class="language-go">');
 });
 
-test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, keeps which of its items are done and adds no activity", async ({
+test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, shows which of its items are done and saves nothing; an edit of one of them keeps that", async ({
   api,
   db,
   page,
 }, info) => {
-  const { editor, stored } = await openAnothersDescription({ api, db, page }, info, {
+  const { seed, author } = await projectWithAuthor(api, info);
+  const issue = await createIssue(api, author.token, seed.project.id, {
     name: "A task list in the description",
     description_html:
       '<ul>\n<li><input checked="" disabled="" type="checkbox"> Write it</li>\n' +
       '<li><input disabled="" type="checkbox"> Ship it</li>\n' +
       '<li><input checked="" disabled="" type="checkbox"> Announce it</li>\n</ul>\n',
   });
-  await expect(editor.getByRole("listitem")).toHaveText(["Write it", "Ship it", "Announce it"]);
-  const boxes = editor.getByRole("checkbox");
-  await expect(boxes).toHaveCount(3);
-  await expect(boxes.nth(0)).toBeChecked();
-  await expect(boxes.nth(1)).not.toBeChecked();
-  await expect(boxes.nth(2)).toBeChecked();
+  const shown = async (editor: Locator) => {
+    await expect(editor.getByRole("listitem")).toHaveText(["Write it", "Ship it", "Announce it"]);
+    const boxes = editor.getByRole("checkbox");
+    await expect(boxes).toHaveCount(3);
+    await expect(boxes.nth(0)).toBeChecked();
+    await expect(boxes.nth(1)).not.toBeChecked();
+    await expect(boxes.nth(2)).toBeChecked();
+  };
+  const stored = await readThenEdited({ db, page }, seed, issue, shown, ["Announce it", " today"]);
   expect(Array.from(stored.matchAll(/ data-checked="(\w+)"/g), ([, checked]) => checked)).toEqual([
     "true",
     "false",
@@ -271,8 +289,57 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
+test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  test.skip(browserName !== "chromium", "Playwright drives no input method in Firefox or WebKit");
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Not described yet" });
+  const only = /^<p[^>]*>中文<\/p>$/;
+  const type = async (field: Locator) => {
+    await field.click();
+    await expect(field).toBeFocused();
+    await composeSpelled(field, "zhong", "中");
+    await page.keyboard.insertText("文");
+    await expect(field).toHaveText("中文");
+  };
+
+  const { watch } = await openIssueList(page, seed);
+  await page.getByRole("button", { name: "Add work item", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Described at once");
+  await type(form.locator('[contenteditable="true"]'));
+  const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
+    form.getByRole("button", { name: "Save", exact: true }).click()
+  );
+  expect(created.status()).toBe(201);
+  expect((await created.json()).description_html).toMatch(only);
+  await expect(form).toHaveCount(0);
+
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
+  await type(page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`));
+  await expect
+    .poll(
+      async () =>
+        (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [issue.id]))[0]
+          ?.description_html
+    )
+    .toMatch(only);
+
+  await type(page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`));
+  const commented = await answerTo(page, "POST", `/api/v0/issues/${issue.id}/comments`, () =>
+    page.getByRole("button", { name: "Comment", exact: true }).click()
+  );
+  expect(commented.status()).toBe(201);
+  expect((await commented.json()).comment_html).toMatch(only);
+  await expectListPageQuiet(page, watch);
+});
+
 // These description cases extend I2 without adding a second activity expectation shape.
-test("I2 (API): ordinary title/description writes audit in order, repeated saves merge and skip block-id saves preserve audit/version stamps", async ({
+test("I2 (API): ordinary title/description writes audit in order and repeated saves merge", async ({
   api,
   db,
 }, testInfo) => {
@@ -299,49 +366,7 @@ test("I2 (API): ordinary title/description writes audit in order, repeated saves
   const merged = await descriptionPage(api, admin.token, issue.id);
   expect(merged.data.map((row) => row.id)).toEqual(firstSave.data.map((row) => row.id));
   expect(instantKey(changed.updated_at) > instantKey(renamed.updated_at)).toBe(true);
-  const activity = await activityPage(api, ann.token, issue.id, undefined, 100);
   const version = merged.data[0];
   if (!version) throw new Error("no merged version");
   expect((await descriptionVersion(api, admin.token, version.id)).description_html).toBe("<p>Third</p>");
-  const saved = await updateIssue(api, admin.token, issue.id, {
-    description_html: '<p data-id="block-123">Third</p>',
-    skip_activity: true,
-  });
-  expect(saved.description_html).toBe('<p data-id="block-123">Third</p>');
-  expect(saved.updated_at).toBe(changed.updated_at);
-  expect(saved.updated_by_id).toBe(changed.updated_by_id);
-  expect(await activityPage(api, ann.token, issue.id, undefined, 100)).toEqual(activity);
-  expect(await descriptionPage(api, admin.token, issue.id)).toEqual(merged);
-  expect((await descriptionVersion(api, admin.token, version.id)).description_html).toBe("<p>Third</p>");
 });
-
-for (const property of ["href", "checked"] as const) {
-  test(`I2 (API): ${property}-only content changes audit normally even with skip_activity`, async ({
-    api,
-    db,
-  }, testInfo) => {
-    const admin = await newAccount(api, testInfo, "admin");
-    const slug = slugFor(testInfo);
-    await createWorkspace(api, admin.token, { name: "Acme", slug });
-    const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
-    const beforeHtml = '<p><a href="https://example.test/a">Link</a><input type="checkbox"></p>';
-    const nextHtml =
-      property === "href"
-        ? beforeHtml.replace("/a", "/b")
-        : beforeHtml.replace('type="checkbox"', 'type="checkbox" checked');
-    const issue = await createIssue(api, admin.token, project.id, {
-      name: "Content identity",
-      description_html: beforeHtml,
-    });
-    const initial = await descriptionPage(api, admin.token, issue.id);
-    const changed = await updateIssue(api, admin.token, issue.id, { description_html: nextHtml, skip_activity: true });
-    expect(instantKey(changed.updated_at) > instantKey(issue.updated_at)).toBe(true);
-    await expectDescriptionActivity(db, issue.id, issue.description_html, changed.description_html);
-    const versions = await descriptionPage(api, admin.token, issue.id);
-    expect(versions.data.map((row) => row.id)).toEqual(initial.data.map((row) => row.id));
-    const latest = versions.data[0];
-    if (!latest) throw new Error("no latest description version");
-    expect(instantKey(latest.last_saved_at) > instantKey(initial.data[0]?.last_saved_at ?? "")).toBe(true);
-    expect((await descriptionVersion(api, admin.token, latest.id)).description_html).toBe(changed.description_html);
-  });
-}

@@ -54,7 +54,6 @@ pageFileStory(
     const { api, db } = world;
     const intake = await intakeFilesWorld(world, info);
     const { alice, bob, gus, web, browserName } = intake;
-    // No description: opening it writes nothing (an empty one gets no block ids).
     const login = await submitIntakeIssue(api, gus.token, web.id, { name: "Login breaks" });
 
     // gus's own: his paste is prepared, sent and confirmed, then the description saved with it, by the intake's change.

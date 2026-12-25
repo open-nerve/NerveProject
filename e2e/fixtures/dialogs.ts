@@ -227,6 +227,27 @@ export async function composeWithEnter(page: Page, text: string): Promise<void> 
   }
 }
 
+/**
+ * Composes text in field, which is empty and has the focus, through Chromium's own input method (composeWithEnter): its
+ * spelling letter by letter, each shown before the next as when a person types them, then text in its place, as picked
+ * from the input method's list.
+ */
+export async function composeSpelled(field: Locator, spelling: string, text: string): Promise<void> {
+  const devtools = await field.page().context().newCDPSession(field.page());
+  try {
+    await Array.from(spelling, (_letter, at) => spelling.slice(0, at + 1)).reduce(async (previous, letters) => {
+      await previous;
+      const caret = { selectionStart: letters.length, selectionEnd: letters.length };
+      await devtools.send("Input.imeSetComposition", { text: letters, ...caret });
+      await expect(field).toHaveText(letters);
+    }, Promise.resolve());
+    await devtools.send("Input.insertText", { text });
+    await expect(field).toHaveText(text);
+  } finally {
+    await devtools.detach();
+  }
+}
+
 /** An Escape that ends a composition on field (composingKey). */
 export async function composingEscape(field: Locator): Promise<void> {
   await composingKey(field, "Escape");

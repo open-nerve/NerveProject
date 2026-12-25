@@ -185,7 +185,6 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
     project_id: seed.project.id,
     payload: { name: "", description_html: expect.stringContaining("Keep unfinished content") },
   });
-  expect(held.body).not.toHaveProperty("skip_activity");
   await page.keyboard.press("Escape");
   await expect(modalDialog(page)).toHaveCount(1);
   expect((await held.release()).status()).toBe(201);
@@ -331,22 +330,24 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   await expectListPageQuiet(page, watch);
 });
 
-test("C9: real editor block-id migration in a copied draft is not an unsaved user edit", async ({
+test("C9: a copied draft that was only opened and clicked into holds no unsaved edit: Discard closes it at once", async ({
   api,
   page,
   db,
 }, info) => {
   const seed = await issueListProject(api, info);
-  const payload = { name: "Legacy draft", description_html: "<p>Before block IDs</p>" };
+  const payload = { name: "Written through the API", description_html: "<p>Only read</p>" };
   const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
   const { watch } = await openIssueList(page, seed);
   await moveWithinApp(page, `/${seed.slug}/drafts`);
   await page.locator(`[id="issue-${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
-  await expect(form.locator('[contenteditable="true"] p[data-id]')).toHaveText("Before block IDs");
-  await expect(form.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Legacy draft (copy)");
-  await c12Evidence(page, "B18", "legacy-draft-id-migration");
+  const title = form.getByRole("textbox", { name: "Title", exact: true });
+  await expect(title).toHaveValue("Written through the API (copy)");
+  await form.locator('[contenteditable="true"]').getByText("Only read", { exact: true }).click();
+  await title.click();
+  await c12Evidence(page, "B18", "copied-draft-only-read");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);

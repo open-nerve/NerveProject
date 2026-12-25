@@ -44,13 +44,8 @@ import { expect, test } from "../../fixtures/test";
 /** The text of the toast of a submission nerve made. */
 const CREATED = "Work item created successfully";
 
-/**
- * The description of the editor holding text as one paragraph, as the modal sends it: the paragraph with the id the
- * editor gave its block.
- */
-function paragraph(text: string) {
-  return expect.stringMatching(new RegExp(`^<p class="editor-paragraph-block" data-id="[0-9a-f-]{36}">${text}</p>$`));
-}
+/** The description of the editor holding text as one paragraph, as the modal sends it. */
+const paragraph = (text: string) => `<p class="editor-paragraph-block">${text}</p>`;
 
 /** The description the modal sends for an editor it never heard from (none typed): an empty paragraph. */
 const NO_DESCRIPTION = "<p></p>";

@@ -1,6 +1,4 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { randomUUID } from "node:crypto";
-
 import type { Locator, Page, Request } from "@playwright/test";
 
 import {
@@ -73,7 +71,7 @@ function controls(host: Locator, issueID: string, commentID = "") {
 }
 type Controls = ReturnType<typeof controls>;
 
-/** The stored body: a paragraph and an image, each with its block identity, so opening it writes nothing. */
+/** The stored body: a paragraph and an image. */
 async function storeBody(world: PageFileStoryWorld, token: string, issueID: string) {
   const image = await storedFile(
     world.api,
@@ -86,7 +84,7 @@ async function storeBody(world: PageFileStoryWorld, token: string, issueID: stri
     world.uploadStatus
   );
   await updateIssue(world.api, token, issueID, {
-    description_html: `<p data-id="${randomUUID()}">Stored body</p><image-component data-id="${randomUUID()}" src="${image.id}"></image-component>`,
+    description_html: `<p>Stored body</p><image-component src="${image.id}"></image-component>`,
   });
   return image;
 }
@@ -227,9 +225,7 @@ for (const kind of ["detail", "peek"] as const)
       await expect(c.status("File uploaded.")).toBeVisible();
       await files.persisted(fileID, file);
       // Meanwhile another member changes the body the refused edit started from.
-      await updateIssue(api, other.token, issue.id, {
-        description_html: `<p data-id="${randomUUID()}">Body from the other member</p>`,
-      });
+      await updateIssue(api, other.token, issue.id, { description_html: "<p>Body from the other member</p>" });
       const readsBefore = contentReads();
       await retry.getByRole("button", { name: "Retry", exact: true }).click();
 
