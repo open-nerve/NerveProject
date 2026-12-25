@@ -492,11 +492,11 @@ it("a list whose first page is out while a work item is deleted reads that page 
   await deletedIssue(tab, "other");
   reading.call.answer(json(200, issuePageOf([issueOf("stays"), other])));
   await until(() => tab.nerve.to(LIST).length === 2 || reading.result.settled, "the first page again");
-  expect(list.loaders.get("whole")).toBe("init-loader");
+  expect(list.loader()).toBe("init-loader");
   tab.nerve.to(LIST)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
   await settle(reading.promise, "the first page");
   expect(listed(list)).toEqual({ total: 1, rows: ["stays"], stale: false });
-  expect(list.loaders.size).toBe(0);
+  expect(list.loader()).toBeUndefined();
   expect(tab.nerve.to(LIST)).toHaveLength(2);
 });
 

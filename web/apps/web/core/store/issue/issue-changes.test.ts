@@ -364,6 +364,13 @@ it.each(["whole", "part", "get", "verify"] as const)(
     const afterDelete = tab.nerve.calls.length;
     pending.forEach((read) => read.call.answer(json(200, kind === "get" ? unknown : issuePageOf([unknown]))));
     if (kind === "verify") tab.nerve.to("/api/v0/issues/Y")[0]!.answer(json(200, unknown));
+    // The next page the user asked for is asked for again, as it was not in.
+    const again = kind === "part" ? lists.length : 0;
+    await until(() => tab.nerve.calls.length === afterDelete + again, "what is asked for again");
+    for (const call of tab.nerve.calls.slice(afterDelete)) {
+      expect(call.query.cursor).toBe("next");
+      call.answer(json(200, issuePageOf([])));
+    }
     await Promise.all(pending.map((read) => read.promise.catch((error: unknown) => error)));
     await vi.advanceTimersByTimeAsync(10);
     expect(root.issues.held("Y")).toBeUndefined();
@@ -372,7 +379,7 @@ it.each(["whole", "part", "get", "verify"] as const)(
       expect(list.group()?.stale).toBe(true);
     }
     expect(other.value).toEqual(stable);
-    expect(tab.nerve.calls).toHaveLength(afterDelete);
+    expect(tab.nerve.calls).toHaveLength(afterDelete + again);
   }
 );
 it("twoDeletesInvalidateRefreshBetweenThemButKeepAnotherProjectCurrent", async () => {

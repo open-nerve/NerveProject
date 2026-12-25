@@ -324,7 +324,8 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     target.boundary = farther(old?.boundary ?? null, raw.boundary, context);
     target.cursorBoundary = copyBoundary(raw.cursorBoundary);
     target.nextCursor = raw.nextCursor;
-    target.stale = raw.stale;
+    // A later page says nothing of the rows before it: those to be read again still are.
+    target.stale = raw.stale || (!answer.read.first && !!old?.stale);
   }
   for (const ref of answer.read.resetCounters) setCounter(merged, ref, counterValue(answer, ref));
   return merged;

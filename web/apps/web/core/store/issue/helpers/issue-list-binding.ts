@@ -22,11 +22,21 @@ import type { IIssueRootStore, IssueWriteScope } from "../root.store";
 import { listCatalog, prepareListCatalog } from "./issue-list-catalog";
 import { allowsRole, readPage, scopeRole, type IssueListScope, type ReadRequest } from "./issue-list-read";
 
+/** What a read from its start reads again when it is of no one part. */
+const WHOLE = "whole";
+/** A page asked for: the first of part, or of the whole list, or the one after where part ends as it is sent. */
+type WantedPage = Readonly<{ part: PagePart | null; first: boolean }>;
+const keyOf = (part: PagePart | null) => (part ? pagePartKey(part) : WHOLE);
+
 /** One immutable scope/query, retained when another list is selected. */
 export class IssueListBinding {
   readonly reconciled = new Reconciled<PagedGroups>();
-  readonly loaders = observable.map<string, TLoader>();
-  private readonly loading = new Map<string, symbol>();
+  /** The newest read out from the start of each part, or of the whole list: a promise that it has ended, either way. */
+  private readonly starting = observable.map<string, Promise<void>>({}, { deep: false });
+  /** How many reads from a start have begun: each voids the next page of what it reads again. */
+  private starts = 0;
+  /** The parts whose next page is asked for, from the asking until the page is in or has failed. */
+  private readonly continuing = observable.map<string, symbol>();
   private permissionStale = false;
   private source = 0;
   private visibleParts: readonly PagePart[] = [];
@@ -39,7 +49,7 @@ export class IssueListBinding {
   setVisibleParts(parts: readonly PagePart[]): void {
     this.visibleParts = parts;
   }
-  private readonly failedReads = new Map<string, ReadRequest>();
+  private readonly failedReads = new Map<string, WantedPage>();
   error: unknown;
   constructor(
     readonly root: IIssueRootStore,
@@ -70,11 +80,11 @@ export class IssueListBinding {
   invalidatePermission(): void {
     this.reconciled.invalidate();
     this.failedReads.clear();
-    this.loading.clear();
     runInAction(() => {
       this.permissionStale = true;
       this.error = undefined;
-      this.loaders.clear();
+      this.starting.clear();
+      this.continuing.clear();
     });
   }
   get value(): PagedGroups | undefined {
@@ -86,12 +96,15 @@ export class IssueListBinding {
   prepareCatalog(issues: Issue[]): Promise<void> {
     return prepareListCatalog(this.root, this.scope, issues);
   }
-  private async fetch(
-    part: PagePart | null,
-    first: boolean,
-    retry?: ReadRequest,
-    refreshing?: VerificationRound
-  ): Promise<PagedGroups | undefined> {
+  /** The caller's permissions in the list's projects as the root last saw them. */
+  private get identity(): string {
+    const { scope } = this;
+    return this.root.permissionReads.identity(scope.workspaceID, this.projectIDs, scope.scope === "member");
+  }
+  private get projectIDs(): string[] {
+    return this.scope.scope === "project" ? [this.scope.projectID] : (this.scope.query.project_id ?? []);
+  }
+  private async fetch({ part, first }: WantedPage, refreshing?: VerificationRound): Promise<PagedGroups | undefined> {
     this.root.assertActive();
     if (this.scope.scope === "project" && this.scope.empty) {
       // This is a synchronous logical result, not a server read: no token/source/answer is minted.
@@ -105,55 +118,17 @@ export class IssueListBinding {
       });
       return value;
     }
-    const projectIDs = this.scope.scope === "project" ? [this.scope.projectID] : (this.scope.query.project_id ?? []);
-    const identity = this.root.permissionReads.identity(
-      this.scope.workspaceID,
-      projectIDs,
-      this.scope.scope === "member"
-    );
-    const sent = this.root.readSerial;
+    const { identity } = this;
+    const current = () => this.root.active && this.identity === identity;
     const round = this.root.verification.begin();
-    const heldGroup = part ? this.group(part.group, part.subgroup) : undefined;
-    const request =
-      retry ??
-      structuredClone({
-        part,
-        first,
-        cursor: first ? null : (heldGroup?.nextCursor ?? null),
-        lower: first ? null : (heldGroup?.cursorBoundary ?? null),
-      });
-    const key = part ? pagePartKey(part) : "whole";
-    const loading = Symbol(key);
-    this.loading.set(key, loading);
-    runInAction(() => this.loaders.set(key, first ? "init-loader" : "pagination"));
+    const wanted = JSON.stringify([keyOf(part), first]);
     try {
-      const value = part
-        ? await this.reconciled.fetchPart(
-            key,
-            () => this.read(request),
-            (held, answer) => mergePages(held, this.answer(answer), this.context)
-          )
-        : this.reconciled.value === undefined || this.permissionStale
-          ? await this.reconciled.fetch(() => this.read(request))
-          : await this.refreshWhole(request);
-      if (value === undefined) {
-        // Voided by a deletion alone, a first page is sent again while it is still wanted, as nobody asks twice for a
-        // stale part, nor for a list that shows nothing yet.
-        const wanted = part ? first && this.group(part.group, part.subgroup)?.stale : this.value === undefined;
-        const newest = this.root.active && this.loading.get(key) === loading;
-        return wanted && newest && this.root.deletedSince(sent, projectIDs, this.scope.workspaceID)
-          ? this.fetch(part, first, retry, refreshing)
-          : undefined;
-      }
+      const value = part && !first ? await this.readOn(part, current) : await this.readStart(part);
+      if (value === undefined) return undefined;
       if (!refreshing) await this.root.verification.drain(this, round);
-      if (
-        !this.root.active ||
-        identity !==
-          this.root.permissionReads.identity(this.scope.workspaceID, projectIDs, this.scope.scope === "member")
-      )
-        return undefined;
+      if (!current()) return undefined;
       if (part === null) this.failedReads.clear();
-      else this.failedReads.delete(key);
+      else this.failedReads.delete(wanted);
       runInAction(() => {
         if (part === null) this.permissionStale = false;
         if (!this.failedReads.size) this.error = undefined;
@@ -162,31 +137,87 @@ export class IssueListBinding {
     } catch (error) {
       if (this.root.active && !(error instanceof SessionChangedError))
         runInAction(() => {
-          this.failedReads.set(key, request);
+          this.failedReads.set(wanted, { part, first });
           this.error = error;
         });
       throw error;
     } finally {
       this.root.verification.end(round);
-      if (this.root.active && this.loading.get(key) === loading) {
-        this.loading.delete(key);
-        runInAction(() => this.loaders.delete(key));
-      }
     }
   }
-  private refreshWhole(request: ReadRequest): Promise<PagedGroups | undefined> {
-    this.reconciled.invalidate();
-    return this.reconciled.fetchPart(
-      "whole",
-      () => this.read(request),
-      (held, answer) => mergePages(held, this.answer(answer), this.context)
-    );
+  /** Reads part, or the whole list, from its start. */
+  private async readStart(part: PagePart | null): Promise<PagedGroups | undefined> {
+    const key = keyOf(part);
+    let end!: () => void;
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    ++this.starts;
+    runInAction(() => this.starting.set(key, ended));
+    const sent = this.root.readSerial;
+    try {
+      const read = () => this.read({ part, first: true, cursor: null, lower: null });
+      const unread = this.reconciled.value === undefined || this.permissionStale;
+      if (part === null && !unread) this.reconciled.invalidate();
+      const value = await (part === null && unread
+        ? this.reconciled.fetch(read)
+        : this.reconciled.fetchPart(key, read, this.merge));
+      if (value !== undefined) return value;
+      // Voided by a deletion alone, a first page is sent again while it is still wanted, as nobody asks twice for a
+      // stale part, nor for a list that shows nothing yet.
+      const wanted = part ? this.group(part.group, part.subgroup)?.stale : this.value === undefined;
+      const newest = this.root.active && this.starting.get(key) === ended;
+      return wanted && newest && this.deletedSince(sent) ? await this.readStart(part) : undefined;
+    } finally {
+      if (this.root.active && this.starting.get(key) === ended) runInAction(() => this.starting.delete(key));
+      end();
+    }
+  }
+  /**
+   * Reads part on from where it ends; gives the list as it is when part has no page more. A read of it from its start
+   * replaces what it ends with: a page asked for while one is out, or overtaken by one, is sent once that has ended,
+   * from where part ends then.
+   */
+  private async readOn(part: PagePart, current: () => boolean): Promise<PagedGroups | undefined> {
+    const key = keyOf(part);
+    const asked = Symbol(key);
+    runInAction(() => this.continuing.set(key, asked));
+    const send = async (): Promise<PagedGroups | undefined> => {
+      if (!current()) return undefined;
+      const start = this.starting.get(WHOLE) ?? this.starting.get(key);
+      if (start) {
+        await start;
+        return send();
+      }
+      const held = this.group(part.group, part.subgroup);
+      if (!held?.nextCursor) return this.value;
+      const { starts } = this;
+      const sent = this.root.readSerial;
+      const request: ReadRequest = { part, first: false, cursor: held.nextCursor, lower: held.cursorBoundary };
+      const value = await this.reconciled.fetchPart(key, () => this.read(request), this.merge);
+      return value === undefined && (this.starts > starts || this.deletedSince(sent)) ? send() : value;
+    };
+    try {
+      return await send();
+    } finally {
+      if (this.root.active && this.continuing.get(key) === asked) runInAction(() => this.continuing.delete(key));
+    }
+  }
+  private readonly merge = (held: PagedGroups, answer: PagedGroups): PagedGroups =>
+    mergePages(held, this.answer(answer), this.context);
+  private deletedSince(serial: number): boolean {
+    return this.root.deletedSince(serial, this.projectIDs, this.scope.workspaceID);
   }
   private answer(value: PagedGroups): PageAnswer {
     if (!value.read) throw new Error("Missing original page metadata");
     return { ...value, read: value.read };
   }
-  fetchFirst = () => this.fetch(null, true);
+  /** What a part, or for none the list, is read for: from its start, or its next page. */
+  loader(part?: PagePart): TLoader {
+    const key = keyOf(part ?? null);
+    return this.continuing.has(key) ? "pagination" : this.starting.has(key) ? "init-loader" : undefined;
+  }
+  fetchFirst = () => this.fetch({ part: null, first: true });
   retryFailed = async (): Promise<void> => {
     this.root.assertActive();
     if (this.permissionStale) {
@@ -194,21 +225,24 @@ export class IssueListBinding {
       return;
     }
     if (await this.root.verification.retry(this)) return;
-    const requests = [...this.failedReads.values()];
-    if (!requests.length) {
+    const wanted = [...this.failedReads.values()];
+    if (!wanted.length) {
       await this.fetchFirst();
       return;
     }
     await Promise.all(
-      requests
-        .filter((request) => !this.loading.has(request.part ? pagePartKey(request.part) : "whole"))
-        .map((request) => this.fetch(request.part, request.first, request))
+      wanted
+        // A next page waits for the reads from a start that are out: those begin first.
+        .toSorted((a, b) => Number(b.first) - Number(a.first))
+        .filter(({ part, first }) => !(first ? this.starting : this.continuing).has(keyOf(part)))
+        .map((page) => this.fetch(page))
     );
   };
+  /** Asks for part's next page, once however often it is asked before that is in. */
   fetchNext = (group = "", subgroup?: string) => {
-    if (!this.group(group, subgroup)?.nextCursor || this.loading.has(pagePartKey({ group, subgroup })))
-      return Promise.resolve(undefined);
-    return this.fetch({ group, subgroup }, false);
+    const part = { group, subgroup };
+    if (!this.group(group, subgroup)?.nextCursor || this.continuing.has(keyOf(part))) return Promise.resolve(undefined);
+    return this.fetch({ part, first: false });
   };
   refreshStale = async (visible?: readonly PagePart[]): Promise<void> => {
     const value = this.reconciled.value;
@@ -222,7 +256,7 @@ export class IssueListBinding {
               ? [{ group }]
               : []
         );
-    await Promise.all(parts.map((part) => this.fetch(part, true)));
+    await Promise.all(parts.map((part) => this.fetch({ part, first: true })));
   };
   acceptConfirmed(change: ConfirmedIssueChange, heldSources: ReadonlySet<number>): void {
     if (!this.root.active || (this.scope.scope === "project" && this.scope.empty)) return;
@@ -235,7 +269,7 @@ export class IssueListBinding {
     });
   }
   refreshVerification(round: VerificationRound): Promise<PagedGroups | undefined> {
-    return this.fetch(null, true, undefined, round);
+    return this.fetch({ part: null, first: true }, round);
   }
   markVerificationStale(id?: string, error?: unknown): void {
     if (!this.root.active) return;
