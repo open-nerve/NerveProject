@@ -117,6 +117,34 @@ func TestColumnsOfARow(t *testing.T) {
 	}
 }
 
+// HTML lets a cell lie over one that reaches down from a row above. The editor
+// does not: for each place that both take, it puts more cells in every row that
+// the upper one spans, and made gigabytes of a few thousand characters. One that
+// would lie over another spans one column, and only its own row.
+func TestCellsThatOverlap(t *testing.T) {
+	comb := `<table><tr>` + strings.Repeat(`<td>a<td rowspan="41">b`, 10) + `<tr>#` + strings.Repeat(`<tr>`, 39) + `</table>`
+	for _, tc := range []struct{ name, body, input, want string }{
+		{"over every other column", comb, `<td colspan="20" rowspan="41">c`, `<td>c`},
+		{"over one, each after another", comb, strings.Repeat(`<td title="t" colspan="2">c`, 10), strings.Repeat(`<td title="t">c`, 10)},
+		{"wider than the gap", `<table><tr><td rowspan="2">a<td>b<td>c<td rowspan="2">d<td>e<tr>#</table>`, `<td colspan="3">f<td>g`, `<td>f<td>g`},
+		{"wider than what is left of the gap", `<table><tr><td>a<td>b<td>c<td rowspan="2">d<td>e<tr>#</table>`, `<td>f<td colspan="3">g`, `<td>f<td>g`},
+		{"from a row further up", `<table><tr><td>a<td>b<td rowspan="4">c<tr><td>d<tr><td>e<tr>#</table>`, `<td colspan="3">f`, `<td>f`},
+		{"as wide as the gap", `<table><tr><td rowspan="2">a<td>b<td>c<td rowspan="2">d<td>e<td>f<tr>#</table>`, `<td colspan="2">g<td colspan="2">h`, ""},
+		{"after the places of others", `<table><tr><td>a<td rowspan="2">b<td>c<td>d<tr>#</table>`, `<td>e<td colspan="2" rowspan="2">f`, ""},
+		{"where none reaches any more", `<table><tr><td>a<td rowspan="2">b<tr><td>c<tr>#</table>`, `<td colspan="2">d`, ""},
+		{"in a table of its own", `<table><tr><td>a<td rowspan="3">b<tr><td>#</table>`, `<table><tr><td colspan="2">c</table>`, ""},
+	} {
+		if tc.want == "" {
+			tc.want = tc.input
+		}
+		body := func(cells string) string { return strings.Replace(tc.body, "#", cells, 1) }
+		got := NewSanitizer().Clean(body(tc.input)).HTML
+		if got != body(tc.want) {
+			t.Errorf("%s:\ngot  %s\nwant %s", tc.name, got, body(tc.want))
+		}
+	}
+}
+
 // The editor makes a rectangle of a table: it keeps a place for each column
 // of each row once it opens one, and puts a cell in each empty place as soon
 // as the table is edited. Where the tables of a body would have a hundred
@@ -162,7 +190,7 @@ func TestTablesThatLackTooManyCells(t *testing.T) {
 type grid struct{ rows, columns, cells int }
 
 // grids are the tables of a body, read from the tree that a browser makes of
-// it.
+// it. No two cells of one may take the same place.
 func grids(t *testing.T, body string) (all []grid) {
 	t.Helper()
 	span := func(cell *html.Node, name string) int {
@@ -187,12 +215,27 @@ func grids(t *testing.T, body string) (all []grid) {
 			}
 		}
 		grid, columns := grid{rows: len(rows)}, make([]int, len(rows))
+		taken := map[[2]int]bool{} // the places that cells of the rows above reach down into
 		for i, row := range rows {
+			at := 0
 			for _, cell := range row {
 				grid.cells++
+				for taken[[2]int{i, at}] {
+					at++
+				}
 				for down := i; down < min(i+span(cell, "rowspan"), len(rows)); down++ {
 					columns[down] += span(cell, "colspan")
+					for column := at; column < at+span(cell, "colspan"); column++ {
+						place := [2]int{down, column}
+						if taken[place] {
+							t.Errorf("two cells take the place %d of row %d", column, down)
+						}
+						if down > i {
+							taken[place] = true
+						}
+					}
 				}
+				at += span(cell, "colspan")
 			}
 			grid.columns = max(grid.columns, columns[i])
 			if spanned := columns[i] - len(row); spanned > 1000 {

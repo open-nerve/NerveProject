@@ -49,11 +49,11 @@ type tables struct {
 
 // table is a table that is open.
 type table struct {
-	parts         [3]string   // the parts open in it, by their places
-	rows, columns int         // how many rows it has, and columns in the widest
-	row           int         // how many columns the last row has
-	below         int         // how many columns of the next row are taken by cells that reach down into it
-	ends          map[int]int // how many of those no longer reach a row, by its number
+	parts         [3]string // the parts open in it, by their places
+	rows, columns int       // how many rows it has, and columns in the widest
+	row           int       // how many columns the last row has, with those that cells above reach down into
+	at            int       // the column in that row where its next cell may begin
+	reach         []int     // the last row that a cell reaches, by column
 }
 
 // inside reports whether a cell of the table or its caption is open.
@@ -66,8 +66,12 @@ func (t *table) begin(name string, place int) {
 	}
 	if name == "caption" || name == "tr" || place == 2 && t.parts[1] == "" {
 		t.rows++ // To the editor, a caption is a row too.
-		t.below -= t.ends[t.rows]
-		t.row = t.below
+		t.row, t.at = 0, 0
+		for _, row := range t.reach {
+			if row >= t.rows {
+				t.row++
+			}
+		}
 	}
 	switch {
 	case name == "col":
@@ -77,6 +81,23 @@ func (t *table) begin(name string, place int) {
 	}
 	t.parts[place] = name
 	clear(t.parts[place+1:])
+}
+
+// room moves on to the first free column of the last row, where its next cell
+// goes, and reports whether that may span so many: no more than a row may have,
+// and none that a cell above reaches down into. For each place that two cells
+// took, the editor would put more cells in every row that the upper one spans.
+func (t *table) room(columns int) bool {
+	free := func(column int) bool { return column >= len(t.reach) || t.reach[column] < t.rows }
+	for !free(t.at) {
+		t.at++
+	}
+	for column := range columns {
+		if !free(t.at + column) {
+			return false
+		}
+	}
+	return t.row+columns <= maxColumns
 }
 
 // start reads a start tag. A cell that has no room for what it spans loses
@@ -108,7 +129,8 @@ func (t *tables) start(token *html.Token) bool {
 	if next.inside() {
 		cells, columns, rows = 1, max(1, span(attribute(*token, "colspan"), maxColspan)), max(1, span(attribute(*token, "rowspan"), maxRowspan))
 	}
-	tooWide := columns*rows > 1 && (next.row+columns > maxColumns || next.rows == 1 && t.lacking+columns-1 > maxLacking)
+	fits := next.room(columns)
+	tooWide := columns*rows > 1 && (!fits || next.rows == 1 && t.lacking+columns-1 > maxLacking)
 	if tooWide {
 		columns, rows = 1, 1
 	}
@@ -122,12 +144,14 @@ func (t *tables) start(token *html.Token) bool {
 		token.Attr = slices.DeleteFunc(token.Attr, func(attr html.Attribute) bool { return attr.Key == "colspan" || attr.Key == "rowspan" })
 	}
 	if rows > 1 {
-		if next.ends == nil {
-			next.ends = map[int]int{}
+		if more := next.at + columns - len(next.reach); more > 0 {
+			next.reach = append(next.reach, make([]int, more)...)
 		}
-		next.below += columns
-		next.ends[next.rows+rows] += columns
+		for column := range columns {
+			next.reach[next.at+column] = next.rows + rows - 1
+		}
 	}
+	next.at += columns
 	*last, t.lacking = next, lacking
 	return true
 }
