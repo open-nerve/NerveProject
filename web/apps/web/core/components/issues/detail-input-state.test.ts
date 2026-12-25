@@ -20,13 +20,14 @@ afterEach(() => {
 });
 async function fixture() {
   const tab = await contentAssetTab();
-  const inputs = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
+  const refusedLate = vi.fn<ConstructorParameters<typeof IssueDetailInputState>[4]>();
+  const inputs = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, refusedLate);
   inputs.activate();
   close.push(() => {
     inputs.deactivate();
     tab.app.dispose();
   });
-  return { ...tab, inputs };
+  return { ...tab, inputs, refusedLate };
 }
 const snapshot = {
   value: "Unsent title",
@@ -392,4 +393,59 @@ it.each(["refused", "stored"] as const)("what goes as the detail ends is on its 
   expect(tab.inputs.saving, "the comment").toBe(true);
   await settle(writes[1]);
   expect([tab.inputs.saving, tab.inputs.held]).toEqual([false, false]);
+});
+
+it("has the last edit on its way all along as the detail ends, though the body sends it after that", async () => {
+  const tab = await fixture();
+  const title = tab.inputs.slot("title");
+  title.store({ ...snapshot, waitsFor: "nerve" });
+  const saving = vi.fn<(saving: boolean) => void>();
+  close.push(reaction(() => tab.inputs.saving, saving));
+  const write = heldChange<string>();
+  tab.inputs.deactivate();
+  const sent = title.writes.send("Unsent title", 3, () => write.sent);
+  await Promise.resolve();
+  expect([tab.inputs.saving, saving.mock.calls.length]).toEqual([true, 0]);
+  write.answer("Unsent title");
+  await sent;
+  expect(saving.mock.calls.map(([now]) => now)).toEqual([false]);
+});
+it("has nothing on its way once the detail has ended, when the body sends nothing after that", async () => {
+  const tab = await fixture();
+  tab.inputs.slot("title").store({ ...snapshot, waitsFor: "nerve" });
+  tab.inputs.deactivate();
+  await Promise.resolve();
+  expect(tab.inputs.saving).toBe(false);
+});
+it("tells why the last comment sent was refused, once the detail has ended: not before, nor once nerve has it", async () => {
+  const tab = await fixture();
+  const [first, second, early, stored] = [0, 1, 2, 3].map((count) => new Error(`refusal ${count}`));
+  const { inputs, refusedLate } = tab;
+  const send = (key: string) => {
+    const write = heldChange<string>();
+    let arrived!: () => void;
+    const sent = track(
+      inputs.form(key).send((then) => {
+        arrived = then;
+        return write.sent;
+      })
+    );
+    const refuse = async (error: Error) => {
+      write.refuse(error);
+      await until(() => sent.settled, "the refusal");
+    };
+    return { refuse, arrive: () => arrived() };
+  };
+  const comment = inputs.form("new-comment");
+  comment.store(written(TEXT));
+  await send("new-comment").refuse(early!);
+  const writes = [send("new-comment"), send("new-comment"), send(tab.comment.id)] as const;
+  inputs.deactivate();
+  expect(refusedLate, "refused while the detail kept it").not.toHaveBeenCalled();
+  await writes[0].refuse(first!);
+  expect(refusedLate, "sent again since").not.toHaveBeenCalled();
+  await writes[1].refuse(second!);
+  writes[2].arrive();
+  await writes[2].refuse(stored!);
+  expect(refusedLate.mock.calls).toEqual([["comment", second]]);
 });

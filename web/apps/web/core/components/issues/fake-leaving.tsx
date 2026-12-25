@@ -152,7 +152,7 @@ export const peeked = () => tab.app.issue.issueDetail.peekIssue !== undefined;
 /** What the user writes a comment in. */
 type Field = HTMLElement & {
   editor: {
-    state: { tr: Transaction; selection: { from: number } };
+    state: { tr: Transaction; selection: { from: number }; doc: { content: { size: number } } };
     view: { dispatch(tr: Transaction): void };
   };
 };
@@ -175,6 +175,11 @@ export const erase = (field: Field, count: number) =>
   act(async () => {
     const { from } = field.editor.state.selection;
     field.editor.view.dispatch(field.editor.state.tr.delete(from - count, from));
+  });
+export const empty = (field: Field) =>
+  act(async () => {
+    const { tr, doc } = field.editor.state;
+    field.editor.view.dispatch(tr.delete(0, doc.content.size));
   });
 export const enter = (field: Field) =>
   act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));

@@ -129,6 +129,17 @@ it("a navigation takes the place of a sign-out asked about too, which can then b
   await answerLeave("discard");
   expect(second.value).toBe(true);
 });
+it("a navigation asked about while a sign-out waits for a save has the sign-out given up", async () => {
+  await act(async () => runInAction(() => Object.assign(peek, { held: false, saving: true })));
+  const signedOut = track(leaveSession());
+  await back();
+  expect([signedOut.settled, leaveQuestion() === undefined]).toEqual([false, false]);
+  await letGo(peek);
+  await settled();
+  expect([signedOut.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  await answerLeave("discard");
+  expect(window.location.pathname, "the answer is the navigation's").toBe("/ws/before");
+});
 it("asks again after a refusal, and gives up the question with the input", async () => {
   await back();
   await answerLeave("common.cancel");

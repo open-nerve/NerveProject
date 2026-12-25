@@ -234,6 +234,8 @@ export function useConfirmedAutosave<T>({
     // this body first, then runs the cleanups of the other, then the layout effects of this one.
     const kept = latest.current.retention.read();
     if (kept) owner.attempted = kept.attempted;
+    // In a layout effect's cleanup, as the host's own end is: a sign-out that waits for the saves is told of this one
+    // only if it is sent in the commit that takes both away (IssueDetailInputState's deactivate).
     return () => {
       owner.active = false;
       clearTimeout(owner.timer);

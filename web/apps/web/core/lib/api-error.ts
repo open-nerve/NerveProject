@@ -36,6 +36,11 @@ export function problemCode(error: unknown): string | undefined {
   return error instanceof ApiError ? error.problem?.code : undefined;
 }
 
+/** Whether nerve refuses a change (problemCode): after any other failure it may have made the change all the same. */
+export function isRefusal(error: unknown): boolean {
+  return problemCode(error) !== undefined;
+}
+
 /** The data of an answer of the generated client, or the answer as an ApiError when it is not a success. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.response.ok) return result.data as T;

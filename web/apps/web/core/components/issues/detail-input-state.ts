@@ -55,7 +55,7 @@ class LocalInput<T> {
         this.value = this.clone(value);
       });
   }
-  clear(): void {
+  protected clear(): void {
     runInAction(() => {
       this.value = undefined;
     });
@@ -88,6 +88,8 @@ class LocalForm extends LocalInput<RetainedForm> {
   private sent: { revision: number | undefined } | undefined = undefined;
   /** Whether files are on their way to it. */
   private awaiting = false;
+  /** Hears why nerve refused what was sent last, once it is kept no more. */
+  private refused?: (error: unknown) => void;
   constructor(
     owner: IssueDetailInputState,
     epoch: number,
@@ -136,9 +138,18 @@ class LocalForm extends LocalInput<RetainedForm> {
     };
     try {
       return await request(end);
+    } catch (error) {
+      // Not once nerve has it, when what fails is the read again, nor when it has been sent again since.
+      if (this.sent === sent) this.refused?.(error);
+      throw error;
     } finally {
       end();
     }
+  }
+  /** Keeps it no more. What was sent goes on, and refused hears why nerve did not take it, if it does not. */
+  end(refused: (error: unknown) => void): void {
+    this.clear();
+    this.refused = refused;
   }
   /** Whether files are on their way to it, as the body says that brings them: they go no further than that body. */
   awaitFiles(awaiting: boolean): void {
@@ -163,6 +174,8 @@ export class IssueDetailInputState implements DetailRegistration {
   private readonly written = observable.set<LocalForm>([], { deep: false });
   /** What was kept until the host ended. What was sent of it goes on, the last edit too, sent as its body ends. */
   private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
+  /** Whether something was on its way as the host ended, until its bodies have ended too: they send the last edits then. */
+  private ending = false;
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its command lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
@@ -178,13 +191,14 @@ export class IssueDetailInputState implements DetailRegistration {
     readonly workspaceID: string,
     readonly projectID: string,
     readonly issueID: string,
-    /** Hears why the last save of a text was refused, once nothing is kept here any more to show it by. */
-    private readonly refusedLate: (text: keyof Texts, error: unknown) => void
+    /** Hears why the last save of a text, or a comment, was refused, once nothing is kept here any more to show it by. */
+    private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed" | "text" | "refocus">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text" | "refocus">(this, {
       active: observable,
       terminal: observable,
+      ending: observable,
       epoch: observable,
       confirmed: observable.ref,
       text: observable.ref,
@@ -228,7 +242,7 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   /** Whether some of it is on its way to nerve, or will go by itself: what went as the host ended, too. */
   get saving(): boolean {
-    return [...this.kept, ...this.ended].some(({ saving }) => saving);
+    return this.ending || [...this.kept, ...this.ended].some(({ saving }) => saving);
   }
   /** Whether some of it is saved by the user alone, or given up. */
   get held(): boolean {
@@ -271,7 +285,7 @@ export class IssueDetailInputState implements DetailRegistration {
   private clear(): void {
     this.text.title.end((error) => this.refusedLate("title", error));
     this.text.description.end((error) => this.refusedLate("description", error));
-    for (const form of this.forms.values()) form.clear();
+    for (const form of this.forms.values()) form.end((error) => this.refusedLate("comment", error));
     this.forms.clear();
     this.delivered = false;
     runInAction(() => {
@@ -285,8 +299,15 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   deactivate = (): void => {
     runInAction(() => {
+      this.ending = this.saving;
       this.active = false;
     });
+    // The bodies end in the same commit, after their host.
+    queueMicrotask(() =>
+      runInAction(() => {
+        this.ending = false;
+      })
+    );
     this.stopOwner?.();
     this.stopOwner = undefined;
     this.unregister?.();
