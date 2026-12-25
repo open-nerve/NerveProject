@@ -57,7 +57,8 @@ export const ModuleDates = observer(function ModuleDates({ module, editable, ...
       value={{ from: shown.from, to: shown.to }}
       onSelect={(range) => void select(range)}
       placeholder={{ from: t("start_date"), to: t("end_date") }}
-      disabled={!editable || busy}
+      disabled={!editable}
+      busy={busy}
     />
   );
 });

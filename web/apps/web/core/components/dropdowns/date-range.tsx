@@ -25,6 +25,8 @@ import { MergedDateDisplay } from "./merged-date";
 import type { TButtonVariants } from "./types";
 
 type Props = {
+  /** A range picked here is on its way: the button stays in use, with the focus, but no other range is taken. */
+  busy?: boolean;
   buttonClassName?: string;
   buttonContainerClassName?: string;
   buttonVariant: TButtonVariants;
@@ -83,6 +85,7 @@ function keptEnd({ from, to }: DateRange, minDate?: Date, maxDate?: Date): Date 
 export const DateRangeDropdown = observer(function DateRangeDropdown(props: Props) {
   const { t } = useTranslation();
   const {
+    busy = false,
     buttonClassName,
     buttonContainerClassName,
     buttonVariant,
@@ -115,7 +118,8 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
     defaultOpen = false,
     renderInPortal = false,
   } = props;
-  const [isOpen, setIsOpen] = useState(defaultOpen && !disabled);
+  const closed = disabled || busy;
+  const [isOpen, setIsOpen] = useState(defaultOpen && !closed);
   // the first day of a range while the calendar waits for the other
   const [firstDay, setFirstDay] = useState<Date>();
   const returnFocus = useRef(true);
@@ -130,8 +134,8 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
     setFirstDay(undefined);
   };
   useEffect(() => {
-    if (disabled) show(false);
-  }, [disabled]);
+    if (closed) show(false);
+  }, [closed]);
   // the host's range, once it is another one, ends the range being picked
   const hostRange = `${value.from?.getTime()} ${value.to?.getTime()}`;
   useEffect(() => setFirstDay(undefined), [hostRange]);
@@ -153,6 +157,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
   const comboButton = (
     <Popover.Button
       ref={trigger}
+      aria-busy={busy}
       aria-label={label}
       aria-invalid={invalid}
       aria-describedby={describedBy}
@@ -230,7 +235,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
         open={isOpen}
         modal={false}
         onOpenChange={(open, details) => {
-          if ((open && disabled) || (details.reason === "escape-key" && isComposing(details.event))) {
+          if ((open && closed) || (details.reason === "escape-key" && isComposing(details.event))) {
             details.cancel();
             return;
           }
@@ -277,6 +282,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
             // in a row's link, a press here is the range's alone: it neither opens the row nor follows the link
             event.preventDefault();
             event.stopPropagation();
+            if (busy) return;
             onSelect?.({ from: undefined, to: undefined });
             // this button goes once the days do, and would take the keyboard's focus with it
             trigger.current?.focus();

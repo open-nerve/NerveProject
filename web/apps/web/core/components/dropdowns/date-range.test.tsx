@@ -197,6 +197,23 @@ it("drops a day picked alone when the host's range changes meanwhile, and only t
   expect(told).toEqual(["20 → -", "25 → -"]);
 });
 
+it("busy with the range picked last, closes its calendar, keeps the focus and takes no other until it is free", async () => {
+  await shown("10 → 15", true, { isClearable: true });
+  await pick("20, 22");
+  await shown("10 → 15", true, { isClearable: true, busy: true });
+  await settle();
+  const calendar = () => document.querySelector('[role="dialog"]');
+  expect([calendar(), document.activeElement]).toEqual([null, datesButton()]);
+  expect([datesButton().disabled, datesButton().getAttribute("aria-busy")]).toEqual([false, "true"]);
+  await act(async () => datesButton().click());
+  await settle();
+  await act(async () => clearButton()!.click());
+  expect([calendar(), told]).toEqual([null, ["20 → -", "20 → 22"]]);
+  await shown("10 → 15", true, { isClearable: true, busy: false });
+  await pick("25");
+  expect(told.at(-1)).toBe("25 → -");
+});
+
 describe("the button that clears the days", () => {
   const press = () => act(async () => clearButton()!.click());
 
