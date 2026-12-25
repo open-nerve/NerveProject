@@ -92,10 +92,10 @@ it.each([null, undefined, "", "none"])("shows no date for %j", (text) => {
   expect([renderFormattedDate(text), renderFormattedPayloadDate(text)]).toEqual([undefined, undefined]);
 });
 
-describe.each(ZONES)("the days left, in %s", (zone) => {
-  // nerve's text of a local time of December 2026
-  const moment = (day: number, hour = 0) => new Date(2026, 11, day, hour).toISOString();
+/** nerve's text of a local time of December 2026. */
+const moment = (day: number, hour = 0) => new Date(2026, 11, day, hour).toISOString();
 
+describe.each(ZONES)("the days left, in %s", (zone) => {
   it.each([0, 12, 23])("count to the day of a moment from today, whatever the hour: at %i o'clock", (hour) => {
     vi.stubEnv("TZ", zone);
     vi.useFakeTimers({ now: new Date(2026, 11, 24, hour, 30) });
