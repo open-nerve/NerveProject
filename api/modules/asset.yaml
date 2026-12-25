@@ -398,6 +398,13 @@ components:
         upload:
           $ref: '#/components/schemas/Upload'
     Upload:
+      description: >-
+        The request that sends a file's bytes: a PUT to url, with the headers
+        given and without the bearer token. Its body is the file, exactly
+        Asset.size bytes, and its Content-Length says so: a chunked one is
+        refused. The bytes have arrived when it answers 204, from an instance
+        that keeps the files itself, or 200, from an S3 store; then confirm
+        them with completeAsset.
       type: object
       additionalProperties: false
       required: [method, url, headers, expires_at]
@@ -406,6 +413,9 @@ components:
           type: string
           enum: [PUT]
         url:
+          description: >-
+            Where to send the bytes: a URL, or a path on this instance, as
+            /static/local/…, to put after the instance's own address.
           type: string
         headers:
           type: array
@@ -433,6 +443,10 @@ components:
       required: [url, expires_at]
       properties:
         url:
+          description: >-
+            Where to read the bytes, with a GET and without the bearer token: a
+            URL, or a path on this instance, as /static/local/…, to put after
+            the instance's own address.
           type: string
         expires_at:
           description: Until when the address answers the bytes.

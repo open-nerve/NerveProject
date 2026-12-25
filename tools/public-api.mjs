@@ -7,8 +7,9 @@
 // what it means at the end of the API's.
 //
 // The contract closes every object, so that nerve's tests see a property an answer has and the contract does not. Here
-// only what a request holds is closed, as nerve refuses a property it does not know there. Anyone else who reads an
-// answer or a webhook delivery must let nerve add properties, and so must a client generated from this description.
+// every object that an answer or a webhook delivery holds is open: who reads one must let nerve add properties, and so
+// must a client generated from this description. What only a request holds is closed, as nerve refuses a property it
+// does not know there. It refuses one in an object that both hold too, which the text says, under Compatibility.
 //
 // A code's status and its meaning are the server's own (api/problem-codes.json, exported from its source). Where the
 // server does not say one same sentence each time, the contract's x-problem-code-notes has it. A code without a status
@@ -71,30 +72,19 @@ const list = (codes) =>
     .map((code) => `- ${source[code].status} \`${code}\`: ${notes[code] ?? source[code].details[0]}`)
     .join("\n");
 
-/** The components node refers to, and those they refer to, added to found. */
-const reach = (node, found) => {
-  for (const [, kind, name] of JSON.stringify(node).matchAll(/"\$ref":"#\/components\/(\w+)\/([^"]+)"/g)) {
-    const component = contract.components[kind][name];
-    if (found.has(component)) continue;
-    found.add(component);
-    reach(component, found);
-  }
-  return found;
-};
-const inRequests = reach(
-  [
-    Object.values(contract.paths).map(({ parameters }) => parameters),
-    operations.map(({ parameters, requestBody }) => [parameters, requestBody]),
-  ],
-  new Set()
-);
-/** Opens every object of node but those a request holds. */
+const opened = new Set();
+/** Opens every object of node, and of the components it refers to. */
 const open = (node) => {
-  if (typeof node !== "object" || node === null || inRequests.has(node)) return;
+  if (typeof node !== "object" || node === null || opened.has(node)) return;
+  opened.add(node);
   if (node.additionalProperties === false) delete node.additionalProperties;
+  if (typeof node.$ref === "string") {
+    const [, , kind, name] = node.$ref.split("/"); // #/components/<kind>/<name>
+    open(contract.components[kind][name]);
+  }
   for (const child of Object.values(node)) open(child);
 };
-open([operations.map(({ responses }) => responses), contract.webhooks, contract.components]);
+open([operations.map(({ responses }) => responses), contract.webhooks]);
 
 for (const operation of operations) {
   const own = byStatus(operation["x-problem-codes"]);

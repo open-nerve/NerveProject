@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, expect, it } from "vitest";
-import { bare, createEditor, destroyEditors, pasteText } from "../../editor-test-fixture";
+import type { Editor } from "@tiptap/core";
+import { afterEach, expect, it, vi } from "vitest";
+import { bare, createEditor, destroyEditors, pasteText, selectBars } from "../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -81,11 +82,35 @@ it.each([
     after: "<p>ab</p><ul><li><p></p><blockquote><p>x</p></blockquote></li></ul>",
     alone: "<ul><li><p></p><blockquote><p>x</p></blockquote></li></ul>",
   },
-  // an empty paragraph that was copied is no such thing
-  { pasted: "<p>x</p><p></p>", after: "<p>abx</p><p></p>", alone: "<p>x</p><p></p>" },
+  { pasted: `<p>x</p><h2>${IMAGE}</h2>`, after: "<p>abx</p>", alone: "<p>x</p>" },
+  { pasted: `<pre>${IMAGE}</pre><p>x</p>`, after: "<p>ab</p><p>x</p>", alone: "<p>x</p>" },
+  { pasted: `<p>x</p><ul><li><p></p>${IMAGE}</li></ul>`, after: "<p>abx</p>", alone: "<p>x</p>" },
 ])("leaves nothing at the ends of a paste for the images there: $pasted", async ({ pasted, after, alone }) => {
   expect(await paste(pasted, "<p>ab|</p>")).toBe(after);
   expect(await paste(pasted, "<p>|</p>")).toBe(alone);
+});
+
+// An empty block that was copied is no such thing, on either side of the image.
+it.each([
+  { pasted: "<p>x</p><p></p>", left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p><p></p>${IMAGE}`, left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p><p></p><p>${IMAGE}</p>`, left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p>${IMAGE}<p></p>`, left: "<p>abx</p><p></p>" },
+  { pasted: `${IMAGE}<p></p><p>x</p>`, left: "<p>ab</p><p></p><p>x</p>" },
+  { pasted: `<p>x</p><blockquote><p></p>${IMAGE}</blockquote>`, left: "<p>abx</p><blockquote><p></p></blockquote>" },
+  { pasted: `<p>x</p><h2></h2><p>${IMAGE}</p><p></p>`, left: "<p>abx</p><h2></h2><p></p>" },
+  { pasted: `${list("x", "")}`, left: "<p>abx</p><ul><li><p></p></li></ul>" },
+  { pasted: `<ul><li>x</li><li></li><li>${IMAGE}</li></ul>`, left: "<p>abx</p><ul><li><p></p></li></ul>" },
+])("keeps the empty blocks next to such an image: $pasted", async ({ pasted, left }) => {
+  expect(await paste(pasted, "<p>ab|</p>")).toBe(left);
+});
+
+// A table that is pasted alone is written over the cells from there on. One with something behind it goes into the cell.
+it("pastes a table with an empty paragraph and an image behind it into a cell, not over it", async () => {
+  const into = table("<td><p>ab|</p></td>");
+  const inside = await paste(`${table("<td>x</td>")}<p></p>`, into);
+  expect(inside).toContain("ab");
+  expect(await paste(`${table("<td>x</td>")}<p></p>${IMAGE}`, into)).toBe(inside);
 });
 
 it.each([
@@ -112,4 +137,36 @@ it.each([
 it("does not split an item for a list with an image on either side", async () => {
   const pasted = `${IMAGE}<ul><li>x</li><li>${IMAGE}</li></ul>`;
   expect(await paste(pasted, list("|ab", "cd"))).toBe(list("x", "ab", "cd"));
+});
+
+const drop = (editor: Editor, html: string, at: number) => {
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: at, inside: 0 });
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    dataTransfer: { value: { files: [], getData: (type: string) => (type === "text/html" ? html : "") } },
+    clientX: { value: 10 },
+    clientY: { value: 10 },
+  });
+  editor.view.dom.dispatchEvent(event);
+  editor.state.doc.check();
+};
+
+// It goes to where it is dropped, wherever the caret was, and leaves no empty item there.
+it.each([
+  { into: "<p>|ab</p>", at: 3, left: "<p>ab</p><ul><li><p>x</p></li></ul>" },
+  { into: "<p>ab|</p>", at: 1, left: "<ul><li><p>x</p></li></ul><p>ab</p>" },
+])("drops a list that starts with such an item at $at of $into", async ({ into, at, left }) => {
+  const editor = await createEditor({ content: into });
+  selectBars(editor);
+  drop(editor, `<ul><li>${IMAGE}</li><li>x</li></ul>`, at);
+  expect(bare(editor.getHTML())).toBe(left);
+});
+
+it("pastes such a list where the caret is, not where something was dropped before", async () => {
+  const editor = await createEditor({ content: "<p>ab</p><p></p>" });
+  drop(editor, "<p>c</p>", 3);
+  await Promise.resolve();
+  editor.commands.focus("end");
+  pasteText(editor, `<ul><li>${IMAGE}</li><li>x</li></ul>`, "text/html");
+  expect(bare(editor.getHTML())).toBe("<p>abc</p><ul><li><p>x</p></li></ul>");
 });

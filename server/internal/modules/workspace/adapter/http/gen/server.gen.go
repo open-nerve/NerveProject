@@ -128,7 +128,7 @@ type InvitationPreview struct {
 	// Role A member's role in a workspace, 5 guest, 15 member, 20 admin.
 	Role WorkspaceRole `json:"role"`
 
-	// WorkspaceLogoURL A signed URL for this invitation's fixed workspace logo; null if unavailable.
+	// WorkspaceLogoURL Where to read the workspace's logo until workspace_logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo.
 	WorkspaceLogoURL          nullable.Nullable[string]    `json:"workspace_logo_url"`
 	WorkspaceLogoURLExpiresAt nullable.Nullable[time.Time] `json:"workspace_logo_url_expires_at"`
 	WorkspaceName             string                       `json:"workspace_name"`
@@ -143,7 +143,7 @@ type InvitationResponse struct {
 
 // MemberUser What the members of a workspace see of one another's accounts.
 type MemberUser struct {
-	// AvatarURL A signed URL for the member's current valid avatar; null if unavailable.
+	// AvatarURL Where to read the member's avatar until avatar_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no avatar.
 	AvatarURL          nullable.Nullable[string]    `json:"avatar_url"`
 	AvatarURLExpiresAt nullable.Nullable[time.Time] `json:"avatar_url_expires_at"`
 	DisplayName        string                       `json:"display_name"`
@@ -181,7 +181,7 @@ type Workspace struct {
 	ID          uuid.UUID                    `json:"id"`
 	LogoAssetID nullable.Nullable[uuid.UUID] `json:"logo_asset_id"`
 
-	// LogoURL A signed URL for the current valid logo; null if unavailable.
+	// LogoURL Where to read the workspace's logo until logo_url_expires_at, with a GET and without the bearer token: a URL, or a path on this instance, as /static/local/…, to put after the instance's own address. Null when there is no logo.
 	LogoURL          nullable.Nullable[string]    `json:"logo_url"`
 	LogoURLExpiresAt nullable.Nullable[time.Time] `json:"logo_url_expires_at"`
 	Name             string                       `json:"name"`

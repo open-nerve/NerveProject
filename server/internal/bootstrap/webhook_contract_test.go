@@ -140,10 +140,11 @@ func TestWebhookContractRootIsTheCatalog(t *testing.T) {
 // or gone (GoneData); with changes in each form a rule gives, a side that
 // is none left out, or none; by an account or the system; and the test
 // delivery's (M8 P2c spec §2.5, §2.6). The description nerve gives out takes
-// each with a property nerve may add later, too. What the domain never sends
-// the envelopes refuse: a reader's fields, another kind's data or type, an
-// unknown key in a change, a test delivery's body as an event's and the
-// other way.
+// each with properties nerve may add later, too, and so does its shape of
+// the resource alone: in an envelope the open shape of one gone would take
+// what that refuses. What the domain never sends the envelopes refuse: a
+// reader's fields, another kind's data or type, an unknown key in a change,
+// a test delivery's body as an event's and the other way.
 func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 	doc := bundledContract(t)
 	public, err := openapi3.NewLoader().LoadFromData(apidoc.OpenAPI())
@@ -184,6 +185,12 @@ func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 			}
 		}
 	}
+	for kind, resource := range rendered {
+		more := withMore(t, resource)
+		if err := webhookRefusal(public, webhookEnvelopes[kind].rendered, more); err != nil {
+			t.Errorf("the public description's %s refuses a resource nerve has added to, %s: %v", webhookEnvelopes[kind].rendered, more, err)
+		}
+	}
 	commentGone := webhookdomain.GoneData(webhookdomain.Resource{Kind: webhookdomain.KindIssueComment, ID: webhookSampleID(4)},
 		webhookSampleID(6), webhookSampleID(7))
 	unknownKey := bytes.Replace(body("cycle.updated", &actor, rendered[webhookdomain.KindCycle]),
@@ -207,18 +214,29 @@ func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
 	}
 }
 
-// withMore is a delivery's body with a property nerve may add later at its
-// top, in its data and in each of its changes.
+// withMore is a delivery's body with a property nerve may add later in each
+// of its objects, however deep: a project's logo_props holds objects too.
 func withMore(t *testing.T, body []byte) []byte {
 	t.Helper()
-	var envelope map[string]any
+	var envelope any
 	if err := json.Unmarshal(body, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	changes, _ := envelope["changes"].([]any)
-	for _, object := range append([]any{envelope, envelope["data"]}, changes...) {
-		object.(map[string]any)["added_later"] = true
+	var add func(value any)
+	add = func(value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			for _, under := range value {
+				add(under)
+			}
+			value["added_later"] = true
+		case []any:
+			for _, under := range value {
+				add(under)
+			}
+		}
 	}
+	add(envelope)
 	more, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
@@ -364,6 +382,7 @@ func webhookRenderedSamples(t *testing.T) (rendered, read map[webhookdomain.Kind
 			ArchivedAt: noTime, CreatedByID: by, UpdatedByID: by, CreatedAt: at, UpdatedAt: at},
 		webhookdomain.KindProject: projectgen.Project{ID: item, WorkspaceID: webhookSampleID(2), Name: "Web", Identifier: "WEB",
 			Network: projectgen.ProjectNetworkN2, ProjectLeadID: by, DefaultAssigneeID: none, ArchivedAt: noTime, Timezone: "UTC",
+			LogoProps:         apigen.LogoProps{InUse: new(apigen.LogoPropsInUseEmoji), Emoji: &apigen.LogoEmoji{Value: new("128640")}},
 			CoverImageAssetID: nullable.NewNullableWithValue(webhookSampleID(10)), CoverBuiltinID: nullable.NewNullNullable[string](),
 			MemberIds: []uuid.UUID{account}, MemberRole: nullable.NewNullableWithValue(projectgen.ProjectRoleN20),
 			SortOrder: nullable.NewNullableWithValue(65535.0), CoverImageURL: nullable.NewNullableWithValue("https://files.example/c.png?X-Amz-Signature=0f"),

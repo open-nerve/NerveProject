@@ -32,9 +32,12 @@ import {
 // types
 import type { IEditorProps } from "@/types";
 // local imports
+import { AttributeTypesExtension } from "./attribute-types";
 import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
+import { InlineTagExtension } from "./inline-tag";
+import { LeaveBlockExtension } from "./leave-block";
 import { LineBreakExtension } from "./line-breaks";
 import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomPlaceholderExtension } from "./placeholder";
@@ -98,6 +101,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
     StoredHTMLExtension(),
+    AttributeTypesExtension,
     LineBreakExtension,
     CompositionExtension,
     MarkdownPasteExtension.configure({
@@ -112,8 +116,11 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomMentionExtension(mentionHandler),
     CustomPlaceholderExtension({ placeholder, showPlaceholderOnEmpty }),
     CustomColorExtension,
+    InlineTagExtension,
     CustomTextAlignExtension,
     CustomCalloutExtension,
+    // behind the tables: before the plugin of prosemirror-tables, which has the caret go no further than to their last cell
+    LeaveBlockExtension,
     UtilityExtension({
       disabledExtensions,
       images,

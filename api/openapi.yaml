@@ -37,8 +37,10 @@ info:
     its `code`: a code has one status and one meaning. `detail` is a sentence
     for people, and `errors` names the fields of the request it refuses, at
     most 500 of them. Each operation lists the codes it can answer in
-    `x-problem-codes`; the end of its description gives them with their
-    statuses, and the end of this text every code with its meaning.
+    `x-problem-codes`. The document that an instance serves, the one the page
+    `/api-docs` shows, also has them with their statuses at the end of the
+    operation's description, and every code with its meaning at the end of
+    this text.
 
     An operation that lists `server_busy` answers it, 503, when it would wait
     too long for its turn: send the same request again after the seconds
@@ -59,6 +61,46 @@ info:
     lowest first among the states of a project, and the greatest first among
     the caller's favorites.
 
+    ## Rich text
+
+    `description_html` and `comment_html` are HTML, not Markdown: in a text,
+    `<` is `&lt;`. This text has an image, a mention and a to-do list:
+
+    ```html
+    <image-component src="0199f2a4-7c1e-7d3a-9b52-4f6c8e1d2a90" width="480px"></image-component>
+    <p>Thanks, <mention-component entity_name="user_mention" entity_identifier="0199f2a4-7c1e-7d3a-9b52-4f6c8e1d2a91"></mention-component></p>
+    <ul data-type="taskList">
+      <li data-type="taskItem" data-checked="true"><p>Write the release notes</p></li>
+      <li data-type="taskItem" data-checked="false"><p>Tag the release</p></li>
+    </ul>
+    ```
+
+    `src` is the id of an uploaded image. Prepare it with `createAsset`: its
+    purpose is `ISSUE_DESCRIPTION` or `DRAFT_ISSUE_DESCRIPTION`, for a work
+    item or a draft that exists already, or `COMMENT_DESCRIPTION`. Send its
+    bytes, confirm them with `completeAsset`, then save the text.
+    `entity_identifier` is the account of a member of the project
+    (`ProjectMember.member_id`); anyone else is not told of the mention.
+
+    The HTML is cleaned before it is stored, a draft's only when it is
+    published. No error says what was taken out; the answer has what is stored:
+
+    - The elements of a text stay: paragraphs, headings, lists, quotes, code,
+      tables, links, images, `div`, `details` and those that format words, such
+      as `strong`. One of another kind, such as `button`, is taken out, but not
+      what is in it. `script`, `style`, `iframe` and `object` are taken out
+      with all that is in them.
+    - The attributes above stay, and so do `class`, `id`, `title`, `href`,
+      `alt`, `start`, `rowspan`, `colspan` up to 100 and a few that the web app
+      writes. A `style` keeps `text-align`, `color`, `background-color` and, in
+      a table, `width` and `min-width`.
+    - An address stays if it is relative or begins with `http:`, `https:`,
+      `mailto:` or `tel:`. The web app shows uploaded images only.
+    - Elements more than 300 deep in one another are taken out, but not their
+      text. A table whose rows are not all of one length goes on in a second
+      table after 5000 rows, or sooner if very many cells are missing.
+    - Characters may be written another way, such as `&#39;` for `'`.
+
     ## Compatibility
 
     The version in the path is the major version of nerve. While it is v0, a
@@ -70,7 +112,8 @@ info:
     webhook event types without changing the version in the path. A program
     must ignore those it does not know, in an answer and in a webhook delivery.
     A request is the other way round: a property or a query parameter that the
-    operation does not declare is refused.
+    operation does not declare is refused, even where the schema of the object
+    does not say `additionalProperties: false`.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
