@@ -35,9 +35,9 @@ export async function closeTab() {
   router?.dispose();
 }
 
-export const HERE = "/ws/here";
-export const BEFORE = "/ws/before";
-export const NEXT = "/ws/next";
+export const HERE = "/ws/projects";
+export const BEFORE = "/ws/drafts";
+export const NEXT = "/ws/workspace-views";
 function Workspace() {
   return <WorkspaceLayout {...({ params: useParams() } as ComponentProps<typeof WorkspaceLayout>)} />;
 }
@@ -86,7 +86,7 @@ function onPage(content: ReactNode, query = "") {
         path: "/:workspaceSlug",
         element: <Workspace />,
         children: [
-          { path: "here", element: page },
+          { path: "projects", element: page },
           { path: "*", element: null },
         ],
       },
