@@ -12,20 +12,23 @@ import { useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
+import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
+import { fakeRoot } from "@/store/fake-root";
+import { UserStore } from "@/store/user";
 import { useSignOut } from "./use-sign-out";
 
-// How a page signs the caller out (M2 design 7.1), with a stand-in for the user's store, whose sign-out the test makes
-// succeed or fail; its toasts are fake-toast.ts's, its texts their keys. In a workspace, what the page keeps goes with
-// the session: the guard, the question and its dialog are real. The menus and the palette over real details:
-// ../components/issues/leaving-session.test.tsx.
+// How a page signs the caller out (M2 design 7.1), with the real user store over a stand-in for the token manager, whose
+// sign-out the test makes succeed or fail; its toasts are fake-toast.ts's, its texts their keys. In a workspace, what the
+// page keeps goes with the session: the guard, the question and its dialog are real. The menus and the palette over real
+// details: ../components/issues/leaving-session.test.tsx.
 
-const user = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
-const session = vi.hoisted(() => ({ state: { loginId: "mine" } }));
+let user: UserStore;
+const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>(), state: { loginId: "mine" } }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
-vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session }));
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: session, publicClient: {} }));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
@@ -46,11 +49,11 @@ async function press() {
   });
   return () => result.value;
 }
-const outs = () => user.signOut.mock.calls.length;
+const outs = () => session.signOut.mock.calls.length;
 /** nerve's logout, on its way until the test settles it. */
 function heldLogout(): HeldChange<void> {
   const logout = heldChange<void>();
-  user.signOut.mockReturnValueOnce(logout.sent);
+  session.signOut.mockReturnValueOnce(logout.sent);
   return logout;
 }
 const saving = { type: "loading", title: "auth.sign_out.toast.saving" };
@@ -73,8 +76,9 @@ beforeEach(() => {
     }
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  user.signOut.mockReset().mockResolvedValue(undefined);
+  session.signOut.mockReset().mockResolvedValue(undefined);
   session.state = { loginId: "mine" };
+  user = new UserStore(fakeRoot({}), new FakeNerve().client());
   toasts.length = 0;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -95,7 +99,7 @@ describe("useSignOut", () => {
   });
 
   it("says so when nerve's logout fails, and does not reject: the session stays, to be signed out of again", async () => {
-    user.signOut.mockRejectedValueOnce(new TypeError("offline"));
+    session.signOut.mockRejectedValueOnce(new TypeError("offline"));
     await render(<Page />);
     const signedOut = await press();
     expect(signedOut()).toBe(false);
@@ -406,12 +410,14 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs()]).toEqual([false, 0]);
   });
 
-  it("leaves the session alone that another tab has changed to meanwhile", async () => {
+  it("leaves the session alone that another tab has changed to meanwhile, and says nothing more", async () => {
     const input = keptInput({ saving: true });
     await open(input);
     const signedOut = await press();
+    await pass(600);
+    expect(toasts).toEqual([saving]);
     session.state = { loginId: "another's" };
     await set(input, { saving: false });
-    expect([signedOut(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
+    expect([signedOut(), outs(), leaveQuestion(), toasts]).toEqual([false, 0, undefined, []]);
   });
 });

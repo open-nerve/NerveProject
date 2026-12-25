@@ -13,6 +13,7 @@ import { ProjectsAppPowerKModalWrapper } from "@/components/power-k/ui/modal/wra
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
 import { problem } from "@/lib/auth/fake-nerve";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import {
@@ -161,6 +162,19 @@ describe.each(Object.entries(places))("signing out by %s", (_place, control) => 
     await discard();
     expect([asked(), outs()]).toEqual([false, 1]);
   });
+});
+
+it("signs out once, and says so once, whichever of its places it is asked by while the logout is on its way", async () => {
+  const logout = heldChange<void>();
+  session.signOut.mockReturnValue(logout.sent);
+  await openDetail();
+  await choose(places["the workspace's menu"]());
+  await choose(places["the caller's menu"]());
+  await choose(places["the command palette"]());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(600)));
+  expect([outs(), toasts]).toEqual([1, [{ type: "loading", title: "auth.sign_out.toast.signing_out" }]]);
+  await act(async () => logout.answer());
+  expect(toasts).toEqual([]);
 });
 
 describe("signing out with a work item open", () => {
