@@ -5,7 +5,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { projectIdentifierSanitizer, shouldFilterProject } from "./project";
+import type { TProjectOrderByOptions } from "@nerve/types";
+import { orderProjects, projectIdentifierSanitizer, shouldFilterProject } from "./project";
 
 /** A project of the caller's as nerve gives it, unless fields say otherwise. */
 const projectOf = (name: string, fields: Partial<Project> = {}): Project => ({
@@ -88,3 +89,26 @@ describe.each(["Asia/Shanghai", "UTC", "America/Los_Angeles"])(
     });
   }
 );
+
+describe("orderProjects", () => {
+  // neither in the order they were created in nor in any other; beta and delta were created within one second, and
+  // nerve writes no zero fraction: as texts, delta's ("...:00.5Z") comes before beta's ("...:00Z")
+  const projects = [
+    projectOf("delta", { sort_order: 2, created_at: "2026-10-02T09:00:00.5Z", member_ids: ["u-1", "u-2", "u-3"] }),
+    projectOf("Alpha", { sort_order: 4, created_at: "2026-10-03T09:00:00Z", member_ids: ["u-1"] }),
+    projectOf("charlie", { sort_order: 1, created_at: "2026-10-01T09:00:00Z", member_ids: ["u-1", "u-2"] }),
+    projectOf("beta", { sort_order: 3, created_at: "2026-10-02T09:00:00Z", member_ids: [] }),
+  ];
+
+  it.each<[TProjectOrderByOptions, string[]]>([
+    ["sort_order", ["charlie", "delta", "beta", "Alpha"]],
+    ["name", ["Alpha", "beta", "charlie", "delta"]],
+    ["-name", ["delta", "charlie", "beta", "Alpha"]],
+    ["created_at", ["charlie", "beta", "delta", "Alpha"]],
+    ["-created_at", ["Alpha", "delta", "beta", "charlie"]],
+    ["members_length", ["beta", "Alpha", "charlie", "delta"]],
+    ["-members_length", ["delta", "charlie", "Alpha", "beta"]],
+  ])("orders the projects by %s", (order, names) => {
+    expect(orderProjects(projects, order).map((project) => project.name)).toEqual(names);
+  });
+});
