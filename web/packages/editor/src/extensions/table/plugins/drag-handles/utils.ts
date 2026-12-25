@@ -5,15 +5,36 @@
  */
 
 import type { Editor } from "@tiptap/core";
-import type { Selection } from "@tiptap/pm/state";
+import type { Command, Selection, Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // extensions
-import { getSelectedRect, isCellSelection } from "@/extensions/table/table/utilities/helpers";
+import { findTable, getSelectedRect, isCellSelection } from "@/extensions/table/table/utilities/helpers";
 import type { TableNodeLocation } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { updateTransactionMeta } from "../drag-state";
+import { inWholeTable } from "../table-editing";
+
+/**
+ * Selects the row or the column of a handle, which needs a table that has all of its cells. One that needs too many
+ * repairs stays as it is. Returns the table that the row or column is in then.
+ */
+export const selectByHandle = (
+  editor: Editor,
+  select: (table: TableNodeLocation, index: number, tr: Transaction) => Transaction,
+  index: number
+): TableNodeLocation | undefined => {
+  const command: Command = ({ selection, tr }, dispatch) => {
+    const table = findTable(selection);
+    if (!table) return false;
+    dispatch?.(select(table, index, tr));
+    return true;
+  };
+  const { dispatch } = editor.view;
+  if (!inWholeTable(command)(editor.state, dispatch)) command(editor.state, dispatch);
+  return findTable(editor.state.selection);
+};
 
 /**
  * @description Construct a pseudo table element which will act as a parent for column and row drag previews.

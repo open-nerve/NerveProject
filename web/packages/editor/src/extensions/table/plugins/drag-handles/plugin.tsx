@@ -77,10 +77,13 @@ const handlesPlugin = (
           if (map.map[cell]) cells.set(getTableCellWidgetDecorationPos(table, map, cell), index);
         });
         const mapped = handles.map(tr.mapping, tr.doc);
-        const found = mapped.find();
-        if (found.length === cells.size && found.every(({ from, spec }) => cells.get(from) === spec.index))
-          return mapped;
-        return DecorationSet.create(
+        // Each that still is in the place of its row or column stays in the page: a click on it may be under way.
+        const others = mapped.find().filter(({ from, spec }) => {
+          if (cells.get(from) !== spec.index) return true;
+          cells.delete(from);
+          return false;
+        });
+        return mapped.remove(others).add(
           newState.doc,
           Array.from(cells, ([pos, index]) => handleAt(pos, index))
         );

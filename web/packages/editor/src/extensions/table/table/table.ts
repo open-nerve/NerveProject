@@ -4,9 +4,10 @@
  * See the LICENSE file for details.
  */
 
-import type { ParentConfig } from "@tiptap/core";
+import type { CommandProps, ParentConfig } from "@tiptap/core";
 import { callOrReturn, getExtensionField, mergeAttributes, Node } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
+import type { Command } from "@tiptap/pm/state";
 import {
   addColumnAfter,
   addColumnBefore,
@@ -24,7 +25,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { TableDragStatePlugin } from "../plugins/drag-state";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
-import { TableEditingPlugin } from "../plugins/table-editing";
+import { inWholeTable, TableEditingPlugin } from "../plugins/table-editing";
 import { TableView } from "./table-view";
 import { createTable } from "./utilities/create-table";
 import { deleteColumnOrTable } from "./utilities/delete-column";
@@ -71,6 +72,12 @@ declare module "@tiptap/core" {
         }) => string);
   }
 }
+
+const ofWholeTable =
+  (command: Command) =>
+  () =>
+  ({ state, dispatch }: CommandProps) =>
+    inWholeTable(command)(state, dispatch);
 
 export const Table = Node.create<TableOptions>({
   name: CORE_EXTENSIONS.TABLE,
@@ -126,32 +133,14 @@ export const Table = Node.create<TableOptions>({
 
           return true;
         },
-      addColumnBefore:
-        () =>
-        ({ state, dispatch }) =>
-          addColumnBefore(state, dispatch),
-      addColumnAfter:
-        () =>
-        ({ state, dispatch }) =>
-          addColumnAfter(state, dispatch),
-      deleteColumn: deleteColumnOrTable,
-      addRowBefore:
-        () =>
-        ({ state, dispatch }) =>
-          addRowBefore(state, dispatch),
-      addRowAfter:
-        () =>
-        ({ state, dispatch }) =>
-          addRowAfter(state, dispatch),
-      deleteRow: deleteRowOrTable,
-      toggleHeaderColumn:
-        () =>
-        ({ state, dispatch }) =>
-          toggleHeader("column")(state, dispatch),
-      toggleHeaderRow:
-        () =>
-        ({ state, dispatch }) =>
-          toggleHeader("row")(state, dispatch),
+      addColumnBefore: ofWholeTable(addColumnBefore),
+      addColumnAfter: ofWholeTable(addColumnAfter),
+      deleteColumn: ofWholeTable(deleteColumnOrTable),
+      addRowBefore: ofWholeTable(addRowBefore),
+      addRowAfter: ofWholeTable(addRowAfter),
+      deleteRow: ofWholeTable(deleteRowOrTable),
+      toggleHeaderColumn: ofWholeTable(toggleHeader("column")),
+      toggleHeaderRow: ofWholeTable(toggleHeader("row")),
       clearSelectedCells:
         () =>
         ({ state, dispatch }) =>
@@ -186,6 +175,11 @@ export const Table = Node.create<TableOptions>({
         }
 
         if (this.editor.commands.goToNextCell()) {
+          return true;
+        }
+
+        // the last row may lack the cell to go to
+        if (this.editor.commands.command(ofWholeTable(goToNextCell(1))())) {
           return true;
         }
 

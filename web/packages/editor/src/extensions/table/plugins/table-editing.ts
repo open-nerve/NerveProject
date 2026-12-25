@@ -1,19 +1,25 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { Node } from "@tiptap/pm/model";
-import { Plugin } from "@tiptap/pm/state";
-import { tableEditing, TableMap } from "@tiptap/pm/tables";
+import { undoDepth } from "@tiptap/pm/history";
+import type { Attrs, Node } from "@tiptap/pm/model";
+import { EditorState, Plugin } from "@tiptap/pm/state";
+import type { Command, Transaction } from "@tiptap/pm/state";
+import { removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
 import type { TableEditingOptions } from "@tiptap/pm/tables";
+// constants
+import { CORE_EDITOR_META } from "@/constants/meta";
+// local imports
+import { findTable } from "../table/utilities/helpers";
 
 const MAX_STEPS = 300;
 const MAX_CELLS = 10_000;
 
-/** Whether tableEditing would make too many repairs in the tables that a change has touched. */
-const needsTooMuch = (old: Node, current: Node) => {
+/** Whether it takes too many repairs to make tables whole. */
+const needTooMuch = (tables: Node[]) => {
   let steps = 0;
   let cells = 0;
   const isTooMuch = () => steps > MAX_STEPS || cells > MAX_CELLS;
 
-  const count = (table: Node) => {
+  for (const table of tables) {
     const { problems, height } = TableMap.get(table);
     const rows = new Set<number>();
     const add = (row: number, lacking: number) => {
@@ -23,7 +29,7 @@ const needsTooMuch = (old: Node, current: Node) => {
       cells += lacking;
     };
     for (const problem of problems ?? []) {
-      if (isTooMuch()) return;
+      if (isTooMuch()) return true;
       if (problem.type === "missing") add(problem.row, problem.n);
       else steps++;
       if (problem.type !== "collision") continue;
@@ -31,10 +37,15 @@ const needsTooMuch = (old: Node, current: Node) => {
       const end = Math.min(problem.row + table.nodeAt(problem.pos)!.attrs.rowspan, height);
       for (let row = problem.row; row < end && !isTooMuch(); row++) add(row, problem.n);
     }
-  };
+  }
+  return isTooMuch();
+};
 
-  // This is how tableEditing finds the tables. It looks for each block close to where it was, so what is behind several
-  // blocks that were deleted is changed to it, too.
+/** The tables that a change has touched. */
+const changedTables = (old: Node, current: Node) => {
+  const tables: Node[] = [];
+  // This is how tableEditing finds them. It looks for each block close to where it was, so what is behind several blocks
+  // that were deleted is changed to it, too.
   const compare = (before: Node, after: Node) => {
     if (before === after) return;
     let next = 0;
@@ -44,15 +55,79 @@ const needsTooMuch = (old: Node, current: Node) => {
         next = at + 1;
         return;
       }
-      if (node.type.spec.tableRole === "table") count(node);
+      if (node.type.spec.tableRole === "table") tables.push(node);
       if (node.isTextblock) return;
       const last = before.maybeChild(next);
       compare(last?.sameMarkup(node) ? last : node.copy(), node);
     });
   };
   compare(old, current);
-  return isTooMuch();
+  return tables;
 };
+
+/** Whether a table has places without a cell, or cells that overlap or go on below its end. */
+const isRagged = (table: Node) => !!TableMap.get(table).problems?.some(({ type }) => type !== "colwidth mismatch");
+
+/** Gives the table at `pos` all of its cells. */
+const makeWhole = (tr: Transaction, pos: number): void => {
+  const table = tr.doc.nodeAt(pos)!;
+  const { problems } = TableMap.get(table);
+
+  const changed = new Map<number, Attrs>();
+  for (const problem of problems ?? []) {
+    if (!("pos" in problem)) continue;
+    const attrs = table.nodeAt(problem.pos)!.attrs as Parameters<typeof removeColSpan>[0];
+    if (problem.type === "colwidth mismatch") changed.set(problem.pos, { ...attrs, colwidth: problem.colwidth });
+    else if (problem.type === "overlong_rowspan")
+      changed.set(problem.pos, { ...attrs, rowspan: attrs.rowspan - problem.n });
+    else changed.set(problem.pos, removeColSpan(attrs, attrs.colspan - problem.n, problem.n));
+  }
+  for (const [at, attrs] of changed) tr.setNodeMarkup(pos + 1 + at, null, attrs);
+  // Only once no cells overlap is it known which places have none.
+  if (changed.size) return makeWhole(tr, pos);
+
+  // The cells that a row lacks go to its end, where they are seen to be missing. From the last row up, so that the ends
+  // of the others stay where they are.
+  const $rows = tr.doc.resolve(pos + 1);
+  for (const problem of (problems ?? []).toReversed()) {
+    if (problem.type !== "missing") continue;
+    const cell = table.child(problem.row).lastChild?.type ?? tableNodeTypes(table.type.schema).cell;
+    const cells = Array.from({ length: problem.n }, () => cell.createAndFill()!);
+    tr.insert($rows.posAtIndex(problem.row + 1) - 1, cells);
+  }
+};
+
+/**
+ * Runs a command for the rows or columns of a table once that has all of its cells: a place without one counts as the
+ * first row, which the command would then change, or put into another. It is the table around the selection, unless `at`
+ * says where it is. What makes it whole and what the command does are one change. In a table that needs too many repairs,
+ * the command does nothing.
+ */
+export const inWholeTable =
+  (command: Command, at?: number): Command =>
+  (state, dispatch) => {
+    const pos = at ?? findTable(state.selection)?.pos;
+    if (pos === undefined) return false;
+    const table = state.doc.nodeAt(pos)!;
+    if (!isRagged(table)) return command(state, dispatch);
+    // The command gets a transaction of its own. Some look up a place through all that is in the one they are given.
+    const whole = EditorState.create({ doc: state.doc, selection: state.selection }).tr;
+    if (!needTooMuch([table])) makeWhole(whole, pos);
+    if (isRagged(whole.doc.nodeAt(pos)!)) return false;
+    return command(
+      EditorState.create({ doc: whole.doc, selection: whole.selection }),
+      dispatch &&
+        ((change) => {
+          const { tr } = state;
+          for (const step of [...whole.steps, ...change.steps]) tr.step(step);
+          tr.setSelection(change.selection.getBookmark().resolve(tr.doc));
+          if (change.scrolledIntoView) tr.scrollIntoView();
+          // Where it only selects something, there is nothing to undo or to save.
+          if (!change.docChanged) tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false).setMeta("preventUpdate", true);
+          dispatch(tr);
+        })
+    );
+  };
 
 /**
  * The table editing of prosemirror-tables, which also makes a table whole when it is edited: it adds the cells that a row
@@ -66,7 +141,10 @@ export const TableEditingPlugin = (options: TableEditingOptions) => {
   return new Plugin({
     ...spec,
     appendTransaction(transactions, oldState, state) {
-      if (!needsTooMuch(oldState.doc, state.doc)) return editing.call(this, transactions, oldState, state);
+      // An undo brings back what was there, places without a cell included.
+      if (undoDepth(state) < undoDepth(oldState)) return editing.call(this, transactions, state, state);
+      if (!needTooMuch(changedTables(oldState.doc, state.doc)))
+        return editing.call(this, transactions, oldState, state);
       // Where a cell is missing, a command for rows or columns can put a row into a row. A repair throws at that, so the
       // change does not happen. It does not here either.
       state.doc.check();

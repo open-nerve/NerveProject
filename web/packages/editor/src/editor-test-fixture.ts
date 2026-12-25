@@ -65,6 +65,14 @@ export const selectBars = (editor: Editor) => {
   editor.commands.setTextSelection({ from: at[0]!, to: at.at(-1)! });
 };
 
+/** The rows of the tables, by the text of their cells: a header has a #, an empty cell is _, and a missing one is not there. */
+export const tableRows = (editor: Editor) => {
+  const { body } = new DOMParser().parseFromString(editor.getHTML(), "text/html");
+  return [...body.querySelectorAll("tr")].map((row) =>
+    [...row.children].map((cell) => (cell.localName === "th" ? "#" : "") + (cell.textContent || "_")).join(" ")
+  );
+};
+
 /** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
 export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
   const event = new Event("paste", { bubbles: true, cancelable: true });

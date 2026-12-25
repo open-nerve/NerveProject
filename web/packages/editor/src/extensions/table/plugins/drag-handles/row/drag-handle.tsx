@@ -44,7 +44,8 @@ import {
   updateRowDragMarker,
   updateRowDropMarker,
 } from "../marker-utils";
-import { showCellContent } from "../utils";
+import { inWholeTable } from "../../table-editing";
+import { selectByHandle, showCellContent } from "../utils";
 import { RowOptionsDropdown } from "./dropdown";
 import { calculateRowDropIndex, constructRowDragPreview, getTableRowNodesInfo } from "./utils";
 
@@ -91,10 +92,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) {
-        const table = findTable(editor.state.selection);
-        if (table) editor.view.dispatch(selectRow(table, row, editor.state.tr));
-      }
+      if (open) selectByHandle(editor, selectRow, row);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -142,10 +140,8 @@ export function RowDragHandle(props: RowDragHandleProps) {
       activeListenersRef.current.mouseup = undefined;
       activeListenersRef.current.mousemove = undefined;
 
-      const table = findTable(editor.state.selection);
+      const table = selectByHandle(editor, selectRow, row);
       if (!table) return;
-
-      editor.view.dispatch(selectRow(table, row, editor.state.tr));
 
       // drag row
       const tableHeightPx = getTableHeightPx(table, editor);
@@ -175,15 +171,12 @@ export function RowDragHandle(props: RowDragHandleProps) {
         }
 
         if (row !== dropIndex) {
-          let tr = editor.state.tr;
-          const selection = editor.state.selection;
-          if (isCellSelection(selection)) {
+          inWholeTable(({ selection, tr }, dispatch) => {
             const selectedTable = findTable(selection);
-            if (selectedTable) {
-              tr = moveSelectedRows(editor, selectedTable, selection, dropIndex, tr);
-            }
-          }
-          editor.view.dispatch(tr);
+            if (!selectedTable || !isCellSelection(selection)) return false;
+            dispatch?.(moveSelectedRows(editor, selectedTable, selection, dropIndex, tr));
+            return true;
+          })(editor.state, editor.view.dispatch);
         }
       };
 

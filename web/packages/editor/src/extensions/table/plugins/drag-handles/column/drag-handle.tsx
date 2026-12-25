@@ -44,7 +44,8 @@ import {
   updateColDragMarker,
   updateColDropMarker,
 } from "../marker-utils";
-import { showCellContent } from "../utils";
+import { inWholeTable } from "../../table-editing";
+import { selectByHandle, showCellContent } from "../utils";
 import { ColumnOptionsDropdown } from "./dropdown";
 import { calculateColumnDropIndex, constructColumnDragPreview, getTableColumnNodesInfo } from "./utils";
 
@@ -91,10 +92,7 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) {
-        const table = findTable(editor.state.selection);
-        if (table) editor.view.dispatch(selectColumn(table, col, editor.state.tr));
-      }
+      if (open) selectByHandle(editor, selectColumn, col);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -142,10 +140,8 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
       activeListenersRef.current.mouseup = undefined;
       activeListenersRef.current.mousemove = undefined;
 
-      const table = findTable(editor.state.selection);
+      const table = selectByHandle(editor, selectColumn, col);
       if (!table) return;
-
-      editor.view.dispatch(selectColumn(table, col, editor.state.tr));
 
       // drag column
       const tableWidthPx = getTableWidthPx(table, editor);
@@ -175,15 +171,12 @@ export function ColumnDragHandle(props: ColumnDragHandleProps) {
         }
 
         if (col !== dropIndex) {
-          let tr = editor.state.tr;
-          const selection = editor.state.selection;
-          if (isCellSelection(selection)) {
+          inWholeTable(({ selection, tr }, dispatch) => {
             const selectedTable = findTable(selection);
-            if (selectedTable) {
-              tr = moveSelectedColumns(editor, selectedTable, selection, dropIndex, tr);
-            }
-          }
-          editor.view.dispatch(tr);
+            if (!selectedTable || !isCellSelection(selection)) return false;
+            dispatch?.(moveSelectedColumns(editor, selectedTable, selection, dropIndex, tr));
+            return true;
+          })(editor.state, editor.view.dispatch);
         }
       };
 

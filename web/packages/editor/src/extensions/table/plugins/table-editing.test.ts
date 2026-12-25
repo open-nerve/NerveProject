@@ -2,8 +2,8 @@
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
-import { afterEach, expect, it } from "vitest";
-import { createEditor, destroyEditors, typeText } from "../../../editor-test-fixture";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createEditor, destroyEditors, tableRows, typeText } from "../../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -89,15 +89,162 @@ it("keeps the selection within a cell in such a table, too", async () => {
   expect(editor.state.doc.textBetween(from, to, "|")).toBe("ax");
 });
 
-// The commands for rows and columns look for cells where such a table has none, and take the row there for one.
-it.each([
-  { what: "is made whole", rows: 1 },
-  { what: "is left as it is", rows: 301 },
-])("does not put a row into a row of a table that $what", async ({ rows }) => {
-  const editor = await createEditor({ content: lackingOne(rows) });
-  const { doc } = editor.state;
-  // into the last row, which lacks a cell
-  editor.commands.setTextSelection(doc.firstChild!.nodeSize - 4);
-  expect(() => editor.commands.addRowAfter()).toThrow("Invalid content for node tableRow");
-  expect(editor.state.doc.eq(doc)).toBe(true);
+const rows = (...lines: string[]) =>
+  `<table><tbody>${lines
+    .map((line) => line.split(" ").filter(Boolean))
+    .map((cells) => `<tr>${cells.map((cell) => `<td><p>${cell}</p></td>`).join("")}</tr>`)
+    .join("")}</tbody></table>`;
+
+const press = (label: string) => (editor: Editor) => {
+  const onError = vi.fn();
+  window.addEventListener("error", onError);
+  const button = editor.view.dom.querySelector(`button[aria-label="${label}"]`)!;
+  button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  document.dispatchEvent(new MouseEvent("mouseup"));
+  window.removeEventListener("error", onError);
+  expect(onError).not.toHaveBeenCalled();
+};
+const tab = (editor: Editor) => {
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+};
+const caretIn = (editor: Editor, text: string) => {
+  let at = 0;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.isText && node.text === text) at = pos + text.length;
+  });
+  editor.commands.setTextSelection(at);
+};
+
+describe("a change of the rows or columns of a table that lacks cells", () => {
+  const WAYS: { way: string; run: (editor: Editor) => void; left: string[] }[] = [
+    { way: "a row above", run: (editor) => editor.commands.addRowBefore(), left: ["a b c", "_ _ _", "d e _"] },
+    { way: "a row below", run: (editor) => editor.commands.addRowAfter(), left: ["a b c", "d e _", "_ _ _"] },
+    { way: "a column before", run: (editor) => editor.commands.addColumnBefore(), left: ["a _ b c", "d _ e _"] },
+    { way: "a column after", run: (editor) => editor.commands.addColumnAfter(), left: ["a b _ c", "d e _ _"] },
+    { way: "a header row", run: (editor) => editor.commands.toggleHeaderRow(), left: ["#a #b #c", "d e _"] },
+    { way: "a header column", run: (editor) => editor.commands.toggleHeaderColumn(), left: ["#a b c", "#d e _"] },
+    { way: "the button for columns", run: press("Insert columns"), left: ["a b c _", "d e _ _"] },
+    { way: "the button for rows", run: press("Insert rows"), left: ["a b c", "d e _", "_ _ _"] },
+  ];
+
+  it.each(WAYS)("makes it whole first, as one change: $way", async ({ run, left }) => {
+    const editor = await createEditor({ content: rows("a b c", "d e") });
+    caretIn(editor, "e");
+    const onUpdate = vi.fn();
+    editor.on("update", onUpdate);
+    run(editor);
+    expect(tableRows(editor)).toEqual(left);
+    expect(onUpdate).toHaveBeenCalledOnce();
+    expect(editor.state.selection.$from.parent.textContent).toBe("e");
+    editor.commands.undo();
+    expect(tableRows(editor)).toEqual(["a b c", "d e"]);
+    expect(editor.can().undo()).toBe(false);
+  });
+
+  it.each(WAYS)("does nothing where too many are missing: $way", async ({ run }) => {
+    const editor = await createEditor({ content: lackingOne(301) });
+    // in the last row
+    editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize - 4);
+    const { doc } = editor.state;
+    run(editor);
+    expect(editor.state.doc.eq(doc)).toBe(true);
+  });
+
+  it("goes to the cell that the last row lacks with Tab, and then to a new row", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e") });
+    caretIn(editor, "e");
+    tab(editor);
+    typeText(editor, "f");
+    expect(tableRows(editor)).toEqual(["a b c", "d e f"]);
+    tab(editor);
+    typeText(editor, "g");
+    expect(tableRows(editor)).toEqual(["a b c", "d e f", "g _ _"]);
+  });
+
+  it("stays as it is when Tab goes to a cell that is there", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e", "f g h") });
+    const { doc } = editor.state;
+    caretIn(editor, "e");
+    tab(editor);
+    expect(editor.state.selection.$from.parent.textContent).toBe("f");
+    expect(editor.state.doc.eq(doc)).toBe(true);
+  });
+
+  it("leaves each column where it is when the first row lacks a cell", async () => {
+    const editor = await createEditor({ content: rows("a b", "c d e") });
+    caretIn(editor, "b");
+    editor.commands.addColumnAfter();
+    expect(tableRows(editor)).toEqual(["a b _ _", "c d _ e"]);
+  });
+
+  it("adds plain cells to a row that starts with a header", async () => {
+    const editor = await createEditor({
+      content:
+        "<table><tbody><tr><th><p>a</p></th><td><p>b</p></td><td><p>c</p></td></tr><tr><th><p>d</p></th><td><p>e</p></td></tr></tbody></table>",
+    });
+    caretIn(editor, "e");
+    editor.commands.addRowAfter();
+    expect(tableRows(editor)).toEqual(["#a b c", "#d e _", "#_ _ _"]);
+  });
+
+  it.each([
+    { more: "", left: ["_ a b", "_ d"] },
+    { more: "<td><p>c</p></td>", left: ["_ a b c", "_ d _"] },
+  ])("parts cells that overlap, and fills only what they leave: $left", async ({ more, left }) => {
+    const editor = await createEditor({
+      content: `<table><tbody><tr><td><p>a</p></td><td rowspan="2"><p>b</p></td>${more}</tr><tr><td colspan="2"><p>d</p></td></tr></tbody></table>`,
+    });
+    caretIn(editor, "a");
+    editor.commands.addColumnBefore();
+    expect(tableRows(editor)).toEqual(left);
+  });
+
+  it("does nothing to a table without a cell", async () => {
+    const editor = await createEditor({ content: `${rows("", "")}<p>x</p>` });
+    const { doc } = editor.state;
+    press("Insert columns")(editor);
+    press("Insert rows")(editor);
+    expect(editor.state.doc.eq(doc)).toBe(true);
+  });
+
+  it("changes a long table in which only the widths differ", async () => {
+    const cells = [100, 200].map((width) => `<td colwidth="${width}"><p>x</p></td>`.repeat(10));
+    const editor = await createEditor({
+      content: `<table><tbody>${cells
+        .map((row) => `<tr>${row}</tr>`)
+        .join("")
+        .repeat(35)}</tbody></table>`,
+    });
+    expect(TableMap.get(editor.state.doc.firstChild!).problems!.length).toBeGreaterThan(300);
+    editor.commands.setTextSelection(4);
+    expect(editor.commands.addRowBefore()).toBe(true);
+    expect(tableRows(editor).slice(0, 2)).toEqual(["_ _ _ _ _ _ _ _ _ _", "x x x x x x x x x x"]);
+  });
+
+  it("shows the cell that Tab goes to", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e") });
+    caretIn(editor, "e");
+    const seen: boolean[] = [];
+    editor.on("transaction", ({ transaction }) => seen.push(transaction.scrolledIntoView));
+    tab(editor);
+    expect(seen).toContain(true);
+  });
+
+  it("gives cells to a row that has none", async () => {
+    const editor = await createEditor({ content: rows("a b", "") });
+    caretIn(editor, "b");
+    editor.commands.addColumnAfter();
+    expect(tableRows(editor)).toEqual(["a b _", "_ _ _"]);
+  });
+
+  it("ends a merged cell with the table that it goes on below", async () => {
+    const editor = await createEditor({
+      content:
+        '<table><tbody><tr><td rowspan="3"><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td></tr></tbody></table>',
+    });
+    caretIn(editor, "a");
+    editor.commands.addRowAfter();
+    expect(tableRows(editor)).toEqual(["a b", "c", "_ _"]);
+    expect(editor.state.doc.firstChild!.firstChild!.firstChild!.attrs.rowspan).toBe(2);
+  });
 });

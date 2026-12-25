@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
-import { createEditor, destroyEditors, selectBars, typeText } from "../../../../editor-test-fixture";
+import { createEditor, destroyEditors, selectBars, tableRows, typeText } from "../../../../editor-test-fixture";
 import { findTable, getSelectedColumns, getSelectedRows } from "../../table/utilities/helpers";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,4 +118,84 @@ it("has the handles in the table that the caret goes to", async () => {
   await act(async () => editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 2 + 4));
   expect([handles("row").length, handles("column").length]).toEqual([2, 2]);
   expect([...handles("row"), ...handles("column")].every((button) => second!.contains(button))).toBe(true);
+});
+
+describe("in a table that lacks cells", () => {
+  const click = async (button: HTMLElement) => {
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      button.click();
+    });
+  };
+  const choose = async (kind: "row" | "column", index: number, item: string) => {
+    await click(handles(kind)[index]!);
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
+    await click(buttons.find(({ textContent }) => textContent === item)!);
+  };
+  const selected = () => [...editor.view.dom.querySelectorAll(".selectedCell")].map((cell) => cell.textContent || "_");
+  const TWO_GAPS = table(
+    row(td("a"), td("b"), td("c")),
+    row(td("d"), td("e")),
+    row(td("f"), td("g"), td("h")),
+    row(td("i"), td("j"))
+  );
+
+  it.each([
+    { kind: "row", index: 3, cells: ["i", "j", "_"] },
+    { kind: "row", index: 1, cells: ["d", "e", "_"] },
+    { kind: "column", index: 0, cells: ["a", "d", "f", "i"] },
+    { kind: "column", index: 2, cells: ["c", "_", "h", "_"] },
+  ] as const)("selects $kind $index and no other cell", async ({ kind, index, cells }) => {
+    await show(TWO_GAPS, 4);
+    const onUpdate = vi.fn();
+    editor.on("update", onUpdate);
+    await click(handles(kind)[index]!);
+    expect(selected()).toEqual(cells);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    // nothing that the user has done to the text
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(editor.can().undo()).toBe(false);
+  });
+
+  it.each([
+    { kind: "row", index: 3, item: "Delete", left: ["a b c", "d e _", "f g h"] },
+    { kind: "row", index: 3, item: "Clear contents", left: ["a b c", "d e _", "f g h", "_ _ _"] },
+    { kind: "row", index: 3, item: "Duplicate", left: ["a b c", "d e _", "f g h", "i j _", "i j _"] },
+    { kind: "row", index: 1, item: "Insert below", left: ["a b c", "d e _", "_ _ _", "f g h", "i j _"] },
+    { kind: "column", index: 2, item: "Delete", left: ["a b", "d e", "f g", "i j"] },
+    { kind: "column", index: 2, item: "Clear contents", left: ["a b _", "d e _", "f g _", "i j _"] },
+    { kind: "column", index: 1, item: "Duplicate", left: ["a b b c", "d e e _", "f g g h", "i j j _"] },
+    { kind: "column", index: 0, item: "Insert right", left: ["a _ b c", "d _ e _", "f _ g h", "i _ j _"] },
+  ] as const)("does to $kind $index alone what the menu says: $item", async ({ kind, index, item, left }) => {
+    await show(TWO_GAPS, 4);
+    await choose(kind, index, item);
+    expect(tableRows(editor)).toEqual(left);
+    editor.commands.undo();
+    expect(tableRows(editor)).toEqual(["a b c", "d e _", "f g h", "i j _"]);
+  });
+
+  it("deletes the column that the handle is over when the first row lacks a cell", async () => {
+    await show(table(row(td("a"), td("b")), row(td("c"), td("d"), td("e"))), 4);
+    const [first] = handles("column");
+    await choose("column", 0, "Delete");
+    expect(tableRows(editor)).toEqual(["b _", "d e"]);
+    // The last column has a handle since. The one that was clicked is not another one for that, or its menu would not open.
+    expect(handles("column")).toHaveLength(2);
+    expect(first!.isConnected).toBe(false);
+  });
+
+  it("changes no row or column where too many cells are missing", async () => {
+    await show(table(row(td("a"), td("b")), ...Array.from({ length: 301 }, () => row(td("x")))), 4);
+    const { doc } = editor.state;
+    for (const item of ["Delete", "Duplicate", "Insert above"]) {
+      // oxlint-disable-next-line no-await-in-loop
+      await choose("row", 0, item);
+      // oxlint-disable-next-line no-await-in-loop
+      await choose("column", 0, item === "Insert above" ? "Insert left" : item);
+    }
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    await choose("row", 0, "Clear contents");
+    expect(tableRows(editor).slice(0, 2)).toEqual(["_ _", "x"]);
+  });
 });
