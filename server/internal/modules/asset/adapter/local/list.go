@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 
@@ -27,7 +28,7 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 	defer func() { _ = dir.Close() }()
 	names, err := directoryPage(ctx, dir, after, limit, objectName)
 	if err != nil {
-		return app.ObjectPage{}, err
+		return app.ObjectPage{}, fmt.Errorf("objects: %w", err)
 	}
 	page := app.ObjectPage{Objects: make([]domain.ObjectInfo, 0, min(limit, len(names)))}
 	for _, name := range names[:min(limit, len(names))] {

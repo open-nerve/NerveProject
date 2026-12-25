@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -59,6 +60,28 @@ func TestInventoryRetainsBoundedPage(t *testing.T) {
 	}
 	if s.calls != 41 {
 		t.Fatalf("did not scan finite chunks: %d", s.calls)
+	}
+}
+
+// foreignEntry is a directory with that one entry in it.
+type foreignEntry string
+
+func (e foreignEntry) ReadDir(int) ([]fs.DirEntry, error) {
+	return []fs.DirEntry{inventoryEntry(e)}, io.EOF
+}
+
+// The entry a page is refused for is named, for whoever has to take it away:
+// in quotes, so that no name breaks the log's line, and cut short.
+func TestInventoryNamesTheEntryItRefuses(t *testing.T) {
+	for name, want := range map[string]string{
+		"@eaDir":                 `invalid local inventory entry "@eaDir"`,
+		"two\nlines":             `invalid local inventory entry "two\nlines"`,
+		strings.Repeat("长", 200): `invalid local inventory entry "` + strings.Repeat("长", 100) + `"`,
+	} {
+		names, err := directoryPage(t.Context(), foreignEntry(name), "", 3, objectName)
+		if err == nil || err.Error() != want || len(names) != 0 {
+			t.Errorf("a directory with %q in it: %d names, %v; want the error %s", name, len(names), err, want)
+		}
 	}
 }
 

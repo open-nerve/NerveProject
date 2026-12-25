@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -70,6 +71,8 @@ type directoryReader interface {
 // Scan flat names in fixed chunks, retaining only the smallest limit+1 names.
 // Each page costs O(N) directory enumeration and O(limit) retained memory.
 // Metadata is read only for the page being returned; this is not a snapshot.
+// An entry that is not nerve's fails every page, by its name: whoever put it
+// there has to take it away.
 func directoryPage(ctx context.Context, dir directoryReader, after string, limit int, validName func(string) bool) ([]string, error) {
 	names := make(nameWindow, 0, limit+1)
 	for {
@@ -85,7 +88,7 @@ func directoryPage(ctx context.Context, dir directoryReader, after string, limit
 				return nil, err
 			}
 			if !entry.IsDir() || !validName(entry.Name()) {
-				return nil, errors.New("invalid local inventory entry")
+				return nil, fmt.Errorf("invalid local inventory entry %.100q", entry.Name())
 			}
 			name := entry.Name()
 			if name <= after {

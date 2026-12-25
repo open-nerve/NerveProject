@@ -158,7 +158,7 @@ func TestAssetCleanupGoesOnPastAnObjectItCannotDelete(t *testing.T) {
 // An entry that is not nerve's in the objects' directory, here a NAS's own
 // folder, keeps the store from telling what is an orphan: none is deleted,
 // nor is the entry. The temporary files behind that stage are cleaned all
-// the same, and the sweep tells of it.
+// the same, and the sweep tells of it, and which entry it is.
 func TestAssetCleanupGoesOnPastAnInventoryItCannotRead(t *testing.T) {
 	w := newAssetWorld(t)
 	physical := w.now.Add(-25 * time.Hour)
@@ -173,7 +173,7 @@ func TestAssetCleanupGoesOnPastAnInventoryItCannotRead(t *testing.T) {
 	}
 	physical = w.now
 	r, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
-	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 1 || r.Failure != "invalid local inventory entry" {
+	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 1 || r.Failure != `objects: invalid local inventory entry "@eaDir"` {
 		t.Fatalf("sweep past a foreign entry: %+v %v", r, err)
 	}
 	if _, err := os.Stat(temporary); !errors.Is(err, os.ErrNotExist) {
@@ -190,6 +190,61 @@ func TestAssetCleanupGoesOnPastAnInventoryItCannotRead(t *testing.T) {
 	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 0 {
 		t.Fatalf("cycle after the entry was removed: %+v %v", r, err)
 	}
+	assertInventoryObject(t, objects, orphan, false)
+}
+
+// failingReferences fails the reads of the assets' rows, or the transaction
+// they are read in, with the error it is.
+type failingReferences struct{ error }
+
+func (f failingReferences) LockAssets(context.Context, []uuid.UUID) ([]domain.Asset, error) {
+	return nil, f.error
+}
+func (f failingReferences) WithinTx(context.Context, func(context.Context) error) error {
+	return f.error
+}
+
+// What the database still refers to is what tells an object in use from an
+// orphan. A sweep that cannot read it stops there with the error: it takes no
+// object for an orphan, neither the one in use nor the one that is, and stays
+// at the page, for the next run to read again. The sweeps start at the
+// objects, as the job's does when its last run ended there: the stage before,
+// the assets' own rows, reads the same way.
+func TestAssetCleanupDeletesNoObjectWhoseReferencesItCannotRead(t *testing.T) {
+	w := newAssetWorld(t)
+	physical := w.now.Add(-25 * time.Hour)
+	objects, _ := inventoryStore(t, &physical)
+	old := w
+	old.now = physical
+	a := w.asset(domain.ScopeIssue)
+	a.Uploaded = true
+	final := old.object(t, objects, a, 'o')
+	a.Metadata.Final = &final
+	if _, err := w.store.CreateAsset(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	orphan := old.object(t, objects, w.asset(domain.ScopeIssue), 'u').Key
+	physical = w.now
+	from := app.SweepCursor{Version: 1, Stage: "objects", Cutoff: w.now, RuntimeCutoff: w.now.Add(-24 * time.Hour)}
+	fault := failingReferences{errors.New("the database does not answer")}
+	for name, without := range map[string]func(d *app.CleanupDeps){
+		"rows":        func(d *app.CleanupDeps) { d.Locks = fault },
+		"transaction": func(d *app.CleanupDeps) { d.Tx = fault },
+	} {
+		d := w.cleanupDeps(objects, nil, w.now)
+		without(&d)
+		r, err := app.NewCleanup(d).Execute(t.Context(), from)
+		if !errors.Is(err, fault.error) || r.Cursor != from || r.Complete || r.Removed != 0 {
+			t.Errorf("a sweep without the %s: %+v %v; want it stopped where it began, with the error", name, r, err)
+		}
+		assertInventoryObject(t, objects, final.Key, true)
+		assertInventoryObject(t, objects, orphan, true)
+	}
+	r, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), from)
+	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 0 {
+		t.Fatalf("the next run from there: %+v %v; want the orphan deleted", r, err)
+	}
+	assertInventoryObject(t, objects, final.Key, true)
 	assertInventoryObject(t, objects, orphan, false)
 }
 

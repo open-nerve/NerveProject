@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -35,7 +36,7 @@ func (s *Store) SweepTemporary(ctx context.Context, before time.Time, limit int,
 	defer func() { _ = dir.Close() }()
 	names, err := directoryPage(ctx, dir, after, limit, temporaryName)
 	if err != nil {
-		return token, 0, err
+		return token, 0, fmt.Errorf("tmp: %w", err)
 	}
 	next = token
 	for _, name := range names[:min(limit, len(names))] {

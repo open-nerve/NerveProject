@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -49,7 +50,13 @@ func (s *Store) List(ctx context.Context, token string, limit int) (app.ObjectPa
 	for _, object := range out.Contents {
 		raw, ok := strings.CutPrefix(aws.ToString(object.Key), s.cfg.Prefix)
 		key, err := domain.ParseObjectKey(raw)
-		if !ok || err != nil || key <= last || !validObjectMetadata(object.Size, object.ETag, object.LastModified) {
+		if ok && err != nil {
+			// Not nerve's, such as a folder made in the S3 console, which for the
+			// prefix's own leaves no name here. Whoever put it there has to take
+			// it away; the prefix is configuration, whose values are not logged.
+			return app.ObjectPage{}, fmt.Errorf("invalid S3 inventory entry %.100q under the prefix", raw)
+		}
+		if !ok || key <= last || !validObjectMetadata(object.Size, object.ETag, object.LastModified) {
 			return app.ObjectPage{}, invalid
 		}
 		page.Objects = append(page.Objects, domain.ObjectInfo{Key: key, Size: *object.Size, ETag: *object.ETag, ModifiedAt: *object.LastModified})

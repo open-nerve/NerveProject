@@ -107,6 +107,8 @@ func TestTemporaryCleanupRefusesUnknownLayout(t *testing.T) {
 			}
 			if _, n, err := s.SweepTemporary(t.Context(), cutoff, 10, ""); err == nil || n != 0 {
 				t.Fatalf("unsafe temporary cleanup: %d %v", n, err)
+			} else if kind == "unknown name" && err.Error() != `tmp: invalid local inventory entry "unknown"` {
+				t.Fatalf("the unknown entry goes unnamed: %v", err)
 			}
 			if _, err := os.Stat(filepath.Join(protected, "data")); err != nil {
 				t.Fatalf("outside root changed: %v", err)
