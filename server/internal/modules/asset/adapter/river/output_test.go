@@ -23,7 +23,7 @@ func TestAssetSweepOutputStagesAndBounds(t *testing.T) {
 		if stage == "tmp" {
 			r.Cursor.Token = "temporary-token"
 		}
-		r.Failed = 2
+		r.Failed, r.Failure = 2, "local storage delete object: permission denied"
 		raw, err := json.Marshal(r)
 		if err != nil {
 			t.Fatal(err)

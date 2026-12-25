@@ -65,6 +65,37 @@ func TestAssetWorkersRequireDurableOutput(t *testing.T) {
 		}
 	}
 }
+
+// A cleanup that went on past failures, in this run or in one before its
+// snooze, fails at its end with their number and the first one; before its
+// end it only goes on.
+func TestTheCleanupFailsAtItsEndForWhatItPassedOver(t *testing.T) {
+	cursor := app.SweepCursor{Version: 1, Stage: "objects", Cutoff: time.Now().UTC(), RuntimeCutoff: time.Now().Add(-24 * time.Hour).UTC()}
+	done := cursor
+	done.Stage = "done"
+	earlier := `{"output":{"cursor":{"version":1,"stage":"objects","after":"00000000-0000-0000-0000-000000000000","token":"","object_after":"","cutoff":"2026-01-01T00:00:00Z","runtime_cutoff":"2025-12-31T00:00:00Z"},"scanned":0,"removed":0,"failed":1,"failure":"the first is held","complete":false}}`
+	for _, tt := range []struct {
+		name, metadata string
+		result         app.SweepResult
+		want           string
+	}{
+		{"none passed over", `{}`, app.SweepResult{Cursor: done, Complete: true}, ""},
+		{"one passed over", `{}`, app.SweepResult{Cursor: done, Complete: true, Failed: 1, Failure: "the disk is read-only"}, "passed over 1 failures, the first: the disk is read-only"},
+		{"one more than before", earlier, app.SweepResult{Cursor: done, Complete: true, Failed: 1, Failure: "the second is held"}, "passed over 2 failures, the first: the first is held"},
+		{"only before", earlier, app.SweepResult{Cursor: done, Complete: true}, "passed over 1 failures, the first: the first is held"},
+		{"not at its end yet", `{}`, app.SweepResult{Cursor: cursor, Failed: 1, Failure: "the disk is read-only"}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// Outside River the output cannot be recorded, which the error tells too.
+			err := NewCleanupWorker(&cleanupCall{result: tt.result}, time.Second).
+				Work(t.Context(), &river.Job[CleanupArgs]{JobRow: &rivertype.JobRow{Metadata: []byte(tt.metadata)}})
+			if err == nil || strings.Contains(err.Error(), "passed over") != (tt.want != "") || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Work = %v; want it to tell %q", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestAssetWorkersRejectInvalidProgress(t *testing.T) {
 	for _, raw := range []string{`null`, `{"output":null}`, `{"output":{}}`, `{"output":{"cursor":{"version":2}}}`, `{"output":{"cursor":{"version":1},"extra":true}}`} {
 		uc := &cleanupCall{}

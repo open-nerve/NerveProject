@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -151,7 +150,7 @@ func TestContentAssetRetention(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = os.Chmod(dir, 0700) }()
-		if failed := cleanImageObjects(t, rw, rw.objects, fs.ErrPermission); failed != 1 {
+		if failed := cleanImageObjects(t, rw, rw.objects); failed != 1 {
 			t.Fatal("real physical Delete did not fail exactly once", failed)
 		}
 		failed, err := assetpg.New(w.pool).FindAsset(t.Context(), blocked.rows[0].ID)

@@ -106,6 +106,93 @@ func TestAssetCleanupLateBytesAfterAcknowledgement(t *testing.T) {
 	}
 }
 
+// An object that cannot be deleted does not keep the sweep from the ones
+// behind it, neither among the assets' own nor among the orphans: every
+// cycle would stop at it again. The sweep ends complete, telling how many
+// it passed over and what the first one failed with, and the next cycle
+// tries them again.
+func TestAssetCleanupGoesOnPastAnObjectItCannotDelete(t *testing.T) {
+	w := newAssetWorld(t)
+	physical := w.now.Add(-25 * time.Hour)
+	objects, _ := inventoryStore(t, &physical)
+	old := w
+	old.now = physical
+	stamp := w.now.Add(-61 * 24 * time.Hour)
+	var finals, orphans []domain.ObjectKey
+	for range 3 {
+		a := w.asset(domain.ScopeIssue)
+		a.Uploaded, a.DeletedAt = true, &stamp
+		final := old.object(t, objects, a, 'o')
+		a.Metadata.Final = &final
+		if _, err := w.store.CreateAsset(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+		finals = append(finals, final.Key)
+		orphans = append(orphans, old.object(t, objects, w.asset(domain.ScopeIssue), 'u').Key)
+	}
+	slices.Sort(finals)
+	slices.Sort(orphans)
+	physical = w.now
+	stuck := map[domain.ObjectKey]error{finals[0]: errors.New("the first final is held"), orphans[0]: errors.New("the first orphan is held")}
+	faulting := faultingCleanupObjects{objects, deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
+		if err := stuck[key]; err != nil {
+			return err
+		}
+		return objects.Delete(ctx, key)
+	})}
+	r, err := w.cleanup(faulting, nil, w.now).Execute(t.Context(), app.SweepCursor{})
+	if err != nil || !r.Complete || r.Removed != 4 || r.Failed != 2 || r.Failure != "the first final is held" {
+		t.Fatalf("sweep past two stuck objects: %+v %v", r, err)
+	}
+	for _, keys := range [][]domain.ObjectKey{finals, orphans} {
+		assertInventoryObject(t, objects, keys[0], true)
+		assertInventoryObject(t, objects, keys[1], false)
+		assertInventoryObject(t, objects, keys[2], false)
+	}
+	r, err = w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
+	if err != nil || !r.Complete || r.Removed != 2 || r.Failed != 0 || r.Failure != "" {
+		t.Fatalf("next cycle: %+v %v", r, err)
+	}
+}
+
+// An entry that is not nerve's in the objects' directory, here a NAS's own
+// folder, keeps the store from telling what is an orphan: none is deleted,
+// nor is the entry. The temporary files behind that stage are cleaned all
+// the same, and the sweep tells of it.
+func TestAssetCleanupGoesOnPastAnInventoryItCannotRead(t *testing.T) {
+	w := newAssetWorld(t)
+	physical := w.now.Add(-25 * time.Hour)
+	objects, root := inventoryStore(t, &physical)
+	old := w
+	old.now = physical
+	orphan := old.object(t, objects, w.asset(domain.ScopeIssue), 'u').Key
+	temporary := inventoryTemporary(t, root, physical)
+	foreign := filepath.Join(root, "objects", "@eaDir")
+	if err := os.Mkdir(foreign, 0700); err != nil {
+		t.Fatal(err)
+	}
+	physical = w.now
+	r, err := w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
+	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 1 || r.Failure != "invalid local inventory entry" {
+		t.Fatalf("sweep past a foreign entry: %+v %v", r, err)
+	}
+	if _, err := os.Stat(temporary); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("old temporary remains: %v", err)
+	}
+	if _, err := os.Stat(foreign); err != nil {
+		t.Fatalf("foreign entry touched: %v", err)
+	}
+	assertInventoryObject(t, objects, orphan, true)
+	if err := os.Remove(foreign); err != nil {
+		t.Fatal(err)
+	}
+	r, err = w.cleanup(objects, nil, w.now).Execute(t.Context(), app.SweepCursor{})
+	if err != nil || !r.Complete || r.Removed != 1 || r.Failed != 0 {
+		t.Fatalf("cycle after the entry was removed: %+v %v", r, err)
+	}
+	assertInventoryObject(t, objects, orphan, false)
+}
+
 func TestAssetCleanupTemporaryErrorPreservesProgress(t *testing.T) {
 	w := newAssetWorld(t)
 	physical := w.now
