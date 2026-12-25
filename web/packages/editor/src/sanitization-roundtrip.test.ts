@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { afterEach, expect, it } from "vitest";
 import { CoreEditorExtensions } from "@/extensions/extensions";
+import { writeHTML } from "@/helpers/write-html";
 import { CoreEditorProps } from "@/props";
 import type { TMentionHandler } from "@/types";
 
@@ -83,6 +84,8 @@ it("keeps every saved node and mark through the real editor schema", async () =>
       if (kept.text !== undefined) expect(element?.textContent, kept.selector).toBe(kept.text);
     }
     expect(editor.getHTML(), fixture.name).toBe(fixture.reserialized);
+    // what the app saves is written by the package's own writer, and the tests read TipTap's
+    expect(writeHTML(editor.state.doc), fixture.name).toBe(fixture.reserialized);
     editor.state.doc.descendants((node) => {
       nodes.add(node.type.name);
       for (const mark of node.marks) marks.add(mark.type.name);

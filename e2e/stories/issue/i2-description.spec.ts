@@ -221,7 +221,7 @@ async function readThenEdited(
 /** HTML without what the editor adds to a body it saves, and without highlighting: spans with a class and nothing else. */
 const asWritten = (html: string) =>
   html
-    .replace(/(<image-component) [^>]*(src="[^"]*")[^>]*>/g, "$1 $2>")
+    .replace(/(<image-component|<img) [^>]*(src="[^"]*")[^>]*>/g, "$1 $2>")
     .replace(/ (?:class|target|rel|spellcheck)="[^"]*"/g, "")
     .replace(/<\/?span>/g, "");
 
@@ -258,6 +258,37 @@ test("I2 (page): opening a description that another member wrote through the API
   const stored = await readThenEdited({ db, page }, seed, issue, shown, ["After", " all"]);
   expect(asWritten(stored)).toBe(asWritten(issue.description_html).replace("<p>After</p>", "<p>After all</p>"));
   expect(stored).toContain('<code class="language-go">');
+});
+
+test("I2 (page): a description in which another member put plain images through the API, one at an address of nerve's own and one of another site, is opened, edited, saved, read in its history and left without the page asking for either, and both stay in it", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const { seed, author } = await projectWithAuthor(api, info);
+  const addresses = [`/api/v0/workspace-invitations/${author.id}?token=guessed`, "https://pictures.example/a.png"];
+  const issue = await createIssue(api, author.token, seed.project.id, {
+    name: "Plain images in the description",
+    description_html: `<p>Before</p>${addresses.map((address) => `<img src="${address}">`).join("")}<p>After</p>`,
+  });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (addresses.some((address) => request.url().endsWith(address))) asked.push(request.url());
+  });
+  const shown = (within: Locator) => expect(within.getByText("Image unavailable", { exact: true })).toHaveCount(2);
+  const stored = await readThenEdited({ db, page }, seed, issue, shown, ["After", " all"]);
+  expect(asWritten(stored)).toBe(asWritten(issue.description_html).replace("<p>After</p>", "<p>After all</p>"));
+
+  await page.getByRole("button", { name: /^Last edited by/ }).click();
+  await page.getByRole("menuitem").last().click();
+  const history = page.getByRole("dialog", { name: "Description history", exact: true });
+  await shown(history);
+  await expect(history.getByText("After", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(history).toHaveCount(0);
+  await moveWithinApp(page, seed.path);
+  await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
+  expect(asked).toEqual([]);
 });
 
 test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, shows which of its items are done and saves nothing; an edit of one of them keeps that", async ({

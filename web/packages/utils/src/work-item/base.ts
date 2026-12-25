@@ -13,7 +13,6 @@ import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@nerve
 import { EIssueLayoutTypes } from "@nerve/types";
 // local imports
 import { getDate } from "../datetime";
-import { isEditorEmpty } from "../editor";
 
 /**
  * @description check if the issue due date should be highlighted
@@ -38,11 +37,8 @@ export const shouldHighlightIssueDueDate = (
   return targetDateDistance <= 0;
 };
 
-export const getDescriptionPlaceholderI18n = (isFocused: boolean, description: string | undefined): string => {
-  const isDescriptionEmpty = isEditorEmpty(description);
-  if (!isDescriptionEmpty || isFocused) return "common.press_for_commands";
-  else return "common.click_to_add_description";
-};
+export const getDescriptionPlaceholderI18n = (isFocused: boolean, isDescriptionEmpty: boolean): string =>
+  isDescriptionEmpty && !isFocused ? "common.click_to_add_description" : "common.press_for_commands";
 
 /**
  * @description This method is used to apply the display filters on the issues
