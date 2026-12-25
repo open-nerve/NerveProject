@@ -59,14 +59,16 @@ func newCommandTx(pool *pgxpool.Pool, c config.DatabaseConfig) shared.TxManager 
 // busyTx answers a transaction of tx that a wait for a lock ended (55P03) as
 // server_busy: too much is written there now, and the client tries again
 // after Retry-After. PostgreSQL's error goes with the answer, for the log
-// (httpserver.APIErrors.Write).
+// (httpserver.APIErrors.Write). One begun inside another leaves the answer to
+// the outermost, whose kind counts.
 type busyTx struct {
 	tx shared.TxManager
 }
 
 func (b busyTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	_, inside := postgres.Tx(ctx)
 	err := b.tx.WithinTx(ctx, fn)
-	if postgres.LockNotAvailable(err) {
+	if !inside && postgres.LockNotAvailable(err) {
 		return fmt.Errorf("%w (%w)", shared.ServerBusy(busyRetry), err)
 	}
 	return err

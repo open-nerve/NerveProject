@@ -15,6 +15,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	platformgate "github.com/open-nerve/NerveProject/server/internal/platform/gate"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -145,6 +146,32 @@ func TestABusyTransactionIsServerBusy(t *testing.T) {
 		if !ran || !tt.wants(err) {
 			t.Errorf("%s: ran %v, ended in %v", tt.name, ran, err)
 		}
+	}
+}
+
+// A request's transaction begun inside another joins it, so what ends a wait
+// for a lock in it is the outer one's to tell: a request's as server_busy,
+// once, and a job's as PostgreSQL's error alone.
+func TestABusyTransactionInsideAnotherIsTheOuterOnes(t *testing.T) {
+	pool := openPool(t, pgtest.NewEmptyDatabase(t))
+	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE held (id int); INSERT INTO held VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	holding(t, pool, "SELECT 1 FROM held FOR UPDATE")
+	tx := newTransactions(pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 50 * time.Millisecond})
+	inside := func(outer shared.TxManager) error {
+		return outer.WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
+			return tx.requests.WithinTx(ctx, func(ctx context.Context) error {
+				_, err := postgres.DB(ctx, pool).Exec(ctx, "SELECT 1 FROM held FOR UPDATE")
+				return err
+			})
+		})
+	}
+	if err := inside(tx.requests); !isBusy(err) || !postgres.LockNotAvailable(err) || strings.Count(err.Error(), shared.ServerBusy(0).Error()) != 1 {
+		t.Errorf("inside a request's: %v; want server_busy, said once, with PostgreSQL's reason", err)
+	}
+	if err := inside(tx.jobs); isBusy(err) || !postgres.LockNotAvailable(err) {
+		t.Errorf("inside a job's: %v; want PostgreSQL's error alone", err)
 	}
 }
 
