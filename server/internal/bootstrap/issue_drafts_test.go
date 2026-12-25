@@ -75,7 +75,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 	} {
 		t.Run("shape/"+body, func(t *testing.T) { draftRequest(t, w, "alice", "POST", draftsPath, body, 400) })
 	}
-	bad := fmt.Sprintf(`{"name":"%s","description_html":"<script>raw</script>","priority":"arbitrary","state_id":"%s","parent_id":"%s","label_ids":%s,"assignee_ids":[],"start_date":"2030-12-12","target_date":"2000-01-01"}`, strings.Repeat("x", 256), uuid.NewV7(), uuid.NewV7(), idArray(w.bug, w.bug))
+	bad := fmt.Sprintf(`{"name":"%s","description_html":"<script>raw</script>","priority":"urgent","state_id":"%s","parent_id":"%s","label_ids":%s,"assignee_ids":[],"start_date":"2030-12-12","target_date":"2000-01-01"}`, strings.Repeat("x", 256), uuid.NewV7(), uuid.NewV7(), idArray(w.bug, w.bug))
 	d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":`+bad+`}`)
 	if len(d.Payload["name"].(string)) != 256 || d.Payload["description_html"] != "<script>raw</script>" {
 		t.Fatal(d)
@@ -100,8 +100,11 @@ func TestDraftHTTPShapes(t *testing.T) {
 			}
 		}
 	}
+	if raw := draftRequest(t, w, "alice", "POST", draftsPath, `{"payload":{"priority":"later"}}`, 422); oneError(t, []byte(raw)) != "payload.priority invalid_format" {
+		t.Fatal(raw)
+	}
 	if !reflect.DeepEqual(before, draftState(t, w)) {
-		t.Fatal("NUL refusal changed persisted rows")
+		t.Fatal("a refusal changed persisted rows")
 	}
 	for _, body := range []string{`{}`, `{"payload":` + bad + `}`} {
 		var got draftHTTP

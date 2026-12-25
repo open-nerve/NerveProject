@@ -5262,13 +5262,13 @@ export interface components {
             data: components["schemas"]["Attachment"][];
             next_cursor: string | null;
         };
-        /** @description Unfinished issue input. Saving checks structure, not create semantics. */
+        /** @description What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published. */
         IssueDraftPayload: {
             name?: string;
             description_html?: string;
             /** Format: uuid */
             state_id?: string;
-            priority?: string;
+            priority?: components["schemas"]["IssuePriority"];
             assignee_ids?: string[];
             label_ids?: string[];
             /** Format: date */

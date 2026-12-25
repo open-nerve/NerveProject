@@ -2180,14 +2180,18 @@ components:
           items: {$ref: '#/components/schemas/Attachment'}
         next_cursor: {type: [string, 'null']}
     IssueDraftPayload:
-      description: Unfinished issue input. Saving checks structure, not create semantics.
+      description: >-
+        What a draft holds of the work item it may become: createIssue's
+        fields, each optional. Saving checks the form of a value alone, that a
+        state_id is a UUID, say, or a priority one of the five; that the state
+        is one of the project's is checked when the draft is published.
       type: object
       additionalProperties: false
       properties:
         name: {type: string}
         description_html: {type: string}
         state_id: {type: string, format: uuid}
-        priority: {type: string}
+        priority: {$ref: '../common.yaml#/components/schemas/IssuePriority'}
         assignee_ids:
           type: array
           items: {type: string, format: uuid}

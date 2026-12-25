@@ -36,9 +36,9 @@ func TestDraftCRUD(t *testing.T) {
 	})
 	t.Run("omitted patch uses locked payload", func(t *testing.T) {
 		w := newDraftWorld()
-		w.s.waited = func() { w.s.row.Payload = []byte(`{"priority":"anything"}`) }
+		w.s.waited = func() { w.s.row.Payload = []byte(`{"priority":"high"}`) }
 		d, err := w.update().Execute(as(alice), w.s.row.ID, domain.DraftPatch{})
-		if err != nil || string(d.Payload) != `{"priority":"anything"}` {
+		if err != nil || string(d.Payload) != `{"priority":"high"}` {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
 	})

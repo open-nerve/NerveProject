@@ -315,7 +315,7 @@ type Draft struct {
 	CreatedAt time.Time `json:"created_at"`
 	ID        uuid.UUID `json:"id"`
 
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload     IssueDraftPayload            `json:"payload"`
 	ProjectID   nullable.Nullable[uuid.UUID] `json:"project_id"`
 	UpdatedAt   time.Time                    `json:"updated_at"`
@@ -324,7 +324,7 @@ type Draft struct {
 
 // DraftCreate defines model for DraftCreate.
 type DraftCreate struct {
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   IssueDraftPayload            `json:"payload"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
 }
@@ -340,7 +340,7 @@ type DraftPage struct {
 
 // DraftUpdate Omission keeps a value; project null clears it; payload replaces the complete object.
 type DraftUpdate struct {
-	// Payload Unfinished issue input. Saving checks structure, not create semantics.
+	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   *IssueDraftPayload           `json:"payload,omitempty"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
 }
@@ -716,7 +716,7 @@ type IssueDetail struct {
 	WorkspaceID uuid.UUID                    `json:"workspace_id"`
 }
 
-// IssueDraftPayload Unfinished issue input. Saving checks structure, not create semantics.
+// IssueDraftPayload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 type IssueDraftPayload struct {
 	AssigneeIds     *[]uuid.UUID `json:"assignee_ids,omitempty"`
 	CycleID         *uuid.UUID   `json:"cycle_id,omitempty"`
@@ -725,10 +725,12 @@ type IssueDraftPayload struct {
 	ModuleIds       *[]uuid.UUID `json:"module_ids,omitempty"`
 	Name            *string      `json:"name,omitempty"`
 	ParentID        *uuid.UUID   `json:"parent_id,omitempty"`
-	Priority        *string      `json:"priority,omitempty"`
-	StartDate       *shared.Date `json:"start_date,omitempty"`
-	StateID         *uuid.UUID   `json:"state_id,omitempty"`
-	TargetDate      *shared.Date `json:"target_date,omitempty"`
+
+	// Priority A work item's priority, from the most to the least urgent.
+	Priority   *externalRef0.IssuePriority `json:"priority,omitempty"`
+	StartDate  *shared.Date                `json:"start_date,omitempty"`
+	StateID    *uuid.UUID                  `json:"state_id,omitempty"`
+	TargetDate *shared.Date                `json:"target_date,omitempty"`
 }
 
 // IssueIntake A work item's intake row, as its detail and its project's intake list show it.

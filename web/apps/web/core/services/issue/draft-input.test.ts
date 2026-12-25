@@ -5,7 +5,7 @@ import { draftInput } from "./draft-input";
 const original: IssueDraftPayload = {
   name: "before",
   description_html: "<p>keep</p>",
-  priority: "future-invalid-priority",
+  priority: "urgent",
   assignee_ids: ["actor"],
   label_ids: ["label"],
   parent_id: "parent",
@@ -88,7 +88,7 @@ it("form empty references and dates clear their wire keys, while empty text and 
         target_date: "",
         name: "",
         description_html: "",
-        priority: "",
+        priority: "none",
         assignee_ids: [],
         label_ids: [],
       },
@@ -96,6 +96,6 @@ it("form empty references and dates clear their wire keys, while empty text and 
     )
   ).toStrictEqual({
     project_id: null,
-    payload: { name: "", description_html: "", priority: "", assignee_ids: [], label_ids: [] },
+    payload: { name: "", description_html: "", priority: "none", assignee_ids: [], label_ids: [] },
   });
 });
