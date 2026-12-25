@@ -14,7 +14,7 @@ import { parseDocument } from "yaml";
 export const ROOT = path.resolve(import.meta.dirname, "..");
 export const README = "README.md";
 const CONFIG = "server/configs/config.yaml";
-const COMPOSE = "deploy/compose.yaml";
+export const COMPOSE = "deploy/compose.yaml";
 export const DOCKERFILE = "deploy/Dockerfile";
 const FILES = [README, CONFIG, COMPOSE, DOCKERFILE];
 const MARKERS = ["install", "config-reference", "compose-backup", "single-backup"];

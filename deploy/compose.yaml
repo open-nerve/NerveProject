@@ -5,7 +5,7 @@
 #   chown 65532:65532 nerve-jwt.pem，并保持 chmod 600（不然 nerve 读不了，拒绝启动）。
 # - 数据库口令 NERVE_DB_PASSWORD（写在同目录的 .env 或环境里，不写进本文件）：它拼进下面的连接地址，
 #   只用字母与数字，免得 @、/、: 要转义，例如 openssl rand -hex 24 的输出。
-# - 镜像：NERVE_IMAGE，默认下面的版本。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
+# - 镜像：NERVE_IMAGE，默认下面的版本，每开一版改一次。PostgreSQL 按摘要固定（标签只给人看）；怎样更新见 README“维护”。
 name: nerve
 
 # migrate 与 nerve 共用的一段。nerve 的配置以 NERVE_<节>__<键> 的环境变量加在这里的 environment：

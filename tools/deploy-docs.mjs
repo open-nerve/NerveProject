@@ -1,7 +1,8 @@
 // README's 部署 section against the files it describes (M8 P7b spec §2.4, R3). Its reading is tools/deploy-docs-read.mjs:
 // README.md, server/configs/config.yaml, deploy/compose.yaml (yaml, with merge keys for `<<: *nerve`) and
 // deploy/Dockerfile; the commands are the lines of fenced code blocks between a pair of README markers, those starting
-// with # left out. The rules are here, but D4 (the release notes, spec §2.12) is in tools/deploy-docs-notes.mjs:
+// with # left out. The rules are here, but D4 (what opens with a version: the release notes, spec §2.12, and compose's
+// default image) is in tools/deploy-docs-notes.mjs:
 // - D1: between the config-reference markers one table; its first column names each section of config.yaml once, its
 //   second exactly the section's leaves (nested as jwt.private_key_file; a group's name stands for <group>.per_minute
 //   and <group>.burst only where config.yaml's group is exactly those two keys).

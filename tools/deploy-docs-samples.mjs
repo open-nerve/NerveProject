@@ -41,6 +41,7 @@ const OFF =
 const UNRUN = "<!-- unrun: systemd-unit -->\n";
 const MARKER = "`<!-- single-backup:${side} -->`";
 const TAG = "https://github.com/open-nerve/NerveProject/blob/v0.2.0/README.md";
+const image = (version) => `\${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:${version}}`; // compose's default at version
 const SKIPPED = "- `systemd-unit`：systemd 单元的样例\n";
 
 export const WORLD = {
@@ -118,7 +119,7 @@ export const WORLD = {
   [K]: lines(
     "# 怎样更新见 README“维护”。",
     "x-nerve: &nerve",
-    "  image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}",
+    `  image: ${image("0.1.0")}`,
     "  environment:",
     "    NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set it}@db:5432/nerve",
     "services:",
@@ -155,6 +156,7 @@ export const WORLD = {
   [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`),
 };
 
+const D4_IMAGE = (version, wanted) => `D4 services.nerve.image is ${image(version)}, not ${image(wanted)}`;
 const D4_UNNAMED = (name) => `D4 ## 本版没有运行过的 does not name ${name}, README's unrun block`;
 const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
 const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands for exactly per_minute and burst`;
@@ -314,9 +316,19 @@ export const SAMPLES = [
     MARKER,
     "`<!-- single-backups:${side} -->`",
   ]),
-  // D4 the release notes (the seven headings and the unrun names for v0.1.0 alone)
+  // D4 a version's compose image and release notes (the seven headings and the unrun names for v0.1.0 alone)
   pass("D4 the default a release", [M, "0.1.0-dev", "0.1.0"]),
-  pass("D4 the default moved on, its notes in", [M, "0.1.0-dev", "0.2.0-dev"]),
+  pass(
+    "D4 the default moved on, its notes and compose's image in",
+    [M, "0.1.0-dev", "0.2.0-dev"],
+    [K, image("0.1.0"), image("0.2.0")]
+  ),
+  fail("D4 the default moved on, compose's image not", D4_IMAGE("0.1.0", "0.2.0"), [M, "0.1.0-dev", "0.2.0-dev"]),
+  fail("D4 compose's image with the pre-release", D4_IMAGE("0.1.0-dev", "0.1.0"), [
+    K,
+    image("0.1.0"),
+    image("0.1.0-dev"),
+  ]),
   fail("D4 the default's notes missing (t12-mut-version)", "D4 docs/release-notes/v0.3.0.md is missing", [
     M,
     "0.1.0-dev",
