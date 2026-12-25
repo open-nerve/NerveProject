@@ -12,6 +12,7 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import {
   creationRefusal,
   slugFrom,
+  slugOfName,
   useCreateWorkspace,
   type CreationForm,
   type CreationRefusal,
@@ -186,5 +187,22 @@ describe("slugFrom", () => {
     { typed: "acme ", slug: "acme-" },
   ])("makes '$typed' into '$slug'", ({ typed, slug }) => {
     expect(slugFrom(typed)).toBe(slug);
+  });
+});
+
+describe("slugOfName", () => {
+  it.each([
+    { name: "Acme", slug: "acme" },
+    { name: "Acme, Inc.", slug: "acme-inc" },
+    { name: "R&D", slug: "r-d" },
+    { name: "  Team_7 -- (EU) ", slug: "team_7-eu" },
+    { name: "Société Générale", slug: "societe-generale" },
+    { name: "研发 Acme 部 Two", slug: "acme-two" },
+    { name: "研发部（上海）", slug: "" },
+    { name: "!?…", slug: "" },
+    { name: "a".repeat(80), slug: "a".repeat(48) },
+    { name: `${"a".repeat(47)} b`, slug: "a".repeat(47) },
+  ])("makes the name '$name' into '$slug'", ({ name, slug }) => {
+    expect(slugOfName(name)).toBe(slug);
   });
 });

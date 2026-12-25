@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { useRef } from "react";
 import { useForm, type UseFormSetError } from "react-hook-form";
 import type { OrganizationSize, SlugAvailability, Workspace, WorkspaceCreate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
@@ -23,6 +24,23 @@ export type CreationForm = Pick<WorkspaceCreate, "name" | "slug"> & { organizati
 
 /** The slug that text typed into a slug's field makes, as the field shows it and the form sends it. */
 export const slugFrom = (text: string): string => text.toLowerCase().replace(/ /g, "-");
+
+/** The longest slug nerve takes. */
+const SLUG_LIMIT = 48;
+
+/**
+ * The slug a workspace's name gives, of what nerve takes in one: its letters a to z, without their accents, its digits
+ * and _, with one - for each run of spaces and punctuation between them; none for a name of other letters alone.
+ */
+export const slugOfName = (name: string): string =>
+  name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/(?![a-z0-9])[\p{L}\p{M}\p{N}]/gu, "")
+    .replace(/[^a-z0-9_]+/g, "-")
+    .replace(/^-/, "")
+    .slice(0, SLUG_LIMIT)
+    .replace(/-$/, "");
 
 /** The fields of the creation's form that nerve may refuse, each with the i18n key of the message under it. */
 type CreationFields = Partial<Record<"name" | "slug", string>>;
@@ -127,9 +145,9 @@ export function useCreateWorkspace(): (
  * A creation form (M3 design 2 W1, 7.4), which /create-workspace and the onboarding's creation step each lay out their
  * own way: the form, empty as it opens; formRef, the ref of the form's element, by which the first field refused takes
  * the focus (useRefusedFocus); the rules of its fields; onNameChange, by which the name typed gives the slug
- * (slugFrom); and the submit, which creates the workspace (useCreateWorkspace) and hands it, with the values sent, to
- * onCreated. The form stays busy until onCreated has settled, so that no second click checks the new workspace's slug
- * again.
+ * (slugOfName) until the caller types one of his own; and the submit, which creates the workspace (useCreateWorkspace)
+ * and hands it, with the values sent, to onCreated. The form stays busy until onCreated has settled, so that no second
+ * click checks the new workspace's slug again.
  */
 export function useCreationForm(onCreated: (workspace: Workspace, values: CreationForm) => Promise<void>) {
   const { t } = useTranslation();
@@ -141,15 +159,29 @@ export function useCreationForm(onCreated: (workspace: Workspace, values: Creati
   });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(form.formState.submitCount);
+  const slugTyped = useRef(false);
   const rules = {
     name: { validate: useWorkspaceNameRule() },
     slug: {
       required: t("common.errors.required"),
-      maxLength: { value: 48, message: t("workspace_creation.errors.validation.url_length") },
+      maxLength: { value: SLUG_LIMIT, message: t("workspace_creation.errors.validation.url_length") },
+      onChange: () => {
+        slugTyped.current = true;
+      },
+      onBlur: () => {
+        if (!form.getValues("slug")) void form.trigger("slug");
+      },
     },
     organization_size: { required: t("common.errors.required") },
   };
-  const onNameChange = (name: string) => form.setValue("slug", slugFrom(name.trim()), { shouldValidate: true });
+  // A name may give no slug: that is said once the slug's field is left, or the form sent, not while the name is typed.
+  // What was said of a slug is not said of the next one the name gives.
+  const onNameChange = (name: string) => {
+    const slug = slugOfName(name);
+    if (slugTyped.current || slug === form.getValues("slug")) return;
+    form.setValue("slug", slug);
+    form.clearErrors("slug");
+  };
   const submit = form.handleSubmit(async (values) => {
     const created = await create(values, form.setError);
     if (created) await onCreated(created, values);
