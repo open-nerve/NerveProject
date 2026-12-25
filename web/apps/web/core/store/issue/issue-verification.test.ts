@@ -4,6 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
+import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import { FakeIssueLists } from "./fake-issue-lists";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import { deletedIssue, issueDetailOf, issueOf, issueStoreTab } from "./fake-issues";
 
@@ -26,8 +28,12 @@ afterEach(() => {
 const root = () => tab.app.issue;
 const holds = (issue = issueDetailOf("x")) => root().issues.acceptRead(issue, root().captureRead());
 const shown = () => root().issues.getIssueById("x")?.name;
-const list = () =>
-  new IssueListBinding(root(), { scope: "project", ...root().scope("ws", "A"), query: { order_by: "sort_order" } });
+const list = (query: ProjectIssueQuery = {}) =>
+  new IssueListBinding(root(), {
+    scope: "project",
+    ...root().scope("ws", "A"),
+    query: { order_by: "sort_order", ...query },
+  });
 
 /** What reads the work item again: its own page, a write's confirmation, a list that needs to know where it is. */
 const again: Record<string, () => Promise<unknown>> = {
@@ -259,6 +265,23 @@ it("a list read under new permissions is shown as soon as it is in, while a work
   expect(read.settled, "before the work item is in").toBe(false);
   call.answer(json(200, issueDetailOf("x")));
   await until(() => read.settled && ended.settled, "both reads");
+});
+
+it.each([
+  ["that mention the caller is to be read again where it has one", { mention_id: ["me"] }, [{ group: "state" }]],
+  ["that the caller follows is to be read again where it has one", { subscriber_id: ["me"] }, [{ group: "state" }]],
+  ["of a priority, which its fields tell, is not", { priority: ["none"] }, []],
+])("a list of the work items %s, once nerve has given that one again unchanged", async (_, by, due) => {
+  const nerve = new FakeIssueLists([issueOf("x"), { ...issueOf("y"), state_id: "other" }]);
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/projects/A/issues") nerve.answer(call);
+  };
+  const asking = list({ group_by: "state_id", ...by });
+  await asking.fetchFirst();
+  const { call, ended } = await readAgain("its page");
+  call.answer(json(200, issueDetailOf("x")));
+  await until(() => ended.settled, "the work item");
+  expect(asking.due()).toEqual(due);
 });
 
 it("a list keeps the row of a work item it has read again, and drops it from what it shows once nerve does not give it", async () => {
