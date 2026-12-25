@@ -5300,6 +5300,7 @@ export interface components {
         /** @description What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published. */
         IssueDraftPayload: {
             name?: string;
+            /** @description Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters. */
             description_html?: string;
             /** Format: uuid */
             state_id?: string;

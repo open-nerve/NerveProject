@@ -21,8 +21,10 @@ var (
 	// mixedName is a word with a capital inside, as a schema, an operation
 	// and a Go type have it.
 	mixedName = regexp.MustCompile(`\b[A-Za-z]*[a-z][A-Z][A-Za-z]*\b`)
-	// properNames are such words anyone who reads an OpenAPI document knows.
-	properNames = []string{"KiB", "MiB", "NerveProject", "OpenAPI", "additionalProperties", "operationId"}
+	// properNames are such words that are no names of the contract: those that
+	// anyone who reads an OpenAPI document knows, and those of the HTML that
+	// the general description shows.
+	properNames = []string{"KiB", "MiB", "NerveProject", "OpenAPI", "additionalProperties", "operationId", "taskItem", "taskList"}
 )
 
 // texts checks every description and summary by namesOutside.

@@ -2288,7 +2288,11 @@ components:
       additionalProperties: false
       properties:
         name: {type: string}
-        description_html: {type: string}
+        description_html:
+          description: >-
+            Rich text HTML, kept as it was sent; no NUL. Publishing the draft
+            cleans it, and takes at most 500000 characters.
+          type: string
         state_id: {type: string, format: uuid}
         priority: {$ref: '../common.yaml#/components/schemas/IssuePriority'}
         assignee_ids:

@@ -649,8 +649,10 @@ type IssueDetail struct {
 
 // IssueDraftPayload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 type IssueDraftPayload struct {
-	AssigneeIds     *[]uuid.UUID `json:"assignee_ids,omitempty"`
-	CycleID         *uuid.UUID   `json:"cycle_id,omitempty"`
+	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
+	CycleID     *uuid.UUID   `json:"cycle_id,omitempty"`
+
+	// DescriptionHTML Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters.
 	DescriptionHTML *string      `json:"description_html,omitempty"`
 	LabelIds        *[]uuid.UUID `json:"label_ids,omitempty"`
 	ModuleIds       *[]uuid.UUID `json:"module_ids,omitempty"`
