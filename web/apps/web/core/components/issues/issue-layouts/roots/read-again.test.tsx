@@ -13,7 +13,7 @@ import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
@@ -110,8 +110,10 @@ async function open(
   for (const property of Object.keys(preferences.display_properties) as (keyof typeof preferences.display_properties)[])
     preferences.display_properties[property] = property === "key";
   tab.nerve.respond = (call) => {
-    if (call.path === "/api/v0/me/projects/A/preferences") call.answer(json(200, preferences));
-    else if (hold) held.push(call);
+    if (call.path === "/api/v0/me/projects/A/preferences") {
+      Object.assign(preferences.display_filters, (call.body as Partial<ProjectPreferences>)?.display_filters);
+      call.answer(json(200, preferences));
+    } else if (hold) held.push(call);
     else if (call.path === LIST) lists.answer(call);
   };
   await tab.render(
@@ -194,6 +196,12 @@ async function prioritized(issue: Issue, priority: Issue["priority"], day: numbe
   await quiet();
   tab.nerve.respond = respond;
 }
+/** The user has chosen another order, which the page follows (useProjectPreferencesFollow). */
+const reorder = (order_by: IssueListOrder) =>
+  act(async () => {
+    await tab.app.issue.projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.DISPLAY_FILTERS, { order_by });
+    void tab.app.issue.projectIssues.fetchIssuesWithExistingPagination("ws", "A");
+  });
 const listReads = () => tab.nerve.to(LIST).map(({ query }) => (query.cursor === undefined ? "from its start" : "on"));
 /** Time for whatever the page would still ask by itself. */
 const quiet = () => act(async () => vi.advanceTimersByTimeAsync(100));
@@ -273,6 +281,7 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
 });
 
 const page = () => document.body.textContent!;
+const expander = () => document.querySelector<HTMLElement>('button[aria-label^="common.sub_work_items"]');
 it.each(["list", "grouped list", "table"])(
   "a %s says that it reads the sub-work items of a row while it has none to show, and nothing as they are read again",
   async (layout) => {
@@ -281,7 +290,7 @@ it.each(["list", "grouped list", "table"])(
     lists = new FakeIssueLists([parent]);
     await open(layout, "sort_order");
     hold = true;
-    await act(async () => document.querySelector<HTMLElement>('button[aria-label^="common.sub_work_items"]')!.click());
+    await act(async () => expander()!.click());
     const first = await request(1);
     expect(first.path).toBe(`/api/v0/issues/${parent.id}/sub-issues`);
     expect(page()).toContain("common.loading");
@@ -296,6 +305,51 @@ it.each(["list", "grouped list", "table"])(
     expect(page()).toBe(withChild);
   }
 );
+
+describe.each(["list", "grouped list", "table"])("a row that the user has expanded in a %s", (layout) => {
+  const parent = { ...issues[0]!, sub_issues_count: 1 };
+  const expanded = () => [expander()?.getAttribute("aria-expanded"), page().includes("Its child")];
+  beforeEach(async () => {
+    lists = new FakeIssueLists([parent]);
+    await open(layout, "sort_order");
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) =>
+      call.path === `/api/v0/issues/${parent.id}/sub-issues`
+        ? call.answer(json(200, { data: [{ ...issueOf("child"), name: "Its child", parent_id: parent.id }] }))
+        : respond(call);
+    await act(async () => {
+      expander()!.click();
+      await until(() => page().includes("Its child"), "the sub-work item");
+    });
+  });
+
+  it("is still expanded once the list has been read in another order, which takes its rows down meanwhile", async () => {
+    hold = true;
+    await reorder("-updated_at");
+    const read = await request(1);
+    expect(expander()).toBeNull();
+    await act(async () => lists.answer(read));
+    await quiet();
+    expect(expanded()).toEqual(["true", true]);
+  });
+
+  it("is still expanded once it is shown again after a read of it that failed", async () => {
+    const read = async (answer: Response) => {
+      const done = tab.app.issue.issues.refreshAuthoritative(parent.id).catch(() => undefined);
+      const path = `/api/v0/issues/${parent.id}`;
+      await act(async () => {
+        await until(() => tab.nerve.to(path).length > 0, "the read");
+        tab.nerve.to(path).at(-1)!.answer(answer);
+        await done;
+      });
+    };
+    await read(problem(500, "internal"));
+    expect(expander()).toBeNull();
+    tab.nerve.calls.length = 0;
+    await read(json(200, { ...issueDetailOf(parent.id), ...parent }));
+    expect(expanded()).toEqual(["true", true]);
+  });
+});
 
 it.each(["grouped list", "board", "board with lanes"])(
   "the project's page as a %s still shows what someone else added, once its only work item before that is archived",
