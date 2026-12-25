@@ -257,7 +257,7 @@ it("retains an archive continuation and retries only its refused next page", asy
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
 /** Whether the page is busy, and says so in its corner. */
-const reading = () => document.querySelector('[aria-busy="true"] > .sticky.top-0.left-0 [role="status"]') !== null;
+const reading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
 it("stays while its list is read again, busy, and says so in its corner", async () => {
   await loaded();
   const row = document.querySelector("#issue-old");

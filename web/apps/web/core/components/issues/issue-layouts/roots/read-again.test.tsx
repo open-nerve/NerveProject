@@ -97,7 +97,7 @@ const header = (name: string) =>
 /** What the page says of itself, in what it scrolls its list in. */
 const busy = () => document.querySelector("[aria-busy]")!.getAttribute("aria-busy");
 /** Whether the page is busy, and says in its corner why: its list is being read again. */
-const saysReading = () => document.querySelector('[aria-busy="true"] > .sticky.top-0.left-0 [role="status"]') !== null;
+const saysReading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 

@@ -206,7 +206,7 @@ it.each(["project", "state_detail.group", "priority", "labels"] as const)(
   }
 );
 /** Whether the page is busy, and says so in its corner. */
-const reading = () => document.querySelector('[aria-busy="true"] > .sticky.top-0.left-0 [role="status"]') !== null;
+const reading = () => document.querySelector('[aria-busy="true"] > .top-0.left-0.sticky [role="status"]') !== null;
 it.each(["list", "kanban"] as const)(
   "the %s stays while it is read again, busy, and says so in its corner",
   async (layout) => {
