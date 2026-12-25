@@ -307,9 +307,8 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
   const answered = counterSources(answer);
   for (const ref of answer.read.resetCounters) {
     setCounter(draft, ref, counterValue(answer, ref));
-    // Counted with all the rows that its part holds by now: a page that goes on from another brings the last of them only.
-    if (answer.read.part !== null)
-      draft.counterEvidence.set(counterKey(ref), { ...answered(ref), held: counterRows(draft.value, ref) });
+    // By what nerve gave with that count alone: the rows a page goes on from may be older than it.
+    if (answer.read.part !== null || !answer.read.first) draft.counterEvidence.set(counterKey(ref), answered(ref));
   }
   if (value.stale && !answer.read.first) draft.value.stale = true;
   return draft.value;

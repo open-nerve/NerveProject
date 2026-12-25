@@ -151,8 +151,15 @@ export function priorCounterMembership(
 ): { old: Membership; inferred: boolean } {
   const confirmed = confirmedMembership(source, change, context, ref);
   if (confirmed !== undefined) return { old: confirmed, inferred: false };
-  if (heldSources.has(source.sourceID))
-    return { old: priorRowMembership(source.held, change, context, ref), inferred: false };
+  if (heldSources.has(source.sourceID)) {
+    const { held, read } = source;
+    // A page that goes on from another is not all of its part: of a work item before it, it says nothing.
+    const old =
+      read && read.parts.some(({ range }) => range.lower !== null)
+        ? priorAnswerMembership(read, change, context, ref)
+        : priorRowMembership(held, change, context, ref);
+    return { old, inferred: false };
+  }
   if (!source.read) return { old: undefined, inferred: false };
   const timing = answerTiming(source.read, change, context);
   return {

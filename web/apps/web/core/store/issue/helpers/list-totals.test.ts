@@ -3,8 +3,10 @@
 // groups again by themselves, or their next pages. nerve's list is FakeIssueLists, whose answers follow from the work
 // items it holds.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Issue } from "@nerve/api-client";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json } from "@/lib/auth/fake-nerve";
+import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
 import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
 
@@ -144,6 +146,58 @@ describe("once the user has read on to the end", () => {
     expect(counts()).toEqual([5, 4, 4, 1, 5]);
     await toB(id);
     expect(counts()).toEqual([5, 3, 3, 2, 5]);
+  });
+
+  /**
+   * The page as toItsEnd has it, but its last page comes while a change of the first page's last row, a2, is out: nerve
+   * has made it by then. Has the change answered, and gives the page.
+   */
+  async function overtaken(
+    query: ProjectIssueQuery,
+    change: () => Promise<unknown>,
+    answer: Partial<Issue>,
+    part = ""
+  ) {
+    nerve = new FakeIssueLists(["a1", "a2", "a3", "a4"].map((one, n) => listIssue(one, n * 10, A)));
+    const issues = await page(query, 2);
+    const changed = track(change());
+    await until(() => tab.nerve.calls.some(({ method }) => method !== "GET"), "the change");
+    const now = listIssue("a2", 10, { ...A, updated_at: "2026-10-29T00:00:00Z", ...answer });
+    nerve.set(now);
+    await issues.fetchNextIssues("ws", "A", part);
+    tab.nerve.calls.find(({ method }) => method !== "GET")!.answer(json(200, { ...issueDetailOf("a2"), ...now }));
+    await until(() => changed.settled, "nerve's answer to it");
+    expect(changed.error).toBeUndefined();
+    return issues;
+  }
+  const scope = () => tab.app.issue.scope("ws", "A");
+
+  it("one that nerve had counted out already is not counted out again, moved once more", async () => {
+    const { writes } = tab.app.issue;
+    const issues = await overtaken(
+      { group_by: "state_id" },
+      () => writes.updateIssue("a2", () => ({ state_id: "B" }), undefined, scope()),
+      { state_id: "B" },
+      "A"
+    );
+    expect(issues.getGroupIssueCount("A")).toBe(3);
+    const again = await requestedIssue(
+      tab.nerve,
+      () => writes.updateIssue("a2", () => ({ state_id: "C" }), undefined, scope()),
+      ["PATCH", "/api/v0/issues/a2"]
+    );
+    const now = listIssue("a2", 10, { ...A, state_id: "C", updated_at: "2026-10-30T00:00:00Z" });
+    again.call.answer(json(200, { ...issueDetailOf("a2"), ...now }));
+    await again.promise;
+    expect(issues.getGroupIssueCount("A")).toBe(3);
+  });
+
+  it("one that nerve had counted out of a list without groups is not counted out again as the user hears of it", async () => {
+    const issues = await overtaken({}, () => tab.app.issue.writes.archiveIssue("a2", scope()), {
+      archived_at: "2026-10-29T00:00:00Z",
+    });
+    expect(issues.total).toBe(3);
+    expect(issues.getIssueIds()).toEqual(["a1", "a3", "a4"]);
   });
 
   it.each(pages)("one of the %s page of a list without groups is counted out of it, archived", async (_, id) => {
