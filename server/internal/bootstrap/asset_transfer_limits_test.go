@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,6 +25,7 @@ import (
 type shippedTransfers struct {
 	base  string
 	store *local.Store
+	logs  *lockedBuffer
 }
 
 func startShippedTransfers(t *testing.T) shippedTransfers {
@@ -31,7 +33,9 @@ func startShippedTransfers(t *testing.T) shippedTransfers {
 	cfg := defaultAssetConfig(t, unreachableDB)
 	cfg.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM)
 	cfg.Server.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")} // the test's own peer
-	return shippedTransfers{base: startApp(t, cfg, migrations.FS()), store: assetClientStore(t, cfg)}
+	logs := &lockedBuffer{}
+	base := startAppLogging(t, cfg, migrations.FS(), slog.New(slog.NewTextHandler(logs, nil)))
+	return shippedTransfers{base: base, store: assetClientStore(t, cfg), logs: logs}
 }
 
 // image stores body as a published image and signs a read of it.
@@ -106,21 +110,23 @@ func TestAPageOfImagesLoadsUnderTheDefaultLimits(t *testing.T) {
 // files.upload_rate and files.read_rate are buckets of their own, wired with
 // their shipped bursts: a client that used one up still has the other whole.
 // The bucket is taken before the signature is looked at, so unsigned requests
-// use it up. GET and HEAD, sent in turn, share the reads'.
+// use it up. GET and HEAD, sent in turn, share the reads'. The log names the
+// bucket that ran empty: by that name an operator knows which rate to raise.
 func TestTheDefaultUploadAndReadRatesAreApart(t *testing.T) {
 	w := startShippedTransfers(t)
 	image := w.image(t, "image")
 	for _, tt := range []struct {
 		name, ip string
+		bucket   string
 		methods  []string
 		burst    int
 		interval time.Duration // a unit comes back every interval
 		other    func(ip string) (*http.Request, int)
 	}{
-		{"uploads used up", "198.51.100.1", []string{"PUT"}, 20, time.Second, func(ip string) (*http.Request, int) {
+		{"uploads used up", "198.51.100.1", "file_upload", []string{"PUT"}, 20, time.Second, func(ip string) (*http.Request, int) {
 			return w.request(t, ip, image, nil), http.StatusOK
 		}},
-		{"reads used up", "198.51.100.2", []string{"GET", "HEAD"}, 200, 50 * time.Millisecond, func(ip string) (*http.Request, int) {
+		{"reads used up", "198.51.100.2", "file_read", []string{"GET", "HEAD"}, 200, 50 * time.Millisecond, func(ip string) (*http.Request, int) {
 			return w.upload(t, ip, strings.NewReader("new"), 3), http.StatusNoContent
 		}},
 	} {
@@ -138,6 +144,9 @@ func TestTheDefaultUploadAndReadRatesAreApart(t *testing.T) {
 			}
 			if regained := int(time.Since(start) / tt.interval); admitted < tt.burst || admitted > tt.burst+regained {
 				t.Errorf("%d requests admitted before 429, want the burst %d and at most the %d units that came back", admitted, tt.burst, regained)
+			}
+			if refused := "bucket=" + tt.bucket + " ip=" + tt.ip; !strings.Contains(w.logs.String(), refused) {
+				t.Errorf("no line of the log has %q for the 429", refused)
 			}
 			req, want := tt.other(tt.ip)
 			if res, body := send(t, req); res.StatusCode != want {

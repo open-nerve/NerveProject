@@ -279,6 +279,16 @@ func (w *budgetWorld) nextUploadWorks(t *testing.T) {
 	w.emptyTemporaryDirectory(t)
 }
 
+// nextReadWorks proves the only read slot free: were it still taken, the read
+// would wait for it until its connection's deadline.
+func (w *budgetWorld) nextReadWorks(t *testing.T) {
+	t.Helper()
+	response, body := wireResponse(t, w.sendRead(t, w.publish(t, "next")))
+	if response.StatusCode != 200 || string(body) != "next" {
+		t.Fatalf("next read = %d %q", response.StatusCode, body)
+	}
+}
+
 func transferKeyFromRequest(t *testing.T, request domain.SignedRequest) domain.ObjectKey {
 	t.Helper()
 	path, _, _ := strings.Cut(request.URL, "?")
