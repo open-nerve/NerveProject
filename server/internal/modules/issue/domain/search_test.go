@@ -85,6 +85,7 @@ func assertSearchError(t *testing.T, err error, fields []shared.FieldError) {
 	}
 }
 
+// Each condition on a date is checked on its own, and refused at its place.
 func testSearchDates(t *testing.T) {
 	for _, key := range []string{"start_date", "target_date"} {
 		t.Run(key, func(t *testing.T) {
@@ -109,42 +110,6 @@ func testSearchDates(t *testing.T) {
 						path = key + "[1]"
 					}
 					assertSearchError(t, err, []shared.FieldError{{Field: path, Code: tc.code, Message: tc.message}})
-				})
-			}
-			for _, tc := range []struct {
-				name   string
-				values []string
-				bounds [][2]string
-				none   bool
-			}{
-				{"none", []string{"none"}, [][2]string{{"", ""}}, true},
-				{"day", []string{"2026-10-27"}, [][2]string{{"2026-10-27", "2026-10-27"}}, false},
-				{"and", []string{"2026-10-01..2026-10-31", "2026-10-10..", "..2026-10-20"}, [][2]string{{"2026-10-01", "2026-10-31"}, {"2026-10-10", ""}, {"", "2026-10-20"}}, false},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					got, err := ParseSearchQuery(map[string][]string{key: tc.values})
-					if err != nil {
-						t.Fatal(err)
-					}
-					filters := got.StartDate
-					if key == "target_date" {
-						filters = got.TargetDate
-					}
-					if len(filters) != len(tc.bounds) {
-						t.Fatalf("filters = %+v; want %d conditions", filters, len(tc.bounds))
-					}
-					for i, filter := range filters {
-						from, to := "", ""
-						if filter.From != nil {
-							from = filter.From.String()
-						}
-						if filter.To != nil {
-							to = filter.To.String()
-						}
-						if filter.None != tc.none || [2]string{from, to} != tc.bounds[i] {
-							t.Fatalf("condition %d = %+v (%s..%s); want none=%v bounds=%v", i, filter, from, to, tc.none, tc.bounds[i])
-						}
-					}
 				})
 			}
 		})

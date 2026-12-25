@@ -22,7 +22,7 @@ type SearchQuery struct {
 	ProjectID, IssueID               *uuid.UUID
 	For                              SearchFor
 	Limit                            int
-	StartDate, TargetDate            []DateFilter
+	StartDate, TargetDate            *DateFilter
 	Identifier                       string
 	IdentifierNumber, SequenceNumber *int
 }
@@ -39,12 +39,12 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 		value := values[0]
 		switch key {
 		case "start_date", "target_date":
-			conditions, invalid := parseSearchDates(key, values)
+			condition, invalid := parseSearchDates(key, values)
 			fields = append(fields, invalid...)
 			if key == "start_date" {
-				q.StartDate = conditions
+				q.StartDate = condition
 			} else {
-				q.TargetDate = conditions
+				q.TargetDate = condition
 			}
 		case "q":
 			q.Text = strings.TrimSpace(value)
@@ -120,7 +120,9 @@ func validateSearchText(text string) *shared.FieldError {
 	return &invalid
 }
 
-func parseSearchDates(key string, values []string) ([]DateFilter, []shared.FieldError) {
+// parseSearchDates reads the conditions given on a date as the one they
+// make together, and refuses each wrong one at its place.
+func parseSearchDates(key string, values []string) (*DateFilter, []shared.FieldError) {
 	// Report the first none even if an earlier condition has bad syntax.
 	if len(values) > 1 {
 		if index := slices.Index(values, "none"); index >= 0 {
@@ -137,7 +139,7 @@ func parseSearchDates(key string, values []string) ([]DateFilter, []shared.Field
 			conditions = append(conditions, condition)
 		}
 	}
-	return conditions, fields
+	return everyDateFilter(conditions), fields
 }
 
 // Pure sequence terms allow leading zeroes, unlike complete identifiers.

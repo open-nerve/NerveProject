@@ -156,6 +156,10 @@ func TestIssueListEnvelope(t *testing.T) {
 		if p.Total != 1 || len(p.Data) != 1 || p.Data[0].ID != first {
 			t.Fatal(p)
 		}
+		// Two ranges that share no day hold no work item, which is no error.
+		if p = checkListEnvelope(t, w.send(t, "alice", http.MethodGet, path+"?"+date+"=2026-10-13..&"+date+"=..2026-10-12", "", 200), false, false); p.Total != 0 || len(p.Data) != 0 {
+			t.Errorf("%s with no day in common = %d work items, want none", date, p.Total)
+		}
 	}
 }
 func TestIssueListQueryBoundary(t *testing.T) {

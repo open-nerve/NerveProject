@@ -3,6 +3,7 @@ package postgresadapter
 import (
 	"fmt"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
@@ -104,18 +105,12 @@ func listArray[T any](values []T) []T {
 	return out
 }
 
-// Empty endpoint text represents an open bound; SQL NULLIF converts it
-// before date comparison. Dates remain pure dates, with no duration math.
-func dateParameters(filters []domain.DateFilter) ([]bool, []string, []string) {
-	none, from, to := make([]bool, len(filters)), make([]string, len(filters)), make([]string, len(filters))
-	for n, f := range filters {
-		none[n] = f.None
-		if f.From != nil {
-			from[n] = f.From.String()
-		}
-		if f.To != nil {
-			to[n] = f.To.String()
-		}
+// dateParameters are the condition on a date as the queries take it: the
+// date missing, or its bounds, nil when open. A missing date is in no range,
+// since SQL compares it to nothing.
+func dateParameters(f *domain.DateFilter) (none bool, from, to *time.Time) {
+	if f == nil {
+		return false, nil, nil
 	}
-	return none, from, to
+	return f.None, timeOf(f.From), timeOf(f.To)
 }

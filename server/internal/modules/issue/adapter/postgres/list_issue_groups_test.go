@@ -139,7 +139,7 @@ func TestIssueGroupKeyOrder(t *testing.T) {
 	key := "none"
 	in.Query.GroupKey = &key
 	in.Query.Order = "created_at"
-	in.Query.Filters.Target = []domain.DateFilter{{None: true}}
+	in.Query.Filters.Target = &domain.DateFilter{None: true}
 	checkGroupPages(t, s, in, []uuid.UUID{ids[1], ids[3]}, 2)
 }
 

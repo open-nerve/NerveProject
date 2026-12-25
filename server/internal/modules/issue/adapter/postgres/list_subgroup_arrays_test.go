@@ -33,12 +33,6 @@ func TestIssueSubgroupsArrayParameters(t *testing.T) {
 		{"assignees", func(p *gen.SubgroupIssuesParams) { p.FilterAssignees = []uuid.UUID{} }},
 		{"cycles", func(p *gen.SubgroupIssuesParams) { p.FilterCycles = []uuid.UUID{} }},
 		{"modules", func(p *gen.SubgroupIssuesParams) { p.FilterModules = []uuid.UUID{} }},
-		{"start", func(p *gen.SubgroupIssuesParams) {
-			p.StartNone, p.StartFrom, p.StartTo = []bool{}, []string{}, []string{}
-		}},
-		{"target", func(p *gen.SubgroupIssuesParams) {
-			p.TargetNone, p.TargetFrom, p.TargetTo = []bool{}, []string{}, []string{}
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			empty := base

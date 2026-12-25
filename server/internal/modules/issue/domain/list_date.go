@@ -7,8 +7,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// DateFilter is one closed date condition. None matches missing dates;
-// nil bounds are open ends. Query parsers keep repeated conditions as AND.
+// DateFilter is a condition on a date: with None, that it is missing; else
+// that it is there and not before From nor after To, a nil bound open. No
+// date is in a range that ends before it starts, which only everyDateFilter
+// makes.
 type DateFilter struct {
 	None     bool
 	From, To *shared.Date
@@ -51,4 +53,24 @@ func ParseListDateFilter(value string) (DateFilter, error) {
 		return DateFilter{}, fmt.Errorf("a date range must not end before it starts")
 	}
 	return filter, nil
+}
+
+// everyDateFilter is the one condition that holds when each of filters does,
+// nil when filters is empty: from the latest start to the earliest end. So a
+// read compares each work item once, however many conditions a request
+// gives. A filter with None is given alone: the callers have checked it.
+func everyDateFilter(filters []DateFilter) *DateFilter {
+	if len(filters) == 0 {
+		return nil
+	}
+	every := filters[0]
+	for _, f := range filters[1:] {
+		if every.From == nil || f.From != nil && f.From.Compare(*every.From) > 0 {
+			every.From = f.From
+		}
+		if every.To == nil || f.To != nil && f.To.Compare(*every.To) < 0 {
+			every.To = f.To
+		}
+	}
+	return &every
 }

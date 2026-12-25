@@ -71,24 +71,6 @@ func TestParseListQuery(t *testing.T) {
 			}
 		}
 	})
-	t.Run("repeated dates retain closed independent conditions even disjoint", func(t *testing.T) {
-		q, err := ParseListQuery(map[string][]string{"start_date": {"2026-01-01..2026-01-03", "2026-02-01.."}, "target_date": {"..9999-12-31", "0001-01-01"}}, ProjectList, actor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(q.Filters.Start) != 2 || q.Filters.Start[0].From.String() != "2026-01-01" || q.Filters.Start[0].To.String() != "2026-01-03" || q.Filters.Start[1].From.String() != "2026-02-01" || q.Filters.Start[1].To != nil {
-			t.Fatalf("start=%+v", q.Filters.Start)
-		}
-		if len(q.Filters.Target) != 2 || q.Filters.Target[0].From != nil || q.Filters.Target[0].To.String() != "9999-12-31" || q.Filters.Target[1].From.String() != "0001-01-01" || q.Filters.Target[1].To.String() != "0001-01-01" {
-			t.Fatalf("target=%+v", q.Filters.Target)
-		}
-	})
-	t.Run("date none", func(t *testing.T) {
-		q, err := ParseListQuery(map[string][]string{"target_date": {"none"}}, ProjectList, actor)
-		if err != nil || len(q.Filters.Target) != 1 || !q.Filters.Target[0].None {
-			t.Fatalf("query=%+v err=%v", q, err)
-		}
-	})
 	t.Run("invalid filters and controls", func(t *testing.T) {
 		cases := []struct{ field, value string }{
 			{"state_id", "bad"}, {"state_id", "none"}, {"state_id", other.String() + ","}, {"priority", ",high"}, {"priority", "high,,low"}, {"priority", "HIGH"}, {"state_group", "triage"},

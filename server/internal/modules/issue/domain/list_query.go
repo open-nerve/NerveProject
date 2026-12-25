@@ -14,14 +14,14 @@ type IDFilter struct {
 	None bool
 }
 
-// ListFilters contains alternatives within each field. Different fields and
-// every element of Start/Target are conjunctive; disjoint dates remain valid.
+// ListFilters contains alternatives within each field. Different fields are
+// conjunctive. Start and Target are nil without a condition on the date.
 type ListFilters struct {
 	StateIDs, CreatorIDs, MentionIDs, SubscriberIDs, ProjectIDs []uuid.UUID
 	StateGroups                                                 []StateGroup
 	Priorities                                                  []Priority
 	Labels, Assignees, Cycles, Modules                          IDFilter
-	Start, Target                                               []DateFilter
+	Start, Target                                               *DateFilter
 	SubIssues                                                   bool
 	Archived                                                    bool
 }

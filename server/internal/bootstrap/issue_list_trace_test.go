@@ -87,6 +87,8 @@ func copyListArgs(args []any) ([]any, error) {
 			out[i] = copyListPointer(v)
 		case *string:
 			out[i] = copyListPointer(v)
+		case *time.Time:
+			out[i] = copyListPointer(v)
 		case []uuid.UUID:
 			out[i] = slices.Clone(v)
 		case []bool:
