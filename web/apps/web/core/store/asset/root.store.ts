@@ -113,7 +113,7 @@ export class RootAssetStore {
             const workspace = this.root.workspaceRoot.workspaces?.find((row) => row.id === host.workspaceID);
             if (!workspace) throw new SessionChangedError();
             await issue.issues.refreshAuthoritative(host.issueID, { afterWrite: true });
-            if (!issue.isReadCurrent(token, [host.projectID], host.workspaceID)) return;
+            if (!issue.isPermitted(token, [host.projectID], host.workspaceID)) return;
             if (!issue.issues.getIssueDetailById(host.issueID)) return;
             await issue.issueDetail.refreshAfterChange(workspace.slug, host.projectID, host.issueID);
           };

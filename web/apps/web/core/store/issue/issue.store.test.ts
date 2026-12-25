@@ -427,8 +427,10 @@ it("treeDeleteDiscardsWholeProfilePageAndKnownDescendants", async () => {
   deleting.call.answer(noContent());
   await deleting.promise;
   reading.call.answer(json(200, issuePageOf([issueOf("unknown"), issueOf("other", "B")])));
-  expect(await reading.promise).toBeUndefined();
+  await until(() => tab.nerve.calls.length === 3 || reading.result.settled, "the page sent again");
   expect(binding.reconciled.value).toBeUndefined();
+  tab.nerve.calls[2]!.answer(json(200, issuePageOf([])));
+  expect((await reading.promise)?.total).toBe(0);
   accept(issueDetailOf("child"));
   expect(tab.app.issue.issues.getIssueById("child")).toBeUndefined();
   expect(tab.app.issue.issues.getIssueById("unknown")).toBeUndefined();

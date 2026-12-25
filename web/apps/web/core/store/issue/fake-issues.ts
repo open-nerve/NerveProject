@@ -174,6 +174,17 @@ export async function issueStoreTab() {
   return { app, nerve, api, workspace, project };
 }
 
+/** nerve deletes the work item and this tab's stores confirm it; whatever else is out stays out. */
+export async function deletedIssue({ app, nerve }: Awaited<ReturnType<typeof issueStoreTab>>, id: string) {
+  const root = app.issue;
+  const sent = await requestedIssue(nerve, () => root.writes.deleteIssue(id, root.scope("ws", "A")), [
+    "DELETE",
+    `/api/v0/issues/${id}`,
+  ]);
+  sent.call.answer(new Response(null, { status: 204 }));
+  await sent.promise;
+}
+
 export function issueActivityOf(id: string, issueId = "x", projectId = "A"): IssueActivity {
   return {
     id,

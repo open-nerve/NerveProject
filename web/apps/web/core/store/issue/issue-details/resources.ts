@@ -2,14 +2,14 @@
 import { observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { IssueRootStore } from "../root.store";
-import { DetailResource } from "./resource";
+import { DetailResource, type DetailScope } from "./resource";
 
 /** Issue IDs are globally unique; each resource still binds its original workspace/project proof. */
 export class IssueResources<V> {
   private readonly entries = observable.map<string, DetailResource<V>>({}, { deep: false });
   constructor(
     private readonly root: IssueRootStore,
-    private readonly member = false
+    private readonly kind: Pick<DetailScope, "member" | "bringsIssues"> = {}
   ) {}
   get(id: string): DetailResource<V> | undefined {
     return this.entries.get(id);
@@ -27,9 +27,10 @@ export class IssueResources<V> {
       return held;
     }
     const created = new DetailResource<V>(this.root, {
+      ...this.kind,
       workspaceID: scope.workspaceID,
       projectIDs: [projectID],
-      member: this.member,
+      issueID: id,
     });
     runInAction(() => this.entries.set(id, created));
     return created;

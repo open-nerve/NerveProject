@@ -61,14 +61,13 @@ export class WorkspaceDraftIssues {
     if (resource.loading) return this.reads.get(resource.scope.workspaceID);
     return [...this.mutations.values()].some(
       (row) =>
-        row.workspaceID === resource.scope.workspaceID && this.issueStore.isReadCurrent(row.token, [], row.workspaceID)
+        row.workspaceID === resource.scope.workspaceID && this.issueStore.isPermitted(row.token, [], row.workspaceID)
     )
       ? "mutation"
       : undefined;
   };
   private assertCurrent(ws: string, resource: DetailResource<Drafts>, token: IssueReadToken) {
-    if (!this.canRead(ws) || !this.issueStore.isReadCurrent(token, [], resource.scope.workspaceID))
-      throw new SessionChangedError();
+    this.issueStore.assertPermitted(token, { workspaceSlug: ws, workspaceID: resource.scope.workspaceID });
   }
   private validate(rows: Draft[], resource: DetailResource<Drafts>, id?: string) {
     if (rows.some((row) => row.workspace_id !== resource.scope.workspaceID || (id !== undefined && row.id !== id)))

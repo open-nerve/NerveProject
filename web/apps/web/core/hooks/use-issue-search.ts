@@ -41,6 +41,7 @@ export function useIssueSearch(root: IssueRootStore, slug: string | undefined, q
     const resource = new DetailResource<readonly string[]>(issueRoot, {
       workspaceID: workspace,
       projectIDs: params.project_id ? [params.project_id] : [],
+      bringsIssues: true,
     });
     const entry: NonNullable<typeof held> = { owner, resource };
     setHeld(entry);

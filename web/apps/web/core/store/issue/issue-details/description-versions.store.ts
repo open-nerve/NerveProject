@@ -15,7 +15,7 @@ export class DescriptionVersionsStore {
   private readonly lists: IssueResources<DescriptionVersionPage>;
   private readonly details = observable.map<string, DetailResource<DescriptionVersionDetail>>({}, { deep: false });
   constructor(readonly detail: IIssueDetail) {
-    this.lists = new IssueResources(detail.rootIssueStore, true);
+    this.lists = new IssueResources(detail.rootIssueStore, { member: true });
   }
   canRead = (ws: string, project: string): boolean => {
     const root = this.detail.rootIssueStore;
@@ -69,20 +69,16 @@ export class DescriptionVersionsStore {
     const root = this.detail.rootIssueStore;
     const scope = root.scope(ws, project);
     const token = root.captureRead(true);
-    const assertCurrent = () => {
-      if (!root.isReadCurrent(token, [project], scope.workspaceID) || !this.canRead(ws, project))
-        throw new SessionChangedError();
-    };
     const answer = await root.writes.updateIssue(
       id,
       () => {
-        assertCurrent();
+        root.assertPermitted(token, scope);
         return { description_html: html };
       },
       undefined,
       scope
     );
-    assertCurrent();
+    root.assertPermitted(token, scope);
     return answer.description_html;
   };
 }

@@ -1,0 +1,455 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+
+// What a deletion nerve confirms does to the rest of its project: the open detail of another work item, the writes and
+// the reads out at that moment.
+
+import type { Issue } from "@nerve/api-client";
+import { E_SORT_ORDER } from "@nerve/constants";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { json, noContent, type Call, type Endpoint } from "@/lib/auth/fake-nerve";
+import { settle, track, until } from "@/lib/auth/fake-time";
+import { SessionChangedError } from "@/lib/auth/token-manager";
+import { accountOf } from "@/store/member/fake-users";
+import { stateOf } from "@/store/project/fake-projects";
+import { seedAccount } from "@/store/user/fake-account";
+import {
+  deletedIssue,
+  descriptionVersionOf,
+  draftOf,
+  issueActivityOf,
+  issueCommentOf,
+  issueDetailOf,
+  issueLinkOf,
+  issueOf,
+  issuePageOf,
+  issueReactionOf,
+  issueStoreTab,
+  requestedIssue,
+} from "./fake-issues";
+import { IssueListBinding } from "./helpers/issue-list-binding";
+
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
+vi.mock("@/lib/store-context", () => ({ rootStore: undefined }));
+
+let tab: Awaited<ReturnType<typeof issueStoreTab>>;
+const root = () => tab.app.issue;
+const detail = () => root().issueDetail;
+const drafts = () => root().workspaceDraftIssues;
+
+const LATER = "2026-10-29T00:00:00Z";
+const X = "/api/v0/issues/x";
+const opened = { ...issueDetailOf("x"), sub_issues_count: 2 };
+const kept: Issue = { ...issueOf("kept"), parent_id: "x" };
+const child: Issue = { ...issueOf("child"), parent_id: "x" };
+const loose = issueOf("loose");
+const other = issueOf("other");
+const relationTo = (issue: Issue) => ({
+  id: `to-${issue.id}`,
+  relation_type: "blocking",
+  issue,
+  created_at: issue.created_at,
+});
+
+/** What nerve holds, by the path that reads it; a path in `parked` waits for the test's own answer. */
+let nerveHolds: Record<string, unknown>;
+let parked: Set<string>;
+const answerRead = (call: Call) => {
+  if (call.method === "GET" && !parked.has(call.path) && call.path in nerveHolds)
+    call.answer(json(200, nerveHolds[call.path]));
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await issueStoreTab();
+  await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
+  parked = new Set();
+  nerveHolds = {
+    [X]: opened,
+    "/api/v0/workspaces/ws/issues/A-1": opened,
+    [`${X}/activities`]: { data: [issueActivityOf("activity")], next_cursor: null },
+    [`${X}/comments`]: { data: [issueCommentOf("comment")], next_cursor: null },
+    [`${X}/links`]: { data: [issueLinkOf("link")] },
+    [`${X}/reactions`]: { data: [issueReactionOf("reaction")] },
+    [`${X}/relations`]: { data: [relationTo(issueOf("related"))] },
+    [`${X}/sub-issues`]: { data: [kept, child] },
+    [`${X}/description-versions`]: { data: [descriptionVersionOf("version")], next_cursor: null },
+    "/api/v0/projects/A/states": { data: [{ ...stateOf(tab.project, "Todo", "unstarted", 1000), id: "state" }] },
+    "/api/v0/workspaces/ws/drafts": { data: [draftOf("draft")], total: 1, next_cursor: null },
+  };
+  tab.nerve.respond = answerRead;
+  root().acceptListIssues([loose, other], root().captureRead());
+});
+afterEach(() => {
+  tab.app.dispose();
+  vi.useRealTimers();
+});
+
+/** Everything the detail of x shows, by the accessors its components read. */
+const shown = () => ({
+  title: root().issues.getIssueById("x")?.name,
+  activity: detail().activity.getActivitiesByIssueId("x"),
+  timeline: detail()
+    .activity.getActivityAndCommentsByIssueId("x", E_SORT_ORDER.ASC)
+    ?.map((row) => row.id),
+  comments: detail().comment.getCommentsByIssueId("x"),
+  links: detail().link.getLinksByIssueId("x"),
+  reactions: detail().reaction.getReactionsByIssueId("x"),
+  relations: detail().relation.getRelationsByIssueId("x")?.blocking,
+  children: detail().subIssues.subIssuesByIssueId("x"),
+  versions: detail()
+    .versions.getVersions("x")
+    ?.map((row) => row.id),
+  drafts: drafts()
+    .getDrafts("ws")
+    ?.map((row) => row.id),
+});
+const everything = {
+  title: "x",
+  activity: ["activity"],
+  timeline: ["comment", "activity"],
+  comments: ["comment"],
+  links: ["link"],
+  reactions: { "128077": ["reaction"] },
+  relations: ["related"],
+  children: ["kept", "child"],
+  versions: ["version"],
+  drafts: ["draft"],
+};
+async function open() {
+  for (const read of [
+    () => detail().fetchIssue("ws", "A", "x"),
+    () => detail().versions.fetchVersions("ws", "A", "x"),
+    () => drafts().fetchIssues("ws"),
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop
+    const { error } = await settle<unknown>(read(), "the open detail");
+    expect(error).toBeUndefined();
+  }
+  expect(shown()).toEqual(everything);
+  tab.nerve.calls.length = 0;
+}
+const requests = () => tab.nerve.calls.map((call) => `${call.method} ${call.path}`);
+
+it("deleting another work item of the project leaves an open detail whole", async () => {
+  await open();
+  await deletedIssue(tab, "other");
+  expect(shown()).toEqual(everything);
+  expect(requests()).toEqual(["DELETE /api/v0/issues/other"]);
+});
+
+it("deleting a sub-work item from its parent's detail takes only its row", async () => {
+  await open();
+  nerveHolds[X] = { ...opened, sub_issues_count: 1, updated_at: LATER };
+  const deleting = await requestedIssue(tab.nerve, () => detail().deleteSubIssue("ws", "A", "x", "child"), [
+    "DELETE",
+    "/api/v0/issues/child",
+  ]);
+  deleting.call.answer(noContent());
+  await settle(deleting.promise, "the deletion");
+  expect(shown()).toEqual({ ...everything, children: ["kept"] });
+  expect(root().issues.getIssueById("x")?.sub_issues_count).toBe(1);
+  expect(requests()).toEqual(["DELETE /api/v0/issues/child", `GET ${X}`]);
+});
+
+type Write = { send: () => Promise<unknown>; endpoint: Endpoint; status: number; answer: () => unknown };
+const confirmed = vi.fn();
+const writes: Record<string, Write & { shows: () => unknown; expected: unknown }> = {
+  "a comment": {
+    send: () => detail().createComment("ws", "A", "x", { comment_html: "<p>new</p>" }, confirmed),
+    endpoint: ["POST", `${X}/comments`],
+    status: 201,
+    answer: () => issueCommentOf("new"),
+    shows: () => [shown().comments, confirmed.mock.calls],
+    expected: [["comment", "new"], [[issueCommentOf("new")]]],
+  },
+  "a link": {
+    send: () => detail().createLink("ws", "A", "x", { url: "https://example.test/" }),
+    endpoint: ["POST", `${X}/links`],
+    status: 201,
+    answer: () => issueLinkOf("new"),
+    shows: () => shown().links,
+    expected: ["link", "new"],
+  },
+  "a reaction": {
+    send: () => detail().createReaction("ws", "A", "x", "128078"),
+    endpoint: ["POST", `${X}/reactions`],
+    status: 201,
+    answer: () => ({ ...issueReactionOf("new"), reaction: "128078" }),
+    shows: () => shown().reactions,
+    expected: { "128077": ["reaction"], "128078": ["new"] },
+  },
+  "a relation": {
+    send: () => detail().createRelation("ws", "A", "x", "blocking", ["new"]),
+    endpoint: ["POST", `${X}/relations`],
+    status: 201,
+    answer: () => {
+      nerveHolds["/api/v0/issues/new"] = issueDetailOf("new");
+      return { data: [relationTo(issueOf("new"))] };
+    },
+    shows: () => [shown().relations, root().issues.getIssueById("new")?.name],
+    expected: [["related", "new"], "new"],
+  },
+  "a sub-work item added": {
+    send: () => detail().createSubIssues("ws", "A", "x", ["loose"]),
+    endpoint: ["POST", `${X}/sub-issues`],
+    status: 200,
+    answer: () => {
+      const added = { ...loose, parent_id: "x", updated_at: LATER };
+      nerveHolds[`${X}/sub-issues`] = { data: [kept, child, added] };
+      return { data: [added] };
+    },
+    shows: () => shown().children,
+    expected: ["kept", "child", "loose"],
+  },
+  "a title": {
+    send: () => detail().updateIssue("ws", "A", "x", { name: "New title" }),
+    endpoint: ["PATCH", X],
+    status: 200,
+    answer: () => ({ ...opened, name: "New title", updated_at: LATER }),
+    shows: () => shown().title,
+    expected: "New title",
+  },
+  "a restored version": {
+    send: () => detail().versions.restore("ws", "A", "x", "<p>earlier</p>"),
+    endpoint: ["PATCH", X],
+    status: 200,
+    answer: () => ({ ...opened, description_html: "<p>earlier</p>", updated_at: LATER }),
+    shows: () => root().issues.getIssueDetailById("x")?.description_html,
+    expected: "<p>earlier</p>",
+  },
+  "a draft saved to be published": {
+    send: () => drafts().moveIssue("ws", "draft", { payload: { name: "Published" } }),
+    endpoint: ["PATCH", "/api/v0/drafts/draft"],
+    status: 200,
+    answer: () => {
+      const respond = tab.nerve.respond!;
+      tab.nerve.respond = (call) =>
+        call.method === "POST" ? call.answer(json(201, issueDetailOf("published"))) : respond(call);
+      return published();
+    },
+    shows: () => [shown().drafts, root().issues.getIssueById("published")?.id],
+    expected: [[], "published"],
+  },
+  "a published draft": {
+    send: () => {
+      const respond = tab.nerve.respond!;
+      tab.nerve.respond = (call) =>
+        call.method === "PATCH" ? call.answer(json(200, draftOf("draft"))) : respond(call);
+      return drafts().moveIssue("ws", "draft", { payload: { name: "Published" } });
+    },
+    endpoint: ["POST", "/api/v0/drafts/draft/publish"],
+    status: 201,
+    answer: () => {
+      published();
+      return issueDetailOf("published");
+    },
+    shows: () => [shown().drafts, root().issues.getIssueById("published")?.id],
+    expected: [[], "published"],
+  },
+};
+function published() {
+  nerveHolds["/api/v0/workspaces/ws/drafts"] = { data: [], total: 0, next_cursor: null };
+  return draftOf("draft");
+}
+/** Sends the write, which waits for the test to answer it. */
+async function sent({ send, endpoint: [method, path] }: Write) {
+  confirmed.mockClear();
+  const result = track(send());
+  const request = () => tab.nerve.calls.find((call) => call.method === method && call.path === path);
+  await until(() => request() !== undefined || result.settled, "the write");
+  expect(result.settled).toBe(false);
+  return { result, call: request()! };
+}
+
+it.each(Object.keys(writes))("%s is confirmed though another work item is deleted while it is out", async (name) => {
+  const write = writes[name]!;
+  await open();
+  const { result, call } = await sent(write);
+  await deletedIssue(tab, "other");
+  call.answer(json(write.status, write.answer()));
+  await until(() => result.settled, "the write's confirmation");
+  expect(result.error).toBeUndefined();
+  expect(write.shows()).toEqual(write.expected);
+});
+
+it.each([
+  { to: "none", parent_id: null, deleted: "x" },
+  { to: "another", parent_id: "other", deleted: "other" },
+])("a sub-work item moved to $to is confirmed though $deleted is deleted meanwhile", async ({ parent_id, deleted }) => {
+  await open();
+  const moving = await requestedIssue(
+    tab.nerve,
+    () => detail().updateSubIssue("ws", "A", "x", "child", { parent_id }),
+    ["PATCH", "/api/v0/issues/child"]
+  );
+  await deletedIssue(tab, deleted);
+  moving.call.answer(json(200, { ...issueDetailOf("child"), parent_id, updated_at: LATER }));
+  await settle(moving.promise, "the move");
+  expect(moving.result.error).toBeUndefined();
+  expect(shown().children).toEqual(deleted === "x" ? undefined : ["kept"]);
+});
+
+it.each(Object.keys(writes))("%s is not confirmed once the caller lost his role while it was out", async (name) => {
+  const write = writes[name]!;
+  await open();
+  const { result, call } = await sent(write);
+  const role = (member_role: typeof tab.project.member_role) =>
+    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
+  role(null);
+  role(tab.project.member_role);
+  call.answer(json(write.status, write.answer()));
+  await until(() => result.settled, "the write's end");
+  expect(result.error).toBeInstanceOf(SessionChangedError);
+  expect(write.shows()).not.toEqual(write.expected);
+});
+
+it.each([
+  { what: "activity", read: () => detail().fetchActivities("ws", "A", "x"), row: issueActivityOf("new") },
+  { what: "comments", read: () => detail().fetchComments("ws", "A", "x"), row: issueCommentOf("new") },
+  { what: "links", read: () => detail().fetchLinks("ws", "A", "x"), row: issueLinkOf("new") },
+  { what: "reactions", read: () => detail().fetchReactions("ws", "A", "x"), row: issueReactionOf("new") },
+] as const)("a read of the $what out while another work item is deleted is taken as it comes", async (target) => {
+  await open();
+  const path = `${X}/${target.what === "activity" ? "activities" : target.what}`;
+  parked.add(path);
+  const reading = await requestedIssue(tab.nerve, target.read as () => Promise<unknown>, ["GET", path]);
+  await deletedIssue(tab, "other");
+  expect(shown()).toEqual(everything);
+  reading.call.answer(json(200, { data: [target.row], next_cursor: null }));
+  await settle(reading.promise, "the read");
+  expect(reading.result.error).toBeUndefined();
+  expect(shown()[target.what]).toEqual(target.what === "reactions" ? { "128077": ["new"] } : ["new"]);
+  expect(requests()).toEqual([`GET ${path}`, "DELETE /api/v0/issues/other"]);
+});
+
+// "gone" is a sub-work item of the deleted one that this tab had never read: nerve deletes it too.
+it.each([
+  {
+    what: "relations",
+    path: `${X}/relations`,
+    read: () => detail().fetchRelations("ws", "A", "x"),
+    before: { data: [relationTo(issueOf("stays")), relationTo(issueOf("gone"))] },
+    after: { data: [relationTo(issueOf("stays"))] },
+    shows: { relations: ["stays"] },
+  },
+  {
+    what: "sub-work items",
+    path: `${X}/sub-issues`,
+    read: () => detail().fetchSubIssues("ws", "A", "x"),
+    before: { data: [kept, { ...issueOf("gone"), parent_id: "x" }] },
+    after: { data: [kept] },
+    shows: { children: ["kept"] },
+  },
+  {
+    what: "work item itself",
+    path: X,
+    read: () => detail().issue.fetchIssueCore("ws", "A", "x"),
+    before: { ...opened, name: "Before", updated_at: "2026-10-28T00:00:01Z" },
+    after: { ...opened, name: "After", updated_at: LATER },
+    shows: { title: "After" },
+  },
+])("a read of the $what that a deletion overtakes is sent again", async ({ path, read, before, after, shows }) => {
+  await open();
+  parked.add(path);
+  const reading = await requestedIssue<unknown>(tab.nerve, read, ["GET", path]);
+  await deletedIssue(tab, "other");
+  reading.call.answer(json(200, before));
+  await until(() => tab.nerve.to(path).length === 2 || reading.result.settled, "the read sent again");
+  expect(shown()).toEqual(everything);
+  expect(root().issues.getIssueById("gone")).toBeUndefined();
+  parked.delete(path);
+  nerveHolds[path] = after;
+  answerRead(tab.nerve.to(path)[1]!);
+  await settle(reading.promise, "the read");
+  expect(reading.result.error).toBeUndefined();
+  expect(shown()).toEqual({ ...everything, ...shows });
+  expect(root().issues.getIssueById("gone")).toBeUndefined();
+  expect(tab.nerve.to(path)).toHaveLength(2);
+});
+
+it("deleting the work item itself ends all that its detail showed, and the reads of it", async () => {
+  await open();
+  const paths = [`${X}/comments`, `${X}/sub-issues`];
+  parked = new Set(paths);
+  const readings = [
+    track<unknown>(detail().fetchComments("ws", "A", "x")),
+    track<unknown>(detail().fetchSubIssues("ws", "A", "x")),
+  ];
+  await until(() => tab.nerve.calls.length === 2, "the reads");
+  await deletedIssue(tab, "x");
+  const nothing = Object.fromEntries(Object.keys(everything).map((key) => [key, undefined]));
+  expect(shown()).toEqual({ ...nothing, drafts: ["draft"] });
+  parked.clear();
+  for (const path of paths) answerRead(tab.nerve.to(path)[0]!);
+  await until(() => readings.every((reading) => reading.settled), "the reads' end");
+  for (const { error } of readings) expect(error).toBeInstanceOf(SessionChangedError);
+  expect(shown()).toEqual({ ...nothing, drafts: ["draft"] });
+  expect(requests()).toEqual([...paths.map((path) => `GET ${path}`), `DELETE ${X}`]);
+});
+
+it.each([
+  { by: "id", at: X, open: () => detail().fetchIssue("ws", "A", "x") },
+  {
+    by: "identifier",
+    at: "/api/v0/workspaces/ws/issues/A-1",
+    open: () => detail().fetchIssueWithIdentifier("ws", "A-1"),
+  },
+  { by: "id", at: `${X}/reactions`, open: () => detail().fetchIssue("ws", "A", "x") },
+  { by: "id", at: `${X}/comments`, open: () => detail().fetchIssue("ws", "A", "x") },
+  { by: "id", at: `${X}/sub-issues`, open: () => detail().fetchIssue("ws", "A", "x") },
+])("a detail opened by $by reads to its end though a deletion lands during $at", async (target) => {
+  parked.add(target.at);
+  const opening = track(target.open());
+  await until(() => tab.nerve.to(target.at).length === 1 || opening.settled, "the read held");
+  await deletedIssue(tab, "other");
+  parked.clear();
+  answerRead(tab.nerve.to(target.at)[0]!);
+  await until(() => opening.settled, "the detail");
+  expect(opening.error).toBeUndefined();
+  expect(opening.value?.id).toBe("x");
+  expect(shown()).toEqual({ ...everything, versions: undefined, drafts: undefined });
+});
+
+it.each([
+  { status: 200, body: { ...opened, name: "Read again", updated_at: LATER }, name: "Read again" },
+  { status: 404, body: { status: 404, code: "issue.not_found" }, name: undefined },
+])(
+  "a work item read again as another is deleted does not stay unverified ($status)",
+  async ({ status, body, name }) => {
+    await open();
+    parked.add(X);
+    const reading = await requestedIssue(tab.nerve, () => root().issues.refreshAuthoritative("x"), ["GET", X]);
+    await deletedIssue(tab, "other");
+    expect(root().issues.getIssueById("x")).toBeUndefined();
+    reading.call.answer(json(status, body));
+    await until(() => tab.nerve.to(X).length === 2 || reading.result.settled, "the read sent again, or its end");
+    tab.nerve.to(X)[1]?.answer(json(status, body));
+    await until(() => reading.result.settled, "the read's end");
+    expect(root().issues.getIssueById("x")?.name).toBe(name);
+    expect(root().verification.isMissing("x")).toBe(status === 404);
+    expect(root().verification.isUncertain("x")).toBe(status === 404);
+  }
+);
+
+it("a list whose first page is out while a work item is deleted reads that page again", async () => {
+  const list = new IssueListBinding(root(), {
+    scope: "project",
+    workspaceSlug: "ws",
+    workspaceID: tab.workspace.id,
+    projectID: "A",
+    query: {},
+  });
+  const path = "/api/v0/projects/A/issues";
+  const reading = await requestedIssue(tab.nerve, () => list.fetchFirst(), ["GET", path]);
+  await deletedIssue(tab, "other");
+  reading.call.answer(json(200, issuePageOf([issueOf("stays"), other])));
+  await until(() => tab.nerve.to(path).length === 2 || reading.result.settled, "the first page again");
+  expect(list.loaders.get("whole")).toBe("init-loader");
+  tab.nerve.to(path)[1]!.answer(json(200, issuePageOf([issueOf("stays")])));
+  await settle(reading.promise, "the first page");
+  expect(list.value).toMatchObject({ total: 1 });
+  expect(list.group()?.rows.map((row) => row.id)).toEqual(["stays"]);
+  expect(list.loaders.size).toBe(0);
+  expect(tab.nerve.to(path)).toHaveLength(2);
+});

@@ -274,18 +274,43 @@ export class IssueRootStore {
     const permission = this.permissionReads.capture();
     return () => this.active && this.permissionReads.currentWorkspace(permission, workspaceID);
   }
-  isReadCurrent(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
+  /** Whether the session and the caller's permissions are still those the token was taken under. */
+  isPermitted(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
     return (
       this.active &&
       token.owner === this.owner &&
-      this.permissionReads.current(token.permission, workspaceID, projectIDs, token.member) &&
-      (projectIDs.length
-        ? projectIDs.every((id) => token.serial >= (this.deletions.get(id)?.serial ?? 0))
-        : [...this.deletions.values()].every(
-            (deletion) =>
-              (workspaceID !== undefined && deletion.workspaceID !== workspaceID) || token.serial >= deletion.serial
-          ))
+      this.permissionReads.current(token.permission, workspaceID, projectIDs, token.member)
     );
+  }
+  /** Whether nerve confirmed a deletion in the projects, or in the workspace for none named, after serial. */
+  deletedSince(serial: number, projectIDs: string[], workspaceID?: string): boolean {
+    return projectIDs.length
+      ? projectIDs.some((id) => (this.deletions.get(id)?.serial ?? 0) > serial)
+      : [...this.deletions.values()].some(
+          (deletion) => (workspaceID === undefined || deletion.workspaceID === workspaceID) && deletion.serial > serial
+        );
+  }
+  /**
+   * Whether the work items a read brings may be taken: not once nerve confirmed a deletion after the read was sent, as
+   * it may have taken along sub-work items this tab knows nothing of. What only hangs on a work item asks isPermitted.
+   */
+  isReadCurrent(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {
+    return (
+      this.isPermitted(token, projectIDs, workspaceID) && !this.deletedSince(token.serial, projectIDs, workspaceID)
+    );
+  }
+  /**
+   * What a command or a load does after nerve's answer goes on only under the session and the permissions it began
+   * with. The deletion of another work item does not count: nerve has made the write, so its answer is confirmed.
+   */
+  assertPermitted(
+    token: IssueReadToken,
+    scope: IssueWriteScope | Pick<IssueWriteScope, "workspaceSlug" | "workspaceID">,
+    projectIDs: string[] = []
+  ): void {
+    const own = "projectID" in scope ? [scope.projectID] : [];
+    if (!this.isPermitted(token, [...own, ...projectIDs], scope.workspaceID)) throw new SessionChangedError();
+    for (const id of own) this.assertProjectReadable(scope.workspaceSlug, id);
   }
   scope(workspaceSlug: string, projectID: string): IssueWriteScope {
     const workspaceID =
@@ -334,9 +359,9 @@ export class IssueRootStore {
     if (!pending && before && membershipFields(before) !== membershipFields(after))
       for (const list of this.lists) list.markMembershipStale(before, after);
   }
+  /** nerve confirmed a deletion: a read sent before it brings in no work item of the project, whose lists are stale. */
   invalidateProjectReads(projectID: string, workspaceID: string): void {
     this.deletions.set(projectID, { serial: ++this.serial, workspaceID });
-    for (const resource of this.resources) if (resource.affects(workspaceID, projectID)) resource.invalidate();
     for (const list of this.lists)
       if (list.covers({ projectID, workspaceID, workspaceSlug: list.scope.workspaceSlug })) {
         list.reconciled.invalidate();
