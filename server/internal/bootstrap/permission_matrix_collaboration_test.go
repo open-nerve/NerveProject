@@ -23,7 +23,6 @@ func collaborationMatrixRows() []matrixRow {
 
 		{op: "createIssue", variant: "description", write: true, columns: issueColumns, request: toProject(http.MethodPost, "/issues", `{"name":"Description","description_html":"<p>Rich</p>"}`), cells: onTheIssues(cellCreated, cellCreated, cellForbidden)},
 		{op: "updateIssue", variant: "description", write: true, columns: issueColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: onAWorkItem(cellOK, cellOK, cellOK, cellForbidden)},
-		{op: "updateIssue", variant: "skip description", write: true, columns: issueColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p></p>","skip_activity":true}`), cells: onAWorkItem(cellOK, cellOK, cellOK, cellForbidden)},
 		{op: "updateIssue", variant: "description archived project", write: true, columns: archivedColumns, request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: issueRows.ofArchived(cellProjectArchived, cellForbidden)},
 		{op: "updateIssue", variant: "description archived issue", write: true, columns: issueColumns, prepare: inDone(true), request: toWorkItem(http.MethodPatch, "", `{"description_html":"<p>Rich</p>"}`), cells: onAWorkItem(cellIssueArchived, cellIssueArchived, cellIssueArchived, cellForbidden)},
 		{op: "listIssueComments", columns: issueColumns, request: list, cells: onAWorkItem(cellOK, cellOK, cellOK, cellOK), check: func(t *testing.T, _ caller, _ seeded, answer string) {

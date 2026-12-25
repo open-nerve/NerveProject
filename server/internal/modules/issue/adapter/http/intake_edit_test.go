@@ -43,7 +43,7 @@ var intakeItemPath = "/api/v0/intake-issues/" + webEight.ID.String()
 // work item the use case answers, its intake row with it.
 func TestUpdateIntakeIssue(t *testing.T) {
 	pending, pendingJSON := inIntake(domain.IntakeFacts{Status: domain.IntakePending}, `{"duplicate_to_id":null,"snoozed_till":null,"status":"pending"}`)
-	html, skip, name, high, none := "<p>Rich</p>", true, " Mend ", domain.PriorityHigh, []uuid.UUID{}
+	html, name, high, none := "<p>Rich</p>", " Mend ", domain.PriorityHigh, []uuid.UUID{}
 	for _, tt := range []struct {
 		body string
 		want domain.IntakeIssueUpdate
@@ -53,7 +53,7 @@ func TestUpdateIntakeIssue(t *testing.T) {
 			domain.IntakeIssueUpdate{Name: &name, Priority: &high, AssigneeIDs: &[]uuid.UUID{bobID}, LabelIDs: &[]uuid.UUID{bugID}, SetTargetDate: true,
 				TargetDate: &targetDay}},
 		{`{}`, domain.IntakeIssueUpdate{}},
-		{`{"description_html":"<p>Rich</p>","skip_activity":true}`, domain.IntakeIssueUpdate{DescriptionHTML: &html, SkipActivity: &skip}},
+		{`{"description_html":"<p>Rich</p>"}`, domain.IntakeIssueUpdate{DescriptionHTML: &html}},
 		{`{"assignee_ids":[],"label_ids":[]}`, domain.IntakeIssueUpdate{AssigneeIDs: &none, LabelIDs: &none}},
 		{`{"target_date":null}`, domain.IntakeIssueUpdate{SetTargetDate: true}},
 	} {
@@ -79,7 +79,7 @@ func TestUpdateIntakeIssueHoldsTheBodyToItsStructure(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{UpdateIntakeIssue: update})
 	for _, body := range []string{`{"state_id":"0199a2b4-0000-7000-8000-0000000000c1"}`, `{"start_date":"2026-10-12"}`,
 		`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, `{"cycle_id":null}`, `{"module_ids":[]}`, `{"sort_order":0}`, `{"status":"accepted"}`,
-		`{"name":null}`, `{"description_html":null}`, `{"priority":null}`, `{"assignee_ids":null}`, `{"skip_activity":"yes"}`, `{"name":1}`,
+		`{"name":null}`, `{"description_html":null}`, `{"priority":null}`, `{"assignee_ids":null}`, `{"name":1}`,
 		`{"assignee_ids":"bob"}`, `{"label_ids":["Bug"]}`, `{"target_date":"2026-02-30"}`, `{"target_date":"2026-10-19T00:00:00Z"}`} {
 		res, got := do(t, h, request(http.MethodPatch, intakeItemPath, "alice", body))
 		var problem struct{ Code string }

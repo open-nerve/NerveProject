@@ -56,8 +56,11 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 		}
 		q := ContentBindRequest{ActorID: actor.UserID,
 			Host:     ContentHost{WorkspaceID: h.issue.WorkspaceID, ProjectID: h.issue.ProjectID, IssueID: h.issue.ID, CommentID: current.ID},
-			ImageIDs: clean.Identity.AssetImageIDs()}
-		if current.HTML == clean.HTML {
+			ImageIDs: clean.ImageIDs}
+		// The stored body is cleaned as the new one is, as it may date from
+		// when cleaning kept more.
+		stored := u.d.Sanitizer.Clean(current.HTML)
+		if stored.HTML == clean.HTML {
 			// A legacy body can name a private preparation despite being unchanged.
 			if len(q.ImageIDs) > 0 {
 				at, err := u.d.ContentBindings.LockContent(ctx, q)
@@ -73,10 +76,9 @@ func (u *UpdateIssueComment) Execute(ctx context.Context, id uuid.UUID, html str
 		// The edit newly mentions whom the body it replaces, the one read
 		// again under the lock, does not mention (M7 P1a spec 2.2); only
 		// those of them who can see the work item subscribe, with the
-		// caller (R7). The stored body is clean already; cleaning it again
-		// answers its mentions.
+		// caller (R7).
 		oldHTML := current.HTML
-		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, newlyMentioned(clean.Identity.MentionIDs, u.d.Sanitizer.Clean(oldHTML).Identity.MentionIDs))
+		mentions, targets, err := commentMentions(ctx, u.d.Members, h.issue, actor.UserID, newlyMentioned(clean.MentionIDs, stored.MentionIDs))
 		if err != nil {
 			return err
 		}
