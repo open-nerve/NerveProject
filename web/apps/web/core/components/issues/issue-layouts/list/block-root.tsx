@@ -107,7 +107,8 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         },
       })
     );
-  }, [issueId, issueBlockRef, isSubIssue, canDropOverIssue, setInstruction]);
+    // issue?.id: the row goes while its work item is not shown, and comes back as another element
+  }, [issueId, issue?.id, issueBlockRef, isSubIssue, canDropOverIssue, setInstruction]);
 
   useOutsideClickDetector(issueBlockRef, () => {
     issueBlockRef?.current?.classList?.remove(HIGHLIGHT_CLASS);
