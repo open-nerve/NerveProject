@@ -46,7 +46,7 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
     });
     return list;
   }
-  get groups(): Map<string, Group> | undefined {
+  get groups(): ReadonlyMap<string, Group> | undefined {
     return this.currentList?.value?.groups;
   }
   get total(): number | undefined {

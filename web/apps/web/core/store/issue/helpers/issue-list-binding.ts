@@ -7,6 +7,7 @@ import { Reconciled } from "@/lib/reconciled";
 import {
   confirmGroups,
   groupAt,
+  markStale,
   pagePartKey,
   rowParts,
   type ConfirmedIssueChange,
@@ -235,12 +236,7 @@ export class IssueListBinding {
   }
   /** The places are to be read again; the whole list for one it has never had, which no read of its parts brings. */
   private markPlacesStale(places: readonly (PagePart | null)[]): void {
-    if (!places.length) return;
-    this.reconciled.confirm((value) => {
-      const next = structuredClone(value);
-      for (const place of places) (place ? (groupAt(next, place) ?? next) : next).stale = true;
-      return next;
-    });
+    if (places.length) this.reconciled.confirm((value) => markStale(value, places));
   }
   /** The whole of it is to be read again, once: what has changed may be anywhere in it. */
   markStale(): void {

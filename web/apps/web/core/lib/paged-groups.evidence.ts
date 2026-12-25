@@ -13,13 +13,13 @@ import type {
   Row,
 } from "./paged-groups";
 
-export type RowEvidence = { rows: Row[]; complete: boolean };
-export type ReadEvidence = { whole: boolean; parts: { part: PagePart; rows: Row[]; range: PageRange }[] };
+export type RowEvidence = { rows: readonly Row[]; complete: boolean };
+export type ReadEvidence = { whole: boolean; parts: { part: PagePart; rows: readonly Row[]; range: PageRange }[] };
 export type CounterEvidence = {
   sourceID: number;
   held: RowEvidence;
   read?: ReadEvidence;
-  confirmed: Map<string, { updatedAt: string | null; member: boolean }>;
+  confirmed: ReadonlyMap<string, { updatedAt: string | null; member: boolean }>;
 };
 export function counterKey(ref: CounterRef): string {
   return JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);

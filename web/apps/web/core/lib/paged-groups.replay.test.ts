@@ -235,9 +235,13 @@ test("R-DROP M3-4 mergeKeepsExpandedWindowDeduplicatesAndUsesServerCursorLower",
 });
 
 test("mergeFirstPartReplacesOnlyItsRowsAndWholeClearsOmittedGroups", () => {
-  const value = initial();
-  value.groups.get("A")!.rows = [listRow("old", 1)];
-  value.groups.get("B")!.rows = [listRow("other", 2)];
+  const value: PagedGroups = {
+    total: 9,
+    groups: new Map([
+      ["A", listGroup(5, [listRow("old", 1)])],
+      ["B", listGroup(4, [listRow("other", 2)])],
+    ]),
+  };
   const raw = decodePage({ ...issuePageOf([before]), total: 5 }, pageMeta({ group: "A" }), context);
   const merged = mergePages(value, raw, context);
   expect(merged.groups.get("A")?.rows).toEqual([listRow("x", 4)]);

@@ -37,7 +37,7 @@ import type { TRenderQuickActions } from "./list-view-types";
 
 export interface IList {
   viewId?: string;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
   group_by: TIssueGroupByOptions | null;
   orderBy: TIssueOrderByOptions | undefined;

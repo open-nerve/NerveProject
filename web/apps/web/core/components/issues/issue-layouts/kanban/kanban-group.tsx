@@ -52,7 +52,7 @@ interface IKanbanGroup {
   /** The column of the sub-grouping whose lane the board is in, of a board's lanes. */
   lane: IGroupByColumn | undefined;
   issuesMap: Readonly<Record<string, Issue | IssueDetail>>;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   displayProperties: IIssueDisplayProperties | undefined;
   sub_group_by: TIssueGroupByOptions | undefined;
   group_by: TIssueGroupByOptions | undefined;

@@ -5,6 +5,7 @@ import { compareIssueTime, compareRows, issueSortKey, type IssueCatalog } from "
 
 import { beforeIssue, issueMembership, issueParts, subgroupField, type Membership } from "./issue-membership";
 
+import { emptyGroup, GroupsDraft } from "./paged-groups.draft";
 import {
   counterKey,
   counterSupersedes,
@@ -17,25 +18,26 @@ import {
 
 export type SortKey = string | number | bigint | null;
 export type Boundary = { key: SortKey; id: string };
-export type Row = Boundary & { updatedAt: string };
-export type Group = {
+export type Row = Readonly<Boundary & { updatedAt: string }>;
+export type Group = Readonly<{
   total: number;
-  rows: Row[];
+  rows: readonly Row[];
   nextCursor: string | null;
   boundary: Boundary | null;
   cursorBoundary: Boundary | null;
   stale: boolean;
-  subgroups?: Map<string, Group>;
-};
-export type PagedGroups = {
+  subgroups?: ReadonlyMap<string, Group>;
+}>;
+/** A value of a list, never written once given out: the next one shares with it all that is the same (GroupsDraft). */
+export type PagedGroups = Readonly<{
   total: number;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   /** The list is to be read again as a whole, as what has changed is not in its groups alone. */
   stale?: boolean;
-  subgroupTotals?: Map<string, number>;
+  subgroupTotals?: ReadonlyMap<string, number>;
   read?: PageReadMeta;
-  counterEvidence?: Map<string, CounterEvidence>;
-};
+  counterEvidence?: ReadonlyMap<string, CounterEvidence>;
+}>;
 export type PageRange = { lower: Boundary | null; upper: Boundary | null; complete: boolean };
 export type PagePart = { group: string; subgroup?: string };
 export type CounterRef =
@@ -61,11 +63,6 @@ export type ListContext = (
 /** Stable identity for a group or cell; cannot collide on delimiter characters. */
 export function pagePartKey(part: PagePart): string {
   return JSON.stringify([part.group, part.subgroup]);
-}
-
-/** Empty containers are placeholders, never proof that an unrequested part was read. */
-function emptyGroup(): Group {
-  return { total: 0, rows: [], nextCursor: null, boundary: null, cursorBoundary: null, stale: false };
 }
 
 /** Whether the group has any work item: by its cells, if it has them, as one read alone brings its own total only. */
@@ -107,7 +104,7 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
     rowParts: [],
   };
   // A selected page's total belongs to its group/cell, never to outer or its parent.
-  const answer: PageAnswer = { total: meta.part === null ? page.total : 0, groups: new Map(), read };
+  const draft = new GroupsDraft({ total: meta.part === null ? page.total : 0, groups: new Map() });
   const counterKeys = new Set<string>();
   function counter(ref: CounterRef) {
     const key = JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
@@ -116,48 +113,33 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
       read.resetCounters.push({ ...ref });
     }
   }
-  function decodedGroupAt(part: PagePart): Group {
-    let group = answer.groups.get(part.group);
-    if (!group) {
-      group = emptyGroup();
-      answer.groups.set(part.group, group);
-    }
-    if (part.subgroup === undefined) return group;
-    group.subgroups ??= new Map();
-    let cell = group.subgroups.get(part.subgroup);
-    if (!cell) {
-      cell = emptyGroup();
-      group.subgroups.set(part.subgroup, cell);
-    }
-    return cell;
-  }
   function decodeRows(part: PagePart, total: number, data: Issue[], nextCursor: string | null) {
     const key = pagePartKey(part);
     const originalLower = meta.ranges.get(key)?.lower;
     if (!meta.first && !originalLower) throw new Error("Missing continuation boundary");
-    const lower = meta.first ? null : copyBoundary(originalLower ?? null);
+    const lower = meta.first ? null : Object.freeze(copyBoundary(originalLower ?? null));
     const rows = data.map((issue): Row => {
       // Every displayed count is checked even when this list sorts by another field.
       checkedTotal(issue.sub_issues_count);
       checkedTotal(issue.link_count);
       checkedTotal(issue.attachment_count);
       compareIssueTime(issue.updated_at, issue.updated_at);
-      return {
+      return Object.freeze({
         id: issue.id,
         key: issueSortKey(issue, context.query.order_by ?? "-created_at", context.catalog),
         updatedAt: issue.updated_at,
-      };
+      });
     });
     const last = rows.at(-1);
-    const upper = last ? { id: last.id, key: last.key } : null;
-    const group = decodedGroupAt(part);
+    const upper = last ? Object.freeze({ id: last.id, key: last.key }) : null;
+    const group = draft.group(part);
     group.total = checkedTotal(total);
-    group.rows = rows;
+    group.rows = Object.freeze(rows);
     group.nextCursor = nextCursor;
     group.boundary = copyBoundary(upper ?? lower);
     group.cursorBoundary = copyBoundary(upper ?? lower);
-    read.ranges.set(key, { lower, upper, complete: nextCursor === null });
-    read.rowParts.push({ ...part });
+    read.ranges.set(key, Object.freeze({ lower, upper, complete: nextCursor === null }));
+    read.rowParts.push(Object.freeze({ ...part }));
     counter(
       part.subgroup === undefined
         ? { kind: "group", group: part.group }
@@ -166,17 +148,17 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
   }
   if (meta.part !== null) {
     decodeRows(meta.part, page.total, page.data ?? [], page.next_cursor ?? null);
-    return answer;
+    return { ...draft.value, read };
   }
   counter({ kind: "outer" });
   if (page.groups !== undefined) {
     for (const group of page.groups) {
       const part = { group: group.key };
-      const target = decodedGroupAt(part);
+      const target = draft.group(part);
       target.total = checkedTotal(group.total);
       counter({ kind: "group", group: group.key });
       if (group.subgroups !== undefined) {
-        target.subgroups = new Map();
+        target.subgroups ??= new Map();
         for (const cell of group.subgroups) {
           decodeRows({ ...part, subgroup: cell.key }, cell.total, cell.data, cell.next_cursor);
         }
@@ -184,9 +166,9 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
     }
   } else decodeRows({ group: "" }, page.total, page.data ?? [], page.next_cursor ?? null);
   if (page.subgroup_totals !== undefined) {
-    answer.subgroupTotals = new Map();
+    const lanes = draft.subgroupTotals;
     for (const subgroup of page.subgroup_totals) {
-      answer.subgroupTotals.set(subgroup.key, checkedTotal(subgroup.total));
+      lanes.set(subgroup.key, checkedTotal(subgroup.total));
       counter({ kind: "subgroup", subgroup: subgroup.key });
     }
   }
@@ -197,17 +179,17 @@ export function decodePage(page: IssueListPage, meta: PageReadMeta, context: Lis
   }
   for (const ref of meta.resetCounters) {
     if (ref.kind === "subgroup") {
-      if (answer.subgroupTotals) {
-        if (!answer.subgroupTotals.has(ref.subgroup)) answer.subgroupTotals.set(ref.subgroup, 0);
+      if (draft.value.subgroupTotals) {
+        if (!draft.subgroupTotals.has(ref.subgroup)) draft.subgroupTotals.set(ref.subgroup, 0);
         counter(ref);
       }
     } else if (ref.kind !== "outer") {
-      decodedGroupAt(ref);
+      draft.group(ref);
       counter(ref);
     }
   }
-  for (const group of answer.groups.keys()) counter({ kind: "group", group });
-  return answer;
+  for (const group of draft.value.groups.keys()) counter({ kind: "group", group });
+  return { ...draft.value, read };
 }
 
 export type Before = { kind: "known"; issue: Issue } | { kind: "absent" } | { kind: "unknown" };
@@ -223,15 +205,6 @@ export type GroupChangeResult = { value: PagedGroups; verifyIds: string[] };
 export function groupAt(value: PagedGroups, part: PagePart): Group | undefined {
   const group = value.groups.get(part.group);
   return part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup);
-}
-function ensureGroup(value: PagedGroups, part: PagePart): Group {
-  let group = value.groups.get(part.group);
-  if (!group) value.groups.set(part.group, (group = emptyGroup()));
-  if (part.subgroup === undefined) return group;
-  group.subgroups ??= new Map();
-  let cell = group.subgroups.get(part.subgroup);
-  if (!cell) group.subgroups.set(part.subgroup, (cell = emptyGroup()));
-  return cell;
 }
 /** The parts that have rows of their own: the groups, or the cells of those divided into lanes. */
 export function rowParts(value: PagedGroups): PagePart[] {
@@ -260,12 +233,15 @@ function counterValue(value: PagedGroups, ref: CounterRef): number {
       ? (value.subgroupTotals?.get(ref.subgroup) ?? 0)
       : (groupAt(value, ref)?.total ?? 0);
 }
-function setCounter(value: PagedGroups, ref: CounterRef, total: number) {
+function setCounter(draft: GroupsDraft, ref: CounterRef, total: number) {
   checkedTotal(total);
-  if (ref.kind === "outer") value.total = total;
-  else if (ref.kind === "subgroup") (value.subgroupTotals ??= new Map()).set(ref.subgroup, total);
-  else ensureGroup(value, ref).total = total;
+  if (ref.kind === "outer") draft.value.total = total;
+  else if (ref.kind === "subgroup") draft.subgroupTotals.set(ref.subgroup, total);
+  // A group whose count stays the same is not copied for it.
+  else if (groupAt(draft.value, ref)?.total !== total) draft.group(ref).total = total;
 }
+const sorted = (rows: Iterable<Row>, context: ListContext): readonly Row[] =>
+  Object.freeze([...rows].toSorted((a, b) => compareRows(a, b, context.query.order_by ?? "-created_at")));
 function farther(a: Boundary | null, b: Boundary | null, context: ListContext): Boundary | null {
   return copyBoundary(!a || (b && compareRows(a, b, context.query.order_by ?? "-created_at") < 0) ? b : a);
 }
@@ -279,10 +255,10 @@ function counterParts(value: PagedGroups, ref: CounterRef): PagePart[] {
 }
 function counterRows(value: PagedGroups, ref: CounterRef): RowEvidence {
   const groups = counterParts(value, ref).map((part) => groupAt(value, part));
-  return {
-    rows: groups.flatMap((group) => group?.rows ?? []),
+  return Object.freeze({
+    rows: Object.freeze(groups.flatMap((group) => group?.rows ?? [])),
     complete: groups.every((group) => !group || group.nextCursor === null),
-  };
+  });
 }
 function counterSource(value: PagedGroups, ref: CounterRef): CounterEvidence {
   const sourceID = value.read?.sourceID ?? 0;
@@ -296,20 +272,18 @@ function counterSource(value: PagedGroups, ref: CounterRef): CounterEvidence {
 
 /** Merge owns exactly the response write set; continuation totals replace local totals. */
 export function mergePages(value: PagedGroups, answer: PageAnswer, context: ListContext): PagedGroups {
-  const merged = structuredClone(answer.read.part === null ? answer : value);
-  if (answer.read.part === null) delete merged.counterEvidence;
-  else {
-    merged.counterEvidence ??= new Map();
+  const draft = new GroupsDraft(answer.read.part === null ? answer : value);
+  if (answer.read.part !== null) {
     const refs = counters(value).concat(counters(answer));
     for (const part of answer.read.rowParts) {
       if (part.subgroup !== undefined) refs.push({ kind: "subgroup", subgroup: part.subgroup });
     }
     for (const ref of refs) {
-      if (!merged.counterEvidence.has(counterKey(ref)))
-        merged.counterEvidence.set(counterKey(ref), counterSource(value, ref));
+      if (!draft.counterEvidence.has(counterKey(ref)))
+        draft.counterEvidence.set(counterKey(ref), counterSource(value, ref));
     }
     for (const ref of answer.read.resetCounters) {
-      merged.counterEvidence.set(counterKey(ref), {
+      draft.counterEvidence.set(counterKey(ref), {
         ...counterSource(answer, ref),
         read: structuredClone(pageEvidence(answer)),
       });
@@ -319,20 +293,32 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
   for (const part of parts) {
     const old = groupAt(value, part);
     const raw = groupAt(answer, part) ?? emptyGroup();
-    const target = ensureGroup(merged, part);
+    const target = draft.group(part);
     const rows = new Map<string, Row>();
-    for (const row of answer.read.first ? [] : (old?.rows ?? [])) rows.set(row.id, { ...row });
-    for (const row of raw.rows) rows.set(row.id, { ...row });
-    target.rows = [...rows.values()].toSorted((a, b) => compareRows(a, b, context.query.order_by ?? "-created_at"));
+    for (const row of answer.read.first ? [] : (old?.rows ?? [])) rows.set(row.id, row);
+    for (const row of raw.rows) rows.set(row.id, row);
+    target.rows = sorted(rows.values(), context);
     target.boundary = farther(old?.boundary ?? null, raw.boundary, context);
     target.cursorBoundary = copyBoundary(raw.cursorBoundary);
     target.nextCursor = raw.nextCursor;
     // A later page says nothing of the rows before it: those to be read again still are.
     target.stale = raw.stale || (!answer.read.first && !!old?.stale);
   }
-  for (const ref of answer.read.resetCounters) setCounter(merged, ref, counterValue(answer, ref));
-  if (value.stale && !answer.read.first) merged.stale = true;
-  return merged;
+  for (const ref of answer.read.resetCounters) setCounter(draft, ref, counterValue(answer, ref));
+  if (value.stale && !answer.read.first) draft.value.stale = true;
+  return draft.value;
+}
+
+/**
+ * Marks the places to be read again and copies none but them: the value itself where all of them are marked already.
+ * For a place it has never had, or cannot name (null), the whole list is, as no read of its parts brings that.
+ */
+export function markStale(value: PagedGroups, places: readonly (PagePart | null)[]): PagedGroups {
+  const fresh = places.filter((place) => !((place && groupAt(value, place)) ?? value).stale);
+  if (!fresh.length) return value;
+  const draft = new GroupsDraft(value);
+  for (const place of fresh) (place && groupAt(value, place) ? draft.group(place) : draft.value).stale = true;
+  return draft.value;
 }
 
 /** Shared placement/count mechanics; replay supplies only its response-owned write set. */
@@ -353,19 +339,19 @@ export function applyGroupChange(
   const superseded = (ref: CounterRef) =>
     !options && counterSupersedes(value.counterEvidence?.get(counterKey(ref)) ?? counterSource(value, ref), change);
   if (!options && counters(value).every(superseded)) return { value, verifyIds: [] };
-  const result = structuredClone(value);
+  const draft = new GroupsDraft(value);
+  const result = draft.value;
   const relevant = issueParts(before, context).concat(issueParts(change.after, context));
   if (change.drop) relevant.push(change.drop);
   const whole = !options || options.answer.read.part === null;
   if (whole)
     for (const part of relevant) {
-      ensureGroup(result, part);
-      if (part.subgroup !== undefined)
-        (result.subgroupTotals ??= new Map()).set(part.subgroup, result.subgroupTotals?.get(part.subgroup) ?? 0);
+      if (!groupAt(result, part)) draft.group(part);
+      if (part.subgroup !== undefined && !result.subgroupTotals?.has(part.subgroup))
+        draft.subgroupTotals.set(part.subgroup, 0);
     }
   const refs = whole ? counters(result) : options.answer.read.resetCounters;
   const parts = whole ? rowParts(result) : options.answer.read.rowParts;
-  result.counterEvidence ??= new Map();
   const uncertain = new Set<string>();
   const verifyIds = new Set<string>();
   function mark(ref: CounterRef) {
@@ -383,7 +369,7 @@ export function applyGroupChange(
     if (superseded(ref)) continue;
     const next = issueMembership(change.after, context, ref);
     const evidence = value.counterEvidence?.get(counterKey(ref)) ?? counterSource(value, ref);
-    result.counterEvidence.set(counterKey(ref), structuredClone(evidence));
+    draft.counterEvidence.set(counterKey(ref), evidence);
     const proven = !options ? priorCounterMembership(evidence, change, context, ref, heldSources) : undefined;
     if (proven?.inferred) verifyIds.add(change.id);
     const old =
@@ -403,15 +389,13 @@ export function applyGroupChange(
       if (affected) mark(ref);
       continue;
     }
-    if (options?.phase !== "after") setCounter(result, ref, counterValue(result, ref) + Number(next) - Number(old));
-    if (result.counterEvidence) {
-      const source = result.counterEvidence.get(counterKey(ref)) ?? counterSource(value, ref);
-      source.confirmed.set(change.id, { updatedAt: change.after?.updated_at ?? null, member: next });
-      result.counterEvidence.set(counterKey(ref), source);
-    }
+    if (options?.phase !== "after") setCounter(draft, ref, counterValue(result, ref) + Number(next) - Number(old));
+    const fact = { updatedAt: change.after?.updated_at ?? null, member: next };
+    const confirmed = new Map(evidence.confirmed).set(change.id, fact);
+    draft.counterEvidence.set(counterKey(ref), { ...evidence, confirmed });
   }
   for (const part of parts) {
-    const group = ensureGroup(result, part);
+    const { rows } = groupAt(result, part) ?? draft.group(part);
     const ref = partCounter(part);
     if (superseded(ref)) continue;
     const next = issueMembership(change.after, context, ref);
@@ -421,36 +405,35 @@ export function applyGroupChange(
         : options
           ? options.old(ref)
           : priorRowMembership(counterRows(value, ref), change, context, ref);
-    const affected = old !== false || next !== false || group.rows.some((row) => row.id === change.id);
+    const affected = old !== false || next !== false || rows.some((row) => row.id === change.id);
     if ((options?.phase === "unknown" || old === undefined || next === undefined) && affected) {
-      group.stale = true;
+      draft.group(part).stale = true;
       continue;
     }
-    if (uncertain.has(pagePartKey(part))) group.stale = true;
+    if (uncertain.has(pagePartKey(part))) draft.group(part).stale = true;
     if (!affected) continue;
-    group.rows = group.rows.filter((row) => row.id !== change.id);
+    const group = draft.group(part);
+    group.rows = Object.freeze(rows.filter((row) => row.id !== change.id));
     if (!next || !change.after) continue;
-    const row: Row = {
+    const row: Row = Object.freeze({
       id: change.id,
       key: issueSortKey(change.after, context.query.order_by ?? "-created_at", context.catalog),
       updatedAt: change.after.updated_at,
-    };
+    });
     const drop = change.drop && pagePartKey(change.drop) === pagePartKey(part);
     if (drop) group.boundary = farther(group.boundary, row, context);
     if (
       drop ||
       group.nextCursor === null ||
       (group.boundary && compareRows(row, group.boundary, context.query.order_by ?? "-created_at") <= 0)
-    ) {
-      group.rows.push(row);
-      group.rows = group.rows.toSorted((a, b) => compareRows(a, b, context.query.order_by ?? "-created_at"));
-    }
+    )
+      group.rows = sorted([...group.rows, row], context);
   }
   // A lane parent has no rows but must report uncertainty in its independent count.
   if (subgroupField(context))
     for (const [key, group] of result.groups) {
       if ([...(group.subgroups?.keys() ?? [])].some((subgroup) => uncertain.has(pagePartKey({ group: key, subgroup }))))
-        group.stale = true;
+        draft.group({ group: key }).stale = true;
     }
   return { value: result, verifyIds: [...verifyIds] };
 }

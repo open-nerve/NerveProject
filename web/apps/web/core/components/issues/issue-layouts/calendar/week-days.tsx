@@ -22,7 +22,7 @@ type Props = {
   calendarLayout: TCalendarLayouts;
   showWeekends: boolean;
   issues: Record<string, Issue | IssueDetail> | undefined;
-  groups: Map<string, Group>;
+  groups: ReadonlyMap<string, Group>;
   week: ICalendarWeek | undefined;
   quickActions: TRenderQuickActions;
   loadMoreIssues: (dateString: string) => void;

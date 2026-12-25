@@ -88,7 +88,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
 
   const calendar = usePageIssueFilters(storeType)?.displayFilters?.calendar;
 
-  const groups = (issues.groups ?? new Map()) as Map<string, Group>;
+  const groups = issues.groups ?? new Map<string, Group>();
 
   const layout = calendar?.layout ?? "month";
   const showWeekends = calendar?.show_weekends ?? false;
