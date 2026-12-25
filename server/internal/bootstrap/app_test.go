@@ -48,7 +48,9 @@ var testWebUI = fstest.MapFS{
 
 const unreachableDB = "postgres://nobody@127.0.0.1:1/nowhere"
 
-var client = &http.Client{Timeout: 5 * time.Second}
+// client is more patient than any world's server: a request that takes too
+// long is ended by the limits of the world it is sent to.
+var client = &http.Client{Timeout: time.Minute}
 
 // roomy is a rate no test here reaches; the tests of a limit set their own.
 var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
@@ -114,6 +116,19 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 		Files:        testFilesConfig(t),
 		Log:          config.LogConfig{Level: "error", Format: "text"},
 	}
+}
+
+// patientRequests configures the world of a test whose requests wait on
+// purpose, behind rows it holds while it probes them or behind one another at
+// a project's write gate. How long they wait is up to the machine and not what
+// the test is about, so each limit that ends such a request ends it far past
+// the wait: any one left at testConfig's few seconds fails the test on a busy
+// machine. What a limit does when it ends a wait has tests of its own
+// (lock_timeout_test.go, gate_test.go).
+func patientRequests(cfg *config.Config) {
+	const patience = 30 * time.Second
+	cfg.Server.RequestTimeout, cfg.Server.WriteTimeout = patience, patience
+	cfg.Database.LockTimeout, cfg.Issue.WriteGate.MaxWait = patience, patience
 }
 
 // buildApp wires the app, serving testWebUI, and closes it when the test ends.

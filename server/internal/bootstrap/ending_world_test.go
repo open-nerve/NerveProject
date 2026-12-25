@@ -11,6 +11,7 @@ import (
 
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -45,21 +46,30 @@ type endingWorld struct {
 
 func newEndingWorld(t *testing.T) endingWorld {
 	t.Helper()
-	return newEndingWorldOnRequests(t, nil)
+	return newEndingWorldWith(t, func(*config.Config) {})
 }
 func newObservedEndingWorld(t *testing.T) endingWorld {
 	t.Helper()
-	return newEndingWorldOnRequests(t, &requestQueries{})
+	return newEndingWorldOnRequests(t, func(*config.Config) {}, &requestQueries{})
 }
-func newEndingWorldOnRequests(t *testing.T, requests *requestQueries) endingWorld {
+
+// newEndingWorldWith is newEndingWorld in an app whose configuration,
+// testConfig's, configure changes first.
+func newEndingWorldWith(t *testing.T, configure func(*config.Config)) endingWorld {
+	t.Helper()
+	return newEndingWorldOnRequests(t, configure, nil)
+}
+func newEndingWorldOnRequests(t *testing.T, configure func(*config.Config), requests *requestQueries) endingWorld {
 	t.Helper()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
+	cfg := testConfig(t, dbURL, false)
+	configure(&cfg)
 	var base string
 	if requests == nil {
-		base = startApp(t, testConfig(t, dbURL, false), migrations.FS())
+		base = startApp(t, cfg, migrations.FS())
 	} else {
-		base = startObservedApp(t, testConfig(t, dbURL, false), requests)
+		base = startObservedApp(t, cfg, requests)
 	}
 	w := endingWorld{requests: requests, contract: contract, base: base, pool: openPool(t, dbURL),
 		tokens: map[string]string{}, ids: map[string]uuid.UUID{}}

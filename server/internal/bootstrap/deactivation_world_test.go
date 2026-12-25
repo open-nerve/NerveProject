@@ -38,7 +38,14 @@ type deactivationWorld struct {
 
 func newDeactivationWorld(t *testing.T) deactivationWorld {
 	t.Helper()
-	w := deactivationWorld{endingWorld: newEndingWorld(t)}
+	return newDeactivationWorldWith(t, func(*config.Config) {})
+}
+
+// newDeactivationWorldWith is newDeactivationWorld in an app whose
+// configuration, testConfig's, configure changes first.
+func newDeactivationWorldWith(t *testing.T, configure func(*config.Config)) deactivationWorld {
+	t.Helper()
+	w := deactivationWorld{endingWorld: newEndingWorldWith(t, configure)}
 	w.url = w.pool.Config().ConnString()
 	if status, body := call(t, w.contract, http.MethodPost, w.base+"/api/v0/workspaces", w.tokens["carol"], `{"name":"gamma","slug":"gamma"}`); status !=
 		http.StatusCreated {

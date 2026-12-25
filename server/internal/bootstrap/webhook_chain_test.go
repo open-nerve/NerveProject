@@ -96,9 +96,10 @@ func jobState(t *testing.T, pool *pgxpool.Pool, id int64) string {
 // webhook the token it carries, as no write starts a chain while the webhook has one. Released, the receiver answers
 // each request in 200 ms; sampled every 20 ms, River holds at most one unfinished webhook.drain of the webhook (two
 // read twice in a row would be two chains; once, a handover's instant, re-107 m10 ②) and no delivery is sent twice.
-// Once quiet, the webhook has no pending row and no chain, and each write was logged once.
+// Once quiet, the webhook has no pending row and no chain, and each write was logged once. The last of the 19 to pass
+// the project's write gate waits there for the others, however long they take (patientRequests).
 func TestWebhookChainIsOneDrainPerWebhook(t *testing.T) {
-	w := newIssueWorld(t)
+	w := newIssueWorldWith(t, patientRequests)
 	item := w.newWorkItem(t)
 	held := make(chan struct{})
 	var once sync.Once

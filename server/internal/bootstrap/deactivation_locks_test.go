@@ -47,11 +47,12 @@ import (
 // Docs; each FOR NO KEY UPDATE, no stronger, no weaker; never gamma, where he
 // is no member, nor delta, where his membership ended. Then it is done, at a
 // moment no earlier than the release of delta's invitation, its last lock
-// before the clock, nor of beta, his last workspace's (3.3).
+// before the clock, nor of beta, his last workspace's (3.3). deactivateMe, one
+// request, outlasts the probes of all seven waits (patientRequests).
 func TestEachLockOfADeactivationIsItsStrength(t *testing.T) {
 	for _, p := range deactivationPaths {
 		t.Run(p.name, func(t *testing.T) {
-			w := newDeactivationWorld(t)
+			w := newDeactivationWorldWith(t, patientRequests)
 			w.clears(t, w.ops, w.lab)
 			able, delta := w.carolsWithBob(t, "able", false), w.carolsWithBob(t, "delta", true)
 			kappa, toKappa := w.bobsAlone(t, "kappa")
