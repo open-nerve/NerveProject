@@ -12,9 +12,22 @@ const isImage = ({ type }: Node) => type.name === "image" || type.name === "imag
 const isList = ({ type }: Node) => type.isInGroup("list");
 
 /**
+ * Whether an empty block is what the parser has left of an element that held only the image: a heading that the image is
+ * put behind, or the paragraph that a list item starts with, whose image comes next in it or behind the list. A paragraph
+ * that held only an image is not one of these, as it is passed over.
+ */
+const heldImage = (doc: Node, end: number, image: number) => {
+  const $end = doc.resolve(end);
+  const block = $end.nodeBefore!;
+  // nothing but the ends of blocks is between the two
+  if (!block.isTextblock || block.childCount || image - end !== $end.depth - doc.resolve(image).depth) return false;
+  return block.type.name !== "paragraph" || ($end.depth > 1 && $end.index() === 1 && isList($end.node(-1)));
+};
+
+/**
  * The slice without its ends, as far as they hold nothing but images that are left out. A block that held only one would
- * be an empty block at the end of the paste. So would the paragraph that the parser gives a list item to start with,
- * before it puts the image behind the list. What belongs to a table is taken whole, as its cells hold each other in place.
+ * be an empty block at the end of the paste. One that was copied empty stays, and so does all that is on its other side.
+ * What belongs to a table is taken whole, as its cells hold each other in place.
  *
  * The block next to what is cut off was copied whole, and stays so. Only a list goes on in the one that it is pasted
  * into, as it does with all its items.
@@ -23,8 +36,10 @@ const trimEnds = (slice: Slice, doc: Node, isLeftOut: (node: Node) => boolean, i
   const leftOut: number[] = [];
   const kept: { from: number; to: number }[] = [];
   doc.descendants((node, pos) => {
-    if (isLeftOut(node)) leftOut.push(pos);
-    else if (node.isLeaf || node.type.spec.tableRole) {
+    if (isLeftOut(node)) {
+      leftOut.push(pos);
+      if (kept.length && heldImage(doc, kept.at(-1)!.to, pos)) kept.pop();
+    } else if (!node.childCount || node.type.spec.tableRole) {
       kept.push({ from: pos, to: pos + node.nodeSize });
       return false;
     }

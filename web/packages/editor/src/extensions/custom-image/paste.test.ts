@@ -81,11 +81,35 @@ it.each([
     after: "<p>ab</p><ul><li><p></p><blockquote><p>x</p></blockquote></li></ul>",
     alone: "<ul><li><p></p><blockquote><p>x</p></blockquote></li></ul>",
   },
-  // an empty paragraph that was copied is no such thing
-  { pasted: "<p>x</p><p></p>", after: "<p>abx</p><p></p>", alone: "<p>x</p><p></p>" },
+  { pasted: `<p>x</p><h2>${IMAGE}</h2>`, after: "<p>abx</p>", alone: "<p>x</p>" },
+  { pasted: `<pre>${IMAGE}</pre><p>x</p>`, after: "<p>ab</p><p>x</p>", alone: "<p>x</p>" },
+  { pasted: `<p>x</p><ul><li><p></p>${IMAGE}</li></ul>`, after: "<p>abx</p>", alone: "<p>x</p>" },
 ])("leaves nothing at the ends of a paste for the images there: $pasted", async ({ pasted, after, alone }) => {
   expect(await paste(pasted, "<p>ab|</p>")).toBe(after);
   expect(await paste(pasted, "<p>|</p>")).toBe(alone);
+});
+
+// An empty block that was copied is no such thing, on either side of the image.
+it.each([
+  { pasted: "<p>x</p><p></p>", left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p><p></p>${IMAGE}`, left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p><p></p><p>${IMAGE}</p>`, left: "<p>abx</p><p></p>" },
+  { pasted: `<p>x</p>${IMAGE}<p></p>`, left: "<p>abx</p><p></p>" },
+  { pasted: `${IMAGE}<p></p><p>x</p>`, left: "<p>ab</p><p></p><p>x</p>" },
+  { pasted: `<p>x</p><blockquote><p></p>${IMAGE}</blockquote>`, left: "<p>abx</p><blockquote><p></p></blockquote>" },
+  { pasted: `<p>x</p><h2></h2><p>${IMAGE}</p><p></p>`, left: "<p>abx</p><h2></h2><p></p>" },
+  { pasted: `${list("x", "")}`, left: "<p>abx</p><ul><li><p></p></li></ul>" },
+  { pasted: `<ul><li>x</li><li></li><li>${IMAGE}</li></ul>`, left: "<p>abx</p><ul><li><p></p></li></ul>" },
+])("keeps the empty blocks next to such an image: $pasted", async ({ pasted, left }) => {
+  expect(await paste(pasted, "<p>ab|</p>")).toBe(left);
+});
+
+// A table that is pasted alone is written over the cells from there on. One with something behind it goes into the cell.
+it("pastes a table with an empty paragraph and an image behind it into a cell, not over it", async () => {
+  const into = table("<td><p>ab|</p></td>");
+  const inside = await paste(`${table("<td>x</td>")}<p></p>`, into);
+  expect(inside).toContain("ab");
+  expect(await paste(`${table("<td>x</td>")}<p></p>${IMAGE}`, into)).toBe(inside);
 });
 
 it.each([
