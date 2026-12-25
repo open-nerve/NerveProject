@@ -67,6 +67,38 @@ it("only reads the first page on mount, shows native metadata with neutral contr
   expect(document.querySelector("img")).toBeNull();
   expect(tab.nerve.calls).toHaveLength(1);
 });
+it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
+  await render();
+  const [row, refresh] = [document.querySelector("li"), tab.button("content_files.refresh")];
+  const shown = () => [document.querySelector("li") === row, document.activeElement === refresh, refresh.disabled];
+  const says = () => document.body.textContent!.includes("content_files.reading");
+  await act(async () => {
+    refresh.focus();
+    refresh.click();
+    refresh.click();
+  });
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  expect([...shown(), says()]).toEqual([true, true, false, true]);
+  await act(async () =>
+    tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor: null }))
+  );
+  expect([...shown(), says()]).toEqual([true, true, false, false]);
+  expect(tab.nerve.calls).toHaveLength(2);
+});
+it("is busy, and says nothing of it, as the files are read again after a deletion", async () => {
+  await render();
+  await open();
+  await tab.click("content_files.confirm_delete");
+  await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+  tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent());
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, read again"));
+  const files = tab.button("content_files.refresh").closest("[aria-busy]")!;
+  const shown = () => [files.getAttribute("aria-busy"), files.textContent!.includes("content_files.reading")];
+  expect([...shown(), tab.button("content_files.refresh").disabled]).toEqual(["true", false, false]);
+  await act(async () => tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null })));
+  expect(shown()).toEqual(["false", false]);
+  expect(files.textContent).toContain("content_files.empty");
+});
 it("rejected deletion stays open with its row and a focused error; another explicit attempt can succeed", async () => {
   await render();
   await open();

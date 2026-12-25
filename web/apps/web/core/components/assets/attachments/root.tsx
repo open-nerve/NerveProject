@@ -43,6 +43,11 @@ export const Attachments = observer(function Attachments({
   const refresh = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
+  // whether the user has asked for the read that is out
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!resource.loading) setAsked(false);
+  }, [resource.loading]);
   useEffect(() => {
     void resource.load().catch(() => undefined);
   }, [resource]);
@@ -63,8 +68,13 @@ export const Attachments = observer(function Attachments({
   }, [returning, upload, pickerExpected, resource.loading]);
   if (!view.current) return null;
   const selected = selection?.resource === resource ? selection.row : undefined;
+  const unread = resource.nextCursor === undefined;
+  const ask = (read: () => Promise<void>) => {
+    setAsked(true);
+    if (!resource.loading) void read().catch(() => undefined);
+  };
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" aria-busy={resource.loading}>
       {upload && (
         <AttachmentPicker
           input={picker}
@@ -77,18 +87,15 @@ export const Attachments = observer(function Attachments({
         />
       )}
       <div className="flex items-center justify-between">
+        {/* What is held stays as it is read again: that is said only to the user who asked for it. */}
         <p aria-live="polite" className="text-13 text-secondary">
-          {resource.loading ? t("content_files.reading") : resource.rows.length === 0 ? t("content_files.empty") : null}
+          {resource.loading && (unread || asked)
+            ? t("content_files.reading")
+            : !unread && resource.rows.length === 0
+              ? t("content_files.empty")
+              : null}
         </p>
-        <Button
-          ref={refresh}
-          type="button"
-          variant="secondary"
-          disabled={resource.loading}
-          onClick={() => {
-            void resource.retryRead().catch(() => undefined);
-          }}
-        >
+        <Button ref={refresh} type="button" variant="secondary" onClick={() => ask(() => resource.retryRead())}>
           {t("content_files.refresh")}
         </Button>
       </div>
@@ -113,14 +120,7 @@ export const Attachments = observer(function Attachments({
         }
       />
       {resource.nextCursor && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={resource.loading}
-          onClick={() => {
-            void resource.more().catch(() => undefined);
-          }}
-        >
+        <Button type="button" variant="secondary" onClick={() => ask(() => resource.more())}>
           {t("content_files.more")}
         </Button>
       )}

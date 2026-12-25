@@ -8,12 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, type Call } from "@/lib/auth/fake-nerve";
-import { issueReactionOf } from "@/store/issue/fake-issues";
+import { attachmentOf } from "@/store/asset/fake-assets";
+import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
 vi.mock("@/lib/auth/use-session", () => ({ useSession: () => ({ status: "signed-in", loginId: "images" }) }));
+const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 vi.mock("@/lib/store-context", async () => ({
+  get rootStore() {
+    return bound.app;
+  },
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
@@ -30,6 +35,7 @@ beforeEach(async () => {
   localStorage.clear();
   editorDOM();
   tab = await bodyImagesTab();
+  bound.app = tab.app;
 });
 afterEach(async () => {
   await tab?.dispose();
@@ -93,6 +99,86 @@ it.each(KINDS)("%s: is busy while the work item is read again, every control sta
   await read;
   expect(busy()).toBe("false");
 });
+
+it.each(["detail", "peek"] as const)(
+  "%s: each section shows what it has while it is read again, and says nothing of that",
+  async (kind) => {
+    const { id } = tab.issue;
+    const [child, grandchild] = [{ sub_issues_count: 1, parent_id: id }, { parent_id: "child" }];
+    const has: Record<string, unknown[]> = {
+      [`${id}/links`]: [{ ...issueLinkOf("link", id), title: "Its link" }],
+      [`${id}/attachments`]: [attachmentOf("its-file")],
+      [`${id}/activities`]: [{ ...issueActivityOf("activity", id), new_value: "Its former name" }],
+      [`${id}/sub-issues`]: [{ ...issueDetailOf("child"), ...child, name: "Its child" }],
+      "child/sub-issues": [{ ...issueDetailOf("grandchild"), ...grandchild, name: "Its grandchild" }],
+      [`${id}/relations`]: [
+        {
+          id: "relation",
+          relation_type: "blocking",
+          created_at: "2026-10-29T00:00:00Z",
+          issue: issueDetailOf("Blocked"),
+        },
+      ],
+    };
+    const { respond } = tab.nerve;
+    tab.control.core = (call) =>
+      call.answer(json(200, { ...tab.canonical(), link_count: 1, attachment_count: 1, sub_issues_count: 1 }));
+    const answer = (call: Call) => {
+      const data = has[call.path.replace("/api/v0/issues/", "")];
+      if (call.path === "/api/v0/issues/child") call.answer(json(200, { ...issueDetailOf("child"), ...child }));
+      else if (data) call.answer(json(200, { data, next_cursor: null }));
+      else respond!(call);
+    };
+    tab.nerve.respond = answer;
+    await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(id)));
+    await open(kind);
+    // Its links and its sub-work items are shown to begin with; what is under one of these is not.
+    for (const name of ["common.relations1", "content_files.title1", "common.sub_work_items"]) {
+      // oxlint-disable-next-line no-await-in-loop -- each is pressed once the one before is open
+      await tab.click(name);
+    }
+    await settled();
+    const words = () => document.body.textContent!;
+    const before = words();
+    const things = [
+      "Its link",
+      "its-file.txt",
+      "Its former name",
+      "Its child",
+      "Its grandchild",
+      "Blocked",
+      "Original comment",
+    ];
+    expect(things.filter((thing) => !before.includes(thing))).toEqual([]);
+    const reads: Call[] = [];
+    tab.nerve.respond = (call) => void reads.push(call);
+    const { activity, comment, link, reaction, relation, subIssues } = tab.app.issue.issueDetail;
+    await act(async () => {
+      for (const read of [
+        activity.fetchActivities,
+        comment.fetchComments,
+        link.fetchLinks,
+        reaction.fetchReactions,
+        relation.fetchRelations,
+        subIssues.fetchSubIssues,
+      ])
+        void read("ws", "A", id).catch(() => undefined);
+    });
+    await tab.click("common.sub_work_items");
+    expect(words(), "its child closed").not.toContain("Its grandchild");
+    await tab.click("common.sub_work_items");
+    await settled();
+    const paths = ["links", "activities", "comments", "reactions", "relations", "sub-issues"];
+    expect(new Set(reads.map(({ path }) => path.replace("/api/v0/issues/", "")))).toEqual(
+      new Set([...paths.map((path) => `${id}/${path}`), "child/sub-issues"])
+    );
+    expect(words()).toBe(before);
+    tab.nerve.respond = answer;
+    await act(async () => reads.forEach(answer));
+    await settled();
+    expect(words()).toBe(before);
+  }
+);
 
 describe.each(["the work item", "its comment"] as const)("a reaction to %s", (of) => {
   it.each(KINDS)("%s: is sent once, what was pressed keeping the focus until all is read again", async (kind) => {
