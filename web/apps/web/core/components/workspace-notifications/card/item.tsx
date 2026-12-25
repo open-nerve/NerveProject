@@ -97,7 +97,10 @@ export const NotificationItem = observer(function NotificationItem({ notificatio
           <Avatar size="lg" fallback={initial} />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <NotificationSentence notification={notification} />
+          {/* room for the actions, which always show on a screen that nothing hovers (actions.tsx) */}
+          <span className="[@media(hover:none)]:pr-17">
+            <NotificationSentence notification={notification} />
+          </span>
           {excerpt !== null && (
             <span className="line-clamp-2 text-caption-sm-regular break-words text-secondary">{excerpt}</span>
           )}
