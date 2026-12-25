@@ -20,16 +20,15 @@ export function useWorkItemCommandContext() {
     if (!held || held.workspace_id !== workspace.id || held.project_id !== projectId) return undefined;
     const project = root.rootStore.projectRoot.project.getProjectById(held.project_id);
     if (!project || project.workspace_id !== workspace.id) return undefined;
-    const user = root.rootStore.user;
-    const role = user.permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id);
+    const { permission } = root.rootStore.user;
+    const role = permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, project.id);
     const member = role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER;
     return {
       issue: held,
       project,
       workspaceSlug,
       canEdit: member && !held.archived_at && !project.archived_at,
-      canDelete:
-        member && !project.archived_at && (held.created_by_id === user.data?.id || role === EUserPermissions.ADMIN),
+      canDelete: permission.canDeleteIssue(workspaceSlug, held),
     };
   };
   return { root, read, capture };

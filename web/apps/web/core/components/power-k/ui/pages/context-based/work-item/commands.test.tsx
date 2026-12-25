@@ -12,7 +12,7 @@ import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
-import { loadProjects } from "@/store/project/fake-projects";
+import { loadProject, loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -203,6 +203,20 @@ it.each([
     }
   }
 );
+
+it("offers an admin neither a change nor the deletion of a work item whose project is archived", async () => {
+  await setup(20);
+  expect(["change_work_item_state", "delete_work_item"].map((id) => command(id).isEnabled(ctx))).toEqual([true, true]);
+  const archived = { ...tab.project, member_role: 20, archived_at: "2026-10-30T00:00:00Z" } as const;
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, archived));
+  expect(command("copy_work_item_title").isVisible(ctx)).toBe(true);
+  expect(["change_work_item_state", "delete_work_item"].map((id) => command(id).isEnabled(ctx))).toEqual([
+    false,
+    false,
+  ]);
+  await start("delete_work_item");
+  expect(tab.app.commandPalette.isDeleteIssueModalOpen).toBe(false);
+});
 
 it("oldContextCannotMutateNewIssue after A to B to A, or copy its title from a retained action", async () => {
   await setup();
