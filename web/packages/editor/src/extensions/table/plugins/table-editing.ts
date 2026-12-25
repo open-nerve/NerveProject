@@ -152,7 +152,7 @@ export const inWholeTable =
           for (const step of [...whole.steps, ...change.steps]) tr.step(step);
           tr.setSelection(change.selection.getBookmark().resolve(tr.doc));
           if (change.scrolledIntoView) tr.scrollIntoView();
-          // Where it only selects something, there is nothing to undo or to save.
+          // Where it only selects something, or has changed nothing in the end, there is nothing to undo or to save.
           if (!change.docChanged) tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false).setMeta("preventUpdate", true);
           dispatch(tr);
         })
