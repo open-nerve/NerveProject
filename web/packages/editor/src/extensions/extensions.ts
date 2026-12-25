@@ -32,6 +32,7 @@ import {
 // types
 import type { IEditorProps } from "@/types";
 // local imports
+import { AttributeTypesExtension } from "./attribute-types";
 import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
@@ -100,6 +101,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomCodeBlockExtension,
     CustomCodeInlineExtension,
     StoredHTMLExtension(),
+    AttributeTypesExtension,
     LineBreakExtension,
     CompositionExtension,
     MarkdownPasteExtension.configure({

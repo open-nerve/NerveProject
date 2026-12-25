@@ -43,7 +43,7 @@ export const InlineTagExtension = Mark.create({
       tag: { rendered: false, parseHTML: (element) => element.localName },
       title: stringAttribute("title"),
       // tells one from an equal one around it: ProseMirror would make one of the two
-      level: { rendered: false, parseHTML: levelOf },
+      level: { default: 0, rendered: false, parseHTML: levelOf },
     };
   },
 
