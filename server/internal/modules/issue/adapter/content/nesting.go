@@ -48,7 +48,7 @@ type nesting struct {
 	formats []format         // the formatting elements open, the innermost last
 	tables  []level          // the tables open, each with the cell open in it, the innermost last
 	left    map[string][]int // for each start tag left out, by name, how many kept after it are open
-	ended   []*link          // the links that the last tag has surely ended
+	ended   []*link          // the links that have surely ended, until they are taken
 }
 
 // format is an open formatting element.
@@ -154,6 +154,16 @@ func (n *nesting) openFormat(name string) bool {
 	}
 	n.formats = append(n.formats, format{name: name, blocks: len(n.blocks)})
 	return true
+}
+
+// attach has a link end with the formatting element that was opened last.
+func (n *nesting) attach(link *link) { n.formats[len(n.formats)-1].link = link }
+
+// takeEnded takes the links that have surely ended since it was last called.
+func (n *nesting) takeEnded() []*link {
+	ended := n.ended
+	n.ended = nil
+	return ended
 }
 
 // forgetLinks has the links that are open in the innermost cell never end.

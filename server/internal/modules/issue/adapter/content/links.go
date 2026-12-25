@@ -57,7 +57,8 @@ type linkTag struct {
 
 // follow reads the token just written, from one place in the HTML to another.
 func (l *links) follow(token html.Token, from, to int) {
-	for _, link := range l.nesting.ended {
+	ended := l.nesting.takeEnded()
+	for _, link := range ended {
 		link.to = l.blocks
 	}
 	switch {
@@ -66,7 +67,7 @@ func (l *links) follow(token html.Token, from, to int) {
 			l.content()
 		}
 	case token.Data == "a":
-		l.tag(token.Type == html.StartTagToken, from, to)
+		l.tag(token.Type == html.StartTagToken, ended, from, to)
 	case breaks(token.Data):
 		l.apart = true
 		if token.Type == html.StartTagToken && lines[token.Data] {
@@ -75,7 +76,6 @@ func (l *links) follow(token html.Token, from, to int) {
 	case token.Type != html.EndTagToken:
 		l.content()
 	}
-	l.nesting.ended = l.nesting.ended[:0]
 }
 
 // content counts the block that it is in, if it is the first there.
@@ -88,16 +88,16 @@ func (l *links) content() {
 
 // tag reads a tag of a link, which ends one link at most. A link counts the
 // block that it begins in at once, as the browser may move white space there.
-func (l *links) tag(begins bool, from, to int) {
+func (l *links) tag(begins bool, ended []*link, from, to int) {
 	tag := linkTag{from: from, to: to}
-	if len(l.nesting.ended) > 0 {
-		tag.ends = l.nesting.ended[0]
+	if len(ended) > 0 {
+		tag.ends = ended[0]
 	}
 	l.apart = true
 	if begins {
 		l.content()
 		tag.begins = &link{size: to - from, from: l.blocks}
-		l.nesting.formats[len(l.nesting.formats)-1].link = tag.begins
+		l.nesting.attach(tag.begins)
 	}
 	l.tags = append(l.tags, tag)
 }
