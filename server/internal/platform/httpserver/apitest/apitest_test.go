@@ -183,6 +183,15 @@ func TestLoadIgnoresServers(t *testing.T) {
 	c.CheckResponse(t, httptest.NewRequest(http.MethodGet, "/api/v0/instance", nil), instanceResponse())
 }
 
+// Parsing the contract takes far longer than most tests, and nearly every
+// composition test loads it, in a -short run only to skip a moment later.
+func TestLoadParsesTheContractOnce(t *testing.T) {
+	first, second := Load(t), Load(t)
+	if first != second {
+		t.Error("Load parsed the contract again")
+	}
+}
+
 func TestEnum(t *testing.T) {
 	c := Load(t)
 	if codes, err := c.enum("FieldError", "code"); err != nil || !slices.Contains(codes, "required") {

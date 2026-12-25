@@ -31,9 +31,9 @@ const PSQL = '   docker compose exec db psql -U nerve -d nerve -Atc "SELECT datc
 const KEY = ["   chmod 600 nerve-jwt.pem", "   sudo chown 65532:65532 nerve-jwt.pem"];
 const BEGIN = "<!-- config-reference:begin -->";
 const READY = "   curl -fsS http://127.0.0.1:8080/readyz\n";
-const IMAGE = "postgres:18.7@sha256:abc";
+const DB_IMAGE = '"$(docker compose config --images db)"';
 const FROM = '-i --volumes-from "$(docker compose ps -aq nerve)"';
-const PACK = `${IMAGE} tar -C /var/lib/nerve/files -cpf - .`;
+const PACK = `${DB_IMAGE} tar -C /var/lib/nerve/files -cpf - .`;
 const DB_UP = "docker compose up -d --wait db\n";
 const OFF =
   "printf 'services:\\n  nerve:\\n    environment:\\n      NERVE_WEBHOOK__DELIVERY_ENABLED: \"false\"\\n'" +
@@ -41,6 +41,7 @@ const OFF =
 const UNRUN = "<!-- unrun: systemd-unit -->\n";
 const MARKER = "`<!-- single-backup:${side} -->`";
 const TAG = "https://github.com/open-nerve/NerveProject/blob/v0.2.0/README.md";
+const image = (version) => `\${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:${version}}`; // compose's default at version
 const SKIPPED = "- `systemd-unit`：systemd 单元的样例\n";
 
 export const WORLD = {
@@ -88,7 +89,7 @@ export const WORLD = {
     `docker run --rm ${FROM.slice(3)} ${PACK} > backup/nerve-files.tar`,
     DB_UP + "docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump",
     "docker compose create nerve",
-    `docker run --rm ${FROM} ${IMAGE} tar -C /var/lib/nerve/files -xpf - < nerve-files.tar`,
+    `docker run --rm ${FROM} ${DB_IMAGE} tar -C /var/lib/nerve/files -xpf - < nerve-files.tar`,
     OFF,
     "docker compose up -d --wait\nrm compose.override.yaml && docker compose up -d --wait",
     "```\n<!-- compose-backup:end -->\n### 配置参考",
@@ -118,12 +119,12 @@ export const WORLD = {
   [K]: lines(
     "# 怎样更新见 README“维护”。",
     "x-nerve: &nerve",
-    "  image: ${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:0.1.0}",
+    `  image: ${image("0.1.0")}`,
     "  environment:",
     "    NERVE_DATABASE__URL: postgres://nerve:${NERVE_DB_PASSWORD:?set it}@db:5432/nerve",
     "services:",
     "  db:",
-    `    image: ${IMAGE}`,
+    "    image: postgres:18.7@sha256:abc",
     "    environment:",
     "      POSTGRES_PASSWORD: ${NERVE_DB_PASSWORD:?set it}",
     "  nerve:",
@@ -155,6 +156,7 @@ export const WORLD = {
   [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`),
 };
 
+const D4_IMAGE = (version, wanted) => `D4 services.nerve.image is ${image(version)}, not ${image(wanted)}`;
 const D4_UNNAMED = (name) => `D4 ## 本版没有运行过的 does not name ${name}, README's unrun block`;
 const D3_NONE = (name) => `D3 README“${name}” is neither a bold item (- **${name}**) nor a heading of README.md`;
 const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands for exactly per_minute and burst`;
@@ -183,7 +185,8 @@ export const SAMPLES = [
   ]),
   fail("compose without the key's secret", "no secrets.nerve-signing-key.file", [K, "  nerve-signing-key:", "  key:"]),
   fail("a Dockerfile without USER", "no USER line", [D, "USER 65532:65532\n", ""]),
-  fail("compose without db's image", "no services.db.image", [K, `    image: ${IMAGE}\n`, ""]),
+  fail("compose without db's image", "no services.db.image", [K, "    image: postgres:18.7@sha256:abc\n", ""]),
+  fail("compose's db by another name", "no services.db.image", [K, "  db:\n", "  database:\n"]),
   fail("no compose-backup markers", "<!-- compose-backup:begin --> occurs 0 times, not once", [
     R,
     "<!-- compose-backup:begin -->\n",
@@ -288,8 +291,16 @@ export const SAMPLES = [
   // D5 the compose backup block
   pass("D5 --volumes-from=<container>", [R, FROM, "-i --volumes-from=nerve-nerve-1"]),
   fail("D5 a volume named (t10-mut-d5-volume)", "D5 docker run -v nerve_files:", [R, FROM, "-i -v nerve_files:/f"]),
-  fail("D5 another image (t10-mut-d5-image)", "D5 docker run's image postgres:18 is not", [R, PACK, "postgres:18 tar"]),
-  fail("D5 compose's db on another digest", `D5 docker run's image ${IMAGE} is not`, [K, IMAGE, "postgres:18.8"]),
+  fail("D5 an image written out (t10-mut-d5-image)", "D5 docker run's image is postgres:18.7@sha256:abc, not", [
+    R,
+    PACK,
+    "postgres:18.7@sha256:abc tar",
+  ]),
+  fail(
+    "D5 nerve's image, which has no tar",
+    'D5 docker run\'s image is "$(docker compose config --images nerve)", not',
+    [R, PACK, PACK.replace("--images db", "--images nerve")]
+  ),
   fail("D5 up without --wait", "D5 docker compose up without -d --wait", [R, DB_UP, "docker compose up -d db\n"]),
   fail("D5 all up before pg_restore", "D5 docker compose up -d --wait comes before pg_restore", [
     R,
@@ -314,9 +325,19 @@ export const SAMPLES = [
     MARKER,
     "`<!-- single-backups:${side} -->`",
   ]),
-  // D4 the release notes (the seven headings and the unrun names for v0.1.0 alone)
+  // D4 a version's compose image and release notes (the seven headings and the unrun names for v0.1.0 alone)
   pass("D4 the default a release", [M, "0.1.0-dev", "0.1.0"]),
-  pass("D4 the default moved on, its notes in", [M, "0.1.0-dev", "0.2.0-dev"]),
+  pass(
+    "D4 the default moved on, its notes and compose's image in",
+    [M, "0.1.0-dev", "0.2.0-dev"],
+    [K, image("0.1.0"), image("0.2.0")]
+  ),
+  fail("D4 the default moved on, compose's image not", D4_IMAGE("0.1.0", "0.2.0"), [M, "0.1.0-dev", "0.2.0-dev"]),
+  fail("D4 compose's image with the pre-release", D4_IMAGE("0.1.0-dev", "0.1.0"), [
+    K,
+    image("0.1.0"),
+    image("0.1.0-dev"),
+  ]),
   fail("D4 the default's notes missing (t12-mut-version)", "D4 docs/release-notes/v0.3.0.md is missing", [
     M,
     "0.1.0-dev",

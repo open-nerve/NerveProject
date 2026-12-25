@@ -20,7 +20,7 @@
 ```bash
 pnpm install  # 安装 Node 依赖（代码生成和前端检查要用）
 make dev-db   # 启动本地 Postgres 18（端口 55432，可用 NERVE_DEV_DB_PORT 修改）
-make test     # 运行测试（需要 Docker：集成测试用 testcontainers 启动 Postgres）
+make test     # 运行测试（需要 Docker：集成测试用 testcontainers 启动 Postgres）；make -j3 test 更快
 make run      # 以 dev 配置运行后端，监听 127.0.0.1:8080；Ctrl-C 停止
 make          # 查看所有命令
 ```
@@ -28,7 +28,8 @@ make          # 查看所有命令
 - 只跑单元测试、跳过需要 Docker 的集成测试：在 `server/` 下执行 `go test -short ./...`。
 - `make test` 不用 Go 的测试缓存：缓存不跟踪 `server/` 之外的文件，契约测试读取的 `api/` 改了也会重放旧结果。直接执行 `go test` 时，改了 `api/` 要加 `-count=1`。
 - `server/tools` 是独立的 Go 模块（代码生成工具），`server/` 下的 `go test ./...` 不进入它；`make test` 和 `make lint-go` 都另外在它里面跑一遍。
-- 持续集成的 `server` 任务把 Go 测试分三路并行（`make test-shard SHARD=<路> SHARDS=3`，分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出）：`internal/bootstrap` 包的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），带 `-v` 运行、日志里每个测试有起止两行；其他包和 `server/tools` 只在第 0 路；三路合起来与 `make test` 相同。
+- `make test` 把 Go 测试分三路依次跑，有一路红了就停；`make -j3 test` 三路同时跑（18 核的 Mac 上约 12 分钟），机器正忙时别用它：太挤的时候，有期限的测试会等不及而红。分路是因为 `internal/bootstrap` 一个包就有数百个组合测试，合在一起会超过 `go test` 给一个包的期限（20 分钟，`GO_TEST_TIMEOUT` 可改）：它的每个测试按名字的哈希固定在一路（第 0 路少分，加测试不让别的测试换路），其他包和 `server/tools` 只在第 0 路。分法与切点表见 `tools/go-test-shard.sh`，路数与表的段数不符时以用法错误退出。
+- 持续集成的 `server` 任务也是这三路，每个作业跑一路（`make test-shard SHARD=<路> SHARDS=3`），带 `-v` 运行、日志里每个测试有起止两行。
 - **本机的测试容器与 Docker**：测试容器的主机端口由测试自己选（Go 的 `pgtest`、`s3test` 与 e2e 的 `e2e/fixtures/host-port.ts`）：在 `[20000, 32767]` 里均匀随机取一个，先在 `127.0.0.1` 与 `0.0.0.0` 上试绑，再显式绑定；Docker 拒绝（别的进程抢先占了这个口）就删掉容器、换一个新口重起，至多三次。这一段在 macOS 的临时端口（49152–65535）、Docker Desktop 给容器挑口的一段（55000–65535）与 Linux 的临时端口（32768–60999）之外：让 Docker Desktop 自己挑口时，挑到的口可能正被本机的出站连接占着，端口转发静默失败，测试一直等映射端口到期限（Go 约 60 秒，e2e 10 秒）。e2e 的试绑是监听之后立即关上（Node 没有只绑定不监听的接口），开着 macOS 防火墙时系统可能问一次是否允许 node 接受传入连接。
   - 回收器（Ryuk）：e2e 的回收器也绑这一段的口（全局准备设 `TESTCONTAINERS_RYUK_PORT`，环境里已有就不动）；Go 的绑不了（testcontainers-go 的 `RYUK_PORT` 是容器里的口），每次 `go test` 仍有它一个由 Docker 挑的口。这一签名（等映射端口超时、“invalid port”）出在 Go 的回收器上时按环境处理、重跑一次；出在 Postgres 或 S3 的测试容器上就先查原因。
   - Docker 守护进程超时（`docker.sock` 上的 “context deadline exceeded”）时，记下 Docker Desktop 的后端日志 `~/Library/Containers/com.docker.docker/Data/log/host/com.docker.backend.log` 同一时刻的行，在同一 HEAD 上整套重跑一次；连续两次就停下来查 Docker 的资源（内存、磁盘、容器数）。
@@ -52,7 +53,14 @@ make          # 查看所有命令
 
 ## 维护
 
-依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`）：开一版就开一份说明，改这个默认值的同一个提交加那一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`（去掉预发布段），`make lint-web`（`tools/deploy-docs.mjs` 的 D4）没有它即红；发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。
+
+- **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
+  - 改 `VERSION ?=`；
+  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版；
+  - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
+
+  后两样漏了，`make lint-web`（`tools/deploy-docs.mjs` 的 D4）会红。
 
 - **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server`（发布的两种 linux 架构各一遍，在哪种系统上跑都一样）与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖，另查 pnpm 自己（`package.json` 的 `packageManager`，不在锁文件里）；四样都跑完，有一样报了就失败，查不到也算失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
   - Go：`govulncheck` 只为代码走得到的漏洞失败，升到它写的 `Fixed in`。标准库的，改两个 `go.mod` 的 `toolchain` 行和上面“开发环境”里的版本号；`make lint-go` 说读不了导出数据时，golangci-lint 也要升。
@@ -60,7 +68,7 @@ make          # 查看所有命令
   - pnpm：`corepack use pnpm@<修好的版本>`，它改好 `packageManager`（连校验和）再装一遍。持续集成也照这一行取 pnpm，别处不用改。
 
 - **依赖更新的 PR**：Dependabot 每月开一次（`.github/dependabot.yml`）：Actions、Go、npm 的小版本与补丁各合成一个，只是 npm 里查代码的四样（`typescript`、`oxlint`、`oxfmt`、`knip`）另成一个；Actions 的大版本每个单独一个；`deploy/Dockerfile` 的基础镜像一个，示例 compose 的 PostgreSQL 一个。仓库设置里打开了 Dependabot 的安全更新时，修漏洞的 PR 随时会来，看法一样：
-  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；查代码的四样，照新版本报的改代码，哪一样要改很多，先把它退回原来的版本，余下的照合。PostgreSQL 的一定红在 `make lint-web`：它只改 `deploy/compose.yaml`，把“备份与恢复”里两条 `docker run` 改成同一个引用就绿。
+  - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；查代码的四样，照新版本报的改代码，哪一样要改很多，先把它退回原来的版本，余下的照合。
   - 读 PR 正文里各包的变更说明，找不兼容的改动。动到编辑器（`prosemirror-*`、`@tiptap/*`）或路由（`react-router`）时，另在真的浏览器里试输入法、粘贴、光标、前进与后退。Actions 的，照下一条以 `git ls-remote` 核 SHA 就是行尾写的版本。PostgreSQL 的正文里没有说明：标题两头的版本相同，是同一个版本重新构建过（多为底下 Debian 的库修了漏洞）；版本变了，看它的[发布说明](https://www.postgresql.org/docs/18/release.html)升级之后有没有要做的事，再 `git grep` 旧版本号，说明里写到的一起改。
   - 两个镜像的 PR 一时不合就留着，不要关：Dependabot 按标签记，关掉之后，同一个标签再重新构建它也不提了，而 `deploy/Dockerfile` 的 `nonroot` 一直是同一个标签。
   - 打了补丁的包（`pnpm-workspace.yaml` 的 `patchedDependencies`）升级不会出现在 PR 里：补丁按精确版本写，版本一变 pnpm 就不肯装，Dependabot 跳过这个包，只在它的运行记录里报错。自己升：把 `catalog` 与 `patchedDependencies` 里的版本号一起改，再 `pnpm install`。补丁打不上时，删掉它那一行装一次，用 `pnpm patch` 重做；上游已经修好的，那一行与补丁文件一起删。
@@ -76,7 +84,7 @@ make          # 查看所有命令
 
 - **golangci-lint**：版本只写在 `Makefile` 的 `GOLANGCI_LINT_VERSION`；四种平台（`darwin`、`linux` 的 `amd64`、`arm64`）的发布档案的 sha256 在 `tools/golangci-lint.sha256`，`make tools` 核过才解出。升级：改版本号，从那个版本的发布页取 `checksums.txt`，把这四个档案的行换进 `tools/golangci-lint.sha256`（格式不变：`<sha256>  <档案名>`），本机 `make lint-go`（它先跑 `make tools`，下载新档案、核过才解出），推分支看 `server (0)`。持续集成按这个文件的哈希缓存档案（`ci.yml` 的 “Cache the golangci-lint archive”）：命中主键时不重存，缓存里一份坏档案不会被换掉、不会自己好，此后读到它的每次 `server (0)` 都删掉、重下、核一次（日志多一行“已有的……不符”），不失败，只多一次下载，直到 `tools/golangci-lint.sha256` 变了、换了键；要早些换掉它只能删那一项缓存（要仓库的写权限）。这一点照 [P1b 记录](docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md)维持，不另改。
 
-- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。PostgreSQL 的引用另抄在“备份与恢复”的两条 `docker run` 里，`make lint-web` 核它们与 compose 一致。更新（不用登录）：
+- **基础镜像的摘要**：nerve 镜像的基础（`gcr.io/distroless/static-debian13:nonroot`）在 `deploy/Dockerfile` 的 `FROM` 一行，示例 compose 的 PostgreSQL 在 `deploy/compose.yaml` 里 `db` 的 `image` 一行，都按索引的摘要固定（`<镜像>:<标签>@sha256:<64 位十六进制>`，标签只给人看）。`make image` 按 `FROM` 建，冒烟（`deploy/smoke.sh`）读 compose 的 `db` 那一行起 Postgres（本机 Apple 芯片上程序一步也挂进 `FROM` 的基础镜像里跑）。两行都保持这种写法、各一处：冒烟找不到恰一个按摘要的 `db` 镜像即失败（本机 Apple 芯片上 `FROM` 也这样核）。更新（不用登录）：
 
   ```bash
   docker buildx imagetools inspect gcr.io/distroless/static-debian13:nonroot
@@ -84,7 +92,7 @@ make          # 查看所有命令
   docker buildx imagetools inspect postgres:18.7
   ```
 
-  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`（PostgreSQL 的连同两条 `docker run`），推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
+  第一、三行取输出开头的 `Digest:`（索引的摘要，下面列的平台要有 `linux/amd64` 与 `linux/arm64`）；第二行的 `PG_VERSION` 是 `postgres:18` 此刻指向的最新 18.x，第三行的标签照它写。改掉那一行的标签与 `sha256:…`，推分支即起发布物的检查运行：两种 runner 上以新的基础镜像构建、以新的 Postgres 冒烟。开发数据库、e2e 与 Go 测试的 `postgres:18.6`（三处同一个版本，要升一起升）与 `testcontainers/ryuk` 不是发布物，仍按标签。
 
 - **第三方的登记**：`make dist` 以 `tools/notices.mjs` 写 `THIRD_PARTY_NOTICES`，对着 `tools/notices.json` 核：每个许可证都要在允许表（`allowed`，每个标识写着为什么可以随发布物发出）里；每个编进程序的 Go 模块都有一条登记（SPDX 表达式与许可证文件的 sha256，含编进去的包目录里的）；网页的生产依赖按 pnpm 读出的许可证核，没有许可证文件的包登记一行版权（`web.fallback`），捆进别的包里的第三方（`*.LICENSE.txt`）按 sha256 登记（`web.bundled`）。加或升依赖之后不合时 `make dist` 在这一步停下（工具退出 1、什么也不写），逐条点名：`… has no entry in tools/notices.json`、`… is not registered`、`… has sha256 …, registered …` 时，读那份许可证文件、核它的许可证，再在 `tools/notices.json` 写或改 SPDX 与 sha256；`… (stale)` 的登记已没有对象，删掉。`… is not allowed` 时不要顺手加进允许表：加一个允许的标识要写理由、经审查。
 
@@ -150,7 +158,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 - **M5 的验收运行**（都不在默认 `make e2e` 中，先 `make build`）：`pnpm --filter @nerve/e2e run test:m5-demo` 是默认部署演示（F18）：在一个空库上以 `NERVE_ENV=prod` 执行 `nerve migrate up` 和 `nerve users create`，用 Node `crypto` 生成的 Ed25519 私钥（`NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）和独占的 `NERVE_FILES__LOCAL__ROOT` 启动，不注入 test 配置和放宽的限速（`startNerve` 的 `deployment` 选项）；在 Chromium、Firefox、WebKit 中登录，上传头像、工作区图标、项目封面（预设与上传）、附件、粘贴的正文图片和评论文件，在同一地址重启后全部重读。`test:m5-slow` 在 Chromium 中把页面的上行限到 72 KiB/s，上传一个大于 1 MiB、超过 15 秒的附件（local 与 S3）。Go 的全链路清理演练在 `server/` 下运行：`NERVE_FILES_DRILL=1 go test -count=1 -run '^TestFilesCleanupDrill$' ./internal/bootstrap`（local 与 S3）。
 - **M6 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build`；追加 `--list` 先核条数，M6 收尾时每种引擎 45 条、11 条）：`pnpm --filter @nerve/e2e run test:m6-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/planning/` 的页面故事（标题为 `G<n> (page)`，`playwright.m6-pages.config.ts`；默认配置只在 Chromium 中跑它们）；`test:m6-acceptance` 在三种引擎中跑 `e2e/acceptance/` 的矩阵专用核对（标题为 `G<n> (acceptance)`：迭代页、模块页上的控件以键盘到达时焦点轮廓完整，命令面板选中的行，新建表单里换项目，归档页的迭代与模块词，模块的开关，迭代、模块的弹窗点外面关上、筛选按钮 Escape 之后的焦点与模块一行右键菜单的项；`playwright.m6-acceptance.config.ts`，默认配置的 `testDir` 是 `stories`，不跑这个目录）。WebKit 照上文 M4 一段安装。Go 的三个规模测试默认跳过（`make test` 不设它们的环境变量），在 `server/` 下一次只跑一个：`NERVE_PURGE_SCALE=1 go test -count=1 -timeout=30m -run '^TestPurgeScale$' ./internal/bootstrap`（物理清理；`NERVE_PURGE_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=60m -run '^TestTheDeletionsAtTheScaleTarget$' ./internal/bootstrap`（删除项目、工作区之后的分批软删，含迭代、模块与两张归属表；M7/P8 起另含通知、视图、收藏、最近访问与收集箱条目五张表，等 `notification.delete_rows`、`navigation.delete_rows` 完成，每个任务的每一步至少两批）；同样两个变量与 `-timeout=30m -run '^TestTheFreezeAtTheScaleTarget$'`（冻结任务，5000 个项目；不给证据目录即失败）。
 - **M7 的验收运行**（都不在默认 `make e2e` 与持续集成中，先 `make build build-s3-fixture`；追加 `--list` 先核条数，M7/P8 时每种引擎 101 条）：`pnpm --filter @nerve/e2e run test:m7-pages` 在 Chromium、Firefox、WebKit 中各跑一遍 `e2e/stories/collaboration/` 的页面故事（标题为 `H<n> (page)`，`playwright.m7-pages.config.ts`；默认配置只在 Chromium 中跑它们），WebKit 里 H8 (page) 扣住编辑器代码块的一条以写明的原因跳过（100 条过、1 条跳过）。上一条的 `test:m6-acceptance` 另跑 M7 的一条 `H12 (acceptance)`：项目视图列表页 700 像素宽时窄页头的筛选按钮的名字、`aria-expanded` 与 Escape 之后的焦点（`e2e/acceptance/h12-narrow-view-filters.spec.ts`），M7/P8 起每种引擎 12 条。本机跑 WebKit 时与另两种引擎分开、只用两个 worker：先 `--project=chromium --project=firefox`，再 `--project=webkit --workers=2`（负责人 2026-11-28：WebKit 的 GPU 进程反复崩溃会耗尽内核给崩溃进程的配额，本机的登录会话随之注销）；持续集成不变。Go 的规模测试默认跳过，在 `server/` 下一次只跑一个：清理与删除见上一条（删除的已含 M7 的五张表）；`NERVE_LIST_SCALE=1 go test -count=1 -timeout=60m -run '^TestIssueListScale$' ./internal/bootstrap`（项目、成员与工作区跨项目列表；`NERVE_LIST_SCALE_EVIDENCE` 给证据目录，不给时写进临时目录）；`NERVE_MEASURE_SCALE=1 NERVE_SCALE_EVIDENCE=<目录> go test -count=1 -timeout=30m -run '^TestAFanoutToAThousandSubscribers$' ./internal/bootstrap`（一次分发到 1000 个关注者），同样两个变量而 `-run` 换成 `'^TestTheAutoArchiveRoundWithAndWithoutNotifications$'`（自动归档的一轮，带与不带通知的订阅者）、`'^TestRequestsWhileAFanoutBacklogDrains$'`（分发的积压排空时的请求与新的通知）、`'^TestThePatchBenchmark$'`（工作项 PATCH 的写入基准）；这四个不给证据目录即失败。
-- **M8 的发布验收运行**（都不在默认 `make e2e` 与持续集成中，各要 Docker、一次只跑一个；P8 在 Linux runner 上以发布物各跑一次）：先 `make dist VERSION=<版本>`（连同 `make build` 的 `bin/nerve`）、`make image ARCH=<amd64|arm64> VERSION=<版本>`。`NERVE_VERSION=<版本> pnpm --filter @nerve/e2e run test:release-compose` 在 Chromium 里照“部署”在示例 compose 上安装（K14 的接口版与页面版）、备份与恢复，共三条，镜像是 `NERVE_RELEASE_IMAGE`，不给时是本机的 `nerve:<NERVE_VERSION>-<架构>`；`NERVE_DRILL_EVIDENCE=<目录> pnpm --filter @nerve/e2e run test:release-drill` 是部署演练（部署核对与 K15 的两条，PostgreSQL 照 compose 的 `db`），程序是 `NERVE_RELEASE_PROGRAM`，不给时是 `bin/nerve`，每条把原件写进 `NERVE_DRILL_EVIDENCE` 指的目录（不给即失败）。`--list` 不要这些变量。
+- **M8 的发布验收运行**（都不在默认 `make e2e` 与持续集成中，各要 Docker、一次只跑一个；P8 在 Linux runner 上以发布物各跑一次）：先 `make dist VERSION=<版本>`（连同 `make build` 的 `bin/nerve`）、`make image ARCH=<amd64|arm64> VERSION=<版本>`。`NERVE_VERSION=<版本> pnpm --filter @nerve/e2e run test:release-compose` 在 Chromium 里照“部署”在示例 compose 上安装（K14 的接口版与页面版）、备份与恢复、第一次起失败之后重来，共四条，镜像是 `NERVE_RELEASE_IMAGE`，不给时是本机的 `nerve:<NERVE_VERSION>-<架构>`；`NERVE_DRILL_EVIDENCE=<目录> pnpm --filter @nerve/e2e run test:release-drill` 是部署演练（部署核对与 K15 的两条，PostgreSQL 照 compose 的 `db`），程序是 `NERVE_RELEASE_PROGRAM`，不给时是 `bin/nerve`，每条把原件写进 `NERVE_DRILL_EVIDENCE` 指的目录（不给即失败）。`--list` 不要这些变量。
 - **只运行部分故事、打开浏览器调试**：先 `make build`，再直接运行 Playwright，`NERVE_VERSION`、`NERVE_COMMIT` 要与构建时的 `VERSION`、`COMMIT` 相同：
 
   ```bash
@@ -169,15 +177,17 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
 
 示例 compose（`deploy/compose.yaml`）起 PostgreSQL 18.7（按摘要固定，以 `C.UTF-8` 初始化库，“运维”的“数据库的 locale”）、跑一次的 `migrate` 与 `nerve`，镜像的环境（`NERVE_ENV=prod`）、启动之前的迁移与停止的宽限期都已写好。
 
+`migrate` 与 `nerve` 以角色 `nerve` 连库，它是库的所有者，不是超级用户。超级用户是 `postgres`：口令在初始化时随机取，没有人知道，只能在 `db` 容器里用它，`docker compose exec db psql -U postgres`。
+
 <!-- install:begin -->
-1. 要求：Linux 上的 Docker Engine 与 Compose v2（已在 Compose v5.8 上实测；更早的版本上 `--wait` 若因 `migrate` 退出而报错，改 `docker compose up -d` 再等 `/readyz`）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
+1. 要求：Linux 上的 Docker Engine 25 或更高、Compose 2.23.1 或更高（`docker version`、`docker compose version` 看版本；在 Compose 2.23.1、2.26.1、5.8 上实测过，再旧的会说这个文件不合格式）。镜像 `ghcr.io/open-nerve/nerve:<版本>` 在发布之后才有；发布之前在仓库里 `make dist` 再 `make image ARCH=<amd64|arm64>` 建出本机的 `nerve:<版本>-<架构>`，第 3 步的 `.env` 另写一行 `NERVE_IMAGE=nerve:<版本>-<架构>`。
 2. 一个目录里放 `compose.yaml`（取 `deploy/compose.yaml`），在那里生成签名密钥（Ed25519，PKCS#8 PEM）。镜像以 uid 65532 运行，挂进去的文件保留主机上的属主与权限：先 `chmod 600`、再 `chown`——照着做的人不是 root，`chown` 之后已不是属主，再 `chmod` 得 `Operation not permitted`；之后读这个文件要 `sudo`（备份时 `sudo cp -p`）。Docker Desktop 的挂载不保留属主：那里只用于本机试跑，把密钥的权限改成 `0644`。
    ```bash
    openssl genpkey -algorithm ed25519 -out nerve-jwt.pem
    chmod 600 nerve-jwt.pem
    sudo chown 65532:65532 nerve-jwt.pem
    ```
-3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
+3. 数据库的口令写进同一目录的 `.env`（只用字母与数字：它拼进连接地址与建角色的语句）；`.env` 里另外只写 compose 里带默认值的 `NERVE_IMAGE`、`NERVE_BIND`、`NERVE_PORT`。
    ```bash
    printf 'NERVE_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
    chmod 600 .env
@@ -186,6 +196,7 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    ```bash
    docker compose up -d --wait
    ```
+   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
 5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。`run` 不重跑已退出的 `migrate`。
    ```bash
    docker compose run --rm nerve users create --email you@example.com
@@ -295,7 +306,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 ```
 <!-- single-backup:end -->
 
-示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 以 root 跑、`-p` 保留 65532 的属主；恢复先只起 `db`（不让 `migrate` 先在空库上跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
+示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 在 `db` 的镜像里以 root 跑（`docker compose config --images db` 从 `compose.yaml` 读出这个镜像，`db` 没起也行）、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
 `compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
@@ -304,14 +315,14 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 umask 077
 mkdir -p backup
 docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
-docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+docker run --rm --volumes-from "$(docker compose ps -aq nerve):ro" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
 sudo cp -p nerve-jwt.pem .env backup/
 # 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件（密钥仍以 sudo cp -p，保持 65532 与 600），在那里执行；
 # 项目名写死为 nerve、换目录不换项目：原部署还在这台机器上时，新目录的 .env 另写 COMPOSE_PROJECT_NAME=<另一个名字> 与 NERVE_PORT=<另一个端口>
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
 docker compose create nerve
-docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
+docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
 # 关着投递起：同目录的 compose.override.yaml 给 nerve 加这个变量（Compose 自动读它，environment 逐键合并）
 printf 'services:\n  nerve:\n    environment:\n      NERVE_WEBHOOK__DELIVERY_ENABLED: "false"\n' > compose.override.yaml
 docker compose up -d --wait
@@ -348,7 +359,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `notification` | `delete_batch`、`delete_budget` | 通知的删除行 | “后台删除、保留与冻结”“通知表不设保留期” |
 | `navigation` | `delete_batch`、`delete_budget` | 视图、收藏与最近访问的删除行 | “后台删除、保留与冻结” |
 | `files` | `upload_ttl`、`operation_timeout`、`cleanup_interval`、`cleanup_batch`、`cleanup_budget`、`size_limit`、`driver`、`local.root`、`s3.endpoint`、`s3.region`、`s3.bucket`、`s3.prefix`、`s3.path_style`、`s3.access_key_id`、`s3.access_key_id_file`、`s3.secret_access_key`、`s3.secret_access_key_file`、`s3.session_token`、`s3.session_token_file`、`min_transfer_bytes_per_second`、`transfer_grace`、`transfer_idle_timeout`、`max_transfer_duration`、`max_concurrent_uploads`、`upload_rate`、`max_concurrent_reads`、`read_rate` | 上传与清理、文件大小的上限、存储（本地或 S3）、传输的速率与期限、上传与读取各自的并发与限流 | “本地文件存储”“S3 存储” |
-| `log` | `level`、`format` | 日志的级别与格式 | — |
+| `log` | `level`、`format` | 日志的级别与格式 | “日志” |
 <!-- config-reference:end -->
 
 ### 运维
@@ -412,6 +423,30 @@ rm compose.override.yaml && docker compose up -d --wait
 
   Webhook 的密钥（`nrv_whs_` 开头，接收端以它验签）以从签名密钥派生的钥封存在库里：只恢复库而没有同一把签名密钥，或换了签名密钥，全部 Webhook 在页面上显示“密钥不可用”（接口的 `secret_available: false`），投递时停用为 `secret_unavailable`；工作区管理员给每个 Webhook 换一次密钥即恢复。dev、test 没有配置签名密钥时用临时密钥，每次重启都是这样。
 - **反向代理**：nerve 前面有反向代理（例如 Caddy）时，把代理的地址写进 `server.trusted_proxies`（CIDR 列表；环境变量用逗号分隔，例如 `NERVE_SERVER__TRUSTED_PROXIES=10.0.0.0/8,fd00::/8`）。只有连接的对端在这个列表中时，nerve 才从 `X-Forwarded-For` 自右向左取第一个不可信的地址作为客户端 IP。不配置时，所有请求都算作代理的地址：按 IP 的限流（匿名请求、登录、注册、认证失败、本地存储的上传与读取）让所有人共用一份额度；nerve 第一次收到不可信对端带来的 `X-Forwarded-For` 时记一条 WARN 提醒。代理必须往 `X-Forwarded-For` 里写不带端口的 IP 地址：某一项带端口或是主机名时，nerve 在转发它的那个代理处停下，这个代理后面的客户端都算作代理的地址（第一次遇到时同样记一条 WARN）。只信任你自己的代理的地址：`0.0.0.0/0`、`::/0` 这样信任所有地址的前缀让任何客户端都能自己选 IP，启动时被拒绝。IPv6 客户端按前缀计数（`ratelimit.ipv6_prefix_len`，默认 64）。
+  - **Caddy 的例子**：`/etc/caddy/Caddyfile` 写成下面这样，HTTPS、压缩、转发就都有了，域名换成自己的。域名要解析到这台机器，80 与 443 端口要从公网连得到：证书由 Caddy 自己申请、续期。`caddy validate --config /etc/caddy/Caddyfile` 的最后一行是 `Valid configuration` 之后，再 `sudo systemctl reload caddy`。
+
+    ```
+    nerve.example.com {
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:8080
+    }
+    ```
+
+    用别的代理时也要开压缩（上面的 `encode` 一行）：nerve 自己不压缩，第一次打开登录页要下载约 2.4 MB，压缩之后约 0.7 MB。
+  - **可信代理填什么**：代理与 nerve 在同一台机器上，nerve 是单个程序时填 `127.0.0.1/32`。nerve 在示例 compose 里时不是它：连接由 Docker 转进容器，nerve 看到的对端是 compose 网络的网关，即网段的第一个地址。网段不写明时由 Docker 分，`down` 之后再 `up` 可能换一个，所以把它一起定住：
+    1. 在 `compose.yaml` 里去掉两处的注释：`NERVE_SERVER__TRUSTED_PROXIES: 10.231.0.1/32` 一行，和文件末尾的 `networks` 一段（`subnet: 10.231.0.0/24`）。这台机器已经在用这一段（`ip route` 看得到）时换一段，两处一起改。
+    2. 已经起着的，先 `docker compose down`（不带 `-v`，库与文件都还在），再 `docker compose up -d --wait`。只 `up` 不行：网段换不过来，nerve 也可能起不来。
+    3. 经代理打开一次页面，再执行下面第一条命令。什么都不印就对了；印出一条告警时，里面的 `peer` 就是 nerve 看到的地址，照它填。
+
+    不想定住网段时，把第二条命令印出的地址加上 `/32` 填进去，以后每次 `down` 再 `up` 都重新看一次。两条命令都在放 `compose.yaml` 的目录里执行：
+    <!-- compose-proxy:begin -->
+    ```bash
+    docker compose logs nerve | grep 'not a trusted proxy'
+    docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker compose ps -q nerve)"
+    ```
+    <!-- compose-proxy:end -->
+
+    `NERVE_BIND` 保持默认的 `127.0.0.1`：放开之后，别人能绕过代理直接连进来。
 - **HTTPS**：放在公网上的部署用 HTTPS（例如在前面加 Caddy，按上一条配置 `server.trusted_proxies`）。直接用 HTTP 部署也可以，例如在局域网里打开 `http://192.168.1.20:8080`：这时浏览器不在安全上下文中，没有 `navigator.locks`，同一个浏览器的多个标签页改用 localStorage 的租约轮流续期。租约不是原子的：极少数情况下两个标签页同时续期，或者持有租约的标签页被浏览器冻结超过 10 秒、另一个标签页接着续期，都可能触发刷新令牌的重复使用检测，用户要重新登录（M2 设计 7.1、§16）。
 - **CSP**：nerve 给每个页面（HTML 响应）设 `Content-Security-Policy`：内联脚本按 `index.html` 里各自的 SHA-256 放行，请求只能发往本站（`connect-src 'self'`）；`files.driver=s3` 时只为存储的实际来源放开 `img-src` 与 `connect-src`。前端和接口必须同源；反向代理不要改写或另加这个响应头。
 - **接口文档（M8/P3b）**：`GET /api/v0/openapi.json` 公开（不要令牌），答这个实例的 OpenAPI 3.1 文档，即构建时嵌进程序的 `server/internal/platform/apidoc/openapi.json`（约 0.6 MB，原样、不压缩）。`ETag` 是这些字节的 SHA-256；200 与 304 都带 `Cache-Control: no-cache`：浏览器存一份，每次带 `If-None-Match` 重验，没变答 304、不重传——这是 `/api/` 下的回答一律 `no-store` 的特意例外，只在这一个操作（负责人 2026-12-09：这份文档公开、不带凭证、对谁都一样）。不需要配置：文档的 `servers` 是相对的 `/`，即提供它的实例本身。
@@ -466,6 +501,12 @@ rm compose.override.yaml && docker compose up -d --wait
 - **停机**：收到 SIGTERM 或 SIGINT 后，nerve 依次停下：先是 HTTP 优雅停机，不再接受新连接，处理中的请求最多等 `server.shutdown_timeout`（默认 20 秒）；然后写完缓冲里的接口调用日志（上面“接口调用日志”一条），最多 5 秒；然后是后台任务（River），不再取新任务，正在运行的任务最多再等 `jobs.shutdown_timeout`（默认 10 秒），到期取消它们，再等 1 秒；最后关闭连接池，最多等 5 秒。HTTP 与后台任务两步到期时 nerve 记 ERROR 并以退出码 1 退出；调用日志一步到期只记 WARN（`api call log dropped`），没写完的按丢弃计；连接池到期只记 WARN。默认配置下最坏约 41 秒（M8/P3a 加调用日志一步之前是 36 秒）；实测空闲的 nerve 只要几到二十几毫秒。容器或进程管理器的停止宽限期要比 41 秒长（示例 compose 设 45 秒）：Docker 默认只等 10 秒（Compose 用 `stop_grace_period` 调大），Kubernetes 默认 30 秒（`terminationGracePeriodSeconds`）；也可以调小这几个期限。宽限期不够时，nerve 在收尾中被 SIGKILL（再收到一次 SIGTERM 或 SIGINT 时也立即退出）：处理中的请求被切断，缓冲里还没写完的调用日志丢失，正在运行的任务留在 `running`，River 在它开始运行 5 分钟之后（任务自己的期限更长时，在那个期限之后）才把它当作卡住的任务：还有次数的重新排入重试，次数用完的放弃，其中的周期任务由下一个间隔重来。
 - **停机时 River 的日志**：nerve 启动后的最初几秒内停机时，River 可能记几条 ERROR：它的维护服务还在错开启动时是 `maintenance.PeriodicJobEnqueuer: Error starting transaction`（`context canceled`）；nerve 还没记 `jobs started` 时，还可能有 `notifier.Notifier: Error running listener (will attempt reconnect after backoff)` 等几条 `conn closed`。这是 River 停止时自己记的，不是故障：退出码为 0，没有任务停在 `running`，没有连接泄漏；这次没投递的会话清理，下次启动时投递。运行中的 nerve 停机，只有恰好落在清理任务投递的那几毫秒（每 `auth.session_cleanup_interval` 一次）才会出现第一条。River 每天 00:00 UTC 用 `REINDEX INDEX CONCURRENTLY` 重建 `river_job` 的索引；停机打断重建时，River 先删掉没建完的 `*_ccnew` 索引再停下，这次删除最多等 15 秒。有访问过 `river_job` 的长事务挡住删除、超过 `jobs.shutdown_timeout` 加 1 秒时，nerve 记 ERROR（`jobs still running …`）并以退出码 1 退出；挡满 15 秒时索引留下，River 此后跳过这个索引，每次重建都记 WARN `maintenance.Reindexer: Found reindex artifact … skipping reindex`：用 `DROP INDEX CONCURRENTLY` 删掉这条 WARN 的 `artifact_names` 中列出的索引。迁移和服务分用两个角色时，索引属于表的所有者，服务的角色删不掉它（River 停机时的那次删除也会因此失败，索引留下）：由表的所有者执行这条删除。
 - **内存（M8/P7c）**：空闲的 nerve 常驻（`VmRSS`）约 55 MB，其中约 35 MB 是程序文件页（`RssFile`：程序代码与嵌入的网页资源，系统需要时可收回）；发布前的内存实测（`test:release-measure`，照“安装（示例 compose）”起镜像，K16）以空闲 600 秒的堆内存（`RssAnon`）判，须低于 50 MB。登录时每个并发的 argon2 约另占 19 MiB、至多四个约 76 MiB，几分钟后才还给系统，给容器设内存上限时照峰值留。
+- **日志**：nerve 每个请求记一行（探针 `/healthz`、`/readyz` 除外），启动、告警与出错也在里面；出了事先看这里。
+  - **去哪看**：示例 compose 里 `docker compose logs nerve`，加 `-f` 跟着看，加 `--since 1h` 只看最近一小时；数据库与迁移的把 `nerve` 换成 `db`、`migrate`。单个程序照 systemd 单元的样例跑时是 `journalctl -u nerve`。
+  - **留多少**：示例 compose 的每个容器留最近的 50 MB（5 个文件，每个 10 MB），满了自动删最旧的；一个请求约 0.3 KB，50 MB 大约是最近 15 万个请求。单个程序的由 journald 自己限制大小。
+  - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
+  - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
+  - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。
 
 ## 链接抓取与出站安全
 

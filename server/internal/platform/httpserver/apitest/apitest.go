@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -29,11 +30,15 @@ type Contract struct {
 	router routers.Router
 }
 
-// Load reads api/dist/openapi.yaml and fails t unless it is a valid OpenAPI
-// document.
+// contract is the document of api/dist/openapi.yaml, parsed once in a test
+// binary. Nothing changes it after load, and parallel tests share it.
+var contract = sync.OnceValues(func() (*Contract, error) { return load(contractPath()) })
+
+// Load returns the contract, api/dist/openapi.yaml, and fails t unless it is
+// a valid OpenAPI document.
 func Load(t testing.TB) *Contract {
 	t.Helper()
-	c, err := load(contractPath())
+	c, err := contract()
 	if err != nil {
 		t.Fatal(err)
 	}

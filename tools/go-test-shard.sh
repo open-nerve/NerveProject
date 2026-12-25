@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# 运行持续集成第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试，由 make test-shard 调用；本地用 make test，不分路。
+# 运行第 SHARD 路（共 SHARDS 路，从 0 起）的 Go 测试：本机 make test 依次跑三路，make -j3 test 同时跑；持续集成每个作业跑
+# 一路（make test-shard）。不用测试缓存：它不跟踪 server/ 之外的文件，契约测试读取的 api/dist/openapi.yaml 改了也会重放旧结果。
 # bootstrap 包串行运行数百个组合测试，独自逼近 go test 的整包期限。历史：负责人 2026-11-08 批准分两路（M6/P2），
 # 2026-11-20 批准按名字的哈希分路，2026-12-03 批准加第三路（M8 设计 §15 C1 (a)）；再改路数须负责人同意。
 # 每个顶层测试的桶号是名字的 POSIX cksum（CRC32）对 100 取余，只取决于名字本身，加减测试不让别的测试换路。
-# 第 k 路分到桶 [cuts[k], cuts[k+1])；server 的其他包和 server/tools 模块只在第 0 路运行（lint 也在第 0 路的作业里），
-# 所以第 0 路少分 bootstrap 的测试。切点由量得的桶重定：并行子测试的时间不算进父测试（TestPermissionMatrix 报告约 2 秒、
-# 持续集成上 105–183 秒，在桶 46），按墙钟计；目标取在估到 M8 末、慢运行器上各路离期限最远（来历与估计见
-# docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md §3，持续集成上的实测见 §5 的分支 CI 1–3）。
+# 第 k 路分到桶 [cuts[k], cuts[k+1])；server 的其他包和 server/tools（独立的模块，server 的 ./... 不进入它）只在第 0 路
+# 运行（lint 也在第 0 路的作业里），所以第 0 路少分 bootstrap 的测试。切点由量得的桶重定：并行子测试的时间不算进父测试
+# （TestPermissionMatrix 报告约 2 秒、持续集成上 105–183 秒，在桶 46），按墙钟计；目标取在估到 M8 末、慢运行器上各路离期限
+# 最远（来历与估计见 docs/v0/M8-open-release/reviews/P1b-ci-structure-review.md §3，持续集成上的实测见 §5 的分支 CI 1–3）。
 # 某个测试在哪个桶：printf %s TestName | cksum，第一个数对 100 取余。
 set -euo pipefail
 
-usage="usage: bash tools/go-test-shard.sh <shard> <shards> <timeout>"
-[ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
-shard=$1 shards=$2 timeout=$3
+usage="usage: bash tools/go-test-shard.sh <shard> <shards> <timeout> [-v]"
+[[ $# -eq 3 || ($# -eq 4 && $4 == -v) ]] || { echo "$usage" >&2; exit 2; }
+shard=$1 shards=$2 timeout=$3 verbose=${4:-}
 [[ $shard =~ ^[0-9]+$ && $shards =~ ^[0-9]+$ ]] && ((shard < shards)) || { echo "$usage" >&2; exit 2; }
 
 # 切点表：路数必须等于表的段数（持续集成的矩阵与表走散时立即失败，不会悄悄漏桶或重复），表从 0 严格递增到 100；
@@ -46,7 +47,11 @@ status=0
 if ((shard == 0)); then
 	go test -count=1 -timeout="$timeout" $(go list ./... | grep -vx "$(go list -m)/internal/bootstrap") || status=1
 	go -C tools test -count=1 -timeout="$timeout" ./... || status=1
+	# README 教没有 Docker 的人跑 go test -short ./...。这里让测试连不上 Docker，照样跑一遍，只跑 bootstrap 包：要 Docker 却没有
+	# 跳过的，跳过了一部分、却仍按全数核对的，在这里红。两个变量各挡一种：DOCKER_HOST 挡直接调 docker 命令的；
+	# DOCKER_CERT_PATH 挡经 testcontainers 的，它连不上 DOCKER_HOST 会改连 /var/run/docker.sock，读不到证书才连哪里都不行
+	DOCKER_HOST=unix:///nonexistent DOCKER_CERT_PATH=/nonexistent go test -short -count=1 -timeout="$timeout" "$pkg" || status=1
 fi
-# -v：持续集成的日志每行带时间戳，=== RUN 到 --- PASS 即每个测试的墙钟（含并行子测试），切点据此复算；失败按 --- FAIL 搜
-go test -count=1 -timeout="$timeout" -v -run "$run" "$pkg" || status=1
+# -v 只给持续集成：日志每行带时间戳，=== RUN 到 --- PASS 即每个测试的墙钟（含并行子测试），切点据此复算；失败按 --- FAIL 搜
+go test -count=1 -timeout="$timeout" $verbose -run "$run" "$pkg" || status=1
 exit "$status"

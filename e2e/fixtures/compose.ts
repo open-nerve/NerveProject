@@ -111,8 +111,11 @@ interface Installed {
   readonly image: { readonly version: string; readonly commit: string };
   /** The configuration nerve logged first. */
   readonly configuration: Record<string, unknown>;
-  /** The project's compose and directory, for README's compose.override.yaml and an up of nerve (M8 P7c spec §2.11). */
-  readonly project: Pick<ComposeProject, "compose" | "dir">;
+  /**
+   * The project's compose, shell and directory: for README's compose.override.yaml and an up of nerve (M8 P7c spec
+   * §2.11), and for README's lines that look at an installation.
+   */
+  readonly project: Pick<ComposeProject, "compose" | "shell" | "dir">;
   /** Runs the compose-backup block's backup lines in the project's directory, as README writes them. */
   backUp(): Promise<Backup>;
   /** README's docker compose stop, then down -v: the project and its volumes are gone. */
@@ -203,7 +206,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
           locale,
           image: { version: image.version, commit: image.revision },
           configuration,
-          project: { compose: project.compose, dir: project.dir },
+          project: { compose: project.compose, shell: project.shell, dir: project.dir },
           backUp: () => backUp(project, key, port, info),
           remove: async () => {
             await project.shell(lines.stop, 120_000);
