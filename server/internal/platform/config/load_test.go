@@ -96,7 +96,8 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 		Files: FilesConfig{
 			UploadTTL: 15 * time.Minute, OperationTimeout: 10 * time.Second, CleanupInterval: time.Hour, CleanupBatch: 100, CleanupBudget: 10 * time.Second, SizeLimit: 1024, Driver: "local", Local: LocalFilesConfig{Root: "./data/files"}, // size: environment
 			MinTransferBytesPerSecond: 131072, TransferGrace: 15 * time.Second, TransferIdleTimeout: 30 * time.Second,
-			MaxTransferDuration: 15 * time.Minute, MaxConcurrentTransfers: 16, TransferRate: BucketConfig{PerMinute: 60, Burst: 20}},
+			MaxTransferDuration: 15 * time.Minute, MaxConcurrentUploads: 16, UploadRate: BucketConfig{PerMinute: 60, Burst: 20},
+			MaxConcurrentReads: 64, ReadRate: BucketConfig{PerMinute: 1200, Burst: 200}},
 		Log: LogConfig{Level: "debug", Format: "text"},
 	}
 	if !reflect.DeepEqual(cfg, want) {

@@ -98,8 +98,10 @@ files:
   transfer_grace: 15s
   transfer_idle_timeout: 30s
   max_transfer_duration: 15m
-  max_concurrent_transfers: 16
-  transfer_rate: {per_minute: 60, burst: 20}
+  max_concurrent_uploads: 16
+  upload_rate: {per_minute: 60, burst: 20}
+  max_concurrent_reads: 64
+  read_rate: {per_minute: 1200, burst: 200}
 log:
   level: info
   format: json

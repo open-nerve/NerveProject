@@ -38,7 +38,7 @@ func testFilesConfig(t *testing.T) config.FilesConfig {
 		SizeLimit: 5 << 20, Driver: "local", Local: config.LocalFilesConfig{Root: t.TempDir()},
 		MinTransferBytesPerSecond: 128 << 10, TransferGrace: 15 * time.Second,
 		TransferIdleTimeout: 30 * time.Second, MaxTransferDuration: 15 * time.Minute,
-		MaxConcurrentTransfers: 16, TransferRate: roomy,
+		MaxConcurrentUploads: 16, UploadRate: roomy, MaxConcurrentReads: 64, ReadRate: roomy,
 	}
 }
 

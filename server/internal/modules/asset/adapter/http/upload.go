@@ -21,7 +21,7 @@ func (t *Transfer) upload(w http.ResponseWriter, r *http.Request) {
 		transferProblem(w, http.StatusBadRequest, "asset.invalid_upload")
 		return
 	}
-	release, ok := t.claim(w)
+	release, ok := t.claim(w, r, t.uploads)
 	if !ok {
 		return
 	}

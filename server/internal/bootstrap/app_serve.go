@@ -107,7 +107,10 @@ func (a *app) route(w *wiring, webFiles fs.FS) error {
 	w.proj.Register(a.router, api)
 	w.issues.Register(a.router, api)
 	w.plans.Register(a.router, api)
-	w.files.Register(a.router, api, bucket(w.limiter, "file_transfer", w.cfg.Files.TransferRate))
+	w.files.Register(a.router, api, asset.TransferLimiters{
+		Upload: bucket(w.limiter, "file_upload", w.cfg.Files.UploadRate),
+		Read:   bucket(w.limiter, "file_read", w.cfg.Files.ReadRate),
+	})
 	w.notes.Register(a.router, api)
 	w.views.Register(a.router, api)
 	w.hooks.Register(a.router, api)

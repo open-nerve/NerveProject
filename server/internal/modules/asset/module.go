@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -77,11 +78,17 @@ func New(d Deps) (*Module, error) {
 	}
 	return &Module{transfer: transfer, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }
-func (m *Module) Register(router *httpserver.Router, api *httpserver.API, limiter httpserver.Limiter) {
+
+// TransferLimiters are the raw transfers' buckets by client IP: uploads and
+// reads take no unit from each other.
+type TransferLimiters struct{ Upload, Read *ratelimit.Bucket }
+
+func (m *Module) Register(router *httpserver.Router, api *httpserver.API, limiters TransferLimiters) {
 	httpadapter.Register(router, api, m.useCases)
+	read := api.TransferMiddleware(limiters.Read.Name(), limiters.Read)
 	if m.transfer != nil {
-		m.transfer.Register(router, api.TransferMiddleware(limiter))
+		m.transfer.Register(router, api.TransferMiddleware(limiters.Upload.Name(), limiters.Upload), read)
 	} else {
-		httpadapter.RegisterStorageNamespace(router, api.TransferMiddleware(limiter))
+		httpadapter.RegisterStorageNamespace(router, read)
 	}
 }

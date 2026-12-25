@@ -27,7 +27,7 @@ export const nerveFixtureTimeoutMs = readyTimeoutMs + stopTimeoutMs + 10_000;
 /** How the fixture configures a nerve process. */
 export interface NerveOptions {
   /**
-   * As a deployment runs it: the base configuration, with neither NERVE_ENV=test nor the test transfer capacity.
+   * As a deployment runs it: the base configuration, with neither NERVE_ENV=test nor the test upload capacity.
    * env then carries every setting the deployment makes, NERVE_ENV among them.
    */
   deployment?: boolean;
@@ -40,10 +40,10 @@ export interface NerveOptions {
 }
 
 // Catalog stories upload many real files from one loopback address.
-// Keep the limiter enabled with an explicit test-only capacity.
-const testTransferCapacity = {
-  NERVE_FILES__TRANSFER_RATE__PER_MINUTE: "10000",
-  NERVE_FILES__TRANSFER_RATE__BURST: "1000",
+// Keep the limiter enabled with an explicit test-only capacity; reads keep the shipped limits.
+const testUploadCapacity = {
+  NERVE_FILES__UPLOAD_RATE__PER_MINUTE: "10000",
+  NERVE_FILES__UPLOAD_RATE__BURST: "1000",
 };
 
 /** A nerve serve process of this run. */
@@ -107,7 +107,7 @@ export async function startNerve(
       NERVE_SERVER__ADDR: "127.0.0.1:0",
       NERVE_SERVER__ADDR_FILE: addrFile,
       NERVE_FILES__LOCAL__ROOT: storageRoot,
-      ...(options.deployment ? {} : testTransferCapacity),
+      ...(options.deployment ? {} : testUploadCapacity),
       ...env,
     },
     stdio: ["ignore", log, log],

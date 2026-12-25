@@ -91,7 +91,7 @@ func (r *enteredBodyReader) Read(p []byte) (int, error) {
 type opaqueResponseWriter struct{ http.ResponseWriter }
 
 func budgetTestFiles() config.FilesConfig {
-	return config.FilesConfig{SizeLimit: 1 << 20, MinTransferBytesPerSecond: 1 << 30, TransferGrace: 2 * time.Second, TransferIdleTimeout: 500 * time.Millisecond, MaxTransferDuration: 3 * time.Second, MaxConcurrentTransfers: 1}
+	return config.FilesConfig{SizeLimit: 1 << 20, MinTransferBytesPerSecond: 1 << 30, TransferGrace: 2 * time.Second, TransferIdleTimeout: 500 * time.Millisecond, MaxTransferDuration: 3 * time.Second, MaxConcurrentUploads: 1, MaxConcurrentReads: 1}
 }
 
 func newBudgetWorld(t *testing.T, files config.FilesConfig, globalRead, globalWrite time.Duration) *budgetWorld {
@@ -113,7 +113,7 @@ func newBudgetWorld(t *testing.T, files config.FilesConfig, globalRead, globalWr
 		t.Fatal(err)
 	}
 	router := httpserver.NewRouter(logger)
-	transfer.Register(router, func(h http.Handler) http.Handler { return h })
+	transfer.Register(router, unlimited, unlimited)
 	wrapped := http.HandlerFunc(func(response http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
@@ -194,6 +194,49 @@ func wireResponse(t *testing.T, conn net.Conn) (*http.Response, []byte) {
 	return response, body
 }
 
+// publish stores data as a sealed object, past the transfers, and signs a read of it.
+func (w *budgetWorld) publish(t *testing.T, data string) domain.SignedRequest {
+	t.Helper()
+	staged, _ := w.grant(t, int64(len(data)))
+	if err := w.store.Put(t.Context(), staged, strings.NewReader(data)); err != nil {
+		t.Fatal(err)
+	}
+	info, err := w.store.Inspect(t.Context(), staged.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := w.store.Seal(t.Context(), staged.Key, transferKey(t, 'o'), info.ETag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := w.store.SignRead(t.Context(), domain.ReadGrant{Key: sealed.Key, Method: "GET", Name: "file.bin", ContentType: "application/octet-stream", ExpiresAt: time.Now().Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signed
+}
+
+// sendRead sends signed's GET on a connection of its own, which holds little of the answer until the test reads it.
+func (w *budgetWorld) sendRead(t *testing.T, signed domain.SignedRequest) *net.TCPConn {
+	t.Helper()
+	connection, err := net.DialTimeout("tcp", w.address, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := connection.(*net.TCPConn)
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := conn.SetReadBuffer(64 << 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", signed.URL, w.address); err != nil {
+		t.Fatal(err)
+	}
+	return conn
+}
+
 func (w *budgetWorld) put(t *testing.T, signed domain.SignedRequest, body string, opaque bool) int {
 	t.Helper()
 	r, err := http.NewRequestWithContext(t.Context(), "PUT", "http://"+w.address+signed.URL, strings.NewReader(body))
@@ -234,6 +277,16 @@ func (w *budgetWorld) nextUploadWorks(t *testing.T) {
 		t.Fatalf("next transfer = %d", status)
 	}
 	w.emptyTemporaryDirectory(t)
+}
+
+// nextReadWorks proves the only read slot free: were it still taken, the read
+// would wait for it until its connection's deadline.
+func (w *budgetWorld) nextReadWorks(t *testing.T) {
+	t.Helper()
+	response, body := wireResponse(t, w.sendRead(t, w.publish(t, "next")))
+	if response.StatusCode != 200 || string(body) != "next" {
+		t.Fatalf("next read = %d %q", response.StatusCode, body)
+	}
 }
 
 func transferKeyFromRequest(t *testing.T, request domain.SignedRequest) domain.ObjectKey {
