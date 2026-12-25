@@ -4,7 +4,7 @@ import type { TLoader } from "@nerve/types";
 import type { Send } from "@/lib/reconciled";
 import { groupAt, mergePages, pagePartKey, type PageAnswer, type PagePart, type PagedGroups } from "@/lib/paged-groups";
 import type { IssueListBinding } from "./issue-list-binding";
-import { readPage, type ReadRequest } from "./issue-list-read";
+import { PageOvertaken, readPage, type ReadRequest } from "./issue-list-read";
 
 /** What a read from its start reads again when it is of no one part. */
 const WHOLE = "whole";
@@ -61,6 +61,12 @@ export class IssueListPages {
       const wanted = part ? list.group(part.group, part.subgroup)?.stale : list.value === undefined;
       const newest = list.root.active && this.starting.get(key) === ended;
       return wanted && newest && list.deletedSince(sent) ? await this.first(part) : undefined;
+    } catch (error) {
+      // Asked for again at once, as nobody else will; begun anew, as what came before is in what nerve gives now.
+      if (error instanceof PageOvertaken) return await this.first(part);
+      // In the same turn as the read ends: a stale part neither being read nor refused is read again by itself.
+      list.fail(error, { part, first: true });
+      throw error;
     } finally {
       if (list.root.active && this.starting.get(key) === ended) runInAction(() => this.starting.delete(key));
       end();
@@ -121,6 +127,10 @@ export class IssueListPages {
     };
     try {
       return await send();
+    } catch (error) {
+      if (error instanceof PageOvertaken) return await this.next(part, current);
+      list.fail(error, { part, first: false });
+      throw error;
     } finally {
       if (list.root.active && this.continuing.get(key) === asked) runInAction(() => this.continuing.delete(key));
     }
@@ -131,7 +141,7 @@ export class IssueListPages {
   isReading(part: PagePart): boolean {
     return this.starting.has(WHOLE) || this.starting.has(keyOf(part));
   }
-  /** Whether the first page of part or of the whole list, or part's next one, is asked for already. */
+  /** Whether the read of part, or of the whole list, from its start is out already, or that of part's next page. */
   isAskedFor(part: PagePart | null, first: boolean): boolean {
     return (first ? this.starting : this.continuing).has(keyOf(part));
   }

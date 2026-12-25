@@ -358,8 +358,7 @@ it.each(["mention", "subscriber", "subscribed"] as const)(
 const meanwhile: Record<string, (binding: IssueListBinding) => unknown> = {
   "another work item is read again": () => tab.app.issue.issues.refreshAuthoritative("y"),
   "the card is read again": () => tab.app.issue.issues.refreshAuthoritative("neighbor"),
-  "its group is still to be read again": (binding) =>
-    binding.markMembershipStale(issueOf("neighbor"), issueOf("neighbor")),
+  "the list is still to be read again": () => tab.app.issue.markScopeListsStale(tab.app.issue.scope("ws", "A")),
   "someone else has changed the card since": () =>
     tab.app.issue.acceptListIssues(
       [{ ...issueOf("neighbor"), name: "Changed", updated_at: "2026-10-29T00:00:00Z" }],

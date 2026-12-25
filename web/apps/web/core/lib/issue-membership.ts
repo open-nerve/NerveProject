@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Issue, IssueListGroupField } from "@nerve/api-client";
+import { issueSortKey } from "./issue-order";
 import type { Before, CounterRef, ListContext, PagePart } from "./paged-groups";
 
 export type Membership = boolean | undefined;
@@ -127,6 +128,26 @@ export function issueParts(issue: Issue | null | undefined, context: ListContext
   const subField = subgroupField(context);
   const subgroups = subField ? (groupKeys(issue, subField, context) ?? []) : undefined;
   return groups.flatMap((group) => (subgroups ? subgroups.map((subgroup) => ({ group, subgroup })) : [{ group }]));
+}
+
+/** Where a list has a work item, or may have: its groups or cells; null for one that its fields do not name here. */
+export function issuePlaces(issue: Issue, context: ListContext): (PagePart | null)[] {
+  const parts = issueParts(issue, context);
+  return parts.length || issueMembership(issue, context) === false ? parts : [null];
+}
+
+const hasPlace = (places: readonly (PagePart | null)[], one: PagePart | null): boolean =>
+  places.some((place) => place?.group === one?.group && place?.subgroup === one?.subgroup);
+
+/**
+ * Where a list is to be read again once a work item it held as before turns out to be after: the places it has left,
+ * those it has come to, and those it has kept if it comes elsewhere in their order.
+ */
+export function movedPlaces(before: Issue, after: Issue, context: ListContext): (PagePart | null)[] {
+  const [was, is] = [issuePlaces(before, context), issuePlaces(after, context)];
+  const key = (issue: Issue) => issueSortKey(issue, context.query.order_by ?? "-created_at", context.catalog);
+  const reordered = key(before) !== key(after);
+  return was.filter((place) => !hasPlace(is, place)).concat(is.filter((place) => reordered || !hasPlace(was, place)));
 }
 
 /** Preserve the distinction between a create and an unavailable frozen snapshot. */

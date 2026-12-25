@@ -6,7 +6,9 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { Reconciled } from "@/lib/reconciled";
 import {
   confirmGroups,
+  groupAt,
   pagePartKey,
+  rowParts,
   type ConfirmedIssueChange,
   type ListContext,
   type PagePart,
@@ -15,8 +17,7 @@ import {
 } from "@/lib/paged-groups";
 import { replayGroups } from "@/lib/paged-groups.replay";
 import { listTotal } from "@/lib/paged-groups.totals";
-import { issueParts } from "@/lib/issue-membership";
-import type { VerificationRound } from "../issue-verification";
+import { issueMembership, issuePlaces, movedPlaces } from "@/lib/issue-membership";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
 import { listCatalog, prepareListCatalog } from "./issue-list-catalog";
 import { IssueListPages, pageAnswer } from "./issue-list-pages";
@@ -24,23 +25,19 @@ import { allowsRole, scopeRole, type IssueListScope } from "./issue-list-read";
 
 /** A page asked for: the first of part, or of the whole list, or the one after where part ends as it is sent. */
 type WantedPage = Readonly<{ part: PagePart | null; first: boolean }>;
+const pageKey = ({ part, first }: WantedPage) => JSON.stringify([part && pagePartKey(part), first]);
 
 /** One immutable scope/query, retained when another list is selected. */
 export class IssueListBinding {
   readonly reconciled = new Reconciled<PagedGroups>();
   private readonly pages = new IssueListPages(this);
   private permissionStale = false;
-  private visibleParts: readonly PagePart[] = [];
-  get isVisible(): boolean {
-    return this.visibleParts.length > 0;
-  }
   get verifying(): boolean {
     return !this.permissionStale && this.root.verification.isVerifying(this);
   }
-  setVisibleParts(parts: readonly PagePart[]): void {
-    this.visibleParts = parts;
-  }
-  private readonly failedReads = new Map<string, WantedPage>();
+  /** The pages nerve did not give, each with why, until it does: only an explicit retry asks for them again. */
+  private readonly failedReads = new Map<string, WantedPage & Readonly<{ error: unknown }>>();
+  /** Why the list is not shown in full, or not as new as it should be: the last thing that failed of it. */
   error: unknown;
   constructor(
     readonly root: IIssueRootStore,
@@ -67,6 +64,11 @@ export class IssueListBinding {
         ? this.scope.projectID === scope.projectID
         : !this.scope.query.project_id?.length || this.scope.query.project_id.includes(scope.projectID))
     );
+  }
+  /** Whether the work item is of the list's projects, in the list or not. */
+  coversIssue(issue: Issue): boolean {
+    const { workspaceSlug } = this.scope;
+    return this.covers({ workspaceSlug, workspaceID: issue.workspace_id, projectID: issue.project_id });
   }
   invalidatePermission(): void {
     this.reconciled.invalidate();
@@ -95,7 +97,8 @@ export class IssueListBinding {
   private get projectIDs(): string[] {
     return this.scope.scope === "project" ? [this.scope.projectID] : (this.scope.query.project_id ?? []);
   }
-  private async fetch({ part, first }: WantedPage, refreshing?: VerificationRound): Promise<PagedGroups | undefined> {
+  private async fetch(page: WantedPage): Promise<PagedGroups | undefined> {
+    const { part, first } = page;
     this.root.assertActive();
     if (this.scope.scope === "project" && this.scope.empty) {
       // This is a synchronous logical result, not a server read: no token/source/answer is minted.
@@ -112,25 +115,26 @@ export class IssueListBinding {
     const { identity } = this;
     const current = () => this.root.active && this.identity === identity;
     const round = this.root.verification.begin();
-    const wanted = JSON.stringify([part && pagePartKey(part), first]);
     try {
       const value = part && !first ? await this.pages.next(part, current) : await this.pages.first(part);
-      if (value === undefined) return undefined;
-      if (!refreshing) await this.root.verification.drain(this, round);
+      if (value === undefined || !current()) return undefined;
+      // Shown from now on, whatever work item of it is still being read again.
+      if (part === null)
+        runInAction(() => {
+          this.permissionStale = false;
+        });
+      await this.root.verification.drain(this, round);
       if (!current()) return undefined;
       if (part === null) this.failedReads.clear();
-      else this.failedReads.delete(wanted);
-      runInAction(() => {
-        if (part === null) this.permissionStale = false;
-        if (!this.failedReads.size) this.error = undefined;
-      });
+      else this.failedReads.delete(pageKey(page));
+      if (!this.failedReads.size)
+        runInAction(() => {
+          this.error = undefined;
+        });
       return value;
     } catch (error) {
-      if (this.root.active && !(error instanceof SessionChangedError))
-        runInAction(() => {
-          this.failedReads.set(wanted, { part, first });
-          this.error = error;
-        });
+      // A page has said so itself as its read ended; a work item of the list, read again, has not.
+      this.fail(error);
       throw error;
     } finally {
       this.root.verification.end(round);
@@ -153,10 +157,10 @@ export class IssueListBinding {
       await this.fetchFirst();
       return;
     }
-    if (await this.root.verification.retry(this)) return;
+    const verified = await this.root.verification.retry(this);
     const wanted = [...this.failedReads.values()];
     if (!wanted.length) {
-      await this.fetchFirst();
+      if (!verified) await this.fetchFirst();
       return;
     }
     await Promise.all(
@@ -174,75 +178,69 @@ export class IssueListBinding {
       return Promise.resolve(undefined);
     return this.fetch({ part, first: false });
   };
+  /**
+   * What is to be read again of the parts given, or of them all, and is not being read: the whole list (null), if a
+   * read of its parts would not bring all that has changed; else those of them that are stale.
+   */
+  due(visible?: readonly PagePart[]): readonly (PagePart | null)[] {
+    const { value } = this;
+    if (!value) return [];
+    if (value.stale) return this.pages.isAskedFor(null, true) ? [] : [null];
+    return (visible ?? rowParts(value)).filter((part) => groupAt(value, part)?.stale && !this.pages.isReading(part));
+  }
   refreshStale = async (visible?: readonly PagePart[]): Promise<void> => {
-    const value = this.reconciled.value;
-    if (!value) return;
-    const parts = visible
-      ? visible.filter((part) => this.group(part.group, part.subgroup)?.stale)
-      : [...value.groups].flatMap(([group, data]) =>
-          data.subgroups
-            ? [...data.subgroups].filter(([, cell]) => cell.stale).map(([subgroup]) => ({ group, subgroup }))
-            : data.stale
-              ? [{ group }]
-              : []
-        );
-    await Promise.all(parts.map((part) => this.fetch({ part, first: true })));
+    await Promise.all(this.due(visible).map((part) => this.fetch({ part, first: true })));
   };
   acceptConfirmed(change: ConfirmedIssueChange, heldSources: ReadonlySet<number>): void {
     if (!this.root.active || (this.scope.scope === "project" && this.scope.empty)) return;
     this.reconciled.confirm((value, raw) => {
-      const result = raw
+      const { value: changed, verifyIds } = raw
         ? replayGroups(value, change, pageAnswer(raw), this.context)
         : confirmGroups(value, change, this.context, heldSources);
-      for (const id of result.verifyIds) this.root.verification.require(id, this);
-      return result.value;
+      // Counted by inference, of a page that came while the write was out: only nerve's own count settles it.
+      for (const id of verifyIds) this.root.verification.require(id);
+      return verifyIds.length ? { ...changed, stale: true } : changed;
     });
   }
-  refreshVerification(round: VerificationRound): Promise<PagedGroups | undefined> {
-    return this.fetch({ part: null, first: true }, round);
+  /** A read gave a work item that was held as before: where that moved it in the list, the list is to be read again. */
+  observeRead(before: Issue, after: Issue): void {
+    this.markPlacesStale(movedPlaces(before, after, this.context));
   }
-  markVerificationStale(id?: string, error?: unknown): void {
-    if (!this.root.active) return;
-    if (error)
-      runInAction(() => {
-        this.error = error;
-      });
-    const issue = id ? this.root.issues.held(id) : undefined;
-    if (issue) this.markMembershipStale(issue, issue);
-    else
-      this.reconciled.confirm((value) => {
-        const next = structuredClone(value);
-        for (const group of next.groups.values()) {
-          group.stale = true;
-          for (const cell of group.subgroups?.values() ?? []) cell.stale = true;
-        }
-        return next;
-      });
+  /** A read of its own gave a work item: what its fields do not tell, whether it is in the list, only the list does. */
+  observeConfirmed(issue: Issue): void {
+    const { context } = this;
+    if (issueMembership(issue, context) === undefined) this.markPlacesStale(issuePlaces(issue, context));
   }
-  clearVerificationError(error: unknown): void {
-    if (this.error !== error) return;
-    this.failedReads.clear();
-    runInAction(() => {
-      this.error = undefined;
-    });
+  /** nerve no longer gives a work item, which the list still counts. */
+  observeMissing(issue: Issue): void {
+    this.markPlacesStale(issuePlaces(issue, this.context));
   }
-  markMembershipStale(before: Issue | undefined, after: Issue | undefined): void {
-    this.reconciled.confirm((value) => {
-      const next = structuredClone(value);
-      for (const part of issueParts(before, this.context).concat(issueParts(after, this.context))) {
-        const group = next.groups.get(part.group);
-        const cell = part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup);
-        if (cell) cell.stale = true;
-      }
-      return next;
-    });
-  }
-  markUnavailable(error: unknown): void {
-    this.failedReads.clear();
-    this.reconciled.invalidate();
+  /** Nerve did not give the page or, without one, could not say what some work item of the list is. */
+  fail(error: unknown, page?: WantedPage): void {
+    if (!this.root.active || error instanceof SessionChangedError) return;
+    if (page) this.failedReads.set(pageKey(page), { ...page, error });
     runInAction(() => {
       this.error = error;
     });
+  }
+  /** nerve has said what the work item is that failed for that reason; what else failed still stands. */
+  clearVerificationError(error: unknown): void {
+    if (this.error === error)
+      runInAction(() => {
+        this.error = [...this.failedReads.values()].at(-1)?.error;
+      });
+  }
+  /** The places are to be read again; the whole list for one it has never had, which no read of its parts brings. */
+  private markPlacesStale(places: readonly (PagePart | null)[]): void {
+    if (!places.length) return;
+    this.reconciled.confirm((value) => {
+      const next = structuredClone(value);
+      for (const place of places) (place ? (groupAt(next, place) ?? next) : next).stale = true;
+      return next;
+    });
+  }
+  /** Everything it holds is to be read again: what has changed may be anywhere in it. */
+  markStale(): void {
     this.reconciled.confirm((value) => {
       const next = structuredClone(value);
       for (const group of next.groups.values()) {
@@ -251,6 +249,12 @@ export class IssueListBinding {
       }
       return next;
     });
+  }
+  markUnavailable(error: unknown): void {
+    this.failedReads.clear();
+    this.reconciled.invalidate();
+    this.fail(error);
+    this.markStale();
   }
   group(group = "", subgroup?: string): Group | undefined {
     const outer = this.value?.groups.get(group);

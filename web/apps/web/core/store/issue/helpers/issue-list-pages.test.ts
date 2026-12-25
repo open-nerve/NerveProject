@@ -3,11 +3,12 @@
 // answers come in, what the list shows is nerve's list from its first row on, none left out, and a page asked for is
 // read. nerve's list is FakeIssueLists, whose pages follow from the work items it holds as it is asked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Issue } from "@nerve/api-client";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { settle, track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { deletedIssue, issueStoreTab, listIssue } from "../fake-issues";
+import { changedElsewhere, deletedIssue, issueStoreTab, listIssue } from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -64,6 +65,12 @@ const shown = (list: IssueListBinding, group = "") =>
     .group(group)
     ?.rows.map((row) => row.id)
     .join("");
+/** Someone else has moved the work item, of that place, a little within its group: the group is to be read again. */
+const nudged = (id: string, key: number, fields: Partial<Issue> = {}) => {
+  const now = listIssue(id, key + 1, { ...fields, updated_at: "2026-10-29T00:00:00Z" });
+  nerve.set(now);
+  changedElsewhere(tab, now);
+};
 /** The n-th request held, once it is sent. */
 const request = async (n: number) => {
   await until(() => held.length >= n, `request ${n} for the list`);
@@ -132,7 +139,7 @@ describe("the next page, asked for while the list is read again", () => {
     );
     const list = bound({ group_by: "state_id" });
     await list.fetchFirst();
-    list.markMembershipStale(listIssue("a1", 0, { state_id: "A" }), undefined);
+    nudged("a1", 0, { state_id: "A" });
     holding = true;
     void list.refreshStale();
     const again = await request(1);
@@ -259,7 +266,7 @@ describe("a list read again comes back as far as the user has read it", () => {
     const list = bound({ group_by: "state_id", sub_group_by: "priority" });
     await list.fetchFirst();
     await list.fetchNext("A", "none");
-    list.markMembershipStale(listIssue("a1", 0, { state_id: "A", priority: "none" }), undefined);
+    nudged("a1", 0, { state_id: "A" });
     holding = true;
     nerve.remove("a1");
     const again = track(list.refreshStale());
@@ -349,7 +356,7 @@ describe("a list read again comes back as far as the user has read it", () => {
     const list = bound();
     await list.fetchFirst();
     await list.fetchNext();
-    list.markMembershipStale(listIssue("a", 0), undefined);
+    nudged("a", 0);
     holding = true;
     const again = track(list.refreshStale());
     nerve.answer(await request(1));
@@ -410,9 +417,8 @@ describe("what a list says it is read for", () => {
     const { issues, first, read } = await opened({ group_by: "state_id" });
     nerve.answer(first);
     await until(() => read.settled, "the first read");
-    const list = issues.currentList!;
-    list.markMembershipStale(listIssue("a", 0, { state_id: "A" }), undefined);
-    const again = track(list.refreshStale());
+    nudged("a", 0, { state_id: "A" });
+    const again = track(issues.currentList!.refreshStale());
     const ofA = await request(2);
     expect([issues.getIssueLoader(), issues.getIssueLoader("A"), issues.getIssueLoader("B")]).toEqual([
       "mutation",
@@ -513,7 +519,7 @@ it("a next page leaves the rows before it to be read again, when they were", asy
   nerve = listed("abcdef");
   const list = bound();
   await list.fetchFirst();
-  list.markMembershipStale(listIssue("a", 0), undefined);
+  nudged("a", 0);
   await list.fetchNext();
   expect(shown(list)).toBe("abcd");
   expect(list.group()?.stale).toBe(true);

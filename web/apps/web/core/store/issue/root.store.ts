@@ -340,24 +340,19 @@ export class IssueRootStore {
   }
   listsForIssue(id: string): IssueListBinding[] {
     const issue = this.issues.held(id);
-    return issue
-      ? [...this.lists].filter((list) =>
-          list.covers({
-            projectID: issue.project_id,
-            workspaceID: issue.workspace_id,
-            workspaceSlug: list.scope.workspaceSlug,
-          })
-        )
-      : [];
+    return issue ? [...this.lists].filter((list) => list.coversIssue(issue)) : [];
   }
   /** A related command may have changed an unread old parent in any covered group. */
   markScopeListsStale(scope: IssueWriteScope): void {
-    for (const list of this.lists) if (list.covers(scope)) list.markVerificationStale();
+    for (const list of this.lists) if (list.covers(scope)) list.markStale();
   }
+  /** A read gave a work item that was held as before: the lists it has another place in are to be read again there. */
   observeRead(before: Issue | undefined, after: Issue): void {
     const pending = this.writes.observePendingRead(after);
-    if (!pending && before && membershipFields(before) !== membershipFields(after))
-      for (const list of this.lists) list.markMembershipStale(before, after);
+    if (pending || !before) return;
+    if (before.updated_at === after.updated_at && membershipFields(before) === membershipFields(after)) return;
+    for (const list of this.lists)
+      if (list.coversIssue(before) || list.coversIssue(after)) list.observeRead(before, after);
   }
   /** nerve confirmed a deletion: a read sent before it brings in no work item of the project, whose lists are stale. */
   invalidateProjectReads(projectID: string, workspaceID: string): void {
@@ -365,7 +360,7 @@ export class IssueRootStore {
     for (const list of this.lists)
       if (list.covers({ projectID, workspaceID, workspaceSlug: list.scope.workspaceSlug })) {
         list.reconciled.invalidate();
-        list.markVerificationStale();
+        list.markStale();
       }
   }
 }

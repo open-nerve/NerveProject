@@ -174,6 +174,14 @@ export async function issueStoreTab() {
   return { app, nerve, api, workspace, project };
 }
 
+/**
+ * Someone else has made the work item this, as a read of the tab's beside the lists' own tells it: those are to be read
+ * again where that moved it.
+ */
+export function changedElsewhere({ app }: Awaited<ReturnType<typeof issueStoreTab>>, issue: Issue): void {
+  app.issue.acceptListIssues([issue], app.issue.captureRead());
+}
+
 /** nerve deletes the work item and this tab's stores confirm it; whatever else is out stays out. */
 export async function deletedIssue({ app, nerve }: Awaited<ReturnType<typeof issueStoreTab>>, id: string) {
   const root = app.issue;

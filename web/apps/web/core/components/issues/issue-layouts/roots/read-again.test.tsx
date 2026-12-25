@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A project's page while nerve is asked again about one of its work items, or for its list: what is on the page stays
-// where it is, as far as the user has read on. The page, its loading gate, its rows and the stores are real; nerve's
-// list is FakeIssueLists, whose pages follow from what it holds.
+// where it is, as far as the user has read on, and nerve is asked for no more than may have changed. The page, its
+// loading gate, its rows and the stores are real; nerve's list is FakeIssueLists, whose pages follow from what it holds.
 import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -11,10 +11,10 @@ import type { Issue, IssueListOrder, ProjectPreferences } from "@nerve/api-clien
 import { EIssueFilterType } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
-import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
+import { issueCommentOf, issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { json, type Call } from "@/lib/auth/fake-nerve";
-import { until } from "@/lib/auth/fake-time";
+import { track, until } from "@/lib/auth/fake-time";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { ProjectLayoutRoot } from "./project-layout-root";
 
@@ -120,6 +120,94 @@ async function request(n: number) {
   return held[n - 1]!;
 }
 
+/** The page as it stands: its rows, in their order, what they are scrolled in, and how far. */
+function standing() {
+  const container = rows()[0]!.closest<HTMLElement>('[class*="-scrollbar"]')!;
+  return { shown: shown(), rows: rows(), container, top: container.scrollTop, reading: saysReading() };
+}
+/** The page in the layout and the order, read on through its second page and scrolled down. */
+async function openedToItsEnd(layout: string, order_by: IssueListOrder) {
+  await open(layout, order_by);
+  await act(async () => {
+    button("common.load_more")!.click();
+    await until(() => rows().length === issues.length, "the second page");
+  });
+  standing().container.scrollTop = 90;
+  tab.nerve.calls.length = 0;
+}
+/**
+ * The user's comment on a work item, which nerve has made; gives what nerve says of the work item once the page asks it
+ * again, which it does by itself.
+ */
+async function commented(issue: (typeof issues)[number]) {
+  const path = `/api/v0/issues/${issue.id}`;
+  let read: Call | undefined;
+  const respond = tab.nerve.respond!;
+  tab.nerve.respond = (call) => {
+    const comment = issueCommentOf("comment", issue.id);
+    if (call.path === path) read = call;
+    else if (call.path !== `${path}/comments`) respond(call);
+    else call.answer(call.method === "POST" ? json(201, comment) : json(200, { data: [comment], next_cursor: null }));
+  };
+  const { comment } = tab.app.issue.issueDetail;
+  const made = track(comment.createComment("ws", "A", issue.id, { comment_html: "<p>On</p>" }));
+  await act(async () => until(() => read !== undefined, "the work item's read again"));
+  return async (updated_at: string) => {
+    lists.set({ ...issue, updated_at });
+    await act(async () => {
+      read!.answer(json(200, { ...issueDetailOf(issue.id), ...issue, updated_at }));
+      await until(() => made.settled, "the comment");
+    });
+    expect(made.error).toBeUndefined();
+  };
+}
+const listReads = () => tab.nerve.to(LIST).map(({ query }) => (query.cursor === undefined ? "from its start" : "on"));
+/** Time for whatever the page would still ask by itself. */
+const quiet = () => act(async () => vi.advanceTimersByTimeAsync(100));
+
+describe.each(Object.keys(LAYOUTS))("the project's page as a %s, after a comment on a work item of it", (layout) => {
+  it("stays as it is, both its pages and its place, and asks nerve for that work item alone", async () => {
+    await openedToItsEnd(layout, "sort_order");
+    const before = standing();
+    const answer = await commented(issues[1]!);
+    const during = standing();
+    await answer("2026-10-30T00:00:00Z");
+    await quiet();
+    for (const [when, now] of Object.entries({ "while it is read again": during, after: standing() })) {
+      expect(now.shown, when).toEqual(before.shown);
+      expect(
+        now.rows.every((row, n) => row === before.rows[n]),
+        `the rows drawn, ${when}`
+      ).toBe(true);
+      expect(now.container, `what they are scrolled in, ${when}`).toBe(before.container);
+      expect([now.top, now.reading], when).toEqual([90, false]);
+    }
+    expect(listReads()).toEqual([]);
+    expect(tab.nerve.to(`/api/v0/issues/${issues[1]!.id}`)).toHaveLength(1);
+  });
+
+  it("in the order of the last change, is read again once, through both its pages, and shown in its new order", async () => {
+    await openedToItsEnd(layout, "-updated_at");
+    const before = standing();
+    hold = true;
+    const answer = await commented(issues[1]!);
+    expect(listReads()).toEqual([]);
+    await answer("2026-10-30T00:00:00Z");
+    lists.answer(await request(1));
+    const last = await request(2);
+    const during = standing();
+    expect([during.shown, during.top, during.reading]).toEqual([before.shown, 90, true]);
+    expect(during.container).toBe(before.container);
+    await act(async () => lists.answer(last));
+    await quiet();
+    const after = standing();
+    expect(after.shown).toEqual(["i-1", ...before.shown.filter((id) => id !== "i-1")]);
+    expect([after.top, after.reading]).toEqual([90, false]);
+    expect(after.container).toBe(before.container);
+    expect(listReads()).toEqual(["from its start", "on"]);
+  });
+});
+
 describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read again", (layout) => {
   it("keeps its rows and offers their next page, and says in its corner that it reads", async () => {
     await open(layout, "-updated_at");
@@ -184,7 +272,10 @@ it.each(["grouped list", "board", "board with lanes"])(
 it("a board divided into lanes reads its columns again as any other, those collapsed before it was divided too", async () => {
   await open("board with lanes", "-updated_at");
   await act(async () =>
-    tab.app.issue.projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.KANBAN_FILTERS, { group_by: ["state"] })
+    tab.app.issue.projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.KANBAN_FILTERS, {
+      group_by: ["state"],
+      sub_group_by: [],
+    })
   );
   expect(shown(), "the lanes draw every column").toEqual(["i-4", "i-3", "i-2"]);
   const changed = { ...issues[2]!, name: "renamed", updated_at: "2026-10-30T00:00:00Z" };

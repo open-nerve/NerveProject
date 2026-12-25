@@ -27,6 +27,7 @@ export type WritesRoot = Pick<
   | "issueDetail"
   | "permissionReads"
   | "registeredLists"
+  | "observeRead"
   | "assertActive"
   | "scope"
   | "invalidateProjectReads"
@@ -52,6 +53,12 @@ export class IssueWriteConfirmation {
     const pending = this.pending.get(after.id);
     pending?.observed.push({ version: after.updated_at, fields: membershipFields(after) });
     return pending !== undefined;
+  }
+  /** The write has failed: what reads told of its work item meanwhile, kept for its confirmation, goes to the lists. */
+  private refused(id: string, { before, observed }: PendingWrite): void {
+    this.pending.delete(id);
+    const held = this.root.issues.held(id);
+    if (observed.length && before.kind === "known" && held) this.root.observeRead(before.issue, held);
   }
   async write(
     id: string | undefined,
@@ -99,7 +106,10 @@ export class IssueWriteConfirmation {
     };
     if (id) this.pending.set(id, pending);
     try {
-      const after = await request(held);
+      const after = await request(held).catch((error: unknown) => {
+        if (id) this.refused(id, pending);
+        throw error;
+      });
       root.assertActive();
       if (after && after.workspace_id !== requestedScope.workspaceID) throw new SessionChangedError();
       if (!initialScope && !after) throw new Error("A creation must return its issue");

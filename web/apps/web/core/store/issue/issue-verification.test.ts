@@ -33,7 +33,7 @@ const list = () =>
 const again: Record<string, () => Promise<unknown>> = {
   "its page": () => root().issues.refreshAuthoritative("x"),
   "a write of what hangs on it": () => root().issues.refreshAuthoritative("x", { afterWrite: true }),
-  "a list": async () => root().verification.require("x", list()),
+  "a list": async () => root().verification.require("x"),
 };
 const readers = Object.keys(again);
 /** The read again begun by reader, once nerve has it. */
@@ -120,7 +120,7 @@ it("a deleted work item a list asks about is not read, and holds back no page of
   const asking = list();
   const page = track(asking.fetchFirst());
   await until(() => tab.nerve.to("/api/v0/projects/A/issues").length === 1, "the list's page");
-  root().verification.require("x", asking);
+  root().verification.require("x");
   tab.nerve
     .to("/api/v0/projects/A/issues")[0]!
     .answer(json(200, { total: 1, data: [issueOf("y")], next_cursor: null }));
@@ -151,6 +151,66 @@ it("a change of a work item whose turn comes while it is read again is sent, and
   tab.nerve.to(X).at(-1)!.answer(json(200, changed));
   await until(() => ended.settled, "the read's end");
   expect([priority(), ended.error, root().verification.getError("x")]).toEqual(["high", undefined, undefined]);
+});
+
+describe("a list some work item of whose project nerve could not say anything of", () => {
+  const LIST = "/api/v0/projects/A/issues";
+  const page = (...ids: string[]) =>
+    json(200, { total: ids.length, data: ids.map((id) => issueOf(id)), next_cursor: null });
+  /** The list, its first read begun and x, which it does not have, read again: nerve can give neither. */
+  async function refusedBoth() {
+    holds();
+    const asked = list();
+    const first = track(asked.fetchFirst());
+    await until(() => tab.nerve.to(LIST).length === 1, "the list's read");
+    tab.nerve.to(LIST)[0]!.answer(problem(503, "server_busy"));
+    await until(() => first.settled, "the list's failure");
+    const { call, ended } = await readAgain("its page");
+    call.answer(problem(503, "server_busy"));
+    await until(() => ended.settled, "the work item's failure");
+    return asked;
+  }
+
+  it("is read with it by one retry", async () => {
+    const asked = await refusedBoth();
+    const retry = track(asked.retryFailed());
+    await until(() => tab.nerve.to(X).length === 2, "the work item, once more");
+    tab.nerve.to(X)[1]!.answer(json(200, issueDetailOf("x")));
+    await until(() => tab.nerve.to(LIST).length === 2, "the list, once more");
+    tab.nerve.to(LIST)[1]!.answer(page("y"));
+    await until(() => retry.settled, "the retry");
+    expect([retry.error, asked.error, asked.total]).toEqual([undefined, undefined, 1]);
+  });
+
+  it("still says that it could not be read once nerve gives the work item", async () => {
+    const asked = await refusedBoth();
+    const { call, ended } = await readAgain("its page");
+    call.answer(json(200, issueDetailOf("x")));
+    await until(() => ended.settled, "the work item");
+    expect(asked.error).toMatchObject({ status: 503 });
+  });
+});
+
+it("a list read under new permissions is shown as soon as it is in, while a work item is still read again", async () => {
+  const asked = list();
+  tab.nerve.respond = (call) => {
+    if (call.path === "/api/v0/projects/A/issues")
+      call.answer(json(200, { total: 1, data: [issueOf("y")], next_cursor: null }));
+  };
+  await asked.fetchFirst();
+  const role = (member_role: 15 | null) =>
+    tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role }));
+  role(null);
+  role(15);
+  expect(asked.value, "nothing of it is shown under those before").toBeUndefined();
+  holds();
+  const { call, ended } = await readAgain("a write of what hangs on it");
+  const read = track(asked.fetchFirst());
+  await vi.advanceTimersByTimeAsync(10);
+  expect(asked.group()?.rows.map((row) => row.id)).toEqual(["y"]);
+  expect(read.settled, "before the work item is in").toBe(false);
+  call.answer(json(200, issueDetailOf("x")));
+  await until(() => read.settled && ended.settled, "both reads");
 });
 
 it("a list keeps the row of a work item it has read again, and drops it from what it shows once nerve does not give it", async () => {

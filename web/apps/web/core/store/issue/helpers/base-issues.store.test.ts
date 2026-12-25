@@ -140,7 +140,7 @@ it("coreWritesUseSingleCoordinatorBeforeCanonicalMigration", async () => {
 it("staleReloadReplacesOnlyTargetFirstPage", async () => {
   await load();
   const list = app.issue.projectIssues.currentList!;
-  list.markMembershipStale(undefined, listIssue("x", 20, { state_id: "B" }));
+  accept([listIssue("b", 11, { state_id: "B", updated_at: "2026-10-29T00:00:00Z" })]);
   const refresh = await requestedIssue(nerve, () => list.refreshStale(), ["GET", "/api/v0/projects/A/issues"]);
   expect(refresh.call.query.group_key).toBe("B");
   expect("cursor" in refresh.call.query).toBe(false);

@@ -1,7 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, it } from "vitest";
+import type { Issue } from "@nerve/api-client";
+import { describe, expect, it } from "vitest";
 import { listContext, listIssue } from "@/store/issue/fake-issues";
-import { issueMembership, issueParts } from "./issue-membership";
+import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
+import { issueMembership, issueParts, movedPlaces } from "./issue-membership";
 
 const M1 = "019a0000-0000-7000-8000-00000000000a";
 const M2 = "019a0000-0000-7000-8000-00000000000b";
@@ -61,4 +63,56 @@ it.each<[string[], string[][], string[][]]>([
     expect(issueMembership(issue, context)).toBe(false);
     expect(issueParts(issue, context)).toEqual([]);
   }
+});
+
+// A work item read again moves in a list, which is then read again in those places alone, only as what the list groups,
+// filters or orders by has changed.
+describe("where a changed work item has a list read again", () => {
+  const x = listIssue("x", 1, { state_id: "A", label_ids: ["A", "B"] });
+  it.each<[string, ProjectIssueQuery, Partial<Issue>, (string | null)[]]>([
+    ["nowhere, as the list shows nothing by it", {}, { name: "renamed", updated_at: "2026-10-29T00:00:00Z" }, []],
+    ["in its group, whose order it changes", {}, { sort_order: 2 }, ["A"]],
+    [
+      "in its group, whose order the last change is",
+      { order_by: "-updated_at" },
+      { updated_at: "2026-10-29T00:00:00Z" },
+      ["A"],
+    ],
+    ["in the group it has left and the one it has come to", {}, { state_id: "B" }, ["A", "B"]],
+    [
+      "in the one it has left alone, as the list no longer has it",
+      { archived: "false" },
+      { archived_at: "2026-10-29T00:00:00Z" },
+      ["A"],
+    ],
+    [
+      "in the one it has come to alone, as the list did not have it",
+      { priority: ["high"] },
+      { priority: "high" },
+      ["A"],
+    ],
+    ["nowhere, as the list has it neither before nor after", { priority: ["high"] }, { state_id: "B" }, []],
+    [
+      "in the groups it has left and come to, not the one it stays in",
+      { group_by: "label_id" },
+      { label_ids: ["B", "C"] },
+      ["A", "C"],
+    ],
+    [
+      "in all of them once it changes their order too",
+      { group_by: "label_id" },
+      { label_ids: ["B", "C"], sort_order: 2 },
+      ["A", "B", "C"],
+    ],
+    [
+      "nowhere, though its fields do not tell whether it is in the list",
+      { mention_id: ["me"] },
+      { name: "renamed" },
+      [],
+    ],
+    ["in the whole, as its fields do not name its group", { group_by: "state_group" }, { sort_order: 2 }, [null]],
+  ])("%s", (_, query, change, groups) => {
+    const moved = movedPlaces(x, { ...x, ...change }, listContext({ group_by: "state_id", ...query }));
+    expect(moved).toEqual(groups.map((group) => (group === null ? null : { group })));
+  });
 });

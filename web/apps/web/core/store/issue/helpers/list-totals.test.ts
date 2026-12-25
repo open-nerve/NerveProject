@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectIssueQuery } from "@/services/issue/issue-list.service";
 import { json } from "@/lib/auth/fake-nerve";
 import { FakeIssueLists } from "../fake-issue-lists";
-import { issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
+import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -38,12 +38,15 @@ async function page(query: ProjectIssueQuery) {
   await projectIssues.fetchIssues("ws", "A", { limit: 10, query: { order_by: "sort_order", ...query } });
   return projectIssues;
 }
-/** Someone else's work item, beside those of the list, which a read of its group alone brings. */
-async function another(query: ProjectIssueQuery, id: string, part: { group: string; subgroup?: string }) {
+/** The page of the one work item, a, whose group is read again by itself as a has moved in it, and brings b too. */
+async function another(query: ProjectIssueQuery) {
+  nerve = new FakeIssueLists([listIssue("a", 10, A)]);
   const issues = await page(query);
-  nerve.set(listIssue(id, 20, A));
-  tab.app.issue.projectIssues.currentList!.markMembershipStale(undefined, listIssue(id, 20, A));
-  await issues.currentList!.refreshStale([part]);
+  const moved = listIssue("a", 11, { ...A, updated_at: "2026-10-28T12:00:00Z" });
+  nerve.set(moved);
+  nerve.set(listIssue("b", 20, A));
+  changedElsewhere(tab, moved);
+  await issues.currentList!.refreshStale();
   return issues;
 }
 async function archived(id: string) {
@@ -58,17 +61,14 @@ async function archived(id: string) {
 }
 
 it("a list still has the work item its group was read again with, once the one it had before is archived", async () => {
-  nerve = new FakeIssueLists([listIssue("a", 10, A)]);
-  const issues = await another({ group_by: "state_id" }, "b", { group: "A" });
+  const issues = await another({ group_by: "state_id" });
   expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([2, 2, 2]);
   await archived("a");
   expect([issues.total, issues.pageTotal("A"), issues.getGroupIssueCount("A")]).toEqual([1, 1, 1]);
 });
 
 it("a board's column and lane count the cell that was read again", async () => {
-  nerve = new FakeIssueLists([listIssue("a", 10, A)]);
-  const query = { group_by: "state_id", sub_group_by: "priority" } as const;
-  const issues = await another(query, "b", { group: "A", subgroup: "high" });
+  const issues = await another({ group_by: "state_id", sub_group_by: "priority" });
   const counts = () => [
     issues.total,
     issues.getGroupIssueCount("A"),

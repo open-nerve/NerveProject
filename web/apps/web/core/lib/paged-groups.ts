@@ -30,6 +30,8 @@ export type Group = {
 export type PagedGroups = {
   total: number;
   groups: Map<string, Group>;
+  /** The list is to be read again as a whole, as what has changed is not in its groups alone. */
+  stale?: boolean;
   subgroupTotals?: Map<string, number>;
   read?: PageReadMeta;
   counterEvidence?: Map<string, CounterEvidence>;
@@ -231,7 +233,8 @@ function ensureGroup(value: PagedGroups, part: PagePart): Group {
   if (!cell) group.subgroups.set(part.subgroup, (cell = emptyGroup()));
   return cell;
 }
-function rowParts(value: PagedGroups): PagePart[] {
+/** The parts that have rows of their own: the groups, or the cells of those divided into lanes. */
+export function rowParts(value: PagedGroups): PagePart[] {
   return [...value.groups].flatMap(([group, data]) =>
     data.subgroups ? [...data.subgroups.keys()].map((subgroup) => ({ group, subgroup })) : [{ group }]
   );

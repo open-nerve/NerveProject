@@ -15,24 +15,19 @@ type Verification = {
   freshnessFloor: number;
   identity: string;
 };
-export type VerificationRound = {
-  users: number;
-  ids: Map<string, VerificationRequest>;
-  scopes: Set<IssueListBinding>;
-};
+export type VerificationRound = { users: number; ids: Map<string, VerificationRequest> };
 type VerificationRequest = { identity: string; token?: IssueReadToken; promise: Promise<IssueDetail | undefined> };
 
 /** Root-owned metadata only. All entity evidence stays in IssueStore. */
 export class IssueVerification {
   private readonly records = observable.map<string, Verification>({}, { deep: false });
-  private readonly affected = new Map<string, Set<IssueListBinding>>();
   private readonly inFlight = observable.map<string, VerificationRequest>({}, { deep: false });
   private current?: VerificationRound;
   constructor(private readonly root: IssueRootStore) {}
   begin(fresh = false): VerificationRound {
-    // Explicit recovery owns new completed-id dedupe and scope budgets even if an old read is still out.
+    // Explicit recovery owns new completed-id dedupe even if an old read is still out.
     if (fresh) this.current = undefined;
-    const round = (this.current ??= { users: 0, ids: new Map(), scopes: new Set() });
+    const round = (this.current ??= { users: 0, ids: new Map() });
     ++round.users;
     return round;
   }
@@ -61,15 +56,12 @@ export class IssueVerification {
   }
   deleted(id: string): void {
     runInAction(() => this.records.delete(id));
-    this.affected.delete(id);
   }
   isVerifying(list: IssueListBinding): boolean {
-    return [...this.inFlight.keys()].some((id) => this.affected.get(id)?.has(list) || this.belongs(id, list));
+    return [...this.inFlight.keys()].some((id) => this.belongs(id, list));
   }
   hasRefusal(list: IssueListBinding): boolean {
-    return [...this.records.values()].some(
-      (record) => !!record.error && (this.affected.get(record.id)?.has(list) || this.belongs(record.id, list))
-    );
+    return [...this.records.values()].some((record) => !!record.error && this.belongs(record.id, list));
   }
   canAccept(id: string, token: IssueReadToken): boolean {
     return token.serial > (this.records.get(id)?.freshnessFloor ?? -1);
@@ -77,34 +69,23 @@ export class IssueVerification {
   accept(id: string, token: IssueReadToken): void {
     if (this.canAccept(id, token)) {
       const error = this.records.get(id)?.error;
-      if (error) for (const list of this.affected.get(id) ?? []) list.clearVerificationError(error);
+      if (error) for (const list of this.root.registeredLists) list.clearVerificationError(error);
       runInAction(() => this.records.delete(id));
     }
   }
   blocksPage(list: IssueListBinding, token: IssueReadToken): boolean {
     return [...this.records.values()].some(
-      (record) =>
-        (this.affected.get(record.id)?.has(list) || this.belongs(record.id, list)) &&
-        token.serial <= record.freshnessFloor
+      (record) => this.belongs(record.id, list) && token.serial <= record.freshnessFloor
     );
   }
   private belongs(id: string, list: IssueListBinding): boolean {
     const issue = this.root.issues.held(id);
-    return (
-      !!issue &&
-      list.covers({
-        projectID: issue.project_id,
-        workspaceID: issue.workspace_id,
-        workspaceSlug: list.scope.workspaceSlug,
-      })
-    );
+    return !!issue && list.coversIssue(issue);
   }
-  require(id: string, list: IssueListBinding): void {
+  /** Has a work item read again whose place in a list was only inferred. */
+  require(id: string): void {
     // A deleted item has nothing left to verify: no read would settle a record of it.
     if (!this.root.active || this.root.issues.held(id) === null) return;
-    const lists = this.affected.get(id) ?? new Set<IssueListBinding>();
-    lists.add(list);
-    this.affected.set(id, lists);
     const round = this.begin();
     if (round.ids.get(id)?.identity === this.identity(id) && !this.records.has(id)) {
       this.end(round);
@@ -116,20 +97,14 @@ export class IssueVerification {
       .catch(() => {})
       .finally(() => this.end(round));
   }
+  /** Waits until nerve has said what every work item of the list's projects is; fails as one of them could not be read. */
   async drain(list: IssueListBinding, round: VerificationRound): Promise<void> {
     await Promise.all(
-      [...this.affected]
-        .filter(
-          ([id, lists]) => (lists.has(list) || this.belongs(id, list)) && (this.records.has(id) || round.ids.has(id))
-        )
-        .map(([id, lists]) => {
-          lists.add(list);
-          return this.request(id, round, false);
-        })
+      [...this.records.keys()].filter((id) => this.belongs(id, list)).map((id) => this.request(id, round, false))
     );
   }
   async retry(list: IssueListBinding): Promise<boolean> {
-    const ids = [...this.records.keys()].filter((id) => this.affected.get(id)?.has(list) || this.belongs(id, list));
+    const ids = [...this.records.keys()].filter((id) => this.belongs(id, list));
     if (!ids.length) return false;
     const round = this.begin(true);
     try {
@@ -141,9 +116,6 @@ export class IssueVerification {
   }
   async refresh(id: string, retryStaleDetail = true, afterWrite = false): Promise<IssueDetail | undefined> {
     this.root.assertActive();
-    const lists = this.affected.get(id) ?? new Set<IssueListBinding>();
-    for (const list of this.root.listsForIssue(id)) lists.add(list);
-    this.affected.set(id, lists);
     const round = this.begin(true);
     try {
       return await this.request(id, round, true, retryStaleDetail, afterWrite ? this.root.readSerial : undefined);
@@ -203,7 +175,7 @@ export class IssueVerification {
     if (!record || record.identity !== identity || explicit) this.expect(id, this.root.readSerial);
     const request: VerificationRequest = { identity, promise: undefined as never };
     const job = Promise.resolve()
-      .then(() => this.read(id, round, retryStaleDetail, request))
+      .then(() => this.read(id, retryStaleDetail, request))
       .finally(() => {
         if (this.inFlight.get(id) === request) runInAction(() => this.inFlight.delete(id));
       });
@@ -214,7 +186,6 @@ export class IssueVerification {
   }
   private async read(
     id: string,
-    round: VerificationRound,
     retryStaleDetail: boolean,
     request: VerificationRequest
   ): Promise<IssueDetail | undefined> {
@@ -239,8 +210,6 @@ export class IssueVerification {
     const projects = held ? [held.project_id] : [];
     const token = this.root.captureRead();
     request.token = token;
-    const lists = () => [...(this.affected.get(id) ?? [])];
-    for (const list of lists()) list.markVerificationStale(id);
     const current = () => ownsRequest() && this.root.isPermitted(token, projects, held?.workspace_id);
     let answer: IssueDetail;
     try {
@@ -258,17 +227,16 @@ export class IssueVerification {
           identity: this.identity(id),
         })
       );
-      for (const list of lists()) list.markVerificationStale(id, missing ? undefined : error);
-      if (missing) {
-        await this.refreshScopes(lists(), round, current);
-        return undefined;
-      }
+      // Its rows are held back with it. The lists are read again where they still count one that is not there.
+      if (missing && held) for (const list of this.root.listsForIssue(id)) list.observeMissing(held);
+      if (missing) return undefined;
+      for (const list of this.root.listsForIssue(id)) list.fail(error);
       throw error;
     }
     if (!ownsRequest() || !this.root.isPermitted(token, [answer.project_id], answer.workspace_id)) return undefined;
     // Another item's deletion meanwhile, which may have taken this one along, only voids the copy the answer brings.
     if (this.root.deletedSince(token.serial, [answer.project_id], answer.workspace_id))
-      return this.root.issues.held(id) ? this.read(id, round, retryStaleDetail, request) : undefined;
+      return this.root.issues.held(id) ? this.read(id, retryStaleDetail, request) : undefined;
     this.root.issues.acceptRead(answer, token);
     const uncertain = this.records.get(id);
     if (uncertain) {
@@ -281,26 +249,15 @@ export class IssueVerification {
         this.root.canSeeIssue(latest) &&
         (overtaken || (retryStaleDetail && !("description_html" in latest)))
       )
-        return this.read(id, round, overtaken && retryStaleDetail, request);
+        return this.read(id, overtaken && retryStaleDetail, request);
       const error = new Error("The issue detail was superseded; retry the read");
       runInAction(() => this.records.set(id, { ...uncertain, status: "unconfirmed", withheld: true, error }));
-      for (const list of lists()) list.markVerificationStale(id, error);
+      for (const list of this.root.listsForIssue(id)) list.fail(error);
       return undefined;
     }
-    await this.refreshScopes(lists(), round, current);
+    // The lists it was found to have moved in know already (observeRead); some cannot tell from its fields.
+    const confirmed = this.root.issues.held(id);
+    if (confirmed) for (const list of this.root.listsForIssue(id)) list.observeConfirmed(confirmed);
     return current() ? this.root.issues.getIssueDetailById(id) : undefined;
-  }
-  private async refreshScopes(
-    lists: IssueListBinding[],
-    round: VerificationRound,
-    current: () => boolean
-  ): Promise<void> {
-    await Promise.all(
-      lists.map(async (list) => {
-        if (!current() || !list.isVisible || round.scopes.has(list)) return;
-        round.scopes.add(list);
-        await list.refreshVerification(round);
-      })
-    );
   }
 }

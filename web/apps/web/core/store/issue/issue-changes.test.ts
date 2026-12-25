@@ -311,7 +311,7 @@ it("queuedBeforeIsFrozenOnlyWhenSentAndPreviousFinallyCannotClearPending", async
 });
 
 it.each(["whole", "part", "get", "verify"] as const)(
-  "subtreeDeletionInvalidatesUnknownDescendantReplies: %s visible and hidden",
+  "subtreeDeletionInvalidatesUnknownDescendantReplies: %s",
   async (kind) => {
     const root = tab.app.issue;
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
@@ -328,7 +328,6 @@ it.each(["whole", "part", "get", "verify"] as const)(
       // oxlint-disable-next-line no-await-in-loop
       await load(list, issuePageOf(i === 1 ? [grand] : [parent, child], "next"));
     }
-    lists[0]!.setVisibleParts([{ group: "" }]);
     const other = bindingOf("project", false, "B");
     await load(other, issuePageOf([issueOf("other", "B")]));
     const stable = structuredClone(toJS(other.value));
@@ -350,7 +349,7 @@ it.each(["whole", "part", "get", "verify"] as const)(
         await requestedIssue(tab.nerve, () => root.issues.refreshAuthoritative("Y"), ["GET", "/api/v0/issues/Y"])
       );
     } else {
-      root.verification.require("Y", lists[1]!);
+      root.verification.require("Y");
       await until(() => tab.nerve.to("/api/v0/issues/Y").length === 1, "unknown verification");
     }
     const deleting = await requestedIssue(tab.nerve, () => root.writes.deleteIssue("parent", root.scope("ws", "A")), [
@@ -458,11 +457,10 @@ async function missingReplay() {
   return { first, second, archive, other, after, verify: tab.nerve.calls.at(-1)! };
 }
 it.each([404, 403, 500, "retired"] as const)(
-  "missingReplayVerificationLeavesUncertainGroupsStale %s",
+  "a list that counted a move by inference is still to be read again once nerve says %s of the work item",
   async (status) => {
     const { first, second, archive, other, after, verify } = await missingReplay();
     const root = tab.app.issue;
-    const serial = root.readSerial;
     const token = root.captureRead();
     const archiveValue = structuredClone(toJS(archive.value));
     const otherValue = structuredClone(toJS(other.value));
@@ -472,17 +470,16 @@ it.each([404, 403, 500, "retired"] as const)(
     await vi.advanceTimersByTimeAsync(10);
     expect(root.issues.getIssueById("x")).toBeUndefined();
     expect(root.issues.held("x")).not.toBeNull();
-    expect(first.group("B")?.stale).toBe(true);
-    expect(second.group("B")?.stale).toBe(true);
+    expect([first.due(), second.due()], "the whole of both").toEqual([[null], [null]]);
     expect(archive.value).toEqual(archiveValue);
     expect(other.value).toEqual(otherValue);
     expect(tab.nerve.calls).toHaveLength(at);
-    expect(root.readSerial).toBe(serial + 1); // A 404 changes freshness, never deletion serial.
+    // That one work item is not there voids no read of the others.
     if (status !== "retired") expect(root.isReadCurrent(token, ["A"], "id-ws")).toBe(true);
     if (status === 403 || status === 500) {
       expect(first.error).toMatchObject({ status });
       expect(second.error).toMatchObject({ status });
-      root.verification.require("x", first);
+      root.verification.require("x");
       await vi.advanceTimersByTimeAsync(20);
       expect(tab.nerve.calls).toHaveLength(at);
     }
@@ -490,15 +487,15 @@ it.each([404, 403, 500, "retired"] as const)(
       await load(first, issuePageOf([]));
       await load(second, issuePageOf([]));
       expect(first.group()?.total).toBe(0);
-      expect(second.group()?.stale).toBe(false);
+      expect([first.due(), second.due()]).toEqual([[], []]);
       expect(root.issues.getIssueById("x")).toBeUndefined();
       expect(root.issues.held("x")).toEqual(after);
       expect(other.value).toEqual(otherValue);
     }
   }
 );
-it.each(["get", "list", "empty"] as const)(
-  "preVerificationListCannotClearUnverifiedState: serial7/8/9/10 %s",
+it.each(["the work item's own read", "a page with it", "a page without it"] as const)(
+  "pages sent before nerve said that a work item is not there do not bring it back, and are asked for again: then %s",
   async (recovery) => {
     const root = tab.app.issue;
     const after = { ...issueDetailOf("x"), updated_at: version(2) };
@@ -506,43 +503,40 @@ it.each(["get", "list", "empty"] as const)(
     const second = bindingOf("profile");
     await load(first, issuePageOf([after]));
     await load(second, issuePageOf([after]));
-    for (let i = root.readSerial; i < 6; i++) root.captureRead();
-    const old = await requestedIssue(tab.nerve, () => first.fetchFirst(), endpointOf(first));
-    expect(root.readSerial).toBe(7);
+    const before = await requestedIssue(tab.nerve, () => first.fetchFirst(), endpointOf(first));
     const verify = await requestedIssue(tab.nerve, () => root.issues.refreshAuthoritative("x"), [
       "GET",
       "/api/v0/issues/x",
     ]);
-    expect(root.readSerial).toBe(8);
     const during = await requestedIssue(tab.nerve, () => second.fetchFirst(), endpointOf(second));
-    expect(root.readSerial).toBe(9);
     verify.call.answer(problem(404, "not_found"));
     await verify.promise;
-    expect(root.readSerial).toBe(9);
-    old.call.answer(json(200, issuePageOf([after])));
+    const sent = tab.nerve.calls.length;
+    before.call.answer(json(200, issuePageOf([after])));
     during.call.answer(json(200, issuePageOf([after])));
-    await Promise.all([old.promise.catch((error: unknown) => error), during.promise.catch((error: unknown) => error)]);
+    await until(() => tab.nerve.calls.length === sent + 2, "both pages, once more");
+    expect(tab.nerve.calls.slice(sent).map(({ method, path }) => [method, path])).toEqual([
+      endpointOf(first),
+      endpointOf(second),
+    ]);
     expect(root.issues.getIssueById("x")).toBeUndefined();
-    expect(first.group()?.stale).toBe(true);
-    expect(second.group()?.stale).toBe(true);
     expect(root.issues.held("x")).not.toBeNull();
-    if (recovery === "get") {
+    if (recovery === "the work item's own read") {
       const fresh = await requestedIssue(tab.nerve, () => root.issues.refreshAuthoritative("x"), [
         "GET",
         "/api/v0/issues/x",
       ]);
-      expect(root.readSerial).toBe(10);
       fresh.call.answer(json(200, after));
       await fresh.promise;
+      expect(root.issues.getIssueById("x")).toEqual(after);
     } else {
-      const fresh = await requestedIssue(tab.nerve, () => first.fetchFirst(), endpointOf(first));
-      expect(root.readSerial).toBe(10);
-      fresh.call.answer(json(200, issuePageOf(recovery === "empty" ? [] : [after])));
-      await fresh.promise;
-      expect(first.group()?.stale).toBe(false);
-      expect(first.group()?.total).toBe(recovery === "empty" ? 0 : 1);
+      const rows = recovery === "a page with it" ? [after] : [];
+      tab.nerve.calls.slice(sent).forEach((call) => call.answer(json(200, issuePageOf(rows))));
+      await Promise.all([before.promise, during.promise]);
+      for (const list of [first, second]) expect([list.total, list.due()]).toEqual([rows.length, []]);
+      expect(root.issues.getIssueById("x")).toEqual(rows[0]);
+      expect(tab.nerve.calls).toHaveLength(sent + 2);
     }
-    expect(root.issues.getIssueById("x")).toEqual(recovery === "empty" ? undefined : after);
     expect(root.issues.held("x")).toEqual(after);
   }
 );
@@ -765,7 +759,7 @@ it.each(["whole", "part"] as const)(
       "GET",
       "/api/v0/issues/x",
     ]);
-    root.verification.require("x", lists[0]!); // Same identity: the real pending GET is shared.
+    root.verification.require("x"); // Same identity: the real pending GET is shared.
     const otherRead = await requestedIssue(tab.nerve, () => other.fetchFirst(), endpointOf(other));
     const serial = root.readSerial;
     tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({ ...project, member_role: null }));
@@ -837,24 +831,24 @@ it("permission deletion and per-id freshness floors remain independent", async (
   expect(root.issues.held("x")).not.toBeNull();
 });
 
-it("sameRoundRepeatedPartsShareOneMissingReplayGET", async () => {
+it("a list that counted a move by inference is read again once, as is the work item, however often it is asked", async () => {
   const { first, verify } = await missingReplay();
-  first.markVerificationStale();
   const at = tab.nerve.calls.length;
-  const parts = track(first.refreshStale([{ group: "A" }, { group: "B" }]));
-  await until(() => tab.nerve.calls.length === at + 2, "two parts");
-  const repeated = track(first.refreshStale([{ group: "A" }, { group: "B" }]));
+  const again = track(first.refreshStale());
+  await until(() => tab.nerve.calls.length === at + 1, "the list, read again");
+  const repeated = track(first.refreshStale());
   await vi.advanceTimersByTimeAsync(10);
-  expect(tab.nerve.calls).toHaveLength(at + 4);
-  tab.nerve.calls.slice(at).forEach((call) => call.answer(json(200, issuePageOf([]))));
+  expect(tab.nerve.calls).toHaveLength(at + 1);
+  tab.nerve.calls[at]!.answer(json(200, issuePageOf([])));
   await vi.advanceTimersByTimeAsync(10);
   expect(tab.nerve.calls.filter((call) => call.method === "GET" && call.path === "/api/v0/issues/x")).toHaveLength(1);
+  expect(again.settled, "before nerve has said what the work item is").toBe(false);
   verify.answer(problem(403, "forbidden"));
-  await until(() => parts.settled && repeated.settled, "shared refusal");
-  expect(parts.error).toBeUndefined(); // Superseded part promises resolve without publishing.
+  await until(() => again.settled && repeated.settled, "the refusal");
+  expect(again.error).toMatchObject({ status: 403 });
+  expect(repeated.error).toBeUndefined(); // It had nothing left to read.
   expect(first.error).toMatchObject({ status: 403 });
-  expect(repeated.error).toMatchObject({ status: 403 });
-  expect(first.group("B")?.stale).toBe(true);
+  expect([first.total, first.due()]).toEqual([0, []]);
 });
 
 it.each(

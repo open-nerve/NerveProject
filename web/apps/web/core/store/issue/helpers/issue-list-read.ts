@@ -9,7 +9,6 @@ import {
   type PagePart,
   type Boundary,
 } from "@/lib/paged-groups";
-import { issueParts } from "@/lib/issue-membership";
 import type { IIssueRootStore } from "../root.store";
 import type { IssueListBinding } from "./issue-list-binding";
 
@@ -66,6 +65,12 @@ export function allowsRole(scope: IssueListScope, role: number | undefined): boo
     ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
     : role !== undefined;
 }
+
+/**
+ * nerve may have given the page before a change of a work item of its projects: a read of the item, begun since, has
+ * yet to end or could not say what it is. The page is not taken; one asked for now would be.
+ */
+export class PageOvertaken extends Error {}
 
 /**
  * One page of the list, checked against its scope, the session and the directories before any row is published.
@@ -165,21 +170,14 @@ export async function readPage(
     list.context
   );
   // Decode every row before touching canonical; malformed trailing rows cannot partially publish a page.
-  if (list.root.verification.blocksPage(list, token)) throw new SessionChangedError();
+  if (list.root.verification.blocksPage(list, token)) throw new PageOvertaken();
   list.root.acceptListIssues(issues, token);
-  for (const issue of issues) {
+  for (const issue of issues)
     if (list.root.issues.held(issue.id) === null)
       answer = {
         ...confirmGroups(answer, { id: issue.id, beforeSnapshot: { kind: "known", issue }, after: null }, list.context)
           .value,
         read: answer.read,
       };
-    else if (list.root.verification.isUnsettled(issue.id))
-      for (const affected of issueParts(issue, list.context)) {
-        const group = answer.groups.get(affected.group);
-        const cell = affected.subgroup === undefined ? group : group?.subgroups?.get(affected.subgroup);
-        if (cell) cell.stale = true;
-      }
-  }
   return answer;
 }
