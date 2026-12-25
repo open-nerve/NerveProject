@@ -16,7 +16,6 @@ interface ResizableSidebarProps {
   isOverPage: boolean;
   width: number;
   setWidth: Dispatch<SetStateAction<number>>;
-  defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
   toggleCollapsed: () => void;

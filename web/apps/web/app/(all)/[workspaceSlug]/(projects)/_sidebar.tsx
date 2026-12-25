@@ -81,7 +81,6 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
         />
       )}
       <ResizableSidebar
-        defaultWidth={storedValue ?? 250}
         width={sidebarWidth}
         setWidth={setSidebarWidth}
         onWidthChange={handleWidthChange}
