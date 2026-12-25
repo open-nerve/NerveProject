@@ -363,6 +363,16 @@ describe("a selection of cells with a missing one among them", () => {
     expect(editor.state.doc.eq(doc)).toBe(true);
   });
 
+  it("changes nothing in a text that is only read, and is one of a single cell there", async () => {
+    const editor = await createEditor({ content: rows("a b c", "d e", "f g h"), editable: false });
+    const { doc } = editor.state;
+    select(editor, "c", "h");
+    expect(selected(editor)).toBe("c");
+    select(editor, "b", "g");
+    expect(selected(editor)).toBe("b e g");
+    expect(editor.state.doc).toBe(doc);
+  });
+
   it("is one of a single cell where too many are missing", async () => {
     const editor = await createEditor({ content: rows("a b c", ...Array.from({ length: 301 }, () => "x y"), "f g h") });
     const { doc } = editor.state;

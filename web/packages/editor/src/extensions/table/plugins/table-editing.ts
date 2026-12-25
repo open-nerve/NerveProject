@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createChainableState } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import { redoDepth } from "@tiptap/pm/history";
 import { Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
@@ -162,7 +163,7 @@ const withWholeTable = (slice: Slice) => {
  * them are kept until the last is made. By the thousands, they hold up the page for seconds or exhaust its memory. A
  * change that needs so many leaves the tables as they are, and the text in them can still be edited.
  */
-export const TableEditingPlugin = (options: TableEditingOptions) => {
+export const TableEditingPlugin = (editor: Editor, options: TableEditingOptions) => {
   const { spec } = tableEditing(options);
   return new Plugin({
     ...spec,
@@ -192,11 +193,12 @@ export const TableEditingPlugin = (options: TableEditingOptions) => {
       const { selection } = tr;
       if (isOverGap(selection)) {
         const { $anchorCell, $headCell } = selection;
-        const isTooMuch = needTooMuch([$anchorCell.node(-1)]);
+        // a text that is only read is not changed by selecting something in it
+        const staysRagged = !editor.isEditable || needTooMuch([$anchorCell.node(-1)]);
         // A key that leads into the gap itself finds no cell to select up to. It does the next time.
-        if (isTooMuch || $headCell.nodeAfter?.type.spec.tableRole === "row")
+        if (staysRagged || $headCell.nodeAfter?.type.spec.tableRole === "row")
           tr.setSelection(new CellSelection($anchorCell));
-        if (!isTooMuch) makeWhole(tr, $anchorCell.before(-1));
+        if (!staysRagged) makeWhole(tr, $anchorCell.before(-1));
         // To select something is nothing to undo.
         tr.setMeta(CORE_EDITOR_META.ADD_TO_HISTORY, false);
       }

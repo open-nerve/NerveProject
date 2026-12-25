@@ -217,7 +217,7 @@ export const Table = Node.create<TableOptions>({
     const isResizable = this.options.resizable && this.editor.isEditable;
 
     const plugins = [
-      TableEditingPlugin({
+      TableEditingPlugin(this.editor, {
         allowTableNodeSelection: this.options.allowTableNodeSelection,
       }),
       TableDragStatePlugin,
