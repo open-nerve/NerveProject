@@ -38,7 +38,7 @@ M0 结束时，一个开发者克隆仓库后，用几条命令就能：
 
 ## 1. 版本基线
 
-以下版本均为 2026-09-22 的最新稳定版，在 P1 中锁定。
+以下版本均为 2026-09-22 的最新稳定版，在 P1 中锁定。现行的以 `server/go.mod`、`server/tools/go.mod`、`Makefile`、`package.json` 与 `pnpm-workspace.yaml` 为准：2026-12-25 升到 Go 1.27.5、golangci-lint 2.14.0、pnpm 11.11.0、React Router 8.5.3、Vite 8.1.7。
 
 | 类别 | 选择 | 说明 |
 |---|---|---|
