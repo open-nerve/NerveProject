@@ -147,9 +147,10 @@ func TestLinksInLinks(t *testing.T) {
 			t.Errorf("%s: the link stays", body)
 		}
 	}
-	few := `<a href="/x"><table><tbody><tr><td>x<a href="/y">y</a>x</td></tr></tbody></table></a>` + paragraphs
+	// One in a cell leaves the one around the table to end where it does.
+	few := long + `<table><tbody><tr><td>x<a href="/y">y</a>x</td></tr></tbody></table></a>` + paragraphs
 	if got := NewSanitizer().Clean(few).HTML; got != few {
-		t.Errorf("got %s, want it as it was", got)
+		t.Errorf("%d bytes became %d, want them as they were", len(few), len(got))
 	}
 }
 

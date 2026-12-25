@@ -57,6 +57,17 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 		`<ul><li><b>x</b><li><i>y</i></ul>`,
 		`<table><tr><td><b>x</b><td><i>y</i></table>`,
 		`<b><table><tbody><tr><td>x</td></tr></tbody></table></b>`,
+		`<b><div><div><div><div><div><div><p>x</b></p></div></div></div></div></div></div>`,
+		`<b><table><div><div><div><div><div><div><div><tr><td>x</table></b>`, // the browser moves these out of the table
+		// End tags that HTML lets one leave out.
+		`<a href="/x"><table><caption>c<tr><td>x<table><tr><td>y</table></table></a>`,
+		`<strong><ul><li>1<li><p>2<li>3<li>4<li>5<li>6<li>7<li>8</ul></strong>`,
+		`<strong><p>1<p>2<p>3<p>4<p>5<p>6<p>7<p>8</strong>`,
+		`<strong><dl><dt>1<dd>2<dd><p>3<dt>4<dd>5<dt>6<dd>7<dt>8</dl></strong>`,
+		`<strong><ruby>1<rp>(<rt>2<rp>)</ruby><ruby>3<rp>(<rt>4<rp>)</ruby><ruby>5<rp>(<rt>6<rp>)</ruby></strong>`,
+		// What is left open in a cell ends with it.
+		`<table><caption><a href="/x">c<tr><th><b>h</th><td><i>x<tr><td><s>y</table>`,
+		`<em><table><tr><td><table><tr><td><b>x</table></table></em>`,
 	} {
 		body := strings.Repeat(piece, 40)
 		if got := NewSanitizer().Clean(body).HTML; got != body {
@@ -66,20 +77,24 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 }
 
 // The lists that nesting and tables go by leave out no tag the policy permits:
-// HTML's formatting elements, its elements that bound a scope and the parts of
-// a table. And the policy itself removes no tag that has no attribute: it
+// HTML's formatting elements, the parts of a table, and the elements that
+// HTML's parser counts inside a formatting element where that ends, its
+// special ones. And the policy itself removes no tag that has no attribute: it
 // would take the end tag of another for that tag's.
 func TestNestingKnowsThePermittedTags(t *testing.T) {
 	policy := editorPolicy()
 	ofHTML := strings.Fields("a b big code em font i nobr s small strike strong tt u")
-	bounds := strings.Fields("applet caption html marquee object table td template th")
 	parts := strings.Fields("caption col colgroup tbody td tfoot th thead tr")
+	special := strings.Fields(`address applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir div dl dt
+		embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main
+		marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search section select source style summary table tbody td template
+		textarea tfoot th thead title tr track ul wbr xmp`)
 	for _, tag := range strings.Fields(blockTags + " " + inlineTags) {
 		if want := slices.Contains(ofHTML, tag); formatting[tag] != want {
 			t.Errorf("%s: formatting=%v want %v", tag, formatting[tag], want)
 		}
-		if want := slices.Contains(bounds, tag); tableParts[tag] != want {
-			t.Errorf("%s: a part of a table=%v want %v", tag, tableParts[tag], want)
+		if slices.Contains(special, tag) && !separators[tag] && !voidElements[tag] && !slices.Contains(parts, tag) {
+			t.Errorf("%s: a block to HTML's parser that nesting does not follow", tag)
 		}
 		if _, part := places[tag]; part != slices.Contains(parts, tag) {
 			t.Errorf("%s: has a place in a table=%v want %v", tag, part, !part)
@@ -137,7 +152,17 @@ func TestCleanedBodiesDoNotMultiply(t *testing.T) {
 		{"of every name", `<p>` + each(20, `<b id="#"><code id="#"><em id="#"><i id="#"><s id="#"><small id="#"><strike id="#"><strong id="#"><tt id="#"><u id="#">`)},
 		{"closed inside a cell", each(100, `<div><b id="#"><table><tr><td></b></td></tr></table></div>`)},
 		{"closed inside a caption", each(100, `<div><b id="#"><table><caption></b></caption></table></div>`)},
+		{"closed inside blocks that a cell has the end tags of", each(100, `<div><b id="#">`+blocks+`<table><tr><td>`+ends+strings.Repeat(`<ul>`, 8)+`</table>`+strings.Repeat(`</ul>`, 8)+`</b>`+ends+`</div>`)},
+		{"opened in a table and closed inside a cell of it", each(100, `<table><b id="#"><tr><td></b></td></tr></table>`)},
+		{"opened in a table and closed inside a header cell", each(100, `<table><b id="#"><tr><th></b></th></tr></table>`)},
+		{"opened in a table and closed inside its caption", each(100, `<table><b id="#"><caption></b></caption></table>`)},
+		{"opened in what is a cell only in a table", each(100, `<div><td><b id="#"></td></div>`)},
+		{"opened in what is a cell only in a table, after two of which the second ended the first", `<table><table></table>` + each(100, `<div><td><b id="#"></td></div>`)},
+		{"closed inside blocks that no colgroup ends", each(100, `<table><colgroup><b id="#">`+blocks+`</colgroup></b></table>`)},
+		{"closed inside blocks between items", each(100, `<div><b id="#"><ul>`+strings.Repeat(`<li><p></li><div>`, 8)+`</b></ul></div>`)},
 		{"closed inside eight blocks", each(100, `<div><b id="#">`+blocks+`</b>`+ends+`</div>`)},
+		{"closed inside seven blocks and a paragraph", each(100, `<div><b id="#">`+blocks[len(`<div>`):]+`<p></b></p>`+ends)},
+		{"closed inside eight blocks, opened inside as many others", each(100, `<div>`+blocks+`<b id="#">`+ends+`x`+blocks+`</b>`+ends+`</div>`)},
 		{"closed inside an item that stays open", each(100, `<div><b id="#"><li><ul><ul><ul><ul><ul><ul><ul></li></b></ul></ul></ul></ul></ul></ul></ul></li></div>`)},
 		{"closed after four alike", each(40, `<b><b><b><b></b></b></b><div></b>`) + each(40, `</div><p><b id="#"></p></b>`)},
 	} {
