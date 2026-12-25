@@ -79,7 +79,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const { getNavigation } = useProjectPreferences();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
-  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar, toggleAnySidebarDropdown } = useAppTheme();
+  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
 
   // states
   const [leaveProjectModalOpen, setLeaveProjectModal] = useState(false);
@@ -203,11 +203,6 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     );
     // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps
   }, [projectId, isLastChild, projectListType, handleOnProjectDrop, highlightIssueOnDrop]);
-
-  useEffect(() => {
-    if (isMenuActive) toggleAnySidebarDropdown(true);
-    else toggleAnySidebarDropdown(false);
-  }, [isMenuActive, toggleAnySidebarDropdown]);
 
   useOutsideClickDetector(projectRef, () => projectRef?.current?.classList?.remove(HIGHLIGHT_CLASS));
 

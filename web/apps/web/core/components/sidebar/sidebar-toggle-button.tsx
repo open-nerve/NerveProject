@@ -13,7 +13,7 @@ import { IconButton } from "@nerve/propel/icon-button";
 
 export const AppSidebarToggleButton = observer(function AppSidebarToggleButton() {
   // store hooks
-  const { toggleSidebar, sidebarPeek, toggleSidebarPeek } = useAppTheme();
+  const { toggleSidebar } = useAppTheme();
   const { t } = useTranslation();
 
   return (
@@ -24,7 +24,6 @@ export const AppSidebarToggleButton = observer(function AppSidebarToggleButton()
       aria-label={t("aria_labels.app_sidebar.toggle")}
       data-sidebar-toggle=""
       onClick={() => {
-        if (sidebarPeek) toggleSidebarPeek(false);
         toggleSidebar();
         // the toggle pressed goes (the sidebar's inert as the sidebar collapses, the header's away as it opens), so the
         // focus goes on to the toggle that comes in its place, not to the page's body

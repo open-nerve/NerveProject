@@ -24,8 +24,7 @@
     },
     "sidebar": {
       "main": "Main sidebar",
-      "resize": "Resize sidebar",
-      "peek": "Sidebar peek view"
+      "resize": "Resize sidebar"
     },
     "auth_forms": {
       "clear_email": "Clear email",

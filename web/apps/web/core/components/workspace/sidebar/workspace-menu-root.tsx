@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState } from "react";
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 // icons
@@ -31,7 +31,7 @@ import SidebarDropdownItem from "./dropdown-item";
 /** The workspace menu of the top navigation: the account's workspaces, a new one, leaving this one, signing out. */
 export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   // store hooks
-  const { toggleSidebar, toggleAnySidebarDropdown } = useAppTheme();
+  const { toggleSidebar } = useAppTheme();
   const { config } = useInstance();
   const { data: currentUser } = useUser();
   const signOut = useSignOut();
@@ -42,8 +42,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;
   // translation
   const { t } = useTranslation();
-  // local state
-  const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   // the leaving's dialog outlives the menu, which closes as its entry is picked
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
 
@@ -61,11 +59,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   };
   const workspacesList = workspaces && orderWorkspacesList(workspaces);
 
-  // Toggle sidebar dropdown state when the menu is open
-  useEffect(() => {
-    toggleAnySidebarDropdown(isWorkspaceMenuOpen);
-  }, [isWorkspaceMenuOpen, toggleAnySidebarDropdown]);
-
   return (
     <>
       <Menu
@@ -73,11 +66,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
         className="relative flex h-full w-fit max-w-48 flex-grow justify-stretch truncate text-left whitespace-nowrap"
       >
         {({ open, close }: { open: boolean; close: () => void }) => {
-          // Update local state directly
-          if (isWorkspaceMenuOpen !== open) {
-            setIsWorkspaceMenuOpen(open);
-          }
-
           return (
             <>
               {/* as the keyboard focuses it (Headless UI's data-focus), the ring @nerve/ui's selects show on their button,

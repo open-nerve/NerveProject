@@ -22,7 +22,7 @@ import { AppSidebar } from "./sidebar";
 /** The sidebar of a workspace's pages, but the inbox's, and the extended one of all its projects, opened beside it. */
 export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // store hooks
-  const { sidebarCollapsed, toggleSidebar, sidebarPeek, toggleSidebarPeek, isAnySidebarDropdownOpen } = useAppTheme();
+  const { sidebarCollapsed, toggleSidebar } = useAppTheme();
   const { storedValue, setValue } = useLocalStorage("sidebarWidth", SIDEBAR_WIDTH);
   // states
   const [sidebarWidth, setSidebarWidth] = useState<number>(storedValue ?? SIDEBAR_WIDTH);
@@ -48,18 +48,14 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
     <div ref={sidebarsRef} className="contents">
       {!isNotificationsPath && (
         <ResizableSidebar
-          showPeek={sidebarPeek}
           defaultWidth={storedValue ?? 250}
           width={sidebarWidth}
           setWidth={setSidebarWidth}
           defaultCollapsed={sidebarCollapsed}
-          peekDuration={1500}
           onWidthChange={handleWidthChange}
           onCollapsedChange={toggleSidebar}
           isCollapsed={sidebarCollapsed}
           toggleCollapsed={toggleSidebar}
-          togglePeek={toggleSidebarPeek}
-          isAnySidebarDropdownOpen={isAnySidebarDropdownOpen}
         >
           <AppSidebar />
         </ResizableSidebar>

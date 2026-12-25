@@ -20,9 +20,8 @@ import { expect, test } from "../fixtures/test";
 // browser; the world is made through the API.
 
 /**
- * The ways page gives to the project's modules, whose list is at path: whether the sidebar's project links to it (the
- * app renders the sidebar's projects more than once, the other copies off screen or of no size), and the palette's
- * commands to them.
+ * The ways page gives to the project's modules, whose list is at path: whether the sidebar's project links to it, and
+ * the palette's commands to them.
  */
 async function waysToModules(page: Page, path: string): Promise<{ sidebar: boolean; palette: string[] }> {
   const sidebar =

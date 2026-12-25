@@ -29,10 +29,10 @@ export type FavoritesRead = {
 /**
  * The sidebar's read of the caller's favorites in the route's workspace (M7/P7 spec 2.2, R2), its one definition: the
  * workspace by the route's slug, the caller's role there by the slug (getWorkspaceRoleByWorkspaceSlug); his favorites,
- * read once he is its admin or member (favoritesOn), by the one key every copy of the sidebar shares (the workspace's
- * id, which holds them, and its slug, which names it to nerve), so that SWR makes one read for both; SWR's other
- * options are its default, so that a sidebar mounted again within its deduplication reads nothing. Nothing for its
- * guest, one with no role there, or a workspace the caller's list does not hold. Gives what the sidebar shows.
+ * read once he is its admin or member (favoritesOn), by the workspace's id, which holds them, and its slug, which names
+ * it to nerve; SWR's options are its default, so that a sidebar mounted again within its deduplication reads nothing.
+ * Nothing for its guest, one with no role there, or a workspace the caller's list does not hold. Gives what the
+ * sidebar shows.
  */
 export function useFavoritesRead(workspaceSlug: string | undefined): FavoritesRead | undefined {
   // store hooks

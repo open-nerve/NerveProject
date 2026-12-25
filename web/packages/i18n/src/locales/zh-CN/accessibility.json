@@ -24,8 +24,7 @@
     },
     "sidebar": {
       "main": "主侧边栏",
-      "resize": "调整侧边栏宽度",
-      "peek": "侧边栏预览"
+      "resize": "调整侧边栏宽度"
     },
     "auth_forms": {
       "clear_email": "清除邮箱",
