@@ -166,6 +166,7 @@ func TestASignedReadIsOneSnapshot(t *testing.T) {
 	}
 	ofAcme := map[string]int{"listWorkspaces": 200, "getWorkspace": 404, "listWorkspaceMembers": 404, "listProjects": 404, "getProject": 404, "resolveAssetContent": 404}
 	ofWeb := map[string]int{"listProjects": 200, "getProject": 404, "resolveAssetContent": 404}
+	ofTheFile := map[string]int{"resolveAssetContent": 404}
 	ofTheLink := map[string]int{"getWorkspaceInvitation": 404}
 	for _, tt := range []struct {
 		name string
@@ -205,9 +206,15 @@ func TestASignedReadIsOneSnapshot(t *testing.T) {
 			member := queryIDs(t, w.pool, "SELECT id FROM project_members WHERE project_id=$1 AND member_id=$2", w.web, w.ids["bob"])[0]
 			return "bob", func() { w.send(t, "alice", "DELETE", "/api/v0/project-members/"+member.String(), "", 204) }
 		}, ofWeb},
+		{"the project deleted", func(t *testing.T, w issueWorld, _ signedFiles) (string, func()) {
+			return "bob", func() { w.send(t, "alice", "DELETE", w.webPath(), "", 204) }
+		}, ofWeb},
 		{"the work item deleted", func(t *testing.T, w issueWorld, f signedFiles) (string, func()) {
 			return "bob", func() { w.send(t, "alice", "DELETE", "/api/v0/issues/"+f.item.String(), "", 204) }
-		}, map[string]int{"resolveAssetContent": 404}},
+		}, ofTheFile},
+		{"the file deleted", func(t *testing.T, w issueWorld, f signedFiles) (string, func()) {
+			return "bob", func() { w.send(t, "alice", "DELETE", "/api/v0/assets/"+f.attachment.String(), "", 204) }
+		}, ofTheFile},
 		{"the invitation withdrawn", func(t *testing.T, w issueWorld, f signedFiles) (string, func()) {
 			return "", func() { w.send(t, "alice", "DELETE", f.invitationPath(), "", 204) }
 		}, ofTheLink},
