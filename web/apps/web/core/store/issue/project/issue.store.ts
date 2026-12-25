@@ -26,7 +26,7 @@ export class ProjectIssues extends PagePreferencesIssues<IProjectIssuesFilter> {
    * page's.
    */
   pageTotal(projectID: string): number | undefined {
-    return this.pageList(projectID)?.value?.total;
+    return this.pageList(projectID)?.total;
   }
   fetchIssues = (slug: string, projectID: string, options: IssueListOptions) =>
     this.fetchPage(slug, projectID, projectID, options);

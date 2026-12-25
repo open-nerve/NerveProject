@@ -46,7 +46,7 @@ export class PlanningPageIssues extends PagePreferencesIssues<IPagePreferencesFi
    * list is selected the current one may be another cycle's or module's, whose count is not this page's (G19).
    */
   pageTotal(page: PlanningPage): number | undefined {
-    return this.pageList(page)?.value?.total;
+    return this.pageList(page)?.total;
   }
   fetchIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
     this.fetchPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });

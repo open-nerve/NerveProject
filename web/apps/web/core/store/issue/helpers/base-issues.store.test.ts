@@ -148,7 +148,7 @@ it("staleReloadReplacesOnlyTargetFirstPage", async () => {
   await refresh.promise;
   expect(app.issue.projectIssues.getIssueIds("A")).toEqual(["a"]);
   expect(app.issue.projectIssues.getIssueIds("B")).toEqual(["new"]);
-  expect(app.issue.projectIssues.total).toBe(10);
+  expect(app.issue.projectIssues.total).toBe(7);
 });
 
 it("pageTotalReplacesEarlierAdjustedTotal", async () => {

@@ -14,6 +14,7 @@ import {
   type Group,
 } from "@/lib/paged-groups";
 import { replayGroups } from "@/lib/paged-groups.replay";
+import { listTotal } from "@/lib/paged-groups.totals";
 import { issueParts } from "@/lib/issue-membership";
 import type { VerificationRound } from "../issue-verification";
 import type { IIssueRootStore, IssueWriteScope } from "../root.store";
@@ -78,6 +79,10 @@ export class IssueListBinding {
   }
   get value(): PagedGroups | undefined {
     return this.permissionStale ? undefined : this.reconciled.value;
+  }
+  /** How many work items the list holds, those it does not show yet among them. */
+  get total(): number | undefined {
+    return this.value && listTotal(this.value, this.scope.query);
   }
   prepareCatalog(issues: Issue[]): Promise<void> {
     return prepareListCatalog(this.root, this.scope, issues);

@@ -3,6 +3,7 @@ import type { Issue, IssueCreate, IssueDetail } from "@nerve/api-client";
 import { makeObservable, observable, runInAction } from "mobx";
 import type { TLoader, IssueChange } from "@nerve/types";
 import type { Group } from "@/lib/paged-groups";
+import { groupTotal, laneTotal } from "@/lib/paged-groups.totals";
 import type { IssueListOptions } from "@/lib/issue-filters";
 import { issueMembership } from "@/lib/issue-membership";
 import { changeBody } from "../issue-write-fields";
@@ -49,17 +50,21 @@ export class BaseIssuesStore<TFilter = IBaseIssueFilterStore> {
     return this.currentList?.value?.groups;
   }
   get total(): number | undefined {
-    return this.currentList?.value?.total;
+    return this.currentList?.total;
   }
   getIssueIds = (group = "", subgroup?: string): string[] | undefined =>
     this.currentList
       ?.group(group, subgroup)
       ?.rows.filter((row) => !!this.rootIssueStore.issues.getIssueById(row.id))
       .map((row) => row.id);
-  getGroupIssueCount = (group?: string, subgroup?: string, cumulative = false): number | undefined =>
-    cumulative && subgroup !== undefined
-      ? this.currentList?.value?.subgroupTotals?.get(subgroup)
-      : this.currentList?.group(group, subgroup)?.total;
+  getGroupIssueCount = (group?: string, subgroup?: string, cumulative = false): number | undefined => {
+    const list = this.currentList;
+    if (!list?.value) return undefined;
+    const { query } = list.scope;
+    if (cumulative && subgroup !== undefined) return laneTotal(list.value, subgroup, query);
+    const held = list.group(group, subgroup);
+    return held && groupTotal(held, query);
+  };
   getPaginationData = (group?: string, subgroup?: string): Group | undefined =>
     this.currentList?.group(group, subgroup);
   getIssueLoader = (group?: string, subgroup?: string): TLoader =>

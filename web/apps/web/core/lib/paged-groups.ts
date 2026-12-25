@@ -66,9 +66,9 @@ function emptyGroup(): Group {
   return { total: 0, rows: [], nextCursor: null, boundary: null, cursorBoundary: null, stale: false };
 }
 
-/** Whether the group's own total or a cell's of it says so: a cell read alone brings its total, not its group's. */
+/** Whether the group has any work item: by its cells, if it has them, as one read alone brings its own total only. */
 export function holdsIssues({ total, subgroups }: Group): boolean {
-  return total > 0 || [...(subgroups?.values() ?? [])].some(holdsIssues);
+  return subgroups ? [...subgroups.values()].some(holdsIssues) : total > 0;
 }
 
 /**

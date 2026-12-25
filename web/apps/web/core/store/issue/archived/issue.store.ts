@@ -21,7 +21,7 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
    * is the project's: until the project's list is selected the current one may be another project's.
    */
   pageTotal(projectID: string): number | undefined {
-    return this.pageList(projectID)?.value?.total;
+    return this.pageList(projectID)?.total;
   }
   fetchIssues = (slug: string, projectID: string, options: IssueListOptions) => {
     const scope = this.rootIssueStore.scope(slug, projectID);

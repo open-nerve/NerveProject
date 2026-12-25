@@ -7,7 +7,7 @@ import { act, createElement, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IssueListOrder, ProjectPreferences } from "@nerve/api-client";
+import type { Issue, IssueListOrder, ProjectPreferences } from "@nerve/api-client";
 import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
@@ -111,7 +111,7 @@ async function open(layout: string, order_by: IssueListOrder) {
       </MemoryRouter>
     </SWRConfig>
   );
-  await act(async () => until(() => rows().length === 3, "the first page"));
+  await act(async () => until(() => rows().length > 0, "the first page"));
 }
 /** The n-th request held, once it is sent. */
 async function request(n: number) {
@@ -149,3 +149,33 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(saysReading()).toBe(false);
   });
 });
+
+it.each(["grouped list", "board", "board with lanes"])(
+  "the project's page as a %s still shows what someone else added, once its only work item before that is archived",
+  async (layout) => {
+    const [known, added] = issues as [Issue, Issue];
+    lists = new FakeIssueLists([known]);
+    await open(layout, "-updated_at");
+    expect(shown()).toEqual(["i-0"]);
+    // the page reads the group again, as another list on it gives the one it knows changed since
+    const renamed = { ...known, name: "renamed", updated_at: "2026-10-29T00:00:00Z" };
+    lists.set(renamed);
+    lists.set(added);
+    await act(async () => {
+      tab.app.issue.acceptListIssues([renamed], tab.app.issue.captureRead());
+      await until(() => rows().length === 2, "the group read again");
+    });
+    const { writes } = tab.app.issue;
+    const archived = { ...renamed, archived_at: "2026-10-30T00:00:00Z", updated_at: "2026-10-30T00:00:00Z" };
+    await act(async () => {
+      const archiving = writes.archiveIssue(known.id, tab.app.issue.scope("ws", "A"));
+      await until(() => tab.nerve.to(`/api/v0/issues/${known.id}/archive`).length === 1, "the archiving");
+      lists.set(archived);
+      tab.nerve
+        .to(`/api/v0/issues/${known.id}/archive`)[0]!
+        .answer(json(200, { ...issueDetailOf(known.id), ...archived }));
+      await archiving;
+    });
+    expect(shown()).toEqual(["i-1"]);
+  }
+);
