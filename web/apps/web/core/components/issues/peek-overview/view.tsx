@@ -86,7 +86,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const missing = verification.isMissing(issueId);
   const ownerError =
     verification.getError(issueId) ??
-    (missing ? new ApiError(404, { status: 404, code: "not_found", title: "Not found" }) : undefined);
+    (missing ? new ApiError(404, { status: 404, code: "issue.not_found", title: "Not found" }) : undefined);
   const visibleError = ownerError ?? error;
   const loading = isLoading || (!issue && verification.isUnsettled(issueId) && !ownerError);
   const retryRead = ownerError ? () => detail.rootIssueStore.issues.refreshAuthoritative(issueId) : retry;

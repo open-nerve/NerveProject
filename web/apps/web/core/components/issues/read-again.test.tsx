@@ -7,7 +7,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
-import { json, type Call } from "@/lib/auth/fake-nerve";
+import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
@@ -154,6 +154,19 @@ it.each(KINDS)("%s: the labels stay in use while one is taken off, and until tha
 });
 
 const words = () => document.body.textContent!;
+it.each([
+  ["detail", "issue.empty_state.issue_detail.title"],
+  ["peek", "errors.issue_not_found"],
+] as const)(
+  "%s: a work item nerve no longer has for the user leaves at once, and the page says so",
+  async (kind, said) => {
+    await open(kind);
+    tab.control.core = (call) => call.answer(problem(404, "issue.not_found"));
+    await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true })));
+    expect([!!tab.titleField(), !!tab.editor(), words().includes(said)]).toEqual([false, false, true]);
+  }
+);
+
 it.each(["detail", "peek"] as const)(
   "%s: each section shows what it has while it is read again, and says nothing of that",
   async (kind) => {
