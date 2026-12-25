@@ -184,10 +184,53 @@ func TestTablesThatLackTooManyCells(t *testing.T) {
 	}
 }
 
+// Where a cell reaches down into another row, the editor goes through all rows
+// above each row as soon as it opens the table: fifty thousand rows took it ten
+// seconds. From five thousand rows on, a table that lacks a cell or merges some
+// ends at the next row, and another goes on. One with a cell in each place may
+// be of any length.
+func TestLongTables(t *testing.T) {
+	const cut = `</table><table>`
+	rows := func(n int, row string) string { return strings.Repeat(row, n) }
+	for _, tc := range []struct{ name, input, want string }{
+		{"each row lacks a cell", `<table><tr><td>x<td>x` + rows(16000, `<tr><td>y`) + `</table>`,
+			`<table><tr><td>x<td>x` + rows(4999, `<tr><td>y`) + cut + rows(11001, `<tr><td>y`) + `</table>`},
+		{"one cell reaches down", `<table><tr><td rowspan="2">x` + rows(50000, `<tr><td>y`) + `</table>`,
+			`<table><tr><td rowspan="2">x` + rows(4999, `<tr><td>y`) + cut + rows(45001, `<tr><td>y`) + `</table>`},
+		{"one cell spans columns", `<table><tr><td colspan="2">x` + rows(5000, `<tr><td>y<td>y`) + `</table>`,
+			`<table><tr><td colspan="2">x` + rows(4999, `<tr><td>y<td>y`) + cut + `<tr><td>y<td>y</table>`},
+		{"five thousand rows", `<table><tr><td>x<td>x` + rows(4999, `<tr><td>y`) + `</table>`, ""},
+		{"a cell in each place", `<table>` + rows(20000, `<tr><td>x<td>x`) + `</table>`, ""},
+		{"a late row that lacks a cell", `<table>` + rows(6000, `<tr><td>x<td>x`) + `<tr><td>y` + rows(2, `<tr><td>z<td>z`) + `</table>`,
+			`<table>` + rows(6000, `<tr><td>x<td>x`) + `<tr><td>y` + cut + rows(2, `<tr><td>z<td>z`) + `</table>`},
+		{"rows without a tag of their own", `<table><tbody><td rowspan="2">x` + rows(5000, `</tr><td>y`) + `</table>`,
+			`<table><tbody><td rowspan="2">x` + rows(4999, `</tr><td>y`) + `</tr>` + cut + `<td>y</table>`},
+		{"a head, which goes on as one", `<table><thead><tr><th>x<th>x` + rows(5001, `<tr><th>y`) + `</thead><tr><td>z</table>`,
+			`<table><thead><tr><th>x<th>x` + rows(4999, `<tr><th>y`) + cut + `<thead>` + rows(2, `<tr><th>y`) + `</thead><tr><td>z</table>`},
+		{"tables of three thousand rows each", rows(3, `<table><tr><td rowspan="2">x`+rows(3000, `<tr><td>y`)+`</table>`), ""},
+		{"a table in a cell, and the one around it goes on", `<table><tr><td rowspan="2">a<td><table><tr><td rowspan="2">x` + rows(5000, `<tr><td>y`) + `</table>b<tr><td>c</table>`,
+			`<table><tr><td rowspan="2">a<td><table><tr><td rowspan="2">x` + rows(4999, `<tr><td>y`) + cut + `<tr><td>y</table>b<tr><td>c</table>`},
+	} {
+		if tc.want == "" {
+			tc.want = tc.input
+		}
+		once := NewSanitizer().Clean(tc.input)
+		if once.HTML != tc.want {
+			t.Errorf("%s: %d bytes became %d, want %d", tc.name, len(tc.input), len(once.HTML), len(tc.want))
+		}
+		if twice := NewSanitizer().Clean(once.HTML); twice.HTML != once.HTML || twice.Text != once.Text {
+			t.Errorf("%s: cleaning again changed it", tc.name)
+		}
+	}
+}
+
 // grid is a table as the editor sees it: every row in it, a caption that has
 // content as one, and as many columns as the row that has most, with those
 // that cells of rows above reach down into.
-type grid struct{ rows, columns, cells int }
+type grid struct {
+	rows, columns, cells int
+	above                int // how many cells lack in the rows above the last
+}
 
 // grids are the tables of a body, read from the tree that a browser makes of
 // it. No two cells of one may take the same place.
@@ -217,6 +260,7 @@ func grids(t *testing.T, body string) (all []grid) {
 		grid, columns := grid{rows: len(rows)}, make([]int, len(rows))
 		taken := map[[2]int]bool{} // the places that cells of the rows above reach down into
 		for i, row := range rows {
+			grid.above = i*grid.columns - grid.cells
 			at := 0
 			for _, cell := range row {
 				grid.cells++
@@ -333,6 +377,41 @@ func contents(t *testing.T, body string) map[string]string {
 	}
 	read(parsed(t, body), "")
 	return in
+}
+
+// Whatever comes in a table of some five thousand rows, whole or not, none of
+// more rows lacks a cell above its last, and every cell and text is where it
+// was. And cleaning again changes nothing.
+func TestRandomLongTables(t *testing.T) {
+	sanitizer, r := NewSanitizer(), rand.New(rand.NewPCG(7, 8))
+	end := func(body string) string { return body[max(0, len(body)-2000):] }
+	cut, long := 0, 0
+	for i := range 80 {
+		body := randomTables(r, 20+r.IntN(80))
+		first := []string{"", "", `<tr><td>`, `<tr><td colspan="2">`, `<tr><td rowspan="2"><td>`}[r.IntN(5)]
+		body = `<table>` + first + strings.Repeat(`<tr><td><td>`, 4985+r.IntN(30)) + body[strings.Index(body, "</table>")+len("</table>"):]
+		once := sanitizer.Clean(body)
+		for _, table := range grids(t, once.HTML) {
+			if table.rows > 5000 && table.above > 0 {
+				t.Fatalf("body %d: a table of %d rows lacks %d cells above its last row\nbody  %q\nclean %q", i, table.rows, table.above, end(body), end(once.HTML))
+			}
+			if table.rows > 5000 {
+				long++
+			}
+		}
+		if got, want := contents(t, once.HTML), contents(t, body); !maps.Equal(got, want) {
+			t.Fatalf("body %d: the cells and texts are not where they were\ngot   %v\nwant  %v\nbody  %q\nclean %q", i, got, want, end(body), end(once.HTML))
+		}
+		if twice := sanitizer.Clean(once.HTML); twice.HTML != once.HTML || twice.Text != once.Text {
+			t.Fatalf("body %d: cleaning again changed it\nbody  %q\nonce  %q\ntwice %q", i, end(body), end(once.HTML), end(twice.HTML))
+		}
+		if strings.Count(once.HTML, "<table>") > strings.Count(body, "<table>") {
+			cut++
+		}
+	}
+	if cut < 20 || long < 10 {
+		t.Errorf("a table was cut in %d bodies only, and %d were longer: this proves little", cut, long)
+	}
 }
 
 // Whatever tables a body is made of, in the browser's reading of it they lack

@@ -24,6 +24,10 @@ const (
 	// one for each place. One that a cell spans takes up as much as an empty
 	// one.
 	maxLacking = 100000
+	// maxRows is how many rows a table may have before it ends at the next one
+	// if it lacks a cell. Where a cell reaches down into another row, the
+	// editor goes through all rows above each row as soon as it opens a table.
+	maxRows = 5000
 )
 
 // span is how many columns or rows a cell spans, 0 for a value that is no
@@ -51,6 +55,7 @@ type tables struct {
 type table struct {
 	parts         [3]string // the parts open in it, by their places
 	rows, columns int       // how many rows it has, and columns in the widest
+	lacking       int       // how many cells it lacks
 	row           int       // how many columns the last row has, with those that cells above reach down into
 	at            int       // the column in that row where its next cell may begin
 	reach         []int     // the last row that a cell reaches, by column
@@ -102,8 +107,9 @@ func (t *table) room(columns int) bool {
 
 // start reads a start tag. A cell that has no room for what it spans loses
 // it. It reports false, and reads nothing, where the open table has to end
-// before the tag: with it too many cells would lack, or it is a caption after
-// a row, where HTML has none. In the first row of a table, any cell fits.
+// before the tag: with it too many cells would lack, or it begins a row too
+// many, or it is a caption after a row, where HTML has none. In the first row
+// of a table, any cell fits.
 func (t *tables) start(token *html.Token) bool {
 	name, n := token.Data, len(t.open)
 	place, part := places[name]
@@ -136,8 +142,9 @@ func (t *tables) start(token *html.Token) bool {
 	}
 	next.row += columns
 	next.columns = max(next.columns, next.row)
-	lacking := t.lacking + next.rows*next.columns - last.rows*last.columns - cells
-	if lacking > maxLacking {
+	next.lacking += next.rows*next.columns - last.rows*last.columns - cells
+	lacking := t.lacking + next.lacking - last.lacking
+	if lacking > maxLacking || next.rows > max(last.rows, maxRows) && last.lacking > 0 {
 		return false
 	}
 	if tooWide {
