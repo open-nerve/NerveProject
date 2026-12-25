@@ -4,7 +4,7 @@ import { seedAccount } from "@/store/user/fake-account";
 import { act, createContext, useContext, useMemo, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { AlertModalCore, CustomMenu, CustomSelect } from "@nerve/ui";
 import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
@@ -370,23 +370,45 @@ it("current commands are visible on the first committed render without another s
   await setup();
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toContain("change_work_item_state");
 });
-it.each(["route", "archived"])("a queued toggle is dropped when its %s retires before execution", async (reason) => {
-  await setup();
-  await start("change_work_item_assignees", "first");
-  await act(async () => until(() => patches().length === 1, "first pending toggle"));
-  await start("change_work_item_assignees", "second");
-  if (reason === "route") await render("A-2");
-  await act(async () =>
-    patches()[0]!.answer(
-      json(200, {
-        ...issue,
-        assignee_ids: ["first"],
-        updated_at: "2026-10-30T01:00:00Z",
-        archived_at: reason === "archived" ? "2026-10-30T01:00:00Z" : null,
-      })
-    )
-  );
-  await tick();
-  expect(patches()).toHaveLength(1);
-  expect(toasts).toHaveLength(0);
+describe("a toggle that waits for its turn", () => {
+  const first = (fields: Partial<IssueDetail> = {}) =>
+    json(200, { ...issue, assignee_ids: ["first"], updated_at: "2026-10-30T01:00:00Z", ...fields });
+  beforeEach(async () => {
+    await setup();
+    await start("change_work_item_assignees", "first");
+    await act(async () => until(() => patches().length === 1, "the first toggle"));
+    await start("change_work_item_assignees", "second");
+    expect(patches()).toHaveLength(1);
+  });
+  const sent = async (response: Response) => {
+    await act(async () => patches()[0]!.answer(response));
+    await act(async () => until(() => patches().length === 2, "the second toggle"));
+    expect(patches()[1]).toMatchObject({ path: "/api/v0/issues/x", body: { assignee_ids: ["first", "second"] } });
+  };
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["is on another work item", () => render("A-2")],
+    ["is on a page of no work item", () => act(async () => root.render(null))],
+  ])("goes on once the user %s, and is told of by the number if nerve refuses it", async (_, leave) => {
+    await leave();
+    await sent(first());
+    expect(toasts).toEqual([]);
+    await act(async () => patches()[1]!.answer(problem(503, "server_busy")));
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
+    ]);
+  });
+  it("goes on though the work item has been archived by then, which nerve says", async () => {
+    await sent(first({ archived_at: "2026-10-30T01:00:00Z" }));
+    await act(async () => patches()[1]!.answer(problem(409, "issue.archived")));
+    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.issue_archived" }]);
+  });
+  it("ends with its session", async () => {
+    auth.state.loginId = "later-session";
+    tab.app.issue.retire();
+    await act(async () => patches()[0]!.answer(first()));
+    await tick();
+    expect(patches()).toHaveLength(1);
+    expect(toasts).toEqual([]);
+  });
 });
