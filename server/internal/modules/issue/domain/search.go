@@ -28,9 +28,9 @@ type SearchQuery struct {
 }
 
 // ParseSearchQuery reads a search's query, whose parameters the HTTP boundary
-// has held to the search's own, each given once but the dates. It validates
-// syntax only; visibility and source/project relationships belong to the
-// reader.
+// has held to the search's own, each of its type and given once but the
+// dates. It validates syntax only; visibility and source/project
+// relationships belong to the reader.
 func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 	q := SearchQuery{Limit: shared.DefaultPageSize}
 	var fields []shared.FieldError
@@ -68,14 +68,10 @@ func ParseSearchQuery(raw map[string][]string) (SearchQuery, error) {
 				fields = append(fields, searchField(key, shared.FieldNotAllowed, "must be one of parent, sub_issue, relation"))
 			}
 		case "limit":
-			limit, err := strconv.Atoi(value)
-			if err != nil {
-				return SearchQuery{}, &shared.Error{
-					Kind: shared.KindBadRequest, Code: shared.CodeBadRequest, Detail: "The search parameter is malformed.",
-					Fields: []shared.FieldError{searchField(key, shared.FieldInvalidFormat, "must have the required parameter format")},
-				}
+			limit, err := parseLimit(value)
+			if err == nil {
+				q.Limit, err = shared.PageSize(&limit)
 			}
-			q.Limit, err = shared.PageSize(&limit)
 			if err != nil {
 				var problem *shared.Error
 				if !errors.As(err, &problem) {

@@ -1107,7 +1107,7 @@ type SearchIssuesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// ProjectID Only work items of this project; one the caller does not search answers project.not_found.
-	ProjectID *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	ProjectID *uuid.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
 
 	// For What the work items are picked for, with the one issue_id names:
 	//
@@ -1124,7 +1124,7 @@ type SearchIssuesParams struct {
 	For *SearchIssuesParamsFor `form:"for,omitempty" json:"for,omitempty"`
 
 	// IssueID The work item that `for` is about; the two go together.
-	IssueID *string `form:"issue_id,omitempty" json:"issue_id,omitempty"`
+	IssueID *uuid.UUID `form:"issue_id,omitempty" json:"issue_id,omitempty"`
 
 	// StartDate Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone.
 	StartDate *[]string `form:"start_date,omitempty" json:"start_date,omitempty"`
@@ -3270,7 +3270,7 @@ func (siw *ServerInterfaceWrapper) SearchIssues(w http.ResponseWriter, r *http.R
 
 	// ------------- Optional query parameter "project_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -3296,7 +3296,7 @@ func (siw *ServerInterfaceWrapper) SearchIssues(w http.ResponseWriter, r *http.R
 
 	// ------------- Optional query parameter "issue_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "issue_id", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issue_id", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

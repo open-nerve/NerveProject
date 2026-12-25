@@ -47,8 +47,7 @@ paths:
           description: >-
             Lists only the calls made with the personal access token of this id
             (ApiToken.id), a revoked one's too; a token of another account
-            gives an empty page. A value that is not a UUID is 400 bad_request
-            on api_token_id.
+            gives an empty page.
           schema:
             type: string
             format: uuid

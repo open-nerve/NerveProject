@@ -177,7 +177,7 @@ func TestIssueListQueryBoundary(t *testing.T) {
 	for _, tt := range []struct {
 		query, field, code string
 		status             int
-	}{{"state_id=bad", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"cycle_id=x", "cycle_id", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=x", "limit", "invalid_format", 400}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400}} {
+	}{{"state_id=bad", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"cycle_id=x", "cycle_id", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=x", "limit", "invalid_format", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400}} {
 		check(path+"?"+tt.query, w.tokens["alice"], tt.status, tt.field, tt.code)
 	}
 	check(path, "", 401, "", "")

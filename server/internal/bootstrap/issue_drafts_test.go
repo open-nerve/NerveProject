@@ -133,7 +133,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 		query string
 		want  int
 	}{
-		{"", 200}, {"?limit=1", 200}, {"?limit=100", 200}, {"?limit=0", 422}, {"?limit=101", 422}, {"?limit=x", 400}, {"?cursor=x", 400},
+		{"", 200}, {"?limit=1", 200}, {"?limit=100", 200}, {"?limit=0", 422}, {"?limit=101", 422}, {"?limit=x", 422}, {"?cursor=x", 400},
 	} {
 		t.Run("query/"+tc.query, func(t *testing.T) { draftRequest(t, w, "alice", "GET", draftsPath+tc.query, "", tc.want) })
 	}

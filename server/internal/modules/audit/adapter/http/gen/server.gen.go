@@ -124,7 +124,7 @@ type ListAPICallsParams struct {
 	// Cursor The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor.
 	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// APITokenID Lists only the calls made with the personal access token of this id (ApiToken.id), a revoked one's too; a token of another account gives an empty page. A value that is not a UUID is 400 bad_request on api_token_id.
+	// APITokenID Lists only the calls made with the personal access token of this id (ApiToken.id), a revoked one's too; a token of another account gives an empty page.
 	APITokenID *uuid.UUID `form:"api_token_id,omitempty" json:"api_token_id,omitempty"`
 }
 

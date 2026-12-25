@@ -1,16 +1,18 @@
 // Package paramshape holds a request's path and query to the API
 // description, before the generated code binds them: a path parameter is
 // text, a query has only the operation's own parameters, each once unless
-// it is declared to repeat, and a boolean is spelled true or false. The
-// generated binding does none of this: it ignores a parameter it does not
+// it is declared to repeat, and each value is of its parameter's type. The
+// generated binding does little of this: it ignores a parameter it does not
 // know, takes the first of two, reads 1 and T as true, and never sees the
 // part of a query that does not decode. A misspelled filter would answer
-// everything instead of an error.
+// everything instead of an error. What passes here binds, but for a path
+// parameter that is not of its type and a required query parameter left out:
+// those the binding refuses.
 //
 // The table of the parameters is generated per module from the API
 // description by server/tools/bodyshapegen, next to the module's
-// server.gen.go. Every other value is the generated binding's (integers,
-// UUIDs) or the domain's. The package uses only the standard library.
+// server.gen.go. What a value means, a range and the words of an enum too,
+// is the domain's. The package uses only the standard library.
 package paramshape
 
 import (
@@ -18,14 +20,28 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
+	"uuid"
+)
+
+// Type is what the value of a query parameter is read as.
+type Type uint8
+
+// The types of a parameter. Integer and UUID take exactly what the generated
+// binding reads into an int and a uuid.UUID; Boolean takes less, two words.
+const (
+	Text    Type = iota // any text
+	Boolean             // true or false
+	Integer             // a decimal integer that an int holds
+	UUID                // a UUID in any form that uuid.UUID reads, as in a request body
 )
 
 // Param is how a query parameter is given.
 type Param struct {
-	Repeats bool // more than once if the client likes: an array of one value each
-	Boolean bool // true or false
+	Type    Type
+	Repeats bool // more than once if the client likes: an array, one text each
 }
 
 // Table is the query parameters of one module's operations: by route
@@ -58,7 +74,7 @@ func (f FieldError) ProblemCode() string { return f.Code }
 // Error is why a request was refused. It satisfies httpserver.ProblemError
 // by structure.
 type Error struct {
-	Status int // 400, a path or a query that is not text; 422, a query with parameters it should not have
+	Status int // 400, a path or a query that is not text; 422, a query whose parameters are not as declared
 	Detail string
 	Fields []FieldError
 }
@@ -88,8 +104,8 @@ func (e *Error) ProblemFields() []error {
 // Check checks the path and the query of r, whose Pattern and path values
 // the router has set, and returns the query decoded. The error is an *Error:
 // 400 for the path parameters that are not text; else 400 for a query that
-// does not decode; else 422 with every parameter the operation does not take
-// that way, by name, at most maxProblems of them.
+// does not decode; else 422 with every parameter that the operation does not
+// take that way, by name, at most maxProblems of them.
 func (t Table) Check(r *http.Request) (url.Values, error) {
 	if fields := brokenPath(r); len(fields) > 0 {
 		return nil, &Error{Status: http.StatusBadRequest, Detail: "The request parameters do not match the API description.", Fields: fields}
@@ -135,10 +151,11 @@ func refused(params map[string]Param, query url.Values) []FieldError {
 			code, message = codeNotAllowed, "is not a parameter of this operation"
 		case !param.Repeats && len(values) > 1:
 			code, message = codeNotAllowed, "must be given once"
-		case param.Boolean && values[0] != "true" && values[0] != "false":
-			code, message = codeInvalidFormat, "must be true or false"
 		default:
-			continue
+			if message = param.Type.refuse(values[0]); message == "" {
+				continue
+			}
+			code = codeInvalidFormat
 		}
 		if f := (FieldError{Field: shown(name), Code: code, Message: message}); !slices.Contains(fields, f) {
 			fields = append(fields, f)
@@ -148,6 +165,27 @@ func refused(params map[string]Param, query url.Values) []FieldError {
 		}
 	}
 	return fields
+}
+
+// refuse says why value is not of type t, or returns "" when it is.
+func (t Type) refuse(value string) string {
+	switch t {
+	case Boolean:
+		if value != "true" && value != "false" {
+			return "must be true or false"
+		}
+	case Integer:
+		if _, err := strconv.Atoi(value); err != nil {
+			return "must be an integer"
+		}
+	case UUID:
+		// There is one reading of a UUID: the binding, the decoder of a request
+		// body and bodyshape's check all end in the same method of uuid.UUID.
+		if _, err := uuid.Parse(value); err != nil {
+			return "must be a UUID"
+		}
+	}
+	return ""
 }
 
 // maxProblems bounds the problems of one answer, and maxName a name in it,

@@ -82,28 +82,28 @@ func (e codeError) Error() string           { return string(e) }
 // functions, so the detail is generic and the message goes to the debug log.
 func TestAPIErrorsBadRequestNamesTheParameter(t *testing.T) {
 	const detail = `"detail":"The request parameters do not match the API description."`
-	invalid := &InvalidParamFormatError{ParamName: "limit", Err: errors.New(`error binding string parameter: strconv.ParseInt: parsing "abc": invalid syntax`)}
+	invalid := &InvalidParamFormatError{ParamName: "thing_id", Err: errors.New("error unmarshaling 'abc' text as *uuid.UUID: invalid uuid")}
 	tests := []struct {
 		name string
 		err  error
 		want string
 	}{
-		{"invalid format", invalid, `,"errors":[{"field":"limit","code":"invalid_format","message":"has the wrong type or format"}]`},
+		{"invalid format", invalid, `,"errors":[{"field":"thing_id","code":"invalid_format","message":"has the wrong type or format"}]`},
 		{"required", &RequiredParamError{ParamName: "view"}, `,"errors":[{"field":"view","code":"required","message":"is required"}]`},
 		{"required header", &RequiredHeaderError{ParamName: "X-Thing", Err: errors.New("missing")},
 			`,"errors":[{"field":"X-Thing","code":"required","message":"is required"}]`},
 		{"too many values", &TooManyValuesForParamError{ParamName: "X-Thing", Count: 2},
 			`,"errors":[{"field":"X-Thing","code":"invalid_format","message":"has the wrong type or format"}]`},
-		{"not a binding error", errors.New("Invalid format for parameter limit"), ""},
+		{"not a binding error", errors.New("Invalid format for parameter thing_id"), ""},
 		{"ParamName not a string", &numberedParamError{ParamName: 7}, ""},
-		{"not a struct", codeError("limit"), ""},
+		{"not a struct", codeError("thing_id"), ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logger, logs := captureLogs(t)
 			errs := NewAPIErrors(logger)
 			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { errs.BadRequest(w, r, tt.err) })
-			req := httptest.NewRequest(http.MethodGet, "/api/v0/things?limit=abc", nil)
+			req := httptest.NewRequest(http.MethodGet, "/api/v0/things/abc", nil)
 			req.Header.Set(HeaderRequestID, "req-9")
 
 			rec := serve(middleware(h, logger), req)

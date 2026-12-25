@@ -7,9 +7,12 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/bodyshape"
 )
 
 const (
@@ -18,10 +21,10 @@ const (
 )
 
 // things is what bodyshapegen writes for a module with two operations: a
-// list with a boolean, a parameter that repeats and two that do not, and
-// one that takes no query parameter, which has no entry.
+// list with a parameter of each type, one that repeats and two that do not,
+// and one that takes no query parameter, which has no entry.
 func things() Table {
-	return Table{listRoute: {"archived": {Boolean: true}, "cursor": {}, "day": {Repeats: true}, "kind": {}}}
+	return Table{listRoute: {"archived": {Type: Boolean}, "cursor": {}, "day": {Repeats: true}, "kind": {}, "limit": {Type: Integer}, "owner_id": {Type: UUID}}}
 }
 
 // request is a GET whose route is pattern, as the router hands it on:
@@ -58,9 +61,9 @@ func refusal(t *testing.T, err error) string {
 }
 
 // A query is the operation's own parameters, each once but the one that
-// repeats, a boolean spelled true or false; every parameter that breaks it
-// is in the one 422, in name order. A query that does not decode is 400: Go
-// would drop the pair it cannot read and answer a broader question.
+// repeats, and each of its type; every parameter that breaks it is in the
+// one 422, in name order. A query that does not decode is 400: Go would drop
+// the pair it cannot read and answer a broader question.
 func TestCheckTheQuery(t *testing.T) {
 	const invalid, bad = "422 validation_failed", "400 bad_request"
 	tests := []struct{ name, query, want string }{
@@ -70,7 +73,9 @@ func TestCheckTheQuery(t *testing.T) {
 		{"a parameter that repeats", "day=1&day=2&day=1", ""},
 		{"an escaped name is the name it decodes to", "arch%69ved=true", ""},
 		{"a value left empty is a value", "kind=&cursor", ""},
-		{"a value is not looked at", "kind=%00%FF", ""},
+		{"a text is not looked at", "kind=%00%FF", ""},
+		{"an integer, whose range is the domain's", "limit=-7", ""},
+		{"a UUID", "owner_id=0199a2b4-7c3e-7d2a-9f10-2b3c4d5e6f70", ""},
 		{"a misspelled name", "archive=true", invalid + ` "archive":not_allowed`},
 		{"a name in another case", "Archived=true", invalid + ` "Archived":not_allowed`},
 		{"a name left empty", "=x", invalid + ` "":not_allowed`},
@@ -80,8 +85,13 @@ func TestCheckTheQuery(t *testing.T) {
 		{"a boolean as a number", "archived=1", invalid + ` "archived":invalid_format`},
 		{"a boolean in another case", "archived=True", invalid + ` "archived":invalid_format`},
 		{"a boolean left empty", "archived", invalid + ` "archived":invalid_format`},
-		{"every problem, in name order", "page=2&kind=a&archived=yes&kind=b&per_page=5",
-			invalid + ` "archived":invalid_format "kind":not_allowed "page":not_allowed "per_page":not_allowed`},
+		{"an integer that is a word", "limit=ten", invalid + ` "limit":invalid_format`},
+		{"an integer left empty", "limit=", invalid + ` "limit":invalid_format`},
+		{"an integer twice", "limit=1&limit=x", invalid + ` "limit":not_allowed`},
+		{"a UUID that is a word", "owner_id=me", invalid + ` "owner_id":invalid_format`},
+		{"a UUID left empty", "owner_id", invalid + ` "owner_id":invalid_format`},
+		{"every problem, in name order", "page=2&kind=a&archived=yes&owner_id=x&kind=b&limit=1.5&per_page=5",
+			invalid + ` "archived":invalid_format "kind":not_allowed "limit":invalid_format "owner_id":invalid_format "page":not_allowed "per_page":not_allowed`},
 		{"a semicolon", "archived=true;x=1", bad},
 		{"an escape cut short", "kind=%zz&page=2", bad},
 	}
@@ -99,6 +109,24 @@ func TestCheckTheQuery(t *testing.T) {
 				t.Errorf("Check(?%s) answers the query %v, want %v", tt.query, query, want)
 			}
 		})
+	}
+}
+
+// A UUID in a query is one in a request body, whatever the way it is
+// written: a client that sends an id both ways learns one rule.
+func TestAUUIDIsOneInABodyToo(t *testing.T) {
+	const id = "0199a2b4-7c3e-7d2a-9f10-2b3c4d5e6f70"
+	body := bodyshape.Table{Nodes: []bodyshape.Node{{Types: bodyshape.String, Format: bodyshape.FormatUUID}}, Roots: map[string]int{listRoute: 0}}
+	for value, want := range map[string]bool{
+		id: true, strings.ToUpper(id): true, strings.ReplaceAll(id, "-", ""): true, "{" + id + "}": true, "urn:uuid:" + id: true,
+		"00000000-0000-0000-0000-000000000000": true,
+		id[1:]:                                 false, id + "0": false, " " + id: false, "{" + id: false, "URN:UUID:" + id: false, "me": false, "": false,
+	} {
+		_, inQuery := things().Check(request(t, listRoute, "/api/v0/workspaces/acme/things?owner_id="+url.QueryEscape(value), map[string]string{"slug": "acme"}))
+		inBody := body.Check(listRoute, []byte(strconv.Quote(value)))
+		if (inQuery == nil) != want || (inBody == nil) != want {
+			t.Errorf("%q: a query's answers %v, a body's %v; want it taken: %v", value, inQuery, inBody, want)
+		}
 	}
 }
 
@@ -174,7 +202,8 @@ func TestTheAnswerToALongQueryStaysSmall(t *testing.T) {
 
 // Each problem says what is wrong with the parameter, for a person.
 func TestTheProblemsSayWhy(t *testing.T) {
-	_, err := things().Check(request(t, listRoute, "/api/v0/workspaces/acme/things?archived=1&kind=a&kind=b&page=2", map[string]string{"slug": "acme"}))
+	_, err := things().Check(request(t, listRoute, "/api/v0/workspaces/acme/things?archived=1&kind=a&kind=b&limit=x&owner_id=x&page=2",
+		map[string]string{"slug": "acme"}))
 	var e *Error
 	if !errors.As(err, &e) {
 		t.Fatalf("Check() = %v, want an *Error", err)
@@ -183,7 +212,7 @@ func TestTheProblemsSayWhy(t *testing.T) {
 	for _, f := range e.ProblemFields() {
 		got = append(got, f.Error())
 	}
-	want := []string{"must be true or false", "must be given once", "is not a parameter of this operation"}
+	want := []string{"must be true or false", "must be given once", "must be an integer", "must be a UUID", "is not a parameter of this operation"}
 	if !slices.Equal(got, want) || e.Error() != "The request has invalid values." {
 		t.Errorf("messages = %q under %q, want %q", got, e.Error(), want)
 	}

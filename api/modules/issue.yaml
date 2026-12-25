@@ -122,7 +122,7 @@ paths:
           description: >-
             Only work items of this project; one the caller does not search
             answers project.not_found.
-          schema: {type: string}
+          schema: {type: string, format: uuid}
         - name: for
           in: query
           description: |-
@@ -142,7 +142,7 @@ paths:
         - name: issue_id
           in: query
           description: The work item that `for` is about; the two go together.
-          schema: {type: string}
+          schema: {type: string, format: uuid}
         - name: start_date
           in: query
           description: >-

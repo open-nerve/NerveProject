@@ -71,6 +71,15 @@ func load(specPath, configPath string) (*openapi3.T, codegen.Configuration, erro
 	return doc, cfg, err
 }
 
+// typeMapping is cfg's mapping of JSON types to Go types, merged as
+// oapi-codegen's Generate does (pkg/codegen/codegen.go:162-165).
+func typeMapping(cfg codegen.Configuration) codegen.TypeMapping {
+	if cfg.OutputOptions.TypeMapping == nil {
+		return codegen.DefaultTypeMapping
+	}
+	return codegen.DefaultTypeMapping.Merge(*cfg.OutputOptions.TypeMapping)
+}
+
 // generate returns the Go source of the table for the module described by
 // specPath, in the package and with the type-mapping of configPath.
 func generate(specPath, configPath string) ([]byte, error) {
@@ -78,12 +87,7 @@ func generate(specPath, configPath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The same merge as oapi-codegen's Generate (pkg/codegen/codegen.go:162-165).
-	g := &generator{types: codegen.DefaultTypeMapping, seen: map[*openapi3.Schema]int{}}
-	if cfg.OutputOptions.TypeMapping != nil {
-		g.types = codegen.DefaultTypeMapping.Merge(*cfg.OutputOptions.TypeMapping)
-	}
-
+	g := &generator{types: typeMapping(cfg), seen: map[*openapi3.Schema]int{}}
 	roots := map[string]int{}
 	// Paths, methods and properties are visited in sorted order, so the node
 	// numbers are the same on every run.
@@ -124,10 +128,8 @@ func (g *generator) add(ref *openapi3.SchemaRef, at string) (int, error) {
 		}
 		return 0, fmt.Errorf("%s: %s", where, fmt.Sprintf(format, args...))
 	}
-	for _, ext := range []string{"x-go-type", "x-go-type-import"} {
-		if _, ok := s.Extensions[ext]; ok {
-			return fail("%s bypasses the type-mapping, so the generated Go type is unknown", ext)
-		}
+	if problem := unknownGoType(s); problem != "" {
+		return fail("%s", problem)
 	}
 	switch {
 	case len(s.AllOf) > 0, len(s.OneOf) > 0, s.Not != nil:
@@ -227,6 +229,17 @@ func (g *generator) addNullable(s *openapi3.Schema, at string, fail func(string,
 	g.nodes = append(g.nodes, n)
 	g.seen[s] = len(g.nodes) - 1
 	return len(g.nodes) - 1, nil
+}
+
+// unknownGoType says that s names its own Go type, or returns "" when the
+// type-mapping decides.
+func unknownGoType(s *openapi3.Schema) string {
+	for _, ext := range []string{"x-go-type", "x-go-type-import"} {
+		if _, ok := s.Extensions[ext]; ok {
+			return ext + " bypasses the type-mapping, so the generated Go type is unknown"
+		}
+	}
+	return ""
 }
 
 // stringFormat returns the format by which oapi-codegen picks a string's Go

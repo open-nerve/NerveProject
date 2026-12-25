@@ -9,6 +9,6 @@ import "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/p
 // to it before the generated code binds it.
 func ParamShapes() paramshape.Table {
 	return paramshape.Table{
-		"GET /api/v0/webhooks/{webhook_id}/deliveries": {"cursor": {}, "limit": {}},
+		"GET /api/v0/webhooks/{webhook_id}/deliveries": {"cursor": {}, "limit": {Type: paramshape.Integer}},
 	}
 }

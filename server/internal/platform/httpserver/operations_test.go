@@ -29,7 +29,7 @@ func mountShelf(t *testing.T, api *API) (*Router, *url.Values) {
 		h = m(h)
 	}
 	router := NewRouter(slog.New(slog.DiscardHandler))
-	operations := api.Operations(router, paramshape.Table{shelfRoute: {"archived": {Boolean: true}, "day": {Repeats: true}}})
+	operations := api.Operations(router, paramshape.Table{shelfRoute: {"archived": {Type: paramshape.Boolean}, "day": {Repeats: true}, "limit": {Type: paramshape.Integer}}})
 	operations.HandleFunc(shelfRoute, h.ServeHTTP)
 	return router, &got
 }
@@ -47,6 +47,9 @@ func TestOperationsCheckTheParametersFirst(t *testing.T) {
 		{"an unknown parameter", "/api/v0/shelves/a/things?page=2", http.StatusUnprocessableEntity,
 			Problem{Status: 422, Code: "validation_failed", Title: "Unprocessable Entity", Detail: "The request has invalid values.",
 				Errors: []FieldError{{Field: "page", Code: "not_allowed", Message: "is not a parameter of this operation"}}}},
+		{"a value that is not of its type", "/api/v0/shelves/a/things?limit=x", http.StatusUnprocessableEntity,
+			Problem{Status: 422, Code: "validation_failed", Title: "Unprocessable Entity", Detail: "The request has invalid values.",
+				Errors: []FieldError{{Field: "limit", Code: "invalid_format", Message: "must be an integer"}}}},
 		{"a query that does not decode", "/api/v0/shelves/a/things?archived=true;day=1", http.StatusBadRequest,
 			Problem{Status: 400, Code: "bad_request", Title: "Bad Request", Detail: "The request query could not be decoded."}},
 		{"a path that is not text", "/api/v0/shelves/a%00/things", http.StatusBadRequest,

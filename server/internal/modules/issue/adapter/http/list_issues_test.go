@@ -63,9 +63,9 @@ func TestIssueListEnvelope(t *testing.T) {
 	}
 }
 
-// Which parameters the list takes, and how often, is the contract's, held
-// before the handler (the whole-program tests derive its cases); a value the
-// list does not take is the use case's 422 or 400.
+// Which parameters the list takes, how often and of which type is the
+// contract's, held before the handler (the whole-program tests derive its
+// cases); another value the list does not take is the use case's 422 or 400.
 func TestIssueListQueryBoundary(t *testing.T) {
 	check := func(t *testing.T, path, token string, status int, field, code string) {
 		t.Helper()
@@ -89,7 +89,7 @@ func TestIssueListQueryBoundary(t *testing.T) {
 		query, field, code string
 		status             int
 	}{
-		{"state_id=wrong", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
+		{"state_id=wrong", "state_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422}, {"group_by=project_id", "group_by", "not_allowed", 422}, {"order_by=unknown_count", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422}, {"cursor=bad", "cursor", "invalid_format", 400},
 	} {
 		t.Run(tt.query, func(t *testing.T) { check(t, projectListPath+"?"+tt.query, "alice", tt.status, tt.field, tt.code) })
 	}

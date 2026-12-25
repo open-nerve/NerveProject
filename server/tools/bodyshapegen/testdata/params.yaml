@@ -33,7 +33,16 @@ paths:
             type: array
             items:
               type: string
-              format: date
+        - name: owner_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: email
+          in: query
+          schema:
+            type: string
+            format: email
         - name: If-None-Match
           in: header
           schema:

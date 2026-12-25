@@ -17,11 +17,15 @@ info:
     once; only `start_date` and `target_date`, of the lists of work items and
     of their search, can be given several times. A parameter the operation does
     not declare, or one given twice, answers 422 `validation_failed` with
-    `not_allowed` on its name. A boolean is `true` or `false`; anything else
-    answers 422 `validation_failed` with `invalid_format`. A query that cannot
-    be decoded, such as one with an unescaped semicolon, and a path parameter
-    with a NUL character or with bytes that are not UTF-8 answer 400
-    `bad_request`. The path and the query are checked before the token.
+    `not_allowed` on its name. A value that is not of the type its parameter
+    declares, a boolean (`true` or `false`), an integer or a UUID, answers the
+    same with `invalid_format`.
+
+    What cannot be read answers 400 `bad_request`: a path parameter that is not
+    of its type, or has a NUL character or bytes that are not UTF-8; a required
+    query parameter left out; a `cursor` that the list cannot read; and a
+    query that cannot be decoded, such as one with an unescaped semicolon. The
+    path and the query are checked before the token.
 
     A request body is JSON of at most 1 MiB, unless the instance sets another
     limit (`server.max_body_bytes`); a larger one answers 413
@@ -84,9 +88,9 @@ x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limite
 # 签名地址的码不带 detail，计划模块的几个码有几种说法。tools/public-api.mjs 核它不多不少
 x-problem-code-notes:
   bad_request: >-
-    The request cannot be read: a parameter is missing or has the wrong form,
-    the query cannot be decoded, or the body is not JSON of the operation's
-    shape.
+    The request cannot be read: a path parameter has the wrong form, a required
+    query parameter is missing, the query or a cursor cannot be decoded, or the
+    body is not JSON of the operation's shape.
   unauthorized: There is no token, or it is invalid, expired or revoked.
   forbidden: You may see this, but your role does not let you do it.
   not_found: No operation has this path and method.

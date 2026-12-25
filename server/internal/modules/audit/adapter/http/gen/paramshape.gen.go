@@ -9,6 +9,6 @@ import "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/p
 // to it before the generated code binds it.
 func ParamShapes() paramshape.Table {
 	return paramshape.Table{
-		"GET /api/v0/me/api-calls": {"api_token_id": {}, "cursor": {}, "limit": {}},
+		"GET /api/v0/me/api-calls": {"api_token_id": {Type: paramshape.UUID}, "cursor": {}, "limit": {Type: paramshape.Integer}},
 	}
 }

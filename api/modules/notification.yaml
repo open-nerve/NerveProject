@@ -27,13 +27,11 @@ paths:
         those listed, an empty type member or one given twice answers 422
         validation_failed, invalid_format on that parameter; type with
         tab=mentions, not_allowed on type; and snoozed=true with archived=true,
-        not_allowed on snoozed. A cursor that does not decode answers 400
-        bad_request on cursor; a limit that is not an integer, 400, and one
-        outside 1–100, 422. A workspace that does not exist, is deleted, or of
-        which the caller is not an active member answers workspace.not_found.
-        data is the work item and the change as they were when the notification
-        was sent, but for the ids of its change, which NotificationChange
-        answers as the caller reads them now.
+        not_allowed on snoozed. A workspace that does not exist, is deleted, or
+        of which the caller is not an active member answers
+        workspace.not_found. data is the work item and the change as they were
+        when the notification was sent, but for the ids of its change, which
+        NotificationChange answers as the caller reads them now.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, validation_failed, bad_request]
       parameters:

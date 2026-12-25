@@ -11,9 +11,23 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen"
 )
 
 const paramshapeImport = "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/paramshape"
+
+// text is paramshape's zero Type: it takes any value.
+const text = "Text"
+
+// paramTypes maps the Go types that paramshape knows to its name for each. A
+// query parameter generated as any other fails the generation: the generated
+// binding would refuse its wrong values itself, and answer something else.
+var paramTypes = map[codegen.SimpleTypeSpec]string{
+	{Type: "string"}:                    text,
+	{Type: "bool"}:                      "Boolean",
+	{Type: "int"}:                       "Integer",
+	{Type: "uuid.UUID", Import: "uuid"}: "UUID",
+}
 
 // generateParams returns the Go source of the query parameter table for the
 // module described by specPath, in the package of configPath.
@@ -22,6 +36,7 @@ func generateParams(specPath, configPath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	types := typeMapping(cfg)
 	operations := map[string]string{} // route pattern → its parameters, as Go source
 	for path, item := range doc.Paths.Map() {
 		for method, op := range item.Operations() {
@@ -35,7 +50,7 @@ func generateParams(specPath, configPath string) ([]byte, error) {
 			}
 			var params []string
 			for _, name := range slices.Sorted(maps.Keys(declared)) {
-				param, err := paramExpr(declared[name])
+				param, err := paramExpr(declared[name], types)
 				if err != nil {
 					return nil, fmt.Errorf("%s: %s: %w", pattern, name, err)
 				}
@@ -50,32 +65,64 @@ func generateParams(specPath, configPath string) ([]byte, error) {
 }
 
 // paramExpr is the paramshape.Param of p, as Go source. An array repeats its
-// parameter, one value each, unless explode is false: then its values are in
+// parameter, one text each, unless explode is false: then its values are in
 // one text. It fails on what paramshape does not check, and on what the
 // generated binding would read from parameters of other names.
-func paramExpr(p *openapi3.Parameter) (string, error) {
+func paramExpr(p *openapi3.Parameter, types codegen.TypeMapping) (string, error) {
 	switch {
 	case len(p.Content) > 0:
 		return "", errors.New("content is not supported")
 	case p.Style != "" && p.Style != openapi3.SerializationForm:
 		return "", fmt.Errorf("style %q is not supported", p.Style)
-	case p.Schema == nil || p.Schema.Value.Type == nil || len(p.Schema.Value.Type.Slice()) != 1:
-		return "", errors.New("a query parameter has one type")
 	}
-	schema := p.Schema.Value
+	value, array := p.Schema, p.Schema != nil && p.Schema.Value.Type.Is(openapi3.TypeArray)
+	if array {
+		value = value.Value.Items
+	}
+	spec, err := goType(value, types)
+	if err != nil {
+		return "", err
+	}
+	name, known := paramTypes[spec]
 	switch {
-	case schema.Type.Is(openapi3.TypeObject):
-		return "", errors.New("an object is not supported")
-	case schema.Type.Is(openapi3.TypeBoolean):
-		return "{Boolean: true}", nil
-	case !schema.Type.Is(openapi3.TypeArray):
-		return "{}", nil
-	case schema.Items != nil && schema.Items.Value.Type.Includes(openapi3.TypeBoolean):
-		return "", errors.New("an array of booleans is not supported")
-	case p.Explode != nil && !*p.Explode:
+	case array && name != text:
+		return "", fmt.Errorf("an array of %s is not supported", spec.Type)
+	case !known:
+		return "", fmt.Errorf("a value generated as %s is not supported", spec.Type)
+	case array && (p.Explode == nil || *p.Explode):
+		return "{Repeats: true}", nil
+	case name == text:
 		return "{}", nil
 	}
-	return "{Repeats: true}", nil
+	return fmt.Sprintf("{Type: paramshape.%s}", name), nil
+}
+
+// goType is the Go type that the generated binding reads a value of ref
+// into.
+func goType(ref *openapi3.SchemaRef, types codegen.TypeMapping) (codegen.SimpleTypeSpec, error) {
+	fail := func(problem string) (codegen.SimpleTypeSpec, error) {
+		return codegen.SimpleTypeSpec{}, errors.New(problem)
+	}
+	if ref == nil || ref.Value.Type == nil || len(ref.Value.Type.Slice()) != 1 {
+		return fail("a value of one type is needed")
+	}
+	s := ref.Value
+	if problem := unknownGoType(s); problem != "" {
+		return fail(problem)
+	}
+	switch t := s.Type.Slice()[0]; t {
+	case openapi3.TypeString:
+		format, _ := stringFormat(s)
+		return types.String.Resolve(format), nil
+	case openapi3.TypeBoolean:
+		return types.Boolean.Resolve(s.Format), nil
+	case openapi3.TypeInteger:
+		return types.Integer.Resolve(s.Format), nil
+	case openapi3.TypeNumber:
+		return types.Number.Resolve(s.Format), nil
+	default:
+		return fail(fmt.Sprintf("a value of type %s is not supported", t))
+	}
 }
 
 // paramsSource renders the table as a gofmt-ed Go file.

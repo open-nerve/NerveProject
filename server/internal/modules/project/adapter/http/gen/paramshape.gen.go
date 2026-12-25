@@ -9,6 +9,6 @@ import "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/p
 // to it before the generated code binds it.
 func ParamShapes() paramshape.Table {
 	return paramshape.Table{
-		"GET /api/v0/workspaces/{slug}/projects": {"archived": {Boolean: true}},
+		"GET /api/v0/workspaces/{slug}/projects": {"archived": {Type: paramshape.Boolean}},
 	}
 }

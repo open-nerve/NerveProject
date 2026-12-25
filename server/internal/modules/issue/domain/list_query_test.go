@@ -127,14 +127,14 @@ func TestParseListQuery(t *testing.T) {
 			t.Fatal("unknown scope accepted")
 		}
 	})
-	t.Run("limit delegates range and preserves binding errors", func(t *testing.T) {
+	t.Run("limit is an integer of the page sizes", func(t *testing.T) {
 		for _, value := range []string{"0", "101", "-1"} {
 			_, err := ParseListQuery(map[string][]string{"limit": {value}}, ProjectList, actor)
 			assertListProblem(t, err, shared.KindInvalid, "limit", shared.FieldOutOfRange)
 		}
 		for _, value := range []string{"x", "1.5", "", "999999999999999999999999999"} {
 			_, err := ParseListQuery(map[string][]string{"limit": {value}}, ProjectList, actor)
-			assertListProblem(t, err, shared.KindBadRequest, "limit", shared.FieldInvalidFormat)
+			assertListProblem(t, err, shared.KindInvalid, "limit", shared.FieldInvalidFormat)
 		}
 		q, err := ParseListQuery(map[string][]string{"limit": {"1"}}, ProjectList, actor)
 		if err != nil || q.Limit != 1 {

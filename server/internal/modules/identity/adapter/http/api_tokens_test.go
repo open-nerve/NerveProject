@@ -200,20 +200,26 @@ func TestRevokeAnAPITokenThatIsNotTheCallers(t *testing.T) {
 	}
 }
 
-// The parameter binding exit (M0-P3 handoff 2): a parameter that does not
-// bind is 400 with the parameter as the field and without Go's words.
-// Without a token it is still 400, not 401: parameters bind before
-// authentication (M2 design 3.6). With a valid token, the use case, which
-// would run if binding fell through, never does.
-func TestParametersThatDoNotBind(t *testing.T) {
+// A parameter that is not of its type (M0-P3 handoff 2) is named in the
+// answer, without Go's words: 422 for one in the query, 400 for one in the
+// path. Without a token it is the same, not 401: the parameters are read
+// before authentication (M2 design 3.6). With a valid token, the use case,
+// which would run if they were let through, never does.
+func TestParametersOfAnotherType(t *testing.T) {
+	const inQuery = `{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.",` +
+		`"errors":[{"field":"limit","code":"invalid_format","message":"must be an integer"}]}`
+	const inPath = `{"status":400,"code":"bad_request","title":"Bad Request","detail":"The request parameters do not match the API description.",` +
+		`"errors":[{"field":"token_id","code":"invalid_format","message":"has the wrong type or format"}]}`
 	tests := []struct {
-		name, method, target, field string
-		token                       bool
+		name, method, target string
+		token                bool
+		status               int
+		want                 string
 	}{
-		{"limit not an integer, no token", http.MethodGet, "/api/v0/me/api-tokens?limit=abc", "limit", false},
-		{"limit not an integer, valid token", http.MethodGet, "/api/v0/me/api-tokens?limit=abc", "limit", true},
-		{"token_id not a uuid, no token", http.MethodDelete, "/api/v0/api-tokens/not-a-uuid", "token_id", false},
-		{"token_id not a uuid, valid token", http.MethodDelete, "/api/v0/api-tokens/not-a-uuid", "token_id", true},
+		{"limit not an integer, no token", http.MethodGet, "/api/v0/me/api-tokens?limit=abc", false, http.StatusUnprocessableEntity, inQuery},
+		{"limit not an integer, valid token", http.MethodGet, "/api/v0/me/api-tokens?limit=abc", true, http.StatusUnprocessableEntity, inQuery},
+		{"token_id not a uuid, no token", http.MethodDelete, "/api/v0/api-tokens/not-a-uuid", false, http.StatusBadRequest, inPath},
+		{"token_id not a uuid, valid token", http.MethodDelete, "/api/v0/api-tokens/not-a-uuid", true, http.StatusBadRequest, inPath},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -225,10 +231,8 @@ func TestParametersThatDoNotBind(t *testing.T) {
 
 			res, body := do(t, newServer(t, fakes{listTokens: list, revokeToken: revoke}), req)
 
-			want := `{"status":400,"code":"bad_request","title":"Bad Request","detail":"The request parameters do not match the API description.",` +
-				`"errors":[{"field":"` + tt.field + `","code":"invalid_format","message":"has the wrong type or format"}]}` + "\n"
-			if res.StatusCode != http.StatusBadRequest || body != want {
-				t.Errorf("response = %d %s, want 400 %s", res.StatusCode, body, want)
+			if res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("response = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
 			}
 			if list.calls+revoke.calls != 0 {
 				t.Errorf("the use case ran %d times, want never", list.calls+revoke.calls)

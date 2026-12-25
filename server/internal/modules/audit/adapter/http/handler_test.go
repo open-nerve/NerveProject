@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -194,21 +196,43 @@ func TestTheRefusalsOfListingAPICalls(t *testing.T) {
 	}
 }
 
-// An api_token_id that is no UUID is 400 bad_request on it, answered as the
-// parameter binds, before the use case is asked.
-func TestAnAPITokenIDThatIsNoUUIDAnswers400(t *testing.T) {
-	f := &fakeList{}
-	res, body := list(t, newServer(t, f), "?api_token_id=nrv_pat_x")
-	var p struct {
-		Code   string
-		Errors []struct{ Field string }
-	}
-	if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusBadRequest || p.Code != "bad_request" ||
-		len(p.Errors) != 1 || p.Errors[0].Field != "api_token_id" {
-		t.Errorf("GET %s?api_token_id=nrv_pat_x = %d %s, want 400 bad_request on api_token_id", callsPath, res.StatusCode, body)
-	}
-	if len(f.asked) != 0 {
-		t.Errorf("the use case was asked %+v, want never", f.asked)
+// A value of its parameter's type reaches the use case however it is
+// written, and any other is 422 validation_failed on the parameter before
+// the use case is asked: whatever the platform's check takes, the generated
+// binding reads, so none is the 400 of a parameter that does not bind.
+func TestAQueryValueIsReadOrRefused(t *testing.T) {
+	const id = "0199a2b4-0000-7000-8000-0000000000a1"
+	seven := 7
+	for _, tt := range []struct {
+		name           string
+		asked          asked
+		taken, refused []string
+	}{
+		{"api_token_id", asked{Caller: aliceID, TokenID: &tokenID},
+			[]string{id, strings.ToUpper(id), strings.ReplaceAll(id, "-", ""), "{" + id + "}", "urn:uuid:" + id},
+			[]string{"nrv_pat_x", "", "none", id[1:], id + "0", " " + id, "{" + id}},
+		{"limit", asked{Caller: aliceID, Limit: &seven},
+			[]string{"7", "+7", "007"}, []string{"x", "", " 7", "7.0", "7e0", "0x7", "7_0", "９", "9223372036854775808", "-9223372036854775809"}},
+	} {
+		for _, value := range tt.taken {
+			f := &fakeList{}
+			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+			if want := []asked{tt.asked}; res.StatusCode != http.StatusOK || !reflect.DeepEqual(f.asked, want) {
+				t.Errorf("%s=%q = %d %s, asked %+v; want 200, asked %+v", tt.name, value, res.StatusCode, body, f.asked, want)
+			}
+		}
+		for _, value := range tt.refused {
+			f := &fakeList{}
+			res, body := list(t, newServer(t, f), "?"+tt.name+"="+url.QueryEscape(value))
+			var p struct {
+				Code   string
+				Errors []struct{ Field, Code string }
+			}
+			if err := json.Unmarshal([]byte(body), &p); err != nil || res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" ||
+				len(p.Errors) != 1 || p.Errors[0].Field != tt.name || p.Errors[0].Code != "invalid_format" || len(f.asked) != 0 {
+				t.Errorf("%s=%q = %d %s, asked %+v; want 422 invalid_format on it, never asked", tt.name, value, res.StatusCode, body, f.asked)
+			}
+		}
 	}
 }
 

@@ -204,11 +204,12 @@ func TestTheAnswerToABrokenBodyStaysSmall(t *testing.T) {
 }
 
 // 5. The path and the query of every operation are held to the contract (M2
-// design 3.11): a path parameter that is not text, a value its Go type
-// rejects, a required query parameter left out and a query that does not
-// decode are 400; a query parameter the operation does not declare or that
-// is given twice, and a boolean that is neither true nor false, are 422.
-// Each names its parameter, before authentication (3.6): no token is sent.
+// design 3.11): a path parameter that is not text or not of its type, a
+// required query parameter left out and a query that does not decode are
+// 400; a query parameter the operation does not declare, that is given
+// twice, or whose value is not of its type, a boolean, an integer or a UUID,
+// are 422. Each names its parameter, before authentication (3.6): no token
+// is sent.
 func TestParametersThatBreakTheContractAreRefused(t *testing.T) {
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})

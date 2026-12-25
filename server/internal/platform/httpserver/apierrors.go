@@ -65,8 +65,9 @@ func NewAPIErrors(logger *slog.Logger) APIErrors {
 	return APIErrors{logger: logger}
 }
 
-// BadRequest answers a request whose path, query or header parameters the
-// generated code could not bind: 400 bad_request, with the parameter in
+// BadRequest answers a request that the generated code could not bind: a
+// path parameter that is not of its type, a required query parameter left
+// out, or a header sent twice. It is 400 bad_request, with the parameter in
 // errors (M2 design 3.11). The binding errors' messages name Go functions and
 // types, so the detail is generic and err is logged at debug level only.
 func (e APIErrors) BadRequest(w http.ResponseWriter, r *http.Request, err error) {

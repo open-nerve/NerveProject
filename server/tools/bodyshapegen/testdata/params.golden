@@ -10,7 +10,7 @@ import "github.com/open-nerve/NerveProject/server/internal/platform/httpserver/p
 func ParamShapes() paramshape.Table {
 	return paramshape.Table{
 		"DELETE /api/v0/things/{thing_id}": {"full": {}, "version": {}},
-		"GET /api/v0/things":               {"archived": {Boolean: true}, "day": {Repeats: true}, "due": {Repeats: true}, "kind": {}, "limit": {}},
-		"GET /api/v0/things/{thing_id}":    {"full": {Boolean: true}, "version": {}},
+		"GET /api/v0/things":               {"archived": {Type: paramshape.Boolean}, "day": {Repeats: true}, "due": {Repeats: true}, "email": {}, "kind": {}, "limit": {Type: paramshape.Integer}, "owner_id": {Type: paramshape.UUID}},
+		"GET /api/v0/things/{thing_id}":    {"full": {Type: paramshape.Boolean}, "version": {}},
 	}
 }

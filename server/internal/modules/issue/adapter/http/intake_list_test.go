@@ -105,8 +105,9 @@ func TestListIntakeIssues(t *testing.T) {
 
 // The query goes to the use case as it came, every parameter and value,
 // a CSV's too; each parameter of the list given twice is 422 not_allowed
-// on it, its days' too, before the token is looked at; a query the use
-// case does not read is its 422 or 400; a limit that is no number is 400.
+// on it, its days' too, before the token is looked at; so is a limit that
+// is no number, invalid_format; a query the use case does not read is its
+// 422 or 400.
 func TestIntakeListQuery(t *testing.T) {
 	check := func(t *testing.T, query, token string, status int, field, code string) {
 		t.Helper()
@@ -123,7 +124,7 @@ func TestIntakeListQuery(t *testing.T) {
 		status             int
 	}{
 		{"status=open", "status", "not_allowed", 422}, {"created_at=none", "created_at", "not_allowed", 422},
-		{"order_by=priority", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422},
+		{"order_by=priority", "order_by", "not_allowed", 422}, {"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422},
 		{"cursor=bad", "cursor", "invalid_format", 400},
 	} {
 		t.Run(tt.query, func(t *testing.T) { check(t, tt.query, "alice", tt.status, tt.field, tt.code) })

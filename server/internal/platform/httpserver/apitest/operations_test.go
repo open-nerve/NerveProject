@@ -98,10 +98,11 @@ func TestTarget(t *testing.T) {
 	}
 }
 
-// A path parameter is text, whatever its type. Only a parameter whose Go
-// type rejects some strings gets a wrong value: the uuid path parameter and
-// the integer, not the enum or the free string. A query parameter is given
-// once, a required one is not left out, and the operation has no others.
+// A path parameter is text, whatever its type. Only a parameter of a type
+// that not every string is of gets a wrong value: the uuid path parameter,
+// 400, and the integer, 422, not the enum or the free string. A query
+// parameter is given once, a required one is not left out, and the
+// operation has no others.
 func TestParamCases(t *testing.T) {
 	ops := contractFrom(t, bodiesContract).Operations()
 
@@ -112,7 +113,7 @@ func TestParamCases(t *testing.T) {
 		{"NUL in thing_id", "/api/v0/things/a%00b?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
 		{"not UTF-8 in thing_id", "/api/v0/things/%FF?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
 		{"wrong thing_id", "/api/v0/things/not-a-uuid?limit=1&view=full", "bad_request", "thing_id", "invalid_format"},
-		{"wrong limit", thing + "?limit=not-a-number&view=full", "bad_request", "limit", "invalid_format"},
+		{"wrong limit", thing + "?limit=not-a-number&view=full", "validation_failed", "limit", "invalid_format"},
 		{"twice limit", thing + "?limit=1&limit=1&view=full", "validation_failed", "limit", "not_allowed"},
 		{"missing limit", thing + "?view=full", "bad_request", "limit", "required"},
 		{"twice view", thing + "?limit=1&view=full&view=full", "validation_failed", "view", "not_allowed"},
@@ -157,7 +158,7 @@ paths:
 	want := []ParamCase{
 		{"wrong flag", "/api/v0/x?flag=1", "validation_failed", "flag", "invalid_format"},
 		{"twice flag", "/api/v0/x?flag=false&flag=false", "validation_failed", "flag", "not_allowed"},
-		{"wrong at", "/api/v0/x?at=not-a-date-time", "bad_request", "at", "invalid_format"},
+		{"wrong at", "/api/v0/x?at=not-a-date-time", "validation_failed", "at", "invalid_format"},
 		{"twice at", "/api/v0/x?at=" + at + "&at=" + at, "validation_failed", "at", "not_allowed"},
 		{"twice kind", "/api/v0/x?kind=a&kind=a", "validation_failed", "kind", "not_allowed"},
 		{"unknown", "/api/v0/x?no_such_parameter=1", "validation_failed", "no_such_parameter", "not_allowed"},

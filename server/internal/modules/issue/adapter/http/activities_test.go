@@ -153,7 +153,7 @@ func TestActivitiesHTTPBinding(t *testing.T) {
 	for _, tt := range []struct {
 		path, actor string
 		status      int
-	}{{activitiesPath, "", 401}, {"/api/v0/issues/bad/activities", "alice", 400}, {activitiesPath + "?limit=abc", "alice", 400}} {
+	}{{activitiesPath, "", 401}, {"/api/v0/issues/bad/activities", "alice", 400}, {activitiesPath + "?limit=abc", "alice", 422}} {
 		res, body := do(t, h, request(http.MethodGet, tt.path, tt.actor, ""))
 		if res.StatusCode != tt.status {
 			t.Fatal(res.StatusCode, body)

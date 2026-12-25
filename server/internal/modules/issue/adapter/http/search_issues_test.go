@@ -101,24 +101,15 @@ func TestTheContractNamesTheWordsOfFor(t *testing.T) {
 }
 
 func TestSearchIssuesHTTPQueryBoundary(t *testing.T) {
-	for _, tc := range []struct {
-		query       string
-		status      int
-		field, code string
-	}{
-		{"limit=x", 400, "limit", "invalid_format"}, {"project_id=not-a-uuid", 422, "project_id", "invalid_format"},
-		{"start_date=2026-02-30", 422, "start_date[0]", "invalid_format"},
+	for _, tc := range []struct{ query, field, code string }{
+		{"limit=x", "limit", "invalid_format"}, {"project_id=not-a-uuid", "project_id", "invalid_format"},
+		{"start_date=2026-02-30", "start_date[0]", "invalid_format"},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			res, body := do(t, newServer(t, httpadapter.UseCases{SearchIssues: &fakeSearch{}}), request("GET", searchPath+"?"+tc.query, "alice", ""))
-			if res.StatusCode != tc.status {
+			var p struct{ Errors []shared.FieldError }
+			if json.Unmarshal([]byte(body), &p) != nil || res.StatusCode != 422 || len(p.Errors) != 1 || p.Errors[0].Field != tc.field || p.Errors[0].Code != tc.code {
 				t.Fatal(res.StatusCode, body)
-			}
-			if tc.field != "" {
-				var p struct{ Errors []shared.FieldError }
-				if json.Unmarshal([]byte(body), &p) != nil || len(p.Errors) != 1 || p.Errors[0].Field != tc.field || p.Errors[0].Code != tc.code {
-					t.Fatal(body)
-				}
 			}
 		})
 	}

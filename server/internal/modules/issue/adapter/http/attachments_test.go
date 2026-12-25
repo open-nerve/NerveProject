@@ -48,7 +48,7 @@ func TestAttachmentListsHTTP(t *testing.T) {
 			}
 			calls := f.calls
 			res, body = do(t, h, request("GET", path+"?limit=x", "alice", ""))
-			if res.StatusCode != 400 || f.calls != calls {
+			if res.StatusCode != 422 || f.calls != calls {
 				t.Fatal(res.StatusCode, body)
 			}
 			res, _ = do(t, h, request("GET", path, "", ""))

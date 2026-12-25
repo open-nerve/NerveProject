@@ -124,10 +124,9 @@ type ParamCase struct {
 // design 3.11):
 //
 //   - for each path parameter, a value with a NUL and one that is not UTF-8;
-//   - for each path or query parameter whose Go type rejects some strings, a
-//     number or a string whose format is generated as a Go type, a wrong
-//     value; for a boolean, one that Go reads as true and the contract does
-//     not;
+//   - for each path or query parameter of a type that not every string is
+//     of, a boolean, a number or a string whose format is generated as a Go
+//     type, a wrong value: 400 in the path, 422 in the query;
 //   - for each query parameter that does not repeat, the parameter twice;
 //     for each required one, the parameter left out;
 //   - a query parameter the operation does not declare, and a query that
@@ -156,10 +155,7 @@ func (o Operation) ParamCases() []ParamCase {
 			return o.target(nil, func(query url.Values) { query[p.Name] = values })
 		}
 		if wrong := wrongValue(p.Schema.Value); wrong != "" {
-			add("wrong "+p.Name, set(wrong), "bad_request", p.Name, "invalid_format")
-		}
-		if p.Schema.Value.Type.Includes("boolean") {
-			add("wrong "+p.Name, set("1"), "validation_failed", p.Name, "invalid_format")
+			add("wrong "+p.Name, set(wrong), "validation_failed", p.Name, "invalid_format")
 		}
 		if !repeats(p) {
 			add("twice "+p.Name, set(example(p), example(p)), "validation_failed", p.Name, "not_allowed")
@@ -178,9 +174,12 @@ func (o Operation) ParamCases() []ParamCase {
 	return cases
 }
 
-// wrongValue is a string the Go type of s rejects, or "" when it takes any.
+// wrongValue is a string that is not of the type of s, or "" when any is:
+// for a boolean, one that Go reads as true and the contract does not.
 func wrongValue(s *openapi3.Schema) string {
 	switch {
+	case s.Type.Includes("boolean"):
+		return "1"
 	case s.Type.Includes("integer"), s.Type.Includes("number"):
 		return "not-a-number"
 	case checkedFormat(s):

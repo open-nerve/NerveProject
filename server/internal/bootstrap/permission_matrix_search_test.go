@@ -71,9 +71,9 @@ func searchHTTPIDs(t *testing.T, w issueWorld, actor, query string, want ...uuid
 		t.Fatalf("%s query %s: %s; want %v", actor, query, body, want)
 	}
 }
-func searchHTTPField(t *testing.T, w issueWorld, query string, status int, field, code string) {
+func searchHTTPField(t *testing.T, w issueWorld, query, field, code string) {
 	t.Helper()
-	body := draftRequest(t, w, "alice", "GET", searchPath+"?"+query, "", status)
+	body := draftRequest(t, w, "alice", "GET", searchPath+"?"+query, "", 422)
 	var p struct {
 		Code   string
 		Errors []shared.FieldError
@@ -81,11 +81,7 @@ func searchHTTPField(t *testing.T, w issueWorld, query string, status int, field
 	if err := json.Unmarshal([]byte(body), &p); err != nil {
 		t.Fatal(err)
 	}
-	wantCode := "validation_failed"
-	if status == 400 {
-		wantCode = "bad_request"
-	}
-	if p.Code != wantCode || len(p.Errors) != 1 || p.Errors[0].Field != field || p.Errors[0].Code != code {
+	if p.Code != "validation_failed" || len(p.Errors) != 1 || p.Errors[0].Field != field || p.Errors[0].Code != code {
 		t.Fatalf("%s: %s; want %s/%s", query, body, field, code)
 	}
 }

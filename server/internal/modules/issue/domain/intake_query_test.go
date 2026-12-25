@@ -125,7 +125,7 @@ func TestParseIntakeQuery(t *testing.T) {
 			{map[string][]string{"group_by": {"priority"}}, "group_by", shared.FieldNotAllowed, shared.KindInvalid},
 			{map[string][]string{"limit": {"0"}}, "limit", shared.FieldOutOfRange, shared.KindInvalid},
 			{map[string][]string{"limit": {"101"}}, "limit", shared.FieldOutOfRange, shared.KindInvalid},
-			{map[string][]string{"limit": {"ten"}}, "limit", shared.FieldInvalidFormat, shared.KindBadRequest},
+			{map[string][]string{"limit": {"ten"}}, "limit", shared.FieldInvalidFormat, shared.KindInvalid},
 			{map[string][]string{"cursor": {"x"}}, "cursor", shared.FieldInvalidFormat, shared.KindBadRequest},
 		} {
 			_, err := ParseIntakeQuery(tc.raw, actor)
