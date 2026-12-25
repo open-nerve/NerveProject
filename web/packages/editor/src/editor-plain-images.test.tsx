@@ -21,23 +21,23 @@ const onChange = vi.fn<(json: object, html: string) => void>();
 const ref = createRef<EditorRefApi>();
 let host: HTMLElement;
 let root: Root;
-let asked: (string | null)[];
+let asked: string[];
 
 beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   onChange.mockClear();
   asked = [];
-  // jsdom asks for no image. A browser does as soon as the script that gave an <img> its address is through, if the
-  // element is the page's by then: whether it is in the page makes no difference.
-  const createElement = document.createElement.bind(document);
-  vi.spyOn(document, "createElement").mockImplementation((name: string) => {
-    const element = createElement(name);
-    if (element instanceof HTMLImageElement)
-      queueMicrotask(() => {
-        if (element.ownerDocument === document) asked.push(element.getAttribute("src"));
-      });
-    return element;
+  // jsdom asks for no image. A browser does when an <img> that is the page's is given its address, whether or not it is
+  // in the page: Safari there and then, the others once the script at work is through.
+  const { setAttribute } = Element.prototype;
+  vi.spyOn(HTMLImageElement.prototype, "setAttribute").mockImplementation(function (
+    this: HTMLImageElement,
+    name: string,
+    value: string
+  ) {
+    if (name === "src" && this.ownerDocument === document) asked.push(value);
+    setAttribute.call(this, name, value);
   });
 });
 

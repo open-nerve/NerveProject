@@ -17,6 +17,7 @@ import type { EditorRefApi, IEditorProps, TEditorCommands } from "@/types";
 // local imports
 import { replaceDocument } from "./replace-document";
 import { scrollToNodeViaDOMCoordinates } from "./scroll-to-node";
+import { writeHTML } from "./write-html";
 
 type TArgs = Pick<IEditorProps, "getEditorMetaData"> & {
   editor: Editor | null;
@@ -64,7 +65,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
     },
     getMarkDown: () => {
       if (!editor) return "";
-      const editorHTML = editor.getHTML();
+      const editorHTML = writeHTML(editor.state.doc);
       const metaData = getEditorMetaData(editorHTML);
       // convert to markdown
       const markdown = convertHTMLToMarkdown({

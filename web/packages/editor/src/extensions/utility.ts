@@ -58,10 +58,7 @@ export const UtilityExtension = (props: Props) => {
       return [
         codeBackspace(codeCursor),
         codeCursor,
-        MarkdownClipboardPlugin({
-          editor: this.editor,
-          getEditorMetaData,
-        }),
+        MarkdownClipboardPlugin({ getEditorMetaData }),
         DropHandlerPlugin({
           disabledExtensions,
           images,

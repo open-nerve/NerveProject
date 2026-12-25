@@ -3944,6 +3944,44 @@
           ]
         }
       }
+    },
+    {
+      "id": "editor-html",
+      "phase": "M8/P7",
+      "why": "把编辑器的文档写成 HTML 只有一处：web/packages/editor/src/helpers/write-html.ts 的 writeHTML，它造的元素归一个不属于任何页面的文档。TipTap 的 getHTML、getHTMLFromFragment、generateHTML，和不另给 document 的 DOMSerializer（ProseMirror），造的元素归页面：存下的描述、评论里可以有指向任何地址的 <img>，归页面的 <img> 一拿到地址，浏览器就去取，放没放进页面都一样（Safari 当场就取，来不及挪走）。选中的内容用 view.serializeForClipboard()，它的元素本来就不归页面。测试不算",
+      "files": {
+        "source": "^web/(?!packages/editor/src/helpers/write-html\\.ts$)(?!.*(?:\\.test\\.tsx?|/editor-test-fixture\\.ts)$).*\\.tsx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\b(?:getHTML(?:FromFragment)?|generateHTML|DOMSerializer)\\b",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "      const editorHTML = editor.getHTML();",
+          "        onChange?.(updatedEditor.getJSON(), updatedEditor?.getHTML());",
+          "import { DOMSerializer } from \"@tiptap/pm/model\";",
+          "import { generateHTML, getHTMLFromFragment } from \"@tiptap/core\";"
+        ],
+        "miss": [
+          "      const editorHTML = writeHTML(editor.state.doc);",
+          "        onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));",
+          "            const clipboardHTML = view.serializeForClipboard(view.state.selection.content()).dom.innerHTML;"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/editor/src/helpers/editor-ref.ts",
+            "web/apps/web/core/components/core/description-versions/modal.tsx"
+          ],
+          "miss": [
+            "web/packages/editor/src/helpers/write-html.ts",
+            "web/packages/editor/src/editor-stored-html.test.tsx",
+            "web/packages/editor/src/editor-test-fixture.ts",
+            "tools/keywords.json"
+          ]
+        }
+      }
     }
   ],
   "exceptions": [
