@@ -162,6 +162,14 @@ describe.each<[string, Partial<ProjectPreferences["display_filters"]>]>([
     expect([...new Set(drawn)]).toEqual(["i-1"]);
   });
 
+  it("draws neither its header nor a row again as nerve gives its list again with nothing new in it", async () => {
+    const reads = tab.nerve.to("/api/v0/projects/A/issues").length;
+    await act(async () => void (await tab.app.issue.projectIssues.currentList!.fetchFirst()));
+    await quiet();
+    expect(tab.nerve.to("/api/v0/projects/A/issues")).toHaveLength(reads + 1);
+    expect(drawn).toEqual([]);
+  });
+
   it("draws neither its header nor a row again as the tab reads a work item that the page does not list", async () => {
     const elsewhere = { ...issueOf("elsewhere"), archived_at: "2026-10-29T00:00:00Z" };
     await act(async () => tab.app.issue.acceptListIssues([elsewhere], tab.app.issue.captureRead()));
