@@ -94,6 +94,7 @@ func attributes(token html.Token) []html.Attribute {
 			}
 			attr.Val = value
 		case attr.Key == "href" || attr.Key == "src":
+			attr.Val = strings.TrimSpace(attr.Val) // Before an empty fragment, url.URL keeps some.
 			if !stillURL(attr.Val) {
 				continue
 			}

@@ -52,7 +52,12 @@ func TestCleanEditorHTML(t *testing.T) {
 }
 
 func TestCleanUnsafeHTML(t *testing.T) {
+	const tags, escaped = `</icon><img src=x onerror=boom>`, `&lt;/icon&gt;&lt;img src=x onerror=boom&gt;`
 	for _, tc := range []struct{ name, input, want string }{
+		{"tags in a value", `<div data-icon-name="` + tags + `"><p>Note</p></div>`, `<div data-icon-name="` + escaped + `"><p>Note</p></div>`},
+		{"tags in a value in single quotes", `<div data-icon-name='` + tags + `'><p>Note</p></div>`, `<div data-icon-name="` + escaped + `"><p>Note</p></div>`},
+		{"tags in a value without quotes, which the first of them ends", `<div data-icon-name=` + tags + `<p>Note</p></div>`, `<div data-icon-name="&lt;/icon"><img src="x"><p>Note</p></div>`},
+		{"tags in a value that never ends", `<p>Note</p><div data-icon-name="` + tags + `<p>x</p></div>`, `<p>Note</p>`},
 		{"event", `<p onerror="alert(1)">safe</p>`, `<p>safe</p>`},
 		{"script", `<script>alert(1)</script><p>safe</p>`, `<p>safe</p>`},
 		{"javascript link", `<a href="javascript:alert(1)">safe</a>`, `safe`},
@@ -75,6 +80,8 @@ func TestCleanSelfClosingTags(t *testing.T) {
 	for _, tc := range []struct{ name, input, want string }{
 		{"mention", `<p>hi ` + mention + ` /> rest of text</p><p>next</p>`, `<p>hi ` + mention + `></mention-component> rest of text</p><p>next</p>`},
 		{"image", image + `/><p>next</p>`, image + `></image-component><p>next</p>`},
+		{"image after one that is left out", `<image-component src="javascript:alert(1)">` + image + `/><p>next</p>`, image + `></image-component><p>next</p>`},
+		{"image after one without attributes", `<image-component>` + image + `></image-component><p>next</p>`, image + `></image-component><p>next</p>`},
 		{"attribute removed", `<image-component width="10" src="javascript:alert(1)"/>next`, `<image-component width="10"></image-component>next`},
 		{"standard elements", `<p/><strong/>next`, `<p></p><strong></strong>next`},
 		{"void elements", `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/><map><area/></map><table><colgroup><col/></colgroup></table>`, `a<br/>b<hr/><input type="checkbox"/><img src="https://example.test/a"/>c<wbr/><map><area/></map><table><colgroup><col/></colgroup></table>`},

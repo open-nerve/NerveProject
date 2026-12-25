@@ -22,8 +22,10 @@ func editorPolicy() *bluemonday.Policy {
 	)
 	p.AllowAttrs("class", "id", "title", "role", "aria-label", "aria-hidden", "start", "type", "xmlns", "data-tight", "data-node-type", "data-type", "data-checked", "data-background-color", "data-text-color", "data-name").Globally()
 	p.AllowAttrs("data-icon-name", "data-icon-color", "data-background", "data-emoji-unicode", "data-emoji-url", "data-logo-in-use", "data-block-type").OnElements("div")
-	// These permitted tags are absent from bluemonday's implicit no-attribute set.
-	p.AllowNoAttrs().OnElements("label", "area", "bdo", "data", "map", "rtc")
+	// These permitted tags are absent from bluemonday's implicit no-attribute
+	// set. Some are nothing without one: nesting leaves them out, and knows
+	// which end tag goes with them.
+	p.AllowNoAttrs().OnElements("label", "area", "bdo", "data", "map", "rtc", "a", "image-component", "img", "input", "mention-component")
 	p.AllowAttrs("href", "target", "rel").OnElements("a")
 	p.AllowAttrs("width", "height", "aspectratio", "src", "alignment", "status", "alt", "title").OnElements("image-component", "img")
 	p.AllowAttrs("entity_identifier", "entity_name").OnElements("mention-component")
@@ -63,11 +65,11 @@ func safeURL(value string) (string, bool) {
 	return value, stillURL(value)
 }
 
-// stillURL reports whether a URL that url.URL wrote reads as one again: "#"
-// comes to nothing, and "%2F/<" to "//%3C", with a host that is none.
+// stillURL reports whether a URL that url.URL wrote reads as the same again:
+// "#" comes to nothing, and "%2F/é" to "//%C3%A9", whose path is a host.
 func stillURL(value string) bool {
-	_, err := url.Parse(value)
-	return value != "" && err == nil
+	parsed, err := url.Parse(value)
+	return value != "" && err == nil && parsed.String() == value
 }
 
 // maxColor is how long the value of such an attribute may be. No color is that

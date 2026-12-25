@@ -70,8 +70,8 @@ func TestImages(t *testing.T) {
 }
 
 // A comment edit reads the mentions of the body it replaces by cleaning the
-// stored body, already clean, again (M7 P1a spec 2.2): that keeps its HTML
-// and its mentions, in their order, repetitions included.
+// stored body again (M7 P1a spec 2.2). A body cleaned by these rules keeps its
+// HTML and its mentions, in their order, repetitions included.
 func TestMentionsSurviveCleaningAgain(t *testing.T) {
 	sanitizer := NewSanitizer()
 	bob, walt := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"

@@ -1,6 +1,7 @@
 package content
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -12,7 +13,7 @@ func TestCleanCustomURLs(t *testing.T) {
 			{"javascript:alert(1)", ""}, {"JaVaScRiPt:alert(1)", ""}, {"java&#10;script:alert(1)", ""},
 			{" data:text/html,boom ", ""}, {"vbscript:boom", ""}, {"&#106;avascript:alert(1)", ""},
 			{"https://example.test/a&quot; onerror=&quot;boom", ""}, {"https://example.test/&#10;a", ""},
-			{"", ""}, {"#", ""}, {"//", ""}, {"%2F/é]", ""},
+			{"", ""}, {"#", ""}, {"//", ""}, {"%2F/é]", ""}, {"%2F/é@@", ""},
 			{"  https://example.test/image.png  ", "https://example.test/image.png"},
 			{"https://example.test/image.png?a=1&amp;b=2", "https://example.test/image.png?a=1&amp;b=2"},
 			{"asset-1", "asset-1"}, {"mailto:ada@example.test", "mailto:ada@example.test"}, {"tel:+1234", "tel:+1234"},
@@ -27,6 +28,21 @@ func TestCleanCustomURLs(t *testing.T) {
 					t.Fatalf("safe URL lost: %s", got)
 				}
 			})
+		}
+	}
+}
+
+// White space at the end of an address goes at once: before an empty
+// fragment, the parser of addresses keeps some, which cleaning again would
+// find at the end.
+func TestCleanAddressesThatEndInSpace(t *testing.T) {
+	for value, address := range map[string]string{
+		" /a ": "/a", "?a&nbsp;#": "?a", "https://example.test/?a&#12288;#": "https://example.test/?a", "mailto:ada@example.test&nbsp;#": "mailto:ada@example.test",
+	} {
+		for _, format := range []string{`<a href="%s">x</a>`, `<img src="%s"/>`} {
+			if got, want := NewSanitizer().Clean(fmt.Sprintf(format, value)).HTML, fmt.Sprintf(format, address); got != want {
+				t.Errorf("got %q want %q", got, want)
+			}
 		}
 	}
 }

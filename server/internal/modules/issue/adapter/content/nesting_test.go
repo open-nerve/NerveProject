@@ -21,10 +21,23 @@ func TestFormattingLeftOut(t *testing.T) {
 		{"other elements inside are kept", eight + `<small><span title="t">x</span></small>` + closed, eight + `<span title="t">x</span>` + closed},
 		{"one closed makes room", eight + `x</u><small>y</small>`, eight + `x</u><small>y</small>`},
 		{"none closed, none later is kept", `<p>` + eight + `x</p><p><small>y</small></p>`, `<p>` + eight + `x</p><p>y</p>`},
+		{"an end tag is that of the last start tag", `<a>x<a href="/y">y</a>z</a>`, `x<a href="/y">y</a>z`},
 		{"the fourth of one name", `<b><b><b><b>x</b></b></b></b>y`, `<b><b><b>x</b></b></b>y`},
 	} {
 		if got := NewSanitizer().Clean(tc.input).HTML; got != tc.want {
 			t.Errorf("%s:\ngot  %s\nwant %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Without an attribute, these are nothing to the browser or the editor.
+func TestTagsThatNeedAnAttribute(t *testing.T) {
+	for _, tag := range strings.Fields("a image-component img input mention-component") {
+		for _, attributes := range []string{"", ` src="javascript:x"`, ` onclick="x()"`} {
+			body, want := `<p>x<`+tag+attributes+`>y</p>`, `<p>xy</p>`
+			if got := NewSanitizer().Clean(body).HTML; got != want {
+				t.Errorf("%s: got %s, want %s", body, got, want)
+			}
 		}
 	}
 }
@@ -53,8 +66,9 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 }
 
 // The lists that nesting and tables go by leave out no tag the policy permits:
-// HTML's formatting elements, its elements that bound a scope, the parts of a
-// table, and those that the policy removes when they have no attribute.
+// HTML's formatting elements, its elements that bound a scope and the parts of
+// a table. And the policy itself removes no tag that has no attribute: it
+// would take the end tag of another for that tag's.
 func TestNestingKnowsThePermittedTags(t *testing.T) {
 	policy := editorPolicy()
 	ofHTML := strings.Fields("a b big code em font i nobr s small strike strong tt u")
@@ -70,8 +84,8 @@ func TestNestingKnowsThePermittedTags(t *testing.T) {
 		if _, part := places[tag]; part != slices.Contains(parts, tag) {
 			t.Errorf("%s: has a place in a table=%v want %v", tag, part, !part)
 		}
-		if want := policy.Sanitize("<"+tag+">") == ""; attributed[tag] != want {
-			t.Errorf("%s: removed without an attribute=%v want %v", tag, attributed[tag], want)
+		if policy.Sanitize("<"+tag+">") == "" {
+			t.Errorf("%s: the policy removes it when it has no attribute", tag)
 		}
 	}
 }
@@ -150,10 +164,11 @@ func randomBody(r *rand.Rand, n int) string {
 	names = names[:1+r.IntN(12)]
 	attributes := []string{
 		`id="#"`, `class="a b"`, `title="a &amp; &quot;b&quot; <c>"`, `data-id="#"`, `href="/#?a=1&amp;b=2"`, `href="javascript:#"`, `href=" http://EXAMPLE.test/%7e a "`,
-		`src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"`, `src=" https://example.test/# "`, `src="javascript:#"`, `src="a:b//%zz"`, `src="#"`, `src="%2F/&quot;"`, `href="/%2F<#"`, `data-emoji-url="//example.test/../#"`,
+		`src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"`, `src=" https://example.test/# "`, `src="javascript:#"`, `src="a:b//%zz"`, `src="#"`, `src="%2F/&quot;"`, `href="/%2F<#"`, `href="?#&nbsp;&num;"`, `href="%2F/é@@"`, `data-emoji-url="//example.test/../#"`,
 		`data-text-color=" red "`, `data-text-color="url(#)"`, `background="#fff"`, `background="x("`, `textcolor="light-blue"`, `onclick="x()"`, `checked`, `checked=""`,
 		`style="color: red; text-align: center"`, `style="color:RED;;x:y"`, `style="width: 10px; position: fixed"`, `style="color: \72 ed"`, `style="("`,
 		`entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"`, `ID=x id=y`, `/`, `=`, `"`,
+		`title="</i><img src=x onerror=x()>"`, `title='<b id="#">'`, `title=<b`, `title="<p>`, `title='</div>`,
 	}
 	texts := []string{"x", " ", "\n", "&amp;", "&lt;b&gt;", "&#0;", "&nbsp;", "<", "&", "<!-- c -->", "<!", "</", "é", "&notit;", "\r\n", "]]>", "<![CDATA[x]]>"}
 	var body strings.Builder
@@ -185,7 +200,8 @@ func randomBody(r *rand.Rand, n int) string {
 }
 
 // Cleaning what was cleaned changes nothing, so a body sent back as it was
-// answered is the body stored; and no body multiplies in the browser.
+// answered is the body stored; no body runs a script, and none multiplies in
+// the browser.
 func TestRandomBodies(t *testing.T) {
 	sanitizer, r := NewSanitizer(), rand.New(rand.NewPCG(1, 2))
 	for i := range 10000 {
@@ -195,6 +211,11 @@ func TestRandomBodies(t *testing.T) {
 		if twice.HTML != once.HTML || twice.Text != once.Text || !slices.Equal(twice.MentionIDs, once.MentionIDs) ||
 			!slices.Equal(twice.ImageIDs, once.ImageIDs) || twice.HasImage != once.HasImage {
 			t.Fatalf("body %d: cleaning again changed it\nbody  %q\nonce  %q %+v\ntwice %q %+v", i, body, once.HTML, once, twice.HTML, twice)
+		}
+		for element := range parsed(t, once.HTML).Descendants() {
+			if element.Data == "script" || slices.ContainsFunc(element.Attr, func(attr html.Attribute) bool { return strings.HasPrefix(attr.Key, "on") }) {
+				t.Fatalf("body %d: <%s %v> would run\nbody  %q\nclean %q", i, element.Data, element.Attr, body, once.HTML)
+			}
 		}
 		if got, limit := elements(t, once.HTML), 10+maxElements*tags(once.HTML); got > limit {
 			t.Fatalf("body %d: %d elements, want at most %d\nbody  %q\nclean %q", i, got, limit, body, once.HTML)
