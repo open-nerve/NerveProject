@@ -21,6 +21,7 @@ import type {
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
+import type { IMemberRootStore } from "@/store/member";
 import { userOf } from "@/store/member/fake-users";
 import type { IProjectMemberDetails } from "@/store/member/project/project-member.store";
 import { ProjectRootStore } from "@/store/project";
@@ -206,6 +207,22 @@ export function projectMemberDetailsOf(
   role?: ProjectRole
 ): IProjectMemberDetails {
   return { ...projectMemberOf(project, name, role), member: userOf(name) };
+}
+
+/** The store fetches the project's memberships, those of its members now, and nerve lists these. */
+export function loadProjectMembers(
+  nerve: FakeNerve,
+  store: IMemberRootStore,
+  projectId: string,
+  memberships: ProjectMember[]
+) {
+  return answered(
+    nerve,
+    () => store.project.fetchProjectMembers(projectId),
+    ["GET", `/api/v0/projects/${projectId}/members`],
+    { data: memberships },
+    "the project's members"
+  );
 }
 
 /** The store fetches the workspace's projects that are not archived, and nerve lists these. */

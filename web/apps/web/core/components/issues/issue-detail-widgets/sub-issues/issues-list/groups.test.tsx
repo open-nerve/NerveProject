@@ -11,8 +11,8 @@ import { EIssuesStoreType } from "@nerve/types";
 import { StoreContext } from "@/lib/store-context";
 import { json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issueStoreTab } from "@/store/issue/fake-issues";
-import { loadProjectMembers, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
-import { projectMemberOf, stateOf } from "@/store/project/fake-projects";
+import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
+import { loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { SubIssuesListRoot } from "./root";
 
 const bound = vi.hoisted(() => ({ app: undefined as unknown }));

@@ -8,10 +8,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Module } from "@nerve/api-client";
 import type { IGroupByColumn, TIssueGroupByOptions } from "@nerve/types";
 import { loadLabels, loadStates } from "@/store/fake-project-lists";
-import { loadProjectMembers, loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
+import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
 import {
   cycleOf,
   labelOf,
+  loadProjectMembers,
   loadProjects,
   moduleOf,
   projectMemberOf,

@@ -6,7 +6,7 @@
 // The workspace members' store, for the tests of its members and of its invitations, against a fake nerve. A test
 // file that uses it mocks @/lib/auth/api-client: the account's store, which it builds, imports the tab's session.
 
-import type { MemberUser, ProjectMember, Workspace, WorkspaceInvitation, WorkspaceMember } from "@nerve/api-client";
+import type { MemberUser, Workspace, WorkspaceInvitation, WorkspaceMember } from "@nerve/api-client";
 import { FakeNerve, answered } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
 import type { IMemberRootStore } from "@/store/member";
@@ -96,21 +96,5 @@ export function loadWorkspaceMembers(
     ["GET", `/api/v0/workspaces/${workspace.slug}/members`],
     { data: memberships },
     "the workspace's members"
-  );
-}
-
-/** The store fetches the project's memberships, those of its members now, and nerve lists these. */
-export function loadProjectMembers(
-  nerve: FakeNerve,
-  store: IMemberRootStore,
-  projectId: string,
-  memberships: ProjectMember[]
-) {
-  return answered(
-    nerve,
-    () => store.project.fetchProjectMembers(projectId),
-    ["GET", `/api/v0/projects/${projectId}/members`],
-    { data: memberships },
-    "the project's members"
   );
 }
