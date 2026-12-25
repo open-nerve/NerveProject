@@ -48,9 +48,8 @@ export const StoredHTMLExtension = () => {
     // the schema exists by now, and the document is built from options.content right after, before the plugins
     onBeforeCreate() {
       const { options, schema } = this.editor;
-      if (typeof options.content !== "string") return;
-      initial = options.content;
-      options.content = readStoredHTML(options.content, schema);
+      initial = typeof options.content === "string" ? options.content : undefined;
+      if (initial !== undefined) options.content = readStoredHTML(initial, schema);
     },
 
     addCommands() {

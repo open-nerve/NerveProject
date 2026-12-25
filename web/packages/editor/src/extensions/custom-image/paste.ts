@@ -3,6 +3,7 @@ import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { v4 as uuid } from "uuid";
 import type { Editor } from "@tiptap/core";
+import { CORE_EDITOR_META } from "@/constants/meta";
 import type { CustomImageExtensionStorage } from "./types";
 import { isImageID } from "./input";
 /** Clipboard IDs are untrusted references, even when the sender claims an uploaded/same-document node. */
@@ -12,6 +13,8 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
     key: new PluginKey("image-paste"),
     appendTransaction(transactions, _old, state) {
       if (!transactions.some((tr) => tr.docChanged)) return null;
+      // Kept for undo, which ends with the document that the files were uploaded to. The next one has its own.
+      if (transactions.some((tr) => tr.getMeta(CORE_EDITOR_META.REPLACES_DOCUMENT))) storage.completed.clear();
       const tr = state.tr;
       const waiting = new Set<string>();
       state.doc.descendants((node, pos) => {

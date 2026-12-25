@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditorContent } from "@tiptap/react";
-import type { Editor } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditor } from "@/hooks/use-editor";
 import type { EditorRefApi } from "@/types";
-import { getDocumentHTML } from "@/extensions/stored-html";
+import { CustomStarterKitExtension } from "@/extensions/starter-kit";
+import { getDocumentHTML, StoredHTMLExtension } from "@/extensions/stored-html";
 import {
   bare,
   createEditor,
@@ -518,6 +519,20 @@ it("keeps apart what the editors built in one task were opened from", async () =
   const stored = ["<p>one</p>", "<p>two</p>"];
   const editors = await Promise.all(stored.map((content) => createEditor({ content })));
   expect(editors.map(getDocumentHTML)).toEqual(stored);
+});
+
+it("does not take a document that was not given as HTML for what an editor before it was opened from", async () => {
+  const extensions = [CustomStarterKitExtension({ enableHistory: false }), StoredHTMLExtension()];
+  const opened = [
+    "<p>one</p>",
+    { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "two" }] }] },
+  ].map((content) => {
+    const built = new Editor({ extensions, content });
+    const html = getDocumentHTML(built);
+    built.destroy();
+    return bare(html);
+  });
+  expect(opened).toEqual(["<p>one</p>", "<p>two</p>"]);
 });
 
 it("ends undo at a replaced document, and undoes what is typed after it", async () => {

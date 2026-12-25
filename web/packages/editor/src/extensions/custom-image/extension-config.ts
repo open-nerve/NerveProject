@@ -58,8 +58,8 @@ export const CustomImageExtensionConfig: CustomImageExtensionType = BaseImageExt
         // A file that the user picks goes to the image by its id. The editor gives one to each image it makes; an image
         // that an API client stored without a file has to get it here.
         parseHTML: (element: HTMLElement) =>
-          element.getAttribute(ECustomImageAttributeNames.ID) ??
-          (element.hasAttribute(ECustomImageAttributeNames.SOURCE) ? null : uuid()),
+          element.getAttribute(ECustomImageAttributeNames.ID) ||
+          (element.getAttribute(ECustomImageAttributeNames.SOURCE) ? null : uuid()),
       },
       [ECustomImageAttributeNames.SOURCE]: stringAttribute(ECustomImageAttributeNames.SOURCE),
       alt: stringAttribute("alt"),
