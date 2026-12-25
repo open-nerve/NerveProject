@@ -115,7 +115,7 @@ it("creates nothing from its table, and shows no cycle or modules column", async
 });
 
 /** Whether the page is busy, and says so in its corner. */
-const reading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
+const reading = () => document.querySelector('[aria-busy="true"] > .sticky.top-0.left-0 [role="status"]') !== null;
 it("stays while its list is read again, busy, and says so in its corner", async () => {
   await shown();
   const row = document.getElementById("issue-in-a");

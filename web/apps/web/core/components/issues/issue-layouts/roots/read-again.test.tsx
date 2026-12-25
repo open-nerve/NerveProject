@@ -94,13 +94,15 @@ const header = (name: string) =>
   [...document.querySelectorAll<HTMLElement>("button[aria-expanded]:not([aria-haspopup])")].find(
     (each) => each.getAttribute("aria-label") === name || each.textContent?.startsWith(name)
   );
+/** What the page says of itself, in what it scrolls its list in. */
+const busy = () => document.querySelector("[aria-busy]")!.getAttribute("aria-busy");
 /** Whether the page is busy, and says in its corner why: its list is being read again. */
-const saysReading = () => document.querySelector('[aria-busy="true"] > .fixed [role="status"]') !== null;
+const saysReading = () => document.querySelector('[aria-busy="true"] > .sticky.top-0.left-0 [role="status"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
 const placeholders = () => document.querySelectorAll(".animate-pulse").length;
 
-/** The page in the layout and the order, its display as given beside, showing the first page of its list. */
-async function open(
+/** The page in the layout and the order, its display as given beside, as it asks for its list. */
+async function render(
   layout: string,
   order_by: IssueListOrder,
   display: Partial<ProjectPreferences["display_filters"]> = {}
@@ -123,6 +125,10 @@ async function open(
       </MemoryRouter>
     </SWRConfig>
   );
+}
+/** That page, showing the first page of its list. */
+async function open(...as: Parameters<typeof render>) {
+  await render(...as);
   await act(async () => until(() => rows().length > 0, "the first page"));
 }
 /** The n-th request held, once it is sent. */
@@ -279,6 +285,27 @@ describe.each(Object.keys(LAYOUTS))("the project's page as a %s, its list read a
     expect(saysReading()).toBe(false);
   });
 });
+
+it.each(Object.keys(LAYOUTS))(
+  "the project's page as a %s says nothing in its corner as its list is first read, or read on: the layout shows that",
+  async (layout) => {
+    hold = true;
+    await render(layout, "sort_order");
+    const first = await request(1);
+    expect([rows().length, busy(), saysReading()]).toEqual([0, "false", false]);
+    await act(async () => {
+      lists.answer(first);
+      await until(() => rows().length > 0, "the first page");
+    });
+    await act(async () => button("common.load_more")!.click());
+    const next = await request(2);
+    expect([rows().length, busy(), saysReading()]).toEqual([3, "false", false]);
+    await act(async () => {
+      lists.answer(next);
+      await until(() => rows().length === 5, "the next page");
+    });
+  }
+);
 
 const page = () => document.body.textContent!;
 const expander = () => document.querySelector<HTMLElement>('button[aria-label^="common.sub_work_items"]');
