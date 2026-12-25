@@ -197,6 +197,14 @@ func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
+// maxErrors bounds the errors of a problem, as the contract says (maxItems
+// of Problem.errors, api/common.yaml). A domain names each wrong value of a
+// request, and a body of 1 MiB holds 250,000 of them: without the bound the
+// answer is some 30 times the request. Where a request's values are bounded
+// themselves, none is left out: the most there can be are some 300, for the
+// 100 assignees, 100 labels and 100 modules of a new work item.
+const maxErrors = 500
+
 // problemOf builds the problem for pe and returns its retry delay.
 func problemOf(pe ProblemError) (Problem, time.Duration) {
 	status := pe.ProblemStatus()
@@ -206,6 +214,9 @@ func problemOf(pe ProblemError) (Problem, time.Duration) {
 			var f problemField
 			if errors.As(fe, &f) {
 				p.Errors = append(p.Errors, FieldError{Field: f.ProblemField(), Code: f.ProblemCode(), Message: f.Error()})
+			}
+			if len(p.Errors) == maxErrors {
+				break
 			}
 		}
 	}

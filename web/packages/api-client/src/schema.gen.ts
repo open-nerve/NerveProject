@@ -4351,7 +4351,7 @@ export interface components {
             title: string;
             /** @description What went wrong in this occurrence. */
             detail?: string;
-            /** @description The invalid fields of the request. */
+            /** @description The invalid fields of the request, the first 500 when there are more. */
             errors?: components["schemas"]["FieldError"][];
         };
         /**

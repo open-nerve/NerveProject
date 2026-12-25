@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -237,6 +238,37 @@ func TestWriteChallengesEvery401(t *testing.T) {
 				t.Errorf("response = %d WWW-Authenticate %q, want %d %q", rec.Code, got, tt.status, tt.want)
 			}
 		})
+	}
+}
+
+// A problem names its first 500 fields, in the error's order, however many
+// the error has: a domain finds each wrong value of a request, and a body
+// holds hundreds of thousands.
+func TestWriteListsTheFirst500Fields(t *testing.T) {
+	for _, found := range []int{500, 501, 2000} {
+		var fields []error
+		var want []FieldError
+		for i := range found {
+			f := fieldErr{fmt.Sprintf("tags[%d]", i), "not_allowed", "is not allowed"}
+			fields = append(fields, errors.New("not a field error: skipped"), f)
+			if i < 500 {
+				want = append(want, FieldError{Field: f.field, Code: f.code, Message: f.message})
+			}
+		}
+		errs := NewAPIErrors(slog.New(slog.DiscardHandler))
+		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			errs.Write(w, r, problemErr{status: http.StatusUnprocessableEntity, code: "validation_failed", fields: fields})
+		})
+
+		rec := serve(h, httptest.NewRequest(http.MethodPost, "/api/v0/things", nil))
+
+		var p Problem
+		if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusUnprocessableEntity || !slices.Equal(p.Errors, want) {
+			t.Errorf("of %d fields the answer, a %d, names %d; want the first 500 in their order", found, rec.Code, len(p.Errors))
+		}
 	}
 }
 

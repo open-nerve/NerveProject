@@ -420,7 +420,7 @@ type Problem struct {
 	// Detail What went wrong in this occurrence.
 	Detail *string `json:"detail,omitempty"`
 
-	// Errors The invalid fields of the request.
+	// Errors The invalid fields of the request, the first 500 when there are more.
 	Errors *[]FieldError `json:"errors,omitempty"`
 
 	// Status HTTP status code.

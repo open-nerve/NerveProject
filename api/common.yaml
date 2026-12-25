@@ -61,8 +61,9 @@ components:
           description: What went wrong in this occurrence.
           type: string
         errors:
-          description: The invalid fields of the request.
+          description: The invalid fields of the request, the first 500 when there are more.
           type: array
+          maxItems: 500
           items:
             $ref: '#/components/schemas/FieldError'
     FieldError:

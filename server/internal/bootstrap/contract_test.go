@@ -203,6 +203,50 @@ func TestTheAnswerToABrokenBodyStaysSmall(t *testing.T) {
 	}
 }
 
+// So does the answer to values that break the domain's rules, each of which
+// the domain names: it lists the first 500. A megabyte of them got 32 MB
+// before. 128 KiB is about twice what 500 of the longest take.
+func TestTheAnswerToManyWrongValuesStaysSmall(t *testing.T) {
+	w := newIssueWorld(t)
+	preferences := "/api/v0/me/projects/" + w.web.String() + "/preferences"
+	megabyte := `["x"` + strings.Repeat(`,"x"`, 249_999) + `]`
+	tests := []struct {
+		name, method, target, body string
+		field                      string // the name of the wrong value at a place
+	}{
+		{"saved filters", http.MethodPatch, preferences, `{"filters":{"label_id":` + megabyte + `}}`, "filters.label_id[%d]"},
+		{"hidden tabs", http.MethodPatch, preferences, `{"navigation":{"default_tab":"views","hide_in_more_menu":` + megabyte + `}}`,
+			"navigation.hide_in_more_menu[%d]"},
+		{"conditions on a date", http.MethodGet, "/api/v0/workspaces/acme/issue-search?start_date=x" + strings.Repeat("&start_date=x", 9_999), "",
+			"start_date[%d]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent []byte
+			if tt.body != "" {
+				sent = []byte(tt.body)
+			}
+			req := newRequest(t, tt.method, w.base+tt.target, w.tokens["alice"], sent)
+			res, body := send(t, req)
+
+			// Checked first, as what follows prints the answer when it fails.
+			if len(body) > 128<<10 {
+				t.Fatalf("the answer is %d bytes, want at most 128 KiB", len(body))
+			}
+			w.contract.CheckResponse(t, req, res)
+			p := problemOf(t, body)
+			if res.StatusCode != http.StatusUnprocessableEntity || p.Code != "validation_failed" || len(p.Errors) != 500 {
+				t.Fatalf("answer = %d %s with %d problems, want 422 validation_failed with 500", res.StatusCode, p.Code, len(p.Errors))
+			}
+			for i, f := range p.Errors {
+				if want := fmt.Sprintf(tt.field, i); f.Field != want {
+					t.Fatalf("problem %d is of %s, want %s", i, f.Field, want)
+				}
+			}
+		})
+	}
+}
+
 // 5. The path and the query of every operation are held to the contract (M2
 // design 3.11): a path parameter that is not text or not of its type, a
 // required query parameter left out and a query that does not decode are
