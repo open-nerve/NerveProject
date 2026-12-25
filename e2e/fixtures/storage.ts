@@ -124,7 +124,7 @@ export async function issueAttachmentIds(api: Api, token: string, issueId: strin
     headers: bearer(token),
   });
   expect(response.status, JSON.stringify(error)).toBe(200);
-  if (!data) throw new Error("getIssueAttachments returned no page");
+  if (!data) throw new Error("listIssueAttachments returned no page");
   expect(data.next_cursor, `${issueId}'s attachments fit one page`).toBeNull();
   return data.data.map(({ id }) => id);
 }
