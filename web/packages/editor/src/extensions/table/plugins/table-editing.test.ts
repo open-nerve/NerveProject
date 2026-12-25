@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
-import { closeHistory, undoDepth } from "@tiptap/pm/history";
+import { closeHistory, redoDepth, undoDepth } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -80,6 +80,7 @@ it.each([
   { short: ["#a #b #c", "#d", "#e f g"], whole: ["#ax #b #c", "#d _ _", "#e f g"] },
   { short: ["#a #b", "c d e"], whole: ["#ax #b #_", "c d e"] },
   { short: ["#a b c", "#d", ""], whole: ["#ax b c", "#d _ _", "#_ _ _"] },
+  { short: ["#a b", "c d e"], whole: ["#ax b _", "c d e"] },
   // a row of headers says nothing about the columns below it
   { short: ["#a #b", ""], whole: ["#ax #b", "_ _"] },
   { short: ["#a #b", "", "#c d"], whole: ["#ax #b", "#_ _", "#c d"] },
@@ -139,6 +140,15 @@ it("makes the tables of a document whole that is put in place of one with change
   expect(tables(editor)[0]!.lacks).toBe(0);
   // which is no change of that document
   expect(getDocumentHTML(editor)).toBe(lackingOne(1));
+});
+
+it("makes a table whole after an undo, at a change that is none for the history", async () => {
+  const editor = await createEditor({ content: `<p>x</p>${lackingOne(1)}` });
+  type(editor, 1, "a");
+  editor.commands.undo();
+  editor.view.dispatch(editor.state.tr.insertText("a", tables(editor)[0]!.start).setMeta("addToHistory", false));
+  expect(redoDepth(editor.state)).toBe(1);
+  expect(tables(editor)[0]!.lacks).toBe(0);
 });
 
 it("counts the repairs of all tables that a change brings together", async () => {

@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 import type { Rect } from "@tiptap/pm/tables";
@@ -191,6 +192,14 @@ describe("while a row or a column is dragged", () => {
     await drag("row", 0, by, line, left);
   });
 
+  it.each(["row", "column"] as const)("leaves nothing to undo where a merged %s is put back", async (kind) => {
+    const merged = td("a|", " colspan='2' rowspan='2'");
+    await show(table(row(merged, td("b")), row(td("c")), row(td("d"), td("e"), td("f"))));
+    layOut([20, 20, 20], [50, 50, 50]);
+    await drag(kind, 0, 5, 0, ["a b", "c", "d e f"]);
+    expect(undoDepth(editor.state)).toBe(0);
+  });
+
   describe("in a table with a merged cell in the first row", () => {
     beforeEach(async () => {
       await show(table(row(td("a|"), td("b", " colspan='2'"), td("c")), row(td("1"), td("2"), td("3"), td("4"))));
@@ -201,7 +210,8 @@ describe("while a row or a column is dragged", () => {
       { index: 0, by: 100, line: 150, left: ["b a c", "2 3 1 4"] },
       { index: 2, by: -20, line: 150, left: ["a b c", "1 2 3 4"] },
       { index: 1, by: 40, line: 200, left: ["a c b", "1 4 2 3"] },
-    ])("goes right behind that cell, too: $left", async ({ index, by, line, left }) => {
+      { index: 2, by: -90, line: 50, left: ["a c b", "1 4 2 3"] },
+    ])("goes right behind that cell, or before it: $index by $by", async ({ index, by, line, left }) => {
       await drag("column", index, by, line, left);
     });
 

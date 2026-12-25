@@ -63,6 +63,7 @@ describe("what is dragged to another place in a table with merged cells", () => 
   it.each([
     { from: 4, line: 1, left: ["a 1 v", "e 5 z", "b 2-3 w", "c x", "d 4 y"] },
     { from: 0, line: 3, left: ["b 2-3 w", "c x", "a 1 v", "d 4 y", "e 5 z"] },
+    { from: 1, line: 4, left: ["a 1 v", "d 4 y", "b 2-3 w", "c x", "e 5 z"] },
     { from: 1, line: 5, left: ["a 1 v", "d 4 y", "e 5 z", "b 2-3 w", "c x"] },
     { from: 2, line: 0, left: ["b 2-3 w", "c x", "a 1 v", "d 4 y", "e 5 z"] },
   ])("takes row $from to line $line", async ({ from, line, left }) => {
@@ -74,6 +75,7 @@ describe("what is dragged to another place in a table with merged cells", () => 
   it.each([
     { from: 4, line: 1, left: ["a e b c d", "1 5 2-3 4", "v z w x y"] },
     { from: 0, line: 3, left: ["b c a d e", "2-3 1 4 5", "w x v y z"] },
+    { from: 1, line: 4, left: ["a d b c e", "1 4 2-3 5", "v y w x z"] },
     { from: 1, line: 5, left: ["a d e b c", "1 4 5 2-3", "v y z w x"] },
     { from: 2, line: 0, left: ["b c a d e", "2-3 1 4 5", "w x v y z"] },
   ])("takes column $from to line $line", async ({ from, line, left }) => {
