@@ -6,7 +6,6 @@
 
 import { imageDocumentReady } from "@/extensions/custom-image/input";
 import type { Editor } from "@tiptap/core";
-import { DOMSerializer } from "@tiptap/pm/model";
 // nerve imports
 import { convertHTMLToMarkdown } from "@nerve/utils";
 // components
@@ -103,27 +102,6 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
       if (!editor) return;
       editor.commands.extendMarkRange(mark);
       return editor.getAttributes(attribute);
-    },
-    getSelectedText: () => {
-      if (!editor) return null;
-
-      const { state } = editor;
-      const { from, to, empty } = state.selection;
-
-      if (empty) return null;
-
-      const nodesArray: string[] = [];
-      state.doc.nodesBetween(from, to, (node, _pos, parent) => {
-        if (parent === state.doc && editor) {
-          const serializer = DOMSerializer.fromSchema(editor.schema);
-          const dom = serializer.serializeNode(node);
-          const tempDiv = document.createElement("div");
-          tempDiv.appendChild(dom);
-          nodesArray.push(tempDiv.innerHTML);
-        }
-      });
-      const selection = nodesArray.join("");
-      return selection;
     },
     isEditorReadyToDiscard: () => !!editor && imageDocumentReady(editor),
     isMenuItemActive: (props) => {
