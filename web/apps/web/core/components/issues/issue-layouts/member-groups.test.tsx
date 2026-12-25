@@ -316,9 +316,9 @@ it("sends no drop into a board's lane of a person who is no member, and says so"
   expect(toasts).toEqual(refused);
 });
 
-// It is his already: the drag takes it from the member alone, and nerve checks only who is assigned anew.
+// It is theirs already: the drag takes it from the member alone, and nerve checks only who is assigned anew.
 it.each(layouts)(
-  "lets a work item a member shares with a former one be dragged into his group in the %s",
+  "lets a work item a member shares with a former one be dragged into their group in the %s",
   async (layout) => {
     const x = listIssue("x", 1000, { assignee_ids: ["u-Ann", "u-Leo"] });
     await list({ group_by: "assignee_id" }, { total: 1, groups: [group("u-Ann", [x]), group("u-Leo", [x])] });
@@ -329,7 +329,7 @@ it.each(layouts)(
   }
 );
 
-it("lets it be dragged into his lane of a board too", async () => {
+it("lets it be dragged into their lane of a board too", async () => {
   const x = listIssue("x", 1000, { assignee_ids: ["u-Ann", "u-Leo"] });
   await list(
     { group_by: "priority", sub_group_by: "assignee_id" },
@@ -434,7 +434,7 @@ it("takes the board's column of a state away once it is deleted, its last card d
   expect(offers()).toEqual(["Todo"]);
 });
 
-it.each(layouts)("takes a former member's group away from the %s with the last of his work items", async (layout) => {
+it.each(layouts)("takes a former member's group away from the %s with the last of their work items", async (layout) => {
   const leos = ["x", "y"].map((id, at) => listIssue(id, 10 * (at + 1), { assignee_ids: ["u-Leo"] }));
   await list({ group_by: "assignee_id" }, { total: 2, groups: [group("u-Leo", leos)] });
   await show({ layout, grouping: "assignees" });
@@ -446,7 +446,7 @@ it.each(layouts)("takes a former member's group away from the %s with the last o
   expect(names()).toEqual(["Ann", "common.none"]);
 });
 
-it("takes a former member's lane away from the board with the last of his work items", async () => {
+it("takes a former member's lane away from the board with the last of their work items", async () => {
   const x = listIssue("x", 1000, { assignee_ids: ["u-Leo"] });
   await list(
     { group_by: "priority", sub_group_by: "assignee_id" },

@@ -323,8 +323,8 @@ function memberIds(scope: ColumnScope): string[] | undefined {
 }
 /**
  * The columns of a grouping by people: the members, then everyone else the answer has, named as far as the workspace's
- * members have him. He left the project or is its guest and keeps the work items he had (M4 design 3.6), but nerve
- * assigns him none anew: his column among the assignees gives a new work item nothing and refuses one's joining it.
+ * members have them. They left the project or are its guests and keep the work items they had (M4 design 3.6), but nerve
+ * assigns them none anew: their column among the assignees gives a new work item nothing and refuses one's joining it.
  * While a project's members are not read no one is taken for such; in a list of the whole workspace everyone is, until
  * its members are read (memberIds).
  */
