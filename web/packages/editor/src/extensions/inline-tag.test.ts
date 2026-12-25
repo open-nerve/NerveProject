@@ -27,9 +27,6 @@ describe("inline tags that the editor has no button for", () => {
     // equal ones in one another
     "<p>x<sup>y<sup>2</sup></sup></p>",
     "<p><q>they said <q>no</q> to it</q></p>",
-    // equal ones side by side
-    "<p><kbd>⌘</kbd><kbd>⇧</kbd><kbd>K</kbd></p>",
-    "<p><q><q>a</q><q>b</q></q><q><q>c</q></q></p>",
     '<p><small title="a">b<small title="b">c</small></small></p>',
     "<p><ruby>字<rp>(</rp><rt>zì</rt><rp>)</rp></ruby></p>",
     // one element around text in several styles, none for each piece
@@ -55,18 +52,6 @@ describe("inline tags that the editor has no button for", () => {
       "text/html"
     );
     expect(editor.getHTML()).toBe('<p class="editor-paragraph-block">2<sup title="ten">10</sup></p>');
-  });
-
-  it("stay two however much is before them", async () => {
-    const stored = `<p>${"<kbd>⌘</kbd><kbd>K</kbd> opens it, ".repeat(100)}and so on</p>`;
-    const editor = await open(`${stored}<p>|</p>`);
-    expect(bare(editor.getHTML())).toBe(`${stored}<p></p>`);
-  });
-
-  it("stay two when the one between them is deleted", async () => {
-    const editor = await open("<p><kbd>a</kbd><kbd>|b|</kbd><kbd>c</kbd></p>");
-    editor.commands.deleteSelection();
-    expect(bare(editor.getHTML())).toBe("<p><kbd>a</kbd><kbd>c</kbd></p>");
   });
 
   it("are written as no element but one of them", async () => {
@@ -100,11 +85,6 @@ describe("inline tags that the editor has no button for", () => {
     { caret: "before one", content: "<p><sup>|10</sup></p>", left: "<p>x<sup>10</sup></p>" },
     { caret: "in one", content: "<p>2<sup>1|0</sup></p>", left: "<p>2<sup>1x0</sup></p>" },
     { caret: "between two", content: "<p><kbd>a|</kbd><sup>b</sup></p>", left: "<p><kbd>a</kbd>x<sup>b</sup></p>" },
-    {
-      caret: "between equal ones",
-      content: "<p><kbd>a|</kbd><kbd>b</kbd></p>",
-      left: "<p><kbd>a</kbd>x<kbd>b</kbd></p>",
-    },
   ])("take in what is typed in them, not at their ends: $caret", async ({ content, left }) => {
     const editor = await open(content);
     typeText(editor, "x");

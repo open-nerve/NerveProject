@@ -30,17 +30,6 @@ const levelOf = (element: HTMLElement): number => {
   return level;
 };
 
-/** How many of its name are right before an element, up to a hundred: a long row is not read again at each of them. */
-const placeOf = (element: HTMLElement): number => {
-  let place = 0;
-  let before = element.previousSibling;
-  while (before?.nodeName === element.nodeName && place < 100) {
-    place++;
-    before = before.previousSibling;
-  }
-  return place;
-};
-
 /**
  * Superscripts, keys, highlights and other inline elements that a text may come with, and that the editor has no button
  * for. They are kept as they are, with their title, and end where their text does: there would be no way out of one.
@@ -62,9 +51,8 @@ export const InlineTagExtension = Mark.create({
     return {
       tag: { rendered: false, parseHTML: (element) => element.localName },
       title: stringAttribute("title"),
-      // tell one from an equal one around it and from one right before it: ProseMirror would make one of the two
+      // tells one from an equal one around it: ProseMirror would make one of the two
       level: { default: 0, rendered: false, parseHTML: levelOf },
-      place: { default: 0, rendered: false, parseHTML: placeOf },
     };
   },
 
