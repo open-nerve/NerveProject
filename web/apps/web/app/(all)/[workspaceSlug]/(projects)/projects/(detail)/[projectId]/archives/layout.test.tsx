@@ -32,8 +32,8 @@ import { seedAccount } from "@/store/user/fake-account";
 // of them, its cycles and its modules. Opened by its address (a reload, a link from somebody else) an archive reads
 // what the project's own pages read, its labels and its members with it; a project that is not found, that is not the
 // caller's or that is archived shows why, and nothing of its archive is read; and a Back or a Forward to another
-// project's archive leaves the dialog open on the first behind. Real stores and pages; the page around them is not
-// mounted (the sidebar, the workspace's wrapper).
+// project's archive leaves behind what the first had open, a dialog, or out, a restore. Real stores and pages; the page
+// around them is not mounted (the sidebar, the workspace's wrapper).
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
 vi.mock("@/lib/store-context", async () => ({
@@ -286,6 +286,15 @@ const go = async (by: number) => {
   await settle();
   return router.state.location.pathname;
 };
+/**
+ * The archives' pages of the two projects, B's behind A's in the browser's history, both read: the caller has been to
+ * each, and is at A's. What is left behind from then on is left by the layout, not by a read of B that is out.
+ */
+async function openBoth(page: string) {
+  await open(`B/archives/${page}`, `A/archives/${page}`);
+  expect(await go(-1)).toBe(`/ws/projects/B/archives/${page}`);
+  expect(await go(1)).toBe(`/ws/projects/A/archives/${page}`);
+}
 const dialog = () => document.querySelector('[role="dialog"]');
 /** Chooses an item of the last row's menu. */
 const choose = async (item: string) => {
@@ -293,8 +302,10 @@ const choose = async (item: string) => {
   await click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent === item));
 };
 
+// The dialog is a row's and goes with its project's list, mounted afresh by the layout or not; that the layout mounts
+// each project's pages afresh is what the restores after this show.
 it("leaves the confirmation open on one project's archived work items behind, going to another's and coming back", async () => {
-  await open("B/archives/issues", "A/archives/issues");
+  await openBoth("issues");
   await choose("common.actions.delete");
   expect(dialog()).not.toBeNull();
   expect(await go(-1)).toBe("/ws/projects/B/archives/issues");
@@ -309,7 +320,7 @@ it.each([
 ])(
   "a restore of a project's archived $kind, answered once the caller has gone to another project's, says nothing and leaves him there",
   async ({ kind, path, restored }) => {
-    await open(`B/archives/${kind}`, `A/archives/${kind}`);
+    await openBoth(kind);
     await choose("restore");
     await until(() => tab.nerve.to(path).length === 1, "the restore");
     expect(await go(-1)).toBe(`/ws/projects/B/archives/${kind}`);
