@@ -1,27 +1,38 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-// The command palette's menus whose items' names need not be unique (a project's cycles, its views, the caller's
-// workspaces) value each row by its item's id and give its name as the row's keywords, which the palette's search
-// finds it by (powerKFilter; P8 spec 2.2, after P7c's F2 and F5). cmdk keeps a list's selection by its rows' values:
-// were a row valued by its name, two of one name would be one to its keys, the second never picked. A row renamed
-// while its list is open, its id the same, is found by its new name, no longer by its old one. The builder gives a row
-// the keywords its getKeywords says; given none, a row has none and is found by its value, as before.
+// The command palette's menus whose items' names need not be unique (a project's cycles, its views, its members, the
+// caller's workspaces) value each row by its item's id and give its name as the row's keywords, which the palette's
+// search finds it by (powerKFilter; P8 spec 2.2, after P7c's F2 and F5). cmdk keeps a list's selection by its rows'
+// values: were a row valued by its name, two of one name would be one to its keys, the second and all after it never
+// picked. A row renamed while its list is open, its id the same, is found by its new name, no longer by its old one.
+// The builder gives a row the keywords its getKeywords says; given none, a row has none and is found by its value, as
+// before.
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Command } from "cmdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { View } from "@nerve/api-client";
+import type { MemberUser, View } from "@nerve/api-client";
+import { userOf } from "@/store/member/fake-users";
 import { cycleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { powerKFilter } from "../ui/modal/filter";
 import { PowerKMenuBuilder } from "./builder";
 import { PowerKCyclesMenu } from "./cycles";
+import { PowerKMembersMenu } from "./members";
 import { PowerKViewsMenu } from "./views";
 import { PowerKWorkspacesMenu } from "./workspaces";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-// A workspace's logo loads the session's stores as it is imported; the rows here are told by their text.
+// A workspace's logo and a member's avatar load the session's stores as they are imported; the rows here are told by
+// their text.
 vi.mock("@/components/workspace/logo", () => ({ WorkspaceLogo: () => null }));
+vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
+vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
+/** The members as the member store gives them, by their ids: the menu is given ids alone. */
+const members = vi.hoisted(() => new Map<string, MemberUser>());
+vi.mock("@/hooks/store/use-member", () => ({
+  useMember: () => ({ getUserDetails: (id: string) => members.get(id) }),
+}));
 
 /** An item of a menu: its id, never its name, which another may share. */
 type Row = { id: string; name: string };
@@ -56,6 +67,13 @@ const menus: [string, Menu][] = [
     ),
   ],
   ["views", (rows, pick) => <PowerKViewsMenu views={rows.map(viewOf)} onSelect={(view) => pick(view.id)} />],
+  [
+    "members",
+    (rows, pick) => {
+      for (const { id, name } of rows) members.set(id, { ...userOf(name), id });
+      return <PowerKMembersMenu userIds={rows.map(({ id }) => id)} value={[]} handleSelect={pick} />;
+    },
+  ],
   [
     "workspaces",
     (rows, pick) => (
