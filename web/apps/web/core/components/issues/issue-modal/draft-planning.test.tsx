@@ -461,6 +461,55 @@ it.each([
   expect(await saved(draft)).toMatchObject({ project_id: project, payload: kept() });
 });
 
+/** Types name in the form's title. */
+const typeName = (name: string) =>
+  act(async () => {
+    const input = form()!.querySelector<HTMLInputElement>("#name")!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+// nerve stores the save that comes before a publish it refuses, and the form stays open: from then on the draft is not
+// what the form was opened with, though the form may show that again.
+it.each([
+  { opens: "in a project", project: "A", own: ofProjectA, away: "B", again: "add_to_project" },
+  { opens: "in no project", project: null, own: ofAny, away: "A", again: "update" },
+])(
+  "opened $opens and stored in another by a refused publish, a draft back there goes with all the form shows ($again)",
+  async ({ project, own, away, again }) => {
+    answeringMembers();
+    await act(async () => tab.app.memberRoot.workspace.fetchWorkspaceMembers(tab.workspace));
+    const draft = await stored(own(), project);
+    await opened(draft, true);
+    const first = peopleAndLabels();
+    await tab.chooseProject(away);
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    const publish = tab.control.publish;
+    await refusedPublish(draft, () => problem(409, "planning.archived"));
+    expect(held(draft)?.project_id).toBe(away);
+    expect(held(draft)?.payload).not.toMatchObject(own());
+    await tab.chooseProject(project);
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(peopleAndLabels()).toEqual(first);
+    tab.control.publish = publish;
+    await tab.click(again);
+    await tab.waitFor(() => saves(draft).length === 2, "the save back there");
+    expect(saves(draft)[1]!.body).toMatchObject({ project_id: project, payload: own() });
+  }
+);
+
+it("typed back after a refused publish stored another, the draft's name goes as the form shows it", async () => {
+  const draft = await stored({});
+  await opened(draft, true);
+  await typeName("Renamed");
+  await refusedPublish(draft, () => problem(409, "planning.archived"));
+  expect(held(draft)?.payload.name).toBe("Renamed");
+  await typeName("Draft");
+  await tab.click("update");
+  await tab.waitFor(() => saves(draft).length === 2, "the save of the name typed back");
+  expect((saves(draft)[1]!.body as DraftUpdate).payload?.name).toBe("Draft");
+});
+
 it("keeps those of the next project picked, of the assignees picked once the form's project is cleared", async () => {
   answeringMembers();
   const draft = await stored(ofProjectA());

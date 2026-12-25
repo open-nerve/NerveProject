@@ -7,7 +7,13 @@
 
 import { pick } from "lodash-es";
 import { ISSUE_FORM_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
-import type { IssueFormData, IssueFormValues, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
+import type {
+  IssueFormData,
+  IssueFormField,
+  IssueFormValues,
+  IssueDescriptionLoadState,
+  IssueFormSubmitOptions,
+} from "./types";
 import { useState } from "react";
 import type { RefObject } from "react";
 import type { UseFormReturn } from "react-hook-form";
@@ -76,18 +82,23 @@ export function useFormSubmission({
   const [startProject] = useState(() => getValues("project_id"));
   /** Whether the form has left that project, and with it the values it was opened with that name something of it. */
   const leftProject = () => (getValues("project_id") ?? null) !== (startProject ?? null);
+  // The fields of a stored draft that the form has sent. nerve may have stored them and refused the publish after it,
+  // the form still open: what it was opened with is then no longer what is stored, and a field given that value back,
+  // which is no edit to the form, is one to the draft. So each goes from then on, as the form holds it.
+  const [sent] = useState(() => new Set<IssueFormField>());
   /** nerve's refusal of what the form sent, under the fields it names, else said (R17). */
   const underFields = (error: unknown) =>
     refuse(error, (field, message) => setError(field, { type: "server", message }));
 
   /**
-   * What the form changed, of a work item or of a stored or seeded draft. A draft the form moved to another project
-   * than the one it opened with leaves what it held of its project (PROJECT_FIELDS), whatever wrote it since the form
-   * opened: those fields go as the form holds them, none unless picked since (P7a spec 2.8, R6).
+   * What the form changed, of a work item or of a stored or seeded draft, and what it has sent of a stored one. A draft
+   * the form moved to another project than the one it opened with leaves what it held of its project (PROJECT_FIELDS),
+   * whatever wrote it since the form opened: those fields go as the form holds them, none unless picked since (P7a spec
+   * 2.8, R6).
    */
   const changed = (formData: Partial<IssueFormValues>) => ({
     ...getChangedIssuefields(formData, dirtyFields as { [key: string]: boolean | undefined }),
-    ...(isDraft && leftProject() ? pick(formData, PROJECT_FIELDS) : {}),
+    ...pick(formData, [...sent, ...(isDraft && leftProject() ? PROJECT_FIELDS : [])]),
   });
 
   const submissionData = (formData: Partial<IssueFormValues>) => {
@@ -103,6 +114,12 @@ export function useFormSubmission({
       ...(data?.id && isDraft ? { description_html: formData.description_html ?? "<p></p>" } : {}),
     };
   };
+  /** submissionData, sent now: of a stored draft, its fields are among those sent from then on. */
+  const sending = (formData: Partial<IssueFormValues>) => {
+    const values = submissionData(formData);
+    if (data?.id && isDraft) for (const field of ISSUE_FORM_FIELDS) if (Object.hasOwn(values, field)) sent.add(field);
+    return values;
+  };
 
   const handleFormSubmit = async (formData: Partial<IssueFormValues>, is_draft_issue = isDraft) => {
     if (descriptionLoadState !== "ready") return;
@@ -116,7 +133,7 @@ export function useFormSubmission({
       return;
     }
 
-    await onSubmit(submissionData(formData), is_draft_issue, {
+    await onSubmit(sending(formData), is_draft_issue, {
       modules: data?.id && !isDraft ? moduleSetChange(startModules, formData.module_ids ?? []) : undefined,
       onRefused: underFields,
     })
@@ -144,14 +161,7 @@ export function useFormSubmission({
     setIsMoving(true);
     try {
       // nerve's refusal to publish names the cycle or a module under its field as a save's would (P7a spec 2.8, R17)
-      await onPublish(
-        {
-          ...changed(getValues()),
-          project_id: getValues("project_id"),
-          description_html: getValues("description_html"),
-        },
-        { onRefused: underFields }
-      );
+      await onPublish(sending(getValues()), { onRefused: underFields });
     } catch {
       /* The command owner displays the current refusal; retain the form. */
     } finally {

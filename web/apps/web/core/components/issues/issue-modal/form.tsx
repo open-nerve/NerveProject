@@ -178,8 +178,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // On a change of its project a new work item's form starts over but for a few fields, still edited against what it
   // opened with; a draft's empties those that name something of the project it leaves (fieldsLeft), as edits, which its
   // save sends (P7a spec 2.8, R6): kept, they would have nerve refuse to publish it, and the new project's lists do not
-  // show them to be taken out. Back at the project it opened with, or at none, they are the draft's own again, as
-  // stored: no edit, which its save leaves (re-73 M2).
+  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it was opened
+  // with: no edits, which its save leaves as they are stored (re-73 M2), unless the form has sent them before
+  // (useFormSubmission).
   const previousProject = useRef(projectId);
   useEffect(() => {
     const previous = previousProject.current;

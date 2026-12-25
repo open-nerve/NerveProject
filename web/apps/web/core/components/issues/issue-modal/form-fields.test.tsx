@@ -11,6 +11,7 @@ import {
   confirmed,
   create,
   host,
+  mountExisting,
   mountForm,
   mountNew,
   recordFocus,
@@ -95,5 +96,19 @@ it("a failed consumer follows a confirmed creation once without inviting a secon
   expect(close).toHaveBeenCalledOnce();
   expect(confirmed).toHaveBeenCalledOnce();
   expect(tab.app.issue.issues.getIssueById("created")?.name).toBe("Once");
+  expect(writes()).toHaveLength(1);
+});
+// unlike the save before a draft's refused publish, which nerve stored
+it("a work item's name typed back after nerve refused another is no change, which its next save sends", async () => {
+  await mountExisting("issue");
+  await type("#name", "Other");
+  await submit();
+  await act(async () => until(() => writes().length === 1, "the edit"));
+  expect(writes()[0]!.body).toEqual({ name: "Other" });
+  await act(async () => writes()[0]!.answer(json(403, { status: 403, code: "forbidden", title: "Forbidden" })));
+  expect(close).not.toHaveBeenCalled();
+  await type("#name", "Existing");
+  await submit();
+  expect(close).toHaveBeenCalledOnce();
   expect(writes()).toHaveLength(1);
 });
