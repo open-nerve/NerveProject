@@ -52,11 +52,11 @@ func (w *TrimVersionsWorker) Timeout(*river.Job[TrimVersionsArgs]) time.Duration
 }
 
 // TrimVersionsJob schedules description retention when the server starts, then every
-// interval (issue.trim_versions_interval).
+// interval (issue.trim_versions_interval), a day by default: a run that fails does not
+// wait for the next one but is tried again, five times in all, over about six minutes.
 func TrimVersionsJob(uc TrimVersionsUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewTrimVersionsWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: TrimVersionsArgs{}, Interval: interval, ID: TrimVersionsKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewTrimVersionsWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: TrimVersionsArgs{}, Interval: interval, ID: TrimVersionsKind, RunOnStart: true, MaxAttempts: 5},
 	}
 }

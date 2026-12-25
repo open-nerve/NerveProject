@@ -30,7 +30,7 @@ func TestAutoArchiveWorkerPreservesContextAndFailure(t *testing.T) {
 		t.Fatalf("timeout %s; want 15m", got)
 	}
 	job := riveradapter.AutoArchiveJob(uc, 2*time.Second)
-	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.auto_archive" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.auto_archive" || !job.Periodic.RunOnStart || job.Periodic.InsertOpts.Queue != "periodic" {
+	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.auto_archive" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.auto_archive" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 5 {
 		t.Fatalf("job = %+v", job)
 	}
 }

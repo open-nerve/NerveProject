@@ -18,8 +18,8 @@ func (f *freezeCall) Execute(ctx context.Context) (int, error) { f.ctx = ctx; re
 
 // The worker runs the use case on its context, for a quarter of an hour at
 // most, and fails with its error, kept whole; the job is
-// planning.freeze_cycles on the periodic queue, at its interval, also when
-// the server starts (M6 P4 spec 2.5).
+// planning.freeze_cycles, at its interval, also when the server starts
+// (M6 P4 spec 2.5), each run tried once.
 func TestFreezeCyclesWorkerAndSchedule(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -34,7 +34,7 @@ func TestFreezeCyclesWorkerAndSchedule(t *testing.T) {
 	}
 	job := FreezeCyclesJob(uc, 2*time.Second)
 	if job.Worker == nil || job.Periodic == nil || job.Periodic.Args.Kind() != "planning.freeze_cycles" || job.Periodic.Interval != 2*time.Second ||
-		job.Periodic.ID != "planning.freeze_cycles" || !job.Periodic.RunOnStart || job.Periodic.InsertOpts == nil || job.Periodic.InsertOpts.Queue != "periodic" {
+		job.Periodic.ID != "planning.freeze_cycles" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 1 {
 		t.Fatalf("job = %+v", job)
 	}
 }

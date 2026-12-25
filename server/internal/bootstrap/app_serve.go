@@ -56,7 +56,7 @@ const webhookPollInterval = 200 * time.Millisecond
 // every webhookPollInterval; the other two at River's 1 s.
 func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 	return jobs.Config{ShutdownTimeout: c.ShutdownTimeout, Logger: logger,
-		Queues:        map[string]int{river.QueueDefault: c.DefaultWorkers, "periodic": c.PeriodicWorkers, "webhook": c.WebhookWorkers},
+		Queues:        map[string]int{river.QueueDefault: c.DefaultWorkers, jobs.PeriodicQueue: c.PeriodicWorkers, "webhook": c.WebhookWorkers},
 		PollIntervals: map[string]time.Duration{"webhook": webhookPollInterval}}
 }
 

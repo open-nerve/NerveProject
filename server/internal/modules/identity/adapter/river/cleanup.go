@@ -41,7 +41,7 @@ func NewCleanupWorker(uc CleanupUseCase) *CleanupWorker {
 	return &CleanupWorker{uc: uc}
 }
 
-// Work deletes the expired sessions. A failure makes River retry the job.
+// Work deletes the expired sessions. A failure fails the job.
 func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
 	_, err := w.uc.Execute(ctx)
 	return err
@@ -53,11 +53,11 @@ func (w *CleanupWorker) Timeout(*river.Job[CleanupArgs]) time.Duration {
 }
 
 // CleanupJob is the periodic cleanup: when the server starts, then every
-// interval (auth.session_cleanup_interval).
+// interval (auth.session_cleanup_interval), each run tried once: the next one
+// deletes what a failed one left.
 func CleanupJob(uc CleanupUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewCleanupWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: CleanupArgs{}, Interval: interval, ID: CleanupKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewCleanupWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: CleanupArgs{}, Interval: interval, ID: CleanupKind, RunOnStart: true, MaxAttempts: 1},
 	}
 }

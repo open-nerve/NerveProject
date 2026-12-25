@@ -170,7 +170,7 @@ func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
 }
 
 // The job's lock wait keeps postgres.LockNotAvailable's chain, which the
-// requests' transactions answer 503 for, so River retries it; and the clock
+// requests' transactions answer 503 for, and fails with it; and the clock
 // is read only once before the project's lock, for the candidates' bound
 // (M6 P4 spec 2.5, A6): the freeze's own reading waits for the lock.
 func TestFreezeJobLockTimeoutPreservesPostgresError(t *testing.T) {

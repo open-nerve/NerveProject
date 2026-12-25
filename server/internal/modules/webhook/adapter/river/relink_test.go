@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
@@ -18,10 +17,10 @@ type relinkCall struct {
 
 func (r *relinkCall) Execute(ctx context.Context) error { r.ctx = ctx; return r.err }
 
-// The relink's worker runs the use case on its context and fails with its error, kept whole for River's retry, within
-// 30 seconds (M8 P2d spec §2.6). The job is webhook.relink, of no arguments ({} as River stores them), on the periodic
-// queue, at the interval it is given (webhook.relink_interval) and when the server starts; its schedule's id is its
-// kind (M8 P2d spec R11), as every periodic job's here.
+// The relink's worker runs the use case on its context and fails with its error, kept whole, within 30 seconds (M8 P2d
+// spec §2.6). The job is webhook.relink, of no arguments ({} as River stores them), at the interval it is given
+// (webhook.relink_interval) and when the server starts, each run tried once; its schedule's id is its kind (M8 P2d spec
+// R11), as every periodic job's here.
 func TestTheRelinkWorkerAndSchedule(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -36,9 +35,8 @@ func TestTheRelinkWorkerAndSchedule(t *testing.T) {
 	}
 	job := RelinkJob(uc, 7*time.Second)
 	if job.Worker == nil || job.Periodic == nil || job.Periodic.Args.Kind() != "webhook.relink" || job.Periodic.Interval != 7*time.Second ||
-		job.Periodic.ID != "webhook.relink" || !job.Periodic.RunOnStart || job.Periodic.InsertOpts == nil ||
-		!reflect.DeepEqual(*job.Periodic.InsertOpts, river.InsertOpts{Queue: "periodic"}) {
-		t.Fatalf("job = %+v; want webhook.relink on the periodic queue, at start and every 7s", job)
+		job.Periodic.ID != "webhook.relink" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 1 {
+		t.Fatalf("job = %+v; want webhook.relink at start and every 7s, tried once", job)
 	}
 	if raw, err := json.Marshal(job.Periodic.Args); err != nil || string(raw) != "{}" {
 		t.Fatalf("args = %s, %v; want {}", raw, err)

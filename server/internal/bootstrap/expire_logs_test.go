@@ -184,17 +184,16 @@ func TestExpireLogsLeaveACleanedUpWebhooksLogsToTheCascade(t *testing.T) {
 	}
 }
 
-// The job (M8 P2c spec §2.7, R16): cleanup.expire_logs in the periodic
-// queue, at start and every cleanup.expire_logs_interval, each tried once
-// (M8 P3b spec §2.2); River ends a run at the budget and 5 s more (re-106
-// m18 ①).
+// The job (M8 P2c spec §2.7, R16): cleanup.expire_logs at start and every
+// cleanup.expire_logs_interval, each tried once (M8 P3b spec §2.2); River
+// ends a run at the budget and 5 s more (re-106 m18 ①).
 func TestExpireLogsJob(t *testing.T) {
 	uc := newExpireLogs(nil, stoppedClock{}, time.Now, 1000, 2*time.Minute)
 	job := expireLogsJob(uc, 3*time.Hour)
 	spec := job.Periodic
 	if spec == nil || spec.ID != "cleanup.expire_logs" || spec.Args.Kind() != "cleanup.expire_logs" || spec.Interval != 3*time.Hour || !spec.RunOnStart ||
-		spec.InsertOpts == nil || spec.InsertOpts.Queue != "periodic" || spec.InsertOpts.MaxAttempts != 1 {
-		t.Fatalf("schedule = %+v; want cleanup.expire_logs in the periodic queue, tried once, at start and every 3h", spec)
+		spec.MaxAttempts != 1 {
+		t.Fatalf("schedule = %+v; want cleanup.expire_logs at start and every 3h, tried once", spec)
 	}
 	if got := (&expireLogsWorker{uc: uc}).Timeout(&river.Job[expireLogsArgs]{}); got != 2*time.Minute+5*time.Second {
 		t.Errorf("timeout = %s; want the budget and 5s", got)

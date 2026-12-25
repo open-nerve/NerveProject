@@ -36,7 +36,7 @@ type CycleFreezer interface {
 
 // FreezeCyclesDeps are FreezeCycles' ports. Tx are the job's own
 // transactions: each lock wait bounded, no write gate, and a lock failure
-// kept as PostgreSQL's error for River to retry (as the automatic archival's).
+// kept as PostgreSQL's error (as the automatic archival's).
 type FreezeCyclesDeps struct {
 	Projects ProjectLocker
 	Groups   StateGroupReader
@@ -69,10 +69,10 @@ func NewFreezeCycles(d FreezeCyclesDeps) *FreezeCycles { return &FreezeCycles{d:
 // project's failure rolls back its own transaction alone, and the run goes on
 // to the next (M6 P8 spec 2.6): one project that breaks an invariant, a time
 // zone that does not load, does not keep the projects after it from their
-// freezes. The run's error joins the failures, bounded, for River to retry: a
-// retry finds the projects committed no longer candidates, their cycles
-// frozen. A context that ends stops the run before the next project, with the
-// failures before it and its own error.
+// freezes. The run's error joins the failures, bounded; the next run, an
+// interval later, finds the projects committed no longer candidates, their
+// cycles frozen. A context that ends stops the run before the next project,
+// with the failures before it and its own error.
 func (u *FreezeCycles) Execute(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err

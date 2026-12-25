@@ -162,7 +162,7 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 	}
 	i := slices.IndexFunc(definitions, func(j jobs.Job) bool { return j.Periodic != nil })
 	if p := definitions[i].Periodic; p.Args.Kind() != "planning.freeze_cycles" || p.ID != "planning.freeze_cycles" || p.Interval != 7*time.Second ||
-		!p.RunOnStart || p.InsertOpts == nil || p.InsertOpts.Queue != "periodic" {
+		!p.RunOnStart || p.MaxAttempts != 1 {
 		t.Fatalf("the freeze's schedule = %+v; want planning.freeze_cycles every planning.freeze_interval on the periodic queue, at start too", p)
 	}
 	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}

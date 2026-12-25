@@ -24,7 +24,7 @@ func TestTrimVersionsWorkerPreservesContextAndFailure(t *testing.T) {
 		t.Fatalf("timeout %s; want 15m", got)
 	}
 	job := riveradapter.TrimVersionsJob(uc, 2*time.Second)
-	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.trim_description_versions" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.trim_description_versions" || !job.Periodic.RunOnStart || job.Periodic.InsertOpts.Queue != "periodic" {
+	if job.Worker == nil || job.Periodic.Args.Kind() != "issue.trim_description_versions" || job.Periodic.Interval != 2*time.Second || job.Periodic.ID != "issue.trim_description_versions" || !job.Periodic.RunOnStart || job.Periodic.MaxAttempts != 5 {
 		t.Fatalf("job = %+v", job)
 	}
 }

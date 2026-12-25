@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 )
@@ -140,21 +139,15 @@ func (w *expireLogsWorker) Timeout(*river.Job[expireLogsArgs]) time.Duration {
 }
 
 // expireLogsJob is the periodic expiry: when the server starts, then every
-// interval (cleanup.expire_logs_interval), in the periodic queue. A run
-// still going keeps the next one out, as the purge's does. Each is tried
-// once (M8 P3b spec §2.2, R11): a failed run goes to discarded, a state the
-// unique key leaves out, so the next interval's is inserted, where a run
-// waiting for its retry would keep it out and River's backoff would space
-// the healthy modules' expiry out to days.
+// interval (cleanup.expire_logs_interval). Each is tried once (M8 P3b spec
+// §2.2, R11): a failed run is over, so the next interval's is inserted, where
+// a run waiting for its retry would keep it out and River's backoff would
+// space the healthy modules' expiry out to days.
 func expireLogsJob(uc *expireLogs, interval time.Duration) jobs.Job {
 	return jobs.Job{
 		Worker: jobs.Register(&expireLogsWorker{uc: uc}),
 		Periodic: &jobs.PeriodicSpec{
-			Args: expireLogsArgs{}, ID: expireLogsKind, Interval: interval, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic", MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByState: []rivertype.JobState{
-				rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
-				rivertype.JobStateRetryable, rivertype.JobStateScheduled,
-			}}},
+			Args: expireLogsArgs{}, ID: expireLogsKind, Interval: interval, RunOnStart: true, MaxAttempts: 1,
 		},
 	}
 }

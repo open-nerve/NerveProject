@@ -42,8 +42,8 @@ func NewFreezeCyclesWorker(uc FreezeCyclesUseCase) *FreezeCyclesWorker {
 }
 
 // Work freezes the cycles that have ended. A project's failure does not stop
-// the others; the failures, joined, make River retry the job, and the
-// projects committed stay.
+// the others; the failures, joined, fail the job, and the projects committed
+// stay.
 func (w *FreezeCyclesWorker) Work(ctx context.Context, _ *river.Job[FreezeCyclesArgs]) error {
 	_, err := w.uc.Execute(ctx)
 	return err
@@ -54,12 +54,12 @@ func (w *FreezeCyclesWorker) Timeout(*river.Job[FreezeCyclesArgs]) time.Duration
 	return freezeCyclesTimeout
 }
 
-// FreezeCyclesJob schedules the freeze on the periodic queue when the server
-// starts, then every interval (planning.freeze_interval).
+// FreezeCyclesJob schedules the freeze when the server starts, then every
+// interval (planning.freeze_interval), each run tried once: the cycles that a
+// failed one left are the next one's.
 func FreezeCyclesJob(uc FreezeCyclesUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewFreezeCyclesWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: FreezeCyclesArgs{}, Interval: interval, ID: FreezeCyclesKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewFreezeCyclesWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: FreezeCyclesArgs{}, Interval: interval, ID: FreezeCyclesKind, RunOnStart: true, MaxAttempts: 1},
 	}
 }

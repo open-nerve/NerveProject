@@ -54,11 +54,12 @@ func (w *AutoArchiveWorker) Timeout(*river.Job[AutoArchiveArgs]) time.Duration {
 }
 
 // AutoArchiveJob schedules archival when the server starts, then every
-// interval (issue.auto_archive_interval).
+// interval (issue.auto_archive_interval), a day by default: a run that fails
+// does not wait for the next one but is tried again, five times in all, over
+// about six minutes.
 func AutoArchiveJob(uc AutoArchiveUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewAutoArchiveWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: AutoArchiveArgs{}, Interval: interval, ID: AutoArchiveKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewAutoArchiveWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: AutoArchiveArgs{}, Interval: interval, ID: AutoArchiveKind, RunOnStart: true, MaxAttempts: 5},
 	}
 }

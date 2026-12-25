@@ -136,12 +136,14 @@ func (d *filesDrill) restart(t *testing.T, shift time.Duration, fault ...assetdo
 	return d.cycle(t, before)
 }
 
-// settled waits until no job is due, so a stop cannot interrupt one.
+// settled waits until no job is due, so a stop cannot interrupt one, and
+// fails on one given up. The cleanup is given up when it went on past a
+// failure: cycle's callers look at each of its runs.
 func (d *filesDrill) settled(t *testing.T) {
 	t.Helper()
 	requestEventuallyWithin(t, "drill jobs settled", 15*time.Second, func(ctx context.Context) bool {
 		var due, failed int
-		if err := d.pool.QueryRow(ctx, "SELECT count(*) FILTER (WHERE state NOT IN ('completed','cancelled','discarded')),count(*) FILTER (WHERE state IN ('cancelled','discarded')) FROM river_job").Scan(&due, &failed); err != nil {
+		if err := d.pool.QueryRow(ctx, "SELECT count(*) FILTER (WHERE state NOT IN ('completed','cancelled','discarded')),count(*) FILTER (WHERE state IN ('cancelled','discarded') AND kind<>'asset.cleanup') FROM river_job").Scan(&due, &failed); err != nil {
 			t.Fatal(err)
 		}
 		if failed != 0 {
@@ -152,6 +154,7 @@ func (d *filesDrill) settled(t *testing.T) {
 }
 
 type drillJob struct {
+	State    string
 	Attempt  int
 	Errors   []string
 	Metadata []byte
@@ -172,16 +175,16 @@ func (d *filesDrill) cycle(t *testing.T, before int64) drillCycle {
 		jobs = map[string]drillJob{}
 		done := true
 		for rows.Next() {
-			var kind, state string
+			var kind string
 			var job drillJob
-			if err := rows.Scan(&kind, &state, &job.Attempt, &job.Errors, &job.Metadata); err != nil {
+			if err := rows.Scan(&kind, &job.State, &job.Attempt, &job.Errors, &job.Metadata); err != nil {
 				t.Fatal(err)
 			}
-			if _, twice := jobs[kind]; twice || state == "discarded" || state == "cancelled" {
-				t.Fatalf("start ran %s twice or gave it up: %s", kind, state)
+			if _, twice := jobs[kind]; twice {
+				t.Fatalf("start ran %s twice", kind)
 			}
 			jobs[kind] = job
-			done = done && state == "completed"
+			done = done && (job.State == "completed" || job.State == "discarded")
 		}
 		if err := rows.Err(); err != nil {
 			t.Fatal(err)
@@ -211,12 +214,12 @@ func (j drillJob) purged(t *testing.T) purgeResult {
 	return result
 }
 
-// clean requires both jobs to have finished in one attempt without errors.
+// clean requires both jobs to have completed in one attempt without errors.
 func (c drillCycle) clean(t *testing.T, step string) {
 	t.Helper()
 	for kind, job := range map[string]drillJob{"asset.cleanup": c.cleanup, "cleanup.purge_deleted": c.purge} {
-		if job.Attempt != 1 || len(job.Errors) != 0 {
-			t.Fatalf("%s: %s attempt=%d errors=%q", step, kind, job.Attempt, job.Errors)
+		if job.State != "completed" || job.Attempt != 1 || len(job.Errors) != 0 {
+			t.Fatalf("%s: %s %s attempt=%d errors=%q", step, kind, job.State, job.Attempt, job.Errors)
 		}
 	}
 	if sweep := c.cleanup.sweep(t); !sweep.Complete || sweep.Failed != 0 {

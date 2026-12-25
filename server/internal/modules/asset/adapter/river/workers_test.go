@@ -96,6 +96,15 @@ func TestTheCleanupFailsAtItsEndForWhatItPassedOver(t *testing.T) {
 	}
 }
 
+// The cleanup runs at start and every interval, each run tried once: it goes
+// on past what fails, and the next interval's starts over.
+func TestTheCleanupsSchedule(t *testing.T) {
+	spec := CleanupJob(&cleanupCall{}, 3*time.Hour, time.Second).Periodic
+	if spec == nil || spec.Args.Kind() != CleanupKind || spec.ID != CleanupKind || spec.Interval != 3*time.Hour || !spec.RunOnStart || spec.MaxAttempts != 1 {
+		t.Fatalf("schedule = %+v; want %s at start and every 3h, tried once", spec, CleanupKind)
+	}
+}
+
 func TestAssetWorkersRejectInvalidProgress(t *testing.T) {
 	for _, raw := range []string{`null`, `{"output":null}`, `{"output":{}}`, `{"output":{"cursor":{"version":2}}}`, `{"output":{"cursor":{"version":1},"extra":true}}`} {
 		uc := &cleanupCall{}

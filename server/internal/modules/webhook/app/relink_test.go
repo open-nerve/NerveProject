@@ -168,7 +168,7 @@ func TestARelinkWithNothingDueDoesNothing(t *testing.T) {
 	}
 }
 
-// Each step's error is the run's, which River retries: a failed reclaim wakes and enqueues nothing, a failed wake
+// Each step's error is the run's, which fails with it: a failed reclaim wakes and enqueues nothing, a failed wake
 // enqueues nothing, a failed enqueue or commit fails the transaction (its chains roll back with it), and with
 // deliveries off neither drops a row; a failed drop stops the drop.
 func TestARelinksErrorsAreItsOwn(t *testing.T) {
