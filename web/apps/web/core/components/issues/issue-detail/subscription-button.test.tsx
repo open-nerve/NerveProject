@@ -23,9 +23,9 @@ import { useIssueOperations } from "./use-issue-operations";
 
 // Subscribe and unsubscribe in a work item's detail header and its peek's (P4 spec 2.6, R13, R14): shown to whoever
 // has a role in its project, a guest too, while its detail is held and neither it nor its project is archived; saying
-// which by is_subscribed as nerve last read it; out of use and saying Loading while the change is out, never showing it
-// before nerve's read of the work item; a toast says nerve made it, or why not, only in the session it was sent in;
-// named by its text at every width. The stores and HTTP are real; the peek's content beside its header is left out.
+// which by is_subscribed as nerve last read it; busy while the change is out, never showing it before nerve's read of
+// the work item; a toast says nerve made it, or why not, only in the session it was sent in; named by its text at every
+// width. The stores and HTTP are real; the peek's content beside its header is left out.
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, session: { loginId: "one" } }));
 vi.mock("@/lib/store-context", async () => ({
@@ -89,7 +89,7 @@ const buttonSaying = (text: string) =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.textContent === text);
 const subscribeButtons = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
-    ["common.actions.subscribe", "common.actions.unsubscribe", "common.loading"].includes(button.textContent ?? "")
+    ["common.actions.subscribe", "common.actions.unsubscribe"].includes(button.textContent ?? "")
   );
 /** The request to path nerve receives after the `before` ones it received so far. */
 async function sent(path: string, before = 0): Promise<Call> {
@@ -130,20 +130,31 @@ describe("IssueSubscriptionButton", () => {
     expect(buttonSaying("common.actions.unsubscribe")).toHaveLength(1);
   });
 
-  it("is out of use and says Loading while nerve subscribes him, then says what nerve read again", async () => {
+  it("keeps its words and the focus while nerve subscribes him, busy, then says what nerve read again", async () => {
     await held(5, 5);
     await render();
-    await click(buttonSaying("common.actions.subscribe")[0]);
+    const [button] = buttonSaying("common.actions.subscribe");
+    const shown = () => [
+      subscribeButtons()[0] === button,
+      button?.textContent,
+      button?.getAttribute("aria-busy"),
+      button?.disabled,
+      document.activeElement === button,
+    ];
+    await act(async () => button?.focus());
+    await click(button);
     const post = await sent("/api/v0/issues/x/subscribe");
-    const [loading] = buttonSaying("common.loading");
-    expect(loading?.disabled).toBe(true);
-    await click(loading);
+    expect(shown()).toEqual([true, "common.actions.subscribe", "true", false, true]);
+    await click(button);
     post.answer(noContent());
-    (await sent("/api/v0/issues/x")).answer(json(200, detail({ is_subscribed: true })));
+    const read = await sent("/api/v0/issues/x");
+    expect(shown()).toEqual([true, "common.actions.subscribe", "true", false, true]);
+    await click(button);
+    read.answer(json(200, detail({ is_subscribed: true })));
     await settled();
     expect(tab.nerve.to("/api/v0/issues/x/subscribe")).toHaveLength(1);
+    expect(shown()).toEqual([true, "common.actions.unsubscribe", "false", false, true]);
     const [unsubscribe] = buttonSaying("common.actions.unsubscribe");
-    expect(unsubscribe?.disabled).toBe(false);
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "issue.subscription.actions.subscribed" },
     ]);
