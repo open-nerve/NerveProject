@@ -14,6 +14,7 @@ vi.mock("@/lib/store-context", async () => ({
   StoreContext: (await import("react")).createContext<RootStore | undefined>(undefined),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
   const mountedTab = await pickerDOM(await contentAssetTab());

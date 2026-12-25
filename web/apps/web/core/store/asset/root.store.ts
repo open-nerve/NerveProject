@@ -6,7 +6,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { RootStore } from "@/store/root.store";
 import { CommentPreparations, type CommentSelection } from "./comment-preparations";
 import { contentTarget, matchesContent } from "./content-target";
-import { AttachmentResource, type ContentConfirmation } from "./attachment-resource";
+import { AttachmentResource } from "./attachment-resource";
 import { ContentReads } from "./content-reads";
 import { DraftPreparationsResource } from "./draft-preparations-resource";
 import { UploadSession } from "./upload-session";
@@ -98,7 +98,7 @@ export class RootAssetStore {
       throw new Error("Invalid duplicated image");
     return asset;
   }
-  attachments(view: ContentView, confirmed?: (receipt: ContentConfirmation) => void): AttachmentResource {
+  attachments(view: ContentView): AttachmentResource {
     const host = view.host;
     const afterChange =
       host.kind !== "issue"
@@ -115,7 +115,7 @@ export class RootAssetStore {
           };
     return this.own(
       view,
-      () => new AttachmentResource(this.root.issue, view, this.attachmentService, this.service, confirmed, afterChange)
+      () => new AttachmentResource(this.root.issue, view, this.attachmentService, this.service, afterChange)
     );
   }
   content(view: ContentView): ContentReads {

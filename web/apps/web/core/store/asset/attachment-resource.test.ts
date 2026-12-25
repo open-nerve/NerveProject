@@ -20,8 +20,7 @@ async function fixture(kind: "issue" | "comment" | "draft" = "draft") {
   const tab = await contentAssetTab();
   close.push(() => tab.app.dispose());
   const view = tab.app.asset.openContent(tab.hosts[kind]);
-  const receipts: unknown[] = [];
-  const resource = tab.app.asset.attachments(view, (receipt) => receipts.push(receipt));
+  const resource = tab.app.asset.attachments(view);
   const path =
     kind === "issue"
       ? `/api/v0/issues/${tab.issue.id}/attachments`
@@ -30,7 +29,7 @@ async function fixture(kind: "issue" | "comment" | "draft" = "draft") {
         : `/api/v0/drafts/${tab.draft.id}/attachments`;
   const load = (data = [attachmentOf("a")], next_cursor: string | null = null) =>
     answered(tab.nerve, () => resource.load(), ["GET", path], { data, next_cursor }, "attachment page");
-  return { ...tab, view, resource, receipts, path, load };
+  return { ...tab, view, resource, confirmed: vi.fn(), path, load };
 }
 it.each(["issue", "comment", "draft"] as const)(
   "reads %s native attachment pages without signed URLs",
@@ -130,12 +129,12 @@ it("confirmed deletion survives an older first-page answer; refresh errors never
   await until(() => tab.nerve.to(tab.path).length === 2, "old page");
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
   await until(() => !!held, "old read boundary");
-  const command = track(tab.resource.remove("a"));
-  const double = track(tab.resource.remove("a"));
+  const command = track(tab.resource.remove("a", tab.confirmed));
+  const double = track(tab.resource.remove("a", tab.confirmed));
   await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "delete");
   tab.nerve.to("/api/v0/assets/a")[0]!.answer(noContent());
   await until(() => tab.nerve.to(tab.path).length === 3, "confirmed refresh");
-  expect(tab.receipts).toEqual([{ kind: "deleted", id: "a" }]);
+  expect(tab.confirmed, "said once, before the read after it").toHaveBeenCalledOnce();
   tab.nerve.to(tab.path)[2]!.answer(problem(503, "server_busy"));
   gate.answer(held!);
   await until(() => command.settled && double.settled && old.settled, "confirmation settled");
@@ -152,16 +151,16 @@ it("confirmed deletion survives an older first-page answer; refresh errors never
   );
   expect(tab.nerve.to("/api/v0/assets/a")).toHaveLength(1);
 });
-it("a refused delete keeps its row, has no receipt and does not start a refresh", async () => {
+it("a refused delete keeps its row, confirms nothing and does not start a refresh", async () => {
   const tab = await fixture();
   await tab.load();
-  const result = track(tab.resource.remove("a"));
+  const result = track(tab.resource.remove("a", tab.confirmed));
   await until(() => tab.nerve.to("/api/v0/assets/a").length === 1, "refused delete");
   tab.nerve.to("/api/v0/assets/a")[0]!.answer(problem(403, "forbidden"));
   await until(() => result.settled, "refusal");
   expect(result.error).toMatchObject({ status: 403 });
   expect(tab.resource.rows).toHaveLength(1);
-  expect(tab.receipts).toEqual([]);
+  expect(tab.confirmed).not.toHaveBeenCalled();
   expect(tab.nerve.to(tab.path)).toHaveLength(1);
 });
 it("says that an upload is confirmed before the work item is read again, and lists it without waiting for that", async () => {
@@ -172,13 +171,15 @@ it("says that an upload is confirmed before the work item is read again, and lis
   };
   const asset = contentAssetOf("a", tab.view.host, "attachment");
   const reads = () => [tab.path, `/api/v0/issues/${tab.issue.id}`].map((path) => tab.nerve.to(path).length);
-  let atReceipt: unknown;
-  const resource = tab.app.asset.attachments(tab.view, () => {
-    atReceipt = [tab.view.current, ...reads()];
-  });
-  const work = track(resource.afterUpload(asset));
+  let whenConfirmed: unknown;
+  const { resource } = tab;
+  const work = track(
+    resource.afterUpload(asset, () => {
+      whenConfirmed = [tab.view.current, ...reads()];
+    })
+  );
   await until(() => work.settled || reads().join() === "2,1", "the files and the work item, read again");
-  expect(atReceipt).toEqual([true, 1, 0]);
+  expect(whenConfirmed).toEqual([true, 1, 0]);
   expect(tab.view.current, "the work item is only being read again").toBe(true);
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("a")], next_cursor: null }));
   await until(() => resource.rows.length === 1, "the file listed, the work item not yet read");
@@ -218,13 +219,13 @@ it.each(["comment", "draft"] as const)("%s confirmation only rereads its own att
   const asset = contentAssetOf("a", tab.view.host, "attachment");
   const result = await answered(
     tab.nerve,
-    () => tab.resource.afterUpload(asset),
+    () => tab.resource.afterUpload(asset, tab.confirmed),
     ["GET", tab.path],
     { data: [attachmentOf("a")], next_cursor: null },
     "bound attachment"
   );
   expect(result.error).toBeUndefined();
-  expect(tab.receipts).toEqual([{ kind: "uploaded", id: "a" }]);
+  expect(tab.confirmed).toHaveBeenCalledOnce();
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it("retiring a view cancels pagination and permanently withdraws its rows", async () => {

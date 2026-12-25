@@ -13,7 +13,7 @@ import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { ContentWrapper } from "@nerve/ui";
 // components
 import type { Leaving } from "@/components/common/leave-guard";
-import { ConfirmedContentNotice, endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
+import { endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { ReadFailure } from "@/components/common/read-failure";
@@ -171,7 +171,6 @@ const IntakeSelection = observer(function IntakeSelection(props: TInboxContentRo
     <>
       {settled && error === undefined ? (
         <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} endsWith={endsWith}>
-          <ConfirmedContentNotice />
           <div className="z-[11] min-h-[52px] flex-shrink-0">
             <IntakeHeader
               projectId={projectId}

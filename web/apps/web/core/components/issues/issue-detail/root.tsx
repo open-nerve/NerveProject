@@ -7,7 +7,7 @@
 import { useLayoutEffect } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
-import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
+import { IssueDetailHost } from "../detail-host";
 import { useIssueOperations } from "./use-issue-operations";
 import { observer } from "mobx-react";
 // nerve imports
@@ -104,7 +104,6 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
   return (
     <>
       <IssueDetailHost workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId}>
-        <ConfirmedContentNotice />
         {!issue && rootIssueStore.verification.isUnsettled(issueId) ? (
           readError ? (
             <DetailResourceError

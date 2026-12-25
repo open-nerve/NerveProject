@@ -17,7 +17,6 @@ export class ContentDeletion {
       "view" | "current" | "rows" | "confirmRemoved" | "refreshConfirmed" | "load"
     >,
     private readonly service: AssetService,
-    private readonly confirmed: (id: string) => void,
     private readonly refresh: () => Promise<void>
   ) {
     makeObservable<ContentDeletion, "ended">(this, { ended: observable });
@@ -30,18 +29,19 @@ export class ContentDeletion {
   private get current() {
     return !this.ended && this.page.current;
   }
-  remove(id: string): Promise<void> {
+  /** onConfirmed hears that nerve has deleted it, before the read after that. */
+  remove(id: string, onConfirmed?: () => void): Promise<void> {
     const pending = this.pending.get(id);
     if (pending) return pending;
     const request = Promise.resolve()
-      .then(() => this.perform(id))
+      .then(() => this.perform(id, onConfirmed))
       .finally(() => {
         if (this.pending.get(id) === request) this.pending.delete(id);
       });
     this.pending.set(id, request);
     return request;
   }
-  private async perform(id: string): Promise<void> {
+  private async perform(id: string, onConfirmed?: () => void): Promise<void> {
     if (!this.current || !this.page.view.canRemoveAttachment()) throw new SessionChangedError();
     if (!this.page.rows.some((row) => row.id === id) && !this.uncertain.has(id))
       throw new Error("Attachment has not been read");
@@ -64,12 +64,12 @@ export class ContentDeletion {
       this.uncertain.delete(id);
     });
     if (!this.current) return;
-    this.confirmed(id);
+    onConfirmed?.();
     if (this.current) await this.page.refreshConfirmed(this.refresh);
   }
   /**
    * Reads the list and every uncertain ID. Returns the IDs still visible, which may be deleted again explicitly; an ID
-   * no longer visible has nothing left to delete and leaves the uncertain set without a receipt or another request.
+   * no longer visible has nothing left to delete and leaves the uncertain set without a confirmation or another request.
    */
   async verify(): Promise<ReadonlySet<string>> {
     const visible = new Set<string>();

@@ -14,7 +14,6 @@ import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { cn } from "@nerve/utils";
 // hooks
 import { useLeave } from "@/components/common/leave-guard";
-import { ConfirmedContentNotice } from "../detail-host";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
@@ -175,7 +174,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               "0px 4px 8px 0px rgba(0, 0, 0, 0.12), 0px 6px 12px 0px rgba(16, 24, 40, 0.12), 0px 1px 16px 0px rgba(16, 24, 40, 0.12)",
           }}
         >
-          <ConfirmedContentNotice />
           {visibleError ? (
             <div className="relative h-screen w-full overflow-hidden">
               <IssuePeekOverviewError

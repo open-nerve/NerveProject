@@ -5,6 +5,7 @@ import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
+import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
@@ -175,7 +176,7 @@ pageFileStory(
     await section.getByRole("button", { name: `Delete file ${later.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(section.getByRole("button", { name: `Download ${later.name}`, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "File deleted." })).toBeVisible();
+    await expect(toast(page, "File deleted.")).toBeVisible();
     await page.waitForTimeout(1000);
     expect(files.calls("DELETE", `/api/v0/assets/${laterID}`)).toHaveLength(1);
     expect(await assetRows(db, [laterID])).toMatchObject([{ is_deleted: true }]);

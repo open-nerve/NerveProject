@@ -3,9 +3,8 @@ import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { ApiError } from "@/lib/api-error";
-import { useTranslation } from "@nerve/i18n";
 import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
-import { IssueDetailInputContext, useIssueDetailInput } from "@/hooks/use-issue-detail-input";
+import { IssueDetailInputContext } from "@/hooks/use-issue-detail-input";
 import { IssueDetailInputState } from "./detail-input-state";
 import { useLateRefusal } from "./use-late-refusal";
 import { IssueDetailModals } from "@/store/issue/issue-details/modals";
@@ -76,15 +75,4 @@ export const IssueDetailHost = observer(function IssueDetailHost({
       <IssueDetailInputContext.Provider value={inputs}>{children}</IssueDetailInputContext.Provider>
     </IssueDetailModalContext.Provider>
   );
-});
-
-export const ConfirmedContentNotice = observer(function ConfirmedContentNotice() {
-  const input = useIssueDetailInput();
-  const { t } = useTranslation();
-  const receipt = input?.receipts.at(-1);
-  return receipt ? (
-    <p role="status" className="px-4 py-2 text-13">
-      {t(receipt.kind === "uploaded" ? "content_files.confirmed_upload" : "content_files.confirmed_delete")}
-    </p>
-  ) : null;
 });

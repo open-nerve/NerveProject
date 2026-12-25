@@ -9,6 +9,7 @@ import { StoreContext } from "@/lib/store-context";
 import { attachmentOf, contentAssetTab, watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, noContent, problem, type Call } from "@/lib/auth/fake-nerve";
+import { toasts } from "@/lib/fake-toast";
 import { until } from "@/lib/auth/fake-time";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -72,6 +73,7 @@ beforeEach(async () => {
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await fixture();
   legacy = watchLegacyFileTraffic(tab);
+  toasts.length = 0;
   page = { data: [attachmentOf("file-a")], next_cursor: null };
   core = (call) => call.answer(json(200, tab.issue));
   tab.nerve.respond = (call) => {
@@ -111,14 +113,19 @@ async function render(kind: Kind, strict = false) {
   await act(async () => tab.renderer.render(strict ? <StrictMode>{content}</StrictMode> : content));
   await waitForPickerDOM(() => !!document.querySelector('textarea[aria-label="issue.title.label"]'), "title");
 }
-async function openFiles() {
+async function toggleFiles() {
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
     b.textContent?.includes("content_files.title")
   );
   expect(button, "actual attachment widget").toBeDefined();
   await act(async () => button!.click());
+}
+async function openFiles() {
+  await toggleFiles();
   await waitForPickerDOM(() => document.body.textContent?.includes("file-a.txt") ?? false, "files");
 }
+/** What the toasts have said so far. */
+const said = () => toasts.map(({ message }) => message);
 const titleField = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="issue.title.label"]');
 async function title(value: string) {
   await act(async () => {
@@ -146,7 +153,6 @@ for (const kind of ["detail", "peek"] as const) {
     await complete();
     await waitForPickerDOM(() => !!pending, "canonical verification");
     expect(titleField()?.value).toBe("unsaved local title");
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
     expect(tab.nerve.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
     await act(async () => pending!.answer(problem(503, "server_busy")));
     await waitForPickerDOM(() => document.body.textContent?.includes("errors.server_busy") ?? false, "read error");
@@ -234,60 +240,58 @@ for (const kind of ["detail", "peek"] as const) {
     await tab.click("close", dialog);
     await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "closed");
     expect(document.body.textContent).not.toContain("content_files.unknown_delete");
-    expect(document.body.textContent).not.toContain("content_files.confirmed_delete");
+    expect(said()).toEqual([]);
     expect(document.body.textContent).not.toContain("file-a.txt");
     expect(tab.nerve.to("/api/v0/assets/file-a").map((call) => call.method)).toEqual(["DELETE", "GET"]);
   });
-  it(`${kind}: the confirmed notice is announced once, and stays while the work item is read again`, async () => {
+  it(`${kind}: says once in a toast that a file is uploaded, and that one is deleted, though the read after it fails`, async () => {
     await render(kind);
     await openFiles();
-    const shown: Node[] = [];
-    const watch = new MutationObserver((records) => {
-      for (const record of records)
-        for (const node of record.addedNodes)
-          if (node.textContent?.includes("content_files.confirmed_upload")) shown.push(node);
-    });
-    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     let pending: Call | undefined;
     core = (call) => {
       pending = call;
     };
     await complete();
     await waitForPickerDOM(() => !!pending, "canonical verification");
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
+    expect(said()).toEqual(["content_files.confirmed_upload"]);
+    // The picker beside the files is the next one's, and says no second time that this one has come.
+    expect(document.body.textContent).toContain("content_files.phases.idle");
+    expect(document.body.textContent).not.toMatch(/content_files\.phases\.ready|note\.txt/);
     await act(async () => pending!.answer(json(200, tab.issue)));
     await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
-    core = (call) => call.answer(json(200, tab.issue));
-    await act(async () => {
-      await tab.app.issue.issues.refreshAuthoritative(tab.issue.id, { afterWrite: true });
-    });
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
-    watch.disconnect();
-    expect(shown).toHaveLength(1);
-  });
-  it(`${kind}: a new command on the host ends the notice of the last one`, async () => {
-    await render(kind);
-    await openFiles();
-    await complete();
-    await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
     await tab.click("content_files.remove file-a.txt");
     await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
-    expect(document.body.textContent).toContain("content_files.confirmed_upload");
+    core = (call) => call.answer(problem(503, "server_busy"));
     await tab.click("content_files.confirm_delete");
     await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
-    expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
+    expect(said()).toHaveLength(1);
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
-    await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
-    expect(document.body.textContent).toContain("content_files.confirmed_delete");
-    await tab.select([new File(["next"], "next.txt", { type: "text/plain" })]);
-    await tab.click("content_files.upload");
-    await act(async () => until(() => tab.puts.length === 2, "second upload"));
-    expect(document.body.textContent).not.toContain("content_files.confirmed_delete");
+    await waitForPickerDOM(() => !titleField(), "the body withdrawn");
+    expect(said()).toEqual(["content_files.confirmed_upload", "content_files.confirmed_delete"]);
+  });
+  it(`${kind}: neither an upload nor a deletion takes the focus again as the files are shown once more`, async () => {
+    await render(kind);
+    await openFiles();
+    const shownOnceMore = async () => {
+      await toggleFiles();
+      expect([document.querySelector('input[type="file"]'), document.activeElement]).toEqual([null, document.body]);
+      await openFiles();
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(document.activeElement).toBe(document.body);
+    };
+    await complete();
+    await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
+    await shownOnceMore();
+    await tab.click("content_files.remove file-a.txt");
+    await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
+    await tab.click("content_files.confirm_delete");
+    await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+    await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
+    await waitForPickerDOM(() => document.activeElement === tab.button("content_files.refresh"), "refresh");
+    await shownOnceMore();
   });
   it.each([401, 403, 404])(
-    `${kind}: canonical %i clears retained input and receipts, and a later fresh owner never revives either`,
+    `${kind}: canonical %i clears retained input, and a later fresh owner never revives it`,
     async (status) => {
       await render(kind);
       await openFiles();
@@ -301,7 +305,6 @@ for (const kind of ["detail", "peek"] as const) {
             : !!tab.app.issue.verification.getError(tab.issue.id),
         "refused owner"
       );
-      expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
       core = (call) => call.answer(json(200, tab.issue));
       await act(async () => {
         await tab.app.issue.issues.refreshAuthoritative(tab.issue.id);
@@ -363,7 +366,7 @@ it("closing a peek during transfer prevents a late complete from publishing into
   await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(0);
-  expect(document.body.textContent).not.toContain("content_files.confirmed_upload");
+  expect(said()).toEqual([]);
 });
 it.each(["guest", "archived"] as const)("%s can read attachments but receives no write controls", async (kind) => {
   if (kind === "guest") {

@@ -1,8 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
+import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
 import { useContentUpload } from "@/hooks/use-content-assets";
@@ -17,31 +18,19 @@ export const Attachments = observer(function Attachments({
   resource,
   readOnly = false,
   onDialogOpened,
-  onDialogLeft,
   onBusyChange,
-  takeFocus,
-  beginCommand,
 }: {
   view: ContentView;
   resource: AttachmentResource;
   readOnly?: boolean;
   onDialogOpened?(): () => void;
-  onDialogLeft?(): void;
   /** Whether a transfer is on the wire; a host that moves or publishes must wait for it. */
   onBusyChange?(busy: boolean): void;
-  /**
-   * The command confirmed before this widget was drawn anew, its host's body withdrawn meanwhile: once, so that the
-   * focus it lost returns; none where the user has given the focus to another control meanwhile.
-   */
-  takeFocus?(): "uploaded" | "deleted" | undefined;
-  /** A transfer or deletion starts: the host's notice of an earlier result ends. */
-  beginCommand?(): void;
 }) {
   const { t } = useTranslation();
   const root = useContext(StoreContext);
   const upload = useContentUpload(readOnly ? undefined : view, "attachment");
   const refresh = useRef<HTMLButtonElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState<{ resource: AttachmentResource; row: AttachmentRow }>();
   // whether the user has asked for the read that is out
   const [asked, setAsked] = useState(false);
@@ -51,21 +40,6 @@ export const Attachments = observer(function Attachments({
   useEffect(() => {
     void resource.load().catch(() => undefined);
   }, [resource]);
-  const [returning, setReturning] = useState<"uploaded" | "deleted">();
-  useLayoutEffect(() => {
-    if (!view.current) return;
-    const kind = takeFocus?.();
-    if (kind) setReturning(kind);
-  }, [view, takeFocus]);
-  const pickerExpected = !readOnly && view.canWrite("attachment");
-  useLayoutEffect(() => {
-    if (!returning) return;
-    const target = returning === "uploaded" && pickerExpected ? picker.current : refresh.current;
-    // The picker mounts with its upload session, a render after this widget; the reload control waits for the read.
-    if (!target || target.disabled) return;
-    setReturning(undefined);
-    if (focusLost()) target.focus({ preventScroll: true });
-  }, [returning, upload, pickerExpected, resource.loading]);
   if (!view.current) return null;
   const selected = selection?.resource === resource ? selection.row : undefined;
   const unread = resource.nextCursor === undefined;
@@ -73,17 +47,21 @@ export const Attachments = observer(function Attachments({
     setAsked(true);
     if (!resource.loading) void read().catch(() => undefined);
   };
+  /** In a toast, as what this stands in may leave the page: the work item is read again after each change to its files. */
+  const say = (key: string) => setToast({ type: TOAST_TYPE.SUCCESS, title: t("common.success"), message: t(key) });
   return (
     <div className="space-y-3" aria-busy={resource.loading}>
       {upload && (
         <AttachmentPicker
-          input={picker}
           upload={upload}
-          onUploaded={(asset) => resource.afterUpload(asset)}
-          onBusyChange={(busy) => {
-            if (busy) beginCommand?.();
-            onBusyChange?.(busy);
-          }}
+          onUploaded={(asset) =>
+            resource.afterUpload(asset, () => {
+              say("content_files.confirmed_upload");
+              // The picker is the next file's: this one shows in the list, once that is read again.
+              upload.reset();
+            })
+          }
+          onBusyChange={onBusyChange}
         />
       )}
       <div className="flex items-center justify-between">
@@ -113,6 +91,7 @@ export const Attachments = observer(function Attachments({
         remove={
           !readOnly && view.canRemoveAttachment()
             ? (row) => {
+                // What has the focus as the dialog opens gets it back, and the row goes with its file.
                 refresh.current?.focus();
                 setSelection({ resource, row });
               }
@@ -128,14 +107,10 @@ export const Attachments = observer(function Attachments({
         <DeleteAttachmentDialog
           key={selected.id}
           onDialogOpened={onDialogOpened}
-          onDialogLeft={onDialogLeft}
           view={view}
           file={selected}
           uncertain={resource.uncertainIDs.includes(selected.id)}
-          remove={(id) => {
-            beginCommand?.();
-            return resource.remove(id);
-          }}
+          remove={(id) => resource.remove(id, () => say("content_files.confirmed_delete"))}
           verify={() => resource.verifyDeletion()}
           onClose={() => setSelection(undefined)}
         />
@@ -143,4 +118,3 @@ export const Attachments = observer(function Attachments({
     </div>
   );
 });
-const focusLost = () => !document.activeElement || document.activeElement === document.body;
