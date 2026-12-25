@@ -86,10 +86,10 @@ info:
     published. No error says what was taken out; the answer has what is stored:
 
     - The elements of a text stay: paragraphs, headings, lists, quotes, code,
-      tables, links, images, `<div>`, `<details>` and those that format words,
-      such as `<strong>`. One of another kind, such as `<button>`, is taken
-      out, but not what is in it. `<script>`, `<style>`, `<iframe>` and
-      `<object>` are taken out with all that is in them.
+      tables, links, images, `div`, `details` and those that format words, such
+      as `strong`. One of another kind, such as `button`, is taken out, but not
+      what is in it. `script`, `style`, `iframe` and `object` are taken out
+      with all that is in them.
     - The attributes above stay, and so do `class`, `id`, `title`, `href`,
       `alt`, `start`, `rowspan`, `colspan` up to 100 and a few that the web app
       writes. A `style` keeps `text-align`, `color`, `background-color` and, in
