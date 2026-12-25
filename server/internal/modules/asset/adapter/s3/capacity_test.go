@@ -31,6 +31,9 @@ func TestS3Capacity1B5MiB100MiB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Longer than a configuration may ask for: what is measured here is
+	// memory, and Docker's port is slow to give 100 MiB on a busy machine.
+	store.cfg.OperationTimeout = time.Minute
 	t.Cleanup(func() { _ = store.Close() })
 	transport := newTransport()
 	t.Cleanup(transport.CloseIdleConnections)
