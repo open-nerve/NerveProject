@@ -103,13 +103,13 @@ export class IssueVerification {
       [...this.records.keys()].filter((id) => this.belongs(id, list)).map((id) => this.request(id, round, false))
     );
   }
-  async retry(list: IssueListBinding): Promise<boolean> {
+  /** Has the work items of the list's projects read again that nerve has yet to give. */
+  async retry(list: IssueListBinding): Promise<void> {
     const ids = [...this.records.keys()].filter((id) => this.belongs(id, list));
-    if (!ids.length) return false;
+    if (!ids.length) return;
     const round = this.begin(true);
     try {
       await Promise.all(ids.map((id) => this.request(id, round, true)));
-      return true;
     } finally {
       this.end(round);
     }

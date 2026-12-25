@@ -145,22 +145,16 @@ export class IssueListBinding {
    */
   retryFailed = async (): Promise<void> => {
     this.root.assertActive();
-    if (this.permissionStale) {
-      await this.fetchFirst();
-      return;
-    }
     const verifying = this.root.verification.retry(this);
     await verifying.catch(() => undefined);
-    const failed = [...this.failedReads.values()];
-    const [verified] = await Promise.all([
+    await Promise.all([
       verifying,
-      ...failed
+      ...[...this.failedReads.values()]
         // A next page waits for the reads from a start that are out: those begin first.
         .toSorted((a, b) => Number(b.first) - Number(a.first))
         .filter(({ part, first }) => !this.pages.isAskedFor(part, first))
         .map((page) => this.fetch(page)),
     ]);
-    if (!verified && !failed.length) await this.fetchFirst();
   };
   /** Asks for part's next page, once however often it is asked before that is in. */
   fetchNext = (group = "", subgroup?: string) => {

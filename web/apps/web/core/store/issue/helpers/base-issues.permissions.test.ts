@@ -288,7 +288,7 @@ it("project member changing to guest invalidates an old answer although both rol
   expect(app.issue.projectIssues.getIssueIds()).toEqual(["guest-visible"]);
 });
 
-it("R06 permission recovery retries a fresh whole page rather than an obsolete failed part", async () => {
+it("R06 permission recovery leaves no obsolete failed part to retry: the page reads the whole list", async () => {
   await loadProject(nerve, app.projectRoot.project, project);
   await load();
   const next = await requestedIssue(nerve, () => app.issue.projectIssues.fetchNextIssues("ws", "A", "B"), [
@@ -302,11 +302,12 @@ it("R06 permission recovery retries a fresh whole page rather than an obsolete f
   await loadProjects(nerve, app.projectRoot.project, ws, []);
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   expect.soft(list.error).toBeUndefined();
-  const retry = await requestedIssue(nerve, () => list.retryFailed(), ["GET", "/api/v0/projects/A/issues"]);
-  expect.soft(retry.call.query).not.toHaveProperty("cursor");
-  expect.soft(retry.call.query).not.toHaveProperty("group_key");
-  retry.call.answer(json(200, issuePageOf([listIssue("new", 1)])));
-  await retry.promise;
+  const asked = nerve.calls.length;
+  await list.retryFailed();
+  expect(nerve.calls).toHaveLength(asked);
+  const read = await requestedIssue(nerve, () => list.fetchFirst(), ["GET", "/api/v0/projects/A/issues"]);
+  read.call.answer(json(200, issuePageOf([listIssue("new", 1)])));
+  await read.promise;
   expect(app.issue.projectIssues.getIssueIds()).toEqual(["new"]);
 });
 
