@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEditor, destroyEditors, tableRows, typeText } from "../../../editor-test-fixture";
+import { createEditor, destroyEditors, pasteText, tableRows, typeText } from "../../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -343,5 +343,55 @@ describe("a selection of cells with a missing one among them", () => {
     key(editor, "Backspace");
     expect(tableRows(editor).filter((row) => row !== "x y")).toEqual(["a b _", "f g h"]);
     expect(editor.state.doc.firstChild!.childCount).toBe(doc.firstChild!.childCount);
+  });
+});
+
+/** The first rows of a table on a web page, copied without the last ones that its first cell goes on to. */
+const partOf = (...more: string[]) =>
+  `<table><tbody><tr><td rowspan="3"><p>1</p></td>${more.join("</tr><tr>")}</tr></tbody></table>`;
+
+describe("cells that are pasted into others", () => {
+  const paste = async (into: string[], at: string, html: string) => {
+    const editor = await createEditor({ content: rows(...into) });
+    caretIn(editor, at);
+    pasteText(editor, html, "text/html");
+    return editor;
+  };
+
+  it.each([
+    { html: partOf(), left: ["a b 1", "d e f"] },
+    { html: partOf("<td><p>2</p></td>", "<td><p>3</p></td>"), left: ["a b 1 2", "d e 3"] },
+  ])("end where the table that they come from does: $left", async ({ html, left }) => {
+    const editor = await paste(["a b c", "d e f"], "c", html);
+    expect(tableRows(editor)).toEqual(left);
+    expect(TableMap.get(editor.state.doc.firstChild!).problems).toBeNull();
+    editor.commands.undo();
+    expect(tableRows(editor)).toEqual(["a b c", "d e f"]);
+  });
+
+  it("go to the place of the caret in a table that lacks cells", async () => {
+    const editor = await paste(["a b", "c d e"], "b", rows("1", "2"));
+    expect(tableRows(editor)).toEqual(["a 1 _", "c 2 e"]);
+    editor.commands.undo();
+    expect(tableRows(editor)).toEqual(["a b", "c d e"]);
+  });
+
+  it("still go into a table that lacks too many", async () => {
+    const editor = await paste([...Array.from({ length: 301 }, () => "x"), "a b c"], "b", rows("1 2"));
+    expect(tableRows(editor).at(-1)).toBe("a 1 2");
+  });
+
+  it("are taken as they come from a table that lacks too many", async () => {
+    const short = Array.from({ length: 301 }, () => "<td><p>x</p></td>");
+    const html = partOf("<td><p>2</p></td><td><p>3</p></td>", ...short).replace('"3"', '"310"');
+    const editor = await paste(["a"], "a", html);
+    expect(tableRows(editor).slice(0, 2)).toEqual(["1 2 3", "x _"]);
+    // for as many rows as the first cell says, though there are 302
+    expect(editor.state.doc.firstChild!.childCount).toBe(310);
+  });
+
+  it("are no matter of a text that is pasted", async () => {
+    const editor = await paste(["a b", "c d e"], "b", "<p>1</p>");
+    expect(tableRows(editor)).toEqual(["a b1 _", "c d e"]);
   });
 });

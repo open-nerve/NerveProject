@@ -1,11 +1,13 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createChainableState } from "@tiptap/core";
 import { undoDepth } from "@tiptap/pm/history";
+import { Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
 import { CellSelection, removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
 import type { TableEditingOptions } from "@tiptap/pm/tables";
+import type { EditorView } from "@tiptap/pm/view";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
 // local imports
@@ -144,6 +146,16 @@ const isOverGap = (selection: Selection): selection is CellSelection => {
   });
 };
 
+/** Makes a table whole that is pasted on its own. Copied from a part of one, it may have cells that go on below its end. */
+const withWholeTable = (slice: Slice) => {
+  const { content, openStart, openEnd } = slice;
+  const table = content.childCount === 1 ? content.firstChild! : undefined;
+  if (table?.type.spec.tableRole !== "table" || !isRagged(table) || needTooMuch([table])) return slice;
+  const { tr } = EditorState.create({ doc: table.type.schema.topNodeType.create(null, table) });
+  makeWhole(tr, 0);
+  return new Slice(tr.doc.content, openStart, openEnd);
+};
+
 /**
  * The table editing of prosemirror-tables, but for what it does to a table that is edited while it lacks cells, or has
  * some that overlap: that is makeWhole here. Each repair is a step that copies the list of blocks around it, and all of
@@ -154,6 +166,16 @@ export const TableEditingPlugin = (options: TableEditingOptions) => {
   const { spec } = tableEditing(options);
   return new Plugin({
     ...spec,
+    props: {
+      ...spec.props,
+      handlePaste(view, event, slice) {
+        const pasted = withWholeTable(slice);
+        const paste: Command = (state, dispatch) =>
+          // this is all that it takes from the view
+          !!spec.props!.handlePaste!.call(this, { state, dispatch } as EditorView, event, pasted);
+        return inWholeTable(paste)(view.state, view.dispatch) || paste(view.state, view.dispatch);
+      },
+    },
     appendTransaction(transactions, oldState, state) {
       const { tr } = state;
       const tables = changedTables(oldState.doc, state.doc);
