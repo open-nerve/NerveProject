@@ -16,7 +16,6 @@ import {
   columnResizing,
   deleteCellSelection,
   goToNextCell,
-  tableEditing,
   toggleHeader,
 } from "@tiptap/pm/tables";
 // constants
@@ -26,6 +25,7 @@ import { TableDragStatePlugin } from "../plugins/drag-state";
 import { TableColumnDragHandlePlugin } from "../plugins/drag-handles/column/plugin";
 import { TableRowDragHandlePlugin } from "../plugins/drag-handles/row/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
+import { TableEditingPlugin } from "../plugins/table-editing";
 import { TableView } from "./table-view";
 import { createTable } from "./utilities/create-table";
 import { deleteColumnOrTable } from "./utilities/delete-column";
@@ -228,7 +228,7 @@ export const Table = Node.create<TableOptions>({
     const isResizable = this.options.resizable && this.editor.isEditable;
 
     const plugins = [
-      tableEditing({
+      TableEditingPlugin({
         allowTableNodeSelection: this.options.allowTableNodeSelection,
       }),
       TableDragStatePlugin,
