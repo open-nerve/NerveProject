@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, expect, it } from "vitest";
-import { bare, createEditor, destroyEditors, pasteText } from "../../editor-test-fixture";
+import { afterEach, expect, it, vi } from "vitest";
+import { bare, createEditor, destroyEditors, pasteText, selectBars } from "../../editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -136,4 +136,27 @@ it.each([
 it("does not split an item for a list with an image on either side", async () => {
   const pasted = `${IMAGE}<ul><li>x</li><li>${IMAGE}</li></ul>`;
   expect(await paste(pasted, list("|ab", "cd"))).toBe(list("x", "ab", "cd"));
+});
+
+const drop = async (html: string, into: string, at: number) => {
+  const editor = await createEditor({ content: into });
+  selectBars(editor);
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: at, inside: 0 });
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    dataTransfer: { value: { files: [], getData: (type: string) => (type === "text/html" ? html : "") } },
+    clientX: { value: 10 },
+    clientY: { value: 10 },
+  });
+  editor.view.dom.dispatchEvent(event);
+  editor.state.doc.check();
+  return bare(editor.getHTML());
+};
+
+// It goes to where it is dropped, wherever the caret was, and leaves no empty item there.
+it.each([
+  { into: "<p>|ab</p>", at: 3, left: "<p>ab</p><ul><li><p>x</p></li></ul>" },
+  { into: "<p>ab|</p>", at: 1, left: "<ul><li><p>x</p></li></ul><p>ab</p>" },
+])("drops a list that starts with such an item at $at of $into", async ({ into, at, left }) => {
+  expect(await drop(`<ul><li>${IMAGE}</li><li>x</li></ul>`, into, at)).toBe(left);
 });

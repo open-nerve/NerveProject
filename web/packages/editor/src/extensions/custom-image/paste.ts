@@ -88,6 +88,8 @@ const complete = (node: Node, content: Fragment, isOpenAtStart: boolean, isOpenA
 /** Clipboard IDs are untrusted references, even when the sender claims an uploaded/same-document node. */
 export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage) {
   let moving = false;
+  // where a drop goes, which is not where the caret is
+  let dropped: number | undefined;
   return new Plugin({
     key: new PluginKey("image-paste"),
     appendTransaction(transactions, _old, state) {
@@ -115,8 +117,10 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
             view.someProp("dragCopies", (test) => test(event)) ??
             (/Mac|iP(hone|ad|od)/.test(navigator.platform) ? event.altKey : event.ctrlKey);
           moving = !copies && !!view.dragging;
+          dropped = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
           queueMicrotask(() => {
             moving = false;
+            dropped = undefined;
           });
           return false;
         },
@@ -160,12 +164,13 @@ export function imagePaste(editor: Editor, storage: CustomImageExtensionStorage)
           });
           return Fragment.from(nodes);
         };
-        const { $from } = view.state.selection;
+        const { doc, selection } = view.state;
+        const $at = dropped === undefined ? selection.$from : doc.resolve(dropped);
         const { content, openStart, openEnd } = trimEnds(
           slice,
           editor.schema.topNodeType.create(null, slice.content),
           isLeftOut,
-          $from.parent.isTextblock && $from.parentOffset > 0
+          $at.parent.isTextblock && $at.parentOffset > 0
         );
         return new Slice(take(content, openStart, openEnd), openStart, openEnd);
       },
