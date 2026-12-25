@@ -185,6 +185,8 @@ export const SAMPLES = [
   ]),
   fail("compose without the key's secret", "no secrets.nerve-signing-key.file", [K, "  nerve-signing-key:", "  key:"]),
   fail("a Dockerfile without USER", "no USER line", [D, "USER 65532:65532\n", ""]),
+  fail("compose without db's image", "no services.db.image", [K, "    image: postgres:18.7@sha256:abc\n", ""]),
+  fail("compose's db by another name", "no services.db.image", [K, "  db:\n", "  database:\n"]),
   fail("no compose-backup markers", "<!-- compose-backup:begin --> occurs 0 times, not once", [
     R,
     "<!-- compose-backup:begin -->\n",
