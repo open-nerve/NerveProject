@@ -50,6 +50,9 @@ export const Emoji = Node.create<EmojiOptions, ExtendedEmojiStorage>({
 
   selectable: false,
 
+  // An open list has the arrows before the tables and callouts that the caret is in, as that of the mentions has.
+  priority: 101,
+
   addOptions() {
     return {
       HTMLAttributes: {},

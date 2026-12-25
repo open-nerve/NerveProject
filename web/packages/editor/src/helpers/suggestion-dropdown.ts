@@ -1,0 +1,76 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { Editor } from "@tiptap/core";
+import { ReactRenderer } from "@tiptap/react";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
+import type { ForwardRefExoticComponent } from "react";
+// constants
+import type { CORE_EXTENSIONS } from "@/constants/extension";
+// local imports
+import { updateFloatingUIFloaterPosition } from "./floating-ui";
+import type { CommandListInstance } from "./tippy";
+
+type Dropdown<Item, Choice, Props> = {
+  extension: CORE_EXTENSIONS.EMOJI | CORE_EXTENSIONS.MENTION | CORE_EXTENSIONS.SLASH_COMMANDS;
+  List: ForwardRefExoticComponent<Props>;
+  /** what the list takes besides what TipTap passes, read again with each change of that */
+  getProps?: (editor: Editor) => Omit<Props, keyof SuggestionProps<Item, Choice> | "onClose" | "ref">;
+  onClose?: (editor: Editor) => void;
+};
+
+/**
+ * A list to choose from, for the text that is typed behind a character such as @. It is closed when that text is left, with
+ * Escape, and with a click elsewhere. In the last two cases TipTap goes on passing it the keys as long as the caret is in
+ * that text, but they are the editor's again.
+ */
+export const suggestionDropdown =
+  <Item, Choice, Props>({ extension, List, getProps, onClose }: Dropdown<Item, Choice, Props>) =>
+  (): ReturnType<NonNullable<SuggestionOptions<Item, Choice>["render"]>> => {
+    let open: { editor: Editor; list: ReactRenderer<CommandListInstance>; stopPlacing?: () => void } | null = null;
+
+    const close = () => {
+      if (!open) return;
+      const { editor, list, stopPlacing } = open;
+      open = null;
+      stopPlacing?.();
+      list.element.remove();
+      list.destroy();
+      editor.commands.removeActiveDropbarExtension(extension);
+      onClose?.(editor);
+    };
+    const place = ({ clientRect, editor }: SuggestionProps<Item, Choice>) => {
+      if (!open || !clientRect) return;
+      open.stopPlacing?.();
+      open.stopPlacing = updateFloatingUIFloaterPosition(editor, open.list.element as HTMLElement).cleanup;
+    };
+
+    return {
+      onStart: (props) => {
+        const { editor } = props;
+        const list = new ReactRenderer<CommandListInstance>(List as ForwardRefExoticComponent<object>, {
+          props: { ...props, ...getProps?.(editor), onClose: close },
+          editor,
+          className: "fixed z-[100]",
+        });
+        open = { editor, list };
+        editor.commands.addActiveDropbarExtension(extension);
+        place(props);
+      },
+      onUpdate: (props) => {
+        open?.list.updateProps({ ...props, ...getProps?.(props.editor) });
+        place(props);
+      },
+      onKeyDown: ({ event }) => {
+        if (!open) return false;
+        if (event.key === "Escape") close();
+        else if (!open.list.ref?.onKeyDown({ event })) {
+          // Without anything to choose, Enter breaks the line, or sends the comment, which it only does with nothing open.
+          if (event.key === "Enter") close();
+          return false;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+      },
+      onExit: close,
+    };
+  };
