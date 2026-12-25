@@ -4,12 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
+import { InputRule, mergeAttributes, Node, textblockTypeInputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
 import { trimLines } from "../markdown-paste";
+import { writeOut } from "./utils/write-out";
 
 export type CodeBlockOptions = {
   /**
@@ -236,25 +237,30 @@ export const CodeBlock = Node.create<CodeBlockOptions>({
   },
 
   addInputRules() {
-    return [
-      textblockTypeInputRule({
-        find: backtickInputRegex,
+    return [backtickInputRegex, tildeInputRegex].map((find) => {
+      const { handler } = textblockTypeInputRule({
+        find,
         type: this.type,
         getAttributes: (match) => ({
           language: match[1],
         }),
-      }),
-      textblockTypeInputRule({
-        find: tildeInputRegex,
-        type: this.type,
-        getAttributes: (match) => ({
-          language: match[1],
-        }),
-      }),
-    ];
+      });
+      return new InputRule({
+        find,
+        // not left to the plugin below, so that Backspace takes all of it back
+        handler: (props) => (handler(props) === null ? null : void writeOut(props.state.tr)),
+      });
+    });
   },
   addProseMirrorPlugins() {
     return [
+      new Plugin({
+        key: new PluginKey("writeOut"),
+        appendTransaction: (transactions, _before, state) => {
+          const tr = writeOut(state.tr, transactions);
+          return tr.docChanged ? tr : null;
+        },
+      }),
       new Plugin({
         key: new PluginKey("codeBlockVSCodeHandlerCustom"),
         props: {
