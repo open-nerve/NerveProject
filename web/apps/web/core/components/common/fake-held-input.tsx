@@ -9,9 +9,11 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 import { LeaveGuardProvider, useLeaveConfirmation, type KeptInput, type Leaving } from "./leave-guard";
 
-export const heldInput = () => observable({ held: true, unsaved: true });
-export const letGo = (input: ReturnType<typeof heldInput>) =>
-  act(async () => runInAction(() => Object.assign(input, { held: false, unsaved: false })));
+/** What a view keeps, as the test sets it: by default nothing nerve has not. */
+export const keptInput = (now: Partial<KeptInput> = {}) => observable({ held: false, saving: false, ...now });
+export const heldInput = () => keptInput({ held: true });
+export const letGo = (input: ReturnType<typeof keptInput>) =>
+  act(async () => runInAction(() => Object.assign(input, { held: false, saving: false })));
 
 export function View({ input, endsWith }: { input: KeptInput; endsWith: (leaving: Leaving) => boolean }) {
   useLeaveConfirmation(input, endsWith);

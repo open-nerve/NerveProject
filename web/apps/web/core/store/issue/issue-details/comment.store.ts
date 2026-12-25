@@ -160,14 +160,22 @@ export class IssueCommentStore {
       true,
       onConfirmed
     );
-  removeComment = (ws: string, project: string, id: string, commentId: string): Promise<void> =>
+  removeComment = (
+    ws: string,
+    project: string,
+    id: string,
+    commentId: string,
+    onConfirmed?: () => void
+  ): Promise<void> =>
     this.write(
       ws,
       project,
       id,
       () => this.root.commentApi.deleteIssueComment(commentId),
       (_, held) => ({ ...held, data: held.data.filter((row) => row.id !== commentId) }),
-      commentId
+      commentId,
+      true,
+      onConfirmed
     );
   createReaction = (
     ws: string,

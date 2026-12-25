@@ -1,16 +1,15 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-error";
 import { useIssueDetailInput } from "@/hooks/use-issue-detail-input";
-import type { RetainedForm } from "../issues/detail-input-state";
-/** The composer's input, and the composer as one that takes the focus: its form, or the editor in it. */
-export const COMPOSER = "new-comment";
-export const COMPOSER_EDITOR = "new-comment-editor";
-const isEdited = (value: RetainedForm) => value.html !== value.baseHTML;
+import { isEdited, type RetainedForm } from "../issues/detail-input-state";
 /** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
 const rebased = (value: RetainedForm, baseHTML: string): RetainedForm =>
   isEdited(value) ? value : { ...value, html: baseHTML, baseHTML };
-/** Pure input and outcome bookkeeping; callers retain their own canonical view and command guards. */
+/**
+ * Pure input and outcome bookkeeping; callers retain their own canonical view and command guards. key is COMPOSER, or
+ * the ID of the comment that the input edits.
+ */
 export function useCommentInput(key: string, baseHTML: string) {
   const retained = useIssueDetailInput()?.form(key);
   const [value, setValue] = useState<RetainedForm>(() =>
@@ -52,7 +51,6 @@ export function useCommentInput(key: string, baseHTML: string) {
     (attachmentIDs: string[]) => update((previous) => ({ ...previous, attachmentIDs })),
     [update]
   );
-  const begin = () => update((previous) => ({ ...previous, unknown: true, verified: false, error: undefined }));
   const failed = (error: unknown) =>
     update((previous) => ({
       ...previous,
@@ -61,14 +59,35 @@ export function useCommentInput(key: string, baseHTML: string) {
       unknown: !(error instanceof ApiError && error.problem),
       verified: false,
     }));
-  const confirmed = (html = baseHTML) =>
-    update((previous) => ({
+  /**
+   * Ends the input with html, as nerve has it. What the user has written on since is not this one's to end: the body
+   * that sent it may be gone, and another draw the input.
+   */
+  const confirmed = (html = baseHTML) => {
+    const mine = latest.current.value;
+    if ((retained?.read() ?? mine).revision !== mine.revision) return;
+    update(({ revision }) => ({
       html,
       baseHTML: html,
       attachmentIDs: [],
-      revision: previous.revision + 1,
+      revision: revision + 1,
       editing: false,
     }));
+  };
+  /**
+   * Sends the input by request, which calls confirm with what the input is to be once nerve has it. The input kept
+   * follows it until then, as the body that sends it may end before.
+   */
+  const send = <T>(request: (confirm: typeof confirmed) => Promise<T>): Promise<T> => {
+    update((previous) => ({ ...previous, unknown: true, verified: false, error: undefined }));
+    if (!retained) return request(confirmed);
+    return retained.send((arrived) =>
+      request((html) => {
+        confirmed(html);
+        arrived();
+      })
+    );
+  };
   const conflict = isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML;
   return {
     value,
@@ -76,7 +95,7 @@ export function useCommentInput(key: string, baseHTML: string) {
     edited,
     follow,
     select,
-    begin,
+    send,
     failed,
     confirmed,
     conflict,
@@ -87,4 +106,13 @@ export function useCommentInput(key: string, baseHTML: string) {
       ),
     keep: () => update((previous) => ({ ...previous, baseHTML })),
   };
+}
+/** Has the input kept count the files on their way to it, which end with this body. */
+export function useAwaitedFiles(key: string, awaiting: boolean) {
+  const retained = useIssueDetailInput()?.form(key);
+  useLayoutEffect(() => {
+    if (!awaiting) return;
+    retained?.awaitFiles(true);
+    return () => retained?.awaitFiles(false);
+  }, [retained, awaiting]);
 }

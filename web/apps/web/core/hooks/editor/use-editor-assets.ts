@@ -1,13 +1,12 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { EditorImages } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
 import { StoreContext } from "@/lib/store-context";
 import { errorMessageKey } from "@/lib/error-messages";
 import type { ContentView } from "@/store/asset/content-view";
 import type { RootStore } from "@/store/root.store";
-import { EditorAssets } from "./editor-assets";
-export function useEditorAssets(view: ContentView | undefined, readOnly = false): EditorImages | undefined {
+import { EditorAssets, type ContentImages } from "./editor-assets";
+export function useEditorAssets(view: ContentView | undefined, readOnly = false): ContentImages | undefined {
   const root = useContext(StoreContext);
   const { t } = useTranslation();
   const translate = useRef(t);
@@ -24,7 +23,10 @@ export function useEditorAssets(view: ContentView | undefined, readOnly = false)
       ? held.owner.images
       : undefined;
   return useMemo(
-    () => (images && readOnly ? { signal: images.signal, read: images.read, download: images.download } : images),
+    () =>
+      images && readOnly
+        ? { signal: images.signal, read: images.read, download: images.download, awaits: images.awaits }
+        : images,
     [images, readOnly]
   );
 }

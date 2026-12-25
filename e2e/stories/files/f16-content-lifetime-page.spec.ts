@@ -644,20 +644,23 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
   await peek.composer.click();
   await page.keyboard.insertText("Kept by the peek");
   await expect(detail.composer).toHaveText("Kept by the detail");
-  // Closing the peek ends its host; opening it again starts a new one.
+  // Closing the peek ends its host, once the person lets go of the comment in it; opening it again starts a new one.
+  const question = page.getByRole("dialog", { name: "Discard unsaved changes?", exact: true });
+  const letGo = () => question.getByRole("button", { name: "Discard", exact: true }).click();
   await peekHost.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await letGo();
   await expect(peek.title).toHaveCount(0);
   await openPeek();
   await expect(peek.composer).toBeEmpty();
   await expect(detail.composer).toHaveText("Kept by the detail");
-  await peekHost.getByRole("button", { name: "Close the peek view", exact: true }).click();
 
-  // Leaving the detail for another work item ends its host too: coming back starts empty.
+  // Leaving the detail for the sub-item's own page ends its host too, its comment let go of as well: Back starts empty.
   const subDetail = controls(page.locator("body"), sub.id);
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${sub.sequence_id}`);
+  await peekHost.getByRole("link", { name: "Open work item in full screen", exact: true }).click();
+  await letGo();
   await expect(subDetail.title).toHaveValue(sub.name);
   await expect(subDetail.composer).toBeEmpty();
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
+  await page.goBack();
   await expect(detail.title).toHaveValue(issue.name);
   await expect(detail.composer).toBeEmpty();
   expect(files.calls("POST", /\/comments$/)).toHaveLength(0);

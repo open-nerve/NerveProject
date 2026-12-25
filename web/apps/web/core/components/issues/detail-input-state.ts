@@ -1,5 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { makeObservable, observable, reaction, runInAction } from "mobx";
+import { computed, makeObservable, observable, reaction, runInAction } from "mobx";
+import { isCommentEmpty } from "@nerve/utils";
+import { contentImageIDs, withoutContentImages } from "@/hooks/editor/verify-images";
 import { ApiError } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
@@ -10,6 +12,8 @@ import {
   type AutosaveWait,
 } from "@/components/editor/autosave-retention";
 import type { ContentConfirmation } from "@/store/asset/attachment-resource";
+/** The key of the comment being written; an edit's is its comment's ID. */
+export const COMPOSER = "new-comment";
 export type RetainedForm = {
   html: string;
   baseHTML: string;
@@ -21,11 +25,16 @@ export type RetainedForm = {
   verified?: boolean;
   editing?: boolean;
 };
+export const isEdited = ({ html, baseHTML }: RetainedForm): boolean => html !== baseHTML;
+/** Whether it holds something of the user's to send. An image without its file is none: no comment goes with one. */
+const isUnsent = (form: RetainedForm): boolean =>
+  form.attachmentIDs.length > 0 ||
+  (isEdited(form) && (contentImageIDs(form.html).ids.length > 0 || !isCommentEmpty(withoutContentImages(form.html))));
 type Receipt = ContentConfirmation;
 class LocalInput<T> {
   private value: T | undefined;
   constructor(
-    private readonly owner: IssueDetailInputState,
+    protected readonly owner: IssueDetailInputState,
     private readonly epoch: number,
     private readonly clone: (input: T) => T
   ) {
@@ -34,13 +43,14 @@ class LocalInput<T> {
   get canFlushOnUnmount(): boolean {
     return this.owner.canFlushOnUnmount;
   }
+  protected get current(): boolean {
+    return this.owner.current && this.owner.epoch === this.epoch;
+  }
   read(): T | undefined {
-    return this.owner.current && this.owner.epoch === this.epoch && this.value !== undefined
-      ? this.clone(this.value)
-      : undefined;
+    return this.current && this.value !== undefined ? this.clone(this.value) : undefined;
   }
   store(value: T): void {
-    if (this.owner.current && this.owner.epoch === this.epoch)
+    if (this.current)
       runInAction(() => {
         this.value = this.clone(value);
       });
@@ -61,6 +71,82 @@ class LocalText extends LocalInput<AutosaveSnapshot<string>> implements Autosave
     if (said !== "nerve" || !unheard) return said;
     return "error" in unheard ? "user" : undefined;
   }
+  get saving(): boolean {
+    return this.writes.out || this.waitsFor === "nerve";
+  }
+  /** Keeps it no more. What was sent goes on, and refused hears why nerve did not take the last of it, if it does not. */
+  end(refused: (error: unknown) => void): void {
+    this.clear();
+    this.writes.tellLast((outcome) => {
+      if ("error" in outcome) refused(outcome.error);
+    });
+  }
+}
+/** A comment being written, or an edit of one: the user alone sends it, and what is sent goes on without its body. */
+class LocalForm extends LocalInput<RetainedForm> {
+  /** What nerve does not have yet of what was sent, by the revision it was sent as. */
+  private sent: { revision: number | undefined } | undefined = undefined;
+  /** Whether files are on their way to it. */
+  private awaiting = false;
+  constructor(
+    owner: IssueDetailInputState,
+    epoch: number,
+    private readonly key: string
+  ) {
+    super(owner, epoch, (form) => ({ ...form, attachmentIDs: [...form.attachmentIDs] }));
+    makeObservable<LocalForm, "sent" | "awaiting">(this, {
+      sent: observable.ref,
+      awaiting: observable,
+      waitsFor: computed,
+    });
+  }
+  /** An edit ends with its comment, whoever deletes that: nothing can send it any more. */
+  protected override get current(): boolean {
+    return super.current && (this.key === COMPOSER || this.owner.hasComment(this.key));
+  }
+  override store(form: RetainedForm): void {
+    if (!this.current) return;
+    super.store(form);
+    this.owner.begun(this);
+  }
+  get waitsFor(): AutosaveWait | undefined {
+    if (!this.current) return undefined;
+    if (this.awaiting) return "user";
+    const form = this.read();
+    if (!form || !isUnsent(form)) return undefined;
+    return this.sent?.revision === form.revision ? "nerve" : "user";
+  }
+  get saving(): boolean {
+    return this.sent !== undefined;
+  }
+  /**
+   * Sends it by request, which calls arrived once nerve has it: what follows then, the read again, saves nothing more.
+   * What the user changes meanwhile is not sent with it.
+   */
+  async send<T>(request: (arrived: () => void) => Promise<T>): Promise<T> {
+    const sent = { revision: this.read()?.revision };
+    runInAction(() => {
+      this.sent = sent;
+    });
+    const end = () => {
+      if (this.sent === sent)
+        runInAction(() => {
+          this.sent = undefined;
+        });
+    };
+    try {
+      return await request(end);
+    } finally {
+      end();
+    }
+  }
+  /** Whether files are on their way to it, as the body says that brings them: they go no further than that body. */
+  awaitFiles(awaiting: boolean): void {
+    runInAction(() => {
+      this.awaiting = awaiting;
+    });
+    if (awaiting) this.owner.begun(this);
+  }
 }
 type Texts = Readonly<Record<"title" | "description", LocalText>>;
 /** Per mounted detail/peek; only canonical owner conclusions and the issue root end its input lifetime. */
@@ -72,7 +158,11 @@ export class IssueDetailInputState implements DetailRegistration {
   /** Before `text`, whose slots are made for it: fields are initialized in the order written. */
   epoch = 0;
   private text = this.texts();
-  private readonly forms = new Map<string, LocalInput<RetainedForm>>();
+  private readonly forms = new Map<string, LocalForm>();
+  /** The forms begun: forms are made while a body is drawn, when nothing that is observed may change. */
+  private readonly written = observable.set<LocalForm>([], { deep: false });
+  /** What was kept until the host ended. What was sent of it goes on, the last edit too, sent as its body ends. */
+  private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
@@ -87,7 +177,9 @@ export class IssueDetailInputState implements DetailRegistration {
     private readonly root: IssueRootStore,
     readonly workspaceID: string,
     readonly projectID: string,
-    readonly issueID: string
+    readonly issueID: string,
+    /** Hears why the last save of a text was refused, once nothing is kept here any more to show it by. */
+    private readonly refusedLate: (text: keyof Texts, error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
     makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed" | "text">(this, {
@@ -126,19 +218,20 @@ export class IssueDetailInputState implements DetailRegistration {
     );
   }
   /**
-   * Whom the title and the description wait for, by which the host tells what leaving it would lose. A body's own save
-   * status does not: it starts at saved each time the body is drawn anew, with the input kept here still unsaved.
+   * The title, the description and the comments. Whom each waits for tells the host what leaving it would lose. A
+   * body's own save status does not: it starts at saved each time the body is drawn anew, with the input kept here
+   * still unsaved.
    */
-  private get waits(): (AutosaveWait | undefined)[] {
-    return [this.text.title.waitsFor, this.text.description.waitsFor];
+  private get kept(): (LocalText | LocalForm)[] {
+    return [this.text.title, this.text.description, ...this.written];
   }
-  /** Whether nerve does not hold all of it yet. */
-  get unsaved(): boolean {
-    return this.waits.some((wait) => wait !== undefined);
+  /** Whether some of it is on its way to nerve, or will go by itself: what went as the host ended, too. */
+  get saving(): boolean {
+    return [...this.kept, ...this.ended].some(({ saving }) => saving);
   }
   /** Whether some of it is saved by the user alone, or given up. */
   get held(): boolean {
-    return this.waits.includes("user");
+    return this.kept.some(({ waitsFor }) => waitsFor === "user");
   }
   get receipts(): readonly Receipt[] {
     return this.current ? this.confirmed : [];
@@ -175,13 +268,15 @@ export class IssueDetailInputState implements DetailRegistration {
     return { title: slot(), description: slot() };
   }
   private clear(): void {
-    this.text.title.clear();
-    this.text.description.clear();
+    this.text.title.end((error) => this.refusedLate("title", error));
+    this.text.description.end((error) => this.refusedLate("description", error));
     for (const form of this.forms.values()) form.clear();
     this.forms.clear();
     this.refocus = undefined;
     this.delivered = false;
     runInAction(() => {
+      this.ended.push(...this.kept);
+      this.written.clear();
       this.confirmed = [];
       ++this.epoch;
       this.text = this.texts();
@@ -215,13 +310,19 @@ export class IssueDetailInputState implements DetailRegistration {
   slot(key: keyof Texts): LocalText {
     return this.text[key];
   }
-  form(key: string): LocalInput<RetainedForm> {
+  form(key: string): LocalForm {
     let form = this.forms.get(key);
     if (!form) {
-      form = new LocalInput(this, this.epoch, (value) => ({ ...value, attachmentIDs: [...value.attachmentIDs] }));
+      form = new LocalForm(this, this.epoch, key);
       this.forms.set(key, form);
     }
     return form;
+  }
+  begun(form: LocalForm): void {
+    runInAction(() => this.written.add(form));
+  }
+  hasComment(id: string): boolean {
+    return this.root.issueDetail.comment.getCommentById(this.issueID, id) !== undefined;
   }
   /** owner names the control that sent the command, so that it can take back the focus a remount loses. */
   confirm(receipt: Receipt, owner: string): void {

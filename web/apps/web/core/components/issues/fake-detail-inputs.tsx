@@ -13,7 +13,7 @@ import { IssueDetailInputState } from "./detail-input-state";
 export async function detailInputs(issueID = "x") {
   const { app, workspace, project } = await issueStoreTab();
   app.issue.issues.acceptRead(issueDetailOf(issueID), app.issue.captureRead());
-  const inputs = new IssueDetailInputState(app.issue, workspace.id, project.id, issueID);
+  const inputs = new IssueDetailInputState(app.issue, workspace.id, project.id, issueID, () => {});
   inputs.activate();
   return {
     inputs,
