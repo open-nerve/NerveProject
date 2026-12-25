@@ -52,19 +52,23 @@ func TestFormattingThatEndsIsKept(t *testing.T) {
 	}
 }
 
-// The lists that nesting goes by leave out no tag the policy permits: HTML's
-// formatting elements, its elements that bound a scope, and those that the
-// policy removes when they have no attribute.
+// The lists that nesting and tables go by leave out no tag the policy permits:
+// HTML's formatting elements, its elements that bound a scope, the parts of a
+// table, and those that the policy removes when they have no attribute.
 func TestNestingKnowsThePermittedTags(t *testing.T) {
 	policy := editorPolicy()
 	ofHTML := strings.Fields("a b big code em font i nobr s small strike strong tt u")
 	bounds := strings.Fields("applet caption html marquee object table td template th")
+	parts := strings.Fields("caption col colgroup tbody td tfoot th thead tr")
 	for _, tag := range strings.Fields(blockTags + " " + inlineTags) {
 		if want := slices.Contains(ofHTML, tag); formatting[tag] != want {
 			t.Errorf("%s: formatting=%v want %v", tag, formatting[tag], want)
 		}
 		if want := slices.Contains(bounds, tag); tableParts[tag] != want {
 			t.Errorf("%s: a part of a table=%v want %v", tag, tableParts[tag], want)
+		}
+		if _, part := places[tag]; part != slices.Contains(parts, tag) {
+			t.Errorf("%s: has a place in a table=%v want %v", tag, part, !part)
 		}
 		if want := policy.Sanitize("<"+tag+">") == ""; attributed[tag] != want {
 			t.Errorf("%s: removed without an attribute=%v want %v", tag, attributed[tag], want)

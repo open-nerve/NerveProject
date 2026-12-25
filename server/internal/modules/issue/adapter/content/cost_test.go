@@ -46,6 +46,11 @@ func TestCleanCostsAboutTheBody(t *testing.T) {
 			return `<a href="/x"><table><tr><td>` + repeat(`x<a href="/y">y</a>`)(n) + "</td></tr></table></a>"
 		}},
 		{"links that are repeated past the limit", repeat(`<a href="/` + strings.Repeat("a", 800) + `">` + strings.Repeat("x<hr>", 90) + "</a>")},
+		{"tables in cells of tables", repeat("<table><tr><td>")},
+		{"cells that reach down, each to a row of its own", func(n int) string { return "<table>" + each(`<tr><td rowspan="#">x`)(n) }},
+		{"a table that ends before every row", func(n int) string {
+			return `<table><tr>` + strings.Repeat(`<td colspan="100">`, 10) + strings.Repeat("<tr>", 100) + repeat("<tr><td>x<td>y")(n)
+		}},
 		{"images without a source", repeat(`<image-component src="javascript:x">`)},
 		{"mentions", repeat(`<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"/>`)},
 		{"attributes", func(n int) string { return "<p" + each(` a#="x"`)(n) + ">x</p>" }},

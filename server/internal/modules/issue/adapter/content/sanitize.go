@@ -30,32 +30,55 @@ func NewSanitizer() *Sanitizer { return &Sanitizer{policy: editorPolicy()} }
 // answers again changes nothing.
 func (s *Sanitizer) Clean(input string) domain.RichText {
 	tokenizer := html.NewTokenizer(strings.NewReader(s.policy.Sanitize(input)))
-	nesting := newNesting()
-	body := projection{links: links{nesting: nesting}}
+	body := newCleaned()
 	for tokenizer.Next() != html.ErrorToken {
-		token := tokenizer.Token()
-		switch token.Type {
-		case html.StartTagToken, html.SelfClosingTagToken:
-			closed := token.Type == html.SelfClosingTagToken && !voidElements[token.Data]
-			if closed {
-				token.Type = html.StartTagToken
-			}
-			token.Attr = attributes(token)
-			if nesting.start(token) {
-				body.write(token)
-			}
-			if closed && nesting.end(token.Data) {
-				body.write(html.Token{Type: html.EndTagToken, Data: token.Data})
-			}
-		case html.EndTagToken:
-			if nesting.end(token.Data) {
-				body.write(token)
-			}
-		default:
-			body.write(token)
-		}
+		body.read(tokenizer.Token())
 	}
 	return body.richText()
+}
+
+// cleaned is a body as it is cleaned, one tag after another.
+type cleaned struct {
+	projection
+	nesting *nesting
+	tables  tables
+}
+
+func newCleaned() *cleaned {
+	nesting := newNesting()
+	return &cleaned{projection: projection{links: links{nesting: nesting}}, nesting: nesting}
+}
+
+func (c *cleaned) read(token html.Token) {
+	switch token.Type {
+	case html.StartTagToken, html.SelfClosingTagToken:
+		closed := token.Type == html.SelfClosingTagToken && !voidElements[token.Data]
+		if closed {
+			token.Type = html.StartTagToken
+		}
+		token.Attr = attributes(token)
+		if !c.tables.start(&token) {
+			head := c.tables.group() == "thead" && token.Data != "caption"
+			c.read(html.Token{Type: html.EndTagToken, Data: "table"})
+			c.read(html.Token{Type: html.StartTagToken, Data: "table"})
+			if head { // Its rows go on in one. The parser opens any other part by itself.
+				c.read(html.Token{Type: html.StartTagToken, Data: "thead"})
+			}
+			c.tables.start(&token)
+		}
+		if c.nesting.start(token) {
+			c.write(token)
+		}
+		if closed {
+			c.read(html.Token{Type: html.EndTagToken, Data: token.Data})
+		}
+	case html.EndTagToken:
+		if c.tables.end(token.Data) && c.nesting.end(token.Data) {
+			c.write(token)
+		}
+	default:
+		c.write(token)
+	}
 }
 
 // attributes are those of token that are safe to keep, by rules the policy
@@ -74,6 +97,8 @@ func attributes(token html.Token) []html.Attribute {
 			if !stillURL(attr.Val) {
 				continue
 			}
+		case attr.Key == "colspan" && span(attr.Val, maxColspan) == 0, attr.Key == "rowspan" && span(attr.Val, maxRowspan) == 0:
+			continue
 		case attr.Key == "style":
 			attr.Val = permittedStyles(token.Data, attr.Val)
 			if attr.Val == "" {
