@@ -122,6 +122,8 @@ describe("the shortcuts of the commands", () => {
     ["Ctrl+.", { key: ".", code: "Period", ...ctrl }, "copy id"],
     ["Ctrl+Shift+comma, which types <", { key: "<", code: "Comma", ...shift }, "copy url"],
     ["Ctrl+Shift+comma on a German keyboard, which types ;", { key: ";", code: "Comma", ...shift }, "copy url"],
+    // where a key is comes before what it types: by that alone this one is Ctrl+., another command's
+    ["Ctrl+Shift+comma on a French keyboard, which types .", { key: ".", code: "Comma", ...shift }, "copy url"],
     ["Ctrl+Shift+', which types a double quote", { key: '"', code: "Quote", ...shift }, "copy title"],
     ["Ctrl+Shift+' on a German keyboard, whose ' is Shift+#", { key: "'", code: "Backslash", ...shift }, "copy title"],
     ["Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...ctrl }, "delete"],
