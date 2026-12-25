@@ -4,8 +4,10 @@ import { seedAccount } from "@/store/user/fake-account";
 import { act, createContext, useContext, useMemo } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { IssueDetail, ProjectRole, WorkspaceRole } from "@nerve/api-client";
+import { PowerKCommandRegistry } from "@/components/power-k/core/registry";
+import { ShortcutHandler } from "@/components/power-k/core/shortcut-handler";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/core/types";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { accountOf } from "@/store/member/fake-users";
@@ -251,6 +253,37 @@ it.each([
   expect(toasts).toHaveLength(0);
   await act(async () => clipboard.refuse(new DOMException("denied", "NotAllowedError")));
   expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "something_went_wrong_please_try_again" }]);
+});
+
+/** The keys of the page, heard by the palette's shortcuts over the work item's commands, until the test ends. */
+function hearShortcuts() {
+  const registry = new PowerKCommandRegistry();
+  registry.registerMultiple(commands);
+  const handler = new ShortcutHandler(
+    registry,
+    () => ctx,
+    () => {}
+  );
+  document.addEventListener("keydown", handler.handleKeyDown);
+  onTestFinished(() => {
+    document.removeEventListener("keydown", handler.handleKeyDown);
+    handler.destroy();
+  });
+}
+const press = (keys: KeyboardEventInit) =>
+  act(async () => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...keys }));
+  });
+
+it.each([
+  ["its number", { key: ".", code: "Period" }, "A-1"],
+  ["its title", { key: '"', code: "Quote", shiftKey: true }, "x"],
+  ["its address", { key: "<", code: "Comma", shiftKey: true }, `${window.location.origin}/ws/browse/A-1`],
+])("copies %s by the shortcut the palette shows", async (_, keys, copied) => {
+  await setup();
+  hearShortcuts();
+  await press({ ...keys, ctrlKey: true });
+  expect(write).toHaveBeenCalledExactlyOnceWith(copied);
 });
 
 it("current commands are visible on the first committed render without another store notification", async () => {
