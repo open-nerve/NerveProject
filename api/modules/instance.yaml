@@ -94,9 +94,7 @@ paths:
           content:
             application/json:
               schema:
-                description: >-
-                  An OpenAPI 3.1 document, the bytes of api/dist/openapi.yaml
-                  converted to JSON. Any JSON: the document is an open object.
+                description: An OpenAPI 3.1 document. Any JSON, the document being an open object.
         '304':
           description: Not modified; the copy the client holds is the document.
           headers:

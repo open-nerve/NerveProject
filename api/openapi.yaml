@@ -4,6 +4,7 @@ openapi: 3.1.0
 info:
   title: Nerve API
   version: v0
+  # 对外的那一份由 tools/public-api.mjs 在这段话之后写出全部错误码的目录，在每个操作的说明之后写出它自己的错误码
   description: |-
     The HTTP API of Nerve. The web app is one client of it; every account can
     use every endpoint the same way.
@@ -20,15 +21,26 @@ info:
     with a NUL character or with bytes that are not UTF-8 answer 400
     `bad_request`. The path and the query are checked before the token.
 
+    A request body is JSON of at most 1 MiB, unless the instance sets another
+    limit (`server.max_body_bytes`); a larger one answers 413
+    `payload_too_large`.
+
     ## Errors
 
-    Every operation lists the problem codes it can answer in
-    `x-problem-codes`; the top-level `x-problem-codes` can come from every
-    operation, `validation_failed` for its query parameters, and an operation
-    that needs a bearer token can also answer `unauthorized`. An operation
-    that lists `server_busy` answers it, 503, when it would wait too long for
-    its turn: send the same request again after the seconds `Retry-After`
-    gives.
+    An error is answered as `application/problem+json` (RFC 9457). Branch on
+    its `code`: a code has one status and one meaning. `detail` is a sentence
+    for people, and `errors` names the fields of the request it refuses. Each
+    operation lists the codes it can answer in `x-problem-codes`; the end of
+    its description gives them with their statuses, and the end of this text
+    every code with its meaning.
+
+    An operation that lists `server_busy` answers it, 503, when it would wait
+    too long for its turn: send the same request again after the seconds
+    `Retry-After` gives.
+
+    Every answer carries `X-Request-Id`: the one the request came with, if it
+    is 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The
+    instance's log has it: quote it when you report a problem.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -42,6 +54,39 @@ security:
 # 所有操作都可能返回的平台错误码（M2 设计 3.11）。validation_failed 在这里是因为每个操作都拒绝它没有声明的、
 # 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次
 x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error]
+# 错误码目录里的一句话取自 Go 的错误定义（api/problem-codes.json），那里没有现成一句的才写在这里：平台的码每次说的不同，
+# 签名地址的码不带 detail，计划模块的几个码有几种说法。tools/public-api.mjs 核它不多不少
+x-problem-code-notes:
+  bad_request: >-
+    The request cannot be read: a parameter is missing or has the wrong form,
+    the query cannot be decoded, or the body is not JSON of the operation's
+    shape.
+  unauthorized: There is no token, or it is invalid, expired or revoked.
+  forbidden: You may see this, but your role does not let you do it.
+  not_found: No operation has this path and method.
+  payload_too_large: The request body, or the file sent, is larger than the instance takes.
+  validation_failed: >-
+    A value is refused, or a query parameter is unknown or given twice;
+    `errors` names each.
+  rate_limited: Too many requests; try again after the seconds `Retry-After` gives.
+  internal_error: Something failed inside nerve; the instance's log has the cause.
+  server_busy: >-
+    The request would wait too long for its turn; send it again after the
+    seconds `Retry-After` gives.
+  asset.invalid_range: "`Range` is not one range of bytes inside the file."
+  asset.invalid_signature: The address is not one the instance signed for this method, or it has expired.
+  asset.invalid_upload: >-
+    The file sent does not have the size or the `Content-Type` that the
+    address was signed for.
+  asset.object_exists: A file was sent to this address before.
+  asset.object_not_found: No file was sent to this address, or it was removed.
+  asset.precondition_failed: The file is not the one that `If-Match` or `If-Unmodified-Since` asks for.
+  asset.transfer_timeout: The transfer took too long, or stood still for too long.
+  planning.archived: The cycle or module is archived.
+  planning.cycle_completed: The cycle is completed; it takes no work item, and only its order can change.
+  planning.cycle_not_completed: The cycle is not completed, so it cannot be archived nor its work items transferred.
+  planning.cycles_disabled: Cycles are turned off in this project.
+  planning.modules_disabled: Modules are turned off in this project.
 tags:
   - name: identity
     description: Accounts, sign-in and sessions.

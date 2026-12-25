@@ -60,10 +60,31 @@ func needsToken(op *openapi3.Operation) bool {
 	return op.Security != nil && len(*op.Security) > 0
 }
 
+// problemStatuses reads the status of each problem code from the file at
+// path, api/problem-codes.json, which is exported from the server's source.
+func problemStatuses(path string) (map[string]int, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Codes map[string]struct{ Status int }
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	statuses := make(map[string]int, len(file.Codes))
+	for code, problem := range file.Codes {
+		statuses[code] = problem.Status
+	}
+	return statuses, nil
+}
+
 // checkProblemCode fails a problem whose code op may not answer: the
-// top-level codes, op's own, and unauthorized when op needs a token. The
-// code is recorded for Main.
-func (c *Contract) checkProblemCode(op *openapi3.Operation, header http.Header, body []byte) error {
+// top-level codes, op's own, and unauthorized when op needs a token; and one
+// answered under another status than its code's. The code is recorded for
+// Main.
+func (c *Contract) checkProblemCode(op *openapi3.Operation, status int, header http.Header, body []byte) error {
 	if media, _, _ := mime.ParseMediaType(header.Get("Content-Type")); media != "application/problem+json" {
 		return nil
 	}
@@ -85,6 +106,9 @@ func (c *Contract) checkProblemCode(op *openapi3.Operation, header http.Header, 
 	}
 	if !slices.Contains(allowed, p.Code) {
 		return fmt.Errorf("problem code %q is not declared: %s may answer %q", p.Code, op.OperationID, allowed)
+	}
+	if c.statuses != nil && c.statuses[p.Code] != status {
+		return fmt.Errorf("problem code %q is answered as %d, api/problem-codes.json has it as %d", p.Code, status, c.statuses[p.Code])
 	}
 	answered.record(op.OperationID, p.Code)
 	return nil

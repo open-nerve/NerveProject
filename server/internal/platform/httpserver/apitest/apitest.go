@@ -27,6 +27,9 @@ import (
 type Contract struct {
 	doc    *openapi3.T
 	router routers.Router
+	// statuses are the statuses of the problem codes (api/problem-codes.json),
+	// nil for a document of this package's own tests that gives none.
+	statuses map[string]int
 }
 
 // Load reads api/dist/openapi.yaml and fails t unless it is a valid OpenAPI
@@ -37,14 +40,17 @@ func Load(t testing.TB) *Contract {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if c.statuses, err = problemStatuses(filepath.Join(apiDir(), "problem-codes.json")); err != nil {
+		t.Fatal(err)
+	}
 	return c
 }
 
 // CheckResponse fails t unless res, the response to req, is documented by
 // req's operation: the status, the Content-Type, the body schema and, for a
 // problem, a code the operation may answer (x-problem-codes, M2 design
-// 3.11). The code is recorded for Main. res.Body stays readable for the
-// caller.
+// 3.11) under the code's one status. The code is recorded for Main.
+// res.Body stays readable for the caller.
 func (c *Contract) CheckResponse(t testing.TB, req *http.Request, res *http.Response) {
 	t.Helper()
 	body, err := io.ReadAll(res.Body)
@@ -151,7 +157,7 @@ func (c *Contract) validateResponse(req *http.Request, status int, header http.H
 	if err := openapi3filter.ValidateResponse(context.Background(), in); err != nil {
 		return err
 	}
-	return c.checkProblemCode(route.Operation, header, body)
+	return c.checkProblemCode(route.Operation, status, header, body)
 }
 
 func (c *Contract) validateRequest(req *http.Request) error {

@@ -26,7 +26,7 @@ SQLC := CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc
 REDOCLY := REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true pnpm exec redocly
 # 每个模块一个描述文件 api/modules/<模块>.yaml，生成到该模块的 adapter/http/gen
 API_MODULES := $(basename $(notdir $(wildcard api/modules/*.yaml)))
-GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen
+GEN_GO_OUT := server/internal/platform/httpserver/apigen server/internal/modules/*/adapter/http/gen server/internal/modules/*/adapter/postgres/gen api/problem-codes.json
 GEN_WEB_OUT := api/dist web/packages/api-client/src/schema.gen.ts server/internal/platform/apidoc/openapi.json
 # 生成物必须已提交且没有差异；$(1) 是生成物的路径
 check-committed = test -z "$$(git status --porcelain -- $(1))" || { git status --short -- $(1); git --no-pager diff -- $(1); echo "生成物与接口描述不一致：执行 make gen，并提交生成的文件"; exit 1; }
@@ -128,10 +128,11 @@ tools: ## 安装锁定版本的 golangci-lint 到 ./bin（发布的档案核过�
 	echo "golangci-lint $(GOLANGCI_LINT_VERSION)：解出 $(BIN_DIR)/golangci-lint"
 
 .PHONY: gen
-gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、api/dist、TS 客户端
+gen: gen-go gen-web ## 重新生成全部代码：Go 接口层、错误码的状态、api/dist、对外的接口文档、TS 客户端
 
+# 最后一步从源码导出每个错误码的状态，gen-web 写对外的接口文档时读它；平时由同一个测试核两边相等
 .PHONY: gen-go
-gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码（只需要 Go）
+gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表，由 server/sqlc.yaml 生成查询代码，由源码导出 api/problem-codes.json（只需要 Go）
 	rm -f server/internal/platform/httpserver/apigen/*.gen.go server/internal/modules/*/adapter/http/gen/*.gen.go server/internal/modules/*/adapter/postgres/gen/*.go
 	cd server && $(OAPI_CODEGEN) -config internal/platform/httpserver/apigen/oapi-codegen.yaml ../api/common.yaml
 	@set -e; for m in $(API_MODULES); do \
@@ -142,11 +143,12 @@ gen-go: ## 由 api/ 生成 Go 接口层、请求体结构表和查询参数表�
 		$(BODYSHAPEGEN) -config $$gen/oapi-codegen.yaml -bodies $$gen/bodyshape.gen.go -params $$gen/paramshape.gen.go $(CURDIR)/api/modules/$$m.yaml; \
 	done
 	cd server && $(SQLC) generate
+	cd server && go test ./internal/archtest -count=1 -run '^TestProblemCodesFileIsTheSources$$' -update-problem-codes
 
 .PHONY: gen-web
-gen-web: ## 打包 api/dist/openapi.yaml，把它转成 JSON 的 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
+gen-web: ## 打包 api/dist/openapi.yaml，从它写出对外的接口文档 server/internal/platform/apidoc/openapi.json，生成 TS 客户端的类型（需要 Node）
 	$(REDOCLY) bundle --config api/redocly.yaml
-	$(REDOCLY) bundle api/dist/openapi.yaml -o server/internal/platform/apidoc/openapi.json --config api/redocly.yaml
+	node tools/public-api.mjs
 	pnpm --filter @nerve/api-client gen
 
 .PHONY: gen-check
@@ -157,7 +159,7 @@ gen-check-go: gen-go ## 重新生成 Go 接口层并检查（持续集成 server
 	@$(call check-committed,$(GEN_GO_OUT))
 
 .PHONY: gen-check-web
-gen-check-web: gen-web ## 重新生成 api/dist 和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
+gen-check-web: gen-web ## 重新生成 api/dist、对外的接口文档和 TS 类型，lint api/dist，并检查（持续集成 web 任务）
 	$(MAKE) lint-api
 	@$(call check-committed,$(GEN_WEB_OUT))
 

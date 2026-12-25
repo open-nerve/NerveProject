@@ -1,5 +1,6 @@
 # Redocly CLI 配置：make gen-web 执行 redocly bundle --config api/redocly.yaml；make lint-api 以这里的规则
-# lint 打包之后的 api/dist/openapi.yaml（客户端与文档页看到的那一份）。路径相对于本文件所在的目录。
+# lint 打包之后的 api/dist/openapi.yaml（客户端照它生成，文档页看到的那一份由 tools/public-api.mjs 从它写出）。
+# 路径相对于本文件所在的目录。
 telemetry: off
 apis:
   nerve:
