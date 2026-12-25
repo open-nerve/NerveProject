@@ -314,13 +314,13 @@ describe("signing out with a work item open", () => {
   };
   describe.each([
     ["its last edit", "title", editTitle, { name: "Mine" }],
-    ["a comment", "comment", sendComment, { comment_html: expect.stringContaining("Mine") }],
+    ["a comment", "comment", sendComment, { comment_html: expect.stringContaining("Mine"), attachment_ids: [] }],
   ] as const)("whose peek has closed at the press on the menu, and sent %s", (_what, text, send, body) => {
     const signingOut = async () => {
       await openDetail("peek");
       const { held, answer } = await send();
       await closings["a press outside"]();
-      expect([peeked(), held.map((call) => call.body)]).toEqual([false, [expect.objectContaining(body)]]);
+      expect([peeked(), held.map((call) => call.body)]).toEqual([false, [body]]);
       await signOut();
       expect([asked(), outs()]).toEqual([false, 0]);
       return { held, answer };
