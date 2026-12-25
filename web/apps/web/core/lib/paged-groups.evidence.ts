@@ -13,14 +13,18 @@ import type {
   Row,
 } from "./paged-groups";
 
-export type RowEvidence = { rows: readonly Row[]; complete: boolean };
-export type ReadEvidence = { whole: boolean; parts: { part: PagePart; rows: readonly Row[]; range: PageRange }[] };
-export type CounterEvidence = {
+export type RowEvidence = Readonly<{ rows: readonly Row[]; complete: boolean }>;
+/** What one read gave: one for all the counters it set, in every value since. */
+export type ReadEvidence = Readonly<{
+  whole: boolean;
+  parts: readonly Readonly<{ part: Readonly<PagePart>; rows: readonly Row[]; range: Readonly<PageRange> }>[];
+}>;
+export type CounterEvidence = Readonly<{
   sourceID: number;
   held: RowEvidence;
   read?: ReadEvidence;
-  confirmed: ReadonlyMap<string, { updatedAt: string | null; member: boolean }>;
-};
+  confirmed: ReadonlyMap<string, Readonly<{ updatedAt: string | null; member: boolean }>>;
+}>;
 export function counterKey(ref: CounterRef): string {
   return JSON.stringify([ref.kind, "group" in ref ? ref.group : null, "subgroup" in ref ? ref.subgroup : null]);
 }
@@ -164,26 +168,32 @@ export function heldCounterSources(value: PagedGroups | undefined): ReadonlySet<
   );
 }
 
-/** Extract untouched raw evidence before any rows are merged or confirmed. */
+/** Extract untouched raw evidence before any rows are merged or confirmed; frozen all through, as counters share it. */
 export function pageEvidence(answer: PageAnswer): ReadEvidence {
-  return {
-    whole: answer.read.part === null,
-    parts: answer.read.rowParts.map((part) => {
-      const group = answer.groups.get(part.group);
-      const rows = (part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup))?.rows ?? [];
-      return { part, rows, range: answer.read.ranges.get(JSON.stringify([part.group, part.subgroup]))! };
-    }),
-  };
+  const parts = answer.read.rowParts.map((part) => {
+    const group = answer.groups.get(part.group);
+    const rows = (part.subgroup === undefined ? group : group?.subgroups?.get(part.subgroup))?.rows ?? [];
+    return Object.freeze({ part, rows, range: answer.read.ranges.get(JSON.stringify([part.group, part.subgroup]))! });
+  });
+  return Object.freeze({ whole: answer.read.part === null, parts: Object.freeze(parts) });
 }
 
-/** A strictly later fact supersedes this operation only for this counter's own source. */
-export function counterSupersedes(source: CounterEvidence, change: ConfirmedIssueChange): boolean {
-  if (!change.after) return false;
-  const newer = (version: string) => compareIssueTime(version, change.after!.updated_at) > 0;
-  const fact = source.confirmed.get(change.id);
-  return Boolean(
-    (fact?.updatedAt && newer(fact.updatedAt)) ||
-    source.held.rows.some((row) => row.id === change.id && newer(row.updatedAt)) ||
-    source.read?.parts.some((entry) => entry.rows.some((row) => row.id === change.id && newer(row.updatedAt)))
-  );
+/**
+ * Whether a counter's source has a strictly later fact of the work item, which supersedes the change for this counter
+ * alone. A read is looked through once for all the counters that share it.
+ */
+export function counterSupersedes({ id, after }: ConfirmedIssueChange): (source: CounterEvidence) => boolean {
+  if (!after) return () => false;
+  const newer = (version: string) => compareIssueTime(version, after.updated_at) > 0;
+  const hasNewer = (rows: readonly Row[]) => rows.some((row) => row.id === id && newer(row.updatedAt));
+  const reads = new Map<ReadEvidence, boolean>();
+  const readHasNewer = (read: ReadEvidence): boolean => {
+    const known = reads.get(read) ?? read.parts.some((part) => hasNewer(part.rows));
+    reads.set(read, known);
+    return known;
+  };
+  return ({ confirmed, held, read }) => {
+    const version = confirmed.get(id)?.updatedAt;
+    return (!!version && newer(version)) || hasNewer(held.rows) || (!!read && readHasNewer(read));
+  };
 }

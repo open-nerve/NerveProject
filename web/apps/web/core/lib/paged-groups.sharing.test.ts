@@ -32,9 +32,15 @@ function moved(value: PagedGroups, id = "A-high-1"): PagedGroups {
   return confirmGroups(value, change, context, new Set([1])).value;
 }
 const shown = (value: PagedGroups, part: PagePart) => cell(value, part).rows.map((row) => row.id);
+const evidence = (value: PagedGroups) => [...value.counterEvidence!.values()];
 /** How many writes each counter knows of since its source was read; the same of all of them. */
-const known = (value: PagedGroups) =>
-  new Set([...value.counterEvidence!.values()].map(({ confirmed }) => confirmed.size));
+const known = (value: PagedGroups) => new Set(evidence(value).map(({ confirmed }) => confirmed.size));
+const reads = (value: PagedGroups) => new Set(evidence(value).map(({ read }) => read));
+/** Every row the counters know of, once for each object there is of it. */
+const rows = (value: PagedGroups) =>
+  new Set(evidence(value).flatMap(({ held, read }) => held.rows.concat(read!.parts.flatMap((part) => part.rows))));
+const frozen = (one: unknown): boolean =>
+  one === null || typeof one !== "object" || (Object.isFrozen(one) && Object.values(one).every(frozen));
 
 describe("what a change leaves as it was", () => {
   it("a write's: every cell but the two it moves the work item between, and their other rows", () => {
@@ -89,5 +95,27 @@ describe("what a change leaves as it was", () => {
       for (const group of COLUMNS) expect(marked.groups.get(group)).toBe(value.groups.get(group));
       expect(markStale(marked, [place])).toBe(marked);
     }
+  });
+});
+
+describe("what a list's counters are counted by", () => {
+  it("is one copy of the rows nerve gave, however many counters the read set", () => {
+    const next = moved(board());
+    expect(evidence(next), "the list, its columns, cells and lanes").toHaveLength(1 + 3 + 6 + 2);
+    expect(reads(next).size).toBe(1);
+    expect(rows(next).size, "two rows of each of the six cells").toBe(12);
+  });
+
+  it("is of each read its own: a cell's page beside the board's", () => {
+    const value = moved(board());
+    const { nextCursor, cursorBoundary } = cell(value, FROM);
+    const page = nerve.page({ ...BOARD, group_key: "A", sub_group_key: "high", cursor: nextCursor! });
+    const next = mergePages(value, decodePage(page, pageMeta(FROM, cursorBoundary), context), context);
+    expect(reads(next).size).toBe(2);
+    expect(rows(next).size, "and the third row of the cell").toBe(13);
+  });
+
+  it("cannot be written, as each counter would then be told what another was", () => {
+    for (const { held, read } of evidence(moved(board()))) expect([frozen(held), frozen(read)]).toEqual([true, true]);
   });
 });

@@ -1,8 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, test } from "vitest";
 import { confirmGroups, decodePage, mergePages } from "./paged-groups";
-import { listContext, listIssue, pageMeta } from "@/store/issue/fake-issues";
-import { heldCounterSources } from "./paged-groups.evidence";
+import { listContext, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
+import { counterSupersedes, heldCounterSources, type CounterEvidence } from "./paged-groups.evidence";
 
 const context = listContext({ group_by: "state_id" });
 const x = listIssue("x", 20, { state_id: "B", updated_at: "2026-10-29T00:00:00Z" });
@@ -122,6 +122,45 @@ test("strictNewerWholePreservesMembershipAndAllLaneCounters", () => {
   expect(result.value.subgroupTotals).toEqual(raw.subgroupTotals);
   expect(result.value.groups).toEqual(raw.groups);
   expect(result.verifyIds).toEqual([]);
+});
+
+test("strictNewerWholeSupersedesTheChangeForGroupsThatDoNotHoldItsRowToo", () => {
+  const latest = { ...x, sort_order: 5, updated_at: "2026-10-30T00:00:00Z" };
+  const raw = decodePage(
+    {
+      total: 10,
+      groups: [
+        { key: "A", total: 5, data: [listIssue("a", 10, { state_id: "A" })], next_cursor: "A-next" },
+        { key: "B", total: 5, data: [latest], next_cursor: "B-next" },
+      ],
+    },
+    pageMeta(),
+    context
+  );
+  const before = { ...x, updated_at: "2026-10-28T00:00:00Z" };
+  const change = { id: "x", beforeSnapshot: { kind: "known" as const, issue: before }, after: { ...x, state_id: "A" } };
+  expect(confirmGroups(raw, change, context, new Set([raw.read.sourceID]))).toEqual({ value: raw, verifyIds: [] });
+});
+
+test("eachReadIsLookedThroughForALaterVersionByItself", () => {
+  const source = (sourceID: number, version?: string): CounterEvidence => ({
+    sourceID,
+    held: { rows: [], complete: false },
+    read: {
+      whole: true,
+      parts: [
+        {
+          part: { group: "B" },
+          rows: version ? [listRow("x", 20, version)] : [],
+          range: { lower: null, upper: null, complete: false },
+        },
+      ],
+    },
+    confirmed: new Map(),
+  });
+  const [later, same, without] = [source(1, "2026-10-30T00:00:00Z"), source(2, x.updated_at), source(3)];
+  const supersedes = counterSupersedes({ id: "x", beforeSnapshot: { kind: "unknown" }, after: x });
+  expect([later, same, without, later].map(supersedes)).toEqual([true, false, false, true]);
 });
 
 test("strictNewerPartialPreservesItsRowsWithoutClaimingUnansweredCounters", () => {

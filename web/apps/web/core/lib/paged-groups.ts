@@ -260,14 +260,22 @@ function counterRows(value: PagedGroups, ref: CounterRef): RowEvidence {
     complete: groups.every((group) => !group || group.nextCursor === null),
   });
 }
-function counterSource(value: PagedGroups, ref: CounterRef): CounterEvidence {
+/**
+ * What each counter of the value was counted by. One that the value says nothing of yet was counted by the rows it holds
+ * now and by the read it came with; what that read gave is one for all the counters it set, never a copy for each.
+ */
+function counterSources(value: PagedGroups): (ref: CounterRef) => CounterEvidence {
   const sourceID = value.read?.sourceID ?? 0;
   const read = value.counterEvidence
     ? [...value.counterEvidence.values()].find((source) => source.sourceID === sourceID)?.read
-    : value.read
-      ? pageEvidence({ ...value, read: value.read })
-      : undefined;
-  return structuredClone({ sourceID, held: counterRows(value, ref), read, confirmed: new Map() });
+    : value.read && pageEvidence({ ...value, read: value.read });
+  return (ref) =>
+    value.counterEvidence?.get(counterKey(ref)) ?? {
+      sourceID,
+      held: counterRows(value, ref),
+      read,
+      confirmed: new Map(),
+    };
 }
 
 /** Merge owns exactly the response write set; continuation totals replace local totals. */
@@ -278,16 +286,9 @@ export function mergePages(value: PagedGroups, answer: PageAnswer, context: List
     for (const part of answer.read.rowParts) {
       if (part.subgroup !== undefined) refs.push({ kind: "subgroup", subgroup: part.subgroup });
     }
-    for (const ref of refs) {
-      if (!draft.counterEvidence.has(counterKey(ref)))
-        draft.counterEvidence.set(counterKey(ref), counterSource(value, ref));
-    }
-    for (const ref of answer.read.resetCounters) {
-      draft.counterEvidence.set(counterKey(ref), {
-        ...counterSource(answer, ref),
-        read: structuredClone(pageEvidence(answer)),
-      });
-    }
+    const [held, answered] = [counterSources(value), counterSources(answer)];
+    for (const ref of refs) draft.counterEvidence.set(counterKey(ref), held(ref));
+    for (const ref of answer.read.resetCounters) draft.counterEvidence.set(counterKey(ref), answered(ref));
   }
   const parts = answer.read.part === null ? rowParts(value).concat(answer.read.rowParts) : answer.read.rowParts;
   for (const part of parts) {
@@ -336,8 +337,9 @@ export function applyGroupChange(
   const scopedIssue = change.after ?? before;
   if (context.scope !== "project" && scopedIssue && scopedIssue.workspace_id !== context.workspaceID)
     return { value, verifyIds: [] };
-  const superseded = (ref: CounterRef) =>
-    !options && counterSupersedes(value.counterEvidence?.get(counterKey(ref)) ?? counterSource(value, ref), change);
+  const source = counterSources(value);
+  const supersedes = counterSupersedes(change);
+  const superseded = (ref: CounterRef) => !options && supersedes(source(ref));
   if (!options && counters(value).every(superseded)) return { value, verifyIds: [] };
   const draft = new GroupsDraft(value);
   const result = draft.value;
@@ -368,7 +370,7 @@ export function applyGroupChange(
   for (const ref of refs) {
     if (superseded(ref)) continue;
     const next = issueMembership(change.after, context, ref);
-    const evidence = value.counterEvidence?.get(counterKey(ref)) ?? counterSource(value, ref);
+    const evidence = source(ref);
     draft.counterEvidence.set(counterKey(ref), evidence);
     const proven = !options ? priorCounterMembership(evidence, change, context, ref, heldSources) : undefined;
     if (proven?.inferred) verifyIds.add(change.id);
