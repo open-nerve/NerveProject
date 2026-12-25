@@ -37,6 +37,7 @@ import {
 } from "@/components/issues/issue-layouts/group-drop";
 import { KanbanIssueBlockLoader } from "@/components/ui/loader/layouts/kanban-layout-loader";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
@@ -103,6 +104,9 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
   const warnRefusal = useJoinRefusalWarning();
 
   const { issues } = useIssuesStore();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
   const failed = "currentList" in issues && !!issues.currentList?.error;
 
@@ -151,7 +155,13 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
 
           if (!source || !destination) return;
           // A drop into its column or its lane from another nerve refuses is not sent; the page says nerve's sentence.
-          const dropRefused = dropRefusal(source, destination, columnRefusal, laneRefusal);
+          const dropRefused = dropRefusal(
+            source,
+            destination,
+            getIssueById,
+            { groupBy: group_by, refusal: columnRefusal },
+            { groupBy: sub_group_by, refusal: laneRefusal }
+          );
           if (dropRefused) return warnRefusal(dropRefused);
 
           handleOnDrop(source, destination);
@@ -165,6 +175,9 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
     columnRef,
     groupId,
     sub_group_id,
+    group_by,
+    sub_group_by,
+    getIssueById,
     setIsDraggingOverColumn,
     orderBy,
     handleOnDrop,

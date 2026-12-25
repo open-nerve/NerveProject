@@ -303,6 +303,38 @@ it("sends no drop into a board's lane of a person who is no member, and says so"
   expect(toasts).toEqual(refused);
 });
 
+// It is his already: the drag takes it from the member alone, and nerve checks only who is assigned anew.
+it.each(layouts)(
+  "lets a work item a member shares with a former one be dragged into his group in the %s",
+  async (layout) => {
+    const x = listIssue("x", 1000, { assignee_ids: ["u-Ann", "u-Leo"] });
+    await list({ group_by: "assignee_id" }, { total: 1, groups: [group("u-Ann", [x]), group("u-Leo", [x])] });
+    await show({ layout, grouping: "assignees" });
+    await drag("x", ["u-Ann"], ["u-Leo"]);
+    expect(toasts).toEqual([]);
+    expect(tab.nerve.calls.map(({ body }) => body)).toEqual([{ assignee_ids: ["u-Leo"], sort_order: 65535 }]);
+  }
+);
+
+it("lets it be dragged into his lane of a board too", async () => {
+  const x = listIssue("x", 1000, { assignee_ids: ["u-Ann", "u-Leo"] });
+  await list(
+    { group_by: "priority", sub_group_by: "assignee_id" },
+    {
+      total: 1,
+      groups: [{ key: "none", total: 1, subgroups: [group("u-Ann", [x]), group("u-Leo", [x])] }],
+      subgroup_totals: [
+        { key: "u-Ann", total: 1 },
+        { key: "u-Leo", total: 1 },
+      ],
+    }
+  );
+  await show({ layout: "lanes", grouping: "priority", lanes: "assignees" });
+  await drag("x", ["none", "u-Ann"], ["none", "u-Leo"]);
+  expect(toasts).toEqual([]);
+  expect(tab.nerve.calls.map(({ body }) => body)).toEqual([{ assignee_ids: ["u-Leo"], sort_order: 65535 }]);
+});
+
 describe.each(layouts)("a former member's group in the %s", (layout) => {
   it.each([
     { to: "u-Leo", what: "reorders its work items", sends: { sort_order: 65555 } },

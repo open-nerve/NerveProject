@@ -29,6 +29,7 @@ import { cn } from "@nerve/utils";
 // components
 import { ListLoaderItemRow } from "@/components/ui/loader/layouts/list-layout-loader";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
@@ -97,6 +98,9 @@ export const ListGroup = observer(function ListGroup(props: Props) {
   const warnRefusal = useJoinRefusalWarning();
 
   const { issues } = useIssuesStore();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
   const { getGroupIssueCount, getPaginationData, getIssueLoader } = issues;
   const failed = "currentList" in issues && !!issues.currentList?.error;
 
@@ -173,7 +177,10 @@ export const ListGroup = observer(function ListGroup(props: Props) {
 
           if (!source || !destination) return;
           // A drop nerve refuses is not sent; the page says nerve's sentence (P7b R4).
-          const refusal = dropRefusal(source, destination, group.refusal);
+          const refusal = dropRefusal(source, destination, getIssueById, {
+            groupBy: group_by,
+            refusal: group.refusal,
+          });
           if (refusal) return warnRefusal(refusal);
 
           handleOnDrop(source, destination);
@@ -184,7 +191,18 @@ export const ListGroup = observer(function ListGroup(props: Props) {
         },
       })
     );
-  }, [group, orderBy, getGroupIndex, handleOnDrop, isExpanded, handleCollapsedGroups, warnRefusal, t]);
+  }, [
+    group,
+    group_by,
+    getIssueById,
+    orderBy,
+    getGroupIndex,
+    handleOnDrop,
+    isExpanded,
+    handleCollapsedGroups,
+    warnRefusal,
+    t,
+  ]);
   const isDragAllowed = group_by ? DRAG_ALLOWED_GROUPS.includes(group_by) : true;
   const canOverlayBeVisible = orderBy !== "sort_order";
 
