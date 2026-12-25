@@ -8,6 +8,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
+import { useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerLeave, GuardedPage, keptInput, leaveQuestion, View } from "@/components/common/fake-held-input";
 import type { Leaving } from "@/components/common/leave-guard";
@@ -93,12 +94,20 @@ describe("useSignOut", () => {
 type Kept = ReturnType<typeof keptInput>;
 const set = (input: Kept, now: Partial<Kept>) => act(async () => runInAction(() => Object.assign(input, now)));
 const onPeek = (leaving: Leaving) => leaving.kind === "peek";
+let navigate: NavigateFunction;
+/** The page's link and shortcuts, which go by the router. */
+function Router() {
+  navigate = useNavigate();
+  return null;
+}
+const go = (to: string | number) => act(async () => void (await navigate(to as string)));
 describe("useSignOut, in a workspace whose page keeps input", () => {
   /** A page of two views, the second a peek: a sign-out ends both. */
   const open = (page: Kept, peek = keptInput()) =>
     render(
       <GuardedPage at="/ws">
         <Page />
+        <Router />
         <View input={page} endsWith={() => true} />
         <View input={peek} endsWith={onPeek} />
       </GuardedPage>
@@ -180,6 +189,77 @@ describe("useSignOut, in a workspace whose page keeps input", () => {
     expect([signedOut(), outs(), leaveQuestion() === undefined], "saved meanwhile").toEqual([undefined, 0, false]);
     await answerLeave("discard");
     expect([signedOut(), outs()]).toEqual([true, 1]);
+  });
+
+  const saying = { type: "loading", title: "auth.sign_out.toast.saving" };
+  it("says that it saves once that has taken half a second, until nerve has it", async () => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(400);
+    expect(toasts).toEqual([]);
+    await pass(200);
+    expect(toasts).toEqual([saying]);
+    await pass(5_000);
+    expect([signedOut(), toasts]).toEqual([undefined, [saying]]);
+    await set(input, { saving: false });
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it("says nothing of a save that nerve has sooner", async () => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(400);
+    await set(input, { saving: false });
+    await pass(1_000);
+    expect([signedOut(), toasts]).toEqual([true, []]);
+  });
+
+  it.each<[string, (input: Kept) => Promise<unknown>, boolean]>([
+    ["nerve refuses it, and the user is asked", (input) => set(input, { saving: false, held: true }), true],
+    ["it takes too long, and the user is asked", () => pass(8_100), true],
+    ["the user goes to another page", () => go("/ws/other"), false],
+    ["the workspace is left", () => render(null), false],
+  ])("says no more that it saves once %s", async (_how, end, asks) => {
+    const input = keptInput({ saving: true });
+    await open(input);
+    const signedOut = await press();
+    await pass(600);
+    expect(toasts).toEqual([saying]);
+    await end(input);
+    expect([signedOut(), toasts, leaveQuestion() !== undefined]).toEqual([asks ? undefined : false, [], asks]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["a link", () => go("/ws/other")],
+    ["Back", () => go(-1)],
+    ["a link to what the page shows by its address", () => go("?shown=another")],
+  ])(
+    "is given up as the user goes elsewhere in the workspace by %s, and can be asked for there",
+    async (_how, leave) => {
+      const input = keptInput({ saving: true });
+      await open(input);
+      await go("/ws/here");
+      const signedOut = await press();
+      await leave();
+      expect(signedOut()).toBe(false);
+      await set(input, { saving: false });
+      await pass(9_000);
+      expect([outs(), leaveQuestion(), toasts]).toEqual([0, undefined, []]);
+      expect((await press())()).toBe(true);
+    }
+  );
+
+  it("asks nothing any more as the user goes Back with the question open", async () => {
+    await open(keptInput({ saving: true }));
+    await go("/ws/here");
+    const signedOut = await press();
+    await pass(8_100);
+    expect(leaveQuestion()).toBeDefined();
+    await go(-1);
+    await pass(400);
+    expect([signedOut(), outs(), leaveQuestion()]).toEqual([false, 0, undefined]);
   });
 
   it("waits for the last save of a view that has ended", async () => {

@@ -8,13 +8,23 @@
 // showed.
 
 /** A toast as a page shows it. */
-type Toast = { type: string; title: string; message: string };
+type Toast = { type: string; title: string; message?: string };
 
-/** Every toast shown so far, in order; a test empties it before each case. */
+/** Every toast shown so far and not dismissed by the page, in order; a test empties it before each case. */
 export const toasts: Toast[] = [];
+const ids = new WeakMap<Toast, string>();
+let count = 0;
 
-export const TOAST_TYPE = { SUCCESS: "success", ERROR: "error", WARNING: "warning" };
+export const TOAST_TYPE = { SUCCESS: "success", ERROR: "error", WARNING: "warning", LOADING: "loading" };
 
-export function setToast(toast: Toast) {
+export function setToast(toast: Toast): string {
+  const id = `toast-${++count}`;
+  ids.set(toast, id);
   toasts.push(toast);
+  return id;
+}
+
+export function dismissToast(id: string) {
+  const at = toasts.findIndex((toast) => ids.get(toast) === id);
+  if (at !== -1) toasts.splice(at, 1);
 }

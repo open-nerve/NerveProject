@@ -6,9 +6,10 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { computed, makeObservable, observable, runInAction, when } from "mobx";
 import { observer } from "mobx-react";
-import { useBlocker, type BlockerFunction, type Location } from "react-router";
+import { useBlocker, useLocation, useNavigation, type BlockerFunction, type Location } from "react-router";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+import { dismissToast, setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { AlertModalCore } from "@nerve/ui";
 
 /** What the user leaves: the page, by a navigation; the peek open; the notification previewed. */
@@ -37,18 +38,23 @@ type Asked = {
 
 /** How long a sign-out waits for a save: longer than nerve's own 4 s + 2 s (M2 design 3.5), as the logout does. */
 const SAVE_TIMEOUT_MS = 8_000;
+/** How long it waits before it says so: most saves take less. */
+const SILENT_MS = 500;
 
 class LeaveGuard {
   private readonly views = observable.set<View>([], { deep: false });
   question: Asked | undefined = undefined;
   /** What follows the user's answer. */
   answered: { follow: () => void } | undefined = undefined;
+  /** Whether a sign-out waits for a save. */
+  waiting = false;
   /** The sign-out that waits or is asked about, until it is known whether the user goes on with it. */
   private leavingSession: AbortController | undefined = undefined;
   constructor() {
     makeObservable(this, {
       question: observable.ref,
       answered: observable.ref,
+      waiting: observable,
       holding: computed,
       saving: computed,
     });
@@ -71,10 +77,10 @@ class LeaveGuard {
         () => this.views.delete(view)
       );
   };
-  /** A navigation begun while another question is open takes its place: a sign-out asked about is then given up. */
+  /** A leaving takes the place of what is asked already, and of a sign-out that waits: that one is given up. */
   ask(asked: Omit<Asked, "from">): void {
     const from = this.question ? this.question.from : document.activeElement;
-    if (this.question?.session) this.question.stay?.();
+    if (!asked.session) this.end();
     runInAction(() => {
       this.question = { ...asked, from };
     });
@@ -92,26 +98,30 @@ class LeaveGuard {
   /**
    * Whether the user goes on to sign out, which ends every view and what is still on its way: waits for the saves, and
    * asks about what is not saved once they have ended, or take too long. While a question is open, or a sign-out waits
-   * already, there is no other. Not once they have left the workspace meanwhile.
+   * already, there is no other. Not once they have gone elsewhere meanwhile (end).
    */
   async leaveSession(): Promise<boolean> {
     if (this.leavingSession || this.question) return false;
     const { signal } = (this.leavingSession = new AbortController());
+    runInAction(() => (this.waiting = true));
     await when(() => !this.saving, { timeout: SAVE_TIMEOUT_MS, signal }).catch(() => undefined);
+    runInAction(() => (this.waiting = false));
     const loses = this.saving || this.holding;
     const leaves = !signal.aborted && (!loses || (await this.lettingGo(signal)));
     this.leavingSession = undefined;
     return leaves;
   }
   private async lettingGo(signal: AbortSignal): Promise<boolean> {
-    if (this.question) return false;
     return new Promise((resolve) => {
       signal.addEventListener("abort", () => resolve(false));
       this.ask({ session: true, leave: () => resolve(true), stay: () => resolve(false) });
     });
   }
-  /** The workspace is left, and nothing is drawn any more to ask by: a sign-out from it is given up. */
-  end = (): void => this.leavingSession?.abort();
+  /** The user goes to another page, or leaves the workspace: a sign-out that waits or is asked about is given up. */
+  end = (): void => {
+    this.leavingSession?.abort();
+    if (this.question?.session) this.answer();
+  };
 }
 
 /** None outside the workspace's layout, where nothing keeps input: whatever is left there is left at once. */
@@ -122,11 +132,15 @@ const LeaveGuardContext = createContext<LeaveGuard | undefined>(undefined);
  * (useLeaveConfirmation), however they leave it: by a navigation, by what a page closes or replaces itself (useLeave),
  * or by signing out (useLeaveSession). One guard for the page: the router takes one blocker at a time, while a work
  * item's page and the peek above it each keep input. The workspace's layout holds it, around the menus that sign out
- * too, so that it ends with the session and the workspace, and a sign-out still waiting with it.
+ * too, so that it ends with the session and the workspace, and a sign-out still waiting with it: as with any navigation
+ * inside the workspace, from its first step on.
  */
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const [guard] = useState(() => new LeaveGuard());
-  useLayoutEffect(() => guard.end, [guard]);
+  const location = useLocation();
+  // That of the page the user is on his way to, while its code is read; it stays the same as he arrives.
+  const { key } = useNavigation().location ?? location;
+  useLayoutEffect(() => guard.end, [guard, key]);
   return (
     <LeaveGuardContext.Provider value={guard}>
       {children}
@@ -136,7 +150,7 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
 }
 
 const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
-  const { holding, question, answered } = guard;
+  const { holding, question, answered, waiting } = guard;
   // A microtask after the commit that takes the dialog away, as Headless UI has given the focus back by then: what
   // the answer leads to finds the page as if nothing had been asked, and its own focus holds.
   useEffect(() => {
@@ -146,9 +160,26 @@ const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
     <>
       {holding && <PageBlocker guard={guard} />}
       {question && <LeaveQuestion guard={guard} question={question} />}
+      {waiting && <SavingToast />}
     </>
   );
 });
+
+/** Says that a sign-out waits for a save, once that takes a while: nothing else on the page tells it. */
+function SavingToast() {
+  const { t } = useTranslation();
+  useEffect(() => {
+    let toast: string | undefined;
+    const timer = setTimeout(() => {
+      toast = setToast({ type: TOAST_TYPE.LOADING, title: t("auth.sign_out.toast.saving") });
+    }, SILENT_MS);
+    return () => {
+      clearTimeout(timer);
+      if (toast) dismissToast(toast);
+    };
+  }, [t]);
+  return null;
+}
 
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
