@@ -49,7 +49,8 @@ test("K14 (API): following README, the example compose takes an empty database t
   });
 
   // README's 日志: at most five files of 10 MB for each container, so an installation left running does not fill its disk.
-  const kept = { Type: "json-file", Config: { "max-size": "10m", "max-file": "5" } };
+  // Docker adds the log options of the host's daemon.json to them, if it has any.
+  const kept = { Type: "json-file", Config: expect.objectContaining({ "max-size": "10m", "max-file": "5" }) };
   expect(await logConfigs(installed.project), "how much of each container's log Docker keeps").toEqual({
     db: kept,
     migrate: kept,
