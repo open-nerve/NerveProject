@@ -5,17 +5,16 @@
  */
 import { useParams } from "react-router";
 import { followInSession, sessionGuard } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { EIssuesStoreType } from "@nerve/types";
 import type { TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import type { GroupDropLocation } from "@/components/issues/issue-layouts/group-drop";
 import { getIssueBlockId } from "@/components/issues/issue-layouts/utils";
 import { handleGroupDragDrop } from "@/components/issues/issue-layouts/group-drop";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 import { useIssueDetail } from "./store/use-issue-detail";
 import { useIssues } from "./store/use-issues";
 import { useIssuesActions } from "./use-issues-actions";
-import { useRefusalToast } from "./use-refusal-toast";
 import { useDropHighlight } from "./use-drop-highlight";
 
 type DNDStoreType =
@@ -43,7 +42,7 @@ export const useGroupIssuesDragNDrop = (
   const scope = JSON.stringify([storeType, orderBy, groupBy, subGroupBy]);
   const capture = useDetailScope(workspaceSlug ?? "", projectId, scope, true);
   const highlight = useDropHighlight(JSON.stringify([workspaceSlug, projectId, scope]));
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
 
   return async (source: GroupDropLocation, destination: GroupDropLocation) => {
     if (!dropIssue || !source.id || source.id === destination.id) return;
@@ -87,9 +86,7 @@ export const useGroupIssuesDragNDrop = (
               current
             );
         },
-        failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError)) refuse(error);
-        },
+        failed: refusedChange(source.id, current),
       }
     );
   };

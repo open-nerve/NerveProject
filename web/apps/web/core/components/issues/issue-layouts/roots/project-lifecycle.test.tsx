@@ -280,7 +280,7 @@ it.each(["list", "spreadsheet"] as const)(
     expect(document.querySelector("#issue-parent button.grid")?.getAttribute("aria-expanded")).toBe("false");
   }
 );
-it.each([true, false])("late drag deletion after host unmount says only its success (success=%s)", async (success) => {
+it.each([true, false])("late drag deletion after host unmount says how it went (success=%s)", async (success) => {
   await mount("kanban");
   await requestDelete();
   await act(async () => confirmDelete().click());
@@ -289,7 +289,9 @@ it.each([true, false])("late drag deletion after host unmount says only its succ
   await act(async () =>
     deletes()[0]!.answer(success ? new Response(null, { status: 204 }) : problem(403, "forbidden"))
   );
-  expect(toasts.map((toast) => toast.type)).toEqual(success ? ["success"] : []);
+  expect(toasts.map(({ type, title }) => [type, title])).toEqual([
+    success ? ["success", "common.success"] : ["error", "content_files.input.not_saved.change"],
+  ]);
 });
 
 it.each([5, 15] as const)(

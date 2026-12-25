@@ -12,8 +12,8 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // nerve imports
 import { EIssueFilterType, EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 import { useDropHighlight } from "@/hooks/use-drop-highlight";
 
 import type { EIssuesStoreType } from "@nerve/types";
@@ -96,7 +96,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   const host = JSON.stringify([workspaceSlug, projectId, layout, startDate, endDate]);
   const capture = useDetailScope(workspaceSlug ?? "", projectId, host, true);
   const highlight = useDropHighlight(host);
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const staleRefresh = useIssueListRefresh(
     issues.currentList,
     [...groups.keys()]
@@ -145,9 +145,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
         done: () => {
           if (current()) highlight(`issue-${issueId}`, false, current);
         },
-        failed: (error) => {
-          if (current()) refuse(error);
-        },
+        failed: refusedChange(issueId, current),
       }
     );
   };

@@ -9,9 +9,8 @@ import type { IssueChange } from "@nerve/types";
 import { useTranslation } from "@nerve/i18n";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
+import { useRefusedChange } from "../../use-late-refusal";
 import { useDetailScope } from "../use-detail-scope";
 
 export type TRelationIssueOperations = {
@@ -25,7 +24,7 @@ export function useRelationOperations(workspaceSlug: string, hostId: string): TR
   const detail = useIssueDetail();
   const project = detail.relation.getProjectId(hostId) ?? detail.issue.getIssueById(hostId)?.project_id;
   const capture = useDetailScope(workspaceSlug, project, hostId);
-  const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
   return useMemo(
     () => ({
       copyLink: (path: string) => copyLink(path, t("common.copied_to_clipboard")),
@@ -33,13 +32,11 @@ export function useRelationOperations(workspaceSlug: string, hostId: string): TR
         const current = capture();
         if (!current()) return;
         await followInSession(() => detail.updateIssue(ws, projectId, id, body), {
-          failed: (error) => {
-            if (current() && !(error instanceof SessionChangedError)) refusal(error);
-          },
+          failed: refusedChange(id, current),
         });
       },
       remove: (ws: string, projectId: string, id: string) => detail.removeIssue(ws, projectId, id),
     }),
-    [capture, detail, refusal, copyLink, t]
+    [capture, detail, refusedChange, copyLink, t]
   );
 }

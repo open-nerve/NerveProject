@@ -100,7 +100,8 @@
       "not_saved": {
         "title": "{name} 的标题没有保存",
         "description": "{name} 的描述没有保存",
-        "comment": "{name} 的评论没有保存"
+        "comment": "{name} 的评论没有保存",
+        "change": "{name} 的修改没有保存"
       }
     },
     "comment": {

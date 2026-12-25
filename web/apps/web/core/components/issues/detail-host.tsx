@@ -40,7 +40,7 @@ export const IssueDetailHost = observer(function IssueDetailHost({
     (!present && !root.verification.isUnsettled(issueId));
   const workspaceID = workspace?.id ?? "";
   const scope = JSON.stringify([workspaceSlug, workspaceID, projectId, issueId, identity, unavailable]);
-  const refusedLate = useLateRefusal(root, projectId, issueId);
+  const refusedLate = useLateRefusal(root, issueId);
   const owner = useMemo(
     () => ({
       root,

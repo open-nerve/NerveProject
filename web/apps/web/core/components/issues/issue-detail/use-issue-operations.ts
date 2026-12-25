@@ -8,28 +8,33 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { sessionGuard } from "@/lib/in-session";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../use-late-refusal";
 import type { TIssueOperations } from "./root";
 
-/** A reported refusal remains a refusal for editors and dialogs waiting for confirmation. */
-export function useDetailCommand(workspaceSlug: string, projectId: string | undefined, issueId: string) {
-  const capture = useDetailScope(workspaceSlug, projectId, issueId, true);
-  const refuse = useRefusalToast();
+/**
+ * Runs the commands of what is shown as scope: one work item, by its ID, or a list, which names with each command the
+ * work item it changes. A reported refusal remains a refusal for editors and dialogs waiting for confirmation.
+ */
+export function useDetailCommand(workspaceSlug: string, projectId: string | undefined, scope: string) {
+  const capture = useDetailScope(workspaceSlug, projectId, scope, true);
+  const refusedChange = useRefusedChange();
   return useCallback(
-    async <T>(command: () => Promise<T>): Promise<T> => {
+    async <T>(command: () => Promise<T>, issueId = scope): Promise<T> => {
       const current = capture();
       const inSession = sessionGuard();
       if (!current() || !inSession()) throw new SessionChangedError();
+      const refused = refusedChange(issueId, current);
       let result: T;
       try {
         result = await command();
       } catch (error) {
-        if (current() && inSession() && !(error instanceof SessionChangedError)) refuse(error);
+        refused(error);
         throw error;
       }
       if (!current() || !inSession()) throw new SessionChangedError();
       return result;
     },
-    [capture, refuse]
+    [capture, refusedChange, scope]
   );
 }
 
@@ -72,6 +77,7 @@ export function useIssueOperations(
           try {
             stored = await detail.updateIssue(ws, project, id, body);
           } catch (error) {
+            // Once the user has left the text, its host says so, and of the last save alone (useLateRefusal).
             if (current() && inSession() && !(error instanceof SessionChangedError)) refuse(error);
             throw error;
           }

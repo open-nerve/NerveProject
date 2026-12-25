@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/api-client", () => ({
   },
   publicClient: {},
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
 vi.mock("@nerve/propel/toast", () => ({
   TOAST_TYPE: { ERROR: "error" },
@@ -115,35 +115,38 @@ it("workspace draft never enters ordinary issue drag API", async () => {
   await probe.close();
 });
 
-it.each(["unmount", "route", "binding", "permissionABA"] as const)(
-  "late refusal after %s has no old toast",
-  async (change) => {
-    const probe = await mounted();
-    const request = await requestedIssue(
-      state.tab!.nerve,
-      () => probe.drop({ groupId: "", id: "x" }, { groupId: "", id: "n" }),
-      ["PATCH", "/api/v0/issues/x"]
-    );
-    if (change === "unmount") await probe.close();
-    if (change === "route") {
-      state.projectId = "B";
-      await probe.render();
-    }
-    if (change === "binding")
-      runInAction(() => {
-        state.tab!.app.issue.projectIssues.currentList = undefined;
-      });
-    if (change === "permissionABA") {
-      const { app, nerve, workspace, project } = state.tab!;
-      await loadProjects(nerve, app.projectRoot.project, workspace, []);
-      await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
-    }
-    request.call.answer(problem(403, "forbidden"));
-    await request.promise;
-    expect(state.toasts).toEqual([]);
-    if (change !== "unmount") await probe.close();
+const byNumber = { title: "content_files.input.not_saved.change A-1", type: "error", message: "errors.forbidden" };
+it.each([
+  { change: "unmount", said: [byNumber] },
+  { change: "route", said: [byNumber] },
+  { change: "binding", said: [byNumber] },
+  { change: "permissionABA", said: [] },
+] as const)("late refusal after $change says $said", async ({ change, said }) => {
+  const probe = await mounted();
+  const request = await requestedIssue(
+    state.tab!.nerve,
+    () => probe.drop({ groupId: "", id: "x" }, { groupId: "", id: "n" }),
+    ["PATCH", "/api/v0/issues/x"]
+  );
+  if (change === "unmount") await probe.close();
+  if (change === "route") {
+    state.projectId = "B";
+    await probe.render();
   }
-);
+  if (change === "binding")
+    runInAction(() => {
+      state.tab!.app.issue.projectIssues.currentList = undefined;
+    });
+  if (change === "permissionABA") {
+    const { app, nerve, workspace, project } = state.tab!;
+    await loadProjects(nerve, app.projectRoot.project, workspace, []);
+    await loadProjects(nerve, app.projectRoot.project, workspace, [project]);
+  }
+  request.call.answer(problem(403, "forbidden"));
+  await request.promise;
+  expect(state.toasts).toEqual(said);
+  if (change !== "unmount") await probe.close();
+});
 it("current refusal is localized by problem code", async () => {
   const probe = await mounted();
   const request = await requestedIssue(

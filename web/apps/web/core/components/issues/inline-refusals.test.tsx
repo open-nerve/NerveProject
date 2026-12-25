@@ -14,7 +14,7 @@ import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "inline" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", () => ({ rootStore: {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -100,14 +100,16 @@ for (const kind of ["row", "table", "range"] as const) {
     expect(toasts.map((toast) => toast.message)).toEqual(["errors.forbidden"]);
     expect(tab.app.issue.issues.getIssueById("x")).toMatchObject(source());
   });
-  it(`${kind} suppresses a refusal after its host unmounts`, async () => {
+  it(`${kind} announces a refusal once by the work item's number after its host unmounts`, async () => {
     const write = await change(kind);
     await act(async () => renderer.render(null));
     await act(async () => {
       write.answer(problem(403, "forbidden"));
       await vi.advanceTimersByTimeAsync(20);
     });
-    expect(toasts).toEqual([]);
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change A-1", message: "errors.forbidden" },
+    ]);
   });
   it(`${kind} cannot revive a pending error after project permission disappears and returns`, async () => {
     const write = await change(kind);

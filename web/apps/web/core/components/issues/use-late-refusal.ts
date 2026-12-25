@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { isRefusal } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
@@ -7,11 +8,49 @@ import { sessionGuard } from "@/lib/in-session";
 import type { IssueRootStore } from "@/store/issue/root.store";
 
 /**
+ * What a toast names a work item by, once nothing is left that shows it. None once it is deleted, with its parent too,
+ * or in a project that is no longer the user's: there is nothing left to save anything to.
+ */
+function numberOf(root: IssueRootStore, issueId: string): string | undefined {
+  // While it waits to be read again it is held still, when getIssueById gives no work item.
+  const issue = root.issues.isGone(issueId) ? undefined : root.issues.held(issueId);
+  const identifier = issue && root.rootStore.projectRoot.project.getProjectIdentifierById(issue.project_id);
+  return identifier ? `${identifier}-${issue.sequence_id}` : undefined;
+}
+
+/**
+ * Gives, for a change of a work item as it is sent, what hears why nerve refused it. While what the change was made in
+ * is shown, that says so: by tell, or else in a toast. The user may leave it without waiting, a row by scrolling alone,
+ * and the change goes on: nothing is left there to say so then, and the toast names the work item. A change is not
+ * spoken of once its session is over, or the user's permission is no longer the one it was sent under.
+ */
+export function useRefusedChange() {
+  const { rootIssueStore: root } = useIssueDetail();
+  const refuse = useRefusalToast();
+  const refuseLate = useRefusalToast("content_files.input.not_saved.change");
+  return (issueId: string, shown: () => boolean, tell: (error: unknown) => void = refuse) => {
+    const inSession = sessionGuard();
+    const issue = root.issues.held(issueId);
+    const permission = () => root.permissionReads.identity(issue?.workspace_id, issue ? [issue.project_id] : [], true);
+    const sentUnder = permission();
+    return (error: unknown) => {
+      if (!root.active || !inSession() || error instanceof SessionChangedError) return;
+      if (shown()) {
+        tell(error);
+        return;
+      }
+      const name = permission() === sentUnder ? numberOf(root, issueId) : undefined;
+      if (name) refuseLate(error, { name });
+    };
+  };
+}
+
+/**
  * Says in a toast on which work item nerve refused to save a title, a description or a comment, once the user has left
  * the detail it was written in: what was sent goes on without asking them to stay (useLeaveConfirmation), and nothing is
  * left there to say so. While the detail is shown, it says so itself (useIssueOperations, the comment's form).
  */
-export function useLateRefusal(root: IssueRootStore, projectId: string, issueId: string) {
+export function useLateRefusal(root: IssueRootStore, issueId: string) {
   const title = useRefusalToast("content_files.input.not_saved.title");
   const description = useRefusalToast("content_files.input.not_saved.description");
   const comment = useRefusalToast("content_files.input.not_saved.comment");
@@ -27,15 +66,11 @@ export function useLateRefusal(root: IssueRootStore, projectId: string, issueId:
       if (state.shown || !inSession() || error instanceof SessionChangedError) return;
       // Told that a comment was not saved that nerve has after all, the user would send it a second time.
       if (what === "comment" && !isRefusal(error)) return;
-      // By its number, which it has while it waits to be read again too, when getIssueById gives no work item.
-      const sequence = root.issues.held(issueId)?.sequence_id;
-      const identifier = root.rootStore.projectRoot.project.getProjectIdentifierById(projectId);
-      // Deleted by now, or in a project that is no longer the user's: there is nothing left to save it to.
-      if (!sequence || !identifier) return;
-      say.current[what](error, { name: `${identifier}-${sequence}` });
+      const name = numberOf(root, issueId);
+      if (name) say.current[what](error, { name });
     };
     return { state, refused };
-  }, [root, projectId, issueId]);
+  }, [root, issueId]);
   useLayoutEffect(() => {
     detail.state.shown = true;
     return () => {

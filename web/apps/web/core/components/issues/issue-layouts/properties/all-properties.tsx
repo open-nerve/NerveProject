@@ -57,9 +57,10 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
   const { workspaceSlug } = useParams();
 
   const run = useDetailCommand(workspaceSlug ?? "", issue.project_id, issue.id);
-  const change = (data: IssueChange) => {
-    if (updateIssue) void run(() => updateIssue(issue.project_id, issue.id, data)).catch(() => undefined);
+  const send = async (data: IssueChange) => {
+    if (updateIssue) await run(() => updateIssue(issue.project_id, issue.id, data));
   };
+  const change = (data: IssueChange) => void send(data).catch(() => undefined);
 
   // derived values
   const stateDetails = getStateById(issue.state_id);
@@ -67,10 +68,8 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
 
   const handleState = (stateId: string) => change({ state_id: stateId });
   const handlePriority = (value: TIssuePriorities) => change({ priority: value });
-  // The label picker owns its confirmation and refusal; keep its rejected promise intact.
-  const handleLabel = async (ids: string[]) => {
-    if (updateIssue) await updateIssue(issue.project_id, issue.id, { label_ids: ids });
-  };
+  // The label picker waits for its change, and keeps what was typed in it if that is refused.
+  const handleLabel = (ids: string[]) => send({ label_ids: ids });
   const handleAssignee = (ids: string[]) => change({ assignees: assigneeSetChange(issue.assignee_ids, ids) });
   const handleStartDate = (date: Date | null) => change({ start_date: date ? renderFormattedPayloadDate(date) : null });
   const handleTargetDate = (date: Date | null) =>

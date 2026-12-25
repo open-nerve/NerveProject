@@ -17,7 +17,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useRefusalMessage, useRefusalToast } from "@/hooks/use-refusal-toast";
-import { SessionChangedError } from "@/lib/auth/token-manager";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 import type { IssueSearchQuery } from "@/services/issue/issue-search.service";
 import type { IssueReadToken } from "@/store/issue/root.store";
 import { IssueSearchModalEmptyState } from "./issue-search-modal-empty-state";
@@ -99,6 +99,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const [selection, setSelection] = useState<{ owner: typeof owner; choices: Choice[] }>({ owner, choices: [] });
   const [pendingOwner, setPendingOwner] = useState<typeof owner>();
   const refusal = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const refusalMessage = useRefusalMessage();
   useLayoutEffect(() => {
     owner.active = isOpen;
@@ -147,6 +148,9 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
   const submit = async () => {
     if (!current() || owner.submitting || !selected.length) return;
     const ids = selected.map((choice) => choice.id);
+    // The work item that the chosen ones join, by one change of it. A page has none, and changes each of them: which of
+    // those are refused is said by the dialog alone, as long as it is open.
+    const refused = refusedChange(searchParams.issue_id ?? "", current);
     owner.submitting = true;
     setPendingOwner(owner);
     try {
@@ -160,7 +164,7 @@ const ExistingIssuesSelection = observer(function ExistingIssuesSelection({
       if (confirmed.size === ids.length) close();
       else refusal(answer.failures[0]?.error ?? new Error("Selection was not confirmed"));
     } catch (error) {
-      if (current() && !(error instanceof SessionChangedError)) refusal(error);
+      refused(error);
     } finally {
       owner.submitting = false;
       if (current()) setPendingOwner(undefined);

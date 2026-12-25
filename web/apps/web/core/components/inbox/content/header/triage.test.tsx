@@ -223,6 +223,21 @@ describe("the selection after a triage (R14)", () => {
     expect(document.activeElement).toBe(rowOf("i-z"));
   });
 
+  it("is refused by its number once the user is on another work item, which keeps the selection and the focus", async () => {
+    await opened([x, y, z], detailOf("x", { intake: snoozed }));
+    await chooseFromMenu("wide", "inbox_issue.actions.unsnooze");
+    await callTo("POST", TRIAGE("i-x"));
+    await pressByKeyboard(rowOf("i-z"));
+    await settled();
+    await answer(callTo("POST", TRIAGE("i-x")), problem(503, "server_busy"));
+    await settled();
+    expect(toasts).toEqual([
+      { type: "error", title: "content_files.input.not_saved.change", message: "errors.server_busy" },
+    ]);
+    expect(selected()).toBe("i-z");
+    expect(document.activeElement).toBe(rowOf("i-z"));
+  });
+
   // H20 (page): a browser's router draws the address in a transition, which nerve's answer can come before; one act
   // holds React's drawing until it ends, the address the user went to the window's alone meanwhile. The user goes to
   // x, the row before y, never to z, the row the triage leaves y for, which a replace would put in his place; the

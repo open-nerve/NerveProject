@@ -259,7 +259,7 @@ it.each([403, 409, 422])(
     if (status === 403) expect(toasts[0]!.message).toBe("errors.forbidden");
   }
 );
-it("a retired command refusal cannot notify another route or a later session", async () => {
+it("a retired command refusal cannot notify a later session", async () => {
   await setup();
   await start("change_work_item_state", "new");
   await act(async () => until(() => patches().length === 1, "old command"));

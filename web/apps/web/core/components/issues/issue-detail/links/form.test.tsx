@@ -15,7 +15,7 @@ import { IssueDetailHost } from "../../detail-host";
 import { IssueLinkCreateUpdateModal } from "./create-update-link-modal";
 import type { TLinkOperations } from "./types";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "links" } }, publicClient: {} }));
 vi.mock("@/lib/store-context", async () => ({
@@ -200,4 +200,14 @@ it("a link confirmed after its host ended reports nothing", async () => {
   await act(async () => sent.answer());
   expect(toasts).toHaveLength(0);
   expect(close).not.toHaveBeenCalled();
+});
+it("a link refused once its form is gone is told of by the work item's number", async () => {
+  await render();
+  await fill("https://example.test/");
+  await submit();
+  await tab.render(null);
+  await act(async () => sent.refuse(new ApiError(409, { status: 409, code: "issue.link_exists", title: "Conflict" })));
+  expect(toasts).toEqual([
+    { type: "error", title: "content_files.input.not_saved.change A-1", message: "errors.issue_link_exists" },
+  ]);
 });

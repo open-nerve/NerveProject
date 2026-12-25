@@ -14,11 +14,11 @@ import type { EmojiReactionType } from "@nerve/propel/emoji-reaction";
 import { cn } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useSends } from "@/hooks/use-sends";
 import { followInSession } from "@/lib/in-session";
 import { DetailResourceError } from "@/components/issues/issue-detail-widgets/resource-error";
 import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "@/components/issues/use-late-refusal";
 
 type IssueReactionProps = {
   workspaceSlug: string;
@@ -47,7 +47,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
   const detail = useIssueDetail();
   const { reaction } = detail;
   const { getUserDetails } = useMember();
-  const refuse = useRefusalToast();
+  const refusedChange = useRefusedChange();
   const scope = useDetailScope(workspaceSlug, projectId, issueId);
   const reactionIds = reaction.getReactionsByIssueId(issueId);
   const userReactions = new Set(reaction.reactionsByUser(issueId, currentUser.id).map((row) => row.reaction));
@@ -61,11 +61,7 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
           userReactions.has(value)
             ? detail.removeReaction(workspaceSlug, projectId, issueId, value)
             : detail.createReaction(workspaceSlug, projectId, issueId, value),
-        {
-          failed: (error) => {
-            if (current()) refuse(error);
-          },
-        }
+        { failed: refusedChange(issueId, current) }
       )
     );
   };

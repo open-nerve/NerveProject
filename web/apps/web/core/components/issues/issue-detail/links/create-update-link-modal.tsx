@@ -15,10 +15,10 @@ import { useTranslation } from "@nerve/i18n";
 // nerve types
 import { Button } from "@nerve/propel/button";
 import { followInSession } from "@/lib/in-session";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useFormRefusal } from "@/lib/form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { useDetailScope } from "../../issue-detail-widgets/use-detail-scope";
+import { useRefusedChange } from "../../use-late-refusal";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // nerve ui
 import { ModalCore, ModalTitle } from "@nerve/ui";
@@ -102,6 +102,7 @@ function LinkForm({
   const [isSubmitting, setSubmitting] = useState(false);
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   const refusal = useFormRefusal(["url", "title"], { "issue.link_exists": "url" });
+  const refusedChange = useRefusedChange();
 
   const finishClose = () => {
     setIssueLinkData(null);
@@ -133,10 +134,9 @@ function LinkForm({
             });
           if (current()) finishClose();
         },
-        failed: (error) => {
-          if (current() && !(error instanceof SessionChangedError))
-            refusal(error, (field, message) => setError(field, { type: "server", message }));
-        },
+        failed: refusedChange(issueId, current, (error) =>
+          refusal(error, (field, message) => setError(field, { type: "server", message }))
+        ),
       }
     );
   };
