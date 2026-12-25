@@ -22,8 +22,7 @@ import {
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
 import { TableDragStatePlugin } from "../plugins/drag-state";
-import { TableColumnDragHandlePlugin } from "../plugins/drag-handles/column/plugin";
-import { TableRowDragHandlePlugin } from "../plugins/drag-handles/row/plugin";
+import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
 import { TableEditingPlugin } from "../plugins/table-editing";
 import { TableView } from "./table-view";
