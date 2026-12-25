@@ -34,6 +34,7 @@ var typeNames = []string{"null", "boolean", "integer", "number", "string", "arra
 
 // node is one bodyshape.Node before it is written out.
 type node struct {
+	built    bool     // false while the node is only reserved for its schema
 	types    []string // JSON types; empty accepts any
 	format   string   // checker name, or ""
 	props    map[string]int
@@ -134,7 +135,7 @@ func (g *generator) add(ref *openapi3.SchemaRef, at string) (int, error) {
 	i := len(g.nodes)
 	g.nodes = append(g.nodes, node{}) // reserved first: a schema may refer to itself
 	g.seen[s] = i
-	n := node{extra: open, items: open}
+	n := node{built: true, extra: open, items: open}
 	if s.Type != nil {
 		for _, t := range s.Type.Slice() {
 			if !slices.Contains(typeNames, t) {
@@ -195,7 +196,8 @@ func (g *generator) add(ref *openapi3.SchemaRef, at string) (int, error) {
 }
 
 // addNullable handles anyOf: [X, {type: 'null'}], "X or null": X's node
-// with null added.
+// with null added. It is a copy, and inside X itself there is nothing to copy
+// yet: that fails.
 func (g *generator) addNullable(s *openapi3.Schema, at string, fail func(string, ...any) (int, error)) (int, error) {
 	var other *openapi3.SchemaRef
 	nulls := 0
@@ -214,6 +216,9 @@ func (g *generator) addNullable(s *openapi3.Schema, at string, fail func(string,
 		return 0, err
 	}
 	n := g.nodes[x]
+	if !n.built {
+		return fail("anyOf [X, {type: 'null'}] is not supported inside X itself")
+	}
 	if len(n.types) > 0 && !slices.Contains(n.types, "null") {
 		n.types = append(slices.Clone(n.types), "null")
 	}
