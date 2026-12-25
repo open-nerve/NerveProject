@@ -5,6 +5,7 @@ import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
+  calendarOf,
   chooseFromMenu,
   cyclePagesWorld,
   cyclePath,
@@ -47,7 +48,7 @@ import {
   WORKSPACE,
   valued,
 } from "../../fixtures/mounts";
-import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { bodiesSentTo, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // G3's page version (M6 P5a spec 2.5, 2.6, 2.9, R8, R12): a project's cycles changed by their dialog and by a cycle's
@@ -150,7 +151,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
   await expect(formDays).toContainText(shownDay(a14));
   await name.fill("Sprint A");
-  await pickDays(page, formDays, [a20]);
+  await pickDays(page, formDays, [a1, a20]);
   await name.click();
   const alphaPath = `/api/v0/cycles/${alpha.id}`;
   const update = dialog.getByRole("button", { name: "Update cycle", exact: true });
@@ -181,15 +182,15 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   await menusOf(gus.email, [reads, reads]);
   await menusOf(wanda.email, [reads, reads]);
 
-  // On Sprint A's page, its sidebar's days moved onto Beta's first day, b1: nerve refuses the
-  // overlap, said, and the days are nerve's again; nothing is written.
+  // On Sprint A's page, its sidebar's days picked again, to end on Beta's first day, b1: nerve refuses the overlap,
+  // said, and the days are nerve's again; nothing is written.
   await dismissToasts(page);
   await page.getByRole("link").filter({ hasText: "Sprint A" }).first().click();
   await expect(page).toHaveURL(cyclePath(slug, web.id, alpha.id));
   await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
   const days = page.getByRole("button", { name: "Date range", exact: true });
   await expect(days).toHaveText(shownDays(a1, a20));
-  const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [b1]));
+  const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, b1]));
   expect([overlap.answer.status(), overlap.body]).toEqual([409, { start_date: a1, end_date: b1 }]);
   await expect(toast(page, "These dates overlap another cycle of this project.")).toBeVisible();
   await expect(days).toHaveText(shownDays(a1, a20));
@@ -199,7 +200,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   // Moved to end on a25, the days picked show while nerve answers and no other may be picked; only once nerve has
   // changed them does the sidebar say so.
   await dismissToasts(page);
-  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [a25]));
+  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, a25]));
   expect(moved.body).toEqual({ start_date: a1, end_date: a25 });
   await expect(days).toBeDisabled();
   await expect(days).toHaveText(shownDays(a1, a25));
@@ -254,6 +255,63 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
     [],
   ]);
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409, 409) });
+});
+
+test("G3 (page): Draft, a cycle of no days, is given two on its page by its admin: the first picked alone is sent nowhere and dropped as its calendar closes, two picked from none are sent once, as a pair; Now, in progress, ends on the one later day picked, its start gone by and kept, sent once too", async ({
+  api,
+  db,
+  signedInPage,
+}, testInfo) => {
+  const email = emailFor(testInfo, "admin");
+  const tokens = await registerOnboarded(api, email);
+  const token = tokens.access_token;
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, token, { name: "Acme", slug });
+  const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB" });
+  await turnCycles(api, token, web, true);
+  // Now, from five days ago to five ahead by nerve's clock; the days Draft is given are a month ahead.
+  const day = (n: number) => nerveDay(web.created_at, n);
+  const [ago, ahead, later, d1, d14] = [day(-5), day(5), day(9), day(30), day(43)];
+  const now = await createCycle(api, token, web.id, { name: "Now", start_date: ago, end_date: ahead });
+  const draft = await createCycle(api, token, web.id, { name: "Draft" });
+
+  const page = await signedInPage(tokens);
+  const watch = await watchPage(page);
+  await page.goto(cyclePath(slug, web.id, draft.id));
+  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const updated = toast(page, "Cycle updated successfully.");
+  await expect(days).toContainText("Start date");
+  const draftPath = `/api/v0/cycles/${draft.id}`;
+  const draftSent = await bodiesSentTo(page, "PATCH", draftPath);
+  await pickDays(page, days, [d1]);
+  await expect(days).toHaveText(shownDay(d1));
+  await page.keyboard.press("Escape");
+  await expect(calendarOf(page)).toBeHidden();
+  await expect(days).toContainText("Start date");
+  const dated = await sentTo(page, "PATCH", draftPath, () => pickDays(page, days, [d1, d14]));
+  expect([dated.answer.status(), dated.body]).toEqual([200, { start_date: d1, end_date: d14 }]);
+  await expect(updated).toBeVisible();
+  await expect(days).toHaveText(shownDays(d1, d14));
+  expect(draftSent).toEqual([{ start_date: d1, end_date: d14 }]);
+
+  await dismissToasts(page);
+  await openCyclesList(page, slug, web.id);
+  await page
+    .locator(`a[href="${cyclePath(slug, web.id, now.id)}"]`)
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Now", exact: true })).toBeVisible();
+  await expect(days).toHaveText(shownDays(ago, ahead));
+  const nowPath = `/api/v0/cycles/${now.id}`;
+  const nowSent = await bodiesSentTo(page, "PATCH", nowPath);
+  const ended = await sentTo(page, "PATCH", nowPath, () => pickDays(page, days, [later]));
+  expect([ended.answer.status(), ended.body]).toEqual([200, { start_date: ago, end_date: later }]);
+  await expect(updated).toBeVisible();
+  await expect(days).toHaveText(shownDays(ago, later));
+  expect(nowSent).toEqual([{ start_date: ago, end_date: later }]);
+  await expectCycles(db, web.id, [made("Now", ago, later, 65535, email), made("Draft", d1, d14, 55535, email)]);
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+  await expectQuietConsole(page, watch);
 });
 
 test("G3 (page): the address of Gone, a cycle of Web deleted, says that the cycle does not exist and leads to Web's cycles; the page asks nerve's API alone, its reads of the cycle and of its progress not found, and logs nothing else", async ({

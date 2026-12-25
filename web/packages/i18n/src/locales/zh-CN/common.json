@@ -633,7 +633,6 @@
     },
     "filter_dates": {
       "incomplete": "请选择起止日期后应用范围",
-      "reversed": "结束日期不能早于开始日期",
       "out_of_bounds": "请选择允许范围内的日期",
       "choose": "选择日期"
     }

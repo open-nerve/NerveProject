@@ -74,30 +74,41 @@ it("keeps the first day as a draft until a second local day completes the range"
   expect(button().getAttribute("aria-invalid")).not.toBe("true");
 });
 
-it("describes a reversed draft without clearing the saved condition, then accepts a valid endpoint", async () => {
+it("starts a saved range anew, keeping the saved condition until both days are picked, in either order", async () => {
   await render(["2026-10-01", "2026-10-31"]);
   await act(async () => button().click());
   await clickDay("2026-10-20");
-  await clickDay("2026-10-15");
-  expectError("common.filter_dates.reversed");
+  expectError("common.filter_dates.incomplete");
   expect(changed).not.toHaveBeenCalled();
+  await clickDay("2026-10-15");
+  expect(changed.mock.calls).toEqual([[["2026-10-15", "2026-10-20"]]]);
+  expect(button().getAttribute("aria-invalid")).not.toBe("true");
+});
+
+it("keeps a day picked alone, saying what is missing, once the calendar is left", async () => {
+  await render(["2026-10-01", "2026-10-31"]);
+  await act(async () => button().click());
+  await clickDay("2026-10-20");
+  await act(async () => button().click());
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(document.querySelector("[data-day]")).toBeNull();
+  expectError("common.filter_dates.incomplete");
+  expect([button().textContent, changed.mock.calls]).toEqual(["Oct 20, 2026", []]);
+  await act(async () => button().click());
   await clickDay("2026-10-25");
   expect(changed.mock.calls).toEqual([[["2026-10-20", "2026-10-25"]]]);
 });
 
 it.each([
-  ["2026-10-01", ""],
-  ["", "2026-10-31"],
-])("preserves a loaded open range %s / %s until an explicit edit", async (from, to) => {
-  await render([from, to]);
+  { saved: ["2026-10-01", ""], completed: ["2026-10-01", "2026-10-15"] },
+  { saved: ["", "2026-10-31"], completed: ["2026-10-15", "2026-10-31"] },
+])("shows a loaded open range $saved as it is, and closes it with the day picked", async ({ saved, completed }) => {
+  await render(saved);
   expect(button().getAttribute("aria-invalid")).not.toBe("true");
   expect(changed).not.toHaveBeenCalled();
   await act(async () => button().click());
   await clickDay("2026-10-15");
-  expectError("common.filter_dates.incomplete");
-  expect(changed).not.toHaveBeenCalled();
-  await clickDay("2026-10-20");
-  expect(changed.mock.calls).toEqual([[["2026-10-15", "2026-10-20"]]]);
+  expect(changed.mock.calls).toEqual([[completed]]);
 });
 
 it("ends a condition's unfinished range when its identity changes and clears only explicitly", async () => {

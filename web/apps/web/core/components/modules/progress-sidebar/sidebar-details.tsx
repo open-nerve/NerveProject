@@ -45,6 +45,7 @@ export const ModuleSidebarDetails = observer(function ModuleSidebarDetails(props
           editable={editable}
           buttonContainerClassName="w-full"
           buttonVariant="background-with-text"
+          isClearable
         />
       </Detail>
       <Detail icon={<UserAltOutline className="h-4 w-4" />} title={t("lead")}>

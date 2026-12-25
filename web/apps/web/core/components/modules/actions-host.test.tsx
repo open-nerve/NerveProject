@@ -35,7 +35,7 @@ vi.mock("@/hooks/store/use-modules", () => ({
 }));
 vi.mock("@/hooks/store/user/user-permissions", () => ({ useUserPermissions: () => ui.permissions }));
 vi.mock("@/components/dropdowns/project/dropdown", () => import("./fake-module-dialog"));
-vi.mock("@/components/dropdowns/date-range", () => import("./fake-module-dialog"));
+vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 vi.mock("@/components/dropdowns/member/base", () => import("./fake-module-dialog"));
 vi.mock("@/hooks/store/use-member", () => import("./fake-module-dialog"));
 vi.mock("@/components/issues/issue-detail-widgets/directory-read", () => import("./fake-module-dialog"));

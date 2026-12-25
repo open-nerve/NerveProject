@@ -30,43 +30,29 @@ export const DateRangeFilterValueInput = observer(function DateRangeFilterValueI
   const { config, condition, isDisabled, onChange } = props;
   const { t } = useTranslation();
   const errorId = useId();
-  const [draft, setDraft] = useState<{ source: string; range: DateRange; complete: boolean }>();
+  // the range as picked, while the condition is the one it was picked for: a day alone stays here, saying what it lacks
+  const [draft, setDraft] = useState<{ source: string; range: DateRange }>();
   const [fromRaw, toRaw] = toFilterArray<string>(condition.value);
   const source = JSON.stringify([condition.id, condition.property, condition.operator, fromRaw, toRaw]);
   useEffect(() => setDraft(undefined), [source]);
-  const currentDraft = draft?.source === source ? draft : undefined;
-  const from = currentDraft ? currentDraft.range.from : getDate(fromRaw);
-  const to = currentDraft ? currentDraft.range.to : getDate(toRaw);
+  const picked = draft?.source === source ? draft.range : undefined;
+  const { from, to } = picked ?? { from: getDate(fromRaw), to: getDate(toRaw) };
   const outsideBounds = (date: Date | undefined) =>
     !!date && ((!!config.min && date < config.min) || (!!config.max && date > config.max));
   const error =
-    from && to && from > to
-      ? t("common.filter_dates.reversed")
-      : outsideBounds(from) || outsideBounds(to)
-        ? t("common.filter_dates.out_of_bounds")
-        : currentDraft && !currentDraft.complete && (!from || !to)
-          ? t("common.filter_dates.incomplete")
-          : undefined;
+    outsideBounds(from) || outsideBounds(to)
+      ? t("common.filter_dates.out_of_bounds")
+      : picked && !from !== !to
+        ? t("common.filter_dates.incomplete")
+        : undefined;
 
-  const handleSelect = (_range: DateRange | undefined, selectedDay?: Date) => {
+  const handleSelect = (range: DateRange) => {
     if (isDisabled) return;
-    // A calendar day is an editing step. Only the dedicated clear action has no day.
-    if (!selectedDay) {
-      setDraft({ source, range: { from: undefined }, complete: true });
-      onChange([]);
-      return;
-    }
-    const next =
-      currentDraft?.range.from && !currentDraft.complete
-        ? { from: currentDraft.range.from, to: selectedDay }
-        : { from: selectedDay, to: undefined };
-    const valid = !!next.to && next.from <= next.to && !outsideBounds(next.from) && !outsideBounds(next.to);
-    setDraft({ source, range: next, complete: valid });
-    const formattedFrom = renderFormattedPayloadDate(next.from);
-    const formattedTo = renderFormattedPayloadDate(next.to);
-    if (valid && formattedFrom && formattedTo) {
-      onChange([formattedFrom, formattedTo]);
-    }
+    setDraft({ source, range });
+    const start = renderFormattedPayloadDate(range.from);
+    const end = renderFormattedPayloadDate(range.to);
+    if (!start && !end) onChange([]);
+    else if (start && end && !outsideBounds(range.from) && !outsideBounds(range.to)) onChange([start, end]);
   };
 
   return (

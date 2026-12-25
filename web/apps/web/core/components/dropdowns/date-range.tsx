@@ -6,6 +6,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { Placement } from "@popperjs/core";
+import { differenceInCalendarDays } from "date-fns";
 import { observer } from "mobx-react";
 import { ArrowNarrowRightOutline, CalendarOutline, CloseOutline, DueDateOutline } from "@makeplane/propel/icons";
 import { Popover } from "@nerve/propel/popover";
@@ -40,7 +41,11 @@ type Props = {
   mergeDates?: boolean;
   minDate?: Date;
   maxDate?: Date;
-  onSelect?: (range: DateRange | undefined, selectedDay?: Date) => void;
+  /**
+   * Told the range after each day picked: one day alone (from) until the other is picked, then both; neither once
+   * cleared. A host that takes whole ranges alone leaves the half: the control shows it, until the calendar closes.
+   */
+  onSelect?: (range: DateRange) => void;
   placeholder?: {
     from?: string;
     to?: string;
@@ -60,6 +65,21 @@ type Props = {
   renderInPortal?: boolean;
 };
 
+/**
+ * The end of a range that stays as a day is picked, the day becoming the other: an end the calendar does not offer,
+ * which no pick could give back (the start of a cycle in progress, whose calendar starts today), or the only end there
+ * is. None once the range has both: the day starts another.
+ */
+function keptEnd({ from, to }: DateRange, minDate?: Date, maxDate?: Date): Date | undefined {
+  if (from && minDate && differenceInCalendarDays(from, minDate) < 0) return from;
+  if (to && maxDate && differenceInCalendarDays(to, maxDate) > 0) return to;
+  return from && to ? undefined : (from ?? to);
+}
+
+/**
+ * A range of days, picked in its calendar in two steps of the control's own: react-day-picker's end a range at once,
+ * the first day being both its ends, and empty it as that day is picked again.
+ */
 export const DateRangeDropdown = observer(function DateRangeDropdown(props: Props) {
   const { t } = useTranslation();
   const {
@@ -96,21 +116,38 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
     renderInPortal = false,
   } = props;
   const [isOpen, setIsOpen] = useState(defaultOpen && !disabled);
+  // the first day of a range while the calendar waits for the other
+  const [firstDay, setFirstDay] = useState<Date>();
   const returnFocus = useRef(true);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const { data } = useUserProfile();
   const startOfWeek = data?.start_of_the_week;
-  const dateRange = value;
+  const dateRange: DateRange = firstDay ? { from: firstDay } : value;
   const label = customTooltipHeading ?? t("project_cycles.date_range");
+  const show = (open: boolean) => {
+    setIsOpen(open);
+    setFirstDay(undefined);
+  };
   useEffect(() => {
-    if (disabled) setIsOpen(false);
+    if (disabled) show(false);
   }, [disabled]);
+  // the host's range, once it is another one, ends the range being picked
+  const hostRange = `${value.from?.getTime()} ${value.to?.getTime()}`;
+  useEffect(() => setFirstDay(undefined), [hostRange]);
+
+  const pick = (day: Date) => {
+    const kept = keptEnd(dateRange, minDate, maxDate);
+    setFirstDay(kept ? undefined : day);
+    if (!kept) onSelect?.({ from: day, to: undefined });
+    else onSelect?.(day < kept ? { from: day, to: kept } : { from: kept, to: day });
+  };
 
   const disabledDays: Matcher[] = [];
   if (minDate) disabledDays.push({ before: minDate });
   if (maxDate) disabledDays.push({ after: maxDate });
 
-  const hasDisplayedDates = value.from || value.to;
+  // the host's days, not a first day it has not kept: that one is dropped as the calendar closes, on the press itself
+  const canClear = isClearable && !disabled && !firstDay && (value.from || value.to);
 
   const comboButton = (
     <Popover.Button
@@ -197,7 +234,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           }
           // Leaving for another control must not let the closing calendar take its focus back (Safari too).
           returnFocus.current = open || (details.reason !== "outside-press" && details.reason !== "focus-out");
-          setIsOpen(open);
+          show(open);
         }}
       >
         {comboButton}
@@ -216,9 +253,9 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
             <Calendar
               className="rounded-md border border-subtle p-3 text-12"
               captionLayout="dropdown"
-              selected={value}
-              defaultMonth={value.from ?? value.to}
-              onSelect={(range, selectedDay) => onSelect?.(range, selectedDay)}
+              selected={dateRange}
+              defaultMonth={dateRange.from ?? dateRange.to}
+              onSelect={(_, day) => pick(day)}
               mode="range"
               disabled={disabledDays}
               showOutsideDays
@@ -229,7 +266,7 @@ export const DateRangeDropdown = observer(function DateRangeDropdown(props: Prop
           </Popover.Panel>
         )}
       </Popover>
-      {isClearable && !disabled && hasDisplayedDates && (
+      {canClear && (
         <button
           type="button"
           aria-label={`${t("common.clear_date")}: ${label}`}
