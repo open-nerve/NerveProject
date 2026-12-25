@@ -638,7 +638,7 @@ type ModuleLinkID = uuid.UUID
 // ProjectID defines model for ProjectID.
 type ProjectID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListCyclesParams defines parameters for ListCycles.

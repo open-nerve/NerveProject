@@ -356,7 +356,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -382,7 +383,7 @@ components:
         email:
           description: >-
             The sign-in address; stored trimmed and in lower case. ASCII only;
-            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+            an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -413,8 +414,7 @@ components:
         email:
           description: >-
             The sign-in address, in any case, with or without surrounding blanks.
-            ASCII only; an internationalised domain in its xn-- form (M2 design
-            4.2, M8 §14).
+            ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         password:
@@ -468,7 +468,7 @@ components:
           type: string
           format: uuid
         email:
-          description: ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+          description: ASCII only; an internationalised domain in its xn-- form.
           type: string
           format: email
         first_name:
@@ -515,11 +515,17 @@ components:
       additionalProperties: false
       properties:
         avatar_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_AVATAR preparation to replace.
+          description: >-
+            An image the caller prepared as USER_AVATAR and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         cover_image_asset_id:
-          description: Omit to keep; null to remove; a completed own USER_COVER preparation to replace.
+          description: >-
+            An image the caller prepared as USER_COVER and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         first_name:

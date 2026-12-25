@@ -240,16 +240,15 @@ paths:
       summary: Read a cycle's progress
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's cycles are
-        turned on or off and whether the project or the cycle is archived.
-        The cycle's status on the project's calendar day; its live progress,
-        of the work items the caller sees in it; and its progress as frozen
-        once it ended, of every work item, which a caller who sees only his
-        own work items is not shown. All of it is read in one snapshot. A
-        cycle that does not exist or is deleted, one whose project is
-        deleted, and one whose project the caller does not see answer
-        planning.cycle_not_found; one whose project he sees but whose cycles
-        he may not read, forbidden.
+        only his own work items there, whether the project's cycles are turned
+        on or off and whether the project or the cycle is archived. The cycle's
+        status on the project's calendar day; its live progress, of the work
+        items the caller sees in it; and its progress as frozen once it ended,
+        of every work item, which a caller who sees only his own work items is
+        not shown. A cycle that does not exist or is deleted, one whose project
+        is deleted, and one whose project the caller does not see answer
+        planning.cycle_not_found; one whose project he sees but whose cycles he
+        may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.cycle_not_found, forbidden]
       responses:
@@ -556,14 +555,13 @@ paths:
       summary: Read a module's progress
       description: >-
         For its project's admins, members and guests, also a caller who sees
-        only his own work items there, whether the project's modules are
-        turned on or off and whether the project or the module is archived:
-        the live progress of the work items the caller sees in the module,
-        its burndown from its start to its target day, read in one snapshot.
-        A module is never frozen. A module that does not exist or is
-        deleted, one whose project is deleted, and one whose project the
-        caller does not see answer planning.module_not_found; one whose
-        project he sees but whose modules he may not read, forbidden.
+        only his own work items there, whether the project's modules are turned
+        on or off and whether the project or the module is archived: the live
+        progress of the work items the caller sees in the module, its burndown
+        from its start to its target day. A module is never frozen. A module
+        that does not exist or is deleted, one whose project is deleted, and one
+        whose project the caller does not see answer planning.module_not_found;
+        one whose project he sees but whose modules he may not read, forbidden.
       security: [{bearer: []}]
       x-problem-codes: [planning.module_not_found, forbidden]
       responses:
@@ -883,7 +881,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1

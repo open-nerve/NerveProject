@@ -192,7 +192,7 @@ type Language string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
-	// Email The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+	// Email The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form.
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
@@ -273,7 +273,7 @@ type RegisterInvitation struct {
 
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
-	// Email The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+	// Email The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form.
 	Email string `json:"email"`
 
 	// Invitation The invitation a registration names, from its link (/workspace-invitations?invitation_id=…&token=…): while sign-up is off, it lets the address it was sent to register.
@@ -302,7 +302,7 @@ type User struct {
 	CreatedAt              time.Time                    `json:"created_at"`
 	DisplayName            string                       `json:"display_name"`
 
-	// Email ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+	// Email ASCII only; an internationalised domain in its xn-- form.
 	Email     string    `json:"email"`
 	FirstName string    `json:"first_name"`
 	ID        uuid.UUID `json:"id"`
@@ -314,10 +314,10 @@ type User struct {
 
 // UserUpdate defines model for UserUpdate.
 type UserUpdate struct {
-	// AvatarAssetID Omit to keep; null to remove; a completed own USER_AVATAR preparation to replace.
+	// AvatarAssetID An image the caller prepared as USER_AVATAR and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
 	AvatarAssetID nullable.Nullable[uuid.UUID] `json:"avatar_asset_id,omitempty"`
 
-	// CoverImageAssetID Omit to keep; null to remove; a completed own USER_COVER preparation to replace.
+	// CoverImageAssetID An image the caller prepared as USER_COVER and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
 	CoverImageAssetID nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id,omitempty"`
 
 	// DisplayName 1–255 characters.
@@ -333,7 +333,7 @@ type UserUpdate struct {
 	UserTimezone *string `json:"user_timezone,omitempty"`
 }
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListAPITokensParams defines parameters for ListAPITokens.

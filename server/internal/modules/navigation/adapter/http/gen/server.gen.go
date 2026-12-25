@@ -76,7 +76,7 @@ type Favorite struct {
 	EntityType FavoriteKind `json:"entity_type"`
 	ID         uuid.UUID    `json:"id"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 
 	// Name A folder's own name; the target's name now for the others.
@@ -186,7 +186,7 @@ type RecentVisitProject struct {
 	// Identifier The prefix of its work items' numbers, as in WEB-12.
 	Identifier string `json:"identifier"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 	Name      string                 `json:"name"`
 }
@@ -206,7 +206,7 @@ type View struct {
 	Filters ViewFilters `json:"filters"`
 	ID      uuid.UUID   `json:"id"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 	Name      string                 `json:"name"`
 
@@ -233,7 +233,7 @@ type ViewCreate struct {
 	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps *externalRef0.LogoProps `json:"logo_props,omitempty"`
 
 	// Name 1–255 characters without the surrounding white space, which is dropped; no NUL.
@@ -280,7 +280,7 @@ type ViewUpdate struct {
 	// Filters A view's saved filters, each key its alternatives; an empty array is kept and filters nothing by its key, a key left out is not stored. The keys are those of both kinds: a project's view takes the first ten and cycle_id and module_id, with the values listIssues takes; a workspace's view the first ten and project_id, with the values listWorkspaceIssues takes. A key of the other kind, or a value that list does not take, answers validation_failed, not_allowed on filters.<key> or filters.<key>[<index>]. Whether sub-issues are shown is display_filters.sub_issue, not a filter.
 	Filters *ViewFilters `json:"filters,omitempty"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps *externalRef0.LogoProps `json:"logo_props,omitempty"`
 
 	// Name 1–255 characters without the surrounding white space, which is dropped; no NUL.
@@ -299,7 +299,7 @@ type Slug = string
 // ViewID defines model for ViewID.
 type ViewID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListRecentVisitsParams defines parameters for ListRecentVisits.

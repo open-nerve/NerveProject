@@ -7,14 +7,16 @@ info:
   # 对外的那一份由 tools/public-api.mjs 在这段话之后写出全部错误码的目录，在每个操作的说明之后写出它自己的错误码
   description: |-
     The HTTP API of Nerve. The web app is one client of it; every account can
-    use every endpoint the same way.
+    use every endpoint the same way. The texts name an operation by its
+    `operationId`, such as `createIssue`; the filter of the page `/api-docs`
+    finds it.
 
     ## Requests
 
     An operation takes only the query parameters it declares, each at most
-    once. The exception is an array declared with `explode: true`, such as
-    `start_date`: it is given once for each value. A parameter the operation
-    does not declare, or one given twice, answers 422 `validation_failed` with
+    once; only `start_date` and `target_date`, of the lists of work items and
+    of their search, can be given several times. A parameter the operation does
+    not declare, or one given twice, answers 422 `validation_failed` with
     `not_allowed` on its name. A boolean is `true` or `false`; anything else
     answers 422 `validation_failed` with `invalid_format`. A query that cannot
     be decoded, such as one with an unescaped semicolon, and a path parameter
@@ -41,6 +43,17 @@ info:
     Every answer carries `X-Request-Id`: the one the request came with, if it
     is 1 to 128 letters, digits, `.`, `_`, `:` or `-`, or else a new one. The
     instance's log has it: quote it when you report a problem.
+
+    ## Values
+
+    nerve comes from Plane and keeps some of its values as they are. A role is
+    a number: 5 is a guest, 15 a member and 20 an admin.
+    `ProjectNetwork` is a number too. Most words are in lower case with
+    underscores; those of `AssetPurpose` and `NavigationControlPreference` are
+    in capitals, some of `ModuleStatus` and `Theme` have a hyphen, and those of
+    `OrganizationSize` are the ones the web app shows. `sequence` puts the
+    lowest first among the states of a project, and the greatest first among
+    the caller's favorites.
 
     ## Compatibility
 
@@ -107,7 +120,16 @@ tags:
   - name: issue
     description: Work items.
   - name: asset
-    description: Private file preparations and content capabilities.
+    description: |-
+      The files of nerve: attachments, the images in descriptions and
+      comments, and the images of accounts, workspaces and projects.
+
+      An upload has three steps. createAsset prepares the file and answers a
+      request; send the bytes with it, to the address it names; completeAsset
+      confirms them. An attachment of something that exists is then attached.
+      Any other file is used by saving what names it: a description or a
+      comment with the image, the attachment_ids of a new comment, or an
+      account, a workspace or a project with its new image.
   - name: planning
     description: Cycles and modules of a project.
   - name: notification

@@ -15,8 +15,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the author's unbound draft preparations
-         * @description Reads the current draft authorization and its author's live unbound attachments and description images in one read-only snapshot. Includes pending uploads and completed but unbound images. Does not return storage keys or capabilities. Missing, deleted or unauthorized drafts answer asset.not_found; workspace administrators cannot read another author's preparations. Drafts without a project are supported. UUID ascending pages default to 50 rows, at most 100. The canonical v1 cursor is bound to this draft and list; each page rechecks authorization. Malformed UUIDs, limits and cursors answer 400; integer limits outside 1..100 answer 422. Pages do not share a snapshot, so concurrent new preparations may require a fresh first page. This read reserves no state for a later delete or publish operation.
+         * List the files prepared for a draft
+         * @description The files the caller prepared for one of his own drafts that the draft does not use yet: attachments not confirmed, and description images, confirmed or not. By id, ascending, a page at a time; read from the first page again to see one prepared meanwhile. A draft that does not exist, is deleted or is another account's answers asset.not_found, to the workspace's admins too.
          */
         get: operations["listDraftAssetPreparations"];
         put?: never;
@@ -37,8 +37,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Prepare a private upload
-         * @description Creates an unbound asset owned by the caller after authorizing its current host. The upload capability is returned only after the record commits. Send its exact method and headers with the declared number of bytes. On a work item in its project's intake, not yet accepted, as host, only the project's admins and its submitter, who created it, may prepare (forbidden), and only while it is pending or snoozed and the project's intake is turned on: after project.archived, an intake turned off answers issue.intake_disabled, then a declined or duplicate work item issue.intake_closed.
+         * Prepare an upload
+         * @description The first of three steps: prepare the file here, send its bytes with the request the answer gives (Upload), and confirm them with completeAsset. A caller prepares a file for what he may change: a work item, as updateIssue decides; a comment of his own; a new comment, where he may write one (createIssueComment); a draft of his own; his account; a workspace's logo, as updateWorkspace decides; a project's cover, as updateProject or createProject does. What he does not see answers asset.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may prepare one (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed). Until something uses it, the file is the caller's alone, and one that nothing uses 7 days after it was prepared is deleted.
          */
         post: operations["createAsset"];
         delete?: never;
@@ -58,15 +58,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read authorized asset metadata
-         * @description Reads the asset and its current host authorization in one read-only snapshot. Bound issue, comment and draft content follows its host's read permission; unbound preparations and profile images remain applicant-only. Missing, deleted or invisible assets and hosts answer asset.not_found. No storage key or capability is returned.
+         * Read a file's data
+         * @description A file's name, size, type and state; resolveAssetContent gives its bytes. A file that a work item, a comment or a draft uses is read by whoever may read that; one that nothing uses yet, and the image of an account, a workspace or a project, by the account that prepared it alone. A file that does not exist, is deleted or that the caller may not read answers asset.not_found.
          */
         get: operations["getAsset"];
         put?: never;
         post?: never;
         /**
-         * Delete an authorized attachment or private preparation
-         * @description Rechecks current host removal permission. Unbound preparations remain applicant-only; bound ordinary attachments follow their host's permission. Records a tombstone without deleting objects synchronously or forgetting recovery records. Repeated authorized deletion on a still-visible host returns 204 with the original audit data. A missing or invisible host still answers asset.not_found. Bound description and profile images cannot be removed through this endpoint. On a work item in its project's intake, not yet accepted, as host, only the project's admins and its submitter, who created it, may delete (forbidden), and only while it is pending or snoozed and the project's intake is turned on: after project.archived, an intake turned off answers issue.intake_disabled, then a declined or duplicate work item issue.intake_closed, a repeated deletion too.
+         * Delete a file
+         * @description Deletes an attachment: of a work item, for whoever may change it (updateIssue); of a comment, for its author and the project's admins; of a draft, for its author. Deletes a file that nothing uses yet, for the account that prepared it. An image that a text, an account, a workspace or a project uses answers asset.bound: change what uses it instead. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may delete one (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed). A file deleted already answers 204 again while the caller still sees what it was attached to, else asset.not_found.
          */
         delete: operations["deleteAsset"];
         options?: never;
@@ -87,8 +87,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verify and publish immutable content
-         * @description Commits an independent candidate before inspecting, validating and sealing the uploaded bytes without database resources. Rechecks current host write permission and the candidate lease before publishing. Only the applicant may confirm. Ordinary attachments on existing issue, comment or draft hosts bind in the final transaction; description and new-comment preparations remain unbound. Repeated authorized confirmation returns the existing result without changing its audit data, except that a legacy uploaded ordinary attachment receives its first binding on a valid retry. Failed or losing candidates remain recoverable; a storage failure does not mean the object is absent. asset.busy and asset.storage_unavailable include Retry-After of one second. On a work item in its project's intake, not yet accepted, as host, only the project's admins and its submitter, who created it, may confirm (forbidden), and only while it is pending or snoozed and the project's intake is turned on: after project.archived, an intake turned off answers issue.intake_disabled, then a declined or duplicate work item issue.intake_closed, a repeated confirmation too.
+         * Confirm an upload
+         * @description The last step of an upload (createAsset), for the account that prepared the file, while it may still prepare one there. nerve checks the bytes sent against the size and the type declared, and that an image is one; from then on the file is uploaded and its bytes never change. An attachment of a work item, a comment or a draft is attached at once; an image is used once the text or the setting with it is saved, and a file of a new comment once createIssueComment names it. Confirming a file again answers it as it is. The bytes may be missing (asset.object_missing), other than declared (asset.content_invalid), or sent again during the check (asset.object_changed). asset.busy and asset.storage_unavailable pass: try again after the seconds Retry-After gives. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may confirm one (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
          */
         post: operations["completeAsset"];
         delete?: never;
@@ -110,8 +110,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Copy authorized content to a new asset
-         * @description Authorizes the source for reading before the destination for preparation. Commits a new pending target and an independent candidate, then validates and seals real bytes without database resources. Rechecks both scopes and source identity before publishing. A failed copy remains recoverable. Ordinary attachments on existing issue, comment or draft hosts bind in the final transaction; description and new-comment preparations stay private. Every request creates a distinct target; repeating after a lost response can create an extra attachment. Only unbound preparations are reclaimed by the ordinary preparation expiry rule. On a work item in its project's intake, not yet accepted, as destination, only the project's admins and its submitter, who created it, may copy to it (forbidden), and only while it is pending or snoozed and the project's intake is turned on: after project.archived, an intake turned off answers issue.intake_disabled, then a declined or duplicate work item issue.intake_closed; reading the source is unchanged.
+         * Copy a file
+         * @description Makes a new file of the bytes of one the caller may read (getAsset), for a purpose and a scope he may prepare a file for (createAsset). It needs no upload: the new file is uploaded, and attached or waiting to be used as after completeAsset. The source is looked at first; one not confirmed answers asset.not_uploaded. Every request makes a new file: one sent again because its answer was lost makes a second. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may copy one to it (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
          */
         post: operations["duplicateAsset"];
         delete?: never;
@@ -131,8 +131,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Sign a read of completed content
-         * @description Rechecks the caller's credential, asset visibility and current host read permission before signing an uploaded asset's immutable final object. Bound issue, comment and draft content follows host permissions; unbound preparations and profile images remain applicant-only. Does not write database rows. Expiry is the next UTC whole hour, or the following hour when fewer than five minutes remain. Attachments always download; verified image purposes can display inline. A previously issued URL remains a bearer capability until its expiry even if permission is subsequently revoked.
+         * Get an address that reads a file
+         * @description An address that answers the file's bytes to a GET without a token, until expires_at: the next full hour in UTC, or the one after it when less than five minutes are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.
          */
         get: operations["resolveAssetContent"];
         put?: never;
@@ -461,14 +461,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a workspace
-         * @description For the workspace's admins. The workspace, its invitations, its memberships, the members' display settings, and its projects with their memberships, display settings, states and labels are soft-deleted in one transaction, which also enqueues background deletion of the work items, their child rows and the workspace's projectless drafts. The background rows retain this request's moment and actor; projects deleted earlier retain their own deletion audit. Issue resources are inaccessible as soon as the request commits, including while their background deletion is pending. The members' accounts stay. The slug can name a new workspace at once. Nobody's last_workspace_id is cleared. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a member or a guest, forbidden.
+         * @description For the workspace's admins. The workspace is deleted with all it has, its invitations, memberships and projects with their work items and drafts among it, by the caller at the moment of the request. None of it can be read any more once the request is answered; the work items and the drafts are deleted in the background after it. The members' accounts stay. The slug can name a new workspace at once. Nobody's last_workspace_id is cleared. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a member or a guest, forbidden.
          */
         delete: operations["deleteWorkspace"];
         options?: never;
         head?: never;
         /**
          * Change a workspace's name, organization size, time zone or logo
-         * @description For the workspace's admins. The fields given change and the others stay; the values follow createWorkspace's rules (validation_failed), checked before the workspace is looked at. The slug never changes: a body with slug is refused (bad_request). A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a member or a guest, forbidden. The role is decided after the workspace row is locked, so a caller demoted meanwhile is refused. Logo replacement binds the caller's completed preparation atomically; omission retains the current logo and null clears it.
+         * @description For the workspace's admins. The fields given change and the others stay; the values follow createWorkspace's rules (validation_failed), checked before the workspace is looked at. The slug never changes: a body with slug is refused (bad_request). A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; a member or a guest, forbidden. The role is decided after the workspace row is locked, so a caller demoted meanwhile is refused. A new logo is an image the caller prepared for it and confirmed (WorkspaceUpdate.logo_asset_id).
          */
         patch: operations["updateWorkspace"];
         trace?: never;
@@ -592,7 +592,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an invitation
-         * @description For the workspace's admins. The invitation, pending or declined, is soft-deleted: its link stops working, and its address can be invited again at once. An invitation that does not exist, is deleted or accepted, or whose workspace the caller cannot see, answers workspace.invitation_not_found; a member or a guest, forbidden.
+         * @description For the workspace's admins. The invitation, pending or declined, is deleted: its link stops working, and its address can be invited again at once. An invitation that does not exist, is deleted or accepted, or whose workspace the caller cannot see, answers workspace.invitation_not_found; a member or a guest, forbidden.
          */
         delete: operations["deleteWorkspaceInvitation"];
         options?: never;
@@ -771,7 +771,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a project
-         * @description For the project's admins, and its members who are the workspace's admins; an archived project is deleted as any other. The project is deleted with its memberships, its members' display settings, its states and its labels in the request transaction. That same transaction enqueues deletion of its work items and their rows, including drafts, using the request's moment and actor. The project and its work items are immediately unavailable to reads, lists and writes while the task is pending, and its name and identifier are free again in the workspace. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not delete, forbidden. The role is decided after the project row is locked.
+         * @description For the project's admins, and its members who are the workspace's admins; an archived project is deleted as any other. The project is deleted with all it has, its memberships, states, labels, work items and drafts among it, by the caller at the moment of the request. None of it can be read any more once the request is answered, and its name and identifier are free again in the workspace; the work items and the drafts are deleted in the background after it. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not delete, forbidden. The role is decided after the project row is locked.
          */
         delete: operations["deleteProject"];
         options?: never;
@@ -941,7 +941,7 @@ export interface paths {
         };
         /**
          * List a project's states
-         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project's states are listed as any other's, to its active members (M8 §15 D3). A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
+         * @description For the project's active members: its states, by sequence, the lowest first, then by id. The intake's triage state is none of them. An archived project's states are listed as any other's, to its active members. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but is not a member of, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listStates"];
         put?: never;
@@ -1117,8 +1117,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search visible work items
-         * @description Workspace admins, members and guests search only their active memberships of undeleted, unarchived projects, retaining each project's OwnOnly scope. Work items are undeleted, unarchived and not in their project's intake (IssueDetail.intake). A limit that is not an integer answers 400; a project_id, an issue_id, a date or a for that is not one, 422. The trimmed q is at most 100 Unicode characters. Empty q orders by updated_at then id descending. Nonempty q matches identifiers, sequence numbers or literal title substrings, ordered by match rank, similarity descending, created_at descending and id descending. A source that is archived or in its project's intake answers issue.not_found, as one the caller does not see. Source visibility is checked before parent/sub_issue project conflicts. Results are a bounded collection without pagination or totals.
+         * Search a workspace's work items
+         * @description For the workspace's admins, members and guests: the work items that match q, in the projects the caller is a member of, archived ones aside; a guest who sees only his own work items finds those alone. Archived work items and those in their project's intake (IssueDetail.intake) are not found. First comes the work item with the identifier q, then those with the number q, then those whose name has q in it, the most similar first; without q, the latest updated first. With `for` and issue_id, only the work items that can be picked for that one. It answers at most limit of them, and has no pages. An issue_id that is archived, in its project's intake or that the caller does not see answers issue.not_found.
          */
         get: operations["searchIssues"];
         put?: never;
@@ -1140,8 +1140,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List ordinary issue attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
+         * List a work item's attachments
+         * @description The files attached to the work item, for whoever may read it (getIssue): by id, ascending, a page at a time. resolveAssetContent gives a file's bytes. The images in its description are not among them.
          */
         get: operations["listIssueAttachments"];
         put?: never;
@@ -1163,8 +1163,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List ordinary comment attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
+         * List a comment's attachments
+         * @description The files attached to the comment, for whoever may read its work item (getIssue): by id, ascending, a page at a time. resolveAssetContent gives a file's bytes. The images in the comment are not among them.
          */
         get: operations["listCommentAttachments"];
         put?: never;
@@ -1186,8 +1186,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List ordinary draft attachments
-         * @description Reads the visible host and its uploaded, bound, undeleted ordinary attachments in one snapshot. Drafts are private to their owner. UUID ascending pages include metadata only, without URLs or storage keys. The host-specific v1 cursor is canonical unpadded base64url JSON. A malformed cursor answers 400; an integer limit outside 1..100 answers 422. The default limit is 50.
+         * List a draft's attachments
+         * @description The files attached to one of the caller's own drafts (getDraft): by id, ascending, a page at a time. resolveAssetContent gives a file's bytes. The images in its description are not among them.
          */
         get: operations["listDraftAttachments"];
         put?: never;
@@ -1209,14 +1209,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List your personal issue drafts
-         * @description Personal drafts only, including archived projects.
+         * List your drafts of work items
+         * @description The caller's own drafts in the workspace, the newest first, a page at a time, those for an archived project too. For the workspace's admins and members; a guest has no drafts (forbidden).
          */
         get: operations["listDrafts"];
         put?: never;
         /**
-         * Save an unfinished issue draft
-         * @description Saves structure without create validation; workspace admins and members may save their own drafts.
+         * Save a draft of a work item
+         * @description Saves a work item that is not finished, for the caller alone. For the workspace's admins and members. Only the form of the payload's values is checked (IssueDraftPayload); publishDraft checks the rest. A project_id is one of the workspace's that the caller sees (not_allowed). The description of a new draft has no uploaded image: one is prepared for a draft that exists (createAsset), then put in by updateDraft; one in it answers asset.not_found.
          */
         post: operations["createDraft"];
         delete?: never;
@@ -1236,22 +1236,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read your issue draft
-         * @description Reads one of the caller's own drafts; workspace admins and members have drafts, and a guest is forbidden. A draft that does not exist, is deleted, is another account's or is in a workspace the caller no longer sees answers issue.draft_not_found.
+         * Read a draft of yours
+         * @description One of the caller's own drafts. For the workspace's admins and members; a guest is forbidden. A draft that does not exist, is deleted, is another account's or is in a workspace the caller no longer sees answers issue.draft_not_found.
          */
         get: operations["getDraft"];
         put?: never;
         post?: never;
         /**
-         * Delete your issue draft
-         * @description Deletes one of the caller's own drafts, those getDraft reads, and the files prepared for it. A project changed while the request waited answers issue.draft_changed: try again.
+         * Delete a draft of yours
+         * @description Deletes one of the caller's own drafts (getDraft) and its files. A draft put in another project while the request waited answers issue.draft_changed: try again.
          */
         delete: operations["deleteDraft"];
         options?: never;
         head?: never;
         /**
-         * Replace fields of your issue draft
-         * @description Changes one of the caller's own drafts, those getDraft reads: an omitted field keeps its value, a project_id of null clears the project, and payload replaces the whole payload, whose structure alone is checked, as createDraft saves it. A project changed while the request waited answers issue.draft_changed: try again.
+         * Change a draft of yours
+         * @description Changes one of the caller's own drafts (getDraft): a field left out keeps its value, a project_id of null takes the draft out of its project, and payload replaces the whole payload, checked as createDraft's. An uploaded image in the description is one prepared for this draft (asset.not_found) and confirmed (asset.not_uploaded). A draft put in another project while the request waited answers issue.draft_changed: try again.
          */
         patch: operations["updateDraft"];
         trace?: never;
@@ -1269,8 +1269,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Publish your stored issue draft
-         * @description Accepts no request body. Creates from the locked stored payload and soft-deletes the draft atomically. The payload is checked as createIssue checks its body, its cycle and modules too, as they are when it is published (planning.cycles_disabled, planning.modules_disabled, planning.archived, planning.cycle_completed); a refused publication leaves the draft as it was, to be changed and published again.
+         * Make a work item of a draft of yours
+         * @description Creates the work item one of the caller's own drafts (getDraft) holds, and deletes the draft; its files become the work item's. It takes no body. The draft needs a project (required on project_id), where the caller may create work items, and its payload is checked as createIssue checks a body, its cycle and modules too, as they are now (planning.cycles_disabled, planning.modules_disabled, planning.archived, planning.cycle_completed). Every file prepared for the draft (listDraftAssetPreparations) is confirmed or deleted first (asset.not_uploaded). A draft that is refused stays as it is, to be changed and published again.
          */
         post: operations["publishDraft"];
         delete?: never;
@@ -1286,14 +1286,14 @@ export interface paths {
             path: {
                 /** @description A workspace's slug, as in the web app's address. */
                 slug: components["parameters"]["Slug"];
-                /** @description The target account UUID, not a workspace membership row UUID. */
+                /** @description The member's account id (MemberUser.id), not the id of his membership. */
                 user_id: string;
             };
             cookie?: never;
         };
         /**
-         * List a workspace member's work item relationships
-         * @description Workspace admins and members may read; workspace guests are forbidden. A target needs an undeleted workspace membership, active or ended. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction. Deleted, archived and triage work items are excluded. project_id only intersects this scope. Relationship filtering uses the path account, never the caller's identity or the target's project permissions. CSV alternatives use OR; different filters and repeated dates use AND. A missing relation answers 400. A group continuation retains filters and returns a flat page.
+         * List the work items of a workspace's member
+         * @description The work items a member of the workspace is assigned to, created or subscribes to (relation), for the workspace's admins and members; a guest is forbidden. They are those the caller sees: in the projects he is himself a member of, archived ones aside, and as a guest who sees only his own work items, those he created. Archived work items and those in their project's intake are left out. One who left the workspace can still be asked for; an account that never was its member answers workspace.member_not_found. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page. To read on in one, send the same query again with its key as group_key and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
          */
         get: operations["listMemberIssues"];
         put?: never;
@@ -1316,7 +1316,7 @@ export interface paths {
         };
         /**
          * List the work items of a workspace's projects
-         * @description Workspace admins, members and guests may read. Only projects the caller actively belongs to that are undeleted and unarchived are included, applying the caller's OwnOnly restriction in each; a workspace admin role or a public project adds no project the caller is not a member of. Deleted, archived and triage work items are excluded. project_id only intersects this scope. CSV alternatives use OR; different filters and repeated dates use AND. The answer is always a flat page: this list has no grouping, and no filter by cycle, by module or for archived work items.
+         * @description The work items of all the workspace's projects the caller is a member of, archived ones aside, for the workspace's admins, members and guests; in a project where he is a guest who sees only his own work items, those he created. The workspace's admins see no more projects here than those, and a public project is not added. Archived work items and those in their project's intake are left out. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. The answer is always one flat page.
          */
         get: operations["listWorkspaceIssues"];
         put?: never;
@@ -1339,13 +1339,13 @@ export interface paths {
         };
         /**
          * List a project's work items
-         * @description Active work items require issue.read; archived=true selects archived work items and requires issue.archive. An archived project remains readable. Only the explicit project's grant applies, including the caller's OwnOnly restriction. Deleted and triage work items are excluded. CSV alternatives use OR, different filters use AND; repeated date conditions also use AND. A value that a filter does not take is 422 not_allowed; a limit that is not an integer, 400. Group and cell continuation retains the original filters and returns the flat envelope with the selected group or cell total.
+         * @description The project's work items, for its admins, members and guests; a guest of a project that does not show its guests every work item (guest_view_all_features false) lists those he created. An archived project's are listed as any other's. The archived work items are listed with archived=true alone, for the project's admins and members (forbidden to its guests); those in the project's intake, by listIntakeIssues alone. Values of one filter are alternatives, and every filter given must hold. A value a filter does not take answers validation_failed, not_allowed on the filter. With group_by the answer has groups, each with its first page; with sub_group_by too, each group has lanes, each with its first page. To read on in one, send the same query again with its key as group_key, a lane's as sub_group_key too, and its next_cursor as cursor: the answer is then one flat page (IssueListPage).
          */
         get: operations["listIssues"];
         put?: never;
         /**
          * Create a work item in a project
-         * @description Canonical asset IDs in description images must belong to this final work item. A new item has no existing asset scope, so references to another item or draft answer asset.not_found and roll back its sequence. For the project's admins and members; not in an archived project (project.archived). The name, without the white space around it, has 1–255 characters, without NUL, and is stored so; at most 100 assignees and 100 labels, each named once; the start date not after the target date (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not create work items in, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then the state, when it is given, is one of the project's, not its triage state; each assignee is an active member of the project who is not its guest; each label is one of the project's; the parent, when it is given, is a work item of the project that is not archived, that the caller sees and that is not in the project's intake (validation_failed, every problem at once). A work item created in a cycle needs the project's cycles turned on (planning.cycles_disabled), then a cycle that is not archived (planning.archived); one that is not an undeleted cycle of the project is refused with the other problems (validation_failed, cycle_id); one that has ended on the day of the write in the project's time zone is refused last, after the description's images (planning.cycle_completed). A work item created in modules, at most 100, each named once (validation_failed, before the project is looked at), needs the project's modules turned on (planning.modules_disabled), after its cycles; then modules that are not archived (planning.archived); one that is not an undeleted module of the project is refused at its place in module_ids with the other problems (validation_failed, module_ids[i]). Left out, the state is the project's default, the priority none, and the assignee the project's default assignee while he is still an active member of it who is not its guest, else no one, and the work item is in no cycle and no module. The work item takes the project's next number, never used again, also after a deletion; it comes after its state's work items, archived ones too: its sort order is their greatest plus 10000, or 65535 for the state's first; in a state of the completed group it is completed at its creation. The caller and the assignees subscribe to it; its activity says it was created, assigned to each assignee, added to its cycle, and added to each module. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the project's admins and members; not in an archived project (project.archived). The name, without the white space around it, has 1–255 characters, without NUL, and is stored so; at most 100 assignees and 100 labels, each named once; the start date not after the target date (validation_failed), checked before the project is looked at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but may not create work items in, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. Then the state, when it is given, is one of the project's, not its triage state; each assignee is an active member of the project who is not its guest; each label is one of the project's; the parent, when it is given, is a work item of the project that is not archived, that the caller sees and that is not in the project's intake (validation_failed, every problem at once). A work item created in a cycle needs the project's cycles turned on (planning.cycles_disabled), then a cycle that is not archived (planning.archived); one that is not an undeleted cycle of the project is refused with the other problems (validation_failed, cycle_id); one that has ended on the day of the write in the project's time zone is refused last, after the description's images (planning.cycle_completed). A work item created in modules, at most 100, each named once (validation_failed, before the project is looked at), needs the project's modules turned on (planning.modules_disabled), after its cycles; then modules that are not archived (planning.archived); one that is not an undeleted module of the project is refused at its place in module_ids with the other problems (validation_failed, module_ids[i]). Left out, the state is the project's default, the priority none, and the assignee the project's default assignee while he is still an active member of it who is not its guest, else no one, and the work item is in no cycle and no module. The description of a new work item has no uploaded image: one is prepared for a work item that exists (createAsset), then put in by updateIssue; one in it answers asset.not_found. The work item takes the project's next number, never used again, also after a deletion; it comes after its state's work items, archived ones too: its sort order is their greatest plus 10000, or 65535 for the state's first; in a state of the completed group it is completed at its creation. The caller and the assignees subscribe to it; its activity says it was created, assigned to each assignee, added to its cycle, and added to each module. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         post: operations["createIssue"];
         delete?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
         };
         /**
          * List a project's intake
-         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: CSV alternatives use OR and different filters AND; a value that a filter does not take is 422 not_allowed, a limit that is not an integer 400. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose intake he may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those he created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake). The page is read at that one moment, in one snapshot.
+         * @description For the project's admins, members and guests, the project archived or not, its intake turned on or off. The query is checked first: values of one filter are alternatives, and every filter given must hold; a value a filter does not take answers validation_failed, not_allowed on the filter. Then a project that does not exist, is deleted, or that the caller does not see answers project.not_found; one he sees but whose intake he may not read, forbidden. The work items listed are the project's undeleted ones with an intake row: pending, snoozed, declined and duplicate ones, in the project's triage state, and accepted ones, out of the intake into the project's work, archived ones too. A guest of a project that does not show its guests every work item (guest_view_all_features false) lists only those he created, none of no known creator. Each status is the one at the moment of the request: a snooze whose time has come is pending, filtered and shown so. The rows are in the order of order_by, -created_at when it is left out, work items of equal keys by their id the same way; total is the number the filters select, the cursor aside. Each row is the project list's (Issue), its sub-items counted and its parent shown as the caller sees them, with its intake row as the work item's detail shows it at the moment of the request (IssueDetail.intake).
          */
         get: operations["listIntakeIssues"];
         put?: never;
@@ -1443,7 +1443,7 @@ export interface paths {
         };
         /**
          * Count the pending work items of a workspace's intakes
-         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found; one in which his role may not count them, forbidden. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those he created. The projects and their numbers are read at that one moment, in one snapshot.
+         * @description For the workspace's admins, members and guests. A workspace that does not exist, is deleted, or that the caller is no active member of answers workspace.not_found; one in which his role may not count them, forbidden. Each project of the workspace the caller is an active member of that is undeleted, unarchived and has its intake turned on is listed once, in id order, one without a pending work item too, with its undeleted work items whose intake row is pending at the moment of the request, a snooze whose time has come among them; a guest of a project that does not show its guests every work item (guest_view_all_features false) counts only those he created. The projects and their numbers are read at that one moment.
          */
         get: operations["getIntakeCounts"];
         put?: never;
@@ -1480,7 +1480,7 @@ export interface paths {
         head?: never;
         /**
          * Change a work item
-         * @description Description image references are checked after host authorization and archival rules. New references must be uploaded preparations of this author, purpose and full host; other members may retain bound images of this host. Invalid references answer asset.not_found, unfinished ones asset.not_uploaded. Even an unchanged body validates its references; binding a legitimate legacy preparation preserves the issue audit and versions. Removing an image never unbinds its historical asset. For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of him; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
+         * @description For the admins and members of its project. The fields given change and the others stay; a list given is the work item's new list, empty for none. The values follow createIssue's rules, but for the order of the dates (validation_failed), checked before the work item is looked at. A work item that does not exist, is deleted, whose project the caller does not see, or that he did not create as a guest who sees only his own (getIssue) answers issue.not_found, whatever his role may do; one whose project he sees but whose work items he may not change, forbidden; both are answered before the project is locked, and with the project locked the role is decided again. A work item in its project's intake (IssueDetail.intake, not accepted) cannot be changed (issue.in_triage), answered after them, before the project is locked and again with it locked. A work item of an archived project cannot be changed (project.archived), nor then an archived work item (issue.archived), even by a change that changes nothing. Then the state, when it changes, is one of the project's, not its triage state; each account the work item is newly assigned to is an active member of the project who is not its guest, while one it keeps stays assigned whatever has become of him; each label added is one of the project's; the start date the work item then has is not after its target date, each as given or, not given, as it is: at start_date when the start date alone is given, else at target_date; the parent, when it changes to a work item, is one of the project's that is not archived, that the caller sees and that is not in the project's intake, and neither the work item nor one under it (validation_failed, every problem at once). An uploaded image that the description never had is one the caller prepared for it and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded. A change that changes nothing writes nothing, and the work item is answered as it is; giving the cycle it is in changes nothing. A change of its cycle, its leaving one too, needs the project's cycles turned on (planning.cycles_disabled), checked before the values; a cycle it joins, the one it moves to, is not archived (planning.archived), is an undeleted cycle of the project (validation_failed, cycle_id, with the other problems), and has not ended on the day of the write in the project's time zone, refused last, after the description's images (planning.cycle_completed); the cycle it leaves is not checked, archived or ended too. A change of its modules, a new set replacing the whole, at most 100, each named once, its leaving one too, needs the project's modules turned on (planning.modules_disabled), after its cycles; each module it joins is not archived (planning.archived) and is an undeleted module of the project (validation_failed, module_ids[i], at its place in module_ids, with the other problems); the modules it keeps and leaves are not checked, archived too, and giving the modules it is in, in any order, changes nothing. Otherwise the work item is changed last by the caller; moved into a state of the completed group, it is completed at the change, and moved into another, not completed; the accounts newly assigned subscribe to it; its activity says what changed: the name, the parent, the priority, the state, the start and the target dates, each label and each assignee added and removed, the cycle it joins, moves to or leaves, and each module it joins and leaves. Every row it writes is the caller's, at one moment. A project with too many writes on its work items at once answers server_busy, with Retry-After: try again then.
          */
         patch: operations["updateIssue"];
         trace?: never;
@@ -1618,15 +1618,15 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a comment as its author or project administrator
-         * @description Uses issue_comment.write then checks author or ProjectAdmin, before the write gate and again under the project lock. Missing or hidden comments and parent work items answer issue.comment_not_found before issue.not_author. Project archiving refuses before issue archiving. Soft-deletes the live comment and its live reactions, preserving earlier deletion stamps. The parent work item audit uses the same writer and moment; no activity is created. Busy projects answer 503 server_busy with Retry-After.
+         * Delete a comment
+         * @description For the comment's author and the project's admins (issue.not_author for anyone else who sees it). A comment that does not exist, is deleted or whose work item the caller does not see answers issue.comment_not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). Its reactions and its files are deleted with it.
          */
         delete: operations["deleteIssueComment"];
         options?: never;
         head?: never;
         /**
-         * Edit a comment as its author
-         * @description Uses issue_comment.write for project admins, members and guests, then checks the comment author before the write gate and again under the project lock. Missing or hidden comments and parent work items answer issue.comment_not_found before issue.not_author. Only the comment author can edit, even for project admins. Project archiving refuses before issue archiving, and both refuse before unchanged sanitized HTML. Identical sanitized HTML preserves comment audit and edited_at, but still validates and binds any legacy unbound image references. Changed HTML sets edited_at and updated_at together, updates the work item and subscribes newly mentioned visible members without removing subscriptions. No activity is created. Images must be completed descriptions of this same comment; unbound preparations remain private to their applicant. Binding, the comment write and its event share one transaction and moment. This body only changes HTML; attachments use their independent endpoints. Busy projects answer 503 with Retry-After.
+         * Change a comment of yours
+         * @description For the comment's author alone; the project's admins may not either (issue.not_author). The HTML is checked as createIssueComment's. A comment that does not exist, is deleted or whose work item the caller does not see answers issue.comment_not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived), even for a change of nothing. An uploaded image the comment never had is one the caller prepared for this comment (asset.not_found) and confirmed (asset.not_uploaded). HTML that is the same once cleaned changes nothing; otherwise edited_at is the moment of the change, and everyone the comment mentions now and did not before, who can read the work item, subscribes to it. Attachments are added by completeAsset and removed by deleteAsset.
          */
         patch: operations["updateIssueComment"];
         trace?: never;
@@ -1644,8 +1644,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add the caller's reaction
-         * @description Admins, members and guests may react to visible comments, regardless of comment author. Invalid decimal codes answer validation_failed before reads. Visibility and role are checked before the write gate and again under the project lock. Project archival precedes issue archival, then an existing live reaction of this caller answers issue.reaction_exists. Success adds only the reaction, preserving all issue and comment audit fields, activities and subscriptions.
+         * React to a comment
+         * @description Adds the caller's reaction to the comment, whoever wrote it, for whoever may read its work item (getIssue). The reaction's form is checked first (validation_failed). A comment that does not exist, is deleted or whose work item the caller does not see answers issue.comment_not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). A reaction the caller gave it already answers issue.reaction_exists. Neither the comment nor the work item counts as changed.
          */
         post: operations["addCommentReaction"];
         delete?: never;
@@ -1670,8 +1670,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove the caller's reaction
-         * @description Uses addCommentReaction's role, visibility, validation and archive order. Only the caller's own live reaction is removed; absence answers issue.reaction_not_found, even when another actor has the same reaction. Success soft-deletes only the reaction, preserving all parent audit fields, activities and subscriptions.
+         * Take back a reaction to a comment
+         * @description Removes the caller's own reaction, with addCommentReaction's checks in their order. One the caller did not give answers issue.reaction_not_found, even when another account did. Neither the comment nor the work item counts as changed.
          */
         delete: operations["removeCommentReaction"];
         options?: never;
@@ -1690,14 +1690,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List reactions on a visible work item
-         * @description Uses issue.read, including guest visibility. Live reactions are ordered by (created_at,id) ascending in one independent read snapshot.
+         * List the reactions to a work item
+         * @description Every reaction to the work item, the oldest first, for whoever may read it (getIssue).
          */
         get: operations["listIssueReactions"];
         put?: never;
         /**
-         * Add the caller's reaction
-         * @description Admins, members and guests may react to visible issues. Invalid decimal codes answer validation_failed before reads. Visibility and role are checked before the write gate and again under the project lock. Project archival precedes issue archival, then an existing live reaction of this caller answers issue.reaction_exists. Success updates the issue audit and adds the reaction at one moment, without activity or subscription changes.
+         * React to a work item
+         * @description Adds the caller's reaction to the work item, for whoever may read it (getIssue). The reaction's form is checked first (validation_failed). A work item that does not exist, is deleted or that the caller does not see answers issue.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). A reaction the caller gave it already answers issue.reaction_exists. The work item counts as changed by the caller; its activity and its subscribers stay as they are.
          */
         post: operations["addIssueReaction"];
         delete?: never;
@@ -1722,8 +1722,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove the caller's reaction
-         * @description Uses addIssueReaction's role, visibility, validation and archive order. Only the caller's own live reaction is removed; absence answers issue.reaction_not_found, even when another actor has the same reaction. Success updates the issue audit and soft-deletes the reaction at one moment, without activity or subscription changes.
+         * Take back a reaction to a work item
+         * @description Removes the caller's own reaction, with addIssueReaction's checks in their order. One the caller did not give answers issue.reaction_not_found, even when another account did. The work item counts as changed by the caller; its activity stays as it is.
          */
         delete: operations["removeIssueReaction"];
         options?: never;
@@ -1742,8 +1742,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a work item's visible activity
-         * @description Uses issue.read, after the work item guest visibility rule. Hidden or missing work items answer issue.not_found before forbidden. Archived projects and work items remain readable. Visibility and page reads share one independent read snapshot. Activities are ordered by (created_at,id) ascending; a cursor is only a position and cannot expand the target's rows. For parent and relation fields, each nonnull identifier must name an existing issue in an active historical membership, respecting that project's guest scope. Soft deletion and archival of references and their projects do not hide history. Hidden or physically missing references remove the entire row before pagination. Only the eleven activity fields are returned.
+         * List what was changed on a work item
+         * @description The changes of the work item, the oldest first, a page at a time, for whoever may read it (getIssue). A change of its parent or of a relation that names a work item the caller may not see is left out; one that names a work item deleted or archived since is not.
          */
         get: operations["listIssueActivities"];
         put?: never;
@@ -1765,8 +1765,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a work item's saved descriptions
-         * @description Uses issue_description_version.read for project admins and members, after the work item guest visibility rule. Hidden or missing work items answer issue.not_found before forbidden. Archived projects and work items remain readable. Visibility and page reads share one independent read snapshot. Versions are ordered by (last_saved_at,id) descending; a cursor is only a position and cannot expand the target's rows. No HTML is listed.
+         * List the versions of a work item's description
+         * @description What the work item's description says and has said, its present text first, a page at a time, without the HTML (getDescriptionVersion). For the admins and members of its project; its guests are forbidden. A work item that does not exist, is deleted or that the caller does not see answers issue.not_found. A change by the account that made the last one, within ten minutes of it, takes that version's place instead of adding one. The latest twenty are kept.
          */
         get: operations["listDescriptionVersions"];
         put?: never;
@@ -1788,8 +1788,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read one saved description
-         * @description Uses the same role and guest visibility rules as listDescriptionVersions. Missing, deleted and hidden versions or parents answer the identical issue.description_version_not_found problem before role refusal. Archived resources remain readable. To restore the HTML, use the ordinary issue PATCH, including its archive refusal and 600-second version merge policy.
+         * Read a version of a work item's description
+         * @description One of the versions listDescriptionVersions lists, with its HTML, for whom that is. One that does not exist, is deleted or whose work item the caller does not see answers issue.description_version_not_found. To go back to it, send its HTML to updateIssue.
          */
         get: operations["getDescriptionVersion"];
         put?: never;
@@ -1814,15 +1814,15 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a link on a visible work item
-         * @description Uses issue.update and the parent work item's guest visibility, without an author restriction. Rereads the live link under the project lock. Refuses archived projects before archived work items. Soft deletion, audit, activity and event share one actor and moment in one transaction. Busy projects answer 503 server_busy with Retry-After.
+         * Remove a link of a work item
+         * @description For the admins and members of the work item's project, whoever added the link. A link that does not exist, is deleted or whose work item the caller does not see answers issue.link_not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). The work item's activity says the link was removed.
          */
         delete: operations["deleteIssueLink"];
         options?: never;
         head?: never;
         /**
-         * Update a link on a visible work item
-         * @description Uses issue.update, including the parent work item's guest visibility. Members may edit another member's link. Validates supplied fields before permissions and the write gate; rereads the link under the project lock. Archived projects precede archived work items, even for a no-op. Omitted title stays unchanged, null clears it, and empty text is kept. URL changes clear preview metadata; title-only changes preserve current database metadata and emit an updated event without a URL activity. Busy projects answer 503 server_busy with Retry-After.
+         * Change a link of a work item
+         * @description For the admins and members of the work item's project, whoever added the link. A field left out keeps its value; a title of null clears it. The values are checked first, as createIssueLink's. A link that does not exist, is deleted or whose work item the caller does not see answers issue.link_not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived), even for a change of nothing. Another link of the work item with the URL answers issue.link_exists. A new URL clears the metadata until nerve has read the page, and the work item's activity says so; a new title alone does neither.
          */
         patch: operations["updateIssueLink"];
         trace?: never;
@@ -1838,14 +1838,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List links on a visible work item
-         * @description Uses issue.read and its guest visibility rule in one read snapshot. Links are in descending (created_at, id) order, without pagination.
+         * List a work item's links
+         * @description Every link of the work item, the newest first, for whoever may read it (getIssue).
          */
         get: operations["listIssueLinks"];
         put?: never;
         /**
-         * Create a link on a visible work item
-         * @description Uses issue.update, with hidden work items answering issue.not_found before forbidden. Domain validation precedes permission and the write gate. Locks the project, repeats authorization, and refuses archived projects before archived work items. URLs trim surrounding whitespace and default to http; HTTP scheme recognition ignores case while stored URL casing is preserved. At most 2048 Unicode characters after normalization, without credentials, zones or control characters. Duplicate live URLs on this issue answer issue.link_exists. Titles retain whitespace and permit null or empty text, at most 255 characters. All business, activity and event rows share one actor and moment. Busy projects answer 503 server_busy with Retry-After.
+         * Add a link to a work item
+         * @description For the admins and members of the work item's project. The URL loses the white space around it, and gets http:// when it names no scheme. It is an HTTP or HTTPS URL without credentials, zones or control characters, of at most 2048 characters, and the title has at most 255 (validation_failed). A work item that does not exist, is deleted or that the caller does not see answers issue.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). A URL the work item has a link to already answers issue.link_exists. The work item's activity says the link was added. Its metadata is empty until nerve has read the page.
          */
         post: operations["createIssueLink"];
         delete?: never;
@@ -1865,14 +1865,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List comments on a visible work item
-         * @description Uses issue.read, including its guest visibility rule. Comments are in ascending (created_at, id) order. The cursor is only an exclusive position and never grants access to its source work item. Invalid cursor (400 bad_request) is checked before limit (422 validation_failed). The target, authorization and page are read in one snapshot.
+         * List a work item's comments
+         * @description The work item's comments, the oldest first, a page at a time, for whoever may read it (getIssue).
          */
         get: operations["listIssueComments"];
         put?: never;
         /**
-         * Create a comment on a visible work item
-         * @description For the project's admins, members and guests who can read the work item. Missing or hidden work items answer issue.not_found before forbidden. The project is locked first and the decision repeated. An archived project refuses with project.archived before an archived issue with issue.archived. Sanitized content must contain text, a mention or image; otherwise validation_failed on comment_html, required. At most 500000 Unicode characters before sanitization. The caller and active mentioned members who can read it automatically subscribe. Existing subscriptions keep their identity and timestamps. All new rows have one writer and moment; this creates no activity or issue_mentions. Current HTML images and attachment_ids must name completed new_comment preparations of this caller and work item, with description and attachment purposes respectively. The whole set is validated before writing; comment creation, binding and its event commit together. Unlisted preparations remain private and unbound. Attachments alone do not satisfy the nonempty-comment rule. Busy projects answer 503 server_busy with Retry-After.
+         * Comment on a work item
+         * @description For whoever may read the work item (getIssue), the project's guests too. The HTML has at most 500000 characters and is cleaned of what nerve does not keep; what is left has text, a mention or an image (required on comment_html), so files alone are no comment. A work item that does not exist, is deleted or that the caller does not see answers issue.not_found. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). The uploaded images in the HTML and the files of attachment_ids are ones the caller prepared for a new comment on this work item and confirmed (createAsset, completeAsset): any other answers asset.not_found, one not confirmed asset.not_uploaded, one used already asset.bound. The caller subscribes to the work item, and so does everyone the comment mentions who can read it. The work item's activity does not show comments.
          */
         post: operations["createIssueComment"];
         delete?: never;
@@ -2099,7 +2099,7 @@ export interface paths {
         };
         /**
          * Read a cycle's progress
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The cycle's status on the project's calendar day; its live progress, of the work items the caller sees in it; and its progress as frozen once it ended, of every work item, which a caller who sees only his own work items is not shown. All of it is read in one snapshot. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but whose cycles he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's cycles are turned on or off and whether the project or the cycle is archived. The cycle's status on the project's calendar day; its live progress, of the work items the caller sees in it; and its progress as frozen once it ended, of every work item, which a caller who sees only his own work items is not shown. A cycle that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.cycle_not_found; one whose project he sees but whose cycles he may not read, forbidden.
          */
         get: operations["getCycleProgress"];
         put?: never;
@@ -2249,7 +2249,7 @@ export interface paths {
         };
         /**
          * Read a module's progress
-         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived: the live progress of the work items the caller sees in the module, its burndown from its start to its target day, read in one snapshot. A module is never frozen. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but whose modules he may not read, forbidden.
+         * @description For its project's admins, members and guests, also a caller who sees only his own work items there, whether the project's modules are turned on or off and whether the project or the module is archived: the live progress of the work items the caller sees in the module, its burndown from its start to its target day. A module is never frozen. A module that does not exist or is deleted, one whose project is deleted, and one whose project the caller does not see answer planning.module_not_found; one whose project he sees but whose modules he may not read, forbidden.
          */
         get: operations["getModuleProgress"];
         put?: never;
@@ -2380,7 +2380,7 @@ export interface paths {
         };
         /**
          * List the caller's notifications in a workspace
-         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. A tab or a type that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. What he reads and the page are read in one snapshot. data is each notification's snapshot as it was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
+         * @description The caller's own notifications in the workspace, for any active member: those of the projects he reads now, archived ones too, and in a project where he sees only his own work items, those of the work items he created; what he reads now decides, not what he read when they were sent. The newest first, by created_at, the moment of the change, then by id, both descending. A notification sent late keeps the moment of its change, so it can land on a page already read: the first page's cursor does not tell whether there are new ones. The filters are ANDed, but snoozed applies to the notifications not archived: archived=true lists every archived one, snoozed or not. A tab or a type that is none of those listed, an empty type member or one given twice answers 422 validation_failed, invalid_format on that parameter; type with tab=mentions, not_allowed on type; and snoozed=true with archived=true, not_allowed on snoozed. A cursor that does not decode answers 400 bad_request on cursor; a limit that is not an integer, 400, and one outside 1–100, 422. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. data is the work item and the change as they were when the notification was sent, but for the ids of its change, which NotificationChange answers as the caller reads them now.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -2557,7 +2557,7 @@ export interface paths {
         };
         /**
          * List one's favorites in a workspace
-         * @description For the workspace's admins and members, not its guests: the caller's own undeleted favorites in the workspace, those his folders hold too, the greatest sequence first, then by id, both descending. Each folder is listed, and each favorite of a target he sees now, with the target's name and icon as they are now. A favorite whose target he no longer sees is kept and not listed: a project he reads no work items of, or an archived one; an archived cycle or module, or one of such a project; a project's view of such a project, or another's while he sees only his own work items there; a deleted target. Whether a project's cycles, modules or views are turned on does not matter. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. Read in one snapshot, without a lock. The whole collection at once: collections are not paginated.
+         * @description For the workspace's admins and members, not its guests: the caller's own undeleted favorites in the workspace, those his folders hold too, the greatest sequence first, then by id, both descending. Each folder is listed, and each favorite of a target he sees now, with the target's name and icon as they are now. A favorite whose target he no longer sees is kept and not listed: a project he reads no work items of, or an archived one; an archived cycle or module, or one of such a project; a project's view of such a project, or another's while he sees only his own work items there; a deleted target. Whether a project's cycles, modules or views are turned on does not matter. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its guest, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listFavorites"];
         put?: never;
@@ -2631,7 +2631,7 @@ export interface paths {
         };
         /**
          * List one's recent visits in a workspace
-         * @description For the workspace's admins, members and guests: the caller's own recent visits in the workspace, of entity_type alone when it is given, the latest visit first, then by id, both descending; at most 20. Each of a target he sees now, as recordRecentVisit decides, answered with its project and, a work item's, the work item as they are now; an archived target is listed. A visit whose target he no longer sees is kept and not listed, nor one of a work item in its project's intake until it is accepted; those not listed are left out before the 20 are taken. A kind none of the two answers validation_failed, invalid_format on entity_type, before the workspace is looked at; a workspace that does not exist, is deleted, or of which the caller is not an active member, workspace.not_found. Read in one snapshot, without a lock; it writes nothing. The whole collection at once: collections are not paginated.
+         * @description For the workspace's admins, members and guests: the caller's own recent visits in the workspace, of entity_type alone when it is given, the latest visit first, then by id, both descending; at most 20. Each of a target he sees now, as recordRecentVisit decides, answered with its project and, a work item's, the work item as they are now; an archived target is listed. A visit whose target he no longer sees is kept and not listed, nor one of a work item in its project's intake until it is accepted; those not listed are left out before the 20 are taken. A kind none of the two answers validation_failed, invalid_format on entity_type, before the workspace is looked at; a workspace that does not exist, is deleted, or of which the caller is not an active member, workspace.not_found. The whole collection at once: collections are not paginated.
          */
         get: operations["listRecentVisits"];
         put?: never;
@@ -2654,7 +2654,7 @@ export interface paths {
         };
         /**
          * List a workspace's webhooks
-         * @description For the workspace's admins alone. The workspace's undeleted webhooks, the newest first by created_at, then by id, both descending, each with its owner and whether its secret is available, none with its secret. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden. Read in one snapshot, without a lock. The whole collection at once: collections are not paginated.
+         * @description For the workspace's admins alone. The workspace's undeleted webhooks, the newest first by created_at, then by id, both descending, each with its owner and whether its secret is available, none with its secret. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found; its member or guest, forbidden. The whole collection at once: collections are not paginated.
          */
         get: operations["listWebhooks"];
         put?: never;
@@ -2681,7 +2681,7 @@ export interface paths {
         };
         /**
          * Read a webhook
-         * @description For its workspace's admins alone: the webhook, with its owner and whether its secret is available, without its secret. A webhook that does not exist or is deleted, and one of a workspace that is deleted or of which the caller is not an active member, answer webhook.not_found, the same answer as an id that never was; one of his workspace while he is its member or guest, forbidden. Read in one snapshot, without a lock.
+         * @description For its workspace's admins alone: the webhook, with its owner and whether its secret is available, without its secret. A webhook that does not exist or is deleted, and one of a workspace that is deleted or of which the caller is not an active member, answer webhook.not_found, the same answer as an id that never was; one of his workspace while he is its member or guest, forbidden.
          */
         get: operations["getWebhook"];
         put?: never;
@@ -2758,7 +2758,7 @@ export interface paths {
         };
         /**
          * List a webhook's delivery log
-         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for him since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden. Read in one snapshot, without a lock.
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for him since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of his workspace while he is its member or guest, forbidden.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;
@@ -4330,9 +4330,9 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
-        /** @description One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared. */
+        /** @description One value of the request that is refused. Branch on `code`; `message` explains it to developers, in English. */
         FieldError: {
-            /** @description The field's path in the request body, e.g. password or tags[1].name. A path longer than 256 bytes is cut short and ends with `…`. */
+            /** @description The field's path in the request body, e.g. password or tags[1].name, or the parameter's name. One longer than 256 bytes is cut short and ends with `…`. */
             field: string;
             /**
              * @description What is wrong with the field.
@@ -4341,11 +4341,11 @@ export interface components {
             code: "required" | "invalid_format" | "too_short" | "too_long" | "out_of_range" | "not_allowed" | "duplicate" | "weak_password" | "common_password" | "must_be_future" | "contains_url";
             message: string;
         };
-        /** @description RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it. */
+        /** @description What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence. */
         Problem: {
             /** @description HTTP status code. */
             status: number;
-            /** @description Stable error code. Platform codes have no prefix (bad_request, unauthorized, forbidden, not_found, payload_too_large, validation_failed, rate_limited, server_busy, internal_error, not_ready); module codes are prefixed with the module that refuses, e.g. identity.email_taken, whichever module's operation answers them. Each operation lists the codes it can answer in x-problem-codes. */
+            /** @description The kind of error: a code has one meaning and one status, and stays. One that belongs to a part of nerve has its name in front, as identity.email_taken; a common one has none, as bad_request. Each operation lists the codes it can answer in x-problem-codes. */
             code: string;
             /** @description HTTP status phrase, e.g. "Not Found". */
             title: string;
@@ -4354,14 +4354,29 @@ export interface components {
             /** @description The invalid fields of the request. */
             errors?: components["schemas"]["FieldError"][];
         };
-        /** @enum {string} */
+        /**
+         * @description What a file is for: the image of an account, a workspace or a project; an image in a text (…_DESCRIPTION); or a file attached to a work item, a comment or a draft (…_ATTACHMENT).
+         * @enum {string}
+         */
         AssetPurpose: "USER_AVATAR" | "USER_COVER" | "WORKSPACE_LOGO" | "PROJECT_COVER" | "ISSUE_ATTACHMENT" | "ISSUE_DESCRIPTION" | "COMMENT_DESCRIPTION" | "COMMENT_ATTACHMENT" | "DRAFT_ISSUE_DESCRIPTION" | "DRAFT_ISSUE_ATTACHMENT";
+        /**
+         * @description What a file belongs to. Each purpose takes its own kinds:
+         *
+         *     - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+         *     - `WORKSPACE_LOGO`: `workspace`
+         *     - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+         *       by its workspace's id
+         *     - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+         *     - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+         *       `new_comment` for one not written yet, by its work item's id
+         *     - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
+         */
         AssetScope: {
             /** @enum {string} */
             kind: "user" | "workspace" | "project" | "new_project" | "issue" | "comment" | "new_comment" | "draft";
             /**
              * Format: uuid
-             * @description Host UUID; required except for user, which forbids this field. new_project names a workspace; new_comment names an issue.
+             * @description The id of what kind names: left out for user, required for the others.
              */
             id?: string;
         };
@@ -4374,14 +4389,20 @@ export interface components {
             /** Format: int64 */
             size: number;
             content_type: string;
-            /** @enum {string} */
+            /**
+             * @description pending until its bytes are confirmed (completeAsset), then uploaded.
+             * @enum {string}
+             */
             state: "pending" | "uploaded";
+            /** @description Whether something uses the file: it is attached, in a saved text, or the image of an account, a workspace or a project. */
             is_bound: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description An image's width in pixels; null for an attachment, and until the image is uploaded. */
             width: number | null;
+            /** @description An image's height in pixels; null for an attachment, and until the image is uploaded. */
             height: number | null;
         };
         /** @description The cursor of the next page; null on the last page. */
@@ -4393,14 +4414,14 @@ export interface components {
         NewAsset: {
             purpose: components["schemas"]["AssetPurpose"];
             scope: components["schemas"]["AssetScope"];
-            /** @description 1–255 Unicode characters, without path separators or control characters. */
+            /** @description 1–255 characters, without slashes, backslashes or control characters. */
             name: string;
             /**
              * Format: int64
-             * @description Exact nonzero byte length; exceeding this instance's file_size_limit answers 413 asset.too_large.
+             * @description The file's exact size in bytes, at least 1. One above the instance's limit (InstanceInfo.file_size_limit) answers asset.too_large.
              */
             size: number;
-            /** @description Canonical MIME without parameters. Image purposes accept only image/jpeg, image/png, image/webp and image/gif. */
+            /** @description The file's media type in lower case, without parameters, as application/pdf. The purpose of an image takes image/jpeg, image/png, image/webp and image/gif alone (asset.type_unsupported). */
             content_type: string;
         };
         UploadHeader: {
@@ -4411,9 +4432,12 @@ export interface components {
             /** @enum {string} */
             method: "PUT";
             url: string;
-            /** @description Required transport headers, sorted by name with no duplicate names. Set each name/value on the upload request. */
+            /** @description The headers to send with the bytes, each once, sorted by name. */
             headers: components["schemas"]["UploadHeader"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Until when the address takes the bytes.
+             */
             expires_at: string;
         };
         PreparedAsset: {
@@ -4423,11 +4447,15 @@ export interface components {
         DuplicateAsset: {
             purpose: components["schemas"]["AssetPurpose"];
             scope: components["schemas"]["AssetScope"];
+            /** @description The new file's name; the source's when left out. */
             name?: string;
         };
         Content: {
             url: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Until when the address answers the bytes.
+             */
             expires_at: string;
         };
         /** @description The invitation a registration names, from its link (/workspace-invitations?invitation_id=…&token=…): while sign-up is off, it lets the address it was sent to register. */
@@ -4443,7 +4471,7 @@ export interface components {
         RegisterRequest: {
             /**
              * Format: email
-             * @description The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+             * @description The sign-in address; stored trimmed and in lower case. ASCII only; an internationalised domain in its xn-- form.
              */
             email: string;
             password: string;
@@ -4467,7 +4495,7 @@ export interface components {
         LoginRequest: {
             /**
              * Format: email
-             * @description The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+             * @description The sign-in address, in any case, with or without surrounding blanks. ASCII only; an internationalised domain in its xn-- form.
              */
             email: string;
             password: string;
@@ -4485,7 +4513,7 @@ export interface components {
             id: string;
             /**
              * Format: email
-             * @description ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+             * @description ASCII only; an internationalised domain in its xn-- form.
              */
             email: string;
             first_name: string;
@@ -4511,12 +4539,12 @@ export interface components {
         UserUpdate: {
             /**
              * Format: uuid
-             * @description Omit to keep; null to remove; a completed own USER_AVATAR preparation to replace.
+             * @description An image the caller prepared as USER_AVATAR and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
              */
             avatar_asset_id?: string | null;
             /**
              * Format: uuid
-             * @description Omit to keep; null to remove; a completed own USER_COVER preparation to replace.
+             * @description An image the caller prepared as USER_COVER and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
              */
             cover_image_asset_id?: string | null;
             /** @description At most 255 characters, without a web address. */
@@ -4741,7 +4769,7 @@ export interface components {
         WorkspaceUpdate: {
             /**
              * Format: uuid
-             * @description A completed logo preparation owned by the caller; null clears the current logo.
+             * @description An image the caller prepared as WORKSPACE_LOGO and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
              */
             logo_asset_id?: string | null;
             /** @description 1–80 characters, with a letter or a digit, without a web address. */
@@ -4750,7 +4778,7 @@ export interface components {
             /** @description An IANA time zone name. */
             timezone?: string;
         };
-        /** @description A member's public profile, embedded in the membership: the one way v0 shows other accounts (M3 design 5.2). */
+        /** @description What the members of a workspace see of one another's accounts. */
         MemberUser: {
             /** Format: uuid */
             id: string;
@@ -4813,7 +4841,7 @@ export interface components {
             data: components["schemas"]["WorkspaceInvitation"][];
         };
         InvitationCreate: {
-            /** @description An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form (M2 design 4.2, M8 §14). */
+            /** @description An e-mail address; it is normalized as at registration. ASCII only; an internationalised domain in its xn-- form. */
             email: string;
             role: components["schemas"]["WorkspaceRole"];
         };
@@ -4874,7 +4902,7 @@ export interface components {
          */
         ProjectNetwork: 0 | 2;
         LogoEmoji: {
-            /** @description The emoji, as the web app's picker gives it. */
+            /** @description The emoji: its Unicode code points in decimal, joined by hyphens, as 128640 for a rocket. */
             value?: string;
         };
         LogoIcon: {
@@ -4882,10 +4910,10 @@ export interface components {
             color?: string;
             background_color?: string;
         };
-        /** @description An icon, the web app's TLogoProps: every field optional, and {} no icon. */
+        /** @description An icon: an emoji or a symbol. Every field can be left out, and {} is no icon. */
         LogoProps: {
             /**
-             * @description Which of the two icons is shown.
+             * @description Which of the two is shown.
              * @enum {string}
              */
             in_use?: "emoji" | "icon";
@@ -4960,7 +4988,7 @@ export interface components {
         ProjectCreate: {
             /**
              * Format: uuid
-             * @description Completed preparation to bind atomically; null for no uploaded cover.
+             * @description An image the caller prepared as PROJECT_COVER for a new project of the workspace and confirmed (createAsset, completeAsset), by its id; null for none.
              */
             cover_image_asset_id?: string | null;
             /** @description Stable cover-01 through cover-29; mutually exclusive with a non-null uploaded cover. */
@@ -4987,7 +5015,7 @@ export interface components {
         ProjectUpdate: {
             /**
              * Format: uuid
-             * @description Completed preparation to bind atomically; null for no uploaded cover.
+             * @description An image the caller prepared as PROJECT_COVER for this project and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
              */
             cover_image_asset_id?: string | null;
             /** @description Stable cover-01 through cover-29; mutually exclusive with a non-null uploaded cover. */
@@ -5217,12 +5245,12 @@ export interface components {
             module_ids: string[];
             /**
              * Format: int64
-             * @description Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+             * @description How many files are attached to it (listIssueAttachments).
              */
             attachment_count: number;
             /**
              * Format: int64
-             * @description The number of undeleted links, regardless of creator or metadata state.
+             * @description How many links it has (listIssueLinks).
              */
             link_count: number;
             /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
@@ -5246,8 +5274,12 @@ export interface components {
         IssueList: {
             data: components["schemas"]["Issue"][];
         };
+        /** @description A file attached to a work item, a comment or a draft. */
         Attachment: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The file's id (Asset.id).
+             */
             id: string;
             name: string;
             content_type: string;
@@ -5305,7 +5337,7 @@ export interface components {
             project_id?: string | null;
             payload: components["schemas"]["IssueDraftPayload"];
         };
-        /** @description Omission keeps a value; project null clears it; payload replaces the complete object. */
+        /** @description A field left out keeps its value; a project_id of null clears it; payload replaces the whole payload. */
         DraftUpdate: {
             /** Format: uuid */
             project_id?: string | null;
@@ -5390,12 +5422,12 @@ export interface components {
             module_ids: string[];
             /**
              * Format: int64
-             * @description Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+             * @description How many files are attached to it (listIssueAttachments).
              */
             attachment_count: number;
             /**
              * Format: int64
-             * @description The number of undeleted links, regardless of creator or metadata state.
+             * @description How many links it has (listIssueLinks).
              */
             link_count: number;
             /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
@@ -5425,15 +5457,18 @@ export interface components {
          * @enum {string}
          */
         IssueListOrder: "created_at" | "-created_at" | "updated_at" | "-updated_at" | "start_date" | "-start_date" | "target_date" | "-target_date" | "priority" | "-priority" | "state_name" | "-state_name" | "label_name" | "-label_name" | "assignee_name" | "-assignee_name" | "cycle_name" | "-cycle_name" | "module_name" | "-module_name" | "sub_issues_count" | "-sub_issues_count" | "link_count" | "-link_count" | "attachment_count" | "-attachment_count" | "sort_order";
+        /** @description The work items of one lane of a group, its first page. */
         IssueListSubgroup: {
+            /** @description As a group's (IssueListGroup.key), for sub_group_by. */
             key: string;
             /** Format: int64 */
             total: number;
             data: components["schemas"]["Issue"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
-        /** @description A group page has data and next_cursor; a lane group has subgroups instead. */
+        /** @description The work items of one group. It has its first page, data and next_cursor, or with sub_group_by its lanes, subgroups. */
         IssueListGroup: {
+            /** @description What its work items have in common, as group_by asks: an id, a word or a day; none for those without a value. */
             key: string;
             /** Format: int64 */
             total: number;
@@ -5441,12 +5476,14 @@ export interface components {
             next_cursor?: components["schemas"]["NextCursor"];
             subgroups?: components["schemas"]["IssueListSubgroup"][];
         };
+        /** @description How many work items a lane has over all the groups. */
         IssueListTotal: {
+            /** @description The lane's key (IssueListSubgroup.key). */
             key: string;
             /** Format: int64 */
             total: number;
         };
-        /** @description Flat pages and selected group/cell pages have total, data and next_cursor. Grouped pages have total and groups. Lanes have total, groups and subgroup_totals. Other branch fields are omitted. Arrays are never null. */
+        /** @description Work items as the lists answer them. One flat page has total, data and next_cursor. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
         IssueListPage: {
             /** Format: int64 */
             total: number;
@@ -5548,12 +5585,12 @@ export interface components {
             module_ids: string[];
             /**
              * Format: int64
-             * @description Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+             * @description How many files are attached to it (listIssueAttachments).
              */
             attachment_count: number;
             /**
              * Format: int64
-             * @description The number of undeleted links, regardless of creator or metadata state.
+             * @description How many links it has (listIssueLinks).
              */
             link_count: number;
             /** @description The number of the work items directly under it that are not archived and that the caller sees: a guest of the project who sees only his own work items counts only his own. */
@@ -5719,6 +5756,7 @@ export interface components {
             reactions: components["schemas"]["CommentReaction"][];
         };
         ReactionCreate: {
+            /** @description The emoji: its Unicode code points in decimal, joined by hyphens. 128077 is a thumbs up, 128077-127997 the same with a skin tone. */
             reaction: string;
         };
         IssueReaction: {
@@ -5749,9 +5787,9 @@ export interface components {
             verb: "created" | "updated" | "deleted" | "pending" | "snoozed" | "accepted" | "declined" | "duplicate";
             /** @description What changed: `name`, `description`, `parent`, `priority`, `state`, `start_date`, `target_date`, `labels`, `assignees`, `cycles`, `modules`, `archived_at`, `link`, `attachment` or `intake`; for a relation, its type as this work item reads it, `relates_to`, `duplicate`, `blocked_by` or `blocking`. Null for the work item's creation. */
             field: string | null;
-            /** @description The field's value before the change; null for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them. */
+            /** @description The field's value before the change; null or empty for none. A change of the description carries no content, both of its values null: what the description said is in the work item's description versions (listDescriptionVersions), for those who may read them. */
             old_value: string | null;
-            /** @description The field's value after the change; null for none, and for a change of the description, as old_value says. */
+            /** @description The field's value after the change; null or empty for none. For archived_at it is manual_archive when someone archived the work item, archive when nerve did (Project.archive_in), and restore when it was unarchived. Null for a change of the description, as old_value says. */
             new_value: string | null;
             /** Format: uuid */
             old_identifier: string | null;
@@ -5796,7 +5834,7 @@ export interface components {
             description_html: string;
         };
         IssueLinkUpdate: {
-            /** @description HTTP URL, at most 2048 Unicode characters after normalization. */
+            /** @description An HTTP or HTTPS URL, at most 2048 characters (createIssueLink). */
             url?: string;
             title?: string | null;
         };
@@ -5828,7 +5866,7 @@ export interface components {
             data: components["schemas"]["IssueLink"][];
         };
         IssueLinkCreate: {
-            /** @description HTTP URL, at most 2048 Unicode characters after normalization. */
+            /** @description An HTTP or HTTPS URL, at most 2048 characters (createIssueLink). */
             url: string;
             title?: string | null;
         };
@@ -5839,7 +5877,7 @@ export interface components {
         IssueCommentCreate: {
             /** @description Rich text HTML, sanitized before it is stored; no NUL. */
             comment_html: string;
-            /** @description Completed ordinary new_comment preparations of this caller and work item; omission is an empty list. IDs use lowercase hyphenated UUID spelling; other spellings answer 400 before the use case. */
+            /** @description The files to attach, by id in lower case with hyphens, each once; left out, none. Each is one the caller prepared for a new comment on this work item (purpose COMMENT_ATTACHMENT, scope new_comment) and confirmed. */
             attachment_ids?: string[];
         };
         /**
@@ -7224,12 +7262,12 @@ export interface components {
             module_ids: string[];
             /**
              * Format: int64
-             * @description Uploaded, bound, undeleted ordinary issue attachments, read in the same snapshot.
+             * @description How many files are attached to it (listIssueAttachments).
              */
             attachment_count: number;
             /**
              * Format: int64
-             * @description The number of undeleted links, regardless of creator or metadata state.
+             * @description How many links it has (listIssueLinks).
              */
             link_count: number;
             /**
@@ -7500,7 +7538,7 @@ export interface components {
         /** @description Error (RFC 9457 problem details). */
         Problem: {
             headers: {
-                /** @description Whole seconds to wait before trying again, rounded up; sent with rate_limited and server_busy. */
+                /** @description Whole seconds to wait before trying again, rounded up; sent with rate_limited, server_busy, asset.busy and asset.storage_unavailable. */
                 "Retry-After"?: number;
                 /** @description Sent with every 401 (RFC 9110 15.5.2): Bearer error="invalid_token" (RFC 6750 3) when the bearer token sent is refused before the operation runs, being invalid or expired; plain Bearer for every other 401, including a credential that the operation finds revoked while it runs. */
                 "WWW-Authenticate"?: string;
@@ -7852,7 +7890,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of private preparation metadata, without upload or read capabilities. */
+            /** @description A page of the files' data, without an address to send or read them. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7877,7 +7915,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Private pending asset and a signed upload request. */
+            /** @description The file, pending, and the request that sends its bytes. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -7901,7 +7939,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Metadata visible under the asset and host permissions. */
+            /** @description The file's data. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7925,7 +7963,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Asset deleted or already deleted; objects remain subject to their safe retention periods. */
+            /** @description The file is deleted; its bytes are removed later. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7951,7 +7989,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The uniquely published asset. */
+            /** @description The file, uploaded. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7979,7 +8017,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description A new uploaded asset with its own immutable object and binding appropriate to its purpose and host. */
+            /** @description The new file, uploaded. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8003,7 +8041,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed GET URL with its actual expiry. */
+            /** @description The address, and until when it works. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9504,17 +9542,30 @@ export interface operations {
     searchIssues: {
         parameters: {
             query?: {
-                /** @description The text to search for, trimmed, at most 100 Unicode characters: it matches identifiers, sequence numbers and literal parts of titles. Empty or left out, every visible work item matches, the latest updated first. */
+                /** @description What to search for, without the white space around it, at most 100 characters: an identifier as WEB-12, a number, or a part of a name. */
                 q?: string;
-                /** @description A project UUID intersecting the caller's visible project scope. */
+                /** @description Only work items of this project; one the caller does not search answers project.not_found. */
                 project_id?: string;
-                /** @description parent, sub_issue or relation; requires issue_id when supplied. */
+                /**
+                 * @description What the work items are picked for, with the one issue_id names:
+                 *
+                 *     - `parent`: to put it under one of them; not itself, its parent now,
+                 *       or one under it
+                 *     - `sub_issue`: to put one of them under it; only those without a
+                 *       parent, not itself or one it is under
+                 *     - `relation`: to relate one of them to it; not itself, or one
+                 *       related to it already
+                 *
+                 *     The first two find work items of its project alone, and refuse
+                 *     another project_id (not_allowed). Any other word answers
+                 *     not_allowed.
+                 */
                 for?: string;
-                /** @description A visible, live source issue UUID; requires for when supplied. */
+                /** @description The work item that `for` is about; the two go together. */
                 issue_id?: string;
-                /** @description A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone. */
+                /** @description Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold; none is given alone. */
                 start_date?: string[];
-                /** @description A day, a..b, ..b, a.. or none. Repeated conditions use AND; none must stand alone. */
+                /** @description Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold; none is given alone. */
                 target_date?: string[];
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];
@@ -9528,7 +9579,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The work items found. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9557,7 +9608,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of attachment metadata. */
+            /** @description A page of the attachments. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9586,7 +9637,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of attachment metadata. */
+            /** @description A page of the attachments. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9615,7 +9666,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of attachment metadata. */
+            /** @description A page of the attachments. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9644,7 +9695,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description A page of the caller's drafts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9672,7 +9723,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The new draft. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -9696,7 +9747,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The draft. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9720,7 +9771,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The draft is deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -9746,7 +9797,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The draft as changed. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9770,7 +9821,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description The new work item. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -9785,27 +9836,27 @@ export interface operations {
     listMemberIssues: {
         parameters: {
             query: {
-                /** @description The target account's relationship; visibility always follows the caller. */
+                /** @description What the member has to do with the work items: they are assigned to him, he created them, or he subscribes to them. */
                 relation: "assigned" | "created" | "subscribed";
-                /** @description UUID alternatives intersected with the caller's ordinary visible projects. */
+                /** @description Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none. */
                 project_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
+                /** @description Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV. */
+                /** @description Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV. */
+                /** @description Only work items with one of these labels, by id, separated by commas; none for those without a label. */
                 label_id?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold. */
                 start_date?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold. */
                 target_date?: string[];
-                /** @description Whether to include child work items. */
+                /** @description Whether work items under another one are listed too. */
                 sub_issue?: boolean;
                 /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
-                /** @description The selected group key; checked against its grouping field. */
+                /** @description Only the group of group_by with this key (IssueListGroup.key), as one flat page. */
                 group_key?: string;
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];
@@ -9816,14 +9867,14 @@ export interface operations {
             path: {
                 /** @description A workspace's slug, as in the web app's address. */
                 slug: components["parameters"]["Slug"];
-                /** @description The target account UUID, not a workspace membership row UUID. */
+                /** @description The member's account id (MemberUser.id), not the id of his membership. */
                 user_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A flat page or grouped pages. Group continuation returns a flat page. */
+            /** @description One flat page; with group_by, groups. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9838,29 +9889,29 @@ export interface operations {
     listWorkspaceIssues: {
         parameters: {
             query?: {
-                /** @description UUID alternatives intersected with the caller's ordinary visible projects. */
+                /** @description Only work items of one of these projects, by id, separated by commas; a project the caller does not list from adds none. */
                 project_id?: string[];
-                /** @description UUID alternatives. CSV. */
+                /** @description Only work items in one of these states, by id, separated by commas. */
                 state_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
+                /** @description Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV. */
+                /** @description Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV. */
+                /** @description Only work items with one of these labels, by id, separated by commas; none for those without a label. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV. */
+                /** @description Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items one of these accounts created, by id, separated by commas; me for the caller. */
                 created_by_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items whose description mentions one of these accounts, by id, separated by commas; me for the caller. */
                 mention_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items one of these accounts subscribes to, by id, separated by commas; me for the caller. */
                 subscriber_id?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold. */
                 start_date?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold. */
                 target_date?: string[];
-                /** @description Whether to include child work items. */
+                /** @description Whether work items under another one are listed too. */
                 sub_issue?: boolean;
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
@@ -9878,7 +9929,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Always a flat page with total, data and next_cursor; a cursor past the end answers no data with the total. */
+            /** @description One flat page, always with total, data and next_cursor. A cursor past the end answers no data and the total. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9893,33 +9944,33 @@ export interface operations {
     listIssues: {
         parameters: {
             query?: {
-                /** @description UUID alternatives. CSV. */
+                /** @description Only work items in one of these states, by id, separated by commas. */
                 state_id?: string[];
-                /** @description backlog, unstarted, started, completed or cancelled. CSV. */
+                /** @description Only work items in a state of one of these groups, separated by commas: backlog, unstarted, started, completed, cancelled. */
                 state_group?: string[];
-                /** @description urgent, high, medium, low or none. CSV. */
+                /** @description Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV. */
+                /** @description Only work items with one of these labels, by id, separated by commas; none for those without a label. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV. */
+                /** @description Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items one of these accounts created, by id, separated by commas; me for the caller. */
                 created_by_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items whose description mentions one of these accounts, by id, separated by commas; me for the caller. */
                 mention_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items one of these accounts subscribes to, by id, separated by commas; me for the caller. */
                 subscriber_id?: string[];
-                /** @description UUID or none alternatives. CSV. A work item's undeleted cycle membership counts, an archived cycle's too; none selects work items in no cycle. */
+                /** @description Only work items in one of these cycles, by id, separated by commas, an archived one too; none for those in no cycle. */
                 cycle_id?: string[];
-                /** @description UUID or none alternatives. CSV. A work item's undeleted module memberships count, an archived module's too; none selects work items in no module. */
+                /** @description Only work items in one of these modules, by id, separated by commas, an archived one too; none for those in no module. */
                 module_id?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items that start then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a start date. Given several times, each must hold. */
                 start_date?: string[];
-                /** @description A day, a..b, ..b, a.. or none; repeated conditions use AND. */
+                /** @description Only work items due then: a day as 2026-12-01; days as 2026-12-01..2026-12-31, either end left out for no bound; or none, for those without a target date. Given several times, each must hold. */
                 target_date?: string[];
-                /** @description Whether to include child work items. */
+                /** @description Whether work items under another one are listed too. */
                 sub_issue?: boolean;
-                /** @description Select only archived work items when true. */
+                /** @description Lists the archived work items alone when true, and none of them when false. */
                 archived?: boolean;
                 /** @description Groups the work items by this field: the answer has groups (IssueListPage) instead of one flat page; left out, one flat page. */
                 group_by?: components["schemas"]["IssueListGroupField"];
@@ -9927,9 +9978,9 @@ export interface operations {
                 sub_group_by?: components["schemas"]["IssueListGroupField"];
                 /** @description The order of the work items (IssueListOrder); -created_at, the newest first, when left out. */
                 order_by?: components["schemas"]["IssueListOrder"];
-                /** @description The selected group key; checked against its grouping field. */
+                /** @description Only the group of group_by with this key (IssueListGroup.key), as one flat page; with sub_group_by, only its lane that sub_group_key names. */
                 group_key?: string;
-                /** @description The selected group key; checked against its grouping field. */
+                /** @description Only the lane of the group with this key (IssueListSubgroup.key); given with group_key when sub_group_by is given, and only then. */
                 sub_group_key?: string;
                 /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
                 limit?: components["parameters"]["Limit"];
@@ -9945,7 +9996,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A flat page, grouped pages, or lanes. Absent branches are omitted. */
+            /** @description One flat page; with group_by, groups; with sub_group_by too, groups of lanes. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9988,19 +10039,19 @@ export interface operations {
     listIntakeIssues: {
         parameters: {
             query?: {
-                /** @description pending, snoozed, accepted, declined or duplicate alternatives, each the status at the moment of the request: pending takes a snooze whose time has come, snoozed one whose time has not; left out, every status. CSV. */
+                /** @description Only work items of one of these statuses, separated by commas, as they are at the moment of the request: pending, which takes a snooze whose time has come; snoozed, one whose time has not; accepted, declined, duplicate. Left out, every status. */
                 status?: string[];
-                /** @description urgent, high, medium, low or none. CSV. */
+                /** @description Only work items of one of these priorities, separated by commas: urgent, high, medium, low, none. */
                 priority?: string[];
-                /** @description UUID or none alternatives. CSV. */
+                /** @description Only work items with one of these labels, by id, separated by commas; none for those without a label. */
                 label_id?: string[];
-                /** @description UUID, me or none alternatives. CSV. */
+                /** @description Only work items assigned to one of these accounts, by id, separated by commas; me for the caller, none for those assigned to no one. */
                 assignee_id?: string[];
-                /** @description UUID or me alternatives. CSV. */
+                /** @description Only work items one of these accounts created, by id, separated by commas; me for the caller. */
                 created_by_id?: string[];
-                /** @description A day, a..b, ..b or a.., not none, of the work item's creation: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed. */
+                /** @description Only work items created then: a day as 2026-12-01, or days as 2026-12-01..2026-12-31, either end left out for no bound. The days are UTC's, the last one whole. */
                 created_at?: string;
-                /** @description A day, a..b, ..b or a.., not none, of the work item's last change: from the first day's midnight UTC, in it, to the midnight after the last, out of it. Repeated parameters are not allowed. */
+                /** @description Only work items last changed then: a day as 2026-12-01, or days as 2026-12-01..2026-12-31, either end left out for no bound. The days are UTC's, the last one whole. */
                 updated_at?: string;
                 /** @description By the work item's creation, its last change or its number, descending with a leading minus; -created_at when left out. */
                 order_by?: "created_at" | "-created_at" | "updated_at" | "-updated_at" | "sequence_id" | "-sequence_id";
@@ -10416,7 +10467,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The edited or unchanged comment. */
+            /** @description The comment as it is now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10470,7 +10521,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's reaction was removed. */
+            /** @description The reaction is removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10492,7 +10543,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Live reactions, including an empty data array. */
+            /** @description The reactions; an empty list for none. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10546,7 +10597,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's reaction was removed. */
+            /** @description The reaction is removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10573,7 +10624,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Visible activity, with null next_cursor on the last page. */
+            /** @description A page of the changes. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10602,7 +10653,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Saved descriptions, with null next_cursor on the last page. */
+            /** @description A page of the versions. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10626,7 +10677,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The saved description including its HTML. */
+            /** @description The version, with its HTML. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10650,7 +10701,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The link was deleted. */
+            /** @description The link is removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10676,7 +10727,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The current link after the update, including current metadata. */
+            /** @description The link as it is now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10700,7 +10751,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Links, with an empty data array when none exist. */
+            /** @description The links; an empty list for none. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10728,7 +10779,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new link, with empty preview metadata. */
+            /** @description The new link, without metadata yet. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -10757,7 +10808,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Comments, with null next_cursor on the final page. */
+            /** @description A page of the comments. */
             200: {
                 headers: {
                     [name: string]: unknown;

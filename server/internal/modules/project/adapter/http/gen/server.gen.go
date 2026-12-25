@@ -205,7 +205,7 @@ type Project struct {
 	// IssueViewsView Whether the project shows views.
 	IssueViewsView bool `json:"issue_views_view"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 
 	// MemberIds The accounts of the active members, in the order they joined, then by id.
@@ -236,14 +236,14 @@ type ProjectCreate struct {
 	// CoverBuiltinID Stable cover-01 through cover-29; mutually exclusive with a non-null uploaded cover.
 	CoverBuiltinID nullable.Nullable[string] `json:"cover_builtin_id,omitempty"`
 
-	// CoverImageAssetID Completed preparation to bind atomically; null for no uploaded cover.
+	// CoverImageAssetID An image the caller prepared as PROJECT_COVER for a new project of the workspace and confirmed (createAsset, completeAsset), by its id; null for none.
 	CoverImageAssetID nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id,omitempty"`
 	Description       *string                      `json:"description,omitempty"`
 
 	// Identifier 1–10 of A-Z, 0-9 and ÇŞĞİÖÜ, once upper-cased.
 	Identifier string `json:"identifier"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps *externalRef0.LogoProps `json:"logo_props,omitempty"`
 
 	// Name 1–255 characters, not blank, without any of & + , : ; $ ^ } { * = ? @ # | ' < > . ( ) % ! -
@@ -382,7 +382,7 @@ type ProjectUpdate struct {
 	// CoverBuiltinID Stable cover-01 through cover-29; mutually exclusive with a non-null uploaded cover.
 	CoverBuiltinID nullable.Nullable[string] `json:"cover_builtin_id,omitempty"`
 
-	// CoverImageAssetID Completed preparation to bind atomically; null for no uploaded cover.
+	// CoverImageAssetID An image the caller prepared as PROJECT_COVER for this project and confirmed (createAsset, completeAsset), by its id; null for none. Left out, it stays.
 	CoverImageAssetID nullable.Nullable[uuid.UUID] `json:"cover_image_asset_id,omitempty"`
 	CycleView         *bool                        `json:"cycle_view,omitempty"`
 
@@ -396,7 +396,7 @@ type ProjectUpdate struct {
 	IntakeView     *bool   `json:"intake_view,omitempty"`
 	IssueViewsView *bool   `json:"issue_views_view,omitempty"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps  *externalRef0.LogoProps `json:"logo_props,omitempty"`
 	ModuleView *bool                   `json:"module_view,omitempty"`
 
@@ -505,7 +505,7 @@ type WebhookProject struct {
 	// IssueViewsView Whether the project shows views.
 	IssueViewsView bool `json:"issue_views_view"`
 
-	// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+	// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 	LogoProps externalRef0.LogoProps `json:"logo_props"`
 
 	// MemberIds The accounts of the active members, in the order they joined, then by id.
@@ -540,7 +540,7 @@ type Slug = string
 // StateID defines model for StateID.
 type StateID = uuid.UUID
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // ListProjectsParams defines parameters for ListProjects.

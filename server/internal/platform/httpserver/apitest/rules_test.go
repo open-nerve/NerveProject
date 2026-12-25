@@ -106,6 +106,7 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 	if doc.Components != nil {
 		r.components(doc.Components)
 	}
+	r.texts()
 	return r.found
 }
 
@@ -113,9 +114,10 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 // /api/v0/ prefix, operation the operationId, tags, default problem,
 // security and problem codes, outbound the webhooks: root's items,
 // collectionName, operationNames and parameterName the names of the kinds
-// that recur, parameter and requestBody the shapes the whole-program tests
-// build, and schema the keywords that oapi-codegen mistranslates and, through
-// closedObject, additionalProperties.
+// that recur, texts the names in what the document says, parameter and
+// requestBody the shapes the whole-program tests build, and schema the
+// keywords that oapi-codegen mistranslates and, through closedObject,
+// additionalProperties.
 type ruleCheck struct {
 	doc        *openapi3.T
 	modules    []string

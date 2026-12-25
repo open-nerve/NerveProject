@@ -109,6 +109,48 @@ func (c *Contract) Description(t testing.TB, name, property string) string {
 	return schema.Value.Properties[property].Value.Description
 }
 
+// Texts returns the contract's descriptions and summaries, by where they
+// stand.
+func (c *Contract) Texts(t testing.TB) map[string]string {
+	t.Helper()
+	texts, err := textsOf(c.doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return texts
+}
+
+func textsOf(doc *openapi3.T) (map[string]string, error) {
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	var tree any
+	if err := json.Unmarshal(raw, &tree); err != nil {
+		return nil, err
+	}
+	texts := map[string]string{}
+	var walk func(where string, node any)
+	walk = func(where string, node any) {
+		switch node := node.(type) {
+		case map[string]any:
+			for key, value := range node {
+				if text, ok := value.(string); ok && (key == "description" || key == "summary") {
+					texts[where+"/"+key] = text
+					continue
+				}
+				walk(where+"/"+key, value)
+			}
+		case []any:
+			for n, value := range node {
+				walk(fmt.Sprintf("%s/%d", where, n), value)
+			}
+		}
+	}
+	walk("", tree)
+	return texts, nil
+}
+
 // Words returns the words a description gives in backticks, sorted.
 func Words(description string) []string {
 	var words []string

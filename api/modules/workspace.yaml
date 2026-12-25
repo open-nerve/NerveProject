@@ -84,15 +84,15 @@ paths:
       tags: [workspace]
       summary: Change a workspace's name, organization size, time zone or logo
       description: >-
-        For the workspace's admins. The fields given change and the others
-        stay; the values follow createWorkspace's rules (validation_failed),
-        checked before the workspace is looked at. The slug never changes: a
-        body with slug is refused (bad_request). A workspace that does not
-        exist, is deleted, or of which the caller is not an active member
-        answers workspace.not_found; a member or a guest, forbidden. The role
-        is decided after the workspace row is locked, so a caller demoted
-        meanwhile is refused. Logo replacement binds the caller's completed preparation
-        atomically; omission retains the current logo and null clears it.
+        For the workspace's admins. The fields given change and the others stay;
+        the values follow createWorkspace's rules (validation_failed), checked
+        before the workspace is looked at. The slug never changes: a body with
+        slug is refused (bad_request). A workspace that does not exist, is
+        deleted, or of which the caller is not an active member answers
+        workspace.not_found; a member or a guest, forbidden. The role is decided
+        after the workspace row is locked, so a caller demoted meanwhile is
+        refused. A new logo is an image the caller prepared for it and confirmed
+        (WorkspaceUpdate.logo_asset_id).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, workspace.not_found, forbidden, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
       requestBody:
@@ -115,15 +115,12 @@ paths:
       tags: [workspace]
       summary: Delete a workspace
       description: >-
-        For the workspace's admins. The workspace, its invitations, its
-        memberships, the members' display settings, and its projects with
-        their memberships, display settings, states and labels are soft-deleted
-        in one transaction, which also enqueues background deletion of the
-        work items, their child rows and the workspace's projectless drafts.
-        The background rows retain this request's moment and actor; projects
-        deleted earlier retain their own deletion audit. Issue resources are
-        inaccessible as soon as the request commits, including while their
-        background deletion is pending. The members' accounts stay. The slug can name a new workspace at once. Nobody's
+        For the workspace's admins. The workspace is deleted with all it has,
+        its invitations, memberships and projects with their work items and
+        drafts among it, by the caller at the moment of the request. None of it
+        can be read any more once the request is answered; the work items and
+        the drafts are deleted in the background after it. The members' accounts
+        stay. The slug can name a new workspace at once. Nobody's
         last_workspace_id is cleared. A workspace that does not exist, is
         deleted, or of which the caller is not an active member answers
         workspace.not_found; a member or a guest, forbidden.
@@ -388,7 +385,7 @@ paths:
       summary: Delete an invitation
       description: >-
         For the workspace's admins. The invitation, pending or declined, is
-        soft-deleted: its link stops working, and its address can be invited
+        deleted: its link stops working, and its address can be invited
         again at once. An invitation that does not exist, is deleted or
         accepted, or whose workspace the caller cannot see, answers
         workspace.invitation_not_found; a member or a guest, forbidden.
@@ -567,7 +564,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -661,8 +659,7 @@ components:
           type: string
     MemberUser:
       description: >-
-        A member's public profile, embedded in the membership: the one way
-        v0 shows other accounts (M3 design 5.2).
+        What the members of a workspace see of one another's accounts.
       type: object
       additionalProperties: false
       required: [id, display_name, first_name, last_name, avatar_url, avatar_url_expires_at, email]
@@ -729,7 +726,10 @@ components:
       additionalProperties: false
       properties:
         logo_asset_id:
-          description: A completed logo preparation owned by the caller; null clears the current logo.
+          description: >-
+            An image the caller prepared as WORKSPACE_LOGO and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         name:
@@ -825,7 +825,7 @@ components:
         email:
           description: >-
             An e-mail address; it is normalized as at registration. ASCII only;
-            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+            an internationalised domain in its xn-- form.
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'

@@ -292,12 +292,12 @@ func (e LogoPropsInUse) Valid() bool {
 	}
 }
 
-// FieldError One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared.
+// FieldError One value of the request that is refused. Branch on `code`; `message` explains it to developers, in English.
 type FieldError struct {
 	// Code What is wrong with the field.
 	Code FieldErrorCode `json:"code"`
 
-	// Field The field's path in the request body, e.g. password or tags[1].name. A path longer than 256 bytes is cut short and ends with `…`.
+	// Field The field's path in the request body, e.g. password or tags[1].name, or the parameter's name. One longer than 256 bytes is cut short and ends with `…`.
 	Field   string `json:"field"`
 	Message string `json:"message"`
 }
@@ -386,7 +386,7 @@ type LinkMetadataError string
 
 // LogoEmoji defines model for LogoEmoji.
 type LogoEmoji struct {
-	// Value The emoji, as the web app's picker gives it.
+	// Value The emoji: its Unicode code points in decimal, joined by hyphens, as 128640 for a rocket.
 	Value *string `json:"value,omitempty"`
 }
 
@@ -397,24 +397,24 @@ type LogoIcon struct {
 	Name            *string `json:"name,omitempty"`
 }
 
-// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 type LogoProps struct {
 	Emoji *LogoEmoji `json:"emoji,omitempty"`
 	Icon  *LogoIcon  `json:"icon,omitempty"`
 
-	// InUse Which of the two icons is shown.
+	// InUse Which of the two is shown.
 	InUse *LogoPropsInUse `json:"in_use,omitempty"`
 }
 
-// LogoPropsInUse Which of the two icons is shown.
+// LogoPropsInUse Which of the two is shown.
 type LogoPropsInUse string
 
 // NextCursor The cursor of the next page; null on the last page.
 type NextCursor = string
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem struct {
-	// Code Stable error code. Platform codes have no prefix (bad_request, unauthorized, forbidden, not_found, payload_too_large, validation_failed, rate_limited, server_busy, internal_error, not_ready); module codes are prefixed with the module that refuses, e.g. identity.email_taken, whichever module's operation answers them. Each operation lists the codes it can answer in x-problem-codes.
+	// Code The kind of error: a code has one meaning and one status, and stays. One that belongs to a part of nerve has its name in front, as identity.email_taken; a common one has none, as bad_request. Each operation lists the codes it can answer in x-problem-codes.
 	Code string `json:"code"`
 
 	// Detail What went wrong in this occurrence.

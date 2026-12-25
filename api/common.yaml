@@ -34,11 +34,12 @@ components:
     NextCursor:
       description: The cursor of the next page; null on the last page.
       type: [string, 'null']
+    # 与 httpserver.Problem 一致，平台的契约测试核对；FieldError 与 httpserver.FieldError、internal/shared 的字段码一致
     Problem:
       description: >-
-        RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status
-        phrase, `detail` explains this occurrence, and clients branch on `code`.
-        Must match httpserver.Problem; the platform's contract test checks it.
+        What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the
+        HTTP status in words, and `detail` a sentence for people about this
+        occurrence.
       type: object
       additionalProperties: false
       required: [status, code, title]
@@ -48,13 +49,10 @@ components:
           type: integer
         code:
           description: >-
-            Stable error code. Platform codes have no prefix (bad_request,
-            unauthorized, forbidden, not_found, payload_too_large,
-            validation_failed, rate_limited, server_busy, internal_error,
-            not_ready); module codes are prefixed with the module that
-            refuses, e.g. identity.email_taken, whichever module's operation
-            answers them. Each operation lists the codes it can answer in
-            x-problem-codes.
+            The kind of error: a code has one meaning and one status, and stays.
+            One that belongs to a part of nerve has its name in front, as
+            identity.email_taken; a common one has none, as bad_request. Each
+            operation lists the codes it can answer in x-problem-codes.
           type: string
         title:
           description: HTTP status phrase, e.g. "Not Found".
@@ -69,17 +67,17 @@ components:
             $ref: '#/components/schemas/FieldError'
     FieldError:
       description: >-
-        One invalid field of a request. Clients show text looked up by `code`;
-        `message` is an English explanation for developers. Must match
-        httpserver.FieldError and the field codes of internal/shared.
+        One value of the request that is refused. Branch on `code`; `message`
+        explains it to developers, in English.
       type: object
       additionalProperties: false
       required: [field, code, message]
       properties:
         field:
           description: >-
-            The field's path in the request body, e.g. password or tags[1].name.
-            A path longer than 256 bytes is cut short and ends with `…`.
+            The field's path in the request body, e.g. password or tags[1].name,
+            or the parameter's name. One longer than 256 bytes is cut short and
+            ends with `…`.
           type: string
         code:
           description: What is wrong with the field.
@@ -121,13 +119,13 @@ components:
     # 图标（M3 设计 3.19）：项目与视图共用（M7/P3b spec R5）
     LogoProps:
       description: >-
-        An icon, the web app's TLogoProps: every field optional, and {} no
+        An icon: an emoji or a symbol. Every field can be left out, and {} is no
         icon.
       type: object
       additionalProperties: false
       properties:
         in_use:
-          description: Which of the two icons is shown.
+          description: Which of the two is shown.
           type: string
           enum: [emoji, icon]
         emoji:
@@ -139,7 +137,9 @@ components:
       additionalProperties: false
       properties:
         value:
-          description: The emoji, as the web app's picker gives it.
+          description: >-
+            The emoji: its Unicode code points in decimal, joined by hyphens, as
+            128640 for a rocket.
           type: string
     LogoIcon:
       type: object
