@@ -111,12 +111,12 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   const staleRefresh = useIssueListRefresh(
     issues.currentList,
     [...(groups ?? [])].flatMap(([group, data]) => {
-      if (collapsed.group_by.includes(group) || (!displayFilters?.show_empty_groups && !holdsIssues(data))) return [];
-      return data.subgroups
-        ? [...data.subgroups.keys()]
-            .filter((subgroup) => !collapsed.sub_group_by.includes(subgroup))
-            .map((subgroup) => ({ group, subgroup }))
-        : [{ group }];
+      if (!displayFilters?.show_empty_groups && !holdsIssues(data)) return [];
+      // a board of lanes collapses its lanes, not its columns
+      if (!data.subgroups) return collapsed.group_by.includes(group) ? [] : [{ group }];
+      return [...data.subgroups.keys()]
+        .filter((subgroup) => !collapsed.sub_group_by.includes(subgroup))
+        .map((subgroup) => ({ group, subgroup }));
     })
   );
 

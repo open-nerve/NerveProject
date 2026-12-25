@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueListOrder, ProjectPreferences } from "@nerve/api-client";
+import { EIssueFilterType } from "@nerve/constants";
 import type { RootStore } from "@/store/root.store";
 import { FakeIssueLists } from "@/store/issue/fake-issue-lists";
 import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
@@ -179,3 +180,18 @@ it.each(["grouped list", "board", "board with lanes"])(
     expect(shown()).toEqual(["i-1"]);
   }
 );
+
+it("a board divided into lanes reads its columns again as any other, those collapsed before it was divided too", async () => {
+  await open("board with lanes", "-updated_at");
+  await act(async () =>
+    tab.app.issue.projectIssuesFilter.updateFilters("ws", "A", EIssueFilterType.KANBAN_FILTERS, { group_by: ["state"] })
+  );
+  expect(shown(), "the lanes draw every column").toEqual(["i-4", "i-3", "i-2"]);
+  const changed = { ...issues[2]!, name: "renamed", updated_at: "2026-10-30T00:00:00Z" };
+  lists.set(changed);
+  await act(async () => {
+    tab.app.issue.acceptListIssues([changed], tab.app.issue.captureRead());
+    await until(() => shown()[0] === "i-2", "the column read again");
+  });
+  expect(shown()).toEqual(["i-2", "i-4", "i-3"]);
+});
