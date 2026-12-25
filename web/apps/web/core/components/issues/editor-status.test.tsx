@@ -19,7 +19,6 @@ vi.mock("@/hooks/store/use-workspace", () => ({
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
-vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({
   useIssueDetail: () => ({ issue: { getIssueDetailById: () => issueDetailOf("x") } }),
 }));
@@ -29,7 +28,6 @@ vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
-vi.mock("./peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -80,6 +78,7 @@ it("the actual detail content retains a failed description status when the title
           issueId="x"
           isEditable
           isArchived={false}
+          showProperties={false}
           issueOperations={{ fetch: async () => {}, update }}
         />
       </Kept>

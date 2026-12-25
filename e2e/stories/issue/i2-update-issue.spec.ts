@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -198,6 +199,46 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
         ? ["Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"]
         : [],
   });
+});
+
+/** Where shown stands on the page. */
+async function boxOf(shown: Locator) {
+  const box = await shown.boundingBox();
+  if (!box) throw new Error("not laid out");
+  return box;
+}
+
+test("I2 (page): in a window 390 px wide the detail has its properties once, within it above its activity, with no button that shows or hides them, and saves a priority chosen there; widened, they stand beside it", async ({
+  api,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "On a phone" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const watch = await openIssueDetail(page, seed, issue);
+  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const properties = page.getByText("Properties", { exact: true });
+  const activity = page.getByText("Activity", { exact: true });
+  await expect(properties).toHaveCount(1);
+  await expect(properties).toBeVisible();
+  await expect(activity).toBeVisible();
+  expect((await boxOf(properties)).x).toBe((await boxOf(activity)).x);
+  expect((await boxOf(properties)).y).toBeLessThan((await boxOf(activity)).y);
+  await expect(page.getByRole("button", { name: "Toggle details", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Priority: None", exact: true }).click();
+  const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () =>
+    page.getByRole("option", { name: "High", exact: true }).click()
+  );
+  expect(saved.status()).toBe(200);
+  expect(await db.query("SELECT priority FROM issues WHERE id=$1", [issue.id])).toEqual([{ priority: "high" }]);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(properties).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Priority: High", exact: true })).toBeVisible();
+  const text = await boxOf(title);
+  expect((await boxOf(properties)).x).toBeGreaterThanOrEqual(text.x + text.width);
+  await expectListPageQuiet(page, watch);
 });
 
 test("I2 (API): a member renames a work item; another makes it high and moves it to a completed state, which completes it; the first assigns it to another account instead of himself and labels it otherwise, the others kept, taking off rows the second wrote; its values sent as they are write nothing; an account and a label added again and a new label, the two labels out of their ids' order, are added in id order; a label, then an account, taken off alone each change it, the rows taken off before keeping their stamps; moving it back completes it no more; its dates are set, then a start date alone after the target date kept and a target date alone before the start date kept are refused (422), both moved past the target date it had are taken, and the target date is cleared; problems of the values are refused before any read, alike for a work item that is not there, and a state and a label the project lacks under the lock, each set at once (422), writing nothing; a work item sharing an account and a label with it is left as created; an archived work item is not changed (409): each change one row of its activity a field, a label or an account added or taken off, all its rows the changer's at its moment", async ({

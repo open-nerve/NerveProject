@@ -18,8 +18,6 @@ export interface IThemeStore {
   readonly sidebarCollapsed: boolean;
   isExtendedProjectSidebarOpened: boolean | undefined;
   profileSidebarCollapsed: boolean | undefined;
-  /** Whether the sidebar of a work item's own page is closed: by the window's width, and its header's button. */
-  issueDetailSidebarCollapsed: boolean;
   // actions
   restoreSidebar: () => void;
   setWindowNarrow: (isNarrow: boolean) => void;
@@ -27,7 +25,6 @@ export interface IThemeStore {
   closeNarrowSidebar: () => void;
   toggleExtendedProjectSidebar: (collapsed?: boolean) => void;
   toggleProfileSidebar: (collapsed?: boolean) => void;
-  toggleIssueDetailSidebar: (collapsed?: boolean) => void;
 }
 
 export class ThemeStore implements IThemeStore {
@@ -38,7 +35,6 @@ export class ThemeStore implements IThemeStore {
   private narrowSidebarCollapsed: boolean = true;
   isExtendedProjectSidebarOpened: boolean | undefined = undefined;
   profileSidebarCollapsed: boolean | undefined = undefined;
-  issueDetailSidebarCollapsed: boolean = false;
 
   constructor() {
     makeObservable<ThemeStore, "wideSidebarCollapsed" | "narrowSidebarCollapsed">(this, {
@@ -48,7 +44,6 @@ export class ThemeStore implements IThemeStore {
       narrowSidebarCollapsed: observable.ref,
       isExtendedProjectSidebarOpened: observable.ref,
       profileSidebarCollapsed: observable.ref,
-      issueDetailSidebarCollapsed: observable.ref,
       // computed
       sidebarCollapsed: computed,
       // action
@@ -58,7 +53,6 @@ export class ThemeStore implements IThemeStore {
       closeNarrowSidebar: action,
       toggleExtendedProjectSidebar: action,
       toggleProfileSidebar: action,
-      toggleIssueDetailSidebar: action,
     });
   }
 
@@ -127,9 +121,5 @@ export class ThemeStore implements IThemeStore {
       this.profileSidebarCollapsed = collapsed;
     }
     localStorage.setItem("profile_sidebar_collapsed", this.profileSidebarCollapsed.toString());
-  };
-
-  toggleIssueDetailSidebar = (collapsed?: boolean) => {
-    this.issueDetailSidebarCollapsed = collapsed ?? !this.issueDetailSidebarCollapsed;
   };
 }
