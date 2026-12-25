@@ -13,6 +13,7 @@ const K = "deploy/compose.yaml";
 const D = "deploy/Dockerfile";
 const EC = "e2e/fixtures/compose.ts";
 const ED = "e2e/fixtures/drill.ts";
+const EI = "e2e/stories/release/k14-compose-install-api.spec.ts";
 const M = "Makefile";
 const N = "docs/release-notes/v0.1.0.md";
 const N2 = "docs/release-notes/v0.2.0.md";
@@ -102,6 +103,7 @@ export const WORLD = {
     "",
     "恰是 `per_minute`、`burst` 两个键的组只写组名。",
     "<!-- config-reference:end -->",
+    "<!-- compose-proxy:begin -->\n```bash\ndocker compose logs nerve\n```\n<!-- compose-proxy:end -->",
     "- **停机**：最坏约 41 秒。",
     "- **停机时 River 的日志**：几条 ERROR。"
   ),
@@ -144,6 +146,7 @@ export const WORLD = {
     'readmeSteps("install", installSteps);'
   ),
   [ED]: lines("// README's <!-- single-backup:begin --> block", `const marker = (side) => ${MARKER};`),
+  [EI]: lines('const proxy = readmeSteps("compose-proxy", proxySteps);'),
   [M]: lines("GOLANGCI_LINT_VERSION := 2.13.2", "VERSION ?= 0.1.0-dev"),
   [N]: lines(
     "# Nerve v0.1.0\n## 这是什么",
@@ -190,6 +193,11 @@ export const SAMPLES = [
   fail("no compose-backup markers", "<!-- compose-backup:begin --> occurs 0 times, not once", [
     R,
     "<!-- compose-backup:begin -->\n",
+    "",
+  ]),
+  fail("no compose-proxy markers", "<!-- compose-proxy:end --> occurs 0 times, not once", [
+    R,
+    "\n<!-- compose-proxy:end -->",
     "",
   ]),
   fail("a Makefile without VERSION ?=", "VERSION ?= occurs 0 times, not once", [M, "VERSION ?=", "VERSION :="]),

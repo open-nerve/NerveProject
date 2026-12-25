@@ -37,6 +37,7 @@ make          # 查看所有命令
   - 不停、不删别的项目的容器，也不重启 Docker Desktop。
   - 可选的彻底做法（不是必需的）：把 macOS 的临时端口段收到 55000 以下、也不碰上面的一段，例如 `sudo sysctl -w net.inet.ip.portrange.first=32768 net.inet.ip.portrange.last=54999`（重启后恢复原值）。
 - 后端的配置文件在 `server/configs/`，任何一项都可以用环境变量覆盖：`NERVE_` 加上配置路径，层级之间用双下划线，例如 `database.url` 对应 `NERVE_DATABASE__URL`。个人的本地覆盖写在 `server/configs/config.local.yaml`（不进仓库，只在 dev 环境生效）。
+- **`make run` 说库比程序新**：别的分支给这个开发库做过更新的迁移。另起一个库（下一条），或者 `make dev-db-reset` 删掉它的数据、`make dev-db` 从头来。
 - **换了开发库的端口时**：`NERVE_DEV_DB_PORT` 只改变 compose 映射的端口，`server/configs/config.dev.yaml` 中的数据库地址仍然是 55432。还需要覆盖 `database.url`，例如：
 
   ```bash
@@ -57,7 +58,7 @@ make          # 查看所有命令
 
 - **开一版**：`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`），去掉预发布段就是将要发布的 `<X.Y.Z>`。开下一版时，在同一个提交里：
   - 改 `VERSION ?=`；
-  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版；
+  - 把 `deploy/compose.yaml` 里默认镜像（`x-nerve` 的 `image` 一行）的标签改成 `<X.Y.Z>`：别人取这一版的 `compose.yaml` 来装，里面的标签没改，装到的就是旧版。标签不带预发布段，所以试候选版（例如 `v<X.Y.Z>-rc.1`）时，要在 `.env` 里用 `NERVE_IMAGE` 写明候选版的镜像；
   - 加这一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`：发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。接口有不兼容的改动时写明改了什么：接口文档的总说明是这样答应写程序的人的。
 
   后两样漏了，`make lint-web`（`tools/deploy-docs.mjs` 的 D4）会红。
@@ -199,8 +200,8 @@ M4列表专用三浏览器矩阵在当前 `make build` 之后运行 `pnpm --filt
    ```bash
    docker compose up -d --wait
    ```
-   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
-5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。`run` 不重跑已退出的 `migrate`。
+   第一次 `up` 失败或被打断过：原因看 `docker compose logs`，改好之后先 `docker compose down -v`，再 `up`。数据库只初始化一次，失败的那次也算：不删掉它，每次 `up` 都说 `db` 不健康（`unhealthy`），或者 `migrate` 一直说 `password authentication failed`（角色已经照写错的口令建好）。这时库里还没有东西，`-v` 删掉的只是那个半成品；第 5 步建过账户之后不要这样做。
+5. 第一个账户：第一行在终端上不回显地提示两次口令，脚本里用第二行（从标准输入读一行）。口令 8–128 个字符，含大写与小写字母、数字与一个符号，不在常见口令名单里。
    ```bash
    docker compose run --rm nerve users create --email you@example.com
    printf '%s\n' "$PASSWORD" | docker compose run --rm -T nerve users create --email you@example.com
@@ -279,7 +280,7 @@ psql -v ON_ERROR_STOP=1 -f runtime-grants.sql 'postgres://nerve:…@127.0.0.1:54
 systemctl start nerve
 ```
 
-不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
+不支持降级：旧程序连上升级过的库时，`nerve serve`、`nerve migrate up`、`nerve migrate down`、`nerve users` 与 `nerve workspaces` 都报错退出，什么也不写，错误里写明库与程序各到第几个迁移（示例 compose 里先停下的是 `migrate`，这句话在 `docker compose logs migrate`）；`nerve migrate status` 照常列出，末尾多一行说库更新；升级时还在运行的旧程序，`/readyz` 从此答 503。换回新版程序，或恢复升级之前的备份。启动时库连不上或读不到版本，这一项就没有核，`nerve serve` 照常启动，记一条 WARN `database version not checked`。`nerve migrate down`（撤掉最近的一个迁移）是开发用的，不是回退的路：一个迁移的回退多半连同数据删掉它建的表或列。
 
 ### 备份与恢复
 
@@ -311,7 +312,7 @@ printf '\nNERVE_WEBHOOK__DELIVERY_ENABLED=false\n' >> /etc/nerve/nerve.env && sy
 
 示例 compose，在放 `compose.yaml` 的目录里执行：文件经 `--volumes-from` 借 `nerve` 容器的挂载读写（不写卷名，备份时只读），`tar` 在 `db` 的镜像里以 root 跑（`docker compose config --images db` 从 `compose.yaml` 读出这个镜像，`db` 没起也行）、`-p` 保留 65532 的属主；恢复先只起 `db`（它建好角色 `nerve` 与空的库，`migrate` 还不跑），`docker compose create nerve` 只建容器与卷、不起；关投递是同目录的 `compose.override.yaml`（不带 `-f` 时 Compose 自动读它），核对之后删掉它再起。M8 的 compose 备份与恢复测试照这些命令逐字执行。
 
-`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
+`compose.yaml` 把项目名写死为 `nerve`，换目录不换项目：下面的恢复写给另一台机器，或原来的项目已经删掉之后。原部署还在同一台机器上时（例如在那里试一次恢复），在新目录的 `.env` 里另写 `COMPOSE_PROJECT_NAME=<另一个名字>` 与 `NERVE_PORT=<另一个端口>`（原部署定住过网段时，新目录的 `compose.yaml` 换一段，连同 `NERVE_SERVER__TRUSTED_PROXIES`）：Compose 读同目录 `.env` 里的项目名，它压过 `compose.yaml` 的 `name:`（shell 里的 `COMPOSE_PROJECT_NAME` 与 `-p` 又压过它），项目名就跟着这个目录。`down -v` 只在这个名字生效时执行（在这个目录里）：别的目录里不带它，删掉的会是原部署的容器与两个卷。
 <!-- compose-backup:begin -->
 ```bash
 # 备份（db 要在跑，nerve 在跑或停着都可以）：先库后文件，都进 backup/；umask 077 让备份只有自己读得到
@@ -415,6 +416,13 @@ rm compose.override.yaml && docker compose up -d --wait
   - 普通 JSON 接口的请求体和期限保持原值；原始文件传输按文件大小、最低速率、空闲期限和最大时长单独约束，见 [M5/P1 spec](docs/v0/M5-files/specs/P1-local-storage.md#25-期限并发和配置)。上传与读取（显示图片、下载）各有自己的并发名额和按客户端 IP 的限流，互不占用：上传是 `files.max_concurrent_uploads` 与 `files.upload_rate`，名额满了立即答 503；读取是 `files.max_concurrent_reads` 与宽得多的 `files.read_rate`，名额满了先等几秒，仍等不到才答 503。同一个出口 IP 后面的人共用一份限流：页面上有图片加载失败，而日志里有 `bucket` 是 `file_read` 的 `rate limited` 时，调大 `files.read_rate`。
 - **S3 存储**（可选）：`files.driver=s3`，填 `files.s3.endpoint`、`region`、`bucket`、实例独占且以 `/` 结尾的 `prefix`；凭据只经 `NERVE_FILES__S3__*` 环境变量或 `*_file` 路径给出，YAML 里写秘密会被拒绝。桶必须从未开启过版本控制（启动时核对），需要按 [deploy/s3](deploy/s3/README.md) 配置最低权限与 CORS。IPv6 字面量的 endpoint 被拒绝（CSP 无法表达）。真实验证过的提供方只有 SeaweedFS 4.52。
 - **设 `NERVE_ENV=prod`**。不设时 nerve 按 dev 的默认值运行：注册默认开放；没有配置签名密钥时用临时密钥，重启后已签发的访问令牌全部失效。nerve 不是 prod、却监听在本机回环地址之外时，启动日志会记一条 WARN 提醒。
+- **换数据库口令（示例 compose）**：口令只在第一次初始化时写进库，只改 `.env` 会得到 `password authentication failed`。先改库里的，再改 `.env` 的 `NERVE_DB_PASSWORD`，然后 `docker compose up -d --wait`；口令只用字母与数字，它要写进连接地址：
+
+  ```bash
+  docker compose exec db psql -U postgres -c "ALTER ROLE nerve PASSWORD '<新口令>'"
+  ```
+
+- **磁盘**：会一直长的是两个卷，数据库（`nerve_db-data`）与文件（`nerve_files`），`docker system df -v` 列出各有多大；单个程序的是 PostgreSQL 的数据目录与 `files.local.root`。日志有上限（下面“日志”一条），备份另占地方：文件的一份，加上压缩过的库。
 - **签名密钥**：prod 必须提供 Ed25519 私钥（PKCS#8 PEM 文件），用 `auth.jwt.private_key_file`（环境变量 `NERVE_AUTH__JWT__PRIVATE_KEY_FILE`）指向它；没有提供或读不出来时 nerve 拒绝启动，错误指出这个配置项。生成：
 
   ```bash
