@@ -11,6 +11,8 @@ import { useTranslation } from "@nerve/i18n";
 import type { TIssueOrderByOptions } from "@nerve/types";
 // helpers
 import { cn } from "@nerve/utils";
+// components
+import { Translated } from "@/components/common/translated";
 
 type Props = {
   dragColumnOrientation: "justify-start" | "justify-center" | "justify-end";
@@ -27,9 +29,7 @@ export function GroupDragOverlay(props: Props) {
   const messageContainerRef = useRef<HTMLDivElement>(null);
 
   const shouldOverlayBeVisible = isDraggingOverColumn && canOverlayBeVisible;
-  const readableOrderBy = t(
-    ISSUE_ORDER_BY_OPTIONS.find((orderByObj) => orderByObj.key === orderBy)?.titleTranslationKey || ""
-  );
+  const orderKey = ISSUE_ORDER_BY_OPTIONS.find((option) => option.key === orderBy)?.titleTranslationKey;
 
   return (
     <div
@@ -47,9 +47,12 @@ export function GroupDragOverlay(props: Props) {
           "text-secondary": shouldOverlayBeVisible,
         })}
       >
-        {readableOrderBy && (
+        {orderKey && (
           <span>
-            {t("issue.layouts.ordered_by_label")} <span className="font-semibold">{t(readableOrderBy)}</span>.
+            <Translated
+              i18nKey="issue.drag.ordered_by"
+              values={{ order: <span className="font-semibold">{t(orderKey)}</span> }}
+            />
           </span>
         )}
         <span>{t("issue.drag.drop_to_move")}</span>

@@ -69,7 +69,6 @@
       }
     },
     "layouts": {
-      "ordered_by_label": "This layout is ordered by",
       "list": "List",
       "kanban": "Board",
       "calendar": "Calendar",
@@ -83,6 +82,7 @@
       "preferences_reread_failed": "This page's preferences could not be read again; the list shows them as last read."
     },
     "drag": {
+      "ordered_by": "This layout is ordered by {order}.",
       "drop_to_move": "Drop here to move the work item",
       "drop_to_delete": "Drop here to delete the work item.",
       "refused": {

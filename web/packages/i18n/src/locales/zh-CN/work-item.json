@@ -69,7 +69,6 @@
       }
     },
     "layouts": {
-      "ordered_by_label": "此布局按以下方式排序",
       "list": "列表",
       "kanban": "看板",
       "calendar": "日历",
@@ -83,6 +82,7 @@
       "preferences_reread_failed": "未能重新读取本页的偏好，列表按上次读到的偏好显示。"
     },
     "drag": {
+      "ordered_by": "此布局按{order}排序。",
       "drop_to_move": "拖放到此处以移动工作项",
       "drop_to_delete": "拖放到此处以删除工作项。",
       "refused": {
