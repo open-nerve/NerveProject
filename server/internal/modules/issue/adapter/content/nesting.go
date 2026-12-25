@@ -25,6 +25,9 @@ import (
 //     with the next text, or element that is no block and no part of a ruby text.
 //     It ends with its end tag, which leaves the blocks in it open beside it, or
 //     with the cell that it began in; and an a where the next a begins.
+//   - These open none again: a line feed that is all of the text right after the
+//     start tag of a pre; white space right in a table; and a hidden input in a
+//     table but in no cell of it.
 //   - In a ruby element, rt, rp and rtc end the part before them.
 //   - A part of a table ends the cell before it, and what is right in the table.
 //     It is nothing outside of a table. A table ends one that it begins right in.
@@ -32,18 +35,25 @@ import (
 // These it does not follow:
 //   - Of four formatting elements alike, the parser forgets the first. There are
 //     never more than maxAlike.
-//   - The body, rows and column groups of a table are only counted, as nothing
-//     but cells is ever open in them.
+//   - The body, rows and column groups of a table are only counted, with its
+//     cell, as nothing else is ever open in them. A table that has a row but no
+//     cell yet is three elements, and counts two.
 //   - An element right in a table ends up before it in the tree. It is open all
 //     the same.
 //   - </p> without a paragraph makes an empty one, but leaves nothing open.
-//   - What the policy does not permit, as forms, templates and svg, never comes.
+//   - Firefox parts from the standard twice: </rt>, </rp> and </rtc> may end parts
+//     of a ruby text around theirs as well, and white space in an element right in
+//     a table opens no formatting element again. The end tag of what is not open
+//     there ends nothing, and leaves open what it ends here.
+//   - What the policy does not permit, as forms, templates and svg, never comes,
+//     nor does a NUL, which the parser drops: the writes refuse it.
 type nesting struct {
 	open    []element         // the innermost last; of a table, only itself and the cell
 	formats []*format         // the formatting elements that no end tag has closed yet, the innermost last
 	tables  []level           // the tables open, each with the cell open in it, the innermost last
 	kept    map[string][]bool // for each start tag that no end tag has met yet, by name, whether it was kept
 	ended   []*link           // the links that have ended, until they are taken
+	pre     bool              // whether the start tag of a pre has just been read
 
 	elements int // how many have opened so far, or a few more
 	moved    int // how many of them the browser has moved
@@ -139,7 +149,7 @@ func (n *nesting) leaves(token html.Token) bool {
 	}
 	switch {
 	case part:
-	case token.Type == html.StartTagToken:
+	case token.Type != html.EndTagToken:
 		keep = (len(token.Attr) > 0 || !attributed[name]) && n.room(name)
 		if !voidElements[name] {
 			n.kept[name] = append(kept, keep)
@@ -180,8 +190,10 @@ func (n *nesting) room(name string) bool {
 }
 
 // start opens the element of a start tag, and closes those that end there.
-func (n *nesting) start(name string) {
+func (n *nesting) start(token html.Token) {
+	name := token.Data
 	n.elements++
+	n.pre = name == "pre"
 	place, part := places[name]
 	switch {
 	case part && len(n.tables) == 0: // The parser ignores it.
@@ -205,6 +217,7 @@ func (n *nesting) start(name string) {
 		n.reopen()
 	case name == "hr":
 		n.close("p")
+	case name == "input" && !n.level().cell && strings.EqualFold(attribute(token, "type"), "hidden"): // In a table but in no cell, it is no content.
 	case voidElements[name]:
 		n.reopen()
 	case isBlock(name):
@@ -224,15 +237,19 @@ func (n *nesting) push(name string, block bool) {
 }
 
 // text reads a text, which opens the formatting elements again. White space
-// right in a table does not.
+// right in a table does not, nor a line feed alone right after the start tag of
+// a pre, which the parser drops.
 func (n *nesting) text(text string) {
-	if n.current() != "table" || strings.Trim(text, " \t\r\n\f") != "" {
+	nothing := n.pre && text == "\n" || n.current() == "table" && strings.Trim(text, " \t\r\n\f") == ""
+	n.pre = false
+	if !nothing {
 		n.reopen()
 	}
 }
 
 // end closes the element of an end tag.
 func (n *nesting) end(name string) {
+	n.pre = false
 	_, part := places[name]
 	switch {
 	case formatting[name]:
@@ -383,13 +400,6 @@ func (n *nesting) adopt(at, block int) int {
 			near = append(near, open)
 		}
 	}
-	format := n.open[at].format
-	i := slices.Index(n.formats, format)
-	n.formats = slices.Delete(n.formats, i, i+1)
-	if len(near) > 0 {
-		i = slices.Index(n.formats, near[len(near)-1].format) + 1
-	}
-	n.formats = slices.Insert(n.formats, i, format)
 	n.open = slices.Replace(n.open, at, block+1, append(near, n.open[block], n.open[at])...)
 	return at + len(near) + 1
 }

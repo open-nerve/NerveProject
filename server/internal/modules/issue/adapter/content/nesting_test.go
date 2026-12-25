@@ -2,7 +2,9 @@ package content
 
 import (
 	"fmt"
+	"maps"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +30,13 @@ func TestFormattingLeftOut(t *testing.T) {
 		{"also after one that ends nothing", `<table><td>` + eight + `<tt>v</table><tt>` + in + `w</tt>x` + out + `y</tt>z`, `<table><td>` + eight + `v</table><tt>` + in + `wx` + out + `y</tt>z`},
 		{"the fourth of one name", `<b><b><b><b>x</b></b></b></b>y`, `<b><b><b>x</b></b></b>y`},
 		{"white space right in a table opens none again", `<p><b>x</p><table> ` + in + `</b>y`, `<p><b>x</p><table> ` + in + `</b>y`},
+		{"nor does a hidden input there", `<p><b>x</p><table><input type="Hidden">` + in + `</b>y`, `<p><b>x</p><table><input type="Hidden">` + in + `</b>y`},
+		{"but one in a cell does", `<p><b>x</p><table><td><b>x<p></p><input type="hidden">` + in + `</b>y`, `<p><b>x</p><table><td><b>x<p></p><input type="hidden">` + in + `y`},
+		{"nor does a line feed alone at the start of a pre", "<p><b>x</p><pre>\n" + in + `</b>y`, "<p><b>x</p><pre>\n" + in + `</b>y`},
+		{"but more than that does", "<p><b>x</p><pre>\n\n" + in + `</b>y`, "<p><b>x</p><pre>\n\n" + in + `y`},
+		{"and one after an end tag does", "<p><b>x</p><pre></p>\n" + in + `</b>y`, "<p><b>x</p><pre></p>\n" + in + `y`},
+		{"and one in an element of the pre does", "<p><b>x</p><pre><div>\n" + in + `</b>y`, "<p><b>x</p><pre><div>\n" + in + `y`},
+		{"and two do around a tag left out", "<p><b>x</p><pre>\n<a>\n" + in + `</b>y`, "<p><b>x</p><pre>\n\n" + in + `y`},
 	} {
 		if got := NewSanitizer().Clean(tc.input).HTML; got != tc.want {
 			t.Errorf("%s:\ngot  %s\nwant %s", tc.name, got, tc.want)
@@ -38,7 +47,7 @@ func TestFormattingLeftOut(t *testing.T) {
 // Without an attribute, these are nothing to the browser or the editor.
 func TestTagsThatNeedAnAttribute(t *testing.T) {
 	for _, tag := range strings.Fields("a image-component img input mention-component") {
-		for _, attributes := range []string{"", ` src="javascript:x"`, ` onclick="x()"`} {
+		for _, attributes := range []string{"", ` src="javascript:x"`, ` onclick="x()"`, `/`, ` onclick="x()" /`} {
 			body, want := `<p>x<`+tag+attributes+`>y</p>`, `<p>xy</p>`
 			if got := NewSanitizer().Clean(body).HTML; got != want {
 				t.Errorf("%s: got %s, want %s", body, got, want)
@@ -98,6 +107,8 @@ func TestCleanedBodiesAreNotDeep(t *testing.T) {
 		// Formatting that ends around a block leaves it open, and has the browser move it further in.
 		{`<b><div></b>`, `</div>`}, {`<b><ul><li></b>`, `</ul>`}, {`<b><i><blockquote></b></i>`, `</blockquote>`}, {`<b><div><div><div><div><div><div></b>`, ``},
 		{`<a href="/x"><div>`, `</div></a>`}, {`<span><b><blockquote></b><table><td>`, `</table></blockquote></span>`},
+		// What does not open the b again leaves the rt that follow out of it: they stay open where it ends.
+		{"<p><b></p><pre>\n<rt><rt></b>", `</pre>`}, {`<table><td><table><p><b></p><input type="hidden"><rt><rt></b>`, `</table></table>`},
 	} {
 		start, end := tc[0]+" x ", " y "+tc[1]
 		for _, body := range []string{strings.Repeat(start, times), strings.Repeat(start, times) + strings.Repeat(end, times)} {
@@ -274,50 +285,74 @@ func TestTheLastThatFit(t *testing.T) {
 	}
 }
 
-// What nesting has open is what HTML's parser has open, whatever the tags: the
-// elements around a text at the end of a body. This parser has two mistakes
-// that the bodies keep clear of: where a formatting element ends around another
-// that is more than three elements from a block, and where a th should end a
-// caption.
+// What nesting has open after each tag and text is what HTML's parser has open,
+// whatever the tags: the elements around a comment there, which itself opens
+// none again. Go's parser makes three mistakes that the bodies keep clear of:
+//   - Where a formatting element ends around another that is more than three
+//     elements from a block, that one stays open. So a body with two kinds of
+//     them has no other element that is no block.
+//   - A th does not end a caption.
+//   - In a pre that is still empty, a line feed is dropped after any tag.
 func TestNestingFollowsTheParser(t *testing.T) {
 	sanitizer, r := NewSanitizer(), rand.New(rand.NewPCG(11, 12))
-	groups := []string{"p h1 h2 hr div", "ul ol li div p", "dl dt dd div p", "ruby rt rp rtc p", "table tr td caption col colgroup", "span br image-component"}
-	compared := 0
-	for i := range 20000 {
-		names := strings.Fields([]string{"a", "b"}[r.IntN(2)] + " " + groups[r.IntN(len(groups))] + " " + groups[r.IntN(len(groups))])
+	groups := []string{"p pre h1 h2 hr div", "ul ol li div p", "dl dt dd div p", "ruby rt rp rtc p", "table tr td caption colgroup input", "table tbody tr th thead col"}
+	mistaken := regexp.MustCompile(`<pre[^>]*>\n?(<[^>]*>)+\n`)
+	all, forms, seen, compared := strings.Fields(blockTags+" "+inlineTags), slices.Sorted(maps.Keys(formatting)), map[string]bool{}, 0
+	for i := range 6000 {
+		names := strings.Fields(groups[r.IntN(len(groups))] + " " + groups[r.IntN(len(groups))])
+		for range 4 {
+			names = append(names, all[r.IntN(len(all))])
+		}
+		form, caption := forms[r.IntN(len(forms))], slices.Contains(names, "caption")
+		second := []string{form, forms[r.IntN(len(forms))]}[r.IntN(2)]
+		names = slices.DeleteFunc(names, func(name string) bool {
+			return formatting[name] || caption && name == "th" || second != form && !isBlock(name) && !voidElements[name]
+		})
+		names = append(names, form, second)
 		var body strings.Builder
 		for range r.IntN(50) {
 			name := names[r.IntN(len(names))]
-			body.WriteString([]string{"<" + name + ` id="x">`, "<" + name + ` id="x">`, "</" + name + ">", "x"}[r.IntN(4)])
+			attribute := []string{`id="x"`, `type="hidden"`}[r.IntN(2)]
+			body.WriteString([]string{"<" + name + " " + attribute + ">", "<" + name + " " + attribute + ">", "</" + name + ">", "x", " ", "\n"}[r.IntN(6)])
 		}
-		clean := sanitizer.Clean(body.String() + "end").HTML
-		c, tokenizer := newCleaned(), html.NewTokenizer(strings.NewReader(clean))
+		clean := sanitizer.Clean(body.String()).HTML
+		if mistaken.MatchString(clean) {
+			continue
+		}
+		c, tokenizer, at := newCleaned(), html.NewTokenizer(strings.NewReader(clean)), 0
 		for tokenizer.Next() != html.ErrorToken {
-			c.read(tokenizer.Token())
-		}
-		if !c.nesting.level().cell {
-			continue // The parser moves a text right in a table out of it.
-		}
-		compared++
-		var got, want []string
-		for _, open := range c.nesting.open {
-			got = append(got, open.name)
-		}
-		for node := range parsed(t, clean).Descendants() {
-			if node.Type == html.TextNode && strings.HasSuffix(node.Data, "end") {
-				for up := range node.Ancestors() {
-					if up.Type == html.ElementNode && !slices.Contains([]string{"html", "body", "tbody", "tr"}, up.Data) {
-						want = append(want, up.Data)
+			at += len(tokenizer.Raw())
+			token := tokenizer.Token()
+			c.read(token)
+			seen[token.Data] = true
+			compared++
+			var got, want []string
+			for i, open := range c.nesting.open {
+				if in := c.nesting.level(); in.cell || i != in.open-1 || i == len(c.nesting.open)-1 { // What is right in a table is before it in the tree.
+					got = append(got, open.name)
+				}
+			}
+			for node := range parsed(t, clean[:at]+"<!---->").Descendants() {
+				if node.Type == html.CommentNode {
+					for up := range node.Ancestors() {
+						if up.Type == html.ElementNode && !slices.Contains(strings.Fields("html head body thead tbody tr colgroup"), up.Data) {
+							want = append(want, up.Data)
+						}
 					}
 				}
 			}
-		}
-		if slices.Reverse(want); !slices.Equal(got, want) {
-			t.Fatalf("body %d: open are %v\nto the parser %v\nin %s", i, got, want, clean)
+			if slices.Reverse(want); !slices.Equal(got, want) {
+				t.Fatalf("body %d: open are %v\nto the parser %v\nafter %q", i, got, want, clean[:at])
+			}
 		}
 	}
-	if compared < 10000 {
-		t.Errorf("only %d bodies compared: this proves little", compared)
+	for _, name := range all {
+		if !seen[name] {
+			t.Errorf("no body has a %s", name)
+		}
+	}
+	if compared < 50000 {
+		t.Errorf("compared only %d times: this proves little", compared)
 	}
 }
 

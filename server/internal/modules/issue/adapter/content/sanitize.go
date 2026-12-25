@@ -67,7 +67,7 @@ func (c *cleaned) read(token html.Token) {
 				}
 				c.tables.start(&token)
 			}
-			c.nesting.start(token.Data)
+			c.nesting.start(token)
 			c.write(token)
 		}
 		if closed {
