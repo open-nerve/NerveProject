@@ -52,17 +52,18 @@ make          # 查看所有命令
 
 ## 维护
 
-依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有四样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`）：开一版就开一份说明，改这个默认值的同一个提交加那一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`（去掉预发布段），`make lint-web`（`tools/deploy-docs.mjs` 的 D4）没有它即红；发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
+依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`）：开一版就开一份说明，改这个默认值的同一个提交加那一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`（去掉预发布段），`make lint-web`（`tools/deploy-docs.mjs` 的 D4）没有它即红；发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
 
-- **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server` 与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖；三样都跑完，有一样报了就失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
+- **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server`（按发布的 linux 构建，在哪种系统上跑都一样）与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖，另查 pnpm 自己（`package.json` 的 `packageManager`，不在锁文件里）；四样都跑完，有一样报了就失败，查不到也算失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
   - Go：`govulncheck` 只为代码走得到的漏洞失败，升到它写的 `Fixed in`。标准库的，改两个 `go.mod` 的 `toolchain` 行和上面“开发环境”里的版本号；`make lint-go` 说读不了导出数据时，golangci-lint 也要升。
   - npm：直接依赖改 `pnpm-workspace.yaml` 的 `catalog`。间接依赖先看 `overrides` 是不是钉着它；不是就临时钉到修好的版本、`pnpm install`，再删掉那一行装一次，锁文件会留着新版本。
+  - pnpm：`corepack use pnpm@<修好的版本>`，它改好 `packageManager`（连校验和）再装一遍。持续集成也照这一行取 pnpm，别处不用改。
 
 - **依赖更新的 PR**：Dependabot 每月开一次（`.github/dependabot.yml`）：Actions、Go、npm 的小版本与补丁各合成一个，`deploy/Dockerfile` 的基础镜像一个，示例 compose 的 PostgreSQL 一个。仓库设置里打开了 Dependabot 的安全更新时，修漏洞的 PR 随时会来，看法一样：
   - 持续集成与“发布物的检查运行”都要绿。红了在它的分支上补：Go 的生成物变了，`make gen` 后提交；第三方的登记不合，照下面那一条改；`typescript`、`oxlint`、`oxfmt`、`knip` 的新版本要改很多代码时，先把它们退回原来的版本，余下的照合。PostgreSQL 的一定红在 `make lint-web`：它只改 `deploy/compose.yaml`，把“备份与恢复”里两条 `docker run` 改成同一个引用就绿。
   - 读 PR 正文里各包的变更说明，找不兼容的改动。动到编辑器（`prosemirror-*`、`@tiptap/*`）或路由（`react-router`）时，另在真的浏览器里试输入法、粘贴、光标、前进与后退。Actions 的，照下一条以 `git ls-remote` 核 SHA 就是行尾写的版本。PostgreSQL 的正文里没有说明：标题两头的版本相同，是同一个版本重新构建过（多为底下 Debian 的库修了漏洞）；版本变了，看它的[发布说明](https://www.postgresql.org/docs/18/release.html)升级之后有没有要做的事，再 `git grep` 旧版本号，说明里写到的一起改。
   - 两个镜像的 PR 一时不合就留着，不要关：Dependabot 按标签记，关掉之后，同一个标签再重新构建它也不提了，而 `deploy/Dockerfile` 的 `nonroot` 一直是同一个标签。
-  - 它不管、要自己看的：Go 的工具链（`toolchain` 行）、golangci-lint、PostgreSQL 的大版本（数据要迁移）与开发、测试用的 `postgres:18.6`、`overrides` 里写死的版本、npm 的大版本（`pnpm outdated -r`），以及 `@makeplane/propel`（升级要连 `third_party/` 里的对应源码一起换）。
+  - 它不管、要自己看的：Go 的工具链（`toolchain` 行）、golangci-lint、pnpm 自己、PostgreSQL 的大版本（数据要迁移）与开发、测试用的 `postgres:18.6`、`overrides` 里写死的版本、npm 的大版本（`pnpm outdated -r`），以及 `@makeplane/propel`（升级要连 `third_party/` 里的对应源码一起换）。
 
 - **GitHub Actions 的 SHA**：工作流里的每个 `uses:` 都按提交 SHA 固定、行尾注释写版本，例如 `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`：标签可以被移到别的提交，SHA 不会。关键词守卫（`make lint-web`，`tools/keywords.json` 的 `pinned-actions` 与五条 `workflow-*`）只许这样写 GitHub 自己的 `actions/…`，本仓库的调用只许 `release.yml` 调 `./.github/workflows/release-build.yml` 那一处；`release.yml` 之外的工作流只许 checkout、setup-go、setup-node、cache（含 `cache/restore`）、upload-artifact、download-artifact，不许 `environment`、写权限与登录、推送、发布的命令；每个工作流 `run:` 里的 `${{ }}` 都只许 `github.sha`、`matrix.*` 这类几个值（别的经 `env:` 进来）。关键词只看一行一行的写法；工作流的结构由 `tools/workflows.mjs`（也在 `make lint-web` 里，以 `yaml` 读）守：触发只许 push、pull_request、workflow_dispatch、workflow_call，顶层只读，矩阵写死在文件里，两个发布工作流的作业怎样连、各有什么权限与 `environment`。改工作流时它红了，照它点名的那一条改，或连同 `tools/workflows-samples.mjs` 的样本一起改规则。升级一个 Action：在它的发布页看同一大版本里最新的发布（换大版本先读它的变更说明），再取那个版本的提交：
 

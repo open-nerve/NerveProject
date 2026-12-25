@@ -181,11 +181,12 @@ lint-go: tools ## 运行 golangci-lint（server 和它的工具模块）
 # 与 Dockerfile，propel 的对应源码的核（tools/propel-source.mjs，M8 P7c spec §2.9）先判它的样本、再核
 # third_party/makeplane-propel-0.3.0 与锁定的 npm 包一致，都不属于任何工作区包，所以不经过 turbo
 .PHONY: lint-web
-lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；发布闸的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
+lint-web: ## 关键词守卫；读到的翻译键都有定义；故事编号两版或有登记的理由；发布闸的样本；make audit 查 pnpm 的样本；工作流的结构与它的样本；部署文档对配置、compose 的一致；propel 的对应源码与 npm 包一致；前端类型检查、oxlint（警告数等于上限）、格式检查、中英文翻译键一致（需要 Node）
 	node tools/keywords.mjs
 	node tools/i18n-keys.mjs
 	node tools/parity.mjs
 	node tools/release-gate.mjs --self-check
+	node tools/audit-pnpm.mjs --self-check
 	node tools/workflows.mjs
 	node tools/workflows.mjs --self-check
 	node tools/deploy-docs.mjs --self-check
@@ -201,15 +202,18 @@ knip: ## 检查未使用的文件、导出和依赖（需要 Node；门禁）
 	pnpm --filter web exec react-router typegen
 	pnpm exec knip --treat-config-hints-as-errors
 
-# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod；./... 不含那个模块里的工具，
-# 工具另以 tool 这个模式带上。三样都跑完才定成败：先报的一样不挡住后面的。
+# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod。server 发布的是 linux 的程序，
+# 就按 linux 查，免得在 macOS 上查成本机的构建（amd64 编进的包比 arm64 只多不少，查它就够）；govulncheck 自己要在本机跑：
+# go run 按本机建它，-exec 再给它 linux 的环境。server/tools 里的工具不发布，照本机查；./... 不含它们，另以 tool 这个模式带上。
+# pnpm 自己不在锁文件里，另查。各样都跑完才定成败：先报的一样不挡住后面的。
 .PHONY: audit
-audit: ## 查依赖里已知的漏洞：两个 Go 模块（govulncheck）与 npm 的生产依赖（pnpm audit），有一样报了就失败（需要 Go、Node 和网络）
+audit: ## 查已知的漏洞：两个 Go 模块（govulncheck）、npm 的生产依赖（pnpm audit）与 pnpm 自己，有一样报了就失败（需要 Go、Node 和网络）
 	@failed=0; for scan in \
-		"go -C server tool -modfile=tools/go.mod govulncheck ./..." \
+		"go -C server run -modfile=tools/go.mod -exec 'env CGO_ENABLED=0 GOOS=linux GOARCH=amd64' golang.org/x/vuln/cmd/govulncheck ./..." \
 		"go -C server/tools tool govulncheck ./... tool" \
-		"pnpm audit --prod"; do \
-		echo "$$scan"; $$scan || failed=1; \
+		"pnpm audit --prod" \
+		"node tools/audit-pnpm.mjs"; do \
+		echo "$$scan"; eval "$$scan" || failed=1; \
 	done; exit $$failed
 
 # go test 的缓存不跟踪 server/ 之外的文件，契约测试读取的 api/dist/openapi.yaml 改了也会重放旧结果，所以不用缓存。
