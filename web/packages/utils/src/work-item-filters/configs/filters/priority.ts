@@ -20,7 +20,7 @@ import { createFilterConfig, getMultiSelectConfig, createOperatorConfigEntry } f
  */
 type TCreatePriorityFilterParams = TCreateFilterConfigParams &
   IFilterIconConfig<TIssuePriorities> & {
-    getOptionLabel?: (value: TIssuePriorities) => string;
+    getOptionLabel: (value: TIssuePriorities) => string;
   };
 
 /**
@@ -29,11 +29,11 @@ type TCreatePriorityFilterParams = TCreateFilterConfigParams &
  * @returns The priority multi select config
  */
 const getPriorityMultiSelectConfig = (params: TCreatePriorityFilterParams, singleValueOperator: TSupportedOperators) =>
-  getMultiSelectConfig<{ key: TIssuePriorities; title: string }, TIssuePriorities, TIssuePriorities>(
+  getMultiSelectConfig<{ key: TIssuePriorities }, TIssuePriorities, TIssuePriorities>(
     {
       items: ISSUE_PRIORITIES,
       getId: (priority) => priority.key,
-      getLabel: (priority) => params.getOptionLabel?.(priority.key) ?? priority.title,
+      getLabel: (priority) => params.getOptionLabel(priority.key),
       getValue: (priority) => priority.key,
       getIconData: (priority) => priority.key,
     },
