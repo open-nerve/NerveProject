@@ -24,8 +24,10 @@ export class ProjectViewIssues extends PagePreferencesIssues<ProjectViewIssuesFi
   isPreferenceQueryCurrent(projectID: string, viewID: string): boolean {
     return !!this.pageList(projectID) && this.isPreferenceSelected(viewID);
   }
+  selectIssues = (slug: string, projectID: string, viewID: string, options: IssueListOptions) =>
+    this.selectPage(slug, projectID, viewID, options);
   fetchIssues = (slug: string, projectID: string, viewID: string, options: IssueListOptions) =>
-    this.fetchPage(slug, projectID, viewID, options);
+    this.selectIssues(slug, projectID, viewID, options).fetchFirst();
   fetchNextIssues = (slug: string, projectID: string, group?: string, subgroup?: string) =>
     this.pageList(projectID, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
   fetchIssuesWithExistingPagination = (slug: string, projectID: string, viewID: string) =>

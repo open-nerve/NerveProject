@@ -22,9 +22,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useStaleParts } from "@/hooks/use-issue-list-refresh";
+import { useListRead } from "@/hooks/use-list-read";
 import { usePlanningReads } from "@/hooks/use-planning-reads";
-// lib
-import { useSessionSWR } from "@/lib/use-session-swr";
 
 type Props = {
   workspaceSlug: string;
@@ -62,12 +61,12 @@ export const ActiveCyclePriorityIssues = observer(function ActiveCyclePriorityIs
   // a member's read, of a project not archived whose cycles are on: as the cycles list reads the project's cycles
   const { listed } = usePlanningReads(workspaceSlug, projectId, "cycles");
   const page = { projectID: projectId, cycleID: cycleId };
-  const read = useSessionSWR(
+  const read = useListRead(
+    store.root,
     listed
       ? ["CYCLE_PRIORITY_ISSUES", workspaceSlug, projectId, cycleId, store.readIdentity(workspaceSlug, page)]
       : null,
-    (slug, projectID, cycleID) => store.fetchIssues(slug, { projectID, cycleID }),
-    { dedupingInterval: 0 }
+    () => store.select(workspaceSlug, page)
   );
   useStaleParts(store.list(workspaceSlug, page), ROWS);
   const shown = store.view(workspaceSlug, page);

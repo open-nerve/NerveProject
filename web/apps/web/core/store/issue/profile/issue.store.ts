@@ -23,9 +23,10 @@ export class ProfileIssues extends BaseIssuesStore {
       this.currentView = view;
     });
   };
-  fetchIssues = (workspaceSlug: string, userID: string, options: IssueListOptions, view: TProfileViews) => {
+  /** Selects the person's list; none in a workspace the store does not give. */
+  selectIssues = (workspaceSlug: string, userID: string, options: IssueListOptions, view: TProfileViews) => {
     const workspaceID = this.rootIssueStore.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug)?.id;
-    if (!workspaceID) return Promise.resolve(undefined);
+    if (!workspaceID) return undefined;
     this.setViewId(view);
     const filters = this.issueFilterStore.getIssueFilters(userID, workspaceSlug);
     const expression = filters?.richFilters ?? {};
@@ -33,8 +34,10 @@ export class ProfileIssues extends BaseIssuesStore {
       ...memberListQuery(toMemberFilters(expression), filters?.displayFilters, view),
       limit: options.limit,
     };
-    return this.select({ scope: "member", workspaceSlug, workspaceID, userID, query }, options).fetchFirst();
+    return this.select({ scope: "member", workspaceSlug, workspaceID, userID, query }, options);
   };
+  fetchIssues = (workspaceSlug: string, userID: string, options: IssueListOptions, view: TProfileViews) =>
+    this.selectIssues(workspaceSlug, userID, options, view)?.fetchFirst() ?? Promise.resolve(undefined);
   fetchNextIssues = (slug: string, userID: string, group?: string) => {
     const list = this.currentList;
     return list?.scope.scope === "member" && list.scope.workspaceSlug === slug && list.scope.userID === userID

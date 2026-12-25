@@ -59,7 +59,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   const { allowPermissions } = useUserPermissions();
   const { issues, issueMap } = useIssues(storeType);
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     dropIssue,
@@ -114,7 +114,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: IBaseC
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     startDate && endDate
       ? {
           limit: layout === "month" ? 4 : 30,

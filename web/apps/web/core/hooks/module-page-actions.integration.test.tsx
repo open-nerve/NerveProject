@@ -175,7 +175,7 @@ async function answer(call: { answer: (response: Response) => void }, response: 
 }
 
 it("lists, creates and keeps preferences for the route's module, never the router store's", async () => {
-  const list = await requestedIssue(tab.nerve, () => fixture.actions!.fetchIssues({ limit: 1 }), [
+  const list = await requestedIssue(tab.nerve, () => fixture.actions!.selectIssues({ limit: 1 })!.fetchFirst(), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);

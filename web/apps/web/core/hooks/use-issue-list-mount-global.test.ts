@@ -20,10 +20,9 @@ vi.mock("@/hooks/store/user", () => ({
     getWorkspaceRoleByWorkspaceSlug: () => f.role,
   }),
 }));
-vi.mock("@/lib/use-session-swr", () => ({
-  useSessionSWR: (key: unknown) => {
+vi.mock("./use-list-read", () => ({
+  useListRead: (_root: unknown, key: unknown) => {
     keys.push(key);
-    return {};
   },
 }));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: {}, publicClient: {} }));
@@ -42,11 +41,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const fetch = (() => Promise.resolve(undefined)) as never;
 /** The list's mount key on the route of the page given, as the session key gives it; null for none. */
 function keyOf(globalViewId: string) {
   f.params = { workspaceSlug: "ws", globalViewId };
-  useIssueListMount(EIssuesStoreType.GLOBAL, tab.app.issue, fetch, { limit: 100 });
+  useIssueListMount(EIssuesStoreType.GLOBAL, tab.app.issue, () => undefined, { limit: 100 });
   const key = keys.at(-1);
   return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
 }

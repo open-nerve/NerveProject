@@ -31,10 +31,10 @@ export function useProjectViewIssueActions() {
       ? permission.getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, routeProjectId)
       : undefined;
 
-  const fetchIssues = useCallback(
-    async (options: IssueListOptions) => {
-      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, routeProjectId, viewId, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !routeProjectId || !viewId || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, routeProjectId, viewId, options);
     },
     [issues, workspaceSlug, routeProjectId, viewId, role]
   );
@@ -102,7 +102,7 @@ export function useProjectViewIssueActions() {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -114,7 +114,7 @@ export function useProjectViewIssueActions() {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       updateIssue,

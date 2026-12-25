@@ -26,10 +26,10 @@ export function useGlobalIssueActions() {
   const permission = useUserPermissions();
   const role = workspaceSlug ? permission.getWorkspaceRoleByWorkspaceSlug(workspaceSlug) : undefined;
 
-  const fetchIssues = useCallback(
-    async (options: IssueListOptions) => {
-      if (!workspaceSlug || !globalViewId || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, globalViewId, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !globalViewId || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, globalViewId, options);
     },
     [issues, workspaceSlug, globalViewId, role]
   );
@@ -81,7 +81,7 @@ export function useGlobalIssueActions() {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven: createIssue,
@@ -90,6 +90,6 @@ export function useGlobalIssueActions() {
       archiveIssue,
       updateFilters,
     }),
-    [fetchIssues, fetchNextIssues, createIssue, updateIssue, removeIssue, archiveIssue, updateFilters]
+    [selectIssues, fetchNextIssues, createIssue, updateIssue, removeIssue, archiveIssue, updateFilters]
   );
 }

@@ -28,8 +28,10 @@ export class ProjectIssues extends PagePreferencesIssues<IProjectIssuesFilter> {
   pageTotal(projectID: string): number | undefined {
     return this.pageList(projectID)?.total;
   }
+  selectIssues = (slug: string, projectID: string, options: IssueListOptions) =>
+    this.selectPage(slug, projectID, projectID, options);
   fetchIssues = (slug: string, projectID: string, options: IssueListOptions) =>
-    this.fetchPage(slug, projectID, projectID, options);
+    this.selectIssues(slug, projectID, options).fetchFirst();
   fetchNextIssues = (slug: string, projectID: string, group?: string, subgroup?: string) =>
     this.pageList(projectID, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
   fetchIssuesWithExistingPagination = (slug: string, project: string) =>

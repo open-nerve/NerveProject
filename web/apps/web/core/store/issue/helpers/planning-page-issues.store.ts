@@ -48,8 +48,10 @@ export class PlanningPageIssues extends PagePreferencesIssues<IPagePreferencesFi
   pageTotal(page: PlanningPage): number | undefined {
     return this.pageList(page)?.total;
   }
+  selectIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
+    this.selectPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });
   fetchIssues = (slug: string, page: PlanningPage, options: IssueListOptions) =>
-    this.fetchPage(slug, page.projectID, page.entityID, options, { [this.term]: [page.entityID] });
+    this.selectIssues(slug, page, options).fetchFirst();
   fetchNextIssues = (slug: string, page: PlanningPage, group?: string, subgroup?: string) =>
     this.pageList(page, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
   fetchIssuesWithExistingPagination = (slug: string, page: PlanningPage) =>

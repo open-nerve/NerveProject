@@ -315,6 +315,24 @@ it("reads them again once the caller's role in the project changes, as a guest s
   expect(rows()).toEqual([CACHE]);
 });
 
+it("shows the rows it had at once as the card is mounted again, and reads them again once, changed since or not", async () => {
+  tab = await openTab();
+  await renderOpen();
+  await answerFirst([login]);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  await act(async () => view.unmount());
+  // the rows left are to be read again: nobody shows them meanwhile
+  await transferred();
+  expect(lists()).toHaveLength(1);
+  view = createRoot(host);
+  await renderOpen();
+  expect([rows(), lists().length], "in the same turn").toEqual([[LOGIN], 2]);
+  await act(async () => lists()[1]!.answer(json(200, issuePageOf([login, cache2]))));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(rows()).toEqual([LOGIN, CACHE]);
+  expect(lists()).toHaveLength(2);
+});
+
 it("makes the cycle's one list, however many cards show it and however often they are mounted", async () => {
   tab = await openTab();
   const registered = vi.spyOn(tab.app.issue, "registerList");

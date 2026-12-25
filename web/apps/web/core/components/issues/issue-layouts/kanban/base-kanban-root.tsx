@@ -67,7 +67,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
     issue: { getIssueById },
   } = useIssueDetail();
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     updateIssue,
@@ -90,7 +90,7 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     { limit: sub_group_by ? 10 : 30 },
     viewId,
     JSON.stringify([group_by, sub_group_by])

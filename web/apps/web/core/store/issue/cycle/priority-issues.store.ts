@@ -30,14 +30,14 @@ const priorityQuery = (cycleID: string): ProjectIssueQuery => ({
 /**
  * The priority work items of cycles, for the tab of the card of the cycle in progress (P5b spec 2.7, R7; re-66 M4): a
  * list store of their own beside the cycle page's, so that reading them never changes which list that page shows. The
- * root makes one as it makes the page's, and it ends with the root. Each cycle has one binding, made by its first read
+ * root makes one as it makes the page's, and it ends with the root. Each cycle has one binding, made as it is selected
  * and registered in the root as every list is (the root's lists only grow): the root's confirmations of writes reach
- * it, and its cycle and priorities decide whether a row stays. Reading what a cycle holds makes nothing.
+ * it, and its cycle and priorities decide whether a row stays. Asking what a cycle holds makes nothing.
  */
 export class CyclePriorityIssues {
   /** Each cycle's binding, by its workspace's id (v0 design 7.7), its project and the cycle. */
   private readonly bindings = observable.map<string, IssueListBinding>({}, { deep: false });
-  constructor(private readonly root: IIssueRootStore) {}
+  constructor(readonly root: IIssueRootStore) {}
 
   private static key(workspaceID: string, page: CyclePage): string {
     return JSON.stringify([workspaceID, page.projectID, page.cycleID]);
@@ -46,29 +46,27 @@ export class CyclePriorityIssues {
   private workspaceID(slug: string): string | undefined {
     return this.root.rootStore.workspaceRoot.getWorkspaceBySlug(slug)?.id;
   }
-  /** The cycle's binding, in the workspace slug names now, once a read made it. */
+  /** The cycle's binding, in the workspace slug names now, once it was selected. */
   list(slug: string, page: CyclePage): IssueListBinding | undefined {
     const workspaceID = this.workspaceID(slug);
     return workspaceID === undefined ? undefined : this.bindings.get(CyclePriorityIssues.key(workspaceID, page));
   }
   /**
    * The caller's permissions in the cycle's project as the root last saw them: a read under others is read again
-   * (use-issue-list-mount.ts).
+   * (use-list-read.ts).
    */
   readIdentity(slug: string, page: CyclePage): string {
     return this.root.permissionReads.identity(this.workspaceID(slug), [page.projectID]);
   }
-  /** Reads the first page of the cycle's priority work items, its binding made by the first read. */
-  fetchIssues = (slug: string, page: CyclePage): Promise<PagedGroups | undefined> => {
+  /** The cycle's binding, made if none is, for what shows it to read. */
+  select = (slug: string, page: CyclePage): IssueListBinding => {
     const scope = this.root.scope(slug, page.projectID);
     const key = CyclePriorityIssues.key(scope.workspaceID, page);
-    let list = this.bindings.get(key);
-    if (!list) {
-      const made = new IssueListBinding(this.root, { ...scope, scope: "project", query: priorityQuery(page.cycleID) });
-      runInAction(() => this.bindings.set(key, made));
-      list = made;
-    }
-    return list.fetchFirst();
+    const held = this.bindings.get(key);
+    if (held) return held;
+    const made = new IssueListBinding(this.root, { ...scope, scope: "project", query: priorityQuery(page.cycleID) });
+    runInAction(() => this.bindings.set(key, made));
+    return made;
   };
   /** Reads the cycle's next page by its cursor, after the rows held, in nerve's order: never the cycle page's (R7). */
   fetchNextIssues = (slug: string, page: CyclePage): Promise<PagedGroups | undefined> =>

@@ -56,7 +56,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   //stores
   const { issues } = useIssues(storeType);
   const {
-    fetchIssues,
+    selectIssues,
     fetchNextIssues,
     createIssue,
     updateIssue,
@@ -83,7 +83,7 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   useIssueListMount(
     storeType,
     issues.rootIssueStore,
-    fetchIssues,
+    selectIssues,
     { limit: group_by ? 50 : 100 },
     viewId,
     String(group_by)

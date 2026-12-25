@@ -57,7 +57,7 @@ const shown = (cycleID = C1) => tab.app.issue.cyclePriorityIssues.view("ws", pag
 async function firstPage(rows: Issue[], next: string | null = null, cycleID = C1) {
   const read = await requestedIssue(
     tab.nerve,
-    () => tab.app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(cycleID)),
+    () => tab.app.issue.cyclePriorityIssues.select("ws", pageOf(cycleID)).fetchFirst(),
     ["GET", "/api/v0/projects/A/issues"]
   );
   read.call.answer(json(200, { ...issuePageOf(rows, next), total: rows.length + (next ? 1 : 0) }));
@@ -185,7 +185,7 @@ it.each([
 
 it("writes nothing of an answer that comes once the root has retired", async () => {
   const { app, nerve } = tab;
-  const read = await requestedIssue(nerve, () => app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(C1)), [
+  const read = await requestedIssue(nerve, () => app.issue.cyclePriorityIssues.select("ws", pageOf(C1)).fetchFirst(), [
     "GET",
     "/api/v0/projects/A/issues",
   ]);
@@ -194,6 +194,6 @@ it("writes nothing of an answer that comes once the root has retired", async () 
   await read.promise.catch(() => undefined);
   expect(shown()).toBeUndefined();
   expect(app.issue.issues.held("b")).toBeUndefined();
-  await expect(app.issue.cyclePriorityIssues.fetchIssues("ws", pageOf(C1))).rejects.toThrow();
+  await expect(app.issue.cyclePriorityIssues.select("ws", pageOf(C1)).fetchFirst()).rejects.toThrow();
   expect(nerve.calls).toHaveLength(1);
 });

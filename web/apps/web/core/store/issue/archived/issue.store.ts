@@ -23,7 +23,7 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
   pageTotal(projectID: string): number | undefined {
     return this.pageList(projectID)?.total;
   }
-  fetchIssues = (slug: string, projectID: string, options: IssueListOptions) => {
+  selectIssues = (slug: string, projectID: string, options: IssueListOptions) => {
     const scope = this.rootIssueStore.scope(slug, projectID);
     const filters = this.issueFilterStore.getIssueFilters(projectID, slug);
     const query = {
@@ -32,8 +32,10 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
       ...options.query,
       archived: "true",
     };
-    return this.select({ ...scope, scope: "project", query }, options).fetchFirst();
+    return this.select({ ...scope, scope: "project", query }, options);
   };
+  fetchIssues = (slug: string, projectID: string, options: IssueListOptions) =>
+    this.selectIssues(slug, projectID, options).fetchFirst();
   fetchNextIssues = (slug: string, projectID: string, group?: string, subgroup?: string) =>
     this.pageList(projectID, slug)?.fetchNext(group, subgroup) ?? Promise.resolve(undefined);
   fetchIssuesWithExistingPagination = (slug: string, project: string) =>

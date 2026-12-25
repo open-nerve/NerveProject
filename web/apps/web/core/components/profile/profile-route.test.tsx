@@ -42,8 +42,8 @@ vi.mock("@/components/core/app-header", () => ({
 // Full ProfileIssuesPage/list/kanban behavior is covered by profile-page.test.tsx and I19(page).
 vi.mock("@/components/profile/profile-issues", () => ({ ProfileIssuesPage: ProfileBody }));
 function ProfileBody({ type }: { type: TProfileViews }) {
-  const { fetchIssues } = useIssuesActions(EIssuesStoreType.PROFILE);
-  useIssueListMount(EIssuesStoreType.PROFILE, tab.app.issue, fetchIssues, { limit: 20 }, type);
+  const { selectIssues } = useIssuesActions(EIssuesStoreType.PROFILE);
+  useIssueListMount(EIssuesStoreType.PROFILE, tab.app.issue, selectIssues, { limit: 20 }, type);
   return (
     <div data-profile-view={type}>
       <FiltersDropdown title="Body overlay">

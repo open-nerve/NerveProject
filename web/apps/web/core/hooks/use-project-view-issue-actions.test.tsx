@@ -84,7 +84,7 @@ async function seeded() {
 }
 /** The page's list: nerve answers its read with rows. */
 async function listed(actions: IssueActions, rows = [issueOf("x")], next: string | null = null) {
-  const read = await requestedIssue(tab.nerve, () => actions.fetchIssues({ limit: 20 }), LIST);
+  const read = await requestedIssue(tab.nerve, () => actions.selectIssues({ limit: 20 })!.fetchFirst(), LIST);
   read.call.answer(json(200, issuePageOf(rows, next)));
   await read.promise;
   return read.call;
@@ -118,9 +118,9 @@ it("takes a view's route for the view page's list and draft, never the project p
     "createIssue",
     "createIssueAsGiven",
     "dropIssue",
-    "fetchIssues",
     "fetchNextIssues",
     "removeIssue",
+    "selectIssues",
     "updateFilters",
     "updateIssue",
   ];

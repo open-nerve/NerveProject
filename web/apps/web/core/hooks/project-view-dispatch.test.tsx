@@ -84,8 +84,8 @@ const render = (children: ReactNode) =>
 
 /** A layout of the view page: it reads its list as the layouts do. */
 function ViewLayout() {
-  const { fetchIssues } = useIssuesActions(EIssuesStoreType.PROJECT_VIEW);
-  useIssueListMount(EIssuesStoreType.PROJECT_VIEW, tab.app.issue, fetchIssues, { limit: 20 });
+  const { selectIssues } = useIssuesActions(EIssuesStoreType.PROJECT_VIEW);
+  useIssueListMount(EIssuesStoreType.PROJECT_VIEW, tab.app.issue, selectIssues, { limit: 20 });
   return null;
 }
 

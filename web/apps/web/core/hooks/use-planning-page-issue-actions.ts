@@ -39,10 +39,10 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
     [routeProjectId, entityId]
   );
 
-  const fetchIssues = useCallback(
-    async (options: IssueListOptions) => {
-      if (!workspaceSlug || !page || role === undefined) return;
-      return issues.fetchIssues(workspaceSlug, page, options);
+  const selectIssues = useCallback(
+    (options: IssueListOptions) => {
+      if (!workspaceSlug || !page || role === undefined) return undefined;
+      return issues.selectIssues(workspaceSlug, page, options);
     },
     [issues, workspaceSlug, page, role]
   );
@@ -157,7 +157,7 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
 
   return useMemo(
     () => ({
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven,
@@ -170,7 +170,7 @@ export function usePlanningPageIssueActions(storeType: PlanningPageStoreType) {
       updateFilters,
     }),
     [
-      fetchIssues,
+      selectIssues,
       fetchNextIssues,
       createIssue,
       createIssueAsGiven,

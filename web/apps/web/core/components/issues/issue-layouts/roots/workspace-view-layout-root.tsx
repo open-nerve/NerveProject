@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect } from "react";
+import { useCallback } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import type { TWorkItemFilterExpression } from "@nerve/types";
@@ -40,7 +40,7 @@ type Props = {
 export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot(props: Props) {
   const { workspaceSlug, globalViewId } = props;
   // store hooks
-  const { issues, issuesFilter } = useIssues(EIssuesStoreType.GLOBAL);
+  const { issuesFilter } = useIssues(EIssuesStoreType.GLOBAL);
   const { isUpdating } = useViews();
   // hooks
   const follow = useGlobalPreferencesFollow();
@@ -53,13 +53,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
     [follow, issuesFilter, workspaceSlug, page]
   );
   const workItemFilters = issuesFilter.getIssueFilters(page);
-  const held = workItemFilters !== undefined;
   const busy = isUpdating(page);
-  // The page's own list once its preferences are held, as it mounts (M7/P6b review m1): mounted again while its list's
-  // read is out, the table's mount joins that read and calls no fetch, which would leave the page between's list shown.
-  useLayoutEffect(() => {
-    if (held) issues.selectIssues(workspaceSlug, globalViewId);
-  }, [issues, workspaceSlug, globalViewId, held]);
 
   if (!workItemFilters) return null;
 
