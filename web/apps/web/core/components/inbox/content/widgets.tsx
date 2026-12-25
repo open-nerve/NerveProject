@@ -6,7 +6,6 @@
 import { observer } from "mobx-react";
 import { LinkOutline } from "@makeplane/propel/icons";
 // nerve imports
-import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 // components
 import { IssueLinkCreateUpdateModal } from "@/components/issues/issue-detail/links/create-update-link-modal";
@@ -16,7 +15,6 @@ import { useLinkOperations } from "@/components/issues/issue-detail-widgets/link
 import { IssueDetailWidgetButton } from "@/components/issues/issue-detail-widgets/widget-button";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
-import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 
 type Props = {
@@ -30,10 +28,10 @@ type Props = {
 /**
  * The attachments and links of the selected work item of a project's intake (P5b spec 2.3, R10, R11), inside its
  * detail host. Its attachments take files by the intake's rule, which the detail gives (the content view's canWrite
- * is the second layer). Its links follow the contract's issue.update: an admin or a member adds, changes and deletes
- * them, whatever the work item's status and whether the intake is on, while neither the project nor the work item is
- * archived; a guest reads them. The work item detail's sub-work item and relation buttons are not here: nerve refuses
- * them for a work item in the intake.
+ * is the second layer). Its links follow the contract's issue.update: who may write the work item (canWriteIssue)
+ * adds, changes and deletes them, whatever its status and whether the intake is on, while it is not archived; a guest
+ * reads them. The work item detail's sub-work item and relation buttons are not here: nerve refuses them for a work
+ * item in the intake.
  */
 export const IntakeWidgets = observer(function IntakeWidgets(props: Props) {
   const { workspaceSlug, projectId, issueId, editable } = props;
@@ -42,18 +40,11 @@ export const IntakeWidgets = observer(function IntakeWidgets(props: Props) {
     issue: { getIssueDetailById },
   } = useIssueDetail();
   const { isIssueLinkModalOpen, toggleIssueLinkModal, setIssueLinkData } = useIssueDetailModals();
-  const { getProjectById } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { canWriteIssue } = useUserPermissions();
   const linkOperations = useLinkOperations(workspaceSlug, projectId, issueId);
 
   const issue = getIssueDetailById(issueId);
-  const project = getProjectById(projectId);
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-  const linksWritable =
-    !!project &&
-    !project.archived_at &&
-    !issue?.archived_at &&
-    (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER);
+  const linksWritable = !!issue && !issue.archived_at && canWriteIssue(workspaceSlug, issue);
 
   return (
     <div className="flex flex-col space-y-4">

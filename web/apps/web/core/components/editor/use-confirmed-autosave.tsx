@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -78,6 +78,8 @@ export function useConfirmedAutosave<T>({
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
+      /** Whether an input method composes in the value: it has begun to, and the browser has told of no end. */
+      composing: false,
     };
   });
   const [value, setValue] = useState(owner.value);
@@ -280,11 +282,29 @@ export function useConfirmedAutosave<T>({
     void latest.current.retention.writes.send(input, revision, () => request(input));
     remember();
   }, [owner, fail, remember]);
-  /** Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. */
+  /**
+   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. The debounce
+   * is longer while an input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its
+   * user may take a while to choose. It is not without end: some keyboards compose whatever is typed until the word ends
+   * (Android's), and a browser tells of no end in a field that is taken away. The end of the body sends it too (flushes).
+   */
   const schedule = useCallback(() => {
     clearTimeout(owner.timer);
-    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, 1500);
+    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, owner.composing ? 10_000 : 1500);
   }, [owner, send]);
+  /** For the field, or an element around it, whose value `change` is told of. */
+  const composition = useMemo(
+    () => ({
+      onCompositionStart: () => {
+        owner.composing = true;
+      },
+      onCompositionEnd: () => {
+        owner.composing = false;
+        schedule();
+      },
+    }),
+    [owner, schedule]
+  );
   // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
   // way. Turned editable again, it saves that edit like one made just now.
   useLayoutEffect(() => {
@@ -376,7 +396,7 @@ export function useConfirmedAutosave<T>({
     },
     [owner, adopt, judge, fail, remember]
   );
-  return { value, unsaved, change, failure, retry, replaceWith, replacing, paused, resume, discard };
+  return { value, unsaved, change, composition, failure, retry, replaceWith, replacing, paused, resume, discard };
 }
 
 const PAUSED = {

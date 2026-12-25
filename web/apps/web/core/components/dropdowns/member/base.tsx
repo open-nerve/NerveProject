@@ -5,7 +5,7 @@
  */
 
 import { observer } from "mobx-react";
-import type { ComponentType, SVGProps, ReactNode } from "react";
+import { useState, type ComponentType, type SVGProps, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { ProfileAvatar } from "@/components/assets/profile-image";
@@ -26,6 +26,7 @@ import { usePlatformOS } from "@/hooks/use-platform-os";
 import { DropdownButton } from "../buttons";
 import { BUTTON_VARIANTS_WITH_TEXT } from "../constants";
 import { ButtonAvatars } from "./avatar";
+import { useFormerMembers } from "./listed-members";
 import type { MemberDropdownProps } from "./types";
 
 type TMemberDropdownBaseProps = {
@@ -121,13 +122,18 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     ? { multiple: true, value: props.value, onChange: props.onChange }
     : { multiple: false, value: props.value, onChange: props.onChange };
 
+  const several = Array.isArray(value) ? value : [];
+  const [isOpen, setIsOpen] = useState(false);
+  const { former, takenOff } = useFormerMembers(memberIds, several, isOpen);
+  // the former come first: a pick, which puts its member before those not picked, then moves none of them
+  const listed = memberIds && [...former, ...memberIds];
   const options = sortByCurrentUserThenSelected<ICustomSearchSelectOption>(
-    memberIds?.map((userId) => {
+    listed?.map((userId) => {
       const userDetails = getUserDetails(userId);
       const suspended = isUserSuspended(userId, workspaceSlug);
       return {
         value: userId,
-        query: `${userDetails?.display_name} ${userDetails?.first_name} ${userDetails?.last_name}`,
+        query: userDetails ? `${userDetails.display_name} ${userDetails.first_name} ${userDetails.last_name}` : "",
         content: (
           <div className="flex items-center gap-2">
             <div className="w-4">
@@ -143,19 +149,20 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
               )}
             </div>
             <span className={cn("flex-grow truncate", suspended ? "text-placeholder" : "")}>
-              {currentUser?.id === userId ? t("you") : userDetails?.display_name}
+              {currentUser?.id === userId ? t("you") : (userDetails?.display_name ?? "—")}
             </span>
             {suspended && (
               <Pill variant={EPillVariant.DEFAULT} size={EPillSize.XS} className="border-none">
-                Suspended
+                {t("workspace_settings.settings.members.suspended")}
               </Pill>
             )}
           </div>
         ),
-        disabled: suspended,
+        // no one suspended is picked, but one who is on it already is taken off it
+        disabled: takenOff.includes(userId) || (suspended && !several.includes(userId)),
       };
     }),
-    value,
+    former.concat(value ?? []),
     currentUser?.id
   );
 
@@ -164,8 +171,14 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
       {...selection}
       options={props.isInitializing ? undefined : props.readStatus ? [] : options}
       footerOption={props.readStatus}
-      onOpen={onDropdownOpen}
-      onClose={onClose}
+      onOpen={() => {
+        setIsOpen(true);
+        onDropdownOpen?.();
+      }}
+      onClose={() => {
+        setIsOpen(false);
+        onClose?.();
+      }}
       disabled={disabled}
       // as one of a form's fields, its button is refused and described by the field's message
       invalid={invalid}

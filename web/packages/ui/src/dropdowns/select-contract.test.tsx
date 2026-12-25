@@ -235,6 +235,37 @@ it("loading, disabled options, footer, defaultOpen and query reset retain their 
   expect(closed).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+  { mode: "one value", chosen: undefined },
+  { mode: "several values, to pick it", chosen: [] },
+  { mode: "several values, to take it off", chosen: [0] },
+])("Enter leaves alone an option disabled while the keyboard is on it: $mode", async ({ chosen }) => {
+  const control = (disabled: boolean) => {
+    const options = [
+      { value: 1, query: "One", content: "One" },
+      { value: 0, query: "Zero", content: "Zero", disabled },
+    ];
+    return chosen ? (
+      <CustomSearchSelect multiple value={chosen} options={options} label="Members" onChange={changed} />
+    ) : (
+      <CustomSearchSelect value={null} options={options} label="Members" onChange={changed} />
+    );
+  };
+  await render(control(false));
+  await click(trigger());
+  const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+  await key(input, "ArrowDown");
+  await key(input, "ArrowDown");
+  await render(control(true));
+  expect(input.getAttribute("aria-activedescendant")).toBe(option("Zero").id);
+  await key(input, "Enter");
+  expect(changed).not.toHaveBeenCalled();
+  expect(list()).not.toBeNull();
+  await key(input, "ArrowUp");
+  await key(input, "Enter");
+  expect(changed.mock.calls).toEqual([[chosen ? [...chosen, 1] : 1]]);
+});
+
 it("a menu's opening notification has no arguments and its item receives the clicked button event", async () => {
   let eventTarget: HTMLButtonElement | null = null;
   await render(

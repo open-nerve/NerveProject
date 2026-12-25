@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect } from "react";
 import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { IssueDetailHost } from "../detail-host";
@@ -18,9 +17,9 @@ import emptyIssue from "@/app/assets/empty-state/issue.svg?url";
 // components
 import { EmptyState } from "@/components/common/empty-state";
 // hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
+import useSize from "@/hooks/use-window-size";
 import { useNavigate } from "react-router";
 // local components
 import { IssuePeekOverview } from "../peek-overview";
@@ -58,21 +57,8 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
     link,
   } = useIssueDetail();
   const { allowPermissions } = useUserPermissions();
-  const { issueDetailSidebarCollapsed, toggleIssueDetailSidebar } = useAppTheme();
-
-  // On a narrow window (below md) the sidebar covers the work item: closed there, until the header's button opens it.
-  // Crossing that width alone closes it or opens it; a resize that does not (a phone's keyboard) leaves it as it is.
-  useLayoutEffect(() => {
-    let wasNarrow: boolean | undefined;
-    const follow = () => {
-      const narrow = window.innerWidth < 768;
-      if (narrow !== wasNarrow) toggleIssueDetailSidebar(narrow);
-      wasNarrow = narrow;
-    };
-    follow();
-    window.addEventListener("resize", follow);
-    return () => window.removeEventListener("resize", follow);
-  }, [toggleIssueDetailSidebar]);
+  // The work item's properties are beside it, or within it on a window too narrow for that: in one place at a time.
+  const isNarrow = useSize()[0] < 768;
 
   const issueOperations = useIssueOperations(workspaceSlug, projectId, issueId);
 
@@ -140,20 +126,20 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
                 issueOperations={issueOperations}
                 isEditable={isEditable}
                 isArchived={archived}
+                showProperties={isNarrow}
               />
             </div>
-            <div
-              className="fixed right-0 z-[5] h-full w-full min-w-[300px] border-l border-subtle bg-surface-1 sm:w-1/2 md:relative md:w-1/4 lg:min-w-80 xl:min-w-96"
-              hidden={issueDetailSidebarCollapsed}
-            >
-              <IssueDetailsSidebar
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                issueId={issueId}
-                issueOperations={issueOperations}
-                isEditable={!archived && isEditable}
-              />
-            </div>
+            {!isNarrow && (
+              <div className="relative z-[5] h-full w-1/4 min-w-[300px] border-l border-subtle bg-surface-1 lg:min-w-80 xl:min-w-96">
+                <IssueDetailsSidebar
+                  workspaceSlug={workspaceSlug}
+                  projectId={projectId}
+                  issueId={issueId}
+                  issueOperations={issueOperations}
+                  isEditable={!archived && isEditable}
+                />
+              </div>
+            )}
           </div>
         )}
       </IssueDetailHost>

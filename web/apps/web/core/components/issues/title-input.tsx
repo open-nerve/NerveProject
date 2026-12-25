@@ -51,6 +51,7 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
     value: title,
     unsaved,
     change,
+    composition,
     failure,
     retry,
     paused,
@@ -102,6 +103,7 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
               disabled={disabled}
               value={title}
               onChange={(event) => change(event.target.value)}
+              {...composition}
               placeholder={t("issue.title.label")}
               onFocus={() => setIsLengthVisible(true)}
               onBlur={() => {
