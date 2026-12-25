@@ -98,11 +98,9 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
 
   const fetchMoreIssues = useCallback(
     (groupId?: string, subgroupId?: string) => {
-      if (issues?.getIssueLoader(groupId, subgroupId) !== "pagination") {
-        void fetchNextIssues(groupId, subgroupId).catch(() => {});
-      }
+      void fetchNextIssues(groupId, subgroupId).catch(() => {});
     },
-    [fetchNextIssues, issues]
+    [fetchNextIssues]
   );
 
   const groups = issues?.groups;
