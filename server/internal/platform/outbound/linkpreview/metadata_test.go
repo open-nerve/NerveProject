@@ -30,6 +30,10 @@ func TestCrawlerMetadata(t *testing.T) {
 		{"same_shortcut_first", `<link rel="shortcut icon" href="/first"><link rel="shortcut icon" href="/second">`, nil, "/first"},
 		{"same_apple_first", `<link rel="apple-touch-icon" href="/first"><link rel="apple-touch-icon" href="/second">`, nil, "/first"},
 		{"same_pre_first", `<link rel="apple-touch-icon-precomposed" href="/first"><link rel="apple-touch-icon-precomposed" href="/second">`, nil, "/first"},
+		{"nested_deeply", strings.Repeat("<div>", 5000) + `<title>deep</title><link rel="icon" href="/deep">`, value("deep"), "/deep"},
+		{"title_never_closed", "<title>open <b>bold</b>", value("open <b>bold</b>"), "/favicon.ico"},
+		{"title_of_an_image", `<svg><title>drawn</title></svg><title>page</title><link rel="icon" href="/icon">`, value("drawn"), "/icon"},
+		{"tags_in_text", `<!-- <title>comment</title> --><script>"<title>script</title>"</script><textarea><link rel="icon" href="/wrong"></textarea><title>page</title>`, value("page"), "/favicon.ico"},
 		{"href_entities_once", `<link rel="icon" href="/icon?a=&amp;amp;">`, nil, "/icon?a=&amp;"},
 		{"ignore_active_content", `<base href="/wrong/"><meta http-equiv="refresh" content="0; url=/refresh"><script src="/script"></script><img src="/image"><link rel="stylesheet" href="/style"><link rel="icon" href="relative">`, nil, "/dir/relative"},
 	}
