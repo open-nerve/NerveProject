@@ -237,7 +237,9 @@ it("renders the native comment with nullable edited time and the member-director
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
-          <Card />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Card />
+          </IssueDetailHost>
         </MemoryRouter>
       </StoreContext.Provider>
     )

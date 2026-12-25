@@ -14,6 +14,7 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { accountOf, userOf } from "@/store/member/fake-users";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { IssueDetailHost } from "../issues/detail-host";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
@@ -115,7 +116,9 @@ async function loaded(reactions = [mine, theirs], disabled = false) {
     root.render(
       <StoreContext.Provider value={binding.tab!.app}>
         <MemoryRouter>
-          <Card disabled={disabled} />
+          <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="x">
+            <Card disabled={disabled} />
+          </IssueDetailHost>
         </MemoryRouter>
       </StoreContext.Provider>
     )

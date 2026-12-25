@@ -20,6 +20,8 @@ let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
 let leave: ReturnType<typeof useLeave>;
 let leaveSession: () => Promise<boolean>;
+/** Hears that a sign-out is asked about. */
+const onAsk = vi.fn<() => void>();
 let warned: ReturnType<typeof vi.spyOn>;
 /** What the page at /ws/here/slow waits for before it is shown, as a page's code on its way. */
 let slow: ReturnType<typeof heldChange<null>>;
@@ -28,7 +30,7 @@ const pageOrPeek = (leaving: Leaving) => leaving.kind === "peek" || anotherPage(
 function Page() {
   leave = useLeave();
   const leaves = useLeaveSession();
-  leaveSession = () => leaves(() => undefined);
+  leaveSession = () => leaves(onAsk);
   return (
     <>
       <input aria-label="field" />
@@ -50,6 +52,7 @@ beforeEach(async () => {
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   warned = vi.spyOn(console, "warn");
+  onAsk.mockReset();
   page = heldInput();
   peek = heldInput();
   slow = heldChange();
@@ -125,12 +128,21 @@ it("a navigation while the question of another leaving is open takes its place",
   await answerLeave("discard");
   expect([window.location.pathname, go.mock.calls.length]).toEqual(["/ws/before", 0]);
 });
+it("a sign-out that waits for a save asks nothing any more once the user has gone to another page", async () => {
+  await letGo(peek);
+  await act(async () => runInAction(() => Object.assign(page, { held: false, saving: true })));
+  const waiting = track(leaveSession());
+  await back();
+  expect([waiting.value, window.location.pathname, leaveQuestion()]).toEqual([false, "/ws/before", undefined]);
+  expect(onAsk).not.toHaveBeenCalled();
+});
 it("a navigation takes the place of a sign-out asked about too, which can then be asked for again", async () => {
   const first = track(leaveSession());
   await settled();
   expect(leaveQuestion()).toBeDefined();
   await back();
   expect([first.value, document.querySelectorAll('[role="dialog"]').length]).toEqual([false, 1]);
+  expect(onAsk).toHaveBeenCalledTimes(1);
   await answerLeave("common.cancel");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/here"]);
   const second = track(leaveSession());

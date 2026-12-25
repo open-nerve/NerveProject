@@ -108,12 +108,12 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
     reset({ comment_html: html });
     setValueAfterCommit(editorRef, html);
   }, [html, getValues, reset]);
-  const detailInput = useIssueDetailInput();
-  const focuses = !!detailInput?.focusesComposer;
+  const kept = useIssueDetailInput();
+  const focuses = kept.focusesComposer;
   useLayoutEffect(() => {
     // The view stays where it is: the composer may be far from the comment whose deletion gives it the focus.
-    if (focuses && detailInput?.takeFocus()) formRef.current?.focus({ preventScroll: true });
-  }, [focuses, detailInput, formRef]);
+    if (focuses && kept.takeFocus()) formRef.current?.focus({ preventScroll: true });
+  }, [focuses, kept, formRef]);
   useLayoutEffect(() => {
     // Inert while a comment was sent, the editor has lost the focus the user wrote it with. A control they have chosen
     // since keeps it, and what they have scrolled to stays in view: the editor's own focus would scroll to its caret.

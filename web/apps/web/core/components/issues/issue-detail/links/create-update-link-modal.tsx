@@ -116,8 +116,8 @@ function LinkForm({
     if (!current()) return;
     // The canonical re-read after the write, if it fails, withdraws the body and this form with it; the detail host that
     // sent the command outlives that, so it reports the result unless the host itself has ended.
-    const epoch = host?.epoch;
-    const reported = host ? () => host.current && host.epoch === epoch : current;
+    const { epoch } = host;
+    const reported = () => host.current && host.epoch === epoch;
     // The API owns scheme normalization and validation; retain its exact uniqueness semantics.
     const body = { title: formData.title || null, url: formData.url.trim() };
     await followInSession(

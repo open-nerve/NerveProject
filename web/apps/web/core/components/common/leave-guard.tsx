@@ -98,9 +98,11 @@ class LeaveGuard {
     if (this.leavingSession || this.question) return false;
     const { signal } = (this.leavingSession = new AbortController());
     await when(() => !this.saving, { timeout: SAVE_TIMEOUT_MS, signal }).catch(() => undefined);
-    const loses = this.saving || this.holding;
-    if (loses) onAsk();
-    const leaves = !signal.aborted && (!loses || (await this.lettingGo(signal)));
+    let leaves = !signal.aborted;
+    if (leaves && (this.saving || this.holding)) {
+      onAsk();
+      leaves = await this.lettingGo(signal);
+    }
     this.leavingSession = undefined;
     return leaves;
   }

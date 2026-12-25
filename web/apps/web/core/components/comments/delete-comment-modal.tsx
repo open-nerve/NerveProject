@@ -33,7 +33,7 @@ export function DeleteCommentModal({ comment, isOpen, onClose, remove }: Props) 
   useLayoutEffect(() => (isOpen ? modals?.retainContentDialog() : undefined), [isOpen, modals]);
   useEffect(
     () => () => {
-      if (sending.current && !getCommentById(issueId, id)) detail?.commentDeleted();
+      if (sending.current && !getCommentById(issueId, id)) detail.commentDeleted();
     },
     [detail, getCommentById, issueId, id]
   );

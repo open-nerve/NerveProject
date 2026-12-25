@@ -70,7 +70,7 @@ async function send() {
     fails: (error: unknown) => act(async () => refuse(error)),
   };
 }
-const refused = new ApiError(403, { type: "about:blank", title: "", status: 403, code: "forbidden", detail: "" });
+const refused = new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" });
 
 describe("what was sent is taken off once nerve has it, and what the user has added since stays", () => {
   const next = async () => choose("notes", "next");
