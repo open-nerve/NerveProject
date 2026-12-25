@@ -1,4 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { DOMParser } from "@tiptap/pm/model";
+import type { Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Markdown } from "tiptap-markdown";
 
@@ -27,14 +29,26 @@ export const MarkdownPasteExtension = Markdown.extend({
     return {};
   },
 
+  // in place of tiptap-markdown's own, which is off by default
   addProseMirrorPlugins() {
+    const { schema, storage } = this.editor;
     return [
       new Plugin({
         key: new PluginKey("markdownPaste"),
         props: {
-          // tiptap-markdown puts the white space around a text back around what it reads of it. A plain text is not read:
-          // it goes into a code block as it is, or in paragraphs when Shift is held.
-          transformPastedText: (text, plain) => (plain ? text : trimLines(text)),
+          clipboardTextParser: (text, context, plain) => {
+            // With Shift held, ProseMirror reads the text itself: each line is a paragraph.
+            if (plain) return null as unknown as Slice;
+            const template = document.createElement("template");
+            template.innerHTML = storage.markdown.parser.parse(trimLines(text), { inline: true });
+            // This is no <body>, at the start of which ProseMirror takes white space for layout.
+            const { content } = template;
+            // markdown-it writes a line break of its own between the text of a list item and a block in it.
+            for (const { previousSibling } of content.querySelectorAll("li > *"))
+              if (previousSibling?.nodeType === Node.TEXT_NODE)
+                previousSibling.nodeValue = previousSibling.nodeValue!.replace(/\n$/, "");
+            return DOMParser.fromSchema(schema).parseSlice(content, { preserveWhitespace: true, context });
+          },
         },
       }),
     ];

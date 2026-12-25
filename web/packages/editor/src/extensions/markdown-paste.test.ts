@@ -7,12 +7,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const paste = async (text: string, into: string, at: number) => {
+const editorWith = async (text: string, into: string, at: number) => {
   const editor = await createEditor({ content: into });
   editor.commands.setTextSelection(at);
   pasteText(editor, text);
-  return bare(editor.getHTML()).replace(/ (?:style|colspan|rowspan|colwidth)="[^"]*"/g, "");
+  return editor;
 };
+
+const paste = async (text: string, into: string, at: number) =>
+  bare((await editorWith(text, into, at)).getHTML()).replace(/ (?:style|colspan|rowspan|colwidth)="[^"]*"/g, "");
 
 const cell = (content: string) => `<table><tbody><tr><td>${content}</td></tr></tbody></table>`;
 
@@ -58,4 +61,36 @@ it.each([
   { text: "  ", code: "<code>a  b</code>" },
 ])("pastes $text into inline code without the line breaks around it", async ({ text, code }) => {
   expect(await paste(text, "<p>run <code>ab</code></p>", 6)).toBe(`<p>run ${code}</p>`);
+});
+
+// markdown-it writes a line break of its own between the text of a list item and a block in it.
+it.each([
+  { text: "- a\n  - b\n- c", item: 'listItem(paragraph("a"), bulletList(listItem(paragraph("b"))))', more: true },
+  { text: "- a\n  1. b", item: 'listItem(paragraph("a"), orderedList(listItem(paragraph("b"))))' },
+  { text: "- a\n  > b", item: 'listItem(paragraph("a"), blockquote(paragraph("b")))' },
+  { text: "- a\n  # b", item: 'listItem(paragraph("a"), heading("b"))' },
+  { text: "- *a*\n  - b", item: 'listItem(paragraph(italic("a")), bulletList(listItem(paragraph("b"))))' },
+  // the line that its author has broken
+  {
+    text: "- a\n  b\n  - c",
+    item: 'listItem(paragraph("a", hardBreak, "b"), bulletList(listItem(paragraph("c"))))',
+  },
+])("adds nothing to the text of a list item before a block in it: $text", async ({ text, item, more }) => {
+  const { doc } = (await editorWith(text, "<p></p>", 1)).state;
+  expect(doc.toString()).toBe(`doc(bulletList(${item}${more ? ', listItem(paragraph("c"))' : ""}))`);
+});
+
+it("adds nothing to the text of a task before a task in it", async () => {
+  const { doc } = (await editorWith("- [ ] a\n  - [x] b", "<p></p>", 1)).state;
+  expect(doc.toString()).toBe('doc(taskList(taskItem(paragraph(" a"), taskList(taskItem(paragraph(" b"))))))');
+});
+
+it.each([
+  { text: " *x* y", pasted: " <em>x</em> y" },
+  { text: "  **x**", pasted: "  <strong>x</strong>" },
+  { text: " `x` y", pasted: " <code>x</code> y" },
+  { text: "\n *x* y\n", pasted: " <em>x</em> y" },
+])("keeps the space that $text starts with", async ({ text, pasted }) => {
+  expect(await paste(text, "<p>ab</p>", 3)).toBe(`<p>ab${pasted}</p>`);
+  expect(await paste(text, "<p></p>", 1)).toBe(`<p>${pasted}</p>`);
 });
