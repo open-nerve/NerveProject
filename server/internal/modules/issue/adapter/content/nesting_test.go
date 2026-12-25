@@ -162,12 +162,16 @@ func TestFormattingThatMovesTooMuch(t *testing.T) {
 	again := func(tag string) string { // three more open in every paragraph
 		return `<b>` + strings.Repeat(`<div>`, blocks) + `<p><i><u><s>` + strings.Repeat(`<p>x`, all/2) + tag + strings.Repeat(`</div>`, blocks) + `</b>`
 	}
+	inTable := func(space, tag string) string { // one more than may be moved, but only with the wbr
+		return `<table><div>` + strings.Replace(piece(all-4, tag), `<hr>`, `<p><i></p>`+space+`<hr>`, 1)
+	}
 	for _, tc := range []struct{ name, body, want string }{
 		{"as much as may be moved", piece(all, `</b>`), piece(all, `</b>`)},
 		{"one more", piece(all+1, `</b>`), piece(all+1, ``)},
 		{"half of it twice", piece(all/2, `</b>`) + piece(all/2, `</b>`), piece(all/2, `</b>`) + piece(all/2, `</b>`)},
 		{"and once more", piece(all/2, `</b>`) + piece(all/2, `</b>`) + piece(blocks, `</b>`), piece(all/2, `</b>`) + piece(all/2, `</b>`) + piece(blocks, ``)},
 		{"what opens again counts too", again(`</b>`), again(``)},
+		{"and what is written for that", inTable(` `, `</b>`), inTable(`<wbr> `, ``)},
 		{"what ends around no block moves nothing", piece(all, `</b>`) + `<b><i>x</b>y</i>`, piece(all, `</b>`) + `<b><i>x</b>y</i>`},
 	} {
 		if got := NewSanitizer().Clean(tc.body).HTML; got != tc.want {
@@ -184,6 +188,50 @@ func TestSummariesInOneAnother(t *testing.T) {
 	want := `<details><summary>a<table><tbody><tr><td>bc</td></tr></tbody></table>d</summary>e` + next
 	if got := NewSanitizer().Clean(body).HTML; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// Firefox opens no formatting element again at white space in an element right
+// in a table, so that a body is to it as to the others without that white
+// space. It is no deeper there either, round after round.
+func TestCleanedBodiesAreNotDeepInFirefox(t *testing.T) {
+	for _, round := range []string{
+		`<p><b></p> <rt><rt></b>`,                   // the b ends the rt only if it is around them
+		`<p><b></p><h1> <h2></h1><rt><rt></h1></b>`, // the h2 ends the h1 if no b is between, and the last </h1> then nothing
+	} {
+		once := NewSanitizer().Clean(`<table><div>` + strings.Repeat(round, 1000))
+		if got := depth(t, strings.ReplaceAll(once.HTML, " ", "")); got > deepest {
+			t.Errorf("%s: %d elements in one another, want %d at most", round, got, deepest)
+		}
+		if twice := NewSanitizer().Clean(once.HTML); twice.HTML != once.HTML {
+			t.Errorf("%s: cleaning again changed it", round)
+		}
+	}
+}
+
+// A wbr, at which every browser opens formatting elements again, is written
+// before the white space at which Firefox does not, and nowhere else.
+func TestWhiteSpaceInTables(t *testing.T) {
+	const closed = `<p><b>x</p>` // with a b that waits to open again
+	for _, tc := range [][2]string{
+		{`<table><div>` + closed + ` <i>y</i></b> </div>` + closed + `</table>`, `<table><div>` + closed + `<wbr> <i>y</i></b> </div>` + closed + `</table>`},
+		{`<table><div>` + closed + "<pre> \n<a>\n", `<table><div>` + closed + "<pre><wbr> \n\n"},
+	} {
+		if got := NewSanitizer().Clean(tc[0]).HTML; got != tc[1] {
+			t.Errorf("%s:\ngot  %s\nwant %s", tc[0], got, tc[1])
+		}
+	}
+	for _, body := range []string{
+		"<table>\n<thead>\n<tr>\n<th> <b>x</b> <i>y</i> </th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>" + closed + " " + closed + " </td>\n</tr>\n</tbody>\n</table>\n",
+		closed + ` <table> <caption> ` + closed + ` </caption> <tr> <td> ` + closed + ` </td> </tr> </table> `,
+		`<table> <div> <b>x</b> <i>y</i> <p> z </p> </div> <tr> <td> </table>`,
+		`<table><div>` + closed + `y</b> </div></table>`,
+		`<table><div>` + closed + "<pre>\n<i>y</i> </pre></div></table>",
+		`<table>` + closed + `</table> y`,
+	} {
+		if got := NewSanitizer().Clean(body).HTML; got != body {
+			t.Errorf("got  %s\nwant %s", got, body)
+		}
 	}
 }
 
@@ -285,9 +333,29 @@ func TestTheLastThatFit(t *testing.T) {
 	}
 }
 
+// around is what HTML's parser has open at the end of a body: the elements
+// around a comment there, which itself opens none again. Of a table, only itself
+// and the cell are among them.
+func around(t *testing.T, body string) (open []string) {
+	t.Helper()
+	for node := range parsed(t, body+"<!---->").Descendants() {
+		if node.Type != html.CommentNode {
+			continue
+		}
+		for up := range node.Ancestors() {
+			if up.Type == html.ElementNode && !slices.Contains(strings.Fields("html head body thead tbody tr colgroup"), up.Data) {
+				open = append(open, up.Data)
+			}
+		}
+	}
+	slices.Reverse(open)
+	return open
+}
+
 // What nesting has open after each tag and text is what HTML's parser has open,
-// whatever the tags: the elements around a comment there, which itself opens
-// none again. Go's parser makes three mistakes that the bodies keep clear of:
+// whatever the tags. So it is in Firefox, which opens none again at white space
+// in an element right in a table: as if that were not there. Go's parser makes
+// three mistakes that the bodies keep clear of:
 //   - Where a formatting element ends around another that is more than three
 //     elements from a block, that one stays open. So a body with two kinds of
 //     them has no other element that is no block.
@@ -316,33 +384,33 @@ func TestNestingFollowsTheParser(t *testing.T) {
 			body.WriteString([]string{"<" + name + " " + attribute + ">", "<" + name + " " + attribute + ">", "</" + name + ">", "x", " ", "\n"}[r.IntN(6)])
 		}
 		clean := sanitizer.Clean(body.String()).HTML
+		if again := sanitizer.Clean(clean).HTML; again != clean {
+			t.Fatalf("body %d: cleaning again changed it\nonce  %q\ntwice %q", i, clean, again)
+		}
 		if mistaken.MatchString(clean) {
 			continue
 		}
-		c, tokenizer, at := newCleaned(), html.NewTokenizer(strings.NewReader(clean)), 0
+		c, tokenizer, read, firefox := newCleaned(), html.NewTokenizer(strings.NewReader(clean)), "", ""
 		for tokenizer.Next() != html.ErrorToken {
-			at += len(tokenizer.Raw())
+			raw := string(tokenizer.Raw())
 			token := tokenizer.Token()
+			read += raw
+			if strings.TrimSpace(raw) != "" || c.nesting.level().cell || c.nesting.current() == "table" {
+				firefox += raw
+			}
 			c.read(token)
 			seen[token.Data] = true
 			compared++
-			var got, want []string
+			var got []string
 			for i, open := range c.nesting.open {
 				if in := c.nesting.level(); in.cell || i != in.open-1 || i == len(c.nesting.open)-1 { // What is right in a table is before it in the tree.
 					got = append(got, open.name)
 				}
 			}
-			for node := range parsed(t, clean[:at]+"<!---->").Descendants() {
-				if node.Type == html.CommentNode {
-					for up := range node.Ancestors() {
-						if up.Type == html.ElementNode && !slices.Contains(strings.Fields("html head body thead tbody tr colgroup"), up.Data) {
-							want = append(want, up.Data)
-						}
-					}
+			for _, body := range []string{read, firefox} {
+				if want := around(t, body); !slices.Equal(got, want) {
+					t.Fatalf("body %d: open are %v\nto the parser %v\nafter %q", i, got, want, body)
 				}
-			}
-			if slices.Reverse(want); !slices.Equal(got, want) {
-				t.Fatalf("body %d: open are %v\nto the parser %v\nafter %q", i, got, want, clean[:at])
 			}
 		}
 	}

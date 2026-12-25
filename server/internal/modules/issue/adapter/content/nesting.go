@@ -28,6 +28,9 @@ import (
 //   - These open none again: a line feed that is all of the text right after the
 //     start tag of a pre; white space right in a table; and a hidden input in a
 //     table but in no cell of it.
+//   - White space in an element right in a table opens them again, but not in
+//     Firefox. Where it would, a wbr is written before it: at that tag every
+//     browser opens them again, and so all have the same elements open.
 //   - In a ruby element, rt, rp and rtc end the part before them.
 //   - A part of a table ends the cell before it, and what is right in the table.
 //     It is nothing outside of a table. A table ends one that it begins right in.
@@ -41,10 +44,9 @@ import (
 //   - An element right in a table ends up before it in the tree. It is open all
 //     the same.
 //   - </p> without a paragraph makes an empty one, but leaves nothing open.
-//   - Firefox parts from the standard twice: </rt>, </rp> and </rtc> may end parts
-//     of a ruby text around theirs as well, and white space in an element right in
-//     a table opens no formatting element again. The end tag of what is not open
-//     there ends nothing, and leaves open what it ends here.
+//   - In Firefox, unlike in the standard, </rt>, </rp> and </rtc> may end parts of
+//     a ruby text around theirs as well. The end tag of one of these then ends
+//     nothing there, and leaves open what it ends here.
 //   - What the policy does not permit, as forms, templates and svg, never comes,
 //     nor does a NUL, which the parser drops: the writes refuse it.
 type nesting struct {
@@ -236,15 +238,27 @@ func (n *nesting) push(name string, block bool) {
 	n.open = append(n.open, element{name: name, block: block})
 }
 
-// text reads a text, which opens the formatting elements again. White space
-// right in a table does not, nor a line feed alone right after the start tag of
-// a pre, which the parser drops.
+// text reads a text.
 func (n *nesting) text(text string) {
-	nothing := n.pre && text == "\n" || n.current() == "table" && strings.Trim(text, " \t\r\n\f") == ""
-	n.pre = false
-	if !nothing {
+	if n.opens(text) {
 		n.reopen()
 	}
+	n.pre = false
+}
+
+// opens reports whether a text opens the formatting elements again. White space
+// right in a table does not, nor a line feed alone right after the start tag of
+// a pre, which the parser drops.
+func (n *nesting) opens(text string) bool {
+	return (n.current() != "table" || !blank(text)) && (!n.pre || text != "\n")
+}
+
+// opensNoneInFirefox reports whether a text that opens formatting elements
+// again elsewhere does not in Firefox: white space in an element right in a
+// table.
+func (n *nesting) opensNoneInFirefox(text string) bool {
+	last := len(n.formats) - 1
+	return blank(text) && n.opens(text) && !n.level().cell && last >= n.level().formats && !n.formats[last].open
 }
 
 // end closes the element of an end tag.
@@ -268,6 +282,7 @@ func (n *nesting) end(name string) {
 
 func isBlock(name string) bool   { return separators[name] && name != "image-component" }
 func isHeading(name string) bool { return len(name) == 2 && name[0] == 'h' && name != "hr" }
+func blank(text string) bool     { return strings.Trim(text, " \t\r\n\f") == "" }
 
 // close closes the innermost element that an end tag of the name ends. The
 // parser looks for none out of the cell, for an item not out of its list, and

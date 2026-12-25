@@ -81,6 +81,9 @@ func (c *cleaned) read(token html.Token) {
 			c.write(token)
 		}
 	default:
+		if c.nesting.opensNoneInFirefox(token.Data) {
+			c.read(html.Token{Type: html.StartTagToken, Data: "wbr"}) // At a tag, it does.
+		}
 		c.nesting.text(token.Data)
 		c.write(token)
 	}

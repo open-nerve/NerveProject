@@ -59,7 +59,7 @@ func (l *links) follow(token html.Token, from, to int) {
 	}
 	switch {
 	case token.Type == html.TextToken:
-		if strings.Trim(token.Data, " \t\r\n\f") != "" {
+		if !blank(token.Data) {
 			l.content()
 		}
 	case token.Data == "a":
