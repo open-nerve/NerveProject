@@ -79,7 +79,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   const { getNavigation } = useProjectPreferences();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
   const { preferences: projectPreferences } = useProjectNavigationPreferences();
-  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
+  const { closeNarrowSidebar, isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();
 
   // states
   const [leaveProjectModalOpen, setLeaveProjectModal] = useState(false);
@@ -236,11 +236,16 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
 
   const isAccordionMode = projectPreferences.navigationMode === "ACCORDION";
 
+  const goTo = (path: string) => {
+    navigate(path);
+    closeNarrowSidebar();
+  };
+
   const handleItemClick = () => {
     if (projectPreferences.navigationMode === "ACCORDION") {
       setIsProjectListOpen(!isProjectListOpen);
     } else {
-      navigate(openingUrl);
+      goTo(openingUrl);
     }
     // close the extended sidebar if it is open
     if (isExtendedProjectSidebarOpened && !isAccordionMode) {
@@ -331,9 +336,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                   </CustomMenu.MenuItem>
                   {isAuthorized && (
                     <CustomMenu.MenuItem
-                      onClick={() => {
-                        navigate(`/${workspaceSlug}/projects/${project?.id}/archives/issues`);
-                      }}
+                      onClick={() => goTo(`/${workspaceSlug}/projects/${project?.id}/archives/issues`)}
                     >
                       <div className="flex cursor-pointer items-center justify-start gap-2">
                         <ArchiveOutline className="h-3.5 w-3.5 stroke-[1.5]" />
@@ -341,11 +344,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                       </div>
                     </CustomMenu.MenuItem>
                   )}
-                  <CustomMenu.MenuItem
-                    onClick={() => {
-                      navigate(`/${workspaceSlug}/settings/projects/${project?.id}`);
-                    }}
-                  >
+                  <CustomMenu.MenuItem onClick={() => goTo(`/${workspaceSlug}/settings/projects/${project?.id}`)}>
                     <div className="flex cursor-pointer items-center justify-start gap-2">
                       <SettingsOutline className="h-3.5 w-3.5 stroke-[1.5]" />
                       <span>{t("settings")}</span>

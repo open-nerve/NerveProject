@@ -29,11 +29,7 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item }: Props
   const { allowPermissions } = useUserPermissions();
   const { data } = useUser();
 
-  const { toggleSidebar } = useAppTheme();
-
-  const handleLinkClick = () => {
-    if (window.innerWidth < 768) toggleSidebar();
-  };
+  const { closeNarrowSidebar } = useAppTheme();
 
   const slug = workspaceSlug || "";
 
@@ -46,7 +42,7 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item }: Props
   const icon = getSidebarNavigationItemIcon(item.key);
 
   return (
-    <Link to={itemHref} onClick={handleLinkClick}>
+    <Link to={itemHref} onClick={closeNarrowSidebar}>
       <SidebarNavItem isActive={isActive}>
         <div className="flex items-center gap-1.5 py-[1px]">
           {icon}

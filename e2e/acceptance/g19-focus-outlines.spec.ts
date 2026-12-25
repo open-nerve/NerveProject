@@ -115,8 +115,7 @@ async function sidebarControls(page: Page, key: string, ...more: Locator[]) {
 /**
  * Sets page's window to a phone's, 390 x 844 (small), or back to the test's, and waits for the app's sidebar to have
  * closed or opened for it: the main area moves with a transition, during which a control measured is wherever the
- * transition has it. Closed, the main area starts where its box does, or after the sidebar's border; open, after the
- * sidebar.
+ * transition has it. Closed, the main area starts where its box does; open, after the sidebar.
  */
 async function atWidth(page: Page, small: boolean) {
   const main = page.getByRole("main").last();
@@ -126,7 +125,7 @@ async function atWidth(page: Page, small: boolean) {
       Math.round(element.getBoundingClientRect().left - (element.parentElement?.getBoundingClientRect().left ?? 0))
     );
   if (small) await expect.poll(sidebarWidth).toBeLessThanOrEqual(1);
-  else await expect.poll(sidebarWidth).toBeGreaterThan(1);
+  else await expect.poll(sidebarWidth).toBeGreaterThan(0);
   await transitionsEnded(page.locator("body"));
 }
 

@@ -7,18 +7,19 @@
 import type { Dispatch, ReactElement, SetStateAction } from "react";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 // helpers
-import { usePlatformOS } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 
 interface ResizableSidebarProps {
   isCollapsed?: boolean;
+  /** Whether it lies over the page, which keeps its whole width, rather than beside it. */
+  isOverPage: boolean;
   width: number;
   setWidth: Dispatch<SetStateAction<number>>;
   defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
-  toggleCollapsed: (value?: boolean) => void;
+  toggleCollapsed: () => void;
   onWidthChange?: (width: number) => void;
   className?: string;
   children?: ReactElement;
@@ -26,6 +27,7 @@ interface ResizableSidebarProps {
 
 export function ResizableSidebar({
   isCollapsed = false,
+  isOverPage,
   toggleCollapsed,
   width,
   setWidth,
@@ -41,7 +43,6 @@ export function ResizableSidebar({
   const initialWidthRef = useRef<number>(0);
   const initialMouseXRef = useRef<number>(0);
   // hooks
-  const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
   // handlers
   const handleResize = useCallback(
@@ -94,10 +95,11 @@ export function ResizableSidebar({
     <div
       id="main-sidebar"
       className={cn(
-        "z-20 h-full border-r border-subtle bg-surface-1",
+        "h-full border-r border-subtle bg-surface-1",
         !isResizing && "transition-all duration-300 ease-in-out",
         isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
-        isMobile && "absolute",
+        // above the page's own header too, which is of z-20 (a project's tabs)
+        isOverPage ? "absolute z-[21]" : "z-20",
         className
       )}
       style={{
@@ -109,7 +111,8 @@ export function ResizableSidebar({
       aria-label={t("aria_labels.sidebar.main")}
       // collapsed, it shows nothing: none of its controls is the keyboard's or assistive technology's
       inert={isCollapsed}
-      data-prevent-outside-click={isMobile}
+      // a press in it is none outside what closes at one: the extended sidebar beside it, a search open on the page
+      data-prevent-outside-click
     >
       <aside className="group/sidebar relative flex h-full w-full flex-col overflow-hidden bg-surface-1 pt-3">
         {children}

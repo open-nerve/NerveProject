@@ -21,7 +21,7 @@ import { AppSidebar } from "./sidebar";
 /** The sidebar of a workspace's pages, but the inbox's, and the extended one of all its projects, opened beside it. */
 export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // store hooks
-  const { isWindowNarrow, sidebarCollapsed, toggleSidebar } = useAppTheme();
+  const { closeNarrowSidebar, isWindowNarrow, sidebarCollapsed, toggleSidebar } = useAppTheme();
   const { storedValue, setValue } = useLocalStorage("sidebarWidth", SIDEBAR_WIDTH);
   // states
   const [sidebarWidth, setSidebarWidth] = useState<number>(storedValue ?? SIDEBAR_WIDTH);
@@ -29,8 +29,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // routes
   const isNotificationsPath = useMatch("/:workspaceSlug/notifications") !== null;
 
-  // a narrow window has no room for the page beside the sidebar, which closes there at a press outside it
-  useOutsideClickDetector(sidebarsRef, () => toggleSidebar(true), false, isWindowNarrow && !sidebarCollapsed);
+  useOutsideClickDetector(sidebarsRef, closeNarrowSidebar);
 
   // handlers
   const handleWidthChange = (width: number) => setValue(width);
@@ -46,6 +45,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
           setWidth={setSidebarWidth}
           onWidthChange={handleWidthChange}
           isCollapsed={sidebarCollapsed}
+          isOverPage={isWindowNarrow}
           toggleCollapsed={toggleSidebar}
         >
           <AppSidebar />

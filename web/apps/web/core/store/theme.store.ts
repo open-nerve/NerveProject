@@ -12,7 +12,7 @@ const SIDEBAR_COLLAPSED_KEY = "app_sidebar_collapsed";
 
 export interface IThemeStore {
   // observables
-  /** Whether the window is too narrow to have the app's sidebar beside the page. */
+  /** Whether the window is too narrow for the app's sidebar to stand beside the page: there it lies over the page. */
   isWindowNarrow: boolean;
   /** Whether the app's sidebar is closed: on a wide window as the user chose, on a narrow one by a state of its own. */
   readonly sidebarCollapsed: boolean;
@@ -24,7 +24,8 @@ export interface IThemeStore {
   // actions
   restoreSidebar: () => void;
   setWindowNarrow: (isNarrow: boolean) => void;
-  toggleSidebar: (collapsed?: boolean) => void;
+  toggleSidebar: () => void;
+  closeNarrowSidebar: () => void;
   toggleExtendedProjectSidebar: (collapsed?: boolean) => void;
   toggleProfileSidebar: (collapsed?: boolean) => void;
   toggleIssueDetailSidebar: (collapsed?: boolean) => void;
@@ -58,6 +59,7 @@ export class ThemeStore implements IThemeStore {
       restoreSidebar: action,
       setWindowNarrow: action,
       toggleSidebar: action,
+      closeNarrowSidebar: action,
       toggleExtendedProjectSidebar: action,
       toggleProfileSidebar: action,
       toggleIssueDetailSidebar: action,
@@ -88,15 +90,22 @@ export class ThemeStore implements IThemeStore {
 
   /**
    * Toggle the sidebar collapsed state: on a wide window the user's choice, which the storage keeps, else a narrow one's
-   * @param collapsed
    */
-  toggleSidebar = (collapsed: boolean = !this.sidebarCollapsed) => {
+  toggleSidebar = () => {
     if (this.isWindowNarrow) {
-      this.narrowSidebarCollapsed = collapsed;
+      this.narrowSidebarCollapsed = !this.narrowSidebarCollapsed;
     } else {
-      this.wideSidebarCollapsed = collapsed;
-      storage.set(SIDEBAR_COLLAPSED_KEY, collapsed.toString());
+      this.wideSidebarCollapsed = !this.wideSidebarCollapsed;
+      storage.set(SIDEBAR_COLLAPSED_KEY, this.wideSidebarCollapsed.toString());
     }
+  };
+
+  /**
+   * Close the sidebar on a narrow window, for the page under it: pressed, or gone to from the sidebar. On a wide window
+   * it stays as the user has it
+   */
+  closeNarrowSidebar = () => {
+    this.narrowSidebarCollapsed = true;
   };
 
   /**

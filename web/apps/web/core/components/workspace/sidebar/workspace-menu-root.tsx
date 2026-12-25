@@ -31,7 +31,7 @@ import SidebarDropdownItem from "./dropdown-item";
 /** The workspace menu of the top navigation: the account's workspaces, a new one, leaving this one, signing out. */
 export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
   // store hooks
-  const { toggleSidebar } = useAppTheme();
+  const { closeNarrowSidebar } = useAppTheme();
   const { config } = useInstance();
   const { data: currentUser } = useUser();
   const signOut = useSignOut();
@@ -52,11 +52,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
 
   const handleSignOut = () => void signOut();
 
-  const handleItemClick = () => {
-    if (window.innerWidth < 768) {
-      toggleSidebar(true);
-    }
-  };
   const workspacesList = workspaces && orderWorkspacesList(workspaces);
 
   return (
@@ -121,7 +116,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
                               key={workspace.id}
                               workspace={workspace}
                               activeWorkspace={activeWorkspace}
-                              handleItemClick={handleItemClick}
+                              handleItemClick={closeNarrowSidebar}
                               handleWorkspaceNavigation={handleWorkspaceNavigation}
                               handleClose={close}
                             />
