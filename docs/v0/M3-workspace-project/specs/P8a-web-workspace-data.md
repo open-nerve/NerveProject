@@ -72,7 +72,7 @@ P8a 的每一处取数都按安全测试看待（brief）：一个角色不能�
 - 删除：`IUserSettings`、`settings.store.ts`、`useUserSettings`、`currentUserSettings`、四处 `await fetchCurrentUserSettings()`（Task 3、4、5 各自随所在的代码删除）、`RESTRICTED_URLS` 和它的测试。
 - 两处创建工作区的表单改问 `checkWorkspaceSlug`；`create-workspace-form.tsx` 没有调用方传的 `secondaryButton`、`primaryButtonText` 删除（7.9）。
 - 离开工作区：`WorkspaceRootStore.leaveWorkspace`（经 `changes`，成功之后移出列表）；`UserPermissionStore.leaveWorkspace`、`UserService.leaveWorkspace` 删除（M2 交接第 11 节；它的新家与设计第 12 节的写法不同，第 3 节第 23 条）。
-- 设置页窄屏导航的开合放进 `ThemeStore`：`settingsSidebarCollapsed`（初值 `true`）、`toggleSettingsSidebar(collapsed?)`（R4，第 3 节第 18 条）。
+- 设置页窄屏导航的开合放进 `ThemeStore`：`settingsSidebarCollapsed`（初值 `true`）、`toggleSettingsSidebar(collapsed?)`（R4，第 3 节第 18 条）。2026-12-25 起由菜单自己记，换页就收起，这两个成员删除。
 - 保留名单只有服务端的一份；`navigation.test.ts` 读它的"应用"一段，等于路由的第一段静态段与 `public/` 的顶层目录的并集，两个方向都核对（W15 的三个变异：少一个路由的名字、多一个没有路由的名字、`public/` 多一个目录）。
 - 测试：`landing.test.ts` 5 个（W8：三种情形、上次的工作区不在列表中、空列表、同一时刻、按时刻不按文字）；`use-landing.test.ts` 3 个测试、2 组 `it.each`（5 行和 Task 5 的修复加的 2 行：资料和步骤哪一个说完成了引导都算；W8：登录页和引导页的落点、上次的工作区；不落的五种账户和页面，不取列表；列表未到、取不到和重取）；`index.test.ts` 加 slug 检查、离开；`navigation.test.ts` 的保留名单 1 个。
 - 关键词规则 `restricted-urls`、`user-settings`。
@@ -178,7 +178,7 @@ P8a 的每一处取数都按安全测试看待（brief）：一个角色不能�
 15. **P8a 的删除留下的、没有调用方的代码一并删除**：设计 3.2 对 `favoriteProjectIds` 的写法（"没有读者，成为死代码，在 P8b 删除，M7 加回"）和 brief 的"删除的代码删干净"。M1 收尾的 `deadsym.mjs` 在最终原型上量过：P8a 留下的新行只有测试里的字面量和测试的假实现（附录 A.9）。删除碰到 M6、M7 的四个 store（收藏、模块、项目视图、通知）、两个 service（收藏、视图）和一个共用组件（`ListItem`），它们因此有了手改，按 7.9 清零（2.11）；这些改动不改行为，M6、M7 加回取数时照它们的新接口写。
 16. **没有新的 oxlint 抑制：web 应用的 TypeScript `lib` 提到 ES2023**（控制者裁定 A3）：web 应用的 `lib`（ES2022）落后于仓库自己的基础配置（`typescript-config/base.json`、`react-library.json`、`node-library.json` 已是 `es2023`），`packages/utils/src/module.ts` 已在应用的包里调用 `toSorted`，运行时的支持早已假定。Task 7 把 `web/packages/typescript-config/react-router.json` 的 `lib` 改为 ES2023（只有 `web/apps/web/tsconfig.json` 继承它，`target` 不变），`core/store/member/utils.ts` 用 `members.toSorted(…)`，没有抑制、没有注释。原有的两处 `unicorn/no-array-sort` 抑制（`core/components/navigation/use-navigation-items.ts`、`tab-navigation-root.tsx`）排的都是 `filter` 新给的数组，同一步改为 `toSorted`、删去抑制，两个文件之后没有警告（R3：手改约束文件）。改回 `members.sort(` 的变异（`t7-sort-shared`，就地排 store 交出的数组）由 oxlint 的上限发现。
 17. **`/invitations` 落到"找不到工作区"**：删掉的页的地址与未知地址相同，由工作区的页面回答（附录 A.5 的页面核对）。没有加重定向：它是一个合法的工作区地址（3.10 的名单不再保留它）。
-18. **R4：`sidebarCollapsed` 放进 `ThemeStore`**：它已经有侧边栏、工作项详情侧栏等布局的开合（`sidebarCollapsed`、`issueDetailSidebarCollapsed`），设置页的导航开合是同一类状态；名字改为 `settingsSidebarCollapsed`、`toggleSettingsSidebar`，与主侧边栏的区分。它不存进 `localStorage`（设置 store 原来也不存）。没有新建 store。
+18. **R4：`sidebarCollapsed` 放进 `ThemeStore`**：它已经有侧边栏、工作项详情侧栏等布局的开合（`sidebarCollapsed`、`issueDetailSidebarCollapsed`），设置页的导航开合是同一类状态；名字改为 `settingsSidebarCollapsed`、`toggleSettingsSidebar`，与主侧边栏的区分。它不存进 `localStorage`（设置 store 原来也不存）。没有新建 store。2026-12-25 起不在 store 里：只有菜单自己用它。
 19. **删除、离开工作区之后跳到 `/`**：`getWorkspaceRedirectionUrl` 删除（7.3），落点由 `AuthenticationWrapper` 按此刻的列表算（3.14）。Task 4 和 Task 5 之间，`/` 照 M2 去 `/create-workspace`（过渡，Task 5 结束）。另一个过渡：Task 4、5 的树上工作区的每一页都在转圈，因为工作区列表从 `undefined` 开始，直到 Task 6 的包装层取它（没有页面的故事在这期间加入）。
 20. **组件在 `await` 之后的核对**（7.1、Codex 4.3 第 2 条）：P8a 提供 `sessionGuard()`；删除工作区、离开、创建、接受之后的跳转改用它在 P9（7.1 写明），P8a 不改这些组件的跳转逻辑。
 21. **关键词规则只写到 P8a 换掉的地址**：`plane-workspace-urls` 的模式在每个 Task 加上那个 Task 删掉的地址；不命中样例覆盖项目一侧的每一种地址（项目、项目成员、项目角色、项目的 `user-properties`、项目的离开和邀请），守住模式不会宽到 P8b 还在用的地址（附录 A.11）；P8b 把项目一侧补进模式，连同 `/user-properties/` 的 `until: "M4"` 例外（7.10）。`/search-issues/` 的不命中样例在 Task 4 就在。

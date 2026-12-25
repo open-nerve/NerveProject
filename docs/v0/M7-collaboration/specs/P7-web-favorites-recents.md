@@ -61,7 +61,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 
 - **门**（新 `C/lib/favorites-gate.ts`）：`favoritesOn(role: WorkspaceRole | undefined)`：管理员、成员为真，访客与没有角色为假（同 `workspaceViewsOn` 的写法，`C/lib/views-entry.ts:44-46`；服务端 `favorite.read`/`favorite.write` 只给这两种）。名字不得含不分大小写的 “sentry”（`K:1224`）：`favoritesEntry…`、`favoritesEntryOn` 一类都不行。
 - **读**（新 `C/hooks/use-favorites-read.ts` 的 `useFavoritesRead(workspaceSlug)`）：工作区按路由的 slug 取（`getWorkspaceBySlug`），角色按 slug 取（`getWorkspaceRoleByWorkspaceSlug`）；`useSessionSWR(favoritesOn(role) && workspace ? ["FAVORITES", workspace.id, workspace.slug] : null, (id, slug) => fetchFavorites({ id, slug }))`，SWR 的选项照默认。给出读的 `error` 与 `mutate`（§2.3 的失败与重试）。
-- **谁读**：只有应用侧栏 `AppSidebar`（`PROJ/sidebar.tsx`）。它在每个有应用侧栏的页上（工作区的页里除了设置页与通知页：设置在 `(settings)` 布局下，`W/app/routes/core.ts:214`；通知页的侧栏返回 `null`，`PROJ/_sidebar.tsx:27`、`:32`）。侧栏的子树挂两份（主栏与收起时的浮出栏，`C/components/sidebar/resizable-sidebar.tsx:184`、`:228`，后者 `inert`），两个 hook 同一个键，SWR 合成一个请求；故事按 “Main sidebar” 区域定位。
+- **谁读**：只有应用侧栏 `AppSidebar`（`PROJ/sidebar.tsx`）。它在每个有应用侧栏的页上（工作区的页里除了设置页与通知页：设置在 `(settings)` 布局下，`W/app/routes/core.ts:214`；通知页的侧栏返回 `null`，`PROJ/_sidebar.tsx:27`、`:32`）。侧栏的子树挂两份（2026-12-25 起只有主栏一份；主栏与收起时的浮出栏，`C/components/sidebar/resizable-sidebar.tsx:184`、`:228`，后者 `inert`），两个 hook 同一个键，SWR 合成一个请求；故事按 “Main sidebar” 区域定位。
 - **用到列表的地方**（星、命令、筛选）都只读 store，不自己读；它们都在有侧栏的页上。新 `C/hooks/use-favorites-offered.ts` 的 `useFavoritesOffered(workspaceSlug)`：`favoritesOn(按 slug 的角色)` 且这个工作区的列表已持有时给工作区 id，否则 `undefined`（“已持有”以 `getFavoriteTree(id) !== undefined` 判，空列表也算；实施中改（T5）：不另加 store 成员）。**列表持有之前，星、命令与“收藏”筛选都不出现**（不出现“按下即错”的星）。
 - `.oxlintrc.json` 的 swr 名单（`:121-223` 那一组）收入 `use-favorites-read.ts`。
 
@@ -304,7 +304,7 @@ P7 是 M7 的最后一段产品代码（`D:311`）：H15–H17 的页面与 H20 
 8. **工作区视图列表没有筛选**（R17）：它只有搜索（P6b R13），“收藏”筛选只在项目视图列表与模块列表。
 9. **换会话再记一次**：工作项页的 `IssueRouteVisit` 本来以 `loginId` 为 key（`:35-43`），项目的记录点照同一个意思以会话的 store 为依赖：新账户此刻在这一页上，算一次进入（R29 接受）。
 10. **按 id 的工作项地址在项目布局里**：它照第 1 条记项目一次，工作项由它转去的工作项页记（调研的“按 id 的地址不记”只对工作项成立）。
-11. **侧栏挂两份**（R2）：主栏与浮出栏（`resizable-sidebar.tsx:184`、`:228`）；读是一个请求（同一个键），DOM 是两份，故事限在 “Main sidebar”。
+11. **侧栏挂两份**（R2；浮出栏 2026-12-25 删除，只剩一份）：主栏与浮出栏（`resizable-sidebar.tsx:184`、`:228`）；读是一个请求（同一个键），DOM 是两份，故事限在 “Main sidebar”。
 12. **“收藏”筛选是单独的选项**（R17，照 Plane）：不是带标题的一节，所以既有的筛选菜单的单测（`C/components/modules/module-filters.test.tsx:139` 的 `titles()`、`views/(list)/choices.test.tsx:187-197` 的“没有匹配”的计数）不变；只为它们的 hook 替身补一行（plan）。
 13. **读失败的侧栏**：调研与裁定没说；起草者定为区的页头照显示，展开时一行失败与重试（§2.3），与“失败经提示”（`D:248`）一致，不静默（R28 接受；re-98 m3 补了“持有着列表时照画行”）。
 

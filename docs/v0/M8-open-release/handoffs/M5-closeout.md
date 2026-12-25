@@ -16,7 +16,7 @@ created: 2026-11-06
 - **local（默认）**：`files.driver: local`，字节在 `files.local.root`（默认 `./data/files`，相对进程工作目录）。浏览器经同源 `/static/local/{key}` 的 HMAC 签名地址读写，签名与期限用运行时钟、不用业务时间偏移；CSP 只有 `'self'`。部署须把根目录放在持久卷上，并且为本实例独占。默认部署按 README“部署”节一步步运行，由 F18 演示在三浏览器证明（`test:m5-demo`）。
 - **s3**：经 S3 兼容接口直传对象存储。真实验证过的提供方只有固定的 SeaweedFS 4.52（P3），AWS 与其他品牌未验收。约束（`platform/config/files_s3.go`）：endpoint 为 http(s)，不带凭据、路径、查询或片段，端口 1–65535；IPv4 字面量可用，IPv6 字面量被拒（浏览器 CSP 无法表达），末段为数字或十六进制的 DNS 名被拒；region 1–64 字符；bucket 为 DNS 名而非 IP；prefix 以 `/` 结尾且为实例独占；`path_style` 默认 true。凭据只经 `NERVE_FILES__S3__*` 环境变量或 `_file` 路径给出（YAML 内联秘密被拒），二者择一。启动时核对桶**从未开启过版本控制**（删除后旧版本仍存在会使清理失效）。最低 IAM、精确 CORS、迁移前提与故障排查见 [`deploy/s3/README.md`](../../../../deploy/s3/README.md)。s3 模式下 `/static` 回答 404。
 - **CSP**：只有 s3 的实际来源（SDK 解析后的 scheme 与 host，含虚拟主机式桶名）加入 `img-src` 与 `connect-src`（`platform/webui/csp.go`）；其余指令与 local 相同。
-- **传输限额**：同时进行的传输至多 `max_concurrent_transfers`（默认 16，满额 503，没有等待队列）；每 IP 的传输速率桶 `transfer_rate`（每分钟 60、突发 20），独立于 JSON API 的速率桶；单次传输的总预算为 `transfer_grace + ceil(实际大小 / min_transfer_bytes_per_second)` 秒，默认最大文件 55 秒。业务 JSON 仍受 `/api/v0` 的 1 MiB/15 秒中间件约束，文件字节不经过它。
+- **传输限额**（2026-12-25 更正：上传与读取分开，四个键见 [P1 spec](../../M5-files/specs/P1-local-storage.md) §2.5）：同时进行的上传至多 `max_concurrent_uploads`（默认 16，满额 503，没有等待队列），读取至多 `max_concurrent_reads`（默认 64，满额时至多等 5 秒）；每 IP 的速率桶 `upload_rate`（每分钟 60、突发 20）与 `read_rate`（1200、200），独立于 JSON API 的速率桶；单次传输的总预算为 `transfer_grace + ceil(实际大小 / min_transfer_bytes_per_second)` 秒，默认最大文件 55 秒。业务 JSON 仍受 `/api/v0` 的 1 MiB/15 秒中间件约束，文件字节不经过它。
 
 **何时验收：** M8 的部署文档与发布说明写入上述条件；若要宣布支持 AWS 或其他 S3 兼容服务，须先在该服务上跑通 P3 的双存储合同（`m5-s3` 与 `asset_s3_*` 测试）。
 
@@ -40,8 +40,8 @@ created: 2026-11-06
 | `min_transfer_bytes_per_second` | 131072 | 1024–2^30 |
 | `transfer_grace` / `transfer_idle_timeout` | 15s / 30s | 大于 0，至多 1m |
 | `max_transfer_duration` | 15m | 至多 1h，且不短于 grace + ceil(size_limit / 最低速率) |
-| `max_concurrent_transfers` | 16 | 1–256 |
-| `transfer_rate` | {60, 20} | 各至少 1 |
+| `max_concurrent_uploads` / `max_concurrent_reads` | 16 / 64 | 各 1–256（2026-12-25 起取代 `max_concurrent_transfers`） |
+| `upload_rate` / `read_rate` | {60, 20} / {1200, 200} | 各至少 1（2026-12-25 起取代 `transfer_rate`） |
 
 命名提醒：共享清理的批量与周期在 `cleanup.*`，它的每次运行预算却在 `files.cleanup_budget`（M5/P2 复用）。M8 写配置说明时把这一点写清，或在有理由时改名并迁移配置。
 
