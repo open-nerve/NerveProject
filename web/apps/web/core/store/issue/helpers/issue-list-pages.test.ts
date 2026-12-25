@@ -563,6 +563,25 @@ describe("a next page that failed", () => {
   });
 });
 
+it("a group nerve refused to read again is not asked for by itself, retried while the whole list is being read", async () => {
+  nerve = states({ A: 2, B: 2 });
+  const list = bound({ group_by: "state_id" });
+  await list.fetchFirst();
+  nudged("a1", 0, { state_id: "A" });
+  holding = true;
+  const refused = track(list.refreshStale());
+  (await request(1)).answer(problem(503, "server_busy"));
+  await until(() => refused.settled, "the refusal");
+  const again = track(list.fetchFirst());
+  await request(2);
+  const retry = track(list.retryFailed());
+  await quiet();
+  expect(held.map(({ query }) => query.group_key)).toEqual(["A", undefined]);
+  nerve.answer(held[1]!);
+  await until(() => again.settled && retry.settled, "the list");
+  expect([list.error, list.due()]).toEqual([undefined, []]);
+});
+
 it("a next page voided by the deletion of a work item is sent again", async () => {
   nerve = listed("abcdef");
   const list = bound();

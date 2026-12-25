@@ -184,7 +184,7 @@ export class IssueListBinding {
   due(visible?: readonly PagePart[]): readonly (PagePart | null)[] {
     const { value } = this;
     if (!value) return [];
-    if (value.stale) return this.pages.isAskedFor(null, true) ? [] : [null];
+    if (value.stale) return this.pages.isReading(null) ? [] : [null];
     return (visible ?? rowParts(value)).filter((part) => groupAt(value, part)?.stale && !this.pages.isReading(part));
   }
   refreshStale = async (visible?: readonly PagePart[]): Promise<void> => {

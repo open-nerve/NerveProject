@@ -136,13 +136,13 @@ export class IssueListPages {
   }
   private readonly merge = (held: PagedGroups, answer: PagedGroups): PagedGroups =>
     mergePages(held, pageAnswer(answer), this.list.context);
-  /** Whether part is being read from its start, by itself or with the whole list. */
-  isReading(part: PagePart): boolean {
+  /** Whether part, or the whole list (null), is being read from its start: a part by itself or with the whole list. */
+  isReading(part: PagePart | null): boolean {
     return this.starting.has(WHOLE) || this.starting.has(keyOf(part));
   }
-  /** Whether the read of part, or of the whole list, from its start is out already, or that of part's next page. */
+  /** Whether a read that brings the first page of part, or of the whole list, is out already, or part's next page. */
   isAskedFor(part: PagePart | null, first: boolean): boolean {
-    return (first ? this.starting : this.continuing).has(keyOf(part));
+    return first ? this.isReading(part) : this.continuing.has(keyOf(part));
   }
   /**
    * What the list, or one part of it, is being read for: "init-loader", while the list has nothing to show; "mutation",
