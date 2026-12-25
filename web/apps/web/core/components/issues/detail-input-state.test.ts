@@ -20,7 +20,7 @@ afterEach(() => {
 });
 async function fixture() {
   const tab = await contentAssetTab();
-  const inputs = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id);
+  const inputs = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
   inputs.activate();
   close.push(() => {
     inputs.deactivate();
@@ -141,7 +141,7 @@ it("permission ABA cannot revive an earlier host or its local edits", async () =
   tab.inputs.confirm({ kind: "deleted", id: "old" }, "files");
   expect(tab.inputs.receipts).toEqual([]);
   expect(tab.inputs.takeFocus("files")).toBe(false);
-  const fresh = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id);
+  const fresh = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
   fresh.activate();
   close.push(() => fresh.deactivate());
   expect(fresh.current).toBe(true);
@@ -160,7 +160,7 @@ it("a confirmed issue deletion clears input without borrowing another issue's ro
 });
 it("host instances and form keys do not share local text, receipts or selected IDs", async () => {
   const tab = await fixture();
-  const peek = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id);
+  const peek = new IssueDetailInputState(tab.app.issue, tab.workspace.id, tab.project.id, tab.issue.id, () => {});
   peek.activate();
   close.push(() => peek.deactivate());
   tab.inputs.slot("title").store(snapshot);

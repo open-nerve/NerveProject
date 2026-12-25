@@ -12,7 +12,8 @@ import type { TPowerKContext } from "@/components/power-k/core/types";
 import { ProjectsAppPowerKModalWrapper } from "@/components/power-k/ui/modal/wrapper";
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
-import { problem, type Call } from "@/lib/auth/fake-nerve";
+import { problem } from "@/lib/auth/fake-nerve";
+import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import {
   asked,
@@ -25,6 +26,7 @@ import {
   enter,
   erase,
   heldComments,
+  heldTexts,
   leavingTab,
   open,
   peeked,
@@ -107,6 +109,7 @@ beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   session.signOut.mockReset().mockResolvedValue(undefined);
+  toasts.length = 0;
   tab = await leavingTab();
   // The page's route reads the activities; the peek reads them itself.
   await act(async () => void (await tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id)));
@@ -140,13 +143,6 @@ const outs = () => session.signOut.mock.calls.length;
 const openDetail = async (kind: "detail" | "peek" = "detail") => {
   await open(kind);
   await untilComments();
-};
-/** nerve keeps the titles and descriptions sent to it from now on, to answer when the test does. */
-const heldPatches = () => {
-  const held: Call[] = [];
-  const answer = tab.control.patch;
-  tab.control.patch = (call) => void held.push(call);
-  return { held, answer: (call: Call) => act(async () => answer(call)) };
 };
 
 describe.each(Object.entries(places))("signing out by %s", (_place, control) => {
@@ -226,7 +222,7 @@ describe("signing out with a work item open", () => {
 
   it("waits until nerve has the last edit of the title, and asks nothing", async () => {
     await openDetail();
-    const { held, answer } = heldPatches();
+    const { held, answer } = heldTexts();
     await tab.typeTitle("Mine");
     await signOut();
     expect([asked(), outs()]).toEqual([false, 0]);
@@ -239,7 +235,7 @@ describe("signing out with a work item open", () => {
 
   it("asks about the last edit of the title once nerve refuses it", async () => {
     await openDetail();
-    const { held } = heldPatches();
+    const { held } = heldTexts();
     await tab.typeTitle("Mine");
     await signOut();
     await tab.debounce();
@@ -262,16 +258,32 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs()]).toEqual([false, 1]);
   });
 
-  it("waits for the last edit of a peek, which goes as the press on the menu closes it", async () => {
-    await openDetail("peek");
-    const { held, answer } = heldPatches();
-    await tab.typeTitle("Mine");
-    await closings["a press outside"]();
-    expect([peeked(), held.map((call) => call.body)]).toEqual([false, [{ name: "Mine" }]]);
-    await signOut();
-    expect([asked(), outs()]).toEqual([false, 0]);
-    await answer(held[0]!);
-    await settled();
-    expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);
+  describe("whose peek has closed at the press on the menu, and sent its last edit", () => {
+    const signingOut = async () => {
+      await openDetail("peek");
+      const texts = heldTexts();
+      await tab.typeTitle("Mine");
+      await closings["a press outside"]();
+      expect([peeked(), texts.held.map((call) => call.body)]).toEqual([false, [{ name: "Mine" }]]);
+      await signOut();
+      expect([asked(), outs()]).toEqual([false, 0]);
+      return texts;
+    };
+    it("waits until nerve has it, and asks nothing", async () => {
+      const { held, answer } = await signingOut();
+      await answer(held[0]!);
+      await settled();
+      expect([asked(), outs(), tab.canonical().name, toasts]).toEqual([false, 1, "Mine", []]);
+    });
+    it("says that nerve refuses it, and signs out: staying would not bring it back", async () => {
+      const { held } = await signingOut();
+      await act(async () => held[0]!.answer(problem(500, "internal_error")));
+      await settled();
+      expect([asked(), outs(), toasts.map(({ title }) => title)]).toEqual([
+        false,
+        1,
+        ["content_files.input.not_saved.title"],
+      ]);
+    });
   });
 });

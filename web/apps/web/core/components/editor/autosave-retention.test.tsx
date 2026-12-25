@@ -5,7 +5,12 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { useConfirmedAutosave } from "./use-confirmed-autosave";
-import { AutosaveWrites, type AutosaveRetention, type AutosaveSnapshot } from "./autosave-retention";
+import {
+  AutosaveWrites,
+  type AutosaveOutcome,
+  type AutosaveRetention,
+  type AutosaveSnapshot,
+} from "./autosave-retention";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
@@ -526,6 +531,51 @@ it("a conflict whose other change is undone leaves the input preserved, and edit
   await type("mine too");
   await wait();
   expect([sent(), state()]).toEqual([["mine too"], "ready"]);
+});
+
+describe("the writes of an input that has ended, with no body to draw it", () => {
+  let heard: AutosaveOutcome<string>[];
+  beforeEach(() => {
+    heard = [];
+  });
+  const end = () => writes.tellLast((outcome) => heard.push(outcome));
+  /** Sends a value, which nerve stores or refuses as the test says. */
+  const write = (value: string, revision: number) => {
+    const change = heldChange<string>();
+    const done = writes.send(value, revision, () => change.sent);
+    const settle = (now: () => void) => {
+      now();
+      return done;
+    };
+    return {
+      store: () => settle(() => change.answer(value)),
+      refuse: () => settle(() => change.refuse(new Error(value))),
+    };
+  };
+  it("tell how the last one ends, whether it was out already or goes with the body", async () => {
+    const first = write("one", 1);
+    end();
+    const last = write("two", 2);
+    await first.refuse();
+    expect(heard, "the first says nothing of the input").toEqual([]);
+    await last.store();
+    expect(heard).toEqual([{ input: "two", revision: 2, stored: "two" }]);
+  });
+  it("tell nothing of one that ended before", async () => {
+    await write("one", 1).refuse();
+    end();
+    expect(heard).toEqual([]);
+    await write("two", 2).refuse();
+    expect(heard).toEqual([{ input: "two", revision: 2, error: new Error("two") }]);
+  });
+  it("tell it though the last body stops listening after that", async () => {
+    const body = vi.fn<(outcome: AutosaveOutcome<string>) => void>();
+    const stop = writes.listen(body);
+    end();
+    stop();
+    await write("one", 1).refuse();
+    expect([heard.length, body.mock.calls]).toEqual([1, []]);
+  });
 });
 
 describe("a body that takes the place of another in one render, as when the peek changes its style", () => {

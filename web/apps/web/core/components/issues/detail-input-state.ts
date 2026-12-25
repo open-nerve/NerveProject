@@ -74,6 +74,13 @@ class LocalText extends LocalInput<AutosaveSnapshot<string>> implements Autosave
   get saving(): boolean {
     return this.writes.out || this.waitsFor === "nerve";
   }
+  /** Keeps it no more. What was sent goes on, and refused hears why nerve did not take the last of it, if it does not. */
+  end(refused: (error: unknown) => void): void {
+    this.clear();
+    this.writes.tellLast((outcome) => {
+      if ("error" in outcome) refused(outcome.error);
+    });
+  }
 }
 /** A comment being written, or an edit of one: the user alone sends it, and what is sent goes on without its body. */
 class LocalForm extends LocalInput<RetainedForm> {
@@ -170,7 +177,9 @@ export class IssueDetailInputState implements DetailRegistration {
     private readonly root: IssueRootStore,
     readonly workspaceID: string,
     readonly projectID: string,
-    readonly issueID: string
+    readonly issueID: string,
+    /** Hears why the last save of a text was refused, once nothing is kept here any more to show it by. */
+    private readonly refusedLate: (text: keyof Texts, error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
     makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed" | "text">(this, {
@@ -259,8 +268,8 @@ export class IssueDetailInputState implements DetailRegistration {
     return { title: slot(), description: slot() };
   }
   private clear(): void {
-    this.text.title.clear();
-    this.text.description.clear();
+    this.text.title.end((error) => this.refusedLate("title", error));
+    this.text.description.end((error) => this.refusedLate("description", error));
     for (const form of this.forms.values()) form.clear();
     this.forms.clear();
     this.refocus = undefined;

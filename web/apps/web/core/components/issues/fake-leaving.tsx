@@ -185,13 +185,16 @@ export async function edit() {
   await act(async () => items.find(({ textContent }) => textContent === "common.actions.edit")!.click());
   await waitForPickerDOM(() => !!editing(), "the edit form");
 }
-/** nerve keeps the comments sent to it from now on, to answer when the test does. */
-export const heldComments = () => {
+/** nerve keeps what is sent to it from now on, to answer when the test does. */
+const heldAnswers = (kind: "comment" | "patch") => {
   const held: Call[] = [];
-  const answer = tab.control.comment;
-  tab.control.comment = (call) => void held.push(call);
+  const answer = tab.control[kind];
+  tab.control[kind] = (call) => void held.push(call);
   return { held, answer: (call: Call) => act(async () => answer(call)) };
 };
+export const heldComments = () => heldAnswers("comment");
+/** The titles and descriptions. */
+export const heldTexts = () => heldAnswers("patch");
 
 /** The question whether to let go of what is not saved, if it is asked. */
 export const question = () =>
