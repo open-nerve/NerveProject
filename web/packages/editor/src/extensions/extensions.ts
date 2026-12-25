@@ -35,6 +35,7 @@ import type { IEditorProps } from "@/types";
 import { CompositionExtension } from "./composition";
 import { CustomImageExtension } from "./custom-image/extension";
 import { EmojiExtension } from "./emoji/extension";
+import { LeaveBlockExtension } from "./leave-block";
 import { LineBreakExtension } from "./line-breaks";
 import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomPlaceholderExtension } from "./placeholder";
@@ -114,6 +115,8 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomColorExtension,
     CustomTextAlignExtension,
     CustomCalloutExtension,
+    // behind the tables: before the plugin of prosemirror-tables, which has the caret go no further than to their last cell
+    LeaveBlockExtension,
     UtilityExtension({
       disabledExtensions,
       images,

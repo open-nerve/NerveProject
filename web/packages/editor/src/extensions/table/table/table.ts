@@ -31,8 +31,6 @@ import { createTable } from "./utilities/create-table";
 import { deleteColumnOrTable } from "./utilities/delete-column";
 import { handleDeleteKeyOnTable } from "./utilities/delete-key-shortcut";
 import { deleteRowOrTable } from "./utilities/delete-row";
-import { insertLineAboveTableAction } from "./utilities/insert-line-above-table-action";
-import { insertLineBelowTableAction } from "./utilities/insert-line-below-table-action";
 import { DEFAULT_COLUMN_WIDTH } from ".";
 
 type TableOptions = {
@@ -211,8 +209,6 @@ export const Table = Node.create<TableOptions>({
       "Mod-Backspace": handleDeleteKeyOnTable,
       Delete: handleDeleteKeyOnTable,
       "Mod-Delete": handleDeleteKeyOnTable,
-      ArrowDown: insertLineBelowTableAction,
-      ArrowUp: insertLineAboveTableAction,
     };
   },
 

@@ -8,8 +8,6 @@ import { findParentNodeClosestToPos, ReactNodeViewRenderer } from "@tiptap/react
 import type { Predicate } from "@tiptap/react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
-// helpers
-import { insertEmptyParagraphAtNodeBoundaries } from "@/helpers/insert-empty-paragraph-at-node-boundary";
 // local imports
 import { CustomCalloutBlock } from "./block";
 import type { CustomCalloutNodeViewProps } from "./block";
@@ -69,8 +67,6 @@ export const CustomCalloutExtension = CustomCalloutExtensionConfig.extend<
         }
         return false; // Allow the default behavior if conditions are not met
       },
-      ArrowDown: insertEmptyParagraphAtNodeBoundaries("down", this.name),
-      ArrowUp: insertEmptyParagraphAtNodeBoundaries("up", this.name),
     };
   },
 
