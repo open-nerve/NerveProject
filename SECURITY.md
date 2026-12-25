@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report it privately: open this repository's [Security tab](https://github.com/open-nerve/NerveProject/security) and choose **Report a vulnerability**. Only you and the maintainers can read the report. Please do not open a public issue or pull request for it.
+Report it privately: on this repository's [Advisories page](https://github.com/open-nerve/NerveProject/security/advisories), choose **Report a vulnerability**. Only you and the maintainers can read the report. Please do not open a public issue or pull request for it.
 
 Tell us:
 
