@@ -77,6 +77,7 @@ vi.mock("@/hooks/store/user", () => ({
     getProjectRoleByWorkspaceSlugAndProjectId: () => fixture.role,
     getWorkspaceRoleByWorkspaceSlug: () => fixture.role,
     allowPermissions: () => true,
+    canDeleteIssue: () => true,
   }),
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),

@@ -120,9 +120,9 @@ it.each(
   await shown({ module: { status } }, layout);
   const { quickActions, ...rest } = offered();
   expect(rest).toEqual({ quickAdd: true, ...writes[layout] });
-  expect(quickActions).toEqual(
-    expect.arrayContaining(["common.actions.edit", "common.actions.make_a_copy", "common.actions.delete"])
-  );
+  expect(quickActions).toEqual(expect.arrayContaining(["common.actions.edit", "common.actions.make_a_copy"]));
+  // the row is of a work item another created: its deletion is his, or an admin's
+  expect(quickActions).not.toContain("common.actions.delete");
 });
 
 it("shows a guest the module's work items without a write", async () => {

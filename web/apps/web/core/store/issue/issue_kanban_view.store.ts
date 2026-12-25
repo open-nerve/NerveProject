@@ -11,35 +11,36 @@ import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 import type { TIssueGroupByOptions } from "@nerve/types";
 
 export interface IIssueKanBanViewStore {
-  isDragging: boolean;
+  /** The work item whose card is being dragged. */
+  readonly draggedIssueId: string | undefined;
   // computed
   getCanUserDragDrop: (
     group_by: TIssueGroupByOptions | undefined,
     sub_group_by: TIssueGroupByOptions | undefined
   ) => boolean;
   // actions
-  beginDrag: () => () => void;
+  beginDrag: (issueId: string) => () => void;
 }
 
 export class IssueKanBanViewStore implements IIssueKanBanViewStore {
-  isDragging = false;
-  private dragOwner: symbol | undefined;
+  private drag: { issueId: string } | undefined = undefined;
   constructor() {
-    makeObservable(this, {
-      isDragging: observable.ref,
+    makeObservable<this, "drag">(this, {
+      drag: observable.ref,
       // actions
       beginDrag: action.bound,
     });
   }
 
-  beginDrag = () => {
-    const owner = Symbol("kanban drag");
-    this.dragOwner = owner;
-    this.isDragging = true;
+  get draggedIssueId() {
+    return this.drag?.issueId;
+  }
+
+  beginDrag = (issueId: string) => {
+    const drag = { issueId };
+    this.drag = drag;
     return action(() => {
-      if (this.dragOwner !== owner) return;
-      this.dragOwner = undefined;
-      this.isDragging = false;
+      if (this.drag === drag) this.drag = undefined;
     });
   };
 

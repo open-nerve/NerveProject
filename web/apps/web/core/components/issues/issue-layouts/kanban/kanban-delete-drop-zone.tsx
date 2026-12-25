@@ -4,12 +4,15 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { observer } from "mobx-react";
+import { useParams } from "react-router";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useKanbanView } from "@/hooks/store/use-kanban-view";
+import { useUserPermissions } from "@/hooks/store/user";
 // helpers
 import { getSourceFromDropPayload } from "../group-drop";
 
@@ -17,14 +20,29 @@ type Props = {
   onRequestDelete: (workItemId: string | undefined) => void;
 };
 
-// Isolated from BaseKanBanRoot so a drag start/end re-renders only this banner, not the whole board.
+// Isolated from BaseKanBanRoot so a drag start/end re-renders only this banner, not the whole board. It is offered, and
+// takes a drop, only while the card dragged is of a work item the caller may delete.
 export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onRequestDelete }: Props) {
   // refs
   const deleteAreaRef = useRef<HTMLDivElement | null>(null);
   // states
   const [isDragOverDelete, setIsDragOverDelete] = useState(false);
+  // router
+  const { workspaceSlug } = useParams();
   // store hooks
-  const { isDragging } = useKanbanView();
+  const { draggedIssueId } = useKanbanView();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
+  const { canDeleteIssue } = useUserPermissions();
+  const isDeletable = useCallback(
+    (issueId: unknown) => {
+      const issue = typeof issueId === "string" ? getIssueById(issueId) : undefined;
+      return !!issue && canDeleteIssue(workspaceSlug, issue);
+    },
+    [canDeleteIssue, getIssueById, workspaceSlug]
+  );
+  const isOffered = isDeletable(draggedIssueId);
 
   useEffect(() => {
     const element = deleteAreaRef.current;
@@ -33,6 +51,7 @@ export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onR
     return combine(
       dropTargetForElements({
         element,
+        canDrop: ({ source }) => isDeletable(source.data.id),
         getData: () => ({ groupId: "issue-trash-box", type: "DELETE" }),
         onDragEnter: () => setIsDragOverDelete(true),
         onDragLeave: () => setIsDragOverDelete(false),
@@ -44,18 +63,18 @@ export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onR
         },
       })
     );
-  }, [onRequestDelete]);
+  }, [isDeletable, onRequestDelete]);
 
   return (
     <div
       className={`fixed left-1/2 -translate-x-1/2 ${
-        isDragging ? "z-20" : ""
+        isOffered ? "z-20" : ""
       } top-3 mx-3 flex w-72 items-center justify-center`}
       ref={deleteAreaRef}
     >
       <div
         className={`${
-          isDragging ? `opacity-100` : `opacity-0`
+          isOffered ? `opacity-100` : `opacity-0`
         } flex w-full items-center justify-center rounded-sm border-2 border-danger-strong/20 bg-surface-1 px-3 py-5 text-11 font-medium text-danger-primary italic ${
           isDragOverDelete ? "bg-danger-primary blur-2xl" : ""
         } transition duration-300`}

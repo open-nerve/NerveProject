@@ -277,6 +277,43 @@ describe("UserPermissionStore, of a project's cycles", () => {
 });
 
 /**
+ * nerve's issue.delete (rules.go, decide.go): web's admins delete its work items, and the workspace's admin who is of
+ * web, whatever his role there; and who created one while his role there is a member's or above, never its guest.
+ */
+const ISSUE_CALLERS: { caller: Caller; deleteAny: boolean; deleteOwn: boolean }[] = [
+  { caller: its.admin, deleteAny: true, deleteOwn: true },
+  { caller: its.member, deleteAny: false, deleteOwn: true },
+  { caller: its.memberAdmin, deleteAny: true, deleteOwn: true },
+  { caller: its.guest, deleteAny: false, deleteOwn: false },
+  { caller: its.guestSeesAll, deleteAny: false, deleteOwn: false },
+  { caller: its.guestAdmin, deleteAny: true, deleteOwn: true },
+  { caller: its.outsider, deleteAny: false, deleteOwn: false },
+];
+
+describe("UserPermissionStore, of a project's work items", () => {
+  it.each(ISSUE_CALLERS)(
+    "lets $caller.who delete another's: $deleteAny; his own: $deleteOwn",
+    async ({ caller, deleteAny, deleteOwn }) => {
+      const { permissions, acme, web } = await callerInWeb(
+        caller.workspaceRole,
+        caller.projectRole,
+        caller.guestViewAll
+      );
+      const by = (created_by_id: string | null) =>
+        permissions.canDeleteIssue(acme.slug, { project_id: web.id, created_by_id });
+      expect([by("u-bob"), by(null), by("u-alice")]).toEqual([deleteAny, deleteAny, deleteOwn]);
+    }
+  );
+
+  it("lets no one delete a work item through another workspace, or of none", async () => {
+    const { permissions, web } = await callerInWeb(its.admin.workspaceRole, its.admin.projectRole);
+    const own = { project_id: web.id, created_by_id: "u-alice" };
+    expect(permissions.canDeleteIssue("elsewhere", own)).toBe(false);
+    expect(permissions.canDeleteIssue(undefined, own)).toBe(false);
+  });
+});
+
+/**
  * nerve's module.write and module.delete (rules.go, decide.go; M6 design 3.7, 3.8; P6a spec 2.3, R5): as a cycle's,
  * the same callers write and delete a project's modules, the module's creator by his role in web alone; and nerve
  * refuses every write of them to one it shows only his own work items there (OwnOnly), whatever his role

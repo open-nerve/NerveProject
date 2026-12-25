@@ -187,7 +187,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
         onDragStart: () => {
           setIsCurrentBlockDragging(true);
           finishDrag?.();
-          finishDrag = beginDrag();
+          finishDrag = beginDrag(issueId);
         },
         onDrop: () => {
           finishDrag?.();
@@ -214,7 +214,7 @@ export const KanbanIssueBlock = observer(function KanbanIssueBlock(props: IssueB
       finishDrag?.();
       setIsCurrentBlockDragging(false);
     };
-  }, [issue?.id, isDragAllowed, canDropOverIssue, beginDrag]);
+  }, [issueId, issue?.id, isDragAllowed, canDropOverIssue, beginDrag]);
 
   if (!issue) return null;
 

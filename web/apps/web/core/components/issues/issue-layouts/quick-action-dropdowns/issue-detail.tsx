@@ -21,7 +21,7 @@ import { cn } from "@nerve/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 // helper
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
@@ -65,8 +65,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   const [archiveIssueModal, setArchiveIssueModal] = useState(false);
   // store hooks
-  const { allowPermissions } = useUserPermissions();
-  const { data: currentUser } = useUser();
+  const { allowPermissions, canDeleteIssue } = useUserPermissions();
   const { getStateById } = useProjectState();
   const { getProjectIdentifierById } = useProject();
   // derived values
@@ -83,11 +82,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const isArchivingAllowed = !!handleArchive && isEditingAllowed;
   const isInArchivableGroup = !!stateDetails && ARCHIVABLE_STATE_GROUPS.includes(stateDetails.group);
   const isRestoringAllowed = !!handleRestore && !!issue.archived_at && isProjectMember;
-  const isDeletingAllowed =
-    isProjectMember &&
-    (!!issue.archived_at || !readOnly) &&
-    (issue.created_by_id === currentUser?.id ||
-      allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, issue.project_id));
+  const isDeletingAllowed = (!!issue.archived_at || !readOnly) && canDeleteIssue(workspaceSlug, issue);
 
   const duplicateIssuePayload = pick(
     {

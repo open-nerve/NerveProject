@@ -11,9 +11,11 @@ import { vi } from "vitest";
 import type { Project, ProjectRole, Workspace, WorkspaceRole } from "@nerve/api-client";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { fakeRoot, withoutImageObservation } from "@/store/fake-root";
+import { accountOf } from "@/store/member/fake-users";
 import { ProjectRootStore } from "@/store/project";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { RouterStore } from "@/store/router.store";
+import type { IUserStore } from "@/store/user";
 import { UserPermissionStore } from "@/store/user/permissions.store";
 import { WorkspaceRootStore } from "@/store/workspace";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -21,6 +23,7 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 /**
  * The permission store over workspaces, as nerve lists them, and their projects, each workspace's list one after
  * another; with nerve, the address and the workspaces' and the projects' stores, for a test that goes on with them.
+ * The caller is alice: her account is all the permissions read of the account's store, which imports the tab's session.
  * Nerve answers the lists in fake time (fake-time.ts): the test runs under vitest's fake timers.
  */
 export async function permissionsOver(workspaces: Workspace[], projects: Project[]) {
@@ -37,7 +40,13 @@ export async function permissionsOver(workspaces: Workspace[], projects: Project
     api
   );
   const permissions = new UserPermissionStore(
-    fakeRoot({ observeProfileRead: withoutImageObservation, router, workspaceRoot, projectRoot })
+    fakeRoot({
+      observeProfileRead: withoutImageObservation,
+      router,
+      workspaceRoot,
+      projectRoot,
+      user: { data: accountOf("alice") } as IUserStore,
+    })
   );
   await loadWorkspaces(nerve, workspaceRoot, workspaces);
   const listedIn = (workspaceId: string) => projects.filter((held) => held.workspace_id === workspaceId);

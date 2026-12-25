@@ -10,7 +10,6 @@ import { useParams } from "react-router";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import type { TDeDupeIssue } from "@nerve/types";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssues } from "@/hooks/store/use-issues";
 import { useProject } from "@/hooks/store/use-project";
@@ -20,7 +19,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useDetailScope } from "./issue-detail-widgets/use-detail-scope";
 
 type Props = {
-  data?: Issue | TDeDupeIssue;
+  data?: Issue;
   dataId?: string | null | undefined;
   handleClose: () => void;
   isOpen: boolean;

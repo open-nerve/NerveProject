@@ -37,9 +37,9 @@ it("unmounting the actual drag source releases its delete-banner state", async (
   await mount();
   const source = [...dragSources.values()][0];
   await act(async () => source.onDragStart!({} as never));
-  expect(tab.app.issue.issueKanBanView.isDragging).toBe(true);
+  expect(tab.app.issue.issueKanBanView.draggedIssueId).toBe(source.getInitialData!({} as never).id);
   await act(async () => view.render(null));
-  expect(tab.app.issue.issueKanBanView.isDragging).toBe(false);
+  expect(tab.app.issue.issueKanBanView.draggedIssueId).toBeUndefined();
 });
 it("a stale source drop cannot clear a newer drag's state", async () => {
   await mount();
@@ -47,11 +47,11 @@ it("a stale source drop cannot clear a newer drag's state", async () => {
   await act(async () => oldSource.onDragStart!({} as never));
   await act(async () => newSource.onDragStart!({} as never));
   await act(async () => oldSource.onDrop!({} as never));
-  expect(tab.app.issue.issueKanBanView.isDragging).toBe(true);
+  expect(tab.app.issue.issueKanBanView.draggedIssueId).toBe(newSource.getInitialData!({} as never).id);
   await act(async () => newSource.onDrop!({} as never));
-  expect(tab.app.issue.issueKanBanView.isDragging).toBe(false);
+  expect(tab.app.issue.issueKanBanView.draggedIssueId).toBeUndefined();
   await act(async () => view.render(null));
-  expect(tab.app.issue.issueKanBanView.isDragging).toBe(false);
+  expect(tab.app.issue.issueKanBanView.draggedIssueId).toBeUndefined();
 });
 
 it("the actual card records its own link for peek focus restoration", async () => {

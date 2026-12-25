@@ -6,6 +6,8 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { DeleteIssueModal } from "./delete-issue-modal";
 import en from "../../../../../packages/i18n/src/locales/en/common.json";
 import zh from "../../../../../packages/i18n/src/locales/zh-CN/common.json";
@@ -39,10 +41,7 @@ vi.mock("@/hooks/store/use-issues", () => ({
   useIssues: () => ({ issueMap: binding.tab!.app.issue.issues.issuesMap }),
 }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => ({ data: { id: "actor" } }),
-  useUserPermissions: () => ({ allowPermissions: () => true }),
-}));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("@nerve/ui", () => ({
   AlertModalCore: ({
     handleSubmit,
@@ -80,6 +79,8 @@ beforeEach(async () => {
   binding.locale = "en";
   binding.session.state.loginId = "one";
   binding.tab = await issueStoreTab();
+  // a member of the project, who created the work items unless a test says otherwise
+  await seedAccount(binding.tab.nerve, binding.tab.app.user, { ...accountOf("actor"), id: "actor" });
   for (const id of ["one", "two"])
     binding.tab.app.issue.issues.acceptRead(issueDetailOf(id), binding.tab.app.issue.captureRead());
   container = document.createElement("div");
@@ -92,13 +93,13 @@ afterEach(async () => {
   binding.tab!.app.dispose();
   vi.useRealTimers();
 });
-const render = (id: string, open = true) =>
+const render = (id: string, open = true, creator = "actor") =>
   act(async () =>
     renderer.render(
       <DeleteIssueModal
         isOpen={open}
         handleClose={binding.close}
-        data={issueDetailOf(id)}
+        data={{ ...issueDetailOf(id), created_by_id: creator }}
         onSubmit={() => binding.tab!.app.issue.writes.deleteIssue(id, binding.tab!.app.issue.scope("ws", "A"))}
       />
     )
@@ -112,6 +113,13 @@ it("keeps the delete confirmation open and retryable on refusal", async () => {
   expect(container.querySelector("button")!.disabled).toBe(false);
   expect(toasts).toHaveLength(1);
   expect(toasts[0]?.type).toBe("error");
+});
+it("asks nothing of nerve for a member who did not create the work item, and says why", async () => {
+  await render("one", true, "other");
+  await act(async () => container.querySelector("button")!.click());
+  expect(binding.tab!.nerve.calls).toEqual([]);
+  expect(toasts.map((toast) => toast.type)).toEqual(["error"]);
+  expect(binding.close).not.toHaveBeenCalled();
 });
 it("closes once after a confirmed deletion", async () => {
   await render("one");

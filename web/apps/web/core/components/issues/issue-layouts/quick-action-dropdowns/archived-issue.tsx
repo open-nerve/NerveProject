@@ -12,7 +12,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@nerve/constants";
 import { ContextMenu, CustomMenu } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import type { IQuickActionProps } from "../list/list-view-types";
 import type { ArchivedIssueMenuProps } from "./helper";
@@ -35,8 +35,7 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
   const { workspaceSlug } = useParams();
   const requestRestore = useRestoreRequest();
   // store hooks
-  const { allowPermissions } = useUserPermissions();
-  const { data: currentUser } = useUser();
+  const { allowPermissions, canDeleteIssue } = useUserPermissions();
 
   // derived values
   // auth
@@ -49,10 +48,7 @@ export const ArchivedIssueQuickActions = observer(function ArchivedIssueQuickAct
       issue.project_id
     );
   const isRestoringAllowed = !!handleRestore && !!requestRestore && isProjectMember;
-  const isDeletingAllowed =
-    isProjectMember &&
-    (issue.created_by_id === currentUser?.id ||
-      allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, issue.project_id));
+  const isDeletingAllowed = canDeleteIssue(workspaceSlug, issue);
 
   // Menu items using helper: they open no dialog, so the menu is given none
   const menuItemProps: ArchivedIssueMenuProps = {

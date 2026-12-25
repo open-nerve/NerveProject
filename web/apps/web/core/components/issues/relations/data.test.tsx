@@ -34,7 +34,7 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app
 vi.mock("@/hooks/store/use-app-theme", () => ({
   useAppTheme: () => ({ issueDetailSidebarCollapsed: false, toggleIssueDetailSidebar: () => {} }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
 vi.mock("react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../issue-detail/main-content", () => ({ IssueMainContent: () => <div data-detail>Detail content</div> }));
 vi.mock("../issue-detail/sidebar", () => ({ IssueDetailsSidebar: () => null }));

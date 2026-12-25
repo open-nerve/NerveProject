@@ -19,6 +19,7 @@ import { generateWorkItemLink } from "@nerve/utils";
 // hooks
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
+import { useUserPermissions } from "@/hooks/store/user";
 import useIssuePeekOverviewRedirection from "@/hooks/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // components
@@ -53,6 +54,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
   } = useIssueDetail();
   const { toggleCreateIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
   const project = useProject();
+  const { canDeleteIssue } = useUserPermissions();
   const { isMobile } = usePlatformOS();
   // derived values
   const issue = getIssueById(relationIssueId);
@@ -182,7 +184,7 @@ export const RelationIssueListItem = observer(function RelationIssueListItem(pro
                   </CustomMenu.MenuItem>
                 )}
 
-                {!disabled && (
+                {!disabled && canDeleteIssue(workspaceSlug, issue) && (
                   <CustomMenu.MenuItem onClick={handleDeleteIssue}>
                     <div className="flex items-center gap-2">
                       <DeleteOutline className="h-3.5 w-3.5" />
