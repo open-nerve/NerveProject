@@ -25,15 +25,6 @@ export function viewEntryOn(project: Project | undefined, role: EUserPermissions
 }
 
 /**
- * Whether the caller is offered a new view of the project (P6a spec 2.2, R4): the ways into its views are his
- * (viewEntryOn) and his role is an admin's or a member's, as nerve's view.create decides; a guest's is refused. The
- * command palette's create_view, and the views list's "Add view", its empty state's "New" and Save as read it.
- */
-export function viewsCreatableBy(project: Project | undefined, role: EUserPermissions | undefined): boolean {
-  return viewEntryOn(project, role) && (role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER);
-}
-
-/**
  * Whether the caller is offered a workspace's own views (M7/P6b spec 2.7, R13; M7 design 3.7): those of no project,
  * listed and read, on the views list page, the view page's switcher and a saved view's page. His role in the workspace
  * is an admin's or a member's, as nerve's workspace_view.read decides; a guest's is refused (forbidden), and one with

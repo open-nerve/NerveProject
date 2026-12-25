@@ -68,16 +68,18 @@ export const KanbanDeleteDropZone = observer(function KanbanDeleteDropZone({ onR
   }, [isDeletable, onRequestDelete]);
 
   return (
+    // Between the top bar and the columns' headings, so that all three show, and over the peek of the card dragged, which
+    // stays open. While it is not offered it is there all the same, transparent: what is under it takes the presses.
     <div
       className={`fixed left-1/2 -translate-x-1/2 ${
-        isOffered ? "z-20" : ""
-      } top-3 mx-3 flex w-72 items-center justify-center`}
+        isOffered ? "z-[26]" : "pointer-events-none"
+      } top-11 mx-3 flex w-72 items-center justify-center`}
       ref={deleteAreaRef}
     >
       <div
         className={`${
           isOffered ? `opacity-100` : `opacity-0`
-        } flex w-full items-center justify-center rounded-sm border-2 border-danger-strong/20 bg-surface-1 px-3 py-5 text-11 font-medium text-danger-primary italic ${
+        } flex w-full items-center justify-center rounded-sm border-2 border-danger-strong/20 bg-surface-1 px-3 py-4 text-11 font-medium text-danger-primary italic ${
           isDragOverDelete ? "bg-danger-primary blur-2xl" : ""
         } transition duration-300`}
       >

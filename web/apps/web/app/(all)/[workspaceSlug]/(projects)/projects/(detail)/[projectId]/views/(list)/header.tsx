@@ -19,7 +19,7 @@ import { ViewListHeader } from "@/components/views/view-list-header";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
-import { viewEntryOn, viewsCreatableBy } from "@/lib/views-entry";
+import { viewEntryOn } from "@/lib/views-entry";
 
 type TProps = {
   workspaceSlug: string;
@@ -29,8 +29,8 @@ type TProps = {
 /**
  * The header of a project's views list (P6a spec 2.2, 2.3), of the route's project: its crumbs; the view of the list
  * (its search, order and filters) for everyone the ways into the project's views are offered to (viewEntryOn); and a
- * new view, by the page's dialog of one (ViewActionsHost), for those who may create one (viewsCreatableBy: its admins
- * and members, while its views are turned on).
+ * new view, by the page's dialog of one (ViewActionsHost), for those who may create one (canCreateView: its admins and
+ * members, while its views are turned on).
  */
 export const ProjectViewsHeader = observer(function ProjectViewsHeader(props: TProps) {
   const { workspaceSlug, projectId } = props;
@@ -39,7 +39,7 @@ export const ProjectViewsHeader = observer(function ProjectViewsHeader(props: TP
   // store hooks
   const { openCreate } = useViewsPage();
   const { loader, getProjectById } = useProject();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { canCreateView, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   // derived values
   const project = getProjectById(projectId);
   const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
@@ -64,7 +64,7 @@ export const ProjectViewsHeader = observer(function ProjectViewsHeader(props: TP
       </Header.LeftItem>
       <Header.RightItem>
         {viewEntryOn(project, role) && <ViewListHeader projectId={projectId} />}
-        {viewsCreatableBy(project, role) && (
+        {canCreateView(workspaceSlug, projectId) && (
           <Button variant="primary" size="lg" onClick={openCreate}>
             {t("project_views.add_view")}
           </Button>

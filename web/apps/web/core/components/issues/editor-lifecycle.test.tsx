@@ -26,7 +26,6 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 800] }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
@@ -36,7 +35,6 @@ vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("./issue-detail/parent", () => ({ IssueParentDetail: () => null }));
 vi.mock("./issue-detail/reactions", () => ({ IssueReaction: () => null }));
 vi.mock("./issue-detail-widgets", () => ({ IssueDetailWidgets: () => null }));
-vi.mock("./peek-overview/properties", () => ({ PeekOverviewProperties: () => null }));
 vi.mock("@/components/core/description-versions", () => ({
   DescriptionVersionsRoot: (props: ComponentProps<typeof DescriptionVersionsRoot>) => (
     <button onClick={() => void props.handleRestore("restored").catch(() => undefined)}>restore version</button>
@@ -55,6 +53,7 @@ function Host() {
       issueId="x"
       isEditable
       isArchived={false}
+      showProperties={false}
       issueOperations={issueOperations}
     />
   );

@@ -144,6 +144,12 @@ export class ShortcutHandler {
    * Handle single key shortcuts or build sequences (c, gm, op, etc.)
    */
   private handleKeyOrSequence(e: KeyboardEvent, key: string): void {
+    // A key named by a word types no character (Escape, Tab, an arrow): it is in no sequence, and ends the one begun
+    if (key.length > 1) {
+      this.resetSequence();
+      return;
+    }
+
     // Add key to sequence
     this.sequence += key;
 

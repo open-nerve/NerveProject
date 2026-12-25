@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { ProfileAvatar } from "@/components/assets/profile-image";
+import { useFormerMembers } from "@/components/dropdowns/member/listed-members";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
@@ -16,7 +17,8 @@ import { PowerKModalCommandItem } from "../ui/modal/command-item";
 
 type Props = {
   handleSelect: (assigneeId: string) => void;
-  userIds: string[] | undefined;
+  /** The project's members, null while they are not read. */
+  userIds: string[] | null;
   value: string[];
 };
 
@@ -25,12 +27,18 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
   const imageWorkspace = useRouteWorkspace();
   // store hooks
   const { getUserDetails } = useMember();
+  // the menu is on the page only while its list is open
+  const { former, takenOff } = useFormerMembers(userIds, value, true);
 
   return (
     <Command.Group>
-      {userIds?.map((memberId) => {
+      {[...(userIds ?? []), ...former].map((memberId) => {
         const memberDetails = getUserDetails(memberId);
-        if (!memberDetails) return;
+        const isSelected = value.includes(memberId);
+        const isTakenOff = takenOff.includes(memberId);
+        // one chosen shows without a name too, to be taken off, and once they are
+        if (!memberDetails && !isSelected && !isTakenOff) return;
+        const name = memberDetails?.display_name ?? "—";
 
         return (
           <PowerKModalCommandItem
@@ -45,9 +53,10 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
             }
             // two members may share a display name: each row is valued by its member, and found by the name
             value={memberId}
-            keywords={[memberDetails.display_name]}
-            isSelected={value.includes(memberId)}
-            label={memberDetails?.display_name}
+            keywords={[name]}
+            isSelected={isSelected}
+            isDisabled={isTakenOff}
+            label={name}
             onSelect={() => handleSelect(memberId)}
           />
         );

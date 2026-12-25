@@ -54,11 +54,7 @@ export const PowerKWorkItemContextBasedPages = observer(function PowerKWorkItemC
       )}
       {/* members menu */}
       {activePage === "update-work-item-assignee" && (
-        <PowerKMembersMenu
-          handleSelect={handleSelection}
-          userIds={memberIds ?? undefined}
-          value={entityDetails.assignee_ids}
-        />
+        <PowerKMembersMenu handleSelect={handleSelection} userIds={memberIds} value={entityDetails.assignee_ids} />
       )}
       {/* cycles menu */}
       {activePage === "update-work-item-cycle" && (

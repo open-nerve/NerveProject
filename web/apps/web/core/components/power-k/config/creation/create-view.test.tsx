@@ -8,7 +8,7 @@ import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import { usePowerKCreationCommandsRecord } from "./command";
 
-// The command palette's new view ("nv", P6a spec 2.2, 2.8, R4, R13): offered by viewsCreatableBy, so on a project's
+// The command palette's new view ("nv", P6a spec 2.2, 2.8, R4, R13): offered by canCreateView, so on a project's
 // page to its admin and its member while its views are on, as nerve's view.create decides; not to its guest, whom the
 // ways into its views are offered (viewEntryOn) but nerve refuses a new one, nor to one with no role in it, nor on a
 // page of no project. The caller's role is the permission store's own (fake-permissions.ts), the project the projects'

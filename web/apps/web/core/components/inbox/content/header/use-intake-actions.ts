@@ -7,6 +7,7 @@ import { useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router";
 // nerve imports
 import type { IntakeTriage } from "@nerve/api-client";
+import { EUserPermissions } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
 // components
@@ -14,7 +15,7 @@ import { useDetailScope } from "@/components/issues/issue-detail-widgets/use-det
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
@@ -61,8 +62,7 @@ export function useIntakeActions(
     rootIssueStore: root,
     issue: { getIssueDetailById },
   } = useIssueDetail();
-  const { data: currentUser } = useUser();
-  const { getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { canDeleteIssue, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
   const { getProjectById } = useProject();
   const focus = useDetailFocus(selection.region);
   const [modal, setModal] = useState<OpenModal>();
@@ -74,8 +74,13 @@ export function useIntakeActions(
   // derived values
   const detail = getIssueDetailById(issueId);
   const project = getProjectById(projectId);
-  const role = getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId);
-  const offered = offeredOn(detail, project, role, currentUser?.id, selection.kind);
+  const may = {
+    // nerve's intake.triage: the project's admin, a workspace admin who is its member too
+    triage: getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) === EUserPermissions.ADMIN,
+    // its intake.delete, decided as issue.delete
+    delete: !!detail && canDeleteIssue(workspaceSlug, detail),
+  };
+  const offered = offeredOn(detail, project, may, selection.kind);
   const link = generateWorkItemLink({
     workspaceSlug,
     projectId,

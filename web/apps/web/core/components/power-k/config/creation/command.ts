@@ -17,8 +17,6 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useInstance } from "@/hooks/store/use-instance";
-// lib
-import { viewsCreatableBy } from "@/lib/views-entry";
 
 export type TPowerKCreationCommandKeys =
   | "create_work_item"
@@ -35,13 +33,7 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
   // store
   const { config } = useInstance();
   const {
-    permission: {
-      allowPermissions,
-      canCreateProject,
-      canWriteCycles,
-      canWriteModules,
-      getProjectRoleByWorkspaceSlugAndProjectId,
-    },
+    permission: { allowPermissions, canCreateProject, canCreateView, canWriteCycles, canWriteModules },
   } = useUser();
   const { knownProjectIds, getProjectById } = useProject();
   const { getWorkspaceBySlug } = useWorkspace();
@@ -71,24 +63,11 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
     });
   };
   const canCreateWorkItem = (ctx: TPowerKContext) => creatableProjects(ctx).length > 0;
-  // nerve's rule for the route's project's cycles (canWriteCycles), not the member check: nerve refuses every planning
-  // write of one it shows only his own work items, and every write of a project's cycles while they are turned off
-  const canCreateCycle = (ctx: TPowerKContext) => canWriteCycles(ctx.params.workspaceSlug ?? "", ctx.params.projectId);
-  // and its modules (canWriteModules), as for its cycles: refused while they are turned off, or to one it shows only his
-  // own work items
-  const canCreateModule = (ctx: TPowerKContext) =>
-    canWriteModules(ctx.params.workspaceSlug ?? "", ctx.params.projectId);
+  // whether the caller may make one of the address's project's, as the permission store has it: not by his role alone, but
+  // by the project's switch for them too, and never once it is archived
+  const inProject = (may: typeof canCreateView) => (ctx: TPowerKContext) =>
+    may(ctx.params.workspaceSlug ?? "", ctx.params.projectId);
   const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;
-
-  const getProjectDetails = (ctx: TPowerKContext) =>
-    ctx.params.projectId ? getProjectById(ctx.params.projectId) : undefined;
-  // a new view of the address's project, as nerve's view.create decides (P6a spec 2.2, R4, R13): the views entry rule
-  // and an admin's or a member's role, by the caller's role in it as the address's workspace and project give it
-  const canCreateView = (ctx: TPowerKContext) => {
-    const { workspaceSlug, projectId } = ctx.params;
-    const role = workspaceSlug ? getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) : undefined;
-    return viewsCreatableBy(getProjectDetails(ctx), role);
-  };
 
   return {
     create_work_item: {
@@ -115,8 +94,8 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       icon: WorkItemsOutline,
       keySequence: "nv",
       action: () => toggleCreateViewModal(true),
-      isEnabled: canCreateView,
-      isVisible: canCreateView,
+      isEnabled: inProject(canCreateView),
+      isVisible: inProject(canCreateView),
       closeOnSelect: true,
     },
     create_cycle: {
@@ -127,8 +106,8 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       icon: CyclesOutline,
       keySequence: "nc",
       action: () => toggleCreateCycleModal(true),
-      isEnabled: canCreateCycle,
-      isVisible: canCreateCycle,
+      isEnabled: inProject(canWriteCycles),
+      isVisible: inProject(canWriteCycles),
       closeOnSelect: true,
     },
     create_module: {
@@ -139,8 +118,8 @@ export const usePowerKCreationCommandsRecord = (): Record<TPowerKCreationCommand
       icon: ModuleOutline,
       keySequence: "nm",
       action: () => toggleCreateModuleModal(true),
-      isEnabled: canCreateModule,
-      isVisible: canCreateModule,
+      isEnabled: inProject(canWriteModules),
+      isVisible: inProject(canWriteModules),
       closeOnSelect: true,
     },
     create_project: {

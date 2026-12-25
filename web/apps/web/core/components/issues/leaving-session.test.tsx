@@ -235,6 +235,26 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);
   });
 
+  // The press on the menu takes the focus from the title, which ends the composition with what it has.
+  it("waits until nerve has the title that an input method was spelling, and asks nothing", async () => {
+    await openDetail();
+    const { held, answer } = heldTexts();
+    const compose = (event: "compositionstart" | "compositionend") =>
+      act(async () => void tab.titleField()!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
+    await compose("compositionstart");
+    await tab.typeTitle("ni hao");
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(held).toEqual([]);
+    await compose("compositionend");
+    await signOut();
+    expect([asked(), outs()]).toEqual([false, 0]);
+    await tab.debounce();
+    expect([held.map((call) => call.body), outs()]).toEqual([[{ name: "ni hao" }], 0]);
+    await answer(held[0]!);
+    await settled();
+    expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "ni hao"]);
+  });
+
   it.each([
     ["its page, by Back", "detail", () => go(-1)],
     ["its peek, by a press outside", "peek", () => closings["a press outside"]()],
