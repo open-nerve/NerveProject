@@ -253,6 +253,7 @@ const go = async (by: number) => {
   await settle();
   return router.state.location.pathname;
 };
+const dialog = () => document.querySelector('[role="dialog"]');
 /** Chooses an item of the last row's menu. */
 const choose = async (item: string) => {
   await click([...document.querySelectorAll<HTMLElement>('button[aria-haspopup="menu"]')].at(-1));
@@ -261,7 +262,6 @@ const choose = async (item: string) => {
 
 it("leaves the confirmation open on one project's archived work items behind, going to another's and coming back", async () => {
   await open("B/archives/issues", "A/archives/issues");
-  const dialog = () => document.querySelector('[role="dialog"]');
   await choose("common.actions.delete");
   expect(dialog()).not.toBeNull();
   expect(await go(-1)).toBe("/ws/projects/B/archives/issues");
