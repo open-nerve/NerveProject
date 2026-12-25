@@ -131,10 +131,11 @@ it("normalizes the current attribute-free textStyle without losing text", async 
   expect(reopened.state.doc.firstChild?.firstChild?.marks).toEqual([]);
 });
 
-it("cannot regenerate injected CSS from sanitized color attributes", async () => {
+it.each(["input", "sanitized"] as const)("reads as a color only what the server keeps as one: %s", async (form) => {
   const fixture = fixtures.cases.find((item) => item.name === "color-attribute-injection");
   expect(fixture).toBeDefined();
-  const editor = await createEditor(fixture!.sanitized);
+  const editor = await createEditor(fixture![form]);
+  expect(editor.getHTML()).toBe(fixture!.reserialized);
   const body = new DOMParser().parseFromString(editor.getHTML(), "text/html").body;
   expect(body.querySelector("[data-text-color], [data-background-color], [textcolor]")).toBeNull();
   for (const element of body.querySelectorAll<HTMLElement>("[style]")) expect(element.getAttribute("style")).toBe("");

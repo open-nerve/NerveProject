@@ -95,6 +95,30 @@ it.each([
   expect(links(editor)).toEqual(expected);
 });
 
+// As another page or an API client may have written it.
+const DRESSED = `<a href="${KEPT}" class="btn fixed" rel="opener" target="_self">docs</a>`;
+
+const attributes = (editor: Editor) =>
+  Array.from(editor.view.dom.querySelector("a")!.attributes, ({ name, value }) => [name, value]);
+
+const stored = (editable: boolean) => () => createEditor({ content: `<p>see ${DRESSED}</p>`, editable });
+
+it.each([
+  { how: "a stored link", open: stored(true) },
+  { how: "a stored link where nothing is edited", open: stored(false) },
+  {
+    how: "a pasted link",
+    open: async () => {
+      const editor = await createEditor();
+      pasteText(editor, `<p>see ${DRESSED}</p>`, "text/html");
+      return editor;
+    },
+  },
+])("gives $how the class, rel and target of the editor's own", async ({ open }) => {
+  const own = await createEditor({ content: `<p>see <a href="${KEPT}">docs</a></p>` });
+  expect(attributes(await open())).toEqual(attributes(own));
+});
+
 /** What a click there opens. The page has no layout here, by which ProseMirror would tell where it is in the text. */
 const click = (editor: Editor, element: Element) => {
   const open = vi.spyOn(window, "open").mockReturnValue(null);
@@ -108,6 +132,7 @@ const OPENED = [[KEPT, "_blank", "noopener,noreferrer"]];
 
 it.each([
   { on: "a", content: `<p>see <a href="${KEPT}">docs</a></p>`, opened: OPENED },
+  { on: "a", content: `<p>see ${DRESSED}</p>`, opened: OPENED },
   { on: "code", content: `<p>see <a href="${KEPT}"><code>docs</code></a></p>`, opened: OPENED },
   { on: "strong", content: `<p>see <a href="${KEPT}">the <strong>docs</strong></a></p>`, opened: OPENED },
   { on: "code", content: `<p>see <a href="${KEPT}"><strong><code>docs</code></strong></a></p>`, opened: OPENED },

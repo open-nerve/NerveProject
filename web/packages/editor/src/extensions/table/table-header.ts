@@ -7,6 +7,8 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute } from "@/extensions/color-attribute";
 // local imports
 import { cellBackgroundStyle } from "./cell-background";
 import { DEFAULT_COLUMN_WIDTH } from "./table";
@@ -44,6 +46,7 @@ export const TableHeader = Node.create<TableHeaderOptions>({
         },
       },
       background: {
+        ...colorAttribute("background"),
         default: "none",
       },
     };

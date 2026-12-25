@@ -8,6 +8,8 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import { TableMap } from "@tiptap/pm/tables";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute } from "@/extensions/color-attribute";
 // helpers
 import { findParentNodeOfType } from "@/helpers/common";
 // local imports
@@ -48,12 +50,8 @@ export const TableCell = Node.create<TableCellOptions>({
           return value;
         },
       },
-      background: {
-        default: null,
-      },
-      textColor: {
-        default: null,
-      },
+      background: colorAttribute("background"),
+      textColor: colorAttribute("textcolor"),
     };
   },
 

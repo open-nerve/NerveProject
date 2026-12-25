@@ -475,11 +475,12 @@ const typeText = (text: string) =>
 /** The HTML the host was last told. */
 const told = () => onChange.mock.lastCall?.[1];
 
-// The editor writes the same document in other words: with its classes, a task as an item of a task list, and what an image
-// or a callout leaves out.
+// The editor writes the same document in other words: with its classes, a task as an item of a task list, what an image or
+// a callout leaves out, and a link that looks and opens as its own do.
 const IN_OTHER_WORDS =
   `<p>Status 🚀</p>\n<ul>\n  <li>${DONE} done</li>\n</ul>\n<image-component src="asset-1"></image-component>` +
-  '<div data-block-type="callout-component"><p>Note</p></div>';
+  '<div data-block-type="callout-component"><p>Note</p></div>' +
+  '<p><a href="https://x.test/a" class="btn" rel="author" target="_self">docs</a></p>';
 
 const WAYS_BACK: Record<string, () => void> = {
   "deletes it": () => {
@@ -493,6 +494,7 @@ describe.each(Object.keys(entries))("a document opened through %s", (entry) => {
   it.each(Object.keys(WAYS_BACK))("is again the HTML it was opened from when the user types and %s", async (way) => {
     await entries[entry](true, IN_OTHER_WORDS);
     await act(async () => editor!.commands.setTextSelection(7));
+    expect(onChange).not.toHaveBeenCalled();
     await typeText("x");
     expect(told()).toBe(editor!.getHTML());
     await act(async () => WAYS_BACK[way]());
@@ -500,6 +502,10 @@ describe.each(Object.keys(entries))("a document opened through %s", (entry) => {
     await typeText("y");
     expect(told()).toBe(editor!.getHTML());
     expect(told()).toContain('<p class="editor-paragraph-block">Statusy 🚀</p><ul class="');
+    expect(told()).toMatch(
+      /<a target="_blank" rel="noopener noreferrer nofollow" class="[^"]*" href="[^"]*">docs<\/a>/
+    );
+    expect(told()).not.toContain("btn");
   });
 
   it("loses the block ids it was once stored with when the user changes it, not before", async () => {

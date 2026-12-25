@@ -8,6 +8,8 @@ import { Mark, mergeAttributes } from "@tiptap/core";
 // constants
 import { COLORS_LIST } from "@/constants/common";
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { colorAttribute, readColor } from "@/extensions/color-attribute";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -55,8 +57,7 @@ export const CustomColorExtension = Mark.create({
   addAttributes() {
     return {
       color: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-text-color"),
+        ...colorAttribute("data-text-color"),
         renderHTML: (attributes: { color: string }) => {
           const { color } = attributes;
           if (!color) {
@@ -78,8 +79,7 @@ export const CustomColorExtension = Mark.create({
         },
       },
       backgroundColor: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-background-color"),
+        ...colorAttribute("data-background-color"),
         renderHTML: (attributes: { backgroundColor: string }) => {
           const { backgroundColor } = attributes;
           if (!backgroundColor) {
@@ -107,11 +107,11 @@ export const CustomColorExtension = Mark.create({
     return [
       {
         tag: "span",
-        getAttrs: (node) => (node.getAttribute("data-text-color") ? null : false),
+        getAttrs: (node) => (readColor(node, "data-text-color") ? null : false),
       },
       {
         tag: "span",
-        getAttrs: (node) => (node.getAttribute("data-background-color") ? null : false),
+        getAttrs: (node) => (readColor(node, "data-background-color") ? null : false),
       },
     ];
   },
