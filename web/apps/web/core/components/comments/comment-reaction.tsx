@@ -59,7 +59,8 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
 
   const label = t("aria_labels.comment_add_reaction", { name: displayName });
   return (
-    <fieldset disabled={disabled || pending} className="relative flex min-w-0 items-center gap-2">
+    // Busy, not out of use, while a reaction is made: what was pressed keeps the focus, and another waits for it.
+    <fieldset disabled={disabled} aria-busy={pending} className="relative flex min-w-0 items-center gap-2">
       <EmojiReactionGroup
         reactions={reactions}
         onReactionClick={(emoji) => void onReact(emojiToString(emoji))}
@@ -69,9 +70,8 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
       {!disabled && (
         <EmojiReactionPicker
           isOpen={isPickerOpen}
-          handleToggle={setIsPickerOpen}
+          handleToggle={(open) => setIsPickerOpen(open && !pending)}
           onChange={(value) => void onReact(value)}
-          disabled={pending}
           searchPlaceholder={t("search")}
           buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
           label={

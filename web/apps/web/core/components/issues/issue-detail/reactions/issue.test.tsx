@@ -21,18 +21,10 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ getUserDetails: (id: string) => userOf(id === "u-actor" ? "Actor" : "Other") }),
 }));
 vi.mock("@nerve/propel/emoji-reaction", () => ({
-  EmojiReactionPicker: ({
-    label,
-    onChange,
-    disabled,
-  }: {
-    label: React.ReactNode;
-    onChange: (value: string) => void;
-    disabled?: boolean;
-  }) => (
+  EmojiReactionPicker: ({ label, onChange }: { label: React.ReactNode; onChange: (value: string) => void }) => (
     <>
       {label}
-      <button data-add disabled={disabled} onClick={() => onChange("128077")}>
+      <button data-add onClick={() => onChange("128077")}>
         add
       </button>
     </>
@@ -152,7 +144,7 @@ it("a refused old command releases its local busy state after permission recover
   });
   await act(async () => tab.nerve.to("/api/v0/issues/x/reactions")[0]!.answer(problem(403, "forbidden")));
   expect(toasts).toHaveLength(0);
-  expect(container.querySelector<HTMLButtonElement>("[data-add]")!.disabled).toBe(false);
+  expect(container.querySelector("fieldset")!.getAttribute("aria-busy")).toBe("false");
 });
 
 it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async () => {
@@ -164,7 +156,7 @@ it("archivedKeepsReadOnlyReactions and disables actual reaction controls", async
   await act(async () => button.click());
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["GET"]);
 });
-it("removesOnlyMineAfterConfirmation and rejects repeated click while busy", async () => {
+it("removesOnlyMineAfterConfirmation and sends nothing for a repeated click while busy, in use all along", async () => {
   await loaded();
   await render();
   const button = container.querySelector<HTMLButtonElement>("[data-reaction]")!;
@@ -175,7 +167,7 @@ it("removesOnlyMineAfterConfirmation and rejects repeated click while busy", asy
   await act(async () =>
     until(() => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077").length === 1, "one removal")
   );
-  expect(button.matches(":disabled")).toBe(true);
+  expect([button.matches(":disabled"), button.closest("fieldset")!.getAttribute("aria-busy")]).toEqual([false, "true"]);
   expect(button.textContent).toBe("2 Actor,Other");
   await act(async () => binding.tab!.nerve.to("/api/v0/issues/x/reactions/128077")[0]!.answer(noContent()));
   expect(button.textContent).toBe("1 Other");

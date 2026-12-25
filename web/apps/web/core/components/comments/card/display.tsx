@@ -141,9 +141,8 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           <div className="flex shrink-0 items-center gap-1">
             <EmojiReactionPicker
               isOpen={isPickerOpen}
-              handleToggle={setIsPickerOpen}
+              handleToggle={(open) => setIsPickerOpen(open && !reactionPending)}
               onChange={(value) => void handleEmojiSelect(value)}
-              disabled={reactionPending}
               searchPlaceholder={t("search")}
               buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
               label={

@@ -126,7 +126,7 @@ const button = () =>
     (b) => !b.querySelector("button") && b.textContent?.startsWith(emoji)
   )!;
 const rows = () => binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)!.reactions;
-it("removesOnlyMineAfterConfirmation and locks both named triggers during one removal", async () => {
+it("removesOnlyMineAfterConfirmation, in use but busy meanwhile: neither named trigger opens before that ends", async () => {
   await loaded();
   expect(host.querySelector("button button")).toBeNull();
   const triggers = [...host.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
@@ -138,11 +138,20 @@ it("removesOnlyMineAfterConfirmation and locks both named triggers during one re
     button().click();
   });
   await act(async () => until(() => binding.tab!.nerve.to(route + "/" + code).length === 1, "one reaction removal"));
-  expect(button().matches(":disabled")).toBe(true);
-  expect(triggers.every((trigger) => trigger.matches(":disabled"))).toBe(true);
+  expect(button().matches(":disabled")).toBe(false);
+  expect(button().closest("fieldset")!.getAttribute("aria-busy")).toBe("true");
+  const pressed = async (trigger: HTMLButtonElement) => {
+    await act(async () => trigger.click());
+    return [trigger.matches(":disabled"), trigger.getAttribute("aria-expanded")];
+  };
+  expect([await pressed(triggers[0]!), await pressed(triggers[1]!)]).toEqual([
+    [false, "false"],
+    [false, "false"],
+  ]);
   expect(rows()).toEqual([mine, theirs]);
   await act(async () => binding.tab!.nerve.to(route + "/" + code)[0]!.answer(noContent()));
   expect(rows()).toEqual([theirs]);
+  expect(await pressed(triggers[0]!)).toEqual([false, "true"]);
   expect(binding.tab!.nerve.calls.map((call) => call.method)).toEqual(["DELETE"]);
 });
 it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmojiIsOneReaction", async (status) => {
@@ -159,7 +168,7 @@ it.each([403, 409])("keepsCountsOnConflictOrRefusal (%s) and sends combinedEmoji
   await act(async () => sent.answer(problem(status, status === 409 ? "issue.reaction_exists" : "forbidden")));
   expect(rows()).toEqual([theirs]);
   expect(toasts).toHaveLength(1);
-  expect(button().matches(":disabled")).toBe(false);
+  expect(button().closest("fieldset")!.getAttribute("aria-busy")).toBe("false");
   await act(async () => button().click());
   await act(async () => until(() => binding.tab!.nerve.to(route).length === 2, "retry reaction addition"));
   await act(async () => binding.tab!.nerve.to(route)[1]!.answer(json(201, mine)));

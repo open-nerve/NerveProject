@@ -4,10 +4,11 @@
 // actual page, peek and intake, with the real stores, editors and controls (fake-body-images.tsx), all that is shown
 // stays, and stays in use; it is only said to be busy.
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
-import type { Call } from "@/lib/auth/fake-nerve";
+import { json, type Call } from "@/lib/auth/fake-nerve";
+import { issueReactionOf } from "@/store/issue/fake-issues";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
@@ -41,8 +42,9 @@ const KINDS = ["detail", "peek", "intake"] as const;
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 async function open(kind: (typeof KINDS)[number]) {
   if (kind === "intake") await tab.toIntake();
-  // The page's route reads the activities; the peek and the intake read them themselves.
-  else await act(async () => void (await tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id)));
+  // The page's route reads all it shows; the peek and the intake read that themselves.
+  if (kind === "detail")
+    await act(async () => void (await tab.app.issue.issueDetail.fetchIssue("ws", "A", tab.issue.id)));
   await tab.render(kind);
   await waitForPickerDOM(() => !!document.getElementById(`comment-${tab.comment.id}`), "the comments");
   await settled();
@@ -63,6 +65,12 @@ function heldReads() {
 }
 /** What the body, which holds the title, says of itself. */
 const busy = () => tab.titleField()?.closest("[aria-busy]")?.getAttribute("aria-busy");
+/** The user presses the control by the keyboard, which it has the focus of then. */
+const press = (control: HTMLElement) =>
+  act(async () => {
+    control.focus();
+    control.click();
+  });
 /** The controls the user can use now, wherever they are drawn. */
 const inUse = () =>
   [...document.querySelectorAll<HTMLElement>("a, button, input, textarea, [contenteditable='true']")].filter(
@@ -84,4 +92,50 @@ it.each(KINDS)("%s: is busy while the work item is read again, every control sta
   await release();
   await read;
   expect(busy()).toBe("false");
+});
+
+describe.each(["the work item", "its comment"] as const)("a reaction to %s", (of) => {
+  it.each(KINDS)("%s: is sent once, what was pressed keeping the focus until all is read again", async (kind) => {
+    const comment = of === "its comment";
+    const by = (id: string, actor_id: string) => {
+      const { issue_id, ...reaction } = issueReactionOf(id, tab.issue.id, actor_id);
+      return comment ? { ...reaction, comment_id: tab.comment.id } : { ...reaction, issue_id };
+    };
+    const mine = by("mine", tab.app.issue.currentUserId!);
+    let made = false;
+    const writes: Call[] = [];
+    const reads: Call[] = [];
+    const { respond } = tab.nerve;
+    const answer = (call: Call) => {
+      const rows = [by("theirs", "u-other"), ...(made ? [mine] : [])];
+      const [data] = [{ ...tab.comment, comment_html: "<p>Original comment</p>", reactions: comment ? rows : [] }];
+      if (call.path.endsWith("/comments")) call.answer(json(200, { data: [data], next_cursor: null }));
+      else if (call.path.endsWith("/reactions")) call.answer(json(200, { data: comment ? [] : rows }));
+      else respond!(call);
+    };
+    tab.nerve.respond = (call) => {
+      if (call.method === "POST") writes.push(call);
+      else if (made) reads.push(call);
+      else answer(call);
+    };
+    await act(async () => void (await tab.app.issue.issueDetail.comment.fetchComments("ws", "A", tab.issue.id)));
+    await open(kind);
+    const within = comment ? document.getElementById(`comment-${tab.comment.id}`)! : document;
+    const button = within.querySelector<HTMLButtonElement>("fieldset button[aria-pressed]")!;
+    const shown = () => [button.isConnected, button.matches(":disabled"), document.activeElement === button];
+    await press(button);
+    await waitForPickerDOM(() => writes.length === 1, "the reaction");
+    expect(shown(), "while it is made").toEqual([true, false, true]);
+    await press(button);
+    made = true;
+    await act(async () => writes[0]!.answer(json(201, mine)));
+    await waitForPickerDOM(() => reads.length > 0, "what follows it, being read");
+    expect(shown(), "while that is read").toEqual([true, false, true]);
+    await press(button);
+    tab.nerve.respond = answer;
+    await act(async () => reads.forEach(answer));
+    await settled();
+    expect([...shown(), button.getAttribute("aria-pressed")]).toEqual([true, false, true, "true"]);
+    expect(tab.nerve.calls.filter(({ method }) => method !== "GET")).toEqual(writes.slice(0, 1));
+  });
 });
