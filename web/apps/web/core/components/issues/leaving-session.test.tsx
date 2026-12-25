@@ -25,6 +25,7 @@ import {
   editing,
   enter,
   erase,
+  go,
   heldComments,
   heldTexts,
   leavingTab,
@@ -228,6 +229,22 @@ describe("signing out with a work item open", () => {
     expect([asked(), outs()]).toEqual([false, 0]);
     await tab.debounce();
     expect([held.map((call) => call.body), outs()]).toEqual([[{ name: "Mine" }], 0]);
+    await answer(held[0]!);
+    await settled();
+    expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);
+  });
+
+  it.each([
+    ["its page, by Back", "detail", () => go(-1)],
+    ["its peek, by a press outside", "peek", () => closings["a press outside"]()],
+  ] as const)("goes on waiting as the user leaves %s, which sends the last edit", async (_how, kind, leave) => {
+    await openDetail(kind);
+    const { held, answer } = heldTexts();
+    await tab.typeTitle("Mine");
+    await choose(places["the command palette"]());
+    expect([held.length, asked(), outs()]).toEqual([0, false, 0]);
+    await leave();
+    expect([held.length, asked(), outs()]).toEqual([1, false, 0]);
     await answer(held[0]!);
     await settled();
     expect([asked(), outs(), tab.canonical().name]).toEqual([false, 1, "Mine"]);

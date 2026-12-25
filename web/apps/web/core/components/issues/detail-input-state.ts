@@ -174,6 +174,8 @@ export class IssueDetailInputState implements DetailRegistration {
   private readonly written = observable.set<LocalForm>([], { deep: false });
   /** What was kept until the host ended. What was sent of it goes on, the last edit too, sent as its body ends. */
   private readonly ended = observable.array<LocalText | LocalForm>([], { deep: false });
+  /** Whether something was on its way as the host ended, until its bodies have ended too: they send the last edits then. */
+  private ending = false;
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
@@ -193,9 +195,10 @@ export class IssueDetailInputState implements DetailRegistration {
     private readonly refusedLate: (what: keyof Texts | "comment", error: unknown) => void
   ) {
     this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed" | "text">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "ending" | "confirmed" | "text">(this, {
       active: observable,
       terminal: observable,
+      ending: observable,
       epoch: observable,
       confirmed: observable.ref,
       text: observable.ref,
@@ -238,7 +241,7 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   /** Whether some of it is on its way to nerve, or will go by itself: what went as the host ended, too. */
   get saving(): boolean {
-    return [...this.kept, ...this.ended].some(({ saving }) => saving);
+    return this.ending || [...this.kept, ...this.ended].some(({ saving }) => saving);
   }
   /** Whether some of it is saved by the user alone, or given up. */
   get held(): boolean {
@@ -295,8 +298,15 @@ export class IssueDetailInputState implements DetailRegistration {
   }
   deactivate = (): void => {
     runInAction(() => {
+      this.ending = this.saving;
       this.active = false;
     });
+    // The bodies end in the same commit, after their host.
+    queueMicrotask(() =>
+      runInAction(() => {
+        this.ending = false;
+      })
+    );
     this.stopOwner?.();
     this.stopOwner = undefined;
     this.unregister?.();
