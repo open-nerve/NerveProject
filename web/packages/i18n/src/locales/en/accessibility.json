@@ -6,6 +6,7 @@
     "add_reaction": "Add reaction",
     "toasts": "Notifications",
     "app_sidebar": {
+      "close": "Close sidebar",
       "toggle": "Toggle sidebar"
     },
     "project_icon": "Project icon",

@@ -26,7 +26,7 @@ type Props = {
 export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(props: Props) {
   const { className, children, extendedSidebarRef, isExtendedSidebarOpened, handleClose, excludedElementId } = props;
   // store hooks
-  const { sidebarCollapsed } = useAppTheme();
+  const { isWindowNarrow, sidebarCollapsed } = useAppTheme();
   // local storage
   const { storedValue } = useLocalStorage("sidebarWidth", SIDEBAR_WIDTH);
 
@@ -43,7 +43,9 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
       id={excludedElementId}
       ref={extendedSidebarRef}
       className={cn(
-        "shadow-sm absolute z-[21] flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",
+        "shadow-sm absolute flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",
+        // on a narrow window above the scrim, as the sidebar beside it is (_sidebar.tsx)
+        isWindowNarrow ? "z-[28]" : "z-[21]",
         {
           "opacity-100": isExtendedSidebarOpened,
           "hidden opacity-0": !isExtendedSidebarOpened,

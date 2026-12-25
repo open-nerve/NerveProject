@@ -6,6 +6,7 @@
     "add_reaction": "添加表情回应",
     "toasts": "消息提示",
     "app_sidebar": {
+      "close": "收起侧边栏",
       "toggle": "切换侧边栏"
     },
     "project_icon": "项目图标",

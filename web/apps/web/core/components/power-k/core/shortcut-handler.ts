@@ -63,10 +63,10 @@ function isTypingInInput(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether the event's target is in an open dialog, menu or list. The keys that type a character are that one's (a menu
- * goes to the item so named): the page behind it takes none of them.
+ * Whether the event's target is in an open dialog, menu or list. Escape, which closes that one, and the keys that type a
+ * character are its own (a menu goes to the item so named): the page behind it takes none of them.
  */
-function isInOverlay(target: EventTarget | null): boolean {
+export function isInOverlay(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
 }
 

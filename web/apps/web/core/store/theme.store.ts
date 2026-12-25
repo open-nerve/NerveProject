@@ -101,8 +101,8 @@ export class ThemeStore implements IThemeStore {
   };
 
   /**
-   * Close the sidebar on a narrow window, for the page under it: pressed, or gone to from the sidebar. On a wide window
-   * it stays as the user has it
+   * Close the sidebar on a narrow window: at a press on the scrim behind it or Escape, or as another page is gone to. On a
+   * wide window it stays as the user has it
    */
   closeNarrowSidebar = () => {
     this.narrowSidebarCollapsed = true;

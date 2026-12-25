@@ -11,6 +11,16 @@ import { useTranslation } from "@nerve/i18n";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { IconButton } from "@nerve/propel/icon-button";
 
+/**
+ * Gives the focus to the toggle that shows once the sidebar has opened or closed: its own, or the header's. What had it
+ * goes with the sidebar (which is inert as it closes) or with the header's toggle, and would leave it to the page's body.
+ */
+export function focusSidebarToggle() {
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>("[data-sidebar-toggle]:not([inert] [data-sidebar-toggle])")?.focus()
+  );
+}
+
 export const AppSidebarToggleButton = observer(function AppSidebarToggleButton() {
   // store hooks
   const { toggleSidebar } = useAppTheme();
@@ -25,11 +35,7 @@ export const AppSidebarToggleButton = observer(function AppSidebarToggleButton()
       data-sidebar-toggle=""
       onClick={() => {
         toggleSidebar();
-        // the toggle pressed goes (the sidebar's inert as the sidebar collapses, the header's away as it opens), so the
-        // focus goes on to the toggle that comes in its place, not to the page's body
-        requestAnimationFrame(() =>
-          document.querySelector<HTMLElement>("[data-sidebar-toggle]:not([inert] [data-sidebar-toggle])")?.focus()
-        );
+        focusSidebarToggle();
       }}
     />
   );
