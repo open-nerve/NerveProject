@@ -14,7 +14,7 @@ import { DirectoryReadError, useDirectoryRead } from "@/components/issues/issue-
 import { WorkItemLabelSelectBase } from "@/components/issues/select/base";
 
 export interface IIssueLabelSelect {
-  disabled?: boolean;
+  busy: boolean;
   workspaceSlug: string;
   projectId: string;
   issueId: string;
@@ -24,7 +24,7 @@ export interface IIssueLabelSelect {
 }
 
 export const IssueLabelSelect = observer(function IssueLabelSelect(props: IIssueLabelSelect) {
-  const { disabled, workspaceSlug, projectId, issueId, values, onSelect, onAddLabel } = props;
+  const { busy, workspaceSlug, projectId, issueId, values, onSelect, onAddLabel } = props;
   const { t } = useTranslation();
   const { fetchProjectLabels, getProjectLabels, getLabelById } = useLabel();
   const {
@@ -43,7 +43,7 @@ export const IssueLabelSelect = observer(function IssueLabelSelect(props: IIssue
     <WorkItemLabelSelectBase
       grouped={false}
       issueName={getIssueById(issueId)?.name}
-      disabled={disabled}
+      busy={busy}
       value={values}
       onChange={onSelect}
       onCreateLabel={onAddLabel}

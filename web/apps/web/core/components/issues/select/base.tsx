@@ -18,6 +18,8 @@ import type { IssueLabelCreation } from "@/components/labels/use-label-changes";
 export type TWorkItemLabelSelectBaseProps = {
   buttonClassName?: string;
   buttonContainerClassName?: string;
+  /** The caller has a change of the value on its way, not picked here: the picker waits for it as for its own. */
+  busy?: boolean;
   className?: string;
   optionsClassName?: string;
   issueName?: string;
@@ -54,6 +56,7 @@ function PickerLifetime(props: { opened: () => void; closed: () => void }) {
 
 export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase(props: TWorkItemLabelSelectBaseProps) {
   const {
+    busy = false,
     buttonClassName,
     buttonContainerClassName,
     className,
@@ -83,6 +86,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
   const [nameError, setNameError] = useState<string>();
   const errorId = useId();
   const [submitting, setSubmitting] = useState(false);
+  const waiting = busy || submitting;
   const owner = useRef<symbol | null>(null);
   const pending = useRef<symbol | null>(null);
   const [reference, setReference] = useState<HTMLButtonElement | null>(null);
@@ -111,7 +115,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
         ) ?? []
       ).map((item) => item.label);
   const begin = () => {
-    if (disabled || pending.current || !owner.current) return;
+    if (disabled || busy || pending.current || !owner.current) return;
     const current = owner.current;
     pending.current = current;
     setSubmitting(true);
@@ -160,19 +164,19 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
       finish(current);
     }
   };
-  // While a selection is out, begin() takes no other. Headless UI's options do not follow the Combobox's disabled, so
-  // each option is disabled too (aria-disabled): one that looked enabled took a click the picker then dropped.
+  // While a selection is out, begin() takes no other, and each option says so (aria-disabled): one that looked enabled
+  // took a click the picker then dropped. The search is not disabled with them: it has the focus, and keeps it.
   const option = (label: Label) => (
     <Combobox.Option
       key={label.id}
       as="li"
       value={label.id}
-      disabled={disabled || submitting}
-      className={({ active, disabled: busy }) =>
+      disabled={disabled || waiting}
+      className={({ active, disabled: unavailable }) =>
         cn(
           "flex cursor-pointer items-center justify-between gap-2 truncate rounded-sm px-1 py-1.5 text-secondary select-none",
           active && "bg-layer-1",
-          busy && "cursor-not-allowed opacity-60"
+          unavailable && "cursor-not-allowed opacity-60"
         )
       }
     >
@@ -194,7 +198,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
           <Popover.Button
             type="button"
             ref={setReference}
-            disabled={disabled || submitting}
+            aria-busy={waiting}
+            disabled={disabled}
             tabIndex={tabIndex}
             aria-label={issueName ? `${t("common.labels")}: ${issueName}` : t("common.labels")}
             className={cn(
@@ -256,7 +261,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
             <Combobox
               multiple
               value={value}
-              disabled={disabled || submitting}
+              disabled={disabled}
               onChange={(ids: string[]) => {
                 void select(ids);
               }}
@@ -316,12 +321,12 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
                           );
                         })}
                       </ul>
-                    ) : submitting ? (
+                    ) : waiting ? (
                       <LoadingOutline className="h-3.5 w-3.5 animate-spin" />
                     ) : createLabelEnabled ? (
                       <button
                         type="button"
-                        disabled={disabled || submitting || !query.trim()}
+                        disabled={disabled || !query.trim()}
                         onClick={() => {
                           void create();
                         }}

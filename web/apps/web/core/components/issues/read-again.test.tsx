@@ -10,6 +10,7 @@ import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, type Call } from "@/lib/auth/fake-nerve";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf } from "@/store/issue/fake-issues";
+import { labelOf } from "@/store/project/fake-projects";
 import type { RootStore } from "@/store/root.store";
 import { bodyImagesTab } from "./fake-body-images";
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "images" } }, publicClient: {} }));
@@ -120,6 +121,37 @@ it.each(KINDS)("%s: what is changed elsewhere shows in the same controls, once i
     ...(kind === "intake" ? [] : ["Dec 01, 2026"]),
     "Dec 24, 2026",
   ]);
+});
+
+it.each(KINDS)("%s: the labels stay in use while one is taken off, and until that is followed", async (kind) => {
+  const labels = [labelOf(tab.project, "Bug", 1), labelOf(tab.project, "UI", 2)];
+  const { respond } = tab.nerve;
+  tab.nerve.respond = (call) =>
+    call.path.endsWith("/labels") ? call.answer(json(200, { data: labels })) : respond!(call);
+  await act(async () => void (await tab.app.label.fetchProjectLabels("A")));
+  const label_ids = labels.map(({ id }) => id);
+  tab.control.core = (call) => call.answer(json(200, { ...tab.canonical(), label_ids }));
+  await act(async () => void (await tab.app.issue.issues.refreshAuthoritative(tab.issue.id)));
+  await open(kind);
+  const patches: Call[] = [];
+  tab.control.patch = (call) => void patches.push(call);
+  const chip = (name: string) =>
+    [...document.querySelectorAll("button")].find((button) => button.textContent === name && !button.ariaLabel);
+  const group = chip("Bug")!.closest("[aria-busy]")!;
+  const shown = () => [group.getAttribute("aria-busy"), group.querySelectorAll(":disabled").length, !!chip("Bug")];
+  expect(shown()).toEqual(["false", 0, true]);
+  await press(chip("Bug")!);
+  await waitForPickerDOM(() => patches.length === 1, "the change");
+  expect(shown(), "while it is made").toEqual(["true", 0, true]);
+  await press(chip("UI")!);
+  expect(patches).toHaveLength(1);
+  await act(async () =>
+    patches[0]!.answer(
+      json(200, { ...tab.canonical(), label_ids: [labels[1]!.id], updated_at: "2027-01-01T00:00:00Z" })
+    )
+  );
+  await settled();
+  expect([...shown(), chip("UI")!.isConnected]).toEqual(["false", 0, false, true]);
 });
 
 const words = () => document.body.textContent!;

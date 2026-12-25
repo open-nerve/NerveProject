@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { tab, host, renderer, changed, choices, posts, open, enter } from "./fake-issue-properties";
+import { tab, host, renderer, changed, choices, namedButton, posts, open, enter } from "./fake-issue-properties";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
+import { issueDetailOf } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -186,6 +187,9 @@ it.each(choices)("$name shows its options disabled while a selection is out, the
   expect(changed).toHaveBeenCalledExactlyOnceWith([labels[0]!.id]);
   // One write at a time: while it is out the picker takes no selection, and each option says so.
   expect(options().map((option) => option.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+  // The search keeps the focus, for the next one, and neither it nor the button that opened the list turns grey.
+  const [search, trigger] = [document.querySelector("input")!, host.querySelector("button")!];
+  expect([search.disabled, document.activeElement === search, trigger.disabled]).toEqual([false, true, false]);
   await press("Second");
   expect(changed).toHaveBeenCalledTimes(1);
   await act(async () => write.answer());
@@ -193,6 +197,40 @@ it.each(choices)("$name shows its options disabled while a selection is out, the
   await press("Second");
   expect(changed).toHaveBeenCalledTimes(2);
   expect(changed).toHaveBeenLastCalledWith([labels[1]!.id]);
+});
+
+it("while a label is taken off a work item, its others and the picker's say that they wait for that, then take the next", async () => {
+  const labels = [labelOf(tab.project, "First", 1), labelOf(tab.project, "Second", 2)];
+  const ids = labels.map(({ id }) => id);
+  tab.nerve.respond = (call) => {
+    if (call.method === "GET" && call.path.endsWith("/labels")) call.answer(json(200, { data: labels }));
+  };
+  await tab.app.label.fetchProjectLabels("A");
+  tab.nerve.calls.length = 0;
+  tab.app.issue.issues.acceptRead({ ...issueDetailOf("x"), label_ids: ids }, tab.app.issue.captureRead());
+  const write = heldChange<void>();
+  changed.mockReturnValueOnce(write.sent);
+  await act(async () => renderer.render(choices[2]!.view()));
+  const chips = labels.map(({ name }) => namedButton(name));
+  const waiting = () => [...chips, ...options()].map((control) => control.getAttribute("aria-disabled"));
+  await act(async () => {
+    chips[0]!.focus();
+    chips[0]!.click();
+  });
+  expect(changed).toHaveBeenCalledExactlyOnceWith([ids[1]]);
+  expect(document.activeElement).toBe(chips[0]);
+  await act(async () => {
+    host.querySelector<HTMLButtonElement>('button[aria-label^="common.labels"]')!.click();
+    await vi.advanceTimersByTimeAsync(20);
+  });
+  expect(waiting()).toEqual(["true", "true", "true", "true"]);
+  await press("Second");
+  await act(async () => chips[1]!.click());
+  expect(changed).toHaveBeenCalledTimes(1);
+  await act(async () => write.answer());
+  expect(waiting()).toEqual([null, null, null, null]);
+  await press("Second");
+  expect(changed).toHaveBeenLastCalledWith([ids[0]]);
 });
 
 it("a refused row replacement after its popup closed cannot toast into the next opening", async () => {

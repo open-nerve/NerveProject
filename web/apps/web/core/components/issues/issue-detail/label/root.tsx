@@ -67,14 +67,15 @@ const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel
   );
 
   return (
-    <div className="relative flex min-h-7.5 w-full flex-wrap items-center gap-1 px-2">
+    <div aria-busy={submitting} className="relative flex min-h-7.5 w-full flex-wrap items-center gap-1 px-2">
       <LabelList
         workspaceSlug={workspaceSlug}
         projectId={projectId}
         issueId={issueId}
         values={issue?.label_ids || []}
         labelOperations={labelOperations}
-        disabled={disabled || submitting}
+        disabled={disabled}
+        busy={submitting}
       />
 
       {!disabled && (
@@ -82,7 +83,7 @@ const IssueLabelContent = observer(function IssueLabelContent(props: TIssueLabel
           workspaceSlug={workspaceSlug}
           projectId={projectId}
           issueId={issueId}
-          disabled={submitting}
+          busy={submitting}
           values={issue?.label_ids || []}
           labelOperations={labelOperations}
         />

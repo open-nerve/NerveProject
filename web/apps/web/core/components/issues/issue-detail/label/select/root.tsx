@@ -9,7 +9,7 @@ import type { TLabelOperations } from "../root";
 import { IssueLabelSelect } from "./label-select";
 
 type TIssueLabelSelectRoot = {
-  disabled?: boolean;
+  busy: boolean;
   workspaceSlug: string;
   projectId: string;
   issueId: string;
@@ -18,7 +18,7 @@ type TIssueLabelSelectRoot = {
 };
 
 export function IssueLabelSelectRoot(props: TIssueLabelSelectRoot) {
-  const { disabled, workspaceSlug, projectId, issueId, values, labelOperations } = props;
+  const { busy, workspaceSlug, projectId, issueId, values, labelOperations } = props;
 
   const handleLabel = async (_labelIds: string[]) => {
     await labelOperations.updateIssue(workspaceSlug, projectId, issueId, { label_ids: _labelIds });
@@ -27,7 +27,7 @@ export function IssueLabelSelectRoot(props: TIssueLabelSelectRoot) {
   return (
     <IssueLabelSelect
       key={JSON.stringify([workspaceSlug, projectId, issueId])}
-      disabled={disabled}
+      busy={busy}
       workspaceSlug={workspaceSlug}
       projectId={projectId}
       issueId={issueId}

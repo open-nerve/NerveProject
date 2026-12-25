@@ -19,17 +19,18 @@ type TLabelListItem = {
   values: string[];
   labelOperations: TLabelOperations;
   disabled: boolean;
+  busy: boolean;
 };
 
 export const LabelListItem = observer(function LabelListItem(props: TLabelListItem) {
-  const { workspaceSlug, projectId, issueId, labelId, values, labelOperations, disabled } = props;
+  const { workspaceSlug, projectId, issueId, labelId, values, labelOperations, disabled, busy } = props;
   // hooks
   const { getLabelById } = useLabel();
 
   const label = getLabelById(labelId);
 
   const handleLabel = async () => {
-    if (values && !disabled) {
+    if (values && !disabled && !busy) {
       const currentLabels = values.filter((_labelId) => _labelId !== labelId);
       await labelOperations.updateIssue(workspaceSlug, projectId, issueId, { label_ids: currentLabels });
     }
@@ -43,6 +44,7 @@ export const LabelListItem = observer(function LabelListItem(props: TLabelListIt
       key={labelId}
       onClick={() => void handleLabel().catch(() => undefined)}
       disabled={disabled}
+      aria-disabled={busy || undefined}
     >
       <LabelsFilled className="size-3" color={label.color ?? "#000000"} />
       <span className="text-body-xs-regular">{label.name}</span>

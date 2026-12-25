@@ -17,10 +17,12 @@ type TLabelList = {
   values: string[];
   labelOperations: TLabelOperations;
   disabled: boolean;
+  /** A change of them is on its way: another waits for it. */
+  busy: boolean;
 };
 
 export const LabelList = observer(function LabelList(props: TLabelList) {
-  const { workspaceSlug, projectId, issueId, values, labelOperations, disabled } = props;
+  const { workspaceSlug, projectId, issueId, values, labelOperations, disabled, busy } = props;
   const issueLabels = values || undefined;
 
   if (!issueId || !issueLabels) return <></>;
@@ -36,6 +38,7 @@ export const LabelList = observer(function LabelList(props: TLabelList) {
           values={issueLabels}
           labelOperations={labelOperations}
           disabled={disabled}
+          busy={busy}
         />
       ))}
     </>
