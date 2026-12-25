@@ -18,11 +18,10 @@ import (
 // another joins it (postgres.TxManager), so the kind that counts is the
 // outermost's: an event's subscribers wait as the write that publishes it.
 type transactions struct {
-	// requests are what a request of the API writes, and what it reads
-	// under locks: each of their waits for a lock ends at
-	// database.lock_timeout, and the request is answered 503 server_busy
-	// (busyTx) while it still can be, rather than fail at its deadline,
-	// holding a connection until then.
+	// requests are what a request of the API writes: each of their waits
+	// for a lock ends at database.lock_timeout, and the request is answered
+	// 503 server_busy (busyTx) while it still can be, rather than fail at
+	// its deadline, holding a connection until then.
 	requests shared.TxManager
 	// jobs are the background jobs' that want the rows requests do: their
 	// waits end as the requests', but with PostgreSQL's error, which fails
@@ -33,8 +32,9 @@ type transactions struct {
 	// budget: no request waits behind them for an answer, and a wait given
 	// up would only be begun again, by the job's retry or its next run.
 	patient shared.TxManager
-	// snapshots are what a request, or a delivery, reads without a lock:
-	// each its own read-only snapshot, all of its statements in it.
+	// snapshots are what a request, or a delivery, reads: each its own
+	// read-only snapshot, all of its statements in it. They take no row lock
+	// and so wait for no write.
 	snapshots shared.TxManager
 }
 

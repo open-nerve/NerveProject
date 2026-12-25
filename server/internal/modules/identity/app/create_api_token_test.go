@@ -40,7 +40,12 @@ func newCredentialFixture() *credentialFixture {
 }
 
 func (f *credentialFixture) lock() app.CredentialLock {
-	return app.CredentialLock{Locker: f.creds, Sessions: f.creds, APITokens: f.tokens}
+	return app.CredentialLock{Locker: f.creds, Check: f.check()}
+}
+
+// check is that lock's check, as a read asks it, without the lock.
+func (f *credentialFixture) check() app.CredentialCheck {
+	return app.CredentialCheck{Sessions: f.creds, APITokens: f.tokens}
 }
 
 func (f *credentialFixture) logger() *slog.Logger { return slog.New(slog.NewJSONHandler(f.logs, nil)) }

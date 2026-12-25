@@ -302,40 +302,6 @@ func (q *Queries) LockWorkspaceInvitations(ctx context.Context, workspaceID uuid
 	return items, nil
 }
 
-const shareInvitationPreview = `-- name: ShareInvitationPreview :one
-SELECT i.workspace_id, w.logo_asset_id, i.id, i.role, i.responded_at, w.name AS workspace_name, w.slug AS workspace_slug
-FROM workspace_member_invites i
-JOIN workspaces w ON w.id = i.workspace_id
-WHERE i.id = $1 AND i.deleted_at IS NULL AND w.deleted_at IS NULL
-FOR SHARE OF i
-`
-
-type ShareInvitationPreviewRow struct {
-	WorkspaceID   uuid.UUID
-	LogoAssetID   *uuid.UUID
-	ID            uuid.UUID
-	Role          int16
-	RespondedAt   *time.Time
-	WorkspaceName string
-	WorkspaceSlug string
-}
-
-// The caller already holds the workspace share lock; only the invitation is locked here.
-func (q *Queries) ShareInvitationPreview(ctx context.Context, id uuid.UUID) (ShareInvitationPreviewRow, error) {
-	row := q.db.QueryRow(ctx, shareInvitationPreview, id)
-	var i ShareInvitationPreviewRow
-	err := row.Scan(
-		&i.WorkspaceID,
-		&i.LogoAssetID,
-		&i.ID,
-		&i.Role,
-		&i.RespondedAt,
-		&i.WorkspaceName,
-		&i.WorkspaceSlug,
-	)
-	return i, err
-}
-
 const updateInvitationRole = `-- name: UpdateInvitationRole :one
 UPDATE workspace_member_invites
 SET role = $1, updated_by_id = $2, updated_at = $3

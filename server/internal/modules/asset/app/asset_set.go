@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
+// assetSetBatch bounds the ids one statement reads or locks.
 const assetSetBatch = 1000
 
 // The owner already holds its parent locks. Collect every candidate before this

@@ -65,7 +65,7 @@ func (u *UpdateWorkspace) Execute(ctx context.Context, slug string, p domain.Wor
 			return err
 		}
 		updated.Role = grant.WorkspaceRole
-		list, err := withWorkspaceImages(ctx, u.d.Images, []domain.Workspace{updated})
+		list, err := withWorkspaceImages(ctx, u.d.Images, actor.UserID, []domain.Workspace{updated})
 		if err != nil {
 			return err
 		}

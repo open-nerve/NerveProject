@@ -389,7 +389,7 @@
           "asset"
         ],
         "summary": "Get an address that reads a file",
-        "description": "An address that answers the file's bytes to a GET without a token, until expires_at: the next full hour in UTC, or the one after it when less than five minutes are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.\n\n**Problem codes**: 403 `forbidden`; 404 `asset.not_found`; 409 `asset.not_uploaded`, `asset.scope_changed`; 503 `server_busy`; and those of any request.",
+        "description": "An address that answers the file's bytes to a GET without a token, until expires_at, 5 to 65 minutes from now; the addresses one account gets share that moment until less than five minutes of it are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.\n\n**Problem codes**: 403 `forbidden`; 404 `asset.not_found`; 409 `asset.not_uploaded`, `asset.scope_changed`; and those of any request.",
         "security": [
           {
             "bearer": []
@@ -399,8 +399,7 @@
           "forbidden",
           "asset.not_found",
           "asset.scope_changed",
-          "asset.not_uploaded",
-          "server_busy"
+          "asset.not_uploaded"
         ],
         "responses": {
           "200": {
@@ -579,15 +578,13 @@
           "identity"
         ],
         "summary": "Read the caller's account",
-        "description": "The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.\n\n**Problem codes**: 503 `server_busy`; and those of any request.",
+        "description": "The account the credential acts as, a session's or a personal access token's, with short-lived URLs of its profile images and when they expire.\n\n**Problem codes**: those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
-        "x-problem-codes": [
-          "server_busy"
-        ],
+        "x-problem-codes": [],
         "responses": {
           "200": {
             "description": "The caller's account.",
@@ -1044,15 +1041,13 @@
           "workspace"
         ],
         "summary": "List the caller's workspaces",
-        "description": "The workspaces of which the caller is an active member, each with the caller's role and the number of active members, by name and then by id. The whole collection at once: collections are not paginated.\n\n**Problem codes**: 503 `server_busy`; and those of any request.",
+        "description": "The workspaces of which the caller is an active member, each with the caller's role and the number of active members, by name and then by id. The whole collection at once: collections are not paginated.\n\n**Problem codes**: those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
-        "x-problem-codes": [
-          "server_busy"
-        ],
+        "x-problem-codes": [],
         "responses": {
           "200": {
             "description": "The caller's workspaces.",
@@ -1126,15 +1121,14 @@
           "workspace"
         ],
         "summary": "Read a workspace",
-        "description": "A workspace that does not exist, is deleted, or of which the caller is not an active member answers the same workspace.not_found.\n\n**Problem codes**: 404 `workspace.not_found`; 503 `server_busy`; and those of any request.",
+        "description": "A workspace that does not exist, is deleted, or of which the caller is not an active member answers the same workspace.not_found.\n\n**Problem codes**: 404 `workspace.not_found`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "workspace.not_found",
-          "server_busy"
+          "workspace.not_found"
         ],
         "responses": {
           "200": {
@@ -1239,15 +1233,14 @@
           "workspace"
         ],
         "summary": "List a workspace's members",
-        "description": "Every membership of the workspace, those that ended too (is_active false), in the order they began, then by id, each with the member's public profile. For any active member. The addresses are shown to admins and members; to a guest every address is null, his own too. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.\n\n**Problem codes**: 404 `workspace.not_found`; 503 `server_busy`; and those of any request.",
+        "description": "Every membership of the workspace, those that ended too (is_active false), in the order they began, then by id, each with the member's public profile. For any active member. The addresses are shown to admins and members; to a guest every address is null, his own too. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.\n\n**Problem codes**: 404 `workspace.not_found`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "workspace.not_found",
-          "server_busy"
+          "workspace.not_found"
         ],
         "responses": {
           "200": {
@@ -1482,7 +1475,7 @@
           "workspace"
         ],
         "summary": "Show an invitation to whoever holds its link",
-        "description": "Public: the link's token stands for a credential, and the answer is the same with a bearer token or without one. It shows the invitation's role, whether it was declined, and its workspace's name and slug; never the address invited. A token that is not the invitation's, and an invitation that does not exist, is deleted or accepted, answer the same workspace.invitation_not_found. Requests are limited per client IP.\n\n**Problem codes**: 404 `workspace.invitation_not_found`; 503 `server_busy`; and those of any request.",
+        "description": "Public: the link's token stands for a credential, and the answer is the same with a bearer token or without one. It shows the invitation's role, whether it was declined, and its workspace's name and slug; never the address invited. A token that is not the invitation's, and an invitation that does not exist, is deleted or accepted, answer the same workspace.invitation_not_found. Requests are limited per client IP.\n\n**Problem codes**: 404 `workspace.invitation_not_found`; and those of any request.",
         "security": [],
         "parameters": [
           {
@@ -1496,8 +1489,7 @@
           }
         ],
         "x-problem-codes": [
-          "workspace.invitation_not_found",
-          "server_busy"
+          "workspace.invitation_not_found"
         ],
         "responses": {
           "200": {
@@ -1811,15 +1803,14 @@
           "project"
         ],
         "summary": "List a workspace's projects that the caller sees",
-        "description": "The workspace's projects that the caller sees, each as he sees it: every one, to its admins; to its members, the public ones and those they are members of; to its guests, those they are members of. The archived projects are left out, unless archived is true, which lists them alone. By each project's place in the caller's sidebar, the projects without a place in it last, then by name. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.\n\n**Problem codes**: 404 `workspace.not_found`; 503 `server_busy`; and those of any request.",
+        "description": "The workspace's projects that the caller sees, each as he sees it: every one, to its admins; to its members, the public ones and those they are members of; to its guests, those they are members of. The archived projects are left out, unless archived is true, which lists them alone. By each project's place in the caller's sidebar, the projects without a place in it last, then by name. A workspace that does not exist, is deleted, or of which the caller is not an active member answers workspace.not_found. The whole collection at once: collections are not paginated.\n\n**Problem codes**: 404 `workspace.not_found`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "workspace.not_found",
-          "server_busy"
+          "workspace.not_found"
         ],
         "parameters": [
           {
@@ -1959,15 +1950,14 @@
           "project"
         ],
         "summary": "Read a project",
-        "description": "For whoever sees the project: its active members, the workspace's admins, and for a public project the workspace's members too; a caller who is not its member reads it with member_role and sort_order null. An archived project is read as any other, with its archived_at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; so does one whose workspace he is not an active member of.\n\n**Problem codes**: 404 `project.not_found`; 503 `server_busy`; and those of any request.",
+        "description": "For whoever sees the project: its active members, the workspace's admins, and for a public project the workspace's members too; a caller who is not its member reads it with member_role and sort_order null. An archived project is read as any other, with its archived_at. A project that does not exist, is deleted, or that the caller does not see answers project.not_found; so does one whose workspace he is not an active member of.\n\n**Problem codes**: 404 `project.not_found`; and those of any request.",
         "security": [
           {
             "bearer": []
           }
         ],
         "x-problem-codes": [
-          "project.not_found",
-          "server_busy"
+          "project.not_found"
         ],
         "responses": {
           "200": {

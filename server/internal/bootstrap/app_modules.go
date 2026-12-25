@@ -128,10 +128,10 @@ func (w *wiring) webhookModule() *webhook.Module {
 
 func (w *wiring) projectModule() *project.Module {
 	return project.New(project.Deps{
-		Caller: w.identityPorts.CredentialLock, ImageGate: projectImageGate{gate: w.projectWrites},
+		Caller: w.identityPorts.CredentialLock, CallerCheck: w.identityPorts.CredentialCheck, ImageGate: projectImageGate{gate: w.projectWrites},
 		ImageBindings: projectImageBindings{bindings: w.imageBindings}, Images: projectImageReader{images: w.imageReader},
 		Events: w.events,
-		Pool:   w.pool, Tx: w.tx.requests, Clock: w.businessClock, Authorizer: w.authorizer,
+		Pool:   w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, Clock: w.businessClock, Authorizer: w.authorizer,
 		Workspaces:   projectWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
 		Members:      w.workspacePorts.WorkspaceMembers,
 		Issues:       w.issuePorts.IssueCascade,
@@ -144,11 +144,12 @@ func (w *wiring) workspaceModule() *workspace.Module {
 	return workspace.New(workspace.Deps{
 		ImageBindings: workspaceImageBindings{bindings: w.imageBindings}, Images: workspaceImageReader{images: w.imageReader}, MemberAvatars: memberAvatarReader{images: w.imageReader},
 		Events: w.events,
-		Pool:   w.pool, Tx: w.tx.requests, Clock: w.businessClock, Logger: w.logger, Authorizer: w.authorizer,
+		Pool:   w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, Clock: w.businessClock, Logger: w.logger, Authorizer: w.authorizer,
 		Accounts:        workspaceAccounts{accounts: w.identityPorts.Accounts},
 		Profiles:        workspaceProfiles{profiles: w.identityPorts.PublicProfiles},
 		InvitationMAC:   w.invitations,
 		CallerLock:      w.identityPorts.CredentialLock,
+		CallerCheck:     w.identityPorts.CredentialCheck,
 		Projects:        w.proj.Cascade(),
 		CreationEnabled: w.cfg.Workspace.CreationEnabled,
 	})
@@ -161,6 +162,7 @@ func (w *wiring) identityModule() (*identity.Module, error) {
 		Images:          profileImageReader{images: w.imageReader},
 		Pool:            w.pool,
 		Tx:              w.tx.requests,
+		ReadTx:          w.tx.snapshots,
 		Clock:           w.businessClock,
 		Logger:          w.logger,
 		SignupPolicy:    signupPolicy{enabled: w.cfg.Auth.SignupEnabled, invitations: w.ws.SignupInvitations()},
@@ -194,7 +196,7 @@ func (w *wiring) auditModule() *audit.Module {
 func (w *wiring) assetModule() (*asset.Module, error) {
 	return asset.New(asset.Deps{Events: w.events, Files: w.cfg.Files, RuntimeNow: w.assets.runtimeNow, Transfer: w.assets.transfer, Sealing: w.assets.sealing, Ports: w.assetPorts, Objects: w.assets.store, Inventory: w.assets.store, Temporary: w.assets.store, JobTx: w.tx.patient,
 		PurgeAfter: w.cfg.Cleanup.PurgeAfter,
-		ReadTx:     w.tx.snapshots, UploadSigner: w.assets.store, ReadSigner: w.assets.store,
+		ReadTx:     w.tx.snapshots, CallerCheck: w.identityPorts.CredentialCheck, UploadSigner: w.assets.store, ReadSigner: w.assets.store,
 		Parents: assetParentReader{workspaces: w.workspacePorts.AssetParents, projects: w.projectPorts.AssetParents, issues: w.issuePorts.AssetParents},
 		Access:  assetapp.AccessDeps{Hosts: assetHostAccess{workspaces: w.ws.AssetAccess(), projects: w.proj.AssetAccess(), issues: w.issues.AssetAccess()}, Workspaces: assetWorkspaceLocks{parents: w.workspacePorts.AssetParents}, Projects: assetProjectLocks{projects: w.projectPorts.IssueProjects}, Drafts: assetDraftLocks{parents: w.issuePorts.AssetParents}, Caller: w.identityPorts.CredentialLock, Gate: forAssetWrites(w.projectWrites), Tx: w.tx.requests, CredentialClock: w.businessClock, Clock: w.businessClock},
 	})

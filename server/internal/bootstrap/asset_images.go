@@ -28,7 +28,7 @@ func (p profileImageBindings) ApplyImageBindings(ctx context.Context, q identity
 
 type profileImageReader struct{ images asset.ImageReader }
 
-func (p profileImageReader) ReadProfileImages(ctx context.Context, refs []identity.ProfileImageReference) (map[uuid.UUID]identity.ImageURL, error) {
+func (p profileImageReader) ReadProfileImages(ctx context.Context, viewer uuid.UUID, refs []identity.ProfileImageReference) (map[uuid.UUID]identity.ImageURL, error) {
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.AvatarAssetID != nil {
@@ -38,7 +38,7 @@ func (p profileImageReader) ReadProfileImages(ctx context.Context, refs []identi
 			query = append(query, asset.ImageReference{AssetID: *ref.CoverImageAssetID, Purpose: assetdomain.UserCover, UserID: ref.UserID})
 		}
 	}
-	images, err := p.images.ReadBoundImages(ctx, query)
+	images, err := p.images.ReadBoundImages(ctx, viewer, query)
 	if err != nil {
 		return nil, err
 	}
@@ -65,14 +65,14 @@ func (p workspaceImageBindings) ApplyImageBindings(ctx context.Context, q worksp
 
 type workspaceImageReader struct{ images asset.ImageReader }
 
-func (p workspaceImageReader) ReadWorkspaceImages(ctx context.Context, refs []workspace.WorkspaceImageReference) (map[uuid.UUID]workspace.ImageURL, error) {
+func (p workspaceImageReader) ReadWorkspaceImages(ctx context.Context, viewer uuid.UUID, refs []workspace.WorkspaceImageReference) (map[uuid.UUID]workspace.ImageURL, error) {
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.LogoAssetID != nil {
 			query = append(query, asset.ImageReference{AssetID: *ref.LogoAssetID, Purpose: assetdomain.WorkspaceLogo, WorkspaceID: ref.WorkspaceID})
 		}
 	}
-	images, err := p.images.ReadBoundImages(ctx, query)
+	images, err := p.images.ReadBoundImages(ctx, viewer, query)
 	if err != nil {
 		return nil, err
 	}
@@ -85,14 +85,14 @@ func (p workspaceImageReader) ReadWorkspaceImages(ctx context.Context, refs []wo
 
 type memberAvatarReader struct{ images asset.ImageReader }
 
-func (p memberAvatarReader) ReadMemberAvatars(ctx context.Context, refs []workspace.MemberAvatarReference) (map[uuid.UUID]workspace.ImageURL, error) {
+func (p memberAvatarReader) ReadMemberAvatars(ctx context.Context, viewer uuid.UUID, refs []workspace.MemberAvatarReference) (map[uuid.UUID]workspace.ImageURL, error) {
 	var query []asset.ImageReference
 	for _, ref := range refs {
 		if ref.AssetID != nil {
 			query = append(query, asset.ImageReference{AssetID: *ref.AssetID, Purpose: assetdomain.UserAvatar, UserID: ref.UserID})
 		}
 	}
-	images, err := p.images.ReadBoundImages(ctx, query)
+	images, err := p.images.ReadBoundImages(ctx, viewer, query)
 	if err != nil {
 		return nil, err
 	}

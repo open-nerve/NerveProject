@@ -132,7 +132,7 @@ export interface paths {
         };
         /**
          * Get an address that reads a file
-         * @description An address that answers the file's bytes to a GET without a token, until expires_at: the next full hour in UTC, or the one after it when less than five minutes are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.
+         * @description An address that answers the file's bytes to a GET without a token, until expires_at, 5 to 65 minutes from now; the addresses one account gets share that moment until less than five minutes of it are left. For whoever may read the file (getAsset). The address works for anyone who has it, and until then even once the caller may no longer read the file. An attachment is answered as a download; an image of a text, an account, a workspace or a project can be shown in a page. A file not confirmed answers asset.not_uploaded.
          */
         get: operations["resolveAssetContent"];
         put?: never;

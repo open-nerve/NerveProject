@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 	"testing"
 	"uuid"
@@ -13,163 +12,92 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type workspaceImageRows struct {
-	*fakeWorkspaces
-	onShare             func()
-	ids, locked         []uuid.UUID
-	shareErr            error
-	listCalls, listFail int
-	listErr             error
-}
-
-func (f *workspaceImageRows) ShareImageWorkspaces(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	f.log.add(ctx, "ShareImageWorkspaces %v", ids)
-	f.ids = slices.Clone(ids)
-	if f.onShare != nil {
-		f.onShare()
-	}
-	if f.shareErr != nil {
-		return nil, f.shareErr
-	}
-	if f.locked != nil {
-		return f.locked, nil
-	}
-	return ids, nil
-}
-func (f *workspaceImageRows) ListWorkspaces(ctx context.Context, id uuid.UUID) ([]domain.Workspace, error) {
-	f.listCalls++
-	if f.listCalls == f.listFail {
-		return nil, f.listErr
-	}
-	return f.fakeWorkspaces.ListWorkspaces(ctx, id)
-}
-
+// workspaceImageReader signs each logo it is asked for but unreadable's
+// (signedFor), inside a transaction only; err fails it.
 type workspaceImageReader struct {
-	refs []app.WorkspaceImageReference
-	err  error
+	unreadable uuid.UUID
+	err        error
 }
 
-func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (r *workspaceImageReader) ReadWorkspaceImages(ctx context.Context, viewer uuid.UUID, refs []app.WorkspaceImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	if ctx.Value(inTxKey{}) != true {
 		return nil, errors.New("image read escaped transaction")
 	}
-	r.refs = refs
-	return nil, r.err
+	if r.err != nil {
+		return nil, r.err
+	}
+	out := map[uuid.UUID]app.ImageURL{}
+	for _, ref := range refs {
+		if ref.LogoAssetID != nil && *ref.LogoAssetID != r.unreadable {
+			out[*ref.LogoAssetID] = app.ImageURL{URL: signedFor(*ref.LogoAssetID, viewer)}
+		}
+	}
+	return out, nil
 }
 
-// A second listing alone may include newly joined owners we did not lock, or
-// retain revoked candidates. Reverse ID/name ordering catches display reordering.
-func TestWorkspaceImagesCandidates(t *testing.T) {
-	low := domain.Workspace{ID: uuid.MustParse("00000000-0000-4000-8000-000000000001"), Name: "Z"}
-	high := domain.Workspace{ID: uuid.MustParse("00000000-0000-4000-8000-000000000003"), Name: "B"}
-	added := domain.Workspace{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), Name: "A"}
-	for _, tc := range []struct {
-		name   string
-		next   []domain.Workspace
-		want   []domain.Workspace
-		locked []uuid.UUID
-	}{
-		{"order", []domain.Workspace{high, low}, []domain.Workspace{high, low}, nil},
-		{"revoked", []domain.Workspace{high}, []domain.Workspace{high}, nil},
-		{"new membership", []domain.Workspace{added, high, low}, []domain.Workspace{high, low}, nil},
-		{"deleted while waiting", []domain.Workspace{high, low}, []domain.Workspace{high}, []uuid.UUID{high.ID}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := &workspaceImageRows{fakeWorkspaces: &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {high, low}}}, locked: tc.locked}
-			f.onShare = func() { f.lists[alice.ID] = tc.next }
-			images := &workspaceImageReader{}
-			uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerLock{log: f.log}, Images: images, Tx: &fakeTx{}, Clock: clockAt{at: clockNow}})
-			got, err := uc.Execute(as(alice))
-			if err != nil || !slices.Equal(got, tc.want) || !slices.Equal(f.ids, []uuid.UUID{low.ID, high.ID}) {
-				t.Fatal("candidate boundary/order", got, f.ids, err)
-			}
-			refs := make([]app.WorkspaceImageReference, len(tc.want))
-			for i, w := range tc.want {
-				refs[i] = app.WorkspaceImageReference{WorkspaceID: w.ID}
-			}
-			if !reflect.DeepEqual(images.refs, refs) {
-				t.Fatal("signed outside visible locked set", images.refs)
-			}
-			if f.log.calls[0] != "ListWorkspaces "+alice.ID.String()+" outside tx" || f.log.calls[1] != callerImageCall(alice) {
-				t.Fatal("account not first lock", f.log.calls)
-			}
-		})
+// signedFor is workspaceImageReader's URL of the image, shown to viewer.
+func signedFor(image, viewer uuid.UUID) string {
+	return "signed " + image.String() + " for " + viewer.String()
+}
+
+// Each workspace carries its own logo, signed for the caller, null when it
+// has none or one that may not be read, in the list's order: by name, not by
+// id.
+func TestWorkspaceImagesFollowTheList(t *testing.T) {
+	one, two, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	list := []domain.Workspace{
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000003"), Name: "A", LogoAssetID: &two},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000001"), Name: "B"},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000004"), Name: "C", LogoAssetID: &gone},
+		{ID: uuid.MustParse("00000000-0000-4000-8000-000000000002"), Name: "D", LogoAssetID: &one},
+	}
+	f := &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: list}}
+	uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: &fakeCallerCheck{log: f.log}, Images: &workspaceImageReader{unreadable: gone}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	got, err := uc.Execute(as(alice))
+	if err != nil || len(got) != len(list) {
+		t.Fatal(got, err)
+	}
+	for i, want := range []string{signedFor(two, alice.ID), "", "", signedFor(one, alice.ID)} {
+		url := ""
+		if got[i].Logo != nil {
+			url = got[i].Logo.URL
+		}
+		if got[i].ID != list[i].ID || url != want {
+			t.Errorf("workspace %d = %s with logo %q; want %s with %q", i, got[i].Name, url, list[i].Name, want)
+		}
 	}
 }
 
+// A read that fails at any step answers the failure as itself, and no
+// workspace: the caller's credential refused, which stops it before it reads
+// one; the read; the signing; the transaction's end.
 func TestWorkspaceImagesReadErrors(t *testing.T) {
 	failure := errors.New("image dependency failed")
-	for _, stage := range []string{"prelist", "caller", "share", "reread", "signer", "commit"} {
+	for _, stage := range []string{"caller", "read", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
-			f := &workspaceImageRows{fakeWorkspaces: &fakeWorkspaces{log: &callLog{}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}}}
-			caller := &fakeCallerLock{log: f.log}
-			images := &workspaceImageReader{}
-			tx := &fakeTx{}
+			f := &fakeWorkspaces{log: &callLog{}, workspaces: []domain.Workspace{acme}, lists: map[uuid.UUID][]domain.Workspace{alice.ID: {acme}}}
+			auth := &fakeAuthorizer{log: f.log, grants: map[grantKey]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
+			caller, images, tx := &fakeCallerCheck{log: f.log}, &workspaceImageReader{}, &fakeTx{}
 			switch stage {
-			case "prelist":
-				f.listFail = 1
-				f.listErr = failure
 			case "caller":
 				caller.err = failure
-			case "share":
-				f.shareErr = failure
-			case "reread":
-				f.listFail = 2
-				f.listErr = failure
+			case "read":
+				f.listErrs, f.slugErrs = map[uuid.UUID]error{alice.ID: failure}, map[string]error{"acme": failure}
 			case "signer":
 				images.err = failure
 			case "commit":
 				tx.commitErr = failure
 			}
-			uc := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: caller, Images: images, Tx: tx, Clock: clockAt{at: clockNow}})
-			got, err := uc.Execute(as(alice))
-			if err != failure || got != nil {
-				t.Fatal("error/partial collection", got, err)
+			list, err := app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: f, Caller: caller, Images: images, ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice))
+			if !errors.Is(err, failure) || list != nil {
+				t.Error("the list: a partial collection or another error", list, err)
 			}
-		})
-	}
-}
-
-func TestWorkspaceImagesGetRechecksCandidate(t *testing.T) {
-	for _, stage := range []string{"revoked", "deleted", "slug reused", "share failed", "read failed", "signer failed", "commit failed", "caller failed"} {
-		t.Run(stage, func(t *testing.T) {
-			failure := errors.New("failed read dependency")
-			f := &workspaceImageRows{fakeWorkspaces: &fakeWorkspaces{log: &callLog{}, workspaces: []domain.Workspace{acme}}}
-			auth := &fakeAuthorizer{log: f.log, grants: map[grantKey]shared.Grant{{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin}}}
-			caller := &fakeCallerLock{log: f.log}
-			images := &workspaceImageReader{}
-			tx := &fakeTx{}
-			want := error(domain.ErrNotFound)
-			switch stage {
-			case "revoked":
-				f.onShare = func() { delete(auth.grants, grantKey{alice.ID, acme.ID}) }
-			case "deleted":
-				f.locked = []uuid.UUID{}
-			case "slug reused":
-				f.onShare = func() {
-					f.workspaces[0].ID = beta.ID
-					auth.grants[grantKey{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
-				}
-			case "share failed":
-				f.shareErr = failure
-				want = failure
-			case "read failed":
-				f.onShare = func() { f.slugErrs = map[string]error{"acme": failure} }
-				want = failure
-			case "signer failed":
-				images.err = failure
-				want = failure
-			case "commit failed":
-				tx.commitErr = failure
-				want = failure
-			case "caller failed":
-				caller.err = failure
-				want = failure
+			one, err := app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: f, Auth: auth, Caller: caller, Images: images, ReadTx: tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), "acme")
+			if !errors.Is(err, failure) || one != (domain.Workspace{}) {
+				t.Error("the workspace: a partial reply or another error", one, err)
 			}
-			uc := app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: f, Auth: auth, Caller: caller, Images: images, Tx: tx, Clock: clockAt{at: clockNow}})
-			got, err := uc.Execute(as(alice), "acme")
-			if !errors.Is(err, want) || got != (domain.Workspace{}) {
-				t.Fatal("stale or partial single reply", got, err, want)
+			if want := []string{callerCheckCall(alice), callerCheckCall(alice)}; stage == "caller" && !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q after the credential was refused, want %q", f.log.calls, want)
 			}
 		})
 	}

@@ -42,12 +42,9 @@ func (f *fakeRegister) Execute(_ context.Context, in app.RegisterInput) (app.Tok
 	return f.tokens, f.err
 }
 
-type fakeGetMe struct{ err error }
+type fakeGetMe struct{}
 
-func (f *fakeGetMe) Execute(ctx context.Context) (domain.User, error) {
-	if f.err != nil {
-		return domain.User{}, f.err
-	}
+func (fakeGetMe) Execute(ctx context.Context) (domain.User, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.User{}, err
@@ -81,7 +78,6 @@ type fakes struct {
 	login         *fakeLogin
 	refresh       *fakeRefresh
 	logout        *fakeLogout
-	getMe         *fakeGetMe
 	updateMe      *fakeUpdateMe
 	change        *fakeChangePassword
 	deactivate    *fakeDeactivate
@@ -143,9 +139,6 @@ func serverWith(t *testing.T, f fakes, s httpadapter.Settings) http.Handler {
 	if f.logout == nil {
 		f.logout = &fakeLogout{}
 	}
-	if f.getMe == nil {
-		f.getMe = &fakeGetMe{}
-	}
 	if f.updateMe == nil {
 		f.updateMe = &fakeUpdateMe{}
 	}
@@ -172,7 +165,7 @@ func serverWith(t *testing.T, f fakes, s httpadapter.Settings) http.Handler {
 	}
 	httpadapter.Register(router, api, httpadapter.UseCases{
 		Register: f.register, Login: f.login, Refresh: f.refresh, Logout: f.logout,
-		GetMe: f.getMe, UpdateMe: f.updateMe, ChangePassword: f.change, Deactivate: f.deactivate,
+		GetMe: fakeGetMe{}, UpdateMe: f.updateMe, ChangePassword: f.change, Deactivate: f.deactivate,
 		GetProfile: f.getProfile, UpdateProfile: f.updateProfile,
 		ListAPITokens: f.listTokens, CreateAPIToken: f.createToken, RevokeAPIToken: f.revokeToken,
 	}, s)

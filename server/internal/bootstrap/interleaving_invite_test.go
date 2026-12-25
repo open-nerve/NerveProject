@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
@@ -148,13 +150,19 @@ func (p gatedPasswords) UpdatePasswordHash(ctx context.Context, id uuid.UUID, ha
 	return p.PasswordHashWriter.UpdatePasswordHash(ctx, id, hash, now)
 }
 
-// resetAlice is `nerve users reset-password` of alice, over passwords.
-func (r inviteRace) resetAlice(ctx context.Context, passwords identityapp.PasswordHashWriter) error {
-	store := identitypg.New(r.pool)
+// resetPassword is `nerve users reset-password` of email's account, over
+// passwords, in a transaction of tx.
+func resetPassword(ctx context.Context, pool *pgxpool.Pool, tx shared.TxManager, passwords identityapp.PasswordHashWriter, email string) error {
+	store := identitypg.New(pool)
 	_, err := identityapp.NewResetPassword(identityapp.ResetPasswordDeps{Accounts: store, Passwords: passwords, Sessions: store, APITokens: store,
-		Hasher: fixedHasher{}, Rules: identitydomain.NewPasswordRules(), Tx: r.tx(), Clock: clocktest.At(time.Now()),
-		Logger: slog.New(slog.DiscardHandler)}).Execute(ctx, "alice@example.com", "N3w-Passw0rd!")
+		Hasher: fixedHasher{}, Rules: identitydomain.NewPasswordRules(), Tx: tx, Clock: clocktest.At(time.Now()),
+		Logger: slog.New(slog.DiscardHandler)}).Execute(ctx, email, "N3w-Passw0rd!")
 	return err
+}
+
+// resetAlice resets alice's password, over passwords.
+func (r inviteRace) resetAlice(ctx context.Context, passwords identityapp.PasswordHashWriter) error {
+	return resetPassword(ctx, r.pool, r.tx(), passwords, "alice@example.com")
 }
 
 // Interleaving 9: the reset first holds alice's account row; her creation

@@ -33,23 +33,19 @@ func newGet() (*app.GetProject, *fakeReader, *fakeAuthorizer, domain.Project) {
 	web := domain.Project{ID: uuid.NewV7(), WorkspaceID: acme.ID, Name: "Web", MemberRole: ptr(shared.RoleAdmin)}
 	reader := &fakeReader{log: log, projects: map[uuid.UUID]domain.Project{web.ID: web}}
 	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}}}
-	locks := app.NewImageReadLocks(imageCaller{log}, &fakeWorkspaces{log: log}, reader, clockAt{clockNow, log})
-	return app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Locks: locks, Gate: imageGate{log}, Tx: &fakeTx{log: log}, Images: noProjectImages{}}), reader, auth, web
+	return app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{}, ReadTx: &fakeTx{log: log},
+		Clock: clockAt{clockNow, log}}), reader, auth, web
 }
 
-// GetProject prechecks outside the gate, then rechecks the same project under
-// account/workspace/project share locks before answering its current facts.
+// GetProject checks the caller's credential, reads the project as he sees it
+// and decides project.read on it, all in one transaction, without a lock.
 func TestGetProject(t *testing.T) {
 	uc, reader, _, web := newGet()
 
 	got, err := uc.Execute(as(alice), web.ID)
 
-	want := []string{fmt.Sprintf("GetProject %s for %s outside tx", web.ID, alice),
-		fmt.Sprintf("Authorize %s project.read on %s/%s outside tx", alice, acme.ID, web.ID),
-		fmt.Sprintf("Enter [%s] outside tx", web.ID), "Begin", "Now", fmt.Sprintf("LockCaller %s", alice),
-		"ShareWorkspaceByID " + acme.ID.String(), fmt.Sprintf("ShareImageProjects [%s]", web.ID),
-		fmt.Sprintf("GetProject %s for %s", web.ID, alice), fmt.Sprintf("Authorize %s project.read on %s/%s", alice, acme.ID, web.ID),
-		fmt.Sprintf("Leave [%s]", web.ID)}
+	want := append(checkedCaller(alice), fmt.Sprintf("GetProject %s for %s", web.ID, alice),
+		fmt.Sprintf("Authorize %s project.read on %s/%s", alice, acme.ID, web.ID))
 	if err != nil || got.ID != web.ID || got.MemberRole == nil || *got.MemberRole != shared.RoleAdmin || !slices.Equal(reader.log.calls, want) {
 		t.Errorf("Execute() = %+v, %v, calls %q; want the project as read, calls %q", got, err, reader.log.calls, want)
 	}
@@ -69,11 +65,11 @@ func TestGetProjectRefuses(t *testing.T) {
 		want     error
 		calls    int
 	}{
-		{"no project", as(alice), true, nil, nil, domain.ErrNotFound, 1},
-		{"not seen", as(dave), false, nil, nil, domain.ErrNotFound, 2},
-		{"forbidden", as(alice), false, nil, shared.Forbidden(), shared.Forbidden(), 2},
-		{"the decision failing", as(alice), false, nil, failure, failure, 2},
-		{"the read failing", as(alice), false, failure, nil, failure, 1},
+		{"no project", as(alice), true, nil, nil, domain.ErrNotFound, 4},
+		{"not seen", as(dave), false, nil, nil, domain.ErrNotFound, 5},
+		{"forbidden", as(alice), false, nil, shared.Forbidden(), shared.Forbidden(), 5},
+		{"the decision failing", as(alice), false, nil, failure, failure, 5},
+		{"the read failing", as(alice), false, failure, nil, failure, 4},
 		{"no caller", context.Background(), false, nil, nil, shared.Unauthenticated(), 0},
 	}
 	for _, tt := range tests {
@@ -91,15 +87,4 @@ func TestGetProjectRefuses(t *testing.T) {
 			t.Errorf("%s: Execute() = %+v, %v, calls %q; want %v after %d calls", tt.name, got, err, reader.log.calls, tt.want, tt.calls)
 		}
 	}
-}
-
-func (f *fakeReader) ShareImageProjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	f.log.add(ctx, "ShareImageProjects %v", ids)
-	out := make(map[uuid.UUID]uuid.UUID)
-	for _, id := range ids {
-		if p, ok := f.projects[id]; ok {
-			out[id] = p.WorkspaceID
-		}
-	}
-	return out, nil
 }

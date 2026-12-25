@@ -113,7 +113,7 @@ func (u *CreateProject) Execute(ctx context.Context, slug string, in domain.NewP
 		case !found:
 			return fmt.Errorf("create project: project %s is not there after its insert", id)
 		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{created})
+		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{created})
 		if err != nil {
 			return err
 		}

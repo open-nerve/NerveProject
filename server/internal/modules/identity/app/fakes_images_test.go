@@ -24,7 +24,7 @@ func (noProfileImages) ApplyImageBindings(ctx context.Context, q app.ProfileImag
 	_, err := (noProfileImages{}).LockImageBindings(ctx, q)
 	return err
 }
-func (noProfileImages) ReadProfileImages(_ context.Context, refs []app.ProfileImageReference) (map[uuid.UUID]app.ImageURL, error) {
+func (noProfileImages) ReadProfileImages(_ context.Context, _ uuid.UUID, refs []app.ProfileImageReference) (map[uuid.UUID]app.ImageURL, error) {
 	for _, r := range refs {
 		if r.AvatarAssetID != nil || r.CoverImageAssetID != nil {
 			return nil, fmt.Errorf("unexpected image in no-image fixture")
@@ -34,7 +34,7 @@ func (noProfileImages) ReadProfileImages(_ context.Context, refs []app.ProfileIm
 }
 func getMe(users app.UserReader) *app.GetMe {
 	f := newCredentialFixture()
-	return app.NewGetMe(app.GetMeDeps{Users: users, Images: noProfileImages{}, Lock: f.lock(), Tx: f.tx, Clock: clocktest.At(now)})
+	return app.NewGetMe(app.GetMeDeps{Users: users, Images: noProfileImages{}, Credential: f.check(), ReadTx: f.tx, Clock: clocktest.At(now)})
 }
 func updateMe(users app.UpdateMeUsers) *app.UpdateMe {
 	f := newCredentialFixture()

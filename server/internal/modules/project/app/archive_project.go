@@ -77,7 +77,7 @@ func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Proj
 		if err != nil {
 			return err
 		}
-		images, err := withProjectImages(ctx, u.d.Images, []domain.Project{stored})
+		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{stored})
 		if err != nil {
 			return err
 		}

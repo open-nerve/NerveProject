@@ -21,6 +21,7 @@ type Deps struct {
 	Transfer     *httpadapter.Deps
 	Ports        Provided
 	Access       app.AccessDeps
+	CallerCheck  app.CallerCheck
 	Parents      app.ParentDeletionReader
 	Objects      app.ObjectDeleter
 	Inventory    app.ObjectLister
@@ -44,7 +45,7 @@ func New(d Deps) (*Module, error) {
 	if d.PurgeAfter <= 0 {
 		return nil, errors.New("asset retention must be positive")
 	}
-	if d.Events == nil || d.Ports.store == nil || d.Parents == nil || d.Objects == nil || d.Inventory == nil || d.Temporary == nil || d.JobTx == nil || d.ReadTx == nil || d.UploadSigner == nil || d.ReadSigner == nil || d.Sealing.Inspector == nil || d.Sealing.Reader == nil || d.Sealing.Sealer == nil || d.Sealing.Validator == nil {
+	if d.Events == nil || d.Ports.store == nil || d.Parents == nil || d.Objects == nil || d.Inventory == nil || d.Temporary == nil || d.JobTx == nil || d.ReadTx == nil || d.CallerCheck == nil || d.UploadSigner == nil || d.ReadSigner == nil || d.Sealing.Inspector == nil || d.Sealing.Reader == nil || d.Sealing.Sealer == nil || d.Sealing.Validator == nil {
 		return nil, errors.New("asset module lacks lifecycle dependencies")
 	}
 	if d.RuntimeNow == nil {
@@ -74,7 +75,7 @@ func New(d Deps) (*Module, error) {
 		Complete:              app.NewComplete(app.CompleteDeps{Publication: publication, Rows: d.Ports.store, Writer: d.Ports.store, Access: access, Storage: d.Sealing, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),
 		Prepare:               app.NewPrepare(app.PrepareDeps{Access: access, Rows: d.Ports.store, Signer: d.UploadSigner, Budget: files, SizeLimit: files.SizeLimit, UploadTTL: files.UploadTTL, RuntimeNow: d.RuntimeNow}),
 		Get:                   app.NewGet(app.GetDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
-		ResolveContent:        app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Access: access, Signer: d.ReadSigner, RuntimeNow: d.RuntimeNow}),
+		ResolveContent:        app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner, ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow}),
 	}
 	return &Module{transfer: transfer, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }
