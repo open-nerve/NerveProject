@@ -4,7 +4,6 @@ import type { Editor } from "@tiptap/core";
 import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
-import type { CodemarkState } from "prosemirror-codemark";
 import { rulesByPosition, textByPosition } from "../input-rules";
 import { isInCode } from "./in-code";
 
@@ -61,21 +60,6 @@ export const backtickOverSelection = (type: MarkType) =>
         if (!tr.docChanged) return false;
         dispatch(tr.setSelection(Selection.near(tr.doc.resolve(to), -1)).removeStoredMark(type));
         return true;
-      },
-    },
-  });
-
-/**
- * The plugin of prosemirror-codemark that draws the caret at the ends of code, without its own answer to a backtick over a
- * selection. It would come first, and in a code block take the key for nothing.
- */
-export const withoutBackticks = ({ spec }: Plugin<CodemarkState>): Plugin<CodemarkState> =>
-  new Plugin({
-    ...spec,
-    props: {
-      ...spec.props,
-      handleKeyDown(view, event) {
-        return event.key !== "`" && spec.props!.handleKeyDown!.call(this, view, event);
       },
     },
   });

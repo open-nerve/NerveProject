@@ -98,6 +98,6 @@ export const CustomCodeInlineExtension = Mark.create<InlineCodeOptions>({
   },
 
   addProseMirrorPlugins() {
-    return [codeCaret(this.type), backtickOverSelection(this.type)];
+    return [codeCaret(), backtickOverSelection(this.type)];
   },
 });
