@@ -146,3 +146,11 @@ it.each(pages)(
     ]);
   }
 );
+
+it.each(pages)("lists no one of $of while the project's members are not read", async ({ hold, page }) => {
+  await hold(on);
+  await show(page);
+  expect(listed()).toEqual([]);
+  await act(readMembers);
+  expect(listed()).toHaveLength(4);
+});

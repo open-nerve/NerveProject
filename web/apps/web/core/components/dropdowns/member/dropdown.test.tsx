@@ -227,7 +227,9 @@ it("takes one the project's list has still, though they left the workspace, off 
   expect(listed().at(-1)).toEqual([cat, "not chosen", "kept from a press"]);
 });
 
-it("lists the members alone where one is picked in another's place", async () => {
+it("lists the members alone where one is picked in another's place, none who is suspended to be pressed", async () => {
   await open(<MemberDropdown {...common} multiple={false} value="u-Leo" onChange={picked} />);
   expect(listed()).toEqual(members);
+  await open(<MemberDropdown {...common} key="cat" multiple={false} value="u-Cat" onChange={picked} />);
+  expect(listed()[0]).toEqual([`Cat ${SUSPENDED}`, "chosen", "kept from a press"]);
 });

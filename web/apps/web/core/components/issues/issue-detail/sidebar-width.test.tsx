@@ -121,8 +121,7 @@ const WITHIN = ["common.properties", "activity"];
 const BESIDE = ["activity", "common.properties"];
 /** The labels of the properties under their title. */
 const labels = () => {
-  const rows = titles().find((title) => title.textContent === "common.properties")!.nextElementSibling!.children;
-  return [...rows].map((row) => row.firstElementChild!.textContent);
+  return [...properties().children].map((row) => row.firstElementChild!.textContent);
 };
 
 it.each([WORK_ITEM, ARCHIVED])(
@@ -146,18 +145,29 @@ it.each([WORK_ITEM, ARCHIVED])(
   }
 );
 
-it.each([
+/** The properties under their title, each with its label. */
+const properties = () => titles().find((title) => title.textContent === "common.properties")!.nextElementSibling!;
+const WIDTHS = [
   { width: 390, at: WITHIN },
   { width: 1280, at: BESIDE },
-])("takes a change of a property at $width px", async ({ width, at }) => {
+];
+it.each(WIDTHS)("takes a change of a property at $width px", async ({ width, at }) => {
   await resize(width);
   await open(WORK_ITEM);
   expect(parts()).toEqual(at);
-  const row =
-    titles()[parts().indexOf("common.properties")]!.nextElementSibling!.children[labels().indexOf("common.priority")]!;
+  const row = properties().children[labels().indexOf("common.priority")]!;
   await act(async () => row.querySelector("button")!.click());
   await clickSelection('[role="option"]');
   expect(tab.nerve.calls.filter((call) => call.method === "PATCH").map((call) => [call.path, call.body])).toEqual([
     ["/api/v0/issues/one", { priority: "urgent" }],
   ]);
+});
+
+it.each(WIDTHS)("takes no change of an archived work item's properties at $width px", async ({ width, at }) => {
+  await resize(width);
+  await open(ARCHIVED);
+  expect(parts()).toEqual(at);
+  const controls = [...properties().querySelectorAll<HTMLButtonElement>("button")];
+  expect(controls.length).toBeGreaterThan(0);
+  expect(controls.filter((control) => !control.disabled).map((control) => control.outerHTML.slice(0, 200))).toEqual([]);
 });
