@@ -8,6 +8,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
+// The errors of the storage ports are logged, and kept with the job that met
+// them. An adapter says in them what it was doing and what kind of failure it
+// met, and nothing in the backend's own words, which may hold a path, a signed
+// URL or a credential (s3's and local's storageError).
+
 type UploadSigner interface {
 	SignUpload(context.Context, domain.UploadGrant) (domain.SignedRequest, error)
 }

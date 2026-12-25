@@ -14,9 +14,11 @@ import (
 )
 
 // ProblemError is an error the platform maps to a problem+json response
-// (M2 design 3.11). Error() becomes the problem's detail. The platform does
-// not import internal/shared: shared.Error satisfies this by structure, and so
-// can any other error type, e.g. bodyshape's.
+// (M2 design 3.11). Error() becomes the problem's detail, but for a 500's,
+// which has none; what the ProblemError is wrapped in or with goes to the log
+// alone (Write). The platform does not import internal/shared: shared.Error
+// satisfies this by structure, and so can any other error type, e.g.
+// bodyshape's.
 //
 // Two methods are optional:
 //
@@ -143,7 +145,9 @@ func (e APIErrors) BodyError(w http.ResponseWriter, r *http.Request, err error) 
 //
 //   - a ProblemError: its status, code, detail, fields and Retry-After; a
 //     401 also carries WWW-Authenticate: Bearer (RFC 9110 15.5.2), unless a
-//     challenge was already set;
+//     challenge was already set; a 5xx is logged at warn level with the whole
+//     of err, for the problem says only what the client can do about it, and
+//     nothing else says why;
 //   - *http.MaxBytesError: 413 payload_too_large;
 //   - context.Canceled while the request's context is cancelled: the client
 //     went away; logged at debug level, no 500;
@@ -169,6 +173,9 @@ func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &pe):
 		p, retry := problemOf(pe)
+		if p.Status >= http.StatusInternalServerError {
+			e.logger.LogAttrs(r.Context(), slog.LevelWarn, "API request not served", append(attrs, slog.String("code", p.Code))...)
+		}
 		if retry > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
 		}
@@ -199,7 +206,10 @@ func (e APIErrors) Write(w http.ResponseWriter, r *http.Request, err error) {
 // problemOf builds the problem for pe and returns its retry delay.
 func problemOf(pe ProblemError) (Problem, time.Duration) {
 	status := pe.ProblemStatus()
-	p := Problem{Status: status, Code: pe.ProblemCode(), Title: http.StatusText(status), Detail: pe.Error()}
+	p := Problem{Status: status, Code: pe.ProblemCode(), Title: http.StatusText(status)}
+	if status != http.StatusInternalServerError { // no fault of the client's, nor anything it can act on
+		p.Detail = pe.Error()
+	}
 	if pf, ok := pe.(problemFields); ok {
 		for _, fe := range pf.ProblemFields() {
 			var f problemField

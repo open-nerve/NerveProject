@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -57,7 +58,8 @@ func newCommandTx(pool *pgxpool.Pool, c config.DatabaseConfig) shared.TxManager 
 
 // busyTx answers a transaction of tx that a wait for a lock ended (55P03) as
 // server_busy: too much is written there now, and the client tries again
-// after Retry-After.
+// after Retry-After. PostgreSQL's error goes with the answer, for the log
+// (httpserver.APIErrors.Write).
 type busyTx struct {
 	tx shared.TxManager
 }
@@ -65,7 +67,7 @@ type busyTx struct {
 func (b busyTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	err := b.tx.WithinTx(ctx, fn)
 	if postgres.LockNotAvailable(err) {
-		return shared.ServerBusy(busyRetry)
+		return fmt.Errorf("%w (%w)", shared.ServerBusy(busyRetry), err)
 	}
 	return err
 }

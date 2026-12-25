@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -200,6 +201,60 @@ func TestWriteMapsProblemErrors(t *testing.T) {
 			}
 			if got := sent.Get("Retry-After"); got != tt.retryAfter {
 				t.Errorf("Retry-After = %q, want %q", got, tt.retryAfter)
+			}
+		})
+	}
+}
+
+// A problem that is the server's, a 5xx, is logged with all that its error
+// says, so that one 503 is told from another; the client gets the problem's
+// own detail, and of a 500 not even that. A problem that is the client's is
+// no line of the log.
+func TestWriteLogsWhyTheServerCouldNotServe(t *testing.T) {
+	busy := problemErr{status: http.StatusServiceUnavailable, code: "server_busy", detail: "The server is busy.", retry: time.Second}
+	tests := []struct {
+		name string
+		err  error
+		code string
+		body string
+	}{
+		{"a 503 and its cause", fmt.Errorf("%w (%w)", busy, errors.New("the queue is full")), "server_busy",
+			`{"status":503,"code":"server_busy","title":"Service Unavailable","detail":"The server is busy."}`},
+		{"a 503 that says it all", problemErr{status: http.StatusServiceUnavailable, code: "things.busy", detail: "The things are being counted."}, "things.busy",
+			`{"status":503,"code":"things.busy","title":"Service Unavailable","detail":"The things are being counted."}`},
+		{"a 500", fmt.Errorf("read things: %w", problemErr{status: http.StatusInternalServerError, code: "things.broken", detail: "thing 7 has no owner"}), "things.broken",
+			`{"status":500,"code":"things.broken","title":"Internal Server Error"}`},
+		{"a 409", problemErr{status: http.StatusConflict, code: "things.taken", detail: "The name is taken."}, "",
+			`{"status":409,"code":"things.taken","title":"Conflict","detail":"The name is taken."}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, logs := captureLogs(t)
+			errs := NewAPIErrors(logger)
+			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { errs.Write(w, r, tt.err) })
+			req := httptest.NewRequest(http.MethodPost, "/api/v0/things?token=secret", nil)
+			req.Header.Set(HeaderRequestID, "req-6")
+
+			rec := serve(withRequestID(h), req)
+
+			if rec.Body.String() != tt.body+"\n" {
+				t.Errorf("body = %s, want %s", rec.Body, tt.body)
+			}
+			entries := logs()
+			if tt.code == "" {
+				if len(entries) != 0 {
+					t.Errorf("log = %v, want nothing", entries)
+				}
+				return
+			}
+			if len(entries) != 1 {
+				t.Fatalf("log = %v, want one line", entries)
+			}
+			delete(entries[0], "time")
+			want := map[string]any{"level": "WARN", "msg": "API request not served", "request_id": "req-6", "method": "POST", "path": "/api/v0/things",
+				"code": tt.code, "error": tt.err.Error()}
+			if !maps.Equal(entries[0], want) {
+				t.Errorf("log = %v, want %v", entries[0], want)
 			}
 		})
 	}
