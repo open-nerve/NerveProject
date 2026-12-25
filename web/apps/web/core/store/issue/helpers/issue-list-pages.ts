@@ -7,6 +7,7 @@ import {
   mergePages,
   pagePartKey,
   wasToHave,
+  type Group,
   type PageAnswer,
   type PagePart,
   type PagedGroups,
@@ -19,6 +20,12 @@ const WHOLE = "whole";
 const keyOf = (part: PagePart | null) => (part ? pagePartKey(part) : WHOLE);
 /** The most rows of a group nerve gives in a page. */
 const MOST = 100;
+
+/**
+ * Whether a group read to its end shows as many work items as nerve counts in it: it does not where someone else has
+ * moved one over the place that one of its pages ends at, in or out before the next was read.
+ */
+const addsUp = (group: Group | undefined): boolean => group?.nextCursor !== null || group.rows.length === group.total;
 
 /** A read's own answer, as nerve gave it: never a value it was merged into. */
 export function pageAnswer(value: PagedGroups): PageAnswer {
@@ -116,9 +123,7 @@ export class IssueListPages {
       pageAnswer(first).read.rowParts.map(async (one) => {
         if (!(await this.readOn(one, first, send))) return;
         const made = soFar();
-        const read = made && groupAt(made, one);
-        if (read?.nextCursor === null && read.rows.length !== read.total)
-          await this.readOn(one, await send(() => this.readStart(one)), send);
+        if (made && !addsUp(groupAt(made, one))) await this.readOn(one, await send(() => this.readStart(one)), send);
       })
     );
   }
@@ -173,7 +178,10 @@ export class IssueListPages {
       const sent = list.root.readSerial;
       const request: ReadRequest = { part, first: false, cursor: held.nextCursor, lower: held.cursorBoundary };
       const value = await list.reconciled.fetchPart(key, () => this.read(request), this.merge);
-      return value === undefined && (this.starts > starts || list.deletedSince(sent)) ? send() : value;
+      if (value === undefined) return this.starts > starts || list.deletedSince(sent) ? send() : undefined;
+      // Read again from its start, which ends there whatever that brings (toWhereItWas).
+      if (!addsUp(groupAt(value, part))) list.markStale(part);
+      return value;
     };
     try {
       return await send();

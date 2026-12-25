@@ -462,6 +462,81 @@ describe("someone else's change between the requests of one read of a list", () 
   });
 });
 
+describe("someone else's change between two pages that the user asks for", () => {
+  /** The list by state, its group A of so many read on by the user once more, nerve's list changed before that. */
+  const readOn = async (count: number, change: () => void) => {
+    nerve = states({ A: count, B: 1 });
+    const list = bound({ group_by: "state_id" });
+    await list.fetchFirst();
+    change();
+    await list.fetchNext("A");
+    return list;
+  };
+  /** What is due read again until nothing is, as the page does it; gives how many times. */
+  const settled = async (list: IssueListBinding) => {
+    let times = 0;
+    while (wholeView(list).due().length) {
+      ++times;
+      // oxlint-disable-next-line no-await-in-loop -- What a read brings may leave more to be read.
+      await wholeView(list).refreshStale();
+    }
+    return times;
+  };
+  const whole = (list: IssueListBinding) =>
+    ["A", "B"].map((group) => `${shown(list, group)} ${list.group(group)?.total}`);
+
+  it.each([
+    ["has left it", () => changed("a1", 5, { state_id: "B" }), 2, ["a2a3a4 3", "b1a1 2"], ["a2a3a4 3", "b1a1 2"]],
+    [
+      "is new, before the place read to",
+      () => changed("a0", -10, { state_id: "A" }),
+      1,
+      ["a0a1a2a3 5", "b1 1"],
+      ["a0a1a2a3a4 5", "b1 1"],
+    ],
+    [
+      "comes forward, over that place",
+      () => changed("a4", -10, { state_id: "A" }),
+      1,
+      ["a4a1a2 4", "b1 1"],
+      ["a4a1a2a3 4", "b1 1"],
+    ],
+  ])("has a group read to its end read again, for a work item that %s", async (_, change, times, after, further) => {
+    const list = await readOn(4, change);
+    expect(wholeView(list).due(), "as its rows are not as many as nerve counts").toEqual([{ group: "A" }]);
+    expect(await settled(list)).toBe(times);
+    expect(whole(list), "as far as the user had read").toEqual(after);
+    await list.fetchNext("A");
+    expect([whole(list), wholeView(list).due()], "and on, by the next page").toEqual([further, []]);
+  });
+
+  it("is counted out once as the user moves it on, who has not been told that it had left the group", async () => {
+    const list = await readOn(4, () => changed("a1", 5, { state_id: "B" }));
+    expect(shown(list, "A")).toBe("a1a2a3a4");
+    await settled(list);
+    const { writes } = tab.app.issue;
+    const change = track(
+      writes.updateIssue("a1", () => ({ state_id: "C" }), undefined, tab.app.issue.scope("ws", "A"))
+    );
+    await until(() => tab.nerve.calls.some(({ method }) => method === "PATCH"), "the change");
+    const moved = listIssue("a1", 5, { state_id: "C", updated_at: "2026-10-30T00:00:00Z" });
+    nerve.set(moved);
+    tab.nerve.calls.find(({ method }) => method === "PATCH")!.answer(json(200, { ...issueDetailOf("a1"), ...moved }));
+    await until(() => change.settled, "nerve's answer");
+    expect([whole(list), wholeView(list).due()]).toEqual([["a2a3a4 3", "b1 1"], []]);
+  });
+
+  it("has nothing more read where the group goes on: its next page says the rest", async () => {
+    const list = await readOn(6, () => nerve.remove("a1"));
+    expect([list.group("A")?.nextCursor, wholeView(list).due()]).toEqual([expect.any(String), []]);
+  });
+
+  it("has nothing more read where the rows are as many as nerve counts", async () => {
+    const list = await readOn(4, () => changed("a4", 15, { state_id: "A" }));
+    expect([shown(list, "A"), wholeView(list).due()]).toEqual(["a1a2a4a3", []]);
+  });
+});
+
 describe("someone else's change that a read of a list brings", () => {
   it.each(["from its start", "on"])(
     "is in the list read %s, and to be read again in the others it moved in",

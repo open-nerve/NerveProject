@@ -190,7 +190,7 @@ it("ownReadBeforeWriteAnswerKeepsOffWindowBeforeMembershipWithoutWholeRefetch", 
     nerve,
     () => app.issue.projectIssues.fetchNextIssues("ws", "A", "B"),
     ["GET", "/api/v0/projects/A/issues"],
-    { total: 6, data: [after], next_cursor: null },
+    { total: 6, data: [after], next_cursor: "more" },
     "own read"
   );
   patch.call.answer(json(200, after));
