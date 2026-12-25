@@ -323,9 +323,15 @@ test("H13 (page): bob's All work items lists a hundred of his hundred and one wo
     createProject(api, bob.token, slug, { name: "Ops", identifier: "OPS" }),
   ]);
   if (!web || !ops) throw new Error("missing projects");
+  // One after the other in each project: fifty at once queue at its write gate, which lets none wait past two seconds.
   await Promise.all(
-    Array.from({ length: 101 }, (_, index) =>
-      createIssue(api, bob.token, index % 2 ? ops.id : web.id, { name: `Item ${String(index).padStart(3, "0")}` })
+    [web, ops].map((project, first) =>
+      Array.from({ length: 101 }, (_, index) => index)
+        .filter((index) => index % 2 === first)
+        .reduce(async (before, index) => {
+          await before;
+          await createIssue(api, bob.token, project.id, { name: `Item ${String(index).padStart(3, "0")}` });
+        }, Promise.resolve())
     )
   );
   const issues = `/api/v0/workspaces/${slug}/issues`;
