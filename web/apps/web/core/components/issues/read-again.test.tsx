@@ -269,14 +269,14 @@ it.each(["detail", "peek"] as const)(
 /** The field of the link's dialog, while that is open. */
 const url = () => document.querySelector<HTMLInputElement>("#url");
 it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind, first] as const)))(
-  "%s: a link and a file added at once are both said to be in, though the other's read of the timeline overtakes the %s's",
+  "%s: a link and a file added at once are both said to be in, though the other's read of its activity overtakes the %s's",
   async (kind, first) => {
     const { id } = tab.issue;
     await open(kind);
-    const timeline: Call[] = [];
+    const activities: Call[] = [];
     const respond = tab.nerve.respond!;
     tab.nerve.respond = (call) => {
-      if (call.path === `/api/v0/issues/${id}/activities`) timeline.push(call);
+      if (call.path === `/api/v0/issues/${id}/activities`) activities.push(call);
       else if (call.path === `/api/v0/issues/${id}/links` && call.method === "POST")
         call.answer(json(201, issueLinkOf("link", id)));
       else respond(call);
@@ -297,10 +297,10 @@ it.each(KINDS.flatMap((kind) => (["link", "file"] as const).map((first) => [kind
       file: () => act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 }))),
     };
     await add[first]();
-    await waitForPickerDOM(() => timeline.length === 1, "the timeline, read after the first");
+    await waitForPickerDOM(() => activities.length === 1, "its activity, read after the first");
     await add[first === "link" ? "file" : "link"]();
-    await waitForPickerDOM(() => timeline.length === 2, "the timeline, read after the second");
-    await act(async () => timeline.forEach(respond));
+    await waitForPickerDOM(() => activities.length === 2, "its activity, read after the second");
+    await act(async () => activities.forEach(respond));
     await settled();
     expect(toasts.map(({ message }) => message).toSorted()).toEqual([
       "content_files.confirmed_upload",
