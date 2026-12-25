@@ -1,0 +1,117 @@
+package outbound
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"slices"
+	"testing"
+	"time"
+)
+
+// silentDial dials the candidates at silent as a network that drops what is
+// sent to them: neither an answer nor a refusal comes until the dial's context
+// ends. The others it dials as deps does. It reports each candidate dialled.
+func silentDial(deps *dependencies, dialled chan<- string, silent ...string) {
+	dial := deps.dial
+	deps.dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+		dialled <- address
+		if slices.Contains(silent, address) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return dial(ctx, network, address)
+	}
+}
+
+func candidates(deps *dependencies, addresses ...string) {
+	var answer []netip.Addr
+	for _, address := range addresses {
+		answer = append(answer, netip.MustParseAddr(address))
+	}
+	deps.resolver = resolverFunc(func(context.Context, string, string) ([]netip.Addr, error) { return answer, nil })
+}
+
+// A host's first address may be one that neither answers nor refuses, an IPv6
+// one where IPv6 goes nowhere: it takes its share of the time to connect, or
+// of the request's when less of that is left, and the next address is dialled
+// in what remains. Only the candidates are dialled, in their order.
+func TestASilentCandidateLeavesTimeForTheNext(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "reached") }))
+	defer server.Close()
+	for name, limits := range map[string]Limits{
+		"the time to connect": testLimits(),
+		"the request's time":  {ConnectTimeout: 10 * time.Second, Timeout: 1200 * time.Millisecond, MaxBytes: 1024},
+	} {
+		deps := fixtureDeps(t, server.Listener.Addr().String())
+		candidates(&deps, "2606:4700::1111", "1.1.1.1")
+		dialled := make(chan string, 4)
+		silentDial(&deps, dialled, "[2606:4700::1111]:80")
+
+		response, err := fixtureClient(t, deps).Get(t.Context(), "http://preview.test/", limits)
+
+		if err != nil || string(response.Body) != "reached" {
+			t.Errorf("%s: Get() = %q, %v; want the second address's answer", name, response.Body, err)
+			continue
+		}
+		if len(dialled) != 2 || <-dialled != "[2606:4700::1111]:80" || <-dialled != "1.1.1.1:80" {
+			t.Errorf("%s: want each candidate dialled once, in order", name)
+		}
+	}
+}
+
+// The time to connect stays one for all the candidates: silent ones together
+// take that time and not a multiple of it, and a caller who goes away ends the
+// request while one is dialled.
+func TestSilentCandidatesEndWithTheTimeToConnect(t *testing.T) {
+	deps := fixtureDeps(t, "")
+	candidates(&deps, "8.8.8.8", "1.1.1.1", "9.9.9.9")
+	dialled := make(chan string, 8)
+	silentDial(&deps, dialled, "8.8.8.8:80", "1.1.1.1:80", "9.9.9.9:80")
+	c := fixtureClient(t, deps)
+
+	started := time.Now()
+	_, err := c.Get(t.Context(), "http://preview.test/", testLimits())
+	if took, limit := time.Since(started), testLimits().ConnectTimeout; !errors.Is(err, ErrTimeout) || took < limit || took >= 2*limit {
+		t.Errorf("Get() = %v after %v; want ErrTimeout at the time to connect, %v", err, took, limit)
+	}
+
+	for len(dialled) > 0 {
+		<-dialled
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { _, err := c.Get(ctx, "http://preview.test/", testLimits()); result <- err }()
+	<-dialled
+	cancel()
+	if err := <-result; !errors.Is(err, ErrTimeout) || !errors.Is(err, context.Canceled) {
+		t.Errorf("Get() of a caller who went away = %v, want his cancellation", err)
+	}
+}
+
+// Each candidate has an equal part of the time left, and at least
+// minDialTime, which the last ones then go without; never more than is left.
+func TestDialDeadline(t *testing.T) {
+	now := time.Now()
+	for _, tt := range []struct {
+		left      time.Duration
+		remaining int
+		want      time.Duration
+	}{
+		{2 * time.Second, 1, 2 * time.Second},
+		{2 * time.Second, 2, time.Second},
+		{10 * time.Second, 4, 2500 * time.Millisecond},
+		{2 * time.Second, 8, minDialTime},
+		{300 * time.Millisecond, 3, 300 * time.Millisecond},
+		{-time.Second, 2, -time.Second},
+	} {
+		if got := dialDeadline(now, now.Add(tt.left), tt.remaining).Sub(now); got != tt.want {
+			t.Errorf("%v left for %d candidates: the first has %v, want %v", tt.left, tt.remaining, got, tt.want)
+		}
+	}
+}
