@@ -25,9 +25,9 @@ import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList, type ListProject } from "../../fixtures/issue-list-page";
-import { composeSpelled } from "../../fixtures/dialogs";
+import { composeSpelled, spellIn } from "../../fixtures/dialogs";
 import { expectDecoded } from "../../fixtures/profile-images-page";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSentTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 
 /** The description, its versions and its activity, read without losing the database's sub-millisecond precision. */
@@ -46,6 +46,10 @@ async function descriptionAuditRows(db: Database, id: string) {
     ),
   ]);
 }
+
+/** Skips the test in the browsers whose input method Playwright does not drive. */
+const needsInputMethod = (browserName: string) =>
+  test.skip(browserName !== "chromium", "Playwright drives no input method in Firefox or WebKit");
 
 test("I2 (page): real description editing and undo-redo keep the visible value, and a refusal retains it for explicit retry", async ({
   api,
@@ -295,7 +299,7 @@ test("I2 (page): the very first character typed into an empty description, a new
   page,
   browserName,
 }, info) => {
-  test.skip(browserName !== "chromium", "Playwright drives no input method in Firefox or WebKit");
+  needsInputMethod(browserName);
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Not described yet" });
   const launch = await createIssue(api, seed.member.token, seed.project.id, {
@@ -348,6 +352,57 @@ test("I2 (page): the very first character typed into an empty description, a new
   await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`);
   await type(editorOf(launch), "Live 🚀");
   await expectStored(launch, /^<p[^>]*>Live 🚀中文<\/p>$/);
+  await expectListPageQuiet(page, watch);
+});
+
+test("I2 (page): however long the user of an input method looks for the characters, the title and the description are not saved as they are spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled as the user goes to another work item is saved as it was seen", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  needsInputMethod(browserName);
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Login",
+    description_html: "<p>Start</p>",
+  });
+  const other = await createIssue(api, seed.member.token, seed.project.id, { name: "Another" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const path = `/api/v0/issues/${issue.id}`;
+  const bodies = await bodiesSentTo(page, "PATCH", path);
+  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  /** Twice the time after which what is typed is saved, and nothing is sent. */
+  const nothingIsSaved = () =>
+    expect(
+      page.waitForRequest((request) => request.method() === "PATCH" && new URL(request.url()).pathname === path, {
+        timeout: 3000,
+      })
+    ).rejects.toThrow(/Timeout.*exceeded/);
+  const compose = async (field: Locator) => {
+    await field.click();
+    await page.keyboard.press("End");
+    const pick = await spellIn(field, "nihao");
+    await nothingIsSaved();
+    expect((await answerTo(page, "PATCH", path, () => pick("你好"))).status()).toBe(200);
+  };
+  await expect(description).toHaveText("Start");
+  await compose(title);
+  await compose(description);
+  expect(bodies).toEqual([
+    { name: "Login你好" },
+    { description_html: expect.stringMatching(/^<p[^>]*>Start你好<\/p>$/) },
+  ]);
+  expect(JSON.stringify(await descriptionAuditRows(db, issue.id))).not.toContain("nihao");
+
+  await spellIn(description, "zaijian");
+  const left = await answerTo(page, "PATCH", path, () =>
+    moveWithinApp(page, `/${seed.slug}/browse/WEB-${other.sequence_id}`)
+  );
+  expect(left.status()).toBe(200);
+  await expect(title).toHaveValue("Another");
+  expect(bodies.slice(2)).toEqual([{ description_html: expect.stringContaining(">Start你好zaijian<") }]);
   await expectListPageQuiet(page, watch);
 });
 

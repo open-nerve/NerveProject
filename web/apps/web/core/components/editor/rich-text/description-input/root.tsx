@@ -113,6 +113,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const {
     value: localDescription,
     change,
+    composition,
     failure,
     retry,
     replaceWith,
@@ -191,7 +192,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   return (
     <>
       {/* Verification blocks input without rebuilding the editor, which would end its image transfers. */}
-      <div className="contents" inert={verifying} aria-busy={verifying}>
+      <div className="contents" inert={verifying} aria-busy={verifying} {...composition}>
         <RichTextEditor
           key={entityId}
           editable={!disabled && !replacing}

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CompositionEvent } from "react";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -78,6 +78,8 @@ export function useConfirmedAutosave<T>({
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
+      /** What an input method composes in, from its start to its end. */
+      composing: undefined as Element | undefined,
     };
   });
   const [value, setValue] = useState(owner.value);
@@ -272,11 +274,34 @@ export function useConfirmedAutosave<T>({
     void latest.current.retention.writes.send(input, revision, () => request(input));
     remember();
   }, [owner, fail, remember]);
-  /** Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. */
-  const schedule = useCallback(() => {
+  /**
+   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. Not while an
+   * input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its user may take a while
+   * to choose. The end of the body sends that too (flushes). It composes where the focus is, so not in a field that has
+   * lost it: one taken away meanwhile, as the body turns read-only, tells of no end.
+   */
+  const schedule: () => void = useCallback(() => {
     clearTimeout(owner.timer);
-    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, 1500);
+    if (!owner.dirty || owner.paused) return;
+    owner.timer = setTimeout(() => {
+      const isComposing = owner.composing !== undefined && owner.composing === document.activeElement;
+      if (isComposing) schedule();
+      else send();
+    }, 1500);
   }, [owner, send]);
+  /** For the field, or an element around it, whose value `change` is told of. */
+  const composition = useMemo(
+    () => ({
+      onCompositionStart: ({ target }: CompositionEvent) => {
+        owner.composing = target as Element;
+      },
+      onCompositionEnd: () => {
+        owner.composing = undefined;
+        schedule();
+      },
+    }),
+    [owner, schedule]
+  );
   // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
   // way. Turned editable again, it saves that edit like one made just now.
   useLayoutEffect(() => {
@@ -368,7 +393,7 @@ export function useConfirmedAutosave<T>({
     },
     [owner, adopt, judge, fail, remember]
   );
-  return { value, change, failure, retry, replaceWith, replacing, paused, resume, discard };
+  return { value, change, composition, failure, retry, replaceWith, replacing, paused, resume, discard };
 }
 
 const PAUSED = {
