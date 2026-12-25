@@ -96,6 +96,9 @@ info:
     - Elements more than 300 deep in one another are taken out, but not their
       text. A table whose rows are not all of one length goes on in a second
       table after 5000 rows, or sooner if very many cells are missing.
+    - Of all images, mentions, code blocks (`pre`) and callouts (`div` with
+      `data-block-type="callout-component"`) together, the first 2000 stay. The
+      others are taken out, but not their text.
     - Characters may be written another way, such as `&#39;` for `'`.
 
     ## Compatibility

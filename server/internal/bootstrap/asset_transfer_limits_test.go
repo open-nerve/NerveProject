@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -156,35 +157,52 @@ func TestTheDefaultUploadAndReadRatesAreApart(t *testing.T) {
 	}
 }
 
-// files.max_concurrent_uploads is wired with its shipped 16: one more is
-// refused at once, without a wait, and reads go on. The uploads stay in flight
-// because the second half of their body does not come. Their client asks before
-// it sends the first (Expect: 100-continue), so that once the server takes it,
-// the upload has its slot.
+// files.max_concurrent_uploads is wired with its shipped 16, of which one
+// client has 8 at most, an IPv6 network being one: a ninth is refused at once,
+// without a wait, while others are taken until all 16 are. Reads go on. The
+// uploads stay in flight because the second half of their body does not come.
+// Their client asks before it sends the first (Expect: 100-continue), so that
+// once the server takes it, the upload has its slot.
 func TestTheDefaultUploadSlotsRefuseOneMoreAtOnce(t *testing.T) {
-	const slots, ip = 16, "198.51.100.1"
+	const share, greedy, other, third = 8, "2001:db8::%x", "198.51.100.2", "198.51.100.3"
 	w := startShippedTransfers(t)
 	image := w.image(t, "image")
 	asking := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{ExpectContinueTimeout: 20 * time.Second}}
-	inFlight, statuses := make([]*io.PipeWriter, slots), make(chan int, slots)
-	for n := range inFlight {
+	var inFlight []*io.PipeWriter
+	statuses := make(chan int, 2*share)
+	begin := func(ip string) {
+		t.Helper()
 		body, sender := io.Pipe()
 		t.Cleanup(func() { _ = sender.Close() }) // before the app stops: cleanups run last first
 		req := w.upload(t, ip, body, 4)
 		req.Header.Set("Expect", "100-continue")
 		go func() { statuses <- statusOf(asking, req) }()
 		if _, err := io.WriteString(sender, "ha"); err != nil {
-			t.Fatalf("upload %d of %d at once is not taken: %v", n+1, slots, err)
+			t.Fatalf("upload %d at once, from %s, is not taken: %v", len(inFlight)+1, ip, err)
 		}
-		inFlight[n] = sender
+		inFlight = append(inFlight, sender)
 	}
+	refused := func(ip, slots string) {
+		t.Helper()
+		sent := time.Now()
+		res, body := send(t, w.upload(t, ip, strings.NewReader("more"), 4))
+		if took := time.Since(sent); res.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != "server_busy" || res.Header.Get("Retry-After") != "1" || took > 3*time.Second {
+			t.Errorf("one more upload from %s = %d %s, Retry-After %q after %s; want 503 server_busy, Retry-After 1, at once", ip, res.StatusCode, body, res.Header.Get("Retry-After"), took)
+		}
+		if cause := "(" + slots + " slots: gate: the queue is full)"; !strings.Contains(w.logs.String(), cause) {
+			t.Errorf("no line of the log has %q for the 503", cause)
+		}
+	}
+	for n := range share {
+		begin(fmt.Sprintf(greedy, n+1))
+	}
+	refused(fmt.Sprintf(greedy, share+1), "this client's upload")
+	for range share {
+		begin(other)
+	}
+	refused(third, "the upload")
 
-	sent := time.Now()
-	res, body := send(t, w.upload(t, ip, strings.NewReader("more"), 4))
-	if took := time.Since(sent); res.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != "server_busy" || res.Header.Get("Retry-After") != "1" || took > 3*time.Second {
-		t.Errorf("one more upload = %d %s, Retry-After %q after %s; want 503 server_busy, Retry-After 1, at once", res.StatusCode, body, res.Header.Get("Retry-After"), took)
-	}
-	if res, body := send(t, w.request(t, ip, image, nil)); res.StatusCode != http.StatusOK {
+	if res, body := send(t, w.request(t, other, image, nil)); res.StatusCode != http.StatusOK {
 		t.Errorf("a read meanwhile = %d %s, want 200: it has slots of its own", res.StatusCode, body)
 	}
 	for _, sender := range inFlight {
@@ -198,12 +216,13 @@ func TestTheDefaultUploadSlotsRefuseOneMoreAtOnce(t *testing.T) {
 	}
 }
 
-// files.max_concurrent_reads is wired with its shipped 64: one more waits,
-// is answered once one of them ends, and uploads go on. The downloads stay in
-// flight because their client takes the header and leaves the body, which is
-// more than the sockets' buffers hold.
+// files.max_concurrent_reads is wired with its shipped 64, of which one client
+// has 32 at most: one more waits, and is answered once one of its own ends.
+// Others are answered at once until all 64 are taken, and uploads go on. The
+// downloads stay in flight because their client takes the header and leaves the
+// body, which is more than the sockets' buffers hold.
 func TestTheDefaultReadSlotsMakeOneMoreWait(t *testing.T) {
-	const slots, ip = 64, "198.51.100.1"
+	const share, greedy, other, third = 32, "198.51.100.1", "198.51.100.2", "198.51.100.3"
 	w := startShippedTransfers(t)
 	image, large := w.image(t, "image"), w.image(t, strings.Repeat("a", 5<<20))
 	stalling := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -213,36 +232,56 @@ func TestTheDefaultReadSlotsMakeOneMoreWait(t *testing.T) {
 		}
 		return conn, conn.(*net.TCPConn).SetReadBuffer(64 << 10)
 	}}}
-	inFlight := make([]io.Closer, slots)
-	for n := range inFlight {
+	stall := func(ip string) io.Closer {
+		t.Helper()
 		res, err := stalling.Do(w.request(t, ip, large, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = res.Body.Close() })
 		if res.StatusCode != http.StatusOK {
-			t.Fatalf("download %d of %d at once = %d, want 200", n+1, slots, res.StatusCode)
+			t.Fatalf("a download from %s that is to stall = %d, want 200", ip, res.StatusCode)
 		}
-		inFlight[n] = res.Body
+		return res.Body
 	}
-
-	waiting := w.request(t, ip, image, nil)
-	answered := make(chan int, 1)
-	go func() { answered <- statusOf(stalling, waiting) }()
-	select {
-	case status := <-answered:
-		t.Fatalf("one more read = %d with %d in flight, want it to wait for one of them to end", status, slots)
-	case <-time.After(300 * time.Millisecond):
+	waits := func(ip string) chan int {
+		t.Helper()
+		answered, waiting := make(chan int, 1), w.request(t, ip, image, nil)
+		go func() { answered <- statusOf(stalling, waiting) }()
+		select {
+		case status := <-answered:
+			t.Fatalf("one more read from %s = %d, want it to wait for a download to end", ip, status)
+		case <-time.After(300 * time.Millisecond):
+		}
+		return answered
 	}
-	if res, body := send(t, w.upload(t, ip, strings.NewReader("new"), 3)); res.StatusCode != http.StatusNoContent {
+	ends := func(download io.Closer, answered chan int) {
+		t.Helper()
+		if err := download.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if status := receiveWithin(t, answered, 3*time.Second, "answer to the read that waited"); status != http.StatusOK {
+			t.Errorf("the read that waited = %d once a download ended, want 200", status)
+		}
+	}
+	greedys, others := make([]io.Closer, share), make([]io.Closer, share)
+	for n := range greedys {
+		greedys[n] = stall(greedy)
+	}
+	answered := waits(greedy)
+	if res, body := send(t, w.request(t, other, image, nil)); res.StatusCode != http.StatusOK {
+		t.Errorf("a read by another client meanwhile = %d %s, want 200 at once", res.StatusCode, body)
+	}
+	ends(greedys[0], answered)
+	greedys[0] = stall(greedy)
+	for n := range others {
+		others[n] = stall(other)
+	}
+	answered = waits(third)
+	if res, body := send(t, w.upload(t, third, strings.NewReader("new"), 3)); res.StatusCode != http.StatusNoContent {
 		t.Errorf("an upload meanwhile = %d %s, want 204: it has slots of its own", res.StatusCode, body)
 	}
-	if err := inFlight[0].Close(); err != nil {
-		t.Fatal(err)
-	}
-	if status := receiveWithin(t, answered, 3*time.Second, "answer to the read that waited"); status != http.StatusOK {
-		t.Errorf("the read that waited = %d once a download ended, want 200", status)
-	}
+	ends(others[0], answered)
 }
 
 // statusOf is the status that c gets for req, or 0 without an answer.

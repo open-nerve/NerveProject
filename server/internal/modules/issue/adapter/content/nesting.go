@@ -59,6 +59,7 @@ type nesting struct {
 
 	elements int // how many have opened so far, or a few more
 	moved    int // how many of them the browser has moved
+	widgets  int // how many of them are widgets
 }
 
 // formatting are the permitted elements that do not end with the block they
@@ -152,7 +153,7 @@ func (n *nesting) leaves(token html.Token) bool {
 	switch {
 	case part:
 	case token.Type != html.EndTagToken:
-		keep = (len(token.Attr) > 0 || !attributed[name]) && n.room(name)
+		keep = (len(token.Attr) > 0 || !attributed[name]) && n.room(token)
 		if !voidElements[name] {
 			n.kept[name] = append(kept, keep)
 		}
@@ -164,13 +165,16 @@ func (n *nesting) leaves(token html.Token) bool {
 	return !keep
 }
 
-// room reports whether one more element may open. Formatting has a limit of
-// its own. A link may not where it would not end the one before, nor a summary
-// in another: for each tag in many of those, Chromium may take as long as the
-// square of their number.
-func (n *nesting) room(name string) bool {
+// room reports whether the element of a start tag may come. Widgets and
+// formatting have limits of their own. A link may not where it would not end
+// the one before, nor a summary in another: for each tag in many of those,
+// Chromium may take as long as the square of their number.
+func (n *nesting) room(token html.Token) bool {
+	name := token.Data
 	open := len(n.open) + len(n.tables) // A table and its cell count twice, for the body and the row.
 	switch {
+	case n.widgets == maxWidgets && isWidget(token):
+		return false
 	case voidElements[name]:
 		return true
 	case name == "table":
@@ -195,6 +199,9 @@ func (n *nesting) room(name string) bool {
 func (n *nesting) start(token html.Token) {
 	name := token.Data
 	n.elements++
+	if isWidget(token) {
+		n.widgets++
+	}
 	n.pre = name == "pre"
 	place, part := places[name]
 	switch {

@@ -43,6 +43,7 @@ func TestTheContractNamesTheLimitsOfABody(t *testing.T) {
 	for _, limit := range []string{
 		fmt.Sprintf("`colspan` up to %d", maxColspan),
 		fmt.Sprintf("more than %d deep", maxOpen),
+		fmt.Sprintf("the first %d stay", maxWidgets),
 		fmt.Sprintf("after %d rows", maxRows),
 	} {
 		if !strings.Contains(guide, limit) {

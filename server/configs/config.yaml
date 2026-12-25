@@ -218,6 +218,7 @@ files:
   transfer_idle_timeout: 30s
   max_transfer_duration: 15m
   # 本地存储的上传与读取各有自己的并发上限（1–256）和按客户端 IP 的限流，互不占用，也都独立于 JSON API 的限流。
+  # 一个客户端（认法同限流）至多占每种名额的一半，至少 1 个；占满了自己的，与下面说的满额同样处理
   # 上传：满额立即 503
   max_concurrent_uploads: 16
   upload_rate: {per_minute: 60, burst: 20}

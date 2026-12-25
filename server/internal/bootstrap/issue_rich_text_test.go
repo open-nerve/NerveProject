@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -33,6 +35,45 @@ func TestRichTextWithNULIsRefused(t *testing.T) {
 			decodeAnswer(t, w.send(t, "alice", tc.method, tc.path, body, http.StatusUnprocessableEntity), &problem)
 			if problem.Code != "validation_failed" || len(problem.Errors) != 1 || problem.Errors[0].Field != tc.field || problem.Errors[0].Code != "invalid_format" {
 				t.Errorf("%+v, want %s refused as invalid_format", problem, tc.field)
+			}
+		})
+	}
+}
+
+// The web app's editor takes as long as the square of their number to draw
+// images, code blocks, mentions and callouts. Every write that stores a body
+// keeps the first 2,000 of them, and of the others only what is in them.
+func TestRichTextKeepsOnlySoManyWidgets(t *testing.T) {
+	w := newIssueWorld(t)
+	w.intakeOn(t)
+	first := strings.Repeat("<pre>x</pre>", 1999) + "<p>a</p>" + mentionHTML(w.ids["alice"])
+	sent := first + `<pre>b</pre><img src="/c"><div data-block-type="callout-component"><p>d</p></div>` + mentionHTML(w.ids["bob"])
+	want := first + `b<p>d</p><p>Hello</p>`
+	project := "/api/v0/projects/" + w.web.String()
+	item, intake := w.newWorkItem(t), w.submitted(t)
+	comment := w.newComment(t, "alice", item)
+	draft := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Many","description_html":%q}}`, w.web, sent))
+	for _, tc := range []struct{ operation, method, path, body, field string }{
+		{"createIssue", http.MethodPost, project + "/issues", `{"name":"Many","description_html":%q}`, "description_html"},
+		{"submitIntakeIssue", http.MethodPost, project + "/intake-issues", `{"name":"Many","description_html":%q}`, "description_html"},
+		{"publishDraft", http.MethodPost, publishPath(draft.ID), "", "description_html"},
+		{"updateIssue", http.MethodPatch, "/api/v0/issues/" + item.String(), `{"description_html":%q}`, "description_html"},
+		{"updateIntakeIssue", http.MethodPatch, intakeItemPath(intake), `{"description_html":%q}`, "description_html"},
+		{"createIssueComment", http.MethodPost, commentsOf(item), `{"comment_html":%q}`, "comment_html"},
+		{"updateIssueComment", http.MethodPatch, commentPath(comment.ID), `{"comment_html":%q}`, "comment_html"},
+	} {
+		t.Run(tc.operation, func(t *testing.T) {
+			body, status := tc.body, http.StatusOK
+			if body != "" {
+				body = fmt.Sprintf(body, sent)
+			}
+			if tc.method == http.MethodPost {
+				status = http.StatusCreated
+			}
+			var stored map[string]any
+			decodeAnswer(t, w.send(t, "alice", tc.method, tc.path, body, status), &stored)
+			if got, _ := stored[tc.field].(string); got != want {
+				t.Errorf("after the first 1,999 code blocks, it stores\n%s\nwant\n%s", strings.TrimPrefix(got, first), strings.TrimPrefix(want, first))
 			}
 		})
 	}
