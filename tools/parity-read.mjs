@@ -48,7 +48,7 @@ const SKIPS = [
   {
     file: "e2e/stories/issue/i2-description.spec.ts",
     call: 'test.skip(browserName !== "chromium"',
-    why: "two of I2's page tests, on the first character of a description and on text that is slow to be picked, compose it through an input method, which Playwright drives in Chromium alone (the DevTools protocol's); the others run in every browser",
+    why: "I2's page tests of text composed through an input method (the first character of a description, text that is slow to be picked) run in Chromium alone, the one browser whose input method Playwright drives (the DevTools protocol's); the others run in every browser",
   },
 ];
 const FIXTURES = "e2e/fixtures";

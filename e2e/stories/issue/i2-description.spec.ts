@@ -51,6 +51,14 @@ async function descriptionAuditRows(db: Database, id: string) {
 const needsInputMethod = (browserName: string) =>
   test.skip(browserName !== "chromium", "Playwright drives no input method in Firefox or WebKit");
 
+/** For so many milliseconds page sends no change of the work item at path. */
+const savesNothing = (page: Page, path: string, timeout: number) =>
+  expect(
+    page.waitForRequest((request) => request.method() === "PATCH" && new URL(request.url()).pathname === path, {
+      timeout,
+    })
+  ).rejects.toThrow(/Timeout.*exceeded/);
+
 test("I2 (page): real description editing and undo-redo keep the visible value, and a refusal retains it for explicit retry", async ({
   api,
   db,
@@ -355,7 +363,7 @@ test("I2 (page): the very first character typed into an empty description, a new
   await expectListPageQuiet(page, watch);
 });
 
-test("I2 (page): however long the user of an input method looks for the characters, the title and the description are not saved as they are spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled as the user goes to another work item is saved as it was seen", async ({
+test("I2 (page): while the user of an input method looks for the characters, the title and the description are not saved as they are spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled as the user goes to another work item is saved as it was seen", async ({
   api,
   db,
   page,
@@ -373,18 +381,12 @@ test("I2 (page): however long the user of an input method looks for the characte
   const bodies = await bodiesSentTo(page, "PATCH", path);
   const title = page.getByRole("textbox", { name: "Work item title", exact: true });
   const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
-  /** Twice the time after which what is typed is saved, and nothing is sent. */
-  const nothingIsSaved = () =>
-    expect(
-      page.waitForRequest((request) => request.method() === "PATCH" && new URL(request.url()).pathname === path, {
-        timeout: 3000,
-      })
-    ).rejects.toThrow(/Timeout.*exceeded/);
   const compose = async (field: Locator) => {
     await field.click();
     await page.keyboard.press("End");
     const pick = await spellIn(field, "nihao");
-    await nothingIsSaved();
+    // twice the time after which what is typed is saved
+    await savesNothing(page, path, 3000);
     expect((await answerTo(page, "PATCH", path, () => pick("你好"))).status()).toBe(200);
   };
   await expect(description).toHaveText("Start");
@@ -403,6 +405,52 @@ test("I2 (page): however long the user of an input method looks for the characte
   expect(left.status()).toBe(200);
   await expect(title).toHaveValue("Another");
   expect(bodies.slice(2)).toEqual([{ description_html: expect.stringContaining(">Start你好zaijian<") }]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("I2 (page): a word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  needsInputMethod(browserName);
+  const { seed, author } = await projectWithAuthor(api, info);
+  const issue = await createIssue(api, author.token, seed.project.id, {
+    name: "Login",
+    description_html: "<p>Start</p>",
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const path = `/api/v0/issues/${issue.id}`;
+  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  /** The versions, each with what it says, and the activity's entries of the description. */
+  const recorded = async () => {
+    const [, versions, activity] = await descriptionAuditRows(db, issue.id);
+    return {
+      versions: versions.map((row) => [row.id, String(row.description_html).replace(/<[^>]*>/g, "")]),
+      changes: activity.filter((row) => row.field === "description").map((row) => row.id),
+    };
+  };
+  const { versions } = await recorded();
+  expect(versions).toEqual([[expect.any(String), "Start"]]);
+  await description.click();
+  await page.keyboard.press("End");
+  const pick = await spellIn(description, "nihao");
+  // two seconds less than the ten, as a busy machine is late to say that the last letter shows
+  await savesNothing(page, path, 8000);
+  expect((await answerTo(page, "PATCH", path, async () => {})).status()).toBe(200);
+  const spelled = await recorded();
+  expect(spelled).toEqual({
+    versions: [versions[0], [expect.any(String), "Startnihao"]],
+    changes: [expect.any(String)],
+  });
+
+  expect((await answerTo(page, "PATCH", path, () => pick("你好"))).status()).toBe(200);
+  expect(await recorded()).toEqual({
+    versions: [versions[0], [spelled.versions[1]![0], "Start你好"]],
+    changes: spelled.changes,
+  });
+  expect(JSON.stringify(await descriptionAuditRows(db, issue.id))).not.toContain("nihao");
   await expectListPageQuiet(page, watch);
 });
 

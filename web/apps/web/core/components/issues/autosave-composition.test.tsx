@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The title and the description while an input method spells in them ("ni hao", to become "你好"): the spelling is not
-// saved however long the user thinks, but what it ends in is, a debounce after that; and whatever ends the body
-// meanwhile saves what is seen in it, the spelling too. The page, the details, the fields and the stores are real
+// saved for ten seconds after its last letter, which is long enough to find the characters, but what it ends in is, a
+// debounce after that; and whatever ends the body meanwhile saves what is seen in it, the spelling too. The page, the details, the fields and the stores are real
 // (fake-leaving.tsx); the browser's composition events are dispatched around the text that it puts in the field.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,12 +72,8 @@ const fields = {
     shown: () => tab.editor()!.textContent,
   },
 };
-/** An input method composes in the field with the focus. */
 const compose = (kind: Kind, event: "compositionstart" | "compositionend") =>
-  act(async () => {
-    fields[kind].element()!.focus();
-    fields[kind].element()!.dispatchEvent(new CompositionEvent(event, { bubbles: true }));
-  });
+  act(async () => void fields[kind].element()!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
 const SPELT = "ni hao";
 /** An input method starts in the field and spells, which its user then thinks about. */
 async function spell(kind: Kind) {
@@ -104,7 +100,7 @@ describe.each(["the text", "the end"] as const)("a composition whose browser tel
       const { write, erase, shown } = fields[kind];
       await open(host);
       await spell(kind);
-      await pass(30_000);
+      await pass(9900);
       expect(saved(), "saved while the user thinks").toEqual([]);
       expect([saving(), reloadAsks()], "it is known to be unsaved").toEqual([true, true]);
       if (first === "the end") await compose(kind, "compositionend");
@@ -122,13 +118,51 @@ describe.each(["the text", "the end"] as const)("a composition whose browser tel
   );
 });
 
+// Some keyboards compose whatever is typed until the word ends (Android's), so a composition may be the text itself; and
+// a browser may tell of no end.
+it.each(
+  everywhere.flatMap(([host, kind]) => [[host, kind, "picked", "你好"] as const, [host, kind, "given up", ""] as const])
+)(
+  "%s, %s: spelled for longer than ten seconds, is saved once as it is seen, then again as it is %s",
+  async (host, kind, _how, picked) => {
+    const { write, erase } = fields[kind];
+    await open(host);
+    await write("Mine ");
+    await compose(kind, "compositionstart");
+    await write("ni");
+    await pass(9900);
+    // each letter starts the ten seconds anew
+    await write(" hao");
+    await pass(9900);
+    expect(saved(), "saved while the user thinks").toEqual([]);
+    await pass(100);
+    await settled();
+    expect(saved()).toEqual([expect.stringContaining(`Mine ${SPELT}`)]);
+    expect([saving(), reloadAsks()], "it is known to be saved").toEqual([false, false]);
+    await pass(30_000);
+    expect(saved(), "saved once").toHaveLength(1);
+
+    await erase(SPELT.length);
+    if (picked) await write(picked);
+    await compose(kind, "compositionend");
+    await pass(1400);
+    expect(saved(), "the debounce counts from the end").toHaveLength(1);
+    await pass(100);
+    await settled();
+    expect(saved()).toHaveLength(2);
+    expect(saved()[1]).toContain(`Mine${picked && ` ${picked}`}`);
+    expect(saved()[1]).not.toContain(SPELT);
+    expect([saving(), reloadAsks()]).toEqual([false, false]);
+  }
+);
+
 it.each(KINDS)("%s: given up, the spelling is never saved, but what was typed before it is", async (kind) => {
   const { write, erase } = fields[kind];
   await open("detail");
   await write("Mine ");
   await pass(1000);
   await spell(kind);
-  await pass(30_000);
+  await pass(9000);
   await erase(SPELT.length);
   await compose(kind, "compositionend");
   await pass(1400);
@@ -193,17 +227,7 @@ describe("what is seen is saved at once, spelled halfway though it be, and nothi
   });
 });
 
-// The composition ends as the focus goes, whether the browser tells of it or not.
-it.each(KINDS)("%s: left by the focus with no word of the end, it is saved a debounce later", async (kind) => {
-  await open("detail");
-  await spell(kind);
-  await pass(5000);
-  await act(async () => fields[kind].element()!.blur());
-  await pass(1500);
-  expect(saved()).toEqual([expect.stringContaining(SPELT)]);
-});
-
-// The field goes with its composition, whose end no one then hears of.
+// The field goes with its composition, of whose end the browser then tells nothing.
 it.each(KINDS)("%s: spelled in as the work item was archived, it is saved once that is restored", async (kind) => {
   await open("detail");
   await spell(kind);
@@ -217,7 +241,7 @@ it.each(KINDS)("%s: spelled in as the work item was archived, it is saved once t
   expect(saved()).toEqual([]);
   await archived(null, "2026-12-20T00:01:00Z");
   expect(saving()).toBe(true);
-  await pass(3000);
+  await pass(10_000);
   await settled();
   expect(saved()).toEqual([expect.stringContaining(SPELT)]);
 });

@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CompositionEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import type { TNameDescriptionLoader } from "@nerve/types";
 import { useRefusalMessage } from "@/hooks/use-refusal-toast";
@@ -78,8 +78,8 @@ export function useConfirmedAutosave<T>({
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
-      /** What an input method composes in, from its start to its end. */
-      composing: undefined as Element | undefined,
+      /** Whether an input method composes in the value: it has begun to, and the browser has told of no end. */
+      composing: false,
     };
   });
   const [value, setValue] = useState(owner.value);
@@ -275,28 +275,23 @@ export function useConfirmedAutosave<T>({
     remember();
   }, [owner, fail, remember]);
   /**
-   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. Not while an
-   * input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its user may take a while
-   * to choose. The end of the body sends that too (flushes). It composes where the focus is, so not in a field that has
-   * lost it: one taken away meanwhile, as the body turns read-only, tells of no end.
+   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. The debounce
+   * is longer while an input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its
+   * user may take a while to choose. It is not without end: some keyboards compose whatever is typed until the word ends
+   * (Android's), and a browser tells of no end in a field that is taken away. The end of the body sends it too (flushes).
    */
-  const schedule: () => void = useCallback(() => {
+  const schedule = useCallback(() => {
     clearTimeout(owner.timer);
-    if (!owner.dirty || owner.paused) return;
-    owner.timer = setTimeout(() => {
-      const isComposing = owner.composing !== undefined && owner.composing === document.activeElement;
-      if (isComposing) schedule();
-      else send();
-    }, 1500);
+    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, owner.composing ? 10_000 : 1500);
   }, [owner, send]);
   /** For the field, or an element around it, whose value `change` is told of. */
   const composition = useMemo(
     () => ({
-      onCompositionStart: ({ target }: CompositionEvent) => {
-        owner.composing = target as Element;
+      onCompositionStart: () => {
+        owner.composing = true;
       },
       onCompositionEnd: () => {
-        owner.composing = undefined;
+        owner.composing = false;
         schedule();
       },
     }),
