@@ -680,6 +680,24 @@
       "resanitized": "<p class=\"editor-paragraph-block\"><span data-text-color=\"gray\" data-background-color=\"gray\">gray</span><span data-text-color=\"peach\" data-background-color=\"peach\">peach</span><span data-text-color=\"pink\" data-background-color=\"pink\">pink</span><span data-text-color=\"orange\" data-background-color=\"orange\">orange</span><span data-text-color=\"green\" data-background-color=\"green\">green</span><span data-text-color=\"light-blue\" data-background-color=\"light-blue\">light-blue</span><span data-text-color=\"dark-blue\" data-background-color=\"dark-blue\">dark-blue</span><span data-text-color=\"purple\" data-background-color=\"purple\">purple</span></p>",
       "expected_text": "graypeachpinkorangegreenlight-bluedark-bluepurple",
       "expected_mentions": []
+    },
+    {
+      "name": "inline-tags",
+      "input": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var> <ruby>ruby<rp>(</rp><rt>rt</rt><rp>)</rp><rtc>rtc</rtc></ruby></p>",
+      "sanitized": "<p><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var> <ruby>ruby<rp>(</rp><rt>rt</rt><rp>)</rp><rtc>rtc</rtc></ruby></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var> <ruby>ruby<rp>(</rp><rt>rt</rt><rp>)</rp><rtc>rtc</rtc></ruby></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\"><abbr>abbr</abbr> <acronym>acronym</acronym> <bdi>bdi</bdi> <bdo>bdo</bdo> <cite>cite</cite> <data>data</data> <dfn>dfn</dfn> <ins>ins</ins> <kbd>kbd</kbd> <mark>mark</mark> <q>q</q> <samp>samp</samp> <small>small</small> <sub>sub</sub> <sup>sup</sup> <time>time</time> <tt>tt</tt> <var>var</var> <ruby>ruby<rp>(</rp><rt>rt</rt><rp>)</rp><rtc>rtc</rtc></ruby></p>",
+      "expected_text": "abbr acronym bdi bdo cite data dfn ins kbd mark q samp small sub sup time tt var ruby(rt)rtc",
+      "expected_mentions": []
+    },
+    {
+      "name": "inline-tags-in-one-another",
+      "input": "<p>2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "sanitized": "<p>2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "reserialized": "<p class=\"editor-paragraph-block\">2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "resanitized": "<p class=\"editor-paragraph-block\">2<sup>10</sup>, x<sup>y<sup>2</sup></sup>, <small>a <strong>bold</strong> <kbd title=\"Control\">Ctrl</kbd></small>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer\" href=\"https://example.test/a\">CO<sub>2</sub> now</a></p>",
+      "expected_text": "210, xy2, a bold Ctrl, CO2 now",
+      "expected_mentions": []
     }
   ],
   "normalization": [
