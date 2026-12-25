@@ -4674,7 +4674,7 @@ export interface components {
              */
             product: string;
             /**
-             * @description Product version of the running build; "unknown" when the build was given none (a go run).
+             * @description Product version of the running build; "unknown" when the build was given none.
              * @example 0.1.0-dev
              */
             version: string;

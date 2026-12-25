@@ -10013,7 +10013,7 @@
             ]
           },
           "version": {
-            "description": "Product version of the running build; \"unknown\" when the build was given none (a go run).",
+            "description": "Product version of the running build; \"unknown\" when the build was given none.",
             "type": "string",
             "examples": [
               "0.1.0-dev"
