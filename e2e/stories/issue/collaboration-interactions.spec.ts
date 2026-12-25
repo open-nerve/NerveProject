@@ -81,7 +81,7 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   await expectListPageQuiet(page, watch);
 });
 
-test("C6: reaction picker has one named button, keyboard focus returns on Escape, and combined emoji data stays on this origin", async ({
+test("C6: reaction picker has one named button, keyboard focus returns on Escape, another emoji is taken while one is on its way, and combined emoji data stays on this origin", async ({
   api,
   page,
 }, info) => {
@@ -109,11 +109,17 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   const path = `/api/v0/issue-comments/${comment.id}/reactions`;
   const held = await sentHeld(page, "POST", path, () => choice.press("Enter"));
   expect(held.body).toEqual({ reaction: code });
-  await expect(header).toBeDisabled();
+  await expect(search).toHaveCount(0);
   await c12Evidence(page, "B16", "emoji-post-pending");
   await expect(row.getByRole("button", { name: /👩‍💻/ })).toHaveCount(0);
+  // The next emoji is taken meanwhile, and has its turn once nerve has answered this one.
+  await header.press("Enter");
+  await search.fill("thumbs up");
+  await page.getByRole("gridcell", { name: "Thumbs up", exact: true }).press("Enter");
+  await expect(search).toHaveCount(0);
   expect((await held.release()).status()).toBe(201);
   await expect(row.getByRole("button", { name: "👩‍💻 1", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "👍 1", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name, exact: true })).toHaveCount(2);
   const footer = row.getByRole("button", { name, exact: true }).last();
   await expect(footer).toBeEnabled();
@@ -132,7 +138,7 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   await expect(page.getByRole("button", { name: "👩‍💻 1", exact: true })).toHaveCount(2);
   await c12Evidence(page, "B16", "emoji-confirmed-comment-and-issue");
   expect(watch.requestUrls.some((url) => new URL(url).pathname === "/assets/emojibase/15.3.2/en/data.json")).toBe(true);
-  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
+  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
   expect(watch.apiRequests.filter((request) => request === `POST ${issuePath}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
