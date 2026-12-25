@@ -69,7 +69,7 @@ function emptyGroup(): Group {
 }
 
 /** Whether the group has any work item: by its cells, if it has them, as one read alone brings its own total only. */
-export function holdsIssues({ total, subgroups }: Group): boolean {
+function holdsIssues({ total, subgroups }: Group): boolean {
   return subgroups ? [...subgroups.values()].some(holdsIssues) : total > 0;
 }
 

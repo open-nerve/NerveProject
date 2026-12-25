@@ -89,6 +89,11 @@ const rows = () =>
 const shown = () => rows().map((row) => row.id.replace("issue-", ""));
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((each) => each.textContent?.startsWith(name));
+/** What opens and closes the group, or the lane, of that name. */
+const header = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>("button[aria-expanded]:not([aria-haspopup])")].find(
+    (each) => each.getAttribute("aria-label") === name || each.textContent?.startsWith(name)
+  );
 /** Whether the page says, in its corner, that it is being read again. */
 const saysReading = () => document.querySelector('.fixed [role="status"]') !== null;
 /** The placeholders of rows being read; a board's column has one at its end as long as it has a next page. */
@@ -164,6 +169,30 @@ async function commented(issue: (typeof issues)[number]) {
     });
     expect(made.error).toBeUndefined();
   };
+}
+/** The user has archived a work item. */
+async function archived(issue: Issue) {
+  const now = { ...issue, archived_at: "2026-10-30T00:00:00Z", updated_at: "2026-10-30T00:00:00Z" };
+  await act(async () => {
+    const archiving = tab.app.issue.writes.archiveIssue(issue.id, tab.app.issue.scope("ws", "A"));
+    await until(() => tab.nerve.to(`/api/v0/issues/${issue.id}/archive`).length === 1, "the archiving");
+    lists.set(now);
+    tab.nerve.to(`/api/v0/issues/${issue.id}/archive`)[0]!.answer(json(200, { ...issueDetailOf(issue.id), ...now }));
+    await archiving;
+  });
+}
+/** Someone else has given a work item the priority on that day of October, which the page learns as it reads it again. */
+async function prioritized(issue: Issue, priority: Issue["priority"], day: number) {
+  const now = { ...issue, priority, updated_at: `2026-10-${day}T00:00:00Z` };
+  lists.set(now);
+  const respond = tab.nerve.respond!;
+  tab.nerve.respond = (call) =>
+    call.path === `/api/v0/issues/${issue.id}`
+      ? call.answer(json(200, { ...issueDetailOf(issue.id), ...now }))
+      : respond(call);
+  await act(async () => tab.app.issue.issues.refreshAuthoritative(issue.id));
+  await quiet();
+  tab.nerve.respond = respond;
 }
 const listReads = () => tab.nerve.to(LIST).map(({ query }) => (query.cursor === undefined ? "from its start" : "on"));
 /** Time for whatever the page would still ask by itself. */
@@ -258,17 +287,7 @@ it.each(["grouped list", "board", "board with lanes"])(
       tab.app.issue.acceptListIssues([renamed], tab.app.issue.captureRead());
       await until(() => rows().length === 2, "the group read again");
     });
-    const { writes } = tab.app.issue;
-    const archived = { ...renamed, archived_at: "2026-10-30T00:00:00Z", updated_at: "2026-10-30T00:00:00Z" };
-    await act(async () => {
-      const archiving = writes.archiveIssue(known.id, tab.app.issue.scope("ws", "A"));
-      await until(() => tab.nerve.to(`/api/v0/issues/${known.id}/archive`).length === 1, "the archiving");
-      lists.set(archived);
-      tab.nerve
-        .to(`/api/v0/issues/${known.id}/archive`)[0]!
-        .answer(json(200, { ...issueDetailOf(known.id), ...archived }));
-      await archiving;
-    });
+    await archived(renamed);
     expect(shown()).toEqual(["i-1"]);
   }
 );
@@ -311,5 +330,42 @@ it.each(["grouped list", "board"])(
     await quiet();
     expect(shown()).toEqual(["i-1"]);
     expect(listReads(), "one read of the whole").toEqual(["from its start"]);
+  }
+);
+
+describe.each(["grouped list", "board", "board with lanes"])(
+  "a work item someone else has moved to another group of a %s without its empty groups",
+  (layout) => {
+    const lanes = layout === "board with lanes";
+    it.each(["the page has never had", "the page has had, empty since"])("is shown there, in one %s", async (group) => {
+      const [stays, moves] = issues as [Issue, Issue];
+      const emptied = group.includes("empty");
+      const first = { ...stays, priority: emptied ? ("high" as const) : stays.priority };
+      lists = new FakeIssueLists([first, moves]);
+      await open(layout, "sort_order", {
+        group_by: "priority",
+        sub_group_by: lanes ? "state_id" : null,
+        show_empty_groups: false,
+      });
+      if (emptied) await prioritized(first, "none", 29);
+      expect(shown()).toEqual(["i-0", "i-1"]);
+      await prioritized(moves, "high", 30);
+      expect(shown(), "high above none").toEqual(["i-1", "i-0"]);
+    });
+
+    it("is there to be opened, in one collapsed that had gone with its last work item", async () => {
+      const [stays, moves, last] = issues as [Issue, Issue, Issue];
+      const goes = { ...last, priority: "high" as const };
+      lists = new FakeIssueLists([stays, moves, goes]);
+      await open(layout, "sort_order", { ...(lanes ? {} : { group_by: "priority" }), show_empty_groups: false });
+      await act(async () => header("high")!.click());
+      expect(shown()).toEqual(["i-0", "i-1"]);
+      await archived(goes);
+      expect(header("high")).toBeUndefined();
+      await prioritized(moves, "high", 31);
+      expect(shown()).toEqual(["i-0"]);
+      await act(async () => header("high")!.click());
+      expect(shown()).toEqual(["i-1", "i-0"]);
+    });
   }
 );

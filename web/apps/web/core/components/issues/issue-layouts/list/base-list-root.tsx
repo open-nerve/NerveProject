@@ -93,8 +93,9 @@ export const BaseListRoot = observer(function BaseListRoot(props: IBaseListRoot)
   const groups = issues?.groups as Map<string, Group> | undefined;
   const staleRefresh = useIssueListRefresh(
     "currentList" in issues ? issues.currentList : undefined,
+    // A collapsed group is read again as it is opened; an empty one at once, as it may have no header to open it by.
     [...(groups ?? [])]
-      .filter(([id, group]) => !collapsedGroups.group_by.includes(id) && (showEmptyGroup || group.total > 0))
+      .filter(([id, { total }]) => !total || !collapsedGroups.group_by.includes(id))
       .map(([group]) => ({ group }))
   );
 

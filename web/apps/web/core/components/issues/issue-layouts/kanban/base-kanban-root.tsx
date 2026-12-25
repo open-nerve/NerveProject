@@ -25,7 +25,6 @@ import { useIssuesActions } from "@/hooks/use-issues-actions";
 import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 import { SessionChangedError } from "@/lib/auth/token-manager";
-import { holdsIssues } from "@/lib/paged-groups";
 // types
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { IssueLayoutHOC } from "../issue-layout-HOC";
@@ -110,13 +109,13 @@ export const BaseKanBanRoot = observer(function BaseKanBanRoot(props: IBaseKanBa
   const collapsed = localFilters?.kanbanFilters ?? EMPTY_KANBAN_FILTERS;
   const staleRefresh = useIssueListRefresh(
     issues.currentList,
-    [...(groups ?? [])].flatMap(([group, data]) => {
-      if (!displayFilters?.show_empty_groups && !holdsIssues(data)) return [];
+    // What is collapsed is read again as it is opened; what is empty at once, as it may have no header to open it by.
+    [...(groups ?? [])].flatMap(([group, { total, subgroups }]) => {
       // a board of lanes collapses its lanes, not its columns
-      if (!data.subgroups) return collapsed.group_by.includes(group) ? [] : [{ group }];
-      return [...data.subgroups.keys()]
-        .filter((subgroup) => !collapsed.sub_group_by.includes(subgroup))
-        .map((subgroup) => ({ group, subgroup }));
+      if (!subgroups) return total && collapsed.group_by.includes(group) ? [] : [{ group }];
+      return [...subgroups]
+        .filter(([subgroup, cell]) => !cell.total || !collapsed.sub_group_by.includes(subgroup))
+        .map(([subgroup]) => ({ group, subgroup }));
     })
   );
 
