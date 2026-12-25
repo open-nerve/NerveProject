@@ -46,6 +46,8 @@ status=0
 if ((shard == 0)); then
 	go test -count=1 -timeout="$timeout" $(go list ./... | grep -vx "$(go list -m)/internal/bootstrap") || status=1
 	go -C tools test -count=1 -timeout="$timeout" ./... || status=1
+	# README 教没有 Docker 的人跑 go test -short ./...。bootstrap 包的测试多半要 Docker：在 -short 下该跳过而没跳过、因此失败的，在这里红
+	go test -short -count=1 -timeout="$timeout" "$pkg" || status=1
 fi
 # -v：持续集成的日志每行带时间戳，=== RUN 到 --- PASS 即每个测试的墙钟（含并行子测试），切点据此复算；失败按 --- FAIL 搜
 go test -count=1 -timeout="$timeout" -v -run "$run" "$pkg" || status=1
