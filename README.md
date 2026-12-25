@@ -54,7 +54,7 @@ make          # 查看所有命令
 
 依赖由各自的锁文件钉住（`pnpm-lock.yaml`、`server/go.sum`），升级照常经持续集成。另有五样按 SHA、校验和或摘要钉住的东西：Actions 的 SHA 写在用到它的每个 `uses:` 行（升级时各行一起改），PostgreSQL 的摘要写在 compose 与两条备份命令里，别的各只写在一处；更新时改那里，推分支看结果。“发布物的检查运行”是 `release-build.yml`：推送改到发布相关的文件（它的 `paths`：`release-build.yml` 与 `release.yml` 自己、`deploy/Dockerfile`、`deploy/compose.yaml`、`tools/notices*`、`Makefile`、锁文件等）时自动跑，两种架构各在自己的 runner 上构建、冒烟，不上传任何东西。`Makefile` 的 `VERSION ?=` 是开发中的那一版（例如 `0.1.0-dev`）：开一版就开一份说明，改这个默认值的同一个提交加那一版的发布说明 `docs/release-notes/v<X.Y.Z>.md`（去掉预发布段），`make lint-web`（`tools/deploy-docs.mjs` 的 D4）没有它即红；发布时它是发布页的正文，所以里面只写标签下的绝对地址，不写相对链接。
 
-- **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server`（按发布的 linux 构建，在哪种系统上跑都一样）与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖，另查 pnpm 自己（`package.json` 的 `packageManager`，不在锁文件里）；四样都跑完，有一样报了就失败，查不到也算失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
+- **已知的漏洞**：开一版之前先跑 `make audit`（要联网），报的处理完再开。它以 `govulncheck`（版本在 `server/tools/go.mod`）查 `server`（发布的两种 linux 架构各一遍，在哪种系统上跑都一样）与 `server/tools` 两个模块，以 `pnpm audit --prod` 查 npm 的生产依赖，另查 pnpm 自己（`package.json` 的 `packageManager`，不在锁文件里）；四样都跑完，有一样报了就失败，查不到也算失败。只在开发依赖里的它不查，另用 `pnpm audit` 看。
   - Go：`govulncheck` 只为代码走得到的漏洞失败，升到它写的 `Fixed in`。标准库的，改两个 `go.mod` 的 `toolchain` 行和上面“开发环境”里的版本号；`make lint-go` 说读不了导出数据时，golangci-lint 也要升。
   - npm：直接依赖改 `pnpm-workspace.yaml` 的 `catalog`。间接依赖先看 `overrides` 是不是钉着它；不是就临时钉到修好的版本、`pnpm install`，再删掉那一行装一次，锁文件会留着新版本。
   - pnpm：`corepack use pnpm@<修好的版本>`，它改好 `packageManager`（连校验和）再装一遍。持续集成也照这一行取 pnpm，别处不用改。

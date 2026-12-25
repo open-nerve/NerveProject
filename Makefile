@@ -202,17 +202,17 @@ knip: ## 检查未使用的文件、导出和依赖（需要 Node；门禁）
 	pnpm --filter web exec react-router typegen
 	pnpm exec knip --treat-config-hints-as-errors
 
-# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod。server 发布的是 linux 的程序，
-# 就按 linux 查，免得在 macOS 上查成本机的构建（amd64 编进的包比 arm64 只多不少，查它就够）；govulncheck 自己要在本机跑：
-# go run 按本机建它，-exec 再给它 linux 的环境。server/tools 里的工具不发布，照本机查；./... 不含它们，另以 tool 这个模式带上。
-# pnpm 自己不在锁文件里，另查。各样都跑完才定成败：先报的一样不挡住后面的。
+# 已知的漏洞（什么时候跑、报了怎么办见 README“维护”）。govulncheck 的版本在 server/tools/go.mod。server 照发布的 linux 构建查，
+# DIST_ARCHS 每种架构一遍（编进的文件不全一样），免得只查到本机的构建；govulncheck 自己要在本机跑：go run 按本机建它，-exec 再给它
+# linux 的环境。server/tools 里的工具不发布，照本机查；./... 不含它们，另以 tool 这个模式带上。pnpm 自己不在锁文件里，另查；
+# NODE_USE_ENV_PROXY 让它也认 HTTPS_PROXY，别的几样本来就认。各样都跑完才定成败：先报的一样不挡住后面的。
 .PHONY: audit
 audit: ## 查已知的漏洞：两个 Go 模块（govulncheck）、npm 的生产依赖（pnpm audit）与 pnpm 自己，有一样报了就失败（需要 Go、Node 和网络）
 	@failed=0; for scan in \
-		"go -C server run -modfile=tools/go.mod -exec 'env CGO_ENABLED=0 GOOS=linux GOARCH=amd64' golang.org/x/vuln/cmd/govulncheck ./..." \
+		$(foreach arch,$(DIST_ARCHS),"go -C server run -modfile=tools/go.mod -exec 'env CGO_ENABLED=0 GOOS=linux GOARCH=$(arch)' golang.org/x/vuln/cmd/govulncheck ./...") \
 		"go -C server/tools tool govulncheck ./... tool" \
 		"pnpm audit --prod" \
-		"node tools/audit-pnpm.mjs"; do \
+		"NODE_USE_ENV_PROXY=1 node tools/audit-pnpm.mjs"; do \
 		echo "$$scan"; eval "$$scan" || failed=1; \
 	done; exit $$failed
 
