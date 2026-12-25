@@ -8,6 +8,8 @@ import { Extension } from "@tiptap/core";
 import codemark from "prosemirror-codemark";
 // helpers
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { codeBackspace } from "@/extensions/code-inline/code-caret";
 // plugins
 import { DropHandlerPlugin } from "@/plugins/drop";
 import { MarkdownClipboardPlugin } from "@/plugins/markdown-clipboard";
@@ -51,8 +53,10 @@ export const UtilityExtension = (props: Props) => {
     priority: 1000,
 
     addProseMirrorPlugins() {
+      const { code } = this.editor.schema.marks;
       return [
-        ...codemark({ markType: this.editor.schema.marks.code }),
+        codeBackspace(code),
+        ...codemark({ markType: code }),
         MarkdownClipboardPlugin({
           editor: this.editor,
           getEditorMetaData,

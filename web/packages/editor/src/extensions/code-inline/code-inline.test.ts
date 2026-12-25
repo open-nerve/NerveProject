@@ -172,3 +172,26 @@ it.each([
   expect((startContainer.childNodes[startOffset - 1] as Element).className).toBe("ProseMirror-separator");
   expect(editor.state.storedMarks?.map(({ type }) => type.name)).toEqual(marks);
 });
+
+// As the browser takes it out anywhere else: an emoji with all that it is joined from, but an accent alone.
+it.each([
+  { code: "abc", left: "ab" },
+  { code: "a𠮷", left: "a" },
+  { code: "a🚀🚀", left: "a🚀" },
+  { code: "a⚠️", left: "a" },
+  { code: "a1️⃣", left: "a" },
+  { code: "a👍🏽", left: "a" },
+  { code: "a👨‍👩‍👧", left: "a" },
+  { code: "a🇨🇳🇨🇳", left: "a🇨🇳" },
+  { code: "ae\u0301", left: "ae" },
+])("deletes one character with one press of Backspace at the end of code: $code", async ({ code, left }) => {
+  const editor = await createEditor({ content: `<p>run <code>${code}</code></p>` });
+  editor
+    .chain()
+    .setTextSelection(editor.state.doc.content.size - 1)
+    .setMark("code")
+    .run();
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
+  typeText(editor, "x");
+  expect(bare(editor.getHTML())).toBe(`<p>run <code>${left}x</code></p>`);
+});
