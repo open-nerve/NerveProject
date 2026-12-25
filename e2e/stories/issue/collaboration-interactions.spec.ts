@@ -119,7 +119,8 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   await expect(search).toHaveCount(0);
   expect((await held.release()).status()).toBe(201);
   await expect(row.getByRole("button", { name: "👩‍💻 1", exact: true })).toBeVisible();
-  await expect(row.getByRole("button", { name: "👍 1", exact: true })).toBeVisible();
+  // As the picker gives it: with the variation selector that one made through the API is without.
+  await expect(row.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name, exact: true })).toHaveCount(2);
   const footer = row.getByRole("button", { name, exact: true }).last();
   await expect(footer).toBeEnabled();
