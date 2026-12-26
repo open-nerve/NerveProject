@@ -8,12 +8,12 @@
     "fix:format": "oxfmt tools package.json pnpm-workspace.yaml turbo.json knip.jsonc .oxlintrc.json .oxfmtrc.json"
   },
   "devDependencies": {
-    "@redocly/cli": "2.53.3",
+    "@redocly/cli": "2.98.0",
     "knip": "6.37.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "turbo": "catalog:",
-    "yaml": "2.8.3"
+    "yaml": "2.9.1"
   },
   "engines": {
     "node": "^24"

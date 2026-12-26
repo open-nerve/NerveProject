@@ -29,12 +29,12 @@
   },
   "devDependencies": {
     "@nerve/api-client": "workspace:*",
-    "@playwright/test": "1.63.0",
-    "@testcontainers/postgresql": "12.1.0",
+    "@playwright/test": "1.66.1",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
-    "pg": "8.23.0",
-    "testcontainers": "12.1.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.3",
     "typescript": "catalog:"
   }
 }
