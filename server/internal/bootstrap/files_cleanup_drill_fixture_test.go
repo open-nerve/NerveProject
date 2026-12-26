@@ -125,7 +125,7 @@ func (d *filesDrill) restart(t *testing.T, shift time.Duration, fault ...assetdo
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	d.program = a
 	d.base, d.stop = runBuiltAppWithStop(t, a)
 	for _, name := range []string{"alice", "bob"} {

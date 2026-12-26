@@ -29,6 +29,7 @@ func (a brokenInserterArgs) MarshalJSON() ([]byte, error) { return nil, a.err }
 // Opening another transaction, losing ctx's transaction, or swallowing an
 // insert error must break this composition's atomic write contract.
 func TestInserterCommitRollback(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"commit", "rollback", "insert error"} {
 		t.Run(scenario, func(t *testing.T) {
 			url := pgtest.NewDatabase(t)
@@ -111,6 +112,7 @@ func assertInserterRows(t *testing.T, ctx context.Context, observer *pgx.Conn, w
 // A lost transaction must fail before touching even the jobs client, and
 // callers must recognize this programming error through wrapping.
 func TestInserterRequiresTransaction(t *testing.T) {
+	t.Parallel()
 	err := (jobInserter{}).InsertTx(context.Background(), inserterProbeArgs{}, nil)
 	if !errors.Is(fmt.Errorf("publish: %w", err), errInserterRequiresTransaction) {
 		t.Fatalf("InsertTx without transaction = %v, want recognizable transaction-required error", err)

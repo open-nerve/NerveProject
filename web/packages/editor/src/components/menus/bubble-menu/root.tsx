@@ -9,7 +9,8 @@ import type { Editor } from "@tiptap/core";
 import { BubbleMenu, useEditorState } from "@tiptap/react";
 import type { BubbleMenuProps } from "@tiptap/react";
 import { useEffect, useState, useRef } from "react";
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
 import type { EditorMenuItem } from "@/components/menus";
@@ -65,6 +66,7 @@ type Props = {
 
 export function EditorBubbleMenu(props: Props) {
   const { editor } = props;
+  const { t } = useTranslation();
   // states
   const [isSelecting, setIsSelecting] = useState(false);
   // refs
@@ -76,10 +78,10 @@ export function EditorBubbleMenu(props: Props) {
     italic: ItalicItem(editor),
     underline: UnderLineItem(editor),
     strikethrough: StrikeThroughItem(editor),
-    "text-align": TextAlignItem(editor),
   } satisfies {
     [K in TEditorCommands]?: EditorMenuItem<K>;
   };
+  const textAlign = TextAlignItem(editor);
 
   const editorState: EditorStateType = useEditorState({
     editor,
@@ -89,9 +91,9 @@ export function EditorBubbleMenu(props: Props) {
       italic: formattingItems.italic.isActive(),
       underline: formattingItems.underline.isActive(),
       strikethrough: formattingItems.strikethrough.isActive(),
-      left: formattingItems["text-align"].isActive({ alignment: "left" }),
-      right: formattingItems["text-align"].isActive({ alignment: "right" }),
-      center: formattingItems["text-align"].isActive({ alignment: "center" }),
+      left: textAlign.isActive({ alignment: "left" }),
+      right: textAlign.isActive({ alignment: "right" }),
+      center: textAlign.isActive({ alignment: "center" }),
       color: COLORS_LIST.find((c) => TextColorItem(activeEditor).isActive({ color: c.key })),
       backgroundColor: COLORS_LIST.find((c) => BackgroundColorItem(activeEditor).isActive({ color: c.key })),
     }),
@@ -204,7 +206,7 @@ export function EditorBubbleMenu(props: Props) {
               <button
                 key={item.key}
                 type="button"
-                aria-label={item.name}
+                aria-label={t(item.i18n_name)}
                 aria-pressed={editorState[item.key]}
                 onClick={(e) => {
                   item.command();

@@ -31,6 +31,7 @@ func (w memberWorld) leave(t *testing.T, name string, project uuid.UUID) (int, s
 //     guest now and its only member, leaves it, though she could not as its
 //     only admin. The rule is the project role's, not the workspace's.
 func TestLeavingAProject(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	step := func(name, member string, project uuid.UUID, status int, code string) {
 		memberEnding{step: name, name: member, by: member, project: project, status: status, code: code,

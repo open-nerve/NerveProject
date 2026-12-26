@@ -89,6 +89,7 @@ func searchHTTPField(t *testing.T, w issueWorld, query, field, code string) {
 // A workspace admin with a project guest grant stays OwnOnly. All term and
 // picker classes must use that same scope, including the parent projection.
 func TestPermissionMatrixSearch(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	hidden := w.newWorkItemBy(t, "bob", w.web, `{"name":"Scope"}`)

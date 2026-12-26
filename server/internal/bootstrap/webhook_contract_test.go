@@ -57,6 +57,7 @@ var webhookEnvelopes = map[webhookdomain.Kind]struct{ envelope, rendered, gone s
 // parent_id is never hidden from a reader). A change to one shape and not
 // the other is red.
 func TestWebhookContractShapesAreTheReadShapesLessTheReadersFields(t *testing.T) {
+	t.Parallel()
 	schemas := bundledContract(t).Components.Schemas
 	for _, s := range webhookShapes {
 		if schemas[s.shape] == nil || schemas[s.read] == nil {
@@ -95,6 +96,7 @@ func TestWebhookContractShapesAreTheReadShapesLessTheReadersFields(t *testing.T)
 // it; a kind's data is its rendered shape or its gone one, the comment's,
 // the cycle's and the module's their read shapes (M8 design 3.2).
 func TestWebhookContractRootIsTheCatalog(t *testing.T) {
+	t.Parallel()
 	doc := bundledContract(t)
 	want := slices.Sorted(slices.Values(append(webhook.ExternalTypes(), webhookdomain.TypePing)))
 	if got := slices.Sorted(maps.Keys(doc.Webhooks)); !slices.Equal(got, want) {
@@ -146,6 +148,7 @@ func TestWebhookContractRootIsTheCatalog(t *testing.T) {
 // reader's fields, another kind's data or type, an unknown key in a change,
 // a test delivery's body as an event's and the other way.
 func TestWebhookContractTakesWhatTheDomainSends(t *testing.T) {
+	t.Parallel()
 	doc := bundledContract(t)
 	public, err := openapi3.NewLoader().LoadFromData(apidoc.OpenAPI())
 	if err != nil {
@@ -252,6 +255,7 @@ var webhookVector = regexp.MustCompile("secret\\s+`(nrv_whs_[^`]+)`,\\s+t\\s+`([
 // signature (M8 design 3.4, M8 P2c spec §2.5): the secret, the moment and
 // the 269 bytes of the body it gives sign as it says.
 func TestWebhookContractSignsAsTheDomainDoes(t *testing.T) {
+	t.Parallel()
 	header := bundledContract(t).Components.Parameters["XNerveSignature"]
 	if header == nil {
 		t.Fatal("the contract has no XNerveSignature")

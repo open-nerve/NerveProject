@@ -159,6 +159,7 @@ func keyedIssueWorld(t *testing.T, configure func(*config.Config)) issueWorld {
 // for its secret is on again by it, one off for its owner stays off. No
 // secret answered, nor nrv_whs_, is in the app's log.
 func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
+	t.Parallel()
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
@@ -314,6 +315,7 @@ func TestAWebhooksSecretIsAnsweredOnceAndStoredOnlySealed(t *testing.T) {
 // long, are refused (422), never a failure of the database, and write
 // nothing. IP literals alone (spec R16).
 func TestAWebhooksURLIsComparedAndCountedOnceNormalized(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPost, "/api/v0/workspaces", `{"name":"Other","slug":"other"}`, http.StatusCreated)
 	first := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1/dup"}`)

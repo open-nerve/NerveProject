@@ -30,6 +30,7 @@ func reactionSnapshot(t *testing.T, w issueWorld, id uuid.UUID, table string) st
 	return s
 }
 func TestIssueReactions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, w.fullIssue())
 	activities, subscribers := reactionSnapshot(t, w, id, "issue_activities"), reactionSnapshot(t, w, id, "issue_subscribers")
@@ -95,6 +96,7 @@ func TestIssueReactions(t *testing.T) {
 	}
 }
 func TestIssueReactionsListOrdersAndFilters(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, neighbor := w.newWorkItem(t), w.newWorkItem(t)
 	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}

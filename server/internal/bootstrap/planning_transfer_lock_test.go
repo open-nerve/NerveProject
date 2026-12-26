@@ -20,6 +20,7 @@ import (
 // (TestFreezeJobLockTimeoutPreservesPostgresError,
 // TestFreezeJobPartialCommitAndRetry).
 func TestATransferPastItsLockTimeoutIsBusy(t *testing.T) {
+	alone(t, limitsAreShort)
 	r := newTransferRace(t)
 	w := r.w
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id = $1 FOR UPDATE", w.web)
@@ -81,6 +82,7 @@ func heldTransfer(t *testing.T, w issueWorld, c *collaborationClock, from, to uu
 // to Next goes on, Sprint ended then: Sprint frozen at that reading as
 // alice read it before, b moved by bob at it.
 func TestATransferReadsItsClockAfterItsLock(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)

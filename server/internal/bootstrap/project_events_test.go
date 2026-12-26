@@ -68,6 +68,7 @@ func (w issueWorld) projectRow(t *testing.T, id uuid.UUID) (string, time.Time) {
 // at the moment its write stamped; only the change carries changes. A subscriber's failure fails the write: 500, Site
 // as it was.
 func TestProjectWritesPublishTheirEvents(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	probe := &projectProbe{t: t, pool: w.pool}
 	route := newProjectRouteWithPublisher(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second), authorizerOn(w.pool),

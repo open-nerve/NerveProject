@@ -43,6 +43,7 @@ func (w issueWorld) cycleStamps(t *testing.T, id uuid.UUID) (time.Time, uuid.UUI
 // cycle takes its sort order alone, any other field refused even as it is, after a value's problem; an archived one
 // takes no change at all, none too.
 func TestUpdateCycleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()
@@ -103,6 +104,7 @@ func TestUpdateCycleThroughTheApp(t *testing.T) {
 // planning.cycle_not_found; a non-member who sees the project, a guest and an admin of the workspace who sees only his
 // own work items there, forbidden; an archived project, then cycles turned off, 409.
 func TestUpdateCycleRefusals(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint := w.newCycle(t, "alice", `{"name":"Sprint"}`)

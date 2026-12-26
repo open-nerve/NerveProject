@@ -141,6 +141,7 @@ var endings = []ending{
 //     they were.
 //   - Ending dave's membership leaves his declined invitation as it was.
 func TestAnEndingEndsTheMembershipsAndLeavesNoInvitation(t *testing.T) {
+	t.Parallel()
 	for _, e := range endings {
 		t.Run(e.name, func(t *testing.T) {
 			w := newEndingWorld(t)
@@ -213,6 +214,7 @@ func TestAnEndingEndsTheMembershipsAndLeavesNoInvitation(t *testing.T) {
 // membership alice's removal ended, and no row of any table changes; once
 // carol is acme's admin too, alice leaves it.
 func TestTheOnlyAdminCannotLeave(t *testing.T) {
+	t.Parallel()
 	w := newEndingWorld(t)
 	if status, body := call(t, w.contract, http.MethodPost, w.base+"/api/v0/workspaces", w.tokens["alice"],
 		`{"name":"lone","slug":"lone"}`); status != http.StatusCreated {

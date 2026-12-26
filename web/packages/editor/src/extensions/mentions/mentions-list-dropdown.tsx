@@ -8,8 +8,9 @@ import { FloatingOverlay } from "@floating-ui/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
-// nerve utils
+// nerve imports
 import { useOutsideClickDetector } from "@nerve/hooks";
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // helpers
 import { DROPDOWN_NAVIGATION_KEYS, getNextValidIndex } from "@/helpers/tippy";
@@ -26,6 +27,7 @@ export type MentionsListDropdownProps = Pick<
 
 export const MentionsListDropdown = forwardRef(function MentionsListDropdown(props: MentionsListDropdownProps, ref) {
   const { command, query, searchCallback, renderError, scope, onClose } = props;
+  const { t } = useTranslation();
   const currentScope = useRef<() => boolean>(() => true);
   const ended = useRef(false);
   useLayoutEffect(() => {
@@ -180,15 +182,15 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
         }}
       >
         {isLoading ? (
-          <div className="text-center text-13 text-placeholder">Loading...</div>
+          <div className="text-center text-13 text-placeholder">{t("editor.suggestions.loading")}</div>
         ) : failure ? (
           (renderError?.(failure.error, () => setRetry((value) => value + 1)) ?? (
-            <div role="alert">Unable to load suggestions.</div>
+            <div role="alert">{t("editor.suggestions.failed")}</div>
           ))
         ) : sections.length ? (
           sections.map((section, sectionIndex) => (
             <div key={section.key} className="space-y-2">
-              {section.title && <h6 className="text-11 font-semibold text-tertiary">{section.title}</h6>}
+              {section.i18n_title && <h6 className="text-11 font-semibold text-tertiary">{t(section.i18n_title)}</h6>}
               {section.items.map((item, itemIndex) => {
                 const isSelected = sectionIndex === selectedIndex.section && itemIndex === selectedIndex.item;
 
@@ -226,7 +228,7 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
             </div>
           ))
         ) : (
-          <div className="text-center text-13 text-placeholder">No results</div>
+          <div className="text-center text-13 text-placeholder">{t("editor.suggestions.none")}</div>
         )}
       </div>
     </>

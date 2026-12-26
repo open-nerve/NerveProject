@@ -74,6 +74,7 @@ func (w issueWorld) cyclesOf(t *testing.T, items []uuid.UUID) []uuid.UUID {
 // and ids. A transfer that finds none to move publishes nothing. Before them, a probe's failure fails the transfer: 500,
 // the three still in Sprint.
 func TestATransferPublishesItsMovedWorkItemsAtOnce(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()

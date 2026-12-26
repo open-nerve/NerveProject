@@ -118,6 +118,7 @@ func rowIDs(t *testing.T, answer string) []string {
 // default out (archived=false, sub_issue=true), so that each shows its
 // own.
 func TestIssueListsWithoutSubIssueOrArchivedTakeTheirDefaults(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice := w.ids["alice"]
 	parent := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Parent","assignee_ids":[%q]}`, alice))
@@ -160,6 +161,7 @@ func TestIssueListsWithoutSubIssueOrArchivedTakeTheirDefaults(t *testing.T) {
 // the snoozed one. A cell writes the other two parameters out at their
 // defaults, so that each shows its own.
 func TestNotificationsWithoutTabArchivedOrSnoozedTakeTheirDefaults(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	todo := webState{w.todo, "Todo", "unstarted"}
 	watched, other := w.itemMade(t, "alice", "Watched", todo), w.itemMade(t, "alice", "Other", todo)

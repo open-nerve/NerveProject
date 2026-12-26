@@ -33,6 +33,7 @@ import (
 // state group is asked; and alice restores it: a restoring asks no state
 // group.
 func TestArchivingAWorkItemStampsItsRows(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item, todo := w.doneWorkItem(t), w.newWorkItem(t)
 	path := "/api/v0/issues/" + item.String()

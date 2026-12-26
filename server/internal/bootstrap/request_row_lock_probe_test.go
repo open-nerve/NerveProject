@@ -16,6 +16,7 @@ import (
 // of the historical failure's peer. The actual unassigned PATCH waits at D's
 // table fixture while another transaction alone holds project N.
 func TestDraftRowLockProbeIgnoresUnrelatedProjectOwner(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{"name":"Unassigned"}}`)
 	fixture := lockedTables(t, w.pool, "draft_issues", "SHARE")

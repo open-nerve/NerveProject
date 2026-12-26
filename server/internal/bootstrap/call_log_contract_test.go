@@ -24,6 +24,7 @@ import (
 // request id and the status it was answered: a method, a status or an
 // operation the log leaves out fails here.
 func TestEveryAuthenticatedWriteHasOneCallLogRow(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	base, pool := startApp(t, testConfig(t, url, false), migrations.FS()), openPool(t, url)
 	contract := apitest.Load(t)

@@ -165,6 +165,7 @@ const planningTables = "workspaces, workspace_members, projects, project_members
 //
 // Each wait has a deadline; a write that waited where it may not fails there.
 func TestEachPlanningWriteLocksItsProjectFirst(t *testing.T) {
+	t.Parallel()
 	checkPlanningWriteDirectory(t, apitest.Load(t))
 	w := newPlanningLockWorld(t)
 	for _, pw := range planningWrites {
@@ -364,6 +365,7 @@ func landsOnAProject(op apitest.Operation, rows []matrixRow) bool {
 // writesOnAProject: ③ one that leaves out a write of its own accord, ④ one
 // that no longer leaves a tag out.
 func TestEachTagLeftOutOfTheWorkspaceFirstLocksHasItsCatalog(t *testing.T) {
+	t.Parallel()
 	ops, rows := apitest.Load(t).Operations(), matrixRows()
 	if got, want := slices.Sorted(maps.Keys(ownLockOrder)), []string{"asset", "issue", "planning"}; !slices.Equal(got, want) {
 		t.Errorf("the tags with a lock order of their own are %q, want %q", got, want)

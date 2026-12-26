@@ -22,6 +22,7 @@ import (
 // (domain.Visibility), the decision in access's rule: here the two cannot
 // part. Neither side is empty for every account, nor full.
 func TestListingProjectsIsReadingEach(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	base := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())
@@ -78,6 +79,7 @@ func TestListingProjectsIsReadingEach(t *testing.T) {
 // two cannot part. Some accounts list no state, some both unarchived
 // projects'.
 func TestListingWorkspaceStatesIsListingEachProjects(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	base := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())
@@ -122,6 +124,7 @@ func TestListingWorkspaceStatesIsListingEachProjects(t *testing.T) {
 // workspace's projects alone, and no live project of it has a deleted
 // state.
 func TestListingWorkspaceStatesKeepsToItsWorkspace(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	status, body := call(t, w.contract, http.MethodPost, w.base+"/api/v0/projects/"+w.web.String()+"/states", w.tokens["bob"],
 		`{"name":"Dropped","color":"#000000","group":"backlog"}`)

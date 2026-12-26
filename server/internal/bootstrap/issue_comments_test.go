@@ -34,6 +34,7 @@ func mentionHTML(ids ...uuid.UUID) string {
 }
 
 func TestCommentsCreateAndMentionVisibility(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	// walt is an admin of the workspace who is a project guest, and wanda
 	// an ordinary project guest. Neither sees alice's issue while the flag is false.
@@ -92,6 +93,7 @@ func TestCommentsCreateAndMentionVisibility(t *testing.T) {
 }
 
 func TestCommentsListUsesIssuePermissionAndPositionOnly(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, other := w.newWorkItem(t), w.newWorkItem(t)
 	var cs [3]answeredComment

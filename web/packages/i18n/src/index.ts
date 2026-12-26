@@ -12,6 +12,7 @@ export { useTranslation } from "./hooks/use-translation";
 
 // Utilities
 export { setLanguage } from "./core/set-language";
+export { onLanguageChange, translate } from "./core/translate";
 export { initPromise } from "./core";
 
 // Constants

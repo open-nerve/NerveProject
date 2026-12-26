@@ -52,6 +52,7 @@ func joinsTarget(table string) racingWrite {
 // the join, his, then for the deletion, hers, and the work item last changed
 // by her then; its answer reads it in neither.
 func TestJoiningAndDeletingATargetInterleave(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		table, name, rows, field, kind string
 	}{

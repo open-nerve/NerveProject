@@ -84,6 +84,7 @@ var deletesOps = aliceOnWeb(http.MethodDelete, func(t *testing.T, w issueWorld) 
 // nothing written. The first's relation is the one stored, with its row
 // of each work item's activity.
 func TestOppositeRelationsOfTwoWorkItemsSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, nearAndFar, "alice's", relates("alice", "Near", "Far", "blocking"), "bob's", relates("bob", "Far", "Near", "blocking"),
 		func(t *testing.T, w issueWorld, aliceFirst bool, hers, his exchange) {
 			first, second, stored := hers, his, "Far blocked_by Near, in OPS, by alice, alice at the moment"
@@ -108,6 +109,7 @@ func TestOppositeRelationsOfTwoWorkItemsSerialize(t *testing.T) {
 // between its committed deletion job and the ordinary synchronous issue write.
 // Both orders retain the first deletion's precise audit stamp.
 func TestDeletingARelatedWorkItemAndTheOtherEndsProjectSerialize(t *testing.T) {
+	t.Parallel()
 	for _, nearFirst := range []bool{true, false} {
 		t.Run(map[bool]string{true: "Near deleted first", false: "Ops deleted first"}[nearFirst], func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -195,6 +197,7 @@ func TestDeletingARelatedWorkItemAndTheOtherEndsProjectSerialize(t *testing.T) {
 // by alice; Near's row stays, and no undeleted relation names a
 // deleted work item.
 func TestRelatingAWorkItemAndDeletingTheOtherEndsProjectSerialize(t *testing.T) {
+	t.Parallel()
 	var holder pgx.Tx
 	inBothOrders(t, func(t *testing.T, w issueWorld) {
 		nearAndFar(t, w)
@@ -259,6 +262,7 @@ func TestRelatingAWorkItemAndDeletingTheOtherEndsProjectSerialize(t *testing.T) 
 // deletion waits for them, then deletes the relation with every other
 // row, at acme's moment, by alice.
 func TestRelatingAcrossProjectsAndDeletingTheWorkspaceSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, nearAndFar, "acme deleted", deletesAcme, "related", relates("bob", "Near", "Far", "blocking"),
 		func(t *testing.T, w issueWorld, deletedFirst bool, deleted, related exchange) {
 			w.answered(t, deleted, http.StatusNoContent)
@@ -285,6 +289,7 @@ func TestRelatingAcrossProjectsAndDeletingTheWorkspaceSerialize(t *testing.T) {
 // writing nothing: the relation is deleted once, by the first's deleter,
 // at the moment of the row of each work item's activity on its deletion.
 func TestTwoDeletionsOfARelationSerialize(t *testing.T) {
+	t.Parallel()
 	prepare := func(t *testing.T, w issueWorld) {
 		nearAndFar(t, w)
 		w.send(t, "alice", http.MethodPost, relationsOf(w.workItemNamed(t, "Near")), relating("relates_to", w.workItemNamed(t, "Far")),
@@ -332,6 +337,7 @@ func TestTwoDeletionsOfARelationSerialize(t *testing.T) {
 // issue.relation_not_found, writing nothing: the relation was deleted with
 // Far, by alice at Far's moment.
 func TestDeletingARelationAndItsOtherEndSerialize(t *testing.T) {
+	t.Parallel()
 	prepare := func(t *testing.T, w issueWorld) {
 		nearAndFar(t, w)
 		w.send(t, "bob", http.MethodPost, relationsOf(w.workItemNamed(t, "Near")), relating("relates_to", w.workItemNamed(t, "Far")),

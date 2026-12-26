@@ -83,6 +83,7 @@ func jobPolicies(c config.Config) []jobPolicy {
 // here. (What each kind of transaction is itself:
 // TestTheLockTimeoutOfEachKindOfTransaction.)
 func TestEachJobRunsAsItsPolicySays(t *testing.T) {
+	t.Parallel()
 	cfg := testConfig(t, pgtest.NewEmptyDatabase(t), false)
 	// Each its own, so that a job that has another's shows.
 	cfg.Files.CleanupBudget, cfg.Cleanup.ExpireLogsBudget = 11*time.Second, 12*time.Second
@@ -108,6 +109,7 @@ func TestEachJobRunsAsItsPolicySays(t *testing.T) {
 // the others by the requests here, a work item, a link on it and on a module,
 // and the project's deletion, with a webhook told of them.
 func TestEachJobIsInsertedAsItsPolicySays(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	waitForStartupRuns(t, w.pool)
 	w.turnModulesOn(t, w.web)

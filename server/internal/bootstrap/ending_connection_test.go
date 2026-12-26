@@ -58,6 +58,7 @@ func newWorkspaceRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.
 // alice's Web has the three, carol its admin too; a pending invitation to
 // each address of the three. alice removes bob, and leaves.
 func TestTheEndingsRunOnTheirTransactionsConnection(t *testing.T) {
+	t.Parallel()
 	r := newGrowthRace(t, false)
 	carol := uuid.NewV7()
 	ctx, now := context.Background(), time.Now()

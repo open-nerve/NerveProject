@@ -94,6 +94,7 @@ func cyclesBesideTheirFreeze(t *testing.T, pool *pgxpool.Pool) string {
 // Today, Draft or Gone; and it changes nothing else of any cycle. A second
 // run freezes none and leaves each freeze as it was.
 func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2044, 3, 31, 16, 30, 0, 0, time.UTC)
 	if day := shanghaiDay(t, at, 0); day != "2044-04-01" {
 		t.Fatalf("the job's clock %s must be on 1 April in Shanghai, is on %s", at, day)
@@ -174,6 +175,7 @@ func TestFreezeCyclesOnEachProjectsDay(t *testing.T) {
 // is read only once before the project's lock, for the candidates' bound
 // (M6 P4 spec 2.5, A6): the freeze's own reading waits for the lock.
 func TestFreezeJobLockTimeoutPreservesPostgresError(t *testing.T) {
+	alone(t, limitsAreShort)
 	// The app's business clock stands on 1 February 2044, before Ended's
 	// days: its own start-time freeze never finds Ended over, the job's does.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
@@ -226,6 +228,7 @@ func (f failingFreezes) FreezeCycle(ctx context.Context, id uuid.UUID, frozen pl
 // not; the retry freezes them at its own moment and leaves Ended's freeze as
 // it was (M6 P4 spec 2.5).
 func TestFreezeJobPartialCommitAndRetry(t *testing.T) {
+	t.Parallel()
 	// The app's business clock stands on 1 February 2044, before the
 	// cycles' days: its own start-time freeze never freezes one of them.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })

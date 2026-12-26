@@ -39,6 +39,7 @@ func cycleEnd(t *testing.T, w issueWorld) (sprint uuid.UUID, last time.Time) {
 // clock's today, both are refused, nothing written. Each write reads its
 // clock once (issue_event_writes_test.go's single reading).
 func TestJoiningACycleIsJudgedOnTheWritesDay(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint, last := cycleEnd(t, w)
@@ -86,6 +87,7 @@ func TestJoiningACycleIsJudgedOnTheWritesDay(t *testing.T) {
 // refused: Sprint has ended on its day. Nothing is written, the image not
 // bound.
 func TestTheEndOfACycleIsJudgedAfterTheLastLock(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint, last := cycleEnd(t, w)
@@ -124,6 +126,7 @@ func intoCycle(name string) func(*testing.T, issueWorld) string {
 // answer 200; one cycle row is left undeleted, the second's; the activity
 // has the first's joining and the second's move.
 func TestTwoChangesOfAWorkItemsCycleSerialize(t *testing.T) {
+	t.Parallel()
 	prepare := func(t *testing.T, w issueWorld) {
 		w.turnCyclesOn(t, w.web)
 		w.newCycle(t, "alice", `{"name":"Sprint"}`)

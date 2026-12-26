@@ -43,6 +43,7 @@ func (e ending) sent(w endingWorld, t *testing.T, name string) (*http.Request, <
 // the other changed is as it left it, and every other row as it was. alice
 // has joined Ops first, so that nothing else refuses the ending.
 func TestAnEndingFindsWhatEndedMeanwhile(t *testing.T) {
+	t.Parallel()
 	type change struct {
 		name, sql string
 		row       func(w endingWorld, t *testing.T) (table string, id uuid.UUID)
@@ -120,6 +121,7 @@ func TestAnEndingFindsWhatEndedMeanwhile(t *testing.T) {
 // is 204, and the moment it wrote is no earlier than acme's release: it
 // read the clock under acme's lock (3.3).
 func TestEachLockOfAnEndingIsItsStrength(t *testing.T) {
+	t.Parallel()
 	for _, e := range endings {
 		t.Run(e.name, func(t *testing.T) {
 			w := newObservedEndingWorld(t)

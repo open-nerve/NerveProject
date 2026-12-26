@@ -11,6 +11,7 @@ import (
 )
 
 func TestListAttachmentCountSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, shape := range []string{"FlatIssues", "GroupIssues", "SubgroupIssues"} {
 		for _, stage := range []string{shape, "AttachmentCounts"} {
 			t.Run(shape+"/"+stage, func(t *testing.T) {

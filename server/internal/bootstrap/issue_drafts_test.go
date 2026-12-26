@@ -59,6 +59,7 @@ func draftState(t *testing.T, w issueWorld) map[string]string {
 // Catches structural widening, create validation on save, merged payloads,
 // lost project tri-state, audit churn, and a page's limit or cursor ignored.
 func TestDraftHTTPShapes(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	initialIssues := collaborationState(t, w)
 	for _, body := range []string{`{"payload":{}}`, `{"payload":{"name":""}}`} {
@@ -165,6 +166,7 @@ func TestDraftHTTPShapes(t *testing.T) {
 // A valid cursor is only a sort position. Its id must never supply scope,
 // owner or existence information, even when it belongs to a different actor.
 func TestDraftCursorNeverReadsOtherOwner(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	a := createDraftHTTP(t, w, "alice", `{"payload":{"name":"A"}}`)
 	b := createDraftHTTP(t, w, "bob", `{"payload":{"name":"B private"}}`)

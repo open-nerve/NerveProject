@@ -188,6 +188,7 @@ func waitNavigationDeletion(t *testing.T, pool *pgxpool.Pool, scope string, id u
 // views, and registers its worker, with no periodic schedule; leaving the
 // worker out fails the registration.
 func TestNewAppNavigationJobCatalog(t *testing.T) {
+	t.Parallel()
 	kinds := []string{"navigation.delete_rows"}
 	if got := navigation.EnqueuedKinds(); !slices.Equal(got, kinds) {
 		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)

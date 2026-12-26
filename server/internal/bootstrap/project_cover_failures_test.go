@@ -10,6 +10,7 @@ import (
 )
 
 func TestProjectCoverCreateRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"states", "apply", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			var signing *profileSigningFault
@@ -55,6 +56,7 @@ func TestProjectCoverCreateRollback(t *testing.T) {
 }
 
 func TestProjectCoverUpdateRollback(t *testing.T) {
+	t.Parallel()
 	var signing *profileSigningFault
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) { signing = &profileSigningFault{assetStore: c.store}; c.store = signing })
 	data := assetTestPNG(t)

@@ -13,6 +13,7 @@ import (
 )
 
 func TestPreferenceFieldsDoNotOverwrite(t *testing.T) {
+	t.Parallel()
 	const navigation = `{"navigation":{"default_tab":"modules","hide_in_more_menu":["views"]}}`
 	const filters = `{"filters":{"label_id":[],"priority":["low"]}}`
 	const display = `{"layout":"spreadsheet","group_by":"priority","sub_group_by":null,"order_by":"-updated_at","sub_issue":true,"show_empty_groups":true,"calendar":{"layout":"month","show_weekends":false}}`

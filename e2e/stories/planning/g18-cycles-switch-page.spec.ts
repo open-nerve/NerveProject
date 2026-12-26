@@ -43,8 +43,6 @@ test("G18 (page): the admin turns Web's cycles off on its features page: on mem'
   db,
   signedInPage,
 }, testInfo) => {
-  // the admin's browser, mem's page, and four other browsers of mem's, each signed in anew
-  test.setTimeout(60_000);
   const w = await cycleListWorld(api, testInfo);
   const { admin, mem, web } = w;
   const sprint = await w.cycle("Sprint");

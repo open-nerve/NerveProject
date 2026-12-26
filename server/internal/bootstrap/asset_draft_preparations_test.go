@@ -34,6 +34,7 @@ func preparationsHTTP(t *testing.T, w issueWorld, who string, id uuid.UUID, quer
 }
 
 func TestDraftAssetPreparationsHTTP(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	for _, who := range []string{"alice", "bob", "walt"} {
 		// Walt is a workspace member but has not joined this project.
@@ -74,6 +75,7 @@ func TestDraftAssetPreparationsHTTP(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsParameters(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	cursor, err := assetdomain.EncodeDraftPreparationCursor(uuid.NewV7(), uuid.NewV7())
@@ -118,6 +120,7 @@ func preparationRefusal(t *testing.T, w issueWorld, who string, id uuid.UUID) (s
 }
 
 func TestDraftAssetPreparationsNilDraft(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	assetAPICall(t, w, "", "GET", preparationsPath(uuid.Nil()), "", 401)
 	assetAPICall(t, w, "alice", "GET", preparationsPath(uuid.Nil())+"?cursor=", "", 400)
@@ -129,6 +132,7 @@ func TestDraftAssetPreparationsNilDraft(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsPrivate(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	prepareAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", d.ID), "private-name.txt", "text/plain", 1)
@@ -173,6 +177,7 @@ func TestDraftAssetPreparationsPrivate(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsDatabaseFailure(t *testing.T) {
+	t.Parallel()
 	for _, table := range []string{"file_assets", "draft_issues"} {
 		t.Run(table, func(t *testing.T) {
 			w := newIssueWorld(t)

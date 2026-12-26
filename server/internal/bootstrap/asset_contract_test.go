@@ -62,6 +62,7 @@ func rawStorageContract(t *testing.T) storageContract {
 // The non-JSON routes have their own exact contract. Keep its owned codes equal
 // to production literals so the frontend's bilingual catalog cannot drift.
 func TestRawStorageErrorCatalog(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("../modules/asset/adapter/http/*.go")
 	if err != nil {
 		t.Fatal(err)

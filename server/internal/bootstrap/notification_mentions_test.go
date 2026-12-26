@@ -37,6 +37,7 @@ type mentionWrite struct {
 // one mention; alice, who wrote it, mentioning herself is sent nothing; wanda, a guest of Web who sees only the work
 // items she created, mentioned on alice's, is sent nothing (spec 2.4's recheck).
 func TestMentionsNotifyThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice := w.ids["alice"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

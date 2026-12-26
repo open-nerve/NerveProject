@@ -50,6 +50,7 @@ func stateOf(t *testing.T, pool *pgxpool.Pool, id string) accountState {
 // shows that nothing reaches beyond the one named. The composition has no
 // jobs client: nothing is enqueued.
 func TestUsersCommands(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	bob := createdAccount(t, url, pool, "bob@corp.com")
@@ -146,6 +147,7 @@ func createdAccount(t *testing.T, url string, pool *pgxpool.Pool, email string) 
 // A deactivated account's tokens are counted as usable again when it is
 // activated: unrevoked and unexpired ones only.
 func TestActivateCountsTheUsableTokens(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	id := createdAccount(t, url, pool, "dave@corp.com")
@@ -168,6 +170,7 @@ func TestActivateCountsTheUsableTokens(t *testing.T) {
 // A refused command prints no line and says why in one line: the invalid
 // fields by the names the command line knows, or the error's detail.
 func TestUsersCommandErrors(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	createdAccount(t, url, pool, "erin@corp.com")
@@ -210,6 +213,7 @@ func TestUsersCommandErrors(t *testing.T) {
 }
 
 func TestCommandErrorKeepsOtherErrors(t *testing.T) {
+	t.Parallel()
 	boom := errors.New("connection refused")
 	if err := commandError(boom); !errors.Is(err, boom) {
 		t.Errorf("commandError(%v) = %v, want it unchanged", boom, err)

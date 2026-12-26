@@ -27,6 +27,7 @@ type listOrderSample struct {
 // Reversing the UUID tie break, truncating microseconds, choosing max names or
 // putting descending nulls first must break these fixed, externally stored IDs.
 func TestIssueListAllOrders(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		// Here, not in each order's database: the count at the end is of orders that ran.
 		t.Skip("integration test: needs Docker")

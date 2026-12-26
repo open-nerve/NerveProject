@@ -28,6 +28,7 @@ import (
 // runtime role (M8 P2b spec §2.7).
 // Only the isolated owner connection ages tombstones and observes results.
 func TestPurgeDeletedRunsWithRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	var runtimeUser string
 	var isOwner bool

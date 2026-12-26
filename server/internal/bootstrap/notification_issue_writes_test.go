@@ -186,6 +186,7 @@ type fieldWrite struct {
 // the work item's workspace and project, at its event's moment, by its actor; its snapshot writes exactly the keys it
 // has.
 func TestWorkItemWritesNotifyThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt, wanda := w.ids["alice"], w.ids["bob"], w.ids["walt"], w.ids["wanda"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
@@ -342,6 +343,7 @@ func fanoutCount(t *testing.T, pool *pgxpool.Pool) int {
 // nothing: of its description alone, its sorting, its modules, the transfer of its cycle's work items to another cycle,
 // its cycle, and its deletion. bob, its assignee, is sent its creation and his assignment, and nothing else.
 func TestWorkItemWritesThatNotifyNoOne(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

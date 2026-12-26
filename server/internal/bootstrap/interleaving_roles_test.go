@@ -100,6 +100,7 @@ func (r adminRace) roles(t *testing.T) (alice, bob shared.Role) {
 }
 
 func TestTwoAdminsDemotingEachOtherLeaveAnAdmin(t *testing.T) {
+	t.Parallel()
 	for _, aliceFirst := range []bool{true, false} {
 		name := "bob first"
 		if aliceFirst {

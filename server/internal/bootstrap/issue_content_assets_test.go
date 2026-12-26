@@ -23,6 +23,7 @@ func saveIssueImage(t *testing.T, w issueWorld, who string, item uuid.UUID, html
 }
 
 func TestIssueContentAssets(t *testing.T) {
+	t.Parallel()
 	t.Run("bind current and retain history and another author's bound image", func(t *testing.T) {
 		w := newIssueWorld(t)
 		item := w.newWorkItem(t)
@@ -105,6 +106,7 @@ func TestIssueContentAssets(t *testing.T) {
 }
 
 func TestIssueContentAssetsImageOrderIsAChange(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	a := uploadedAssetHTTP(t, w, "alice", "ISSUE_DESCRIPTION", attachmentScope("issue", id), "a.png", "image/png", assetTestPNG(t))

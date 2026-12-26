@@ -50,6 +50,7 @@ func (w issueWorld) changingNote(t *testing.T, name, id, body string) (*http.Req
 // A change that waits for its row past the lock timeout is answered 503
 // server_busy: TestTheNotificationAPIThroughTheApp.
 func TestAChangeOfANotificationAndTheDeletionOfItsWorkItem(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	toBob := fmt.Sprintf(`"assignee_ids":%s}`, idArray(w.ids["bob"]))
 	gone, kept := w.newWorkItemIn(t, w.web, `{"name":"Gone",`+toBob), w.newWorkItemIn(t, w.web, `{"name":"Kept",`+toBob)

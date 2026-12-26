@@ -12,6 +12,7 @@ import (
 )
 
 func TestCollaborationRechecksMembership(t *testing.T) {
+	t.Parallel()
 	for _, operation := range []string{"description hidden", "description own", "comment create", "comment edit", "comment delete", "issue reaction add", "issue reaction remove", "comment reaction add", "comment reaction remove"} {
 		for _, removed := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s/removed=%t", operation, removed), func(t *testing.T) {

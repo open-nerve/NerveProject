@@ -97,6 +97,7 @@ func rowProbeQuery(t *testing.T, observer *pgxpool.Pool, tx pgx.Tx, sql string, 
 }
 
 func TestRowLockProbeBypassesTupleQueue(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE row_probe(id int PRIMARY KEY); INSERT INTO row_probe VALUES(1)"); err != nil {
 		t.Fatal(err)
@@ -143,6 +144,7 @@ func TestRowLockProbeBypassesTupleQueue(t *testing.T) {
 }
 
 func TestRowLockProbeDoesNotAttributeQueuedTarget(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE row_probe(id int PRIMARY KEY); INSERT INTO row_probe VALUES(1)"); err != nil {
 		t.Fatal(err)
@@ -178,6 +180,7 @@ func TestRowLockProbeDoesNotAttributeQueuedTarget(t *testing.T) {
 }
 
 func TestRowLockProbeReportsOtherOwnerAndOverstrongLock(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"FOR NO KEY UPDATE", "FOR UPDATE"} {
 		t.Run(mode, func(t *testing.T) {
 			pool := openPool(t, pgtest.NewDatabase(t))

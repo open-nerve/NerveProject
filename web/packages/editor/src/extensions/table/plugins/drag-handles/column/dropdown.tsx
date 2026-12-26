@@ -15,8 +15,10 @@ import {
   ToggleFilled,
 } from "@makeplane/propel/icons";
 import type { LucideIcon } from "lucide-react";
-// extensions
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import type { ISvgIcons } from "@nerve/propel/icons";
+// extensions
 import { findTable, getSelectedColumns } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { duplicateColumns } from "../actions";
@@ -25,25 +27,25 @@ import { TableDragHandleDropdownColorSelector } from "../color-selector";
 
 const DROPDOWN_ITEMS: {
   key: string;
-  label: string;
+  i18n_label: string;
   icon: LucideIcon | React.FC<ISvgIcons>;
   action: (editor: Editor) => void;
 }[] = [
   {
     key: "insert-left",
-    label: "Insert left",
+    i18n_label: "editor.table.insert_left",
     icon: ArrowNarrowLeftOutline,
     action: (editor) => editor.chain().focus().addColumnBefore().run(),
   },
   {
     key: "insert-right",
-    label: "Insert right",
+    i18n_label: "editor.table.insert_right",
     icon: ArrowNarrowRightOutline,
     action: (editor) => editor.chain().focus().addColumnAfter().run(),
   },
   {
     key: "duplicate",
-    label: "Duplicate",
+    i18n_label: "editor.duplicate",
     icon: CopyOutline,
     action: (editor) =>
       inWholeTable(({ selection, tr }, dispatch) => {
@@ -55,13 +57,13 @@ const DROPDOWN_ITEMS: {
   },
   {
     key: "clear-contents",
-    label: "Clear contents",
+    i18n_label: "editor.table.clear_contents",
     icon: CloseOutline,
     action: (editor) => editor.chain().focus().clearSelectedCells().run(),
   },
   {
     key: "delete",
-    label: "Delete",
+    i18n_label: "common.actions.delete",
     icon: DeleteOutline,
     action: (editor) => editor.chain().focus().deleteColumn().run(),
   },
@@ -74,6 +76,7 @@ type Props = {
 
 export function ColumnOptionsDropdown(props: Props) {
   const { editor, onClose } = props;
+  const { t } = useTranslation();
 
   return (
     <>
@@ -87,7 +90,7 @@ export function ColumnOptionsDropdown(props: Props) {
           onClose();
         }}
       >
-        <div className="flex-grow truncate">Header column</div>
+        <div className="flex-grow truncate">{t("editor.table.header_column")}</div>
         <ToggleFilled className="size-3 shrink-0" />
       </button>
       <hr className="my-2 border-subtle" />
@@ -105,7 +108,7 @@ export function ColumnOptionsDropdown(props: Props) {
           }}
         >
           <item.icon className="size-3 shrink-0" />
-          <div className="flex-grow truncate">{item.label}</div>
+          <div className="flex-grow truncate">{t(item.i18n_label)}</div>
         </button>
       ))}
     </>

@@ -189,7 +189,7 @@ it.each(["attachment", "image"] as const)(
     );
     expect(tab.files()).not.toBeNull();
     if (kind === "attachment") await tab.click("content_files.cancel_upload", tab.files()!);
-    else await tab.click("content_files.image.cancel");
+    else await tab.click("common.cancel");
     expect(tab.puts[0]!.signal?.aborted).toBe(true);
     // A cancelled image leaves its empty placeholder, which the user removes before the draft can be saved.
     if (kind === "image") await removePlaceholder();

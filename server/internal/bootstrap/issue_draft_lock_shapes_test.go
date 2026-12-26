@@ -15,6 +15,7 @@ import (
 // it catches: lock mode/order, precheck isolation, terminal-state precedence,
 // final-D clock, or resource-free admission to the publication gate.
 func TestDraftWritesLockShape(t *testing.T) {
+	t.Parallel()
 	t.Run("directory modes and nil project", func(t *testing.T) {
 		w := newIssueWorld(t)
 		checkIssueWriteDirectories(t, w.contract)

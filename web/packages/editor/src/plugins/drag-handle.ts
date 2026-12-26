@@ -8,6 +8,8 @@ import type { Node, Schema } from "@tiptap/pm/model";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+// nerve imports
+import { onLanguageChange, translate } from "@nerve/i18n";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
@@ -44,7 +46,6 @@ const createDragHandleElement = (): HTMLElement => {
   const dragHandleElement = document.createElement("button");
   dragHandleElement.type = "button";
   dragHandleElement.id = "drag-handle";
-  dragHandleElement.setAttribute("aria-label", "Block actions");
   dragHandleElement.draggable = true;
   dragHandleElement.dataset.dragHandle = "";
   dragHandleElement.classList.value =
@@ -240,7 +241,11 @@ export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOp
   };
 
   const createView = (view: EditorView, sideMenu: HTMLDivElement | null) => {
-    dragHandleElement = createDragHandleElement();
+    const handle = createDragHandleElement();
+    dragHandleElement = handle;
+    const name = () => handle.setAttribute("aria-label", translate("editor.block_actions"));
+    name();
+    const stopNaming = onLanguageChange(name);
     dragHandleElement.addEventListener("dragstart", (e) => handleDragStart(e, view));
     dragHandleElement.addEventListener("dragend", (e) => handleDragEnd(e, view));
     dragHandleElement.addEventListener("click", (e) => handleClick(e, view));
@@ -301,6 +306,7 @@ export const DragHandlePlugin = (options: SideMenuPluginProps): SideMenuHandleOp
 
     return {
       destroy: () => {
+        stopNaming();
         dragHandleElement?.remove?.();
         dragHandleElement = null;
         isDragging = false;

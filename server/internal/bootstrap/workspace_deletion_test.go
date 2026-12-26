@@ -95,6 +95,7 @@ func deletionViolations(parent string, under []rowsUnder, exempt map[string]stri
 // Rows deleted before keep their own instant: they are not among the rows
 // recorded before the deletion.
 func TestDeletingAWorkspaceLeavesNoUndeletedRowUnderIt(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	url := pgtest.NewDatabase(t)
 	var logs lockedBuffer
@@ -264,6 +265,7 @@ func seedProject(t *testing.T, pool *pgxpool.Pool, id, admin, member uuid.UUID, 
 // back here too, with the failing one.
 // TestADeletionRefusedAtItsCommitChangesNoRow shows that.
 func TestAFailedProjectsStepRollsTheDeletionBack(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	url := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, url, false), migrations.FS())
@@ -310,6 +312,7 @@ func TestAFailedProjectsStepRollsTheDeletionBack(t *testing.T) {
 // workspace. A deferred constraint trigger on workspaces refuses the
 // commit.
 func TestADeletionRefusedAtItsCommitChangesNoRow(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	url := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, url, false), migrations.FS())
@@ -350,6 +353,7 @@ func TestADeletionRefusedAtItsCommitChangesNoRow(t *testing.T) {
 
 // Each check of deletionViolations fails on its counterexample.
 func TestDeletionViolationsCatchesEachGap(t *testing.T) {
+	t.Parallel()
 	// with is a complete cascade over the workspace row and one table, the
 	// table's rows changed by change.
 	with := func(change func(r *rowsUnder)) []rowsUnder {

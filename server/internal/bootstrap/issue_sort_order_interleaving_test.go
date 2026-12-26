@@ -77,6 +77,7 @@ func sortAddedActivity(t *testing.T, before, after string, field string, actor u
 }
 
 func TestIssueSortOrderInterleaving(t *testing.T) {
+	t.Parallel()
 	t.Run("project archive", func(t *testing.T) {
 		var before map[string]string
 		inBothOrders(t, func(t *testing.T, w issueWorld) { aWorkItem(t, w); before = sortRows(t, w, w.workItem(t)) }, "sort", changesIssue("bob", sortBody(0)), "archive", archivesWeb,

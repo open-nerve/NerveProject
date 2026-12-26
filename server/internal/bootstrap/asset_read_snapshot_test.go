@@ -55,6 +55,7 @@ func (p *assetSnapshotTrace) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, dat
 // second HTTP request, then read the host. A missing snapshot sees the new
 // tombstone and mixes two different database states within one metadata read.
 func TestAssetReadUsesOneSnapshot(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	pool := openPool(t, dbURL)
 	cfg := testConfig(t, dbURL, false)
@@ -73,7 +74,7 @@ func TestAssetReadUsesOneSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	w := prepareIssueWorld(t, issueWorld{base: runBuiltApp(t, a), pool: pool, contract: apitest.Load(t), tokens: map[string]string{}, ids: map[string]uuid.UUID{}})
 	item := w.newWorkItem(t)
 	row := assetRowForHost(t, w, domain.ScopeIssue, item, item)

@@ -44,6 +44,7 @@ func assetRowAtPlacement(t *testing.T, pool *pgxpool.Pool, p assetdomain.Placeme
 }
 
 func TestAssetDeletionFollowsIssueTree(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	root := w.newWorkItem(t)
 	child := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"child","parent_id":%q}`, root))
@@ -74,6 +75,7 @@ func TestAssetDeletionFollowsIssueTree(t *testing.T) {
 }
 
 func TestAssetDeletionFollowsCommentAndDraft(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	comment := w.newComment(t, "bob", id)
@@ -100,6 +102,7 @@ func TestAssetDeletionFollowsCommentAndDraft(t *testing.T) {
 // Publishing consumes the draft internally; that is not an explicit deletion
 // of its attachments. Wait for startup recovery so it cannot race this proof.
 func TestAssetDraftPublicationDoesNotDeleteAssets(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1}, &lockedBuffer{})
 	draft := createDraftHTTP(t, w, "bob", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"published"}}`, w.web))

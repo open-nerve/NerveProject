@@ -35,6 +35,7 @@ func commentAsset(t *testing.T, w issueWorld, who, kind string, id uuid.UUID, im
 }
 
 func TestCommentAssets(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	a := commentAsset(t, w, "bob", "new_comment", item, true)
@@ -97,6 +98,7 @@ func TestCommentAssets(t *testing.T) {
 }
 
 func TestCommentAssetsImagesOnlyAndEdits(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	image := commentAsset(t, w, "bob", "new_comment", item, true)
@@ -140,6 +142,7 @@ func TestCommentAssetsImagesOnlyAndEdits(t *testing.T) {
 }
 
 func TestCommentAssetsRejectWholeSet(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"foreign preparation", "other issue", "existing comment", "wrong purpose", "pending", "deleted", "zero ID", "missing last", "empty comment"} {
 		t.Run(mode, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -188,6 +191,7 @@ func TestCommentAssetsRejectWholeSet(t *testing.T) {
 }
 
 func TestCommentAssetsHundredBoundary(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	ids := make([]uuid.UUID, 100)

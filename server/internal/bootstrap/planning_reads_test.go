@@ -44,6 +44,7 @@ func (w issueWorld) newCycle(t *testing.T, name, body string) uuid.UUID {
 // go on with the project's cycles turned off, with the project archived, and for a caller who sees only his own work
 // items there; a non-member who sees Web is refused, one who does not see it, or a deleted project, is not found.
 func TestReadCyclesThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()

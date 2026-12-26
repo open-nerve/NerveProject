@@ -24,6 +24,7 @@ import (
 // it as not found: the role read is the caller's, in this workspace. Off:
 // the API answers workspace.creation_disabled and nothing is created.
 func TestCreatingAWorkspaceAsConfigured(t *testing.T) {
+	t.Parallel()
 	for _, enabled := range []bool{true, false} {
 		t.Run(fmt.Sprintf("creation_enabled %v", enabled), func(t *testing.T) {
 			contract := apitest.Load(t)
@@ -86,6 +87,7 @@ func TestCreatingAWorkspaceAsConfigured(t *testing.T) {
 // deactivated and answers the use case's 401, with a plain Bearer challenge
 // rather than the authenticator's invalid_token. Nothing is created.
 func TestAnAccountDeactivatedMeanwhileCannotCreateAWorkspace(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	alice := registerAccount(t, contract, base, "alice@example.com").AccessToken
@@ -157,6 +159,7 @@ func sendInBackground(req *http.Request) <-chan answer {
 // the name stays: a decision taken before the lock would have read her role
 // from before the uncommitted demotion, admin, and renamed the workspace.
 func TestAnAdminDemotedMeanwhileCannotUpdateTheWorkspace(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	alice := registerAccount(t, contract, base, "alice@example.com").AccessToken
@@ -209,6 +212,7 @@ func TestAnAdminDemotedMeanwhileCannotUpdateTheWorkspace(t *testing.T) {
 // went on with the row read before the lock would have changed an ended
 // membership.
 func TestAMembershipEndedMeanwhileIsNotFound(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	alice := registerAccount(t, contract, base, "alice@example.com").AccessToken
@@ -267,6 +271,7 @@ func TestAMembershipEndedMeanwhileIsNotFound(t *testing.T) {
 // Every wait has a deadline: the held transaction's statements, the probe
 // of the wait, and the answer; the transaction rolls back on any failure.
 func TestAPasswordResetMeanwhileLeavesNoInvitation(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	admin := registerAccount(t, contract, base, "admin@example.com").AccessToken

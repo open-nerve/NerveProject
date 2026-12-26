@@ -19,6 +19,7 @@ import (
 // policy change, project archival or deletion. Both commit orders use actual
 // requests; after_scan separately changes policy after candidate discovery.
 func TestAutoArchiveUsesLockedPolicy(t *testing.T) {
+	t.Parallel()
 	for _, change := range []struct {
 		name    string
 		write   racingWrite
@@ -149,6 +150,7 @@ func TestAutoArchiveUsesLockedPolicy(t *testing.T) {
 
 // Several candidates must not become one transaction holding all projects.
 func TestAutoArchiveUsesLockedPolicyOneProjectAtATime(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	// The stand-in below must be the first to queue on Web behind the job: a
 	// real start-time run, which locks every project in turn, may otherwise be

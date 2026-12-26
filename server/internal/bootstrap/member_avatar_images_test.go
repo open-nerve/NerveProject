@@ -8,6 +8,7 @@ import (
 )
 
 func TestMemberAvatarReplies(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	id := uploadedAssetHTTP(t, w, "bob", "USER_AVATAR", `{"kind":"user"}`, "avatar.png", "image/png", data).Asset.ID

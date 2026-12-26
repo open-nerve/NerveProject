@@ -105,6 +105,7 @@ func triedTwice(t *testing.T, name string, got []received, logs []hookLog, check
 //     webhook off for failures, failing since the moment of the first attempt's log row; alice turning it on again
 //     (P2b's PATCH) clears them.
 func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
+	t.Parallel()
 	w := retryWorld(t)
 	item := w.newWorkItem(t)
 	var status atomic.Int64
@@ -188,6 +189,7 @@ func TestWebhookRetriesAFailureThenCountsAndTurnsItOff(t *testing.T) {
 // second attempt is sent; then, for the next delivery, off alone, and that one's row ends at its second turn, which
 // sends nothing and logs nothing; another deletes its webhook, and the same.
 func TestWebhookAttemptsAfterAWebhookIsTurnedOffOrDeletedSendNothing(t *testing.T) {
+	t.Parallel()
 	w := retryWorld(t)
 	item := w.newWorkItem(t)
 	var toggled, deleted hookAnswer

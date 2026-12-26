@@ -21,6 +21,7 @@ import (
 // at a moment no earlier than the gate's opening, which he read under his
 // lock.
 func TestTwoChangesOfAWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	aWorkItem(t, w)
 	var hers, his exchange
@@ -57,6 +58,7 @@ func TestTwoChangesOfAWorkItemSerialize(t *testing.T) {
 // a change of it waits is TestDeletingAWorkItemAndChangingItSerialize's,
 // through the route.
 func TestAWorkItemGoneWhileItsChangeWaitsIsNotFound(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	aWorkItem(t, w)
 	item := w.workItem(t)

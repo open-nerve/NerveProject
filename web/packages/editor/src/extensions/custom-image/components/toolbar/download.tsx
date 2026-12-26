@@ -1,9 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { DownloadOutline } from "@makeplane/propel/icons";
-import { useContext, useEffect, useRef, useState } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "@nerve/i18n";
 export function ImageDownloadAction({ download }: { download: (signal: AbortSignal) => Promise<void> }) {
-  const { image: labels } = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const active = useRef<AbortController | undefined>(undefined);
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
@@ -37,7 +37,7 @@ export function ImageDownloadAction({ download }: { download: (signal: AbortSign
         type="button"
         onClick={start}
         disabled={busy}
-        aria-label={busy ? labels.downloading : labels.download}
+        aria-label={t(busy ? "editor.image.downloading" : "editor.image.download")}
         className="grid h-full shrink-0 place-items-center text-white"
       >
         <DownloadOutline className="size-4" />
@@ -51,10 +51,10 @@ export function ImageDownloadAction({ download }: { download: (signal: AbortSign
             setBusy(false);
           }}
         >
-          {labels.cancel}
+          {t("common.cancel")}
         </button>
       )}
-      {failed && <span role="alert">{labels.downloadFailed}</span>}
+      {failed && <span role="alert">{t("editor.image.download_failed")}</span>}
     </>
   );
 }

@@ -42,6 +42,7 @@ func archivePlanning(w issueWorld) issueapp.OpenPlanning {
 // The literal dates distinguish 30-day months from calendar months and 31 days.
 // Complete row snapshots protect hierarchy, creator, state and all other fields.
 func TestAutoArchiveDatabaseBoundariesAndNullActor(t *testing.T) {
+	t.Parallel()
 	// The app's business clock stands on 1 February 2044, before cutoff: its
 	// own start-time auto-archive, 30 days behind it, finds none of these due.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
@@ -170,6 +171,7 @@ func archiveDispatcher(t *testing.T, w issueWorld, received *[]shared.Event, fai
 	return d
 }
 func TestAutoArchivePublishFailureRollsBackRowsActivitiesAndJob(t *testing.T) {
+	t.Parallel()
 	var business clock.Offset
 	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	id := w.newWorkItem(t)
@@ -209,6 +211,7 @@ func issueSnapshot(t *testing.T, w issueWorld, id uuid.UUID) string {
 // The worker's real lock wait must keep postgres.LockNotAvailable's chain,
 // while the request transaction continues mapping the same failure to 503.
 func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"archive_in":1}`, 200)
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
@@ -238,6 +241,7 @@ func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
 // The second project's failure cannot undo a committed first project; a retry
 // inserts no second activity or job for the already archived first issue.
 func TestAutoArchiveDatabasePartialCommitAndRetry(t *testing.T) {
+	t.Parallel()
 	var business clock.Offset
 	w := newIssueWorldWith(t, func(cfg *config.Config) { business = newClock(*cfg) })
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

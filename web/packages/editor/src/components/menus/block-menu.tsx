@@ -19,6 +19,7 @@ import type { Editor } from "@tiptap/react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopyOutline, DeleteOutline } from "@makeplane/propel/icons";
+import { useTranslation } from "@nerve/i18n";
 import type { ISvgIcons } from "@nerve/propel/icons";
 import { cn, isComposing } from "@nerve/utils";
 // constants
@@ -30,13 +31,14 @@ type Props = {
 type BlockMenuOption = {
   icon: LucideIcon | React.FC<ISvgIcons>;
   key: string;
-  label: string;
+  i18n_label: string;
   onClick: (e: React.MouseEvent) => void;
   isDisabled?: boolean;
 };
 
 export function BlockMenu(props: Props) {
   const { editor } = props;
+  const { t } = useTranslation();
   const [openedFor, setOpenedFor] = useState<Editor | null>(null);
   const isOpen = openedFor === editor && editor.isEditable && !editor.isDestroyed;
   const setIsOpen = useCallback((open: boolean) => setOpenedFor(open ? editor : null), [editor]);
@@ -151,7 +153,7 @@ export function BlockMenu(props: Props) {
     {
       icon: DeleteOutline,
       key: "delete",
-      label: "Delete",
+      i18n_label: "common.actions.delete",
       onClick: (_e) => {
         // Execute the delete action
         editor.chain().deleteSelection().focus().run();
@@ -160,7 +162,7 @@ export function BlockMenu(props: Props) {
     {
       icon: CopyOutline,
       key: "duplicate",
-      label: "Duplicate",
+      i18n_label: "editor.duplicate",
       isDisabled:
         editor.state.selection.content().content.firstChild?.type.name === CORE_EXTENSIONS.IMAGE ||
         editor.isActive(CORE_EXTENSIONS.CUSTOM_IMAGE),
@@ -213,7 +215,7 @@ export function BlockMenu(props: Props) {
       <FloatingFocusManager context={context} initialFocus={firstActionRef} returnFocus={handleRef}>
         <div
           role="group"
-          aria-label="Block actions"
+          aria-label={t("editor.block_actions")}
           ref={(node) => {
             refs.setFloating(node);
             menuRef.current = node;
@@ -258,7 +260,7 @@ export function BlockMenu(props: Props) {
                 disabled={item.isDisabled}
               >
                 <item.icon className="h-3 w-3" />
-                {item.label}
+                {t(item.i18n_label)}
               </button>
             );
           })}

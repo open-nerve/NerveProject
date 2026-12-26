@@ -20,6 +20,7 @@ import (
 // Missing base/SubIssues/search projections, counting tombstones, filtering by
 // author or metadata, and losing explicit zero must each break a public answer.
 func TestIssueLinkCountsAcrossRepresentations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	project := "/api/v0/projects/" + w.web.String() + "/issues"
@@ -147,6 +148,7 @@ func checkIssueLinkCounts(t *testing.T, answer string, want map[uuid.UUID]int64)
 // Changing a valid count/UUID only changes a starting position. Scope,
 // OwnOnly, filters, member relation and selected group/cell still apply.
 func TestIssueLinkCountCursorAuthorization(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	visible := w.newWorkItemBy(t, "walt", w.web, `{"name":"Visible"}`)

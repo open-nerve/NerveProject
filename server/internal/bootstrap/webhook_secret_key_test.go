@@ -40,6 +40,7 @@ func newKeyPEM(t *testing.T) string {
 // sealer's and its sealed secret opens under the new key, with its id, as
 // the secret answered.
 func TestANewSigningKeyLeavesAWebhooksSecretUnavailableUntilANewOne(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	start := func(keyPEM string) (string, func()) {
 		t.Helper()

@@ -32,8 +32,6 @@ test("G6 (page): Sprint, of four work items, one of each group but the backlog, 
   db,
   signedInPage,
 }, testInfo) => {
-  // two runs of the freeze to wait for, and three loads of the page
-  test.setTimeout(60_000);
   const { day, admin, mem, walt, slug, web, states, bug } = await progressWorld(api, testInfo);
   const sprint = await createCycle(api, admin.token, web.id, { name: "Sprint", start_date: day(-3), end_date: day(3) });
 

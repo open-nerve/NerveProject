@@ -14,6 +14,7 @@ import (
 )
 
 func TestMemberIssueListsAsRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	w := issueWorld{contract: apitest.Load(t), base: startApp(t, testConfig(t, roles.serverURL, false), migrations.FS()), pool: roles.server, tokens: map[string]string{}, ids: map[string]uuid.UUID{}}
 	for _, name := range []string{"alice", "bob", "walt"} {

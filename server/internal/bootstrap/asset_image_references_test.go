@@ -117,6 +117,7 @@ func (w imageReferenceWorld) audit(t *testing.T) []string {
 	return out
 }
 func TestImageReferencePurge(t *testing.T) {
+	t.Parallel()
 	w := newImageReferenceWorld(t)
 	before := w.audit(t)
 	for _, q := range []struct {
@@ -145,6 +146,7 @@ func TestImageReferencePurge(t *testing.T) {
 }
 
 func TestImageReferencePurgeEligibility(t *testing.T) {
+	t.Parallel()
 	w := newImageReferenceWorld(t)
 	// Smallest ID still owns an object; middle cover is eligible; last is 59d.
 	a := w.images[0]
@@ -178,6 +180,7 @@ func TestImageReferencePurgeEligibility(t *testing.T) {
 }
 
 func TestImageReferencePurgeRollback(t *testing.T) {
+	t.Parallel()
 	w := newImageReferenceWorld(t)
 	before := w.references(t)
 	audit := w.audit(t)

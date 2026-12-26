@@ -24,6 +24,7 @@ func (w issueWorld) archiveStamps(t *testing.T, id uuid.UUID) (archived *time.Ti
 // list for the archive's; archived again, nothing is written; unarchived, it is back, and unarchived again, nothing
 // is written. Turned off, archived, not seen or not allowed, the project's refusals come first.
 func TestArchiveCycleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()

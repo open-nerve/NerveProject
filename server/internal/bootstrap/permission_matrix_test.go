@@ -163,26 +163,19 @@ func matrixRows() []matrixRow {
 		labelMatrixRows(), draftMatrixRows(), searchMatrixRows(), issueMatrixRows(), issueUpdateMatrixRows(), issueArchiveMatrixRows(), issueListMatrixRows(), memberIssueMatrixRows(), subIssueMatrixRows(), relationMatrixRows(), intakeMatrixRows(), intakeItemMatrixRows(), collaborationMatrixRows(), subscriptionMatrixRows(), linkMatrixRows(), assetMatrixRows(), cycleMatrixRows(), transferMatrixRows(), moduleMatrixRows(), moduleLinkMatrixRows(), guestsSeeAllMatrixRows(), countMatrixRows(), notificationMatrixRows(), viewMatrixRows(), favoriteMatrixRows(), recentVisitMatrixRows(), webhookMatrixRows())
 }
 
-// matrixApps is how many cells may run an app of their own at once: each
-// cell that writes, or whose row has a config, takes a slot while its app
-// runs. Each app's pool opens up to testConfig's MaxConns (4) connections,
-// besides the reads app's and pgtest's admin pool (4 each), against the
-// container's max_connections of 100.
-const matrixApps = 8
-
-// Each cell of the matrix, in parallel: a reading cell on the reads' copy,
-// a cell with an app of its own (a writing cell, or one whose row has a
-// config) on its copy, at most matrixApps of those at once. Every cell a
-// row has runs, of whichever level, and is counted: a run over a list of
-// columns would skip the cells of the other level's in silence, and fails
-// here; TestThePermissionMatrixCoversEveryOperation holds a row's cells to
-// its own columns. Every answer a row's check is for is checked, and
-// counted: a harness that skipped the checks would fail.
+// Each cell of the matrix, in parallel with the others and with the package's
+// other tests (parallelTests): a reading cell on the reads' copy, a cell with
+// an app of its own (a writing cell, or one whose row has a config) on its
+// copy. Every cell a row has runs, of whichever level, and is counted: a run
+// over a list of columns would skip the cells of the other level's in
+// silence, and fails here; TestThePermissionMatrixCoversEveryOperation holds
+// a row's cells to its own columns. Every answer a row's check is for is
+// checked, and counted: a harness that skipped the checks would fail.
 func TestPermissionMatrix(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	contract := apitest.Load(t)
 	reads := startApp(t, d.config(t, pgtest.NewDatabaseFrom(t, d.url), nil), migrations.FS())
-	apps := make(chan struct{}, matrixApps)
 	var checked, toCheck atomic.Int64
 	t.Cleanup(func() {
 		if !t.Failed() && checked.Load() != toCheck.Load() {
@@ -204,10 +197,6 @@ func TestPermissionMatrix(t *testing.T) {
 				}
 				base := reads
 				if r.write || r.config != nil {
-					apps <- struct{}{}
-					// Registered before the app's: cleanups run last first,
-					// so the slot is freed once the app is closed.
-					t.Cleanup(func() { <-apps })
 					url := pgtest.NewDatabaseFrom(t, d.url)
 					if r.prepare != nil {
 						r.prepare(t, c, d.seeded.in(t), url)

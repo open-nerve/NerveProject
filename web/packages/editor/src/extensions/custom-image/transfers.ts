@@ -82,7 +82,7 @@ export class ImageTransfers {
       })
       .then((src) => {
         if (!current()) return;
-        if (!isImageID(src)) throw new Error("Invalid image identity");
+        if (!isImageID(src)) throw new Error("editor.image.invalid_identity");
         this.running.delete(id);
         this.states.delete(id);
         this.settled.fileMap.delete(id);

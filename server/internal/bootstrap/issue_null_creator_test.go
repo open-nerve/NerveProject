@@ -11,6 +11,7 @@ import (
 // NULL is neither an OwnOnly caller's property nor an AllowCreator grant.
 // Accounts remain alive; only the nullable creator column is changed.
 func TestNullCreatorRemainsHiddenAndUnowned(t *testing.T) {
+	t.Parallel()
 	f := newDeletionWindowFixture(t)
 	w := f.w
 	if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE issues SET created_by_id=NULL WHERE id=ANY($1)", []uuid.UUID{f.x.issue, f.x.archived, f.x.other, f.x.intake}); err != nil {

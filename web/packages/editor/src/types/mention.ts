@@ -18,7 +18,7 @@ export type TMentionSuggestion = {
 
 export type TMentionSection = {
   key: string;
-  title?: string;
+  i18n_title?: string;
   items: TMentionSuggestion[];
 };
 

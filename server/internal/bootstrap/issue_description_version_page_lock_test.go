@@ -23,6 +23,7 @@ func lockVersionPage(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID) (pgx
 // The first owner here is an explicit test transaction, not a scheduled job.
 // After protection succeeds, a real manually invoked trim Work must wait on it.
 func TestDescriptionVersionPageProtectionWaitsForProjectWriter(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemIn(t, w.web, `{"name":"Writer before page protection"}`)
 	first, err := w.pool.Begin(pgtest.Soon(t))

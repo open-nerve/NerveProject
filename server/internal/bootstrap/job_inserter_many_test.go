@@ -21,6 +21,7 @@ import (
 // connection until the commit, gone with a rollback, and an insert's error is
 // the write's.
 func TestInserterInsertsManyInTheTransaction(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"commit", "rollback", "insert error"} {
 		t.Run(scenario, func(t *testing.T) {
 			url := pgtest.NewDatabase(t)
@@ -96,6 +97,7 @@ func TestInserterInsertsManyInTheTransaction(t *testing.T) {
 // A lost transaction fails before touching even the jobs client, as InsertTx's
 // does.
 func TestInserterInsertsManyOnlyInATransaction(t *testing.T) {
+	t.Parallel()
 	err := (jobInserter{}).InsertManyTx(context.Background(), []river.InsertManyParams{{Args: inserterProbeArgs{}}})
 	if !errors.Is(fmt.Errorf("publish: %w", err), errInserterRequiresTransaction) {
 		t.Fatalf("InsertManyTx without transaction = %v, want recognizable transaction-required error", err)

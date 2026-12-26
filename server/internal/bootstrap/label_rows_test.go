@@ -25,6 +25,7 @@ import (
 // it deletes; a refused write may write none. What a write does to the
 // rows it may write is not read here.
 func TestEachLabelWriteChangesItsRowsAlone(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	ids := w.seedLabelsOf(t, w.web)
 	w.seedLabelsOf(t, w.ops)

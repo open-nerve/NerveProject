@@ -133,6 +133,7 @@ func (w issueWorld) memberRow(t *testing.T, table, scope string, id uuid.UUID, n
 // and unread; and bob, no longer acme's member, is answered
 // workspace.not_found.
 func TestNotificationsShowWhatTheReaderReadsNow(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	pool := openPool(t, dbURL)
 	holdNotificationDeletions(t, pool)

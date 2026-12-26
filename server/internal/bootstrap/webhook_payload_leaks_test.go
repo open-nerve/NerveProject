@@ -106,6 +106,7 @@ func dataOf(t *testing.T, e sentEvent) map[string]any {
 // sort_order; the work item neither is_subscribed nor sub_issues_count, its image by its asset id in its description,
 // its attachment counted.
 func TestWebhookPayloadsHoldNoSignedURLNoAddressNoReadersField(t *testing.T) {
+	t.Parallel()
 	w := oneWorkerWorld(t)
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"project":true,"issue":true,"issue_comment":true`, r)

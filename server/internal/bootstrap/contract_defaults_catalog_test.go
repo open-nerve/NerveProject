@@ -17,6 +17,7 @@ import (
 // does a cell whose default the contract no longer documents, or
 // documents otherwise. No app runs.
 func TestEveryContractDefaultHasAServerCase(t *testing.T) {
+	t.Parallel()
 	var documented []string
 	for _, op := range apitest.Load(t).Operations() {
 		for _, d := range op.Defaults() {

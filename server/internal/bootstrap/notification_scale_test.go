@@ -49,6 +49,7 @@ const fanoutScaleHold = time.Second
 // without the test's own. Last the app's River runs the three fan-outs
 // held: the first two again, which write none, and the third.
 func TestAFanoutToAThousandSubscribers(t *testing.T) {
+	alone(t, timesItself)
 	dir := measuredScale(t)
 	t.Log("fan-out scale evidence:", dir)
 	db := pgtest.NewDatabase(t)

@@ -29,6 +29,7 @@ import (
 // an archived project's members must still read it. Each pass answers some
 // cells allowed, some own-only and some refused.
 func TestReadableIsAuthorizeOnTheMatrixSeed(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	s := d.seeded.in(t)
 	pool := openPool(t, pgtest.NewDatabaseFrom(t, d.url))
@@ -120,6 +121,7 @@ func (f *fakeMemberProjectAccess) MemberProjectFacts(_ context.Context, workspac
 // each project's facts converted, in its order; the error as it came, with
 // no facts.
 func TestAccessMemberProjectsConvertsProjectsAnswer(t *testing.T) {
+	t.Parallel()
 	acme, web, secret, alice, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakeMemberProjectAccess{facts: map[[2]uuid.UUID][]project.MemberAccessFacts{{acme, alice}: {
 		{ProjectID: web, Public: true, Role: shared.RoleGuest, GuestViewAll: true}, {ProjectID: secret, Role: shared.RoleAdmin}}}}

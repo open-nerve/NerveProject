@@ -313,6 +313,7 @@ type createdIssue struct {
 // he read the number, the greatest sort order and the clock under the
 // lock he took once hers had committed.
 func TestTwoCreationsOnAProjectSerialize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	var hers, his exchange
 	w.serialize(t, createsIssue("alice", named("First")), createsIssue("bob", named("Second")), &hers, &his)
@@ -330,6 +331,7 @@ func TestTwoCreationsOnAProjectSerialize(t *testing.T) {
 // 409 project.archived, and no work item; created first, the archiving
 // waits for it and archives Web with the work item in it.
 func TestArchivingAProjectAndCreatingAWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, nil, "archived", archivesWeb, "created", createsIssue("bob", named("Fix")), func(t *testing.T, w issueWorld,
 		archivedFirst bool, archive, create exchange) {
 		w.answered(t, archive, http.StatusOK)
@@ -358,6 +360,7 @@ func bobDefaultAssignee(t *testing.T, w issueWorld) {
 // him no member under its lock and assigns no one; created first, he is
 // assigned, and his removal, which waited, leaves that row as it was.
 func TestRemovingTheDefaultAssigneeAndCreatingAWorkItemSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, bobDefaultAssignee, "removed", removesBob, "created", createsIssue("alice", named("Fix")), func(t *testing.T,
 		w issueWorld, removedFirst bool, removal, create exchange) {
 		w.answered(t, removal, http.StatusNoContent)
@@ -394,6 +397,7 @@ func TestRemovingTheDefaultAssigneeAndCreatingAWorkItemSerialize(t *testing.T) {
 // or a new one, nor deletes his own: 403 forbidden. His write wrote
 // nothing and deleted nothing.
 func TestACallerRemovedOrDemotedWhileHisWriteWaitsIsRefused(t *testing.T) {
+	t.Parallel()
 	// guest is a guest's answer to each write: issue.not_found for alice's
 	// Fix and walt's, forbidden for the others.
 	guest := map[string]cell{"created": cellForbidden, "changed": cellIssueNotFound, "changed his own": cellForbidden,

@@ -20,6 +20,7 @@ import (
 )
 
 func TestLateDeleteRowsAfterPurge(t *testing.T) {
+	t.Parallel()
 	for _, parent := range []string{"projects", "workspaces"} {
 		t.Run(parent, func(t *testing.T) {
 			f := newDeletionLifecycle(t, func(*config.Config) {}, time.Now, nil)
@@ -126,6 +127,7 @@ func assertLateCatalogEmpty(t testing.TB, w issueWorld, catalog map[foreignKey][
 // The two actual statements acquire opposite child orders. The trigger only
 // pauses DELETE after PostgreSQL locked B; it takes no business-row lock itself.
 func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
+	t.Parallel()
 	for _, victim := range []string{"deletion", "purge"} {
 		t.Run(victim, func(t *testing.T) {
 			workerDetect, purgeDetect := "5s", "30s"

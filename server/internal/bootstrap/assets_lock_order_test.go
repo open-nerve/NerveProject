@@ -13,6 +13,7 @@ import (
 )
 
 func TestAssetCopyProjectLockOrder(t *testing.T) {
+	t.Parallel()
 	for _, order := range []string{"ascending", "descending", "same"} {
 		t.Run(order, func(t *testing.T) {
 			url := pgtest.NewDatabase(t)

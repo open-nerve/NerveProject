@@ -95,6 +95,7 @@ func awaitTrimVersions(t *testing.T, pool *pgxpool.Pool, want map[uuid.UUID][]uu
 }
 
 func TestTrimVersionsJobRuns(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = time.Second })
 	want := map[uuid.UUID][]uuid.UUID{}
 	for i, exclude := range []string{"no members", "archived", "deleted project", "deleted issue"} {

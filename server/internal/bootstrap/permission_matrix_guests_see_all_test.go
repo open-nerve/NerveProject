@@ -104,6 +104,7 @@ func guestsSeeAllMatrixRows() []matrixRow {
 // but those noGuestsSeeAllRow lists, and each it lists is such a write
 // without one: a write the planning module adds is held to it too.
 func TestEachPlanningWriteHasAGuestsSeeAllMatrixRow(t *testing.T) {
+	t.Parallel()
 	rowed := map[string]bool{}
 	for _, r := range matrixRows() {
 		if r.variant == guestsSeeAllVariant {

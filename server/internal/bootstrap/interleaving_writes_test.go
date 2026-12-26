@@ -60,6 +60,7 @@ func (a gatedAuthorizer) Authorize(ctx context.Context, actor shared.Actor, acti
 // guest may not change, archive or unarchive it (403 forbidden), and may
 // change his own settings.
 func TestAProjectWriteAndADemotionSerialize(t *testing.T) {
+	t.Parallel()
 	writes := []struct {
 		name, method, path, body string
 		action                   shared.Action // the write's decision, where its gate holds it
@@ -189,6 +190,7 @@ func bobAdministersWeb(t *testing.T) (r growthRace, ops uuid.UUID) {
 // Different callers isolate the project lock from the approved account-first
 // boundary; a shared account would now serialize earlier on users.
 func TestTwoWritesOnAProjectSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	r, _ := bobAdministersWeb(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -225,6 +227,7 @@ func TestTwoWritesOnAProjectSerialize(t *testing.T) {
 // Under a stronger lock of the workspace her change would wait for the
 // archive.
 func TestWritesOnTwoProjectsOfAWorkspaceDoNotWait(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	r, ops := bobAdministersWeb(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

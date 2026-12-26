@@ -45,6 +45,7 @@ import (
 // is pending; a project's deletion waits for its jobs, so that none takes
 // the app's connections from the next cell's writes.
 func TestFavoriteWritesInterleaveWithArchives(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	w := newIssueWorldOnRequests(t, dbURL, openPool(t, dbURL), func(*config.Config) {}, &requestQueries{})
 	w.turnCyclesOn(t, w.web)

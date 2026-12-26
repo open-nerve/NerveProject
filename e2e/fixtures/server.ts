@@ -17,10 +17,10 @@ const commandTimeoutMs = 60_000;
 const pollIntervalMs = 100;
 
 /**
- * The worker-fixture timeout for `nerve` in test.ts: Playwright's default
- * (30 s, shared by setup and teardown) can be shorter than readyTimeoutMs
- * alone, so the fixture's own timeouts — and the "(log: …)" errors they
- * produce — could never fire first.
+ * The worker-fixture timeout for `nerve` in test.ts: the default (the
+ * stories' own, 60 s, shared by setup and teardown) is no longer than the
+ * fixture's own timeouts together, so those — and the "(log: …)" errors
+ * they produce — might not fire first.
  */
 export const nerveFixtureTimeoutMs = readyTimeoutMs + stopTimeoutMs + 10_000;
 

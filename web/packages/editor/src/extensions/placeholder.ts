@@ -6,8 +6,12 @@
 
 import { Placeholder } from "@tiptap/extension-placeholder";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 import type { RefObject } from "react";
+// nerve imports
+import { onLanguageChange, translate } from "@nerve/i18n";
 // constants
+import { HEADING_NAMES } from "@/constants/common";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
 import type { IEditorProps } from "@/types";
@@ -24,11 +28,20 @@ const isBlank = (doc: ProseMirrorNode) => doc.eq(doc.type.createAndFill()!);
 export const CustomPlaceholderExtension = (args: TArgs) => {
   const { placeholder: latestPlaceholder, showPlaceholderOnEmpty = false } = args;
 
-  return Placeholder.configure({
+  return Placeholder.extend({
+    addProseMirrorPlugins() {
+      return [
+        ...(this.parent?.() ?? []),
+        // Nothing in the document tells of another language: the view is asked to draw again.
+        new Plugin({ view: (view) => ({ destroy: onLanguageChange(() => view.updateState(view.state)) }) }),
+      ];
+    },
+  }).configure({
     placeholder: ({ editor, node }) => {
       if (!editor.isEditable) return "";
 
-      if (node.type.name === CORE_EXTENSIONS.HEADING) return `Heading ${node.attrs.level}`;
+      if (node.type.name === CORE_EXTENSIONS.HEADING)
+        return translate(HEADING_NAMES[node.attrs.level as keyof typeof HEADING_NAMES]);
 
       const shouldHidePlaceholder =
         editor.isActive(CORE_EXTENSIONS.TABLE) ||
@@ -51,7 +64,7 @@ export const CustomPlaceholderExtension = (args: TArgs) => {
         else return placeholder(editor.isFocused, isBlank(editor.state.doc));
       }
 
-      return "Press '/' for commands...";
+      return translate("editor.press_for_commands");
     },
     includeChildren: true,
   });

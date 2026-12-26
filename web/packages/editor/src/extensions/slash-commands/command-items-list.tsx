@@ -23,8 +23,10 @@ import {
   TextOutline,
   ToDoOutline,
 } from "@makeplane/propel/icons";
+// nerve imports
+import { translate } from "@nerve/i18n";
 // constants
-import { COLORS_LIST } from "@/constants/common";
+import { COLORS_LIST, HEADING_NAMES } from "@/constants/common";
 // helpers
 import {
   insertTableCommand,
@@ -47,10 +49,14 @@ import type { TExtensionProps } from "./root";
 
 export type TSlashCommandSection = {
   key: TSlashCommandSectionKeys;
-  title?: string;
+  i18n_title?: string;
   items: ISlashCommandItem[];
 };
 
+/**
+ * The commands that a query finds, by their words in the page's language and by the English ones: who writes Chinese also
+ * types /table, without leaving the English keys.
+ */
 export const getSlashCommandFilteredSections =
   (args: TExtensionProps) =>
   ({ query }: { query: string }): TSlashCommandSection[] => {
@@ -61,105 +67,105 @@ export const getSlashCommandFilteredSections =
         items: [
           {
             key: "text",
-            title: "Text",
-            description: "Just start typing with plain text.",
+            i18n_title: "editor.blocks.text",
+            i18n_description: "editor.slash.about.text",
             searchTerms: ["p", "paragraph"],
             icon: <TextOutline className="size-3.5" />,
             command: ({ editor, range }) => setText(editor, range),
           },
           {
             key: "h1",
-            title: "Heading 1",
-            description: "Big section heading.",
-            searchTerms: ["title", "big", "large"],
+            i18n_title: HEADING_NAMES[1],
+            i18n_description: "editor.slash.about.h1",
+            searchTerms: ["h1", "title", "big", "large"],
             icon: <H1Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 1, range),
           },
           {
             key: "h2",
-            title: "Heading 2",
-            description: "Medium section heading.",
-            searchTerms: ["subtitle", "medium"],
+            i18n_title: HEADING_NAMES[2],
+            i18n_description: "editor.slash.about.h2",
+            searchTerms: ["h2", "subtitle", "medium"],
             icon: <H2Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 2, range),
           },
           {
             key: "h3",
-            title: "Heading 3",
-            description: "Small section heading.",
-            searchTerms: ["subtitle", "small"],
+            i18n_title: HEADING_NAMES[3],
+            i18n_description: "editor.slash.about.small_heading",
+            searchTerms: ["h3", "subtitle", "small"],
             icon: <H3Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 3, range),
           },
           {
             key: "h4",
-            title: "Heading 4",
-            description: "Small section heading.",
-            searchTerms: ["subtitle", "small"],
+            i18n_title: HEADING_NAMES[4],
+            i18n_description: "editor.slash.about.small_heading",
+            searchTerms: ["h4", "subtitle", "small"],
             icon: <H4Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 4, range),
           },
           {
             key: "h5",
-            title: "Heading 5",
-            description: "Small section heading.",
-            searchTerms: ["subtitle", "small"],
+            i18n_title: HEADING_NAMES[5],
+            i18n_description: "editor.slash.about.small_heading",
+            searchTerms: ["h5", "subtitle", "small"],
             icon: <H5Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 5, range),
           },
           {
             key: "h6",
-            title: "Heading 6",
-            description: "Small section heading.",
-            searchTerms: ["subtitle", "small"],
+            i18n_title: HEADING_NAMES[6],
+            i18n_description: "editor.slash.about.small_heading",
+            searchTerms: ["h6", "subtitle", "small"],
             icon: <H6Outline className="size-3.5" />,
             command: ({ editor, range }) => toggleHeading(editor, 6, range),
           },
 
           {
             key: "numbered-list",
-            title: "Numbered list",
-            description: "Create a numbered list.",
+            i18n_title: "editor.blocks.numbered_list",
+            i18n_description: "editor.slash.about.numbered_list",
             searchTerms: ["ordered"],
             icon: <NumberedListOutline className="size-3.5" />,
             command: ({ editor, range }) => toggleOrderedList(editor, range),
           },
           {
             key: "bulleted-list",
-            title: "Bulleted list",
-            description: "Create a bulleted list.",
+            i18n_title: "editor.blocks.bulleted_list",
+            i18n_description: "editor.slash.about.bulleted_list",
             searchTerms: ["unordered", "point"],
             icon: <ListOutline className="size-3.5" />,
             command: ({ editor, range }) => toggleBulletList(editor, range),
           },
           {
             key: "to-do-list",
-            title: "To-do list",
-            description: "Create a to-do list.",
+            i18n_title: "editor.blocks.to_do_list",
+            i18n_description: "editor.slash.about.to_do_list",
             searchTerms: ["todo", "task", "list", "check", "checkbox"],
             icon: <ToDoOutline className="size-3.5" />,
             command: ({ editor, range }) => toggleTaskList(editor, range),
           },
           {
             key: "table",
-            title: "Table",
-            description: "Create a table",
+            i18n_title: "editor.blocks.table",
+            i18n_description: "editor.slash.about.table",
             searchTerms: ["table", "cell", "db", "data", "tabular"],
             icon: <TableEditorOutline className="size-3.5" />,
             command: ({ editor, range }) => insertTableCommand(editor, range),
           },
           {
             key: "quote",
-            title: "Quote",
-            description: "Capture a quote.",
+            i18n_title: "editor.blocks.quote",
+            i18n_description: "editor.slash.about.quote",
             searchTerms: ["blockquote"],
             icon: <QuoteOutline className="size-3.5" />,
             command: ({ editor, range }) => toggleBlockquote(editor, range),
           },
           {
             key: "code",
-            title: "Code",
-            description: "Capture a code snippet.",
+            i18n_title: "editor.blocks.code",
+            i18n_description: "editor.slash.about.code",
             searchTerms: ["codeblock"],
             icon: <CodeOutline className="size-3.5" />,
             command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
@@ -169,33 +175,33 @@ export const getSlashCommandFilteredSections =
             : [
                 {
                   key: "image",
-                  title: "Image",
+                  i18n_title: "editor.blocks.image",
                   icon: <ImageOutline className="size-3.5" />,
-                  description: "Insert an image",
+                  i18n_description: "editor.slash.about.image",
                   searchTerms: ["img", "photo", "picture", "media", "upload"],
                   command: ({ editor, range }: CommandProps) => insertImage({ editor, event: "insert", range }),
                 } satisfies ISlashCommandItem,
               ]),
           {
             key: "callout",
-            title: "Callout",
+            i18n_title: "editor.blocks.callout",
             icon: <ChatOutline className="size-3.5" />,
-            description: "Insert callout",
+            i18n_description: "editor.slash.about.callout",
             searchTerms: ["callout", "comment", "message", "info", "alert"],
             command: ({ editor, range }: CommandProps) => insertCallout(editor, range),
           },
           {
             key: "divider",
-            title: "Divider",
-            description: "Visually divide blocks.",
+            i18n_title: "editor.blocks.divider",
+            i18n_description: "editor.slash.about.divider",
             searchTerms: ["line", "divider", "horizontal", "rule", "separate"],
             icon: <MinusSquareOutline className="size-3.5" />,
             command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
           },
           {
             key: "emoji",
-            title: "Emoji",
-            description: "Insert an emoji",
+            i18n_title: "editor.blocks.emoji",
+            i18n_description: "editor.slash.about.emoji",
             searchTerms: ["emoji", "icons", "reaction", "emoticon", "emotags"],
             icon: <Smile className="size-3.5" />,
             command: ({ editor, range }) => {
@@ -206,12 +212,12 @@ export const getSlashCommandFilteredSections =
       },
       {
         key: "text-colors",
-        title: "Colors",
+        i18n_title: "editor.slash.colors",
         items: [
           {
             key: "text-color-default",
-            title: "Default",
-            description: "Change text color",
+            i18n_title: "editor.slash.default",
+            i18n_description: "editor.slash.about.text_color",
             searchTerms: ["color", "text", "default"],
             icon: <TextOutline className="size-3.5 text-primary" />,
             command: ({ editor, range }) => toggleTextColor(undefined, editor, range),
@@ -220,10 +226,9 @@ export const getSlashCommandFilteredSections =
             (color) =>
               ({
                 key: `text-color-${color.key}`,
-                title: color.label,
-                description: "Change text color",
-                searchTerms: ["color", "text", color.label],
-
+                i18n_title: color.i18n_label,
+                i18n_description: "editor.slash.about.text_color",
+                searchTerms: ["color", "text"],
                 icon: (
                   <TextOutline
                     className="size-3.5"
@@ -240,12 +245,12 @@ export const getSlashCommandFilteredSections =
       },
       {
         key: "background-colors",
-        title: "Background colors",
+        i18n_title: "editor.color_menu.background",
         items: [
           {
             key: "background-color-default",
-            title: "Default background",
-            description: "Change background color",
+            i18n_title: "editor.slash.default_background",
+            i18n_description: "editor.slash.about.background_color",
             searchTerms: ["color", "bg", "background", "default"],
             icon: <TextOutline className="size-3.5" />,
             iconContainerStyle: {
@@ -259,9 +264,9 @@ export const getSlashCommandFilteredSections =
             (color) =>
               ({
                 key: `background-color-${color.key}`,
-                title: color.label,
-                description: "Change background color",
-                searchTerms: ["color", "bg", "background", color.label],
+                i18n_title: color.i18n_label,
+                i18n_description: "editor.slash.about.background_color",
+                searchTerms: ["color", "bg", "background"],
                 icon: <TextOutline className="size-3.5" />,
 
                 iconContainerStyle: {
@@ -276,20 +281,16 @@ export const getSlashCommandFilteredSections =
       },
     ];
 
-    const filteredSlashSections = SLASH_COMMAND_SECTIONS.map((section) => ({
-      key: section.key,
-      title: section.title,
-      items: section.items.filter((item) => {
-        if (typeof query !== "string") return;
+    const lowercaseQuery = query.toLowerCase();
+    const isFound = ({ i18n_title, i18n_description, searchTerms }: ISlashCommandItem) =>
+      [
+        ...[i18n_title, i18n_description].flatMap((key) => [translate(key), translate(key, { lng: "en" })]),
+        ...searchTerms,
+      ].some((text) => text.toLowerCase().includes(lowercaseQuery));
 
-        const lowercaseQuery = query.toLowerCase();
-        return (
-          item.title.toLowerCase().includes(lowercaseQuery) ||
-          item.description.toLowerCase().includes(lowercaseQuery) ||
-          item.searchTerms.some((t) => t.includes(lowercaseQuery))
-        );
-      }),
-    }));
-
-    return filteredSlashSections.filter((s) => s.items.length !== 0);
+    return SLASH_COMMAND_SECTIONS.map(({ key, i18n_title, items }) => ({
+      key,
+      i18n_title,
+      items: items.filter(isFound),
+    })).filter(({ items }) => items.length !== 0);
   };

@@ -24,6 +24,7 @@ func publishPath(id uuid.UUID) string { return draftPath(id) + "/publish" }
 // Catches request-body substitution, using an earlier saved payload, retaining
 // the draft, and duplicate publication. Database lock races extend this below.
 func TestDraftPublishUsesStoredPayload(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{"name":"Old"}}`)
 	draftRequest(t, w, "alice", "PATCH", draftPath(d.ID), `{"payload":{"name":"Locked new"}}`, 200)
@@ -52,6 +53,7 @@ func TestDraftPublishUsesStoredPayload(t *testing.T) {
 // that is not one, cannot be saved: saving refuses them as create does, each
 // problem under payload.
 func TestDraftPublishMatchesCreateBodyErrors(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)
@@ -107,6 +109,7 @@ func TestDraftPublishMatchesCreateBodyErrors(t *testing.T) {
 // All persistence, including project counter and queued event, must roll back
 // at each failure point. A 500 alone would miss an independently committed create.
 func TestDraftPublishRollsBackWithCreation(t *testing.T) {
+	t.Parallel()
 	for _, fault := range []string{"event", "soft delete", "after sequence"} {
 		t.Run(fault, func(t *testing.T) {
 			w := newIssueWorld(t)

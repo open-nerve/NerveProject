@@ -82,6 +82,7 @@ func revocation(t *testing.T, pool *pgxpool.Pool, email string) string {
 // although the answer is an error: afterwards the latest refresh token and
 // the latest access token fail too (M2 design 3.5).
 func TestRefreshReuseRevokesTheSession(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	first := registerAccount(t, contract, base, "reuse@example.com")
@@ -106,6 +107,7 @@ func TestRefreshReuseRevokesTheSession(t *testing.T) {
 // older generation that the session issued and revokes it, whichever way
 // the two transactions interleave (M2 design 3.5).
 func TestConcurrentRefreshesOfOneToken(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base, pool := sessionApp(t)
 	for i := range 5 {
@@ -148,6 +150,7 @@ func median(d []time.Duration) time.Duration {
 // review section 6). The three kinds alternate, and their medians must lie
 // within a quarter of each other.
 func TestLoginTakesAsLongForAnUnknownAddress(t *testing.T) {
+	alone(t, timesItself)
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
 	cfg.Auth.Password.Argon2MemoryKiB, cfg.Auth.Password.Argon2Iterations = 19456, 2
@@ -181,6 +184,7 @@ func TestLoginTakesAsLongForAnUnknownAddress(t *testing.T) {
 // X-Forwarded-For names, not the proxy: bootstrap hands server.trusted_proxies
 // to the API (M2 design 3.10).
 func TestLoginThroughATrustedProxyRecordsTheClient(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
 	cfg.Server.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")} // the test's own peer

@@ -17,6 +17,7 @@ import (
 )
 
 func TestAppPoolFactoryOrderAndOwnership(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
 	cfg := testConfig(t, pgtest.NewDatabase(t), false)
 	called := 0

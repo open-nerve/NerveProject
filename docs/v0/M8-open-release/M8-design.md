@@ -673,7 +673,7 @@ README“部署”一节由规则清单改为安装、升级、备份与恢复�
 | M3-10 | v0 后 | 日期本地化的决定并实现（含日历 locale、“最近”的相对时间） |
 | M3-11、M3-12 | v0 后 | propel 的英文、命令面板三处文字经 `t()`（`not-found` 2026-12-25 已做） |
 | M3-13、M3-14 | v0 后 | `AlertModalCore`、`CustomSearchSelect` 的文字 prop 必传，面包屑下拉框往下传 |
-| M3-15 | v0 后 | 编辑器文字的翻译方式一次定并改名 |
+| M3-15 | v0 后（2026-12-27 提前做完） | 编辑器文字的翻译方式一次定并改名：编辑器直接依赖 `@nerve/i18n`，见 [frontend-changes](../frontend-changes.md) 3.6 |
 | M3-16、M3-17 | v0 后 | `Toast.Close` 可及；页头按钮套按钮与 4 条警告 |
 | M3-18、M3-19 | v0 后 | Firefox、Safari 的焦点与输入法核对；更多故事进 Firefox、WebKit（CI 改动须负责人同意） |
 | M3-20 | v0 后 | 命令面板打开 200 毫秒内的输入不被清空 |

@@ -64,6 +64,7 @@ func (w issueWorld) refusedLink(t *testing.T, name, method, path, body string, s
 // link read no more. An address the module has is refused, the link's own
 // on a change is not, nor a removed link's, nor the same in another module.
 func TestModuleLinksThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	billing := w.linkedModule(t, "Billing")
 	docs := w.createModule(t, "alice", `{"name":"Docs"}`, http.StatusCreated).ID
@@ -132,6 +133,7 @@ func TestModuleLinksThroughTheApp(t *testing.T) {
 // none; then the modules turned off and the module archived (409), whose
 // links are listed still.
 func TestModuleLinkRefusals(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	billing := w.linkedModule(t, "Billing")
 	spec := w.addLink(t, "alice", billing, `{"url":"https://169.254.169.254/spec"}`, http.StatusCreated)
@@ -187,6 +189,7 @@ func addsLink(name, body string) racingWrite {
 // committed and is refused, and neither deadlocks (no 40P01, which would
 // answer 500).
 func TestCreateModuleLinkInterleaving(t *testing.T) {
+	t.Parallel()
 	inBothOrdersAt(t, "projects", func(t *testing.T, w issueWorld) { w.linkedModule(t, "Billing") }, "alice",
 		addsLink("alice", `{"url":"https://169.254.169.254/spec"}`), "bob", addsLink("bob", `{"url":"https://169.254.169.254/spec"}`),
 		func(t *testing.T, w issueWorld, aliceFirst bool, alice, bob exchange) {

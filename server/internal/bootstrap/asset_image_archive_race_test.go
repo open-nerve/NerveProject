@@ -12,6 +12,7 @@ import (
 // An archive must reject a cover's replacement that reaches the project
 // later, and leave its preparation as it was; one that came first is done.
 func TestCoverReplacementArchiveRace(t *testing.T) {
+	t.Parallel()
 	for _, archiveFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("archive first=%t", archiveFirst), func(t *testing.T) {
 			w := newObservedIssueWorld(t)

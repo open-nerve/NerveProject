@@ -43,7 +43,6 @@ export type TCustomEmojiPicker = {
   onChange: (value: TChangeHandlerProps) => void;
   placement?: TPlacement;
   searchDisabled?: boolean;
-  searchPlaceholder?: string;
   iconType?: "material" | "lucide";
   theme?: "light" | "dark";
   side?: TSide;

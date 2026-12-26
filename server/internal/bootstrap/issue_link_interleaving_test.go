@@ -9,6 +9,7 @@ import (
 )
 
 func TestLinkCrawlURLInterleaving(t *testing.T) {
+	t.Parallel()
 	for _, crawlFirst := range []bool{false, true} {
 		name := "URL commits before old crawl"
 		if crawlFirst {
@@ -95,6 +96,7 @@ func testLinkCrawlReturningURL(t *testing.T) {
 }
 
 func TestLinkTitlePreservesConcurrentMetadata(t *testing.T) {
+	t.Parallel()
 	for _, crawlFirst := range []bool{true, false} {
 		name := "crawl commits after title read before title write"
 		if !crawlFirst {
@@ -156,6 +158,7 @@ func TestLinkTitlePreservesConcurrentMetadata(t *testing.T) {
 }
 
 func TestLinkCrawlAfterDeletion(t *testing.T) {
+	t.Parallel()
 	for _, rebuild := range []bool{false, true} {
 		name := "deleted link rejects old result"
 		if rebuild {

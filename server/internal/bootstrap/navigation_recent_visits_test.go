@@ -66,6 +66,7 @@ func newRecentVisitsWorld(t *testing.T) recentVisitsWorld {
 // views turned on and one view each, which the window holds, after the
 // start-time runs (visitsDeletionWindow).
 func TestRecentVisitsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newRecentVisitsWorld(t)
 	var bobs []visitRow
 	var pending uuid.UUID

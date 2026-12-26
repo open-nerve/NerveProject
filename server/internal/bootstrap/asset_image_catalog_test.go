@@ -93,6 +93,7 @@ func validatedImageReferenceConstraints(t testing.TB, pool *pgxpool.Pool) []uint
 }
 
 func TestImageReferenceCatalog(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	provided := providedImageReferences(pool)
 	steps := provided.steps()
@@ -131,6 +132,7 @@ func TestImageReferenceCatalog(t *testing.T) {
 }
 
 func TestImageReferenceCatalogRejectsUnsafeEdges(t *testing.T) {
+	t.Parallel()
 	for _, change := range []string{"CASCADE", "SET NULL", "RESTRICT", "NO ACTION DEFERRABLE", "missing index"} {
 		t.Run(change, func(t *testing.T) {
 			pool := openPool(t, pgtest.NewDatabase(t))

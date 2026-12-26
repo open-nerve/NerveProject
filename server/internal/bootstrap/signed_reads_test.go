@@ -159,6 +159,7 @@ func (r aroundCommit) shows(t *testing.T, w issueWorld, got answer, content []by
 // answers what it saw, signed, and those URLs live out their time, as those
 // signed a moment earlier do.
 func TestASignedReadIsOneSnapshot(t *testing.T) {
+	t.Parallel()
 	// every is the reads of a caller, each answered with status.
 	every := func(status int) map[string]int {
 		return map[string]int{"getMe": status, "listWorkspaces": status, "getWorkspace": status, "listWorkspaceMembers": status,
@@ -254,6 +255,7 @@ func TestASignedReadIsOneSnapshot(t *testing.T) {
 // read whose snapshot was taken before the images were replaced shows the
 // old ones, one after it the new ones, and neither leaves an image out.
 func TestASignedReadShowsTheImagesOfItsSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newSignedWorld(t)
 	f := newSignedFiles(t, w, "bob")
 	var drawn bytes.Buffer

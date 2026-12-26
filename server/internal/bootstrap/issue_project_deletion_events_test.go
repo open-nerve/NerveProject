@@ -16,6 +16,7 @@ import (
 )
 
 func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
+	t.Parallel()
 	// The barriers below hold the workers across a loop over the whole catalog.
 	// They keep the issue, planning, asset and navigation deletion workers on
 	// four of the app's five connections (testConfig's four and one), leaving
@@ -114,6 +115,7 @@ func TestProjectDeletionPublishesAndEnqueuesAtomically(t *testing.T) {
 }
 
 func TestProjectDeletionPublicationFailuresRollback(t *testing.T) {
+	t.Parallel()
 	for _, failure := range []string{"subscriber", "InsertTx", "unseen"} {
 		t.Run(failure, func(t *testing.T) {
 			contract, _, pool, _, aliceID, web, ops := twoProjects(t)

@@ -151,6 +151,7 @@ func purgeCatalogGaps(t *testing.T, pool *pgxpool.Pool, tables, provided []strin
 // Dropping a cleaner, skipping the second-level reaction FK or filtering out
 // non-purge sources must fail even when every remaining FK is safe.
 func TestPurgeCatalogCoversTablesAndIncomingKeys(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	tables := purgeTables(t, pool)
 	if len(tables) != 38 {
@@ -182,6 +183,7 @@ func TestPurgeCatalogCoversTablesAndIncomingKeys(t *testing.T) {
 }
 
 func TestPurgeCatalogRejectsEachGap(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	if _, err := pool.Exec(context.Background(), "CREATE TABLE purge_audit(id uuid PRIMARY KEY,comment_id uuid REFERENCES issue_comments(id) ON DELETE SET NULL)"); err != nil {
 		t.Fatal(err)

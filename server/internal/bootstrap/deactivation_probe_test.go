@@ -34,10 +34,12 @@ var deactivationLocks = []string{"LockUserForCredentials", "LockAccountByEmail"}
 
 // deactivationWaiters are the backends that wait behind holder running one
 // of statements: the app's River jobs wait for rows of the same database,
-// such as notification.fanout, and do not count (M7 P1b spec R10).
+// such as notification.fanout, and do not count (M7 P1b spec R10). One
+// reading is enough: pg_blocking_pids answers for as long as a backend waits
+// (readRequestLock).
 func deactivationWaiters(t *testing.T, pool *pgxpool.Pool, holder uint32, statements ...string) []uint32 {
 	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), `SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND $1::int=ANY(pg_blocking_pids(pid)) AND `+pgtest.StatementIn(2), holder, statements)
+	rows, err := pool.Query(pgtest.Soon(t), `SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1::int=ANY(pg_blocking_pids(pid)) AND `+pgtest.StatementIn(2), holder, statements)
 	if err != nil {
 		t.Fatal(err)
 	}

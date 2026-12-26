@@ -13,6 +13,7 @@ import (
 )
 
 func TestAttachmentEventsRequireTransactionAndMatchingHost(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	file := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "x.txt", "text/plain", []byte("abc"))

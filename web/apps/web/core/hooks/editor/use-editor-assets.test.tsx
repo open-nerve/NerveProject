@@ -219,7 +219,7 @@ it("an archived issue exposes reads without writes and an attachment is never re
     );
   const read = images!.read("ordinary");
   await until(() => read.getSnapshot().phase === "error", "not an image");
-  expect(read.getSnapshot()).toEqual({ phase: "error", message: "errors.unknown" });
+  expect(read.getSnapshot()).toEqual({ phase: "error", i18n_message: "errors.unknown" });
 });
 it("root retirement aborts uploads, queued work and reads, without publishing a late ID", async () => {
   await start();

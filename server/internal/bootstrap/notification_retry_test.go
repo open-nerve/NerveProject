@@ -80,6 +80,7 @@ type sentKey struct {
 // a job of their own: every run completes, and the work item's notifications are the first ones, each once, with the
 // same ids.
 func TestAFanoutRetriedOrRepeatedSendsEachNotificationOnce(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newHeldFanoutWorld(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 300 * time.Millisecond })
 	bob, walt := w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

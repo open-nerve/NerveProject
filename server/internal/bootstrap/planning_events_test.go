@@ -121,6 +121,7 @@ func (w issueWorld) probedPlanning(t *testing.T) (*planningProbe, func(method, p
 // unarchives it again, which writes and publishes nothing. Each names Sprint, Acme, Web and alice at the moment its
 // write stamped; only a change carries changes. A subscriber's failure fails the write: 500, Sprint as it was.
 func TestCycleWritesPublishTheirEvents(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	probe, send := w.probedPlanning(t)
@@ -159,6 +160,7 @@ func TestCycleWritesPublishTheirEvents(t *testing.T) {
 // unarchives it (planning.module_unarchived), and again, which writes and publishes nothing. A subscriber's failure
 // fails the write: 500, Auth as it was.
 func TestModuleWritesPublishTheirEvents(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	probe, send := w.probedPlanning(t)

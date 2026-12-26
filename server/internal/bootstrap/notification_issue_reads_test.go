@@ -22,6 +22,7 @@ import (
 // comment is deleted; and its guest rule, Issue.HiddenFrom: hidden from one who sees only his own unless he created it,
 // a creator not known included, from no one else. Once the work item is deleted, it is neither locked nor read.
 func TestIssueTellsTheNotificationModuleAboutAWorkItem(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	alice, bob, walt := w.ids["alice"], w.ids["bob"], w.ids["walt"]

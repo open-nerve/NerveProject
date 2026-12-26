@@ -17,7 +17,6 @@ import { expect } from "../../fixtures/test";
 test("F14 (page): the owner deletes, on the work item's page, another member's comment that carries a file; nerve stamps the file deleted with the comment, at the same moment and by the owner, refuses a new grant of its content, and leaves the work item's own file as it was [local]", async ({
   imageWorld: world,
 }, info) => {
-  info.setTimeout(60_000);
   const { api, page, baseURL, db } = world;
   const files = await contentFilesPage(world, info);
   const { owner, other, workspace, project, issue } = files;

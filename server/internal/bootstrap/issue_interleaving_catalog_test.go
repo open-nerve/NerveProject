@@ -38,6 +38,7 @@ var (
 // wrote nothing; written first, the deletion finds the work item in Review
 // under its lock: 409 project.state_in_use, and Review is kept.
 func TestDeletingAStateAndPuttingAWorkItemInItSerialize(t *testing.T) {
+	t.Parallel()
 	for _, iw := range itemWrites {
 		t.Run(iw.name, func(t *testing.T) {
 			inBothOrders(t, iw.after(addsReview), "deleted", deletesReview, iw.name, iw.write("bob", inReview), func(t *testing.T,
@@ -66,6 +67,7 @@ func TestDeletingAStateAndPuttingAWorkItemInItSerialize(t *testing.T) {
 // it wrote nothing; written first, the deletion takes Bug off the work item
 // at its moment, by alice.
 func TestDeletingALabelAndLabellingAWorkItemWithItSerialize(t *testing.T) {
+	t.Parallel()
 	for _, iw := range itemWrites {
 		t.Run(iw.name, func(t *testing.T) {
 			inBothOrders(t, iw.prepare, "deleted", deletesBug, iw.name, iw.write("bob", labelledBug), func(t *testing.T, w issueWorld,

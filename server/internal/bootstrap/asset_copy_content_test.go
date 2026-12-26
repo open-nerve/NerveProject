@@ -15,6 +15,7 @@ import (
 // Persisted object records are recovery facts, not a substitute for the
 // asset's declared size/type. Simulate a stale record at the database boundary.
 func TestAssetDuplicateChecksDeclaredSize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	source := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "source.txt", "text/plain", []byte("old"))
@@ -36,6 +37,7 @@ func TestAssetDuplicateChecksDeclaredSize(t *testing.T) {
 }
 
 func TestAssetCompleteChecksDeclaredSize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	source := prepareAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "source.txt", "text/plain", 3)
@@ -50,6 +52,7 @@ func TestAssetCompleteChecksDeclaredSize(t *testing.T) {
 }
 
 func TestAssetDuplicateVerifiesSourceProof(t *testing.T) {
+	t.Parallel()
 	var armed atomic.Bool
 	var seals atomic.Int64
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) {

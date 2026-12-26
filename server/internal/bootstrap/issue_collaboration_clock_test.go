@@ -31,6 +31,7 @@ func (c *collaborationClock) advance(d time.Duration) {
 }
 
 func TestDescriptionSavesSerialize(t *testing.T) {
+	t.Parallel()
 	for _, secondActor := range []string{"bob", "alice"} {
 		t.Run(secondActor, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -111,6 +112,7 @@ func TestDescriptionSavesSerialize(t *testing.T) {
 }
 
 func TestCollaborationReadsClockUnderLock(t *testing.T) {
+	t.Parallel()
 	for _, higherProject := range []bool{true, false} {
 		t.Run(fmt.Sprintf("newer_project=%t", higherProject), func(t *testing.T) {
 			for _, operation := range []string{"description", "comment create", "comment edit", "comment delete", "issue reaction add", "issue reaction remove", "comment reaction add", "comment reaction remove"} {
@@ -216,6 +218,7 @@ func TestCollaborationReadsClockUnderLock(t *testing.T) {
 }
 
 func TestActivityCreatedAtDoesNotGoBack(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Activity clock"}`)
 	// The request starts at an earlier clock value than the committed predecessor.

@@ -29,6 +29,7 @@ import (
 //
 // The membership is as the other left it, and every other row as it was.
 func TestAWriteOnAProjectMembershipDecidesOnWhatItReadUnderItsLocks(t *testing.T) {
+	t.Parallel()
 	const madeAdmin, deleted = "UPDATE project_members SET role = 20 WHERE id = $1", "UPDATE project_members SET deleted_at = now() WHERE id = $1"
 	for _, tt := range []struct {
 		name, by, member, method, body, sql string
@@ -98,6 +99,7 @@ func TestAWriteOnAProjectMembershipDecidesOnWhatItReadUnderItsLocks(t *testing.T
 // acme, Web and Ops are as the other left them, a guest's, and every other
 // row as it was.
 func TestARoleChangeCapsItsMemberByHisWorkspaceRoleUnderItsLocks(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	var acme uuid.UUID
 	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT id FROM workspaces WHERE slug = 'acme'").Scan(&acme); err != nil {

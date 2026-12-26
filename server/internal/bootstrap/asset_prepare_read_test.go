@@ -71,6 +71,7 @@ func assetAPICall(t *testing.T, w issueWorld, actor, method, path, body string, 
 // Each public purpose must persist its resolved host and a usable capability.
 // A fixed DTO, omitted required header, or a business-clock expiry cannot pass.
 func TestAssetPrepareReadContent(t *testing.T) {
+	t.Parallel()
 	var cfg config.Config
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Files.SizeLimit = 32; c.Clock.Offset = 24 * time.Hour; cfg = *c })
 	item := w.newWorkItem(t)
@@ -151,6 +152,7 @@ func TestAssetPrepareReadContent(t *testing.T) {
 }
 
 func TestAssetPrepareInputErrors(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Files.SizeLimit = 32 })
 	valid := assetPrepareBody("USER_AVATAR", `{"kind":"user"}`, "头像.png", "image/png", 3)
 	for _, tc := range []struct {
@@ -190,6 +192,7 @@ func TestAssetPrepareInputErrors(t *testing.T) {
 // A deferred constraint fails COMMIT after the row and CPU signature exist.
 // Returning the prepared value before commit would leak a usable capability.
 func TestAssetPrepareCommitFailureReturnsNoCapability(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	_, err := w.pool.Exec(t.Context(), `CREATE FUNCTION reject_asset_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'asset commit rejected'; END $$;
 CREATE CONSTRAINT TRIGGER reject_asset_commit AFTER INSERT ON file_assets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_asset_commit();`)

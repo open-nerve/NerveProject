@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 import { NodeSelection } from "@tiptap/pm/state";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
-import { EditorLabelsContext } from "@/components/editor-labels";
 import { ensurePixelString } from "../utils";
 import type { TCustomImageSize } from "../types";
 import type { CustomImageNodeViewProps } from "./node-view";
@@ -29,7 +29,7 @@ export function CustomImageBlock({
   failed,
   download,
 }: Props) {
-  const labels = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const { width, height, aspectRatio, alignment } = node.attrs;
   const [size, setSize] = useState<TCustomImageSize>({
     width: ensurePixelString(width, "35%") ?? "35%",
@@ -141,7 +141,7 @@ export function CustomImageBlock({
         {editor.isEditable && (
           <button
             type="button"
-            aria-label={labels.resizeImage}
+            aria-label={t("editor.image.resize")}
             className="absolute right-0 bottom-0 size-4 rounded-full bg-accent-primary focus-visible:outline-2"
             onMouseDown={(event) => {
               event.preventDefault();

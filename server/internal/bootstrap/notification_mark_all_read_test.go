@@ -85,6 +85,7 @@ func sortedIDs(ids ...string) []string { return slices.Sorted(slices.Values(ids)
 // the spec records (re-84 I2). Marking 1005 of walt's notifications takes
 // two batches, and touches none of bob's.
 func TestMarkingAllReadAndTheUnreadCountsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	var cfg config.Config
 	key := writeFile(t, testKeyPEM)
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Auth.JWT.PrivateKeyFile = key; cfg = *c })

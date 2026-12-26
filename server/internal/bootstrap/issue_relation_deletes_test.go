@@ -53,6 +53,7 @@ func (w issueWorld) rowDeletion(t *testing.T, table string, id uuid.UUID, at tim
 // type as it read it, the other by its identifier, after alice's of its
 // making; neither lists it. Deleted, it is not found again.
 func TestARelationIsDeletedFromEitherWorkItem(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	near := w.newWorkItemIn(t, w.web, `{"name":"Near"}`)
@@ -105,6 +106,7 @@ func TestARelationIsDeletedFromEitherWorkItem(t *testing.T) {
 // Old, is answered before the archived work item, Shelved, whichever end
 // each is (409 project.archived).
 func TestWhoMayNotDeleteARelation(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	lab := createdProjectFrom(t, w.contract, w.base, w.tokens["alice"], "acme", `{"name":"Lab","identifier":"LAB","network":0}`)
 	old := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Old", "OLD")
@@ -163,6 +165,7 @@ func TestWhoMayNotDeleteARelation(t *testing.T) {
 // His, which he may change as acme's admin: 204. The relation of Up and
 // Hers, alice's both, he finds not: the very 404 of a relation not there.
 func TestTheGuestRuleHoldsForDeletingARelation(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)

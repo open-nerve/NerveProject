@@ -17,6 +17,7 @@ import (
 // schedules and finalizes its jobs on real time, including the next periodic
 // run. A runner accidentally driven by business time cannot satisfy both.
 func TestBusinessClockWorkerKeepsRiverRealTime(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -32,8 +33,8 @@ func TestBusinessClockWorkerKeepsRiverRealTime(t *testing.T) {
 	cfg.Auth.SessionCleanupInterval = time.Second
 	realStart := time.Now()
 	base := startApp(t, cfg, migrations.FS())
-	for cleanupRuns(t, pool) < 2 {
-		if time.Since(realStart) > 15*time.Second {
+	for deadline := realStart.Add(15 * time.Second); cleanupRuns(t, pool) < 2; {
+		if time.Now().After(deadline) {
 			t.Fatal("River did not complete two periodic runs in real time")
 		}
 		// Poll completion, bounded by real elapsed time rather than shifted time.
@@ -70,6 +71,7 @@ func TestBusinessClockWorkerKeepsRiverRealTime(t *testing.T) {
 // Substituting time.Now for the business clock keeps the tombstone. Moving
 // River to business time instead puts its timestamps outside the real window.
 func TestPurgeBusinessClock(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	var old, live pat

@@ -94,6 +94,7 @@ func (w deactivationWorld) crossed(t *testing.T) string {
 // second's moment is no earlier than the gate's opening: it read the clock
 // after the invitations' lock it waited for (3.3).
 func TestTwoDeactivationsWithCrossedInvitationsBothGoThrough(t *testing.T) {
+	t.Parallel()
 	for _, first := range []string{"bob", "carol"} {
 		second := map[string]string{"bob": "carol", "carol": "bob"}[first]
 		for _, p := range deactivationPaths {
@@ -152,6 +153,7 @@ func TestTwoDeactivationsWithCrossedInvitationsBothGoThrough(t *testing.T) {
 // done, and each invitation was deleted at the end of its deleter's
 // membership: z by carol, x by bob.
 func TestAnInvitationCreatedAfterADeactivationsLockIsLeftToTheOther(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		t.Run("carol by "+p.name, func(t *testing.T) {
 			z := uuid.NewV7()

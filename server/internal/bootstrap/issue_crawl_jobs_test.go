@@ -18,6 +18,7 @@ import (
 // The API event must enqueue exactly one job through the production subscriber
 // and worker, retaining outbound identity and leaving business audit unchanged.
 func TestNewAppCrawlJobRuns(t *testing.T) {
+	t.Parallel()
 	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/favicon.ico" {
 			w.Header().Set("Content-Type", "image/png")

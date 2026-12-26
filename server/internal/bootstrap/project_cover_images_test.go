@@ -11,6 +11,7 @@ import (
 )
 
 func TestProjectCoverCreate(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	for _, builtin := range []string{"cover-01", "cover-29"} {
 		name := "Builtin " + builtin[6:]
@@ -45,6 +46,7 @@ func TestProjectCoverCreate(t *testing.T) {
 }
 
 func TestProjectCoverUpdate(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	path := "/api/v0/projects/" + w.web.String()

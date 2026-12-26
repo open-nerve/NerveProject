@@ -19,6 +19,7 @@ import (
 // it: its attempt dials nothing and logs blocked, no request of it arrives at either receiver, its row ends at that
 // one attempt, final, not tried again (M8 P2d spec §2.7 step 4 d), and the webhook counts a failure.
 func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Outbound.AllowCIDRs = nil })
 	item := w.newWorkItem(t)
 	r, rebound := newReceiver(t, answers(http.StatusOK, "")), newReceiver(t, answers(http.StatusOK, ""))
@@ -58,6 +59,7 @@ func TestWebhookDeliveriesGoThroughTheWebhookInstance(t *testing.T) {
 // which a render would wait for. A PATCH of the work item while another transaction holds the webhooks table inserts
 // no row: nothing read the table. Its receiver is sent nothing and nothing is logged.
 func TestWebhookDeliveriesOffEndQueuedOnesUnread(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
 	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItem(t)

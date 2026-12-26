@@ -18,6 +18,7 @@ import (
 // Kind becomes its status, with the error's code, detail, fields and
 // Retry-After, even wrapped.
 func TestEveryKindBecomesItsProblem(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		err        error
 		want       string
@@ -52,6 +53,7 @@ func TestEveryKindBecomesItsProblem(t *testing.T) {
 // The field codes of internal/shared and the contract's FieldError.code enum
 // are one closed set (M2 design 3.11): a code on only one side fails.
 func TestFieldCodesAreTheContractsEnum(t *testing.T) {
+	t.Parallel()
 	enum := slices.Sorted(slices.Values(apitest.Load(t).Enum(t, "FieldError", "code")))
 	codes := slices.Sorted(slices.Values(shared.FieldCodes()))
 

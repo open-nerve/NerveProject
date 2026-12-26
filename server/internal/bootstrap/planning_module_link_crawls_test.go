@@ -78,6 +78,7 @@ func (w issueWorld) waitModuleLinkCrawl(t *testing.T, link moduleLinkAnswer) {
 // planning.crawl_link, whose worker fetches the page through the outbound client every module shares, as itself, and
 // writes the metadata it found, the link's other columns and its module as they were.
 func TestModuleLinkCrawlRuns(t *testing.T) {
+	t.Parallel()
 	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/favicon.ico" {
 			w.Header().Set("Content-Type", "image/png")
@@ -155,6 +156,7 @@ func (o observedTx) WithinTx(ctx context.Context, fn func(context.Context) error
 // transaction, unseen outside it before it commits (M6 P2 spec R11); an address it had before is crawled again. A
 // title alone, a change of nothing, a refused write and a write rolled back enqueue none.
 func TestModuleLinkCrawlJobs(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	module := w.linkedModule(t, "Billing")
 	var seen crawlsSeen

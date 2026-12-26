@@ -12,6 +12,7 @@ import (
 )
 
 func TestDraftAssetPreparationsStaleSelection(t *testing.T) {
+	t.Parallel()
 	for _, image := range []bool{false, true} {
 		for _, deleteFirst := range []bool{false, true} {
 			t.Run(fmt.Sprintf("image=%t/delete_first=%t", image, deleteFirst), func(t *testing.T) {
@@ -63,6 +64,7 @@ func TestDraftAssetPreparationsStaleSelection(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsPublishVersusNewPrepare(t *testing.T) {
+	t.Parallel()
 	for _, publishFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("publish_first=%t", publishFirst), func(t *testing.T) {
 			w := newObservedIssueWorld(t)
@@ -111,6 +113,7 @@ func TestDraftAssetPreparationsPublishVersusNewPrepare(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsChangingPages(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	other := createDraftHTTP(t, w, "bob", `{"payload":{}}`)

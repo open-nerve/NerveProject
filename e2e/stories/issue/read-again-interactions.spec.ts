@@ -59,7 +59,6 @@ for (const host of ["detail", "peek"] as const)
     api,
     page,
   }, info) => {
-    test.setTimeout(60_000);
     const seed = await memberProject(api, info);
     const issue = await longWorkItem(api, seed);
     const next = await createIssue(api, seed.owner.token, seed.project.id, { name: "Read next" });

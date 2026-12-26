@@ -1,0 +1,145 @@
+{
+  "editor": {
+    "continue_writing": "继续输入",
+    "block_actions": "内容块操作",
+    "duplicate": "复制一份",
+    "copy_code": "复制代码",
+    "callout_icon": "标注图标",
+    "task_item": "待办：{text}",
+    "empty_task_item": "空的待办项",
+    "press_for_commands": "按'/'使用命令…",
+    "blocks": {
+      "text": "正文",
+      "h1": "一级标题",
+      "h2": "二级标题",
+      "h3": "三级标题",
+      "h4": "四级标题",
+      "h5": "五级标题",
+      "h6": "六级标题",
+      "bulleted_list": "无序列表",
+      "numbered_list": "有序列表",
+      "to_do_list": "待办列表",
+      "quote": "引用",
+      "code": "代码",
+      "table": "表格",
+      "image": "图片",
+      "callout": "标注",
+      "divider": "分割线",
+      "emoji": "表情",
+      "multiple": "多种"
+    },
+    "marks": {
+      "bold": "加粗",
+      "italic": "斜体",
+      "underline": "下划线",
+      "strikethrough": "删除线"
+    },
+    "align": {
+      "left": "左对齐",
+      "center": "居中对齐",
+      "right": "右对齐"
+    },
+    "colors": {
+      "gray": "灰色",
+      "peach": "桃色",
+      "pink": "粉色",
+      "orange": "橙色",
+      "green": "绿色",
+      "light_blue": "浅蓝色",
+      "dark_blue": "深蓝色",
+      "purple": "紫色"
+    },
+    "color_menu": {
+      "text": "文字颜色",
+      "background": "背景颜色",
+      "text_color": "文字颜色：{color}",
+      "background_color": "背景颜色：{color}",
+      "clear_text": "清除文字颜色",
+      "clear_background": "清除背景颜色"
+    },
+    "slash": {
+      "colors": "文字颜色",
+      "default": "默认",
+      "default_background": "默认背景",
+      "about": {
+        "text": "普通文字，直接输入。",
+        "h1": "大标题。",
+        "h2": "中标题。",
+        "small_heading": "小标题。",
+        "numbered_list": "带编号的列表。",
+        "bulleted_list": "带圆点的列表。",
+        "to_do_list": "可以勾选的任务清单。",
+        "table": "插入表格",
+        "quote": "引用一段话。",
+        "code": "插入一段代码。",
+        "image": "插入图片",
+        "callout": "插入标注",
+        "divider": "用一条线把内容隔开。",
+        "emoji": "插入表情",
+        "text_color": "修改文字颜色",
+        "background_color": "修改背景颜色"
+      }
+    },
+    "link": {
+      "address": "链接地址",
+      "enter": "输入或粘贴链接",
+      "remove": "移除链接",
+      "invalid": "请输入有效的链接地址",
+      "form": {
+        "url": "链接地址",
+        "enter_url": "输入或粘贴链接地址",
+        "text": "显示文字",
+        "enter_text": "输入要显示的文字",
+        "remove": "移除链接"
+      }
+    },
+    "suggestions": {
+      "loading": "加载中…",
+      "failed": "加载失败。",
+      "none": "未找到匹配项",
+      "no_emojis": "未找到表情",
+      "users": "成员"
+    },
+    "table": {
+      "row_options": "表格行选项",
+      "column_options": "表格列选项",
+      "header_row": "表头行",
+      "header_column": "表头列",
+      "insert_above": "在上方插入",
+      "insert_below": "在下方插入",
+      "insert_left": "在左侧插入",
+      "insert_right": "在右侧插入",
+      "clear_contents": "清空内容",
+      "no_background": "不设置背景颜色",
+      "insert_rows": "插入行",
+      "insert_columns": "插入列"
+    },
+    "image": {
+      "select": "选择图片",
+      "loading": "正在读取图片",
+      "copy_unknown": "复制可能已生成未完成文件。发布草稿前请检查文件；再次复制可能生成另一份副本。",
+      "cancelled": "图片传输已取消，请重新选择图片。",
+      "invalid": "仅支持 JPEG、PNG、WebP 或 GIF 图片。",
+      "size": "图片为空或超过当前文件大小限制。",
+      "name": "图片文件名无效。",
+      "too_many": "每次最多选择 10 张图片。",
+      "queued": "等待上传",
+      "preparing": "正在准备图片",
+      "uploading": "正在上传图片",
+      "confirming": "正在确认图片",
+      "download": "下载图片",
+      "downloading": "正在下载图片",
+      "download_failed": "图片下载失败，请重试。",
+      "full_screen": "全屏查看图片",
+      "close": "关闭图片查看器",
+      "zoom_in": "放大",
+      "zoom_out": "缩小",
+      "align": "图片对齐",
+      "left": "左对齐",
+      "center": "居中对齐",
+      "right": "右对齐",
+      "resize": "调整图片大小",
+      "invalid_identity": "返回的图片编号无效"
+    }
+  }
+}

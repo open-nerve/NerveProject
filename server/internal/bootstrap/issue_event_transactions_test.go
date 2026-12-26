@@ -23,6 +23,7 @@ import (
 // Real dispatcher, original transaction context, real River InsertTx: failure
 // at either the first or last event must undo every business/activity/job row.
 func TestIssueEventThreeSubscribersAndBatchRollback(t *testing.T) {
+	t.Parallel()
 	for _, failAt := range []int{1, 3, 0} {
 		t.Run(fmt.Sprintf("fail_at_%d", failAt), func(t *testing.T) {
 			var business clock.Offset

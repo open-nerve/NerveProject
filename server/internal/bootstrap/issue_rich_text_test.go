@@ -10,6 +10,7 @@ import (
 // Postgres stores no NUL character in text: a description or a comment that
 // has one is refused by its field, by every write that takes one.
 func TestRichTextWithNULIsRefused(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	project := "/api/v0/projects/" + w.web.String()
@@ -44,6 +45,7 @@ func TestRichTextWithNULIsRefused(t *testing.T) {
 // images, code blocks, mentions and callouts. Every write that stores a body
 // keeps the first 2,000 of them, and of the others only what is in them.
 func TestRichTextKeepsOnlySoManyWidgets(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	first := strings.Repeat("<pre>x</pre>", 1999) + "<p>a</p>" + mentionHTML(w.ids["alice"])

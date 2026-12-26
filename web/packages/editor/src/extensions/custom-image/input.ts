@@ -2,6 +2,13 @@
 import type { Editor } from "@tiptap/core";
 import { ACCEPTED_IMAGE_MIME_TYPES } from "@/constants/config";
 export type ImageInputError = "invalid" | "size" | "name" | "tooMany";
+/** What each refusal says. */
+export const IMAGE_INPUT_ERRORS: Record<ImageInputError, string> = {
+  invalid: "editor.image.invalid",
+  size: "editor.image.size",
+  name: "editor.image.name",
+  tooMany: "editor.image.too_many",
+};
 export const isImageID = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export function validateImages(files: readonly File[], maxBytes: number): ImageInputError | undefined {

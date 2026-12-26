@@ -7,6 +7,7 @@ import (
 )
 
 func TestInvitationImagePreview(t *testing.T) {
+	t.Parallel()
 	w, _ := newAssetCompleteWorld(t, func(*assetComponents) {})
 	data := assetTestPNG(t)
 	logo := uploadedAssetHTTP(t, w, "alice", "WORKSPACE_LOGO", fmt.Sprintf(`{"kind":"workspace","id":%q}`, w.acme), "logo.png", "image/png", data).Asset.ID

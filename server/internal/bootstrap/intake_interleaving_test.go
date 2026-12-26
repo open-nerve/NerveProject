@@ -132,6 +132,7 @@ func updatesOf(events *archiveRaceEvents, item uuid.UUID) int {
 // she left it, and one issue.updated, hers (M8 P2a spec 2.8: a decline
 // publishes one too).
 func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)
 	w.intakeOn(t)
@@ -181,6 +182,7 @@ func TestTwoTriagesOfAnIntakeItemSerialize(t *testing.T) {
 // the toggle under its lock, not at its precheck, and is refused all the
 // same.
 func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	items := map[string]uuid.UUID{}
@@ -273,6 +275,7 @@ func TestTheIntakeToggleAndItsWritesSerialize(t *testing.T) {
 // LockProject; the item is in Done, the default the accept read, and Todo
 // is the default after. Each accept publishes one issue.updated.
 func TestAnAcceptanceAndTheDefaultStateSerialize(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	first, second := w.submit(t, "bob", `{"name":"Marked first"}`).ID, w.submit(t, "bob", `{"name":"Accepted first"}`).ID
@@ -328,6 +331,7 @@ func TestAnAcceptanceAndTheDefaultStateSerialize(t *testing.T) {
 // (TestIssueDeletionWindowAnswersAreStable). It wrote nothing: the item's
 // intake row is pending, with no intake activity.
 func TestATriageWaitingForItsProjectsDeletion(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	item := w.submit(t, "bob", `{"name":"Login breaks"}`).ID

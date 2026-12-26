@@ -39,6 +39,7 @@
     "@makeplane/propel": "catalog:",
     "@nerve/api-client": "workspace:*",
     "@nerve/constants": "workspace:*",
+    "@nerve/i18n": "workspace:*",
     "@nerve/types": "workspace:*",
     "@nerve/utils": "workspace:*",
     "class-variance-authority": "catalog:",

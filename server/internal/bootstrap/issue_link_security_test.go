@@ -31,6 +31,7 @@ func linkRequests(id, link uuid.UUID) []linkRequest {
 }
 
 func TestIssueLinkHiddenAnswers(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id, deleted := w.newWorkItem(t), w.newWorkItem(t)
 	link := createLink(t, w, "alice", id, "http://169.254.169.254/hidden")

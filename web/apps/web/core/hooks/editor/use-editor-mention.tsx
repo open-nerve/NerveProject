@@ -71,7 +71,7 @@ export function useEditorMention({ workspaceSlug, projectId, editable, members }
         return [
           {
             key: "users",
-            title: "Users",
+            i18n_title: "editor.suggestions.users",
             items: users.map((user) => ({
               id: user.id,
               entity_identifier: user.id,

@@ -29,6 +29,7 @@ func changesPageSettings(table, name string) racingWrite {
 // bob's row, made at his change, with the target: at the deletion's moment,
 // by alice (spec 2.5).
 func TestPageSettingsAndTheirTargetsDeletionInterleave(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		table, name, notFound string
 		page                  func(uuid.UUID) pagePreferences

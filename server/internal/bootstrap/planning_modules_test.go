@@ -78,6 +78,7 @@ func (w issueWorld) webModules(t *testing.T) int {
 // any case, archived too, is refused; a deleted one's is free, and no
 // longer counts for the order, which an archived one does.
 func TestCreateModuleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	alice, bob := w.ids["alice"], w.ids["bob"]
@@ -151,6 +152,7 @@ func TestCreateModuleThroughTheApp(t *testing.T) {
 // nothing of the lead he names; then an archived project (409), before
 // modules turned off (409).
 func TestCreateModuleRefusals(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	nowhere, olga := uuid.NewV7(), w.ids["olga"].String()
 	w.refusedModule(t, "olga", w.web, `{"name":"  "}`, http.StatusUnprocessableEntity, "validation_failed name too_short")
@@ -182,6 +184,7 @@ func TestCreateModuleRefusals(t *testing.T) {
 // refused at their places, together or alone; alice, its admin, and bob,
 // its member, may. Nothing refused is written.
 func TestCreateModuleLeadAndMembers(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
@@ -223,6 +226,7 @@ func createsModule(name, body string) racingWrite {
 // insert breaks the name's unique index once the first has committed and is
 // refused, and neither deadlocks (no 40P01, which would answer 500).
 func TestCreateModuleInterleaving(t *testing.T) {
+	t.Parallel()
 	inBothOrdersAt(t, "projects", func(t *testing.T, w issueWorld) { w.turnModulesOn(t, w.web) }, "alice", createsModule("alice", `{"name":"Auth"}`),
 		"bob", createsModule("bob", `{"name":"AUTH"}`), func(t *testing.T, w issueWorld, aliceFirst bool, alice, bob exchange) {
 			first, second := alice, bob

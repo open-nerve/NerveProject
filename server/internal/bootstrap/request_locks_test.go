@@ -167,6 +167,11 @@ func sameRequestLock(a, b requestLockSample) bool {
 	return a.pid == b.pid && a.sequence == b.sequence && a.backend != "" && a.backend == b.backend && a.xact != "" && a.xact == b.xact && a.queryStart != "" && a.queryStart == b.queryStart && a.query == b.query && a.locktype == b.locktype && a.relation == b.relation && slices.Equal(a.blockers, b.blockers)
 }
 
+// readRequestLock reads the request's state now, and whether it waits for a
+// lock: whether pg_locks has one it is not granted. pg_stat_activity's wait
+// event would not do for one reading: it is gone for a moment when a waiting
+// backend wakes, as every backend of the server does whenever another test's
+// database is dropped.
 func readRequestLock(t *testing.T, ctx context.Context, pool *pgxpool.Pool, probe *requestProbe) (requestLockSample, bool) {
 	t.Helper()
 	var sample requestLockSample
@@ -174,15 +179,14 @@ func readRequestLock(t *testing.T, ctx context.Context, pool *pgxpool.Pool, prob
 	if sample.pid == 0 {
 		return sample, false
 	}
-	var waiting bool
-	err := pool.QueryRow(ctx, `SELECT coalesce(a.wait_event_type='Lock',false),pg_blocking_pids(a.pid),a.query,
+	err := pool.QueryRow(ctx, `SELECT pg_blocking_pids(a.pid),a.query,
   coalesce(l.locktype,''),coalesce(l.relation::regclass::text,''),
   jsonb_build_object('request_backend',a.backend_start,'request_xact',a.xact_start,'query_start',a.query_start,
    'peers',(SELECT jsonb_agg(jsonb_build_object('pid',b.pid,'backend',b.backend_start,'xact',b.xact_start,'wait',b.wait_event_type,'sql',b.query,'blockers',pg_blocking_pids(b.pid)))
     FROM pg_stat_activity b WHERE b.pid=ANY(pg_blocking_pids(a.pid))))::text,
   coalesce(a.backend_start::text,''),coalesce(a.xact_start::text,''),coalesce(a.query_start::text,'')
   FROM pg_stat_activity a LEFT JOIN pg_locks l ON l.pid=a.pid AND NOT l.granted WHERE a.pid=$1`, sample.pid).Scan(
-		&waiting, &sample.blockers, &sample.query, &sample.locktype, &sample.relation, &sample.identities, &sample.backend, &sample.xact, &sample.queryStart)
+		&sample.blockers, &sample.query, &sample.locktype, &sample.relation, &sample.identities, &sample.backend, &sample.xact, &sample.queryStart)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return sample, false
 	}
@@ -191,7 +195,7 @@ func readRequestLock(t *testing.T, ctx context.Context, pool *pgxpool.Pool, prob
 	}
 	afterPID, afterSequence := probe.snapshot()
 	slices.Sort(sample.blockers)
-	return sample, waiting && sample.locktype != "" && afterPID == sample.pid && afterSequence == sample.sequence
+	return sample, sample.locktype != "" && afterPID == sample.pid && afterSequence == sample.sequence
 }
 
 // Prechecks run before BEGIN. The context marker follows only this request;

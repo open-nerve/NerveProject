@@ -16,6 +16,7 @@ import (
 // would miss a write that restores its original values. This is a storage
 // fixture, not evidence that complete or F1 has shipped.
 func TestAssetContentReadNoWrites(t *testing.T) {
+	t.Parallel()
 	var cfg config.Config
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM); cfg = *c })
 	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})

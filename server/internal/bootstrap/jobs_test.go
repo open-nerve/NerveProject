@@ -63,6 +63,7 @@ func sessionExists(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) bool {
 // jobs.shutdown_timeout (M2 design 3.15). Two settings of each, so that
 // both reach the jobs whichever they are.
 func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		interval, shutdown time.Duration
 		runs               int // within 3 seconds after the first
@@ -117,6 +118,7 @@ func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
 // close waits for the pool's connections for poolCloseTimeout at most: a
 // handler that ignores its context may hold one (M2 design 3.15).
 func TestCloseDoesNotWaitForAConnectionInUse(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	a, err := newApp(context.Background(), testConfig(t, pgtest.NewDatabase(t), false), slog.New(slog.NewTextHandler(&logs, nil)), sampleMigrations, testWebUI)
 	if err != nil {
@@ -156,6 +158,7 @@ func TestCloseDoesNotWaitForAConnectionInUse(t *testing.T) {
 // then (M2 design 3.15): while a login waits for its account's row lock at
 // shutdown, the jobs run on.
 func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
+	t.Parallel()
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)

@@ -39,6 +39,7 @@ func (s collaborationSnapshotRows) DescriptionVersions(ctx context.Context, id u
 }
 
 func TestCollaborationSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"comments", "activities", "versions"} {
 		t.Run(kind, func(t *testing.T) {
 			w := newIssueWorld(t)

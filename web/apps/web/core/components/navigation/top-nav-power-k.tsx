@@ -35,7 +35,7 @@ export const TopNavPowerK = observer(() => {
   const [isWorkspaceLevel, setIsWorkspaceLevel] = useState(false);
 
   // store hooks
-  const { activeContext, setActivePage, activePage, setTopNavInputRef } = usePowerK();
+  const { activeContext, setActivePage, activePage, setOpenTopNavSearch } = usePowerK();
 
   const handleOnClose = useCallback(() => {
     setSearchTerm("");
@@ -53,6 +53,7 @@ export const TopNavPowerK = observer(() => {
     handleMouseDown,
     handleFocus,
     openPanel,
+    openAndFocus,
   } = useExpandableSearch({
     onClose: handleOnClose,
   });
@@ -96,13 +97,11 @@ export const TopNavPowerK = observer(() => {
     ]
   );
 
-  // Register input ref with PowerK store for keyboard shortcut access
+  // The page's search command, and its shortcut, open this box
   useEffect(() => {
-    setTopNavInputRef(inputRef);
-    return () => {
-      setTopNavInputRef(null);
-    };
-  }, [setTopNavInputRef, inputRef]);
+    setOpenTopNavSearch(openAndFocus);
+    return () => setOpenTopNavSearch(null);
+  }, [setOpenTopNavSearch, openAndFocus]);
 
   const handleClear = () => {
     setSearchTerm("");

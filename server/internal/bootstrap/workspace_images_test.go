@@ -14,6 +14,7 @@ import (
 // belongs to its applicant. Confusing these lets admins steal preparations or
 // prevents a successor from replacing the former admin's logo.
 func TestWorkspaceImages(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	scope := fmt.Sprintf(`{"kind":"workspace","id":%q}`, w.acme)

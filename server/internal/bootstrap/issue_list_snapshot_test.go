@@ -101,6 +101,7 @@ func checkSnapshotIDs(t *testing.T, p issueapp.IssueListPage, total int64, ids .
 // Dropping ReadTx or escaping its ctx must expose a mixed directory/row view
 // or fail the actual RO/RR/connection observations, including the fallback.
 func TestIssueListSnapshot(t *testing.T) {
+	t.Parallel()
 	t.Run("state-and-parents", func(t *testing.T) {
 		w := newIssueWorld(t)
 		w.makeMember(t, "walt", w.web, shared.RoleMember)

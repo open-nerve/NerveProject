@@ -14,6 +14,7 @@ import (
 // Reading the run result twice used to strand cleanup after a startup failure.
 // A child test lets the real Fatal/cleanup path finish without failing its parent.
 func TestAppFixtureStartupFailureClosesResources(t *testing.T) {
+	t.Parallel()
 	const child = "NERVE_TEST_STARTUP_FAILURE_CHILD"
 	if os.Getenv(child) == "1" {
 		cfg := testConfig(t, unreachableDB, false)

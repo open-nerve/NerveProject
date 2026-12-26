@@ -78,6 +78,7 @@ func attachedTo(t *testing.T, w issueWorld, name string, item uuid.UUID, want ..
 // first one makes, and the last one writes on Accepted once the third
 // has accepted it.
 func TestIntakeItemAssetsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
 	w.intakeOn(t)

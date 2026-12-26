@@ -126,6 +126,7 @@ func assetProtectionGaps(t testing.TB, pool *pgxpool.Pool, tables []string, refs
 }
 
 func TestAssetProtectedCatalogRejectsMissingAncestorsAndConstraints(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	tables := purgeTables(t, pool)
 	refs := asset.ProtectedParentReferences()

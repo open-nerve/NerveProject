@@ -18,6 +18,7 @@ import (
 )
 
 func TestContentAssetRetention(t *testing.T) {
+	t.Parallel()
 	t.Run("trimmed history and original preparation age survive publication", func(t *testing.T) {
 		rw := newContentRetentionWorld(t)
 		w := rw.issueWorld

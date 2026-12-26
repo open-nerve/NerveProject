@@ -143,6 +143,7 @@ func matrixViolations(ops []apitest.Operation, exempt matrixExemptions, rows []m
 // test a public exemption names is one of the package's, so that renaming
 // or deleting it fails here too.
 func TestThePermissionMatrixCoversEveryOperation(t *testing.T) {
+	t.Parallel()
 	for _, v := range matrixViolations(apitest.Load(t).Operations(), matrixExempt, matrixRows(), memberTargetSeed(t), packageTests(t, ".")) {
 		t.Error(v)
 	}
@@ -155,6 +156,7 @@ func TestThePermissionMatrixCoversEveryOperation(t *testing.T) {
 // caller is refused is in matrixExempt.forbidden, with the test that has him
 // refused.
 func TestAnOperationDeclaresForbiddenOnlyWhenACallerIsAnsweredIt(t *testing.T) {
+	t.Parallel()
 	refuses := map[string]bool{}
 	for _, r := range matrixRows() {
 		for _, answer := range r.cells {
@@ -180,6 +182,7 @@ func TestAnOperationDeclaresForbiddenOnlyWhenACallerIsAnsweredIt(t *testing.T) {
 // getWorkspaceInvitation, which each ops holds, for TestOfItsOwn, which
 // each case but one has among the package's tests.
 func TestMatrixViolationsCatchesEachGap(t *testing.T) {
+	t.Parallel()
 	ops := []apitest.Operation{{ID: "getWorkspace", Tags: []string{"workspace"}, Method: http.MethodGet, Path: "/api/v0/workspaces/{slug}"},
 		{ID: "getMe", Tags: []string{"identity"}, Method: http.MethodGet, Path: "/api/v0/me"},
 		{ID: "getWorkspaceInvitation", Tags: []string{"workspace"}, Method: http.MethodGet, Path: "/api/v0/workspace-invitations/{invitation_id}",
@@ -417,6 +420,7 @@ func TestMatrixViolationsCatchesEachGap(t *testing.T) {
 // Adding search must satisfy the same closed workspace table and target
 // guards. These counterexamples fail if a future exception skips either.
 func TestSearchMatrixCoverageGuards(t *testing.T) {
+	t.Parallel()
 	ops := []apitest.Operation{{ID: "searchIssues", Tags: []string{"issue"}, Method: http.MethodGet, Path: "/api/v0/workspaces/{slug}/issue-search"}}
 	s := newSeeded().in(t)
 	rows := searchMatrixRows()

@@ -12,6 +12,7 @@ import (
 // Seed through the unaffected membership/fixture paths. A faulty Upsert must
 // reach the actual PATCH and corrupt B, rather than fail while making a row.
 func TestIssuePreferencesWriteScope(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Other preferences", "PREF")
 	for n, user := range []string{"alice", "bob"} {

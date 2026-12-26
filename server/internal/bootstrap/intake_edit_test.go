@@ -105,6 +105,7 @@ func (w issueWorld) refusedUnwritten(t *testing.T, item uuid.UUID, name, method,
 // updateIssue's refusal of a work item in the intake is
 // TestAWorkItemInTheIntakeThroughTheApp's.
 func TestChangingAndDeletingIntakeItemsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, wanda := w.ids["alice"], w.ids["bob"], w.ids["wanda"]
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)

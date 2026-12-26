@@ -10,7 +10,7 @@ import { askToEndMembership, invitationLinkOf, invitationRow, memberRow } from "
 // S7, the workspace's pages in Chinese (M3 closeout: the text Plane wrote in English on M3's pages is in the user's
 // language): an account whose language is zh-CN sees its pages, menus and dialogs in Chinese. This file has the
 // workspace's pages, the onboarding and the invitation; a project's pages and the filters are
-// s7-chinese-project.spec.ts.
+// s7-chinese-project.spec.ts, the editor s7-chinese-editor.spec.ts.
 
 test("S7 (page): an admin whose language is Chinese sees the workspace's home, menu, projects, general and members pages and their dialogs in Chinese", async ({
   api,

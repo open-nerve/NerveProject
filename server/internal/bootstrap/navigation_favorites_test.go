@@ -82,6 +82,7 @@ func newFavoritesWorld(t *testing.T) favoritesWorld {
 // (listsNoArchivedTarget); the start-time runs waited for before the
 // deletion window holds its locks (favoritesDeletionWindow).
 func TestFavoritesOfEveryKindThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newFavoritesWorld(t)
 	var bobs map[string]favoriteHTTP
 	var left []uuid.UUID

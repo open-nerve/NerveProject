@@ -22,6 +22,7 @@ import (
 // A full queue snapshot mistakes a real worker finishing for a refused request
 // writing. Keep the real Runner active and prove that only its progress changes.
 func TestPublishSnapshotIgnoresPeriodicProgress(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = time.Second })
 	createDraftHTTP(t, w, "alice", `{"project_id":"`+w.web.String()+`","payload":{}}`)
 	// River inserts no trim, the one-second ones included, before its start-time
@@ -85,6 +86,7 @@ func (a snapshotJobArgs) Kind() string { return a.JobKind }
 // unknown jobs. Loosening the periodic signature would also hide misrouted or
 // malformed enqueues. All inserts below go through the actual River inserter.
 func TestPublishSnapshotKeepsRequestJobs(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	w := issueWorld{pool: pool}
 	inserter, err := jobs.NewInserter(pool)

@@ -218,7 +218,7 @@ audit: ## 查已知的漏洞：两个 Go 模块（govulncheck）、npm 的生产
 		echo "$$scan"; eval "$$scan" || failed=1; \
 	done; exit $$failed
 
-# 三路合起来是 server 和它的工具模块的全部测试（分法见脚本开头）；不分路时 bootstrap 一个包就会超过 GO_TEST_TIMEOUT
+# 三路合起来是 server 和它的工具模块的全部测试（分法与来历见脚本开头）
 TEST_SHARDS := test-shard-0 test-shard-1 test-shard-2
 
 .PHONY: test $(TEST_SHARDS)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestP5ReadBoundary(t *testing.T) {
+	t.Parallel()
 	t.Run("full-gate", p5ReadsThroughFullGate)
 	t.Run("no-for-locks", p5ReadsWithoutRowLocks)
 	t.Run("snapshot-connection", p5ReadsOnSnapshotConnection)

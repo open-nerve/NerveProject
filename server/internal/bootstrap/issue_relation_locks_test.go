@@ -27,6 +27,7 @@ import (
 // without waiting for either. alice, who reaches Lab's, waits for it: a
 // write locks the projects it reaches; released, she relates them.
 func TestARelationLocksNoProjectItDoesNotReach(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	lab := createdProjectFrom(t, w.contract, w.base, w.tokens["alice"], "acme", `{"name":"Lab","identifier":"LAB","network":0}`)
 	pub := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Pub", "PUB")
@@ -86,6 +87,7 @@ func relates(name, from, to, kind string) racingWrite {
 // refused at its place, 422, and His and Hers have each of their rows as
 // before. Sent again, his relation goes through.
 func TestAWorkItemTheCallerComesToSeeWhileHisRelationWaitsIsRefused(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	his := w.newWorkItemBy(t, "walt", w.web, `{"name":"His"}`)
@@ -106,6 +108,7 @@ func TestAWorkItemTheCallerComesToSeeWhileHisRelationWaitsIsRefused(t *testing.T
 // Removing eitherUnder's existence check authorizes against a project that
 // disappeared after the real precheck while LockMany was waiting for its row.
 func TestDeleteRelationChecksBothLockedProjects(t *testing.T) {
+	t.Parallel()
 	for _, deletedEnd := range []string{"first", "second"} {
 		t.Run(deletedEnd, func(t *testing.T) {
 			w := newIssueWorld(t)

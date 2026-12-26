@@ -59,6 +59,7 @@ type archiveScaleRound struct {
 // beside a later round: the hold's trigger runs at each of their inserts,
 // which it makes dearer, if anything.
 func TestTheAutoArchiveRoundWithAndWithoutNotifications(t *testing.T) {
+	alone(t, timesItself)
 	dir := measuredScale(t)
 	t.Log("auto-archive scale evidence:", dir)
 	db := pgtest.NewDatabase(t)

@@ -24,6 +24,7 @@ import (
 // because its owner was no admin, which wanda changes a kind of, is hers
 // then, and off still for that reason.
 func TestAnotherAdminsChangeTakesAWebhookOver(t *testing.T) {
+	t.Parallel()
 	w := keyedIssueWorld(t, func(*config.Config) {})
 	sealer, alice, wanda := hookSealer(t, testKeyPEM), w.ids["alice"], w.ids["wanda"]
 	made := 0

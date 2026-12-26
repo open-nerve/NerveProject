@@ -6,7 +6,6 @@
 
 import type { Editor } from "@tiptap/react";
 import {
-  AlignCenterOutline,
   BoldOutline,
   CheckSquareOutline,
   CodeOutline,
@@ -16,21 +15,17 @@ import {
   H4Outline,
   H5Outline,
   H6Outline,
-  ImageOutline,
   ItalicOutline,
-  LinkOutline,
   ListOutline,
-  MinusSquareOutline,
   NumberedListOutline,
-  PaletteOutline,
   QuoteOutline,
   StrikethroughOutline,
-  TableOutline,
   TextOutline,
   UnderlineOutline,
 } from "@makeplane/propel/icons";
 import type { ComponentType, SVGProps } from "react";
 // constants
+import { HEADING_NAMES } from "@/constants/common";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
 import {
@@ -59,17 +54,21 @@ import type { TCommandWithProps, TEditorCommands } from "@/types";
 type isActiveFunction<T extends TEditorCommands> = (params?: TCommandWithProps<T>) => boolean;
 type commandFunction<T extends TEditorCommands> = (params?: TCommandWithProps<T>) => void;
 
-export type EditorMenuItem<T extends TEditorCommands> = {
+type EditorCommand<T extends TEditorCommands> = {
   key: T;
-  name: string;
   command: commandFunction<T>;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
   isActive: isActiveFunction<T>;
+};
+
+/** A command that a menu shows by itself. */
+export type EditorMenuItem<T extends TEditorCommands> = EditorCommand<T> & {
+  i18n_name: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
 export const TextItem = (editor: Editor): EditorMenuItem<"text"> => ({
   key: "text",
-  name: "Text",
+  i18n_name: "editor.blocks.text",
   isActive: () => editor.isActive(CORE_EXTENSIONS.PARAGRAPH),
   command: () => setText(editor),
   icon: TextOutline,
@@ -79,39 +78,32 @@ type SupportedHeadingLevels = Extract<TEditorCommands, "h1" | "h2" | "h3" | "h4"
 
 const HeadingItem = <T extends SupportedHeadingLevels>(
   editor: Editor,
-  level: 1 | 2 | 3 | 4 | 5 | 6,
+  level: keyof typeof HEADING_NAMES,
   key: T,
-  name: string,
   icon: ComponentType<SVGProps<SVGSVGElement>>
 ): EditorMenuItem<T> => ({
   key,
-  name,
+  i18n_name: HEADING_NAMES[level],
   isActive: () => editor.isActive(CORE_EXTENSIONS.HEADING, { level }),
   command: () => toggleHeading(editor, level),
   icon,
 });
 
-export const HeadingOneItem = (editor: Editor): EditorMenuItem<"h1"> =>
-  HeadingItem(editor, 1, "h1", "Heading 1", H1Outline);
+export const HeadingOneItem = (editor: Editor): EditorMenuItem<"h1"> => HeadingItem(editor, 1, "h1", H1Outline);
 
-export const HeadingTwoItem = (editor: Editor): EditorMenuItem<"h2"> =>
-  HeadingItem(editor, 2, "h2", "Heading 2", H2Outline);
+export const HeadingTwoItem = (editor: Editor): EditorMenuItem<"h2"> => HeadingItem(editor, 2, "h2", H2Outline);
 
-export const HeadingThreeItem = (editor: Editor): EditorMenuItem<"h3"> =>
-  HeadingItem(editor, 3, "h3", "Heading 3", H3Outline);
+export const HeadingThreeItem = (editor: Editor): EditorMenuItem<"h3"> => HeadingItem(editor, 3, "h3", H3Outline);
 
-export const HeadingFourItem = (editor: Editor): EditorMenuItem<"h4"> =>
-  HeadingItem(editor, 4, "h4", "Heading 4", H4Outline);
+export const HeadingFourItem = (editor: Editor): EditorMenuItem<"h4"> => HeadingItem(editor, 4, "h4", H4Outline);
 
-export const HeadingFiveItem = (editor: Editor): EditorMenuItem<"h5"> =>
-  HeadingItem(editor, 5, "h5", "Heading 5", H5Outline);
+export const HeadingFiveItem = (editor: Editor): EditorMenuItem<"h5"> => HeadingItem(editor, 5, "h5", H5Outline);
 
-export const HeadingSixItem = (editor: Editor): EditorMenuItem<"h6"> =>
-  HeadingItem(editor, 6, "h6", "Heading 6", H6Outline);
+export const HeadingSixItem = (editor: Editor): EditorMenuItem<"h6"> => HeadingItem(editor, 6, "h6", H6Outline);
 
 export const BoldItem = (editor: Editor): EditorMenuItem<"bold"> => ({
   key: "bold",
-  name: "Bold",
+  i18n_name: "editor.marks.bold",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.BOLD),
   command: () => toggleBold(editor),
   icon: BoldOutline,
@@ -119,7 +111,7 @@ export const BoldItem = (editor: Editor): EditorMenuItem<"bold"> => ({
 
 export const ItalicItem = (editor: Editor): EditorMenuItem<"italic"> => ({
   key: "italic",
-  name: "Italic",
+  i18n_name: "editor.marks.italic",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.ITALIC),
   command: () => toggleItalic(editor),
   icon: ItalicOutline,
@@ -127,7 +119,7 @@ export const ItalicItem = (editor: Editor): EditorMenuItem<"italic"> => ({
 
 export const UnderLineItem = (editor: Editor): EditorMenuItem<"underline"> => ({
   key: "underline",
-  name: "Underline",
+  i18n_name: "editor.marks.underline",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.UNDERLINE),
   command: () => toggleUnderline(editor),
   icon: UnderlineOutline,
@@ -135,7 +127,7 @@ export const UnderLineItem = (editor: Editor): EditorMenuItem<"underline"> => ({
 
 export const StrikeThroughItem = (editor: Editor): EditorMenuItem<"strikethrough"> => ({
   key: "strikethrough",
-  name: "Strikethrough",
+  i18n_name: "editor.marks.strikethrough",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.STRIKETHROUGH),
   command: () => toggleStrike(editor),
   icon: StrikethroughOutline,
@@ -143,7 +135,7 @@ export const StrikeThroughItem = (editor: Editor): EditorMenuItem<"strikethrough
 
 export const BulletListItem = (editor: Editor): EditorMenuItem<"bulleted-list"> => ({
   key: "bulleted-list",
-  name: "Bulleted list",
+  i18n_name: "editor.blocks.bulleted_list",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.BULLET_LIST),
   command: () => toggleBulletList(editor),
   icon: ListOutline,
@@ -151,7 +143,7 @@ export const BulletListItem = (editor: Editor): EditorMenuItem<"bulleted-list"> 
 
 export const NumberedListItem = (editor: Editor): EditorMenuItem<"numbered-list"> => ({
   key: "numbered-list",
-  name: "Numbered list",
+  i18n_name: "editor.blocks.numbered_list",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.ORDERED_LIST),
   command: () => toggleOrderedList(editor),
   icon: NumberedListOutline,
@@ -159,7 +151,7 @@ export const NumberedListItem = (editor: Editor): EditorMenuItem<"numbered-list"
 
 export const TodoListItem = (editor: Editor): EditorMenuItem<"to-do-list"> => ({
   key: "to-do-list",
-  name: "To-do list",
+  i18n_name: "editor.blocks.to_do_list",
   isActive: () => editor.isActive(CORE_EXTENSIONS.TASK_ITEM),
   command: () => toggleTaskList(editor),
   icon: CheckSquareOutline,
@@ -167,7 +159,7 @@ export const TodoListItem = (editor: Editor): EditorMenuItem<"to-do-list"> => ({
 
 export const QuoteItem = (editor: Editor): EditorMenuItem<"quote"> => ({
   key: "quote",
-  name: "Quote",
+  i18n_name: "editor.blocks.quote",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.BLOCKQUOTE),
   command: () => toggleBlockquote(editor),
   icon: QuoteOutline,
@@ -175,41 +167,34 @@ export const QuoteItem = (editor: Editor): EditorMenuItem<"quote"> => ({
 
 export const CodeItem = (editor: Editor): EditorMenuItem<"code"> => ({
   key: "code",
-  name: "Code",
+  i18n_name: "editor.blocks.code",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.CODE_INLINE) || editor?.isActive(CORE_EXTENSIONS.CODE_BLOCK),
   command: () => toggleCodeBlock(editor),
   icon: CodeOutline,
 });
 
-const TableItem = (editor: Editor): EditorMenuItem<"table"> => ({
+const TableItem = (editor: Editor): EditorCommand<"table"> => ({
   key: "table",
-  name: "Table",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.TABLE),
   command: () => insertTableCommand(editor),
-  icon: TableOutline,
 });
 
-const ImageItem = (editor: Editor): EditorMenuItem<"image"> => ({
+const ImageItem = (editor: Editor): EditorCommand<"image"> => ({
   key: "image",
-  name: "Image",
   isActive: () => editor?.isActive(CORE_EXTENSIONS.IMAGE) || editor?.isActive(CORE_EXTENSIONS.CUSTOM_IMAGE),
   command: () => insertImage({ editor, event: "insert", pos: editor.state.selection.from }),
-  icon: ImageOutline,
 });
 
-const HorizontalRuleItem = (editor: Editor): EditorMenuItem<"divider"> =>
+const HorizontalRuleItem = (editor: Editor): EditorCommand<"divider"> =>
   ({
     key: "divider",
-    name: "Divider",
     isActive: () => editor?.isActive(CORE_EXTENSIONS.HORIZONTAL_RULE),
     command: () => insertHorizontalRule(editor),
-    icon: MinusSquareOutline,
   }) as const;
 
-const LinkItem = (editor: Editor): EditorMenuItem<"link"> =>
+const LinkItem = (editor: Editor): EditorCommand<"link"> =>
   ({
     key: "link",
-    name: "Link",
     isActive: () => editor?.isActive("link"),
 
     command: (props) => {
@@ -217,44 +202,36 @@ const LinkItem = (editor: Editor): EditorMenuItem<"link"> =>
       if (props.url) setLinkEditor(editor, props.url, props.text);
       else unsetLinkEditor(editor);
     },
-
-    icon: LinkOutline,
   }) as const;
 
-export const TextColorItem = (editor: Editor): EditorMenuItem<"text-color"> => ({
+export const TextColorItem = (editor: Editor): EditorCommand<"text-color"> => ({
   key: "text-color",
-  name: "Color",
   isActive: (props) => editor.isActive(CORE_EXTENSIONS.CUSTOM_COLOR, { color: props?.color }),
   command: (props) => {
     if (!props) return;
     toggleTextColor(props.color, editor);
   },
-  icon: PaletteOutline,
 });
 
-export const BackgroundColorItem = (editor: Editor): EditorMenuItem<"background-color"> => ({
+export const BackgroundColorItem = (editor: Editor): EditorCommand<"background-color"> => ({
   key: "background-color",
-  name: "Background color",
   isActive: (props) => editor.isActive(CORE_EXTENSIONS.CUSTOM_COLOR, { backgroundColor: props?.color }),
   command: (props) => {
     if (!props) return;
     toggleBackgroundColor(props.color, editor);
   },
-  icon: PaletteOutline,
 });
 
-export const TextAlignItem = (editor: Editor): EditorMenuItem<"text-align"> => ({
+export const TextAlignItem = (editor: Editor): EditorCommand<"text-align"> => ({
   key: "text-align",
-  name: "Text align",
   isActive: (props) => editor.isActive({ textAlign: props?.alignment }),
   command: (props) => {
     if (!props) return;
     setTextAlign(props.alignment, editor);
   },
-  icon: AlignCenterOutline,
 });
 
-export const getEditorMenuItems = (editor: Editor | null): EditorMenuItem<TEditorCommands>[] => {
+export const getEditorMenuItems = (editor: Editor | null): EditorCommand<TEditorCommands>[] => {
   if (!editor) return [];
 
   return [
@@ -285,5 +262,5 @@ export const getEditorMenuItems = (editor: Editor | null): EditorMenuItem<TEdito
     TextColorItem(editor),
     BackgroundColorItem(editor),
     TextAlignItem(editor),
-  ] as EditorMenuItem<TEditorCommands>[];
+  ] as EditorCommand<TEditorCommands>[];
 };

@@ -20,6 +20,7 @@ import (
 // The same business requests run against both real stores. Only the transfer
 // endpoint and its documented successful PUT status differ between drivers.
 func TestImageStorageContract(t *testing.T) {
+	t.Parallel()
 	for _, driver := range []string{"local", "s3"} {
 		t.Run(driver, func(t *testing.T) {
 			w, origin := newImageStorageWorld(t, driver)

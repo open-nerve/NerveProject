@@ -70,6 +70,7 @@ func deletionWindowCases() []deletionWindowCase {
 }
 
 func TestDeletionWindowCoversEveryIssueOperation(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	rows := deletionWindowCases()
 	var reads, writes, actual, want []string

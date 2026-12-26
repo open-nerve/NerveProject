@@ -37,6 +37,7 @@ func (f *intakeProjectsFake) IntakeIssueProjects(ctx context.Context, ids []uuid
 // intake turned on (M7 P2b spec 2.6), in the same context, and issue
 // project's answer as it came, an error with none.
 func TestIntakeProjectsConversion(t *testing.T) {
+	t.Parallel()
 	web, ops, quiet := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	f := &intakeProjectsFake{fakeIssueProjects: &fakeIssueProjects{}, on: []uuid.UUID{ops, web}}
 	var p issue.ProjectPorts = issueProjects{projects: f}

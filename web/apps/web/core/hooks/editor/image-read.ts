@@ -3,6 +3,7 @@ import type { EditorImageRead, EditorImageSnapshot } from "@nerve/editor";
 import type { ContentReadLease, ContentSnapshot } from "@/store/asset/content-reads";
 import type { ContentHost } from "@/store/asset/content-view";
 import { matchesContent } from "@/store/asset/content-target";
+import { errorMessageKey } from "@/lib/error-messages";
 export function isContentImage(snapshot: ContentSnapshot, host: ContentHost): boolean {
   return (
     snapshot.status === "ready" &&
@@ -18,7 +19,6 @@ export class ImageRead implements EditorImageRead {
   constructor(
     private readonly lease: ContentReadLease,
     private readonly host: ContentHost,
-    private readonly message: (error: unknown) => string,
     private readonly forget: () => void
   ) {}
   getSnapshot = (): EditorImageSnapshot => {
@@ -30,9 +30,9 @@ export class ImageRead implements EditorImageRead {
         source.status === "ready"
           ? isContentImage(source, this.host)
             ? { phase: "ready", url: source.content.url, expiresAt: source.content.expires_at }
-            : { phase: "error", message: this.message(undefined) }
+            : { phase: "error", i18n_message: errorMessageKey(undefined) }
           : source.error
-            ? { phase: "error", message: this.message(source.error) }
+            ? { phase: "error", i18n_message: errorMessageKey(source.error) }
             : { phase: source.status };
     }
     return this.snapshot;

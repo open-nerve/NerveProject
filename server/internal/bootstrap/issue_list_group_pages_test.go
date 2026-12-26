@@ -12,6 +12,7 @@ import (
 // Wrong creator/project/date columns, counting expanded rows, or replacing the
 // original filter with a group selection must disagree with the literal table.
 func TestIssueListAllGroupingFields(t *testing.T) {
+	t.Parallel()
 	f := seedListGroups(t)
 	project := "/api/v0/projects/" + f.w.web.String() + "/issues"
 	member := memberIssuesPath(f.w, "bob")

@@ -18,6 +18,7 @@ import (
 // outside the shifted interval. The timezone endpoint makes instance's clock
 // observable too: Dublin differs between these two hand-chosen seasons.
 func TestBusinessClockServe(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name      string
 		yearDelta int
@@ -91,6 +92,7 @@ func assertBusinessTime(t *testing.T, pool *pgxpool.Pool, query string, id any, 
 // Users' nested workspace deactivator. Changing that one Clock back to System
 // leaves the membership's update at the wrong instant.
 func TestBusinessClockCommands(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	cfg := testConfig(t, url, false)

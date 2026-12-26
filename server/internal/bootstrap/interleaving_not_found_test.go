@@ -131,6 +131,7 @@ func (r growthRace) foundNoProject(t *testing.T, rec *httptest.ResponseRecorder,
 // Every row under Web is then as the deletion left it: as it was before,
 // deleted with Web (foundNoProject).
 func TestAWriteOnAProjectDeletedWhileItWaitsFindsNoProject(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, w := range webWrites {
 		t.Run(w.name, func(t *testing.T) {
@@ -188,6 +189,7 @@ func TestAWriteOnAProjectDeletedWhileItWaitsFindsNoProject(t *testing.T) {
 // under Web is then as the deletion left it: as it was before, deleted
 // with Web.
 func TestAWriteOnAProjectWhoseWorkspaceIsDeletedWhileItWaitsFindsNoProject(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, w := range webWrites {
 		t.Run(w.name, func(t *testing.T) {

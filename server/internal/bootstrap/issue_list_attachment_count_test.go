@@ -14,6 +14,7 @@ import (
 // The last created item is a zero, and the equal-count pair is reversed by
 // descending UUID. Sorting only an already selected page cannot pass.
 func TestListAttachmentCount(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	counts := map[uuid.UUID]int64{}
 	var ids []uuid.UUID

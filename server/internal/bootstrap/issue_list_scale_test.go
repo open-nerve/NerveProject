@@ -76,6 +76,7 @@ func scaleRequest(t *testing.T, f listScaleFixture, route moduleRoute, trace *li
 }
 
 func TestIssueListScale(t *testing.T) {
+	alone(t, timesItself)
 	if os.Getenv("NERVE_LIST_SCALE") != "1" {
 		t.Skip("NERVE_LIST_SCALE=1 required: default skip is not performance validation")
 	}

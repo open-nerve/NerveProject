@@ -5,10 +5,10 @@
  */
 
 import { FullScreenOutline } from "@makeplane/propel/icons";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 // nerve imports
 import type { Editor } from "@tiptap/core";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
 // local imports
 import { ImageFullScreenModal } from "./modal";
@@ -26,7 +26,7 @@ type Props = {
 };
 
 export function ImageFullScreenActionRoot(props: Props) {
-  const { image: labels } = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const { editor, image, isTouchDevice, toggleToolbarViewStatus } = props;
   // states
   const [isFullScreenEnabled, setIsFullScreenEnabled] = useState(false);
@@ -55,7 +55,7 @@ export function ImageFullScreenActionRoot(props: Props) {
         width={width}
         toggleFullScreenMode={setIsFullScreenEnabled}
       />
-      <Tooltip tooltipContent={labels.fullScreen} disabled={isTouchDevice}>
+      <Tooltip tooltipContent={t("editor.image.full_screen")} disabled={isTouchDevice}>
         <button
           type="button"
           onClick={(e) => {
@@ -64,7 +64,7 @@ export function ImageFullScreenActionRoot(props: Props) {
             setIsFullScreenEnabled(true);
           }}
           className="grid h-full flex-shrink-0 place-items-center text-on-color/60 transition-colors hover:text-on-color"
-          aria-label={labels.fullScreen}
+          aria-label={t("editor.image.full_screen")}
         >
           <FullScreenOutline className="size-3" />
         </button>

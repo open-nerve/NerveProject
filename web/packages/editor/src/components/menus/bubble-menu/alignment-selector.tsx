@@ -7,7 +7,8 @@
 import type { Editor } from "@tiptap/core";
 import type { ComponentType, SVGProps } from "react";
 import { AlignCenterOutline, AlignLeftOutline, AlignRightOutline } from "@makeplane/propel/icons";
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
 import { TextAlignItem } from "@/components/menus";
@@ -22,12 +23,13 @@ type Props = {
 
 export function TextAlignmentSelector(props: Props) {
   const { editor, editorState } = props;
+  const { t } = useTranslation();
   const menuItem = TextAlignItem(editor);
 
   const textAlignmentOptions: {
     itemKey: TEditorCommands;
     renderKey: string;
-    name: string;
+    i18n_name: string;
     icon: ComponentType<SVGProps<SVGSVGElement>>;
     command: () => void;
     isActive: () => boolean;
@@ -35,7 +37,7 @@ export function TextAlignmentSelector(props: Props) {
     {
       itemKey: "text-align",
       renderKey: "text-align-left",
-      name: "Left align",
+      i18n_name: "editor.align.left",
       icon: AlignLeftOutline,
       command: () =>
         menuItem.command({
@@ -46,7 +48,7 @@ export function TextAlignmentSelector(props: Props) {
     {
       itemKey: "text-align",
       renderKey: "text-align-center",
-      name: "Center align",
+      i18n_name: "editor.align.center",
       icon: AlignCenterOutline,
       command: () =>
         menuItem.command({
@@ -57,7 +59,7 @@ export function TextAlignmentSelector(props: Props) {
     {
       itemKey: "text-align",
       renderKey: "text-align-right",
-      name: "Right align",
+      i18n_name: "editor.align.right",
       icon: AlignRightOutline,
       command: () =>
         menuItem.command({
@@ -74,7 +76,7 @@ export function TextAlignmentSelector(props: Props) {
         <button
           key={item.renderKey}
           type="button"
-          aria-label={item.name}
+          aria-label={t(item.i18n_name)}
           aria-pressed={item.isActive()}
           onClick={(e) => {
             e.stopPropagation();

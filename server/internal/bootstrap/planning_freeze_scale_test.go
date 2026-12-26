@@ -43,6 +43,7 @@ var freezeScaleDay = time.Date(2044, 6, 15, 0, 0, 0, 0, time.UTC)
 // lock, held from its grant to its transaction's commit. Opt-in, as the
 // deletions' scale.
 func TestTheFreezeAtTheScaleTarget(t *testing.T) {
+	alone(t, timesItself)
 	if os.Getenv("NERVE_MEASURE_SCALE") == "" {
 		t.Skip("NERVE_MEASURE_SCALE is not set: explicit scale measurement required")
 	}

@@ -20,8 +20,6 @@ test("H2–H4 (page): Web archives its completed work items after a month: Old d
   clockWorld: world,
   browser,
 }, testInfo) => {
-  // two nerve processes, one after the other, and the auto-archive's periodic job (as I16 (page))
-  test.setTimeout(60_000);
   const before = world.current;
   const { alice, bob, slug, web } = await notificationWorld(before.api, testInfo);
   expect((await changeProject(before.api, alice.token, web.id, { archive_in: 1 })).status).toBe(200);

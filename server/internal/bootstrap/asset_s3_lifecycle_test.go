@@ -20,6 +20,7 @@ import (
 )
 
 func TestAssetS3Lifecycle(t *testing.T) {
+	t.Parallel()
 	service := s3test.New(t)
 	t.Run("composition sources and ownership", func(t *testing.T) { assetS3Composition(t, service.NewBucket(t)) })
 	t.Run("app shutdown and constructor failure", func(t *testing.T) {

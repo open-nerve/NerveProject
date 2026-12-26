@@ -13,6 +13,7 @@ import (
 )
 
 func TestAttachmentPublicationLegacyRetry(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	p := uploadedAssetHTTP(t, w, "bob", "ISSUE_DESCRIPTION", attachmentScope("issue", item), "legacy.png", "image/png", assetTestPNG(t))
@@ -63,6 +64,7 @@ func bindDescriptionForT3(t *testing.T, w issueWorld, item, file uuid.UUID) {
 }
 
 func TestBoundAssetAccessDescriptionCannotDelete(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	p := uploadedAssetHTTP(t, w, "bob", "ISSUE_DESCRIPTION", attachmentScope("issue", item), "private.png", "image/png", assetTestPNG(t))

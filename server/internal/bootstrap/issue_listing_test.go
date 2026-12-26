@@ -18,6 +18,7 @@ import (
 )
 
 func TestListingHistoricalAssignees(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	hidden := w.newWorkItemIn(t, w.web, `{"name":"Hidden parent"}`)

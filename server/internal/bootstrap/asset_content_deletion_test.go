@@ -12,6 +12,7 @@ import (
 )
 
 func TestContentAssetDeletion(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"issue", "comment", "draft", "project", "workspace"} {
 		t.Run(kind, func(t *testing.T) {
 			rw := newContentRetentionWorld(t)

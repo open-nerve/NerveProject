@@ -30,6 +30,7 @@ func (w issueWorld) pinged(t *testing.T, name string, hook uuid.UUID) uuid.UUID 
 //     owner, which it stays; the failure stays one;
 //   - alice's, the webhook turned off, is sent.
 func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	var status atomic.Int64
 	status.Store(http.StatusInternalServerError)
@@ -84,6 +85,7 @@ func TestWebhookPingIsOneAttemptThatCountsNothing(t *testing.T) {
 // With deliveries off (webhook.delivery_enabled), a test delivery is refused: 409 webhook.delivery_disabled (M8 P2c
 // spec §2.11, §2.12).
 func TestWebhookPingIsRefusedWithDeliveriesOff(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
 	hook := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/ping","issue":true}`)
 	answer := w.send(t, "alice", http.MethodPost, hookPath(hook.ID)+"/ping", "", http.StatusConflict)

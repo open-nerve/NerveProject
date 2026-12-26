@@ -10,7 +10,6 @@ import { clockTest as test, expect } from "../../fixtures/test";
 test("I16 (API): a fresh auto-archive attempt archives only old terminal issues with one system activity", async ({
   clockWorld: world,
 }, info) => {
-  test.setTimeout(60_000);
   const db = world.db;
   const before = world.current.api;
   const admin = await newAccount(before, info, "archive-admin"); // no-expiry PAT, also after +744h
@@ -190,7 +189,6 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   clockWorld: world,
   browser,
 }, info) => {
-  test.setTimeout(60_000);
   const before = world.current;
   const seed = await issueListProject(before.api, info);
   expect((await changeProject(before.api, seed.member.token, seed.project.id, { archive_in: 1 })).status).toBe(200);

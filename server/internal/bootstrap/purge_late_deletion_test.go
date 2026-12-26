@@ -26,6 +26,7 @@ const purgeLateDeletionNeeds = 2 * time.Minute
 // The request-driven River lifecycle is tested separately. This fixture alone
 // claims no delete_rows worker, retry or deadlock property.
 func TestPurgeParentCascadesUnprocessedIssueRows(t *testing.T) {
+	t.Parallel()
 	for _, parent := range []string{"projects", "workspaces"} {
 		t.Run(parent, func(t *testing.T) {
 			var interval time.Duration

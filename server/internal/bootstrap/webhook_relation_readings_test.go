@@ -13,6 +13,7 @@ import (
 // (IssueRelation.relation_type), the table's reading is issue's RelationType.Reversed, blocked_by and blocking each
 // the other, relates_to and duplicate themselves. A fifth type in the contract fails here until both read it.
 func TestWebhookRelationReadingsAreTheIssueModules(t *testing.T) {
+	t.Parallel()
 	types := apitest.Load(t).Enum(t, "IssueRelation", "relation_type")
 	if len(types) != 4 {
 		t.Errorf("the contract's relation types %q; want the four", types)

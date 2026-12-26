@@ -21,6 +21,7 @@ import (
 // having left Sprint and Core; d, alice's, in UI, having left Core; e,
 // walt's, in nothing, having left Sprint and UI.
 func TestIssueListPlanningFilters(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	path := "/api/v0/projects/" + w.web.String() + "/issues"
@@ -125,6 +126,7 @@ func TestIssueListPlanningFilters(t *testing.T) {
 // archive answers a and b, a in Core's group and in UI's, b in none's; the
 // project's list, of the same words, answers c alone, in Core's group.
 func TestArchivedIssueListPlanningWords(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	sprint, old := w.seedPlanningTarget(t, "cycles", "Sprint"), w.seedPlanningTarget(t, "cycles", "Old")
 	core, ui := w.seedPlanningTarget(t, "modules", "Core"), w.seedPlanningTarget(t, "modules", "UI")

@@ -58,6 +58,7 @@ func addCommentReaction(t *testing.T, w issueWorld, actor string, id uuid.UUID, 
 	return r
 }
 func TestCommentReactions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, w.fullIssue())
 	c := w.newComment(t, "alice", id)
@@ -97,6 +98,7 @@ func TestCommentReactions(t *testing.T) {
 	}
 }
 func TestCommentPageIncludesReactions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	one, two := w.newComment(t, "alice", id), w.newComment(t, "alice", id)
@@ -124,6 +126,7 @@ func TestCommentPageIncludesReactions(t *testing.T) {
 	}
 }
 func TestCommentPatchIncludesReactions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	c := w.newComment(t, "alice", id)
@@ -151,6 +154,7 @@ func TestCommentPatchIncludesReactions(t *testing.T) {
 	}
 }
 func TestDeletingCommentReactions(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	one, two := w.newComment(t, "bob", id), w.newComment(t, "bob", id)
@@ -205,6 +209,7 @@ func (s reactionReadStore) CommentReactions(ctx context.Context, ids []uuid.UUID
 	return s.Store.CommentReactions(ctx, ids)
 }
 func TestCommentReactionReadSnapshotAndRollback(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	c := w.newComment(t, "alice", id)
