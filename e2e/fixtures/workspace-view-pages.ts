@@ -155,10 +155,24 @@ export async function recordShown(page: Page, text: string): Promise<() => Promi
 
 /**
  * Waits for the reads page has out to be answered (recordApi's), as a story does before it moves or changes nerve: all
- * of them, or all but held, those whose answers the story holds.
+ * of them, or all but held, those whose answers the story holds. An answer may have the page read more, so that none is
+ * out for a moment: they are answered once it has sent none between two looks, 200 ms apart.
  */
-export async function settled(page: Page, recorded: () => { pending: number }, held = 0): Promise<void> {
-  await expect.poll(() => recorded().pending, "the reads out answered").toBe(held);
+export async function settled(
+  page: Page,
+  recorded: () => { pending: number; requests: string[] },
+  held = 0
+): Promise<void> {
+  let sent = -1;
+  const look = () => {
+    const { pending, requests } = recorded();
+    const more = requests.length !== sent;
+    sent = requests.length;
+    return { pending, more };
+  };
+  await expect
+    .poll(look, { message: "the reads out answered, and no more sent", intervals: [200] })
+    .toEqual({ pending: held, more: false });
 }
 
 /** The address of the workspace's views list of slug. */

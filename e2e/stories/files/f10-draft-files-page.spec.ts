@@ -34,7 +34,8 @@ async function openDraft(page: Page, baseURL: string, slug: string, draftID: str
   for (const index of Array.from({ length: images }, (_, i) => i))
     // eslint-disable-next-line no-await-in-loop -- Each image decodes before the form can be submitted.
     await expectDecoded(shown.nth(index));
-  await attachmentsRead(filesOf(modal));
+  // A copy has no files of its own yet, and its modal no attachments.
+  if (action !== "Make a copy") await attachmentsRead(filesOf(modal));
   return modal;
 }
 const filesOf = (modal: Locator) => modal.getByRole("region", { name: "Attachments", exact: true });

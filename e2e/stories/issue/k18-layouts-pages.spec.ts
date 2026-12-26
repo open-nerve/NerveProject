@@ -45,7 +45,7 @@ async function groupingKept(db: Database, seed: ListProject) {
  */
 async function drawnWithout(
   page: Page,
-  { watch, recorded }: { watch: PageWatch; recorded: () => { pending: number } },
+  { watch, recorded }: { watch: PageWatch; recorded: ReturnType<typeof recordApi> },
   seed: ListProject,
   groupBy: string,
   of: string

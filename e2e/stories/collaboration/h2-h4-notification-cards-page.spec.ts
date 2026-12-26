@@ -290,7 +290,7 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
     .toContain(alices("assigned Bob", ref(crash, "Crash on save"), undefined, false));
 
   await Promise.all(embedReads);
-  await expect.poll(() => requests().pending).toBe(0);
+  await settled(page, requests);
   // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
   // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
   // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the
@@ -311,10 +311,17 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect.poll(() => shownCards(page)).toEqual(rateCards);
 
+  // The card's preview has Web's labels read again, not found, once SWR's 2 seconds since they were last read are over.
+  const labelsGone = `404 GET /api/v0/projects/${web.id}/labels`;
+  const readAgain = watch.apiFailures.includes(labelsGone) ? [labelsGone] : [];
   expect([watch.apiFailures.toSorted(), watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`404 GET /api/v0/issues/${fix.id}`, `404 PATCH /api/v0/notifications/${priorityNote?.id}`],
+    [
+      `404 GET /api/v0/issues/${fix.id}`,
+      ...readAgain,
+      `404 PATCH /api/v0/notifications/${priorityNote?.id}`,
+    ].toSorted(),
     [],
     [],
   ]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404) });
+  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404, ...readAgain.map(() => 404)) });
 });
