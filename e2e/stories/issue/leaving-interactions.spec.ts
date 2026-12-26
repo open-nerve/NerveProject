@@ -2,7 +2,7 @@
 // What a user changes goes on wherever they go in the app, without keeping them. A sign-out would end what has not gone
 // yet, and so would closing the tab: the one waits for it, and the browser asks before the other. And what nerve refuses
 // once the user has left the row it was changed in, or is signing out, is told of by the work item's number.
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
 import { signInPath } from "../../fixtures/auth-pages";
 import { failedLoads, recordApi, recordToasts, toast } from "../../fixtures/cycle-pages";
@@ -70,6 +70,7 @@ const PLACES = [
 for (const { where, leave, signOut } of PLACES)
   test(`C12 (leaving): two labels picked in a row on a work item, nerve's answer to the first held, have the browser ask before the tab is closed, and a sign-out say that it is saving and stay, ${where}; once the answer comes, the second goes, and the sign-out after it`, async ({
     api,
+    browserName,
     db,
     page,
   }, info) => {
@@ -89,10 +90,13 @@ for (const { where, leave, signOut } of PLACES)
     }
     const path = `/api/v0/issues/${issue.id}`;
     const sent: string[] = [];
+    const reads = new Set<Request>();
     page.on("request", (request) => {
       const called = `${request.method()} ${new URL(request.url()).pathname}`;
       if (called === `PATCH ${path}` || called === "POST /api/v0/auth/logout") sent.push(called);
+      if (called.startsWith(`GET ${path}/`)) reads.add(request);
     });
+    page.on("response", (response) => reads.delete(response.request()));
 
     await page.getByRole("button", { name: `Labels: ${issue.name}`, exact: true }).click();
     const first = await sentHeld(page, "PATCH", path, () =>
@@ -121,7 +125,11 @@ for (const { where, leave, signOut } of PLACES)
         [issue.id]
       )
     ).toEqual([bug.id, ui.id].toSorted().map((id) => ({ id })));
-    await expectListPageQuiet(page, watch);
+    // What is read again of the work item after its last change goes out beside the sign-out, which does not wait for it:
+    // nerve may have ended the session by the time it comes.
+    await expect.poll(() => reads.size, "the reads out answered").toBe(0);
+    const late = watch.apiFailures.filter((failure) => failure.startsWith(`401 GET ${path}/`));
+    await expectListPageQuiet(page, watch, { failures: late, errors: failedLoads(browserName, ...late.map(() => 401)) });
   });
 
 test("C12 (leaving): a state picked in a row of the list, which nerve refuses once the user is on another page, is told of there once: the work item's number, and why", async ({

@@ -315,6 +315,7 @@ export async function recordToasts(page: Page): Promise<() => Promise<string[]>>
 
 /** What each status of an answer is called in the console's report of it. */
 const STATUS_TEXTS: Record<number, string> = {
+  401: "Unauthorized",
   403: "Forbidden",
   404: "Not Found",
   409: "Conflict",
