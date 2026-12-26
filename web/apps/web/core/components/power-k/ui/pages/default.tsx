@@ -21,7 +21,7 @@ export function PowerKModalDefaultPage(props: Props) {
   // store hooks
   const { commandRegistry } = usePowerK();
   // Get commands to display
-  const commands = commandRegistry.getVisibleCommands(context);
+  const commands = commandRegistry.getVisibleCommands(context).filter((command) => !command.isShortcutOnly);
 
   return <CommandRenderer context={context} commands={commands} onCommandSelect={onCommandSelect} />;
 }

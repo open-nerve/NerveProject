@@ -96,7 +96,7 @@ export class ShortcutHandler {
     if (!this.isEnabled || e.defaultPrevented || isComposing(e)) return;
 
     const key = e.key.toLowerCase();
-    const hasModifier = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
+    const isHeld = e.metaKey || e.ctrlKey || e.altKey;
 
     // Special: Cmd+K always opens command palette
     if ((e.metaKey || e.ctrlKey) && key === "k") {
@@ -111,12 +111,13 @@ export class ShortcutHandler {
     }
 
     // Single keys, sequences and letters with Shift are typed, so an open dialog, menu or list keeps them
-    if (!e.metaKey && !e.ctrlKey && !e.altKey && isInOverlay(e.target)) {
+    if (!isHeld && isInOverlay(e.target)) {
       return;
     }
 
-    // Handle modifier shortcuts (Cmd+Delete, Cmd+Shift+,, etc.)
-    if (hasModifier) {
+    // Handle modifier shortcuts (Cmd+Delete, Cmd+Shift+,, etc.). Shift alone is one with a letter; with a mark it is only
+    // how the keyboard types it ("/" is Shift+7 on a German one)
+    if (isHeld || (e.shiftKey && !MARK.test(e.key))) {
       this.handleModifierShortcut(e);
       return;
     }

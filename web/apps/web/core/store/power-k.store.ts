@@ -17,12 +17,11 @@ export interface IPowerKStore {
   commandRegistry: IPowerKCommandRegistry;
   activeContext: TPowerKContextType | null;
   activePage: TPowerKPageType | null;
-  topNavInputRef: React.RefObject<HTMLInputElement | null> | null;
-  topNavSearchInputRef: React.RefObject<HTMLInputElement | null> | null;
+  /** Opens the search box of the top navigation and puts the focus in it; null where the page has no such box. */
+  openTopNavSearch: (() => void) | null;
   setActiveContext: (entity: TPowerKContextType | null) => void;
   setActivePage: (page: TPowerKPageType | null) => void;
-  setTopNavInputRef: (ref: React.RefObject<HTMLInputElement | null> | null) => void;
-  setTopNavSearchInputRef: (ref: React.RefObject<HTMLInputElement | null> | null) => void;
+  setOpenTopNavSearch: (open: (() => void) | null) => void;
   // toggle actions
   togglePowerKModal: (value?: boolean) => void;
   toggleShortcutsListModal: (value?: boolean) => void;
@@ -35,8 +34,7 @@ export class PowerKStore implements IPowerKStore {
   commandRegistry: IPowerKCommandRegistry = new PowerKCommandRegistry();
   activeContext: TPowerKContextType | null = null;
   activePage: TPowerKPageType | null = null;
-  topNavInputRef: React.RefObject<HTMLInputElement | null> | null = null;
-  topNavSearchInputRef: React.RefObject<HTMLInputElement | null> | null = null;
+  openTopNavSearch: (() => void) | null = null;
 
   constructor() {
     makeObservable(this, {
@@ -46,15 +44,13 @@ export class PowerKStore implements IPowerKStore {
       commandRegistry: observable.ref,
       activeContext: observable,
       activePage: observable,
-      topNavInputRef: observable.ref,
-      topNavSearchInputRef: observable.ref,
+      openTopNavSearch: observable.ref,
       // toggle actions
       togglePowerKModal: action,
       toggleShortcutsListModal: action,
       setActiveContext: action,
       setActivePage: action,
-      setTopNavInputRef: action,
-      setTopNavSearchInputRef: action,
+      setOpenTopNavSearch: action,
     });
   }
 
@@ -75,19 +71,11 @@ export class PowerKStore implements IPowerKStore {
   };
 
   /**
-   * Sets the top nav input ref for keyboard shortcut access
-   * @param ref
+   * The search box says how to open it as it mounts, and that it is gone as it unmounts
+   * @param open
    */
-  setTopNavInputRef = (ref: React.RefObject<HTMLInputElement | null> | null) => {
-    this.topNavInputRef = ref;
-  };
-
-  /**
-   * Sets the top nav search input ref for keyboard shortcut access
-   * @param ref
-   */
-  setTopNavSearchInputRef = (ref: React.RefObject<HTMLInputElement | null> | null) => {
-    this.topNavSearchInputRef = ref;
+  setOpenTopNavSearch = (open: (() => void) | null) => {
+    this.openTopNavSearch = open;
   };
 
   /**

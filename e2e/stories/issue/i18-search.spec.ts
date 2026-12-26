@@ -20,6 +20,7 @@ import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixt
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { openCommands } from "../../fixtures/power-k";
 import { deferred } from "../../fixtures/deferred";
+import { modalDialog } from "../../fixtures/dialogs";
 import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { instantKey } from "../../fixtures/instant";
 import {
@@ -426,6 +427,67 @@ test("I18 (page): Back and reopening the same query retire the previous project 
   } finally {
     if (!released) await release();
   }
+});
+
+test("I18 (page): / opens the top navigation's search, and the list of shortcuts says so; Cmd/Ctrl+F is the browser's, and the profile settings, which have no such search, leave it / too", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Found by slash" });
+  const { watch } = await openIssueList(page, seed);
+  const input = page.getByPlaceholder("Search commands...", { exact: true });
+  const panel = page.locator("[cmdk-list]");
+  // What the page leaves of a key for the browser, heard after every listener of the page's own.
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "f" || event.key === "/")
+        document.documentElement.dataset.lastKey = `${event.key} ${event.defaultPrevented ? "taken" : "left"}`;
+    });
+  });
+  const lastKey = page.locator("html");
+
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(lastKey).toHaveAttribute("data-last-key", "f left");
+  await expect(input).not.toBeFocused();
+  await expect(panel).toHaveCount(0);
+
+  // The palette, a search itself, has no such command to pick; the list of shortcuts has it.
+  await openCommands(page);
+  await expect(page.getByRole("option", { name: /^Copy current page URL/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Focus search input/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(modalDialog(page)).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+/");
+  const shortcuts = page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true });
+  await expect(
+    shortcuts.getByRole("heading", { name: "Focus search input", exact: true }).locator("xpath=..").locator("kbd")
+  ).toHaveText(["/"]);
+  await page.keyboard.press("Escape");
+  await expect(modalDialog(page)).toHaveCount(0);
+
+  // The key opens it and is not typed into it; there it is a character like any other.
+  await page.keyboard.press("/");
+  await expect(lastKey).toHaveAttribute("data-last-key", "/ taken");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(panel).toBeVisible();
+  await page.keyboard.type("slash/");
+  await expect(input).toHaveValue("slash/");
+  await page.keyboard.press("Backspace");
+  await expect(page.locator('[role="option"][data-value^="issue-"]')).toHaveAttribute(
+    "data-value",
+    `issue-${issue.id}`
+  );
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  await moveWithinApp(page, "/settings/profile/general");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await page.evaluate(() => delete document.documentElement.dataset.lastKey);
+  await page.keyboard.press("/");
+  await expect(lastKey).toHaveAttribute("data-last-key", "/ left");
+  await expectListPageQuiet(page, watch);
 });
 
 test("I18 (page): top navigation owns native search, IME and late answers across Back while the modal stays closed", async ({

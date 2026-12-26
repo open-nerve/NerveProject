@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback } from "react";
 import { LeftSidePaneOutline, LinkOutline, SearchOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // components
@@ -17,19 +16,10 @@ import { useCopyLink } from "@/hooks/use-copy-link";
 export const usePowerKMiscellaneousCommands = (hasSidebar: boolean): TPowerKCommandConfig[] => {
   // store hooks
   const { toggleSidebar } = useAppTheme();
-  const { topNavInputRef, topNavSearchInputRef } = usePowerK();
+  const { openTopNavSearch } = usePowerK();
   // translation
   const { t } = useTranslation();
   const copyLink = useCopyLink();
-
-  const focusTopNavSearch = useCallback(() => {
-    // Focus PowerK input if available, otherwise focus regular search input
-    if (topNavSearchInputRef?.current) {
-      topNavSearchInputRef.current.focus();
-    } else if (topNavInputRef?.current) {
-      topNavInputRef.current.focus();
-    }
-  }, [topNavInputRef, topNavSearchInputRef]);
 
   return [
     {
@@ -64,10 +54,14 @@ export const usePowerKMiscellaneousCommands = (hasSidebar: boolean): TPowerKComm
       type: "action",
       i18n_title: "power_k.miscellaneous_actions.focus_top_nav_search",
       icon: SearchOutline,
-      action: focusTopNavSearch,
-      modifierShortcut: "cmd+f",
+      action: () => openTopNavSearch?.(),
+      // not Cmd/Ctrl+F: that one is the browser's, which finds in the page
+      shortcut: "/",
+      // a list to pick from is a search itself, the palette's or this very box's
+      isShortcutOnly: true,
       isEnabled: () => true,
-      isVisible: () => true,
+      // the profile settings have no search box
+      isVisible: () => openTopNavSearch !== null,
       closeOnSelect: true,
     },
   ];

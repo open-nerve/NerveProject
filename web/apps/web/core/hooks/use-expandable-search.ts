@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useOutsideClickDetector } from "@nerve/hooks";
 
 type UseExpandableSearchOptions = {
@@ -14,7 +14,7 @@ type UseExpandableSearchOptions = {
 /**
  * Custom hook for expandable search input behavior
  * Handles focus management to prevent unwanted opening on programmatic focus restoration
- * Opens on click, typing, or keyboard shortcut (via PowerK Cmd+F)
+ * Opens on click, typing, or as it is asked to (openAndFocus: the page's search command)
  */
 export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
   const { onClose } = options || {};
@@ -26,7 +26,6 @@ export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const wasClickedRef = useRef<boolean>(false);
-  const wasKeyboardTriggeredRef = useRef<boolean>(false);
 
   // Handle close
   const handleClose = useCallback(() => {
@@ -45,33 +44,22 @@ export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
   // Outside click detection
   useOutsideClickDetector(containerRef, handleOutsideClick);
 
-  // Track keyboard shortcuts that trigger focus (Cmd+F / Ctrl+F)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
-        // Mark as keyboard triggered so handleFocus knows to open
-        wasKeyboardTriggeredRef.current = true;
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
-
   // Track explicit clicks
   const handleMouseDown = useCallback(() => {
     wasClickedRef.current = true;
   }, []);
 
-  // Open on explicit clicks or keyboard shortcut, not programmatic focus restoration
+  // Open on explicit clicks, not programmatic focus restoration
   const handleFocus = useCallback(() => {
-    if (wasClickedRef.current || wasKeyboardTriggeredRef.current) {
+    if (wasClickedRef.current) {
       setIsOpen(true);
       wasClickedRef.current = false;
-      wasKeyboardTriggeredRef.current = false;
     }
+  }, []);
+
+  const openAndFocus = useCallback(() => {
+    setIsOpen(true);
+    inputRef.current?.focus();
   }, []);
 
   // Helper to open panel (for typing/onChange)
@@ -95,5 +83,6 @@ export const useExpandableSearch = (options?: UseExpandableSearchOptions) => {
     handleMouseDown,
     handleFocus,
     openPanel,
+    openAndFocus,
   };
 };

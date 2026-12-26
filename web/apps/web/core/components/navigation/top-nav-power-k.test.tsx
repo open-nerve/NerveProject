@@ -200,3 +200,23 @@ it.each(["ctrlKey", "metaKey"] as const)(
     }
   }
 );
+
+it("the page's search command opens the panel and puts the focus in the box; a focus given back to it opens nothing, and the box takes the command with it as it goes", async () => {
+  const panel = () => host.querySelector("[cmdk-list]");
+  await act(async () => input().focus());
+  expect(panel()).toBeNull();
+  await act(async () => input().blur());
+  await act(async () => tab.app.powerK.openTopNavSearch!());
+  expect(panel()).not.toBeNull();
+  expect(document.activeElement).toBe(input());
+  // the browser's own find opens nothing here
+  await key("Escape");
+  expect(panel()).toBeNull();
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
+    input().focus();
+  });
+  expect(panel()).toBeNull();
+  await act(async () => root.render(null));
+  expect(tab.app.powerK.openTopNavSearch).toBeNull();
+});

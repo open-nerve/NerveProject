@@ -72,6 +72,7 @@ export type TPowerKCommandConfig = {
   shortcut?: string; // Single key: "c", "p", "s"
   keySequence?: string; // Sequence: "gm", "op", "oc"
   modifierShortcut?: string; // With modifiers: "cmd+k", "cmd+delete", "cmd+shift+,"
+  isShortcutOnly?: boolean; // Run by its shortcut alone: no list to pick from has it
 
   // Visibility & Context
   closeOnSelect: boolean; // Whether to close the palette after selection

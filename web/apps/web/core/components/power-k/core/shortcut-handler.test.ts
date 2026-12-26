@@ -90,6 +90,7 @@ describe("the shortcuts of the commands", () => {
       command("copy title", { modifierShortcut: "cmd+shift+'" }),
       command("delete", { modifierShortcut: "cmd+backspace" }),
       command("assign to me", { shortcut: "i" }),
+      command("search", { shortcut: "/" }),
       command("go home", { keySequence: "gh" }),
       command("favorite", { modifierShortcut: "shift+f" }),
     ]);
@@ -141,6 +142,27 @@ describe("the shortcuts of the commands", () => {
     ["Ctrl+Shift+Backspace, no Ctrl+Backspace", { key: "Backspace", code: "Backspace", ...shift }],
   ])("leaves the browser the keys that are no shortcut: %s", (_, keys) => {
     expect(press(keys)).toEqual({ ran: [], prevented: false });
+  });
+
+  it.each<[string, KeyboardEventInit]>([
+    ["on a US keyboard", { key: "/", code: "Slash" }],
+    ["on the number pad", { key: "/", code: "NumpadDivide" }],
+    ["on a German keyboard, where it is Shift+7", { key: "/", code: "Digit7", shiftKey: true }],
+    ["on a French keyboard, where it is Shift+:", { key: "/", code: "Period", shiftKey: true }],
+  ])("runs the command of a mark by the key that types it, held Shift or not: / %s", (_, keys) => {
+    expect(press(keys)).toEqual({ ran: ["search"], prevented: true });
+  });
+
+  it("leaves a mark to a field it is typed in and to an open dialog, and is none with Ctrl, Alt or Cmd held", () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    onTestFinished(() => field.remove());
+    for (const target of [field, buttonIn("dialog")])
+      expect(press({ key: "/", code: "Slash" }, target)).toEqual({ ran: [], prevented: false });
+    expect(press({ key: "/", code: "Slash", altKey: true })).toEqual({ ran: [], prevented: false });
+    expect(press({ key: "/", code: "Slash", metaKey: true })).toEqual({ ran: ["help"], prevented: true });
+    // a letter with Shift is another key than the letter
+    expect(press({ key: "I", shiftKey: true })).toEqual({ ran: [], prevented: false });
   });
 
   /** A button on the page, in an element of role when one is given, until the test ends. */
