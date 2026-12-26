@@ -36,22 +36,22 @@ export const ensurePixelString = <TDefault>(
 };
 
 export const IMAGE_ALIGNMENT_OPTIONS: {
-  label: string;
+  i18n_label: string;
   value: TCustomImageAlignment;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 }[] = [
   {
-    label: "Left",
+    i18n_label: "editor.image.left",
     value: "left",
     icon: AlignLeftOutline,
   },
   {
-    label: "Center",
+    i18n_label: "editor.image.center",
     value: "center",
     icon: AlignCenterOutline,
   },
   {
-    label: "Right",
+    i18n_label: "editor.image.right",
     value: "right",
     icon: AlignRightOutline,
   },

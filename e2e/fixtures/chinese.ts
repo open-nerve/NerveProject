@@ -1,13 +1,13 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { createWorkspace, inviteAndAccept, slugFor, type Api } from "./api";
 import { bearer, emailFor, type AuthTokens } from "./auth";
 import { modalDialog } from "./dialogs";
 import { registerOnboarded } from "./settings-pages";
 
-// The accounts and the workspace of S7, the pages in Chinese (M3 closeout), which its two files share: the workspace's
-// pages, the onboarding and the invitation (s7-chinese.spec.ts), and the project's pages and the filters
-// (s7-chinese-project.spec.ts).
+// The accounts and the workspace of S7, the pages in Chinese (M3 closeout), which its three files share: the workspace's
+// pages, the onboarding and the invitation (s7-chinese.spec.ts), the project's pages and the filters
+// (s7-chinese-project.spec.ts), and the editor (s7-chinese-editor.spec.ts).
 
 /** Makes the language of the account of tokens Chinese, the home's tour taken already. */
 export async function speakChinese(api: Api, tokens: AuthTokens): Promise<void> {
@@ -40,4 +40,32 @@ export async function chineseAdmin(
 export async function cancel(page: Page): Promise<void> {
   await modalDialog(page).getByRole("button", { name: "取消" }).click();
   await expect(modalDialog(page)).toHaveCount(0);
+}
+
+/**
+ * What the elements of root show and what a screen reader reads of them: their texts, names, titles, placeholders and
+ * the texts of their pictures, each once.
+ */
+export async function wordsOf(root: Locator): Promise<string[]> {
+  const words = await root.evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const found: string[] = [];
+      for (const one of [element, ...Array.from(element.querySelectorAll("*"))]) {
+        if (!one.checkVisibility()) continue;
+        for (const name of ["aria-label", "title", "placeholder", "data-placeholder", "alt"])
+          found.push(one.getAttribute(name) ?? "");
+        for (const child of Array.from(one.childNodes))
+          if (child.nodeType === Node.TEXT_NODE) found.push(child.textContent ?? "");
+      }
+      return found.map((text) => text.trim()).filter((text) => text !== "");
+    })
+  );
+  return [...new Set(words)];
+}
+
+/** Expects root to be there and to hold no English word, neither shown nor read, but those of allowed. */
+export async function expectChinese(root: Locator, allowed: string[] = []): Promise<void> {
+  const words = await wordsOf(root);
+  expect(words.length).toBeGreaterThan(0);
+  expect(words.filter((text) => /[A-Za-z]{2}/.test(text) && !allowed.includes(text))).toEqual([]);
 }

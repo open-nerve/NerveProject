@@ -19,10 +19,10 @@ import {
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/core";
 import { MoreHorizontalOutline } from "@makeplane/propel/icons";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
-import { EditorLabelsContext } from "@/components/editor-labels";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
@@ -56,7 +56,7 @@ export type RowDragHandleProps = {
 
 export function RowDragHandle(props: RowDragHandleProps) {
   const { editor, row } = props;
-  const labels = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   // states
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   // Track active event listeners for cleanup
@@ -232,7 +232,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
         <button
           ref={refs.setReference}
           {...getReferenceProps()}
-          aria-label={labels.tableRowOptions}
+          aria-label={t("editor.table.row_options")}
           type="button"
           onMouseDown={handleMouseDown}
           className={cn(
@@ -257,7 +257,7 @@ export function RowDragHandle(props: RowDragHandleProps) {
           />
           <FloatingFocusManager context={context} returnFocus={false}>
             <div
-              aria-label={labels.tableRowOptions}
+              aria-label={t("editor.table.row_options")}
               className="max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
               ref={refs.setFloating}
               {...getFloatingProps()}

@@ -30,7 +30,7 @@ type ExtraPropsForCommand<T extends TEditorCommands> = T extends keyof TCommandE
 export type ToolbarMenuItem<T extends TEditorCommands = TEditorCommands> = {
   itemKey: T;
   renderKey: string;
-  name: string;
+  i18n_name: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   shortcut?: string[];
   extraProps?: ExtraPropsForCommand<T>;
@@ -40,7 +40,7 @@ const TEXT_ALIGNMENT_ITEMS: ToolbarMenuItem<"text-align">[] = [
   {
     itemKey: "text-align",
     renderKey: "text-align-left",
-    name: "Left align",
+    i18n_name: "editor.align.left",
     icon: AlignLeftOutline,
     shortcut: ["Cmd", "Shift", "L"],
     extraProps: {
@@ -50,7 +50,7 @@ const TEXT_ALIGNMENT_ITEMS: ToolbarMenuItem<"text-align">[] = [
   {
     itemKey: "text-align",
     renderKey: "text-align-center",
-    name: "Center align",
+    i18n_name: "editor.align.center",
     icon: AlignCenterOutline,
     shortcut: ["Cmd", "Shift", "E"],
     extraProps: {
@@ -60,7 +60,7 @@ const TEXT_ALIGNMENT_ITEMS: ToolbarMenuItem<"text-align">[] = [
   {
     itemKey: "text-align",
     renderKey: "text-align-right",
-    name: "Right align",
+    i18n_name: "editor.align.right",
     icon: AlignRightOutline,
     shortcut: ["Cmd", "Shift", "R"],
     extraProps: {
@@ -73,28 +73,28 @@ const BASIC_MARK_ITEMS: ToolbarMenuItem<"bold" | "italic" | "underline" | "strik
   {
     itemKey: "bold",
     renderKey: "bold",
-    name: "Bold",
+    i18n_name: "editor.marks.bold",
     icon: BoldOutline,
     shortcut: ["Cmd", "B"],
   },
   {
     itemKey: "italic",
     renderKey: "italic",
-    name: "Italic",
+    i18n_name: "editor.marks.italic",
     icon: ItalicOutline,
     shortcut: ["Cmd", "I"],
   },
   {
     itemKey: "underline",
     renderKey: "underline",
-    name: "Underline",
+    i18n_name: "editor.marks.underline",
     icon: UnderlineOutline,
     shortcut: ["Cmd", "U"],
   },
   {
     itemKey: "strikethrough",
     renderKey: "strikethrough",
-    name: "Strikethrough",
+    i18n_name: "editor.marks.strikethrough",
     icon: StrikethroughOutline,
     shortcut: ["Cmd", "Shift", "S"],
   },
@@ -104,35 +104,35 @@ const LIST_ITEMS: ToolbarMenuItem<"bulleted-list" | "numbered-list" | "to-do-lis
   {
     itemKey: "bulleted-list",
     renderKey: "bulleted-list",
-    name: "Bulleted list",
+    i18n_name: "editor.blocks.bulleted_list",
     icon: ListOutline,
     shortcut: ["Cmd", "Shift", "7"],
   },
   {
     itemKey: "numbered-list",
     renderKey: "numbered-list",
-    name: "Numbered list",
+    i18n_name: "editor.blocks.numbered_list",
     icon: NumberedListOutline,
     shortcut: ["Cmd", "Shift", "8"],
   },
   {
     itemKey: "to-do-list",
     renderKey: "to-do-list",
-    name: "To-do list",
+    i18n_name: "editor.blocks.to_do_list",
     icon: ToDoOutline,
     shortcut: ["Cmd", "Shift", "9"],
   },
 ];
 
 const USER_ACTION_ITEMS: ToolbarMenuItem<"quote" | "code">[] = [
-  { itemKey: "quote", renderKey: "quote", name: "Quote", icon: QuoteOutline },
-  { itemKey: "code", renderKey: "code", name: "Code", icon: CodeOutline },
+  { itemKey: "quote", renderKey: "quote", i18n_name: "editor.blocks.quote", icon: QuoteOutline },
+  { itemKey: "code", renderKey: "code", i18n_name: "editor.blocks.code", icon: CodeOutline },
 ];
 
 const IMAGE_ITEM: ToolbarMenuItem<"image"> = {
   itemKey: "image",
   renderKey: "image",
-  name: "Image",
+  i18n_name: "editor.blocks.image",
   icon: ImageOutline,
 };
 
@@ -146,64 +146,68 @@ export const TOOLBAR_ITEMS: {
   complex: [IMAGE_ITEM],
 };
 
+/** What a heading of each level is called, in the menus and as long as it is empty. */
+export const HEADING_NAMES = {
+  1: "editor.blocks.h1",
+  2: "editor.blocks.h2",
+  3: "editor.blocks.h3",
+  4: "editor.blocks.h4",
+  5: "editor.blocks.h5",
+  6: "editor.blocks.h6",
+};
+
 export const COLORS_LIST: {
   key: EditorColor;
-  label: string;
+  i18n_label: string;
   textColor: string;
   backgroundColor: string;
 }[] = [
   {
     key: "gray",
-    label: "Gray",
+    i18n_label: "editor.colors.gray",
     textColor: "var(--editor-colors-gray-text)",
     backgroundColor: "var(--editor-colors-gray-background)",
   },
   {
     key: "peach",
-    label: "Peach",
+    i18n_label: "editor.colors.peach",
     textColor: "var(--editor-colors-peach-text)",
     backgroundColor: "var(--editor-colors-peach-background)",
   },
   {
     key: "pink",
-    label: "Pink",
+    i18n_label: "editor.colors.pink",
     textColor: "var(--editor-colors-pink-text)",
     backgroundColor: "var(--editor-colors-pink-background)",
   },
   {
     key: "orange",
-    label: "Orange",
+    i18n_label: "editor.colors.orange",
     textColor: "var(--editor-colors-orange-text)",
     backgroundColor: "var(--editor-colors-orange-background)",
   },
   {
     key: "green",
-    label: "Green",
+    i18n_label: "editor.colors.green",
     textColor: "var(--editor-colors-green-text)",
     backgroundColor: "var(--editor-colors-green-background)",
   },
   {
     key: "light-blue",
-    label: "Light blue",
+    i18n_label: "editor.colors.light_blue",
     textColor: "var(--editor-colors-light-blue-text)",
     backgroundColor: "var(--editor-colors-light-blue-background)",
   },
   {
     key: "dark-blue",
-    label: "Dark blue",
+    i18n_label: "editor.colors.dark_blue",
     textColor: "var(--editor-colors-dark-blue-text)",
     backgroundColor: "var(--editor-colors-dark-blue-background)",
   },
   {
     key: "purple",
-    label: "Purple",
+    i18n_label: "editor.colors.purple",
     textColor: "var(--editor-colors-purple-text)",
     backgroundColor: "var(--editor-colors-purple-background)",
   },
-  // {
-  //   key: "pink-blue-gradient",
-  //   label: "Pink blue gradient",
-  //   textColor: "var(--editor-colors-pink-blue-gradient-text)",
-  //   backgroundColor: "var(--editor-colors-pink-blue-gradient-background)",
-  // },
 ];

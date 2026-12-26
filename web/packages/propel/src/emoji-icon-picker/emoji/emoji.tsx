@@ -5,7 +5,8 @@
  */
 
 import { useEffect, useRef } from "react";
-import { EmojiPicker } from "frimousse";
+import { EmojiPicker, type SkinTone } from "frimousse";
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "../../utils";
 
 /**
@@ -15,14 +16,36 @@ import { cn } from "../../utils";
  */
 export const EMOJIBASE_URL = "/assets/emojibase/15.3.2";
 
+/** What the groups of that data are called: each by its name in the data, which is English. */
+export const EMOJI_GROUPS: Record<string, string> = {
+  "Smileys & emotion": "emoji_icon_picker.groups.smileys",
+  "People & body": "emoji_icon_picker.groups.people",
+  "Animals & nature": "emoji_icon_picker.groups.nature",
+  "Food & drink": "emoji_icon_picker.groups.food",
+  "Travel & places": "emoji_icon_picker.groups.travel",
+  Activities: "emoji_icon_picker.groups.activities",
+  Objects: "emoji_icon_picker.groups.objects",
+  Symbols: "emoji_icon_picker.groups.symbols",
+  Flags: "emoji_icon_picker.groups.flags",
+};
+
+// frimousse's own SkinToneSelector names the tones as that data does, in English.
+export const SKIN_TONES: Record<Exclude<SkinTone, "none">, string> = {
+  light: "emoji_icon_picker.skin_tones.light",
+  "medium-light": "emoji_icon_picker.skin_tones.medium_light",
+  medium: "emoji_icon_picker.skin_tones.medium",
+  "medium-dark": "emoji_icon_picker.skin_tones.medium_dark",
+  dark: "emoji_icon_picker.skin_tones.dark",
+};
+
 type EmojiRootProps = {
   onChange: (value: string) => void;
-  searchPlaceholder?: string;
   searchDisabled?: boolean;
 };
 
 export function EmojiRoot(props: EmojiRootProps) {
-  const { onChange, searchPlaceholder = "Search", searchDisabled = false } = props;
+  const { onChange, searchDisabled = false } = props;
+  const { t } = useTranslation();
   const searchWrapperRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const focusInput = () => {
@@ -48,30 +71,52 @@ export function EmojiRoot(props: EmojiRootProps) {
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface-1 px-1.5 py-2 [&>[data-slot='emoji-picker-search-wrapper']]:flex-grow [&>[data-slot='emoji-picker-search-wrapper']]:p-0">
         <div ref={searchWrapperRef} data-slot="emoji-picker-search-wrapper" className="p-2">
           <EmojiPicker.Search
-            placeholder={searchPlaceholder}
+            placeholder={t("common.search.label")}
             disabled={searchDisabled}
             className="block h-full w-full flex-grow-0 rounded-md border-[0.5px] border-subtle bg-transparent p-0 px-3 py-2 text-16 placeholder-(--text-color-placeholder) focus:border-accent-strong focus:outline-none"
           />
         </div>
-        <EmojiPicker.SkinToneSelector
-          data-slot="emoji-picker-skin-tone-selector"
-          className="hover:bg-accent mx-2 mb-1.5 size-8 flex-shrink-0 rounded-md bg-surface-1 text-16"
-        />
+        <EmojiPicker.SkinTone>
+          {({ skinTone, setSkinTone, skinToneVariations }) => {
+            const at = skinToneVariations.findIndex((variation) => variation.skinTone === skinTone);
+            const next = skinToneVariations[(at + 1) % skinToneVariations.length].skinTone;
+            return (
+              <button
+                type="button"
+                data-slot="emoji-picker-skin-tone-selector"
+                aria-label={
+                  next === "none"
+                    ? t("emoji_icon_picker.skin_tone")
+                    : t("emoji_icon_picker.skin_tone_to", { tone: t(SKIN_TONES[next]) })
+                }
+                aria-live="polite"
+                className="hover:bg-accent mx-2 mb-1.5 size-8 flex-shrink-0 rounded-md bg-surface-1 text-16"
+                onClick={() => setSkinTone(next)}
+              >
+                {skinToneVariations[at].emoji}
+              </button>
+            );
+          }}
+        </EmojiPicker.SkinTone>
       </div>
       <EmojiPicker.Viewport data-slot="emoji-picker-content" className={cn("relative flex-1 outline-none")}>
         <EmojiPicker.List
           data-slot="emoji-picker-list"
           className={cn("pb-2 select-none")}
           components={{
-            CategoryHeader: ({ category, ...rest }) => (
-              <div
-                data-slot="emoji-picker-list-category-header"
-                className="bg-surface-1 px-3 pb-1.5 text-11 font-medium text-tertiary"
-                {...rest}
-              >
-                {category.label}
-              </div>
-            ),
+            CategoryHeader: ({ category, ...rest }) => {
+              // frimousse also draws one that is not of the data, hidden, to measure it
+              const key = EMOJI_GROUPS[category.label];
+              return (
+                <div
+                  data-slot="emoji-picker-list-category-header"
+                  className="bg-surface-1 px-3 pb-1.5 text-11 font-medium text-tertiary"
+                  {...rest}
+                >
+                  {key ? t(key) : category.label}
+                </div>
+              );
+            },
             Row: ({ children, ...rest }) => (
               <div data-slot="emoji-picker-list-row" className="scroll-my-1.5 px-1.5" {...rest}>
                 {children}

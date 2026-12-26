@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { initPromise } from "@nerve/i18n";
+
+// The texts of the page's language, English here, are there before the app draws anything.
+await initPromise;
+
 // jsdom does no layout: an element's getClientRects() is an empty list and its getBoundingClientRect() a
 // zero rect, but a Range has neither method. ProseMirror measures a Range to scroll the selection into view
 // (coordsAtPos), which TipTap's focus command asks for. A Range gets the same no-layout answers.

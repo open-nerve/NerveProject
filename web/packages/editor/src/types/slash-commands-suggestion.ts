@@ -16,8 +16,10 @@ export type TSlashCommandSectionKeys = "general" | "text-colors" | "background-c
 
 export type ISlashCommandItem = {
   key: string;
-  title: string;
-  description: string;
+  i18n_title: string;
+  /** Not shown: more words the command is found by. */
+  i18n_description: string;
+  /** English words the command is found by, whatever the page's language. */
   searchTerms: string[];
   icon: React.ReactNode;
   iconContainerStyle?: CSSProperties;

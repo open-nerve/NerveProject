@@ -5,6 +5,7 @@
  */
 
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { EmojiPicker, EmojiIconPickerTypes, Logo } from "@nerve/propel/emoji-icon-picker";
 import type { TLogoProps } from "@nerve/types";
 import { cn } from "@nerve/utils";
@@ -23,6 +24,7 @@ type Props = {
 
 export function CalloutBlockLogoSelector(props: Props) {
   const { blockAttributes, disabled, handleOpen, isOpen, updateAttributes } = props;
+  const { t } = useTranslation();
 
   const logoValue: TLogoProps = {
     in_use: blockAttributes["data-logo-in-use"],
@@ -39,7 +41,7 @@ export function CalloutBlockLogoSelector(props: Props) {
   return (
     <div contentEditable={false}>
       <EmojiPicker
-        ariaLabel="Callout icon"
+        ariaLabel={t("editor.callout_icon")}
         closeOnSelect={true}
         isOpen={isOpen}
         handleToggle={handleOpen}

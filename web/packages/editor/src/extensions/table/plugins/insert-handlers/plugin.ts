@@ -6,12 +6,25 @@
 
 import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+// nerve imports
+import { onLanguageChange, translate } from "@nerve/i18n";
 // local imports
 import { COL_DRAG_MARKER_CLASS, DROP_MARKER_CLASS, ROW_DRAG_MARKER_CLASS } from "../drag-handles/marker-utils";
 import type { TableInfo } from "./utils";
 import { createColumnInsertButton, createRowInsertButton, findAllTables } from "./utils";
 
 const TABLE_INSERT_PLUGIN_KEY = new PluginKey("table-insert");
+
+const nameButton = (button: HTMLElement | undefined, key: string) => {
+  if (!button) return;
+  button.title = translate(key);
+  button.ariaLabel = button.title;
+};
+
+const nameButtons = ({ columnButtonElement, rowButtonElement }: TableInfo) => {
+  nameButton(columnButtonElement, "editor.table.insert_columns");
+  nameButton(rowButtonElement, "editor.table.insert_rows");
+};
 
 export const TableInsertPlugin = (editor: Editor): Plugin => {
   const tableMap = new Map<HTMLElement, TableInfo>();
@@ -40,6 +53,7 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
       tableInfo.dragMarkerContainerElement = dragMarker;
     }
 
+    nameButtons(tableInfo);
     tableMap.set(tableElement, tableInfo);
   };
 
@@ -84,6 +98,7 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
     view() {
       // The first pass waits a task for the rendered tables; a view destroyed before then has none left to update.
       const firstPass = setTimeout(updateAllTables, 0);
+      const stopNaming = onLanguageChange(() => tableMap.forEach(nameButtons));
 
       return {
         update(view, prevState) {
@@ -94,6 +109,7 @@ export const TableInsertPlugin = (editor: Editor): Plugin => {
         },
         destroy() {
           clearTimeout(firstPass);
+          stopNaming();
           // Clean up all tables
           tableMap.forEach((_, tableElement) => {
             cleanupTable(tableElement);

@@ -2,13 +2,14 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { setLanguage } from "@nerve/i18n";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
-import { defaultEditorLabels, EditorLabelsContext } from "@/components/editor-labels";
 import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-afterEach(() => {
+afterEach(async () => {
+  await setLanguage("en");
   destroyEditors();
   document.body.replaceChildren();
   vi.restoreAllMocks();
@@ -28,7 +29,7 @@ it("an editor destroyed in the task that built it leaves no table pass to run on
 });
 
 for (const kind of ["row", "column"] as const) {
-  it(`updates the mounted ${kind} widget and its portal when the host language changes`, async () => {
+  it(`updates the mounted ${kind} widget and its portal when the language of the page changes`, async () => {
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -41,31 +42,19 @@ for (const kind of ["row", "column"] as const) {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    const render = (labels: typeof defaultEditorLabels) =>
-      root.render(
-        <EditorLabelsContext.Provider value={labels}>
-          <EditorContentWrapper editor={editor} id="translated-table" />
-        </EditorLabelsContext.Provider>
-      );
-    await act(async () => render(defaultEditorLabels));
+    await act(async () => root.render(<EditorContentWrapper editor={editor} id="translated-table" />));
     try {
       await act(async () => editor.commands.setTextSelection(4));
       const trigger = host.querySelector<HTMLButtonElement>(`button[aria-label="Table ${kind} options"]`)!;
       expect(trigger).not.toBeNull();
       await act(async () => trigger.click());
-      const translated = {
-        ...defaultEditorLabels,
-        tableRowOptions: "表格行选项",
-        tableColumnOptions: "表格列选项",
-        tableColors: { ...defaultEditorLabels.tableColors, gray: "灰色", none: "无背景色" },
-      };
-      await act(async () => render(translated));
-      const name = kind === "row" ? translated.tableRowOptions : translated.tableColumnOptions;
+      await act(async () => setLanguage("zh-CN"));
+      const name = kind === "row" ? "表格行选项" : "表格列选项";
       expect(trigger.getAttribute("aria-label")).toBe(name);
       const panel = document.querySelector(`[role="dialog"][aria-label="${name}"]`)!;
       expect(panel).not.toBeNull();
       expect(panel.querySelector('button[aria-label="灰色"]')).not.toBeNull();
-      expect(panel.querySelector('button[aria-label="无背景色"]')).not.toBeNull();
+      expect(panel.querySelector('button[aria-label="不设置背景颜色"]')).not.toBeNull();
       expect(host.querySelector(`button[aria-label="${name}"]`)).toBe(trigger);
     } finally {
       await act(async () => root.unmount());

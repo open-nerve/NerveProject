@@ -4,7 +4,8 @@
  * See the LICENSE file for details.
  */
 
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // types
 import type { ISlashCommandItem } from "@/types";
@@ -48,6 +49,8 @@ const highlightMatch = (text: string, query: string): React.ReactNode => {
 
 export function CommandMenuItem(props: Props) {
   const { isSelected, item, itemIndex, onClick, onMouseEnter, sectionIndex, query } = props;
+  const { t } = useTranslation();
+  const title = t(item.i18n_title);
 
   return (
     <button
@@ -65,7 +68,7 @@ export function CommandMenuItem(props: Props) {
       <span className="grid size-5 flex-shrink-0 place-items-center" style={item.iconContainerStyle}>
         {item.icon}
       </span>
-      <p className="flex-grow truncate text-12">{query ? highlightMatch(item.title, query) : item.title}</p>
+      <p className="flex-grow truncate text-12">{query ? highlightMatch(title, query) : title}</p>
     </button>
   );
 }

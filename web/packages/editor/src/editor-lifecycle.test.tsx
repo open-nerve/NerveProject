@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setLanguage } from "@nerve/i18n";
 import { fakeEditorImages, SOURCE_IMAGE } from "./fake-editor-images";
 import { createEditor, destroyEditors } from "./editor-test-fixture";
 import { EditorBubbleMenu } from "@/components/menus/bubble-menu/root";
@@ -11,17 +12,17 @@ import { EditorContent } from "@tiptap/react";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
 import { RowDragHandle } from "@/extensions/table/plugins/drag-handles/row/drag-handle";
 import { ColumnDragHandle } from "@/extensions/table/plugins/drag-handles/column/drag-handle";
-import { defaultEditorLabels, EditorLabelsContext } from "@/components/editor-labels";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-afterEach(() => {
+afterEach(async () => {
+  await setLanguage("en");
   destroyEditors();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 describe("the real editor's interactive hosts", () => {
-  it("resizes a real image NodeView with keys and updates its consumer-provided language", async () => {
+  it("resizes a real image NodeView with keys and changes with the language of the page", async () => {
     const editor = await createEditor({
       content: `<image-component src="${SOURCE_IMAGE}" width="200px" height="100px" aspectRatio="2" status="uploaded"></image-component>`,
       images: fakeEditorImages().images,
@@ -29,22 +30,14 @@ describe("the real editor's interactive hosts", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    const render = (resizeImage: string) =>
-      act(async () =>
+    try {
+      await act(async () =>
         root.render(
-          createElement(
-            EditorLabelsContext,
-            {
-              value: { ...defaultEditorLabels, resizeImage },
-            },
-            <EditorContainer editor={editor} id="image" displayConfig={{}} editorContainerClassName="" isTouchDevice>
-              <EditorContent editor={editor} />
-            </EditorContainer>
-          )
+          <EditorContainer editor={editor} id="image" displayConfig={{}} editorContainerClassName="" isTouchDevice>
+            <EditorContent editor={editor} />
+          </EditorContainer>
         )
       );
-    try {
-      await render("Resize image");
       const img = host.querySelector<HTMLImageElement>("img.image-component")!;
       expect(img).not.toBeNull();
       Object.defineProperties(img, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
@@ -61,7 +54,7 @@ describe("the real editor's interactive hosts", () => {
         grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))
       );
       expect(editor.state.doc.firstChild?.attrs.width).toBe("200px");
-      await render("调整图片大小");
+      await act(async () => setLanguage("zh-CN"));
       expect(host.querySelector('button[aria-label="Resize image"]')).toBeNull();
       expect(host.querySelector('button[aria-label="调整图片大小"]')).toBe(grip);
       await act(async () => grip.click());

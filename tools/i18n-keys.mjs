@@ -1,7 +1,7 @@
 // Translation keys read (M3 closeout): fails when the web app reads an i18n key that the English locale does not
 // define, which the page would show as the key itself. The reads it sees are what the code holds as literals:
-// - a t("…") call's, a Translated's i18nKey="…" and a constant's i18n_…: "…": each a whole key (a key with keys under
-//   it is an object there, not a text);
+// - a t("…") or translate("…") call's, a Translated's i18nKey="…" and a constant's i18n_…: "…": each a whole key (a key
+//   with keys under it is an object there, not a text);
 // - any other string of dotted words whose first word is a top-level key of the locale
 //   ("project_settings.states.groups.backlog"), wherever the code holds it: a whole key, or a prefix the code completes.
 //   nerve's problem codes ("<module>.<code>": the x-problem-codes of api/dist/openapi.yaml and api/storage-local.json, read as
@@ -9,8 +9,8 @@
 //   string is not a read;
 // - a template's start before its first ${…} (`greeting.${period}`): a prefix with keys under it.
 // A key built otherwise (t(variable), a template that starts with ${…}) is not seen. The sources: web/apps/web's app
-// and core, the constants and types packages; tests and their fakes aside. The keys are en's: check:sync keeps
-// zh-CN's the same. Like the keyword guard, the tool first checks its reading against its own samples (SAMPLES).
+// and core, the constants, editor, propel and types packages; tests and their fakes aside. The keys are en's: check:sync
+// keeps zh-CN's the same. Like the keyword guard, the tool first checks its reading against its own samples (SAMPLES).
 // usage: node tools/i18n-keys.mjs   (from anywhere)
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +19,14 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const LOCALE = "web/packages/i18n/src/locales/en";
 const CONTRACT = "api/dist/openapi.yaml";
 const STORAGE_CONTRACT = "api/storage-local.json";
-const SOURCES = ["web/apps/web/app", "web/apps/web/core", "web/packages/constants/src", "web/packages/types/src"];
+const SOURCES = [
+  "web/apps/web/app",
+  "web/apps/web/core",
+  "web/packages/constants/src",
+  "web/packages/editor/src",
+  "web/packages/propel/src",
+  "web/packages/types/src",
+];
 
 // A small locale and contract, texts that read a key the locale does not define (hit) and texts that do not (miss):
 // each way of reading has a sample that fails once the tool reads it otherwise.
@@ -33,9 +40,14 @@ const SAMPLES = {
     'i18n_title: "common.toast"',
     'const KEY = "common.toast.gone";',
     "t(`common.toasts.${kind}`)",
+    't("common.toastDone")',
+    'const KEY = "common.toast.to-do";',
+    'i18n_name: "Save"',
+    'translate("common.toast")',
   ],
   miss: [
     't("common.save")',
+    'translate("common.save", { lng })',
     '<Translated i18nKey="common.toast.done" />',
     'i18n_title: "common.toast.failed"',
     'const GROUP = "common.toast";',
@@ -66,17 +78,17 @@ function vocabulary(namespaces) {
     for (let i = 1; i < parts.length; i++) prefixes.add(parts.slice(0, i).join("."));
   }
   const tops = [...new Set([...keys].filter((key) => key.includes(".")).map((key) => key.split(".")[0]))].join("|");
-  const KEY = "[a-z0-9_]+(?:\\.[a-z0-9_]+)*";
+  const KEY = "[\\w-]+(?:\\.[\\w-]+)*";
   return {
     keys,
     prefixes,
     whole: [
-      new RegExp(`\\bt\\(\\s*"(${KEY})"`, "g"),
+      new RegExp(`\\b(?:t|translate)\\(\\s*"(${KEY})"`, "g"),
       new RegExp(`\\bi18nKey="(${KEY})"`, "g"),
       new RegExp(`\\bi18n_[a-z_]+:\\s*"(${KEY})"`, "g"),
     ],
-    literal: new RegExp(`"((?:${tops})(?:\\.[a-z0-9_]+)+)"`, "g"),
-    template: new RegExp(`\`((?:${tops})(?:\\.[a-z0-9_]+)*)\\.\\$\\{`, "g"),
+    literal: new RegExp(`"((?:${tops})(?:\\.[\\w-]+)+)"`, "g"),
+    template: new RegExp(`\`((?:${tops})(?:\\.[\\w-]+)*)\\.\\$\\{`, "g"),
   };
 }
 

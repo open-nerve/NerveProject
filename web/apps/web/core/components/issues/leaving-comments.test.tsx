@@ -429,9 +429,9 @@ describe("the files of a comment that has no words", () => {
     tab.nerve.respond = (call) => (call.path.endsWith("/complete") ? undefined : respond?.(call));
     const press = (label: string) =>
       act(async () => [...form()!.querySelectorAll("button")].find((one) => one.textContent === label)!.click());
-    await press("content_files.image.retry");
+    await press("common.retry");
     expect(reloadAsks(), "tried again").toBe(true);
-    await press("content_files.image.cancel");
+    await press("common.cancel");
     await settled();
     await go(-1);
     expect([asked(), at()]).toEqual([false, BEFORE]);

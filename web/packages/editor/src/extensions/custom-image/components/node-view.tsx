@@ -4,8 +4,7 @@
  * See the LICENSE file for details.
  */
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { useContext } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useTranslation } from "@nerve/i18n";
 import type { CustomImageExtensionType, TCustomImageAttributes } from "../types";
 import { isImageID } from "../input";
 import { CustomImageBlock } from "./block";
@@ -18,7 +17,7 @@ export type CustomImageNodeViewProps = Omit<NodeViewProps, "extension" | "update
   updateAttributes: (attrs: Partial<TCustomImageAttributes>) => void;
 };
 export function CustomImageNodeView(props: CustomImageNodeViewProps) {
-  const { image: labels } = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const { extension, node } = props;
   const images = extension.options.images;
   const { read, snapshot, available } = useImageRead(images, node.attrs.src);
@@ -43,13 +42,13 @@ export function CustomImageNodeView(props: CustomImageNodeViewProps) {
         ) : isImageID(node.attrs.src) ? (
           <div contentEditable={false} role={snapshot.phase === "error" ? "alert" : "status"}>
             {snapshot.phase === "error"
-              ? snapshot.message
+              ? t(snapshot.i18n_message)
               : snapshot.phase === "loading"
-                ? labels.loading
-                : labels.unavailable}
+                ? t("editor.image.loading")
+                : t("content_files.image.unavailable")}
             {available && snapshot.phase === "error" && (
               <button type="button" onClick={read.retry}>
-                {labels.retry}
+                {t("common.retry")}
               </button>
             )}
           </div>

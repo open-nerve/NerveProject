@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 import { Dialog, DialogPanel } from "@headlessui/react";
-import { useContext, useEffect, useRef, useState } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "@nerve/i18n";
 import { ImageDownloadAction } from "../download";
 type Props = {
   aspectRatio: number;
@@ -23,7 +23,7 @@ export function ImageFullScreenModal({
   toggleFullScreenMode,
   width,
 }: Props) {
-  const { image: labels } = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; left: number; top: number } | undefined>(undefined);
@@ -55,7 +55,12 @@ export function ImageFullScreenModal({
       ? parseFloat(width)
       : Math.min(window.innerWidth * 0.9, window.innerHeight * 0.75 * aspectRatio);
   return (
-    <Dialog open={isFullScreenEnabled} onClose={close} className="relative z-[100]" aria-label={labels.fullScreen}>
+    <Dialog
+      open={isFullScreenEnabled}
+      onClose={close}
+      className="relative z-[100]"
+      aria-label={t("editor.image.full_screen")}
+    >
       <div className="fixed inset-0 bg-black/90" aria-hidden="true" />
       <div className="fixed inset-0 grid place-items-center overflow-auto p-6">
         <DialogPanel
@@ -69,7 +74,7 @@ export function ImageFullScreenModal({
           }}
         >
           <button type="button" className="fixed top-10 right-10 z-10 text-white" onClick={close}>
-            {labels.close}
+            {t("editor.image.close")}
           </button>
           <img
             alt=""
@@ -105,11 +110,11 @@ export function ImageFullScreenModal({
           />
           <div className="fixed bottom-10 left-1/2 z-10 flex -translate-x-1/2 gap-4 rounded bg-black p-3 text-white">
             <button type="button" disabled={zoom <= 0.5} onClick={() => step(-1)}>
-              {labels.zoomOut}
+              {t("editor.image.zoom_out")}
             </button>
             <span>{Math.round(zoom * 100)}%</span>
             <button type="button" disabled={zoom >= 2} onClick={() => step(1)}>
-              {labels.zoomIn}
+              {t("editor.image.zoom_in")}
             </button>
             <ImageDownloadAction download={download} />
           </div>

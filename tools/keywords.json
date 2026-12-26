@@ -204,9 +204,9 @@
     {
       "id": "i18n-dead-namespaces",
       "phase": "M1/P1",
-      "why": "企业版的命名空间（自动化、模板、工作项类型、工作流、Wiki、产品导览、更新、编辑器），代码中没有任何引用",
+      "why": "企业版的命名空间（自动化、模板、工作项类型、工作流、Wiki、产品导览、更新），代码中没有任何引用。editor 原来也在其中，2026-12-27 起是编辑器自己的文字",
       "path": {
-        "source": "^web/packages/i18n/src/locales/[^/]+/(?:automation|editor|template|tour|update|wiki|work-item-type|workflow)\\.json$",
+        "source": "^web/packages/i18n/src/locales/[^/]+/(?:automation|template|tour|update|wiki|work-item-type|workflow)\\.json$",
         "flags": ""
       },
       "samples": {
@@ -214,13 +214,16 @@
           "web/packages/i18n/src/locales/en/tour.json",
           "web/packages/i18n/src/locales/zh-CN/work-item-type.json",
           "web/packages/i18n/src/locales/en/automation.json",
-          "web/packages/i18n/src/locales/en/editor.json",
           "web/packages/i18n/src/locales/en/template.json",
           "web/packages/i18n/src/locales/en/update.json",
           "web/packages/i18n/src/locales/en/wiki.json",
           "web/packages/i18n/src/locales/en/workflow.json"
         ],
-        "miss": ["web/packages/i18n/src/locales/en/work-item.json", "web/packages/i18n/src/locales/en/workspace.json"]
+        "miss": [
+          "web/packages/i18n/src/locales/en/editor.json",
+          "web/packages/i18n/src/locales/en/work-item.json",
+          "web/packages/i18n/src/locales/en/workspace.json"
+        ]
       }
     },
     {
@@ -3979,6 +3982,96 @@
             "web/packages/editor/src/editor-stored-html.test.tsx",
             "web/packages/editor/src/editor-test-fixture.ts",
             "tools/keywords.json"
+          ]
+        }
+      }
+    },
+    {
+      "id": "editor-untranslated-text",
+      "phase": "M8/P7",
+      "why": "编辑器与表情图标面板里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字，或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，编辑器显示的 message 要给键；六，写死的中文。不算文字的：键盘的键名（Enter、Delete、Mod-e…）、字体名、加引号的属性名，和两个图标名录 lucide-icons.tsx、material-icons.tsx。别的大写单词不是给人看的（状态名一类），放进常量；注释里要照抄一句的，换个说法。键有没有定义由 tools/i18n-keys.mjs 查",
+      "files": {
+        "source": "^web/packages/(?:editor/src|propel/src/emoji-icon-picker)/(?!.*(?:\\.test\\.tsx?|/fake-[^/]*\\.ts)$)(?!(?:editor-test-fixture|fake-[^/]*|lucide-icons|material-icons)\\.tsx?$).*\\.tsx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|[=:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:new|throw) \\w*Error)\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "          aria-label=\"Copy code\"",
+          "      <Tooltip tooltipContent=\"copy code\">",
+          "                aria-label={`Text color: ${name}`}",
+          "        aria-label={busy ? \"Downloading image\" : t(\"editor.image.download\")}",
+          "  button.title = \"rows\";",
+          "  element.setAttribute(\"data-placeholder\", \"type something\");",
+          "  name: \"Quote\",",
+          "  label: \"Delete\",",
+          "    description: \"change text color\",",
+          "  zoomIn: \"Zoom in\",",
+          "  cancel: \"Cancel\",",
+          "  invalid: \"URL is not valid\",",
+          "  loading: \"Loading...\",",
+          "  const { placeholder = \"Search\" } = props;",
+          "  const nothing = \"No results\";",
+          "  const told = count + \"Files selected\";",
+          "  <EmptyState body=\"Nothing here\" />",
+          "  HeadingItem(editor, 1, \"Heading 1\"),",
+          "  setError(\"Upload failed\");",
+          "  const NAMES = [\"Bulleted list\", \"Numbered list\"];",
+          "      return `Heading ${node.attrs.level}`;",
+          "  empty: () => \"Untitled\",",
+          "        error={urlRefused ? \"Retry\" : undefined}",
+          "          {\"Untitled\"}",
+          "          {failed && \"Failed\"}",
+          "          {name || \"Untitled\"}",
+          "          <span>color</span>",
+          "        <p>Upload failed (try again)</p>",
+          "        <span>{count} files</span>",
+          "        <button type=\"button\" onClick={removeLink}>\n          Remove Link\n        </button>",
+          "          {icon}\n          Link\n          <LinkOutline className=\"size-3 shrink-0\" />",
+          "        <p>page {page}</p>"
+        ],
+        "miss": [
+          "          aria-label={t(\"editor.copy_code\")}",
+          "                aria-label={t(\"editor.color_menu.text_color\", { color: t(color.i18n_label) })}",
+          "          alt=\"\"",
+          "  button.title = translate(key);",
+          "  i18n_name: \"editor.blocks.quote\",",
+          "  name: \"emoji\",",
+          "  name: CORE_EXTENSIONS.SIDE_MENU,",
+          "          <span>{t(\"common.color\")}</span>",
+          "          <span className=\"text-11\">HEX</span>",
+          "          <td>&nbsp;</td>",
+          "      if (event.key === \"Escape\") close();",
+          "      return \"Enter\";",
+          "      const modifier = isMac ? \"Meta\" : \"Control\";",
+          "    { key: \"Backspace\", run: leaveBlock },",
+          "      \"Mod-e\": () => this.editor.commands.toggleCode(),",
+          "const GROUPS = {\n  \"Smileys & emotion\": \"emoji_icon_picker.groups.smileys\",",
+          "const STATES = {\n  \"Read-only\": \"editor.read_only\",",
+          "  Activities: \"emoji_icon_picker.groups.activities\",",
+          "      family: \"Material Symbols Rounded\",",
+          "  const [currentView, setCurrentView] = useState<LinkViews>(props.view ?? \"LinkPreview\");",
+          "const HeadingItem = <T extends SupportedHeadingLevels>(",
+          "            throw new Error(\"The insertion position is invalid or outside the document.\");",
+          "    throw Error(\"You should provide an instance of lowlight\");",
+          "        console.error(\"Error handling link hover:\", error);"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/editor/src/extensions/placeholder.ts",
+            "web/packages/editor/src/components/menus/bubble-menu/root.tsx",
+            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx"
+          ],
+          "miss": [
+            "web/packages/editor/src/editor-language.test.tsx",
+            "web/packages/editor/src/editor-test-fixture.ts",
+            "web/packages/editor/src/fake-editor-images.ts",
+            "web/packages/propel/src/emoji-icon-picker/material-icons.tsx",
+            "web/packages/propel/src/charts/components/legend.tsx",
+            "web/apps/web/core/components/editor/lite-text/toolbar.tsx"
           ]
         }
       }

@@ -9,6 +9,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useRef, useState } from "react";
 import { DeleteOutline, LinkOutline, TickOutline } from "@makeplane/propel/icons";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
@@ -24,6 +25,7 @@ type Props = {
 
 export function BubbleMenuLinkSelector(props: Props) {
   const { editor } = props;
+  const { t } = useTranslation();
   // states
   const [error, setError] = useState(false);
   // floating ui
@@ -68,7 +70,7 @@ export function BubbleMenuLinkSelector(props: Props) {
       getReferenceProps={getReferenceProps}
       menuButton={
         <>
-          Link
+          {t("common.link")}
           <LinkOutline className="size-3 shrink-0" />
         </>
       }
@@ -83,8 +85,8 @@ export function BubbleMenuLinkSelector(props: Props) {
           <input
             ref={attachInput}
             type="url"
-            aria-label="Link URL"
-            placeholder="Enter or paste a link"
+            aria-label={t("editor.link.address")}
+            placeholder={t("editor.link.enter")}
             onClick={(e) => e.stopPropagation()}
             className="flex-1 rounded-sm border-r-[0.5px] border-strong bg-surface-1 px-1.5 py-2 text-11 outline-none placeholder:text-placeholder"
             defaultValue={editor.getAttributes("link").href || ""}
@@ -100,7 +102,7 @@ export function BubbleMenuLinkSelector(props: Props) {
           {editor.getAttributes("link").href ? (
             <button
               type="button"
-              aria-label="Remove link"
+              aria-label={t("editor.link.remove")}
               className="grid place-items-center rounded-xs p-1 text-danger-primary transition-all hover:bg-danger-subtle-hover"
               onClick={(e) => {
                 unsetLinkEditor(editor);
@@ -113,7 +115,7 @@ export function BubbleMenuLinkSelector(props: Props) {
           ) : (
             <button
               type="button"
-              aria-label="Add link"
+              aria-label={t("common.add_link")}
               className="grid aspect-square h-full place-items-center rounded-xs p-1 text-tertiary transition-all hover:bg-layer-1"
               onClick={(e) => {
                 e.stopPropagation();
@@ -126,7 +128,7 @@ export function BubbleMenuLinkSelector(props: Props) {
         </div>
         {error && (
           <p className="animate-in fade-in slide-in-from-top-0 pointer-events-none my-1 px-2 text-11 text-danger-primary">
-            Please enter a valid URL
+            {t("editor.link.invalid")}
           </p>
         )}
       </div>

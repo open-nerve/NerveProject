@@ -115,32 +115,7 @@
       "allow_resend": "已核对，允许再次发送"
     },
     "image": {
-      "select": "选择图片",
-      "cancel": "取消",
-      "retry": "重试",
       "unavailable": "图片暂不可用",
-      "loading": "正在读取图片",
-      "copyUnknown": "复制可能已生成未完成文件。发布草稿前请检查文件；再次复制可能生成另一份副本。",
-      "cancelled": "图片传输已取消，请重新选择图片。",
-      "invalid": "仅支持 JPEG、PNG、WebP 或 GIF 图片。",
-      "size": "图片为空或超过当前文件大小限制。",
-      "name": "图片文件名无效。",
-      "tooMany": "每次最多选择 10 张图片。",
-      "queued": "等待上传",
-      "preparing": "正在准备图片",
-      "uploading": "正在上传图片",
-      "confirming": "正在确认图片",
-      "download": "下载图片",
-      "downloading": "正在下载图片",
-      "downloadFailed": "图片下载失败，请重试。",
-      "fullScreen": "全屏查看图片",
-      "close": "关闭图片查看器",
-      "zoomIn": "放大",
-      "zoomOut": "缩小",
-      "align": "图片对齐",
-      "left": "左对齐",
-      "center": "居中对齐",
-      "right": "右对齐",
       "unfinished": "图片尚未完成，请完成或移除占位节点后再保存。草稿发布前还需检查未完成的准备文件。"
     }
   },
@@ -641,7 +616,8 @@
       "incomplete": "请选择起止日期后应用范围",
       "out_of_bounds": "请选择允许范围内的日期",
       "choose": "选择日期"
-    }
+    },
+    "suspended_user": "@已停用的用户"
   },
   "date_filter": {
     "before": "{title}早于",
@@ -818,5 +794,30 @@
     "title": "找不到页面",
     "description": "找不到您要的页面：它可能已被删除、改名，或暂时无法访问。",
     "go_home": "回到首页"
+  },
+  "emoji_icon_picker": {
+    "emoji": "表情",
+    "icon": "图标",
+    "skin_tone": "更换肤色",
+    "skin_tone_to": "更换肤色（{tone}）",
+    "skin_tones": {
+      "light": "浅肤色",
+      "medium_light": "中浅肤色",
+      "medium": "中等肤色",
+      "medium_dark": "中深肤色",
+      "dark": "深肤色"
+    },
+    "contrast": "颜色会自动微调，保证看得清。",
+    "groups": {
+      "smileys": "笑脸与情绪",
+      "people": "人物与身体",
+      "nature": "动物与自然",
+      "food": "食物与饮料",
+      "travel": "旅行与地点",
+      "activities": "活动",
+      "objects": "物品",
+      "symbols": "符号",
+      "flags": "旗帜"
+    }
   }
 }

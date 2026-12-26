@@ -7,6 +7,7 @@
 import type { Node } from "@tiptap/pm/model";
 import { UnlinkOutline } from "@makeplane/propel/icons";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "@nerve/i18n";
 import { cn, isComposing } from "@nerve/utils";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
@@ -63,6 +64,7 @@ type LinkEditViewProps = {
 
 export function LinkEditView({ viewProps }: LinkEditViewProps) {
   const { editor, from, to, url: initialUrl, text: initialText, closeLinkView } = viewProps;
+  const { t } = useTranslation();
 
   // State
   const [positionRef] = useState({ from, to });
@@ -174,19 +176,24 @@ export function LinkEditView({ viewProps }: LinkEditViewProps) {
       }}
     >
       <InputView
-        label="URL"
-        placeholder="Enter or paste URL"
+        label={t("editor.link.form.url")}
+        placeholder={t("editor.link.form.enter_url")}
         value={localUrl}
         onChange={handleUrlChange}
         focusOnOpen
-        error={urlRefused ? "Please enter a valid URL" : undefined}
+        error={urlRefused ? t("editor.link.invalid") : undefined}
       />
-      <InputView label="Text" placeholder="Enter Text to display" value={localText} onChange={handleTextChange} />
+      <InputView
+        label={t("editor.link.form.text")}
+        placeholder={t("editor.link.form.enter_text")}
+        value={localText}
+        onChange={handleTextChange}
+      />
       <div className="bg-strong mb-1 h-[1px] w-full gap-2" />
       <div className="flex items-center gap-2 text-13 text-secondary">
         <UnlinkOutline width={14} height={14} className="inline-block" />
         <button type="button" onClick={removeLink} className="cursor-pointer transition-colors hover:text-placeholder">
-          Remove Link
+          {t("editor.link.form.remove")}
         </button>
       </div>
     </fieldset>
