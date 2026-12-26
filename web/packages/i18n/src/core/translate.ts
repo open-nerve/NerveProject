@@ -37,6 +37,8 @@ export function translate(key: string, params?: Record<string, unknown>): string
 
 /** Calls changed each time the page is in another language, its texts loaded, until the function returned is called. */
 export function onLanguageChange(changed: () => void): () => void {
-  i18nInstance.on("languageChanged", changed);
-  return () => i18nInstance.off("languageChanged", changed);
+  // i18next takes away every listener that is the same function: this one is of this call alone.
+  const listener = () => changed();
+  i18nInstance.on("languageChanged", listener);
+  return () => i18nInstance.off("languageChanged", listener);
 }

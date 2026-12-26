@@ -38,3 +38,18 @@ it("tells of a change once the texts are in the new language, and no more once s
   await setLanguage("en");
   expect(seen).toEqual(["取消"]);
 });
+
+it("tells one function that listens twice twice, and once after one of the two has stopped", async () => {
+  const changed = vi.fn();
+  const [stop, stopOther] = [onLanguageChange(changed), onLanguageChange(changed)];
+  await setLanguage("zh-CN");
+  expect(changed).toHaveBeenCalledTimes(2);
+  stop();
+  await setLanguage("en");
+  expect(changed).toHaveBeenCalledTimes(3);
+  stopOther();
+  await setLanguage("zh-CN");
+  expect(changed).toHaveBeenCalledTimes(3);
+  // nor is it given the language, which i18next tells
+  expect(changed.mock.calls).toEqual([[], [], []]);
+});
