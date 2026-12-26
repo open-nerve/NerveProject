@@ -65,7 +65,7 @@ func retentionJob(w issueWorld, tx shared.TxManager, rows issueapp.DescriptionVe
 	return issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: p, Gate: p, Rows: rows, Tx: tx})
 }
 func retentionTx(w issueWorld) *requestProbe {
-	return &requestProbe{TxManager: newIssueJobTx(w.pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig})}
+	return &requestProbe{TxManager: newTransactions(w.pool, testDatabaseConfig).jobs}
 }
 
 // All seeded live rows tie on last_saved_at. Insert in reverse UUID order so

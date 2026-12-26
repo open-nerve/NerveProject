@@ -216,6 +216,6 @@ func TestNewAppNavigationJobCatalog(t *testing.T) {
 // the app's: the deletion events it publishes enqueue navigation.delete_rows
 // too.
 func navigationDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return navigation.New(navigation.Deps{Pool: pool, JobTx: newIssueJobTx(pool, cfg), RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
+	return navigation.New(navigation.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
 		DeleteBatch: cfg.Navigation.DeleteBatch, DeleteBudget: cfg.Navigation.DeleteBudget}).Jobs()
 }

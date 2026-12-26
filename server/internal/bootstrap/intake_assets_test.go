@@ -40,7 +40,7 @@ func assetRefused(t *testing.T, w issueWorld, name, method, path, body string, s
 }
 
 // attachedTo checks the account name lists item's attachments as want, in
-// any order (getIssueAttachments).
+// any order (listIssueAttachments).
 func attachedTo(t *testing.T, w issueWorld, name string, item uuid.UUID, want ...uuid.UUID) {
 	t.Helper()
 	var got []uuid.UUID

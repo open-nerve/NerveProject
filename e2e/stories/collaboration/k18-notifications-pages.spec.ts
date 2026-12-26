@@ -101,14 +101,14 @@ test("K18 (API): bob's notification archived and snoozed is listed with archived
   const shelved = noteOf(await notificationsSent(api, bob.token, slug, 2), "assignees").id;
   expect((await notificationUpdated(api, bob.token, shelved, { archived: true })).status).toBe(200);
   expect((await notificationUpdated(api, bob.token, shelved, { snoozed_till: tomorrow() })).status).toBe(200);
-  const listed = async (query: { archived: string; snoozed?: string }) =>
+  const listed = async (query: { archived: boolean; snoozed?: boolean }) =>
     (await listNotifications(api, bob.token, slug, query)).data.map((note) => note.id);
 
-  expect.soft(await listed({ archived: "true" }), "archived=true: it").toEqual([shelved]);
-  expect.soft(await listed({ archived: "false", snoozed: "false" }), "snoozed=false: not it").not.toContain(shelved);
-  expect.soft(await listed({ archived: "false", snoozed: "true" }), "snoozed=true: not it").not.toContain(shelved);
+  expect.soft(await listed({ archived: true }), "archived=true: it").toEqual([shelved]);
+  expect.soft(await listed({ archived: false, snoozed: false }), "snoozed=false: not it").not.toContain(shelved);
+  expect.soft(await listed({ archived: false, snoozed: true }), "snoozed=true: not it").not.toContain(shelved);
   expect
-    .soft(await notificationsListed(api, bob.token, slug, { archived: "true", snoozed: "true" }), "both true")
+    .soft(await notificationsListed(api, bob.token, slug, { archived: true, snoozed: true }), "both true")
     .toEqual({ status: 422, code: "validation_failed", errors: [{ field: "snoozed", code: "not_allowed" }] });
   expect
     .soft(await allNotificationsMarked(api, bob.token, slug, { archived: true }), "Mark all read, archived=true")

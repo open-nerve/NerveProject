@@ -1,7 +1,6 @@
 # notification 模块的接口（M7 设计 §5、P1c spec §2）。生成的 Go 代码在
 # server/internal/modules/notification/adapter/http/gen（make gen-go）。
-# 列表的筛选参数都声明为字符串，由 domain 解析（P1c spec §2.3，预检 re-84 I6）：
-# 声明为布尔时非法值由绑定回答 400，声明为数组时网页客户端要改序列化。
+# 列表的 tab、type 声明为字符串，由 domain 解析：type 声明为数组时网页客户端要改序列化。
 openapi: 3.1.0
 info:
   title: Nerve notification API
@@ -15,30 +14,24 @@ paths:
       tags: [notification]
       summary: List the caller's notifications in a workspace
       description: >-
-        The caller's own notifications in the workspace, for any active
-        member: those of the projects he reads now, archived ones too, and in
-        a project where he sees only his own work items, those of the work
-        items he created; what he reads now decides, not what he read when
-        they were sent. The newest first, by created_at, the moment of the
-        change, then by id, both descending. A notification sent late keeps
-        the moment of its change, so it can land on a page already read: the
-        first page's cursor does not tell whether there are new ones. The
-        filters are ANDed, but snoozed applies to the notifications not
-        archived: archived=true lists every archived one, snoozed or not.
-        Each is a string the server parses: a value that is none of those
-        listed, an empty type member or one given twice answers 422
+        The caller's own notifications in the workspace, for any active member:
+        those of the projects he reads now, archived ones too, and in a project
+        where he sees only his own work items, those of the work items he
+        created; what he reads now decides, not what he read when they were
+        sent. The newest first, by created_at, the moment of the change, then by
+        id, both descending. A notification sent late keeps the moment of its
+        change, so it can land on a page already read: the first page's cursor
+        does not tell whether there are new ones. The filters are ANDed, but
+        snoozed applies to the notifications not archived: archived=true lists
+        every archived one, snoozed or not. A tab or a type that is none of
+        those listed, an empty type member or one given twice answers 422
         validation_failed, invalid_format on that parameter; type with
-        tab=mentions, not_allowed on type; and snoozed=true with
-        archived=true, not_allowed on snoozed. An unknown parameter
-        answers 422 not_allowed on it, and a parameter given more than once
-        invalid_format. A cursor that does not decode answers 400 bad_request
-        on cursor; a limit that is not an integer, 400, and one outside
-        1–100, 422. A workspace that does not exist, is deleted, or of which
-        the caller is not an active member answers workspace.not_found. What
-        he reads and the page are read in one snapshot. data is each
-        notification's snapshot as it was sent, but for the ids of its
-        change, which NotificationChange answers as the caller reads them
-        now.
+        tab=mentions, not_allowed on type; and snoozed=true with archived=true,
+        not_allowed on snoozed. A workspace that does not exist, is deleted, or
+        of which the caller is not an active member answers
+        workspace.not_found. data is the work item and the change as they were
+        when the notification was sent, but for the ids of its change, which
+        NotificationChange answers as the caller reads them now.
       security: [{bearer: []}]
       x-problem-codes: [workspace.not_found, validation_failed, bad_request]
       parameters:
@@ -47,27 +40,32 @@ paths:
           description: >-
             all, the default: every notification but the mentions; mentions:
             the mentions alone (sender mentioned).
-          schema: {type: string, default: all}
+          schema:
+            $ref: '#/components/schemas/NotificationTab'
+            default: all
         - name: type
           in: query
           description: >-
-            Only in the all tab: the senders to list, a comma-separated set of
-            one or more of assigned, created and subscribed, each once, e.g.
-            assigned,created. Absent, every sender of the tab.
-          schema: {type: string}
+            Only in the all tab: the senders to list, one or more, each once,
+            separated by commas, e.g. assigned,created. Absent, every sender of
+            the tab.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/NotificationType'}
         - name: read
           in: query
           description: >-
             false lists the unread notifications alone, true the read ones
-            alone; absent, both. Only the strings true and false are allowed.
-          schema: {type: string}
+            alone; absent, both.
+          schema: {type: boolean}
         - name: archived
           in: query
           description: >-
             false, the default, lists the notifications that are not
-            archived, true every archived one, snoozed or not. Only the
-            strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+            archived, true every archived one, snoozed or not.
+          schema: {type: boolean, default: false}
         - name: snoozed
           in: query
           description: >-
@@ -76,8 +74,8 @@ paths:
             default, lists those that are not snoozed, those whose snooze is
             over among them; true the snoozed ones alone. With archived=true
             it applies to nothing: false is taken, true answers 422
-            not_allowed. Only the strings true and false are allowed.
-          schema: {type: string, default: 'false'}
+            not_allowed.
+          schema: {type: boolean, default: false}
         - $ref: '../common.yaml#/components/parameters/Limit'
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
@@ -100,12 +98,11 @@ paths:
         How many of the caller's notifications in the workspace, of those he
         sees as listNotifications lists them, are unread, not archived and
         not snoozed at the moment of the read (one whose snooze is over
-        counts): one count for each of its tabs. Any query parameter answers
-        422 not_allowed on it. A workspace that does not exist, is deleted,
-        or of which the caller is not an active member answers
-        workspace.not_found.
+        counts): one count for each of its tabs. A workspace that does not
+        exist, is deleted, or of which the caller is not an active member
+        answers workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, validation_failed]
+      x-problem-codes: [workspace.not_found]
       responses:
         '200':
           description: The two counts.
@@ -136,13 +133,12 @@ paths:
         sent while it runs may be marked. When a batch fails it answers that
         error, and the batches before it stay marked: asking again marks the
         rest. A tab or a type that listNotifications would refuse answers 422
-        validation_failed on it, snoozed true with archived true not_allowed
-        on snoozed, and any query parameter 422 not_allowed on it. A
-        workspace that does not exist, is deleted,
+        validation_failed on it, and snoozed true with archived true
+        not_allowed on snoozed. A workspace that does not exist, is deleted,
         or of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, validation_failed]
+      x-problem-codes: [workspace.not_found, validation_failed, server_busy]
       requestBody:
         required: true
         content:
@@ -182,9 +178,9 @@ paths:
         caller's own notification that he sees, and notification.not_found
         on any other. null for read or archived, or a value of another type,
         answers 400 bad_request. The notification is locked and the moment
-        read after the lock; a lock not had within the work items' lock wait
-        answers server_busy. The answer is the notification as
-        listNotifications answers it.
+        read after the lock; a wait for the lock that lasts too long answers
+        server_busy. The answer is the notification as listNotifications
+        answers it.
       security: [{bearer: []}]
       x-problem-codes: [notification.not_found, validation_failed, server_busy]
       requestBody:
@@ -231,7 +227,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -338,11 +335,7 @@ components:
     NotificationIssue:
       description: >-
         The work item as it was when the notification was sent: its name, its
-        number, its project's identifier, and its state's name and group, a
-        StateGroup of the project API (backlog, unstarted, started, completed
-        or cancelled), or triage, the group of the project's triage state, for
-        a work item in its project's intake (IssueDetail.intake), as a
-        submission's notifications have it.
+        number, its project's identifier, and its state's name and group.
       type: object
       additionalProperties: false
       required: [id, name, sequence_id, identifier, state_name, state_group]
@@ -360,7 +353,11 @@ components:
         state_name:
           type: string
         state_group:
+          description: >-
+            The group of its state (StateGroup), or triage for a work item that
+            is still in its project's intake (IssueDetail.intake).
           type: string
+          enum: [backlog, unstarted, started, completed, cancelled, triage]
     NotificationChange:
       description: >-
         The change the notification is of, as it was sent, but for its ids:

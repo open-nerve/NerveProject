@@ -19,7 +19,7 @@ import (
 // address and its state: pending, declined, accepted or deleted.
 func invitationNames(t *testing.T, pool *pgxpool.Pool) map[uuid.UUID]string {
 	t.Helper()
-	rows, err := pool.Query(pgtest.Soon(t), `SELECT i.id, w.slug || ' ' || i.email || ' ' || CASE WHEN i.accepted THEN 'accepted'
+	rows, err := pool.Query(pgtest.Soon(t), `SELECT i.id, w.slug || ' ' || i.email || ' ' || CASE WHEN i.deleted_at = i.responded_at THEN 'accepted'
 		WHEN i.deleted_at IS NOT NULL THEN 'deleted' WHEN i.responded_at IS NOT NULL THEN 'declined' ELSE 'pending' END
 		FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id`)
 	if err != nil {

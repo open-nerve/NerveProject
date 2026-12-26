@@ -27,9 +27,6 @@ type DeleteDraftUseCase interface {
 }
 
 func (h handler) ListDrafts(ctx context.Context, req gen.ListDraftsRequestObject) (gen.ListDraftsResponseObject, error) {
-	if err := checkDraftQuery(rawListQuery(ctx)); err != nil {
-		return nil, err
-	}
 	page, err := h.uc.ListDrafts.Execute(ctx, req.Slug, req.Params.Limit, req.Params.Cursor)
 	if err != nil {
 		return nil, err

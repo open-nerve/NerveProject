@@ -31,7 +31,7 @@ export class ArchivedIssues extends BaseIssuesStore<IArchivedIssuesFilter> {
       ...projectListQuery(toProjectFilters(filters?.richFilters ?? {}), filters?.displayFilters),
       limit: options.limit,
       ...options.query,
-      archived: "true",
+      archived: true,
     };
     return this.select({ ...scope, scope: "project", query }, options).fetchFirst();
   };

@@ -22,11 +22,11 @@ func filterArray(v []string) *[]string {
 	}
 	return &v
 }
-func grouping(v nullable.Nullable[string]) *string {
+func grouping(v nullable.Nullable[apigen.IssueListGroupField]) *string {
 	if v.IsNull() {
 		return nil
 	}
-	s := v.MustGet()
+	s := string(v.MustGet())
 	return &s
 }
 
@@ -38,8 +38,8 @@ func issuePreferencesIn(b *gen.ProjectPreferencesUpdate, p *domain.PreferencesPa
 			CycleID: filterAtoms(f.CycleID), ModuleID: filterAtoms(f.ModuleID)}
 	}
 	if d := b.DisplayFilters; d != nil {
-		p.DisplayFilters = &shared.ListDisplayFilters{Layout: d.Layout, GroupBy: grouping(d.GroupBy), SubGroupBy: grouping(d.SubGroupBy), OrderBy: d.OrderBy,
-			SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: d.Calendar.Layout, ShowWeekends: d.Calendar.ShowWeekends}}
+		p.DisplayFilters = &shared.ListDisplayFilters{Layout: string(d.Layout), GroupBy: grouping(d.GroupBy), SubGroupBy: grouping(d.SubGroupBy), OrderBy: string(d.OrderBy),
+			SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: shared.ListCalendar{Layout: string(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 	}
 	if d := b.DisplayProperties; d != nil {
 		p.DisplayProperties = &shared.ListDisplayProperties{Assignee: d.Assignee, StartDate: d.StartDate, DueDate: d.DueDate, Labels: d.Labels, Key: d.Key,
@@ -54,8 +54,10 @@ func issuePreferencesOut(p domain.Preferences, out *gen.ProjectPreferences) {
 		LabelID: filterArray(f.LabelID), AssigneeID: filterArray(f.AssigneeID), CreatedByID: filterArray(f.CreatedByID), MentionID: filterArray(f.MentionID),
 		SubscriberID: filterArray(f.SubscriberID), StartDate: filterArray(f.StartDate), TargetDate: filterArray(f.TargetDate),
 		CycleID: filterArray(f.CycleID), ModuleID: filterArray(f.ModuleID)}
-	out.DisplayFilters = apigen.IssueListDisplayFilters{Layout: d.Layout, GroupBy: orNull(d.GroupBy), SubGroupBy: orNull(d.SubGroupBy), OrderBy: d.OrderBy,
-		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups, Calendar: apigen.IssueListCalendar{Layout: d.Calendar.Layout, ShowWeekends: d.Calendar.ShowWeekends}}
+	out.DisplayFilters = apigen.IssueListDisplayFilters{Layout: apigen.IssueListDisplayFiltersLayout(d.Layout),
+		GroupBy: orNull((*apigen.IssueListGroupField)(d.GroupBy)), SubGroupBy: orNull((*apigen.IssueListGroupField)(d.SubGroupBy)), OrderBy: apigen.IssueListOrder(d.OrderBy),
+		SubIssue: d.SubIssue, ShowEmptyGroups: d.ShowEmptyGroups,
+		Calendar: apigen.IssueListCalendar{Layout: apigen.IssueListCalendarLayout(d.Calendar.Layout), ShowWeekends: d.Calendar.ShowWeekends}}
 	out.DisplayProperties = apigen.IssueListDisplayProperties{Assignee: v.Assignee, StartDate: v.StartDate, DueDate: v.DueDate, Labels: v.Labels, Key: v.Key,
 		Priority: v.Priority, State: v.State, SubIssueCount: v.SubIssueCount, Link: v.Link, AttachmentCount: v.AttachmentCount, CreatedOn: v.CreatedOn, UpdatedOn: v.UpdatedOn,
 		Cycle: v.Cycle, Modules: v.Modules}

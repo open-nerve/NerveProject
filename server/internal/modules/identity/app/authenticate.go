@@ -13,7 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// lastUsedInterval is how often a personal access token's last_used is
+// lastUsedInterval is how often a personal access token's last_used_at is
 // written at most (M2 design 3.5).
 const lastUsedInterval = time.Minute
 
@@ -90,9 +90,9 @@ func (a *Authenticate) personal(ctx context.Context, token string, now time.Time
 		return shared.Actor{}, err
 	}
 	staleBefore := now.Add(-lastUsedInterval)
-	if cred.LastUsed == nil || cred.LastUsed.Before(staleBefore) {
+	if cred.LastUsedAt == nil || cred.LastUsedAt.Before(staleBefore) {
 		if err := a.d.Touch.TouchAPIToken(ctx, cred.ID, now, staleBefore); err != nil {
-			a.d.Logger.WarnContext(ctx, "API token last_used not written",
+			a.d.Logger.WarnContext(ctx, "API token last_used_at not written",
 				slog.String("token_id", cred.ID.String()), slog.Any("error", err))
 		}
 	}
@@ -121,7 +121,7 @@ func sessionInvalid(cred SessionCredential, err error, userID uuid.UUID, now tim
 }
 
 // tokenInvalid judges a personal access token of userID the same way. A
-// token expires at its expired_at, like a session.
+// token expires at its expires_at, like a session.
 func tokenInvalid(cred APITokenCredential, err error, userID uuid.UUID, now time.Time) error {
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -132,7 +132,7 @@ func tokenInvalid(cred APITokenCredential, err error, userID uuid.UUID, now time
 		return unauthenticated(errPATMismatch)
 	case cred.Revoked:
 		return unauthenticated(errPATRevoked)
-	case cred.ExpiredAt != nil && !now.Before(*cred.ExpiredAt):
+	case cred.ExpiresAt != nil && !now.Before(*cred.ExpiresAt):
 		return unauthenticated(errPATExpired)
 	case !cred.UserActive:
 		return unauthenticated(errUserDeactivated)

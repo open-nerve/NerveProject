@@ -11,7 +11,7 @@ import {
   readProjectPreferences,
   slugFor,
 } from "../../fixtures/api";
-import { expectIssueCollection, expectIssuePage } from "../../fixtures/assert/issue";
+import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
 import { named, newAccount } from "../../fixtures/auth";
 import { instantKey } from "../../fixtures/instant";
 import { createIssue, issueRead, listIssues, searchIssues, updateIssue } from "../../fixtures/issues";
@@ -153,7 +153,7 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
       let cursor: string | undefined;
       await wanted.reduce(async (prior, id, n) => {
         await prior;
-        const page = await listIssues(api, admin.token, project.id, { order_by, limit: 1, sub_issue: "false", cursor });
+        const page = await listIssues(api, admin.token, project.id, { order_by, limit: 1, sub_issue: false, cursor });
         expectIssuePage(page, [id], 3, n < 2);
         seen.push(...(page.data ?? []).map((row) => row.id));
         expect(page.data?.[0]?.sub_issues_count).toBe(
@@ -168,7 +168,7 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
     });
   }, Promise.resolve());
   const range = await listIssues(api, admin.token, project.id, {
-    sub_issue: "false",
+    sub_issue: false,
     target_date: ["2026-10-01..2026-10-31"],
     group_by: "target_date",
   });
@@ -179,18 +179,16 @@ test("I4 (API): all ordering words traverse real second and terminal pages with 
   ]);
   expectIssuePage(
     await listIssues(api, admin.token, project.id, {
-      sub_issue: "false",
+      sub_issue: false,
       target_date: ["2026-10-01..2026-10-31", "..2026-10-02"],
     }),
     [r.id]
   );
-  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: "false", target_date: ["none"] }), [
-    q.id,
-  ]);
-  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: "false", start_date: ["none"] }), [r.id]);
+  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: false, target_date: ["none"] }), [q.id]);
+  expectIssuePage(await listIssues(api, admin.token, project.id, { sub_issue: false, start_date: ["none"] }), [r.id]);
   expectIssuePage(
     await listIssues(api, admin.token, project.id, {
-      sub_issue: "false",
+      sub_issue: false,
       target_date: ["2026-10-01..2026-10-02", "2026-10-03..2026-10-04"],
     }),
     []
@@ -244,7 +242,7 @@ test("I4 (API): link counts 0/1/2/2 traverse two limit-two pages in both directi
       });
     }, Promise.resolve());
     const before = await searchIssues(api, writer.token, slug, { q: `LINKS-${one.sequence_id}` });
-    expectIssueCollection(before, [one.id]);
+    expectIssueList(before, [one.id]);
     expect(before.data[0]?.link_count).toBe(1);
     expect(await issueRead(api, writer.token, one.id)).toMatchObject({ status: 200, issue: { link_count: 1 } });
     expect(await issueLinkDeleted(api, writer.token, removable.id)).toEqual({ status: 204 });
@@ -255,7 +253,7 @@ test("I4 (API): link counts 0/1/2/2 traverse two limit-two pages in both directi
     const detail = await issueRead(api, writer.token, one.id);
     expect(detail).toMatchObject({ status: 200, issue: { id: one.id, link_count: 0 } });
     const searched = await searchIssues(api, writer.token, slug, { q: `LINKS-${one.sequence_id}` });
-    expectIssueCollection(searched, [one.id]);
+    expectIssueList(searched, [one.id]);
     expect(searched.data[0]?.link_count).toBe(0);
     if (!("issue" in detail)) throw new Error("the linked issue detail is missing");
     expect(searched.data[0]?.link_count).toBe(detail.issue.link_count);

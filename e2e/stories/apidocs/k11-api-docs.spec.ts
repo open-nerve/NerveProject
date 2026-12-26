@@ -28,15 +28,15 @@ import { expect, test } from "../../fixtures/test";
 /** The document bin/nerve embeds, as the repository holds it. */
 const documentBytes = readFileSync(new URL("../../../server/internal/platform/apidoc/openapi.json", import.meta.url));
 const contract = JSON.parse(documentBytes.toString("utf8")) as {
-  paths: Record<string, Record<string, { summary?: string }>>;
+  paths: Record<string, Record<string, { summary?: string; "x-problem-codes"?: string[] }>>;
   webhooks: Record<string, unknown>;
 };
 const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
-/** Every operation of the document: its path and its summary. */
+/** Every operation of the document: its path, its summary and its problem codes. */
 const operations = Object.entries(contract.paths).flatMap(([route, item]) =>
   Object.entries(item)
     .filter(([method]) => methods.has(method))
-    .map(([, operation]) => ({ route, summary: operation.summary ?? "" }))
+    .map(([, operation]) => ({ route, summary: operation.summary ?? "", codes: operation["x-problem-codes"] ?? [] }))
 );
 /** The names of the document's webhooks: items, the events a webhook is sent. */
 const webhookNames = Object.keys(contract.webhooks);
@@ -261,14 +261,15 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   await expect.soft(docs, "signed out, the page stays").toHaveURL(`${origin}/api-docs?p3b-probe=${port}`);
   await expect(drawn(docs)).toBeVisible({ timeout: 30_000 });
 
-  // Every operation's path and summary, in the page's text at once; every webhooks: item, in the navigation by its
-  // name, each once; a few of them seen.
+  // Every operation's path, summary and problem codes, in the page's text at once; every webhooks: item, in the
+  // navigation by its name, each once; a few of them seen.
   const shown = await shownText(docs);
   const seen = {
     paths: [...new Set(operations.map(({ route }) => route.toLowerCase()))].filter(
       (route) => !shown.replaceAll(" ", "").includes(route)
     ),
     summaries: operations.map(({ summary }) => summary).filter((summary) => !shown.includes(squash(summary))),
+    codes: [...new Set(operations.flatMap(({ codes }) => codes))].filter((code) => !shown.includes(code)),
     webhooks: await webhooksListed(docs),
   };
   expect
@@ -276,7 +277,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
       seen,
       `what the page leaves out of ${operations.length} operations, and the ${webhookNames.length} webhooks its navigation lists`
     )
-    .toEqual({ paths: [], summaries: [], webhooks: webhookNames.toSorted() });
+    .toEqual({ paths: [], summaries: [], codes: [], webhooks: webhookNames.toSorted() });
   await Promise.all(
     [operations[0]?.summary ?? "", operations.at(-1)?.summary ?? "", "issue.updated"].map((text) =>
       expect.soft(docs.getByText(text).first(), `${text} shown`).toBeVisible()

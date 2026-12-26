@@ -37,7 +37,7 @@ func Users(ctx context.Context, cfg config.Config, logOut, out io.Writer, cmd Us
 	businessClock := newClock(cfg)
 	admin := identity.NewAdmin(identity.AdminDeps{
 		Pool:     pool,
-		Tx:       postgres.NewTxManager(pool, cfg.Database.CommitTimeout),
+		Tx:       newCommandTx(pool, cfg.Database),
 		Clock:    businessClock,
 		Logger:   logger,
 		Password: passwordHashing(cfg.Auth.Password),

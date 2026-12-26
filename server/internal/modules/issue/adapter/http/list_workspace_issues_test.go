@@ -63,9 +63,9 @@ func TestWorkspaceIssueListEnvelope(t *testing.T) {
 	}
 }
 
-// Each declared single-valued word given twice is 422 at binding, before
-// the token is checked; every other word reaches the use case's parser
-// whole, so a word the list does not take is 422 there, never dropped.
+// Which parameters the list takes, and how often, is the contract's, held
+// before the handler (the whole-program tests derive its cases); a value the
+// list does not take is the use case's 422 or 400.
 func TestWorkspaceIssueListQueryBoundary(t *testing.T) {
 	check := func(t *testing.T, query, token string, status int, field, code string) {
 		t.Helper()
@@ -84,28 +84,13 @@ func TestWorkspaceIssueListQueryBoundary(t *testing.T) {
 			t.Fatal(body)
 		}
 	}
-	singles := map[string]string{"project_id": webID.String(), "state_id": stateID.String(), "state_group": "started", "priority": "high",
-		"label_id": bugID.String(), "assignee_id": "me", "created_by_id": "me", "mention_id": "me", "subscriber_id": "me",
-		"sub_issue": "true", "order_by": "created_at", "limit": "1", "cursor": "bad"}
-	for field, value := range singles {
-		t.Run("duplicate/"+field, func(t *testing.T) {
-			query := field + "=" + url.QueryEscape(value) + "&" + field + "=" + url.QueryEscape(value)
-			check(t, query, "alice", 422, field, "not_allowed")
-			check(t, query, "", 422, field, "not_allowed")
-		})
-	}
 	for _, tt := range []struct {
 		query, field, code string
 		status             int
 	}{
-		{"group_by=priority", "group_by", "not_allowed", 422}, {"group_by=a&group_by=b", "group_by", "not_allowed", 422},
-		{"sub_group_by=priority", "sub_group_by", "not_allowed", 422}, {"group_key=high", "group_key", "not_allowed", 422},
-		{"sub_group_key=high", "sub_group_key", "not_allowed", 422}, {"cycle_id=none", "cycle_id", "not_allowed", 422},
-		{"module_id=none", "module_id", "not_allowed", 422}, {"archived=false", "archived", "not_allowed", 422},
-		{"relation=assigned", "relation", "not_allowed", 422}, {"unknown=x", "unknown", "not_allowed", 422},
 		{"project_id=wrong", "project_id", "not_allowed", 422}, {"start_date=2026-02-30", "start_date", "not_allowed", 422},
-		{"sub_issue=1", "sub_issue", "not_allowed", 422}, {"order_by=sequence_id", "order_by", "not_allowed", 422},
-		{"limit=no", "limit", "invalid_format", 400}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422},
+		{"order_by=sequence_id", "order_by", "not_allowed", 422},
+		{"limit=no", "limit", "invalid_format", 422}, {"limit=0", "limit", "out_of_range", 422}, {"limit=101", "limit", "out_of_range", 422},
 		{"cursor=bad", "cursor", "invalid_format", 400},
 	} {
 		t.Run(tt.query, func(t *testing.T) {

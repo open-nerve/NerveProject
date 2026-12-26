@@ -148,7 +148,6 @@ func TestConstraintAndIndexNames(t *testing.T) {
 		"workspace_member_invites_email_idx iw",
 		"workspace_member_invites_pkey iu",
 		"workspace_member_invites_pkey p",
-		"workspace_member_invites_responded_check c",
 		"workspace_member_invites_role_check c",
 		"workspace_member_invites_updated_by_id_fkey f n",
 		"workspace_member_invites_workspace_id_email_key iuw",
@@ -214,9 +213,9 @@ func TestChecksRejectCounterexamples(t *testing.T) {
 			"VALUES ('0199a2b4-0000-7000-8000-000000000007', '0199a2b4-0000-7000-8000-000000000005', " + user + ", 0, 'TABBED')",
 		// An accepted invitation and a declined one, each with its response's
 		// time, and a pending one.
-		"INSERT INTO workspace_member_invites (id, workspace_id, email, role, accepted, responded_at) VALUES " +
-			"('0199a2b4-0000-7000-8000-000000000008', '0199a2b4-0000-7000-8000-000000000005', 'élodie@exämple.com', 20, true, now()), " +
-			"('0199a2b4-0000-7000-8000-000000000009', '0199a2b4-0000-7000-8000-000000000005', 'bob@corp.com', 5, false, now())",
+		"INSERT INTO workspace_member_invites (id, workspace_id, email, role, responded_at, deleted_at) VALUES " +
+			"('0199a2b4-0000-7000-8000-000000000008', '0199a2b4-0000-7000-8000-000000000005', 'élodie@exämple.com', 20, now(), now()), " +
+			"('0199a2b4-0000-7000-8000-000000000009', '0199a2b4-0000-7000-8000-000000000005', 'bob@corp.com', 5, now(), NULL)",
 		"INSERT INTO workspace_member_invites (id, workspace_id, email) VALUES " +
 			"('0199a2b4-0000-7000-8000-00000000000a', '0199a2b4-0000-7000-8000-000000000005', 'carol@corp.com')",
 	} {
@@ -279,10 +278,6 @@ func TestChecksRejectCounterexamples(t *testing.T) {
 			"workspace_member_invites_email_check"},
 		{"an invitation's role 10", "UPDATE workspace_member_invites SET role = 10 WHERE email = 'carol@corp.com'", "workspace_member_invites_role_check"},
 		{"an invitation's role 0", "UPDATE workspace_member_invites SET role = 0 WHERE email = 'carol@corp.com'", "workspace_member_invites_role_check"},
-		{"accepted without a response", "UPDATE workspace_member_invites SET accepted = true WHERE email = 'carol@corp.com'",
-			"workspace_member_invites_responded_check"},
-		{"an acceptance's time removed", "UPDATE workspace_member_invites SET responded_at = NULL WHERE accepted",
-			"workspace_member_invites_responded_check"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

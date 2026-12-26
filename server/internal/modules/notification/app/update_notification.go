@@ -14,8 +14,8 @@ import (
 // on its workspace, the projects the caller reads there and the guest rule,
 // all before the lock; the business clock; the store's single read, lock
 // and write; the work items' names; and its transaction, read-write, READ
-// COMMITTED, each lock wait at most issue.write_lock_timeout, a wait ended
-// so answered as 503 server_busy (bootstrap's busyTx, spec 2.7 step 4).
+// COMMITTED, each lock wait at most database.lock_timeout, a wait ended so
+// answered as 503 server_busy (bootstrap's busyTx, spec 2.7 step 4).
 type UpdateNotificationDeps struct {
 	Authorizer shared.Authorizer
 	Readable   ReadableProjects

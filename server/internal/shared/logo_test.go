@@ -20,14 +20,13 @@ func TestLogoPropsCheck(t *testing.T) {
 		want []shared.FieldError
 	}{
 		{"no icon", shared.LogoProps{}, nil},
-		{"emoji", shared.LogoProps{InUse: s(shared.LogoInUseEmoji), Emoji: &shared.LogoEmoji{Value: s("128640"), URL: s("https://example.com/e.png")}}, nil},
+		{"emoji", shared.LogoProps{InUse: s(shared.LogoInUseEmoji), Emoji: &shared.LogoEmoji{Value: s("128640")}}, nil},
 		{"icon", shared.LogoProps{InUse: s(shared.LogoInUseIcon), Icon: &shared.LogoIcon{Name: s("home"), Color: s("#6d7b8a"), BackgroundColor: s("")}}, nil},
 		{"in_use other", shared.LogoProps{InUse: s("other")}, []shared.FieldError{{Field: "logo_props.in_use", Code: "invalid_format", Message: "must be emoji or icon"}}},
-		{"everything at once", shared.LogoProps{InUse: s(""), Emoji: &shared.LogoEmoji{Value: s("\x00"), URL: s("a\x00")},
+		{"everything at once", shared.LogoProps{InUse: s(""), Emoji: &shared.LogoEmoji{Value: s("a\x00")},
 			Icon: &shared.LogoIcon{Name: s("\x00"), Color: s("\x00"), BackgroundColor: s("\x00b")}}, []shared.FieldError{
 			{Field: "logo_props.in_use", Code: "invalid_format", Message: "must be emoji or icon"},
 			{Field: "logo_props.emoji.value", Code: "invalid_format", Message: nul},
-			{Field: "logo_props.emoji.url", Code: "invalid_format", Message: nul},
 			{Field: "logo_props.icon.name", Code: "invalid_format", Message: nul},
 			{Field: "logo_props.icon.color", Code: "invalid_format", Message: nul},
 			{Field: "logo_props.icon.background_color", Code: "invalid_format", Message: nul},

@@ -34,13 +34,13 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 // in UTC the 19th already; in the browser's Los Angeles the evening of the 18th
 const EXPIRES = "2026-10-19T04:00:00.000Z";
-const data: ApiTokenCreate = { label: "deploy", description: "ci", expired_at: EXPIRES };
+const data: ApiTokenCreate = { label: "deploy", description: "ci", expires_at: EXPIRES };
 const created: ApiTokenCreated = {
   id: "t-deploy",
   label: "deploy",
   description: "ci",
-  expired_at: EXPIRES,
-  last_used: null,
+  expires_at: EXPIRES,
+  last_used_at: null,
   created_at: "2026-10-11T00:00:00.000Z",
   token: "nrv_pat_deploy",
 };

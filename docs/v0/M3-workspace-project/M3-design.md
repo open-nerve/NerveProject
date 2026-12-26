@@ -383,7 +383,7 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
 - **接受、忽略**：`POST …/accept`、`POST …/decline`，要登录，请求体带令牌。登录账户的邮箱（规范化后）必须等于邀请的邮箱（Plane `views/workspace/invite.py:161-174`，GHSA-4vj8-p63v-8p24），不等时 403 `workspace.invitation_email_mismatch`，回答只说"这份邀请发给了另一个邮箱"，不含那个邮箱。已回应的邀请 409。
   - **接受最先锁住接收账户的行**（`FOR SHARE`，3.6 约定六）：在锁下重读 `is_active` 和邮箱，已停用答 401；邮箱的比较用锁下读到的邮箱，所以与改邮箱（`FOR UPDATE`）串行。
   - **忽略也最先以 `FOR SHARE` 锁住调用者的账户行**（3.6 约定一），在锁下读 `is_active` 和邮箱，已停用答 401，与邀请比较的是锁下的邮箱。忽略不让成员关系变多，锁账户行是为了两种回应一个形状、邮箱的核对相同，也为了不在工作区的锁之后再锁账户行：那样与停用死锁（复核 spike 16）。
-  - **邀请从不改变有效的成员关系**：他已是这个工作区的有效成员时，接受只消费这份邀请（记 `accepted = true`、`responded_at`，软删除），成员关系和角色都不变，回答 200 `Workspace`，`role` 是他不变的角色；页面照常进入工作区。角色只经 `updateWorkspaceMember` 改变，带着它的全部规则（不能改自己、唯一管理员、`DemoteToGuest`）。
+  - **邀请从不改变有效的成员关系**：他已是这个工作区的有效成员时，接受只消费这份邀请（同一刻记 `responded_at` 并软删除），成员关系和角色都不变，回答 200 `Workspace`，`role` 是他不变的角色；页面照常进入工作区。角色只经 `updateWorkspaceMember` 改变，带着它的全部规则（不能改自己、唯一管理员、`DemoteToGuest`）。
     - 为什么：Plane 对已存在的成员行无条件改角色（`views/workspace/invite.py:188-195`），不分有效还是已离开。它的 `reactivate_workspace_member` 只恢复成员关系、不动待接受的邀请，于是"恢复成员 → 另一位管理员离开 → 他接受旧的访客邀请"让工作区没有管理员，访客却仍是项目管理员（Codex S2）。登记差异。
   - **结束的成员关系不留下邀请**：移出成员、离开工作区在同一个事务里软删除这个工作区里发给他邮箱的待接受邀请（未回应、未删除）；停用对他全部的工作区做同样的事，已忽略的也删（3.9）。他要回来，得有一份新的邀请。
     - 这一步在已持有的工作区 N 之下，按全局顺序在改成员行之前（邀请在 `workspace_members` 之前）；他的邮箱经不加锁的 `MemberProfiles` 读（3.6 约定一）。`EndMemberships` 拒绝时它随整个事务回滚。
@@ -393,8 +393,8 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
   - **恢复以前的成员关系**：他在这个工作区有无效的成员行时，接受恢复那一行（`is_active`），角色改为邀请的角色；邀请的角色是访客时，同一个事务里 `DemoteToGuest`（他在这个工作区的项目成员行，含无效的，都改为访客，P4a 起）。
     - 为什么可以按邀请定角色：他原来不是有效成员，不在管理员的人数里，任何角色都不会减少管理员；他的项目成员关系仍无效，以后经添加、加入恢复时的角色按 3.6 约定六另定。
     - 访客时的 `DemoteToGuest` 让"工作区访客的项目角色都是访客"对无效的行也成立。它是承重的：加入恢复以前的项目行时角色以原来那一行为上限（3.5），没有这一步，他被改回成员之后加入，会带回做访客之前的高角色。
-  - 没有成员行时新建。邀请记 `accepted = true`、`responded_at`，并软删除（Plane 删除它，`:208`）。
-  - 忽略：记 `accepted = false`、`responded_at`，不删除；链接之后显示"已忽略"。
+  - 没有成员行时新建。邀请同一刻记 `responded_at` 并软删除（Plane 删除它，`:208`）；`accepted` 一列 2026-12-25 去掉（00061），接受过的由这两个时刻相同认出。
+  - 忽略：只记 `responded_at`，不删除；链接之后显示"已忽略"。
   - **已忽略的邀请仍占着这个邮箱**：部分唯一索引下，再邀请这个邮箱得到 422 `duplicate`，直到管理员删除它。Plane 相同（重复的邀请被 `ignore_conflicts` 静默跳过，`:111-114`）。成员页的邀请列表显示"已忽略"，管理员删除之后可以再邀请。
   - 接受不写 `profiles.last_workspace_id`（Plane 写，`:204-206`）：邀请页在接受之后经 `PATCH /api/v0/me/profile` 写入，与 `/create-workspace` 相同（3.14）。
 - **注册**（决策点 1，(a)）：`SignupPolicy` 扩展为 `AllowSignup(ctx, email string, invitation *SignupInvitation) (bool, error)`，不另加端口（M2 设计评审 M16）。`auth.signup_enabled` 为真时照旧允许；为假时，只有带着有效邀请、而注册邮箱（规范化后）等于邀请邮箱时允许。
@@ -669,13 +669,12 @@ M3 对 M2 设计 3.13 的两处补充：
 | `workspace_id` | `uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE` | — |
 | `email` | `varchar(255) NOT NULL`，`CHECK (email <> '' AND email = lower(email) AND email !~ '[[:space:]]')` | CHECK 新加：存规范化之后的邮箱（3.13），与 `users.email` 的 CHECK 相同（`server/migrations/sql/00001_identity_users.sql:8`） |
 | `role` | `smallint NOT NULL DEFAULT 5`，`CHECK (role IN (5, 15, 20))` | 同 4.3 |
-| `accepted` | `boolean NOT NULL DEFAULT false` | 默认值新加 |
-| `responded_at` | `timestamptz` | 照搬；`CONSTRAINT workspace_member_invites_responded_check CHECK (responded_at IS NOT NULL OR NOT accepted)` 新加 |
+| `responded_at` | `timestamptz` | 照搬 |
 | `created_by_id`、`updated_by_id`、`created_at`、`updated_at`、`deleted_at` | 同 4.2 | — |
 
 - **索引**：`workspace_member_invites_workspace_id_email_key ON (workspace_id, email) WHERE deleted_at IS NULL`（照搬；已忽略的邀请没有删除，仍占着这个邮箱，3.8）；`workspace_member_invites_email_idx ON (email) WHERE deleted_at IS NULL`（停用按邮箱删除发给它的邀请，3.9；注册策略按邀请的 id 读，不按邮箱）；`workspace_member_invites_workspace_id_idx ON (workspace_id)`（物理级联）。
 - **删除的列**：`token`（不存令牌，3.8）；`message`（没有写入方）。
-- spike：`accepted = true` 而 `responded_at` 为空、邮箱含大写，都被 CHECK 拒绝。
+- spike：邮箱含大写被 CHECK 拒绝。
 
 ### 4.5 `workspace_user_properties`（Plane 14 列 → 10 列）
 | 列 | 类型与约束 | 与 Plane 的差异 |
@@ -715,9 +714,8 @@ M3 对 M2 设计 3.13 的两处补充：
         (logo_props - array['in_use', 'emoji', 'icon']) = '{}'::jsonb
     AND (NOT logo_props ? 'in_use' OR logo_props -> 'in_use' IN ('"emoji"'::jsonb, '"icon"'::jsonb))
     AND (NOT logo_props ? 'emoji' OR CASE WHEN jsonb_typeof(logo_props -> 'emoji') = 'object' THEN
-            ((logo_props -> 'emoji') - array['value', 'url']) = '{}'::jsonb
+            ((logo_props -> 'emoji') - array['value']) = '{}'::jsonb
         AND (NOT (logo_props -> 'emoji') ? 'value' OR jsonb_typeof(logo_props -> 'emoji' -> 'value') = 'string')
-        AND (NOT (logo_props -> 'emoji') ? 'url' OR jsonb_typeof(logo_props -> 'emoji' -> 'url') = 'string')
       ELSE false END)
     AND (NOT logo_props ? 'icon' OR CASE WHEN jsonb_typeof(logo_props -> 'icon') = 'object' THEN
             ((logo_props -> 'icon') - array['name', 'color', 'background_color']) = '{}'::jsonb
@@ -941,11 +939,11 @@ labels
   - `email`：调用者是管理员或成员时是对方的邮箱，访客看到 `null`（与 Plane 相同，3.4）。`avatar_url` 在 M5 之前为 `null`。
   - 总体设计 3.6 补上这个例外（3.20，架构问题 11.3）。
 - `Workspace {id, name, slug, organization_size, timezone, logo_url, role, total_members, created_at, updated_at}`：`role` 是调用者的角色，`total_members` 是有效成员数（前端的工作区菜单和首页引导读它）。没有 `owner`（M2 交接第 11 节：`owner` 的类型"按接口再定"，结论是不定义）。
-- `WorkspaceInvitation {id, workspace_id, email, role, accepted, responded_at, created_at, created_by_id, token}`：`token` 由服务端算出，只有能管理邀请的人拿得到这个结构；页面用它拼链接。`responded_at` 有值而 `accepted` 为假就是"已忽略"。
+- `WorkspaceInvitation {id, workspace_id, email, role, responded_at, created_at, created_by_id, token}`：`token` 由服务端算出，只有能管理邀请的人拿得到这个结构；页面用它拼链接。`responded_at` 有值就是"已忽略"（接受过的已软删除，读不到）。
 - `InvitationPreview {id, role, declined, workspace_name, workspace_slug, workspace_logo_url}`：公开查看的视图，平铺工作区的三项（调用者读不了工作区本身）。**没有被邀请的邮箱**（决策点 1）。
 - `WorkspacePreferences {navigation_control_preference, navigation_project_limit}`。
 - `Project {id, workspace_id, name, description, identifier, network, project_lead_id, default_assignee_id, cycle_view, module_view, issue_views_view, intake_view, guest_view_all_features, archive_in, archived_at, logo_props, timezone, cover_image_url, member_role, sort_order, member_ids, created_at, updated_at}`：`member_role`、`sort_order` 是调用者的，不是成员时为 `null`。`ProjectUpdate` 是除 `id`、`workspace_id`、`archived_at`、`cover_image_url`、`member_role`、`sort_order`、`member_ids`、时间以外各字段的可选版本；可空的字段（`project_lead_id`、`default_assignee_id`）用 `nullable.Nullable` 区分"没传"和"清空"（M2 设计 3.12），规则见 3.19。
-- `logo_props`：`{in_use?: "emoji" | "icon", emoji?: {value?, url?}, icon?: {name?, color?, background_color?}}`，照前端的 `TLogoProps`（`web/packages/types/src/common.ts:21-32`）写成封闭的结构（不允许别的键），字段都可选，`{}` 表示没有图标（3.19）；数据库的 CHECK 与它相同（4.6）。
+- `logo_props`：`{in_use?: "emoji" | "icon", emoji?: {value?}, icon?: {name?, color?, background_color?}}`，封闭的结构（请求里不允许别的键），字段都可选，`{}` 表示没有图标（3.19）；数据库的 CHECK 与它相同（4.6）。前端的项目图标用契约生成的 `LogoProps`（`@nerve/api-client`）；`@nerve/types` 的 `TLogoProps` 只剩编辑器的标注块在用，它的 `emoji` 另有一个 `url`。
 - `ProjectMember {id, project_id, member_id, role, created_at}`：列表只含有效成员、且仍是工作区有效成员的人（Plane `views/project/member.py:156-169`）。查询只读 `project_members` 的有效行，不 JOIN `workspace_members`（别的模块的表，6.5）：约定三、六的不变式保证有效的项目成员仍是工作区的有效成员（项目一侧的增长锁住并确认工作区成员行，收缩连带结束项目成员关系，3.6）。
 - `ProjectPreferences {navigation: {default_tab, hide_in_more_menu}, sort_order}`：`default_tab` 取 `work_items`、`cycles`、`modules`、`views`、`intake` 之一（`core/components/navigation/use-navigation-items.ts:38-78`），`hide_in_more_menu` 是这些值的集合（不含 `work_items`）；`navigation` 整体替换。
 - `State {id, workspace_id, project_id, name, description, color, group, default, sequence, created_at, updated_at}`：`group` 在接口里不出现 `triage`（3.17）。没有 `order`。
@@ -1438,7 +1436,7 @@ R06 的来源记录只包含项目 ID、工作区 ID、最后有效归档类别�
 
 ### 8.5 CSP
 - 表情选择器的数据从本站提供（7.7），CSP 不放开外部来源（M2 交接第 10 节）。
-- 工作区图标、项目封面在 M5 之前没有外部图片（3.2）。项目的 `logo_props.emoji.url` 是 Plane 为自定义表情留的字段，M3 的页面不写它；接口按 5.2 的封闭结构接受它，但页面只渲染 `value`，不按它请求图片（P10 核对）。
+- 工作区图标、项目封面在 M5 之前没有外部图片（3.2）。项目的 `logo_props.emoji.url` 是 Plane 为自定义表情留的字段，从来没有程序写它、页面也不显示，2026-12-25 去掉（00062、00063），带它的请求答 400。
 
 ### 8.6 其他
 - **账户被盗之后**：重置密码撤销会话和 PAT（M2），但不撤销他以前发出的邀请（3.8）。README 的"账户被盗之后"加一步：在各工作区的成员页核对待接受的邀请，删除不认识的。
@@ -2328,6 +2326,6 @@ P4b 的 plan（`5740002c`）经预检：High 0、Medium 1、Low 2。预检的 M1
 - 覆盖的写：P4b 的修改、归档、恢复、删除项目，改项目的显示设置，添加、加入；以后按同一规则：P5b 的改项目成员的角色、移出项目成员、离开项目，P7a 的状态的写、P7b 的标签的写。
 - 关闭的问题：M1（添加持工作区的 S，删除工作区的 N 与它互斥，批量不再与它交错）；F-M3 的两个窗口（L1 在内）：连带持工作区的 N、在它之后读时刻，项目级的写都已提交或在等它，一个改变一个时刻对连带改写的每一列都成立（3.3）。
 - 不做：M1 的另一种修法（工作区的存储按 `id` 顺序批量锁成员行的 `LockWorkspaceMembers`）；B 的 `GREATEST`。
-- 代价（P4b 整分支评审的 I2 改正，负责人 2026-10-02 确认）：两边**不对称**。项目级的写取工作区行的 `FOR SHARE`；工作区一级的写取 `FOR NO KEY UPDATE`，今天是修改工作区、删除工作区、改成员的角色（连同降为访客）、接受邀请，以后还有移出、离开、恢复成员（P5a）和停用（P6）。只有共享锁持有一行时，PostgreSQL 让新的 `FOR SHARE` 立即取得，不排在等待中的 `FOR NO KEY UPDATE` 之后（评审的探针 B，PG 18）：项目级的写一个接一个、首尾相连时，工作区一级的写一直取不到锁，上界是它的请求期限（`server.request_timeout`，默认 15 秒），到期失败、回滚、什么都不写，可以重试。这个上界只对接口的请求成立（P5 的拆分时改正记录，负责人 2026-10-02 裁定只改记录、不改代码）：管理命令（P5a 的 `nerve workspaces reactivate-member`、P6 的 `nerve users deactivate`）没有请求期限，它们的上下文只在 SIGINT、SIGTERM 时取消（`cmd/nerve/main.go`），代码里也没有任何地方设 `lock_timeout`、`statement_timeout`；所以项目级的写连续重叠时，命令一直等到操作者中断，之后回滚、什么都不写，可以重试。README 的部署一节随 P5a 写明（8.7）。先锁后判定（约定二），被拒绝的请求也先取这把 S。按目前的负载风险很低：每个项目级的写持锁几毫秒，每个账户限速每分钟 1,200 次（约每秒 20 次），占用远不到一半，等待方很快遇到空档；负责人裁定不改代码。项目级的写之间 S 与 S 不冲突，不互相等待。
+- 代价（P4b 整分支评审的 I2 改正，负责人 2026-10-02 确认）：两边**不对称**。项目级的写取工作区行的 `FOR SHARE`；工作区一级的写取 `FOR NO KEY UPDATE`，今天是修改工作区、删除工作区、改成员的角色（连同降为访客）、接受邀请，以后还有移出、离开、恢复成员（P5a）和停用（P6）。只有共享锁持有一行时，PostgreSQL 让新的 `FOR SHARE` 立即取得，不排在等待中的 `FOR NO KEY UPDATE` 之后（评审的探针 B，PG 18）：项目级的写一个接一个、首尾相连时，工作区一级的写一直取不到锁，上界是等锁的期限（`database.lock_timeout`，默认 5 秒；2026-12-25 前是请求期限 15 秒），到期答 503 `server_busy`、回滚、什么都不写，可以重试。这个上界只对接口的请求成立（P5 的拆分时改正记录，负责人 2026-10-02 裁定只改记录、不改代码）：管理命令（P5a 的 `nerve workspaces reactivate-member`、P6 的 `nerve users deactivate`）没有请求期限，它们的上下文只在 SIGINT、SIGTERM 时取消（`cmd/nerve/main.go`），代码里也没有任何地方设 `lock_timeout`、`statement_timeout`；所以项目级的写连续重叠时，命令一直等到操作者中断，之后回滚、什么都不写，可以重试。README 的部署一节随 P5a 写明（8.7）。先锁后判定（约定二），被拒绝的请求也先取这把 S。按目前的负载风险很低：每个项目级的写持锁几毫秒，每个账户限速每分钟 1,200 次（约每秒 20 次），占用远不到一半，等待方很快遇到空档；负责人裁定不改代码。项目级的写之间 S 与 S 不冲突，不互相等待。
 - 范围（负责人 2026-10-02 确认）：本约定覆盖项目管理类的写，即上面列的 P4b、P5b、P7a、P7b 的写。M4 的工作项写入是最频繁的路径（agent 高频调用），**不默认沿用**：M4 的设计单独决定它取不取工作区的 S，并把上面的代价作为设计输入；取的话要说明工作区一级的写在那样的负载下怎样不被饿死。M4 的选择（M4 设计 3.5，决策点 1 负责人裁定 B，2026-10-17）：工作项一侧的写（草稿的写和发布草稿除外：它们仍先取工作区的 S，M4 设计 3.5 的代价二，M4 的 P8）不取工作区的 S，最先以 `FOR NO KEY UPDATE` 锁住项目行，取锁之前做不加锁的预检（判定拒绝的在那里答，不取行锁）；删除工作区在读时刻之前按 `id` 升序锁住它的全部项目（M4/P1a 起）。
 - 落点：3.3、3.6 约定二、约定五的论证、取锁表、6.5、6.7、9.3 的交错 4、13、17、11.2、第 12 节 P4b–P7b、第 15 节。测试在 P4b（spec 第 3 节第 13 条）。

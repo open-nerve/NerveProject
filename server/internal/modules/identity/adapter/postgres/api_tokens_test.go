@@ -36,7 +36,7 @@ func TestCreateAPIToken(t *testing.T) {
 	mustCreate(t, s, u)
 	expires := now.Add(7 * 24 * time.Hour)
 	n := newToken(u.ID, "deploy", now)
-	n.Description, n.ExpiredAt = "ci", &expires
+	n.Description, n.ExpiresAt = "ci", &expires
 
 	mustCreateToken(t, s, n)
 
@@ -45,7 +45,7 @@ func TestCreateAPIToken(t *testing.T) {
 	var expired, lastUsed, deleted *time.Time
 	var createdBy, updatedBy *uuid.UUID
 	var created, updated time.Time
-	err := pool.QueryRow(context.Background(), `SELECT token_hash, label, description, expired_at, last_used, deleted_at,
+	err := pool.QueryRow(context.Background(), `SELECT token_hash, label, description, expires_at, last_used_at, deleted_at,
 		created_by_id, updated_by_id, created_at, updated_at FROM api_tokens WHERE id = $1 AND user_id = $2`, n.ID, u.ID).
 		Scan(&hash, &label, &description, &expired, &lastUsed, &deleted, &createdBy, &updatedBy, &created, &updated)
 	if err != nil {
@@ -148,7 +148,7 @@ func TestListAPITokensReadsEveryField(t *testing.T) {
 	mustCreate(t, s, u)
 	expires := now.Add(time.Hour)
 	n := newToken(u.ID, "deploy", now)
-	n.Description, n.ExpiredAt = "ci", &expires
+	n.Description, n.ExpiresAt = "ci", &expires
 	mustCreateToken(t, s, n)
 	used := now.Add(time.Minute)
 	if err := s.TouchAPIToken(context.Background(), n.ID, used, used.Add(-time.Minute)); err != nil {
@@ -161,8 +161,8 @@ func TestListAPITokensReadsEveryField(t *testing.T) {
 		t.Fatalf("ListAPITokens() = %+v, %v; want one token", got, err)
 	}
 	tok := got[0]
-	if tok.ID != n.ID || tok.Label != "deploy" || tok.Description != "ci" || tok.ExpiredAt == nil || !tok.ExpiredAt.Equal(expires) ||
-		tok.LastUsed == nil || !tok.LastUsed.Equal(used) || !tok.CreatedAt.Equal(now) {
+	if tok.ID != n.ID || tok.Label != "deploy" || tok.Description != "ci" || tok.ExpiresAt == nil || !tok.ExpiresAt.Equal(expires) ||
+		tok.LastUsedAt == nil || !tok.LastUsedAt.Equal(used) || !tok.CreatedAt.Equal(now) {
 		t.Errorf("ListAPITokens() = %+v", tok)
 	}
 }
@@ -201,7 +201,7 @@ func TestAPITokenCredentials(t *testing.T) {
 	mustCreate(t, s, u)
 	expires := now.Add(time.Hour)
 	n := newToken(u.ID, "deploy", now)
-	n.ExpiredAt = &expires
+	n.ExpiresAt = &expires
 	mustCreateToken(t, s, n)
 	// Another account with its own token, always in the opposite state: a
 	// read reports the state of its token's owner, never another account's.
@@ -234,10 +234,10 @@ func TestAPITokenCredentials(t *testing.T) {
 	byID, err2 := s.APITokenByID(context.Background(), n.ID)
 	bobsCredentials(false)
 
-	want := app.APITokenCredential{ID: n.ID, UserID: u.ID, ExpiredAt: &expires, UserActive: true}
+	want := app.APITokenCredential{ID: n.ID, UserID: u.ID, ExpiresAt: &expires, UserActive: true}
 	for _, got := range []app.APITokenCredential{byHash, byID} {
-		if got.ID != want.ID || got.UserID != want.UserID || got.ExpiredAt == nil || !got.ExpiredAt.Equal(expires) ||
-			got.LastUsed != nil || got.Revoked || !got.UserActive {
+		if got.ID != want.ID || got.UserID != want.UserID || got.ExpiresAt == nil || !got.ExpiresAt.Equal(expires) ||
+			got.LastUsedAt != nil || got.Revoked || !got.UserActive {
 			t.Errorf("credential = %+v, want %+v", got, want)
 		}
 	}
@@ -268,13 +268,13 @@ func TestAPITokenCredentials(t *testing.T) {
 		t.Errorf("after revoke and deactivate: by hash %+v, by id %+v, %v", byHash, byID, err)
 	}
 	for _, got := range []app.APITokenCredential{byHash, byID} {
-		if got.LastUsed == nil || !got.LastUsed.Equal(used) {
-			t.Errorf("credential last used = %v, want %v", got.LastUsed, used)
+		if got.LastUsedAt == nil || !got.LastUsedAt.Equal(used) {
+			t.Errorf("credential last used = %v, want %v", got.LastUsedAt, used)
 		}
 	}
 }
 
-// last_used is written at most once a minute, and using a token changes
+// last_used_at is written at most once a minute, and using a token changes
 // nothing else of it (M2 design 3.5).
 func TestTouchAPIToken(t *testing.T) {
 	s, pool := newStore(t)
@@ -288,14 +288,14 @@ func TestTouchAPIToken(t *testing.T) {
 	lastUsed := func() time.Time {
 		t.Helper()
 		var used, otherUsed *time.Time
-		if err := pool.QueryRow(context.Background(), "SELECT last_used FROM api_tokens WHERE id = $1", other.ID).Scan(&otherUsed); err != nil {
+		if err := pool.QueryRow(context.Background(), "SELECT last_used_at FROM api_tokens WHERE id = $1", other.ID).Scan(&otherUsed); err != nil {
 			t.Fatal(err)
 		}
 		if otherUsed != nil {
-			t.Errorf("the other token's last_used = %v, want it never used", otherUsed)
+			t.Errorf("the other token's last_used_at = %v, want it never used", otherUsed)
 		}
 		var updated time.Time
-		if err := pool.QueryRow(context.Background(), "SELECT last_used, updated_at FROM api_tokens WHERE id = $1", n.ID).Scan(&used, &updated); err != nil {
+		if err := pool.QueryRow(context.Background(), "SELECT last_used_at, updated_at FROM api_tokens WHERE id = $1", n.ID).Scan(&used, &updated); err != nil {
 			t.Fatal(err)
 		}
 		if !updated.Equal(now) {
@@ -316,19 +316,19 @@ func TestTouchAPIToken(t *testing.T) {
 
 	touch(first)
 	if got := lastUsed(); !got.Equal(first) {
-		t.Errorf("last_used after the first use = %v, want %v", got, first)
+		t.Errorf("last_used_at after the first use = %v, want %v", got, first)
 	}
 	touch(first.Add(59 * time.Second))
 	if got := lastUsed(); !got.Equal(first) {
-		t.Errorf("last_used after a use within the minute = %v, want it still %v", got, first)
+		t.Errorf("last_used_at after a use within the minute = %v, want it still %v", got, first)
 	}
-	// Exactly a minute on, last_used equals stale_before: not older, no write.
+	// Exactly a minute on, last_used_at equals stale_before: not older, no write.
 	touch(first.Add(time.Minute))
 	if got := lastUsed(); !got.Equal(first) {
-		t.Errorf("last_used a minute on = %v, want it still %v", got, first)
+		t.Errorf("last_used_at a minute on = %v, want it still %v", got, first)
 	}
 	touch(first.Add(61 * time.Second))
 	if got := lastUsed(); !got.Equal(first.Add(61 * time.Second)) {
-		t.Errorf("last_used after the minute = %v, want %v", got, first.Add(61*time.Second))
+		t.Errorf("last_used_at after the minute = %v, want %v", got, first.Add(61*time.Second))
 	}
 }

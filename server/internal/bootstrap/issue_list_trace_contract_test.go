@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -15,15 +16,15 @@ import (
 // A shallow copy, float conversion or loss of typed nil would corrupt replay.
 func TestIssueListTraceArguments(t *testing.T) {
 	id := uuid.NewV7()
-	n, s := int64(math.MaxInt64), "cursor"
+	n, s, day := int64(math.MaxInt64), "cursor", time.Date(2026, 10, 12, 0, 0, 0, 0, time.UTC)
 	input := []any{nil, id, &id, &n, &s, int32(51), true, "text", []uuid.UUID{id}, []bool{true}, []string{"A"},
 		(*uuid.UUID)(nil), (*int64)(nil), (*string)(nil), []uuid.UUID(nil), []bool(nil), []string(nil), []uuid.UUID{}, []bool{}, []string{},
-		[]int64{math.MaxInt64, 9007199254740993}, []int64(nil), []int64{}}
+		[]int64{math.MaxInt64, 9007199254740993}, []int64(nil), []int64{}, &day, (*time.Time)(nil)}
 	copy, err := copyListArgs(input)
 	if err != nil || !reflect.DeepEqual(input, copy) {
 		t.Fatalf("typed replay %v: %#v", err, copy)
 	}
-	id, n, s = uuid.NewV7(), 0, "changed"
+	id, n, s, day = uuid.NewV7(), 0, "changed", time.Time{}
 	input[8].([]uuid.UUID)[0] = id
 	input[9].([]bool)[0] = false
 	input[10].([]string)[0] = s
@@ -31,7 +32,7 @@ func TestIssueListTraceArguments(t *testing.T) {
 	if got := copy[20].([]int64); got[0] != math.MaxInt64 || got[1] != 9007199254740993 {
 		t.Fatal("captured integer counts aliased or rounded", got)
 	}
-	if *copy[2].(*uuid.UUID) == id || *copy[3].(*int64) != math.MaxInt64 || *copy[4].(*string) != "cursor" || copy[8].([]uuid.UUID)[0] == id || !copy[9].([]bool)[0] || copy[10].([]string)[0] != "A" {
+	if *copy[2].(*uuid.UUID) == id || *copy[3].(*int64) != math.MaxInt64 || *copy[4].(*string) != "cursor" || copy[23].(*time.Time).IsZero() || copy[8].([]uuid.UUID)[0] == id || !copy[9].([]bool)[0] || copy[10].([]string)[0] != "A" {
 		t.Fatal("captured pointers/arrays alias the caller")
 	}
 	if _, err := copyListArgs([]any{struct{ Value int }{1}}); err == nil {

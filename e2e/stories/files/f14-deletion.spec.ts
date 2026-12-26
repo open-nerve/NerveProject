@@ -37,8 +37,8 @@ test("F14 (API): comment and draft deletion stamp their files without changing l
         [draftAsset, w.owner.token],
       ] as const
     ).map(async ([asset, token]) => {
-      const result = await api.GET("/api/v0/assets/{id}", {
-        params: { path: { id: asset.id } },
+      const result = await api.GET("/api/v0/assets/{asset_id}", {
+        params: { path: { asset_id: asset.id } },
         headers: bearer(token),
       });
       expect(result.response.status).toBe(404);
@@ -51,11 +51,13 @@ test("F14 (API): comment and draft deletion stamp their files without changing l
   expect(await readFile(api, w.owner.token, neighbor.id)).toEqual(Buffer.from("real attachment bytes"));
   const headers = bearer(w.owner.token);
   expect(
-    (await api.DELETE("/api/v0/assets/{id}", { params: { path: { id: neighbor.id } }, headers })).response.status
+    (await api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: neighbor.id } }, headers })).response
+      .status
   ).toBe(204);
   const deleted = await snapshot();
   expect(
-    (await api.DELETE("/api/v0/assets/{id}", { params: { path: { id: neighbor.id } }, headers })).response.status
+    (await api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: neighbor.id } }, headers })).response
+      .status
   ).toBe(204);
   expect(await snapshot()).toEqual(deleted);
   expect(

@@ -131,7 +131,7 @@ fileStory(
         new_value: null,
       });
     const remove = () =>
-      api.DELETE("/api/v0/assets/{id}", { params: { path: { id: a.id } }, headers: bearer(w.other.token) });
+      api.DELETE("/api/v0/assets/{asset_id}", { params: { path: { asset_id: a.id } }, headers: bearer(w.other.token) });
     expect((await remove()).response.status).toBe(204);
     const tombstone = await assetRows(db, [a.id]);
     expect(tombstone[0]).toMatchObject({ is_deleted: true, deleted_by_id: w.other.id });
@@ -146,8 +146,8 @@ fileStory(
     expect(deleted.filter(({ verb }) => verb === "deleted")).toMatchObject([
       { old_identifier: a.id, new_identifier: null, actor_id: w.other.id, old_value: null, new_value: null },
     ]);
-    const refused = await api.GET("/api/v0/assets/{id}/content", {
-      params: { path: { id: a.id } },
+    const refused = await api.GET("/api/v0/assets/{asset_id}/content", {
+      params: { path: { asset_id: a.id } },
       headers: bearer(w.owner.token),
     });
     expect(refused.response.status).toBe(404);

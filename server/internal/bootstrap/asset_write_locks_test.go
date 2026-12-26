@@ -43,18 +43,18 @@ var assetWrites = []assetWrite{
 		request: func(_ *testing.T, _ issueWorld, draft uuid.UUID) (string, string, uuid.UUID) {
 			return "/api/v0/assets", assetPrepareBody("DRAFT_ISSUE_ATTACHMENT", assetScopeBody("draft", draft), "order.txt", "text/plain", 5), uuid.Nil()
 		}},
-	{op: "deleteAsset", method: http.MethodDelete, path: "/api/v0/assets/{id}", want: http.StatusNoContent, assets: []int{1},
+	{op: "deleteAsset", method: http.MethodDelete, path: "/api/v0/assets/{asset_id}", want: http.StatusNoContent, assets: []int{1},
 		request: func(t *testing.T, w issueWorld, draft uuid.UUID) (string, string, uuid.UUID) {
 			id := prepareAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", assetScopeBody("draft", draft), "order.txt", "text/plain", 5).Asset.ID
 			return "/api/v0/assets/" + id.String(), "", id
 		}},
-	{op: "completeAsset", method: http.MethodPost, path: "/api/v0/assets/{id}/complete", want: http.StatusOK, assets: []int{1, 1},
+	{op: "completeAsset", method: http.MethodPost, path: "/api/v0/assets/{asset_id}/complete", want: http.StatusOK, assets: []int{1, 1},
 		request: func(t *testing.T, w issueWorld, draft uuid.UUID) (string, string, uuid.UUID) {
 			prepared := prepareAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", assetScopeBody("draft", draft), "order.txt", "text/plain", 5)
 			putAssetHTTP(t, w, prepared, []byte("order"), http.StatusNoContent)
 			return completeAssetPath(prepared.Asset.ID), `{}`, prepared.Asset.ID
 		}},
-	{op: "duplicateAsset", method: http.MethodPost, path: "/api/v0/assets/{id}/duplicate", want: http.StatusCreated, assets: []int{1, 2},
+	{op: "duplicateAsset", method: http.MethodPost, path: "/api/v0/assets/{asset_id}/duplicate", want: http.StatusCreated, assets: []int{1, 2},
 		request: func(t *testing.T, w issueWorld, draft uuid.UUID) (string, string, uuid.UUID) {
 			scope := assetScopeBody("draft", draft)
 			id := uploadedAssetHTTP(t, w, "alice", "DRAFT_ISSUE_ATTACHMENT", scope, "order.txt", "text/plain", []byte("order")).Asset.ID

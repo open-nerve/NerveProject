@@ -16,7 +16,7 @@ func TestDurationBudgetsRejectOverflow(t *testing.T) {
 		name, firstKey, secondKey, errorKey string
 		limit                               time.Duration
 	}{
-		{"issue write", "NERVE_ISSUE__WRITE_GATE__MAX_WAIT", "NERVE_ISSUE__WRITE_LOCK_TIMEOUT", "issue.write_lock_timeout:", 15 * time.Second},
+		{"issue write", "NERVE_ISSUE__WRITE_GATE__MAX_WAIT", "NERVE_DATABASE__LOCK_TIMEOUT", "database.lock_timeout:", 15 * time.Second},
 		{"refresh", "NERVE_DATABASE__COMMIT_TIMEOUT", "NERVE_AUTH__REFRESH_DEADLINE", "auth.refresh_deadline:", 8 * time.Second},
 	} {
 		for _, tt := range []struct {

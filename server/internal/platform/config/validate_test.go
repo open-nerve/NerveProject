@@ -21,7 +21,7 @@ func validConfig() Config {
 			MaxBodyBytes:      1 << 20,
 			TrustedProxies:    []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("2001:db8::/32")},
 		},
-		Database: DatabaseConfig{URL: "postgres://nerve:secret@localhost:5432/nerve", MaxConns: 10, CommitTimeout: 2 * time.Second},
+		Database: DatabaseConfig{URL: "postgres://nerve:secret@localhost:5432/nerve", MaxConns: 10, CommitTimeout: 2 * time.Second, LockTimeout: 3 * time.Second},
 		Auth: AuthConfig{
 			SignupEnabled:          true,
 			AccessTokenTTL:         15 * time.Minute,
@@ -57,9 +57,8 @@ func validConfig() Config {
 		Instance:  InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 		// Each unlike its default and every other key's value, and not the
 		// start of one, so that a key logged from the wrong field shows.
-		Cleanup: CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: 47 * time.Minute, ExpireLogsBatch: 971, ExpireLogsBudget: 37 * time.Second},
-		Issue: IssueConfig{TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, WriteGate: WriteGateConfig{PerProject: 9, MaxWait: 1500 * time.Millisecond, MaxQueue: 32},
-			WriteLockTimeout: 3 * time.Second},
+		Cleanup:      CleanupConfig{PurgeAfter: 1440 * time.Hour, PurgeInterval: 24 * time.Hour, PurgeBatch: 1000, ExpireLogsInterval: 47 * time.Minute, ExpireLogsBatch: 971, ExpireLogsBudget: 37 * time.Second},
+		Issue:        IssueConfig{TrimVersionsInterval: 24 * time.Hour, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, AutoArchiveInterval: 24 * time.Hour, WriteGate: WriteGateConfig{PerProject: 9, MaxWait: 1500 * time.Millisecond, MaxQueue: 32}},
 		Planning:     PlanningConfig{DeleteBatch: 997, DeleteBudget: 43 * time.Second, FreezeInterval: 53 * time.Minute},
 		Notification: NotificationConfig{DeleteBatch: 991, DeleteBudget: 41 * time.Second},
 		Navigation:   NavigationConfig{DeleteBatch: 983, DeleteBudget: 39 * time.Second},
@@ -101,6 +100,7 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"database.url: is required",
 		"database.max_conns: must be at least 1, got 0",
 		"database.commit_timeout: must be positive, got 0s",
+		"database.lock_timeout: must be positive, got 0s",
 		"webhook.retry_delays: must list from 1 to 10 delays, got 0",
 		"webhook.disable_after: must be from 1s to 720h0m0s, got 0s",
 		"webhook.relink_interval: must be from 1s to 1h0m0s, got 0s",
@@ -145,7 +145,6 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"issue.write_gate.per_project: must be at least 1, got 0",
 		"issue.write_gate.max_wait: must be positive, got 0s",
 		"issue.write_gate.max_queue: must not be negative, got -1",
-		"issue.write_lock_timeout: must be positive, got 0s",
 		"planning.delete_batch: must be from 1 to 2147483647, got 0",
 		"planning.delete_budget: must be positive and leave 5s before duration overflow, got 0s",
 		"planning.freeze_interval: must be at least 1s, got 0s",
@@ -285,21 +284,21 @@ func TestValidateCrossKeyRules(t *testing.T) {
 			want:   "ratelimit.ipv6_prefix_len: must be from 1 to 128, got 129",
 		},
 		{
-			// A write may wait max_wait at the gate and then its lock
+			// A write may wait max_wait at the gate and then the lock
 			// timeout for a lock, and must still answer 503 before its
 			// request's deadline (M4 design 3.5, 11.11).
 			name:   "gate wait and lock timeout reaching the request timeout",
-			change: func(c *Config) { c.Issue.WriteLockTimeout = 13500 * time.Millisecond },
-			want:   "issue.write_lock_timeout: plus issue.write_gate.max_wait (1.5s) must be less than server.request_timeout (15s), got 13.5s",
+			change: func(c *Config) { c.Database.LockTimeout = 13500 * time.Millisecond },
+			want:   "database.lock_timeout: plus issue.write_gate.max_wait (1.5s) must be less than server.request_timeout (15s), got 13.5s",
 		},
 		{
 			// Each wait alone is well under the request timeout.
 			name: "gate wait and lock timeout past the request timeout",
 			change: func(c *Config) {
 				c.Issue.WriteGate.MaxWait = 11 * time.Second
-				c.Issue.WriteLockTimeout = 5 * time.Second
+				c.Database.LockTimeout = 5 * time.Second
 			},
-			want: "issue.write_lock_timeout: plus issue.write_gate.max_wait (11s) must be less than server.request_timeout (15s), got 5s",
+			want: "database.lock_timeout: plus issue.write_gate.max_wait (11s) must be less than server.request_timeout (15s), got 5s",
 		},
 	}
 	for _, tt := range tests {
@@ -369,11 +368,11 @@ func TestValidateAcceptsTheWriteGatesMinimums(t *testing.T) {
 	}
 }
 
-// A write's gate wait and lock timeout may together come up to just under
-// the request timeout.
+// The write gate's wait and the lock timeout may together come up to just
+// under the request timeout.
 func TestValidateAcceptsWriteWaitsJustUnderTheRequestTimeout(t *testing.T) {
 	cfg := validConfig()
-	cfg.Issue.WriteLockTimeout = cfg.Server.RequestTimeout - cfg.Issue.WriteGate.MaxWait - time.Millisecond
+	cfg.Database.LockTimeout = cfg.Server.RequestTimeout - cfg.Issue.WriteGate.MaxWait - time.Millisecond
 	if err := cfg.validate(); err != nil {
 		t.Errorf("validate() = %v, want nil", err)
 	}

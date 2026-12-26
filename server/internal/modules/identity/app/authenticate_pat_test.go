@@ -48,14 +48,14 @@ func newPATAuthenticateLogging(cred app.APITokenCredential) (*app.Authenticate, 
 
 func validToken() app.APITokenCredential {
 	expires := now.Add(time.Hour)
-	return app.APITokenCredential{ID: tokenID, UserID: userID, ExpiredAt: &expires, UserActive: true}
+	return app.APITokenCredential{ID: tokenID, UserID: userID, ExpiresAt: &expires, UserActive: true}
 }
 
-// A token without expired_at never expires, as Plane creates it by default;
+// A token without expires_at never expires, as Plane creates it by default;
 // the tests below use one that expires in an hour.
 func TestAuthenticateAPAT(t *testing.T) {
 	cred := validToken()
-	cred.ExpiredAt = nil
+	cred.ExpiresAt = nil
 	uc, tokens, access, sessions := newPATAuthenticate(cred)
 
 	actor, err := uc.Execute(context.Background(), samplePAT().String())
@@ -67,13 +67,13 @@ func TestAuthenticateAPAT(t *testing.T) {
 		t.Errorf("lookups = %q, access tokens verified %d, sessions read %d; want one lookup by hash, no JWT, no session",
 			tokens.log.calls, len(access.verifiedAt), len(sessions.credentials))
 	}
-	// Never used before: last_used is written, at the clock's time.
+	// Never used before: last_used_at is written, at the clock's time.
 	if want := []touch{{tokenID, now, now.Add(-time.Minute)}}; len(tokens.touches) != 1 || tokens.touches[0] != want[0] {
 		t.Errorf("touches = %+v, want %+v", tokens.touches, want)
 	}
 }
 
-// last_used is written at most once a minute (M2 design 3.5): not when it
+// last_used_at is written at most once a minute (M2 design 3.5): not when it
 // is less than a minute old.
 func TestAuthenticateAPATTouchesAtMostOnceAMinute(t *testing.T) {
 	for _, tt := range []struct {
@@ -88,7 +88,7 @@ func TestAuthenticateAPATTouchesAtMostOnceAMinute(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cred := validToken()
 			used := now.Add(-tt.used)
-			cred.LastUsed = &used
+			cred.LastUsedAt = &used
 			uc, tokens, _, _ := newPATAuthenticate(cred)
 
 			if _, err := uc.Execute(context.Background(), samplePAT().String()); err != nil {
@@ -113,7 +113,7 @@ func TestAuthenticateRejectsAPAT(t *testing.T) {
 		{"malformed", domain.PATPrefix + "AAAA", nil, "personal access token is malformed", false},
 		{"unknown", func() string { p := samplePAT(); p[0]++; return p.String() }(), nil, "personal access token does not exist", true},
 		{"revoked", "", func(c *app.APITokenCredential) { c.Revoked = true }, "personal access token is revoked", true},
-		{"expiring now", "", func(c *app.APITokenCredential) { c.ExpiredAt = &now }, "personal access token has expired", true},
+		{"expiring now", "", func(c *app.APITokenCredential) { c.ExpiresAt = &now }, "personal access token has expired", true},
 		{"of a deactivated account", "", func(c *app.APITokenCredential) { c.UserActive = false }, "account is deactivated", true},
 		{"of another account", "", func(c *app.APITokenCredential) { c.UserID = other }, "", true},
 	}
@@ -163,7 +163,7 @@ func TestAuthenticateAPATDatabaseFailureIsNot401(t *testing.T) {
 	}
 }
 
-// last_used is best effort (M2 design 3.6): a write that fails is a warning
+// last_used_at is best effort (M2 design 3.6): a write that fails is a warning
 // with the token's id and the error, never the token, and the token still
 // authenticates.
 func TestAuthenticateAPATWhoseLastUsedIsNotWritten(t *testing.T) {
@@ -176,7 +176,7 @@ func TestAuthenticateAPATWhoseLastUsedIsNotWritten(t *testing.T) {
 		t.Errorf("Execute() = %+v, %v after %d touches; want the token's account after one", actor, err, len(tokens.touches))
 	}
 	out := logs.String()
-	if !strings.Contains(out, `"level":"WARN","msg":"API token last_used not written","token_id":"`+tokenID.String()+`","error":"connection refused"`) {
+	if !strings.Contains(out, `"level":"WARN","msg":"API token last_used_at not written","token_id":"`+tokenID.String()+`","error":"connection refused"`) {
 		t.Errorf("logs = %s, want the warning with token_id and the error", out)
 	}
 	pat := samplePAT()

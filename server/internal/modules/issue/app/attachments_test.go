@@ -55,7 +55,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 				log.calls = append(log.calls, "assets")
 				return []app.Attachment{{ID: ids[0]}, {ID: ids[1]}}, nil
 			})
-			u := app.NewGetAttachments(kind, app.GetAttachmentsDeps{Access: access, Rows: reader, ReadTx: fakeTx{log}})
+			u := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: access, Rows: reader, ReadTx: fakeTx{log}})
 			p, err := u.Execute(as(alice), webSix, &size, nil)
 			if err != nil || len(p.Data) != 1 || p.Data[0].ID != ids[0] || calls != 1 || !slices.Equal(log.calls, []string{"Begin", "owner", "assets"}) {
 				t.Fatal(p, err, log.calls)
@@ -65,7 +65,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 				t.Fatal(after, err)
 			}
 			missing := errors.New("hidden owner")
-			refused := app.NewGetAttachments(kind, app.GetAttachmentsDeps{Access: attachmentAccessFunc(func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error) {
+			refused := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: attachmentAccessFunc(func(context.Context, shared.Actor, app.AssetRequest) (app.AssetHost, error) {
 				return app.AssetHost{}, missing
 			}), Rows: reader, ReadTx: fakeTx{log}})
 			if _, err := refused.Execute(as(alice), webSix, nil, nil); !errors.Is(err, missing) || calls != 1 {
@@ -87,7 +87,7 @@ func TestAttachmentListsOrderingAndErrors(t *testing.T) {
 						return []app.Attachment{{}}, nil
 					}
 				})
-				u := app.NewGetAttachments(kind, app.GetAttachmentsDeps{Access: access, Rows: failing, ReadTx: fakeTx{log}})
+				u := app.NewListAttachments(kind, app.ListAttachmentsDeps{Access: access, Rows: failing, ReadTx: fakeTx{log}})
 				if p, err := u.Execute(as(alice), webSix, &size, nil); err == nil || len(p.Data) != 0 || (mode == "database" && !errors.Is(err, fault)) {
 					t.Fatal(mode, p, err)
 				}

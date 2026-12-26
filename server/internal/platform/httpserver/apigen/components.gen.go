@@ -52,6 +52,183 @@ func (e FieldErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for IssueListCalendarLayout.
+const (
+	IssueListCalendarLayoutMonth IssueListCalendarLayout = "month"
+	IssueListCalendarLayoutWeek  IssueListCalendarLayout = "week"
+)
+
+// Valid indicates whether the value is a known member of the IssueListCalendarLayout enum.
+func (e IssueListCalendarLayout) Valid() bool {
+	switch e {
+	case IssueListCalendarLayoutMonth:
+		return true
+	case IssueListCalendarLayoutWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListDisplayFiltersLayout.
+const (
+	IssueListDisplayFiltersLayoutCalendar    IssueListDisplayFiltersLayout = "calendar"
+	IssueListDisplayFiltersLayoutKanban      IssueListDisplayFiltersLayout = "kanban"
+	IssueListDisplayFiltersLayoutList        IssueListDisplayFiltersLayout = "list"
+	IssueListDisplayFiltersLayoutSpreadsheet IssueListDisplayFiltersLayout = "spreadsheet"
+)
+
+// Valid indicates whether the value is a known member of the IssueListDisplayFiltersLayout enum.
+func (e IssueListDisplayFiltersLayout) Valid() bool {
+	switch e {
+	case IssueListDisplayFiltersLayoutCalendar:
+		return true
+	case IssueListDisplayFiltersLayoutKanban:
+		return true
+	case IssueListDisplayFiltersLayoutList:
+		return true
+	case IssueListDisplayFiltersLayoutSpreadsheet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListGroupField.
+const (
+	IssueListGroupFieldAssigneeID  IssueListGroupField = "assignee_id"
+	IssueListGroupFieldCreatedByID IssueListGroupField = "created_by_id"
+	IssueListGroupFieldCycleID     IssueListGroupField = "cycle_id"
+	IssueListGroupFieldLabelID     IssueListGroupField = "label_id"
+	IssueListGroupFieldModuleID    IssueListGroupField = "module_id"
+	IssueListGroupFieldPriority    IssueListGroupField = "priority"
+	IssueListGroupFieldProjectID   IssueListGroupField = "project_id"
+	IssueListGroupFieldStateGroup  IssueListGroupField = "state_group"
+	IssueListGroupFieldStateID     IssueListGroupField = "state_id"
+	IssueListGroupFieldTargetDate  IssueListGroupField = "target_date"
+)
+
+// Valid indicates whether the value is a known member of the IssueListGroupField enum.
+func (e IssueListGroupField) Valid() bool {
+	switch e {
+	case IssueListGroupFieldAssigneeID:
+		return true
+	case IssueListGroupFieldCreatedByID:
+		return true
+	case IssueListGroupFieldCycleID:
+		return true
+	case IssueListGroupFieldLabelID:
+		return true
+	case IssueListGroupFieldModuleID:
+		return true
+	case IssueListGroupFieldPriority:
+		return true
+	case IssueListGroupFieldProjectID:
+		return true
+	case IssueListGroupFieldStateGroup:
+		return true
+	case IssueListGroupFieldStateID:
+		return true
+	case IssueListGroupFieldTargetDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListOrder.
+const (
+	IssueListOrderAssigneeName         IssueListOrder = "assignee_name"
+	IssueListOrderAttachmentCount      IssueListOrder = "attachment_count"
+	IssueListOrderCreatedAt            IssueListOrder = "created_at"
+	IssueListOrderCycleName            IssueListOrder = "cycle_name"
+	IssueListOrderLabelName            IssueListOrder = "label_name"
+	IssueListOrderLinkCount            IssueListOrder = "link_count"
+	IssueListOrderMinusAssigneeName    IssueListOrder = "-assignee_name"
+	IssueListOrderMinusAttachmentCount IssueListOrder = "-attachment_count"
+	IssueListOrderMinusCreatedAt       IssueListOrder = "-created_at"
+	IssueListOrderMinusCycleName       IssueListOrder = "-cycle_name"
+	IssueListOrderMinusLabelName       IssueListOrder = "-label_name"
+	IssueListOrderMinusLinkCount       IssueListOrder = "-link_count"
+	IssueListOrderMinusModuleName      IssueListOrder = "-module_name"
+	IssueListOrderMinusPriority        IssueListOrder = "-priority"
+	IssueListOrderMinusStartDate       IssueListOrder = "-start_date"
+	IssueListOrderMinusStateName       IssueListOrder = "-state_name"
+	IssueListOrderMinusSubIssuesCount  IssueListOrder = "-sub_issues_count"
+	IssueListOrderMinusTargetDate      IssueListOrder = "-target_date"
+	IssueListOrderMinusUpdatedAt       IssueListOrder = "-updated_at"
+	IssueListOrderModuleName           IssueListOrder = "module_name"
+	IssueListOrderPriority             IssueListOrder = "priority"
+	IssueListOrderSortOrder            IssueListOrder = "sort_order"
+	IssueListOrderStartDate            IssueListOrder = "start_date"
+	IssueListOrderStateName            IssueListOrder = "state_name"
+	IssueListOrderSubIssuesCount       IssueListOrder = "sub_issues_count"
+	IssueListOrderTargetDate           IssueListOrder = "target_date"
+	IssueListOrderUpdatedAt            IssueListOrder = "updated_at"
+)
+
+// Valid indicates whether the value is a known member of the IssueListOrder enum.
+func (e IssueListOrder) Valid() bool {
+	switch e {
+	case IssueListOrderAssigneeName:
+		return true
+	case IssueListOrderAttachmentCount:
+		return true
+	case IssueListOrderCreatedAt:
+		return true
+	case IssueListOrderCycleName:
+		return true
+	case IssueListOrderLabelName:
+		return true
+	case IssueListOrderLinkCount:
+		return true
+	case IssueListOrderMinusAssigneeName:
+		return true
+	case IssueListOrderMinusAttachmentCount:
+		return true
+	case IssueListOrderMinusCreatedAt:
+		return true
+	case IssueListOrderMinusCycleName:
+		return true
+	case IssueListOrderMinusLabelName:
+		return true
+	case IssueListOrderMinusLinkCount:
+		return true
+	case IssueListOrderMinusModuleName:
+		return true
+	case IssueListOrderMinusPriority:
+		return true
+	case IssueListOrderMinusStartDate:
+		return true
+	case IssueListOrderMinusStateName:
+		return true
+	case IssueListOrderMinusSubIssuesCount:
+		return true
+	case IssueListOrderMinusTargetDate:
+		return true
+	case IssueListOrderMinusUpdatedAt:
+		return true
+	case IssueListOrderModuleName:
+		return true
+	case IssueListOrderPriority:
+		return true
+	case IssueListOrderSortOrder:
+		return true
+	case IssueListOrderStartDate:
+		return true
+	case IssueListOrderStateName:
+		return true
+	case IssueListOrderSubIssuesCount:
+		return true
+	case IssueListOrderTargetDate:
+		return true
+	case IssueListOrderUpdatedAt:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssuePriority.
 const (
 	IssuePriorityHigh   IssuePriority = "high"
@@ -115,12 +292,12 @@ func (e LogoPropsInUse) Valid() bool {
 	}
 }
 
-// FieldError One invalid field of a request. Clients show text looked up by `code`; `message` is an English explanation for developers. Must match httpserver.FieldError and the field codes of internal/shared.
+// FieldError One value of the request that is refused. Branch on `code`; `message` explains it to developers, in English.
 type FieldError struct {
 	// Code What is wrong with the field.
 	Code FieldErrorCode `json:"code"`
 
-	// Field The field's path in the request body, e.g. password or tags[1].name. A path longer than 256 bytes is cut short and ends with `…`.
+	// Field The field's path in the request body, e.g. password or tags[1].name, or the parameter's name. One longer than 256 bytes is cut short and ends with `…`.
 	Field   string `json:"field"`
 	Message string `json:"message"`
 }
@@ -128,22 +305,39 @@ type FieldError struct {
 // FieldErrorCode What is wrong with the field.
 type FieldErrorCode string
 
-// IssueListCalendar defines model for IssueListCalendar.
+// IssueListCalendar How the calendar layout shows its days.
 type IssueListCalendar struct {
-	Layout       string `json:"layout"`
-	ShowWeekends bool   `json:"show_weekends"`
+	Layout       IssueListCalendarLayout `json:"layout"`
+	ShowWeekends bool                    `json:"show_weekends"`
 }
 
-// IssueListDisplayFilters defines model for IssueListDisplayFilters.
+// IssueListCalendarLayout defines model for IssueListCalendar.Layout.
+type IssueListCalendarLayout string
+
+// IssueListDisplayFilters How a page shows its work items, saved with its filters and changed as a whole. The settings and views of a project, a cycle and a module take every layout, and the groups of a project's list; a workspace's view is a spreadsheet or a list, without groups. Any other value answers validation_failed, not_allowed on its field.
 type IssueListDisplayFilters struct {
-	Calendar        IssueListCalendar         `json:"calendar"`
-	GroupBy         nullable.Nullable[string] `json:"group_by"`
-	Layout          string                    `json:"layout"`
-	OrderBy         string                    `json:"order_by"`
-	ShowEmptyGroups bool                      `json:"show_empty_groups"`
-	SubGroupBy      nullable.Nullable[string] `json:"sub_group_by"`
-	SubIssue        bool                      `json:"sub_issue"`
+	// Calendar How the calendar layout shows its days.
+	Calendar IssueListCalendar `json:"calendar"`
+
+	// GroupBy What the work items are grouped by; null for no groups.
+	GroupBy nullable.Nullable[IssueListGroupField] `json:"group_by"`
+	Layout  IssueListDisplayFiltersLayout          `json:"layout"`
+
+	// OrderBy The order of a list of work items; every list takes each. A leading minus is the other way round: created_at has the oldest first, -created_at the newest. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived one's too; a work item in none is last either way. sort_order is the order set by hand on a board (Issue.sort_order).
+	OrderBy IssueListOrder `json:"order_by"`
+
+	// ShowEmptyGroups Whether a group without work items is shown.
+	ShowEmptyGroups bool `json:"show_empty_groups"`
+
+	// SubGroupBy What each group is split by into lanes, another field than group_by, which must be given; null for no lanes.
+	SubGroupBy nullable.Nullable[IssueListGroupField] `json:"sub_group_by"`
+
+	// SubIssue Whether work items under another work item are shown.
+	SubIssue bool `json:"sub_issue"`
 }
+
+// IssueListDisplayFiltersLayout defines model for IssueListDisplayFilters.Layout.
+type IssueListDisplayFiltersLayout string
 
 // IssueListDisplayProperties defines model for IssueListDisplayProperties.
 type IssueListDisplayProperties struct {
@@ -169,6 +363,12 @@ type IssueListDisplayProperties struct {
 	UpdatedOn     bool `json:"updated_on"`
 }
 
+// IssueListGroupField What a list groups its work items by. A project's list takes each but project_id; a member's list state_group, priority, label_id, target_date and project_id; a workspace's list has no groups. A work item with several labels, assignees or modules is in the group of each. An archived cycle or module has its group too. A work item with no value is in the group none.
+type IssueListGroupField string
+
+// IssueListOrder The order of a list of work items; every list takes each. A leading minus is the other way round: created_at has the oldest first, -created_at the newest. cycle_name orders by the name of a work item's cycle, module_name by the least of its modules' names, an archived one's too; a work item in none is last either way. sort_order is the order set by hand on a board (Issue.sort_order).
+type IssueListOrder string
+
 // IssuePriority A work item's priority, from the most to the least urgent.
 type IssuePriority string
 
@@ -186,10 +386,7 @@ type LinkMetadataError string
 
 // LogoEmoji defines model for LogoEmoji.
 type LogoEmoji struct {
-	// URL The address of a custom emoji.
-	URL *string `json:"url,omitempty"`
-
-	// Value The emoji, as the web app's picker gives it.
+	// Value The emoji: its Unicode code points in decimal, joined by hyphens, as 128640 for a rocket.
 	Value *string `json:"value,omitempty"`
 }
 
@@ -200,30 +397,30 @@ type LogoIcon struct {
 	Name            *string `json:"name,omitempty"`
 }
 
-// LogoProps An icon, the web app's TLogoProps: every field optional, and {} no icon.
+// LogoProps An icon: an emoji or a symbol. Every field can be left out, and {} is no icon.
 type LogoProps struct {
 	Emoji *LogoEmoji `json:"emoji,omitempty"`
 	Icon  *LogoIcon  `json:"icon,omitempty"`
 
-	// InUse Which of the two icons is shown.
+	// InUse Which of the two is shown.
 	InUse *LogoPropsInUse `json:"in_use,omitempty"`
 }
 
-// LogoPropsInUse Which of the two icons is shown.
+// LogoPropsInUse Which of the two is shown.
 type LogoPropsInUse string
 
 // NextCursor The cursor of the next page; null on the last page.
 type NextCursor = string
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem struct {
-	// Code Stable error code. Platform codes have no prefix (bad_request, unauthorized, forbidden, not_found, payload_too_large, validation_failed, rate_limited, server_busy, internal_error, not_ready); module codes are prefixed with the module that refuses, e.g. identity.email_taken, whichever module's operation answers them. Each operation lists the codes it can answer in x-problem-codes.
+	// Code The kind of error: a code has one meaning and one status, and stays. One that belongs to a part of nerve has its name in front, as identity.email_taken; a common one has none, as bad_request. Each operation lists the codes it can answer in x-problem-codes.
 	Code string `json:"code"`
 
 	// Detail What went wrong in this occurrence.
 	Detail *string `json:"detail,omitempty"`
 
-	// Errors The invalid fields of the request.
+	// Errors The invalid fields of the request, the first 500 when there are more.
 	Errors *[]FieldError `json:"errors,omitempty"`
 
 	// Status HTTP status code.

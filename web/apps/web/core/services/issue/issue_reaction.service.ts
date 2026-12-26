@@ -1,10 +1,10 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ApiClient, IssueReaction, IssueReactionCollection, ReactionCreate } from "@nerve/api-client";
+import type { ApiClient, IssueReaction, IssueReactionList, ReactionCreate } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
 
 export class IssueReactionService {
   constructor(private readonly api: ApiClient) {}
-  async listIssueReactions(issueId: string): Promise<IssueReactionCollection> {
+  async listIssueReactions(issueId: string): Promise<IssueReactionList> {
     return unwrap(
       await this.api.GET("/api/v0/issues/{issue_id}/reactions", { params: { path: { issue_id: issueId } } })
     );

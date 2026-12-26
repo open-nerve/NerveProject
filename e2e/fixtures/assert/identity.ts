@@ -277,11 +277,11 @@ export async function expectEmailChanged(
 
 /**
  * A11: the new token's row holds the SHA-256 of the token, and no text
- * column holds the token's text; it expires at expiredAt and is live.
+ * column holds the token's text; it expires at expiresAt and is live.
  */
-export async function expectTokenStored(db: Database, id: string, token: string, expiredAt: string): Promise<void> {
-  const rows = await db.query<{ token_hash: Buffer; expired_at: Date; deleted_at: Date | null; row: string }>(
-    "SELECT token_hash, expired_at, deleted_at, row_to_json(t)::text AS row FROM api_tokens t WHERE id = $1",
+export async function expectTokenStored(db: Database, id: string, token: string, expiresAt: string): Promise<void> {
+  const rows = await db.query<{ token_hash: Buffer; expires_at: Date; deleted_at: Date | null; row: string }>(
+    "SELECT token_hash, expires_at, deleted_at, row_to_json(t)::text AS row FROM api_tokens t WHERE id = $1",
     [id]
   );
   expect(rows).toHaveLength(1);
@@ -292,7 +292,7 @@ export async function expectTokenStored(db: Database, id: string, token: string,
   // written as hex, which this does not search: that token_hash holds only
   // the hash is the Go store test's to check (TestCreateAPIToken).
   expect(row?.row).not.toContain(token.slice("nrv_pat_".length));
-  expect(row?.expired_at.getTime()).toBe(new Date(expiredAt).getTime());
+  expect(row?.expires_at.getTime()).toBe(new Date(expiresAt).getTime());
   expect(row?.deleted_at).toBeNull();
 }
 

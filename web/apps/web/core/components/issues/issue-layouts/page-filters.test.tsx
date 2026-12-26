@@ -130,7 +130,7 @@ async function mount(root: ReactNode) {
   expect(lists()[0]!.query.cycle_id).toBe(bound.params.cycleId);
   return lists()[0]!;
 }
-const week = (show_weekends: boolean) => ({ layout: "calendar", calendar: { layout: "week" as const, show_weekends } });
+const week = (show_weekends: boolean): Display => ({ layout: "calendar", calendar: { layout: "week", show_weekends } });
 const dated = { total: 1, groups: [{ key: "2026-12-31", total: 1, data: [first], next_cursor: null }] };
 
 it("the list groups by and shows the properties of the cycle page's preferences", async () => {

@@ -64,8 +64,12 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
     [[old.id, unbound.id]]
   );
   expect(
-    (await api.DELETE("/api/v0/assets/{id}", { params: { path: { id: old.id } }, headers: bearer(w.owner.token) }))
-      .response.status
+    (
+      await api.DELETE("/api/v0/assets/{asset_id}", {
+        params: { path: { asset_id: old.id } },
+        headers: bearer(w.owner.token),
+      })
+    ).response.status
   ).toBe(204);
   const pending = await prepareFile(api, w.owner.token, {
     purpose: "ISSUE_ATTACHMENT",
@@ -131,7 +135,12 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
   expect(await readPhysicalFile(path.join(root, "objects", kept.key, "data"))).toEqual(filePixel);
   expect(await readFile(api, w.owner.token, recent.id)).toEqual(Buffer.from("recent live bytes"));
   expect(
-    (await api.GET("/api/v0/assets/{id}", { params: { path: { id: recent.id } }, headers: bearer(w.owner.token) })).data
+    (
+      await api.GET("/api/v0/assets/{asset_id}", {
+        params: { path: { asset_id: recent.id } },
+        headers: bearer(w.owner.token),
+      })
+    ).data
   ).toEqual(recent);
   await info.attach("asset-cleanup-attempts", {
     body: JSON.stringify(

@@ -112,9 +112,9 @@ func isBusy(err error) bool {
 	return errors.As(err, &e) && e.Code == shared.CodeServerBusy && e.RetryDelay == time.Second
 }
 
-// A transaction of the work-item side that a wait for a lock ended
-// (lock_not_available, 55P03), however wrapped, is server_busy; one that
-// ended otherwise ends as it did.
+// A request's transaction that a wait for a lock ended (lock_not_available,
+// 55P03), however wrapped, is server_busy; one that ended otherwise ends as
+// it did.
 func TestABusyTransactionIsServerBusy(t *testing.T) {
 	deadlock := &pgconn.PgError{Code: "40P01"}
 	for _, tt := range []struct {
@@ -149,7 +149,7 @@ func (e endingIn) WithinTx(ctx context.Context, fn func(ctx context.Context) err
 }
 
 // A project with more writes on its work items than the app's
-// issue.write_gate and issue.write_lock_timeout allow answers the writes
+// issue.write_gate and database.lock_timeout allow answers the writes
 // beyond them 503 server_busy with Retry-After: 1 (M4 design 3.5, 11.11);
 // a write its precheck refuses takes no place in the gate, and a write on
 // another project does not wait for it. In an app that lets one write a
@@ -168,8 +168,8 @@ func (e endingIn) WithinTx(ctx context.Context, fn func(ctx context.Context) err
 // request's. Once the row is free, a change and a creation go through.
 func TestAProjectTooBusyForAWriteAnswersServerBusy(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Second, MaxQueue: 1},
-			WriteLockTimeout: 3 * time.Second}
+		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Second, MaxQueue: 1}}
+		cfg.Database.LockTimeout = 3 * time.Second
 	})
 	item := w.newWorkItem(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
@@ -269,8 +269,8 @@ func TestAProjectTooBusyForAWriteAnswersServerBusy(t *testing.T) {
 // in it, which TestEachIssueWriteLocksItsProjectFirst observes.
 func TestEachWriteOnAWorkItemOfAProjectTooBusyAnswersServerBusy(t *testing.T) {
 	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
-		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute},
-			WriteLockTimeout: 3 * time.Second}
+		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: time.Minute}}
+		cfg.Database.LockTimeout = 3 * time.Second
 	})
 	item, archived := w.newWorkItem(t), w.doneWorkItem(t)
 	w.send(t, "alice", http.MethodPost, "/api/v0/issues/"+archived.String()+"/archive", "", http.StatusOK)
@@ -414,9 +414,10 @@ func TestEachWriteOnAWorkItemOfAProjectTooBusyAnswersServerBusy(t *testing.T) {
 // about a second before her own request's deadline, could leave the gate.
 // Once the row is free, a change and a creation go through.
 func TestAWriteWhoseRequestEndsWhileItWaitsAtTheGateIsServerBusy(t *testing.T) {
-	cfg := config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: config.IssueConfig{
-		AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: 10 * time.Second, MaxQueue: 1}, WriteLockTimeout: 2 * time.Second}}
-	w := newObservedIssueWorldWith(t, func(c *config.Config) { c.Server.RequestTimeout = 3 * time.Second; c.Issue = cfg.Issue })
+	w := newObservedIssueWorldWith(t, func(cfg *config.Config) {
+		cfg.Server.RequestTimeout, cfg.Database.LockTimeout = 3*time.Second, 2*time.Second
+		cfg.Issue = config.IssueConfig{AutoArchiveInterval: 24 * time.Hour, TrimVersionsInterval: 24 * time.Hour, WriteGate: config.WriteGateConfig{PerProject: 1, MaxWait: 10 * time.Second, MaxQueue: 1}}
+	})
 	item := w.newWorkItem(t)
 	path := "/api/v0/issues/" + item.String()
 	change := newRequest(t, http.MethodPatch, w.base+path, w.tokens["bob"], []byte(`{"name":"Mend"}`))

@@ -17,14 +17,14 @@ func (h handler) DuplicateAsset(ctx context.Context, r gen.DuplicateAssetRequest
 	if in.Scope.ID != nil {
 		scope.ID = *in.Scope.ID
 	}
-	got, err := h.uc.Duplicate.Execute(ctx, r.ID, domain.DuplicateAsset{Purpose: domain.Purpose(in.Purpose), Scope: scope, Name: in.Name})
+	got, err := h.uc.Duplicate.Execute(ctx, r.AssetID, domain.DuplicateAsset{Purpose: domain.Purpose(in.Purpose), Scope: scope, Name: in.Name})
 	if err != nil {
 		return nil, err
 	}
 	return gen.DuplicateAsset201JSONResponse(assetDTO(got)), nil
 }
 func (h handler) DeleteAsset(ctx context.Context, r gen.DeleteAssetRequestObject) (gen.DeleteAssetResponseObject, error) {
-	if err := h.uc.Delete.Execute(ctx, r.ID); err != nil {
+	if err := h.uc.Delete.Execute(ctx, r.AssetID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteAsset204Response{}, nil

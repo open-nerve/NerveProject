@@ -53,7 +53,7 @@ type InstanceInfo struct {
 	// SourceURL Where the source of the running build is (AGPL-3.0 section 13): instance.source_url with {commit} replaced by the commit when that is 40 lowercase hex digits, by default https://github.com/open-nerve/NerveProject/tree/ followed by the commit; while the commit is unknown, that address cut back to its first two path segments, the repository's home. A template without {commit} is answered as it is.
 	SourceURL string `json:"source_url"`
 
-	// Version Product version of the running build; "unknown" when the build was given none (a go run).
+	// Version Product version of the running build; "unknown" when the build was given none.
 	//
 	// Examples: 0.1.0-dev
 	Version string `json:"version"`
@@ -91,7 +91,7 @@ type TimezoneList struct {
 	Data []Timezone `json:"data"`
 }
 
-// Problem RFC 9457 problem details (v0 design 3.5). `title` is the HTTP status phrase, `detail` explains this occurrence, and clients branch on `code`. Must match httpserver.Problem; the platform's contract test checks it.
+// Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
 // GetOpenAPIDocumentParams defines parameters for GetOpenAPIDocument.

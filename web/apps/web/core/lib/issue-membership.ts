@@ -68,8 +68,7 @@ export function issueMembership(
   let unknown = false;
   if (context.scope === "project") {
     const p = context.query;
-    if (issue.project_id !== context.projectID || (issue.archived_at !== null) !== (p.archived === "true"))
-      return false;
+    if (issue.project_id !== context.projectID || (issue.archived_at !== null) !== (p.archived === true)) return false;
     if (
       !ownTerms(issue, p, context.currentUserID) ||
       !alternatives(p.cycle_id, [issue.cycle_id ?? "none"], context.currentUserID) ||
@@ -101,7 +100,7 @@ export function issueMembership(
     !alternatives(q.label_id, issue.label_ids.length ? issue.label_ids : ["none"], context.currentUserID) ||
     !dates(q.start_date, issue.start_date) ||
     !dates(q.target_date, issue.target_date) ||
-    (q.sub_issue === "false" && issue.parent_id !== null)
+    (q.sub_issue === false && issue.parent_id !== null)
   )
     return false;
   if (q.state_group?.length) {

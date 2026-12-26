@@ -11,8 +11,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/getkin/kin-openapi/openapi3"
-
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	navigationgen "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http/gen"
@@ -23,17 +21,21 @@ import (
 // m10): a view of each kind stores one word at a time, through the API,
 // and its words, read back, sent to its kind's list as its query
 // (queryOf), are taken and filter the work items the word names. Every
-// word is tried: each filter key of the contract's ViewFilters, each
-// order and each group the lists' contract names (IssueListOrder,
-// IssueListGroupField), and sub_issue both ways. Which of them a kind
-// stores, its words say (the issue module's settings the app checks a view
-// with: ListSettings, WorkspaceListSettings); those it does not store are
-// refused at their field, and those it stores make the round trip. A word
-// stored that the list refuses fails it, a new key, order or group too:
-// none is listed by hand.
+// word is tried: each filter key of the contract's ViewFilters, each order,
+// group and layout the contract names, and sub_issue both ways. Which of
+// them a kind stores, its words say (the issue module's settings the app
+// checks a view with: ListSettings, WorkspaceListSettings); those it does
+// not store are refused at their field, and those it stores make the round
+// trip. A word stored that the list refuses fails it, a new key, order or
+// group too: none is listed by hand. A word of the contract that neither
+// kind stores is refused by both, and passes here: that the contract's
+// words are the server's, the issue module's own tests hold
+// (TestTheContractNamesTheOrdersAndTheGroups, TestTheContractNamesTheLayouts).
 func savedViewsRoundTrip(t *testing.T, w workspaceViewsWorld) {
 	t.Helper()
-	orders, groups := listWordsOfTheContract(t)
+	word := func(schema, field string) []string { return w.contract.Enum(t, schema, field) }
+	named := listWords{orders: word("IssueListDisplayFilters", "order_by"), groups: word("IssueListDisplayFilters", "group_by"),
+		layouts: word("IssueListDisplayFilters", "layout"), calendars: word("IssueListCalendar", "layout")}
 	// One value of each filter key, and what it filters in Web's list and
 	// in acme's (newWorkspaceViewsWorld).
 	probes := map[string]struct {
@@ -93,7 +95,7 @@ func savedViewsRoundTrip(t *testing.T, w workspaceViewsWorld) {
 					}
 				})
 			}
-			for _, word := range wordsOf(d, orders, groups, stores) {
+			for _, word := range wordsOf(d, named, stores) {
 				t.Run(word.name, func(t *testing.T) {
 					body := `{"filters":{},"display_filters":` + displayJSON(t, word.display) + `}`
 					switch {
@@ -110,39 +112,48 @@ func savedViewsRoundTrip(t *testing.T, w workspaceViewsWorld) {
 	}
 }
 
-// displayWord is one word of a view's display filters a list takes as
-// its query's: the display filters with it, and its field.
+// displayWord is one word of a view's display filters: the display filters
+// with it, and its field.
 type displayWord struct {
 	name, field string
 	display     shared.ListDisplayFilters
 }
 
-// wordsOf is each word the display filters d may be given that a list
-// takes: sub_issue either way; each of orders; each of groups as group_by;
-// and each as sub_group_by under the first group_by of groups other than
-// it that the kind stores, none when it stores none. The layout, the
-// empty groups and the calendar only shape how a page shows its list: no
-// list takes them.
-func wordsOf(d shared.ListDisplayFilters, orders, groups []string, stores func(map[string][]string, shared.ListDisplayFilters) bool) []displayWord {
+// wordsOf is each word the display filters d may be given: sub_issue either
+// way; each order; each layout and each of the calendar's, which only shape
+// how a page shows its list and so change no list's query; each group as
+// group_by; and each as sub_group_by under the first group_by other than it
+// that the kind stores, none when it stores none.
+func wordsOf(d shared.ListDisplayFilters, named listWords, stores func(map[string][]string, shared.ListDisplayFilters) bool) []displayWord {
 	var words []displayWord
 	for _, sub := range []bool{true, false} {
 		c := d
 		c.SubIssue = sub
 		words = append(words, displayWord{"sub_issue=" + strconv.FormatBool(sub), "sub_issue", c})
 	}
-	for _, order := range orders {
+	for _, order := range named.orders {
 		c := d
 		c.OrderBy = order
 		words = append(words, displayWord{"order_by=" + order, "order_by", c})
 	}
-	for _, group := range groups {
+	for _, layout := range named.layouts {
+		c := d
+		c.Layout = layout
+		words = append(words, displayWord{"layout=" + layout, "layout", c})
+	}
+	for _, layout := range named.calendars {
+		c := d
+		c.Calendar.Layout = layout
+		words = append(words, displayWord{"calendar.layout=" + layout, "calendar.layout", c})
+	}
+	for _, group := range named.groups {
 		c := d
 		c.GroupBy = &group
 		words = append(words, displayWord{"group_by=" + group, "group_by", c})
 	}
-	for _, sub := range groups {
+	for _, sub := range named.groups {
 		c := d
-		for _, group := range groups {
+		for _, group := range named.groups {
 			c.GroupBy = &group
 			if group != sub && stores(map[string][]string{}, c) {
 				break
@@ -219,24 +230,5 @@ func viewFilterKeys() []string {
 	return keys
 }
 
-// listWordsOfTheContract are the lists' orders and groups as the bundled
-// contract names them: the enums IssueListOrder and IssueListGroupField.
-func listWordsOfTheContract(t *testing.T) (orders, groups []string) {
-	t.Helper()
-	doc, err := openapi3.NewLoader().LoadFromFile("../../../api/dist/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	enum := func(name string) []string {
-		schema, ok := doc.Components.Schemas[name]
-		if !ok || len(schema.Value.Enum) == 0 {
-			t.Fatalf("the contract has no enum %s", name)
-		}
-		values := make([]string, len(schema.Value.Enum))
-		for n, v := range schema.Value.Enum {
-			values[n] = v.(string)
-		}
-		return values
-	}
-	return enum("IssueListOrder"), enum("IssueListGroupField")
-}
+// listWords are the words a list's display filters take.
+type listWords struct{ orders, groups, layouts, calendars []string }

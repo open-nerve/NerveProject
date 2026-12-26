@@ -65,7 +65,7 @@ func (c *CreateAPIToken) Execute(ctx context.Context, spec domain.APITokenSpec) 
 	_, _ = rand.Read(pat[:]) // never fails since Go 1.24
 	n := NewAPIToken{
 		ID: uuid.NewV7(), UserID: actor.UserID, TokenHash: pat.Hash(),
-		Label: label, Description: spec.Description, ExpiredAt: spec.ExpiredAt, Now: now,
+		Label: label, Description: spec.Description, ExpiresAt: spec.ExpiresAt, Now: now,
 	}
 	err = c.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		if _, err := c.d.Lock.Lock(ctx, actor, now); err != nil {
@@ -78,7 +78,7 @@ func (c *CreateAPIToken) Execute(ctx context.Context, spec domain.APITokenSpec) 
 	}
 	c.d.Logger.InfoContext(ctx, "API token created", slog.String("user_id", actor.UserID.String()), slog.String("token_id", n.ID.String()))
 	return CreatedAPIToken{
-		APIToken: domain.APIToken{ID: n.ID, Label: n.Label, Description: n.Description, ExpiredAt: n.ExpiredAt, CreatedAt: now},
+		APIToken: domain.APIToken{ID: n.ID, Label: n.Label, Description: n.Description, ExpiresAt: n.ExpiresAt, CreatedAt: now},
 		Token:    pat.String(),
 	}, nil
 }

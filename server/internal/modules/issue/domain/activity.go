@@ -160,16 +160,33 @@ type Update struct {
 	ModulesRemoved   []Named
 }
 
+// DescriptionActivity is the row a change of a work item's description
+// writes: that it changed, and neither text. Everyone who reads the work
+// item reads its activity, a guest too, while what the description said
+// before is its versions', which its project's admins and members alone
+// read; and rows with both texts would make a page of activity as long as
+// two hundred descriptions.
+func DescriptionActivity() Activity {
+	return Activity{Field: ptr("description"), Verb: VerbUpdated, Comment: "updated the description to"}
+}
+
+// OfDescription reports whether a is a change of the description
+// (DescriptionActivity).
+func (a Activity) OfDescription() bool {
+	return a.Field != nil && *a.Field == "description"
+}
+
 // UpdateActivity is the rows an update writes, in the order of M4 design
-// 3.13's table: row 3, the name; row 4, the description; row 5, the parent (ParentActivity); row 6,
-// the priority; row 7, the state, by its names and its ids; rows 8 and 9,
-// the start and the target dates, as YYYY-MM-DD or "" for none; then each
-// label added (row 10) and removed (row 11), by its name and its id; then
-// each account assigned (row 12) and unassigned (row 13), by his display
-// name and his id; each list in the order given; then the cycle's row
-// (cycleActivity, M6 P3a spec 2.4); then each module added and removed
-// (moduleJoined, ModuleLeft), in the order given. A field left as it is
-// writes no row (Plane the same).
+// 3.13's table: row 3, the name; row 4, the description
+// (DescriptionActivity); row 5, the parent (ParentActivity); row 6, the
+// priority; row 7, the state, by its names and its ids; rows 8 and 9, the
+// start and the target dates, as YYYY-MM-DD or "" for none; then each label
+// added (row 10) and removed (row 11), by its name and its id; then each
+// account assigned (row 12) and unassigned (row 13), by his display name and
+// his id; each list in the order given; then the cycle's row (cycleActivity,
+// M6 P3a spec 2.4); then each module added and removed (moduleJoined,
+// ModuleLeft), in the order given. A field left as it is writes no row
+// (Plane the same).
 func UpdateActivity(u Update) []Activity {
 	var rows []Activity
 	if u.Name != nil {
@@ -177,8 +194,7 @@ func UpdateActivity(u Update) []Activity {
 			Comment: "updated the name to"})
 	}
 	if u.Description != nil {
-		rows = append(rows, Activity{Field: ptr("description"), Verb: VerbUpdated, OldValue: ptr(u.Description.Old), NewValue: ptr(u.Description.New),
-			Comment: "updated the description to"})
+		rows = append(rows, DescriptionActivity())
 	}
 	if u.Parent != nil {
 		rows = append(rows, ParentActivity(*u.Parent))

@@ -42,7 +42,7 @@ type UseCases struct {
 type handler struct{ uc UseCases }
 
 func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
-	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, []gen.StrictMiddlewareFunc{withPreparationQuery}, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(handler{uc: uc}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: api.Errors.BodyError,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			api.Errors.Write(w, r, assetBusinessError(err))
@@ -52,7 +52,7 @@ func Register(router *httpserver.Router, api *httpserver.API, uc UseCases) {
 	for _, middleware := range api.Middlewares(gen.BodyShapes()) {
 		middlewares = append(middlewares, middleware)
 	}
-	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{BaseRouter: router, Middlewares: middlewares, ErrorHandlerFunc: api.Errors.BadRequest})
+	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{BaseRouter: api.Operations(router, gen.ParamShapes()), Middlewares: middlewares, ErrorHandlerFunc: api.Errors.BadRequest})
 }
 
 type assetProblem struct {

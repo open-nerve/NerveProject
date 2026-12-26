@@ -27,10 +27,12 @@ WITH RECURSIVE projects AS (
       AND (NOT p.own_only OR i.created_by_id=sqlc.arg(actor_id)::uuid)
       AND (sqlc.arg(query)::text='' OR i.project_id=sqlc.narg(exact_project_id)::uuid AND i.sequence_id=sqlc.narg(identifier_number)::integer
            OR i.sequence_id=sqlc.narg(sequence_number)::integer OR i.name ILIKE sqlc.arg(pattern)::text ESCAPE E'\\')
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest(sqlc.arg(start_none)::boolean[]), unnest(sqlc.arg(start_from)::text[]), unnest(sqlc.arg(start_to)::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.start_date IS NULL ELSE i.start_date IS NOT NULL AND (d.lo='' OR i.start_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.start_date<=NULLIF(d.hi,'')::date) END))
-      AND NOT EXISTS(SELECT 1 FROM ROWS FROM(unnest(sqlc.arg(target_none)::boolean[]), unnest(sqlc.arg(target_from)::text[]), unnest(sqlc.arg(target_to)::text[])) AS d(none, lo, hi)
-                     WHERE NOT (CASE WHEN d.none THEN i.target_date IS NULL ELSE i.target_date IS NOT NULL AND (d.lo='' OR i.target_date>=NULLIF(d.lo,'')::date) AND (d.hi='' OR i.target_date<=NULLIF(d.hi,'')::date) END))
+      AND (NOT sqlc.arg(start_none)::boolean OR i.start_date IS NULL)
+      AND (sqlc.narg(start_from)::date IS NULL OR i.start_date>=sqlc.narg(start_from)::date)
+      AND (sqlc.narg(start_to)::date IS NULL OR i.start_date<=sqlc.narg(start_to)::date)
+      AND (NOT sqlc.arg(target_none)::boolean OR i.target_date IS NULL)
+      AND (sqlc.narg(target_from)::date IS NULL OR i.target_date>=sqlc.narg(target_from)::date)
+      AND (sqlc.narg(target_to)::date IS NULL OR i.target_date<=sqlc.narg(target_to)::date)
       AND (sqlc.arg(picker)::text='' OR i.id<>sqlc.narg(source_id)::uuid)
       AND (sqlc.arg(picker)::text<>'parent' OR
            (NOT EXISTS(SELECT 1 FROM descendants d WHERE d.id=i.id) AND NOT EXISTS(SELECT 1 FROM source s WHERE s.parent_id=i.id)))

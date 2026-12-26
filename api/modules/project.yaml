@@ -62,7 +62,7 @@ paths:
         name nor the identifier may be another undeleted project's of the
         workspace (project.name_taken, project.identifier_taken).
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden, project.identifier_taken, project.name_taken, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, project.identifier_taken, project.name_taken, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
       requestBody:
         required: true
         content:
@@ -178,18 +178,16 @@ paths:
       description: >-
         For the project's admins, and its members who are the workspace's
         admins; an archived project is deleted as any other. The project is
-        deleted with its memberships, its members' display settings, its
-        states and its labels in the request transaction. That same transaction
-        enqueues deletion of its work items and their rows, including drafts,
-        using the request's moment and actor. The project and its work items
-        are immediately unavailable to reads, lists and writes while the task
-        is pending, and its name and identifier are free
-        again in the workspace. A project that does not exist, is deleted, or
-        that the caller does not see answers project.not_found; one he sees
-        but may not delete, forbidden. The role is decided after the project
-        row is locked.
+        deleted with all it has, its memberships, states, labels, work items and
+        drafts among it, by the caller at the moment of the request. None of it
+        can be read any more once the request is answered, and its name and
+        identifier are free again in the workspace; the work items and the
+        drafts are deleted in the background after it. A project that does not
+        exist, is deleted, or that the caller does not see answers
+        project.not_found; one he sees but may not delete, forbidden. The role
+        is decided after the project row is locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.not_found, forbidden]
+      x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
         '204':
           description: The project is deleted.
@@ -215,7 +213,7 @@ paths:
         archive, forbidden. The role is decided after the project row is
         locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.not_found, forbidden]
+      x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
         '200':
           description: The project as archived, as the caller sees it.
@@ -240,7 +238,7 @@ paths:
         answers project.not_found; one he sees but may not unarchive,
         forbidden. The role is decided after the project row is locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.not_found, forbidden]
+      x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
         '200':
           description: The project as unarchived, as the caller sees it.
@@ -269,7 +267,7 @@ paths:
         not see answers project.not_found; a workspace guest who sees it,
         as its member, forbidden.
       security: [{bearer: []}]
-      x-problem-codes: [project.not_found, forbidden]
+      x-problem-codes: [project.not_found, forbidden, server_busy]
       responses:
         '200':
           description: The project as the caller sees it, now its member.
@@ -298,7 +296,7 @@ paths:
         the project stay. An archived project is left as any other. The role
         is decided after the workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.not_found, forbidden, project.sole_admin]
+      x-problem-codes: [project.not_found, forbidden, project.sole_admin, server_busy]
       responses:
         '204':
           description: The caller's membership has ended.
@@ -353,7 +351,7 @@ paths:
         does not exist, is deleted, or that the caller does not see answers
         project.not_found; one he sees but may not add to, forbidden.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.not_found, forbidden]
+      x-problem-codes: [validation_failed, project.not_found, forbidden, server_busy]
       requestBody:
         required: true
         content:
@@ -397,7 +395,7 @@ paths:
         have their roles changed as any other's. The role is decided after
         the workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.member_not_found, forbidden, project.own_membership, project.role_too_high]
+      x-problem-codes: [validation_failed, project.member_not_found, forbidden, project.own_membership, project.role_too_high, server_busy]
       requestBody:
         required: true
         content:
@@ -432,7 +430,7 @@ paths:
         members are removed as any other's. The role is decided after the
         workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.member_not_found, forbidden, project.own_membership, project.role_too_high]
+      x-problem-codes: [project.member_not_found, forbidden, project.own_membership, project.role_too_high, server_busy]
       responses:
         '204':
           description: The membership has ended.
@@ -449,7 +447,7 @@ paths:
         For the project's active members: its states, by sequence, the
         lowest first, then by id. The intake's triage state is none of
         them. An archived project's states are listed as any other's, to
-        its active members (M8 §15 D3). A project that does not exist, is
+        its active members. A project that does not exist, is
         deleted, or that the caller does not see answers project.not_found;
         one he sees but is not a member of, forbidden. The whole collection
         at once: collections are not paginated.
@@ -485,7 +483,7 @@ paths:
         project.not_found; one he sees but may not change, forbidden. The
         role is decided after the workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.not_found, forbidden, project.state_name_taken]
+      x-problem-codes: [validation_failed, project.not_found, forbidden, project.state_name_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -525,7 +523,7 @@ paths:
         (project.state_name_taken). The role is decided after the workspace
         and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.state_not_found, forbidden, project.state_name_taken, project.state_last_in_group]
+      x-problem-codes: [validation_failed, project.state_not_found, forbidden, project.state_name_taken, project.state_last_in_group, server_busy]
       requestBody:
         required: true
         content:
@@ -564,7 +562,7 @@ paths:
         in the project. The role is decided after the workspace and project
         rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.state_not_found, forbidden, project.state_in_use, project.state_default, project.state_last_in_group]
+      x-problem-codes: [project.state_not_found, forbidden, project.state_in_use, project.state_default, project.state_last_in_group, server_busy]
       responses:
         '204':
           description: The state is deleted.
@@ -589,7 +587,7 @@ paths:
         whether or not the state is the default. The role is decided after
         the workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.state_not_found, forbidden]
+      x-problem-codes: [project.state_not_found, forbidden, server_busy]
       responses:
         '204':
           description: The state is the project's default.
@@ -697,7 +695,7 @@ paths:
         role is decided after the workspace and project rows are locked, and
         the parent is checked after it.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.not_found, forbidden, project.label_name_taken]
+      x-problem-codes: [validation_failed, project.not_found, forbidden, project.label_name_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -737,7 +735,7 @@ paths:
         workspace and project rows are locked, and the parent is checked
         after it.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.label_not_found, forbidden, project.label_name_taken]
+      x-problem-codes: [validation_failed, project.label_not_found, forbidden, project.label_name_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -769,7 +767,7 @@ paths:
         off every work item they are on. The role is decided after the
         workspace and project rows are locked.
       security: [{bearer: []}]
-      x-problem-codes: [project.label_not_found, forbidden]
+      x-problem-codes: [project.label_not_found, forbidden, server_busy]
       responses:
         '204':
           description: The label and the labels under it are deleted.
@@ -816,7 +814,7 @@ paths:
         caller does not see answers project.not_found; one he sees but is
         not a member of, forbidden.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, project.not_found, forbidden]
+      x-problem-codes: [validation_failed, project.not_found, forbidden, server_busy]
       requestBody:
         required: true
         content:
@@ -885,7 +883,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -987,7 +986,12 @@ components:
           description: Stable cover-01 through cover-29; the frontend resolves its bundled image.
           type: [string, 'null']
         cover_image_url:
-          description: Signed uploaded cover URL; null for a built-in cover or unavailable asset.
+          description: >-
+            Where to read the project's cover image until
+            cover_image_url_expires_at, with a GET and without the bearer token:
+            a URL, or a path on this instance, as /static/local/…, to put after
+            the instance's own address. Null when none was uploaded, as with a
+            built-in cover (cover_builtin_id).
           type: [string, 'null']
         cover_image_url_expires_at:
           type: [string, 'null']
@@ -1124,7 +1128,10 @@ components:
       required: [name, identifier]
       properties:
         cover_image_asset_id:
-          description: Completed preparation to bind atomically; null for no uploaded cover.
+          description: >-
+            An image the caller prepared as PROJECT_COVER for a new project of
+            the workspace and confirmed (createAsset, completeAsset), by its id;
+            null for none.
           type: [string, 'null']
           format: uuid
         cover_builtin_id:
@@ -1160,7 +1167,10 @@ components:
       additionalProperties: false
       properties:
         cover_image_asset_id:
-          description: Completed preparation to bind atomically; null for no uploaded cover.
+          description: >-
+            An image the caller prepared as PROJECT_COVER for this project and
+            confirmed (createAsset, completeAsset), by its id; null for none.
+            Left out, it stays.
           type: [string, 'null']
           format: uuid
         cover_builtin_id:

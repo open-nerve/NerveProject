@@ -81,7 +81,7 @@ P2b 不做：网页（P5）；Triage 宿主的资产（P2c）。
 - 新码 `issue.intake_closed`（409）。
 - 各操作的 `x-problem-codes`（每个都有处理器测试回答）：
   - `listIntakeIssues`：`validation_failed`、`project.not_found`、`forbidden`；
-  - `getIntakeCounts`：`workspace.not_found`、`forbidden`；
+  - `getIntakeCounts`：`workspace.not_found`（`forbidden` 答不出来，2026-12-25 起不再声明）；
   - `updateIntakeIssue`：`validation_failed`、`issue.intake_not_found`、`forbidden`、`project.archived`、`issue.intake_disabled`、`issue.intake_closed`、`server_busy`、`asset.not_found`、`asset.not_uploaded`；不声明 `issue.archived`（在收集箱里的工作项归档不了，已接受的先答 `issue.intake_closed`）、`planning.*`（白名单里没有迭代、模块）与 `issue.in_triage`；
   - `deleteIntakeIssue`：`issue.intake_not_found`、`forbidden`、`project.archived`、`issue.intake_disabled`、`server_busy`。
 

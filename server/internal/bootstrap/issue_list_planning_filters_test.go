@@ -19,9 +19,7 @@ import (
 // groups' count only those. a, alice's, labelled Bug, is in Sprint and Core;
 // b, walt's, in Sprint, Core and UI, archived; c, walt's, in Old, archived,
 // having left Sprint and Core; d, alice's, in UI, having left Core; e,
-// walt's, in nothing, having left Sprint and UI. The member's list refuses
-// both filters, as it refuses assignee_id, and the project's refuses either
-// given twice, before the caller is known.
+// walt's, in nothing, having left Sprint and UI.
 func TestIssueListPlanningFilters(t *testing.T) {
 	w := newIssueWorld(t)
 	w.adminGuest(t)
@@ -115,28 +113,6 @@ func TestIssueListPlanningFilters(t *testing.T) {
 			listed(t, "walt", tc.query, tc.walt...)
 		})
 	}
-	t.Run("refusals", func(t *testing.T) {
-		for _, tc := range []struct{ path, want string }{
-			{memberIssuesPath(w, "walt") + "?relation=created&cycle_id=" + sprint.String(), "cycle_id not_allowed"},
-			{memberIssuesPath(w, "walt") + "?relation=created&module_id=none", "module_id not_allowed"},
-		} {
-			if got := oneError(t, []byte(w.send(t, "walt", http.MethodGet, tc.path, "", http.StatusUnprocessableEntity))); got != tc.want {
-				t.Errorf("%s: %s; want %s", tc.path, got, tc.want)
-			}
-		}
-		// A repeated parameter breaks the contract's request shape, so only
-		// the answer is checked against it, with and without a token.
-		for _, token := range []string{w.tokens["alice"], ""} {
-			for _, field := range []string{"cycle_id", "module_id"} {
-				req := newRequest(t, http.MethodGet, w.base+path+"?"+field+"="+sprint.String()+"&"+field+"=none", token, nil)
-				res, body := send(t, req)
-				w.contract.CheckResponse(t, req, res)
-				if res.StatusCode != http.StatusUnprocessableEntity || oneError(t, body) != field+" not_allowed" {
-					t.Errorf("%s given twice = %d %s", field, res.StatusCode, body)
-				}
-			}
-		}
-	})
 }
 
 // The archive (archived=true) takes the project list's planning words (M6

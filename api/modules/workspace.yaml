@@ -15,7 +15,7 @@ paths:
         caller's role and the number of active members, by name and then by
         id. The whole collection at once: collections are not paginated.
       security: [{bearer: []}]
-      x-problem-codes: []
+      x-problem-codes: [server_busy]
       responses:
         '200':
           description: The caller's workspaces.
@@ -42,7 +42,7 @@ paths:
         workspace's (workspace.slug_taken). An account deactivated meanwhile
         answers unauthorized.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.creation_disabled, validation_failed, workspace.slug_taken]
+      x-problem-codes: [workspace.creation_disabled, validation_failed, workspace.slug_taken, server_busy]
       requestBody:
         required: true
         content:
@@ -69,7 +69,7 @@ paths:
         A workspace that does not exist, is deleted, or of which the caller
         is not an active member answers the same workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found]
+      x-problem-codes: [workspace.not_found, server_busy]
       responses:
         '200':
           description: The workspace, with the caller's role.
@@ -84,17 +84,17 @@ paths:
       tags: [workspace]
       summary: Change a workspace's name, organization size, time zone or logo
       description: >-
-        For the workspace's admins. The fields given change and the others
-        stay; the values follow createWorkspace's rules (validation_failed),
-        checked before the workspace is looked at. The slug never changes: a
-        body with slug is refused (bad_request). A workspace that does not
-        exist, is deleted, or of which the caller is not an active member
-        answers workspace.not_found; a member or a guest, forbidden. The role
-        is decided after the workspace row is locked, so a caller demoted
-        meanwhile is refused. Logo replacement binds the caller's completed preparation
-        atomically; omission retains the current logo and null clears it.
+        For the workspace's admins. The fields given change and the others stay;
+        the values follow createWorkspace's rules (validation_failed), checked
+        before the workspace is looked at. The slug never changes: a body with
+        slug is refused (bad_request). A workspace that does not exist, is
+        deleted, or of which the caller is not an active member answers
+        workspace.not_found; a member or a guest, forbidden. The role is decided
+        after the workspace row is locked, so a caller demoted meanwhile is
+        refused. A new logo is an image the caller prepared for it and confirmed
+        (WorkspaceUpdate.logo_asset_id).
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, asset.not_found, asset.not_uploaded, asset.bound, asset.scope_changed, server_busy]
       requestBody:
         required: true
         content:
@@ -115,20 +115,17 @@ paths:
       tags: [workspace]
       summary: Delete a workspace
       description: >-
-        For the workspace's admins. The workspace, its invitations, its
-        memberships, the members' display settings, and its projects with
-        their memberships, display settings, states and labels are soft-deleted
-        in one transaction, which also enqueues background deletion of the
-        work items, their child rows and the workspace's projectless drafts.
-        The background rows retain this request's moment and actor; projects
-        deleted earlier retain their own deletion audit. Issue resources are
-        inaccessible as soon as the request commits, including while their
-        background deletion is pending. The members' accounts stay. The slug can name a new workspace at once. Nobody's
+        For the workspace's admins. The workspace is deleted with all it has,
+        its invitations, memberships and projects with their work items and
+        drafts among it, by the caller at the moment of the request. None of it
+        can be read any more once the request is answered; the work items and
+        the drafts are deleted in the background after it. The members' accounts
+        stay. The slug can name a new workspace at once. Nobody's
         last_workspace_id is cleared. A workspace that does not exist, is
         deleted, or of which the caller is not an active member answers
         workspace.not_found; a member or a guest, forbidden.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, forbidden]
+      x-problem-codes: [workspace.not_found, forbidden, server_busy]
       responses:
         '204':
           description: The workspace is deleted.
@@ -150,7 +147,7 @@ paths:
         is not an active member answers workspace.not_found. The whole
         collection at once: collections are not paginated.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found]
+      x-problem-codes: [workspace.not_found, server_busy]
       responses:
         '200':
           description: The workspace's memberships.
@@ -180,7 +177,7 @@ paths:
         workspace that has other active members, project.sole_admin, and
         nothing changes.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.not_found, workspace.sole_admin, project.sole_admin]
+      x-problem-codes: [workspace.not_found, workspace.sole_admin, project.sole_admin, server_busy]
       responses:
         '204':
           description: The caller's membership has ended.
@@ -236,7 +233,7 @@ paths:
         revoked meanwhile, by a password reset, answers unauthorized, and
         nothing is invited.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found, forbidden]
+      x-problem-codes: [validation_failed, workspace.not_found, forbidden, server_busy]
       requestBody:
         required: true
         content:
@@ -279,7 +276,7 @@ paths:
         every project of the workspace he has a membership of, ended ones
         too, in the same transaction.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.member_not_found, forbidden, workspace.own_membership]
+      x-problem-codes: [validation_failed, workspace.member_not_found, forbidden, workspace.own_membership, server_busy]
       requestBody:
         required: true
         content:
@@ -314,7 +311,7 @@ paths:
         workspace that has other active members, project.sole_admin, and
         nothing changes.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.member_not_found, forbidden, workspace.own_membership, project.sole_admin]
+      x-problem-codes: [workspace.member_not_found, forbidden, workspace.own_membership, project.sole_admin, server_busy]
       responses:
         '204':
           description: The membership has ended.
@@ -343,7 +340,7 @@ paths:
           description: The token of the invitation's link (WorkspaceInvitation.token).
           schema:
             type: string
-      x-problem-codes: [workspace.invitation_not_found]
+      x-problem-codes: [workspace.invitation_not_found, server_busy]
       responses:
         '200':
           description: The invitation as its link shows it.
@@ -366,7 +363,7 @@ paths:
         workspace.invitation_responded: delete it, then invite the address
         again. The link keeps its token.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.invitation_not_found, forbidden, workspace.invitation_responded]
+      x-problem-codes: [validation_failed, workspace.invitation_not_found, forbidden, workspace.invitation_responded, server_busy]
       requestBody:
         required: true
         content:
@@ -388,12 +385,12 @@ paths:
       summary: Delete an invitation
       description: >-
         For the workspace's admins. The invitation, pending or declined, is
-        soft-deleted: its link stops working, and its address can be invited
+        deleted: its link stops working, and its address can be invited
         again at once. An invitation that does not exist, is deleted or
         accepted, or whose workspace the caller cannot see, answers
         workspace.invitation_not_found; a member or a guest, forbidden.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.invitation_not_found, forbidden]
+      x-problem-codes: [workspace.invitation_not_found, forbidden, server_busy]
       responses:
         '204':
           description: The invitation is deleted.
@@ -423,7 +420,7 @@ paths:
         also made a guest in every project of the workspace he has a
         membership of, ended ones too, in the same transaction.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.invitation_not_found, workspace.invitation_email_mismatch, workspace.invitation_responded]
+      x-problem-codes: [workspace.invitation_not_found, workspace.invitation_email_mismatch, workspace.invitation_responded, server_busy]
       requestBody:
         required: true
         content:
@@ -451,7 +448,7 @@ paths:
         the same answers. The invitation stays, declined: its link shows
         so, and it holds its address until an admin deletes it.
       security: [{bearer: []}]
-      x-problem-codes: [workspace.invitation_not_found, workspace.invitation_email_mismatch, workspace.invitation_responded]
+      x-problem-codes: [workspace.invitation_not_found, workspace.invitation_email_mismatch, workspace.invitation_responded, server_busy]
       requestBody:
         required: true
         content:
@@ -522,7 +519,7 @@ paths:
         of which the caller is not an active member answers
         workspace.not_found.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed, workspace.not_found]
+      x-problem-codes: [validation_failed, workspace.not_found, server_busy]
       requestBody:
         required: true
         content:
@@ -567,7 +564,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -618,7 +616,11 @@ components:
           type: [string, 'null']
           format: uuid
         logo_url:
-          description: A signed URL for the current valid logo; null if unavailable.
+          description: >-
+            Where to read the workspace's logo until logo_url_expires_at, with a
+            GET and without the bearer token: a URL, or a path on this instance,
+            as /static/local/…, to put after the instance's own address. Null
+            when there is no logo.
           type: [string, 'null']
         logo_url_expires_at:
           type: [string, 'null']
@@ -661,8 +663,7 @@ components:
           type: string
     MemberUser:
       description: >-
-        A member's public profile, embedded in the membership: the one way
-        v0 shows other accounts (M3 design 5.2).
+        What the members of a workspace see of one another's accounts.
       type: object
       additionalProperties: false
       required: [id, display_name, first_name, last_name, avatar_url, avatar_url_expires_at, email]
@@ -677,7 +678,11 @@ components:
         last_name:
           type: string
         avatar_url:
-          description: A signed URL for the member's current valid avatar; null if unavailable.
+          description: >-
+            Where to read the member's avatar until avatar_url_expires_at, with
+            a GET and without the bearer token: a URL, or a path on this
+            instance, as /static/local/…, to put after the instance's own
+            address. Null when there is no avatar.
           type: [string, 'null']
         avatar_url_expires_at:
           type: [string, 'null']
@@ -729,7 +734,10 @@ components:
       additionalProperties: false
       properties:
         logo_asset_id:
-          description: A completed logo preparation owned by the caller; null clears the current logo.
+          description: >-
+            An image the caller prepared as WORKSPACE_LOGO and confirmed
+            (createAsset, completeAsset), by its id; null for none. Left out, it
+            stays.
           type: [string, 'null']
           format: uuid
         name:
@@ -774,7 +782,7 @@ components:
         /workspace-invitations?invitation_id={id}&token={token}.
       type: object
       additionalProperties: false
-      required: [id, workspace_id, email, role, accepted, responded_at, created_at, created_by_id, token]
+      required: [id, workspace_id, email, role, responded_at, created_at, created_by_id, token]
       properties:
         id:
           description: The invitation's id, the link's invitation_id.
@@ -788,11 +796,10 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
-        accepted:
-          description: False; an invitation is deleted as it is accepted, and never listed again.
-          type: boolean
         responded_at:
-          description: When the invitation was declined; null while it is pending.
+          description: >-
+            When the invitation was declined; null while it is pending. One
+            that is accepted is deleted at once, and not listed again.
           type: [string, 'null']
           format: date-time
         created_at:
@@ -826,7 +833,7 @@ components:
         email:
           description: >-
             An e-mail address; it is normalized as at registration. ASCII only;
-            an internationalised domain in its xn-- form (M2 design 4.2, M8 §14).
+            an internationalised domain in its xn-- form.
           type: string
         role:
           $ref: '#/components/schemas/WorkspaceRole'
@@ -853,7 +860,11 @@ components:
         workspace_slug:
           type: string
         workspace_logo_url:
-          description: A signed URL for this invitation's fixed workspace logo; null if unavailable.
+          description: >-
+            Where to read the workspace's logo until
+            workspace_logo_url_expires_at, with a GET and without the bearer
+            token: a URL, or a path on this instance, as /static/local/…, to put
+            after the instance's own address. Null when there is no logo.
           type: [string, 'null']
         workspace_logo_url_expires_at:
           type: [string, 'null']

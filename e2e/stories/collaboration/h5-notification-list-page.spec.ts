@@ -133,7 +133,7 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
     listRead(slug, "tab=all&type=assigned&archived=false&snoozed=false&limit=100"),
   ]);
   await asked(() => toggleIn(page, "Inbox Filters", "Created by me"), 2, [
-    listRead(slug, "tab=all&type=assigned%2Ccreated&archived=false&snoozed=false&limit=100"),
+    listRead(slug, "tab=all&type=assigned,created&archived=false&snoozed=false&limit=100"),
   ]);
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveText(["Assigned to me", "Created by me"]);
   // Mark all read sends the tab and the types: the two marked, said.
@@ -162,7 +162,7 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
 
   // Back in the all tab, its types kept: unread among them, none, its empty state; Clear all lists the hundred unread.
   await asked(() => tabs.nth(0).click(), 0, [
-    listRead(slug, "tab=all&type=assigned%2Ccreated&read=false&archived=false&snoozed=false&limit=100"),
+    listRead(slug, "tab=all&type=assigned,created&read=false&archived=false&snoozed=false&limit=100"),
   ]);
   await expect(page.getByText(NONE.all, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveText(["Assigned to me", "Created by me"]);

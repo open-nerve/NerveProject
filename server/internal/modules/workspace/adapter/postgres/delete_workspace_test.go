@@ -108,7 +108,7 @@ func TestDeletingAWorkspaceSoftDeletesItsRows(t *testing.T) {
 	invite(t, s, beta.ID, "erin@corp.com", shared.RoleMember, alice)
 	earlier := now.Add(-time.Hour)
 	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1 WHERE id = $2", earlier, declined.ID)
-	exec(t, pool, "UPDATE workspace_member_invites SET accepted = true, responded_at = $1, deleted_at = $1 WHERE id = $2", earlier, accepted.ID)
+	exec(t, pool, "UPDATE workspace_member_invites SET responded_at = $1, deleted_at = $1 WHERE id = $2", earlier, accepted.ID)
 	exec(t, pool, "UPDATE workspace_user_properties SET deleted_at = $1 WHERE user_id = $2", earlier, carol)
 	exec(t, pool, "UPDATE workspace_members SET deleted_at = $1 WHERE member_id = $2", earlier, dave)
 	later := now.Add(time.Hour)

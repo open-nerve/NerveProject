@@ -27,6 +27,13 @@ var matrixExempt = matrixExemptions{
 		{"/api/v0/workspaces/{slug}/project-identifiers/{identifier}", "{identifier}"}: "an identifier asked about, not a row: " +
 			"its {slug} is still its column's workspace",
 	},
+	forbidden: map[string]string{
+		// Their rows read a file of the workspace, which each of its roles
+		// may; one of a work item is refused to who sees its public project
+		// and is no member of it.
+		"getAsset":            "TestAWorkItemsFileIsRefusedOutsideItsPublicProject",
+		"resolveAssetContent": "TestAWorkItemsFileIsRefusedOutsideItsPublicProject",
+	},
 }
 
 // matrixExemptions are the operations without a row. modules exempts every
@@ -42,11 +49,14 @@ var matrixExempt = matrixExemptions{
 // notTargets are the parameters of paths that name nothing a column's cell
 // must aim at, each with its reason: targetViolation passes over the
 // parameter listed, still checks the path's other parameters, and reports
-// any parameter it does not know.
+// any parameter it does not know. forbidden are the operations that refuse a
+// caller for his role though none of their cells does
+// (TestAnOperationDeclaresForbiddenOnlyWhenACallerIsAnsweredIt).
 type matrixExemptions struct {
 	modules    []string
 	public     map[string]string    // operationId → the test that stands for its row
 	notTargets map[notTarget]string // a path's parameter → why it is no column's target
+	forbidden  map[string]string    // operationId → the test that has a caller refused where no cell does
 }
 
 // notTarget is a parameter of a path, both as the contract spells them.

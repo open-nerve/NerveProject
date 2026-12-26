@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -128,16 +130,16 @@ func tracedRequest(t *testing.T, id, agent, method, url, token, body string) *ht
 // A session's and a personal access token's writes are logged, each field as
 // it came (M8 design 3.8; M8 P3a spec §2.9, R1–R4): a session creates a
 // token (kind session), the token writes (pat, its id), a body the structure
-// check refuses (400), a write with a query (the path without it), user
-// agents of 600 Chinese characters (512 kept) and of bytes that are not
-// UTF-8 (U+FFFD in their place), and two changes of the password with a
-// wrong current one. password_user takes one unit a minute here, with a
-// burst of one (as BS/limits_test.go:32: with testConfig's roomy rate it
-// refills every 0.1 ms, re-110 m7), so the handler answers the second 429,
-// past the hook: it is logged with its status (re-109 I3). Each row has the
-// account, the request's X-Request-Id, 127.0.0.1 and a moment of the
-// business clock, 48 hours ahead of the real one, between readings of it
-// before and after. Registering and signing in, public, are not logged.
+// check refuses (400), user agents of 600 Chinese characters (512 kept) and
+// of bytes that are not UTF-8 (U+FFFD in their place), and two changes of
+// the password with a wrong current one. password_user takes one unit a
+// minute here, with a burst of one (as BS/limits_test.go:32: with
+// testConfig's roomy rate it refills every 0.1 ms, re-110 m7), so the
+// handler answers the second 429, past the hook: it is logged with its
+// status (re-109 I3). Each row has the account, the request's X-Request-Id,
+// 127.0.0.1 and a moment of the business clock, 48 hours ahead of the real
+// one, between readings of it before and after. Registering and signing in,
+// public, are not logged.
 func TestAPICallsOfSessionsAndTokensAreLogged(t *testing.T) {
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
@@ -167,7 +169,6 @@ func TestAPICallsOfSessionsAndTokensAreLogged(t *testing.T) {
 	tokenID := uuid.MustParse(token.ID)
 	do("k10-token-write", agent, http.MethodPatch, "/api/v0/me", token.Token, `{"first_name":"Ann"}`)
 	do("k10-broken-body", agent, http.MethodPatch, "/api/v0/me", session.AccessToken, `{"nerve_undeclared":1}`)
-	do("k10-query", agent, http.MethodPatch, "/api/v0/me?q=k10-query-value", session.AccessToken, `{"first_name":"Bea"}`)
 	long, broken := strings.Repeat("网", 600), "k10-\xff\xfe-agent"
 	do("k10-long-agent", long, http.MethodPatch, "/api/v0/me", session.AccessToken, `{"first_name":"Cy"}`)
 	do("k10-bad-agent", broken, http.MethodPatch, "/api/v0/me", session.AccessToken, `{"first_name":"Di"}`)
@@ -192,7 +193,6 @@ func TestAPICallsOfSessionsAndTokensAreLogged(t *testing.T) {
 		{"k10-create-token", http.MethodPost, "/api/v0/me/api-tokens", "session", nil, agent},
 		{"k10-token-write", http.MethodPatch, "/api/v0/me", "pat", &tokenID, agent},
 		{"k10-broken-body", http.MethodPatch, "/api/v0/me", "session", nil, agent},
-		{"k10-query", http.MethodPatch, "/api/v0/me", "session", nil, agent},
 		{"k10-long-agent", http.MethodPatch, "/api/v0/me", "session", nil, strings.Repeat("网", 512)},
 		{"k10-bad-agent", http.MethodPatch, "/api/v0/me", "session", nil, "k10-�-agent"},
 		{"k10-password-1", http.MethodPost, "/api/v0/me/change-password", "session", nil, agent},
@@ -227,10 +227,11 @@ func tokenIDOf(id *uuid.UUID) string {
 // What the hook cannot see is not logged (M8 design 3.8 :191; M8 P3a spec
 // §2.9, R2), each by its own X-Request-Id once the marker's row is there
 // (re-109 I3): a write without a token and one with a forged token (401 at
-// authentication); one whose path parameter does not bind (400 from the
-// generated wrapper, before the middlewares); one to an unknown /api/v0/
-// path (404 from the fallback); a raw transfer, an unsigned PUT under
-// localprotocol.ObjectPrefix with no createAsset before it (re-109 o12 ③);
+// authentication); one whose path parameter does not bind and one with a
+// query its operation does not take (400 and 422 before the middlewares);
+// one to an unknown /api/v0/ path (404 from the fallback); a raw transfer,
+// an unsigned PUT under localprotocol.ObjectPrefix with no createAsset
+// before it (re-109 o12 ③);
 // the four public writes, registering, signing in, refreshing and signing
 // out. A second account's session sends bodies the structure check refuses
 // until the platform's rate limit answers 429: authenticated takes one unit
@@ -262,6 +263,7 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 	do("skip-no-token", http.MethodPatch, "/api/v0/me", "", `{"first_name":"Ann"}`)
 	do("skip-forged-token", http.MethodPatch, "/api/v0/me", "forged", `{"first_name":"Ann"}`)
 	do("skip-path-parameter", http.MethodDelete, "/api/v0/api-tokens/not-a-uuid", first.AccessToken, "")
+	do("skip-query", http.MethodPatch, "/api/v0/me?note=1", first.AccessToken, `{"first_name":"Ann"}`)
 	do("skip-unknown-path", http.MethodPost, "/api/v0/no-such-operation", first.AccessToken, `{}`)
 	do("skip-raw-transfer", http.MethodPut, localprotocol.ObjectPrefix+"k10-unsigned", first.AccessToken, "abc")
 	do("skip-read", http.MethodGet, "/api/v0/me", first.AccessToken, "")
@@ -281,9 +283,9 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 	awaitCall(t, pool, "skip-marker")
 
 	unseen := []string{"skip-register", "skip-login", "skip-refresh", "skip-logout", "skip-no-token", "skip-forged-token",
-		"skip-path-parameter", "skip-unknown-path", "skip-raw-transfer", "skip-read", "skip-register-second"}
+		"skip-path-parameter", "skip-query", "skip-unknown-path", "skip-raw-transfer", "skip-read", "skip-register-second"}
 	for id, want := range map[string]int{"skip-register": 201, "skip-login": 200, "skip-refresh": 200, "skip-logout": 204, "skip-no-token": 401,
-		"skip-forged-token": 401, "skip-path-parameter": 400, "skip-unknown-path": 404, "skip-read": 200, "skip-marker": 200} {
+		"skip-forged-token": 401, "skip-path-parameter": 400, "skip-query": 422, "skip-unknown-path": 404, "skip-read": 200, "skip-marker": 200} {
 		if answered[id] != want {
 			t.Errorf("%s answered %d, want %d", id, answered[id], want)
 		}
@@ -300,5 +302,44 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 	stop()
 	if out := logs.String(); strings.Contains(out, `msg="api call log dropped"`) || !strings.Contains(out, `msg="api call log stopped"`) {
 		t.Errorf("the writer's logs, want it stopped and nothing dropped:\n%s", out)
+	}
+}
+
+// A client that leaves while its request waits for its parent's row, of the
+// account, the workspace or the project, is no fault of nerve's: the waiting
+// statement ends with the client's connection, and the call is logged as
+// 499, not as 500. context.Canceled is what tells the two apart, so every
+// layer from the statement to the answer has to hand it on: one that kept
+// only the error's text (%v) would make this a 500.
+func TestACallWhoseClientLeftWhileItWaitedIsLoggedAs499(t *testing.T) {
+	w := newIssueWorld(t)
+	waitForStartupRuns(t, w.pool) // of the jobs, which wait for a project's row too
+	for _, tt := range []struct {
+		parent         string
+		id             uuid.UUID
+		by, path, body string
+	}{
+		{"users", w.ids["bob"], "bob", "/api/v0/me", `{"first_name":"Bob"}`},
+		{"workspaces", w.acme, "alice", "/api/v0/workspaces/acme", `{"name":"Acme Inc"}`},
+		{"projects", w.web, "alice", "/api/v0/projects/" + w.web.String(), `{"name":"Site"}`},
+	} {
+		t.Run(tt.parent, func(t *testing.T) {
+			row := holding(t, w.pool, "SELECT 1 FROM "+tt.parent+" WHERE id = $1 FOR UPDATE", tt.id)
+			ctx, leave := context.WithCancel(t.Context())
+			defer leave()
+			id := "left-waiting-for-" + tt.parent
+			req := tracedRequest(t, id, "k10-test/1.0", http.MethodPatch, w.base+tt.path, w.tokens[tt.by], tt.body)
+			answered := sendInBackground(req.WithContext(ctx))
+			pgtest.WaitForLockWaitBehind(t, w.pool, row.Conn().PgConn(), 5*time.Second)
+
+			leave()
+
+			if a := receiveWithin(t, answered, 5*time.Second, "the end of the request whose client left"); !errors.Is(a.err, context.Canceled) {
+				t.Fatalf("PATCH %s ended in %v before its client left", tt.path, a.err)
+			}
+			if got := awaitCall(t, w.pool, id); got.Status != 499 { // while the row is still held
+				t.Errorf("PATCH %s, its client gone while it waited, is logged as %d; want 499", tt.path, got.Status)
+			}
+		})
 	}
 }

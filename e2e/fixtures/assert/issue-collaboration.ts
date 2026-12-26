@@ -3,15 +3,15 @@ import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import { changed } from "./issue";
 
-/** Description audit expectations share the work-item activity factory. */
-export async function expectDescriptionActivity(db: Database, issueId: string, old: string, html: string) {
+/** A description's saves by one account, one after the other, are one row of activity, which holds no text of it. */
+export async function expectDescriptionActivity(db: Database, issueId: string) {
   const rows = await db.query(
     `SELECT field, verb, old_value, new_value, comment, NULL AS named, NULL AS was
        FROM issue_activities WHERE issue_id = $1 AND field = 'description' AND deleted_at IS NULL
        ORDER BY created_at, id`,
     [issueId]
   );
-  expect(rows).toEqual([changed("description", old, html, "updated the description to")]);
+  expect(rows).toEqual([changed("description", null, null, "updated the description to")]);
 }
 
 /** Read all collaboration rows, retaining timestamp precision beyond JavaScript Date. */

@@ -134,8 +134,6 @@ func TestAttachmentLists(t *testing.T) {
 			if tc.kind == "draft" {
 				attachmentListRead(t, w, "alice", tc.path, 404)
 			}
-			attachmentListRead(t, w, tc.reader, tc.path+"?unknown=true", 400)
-			attachmentListRead(t, w, tc.reader, tc.path+"?limit=1&limit=2", 400)
 			attachmentListRead(t, w, tc.reader, tc.path+"?limit=101", 422)
 			attachmentListRead(t, w, "olga", tc.path, 404)
 		})

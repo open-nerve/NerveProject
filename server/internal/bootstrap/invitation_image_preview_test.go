@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/url"
 	"testing"
-	"uuid"
 )
 
 func TestInvitationImagePreview(t *testing.T) {
@@ -26,7 +25,6 @@ func TestInvitationImagePreview(t *testing.T) {
 	}
 	body := w.send(t, "", "GET", path, "", 200)
 	checkSignedImageReply(t, w, body, "workspace_logo", data)
-	checkSignedImageReply(t, w, assetAPICall(t, w, "", "GET", path+"&asset_id="+uuid.New().String(), "", 200), "workspace_logo", data)
 	// A declined link still previews; it cannot be accepted.
 	answerInvitation(t, w.contract, w.base, w.tokens["olga"], "decline", link, 204)
 	checkSignedImageReply(t, w, w.send(t, "", "GET", path, "", 200), "workspace_logo", data)

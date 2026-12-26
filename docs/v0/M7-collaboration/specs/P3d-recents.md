@@ -79,8 +79,8 @@
 - `RecentVisitIssue`：`{id, sequence_id, name, state_id, priority, assignee_ids}`，`priority` 引 `../common.yaml` 的 `IssuePriority`（R8）。不带项目的 id 与标识：同一行的 `project` 给出，工作项的编号是 `project.identifier` 与 `sequence_id`。不带 Plane 的 `type`、`is_epic`（Nerve 没有工作项类型，`docs/v0/plane-diff.md:23`）。
 - `RecentVisitList`：`{data: [RecentVisit]}`，集合型、不分页，至多 20 条，`visited_at DESC, id DESC`。
 - 没有新码：`issue.not_found`、`project.not_found`、`workspace.not_found`、`validation_failed` 的文案都已在 `web/apps/web/core/lib/error-messages.ts` 与两份 `errors.json`，契约的码集不变（`error-messages.test.ts` 不受影响，PE-21）。navigation 另声明 `domain.ErrIssueNotFound`，码与文案与 issue 的相同（`iss/domain/errors.go:44`），照它已有的 `ErrProjectNotFound`（`nav/domain/errors.go:20`，与 `pj/domain/errors.go:19` 逐字相同）。
-- 结构错（缺字段、多字段、`entity_id` 不是 UUID、类型不对）是 400 `bad_request`（生成的严格处理器与 `bodyshape` 判，同收藏，`nav/adapter/http/favorite_refusals_test.go:93-118`）；`entity_type` 不是两值之一是 422 `validation_failed`、`entity_type` 的 `invalid_format`，请求体与查询相同（PE-7；严格处理器不校验枚举值，值由用例判）。查询的未知参数照 navigation 的集合型列表忽略，不加查询守卫。
-- 最近访问的写不进写闸门、不声明 `server_busy`，用 `Deps.Tx`（无锁期限，同收藏，`bs/app_modules.go:93-101`，DP-18）。没有事件、没有动态。
+- 结构错（缺字段、多字段、`entity_id` 不是 UUID、类型不对）是 400 `bad_request`（生成的严格处理器与 `bodyshape` 判，同收藏，`nav/adapter/http/favorite_refusals_test.go:93-118`）；`entity_type` 不是两值之一是 422 `validation_failed`、`entity_type` 的 `invalid_format`，请求体与查询相同（PE-7；严格处理器不校验枚举值，值由用例判）。查询里没有声明的参数答 422 `not_allowed`（2026-12-25 起，全部操作一条规则；原来照 navigation 的集合型列表忽略）。
+- 最近访问的写不进写闸门；等锁到期答 503 `server_busy`（2026-12-25 起，原来不声明它），用 `Deps.Tx`（带 `database.lock_timeout`，同收藏，`bs/app_modules.go:93-101`，DP-18）。没有事件、没有动态。
 
 ### 2.5 可见、列出、上限与写入（设计 §3.9，DP-5、DP-7、DP-15、PE-9–PE-13）
 
@@ -146,7 +146,7 @@
 - **R4** 项目目标加标识（DP-4 (a)）：`pj/app.NavigationTarget`（`pj/app/navigation_ports.go:22-27`）与 `nav/app.ProjectTarget`（`nav/app/favorite_ports.go:35-40`）同一个 Task 各加 `Identifier string`、同一位置，`NavigationTargets` 的 SQL 多选 `identifier`（`pj/adapter/postgres/queries/navigation_ports.sql:18-24`）——bootstrap 按类型直接转换（`bs/navigation_ports.go:78-81`），两边字段必须相同。收藏不用它（P3c 阶段记录 §3“标识随 P3d”）。
 - **R5** 已归档的工作项、已归档项目与其中的工作项：能记、照列（DP-5、PE-9），与收藏不同，登记；项目归档不动最近访问（PE-17）。理由：设计 §3.9 只排除看不到的，`issue.read` 与 `Readable` 都含已归档的，P1c R4 的“读得到就该认得出”。
 - **R6** 收集箱里的工作项（PE-10 (a)）：能记（`issue.read` 读得到它，详情带 `intake`），在收集箱里时不列，接受之后再列；藏起的行照占上限。理由：设计 §3.6 条目“不出现”在各种列表里；Triage 状态不在状态接口里（`M7-design.md:108`），首页的行渲染不出它的状态。记录不加 Triage 的守卫（硬规则 §4 P2a：“以后给工作项加的写，要写明它对在收集箱里的工作项加不加这个守卫”；记录不是工作项的写，写明不加）。backend 调研的 DP-6 (b)（一个谓词、照列）不取。
-- **R7** `POST /me/recent-visits`：204（DP-8）；看不到、不存在答目标自己的 404，与从未存在的 id 逐值相同（DP-9 (a)），没有新码；拒绝次序 400 → 422 → 查找（§2.7）；工作区由目标推出；工作区访客照设计 §3.10 能记；重访三列同一时刻（PE-13）；没有事件、动态、写闸门，`Deps.Tx`、没有 503（DP-18）。
+- **R7** `POST /me/recent-visits`：204（DP-8）；看不到、不存在答目标自己的 404，与从未存在的 id 逐值相同（DP-9 (a)），没有新码；拒绝次序 400 → 422 → 查找（§2.7）；工作区由目标推出；工作区访客照设计 §3.10 能记；重访三列同一时刻（PE-13）；没有事件、动态、写闸门（DP-18）；等锁到期答 503（2026-12-25 起）。
 - **R8** `GET /workspaces/{slug}/recent-visits`：集合型，形状 §2.4（DP-10 (a)，P1c 的可空对象）；`visited_at DESC, id DESC`，先过滤后取 20；坏的 `entity_type` 422 先于工作区（DP-19、PE-7）；GET 没有副作用；`RecentVisitKind`；`IssuePriority` 纯搬移到 `common.yaml`，单独一个 Task、一个提交，issue 的 3 处 Go 跟随（PE-5 (a)，P3b R5 搬 `LogoProps` 的先例 `ea92002a`）——第二个模块开始回答优先级，词表只留一处；搬移之后打包的名字不变，网页的 `IssuePriority` 类型照旧（`web/apps/web/core/lib/issue-order.test.ts:3`）。契约都在 `navigation.yaml`（PE-20）。
 - **R9** 记录的锁序与上限（§2.8，DP-11 (a)–DP-15）：工作区 S → 项目 S → 锁下重判 → 咨询锁 → 时钟 → upsert → 裁剪；持咨询锁的从不等行锁；裁剪物理删、`SKIP LOCKED`；上限数未删的全部行；每个写者的锁序进硬规则 §4。
 - **R10** 连带与删除（§2.6）：新订阅者 `navigation_forget_deleted_issue_visits`（DP-16 (a)，另起名字，与收藏的连带分开）；删除任务项目范围的第三步（DP-17 (a)，同种类、同载荷，P3c R11 的做法）；清理在收藏之后；裁剪与清理不相交由存储测试钉住。
@@ -203,7 +203,7 @@
   - **本机停止线**：检查点 0 在本机实测的第 1 路作 P3d 的基线（不用 P3c 的数）；之后本机第 1 路比它多出 30 秒以上，先停下查原因、报告。
   - **CI 的八成线**：分支 CI 第 1 路的 bootstrap 超过 960 秒（期限的 80%）是常设的报告规则，不是停止线：过线时主控向负责人报告，附 runner 的分析（第 0 路非 bootstrap 各包的时间、与本机的对照）；只有本机也涨过了停止线才停。
   - 加路、加片、改期限都要负责人同意（设计 §9）。
-- **项目 S 的争用**：每次记录短暂持项目 S，与这个项目的工作项写（项目 N）互等毫秒级。页面的记录不等回答（P7），可接受；不加写闸门，所以没有 503。另一面（已知风险，未在库上验证，不加测试）：按 PostgreSQL 的实现，后来的共享行锁不在等待中的 `NO KEY UPDATE` 后面排队，记录又比收藏频繁得多（每次打开页面一次）；同一个项目上的记录若持续重叠，工作项的写会等到写锁期限、答 503。v0 的量上不现实。
+- **项目 S 的争用**：每次记录短暂持项目 S，与这个项目的工作项写（项目 N）互等毫秒级。页面的记录不等回答（P7），可接受；不加写闸门，等锁到期才答 503（2026-12-25 起）。另一面（已知风险，未在库上验证，不加测试）：按 PostgreSQL 的实现，后来的共享行锁不在等待中的 `NO KEY UPDATE` 后面排队，记录又比收藏频繁得多（每次打开页面一次）；同一个项目上的记录若持续重叠，工作项的写会等到写锁期限、答 503。v0 的量上不现实。
 - **瞬时的第 21 条**：裁剪跳过的行所在的事务回滚时出现，到他下一次记录为止（存储测试的“愈合”与交错的回滚格钉住）；列表照样至多 20 条。多出两条以上时裁剪若等待会与连带成环（§2.8），`SKIP LOCKED` 去掉它。
 - **时钟回拨**（已知风险，不加测试）：应用的时钟往回跳（NTP 校正，或两个应用节点之间的偏差）时，一次新的访问的 `visited_at` 可能排在本人第 20 条之后，在它自己的事务里就被裁掉；它自愈，不越过上限、不留孤行。
 - **删除图与守卫面广**：红窗口写进 plan，各带测试名；e2e 六条红到夹具的 Task。

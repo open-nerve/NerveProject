@@ -136,7 +136,7 @@ func TestLateDeleteRowsAndPurgeRetry(t *testing.T) {
 			f := newDeletionLifecycle(t, func(c *config.Config) {
 				c.Issue.DeleteBatch = 2
 				c.Issue.DeleteBudget = time.Minute
-				c.Issue.WriteLockTimeout = time.Minute
+				c.Database.LockTimeout = time.Minute
 				u, err := url.Parse(c.Database.URL)
 				if err != nil {
 					t.Fatal(err)

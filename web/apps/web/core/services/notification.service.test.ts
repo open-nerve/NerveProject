@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // The caller's notifications (P4 spec 2.1), against a fake nerve: one method per operation, nerve's answer as it is.
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vitest";
-import type { NotificationMarkAllRead, operations } from "@nerve/api-client";
+import type { NotificationMarkAllRead, NotificationTab, NotificationType, operations } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
@@ -30,17 +30,17 @@ it("hands nerve's refusal to the caller", async () => {
   expect(read.error).toMatchObject({ status: 404, problem: { code: "workspace.not_found" } });
 });
 
-it("lists the caller's notifications in a workspace by its slug, with the query as it is: strings, the page size a number", async () => {
+it("lists the caller's notifications in a workspace by its slug, with the query as it is", async () => {
   expectTypeOf<NotificationListQuery>().toEqualTypeOf<
     NonNullable<operations["listNotifications"]["parameters"]["query"]>
   >();
   expectTypeOf<NotificationListQuery["limit"]>().toEqualTypeOf<number | undefined>();
   expectTypeOf<Omit<NotificationListQuery, "limit">>().toEqualTypeOf<{
-    tab?: string;
-    type?: string;
-    read?: string;
-    archived?: string;
-    snoozed?: string;
+    tab?: NotificationTab;
+    type?: NotificationType[];
+    read?: boolean;
+    archived?: boolean;
+    snoozed?: boolean;
     cursor?: string;
   }>();
   const nerve = new FakeNerve();
@@ -49,10 +49,10 @@ it("lists the caller's notifications in a workspace by its slug, with the query 
   const service = new NotificationService(nerve.client());
   const query: NotificationListQuery = {
     tab: "all",
-    type: "assigned,created",
-    read: "false",
-    archived: "false",
-    snoozed: "false",
+    type: ["assigned", "created"],
+    read: false,
+    archived: false,
+    snoozed: false,
     limit: 100,
     cursor: "opaque+/=",
   };
@@ -79,7 +79,7 @@ it("hands nerve's refusal of a list to the caller", async () => {
   const nerve = new FakeNerve();
   nerve.respond = (call) => call.answer(problem(422, "validation_failed"));
   const service = new NotificationService(nerve.client());
-  const read = await settle(service.list("acme", { tab: "mentions", type: "assigned" }), "the list");
+  const read = await settle(service.list("acme", { tab: "mentions", type: ["assigned"] }), "the list");
   expect(read.error).toBeInstanceOf(ApiError);
   expect(read.error).toMatchObject({ status: 422, problem: { code: "validation_failed" } });
 });

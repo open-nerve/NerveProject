@@ -23,8 +23,8 @@ pageFileStory(
     await addProjectMembers(api, owner.token, project.id, [{ member_id: other.id, role: 15 }]);
     const visibleTo = async (id: string) =>
       (
-        await api.GET("/api/v0/assets/{id}/content", {
-          params: { path: { id } },
+        await api.GET("/api/v0/assets/{asset_id}/content", {
+          params: { path: { asset_id: id } },
           headers: bearer(other.token),
         })
       ).response.status;

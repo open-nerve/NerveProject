@@ -5,7 +5,6 @@
  */
 
 import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
-import { ISSUE_PRIORITIES } from "@nerve/constants";
 import type { DraftEdits } from "@/services/issue/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
@@ -120,7 +119,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
     }
   };
   const handleState = (state_id: string) => change(() => ({ state_id }));
-  const handlePriority = (priority: string) => change(() => ({ priority }));
+  const handlePriority = (priority: IssueDraftPayload["priority"]) => change(() => ({ priority }));
   const handleLabel = (label_ids: string[]) => change(() => ({ label_ids }));
   const handleAssignee = (assignee_ids: string[]) => change(() => ({ assignee_ids }));
   const handleStartDate = (date: Date | null) =>
@@ -156,7 +155,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
       {/* priority */}
       <div className="h-5">
         <PriorityDropdown
-          value={ISSUE_PRIORITIES.find((row) => row.key === issue.priority)?.key}
+          value={issue.priority}
           onChange={handlePriority}
           buttonVariant="border-without-text"
           buttonClassName="border"

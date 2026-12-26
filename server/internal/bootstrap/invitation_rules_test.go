@@ -170,10 +170,10 @@ func TestAnInvitationNeverChangesAnActiveMembership(t *testing.T) {
 	if answer.Slug != "acme" || answer.Role != shared.RoleAdmin {
 		t.Errorf("bob's acceptance answers %s; want acme with his role, 20", body)
 	}
-	var accepted, deleted bool
-	if err := w.pool.QueryRow(context.Background(), "SELECT accepted, deleted_at IS NOT NULL FROM workspace_member_invites WHERE id = $1",
-		w.invitation.id).Scan(&accepted, &deleted); err != nil || !accepted || !deleted {
-		t.Errorf("the invitation accepted %v, deleted %v (%v); want both", accepted, deleted, err)
+	var accepted bool
+	if err := w.pool.QueryRow(context.Background(), "SELECT coalesce(deleted_at = responded_at, false) FROM workspace_member_invites WHERE id = $1",
+		w.invitation.id).Scan(&accepted); err != nil || !accepted {
+		t.Errorf("the invitation accepted, deleted as it was answered: %v (%v); want it so", accepted, err)
 	}
 	if got, want := w.bobs(t), "Web 20 true; acme 20 true"; got != want {
 		t.Errorf("bob's memberships after his acceptance: %s, want %s, as they were", got, want)

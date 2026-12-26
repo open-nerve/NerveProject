@@ -28,7 +28,7 @@ import (
 // createWebhook's: a receiver's address often holds a credential, here in
 // its query), createAsset (the signed upload address). Writes then come
 // with the personal access token and an access token as bearers, and with
-// a mark in the body, in the query and in a header of their own. Once the
+// a mark in the body and in a header of their own; no write takes a query. Once the
 // marker's row is there, each authenticated write has its row, and no row,
 // as JSON, holds any of the values, whole or past its nrv_…_ prefix, nor a
 // JWT's signature, nor an address's query.
@@ -145,10 +145,8 @@ func TestNoSecretReachesTheCallLog(t *testing.T) {
 	do(http.MethodPatch, "/api/v0/me", token.Token, `{"first_name":"Pat"}`, 200)
 	do(http.MethodPatch, "/api/v0/me", admin.AccessToken, `{"first_name":"Ada"}`, 200)
 	keep("the body's mark", "body-mark-k10")
-	keep("the query's mark", "query-mark-k10")
 	keep("the header's mark", "header-mark-k10")
 	do(http.MethodPatch, "/api/v0/me", admin.AccessToken, `{"first_name":"body-mark-k10"}`, 200)
-	do(http.MethodPatch, "/api/v0/me?note=query-mark-k10", admin.AccessToken, `{"first_name":"Bo"}`, 200)
 	do(http.MethodPatch, "/api/v0/me", admin.AccessToken, `{"first_name":"Cy"}`, 200, "X-Note", "header-mark-k10")
 	do(http.MethodPost, "/api/v0/me/change-password", token.Token, `{"current_password":"`+password+`","new_password":"`+newPassword+`"}`, 204)
 	do(http.MethodPatch, "/api/v0/me", token.Token, `{"first_name":"Ed"}`, 200)

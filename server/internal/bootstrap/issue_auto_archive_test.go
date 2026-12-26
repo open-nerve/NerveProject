@@ -30,7 +30,7 @@ import (
 
 func autoArchiveOn(w issueWorld, c issueapp.Clock, events shared.EventBatchPublisher) *issueapp.AutoArchive {
 	p := project.Provide(w.pool, nil)
-	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: issueProjects{projects: p.IssueProjects}, States: issueProjects{projects: p.IssueProjects}, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newIssueJobTx(w.pool, config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: testIssueConfig}), Clock: c, Events: events})
+	return issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: issueProjects{projects: p.IssueProjects}, States: issueProjects{projects: p.IssueProjects}, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: newTransactions(w.pool, testDatabaseConfig).jobs, Clock: c, Events: events})
 }
 
 // archivePlanning is planning's IssueTargets as the job's OpenPlanning, as
@@ -214,9 +214,8 @@ func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
 	defer release(t, holder)
 	p := project.Provide(w.pool, nil)
-	cfg := config.Config{Database: config.DatabaseConfig{CommitTimeout: 2 * time.Second}, Issue: config.IssueConfig{WriteLockTimeout: 300 * time.Millisecond}}
 	c := &eventCountingClock{base: clocktest.At(time.Now())}
-	probe := &requestProbe{TxManager: newIssueJobTx(w.pool, cfg)}
+	probe := &requestProbe{TxManager: newTransactions(w.pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 300 * time.Millisecond}).jobs}
 	uc := issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: issueProjects{projects: p.IssueProjects}, States: issueProjects{projects: p.IssueProjects}, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: probe, Clock: c, Events: discardIssueEvents{}})
 	result := make(chan error, 1)
 	go func() {

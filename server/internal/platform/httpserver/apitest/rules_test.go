@@ -106,15 +106,18 @@ func authoringViolations(doc *openapi3.T, modules []string) []string {
 	if doc.Components != nil {
 		r.components(doc.Components)
 	}
+	r.texts()
 	return r.found
 }
 
 // ruleCheck walks one document and collects its violations: path checks the
 // /api/v0/ prefix, operation the operationId, tags, default problem,
 // security and problem codes, outbound the webhooks: root's items,
-// parameter and requestBody the shapes the whole-program tests build, and
-// schema the keywords that oapi-codegen mistranslates and, through
-// closedObject, additionalProperties.
+// collectionName, operationNames, parameterName and momentName the names of
+// the kinds that recur, texts the names in what the document says, parameter
+// and requestBody the shapes the whole-program tests build, and schema the
+// keywords that oapi-codegen mistranslates and, through closedObject,
+// additionalProperties.
 type ruleCheck struct {
 	doc        *openapi3.T
 	modules    []string
@@ -136,6 +139,7 @@ func (r *ruleCheck) path(path string, item *openapi3.PathItem) {
 	ops := item.Operations()
 	for _, method := range slices.Sorted(maps.Keys(ops)) {
 		r.operation(method+" "+path, ops[method])
+		r.operationNames(method+" "+path, method, ops[method])
 	}
 }
 
@@ -246,6 +250,7 @@ func (r *ruleCheck) defaultIsProblem(op *openapi3.Operation) bool {
 func (r *ruleCheck) components(c *openapi3.Components) {
 	for _, name := range slices.Sorted(maps.Keys(c.Schemas)) {
 		r.schema("components/schemas/"+name, c.Schemas[name])
+		r.collectionName(name, c.Schemas[name].Value)
 	}
 	for _, name := range slices.Sorted(maps.Keys(c.Parameters)) {
 		r.parameter("components/parameters/"+name, c.Parameters[name])
@@ -292,6 +297,7 @@ func (r *ruleCheck) parameter(where string, p *openapi3.ParameterRef) {
 	if p.Ref != "" {
 		return
 	}
+	r.parameterName(where, p.Value)
 	if len(p.Value.Content) > 0 {
 		r.report(where, "declares content; write schema")
 	}
@@ -350,6 +356,7 @@ func (r *ruleCheck) schema(where string, ref *openapi3.SchemaRef) {
 		r.report(where, `has null in enum, which adds a "<nil>" Go constant; write oneOf: [{$ref: …}, {type: 'null'}]`)
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+		r.momentName(where+"/properties/"+name, name, s.Properties[name].Value)
 		r.schema(where+"/properties/"+name, s.Properties[name])
 	}
 	r.schema(where+"/items", s.Items)

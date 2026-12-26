@@ -6,7 +6,7 @@
 
 import type {
   IssueLinkCreate,
-  IssueLinkPatch,
+  IssueLinkUpdate,
   IssueComment,
   IssueCommentCreate,
   IssueCommentUpdate,
@@ -170,7 +170,7 @@ export class IssueDetail implements IIssueDetail {
     projectId: string,
     issueId: string,
     linkId: string,
-    data: IssueLinkPatch
+    data: IssueLinkUpdate
   ) => this.link.updateLink(workspaceSlug, projectId, issueId, linkId, data);
   removeLink = async (workspaceSlug: string, projectId: string, issueId: string, linkId: string) =>
     this.link.removeLink(workspaceSlug, projectId, issueId, linkId);

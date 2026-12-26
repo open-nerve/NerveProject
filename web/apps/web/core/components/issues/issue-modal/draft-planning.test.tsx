@@ -286,7 +286,7 @@ it.each([
 });
 
 it("leaves all the draft holds of its project as the form moves it to another, and keeps the rest", async () => {
-  const rest = { priority: "high", start_date: "2026-12-01", target_date: "2026-12-31" };
+  const rest: IssueDraftPayload = { priority: "high", start_date: "2026-12-01", target_date: "2026-12-31" };
   const draft = await stored({ ...ofProjectA(), ...rest });
   await opened(draft);
   expect(labelsShown()).toBe("1 Labels");

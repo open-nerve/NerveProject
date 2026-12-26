@@ -15,7 +15,7 @@ func (h handler) ListModuleLinks(ctx context.Context, req gen.ListModuleLinksReq
 	if err != nil {
 		return nil, err
 	}
-	out := gen.ModuleLinkCollection{Data: make([]gen.ModuleLink, len(links))}
+	out := gen.ModuleLinkList{Data: make([]gen.ModuleLink, len(links))}
 	for i, l := range links {
 		out.Data[i] = moduleLink(l)
 	}

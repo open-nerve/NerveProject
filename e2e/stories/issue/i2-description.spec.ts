@@ -155,7 +155,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   expect(bodies[1]).toEqual(last);
   expect(Object.keys(last)).toEqual(["description_html"]);
   expect(last.description_html).toContain(">Second final</p>");
-  await expectDescriptionActivity(db, issue.id, issue.description_html, last.description_html!);
+  await expectDescriptionActivity(db, issue.id);
   expect(
     await db.query(
       `SELECT i.description_html, i.description_stripped, i.updated_at > i.created_at AS changed,
@@ -478,7 +478,7 @@ test("I2 (API): ordinary title/description writes audit in order and repeated sa
     "description",
   ]);
   const changed = await updateIssue(api, ann.token, issue.id, { description_html: "<p>Third</p>" });
-  await expectDescriptionActivity(db, issue.id, issue.description_html, changed.description_html);
+  await expectDescriptionActivity(db, issue.id);
   const merged = await descriptionPage(api, admin.token, issue.id);
   expect(merged.data.map((row) => row.id)).toEqual(firstSave.data.map((row) => row.id));
   expect(instantKey(changed.updated_at) > instantKey(renamed.updated_at)).toBe(true);
@@ -508,7 +508,7 @@ for (const property of ["href", "checked"] as const) {
     const initial = await descriptionPage(api, admin.token, issue.id);
     const changed = await updateIssue(api, admin.token, issue.id, { description_html: nextHtml });
     expect(instantKey(changed.updated_at) > instantKey(issue.updated_at)).toBe(true);
-    await expectDescriptionActivity(db, issue.id, issue.description_html, changed.description_html);
+    await expectDescriptionActivity(db, issue.id);
     const versions = await descriptionPage(api, admin.token, issue.id);
     expect(versions.data.map((row) => row.id)).toEqual(initial.data.map((row) => row.id));
     const latest = versions.data[0];

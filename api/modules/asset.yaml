@@ -14,20 +14,14 @@ paths:
     get:
       operationId: listDraftAssetPreparations
       tags: [asset]
-      summary: List the author's unbound draft preparations
+      summary: List the files prepared for a draft
       description: >-
-        Reads the current draft authorization and its author's live unbound
-        attachments and description images in one read-only snapshot. Includes
-        pending uploads and completed but unbound images. Does not return storage
-        keys or capabilities. Missing, deleted or unauthorized drafts answer
-        asset.not_found; workspace administrators cannot read another author's
-        preparations. Drafts without a project are supported.
-        UUID ascending pages default to 50 rows, at most 100. The canonical v1
-        cursor is bound to this draft and list; each page rechecks authorization.
-        Unknown or repeated parameters, malformed UUIDs, limits and cursors answer
-        400; integer limits outside 1..100 answer 422. Pages do not share a
-        snapshot, so concurrent new preparations may require a fresh first page.
-        This read reserves no state for a later delete or publish operation.
+        The files the caller prepared for one of his own drafts that the draft
+        does not use yet: attachments not confirmed, and description images,
+        confirmed or not. By id, ascending, a page at a time; read from the
+        first page again to see one prepared meanwhile. A draft that does not
+        exist, is deleted or is another account's answers asset.not_found, to
+        the workspace's admins too.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, asset.not_found, asset.scope_changed]
       parameters:
@@ -35,7 +29,8 @@ paths:
         - $ref: '../common.yaml#/components/parameters/Cursor'
       responses:
         '200':
-          description: A page of private preparation metadata, without upload or read capabilities.
+          description: >-
+            A page of the files' data, without an address to send or read them.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DraftAssetPreparationPage'}
@@ -45,17 +40,23 @@ paths:
     post:
       operationId: createAsset
       tags: [asset]
-      summary: Prepare a private upload
+      summary: Prepare an upload
       description: >-
-        Creates an unbound asset owned by the caller after authorizing its current
-        host. The upload capability is returned only after the record commits.
-        Send its exact method and headers with the declared number of bytes.
-        On a work item in its project's intake, not yet accepted, as host, only
-        the project's admins and its submitter, who created it, may prepare
-        (forbidden), and only while it is pending or snoozed and the project's
-        intake is turned on: after project.archived, an intake turned off answers
-        issue.intake_disabled, then a declined or duplicate work item
-        issue.intake_closed.
+        The first of three steps: prepare the file here, send its bytes with the
+        request the answer gives (Upload), and confirm them with completeAsset.
+        A caller prepares a file for what he may change: a work item, as
+        updateIssue decides; a comment of his own; a new comment, where he may
+        write one (createIssueComment); a draft of his own; his account; a
+        workspace's logo, as updateWorkspace decides; a project's cover, as
+        updateProject or createProject does. What he does not see answers
+        asset.not_found. An archived project refuses it (project.archived), and
+        so does an archived work item (issue.archived). For a work item still in
+        its project's intake, only the project's admins and the one who
+        submitted it may prepare one (forbidden), while the project's intake is
+        turned on (issue.intake_disabled) and the work item is pending or
+        snoozed (issue.intake_closed). Until something uses it, the file is the
+        caller's alone, and one that nothing uses 7 days after it was prepared
+        is deleted.
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, forbidden, issue.not_author, project.archived, issue.intake_disabled, issue.intake_closed, issue.archived, asset.not_found, asset.scope_changed, asset.too_large, asset.type_unsupported, server_busy]
       requestBody:
@@ -66,31 +67,32 @@ paths:
               $ref: '#/components/schemas/NewAsset'
       responses:
         '201':
-          description: Private pending asset and a signed upload request.
+          description: The file, pending, and the request that sends its bytes.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreparedAsset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}:
+  /api/v0/assets/{asset_id}:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     get:
       operationId: getAsset
       tags: [asset]
-      summary: Read authorized asset metadata
+      summary: Read a file's data
       description: >-
-        Reads the asset and its current host authorization in one read-only
-        snapshot. Bound issue, comment and draft content follows its host's read
-        permission; unbound preparations and profile images remain applicant-only.
-        Missing, deleted or invisible assets and hosts answer asset.not_found.
-        No storage key or capability is returned.
+        A file's name, size, type and state; resolveAssetContent gives its
+        bytes. A file that a work item, a comment or a draft uses is read by
+        whoever may read that; one that nothing uses yet, and the image of an
+        account, a workspace or a project, by the account that prepared it
+        alone. A file that does not exist, is deleted or that the caller may not
+        read answers asset.not_found.
       security: [{bearer: []}]
       x-problem-codes: [forbidden, asset.not_found, asset.scope_changed]
       responses:
         '200':
-          description: Metadata visible under the asset and host permissions.
+          description: The file's data.
           content:
             application/json:
               schema:
@@ -100,53 +102,52 @@ paths:
     delete:
       operationId: deleteAsset
       tags: [asset]
-      summary: Delete an authorized attachment or private preparation
+      summary: Delete a file
       description: >-
-        Rechecks current host removal permission. Unbound preparations remain
-        applicant-only; bound ordinary attachments follow their host's permission.
-        Records a tombstone without deleting objects synchronously or forgetting
-        recovery records. Repeated authorized deletion on a still-visible host
-        returns 204 with the original audit data. A missing or invisible host
-        still answers asset.not_found. Bound description and profile images cannot
-        be removed through this endpoint.
-        On a work item in its project's intake, not yet accepted, as host, only
-        the project's admins and its submitter, who created it, may delete
-        (forbidden), and only while it is pending or snoozed and the project's
-        intake is turned on: after project.archived, an intake turned off answers
-        issue.intake_disabled, then a declined or duplicate work item
-        issue.intake_closed, a repeated deletion too.
+        Deletes an attachment: of a work item, for whoever may change it
+        (updateIssue); of a comment, for its author and the project's admins; of
+        a draft, for its author. Deletes a file that nothing uses yet, for the
+        account that prepared it. An image that a text, an account, a workspace
+        or a project uses answers asset.bound: change what uses it instead. An
+        archived project refuses it (project.archived), and so does an archived
+        work item (issue.archived). For a work item still in its project's
+        intake, only the project's admins and the one who submitted it may
+        delete one (forbidden), while the project's intake is turned on
+        (issue.intake_disabled) and the work item is pending or snoozed
+        (issue.intake_closed). A file deleted already answers 204 again while
+        the caller still sees what it was attached to, else asset.not_found.
       security: [{bearer: []}]
       x-problem-codes: [forbidden, issue.not_author, project.archived, issue.intake_disabled, issue.intake_closed, issue.archived, asset.not_found, asset.scope_changed, asset.bound, server_busy]
       responses:
         '204':
-          description: Asset deleted or already deleted; objects remain subject to their safe retention periods.
+          description: The file is deleted; its bytes are removed later.
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/complete:
+  /api/v0/assets/{asset_id}/complete:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     post:
       operationId: completeAsset
       tags: [asset]
-      summary: Verify and publish immutable content
+      summary: Confirm an upload
       description: >-
-        Commits an independent candidate before inspecting, validating and sealing
-        the uploaded bytes without database resources. Rechecks current host write
-        permission and the candidate lease before publishing. Only the applicant
-        may confirm. Ordinary attachments on existing issue, comment or draft
-        hosts bind in the final transaction; description and new-comment
-        preparations remain unbound. Repeated authorized confirmation returns
-        the existing result without changing its audit data, except that a legacy
-        uploaded ordinary attachment receives its first binding on a valid retry.
-        Failed or losing candidates remain recoverable; a storage failure does not
-        mean the object is absent. asset.busy and asset.storage_unavailable
-        include Retry-After of one second.
-        On a work item in its project's intake, not yet accepted, as host, only
-        the project's admins and its submitter, who created it, may confirm
-        (forbidden), and only while it is pending or snoozed and the project's
-        intake is turned on: after project.archived, an intake turned off answers
-        issue.intake_disabled, then a declined or duplicate work item
-        issue.intake_closed, a repeated confirmation too.
+        The last step of an upload (createAsset), for the account that prepared
+        the file, while it may still prepare one there. nerve checks the bytes
+        sent against the size and the type declared, and that an image is one;
+        from then on the file is uploaded and its bytes never change. An
+        attachment of a work item, a comment or a draft is attached at once; an
+        image is used once the text or the setting with it is saved, and a file
+        of a new comment once createIssueComment names it. Confirming a file
+        again answers it as it is. The bytes may be missing
+        (asset.object_missing), other than declared (asset.content_invalid), or
+        sent again during the check (asset.object_changed). asset.busy and
+        asset.storage_unavailable pass: try again after the seconds Retry-After
+        gives. An archived project refuses it (project.archived), and so does an
+        archived work item (issue.archived). For a work item still in its
+        project's intake, only the project's admins and the one who submitted it
+        may confirm one (forbidden), while the project's intake is turned on
+        (issue.intake_disabled) and the work item is pending or snoozed
+        (issue.intake_closed).
       security: [{bearer: []}]
       x-problem-codes: [forbidden, issue.not_author, project.archived, issue.intake_disabled, issue.intake_closed, issue.archived, asset.not_found, asset.scope_changed, asset.too_large, asset.type_unsupported, asset.object_missing, asset.object_changed, asset.content_invalid, asset.busy, asset.storage_unavailable, server_busy]
       requestBody:
@@ -159,36 +160,33 @@ paths:
               properties: {}
       responses:
         '200':
-          description: The uniquely published asset.
+          description: The file, uploaded.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Asset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/duplicate:
+  /api/v0/assets/{asset_id}/duplicate:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     post:
       operationId: duplicateAsset
       tags: [asset]
-      summary: Copy authorized content to a new asset
+      summary: Copy a file
       description: >-
-        Authorizes the source for reading before the destination for preparation.
-        Commits a new pending target and an independent candidate, then validates
-        and seals real bytes without database resources. Rechecks both scopes and
-        source identity before publishing. A failed copy remains recoverable.
-        Ordinary attachments on existing issue, comment or draft hosts bind in
-        the final transaction; description and new-comment preparations stay
-        private. Every request creates a distinct target; repeating after a lost
-        response can create an extra attachment. Only unbound preparations are
-        reclaimed by the ordinary preparation expiry rule.
-        On a work item in its project's intake, not yet accepted, as destination,
-        only the project's admins and its submitter, who created it, may copy to
-        it (forbidden), and only while it is pending or snoozed and the project's
-        intake is turned on: after project.archived, an intake turned off answers
-        issue.intake_disabled, then a declined or duplicate work item
-        issue.intake_closed; reading the source is unchanged.
+        Makes a new file of the bytes of one the caller may read (getAsset), for
+        a purpose and a scope he may prepare a file for (createAsset). It needs
+        no upload: the new file is uploaded, and attached or waiting to be used
+        as after completeAsset. The source is looked at first; one not confirmed
+        answers asset.not_uploaded. Every request makes a new file: one sent
+        again because its answer was lost makes a second. An archived project
+        refuses it (project.archived), and so does an archived work item
+        (issue.archived). For a work item still in its project's intake, only
+        the project's admins and the one who submitted it may copy one to it
+        (forbidden), while the project's intake is turned on
+        (issue.intake_disabled) and the work item is pending or snoozed
+        (issue.intake_closed).
       security: [{bearer: []}]
       x-problem-codes: [validation_failed, forbidden, issue.not_author, project.archived, issue.intake_disabled, issue.intake_closed, issue.archived, asset.not_found, asset.scope_changed, asset.not_uploaded, asset.too_large, asset.type_unsupported, asset.object_missing, asset.object_changed, asset.content_invalid, asset.storage_unavailable, server_busy]
       requestBody:
@@ -199,34 +197,33 @@ paths:
               $ref: '#/components/schemas/DuplicateAsset'
       responses:
         '201':
-          description: A new uploaded asset with its own immutable object and binding appropriate to its purpose and host.
+          description: The new file, uploaded.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Asset'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v0/assets/{id}/content:
+  /api/v0/assets/{asset_id}/content:
     parameters:
       - $ref: '#/components/parameters/AssetID'
     get:
       operationId: resolveAssetContent
       tags: [asset]
-      summary: Sign a read of completed content
+      summary: Get an address that reads a file
       description: >-
-        Rechecks the caller's credential, asset visibility and current host read
-        permission before signing an uploaded asset's immutable final object.
-        Bound issue, comment and draft content follows host permissions; unbound
-        preparations and profile images remain applicant-only. Does not write database
-        rows. Expiry is the next UTC whole hour, or the following hour when fewer
-        than five minutes remain. Attachments always download; verified image
-        purposes can display inline. A previously issued URL remains a bearer
-        capability until its expiry even if permission is subsequently revoked.
+        An address that answers the file's bytes to a GET without a token, until
+        expires_at: the next full hour in UTC, or the one after it when less
+        than five minutes are left. For whoever may read the file (getAsset).
+        The address works for anyone who has it, and until then even once the
+        caller may no longer read the file. An attachment is answered as a
+        download; an image of a text, an account, a workspace or a project can
+        be shown in a page. A file not confirmed answers asset.not_uploaded.
       security: [{bearer: []}]
       x-problem-codes: [forbidden, asset.not_found, asset.scope_changed, asset.not_uploaded, server_busy]
       responses:
         '200':
-          description: Signed GET URL with its actual expiry.
+          description: The address, and until when it works.
           content:
             application/json:
               schema:
@@ -240,7 +237,7 @@ components:
       scheme: bearer
   parameters:
     AssetID:
-      name: id
+      name: asset_id
       in: path
       required: true
       description: An asset's id (Asset.id).
@@ -254,7 +251,8 @@ components:
         Retry-After:
           description: >-
             Whole seconds to wait before trying again, rounded up; sent with
-            rate_limited and server_busy.
+            rate_limited, server_busy, asset.busy and
+            asset.storage_unavailable.
           schema:
             type: integer
             minimum: 1
@@ -282,9 +280,24 @@ components:
           items: {$ref: '#/components/schemas/Asset'}
         next_cursor: {$ref: '../common.yaml#/components/schemas/NextCursor'}
     AssetPurpose:
+      description: >-
+        What a file is for: the image of an account, a workspace or a project;
+        an image in a text (…_DESCRIPTION); or a file attached to a work item, a
+        comment or a draft (…_ATTACHMENT).
       type: string
       enum: [USER_AVATAR, USER_COVER, WORKSPACE_LOGO, PROJECT_COVER, ISSUE_ATTACHMENT, ISSUE_DESCRIPTION, COMMENT_DESCRIPTION, COMMENT_ATTACHMENT, DRAFT_ISSUE_DESCRIPTION, DRAFT_ISSUE_ATTACHMENT]
     AssetScope:
+      description: |-
+        What a file belongs to. Each purpose takes its own kinds:
+
+        - `USER_AVATAR`, `USER_COVER`: `user`, the caller's account
+        - `WORKSPACE_LOGO`: `workspace`
+        - `PROJECT_COVER`: `project`, or `new_project` for one not created yet,
+          by its workspace's id
+        - `ISSUE_DESCRIPTION`, `ISSUE_ATTACHMENT`: `issue`
+        - `COMMENT_DESCRIPTION`, `COMMENT_ATTACHMENT`: `comment`, or
+          `new_comment` for one not written yet, by its work item's id
+        - `DRAFT_ISSUE_DESCRIPTION`, `DRAFT_ISSUE_ATTACHMENT`: `draft`
       type: object
       additionalProperties: false
       required: [kind]
@@ -293,7 +306,9 @@ components:
           type: string
           enum: [user, workspace, project, new_project, issue, comment, new_comment, draft]
         id:
-          description: Host UUID; required except for user, which forbids this field. new_project names a workspace; new_comment names an issue.
+          description: >-
+            The id of what kind names: left out for user, required for the
+            others.
           type: string
           format: uuid
     NewAsset:
@@ -306,14 +321,22 @@ components:
         scope:
           $ref: '#/components/schemas/AssetScope'
         name:
-          description: 1–255 Unicode characters, without path separators or control characters.
+          description: >-
+            1–255 characters, without slashes, backslashes or control
+            characters.
           type: string
         size:
-          description: Exact nonzero byte length; exceeding this instance's file_size_limit answers 413 asset.too_large.
+          description: >-
+            The file's exact size in bytes, at least 1. One above the instance's
+            limit (InstanceInfo.file_size_limit) answers asset.too_large.
           type: integer
           format: int64
         content_type:
-          description: Canonical MIME without parameters. Image purposes accept only image/jpeg, image/png, image/webp and image/gif.
+          description: >-
+            The file's media type in lower case, without parameters, as
+            application/pdf. The purpose of an image takes image/jpeg,
+            image/png, image/webp and image/gif alone
+            (asset.type_unsupported).
           type: string
     Asset:
       type: object
@@ -337,9 +360,15 @@ components:
         content_type:
           type: string
         state:
+          description: >-
+            pending until its bytes are confirmed (completeAsset), then
+            uploaded.
           type: string
           enum: [pending, uploaded]
         is_bound:
+          description: >-
+            Whether something uses the file: it is attached, in a saved text, or
+            the image of an account, a workspace or a project.
           type: boolean
         created_at:
           type: string
@@ -348,9 +377,15 @@ components:
           type: string
           format: date-time
         width:
+          description: >-
+            An image's width in pixels; null for an attachment, and until the
+            image is uploaded.
           type: [integer, 'null']
           minimum: 1
         height:
+          description: >-
+            An image's height in pixels; null for an attachment, and until the
+            image is uploaded.
           type: [integer, 'null']
           minimum: 1
     PreparedAsset:
@@ -363,6 +398,13 @@ components:
         upload:
           $ref: '#/components/schemas/Upload'
     Upload:
+      description: >-
+        The request that sends a file's bytes: a PUT to url, with the headers
+        given and without the bearer token. Its body is the file, exactly
+        Asset.size bytes, and its Content-Length says so: a chunked one is
+        refused. The bytes have arrived when it answers 204, from an instance
+        that keeps the files itself, or 200, from an S3 store; then confirm
+        them with completeAsset.
       type: object
       additionalProperties: false
       required: [method, url, headers, expires_at]
@@ -371,13 +413,18 @@ components:
           type: string
           enum: [PUT]
         url:
+          description: >-
+            Where to send the bytes: a URL, or a path on this instance, as
+            /static/local/…, to put after the instance's own address.
           type: string
         headers:
           type: array
-          description: Required transport headers, sorted by name with no duplicate names. Set each name/value on the upload request.
+          description: >-
+            The headers to send with the bytes, each once, sorted by name.
           items:
             $ref: '#/components/schemas/UploadHeader'
         expires_at:
+          description: Until when the address takes the bytes.
           type: string
           format: date-time
     UploadHeader:
@@ -396,8 +443,13 @@ components:
       required: [url, expires_at]
       properties:
         url:
+          description: >-
+            Where to read the bytes, with a GET and without the bearer token: a
+            URL, or a path on this instance, as /static/local/…, to put after
+            the instance's own address.
           type: string
         expires_at:
+          description: Until when the address answers the bytes.
           type: string
           format: date-time
     DuplicateAsset:
@@ -410,4 +462,5 @@ components:
         scope:
           $ref: '#/components/schemas/AssetScope'
         name:
+          description: The new file's name; the source's when left out.
           type: string

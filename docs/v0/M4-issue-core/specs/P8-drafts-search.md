@@ -239,7 +239,7 @@ parent：仅 source 项目，排除 source、自身当前 parent、全部后代�
 | D4 | 旧project删除→draft404；显式新project不可见/删除→422 | 前者是资源存在性，后者是输入；交错16明确404 | P9窗口及真实删除两次序测试；同步设计泛句 |
 | D5 | 项目退出/归档不抹个人草稿；省略project更新或删除可操作；显式指定必须经project.read/LevelVisible可见 | 读只要求未删，个人草稿应能编辑/清理；发布才需create | 退出项目后的读/改/清空/删/发布表；若未来产品改变需显式契约变更 |
 | D6 | payload整体替换，JSONB等值patch为noop；显式null仅外层project可用 | 契约optional与nullable可分别表达，避免隐式merge语义 | T4旧payload键消失/空对象/null/审计时刻精确断言 |
-| D7 | NUL只拒3个自由字符串和search q；不调用完整create验证 | JSONB/text存储表示边界，不是草稿业务完整性要求 | T4真实422零行变化；长标题/坏优先级/坏引用仍可保存；静态发现非已复现 |
+| D7 | NUL只拒3个自由字符串和search q；不调用完整create验证 | JSONB/text存储表示边界，不是草稿业务完整性要求 | T4真实422零行变化；长标题/坏引用仍可保存（坏优先级 2026-12-25 起答 422）；静态发现非已复现 |
 | D8 | 共用已持锁核心返回At；adapter解码stored payload | 保持domain纯净及一个事务/事件/clock，不放宽守卫 | T5/6语义与结构对照、事件/软删故障完整回滚 |
 | D9 | 存储结构400比较状态/码/字段；不承诺任意坏JSON原字节顺序 | JSONB规范化顺序；API合法保存和注入损坏旧数据是两类 | 缺name真实存草稿与同体POST；注入坏payload使用同canonical bytes对照，含>16问题截断边界 |
 | D10 | 搜索候选OR，纯数字前导0可匹配，0/溢出仅不走sequence | 不丢标题匹配，避免PG转换500；精确编号仍复用原规则 | 数字/编号/标题混合组逐值顺序；共享fold fixture |

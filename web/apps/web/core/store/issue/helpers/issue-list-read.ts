@@ -60,7 +60,7 @@ export function scopeRole(root: IIssueRootStore, scope: IssueListScope): number 
  * (its guests too, M7/P6b spec 2.3).
  */
 export function allowsRole(scope: IssueListScope, role: number | undefined): boolean {
-  return scope.scope === "member" || (scope.scope === "project" && scope.query.archived === "true")
+  return scope.scope === "member" || (scope.scope === "project" && scope.query.archived === true)
     ? role === EUserPermissions.ADMIN || role === EUserPermissions.MEMBER
     : role !== undefined;
 }
