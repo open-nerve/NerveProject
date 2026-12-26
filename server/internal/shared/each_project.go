@@ -14,10 +14,10 @@ import (
 // failure rolls back its own transaction alone, and the round goes on to the
 // next: one project that breaks an invariant or waits out its lock does not
 // keep the projects after it from their round. The error joins the failures,
-// bounded (failures), for River to retry: a retry finds the projects
-// committed with nothing left to do. ctx is checked before each project: once
-// it has ended, the round stops there and answers the failures before it with
-// ctx's error last.
+// bounded (failures), and fails the job: its next attempt, or the next
+// interval's run, finds the projects committed with nothing left to do. ctx
+// is checked before each project: once it has ended, the round stops there
+// and answers the failures before it with ctx's error last.
 func EachProject(ctx context.Context, tx TxManager, ids []uuid.UUID, fn func(ctx context.Context, id uuid.UUID) (int, error)) (int, error) {
 	total, failed := 0, failures{}
 	for _, id := range ids {

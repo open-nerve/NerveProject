@@ -18,20 +18,22 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// expiryFailure is a line expireLogsWorker logged of a run that failed: its
-// level, the rows the run deleted and the error.
+// expiryFailure is a line the runner logged of a run of
+// cleanup.expire_logs that failed for good: its level, which attempt it was
+// and the error.
 type expiryFailure struct {
 	Level   string `json:"level"`
-	Deleted int    `json:"deleted"`
+	Attempt int    `json:"attempt"`
 	Error   string `json:"error"`
 }
 
-// failures are the lines of logs, JSON, whose message is expire logs failed.
+// failures are the lines of logs, JSON, that tell of a run of
+// cleanup.expire_logs given up.
 func failures(t *testing.T, logs *lockedBuffer) []expiryFailure {
 	t.Helper()
 	var out []expiryFailure
 	for line := range strings.Lines(logs.String()) {
-		if !strings.Contains(line, `"msg":"expire logs failed"`) {
+		if !strings.Contains(line, `"msg":"job failed; given up","kind":"cleanup.expire_logs"`) {
 			continue
 		}
 		var f expiryFailure
@@ -41,49 +43,6 @@ func failures(t *testing.T, logs *lockedBuffer) []expiryFailure {
 		out = append(out, f)
 	}
 	return out
-}
-
-// A module's error is logged at ERROR, River logging a job's error at INFO
-// only (M8 P3a limited review, minor 3; M8 P3b spec §2.2, R11): Work
-// answers the error to River, and logs expire logs failed with the rows
-// deleted and the error. A run with no error logs nothing. A job whose
-// context ends in a batch, a shutdown's cancel, answers the error and logs
-// no ERROR: no module is to blame.
-func TestExpireLogsWorkerLogsAModulesError(t *testing.T) {
-	failed := errors.New("the first's batch failed")
-	work := func(ctx context.Context, first, second *scriptedLogs) ([]expiryFailure, error) {
-		var logs lockedBuffer
-		w := &expireLogsWorker{uc: newExpireLogs([]expiringLogs{{"first", first, time.Hour}, {"second", second, time.Hour}}, stoppedClock{},
-			stepping(time.Millisecond), 1000, time.Second), logger: slog.New(slog.NewJSONHandler(&logs, nil))}
-		err := w.Work(ctx, &river.Job[expireLogsArgs]{})
-		return failures(t, &logs), err
-	}
-	t.Run("a module failing", func(t *testing.T) {
-		lines, err := work(t.Context(), &scriptedLogs{answer: func(context.Context, int) (int, error) { return 0, failed }},
-			&scriptedLogs{answer: shortBatch})
-		if want := []expiryFailure{{"ERROR", 500, "expire the first logs: the first's batch failed"}}; !errors.Is(err, failed) ||
-			!slices.Equal(lines, want) {
-			t.Errorf("Work = %v, logged %+v; want the first's error, logged %+v", err, lines, want)
-		}
-	})
-	t.Run("both deleting", func(t *testing.T) {
-		lines, err := work(t.Context(), &scriptedLogs{answer: shortBatch}, &scriptedLogs{answer: shortBatch})
-		if err != nil || len(lines) != 0 {
-			t.Errorf("Work = %v, logged %+v; want nil, no ERROR", err, lines)
-		}
-	})
-	t.Run("the job's context cancelled in a batch", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		lines, err := work(ctx, &scriptedLogs{answer: func(ctx context.Context, _ int) (int, error) {
-			cancel()
-			<-ctx.Done()
-			return 0, ctx.Err()
-		}}, &scriptedLogs{answer: shortBatch})
-		if !errors.Is(err, context.Canceled) || len(lines) != 0 {
-			t.Errorf("Work = %v, logged %+v; want the cancel (%v), no ERROR", err, lines, context.Canceled)
-		}
-	})
 }
 
 // expirerFunc is a module's logs that answer each batch as the function
@@ -132,9 +91,9 @@ func expiryJobs(t *testing.T, pool *pgxpool.Pool) []expiryJob {
 // batches and waiting for their context from the third on, by the count of
 // calls and not by time, a module that fails being called once a run. Then
 // a shutdown cuts the third run short: River's soft stop, 100 ms, cancels
-// the job's context, the budget a minute; no ERROR more than the two runs
-// that failed logged, and River puts the job back to available, its attempt
-// less one and no error kept, to run again at the next start.
+// the job's context, the budget a minute; no ERROR more than those of the
+// two runs that failed, and River puts the job back to available, its
+// attempt less one and no error kept, to run again at the next start.
 func TestExpireLogsJobIsDiscardedAndTheNextOneRuns(t *testing.T) {
 	pool := openPool(t, pgtest.NewDatabase(t))
 	var logs lockedBuffer
@@ -150,7 +109,7 @@ func TestExpireLogsJobIsDiscardedAndTheNextOneRuns(t *testing.T) {
 	uc := newExpireLogs([]expiringLogs{{"failing", failing, time.Hour}, {"healthy", expirerFunc(shortBatch), time.Hour}}, stoppedClock{}, time.Now, 1000,
 		time.Minute)
 	r, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, ShutdownTimeout: 100 * time.Millisecond,
-		Logger: logger}, []jobs.Job{expireLogsJob(uc, time.Second, logger)}, nil)
+		Logger: logger}, []jobs.Job{expireLogsJob(uc, time.Second)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +150,7 @@ func TestExpireLogsJobIsDiscardedAndTheNextOneRuns(t *testing.T) {
 		t.Fatalf("the second job %+v; want %+v", got[1], failedRun)
 	}
 	t.Logf("a third job running: %+v", await("a third job running", 10*time.Second, reached(3, "running")))
-	logged := []expiryFailure{{"ERROR", 500, "expire the failing logs: the failing module's batch failed"}}
+	logged := []expiryFailure{{"ERROR", 1, "expire the failing logs: the failing module's batch failed"}}
 	logged = append(logged, logged[0])
 	if lines := failures(t, &logs); !slices.Equal(lines, logged) {
 		t.Fatalf("before the stop, logged %+v; want an ERROR for each job discarded, %+v", lines, logged)

@@ -299,7 +299,7 @@ func RequestMetaFrom(ctx context.Context) RequestMeta
 
 ### 2.13 `identity` 适配器
 
-- **`adapter/argon2`**（包名 `argon2adapter`）：`New(Params{MemoryKiB, Iterations, Parallelism, MaxConcurrent, MaxWait}, logger)`；`Hash` 输出 `$argon2id$v=19$m=…,t=…,p=…$<盐>$<哈希>`（盐 16 字节、输出 32 字节，`RawStdEncoding`）。名额用带缓冲的通道；拿不到时最多等 `MaxWait`，期间请求结束就返回 `ctx.Err()`，超时返回 `shared.ServerBusy(time.Second)`（503、`Retry-After: 1`），并记 INFO "password hashing is saturated"（带排队数 `queued`）。
+- **`adapter/argon2`**（包名 `argon2adapter`）：`New(Params{MemoryKiB, Iterations, Parallelism, MaxConcurrent, MaxWait}, logger)`；`Hash` 输出 `$argon2id$v=19$m=…,t=…,p=…$<盐>$<哈希>`（盐 16 字节、输出 32 字节，`RawStdEncoding`）。名额用带缓冲的通道；拿不到时最多等 `MaxWait`，期间请求结束就返回 `ctx.Err()`，超时返回 `shared.ServerBusy(time.Second)`（503、`Retry-After: 1`），并记 INFO "password hashing is saturated"（带排队数 `queued`；2026-12-25 起并进所有 503 共用的 WARN `API request not served`，原因在它的 `error` 里）。
 - **`adapter/signing`**：
   - `ParseKeys(pem)`：只接受 PKCS#8 的 `PRIVATE KEY` 块里的 Ed25519 私钥；错误不引用输入（`not a PEM "PRIVATE KEY" block (PKCS#8)`、`parse PKCS#8: …`、`the key is %T, want an Ed25519 key`）。`EphemeralKeys()` 生成本进程的临时密钥。
   - MAC 密钥 `hkdf.Key(sha256.New, seed, nil, "nerve refresh-token mac v1", 32)`（标准库 `crypto/hkdf`）；`RefreshTokenMAC.Tag` 是 HMAC-SHA256 的前 16 字节。

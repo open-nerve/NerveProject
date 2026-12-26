@@ -64,10 +64,10 @@ func TestHashSaltsEveryHash(t *testing.T) {
 }
 
 // With every slot taken, a caller waits max_wait and gets 503 server_busy
-// with Retry-After: 1; the queue length goes to the log (M2 design 3.8, 8.4).
+// with Retry-After: 1; the error says why and how many wait, which goes to
+// the log and not to the client (M2 design 3.8, 8.4).
 func TestHashIsBusyWhenNoSlotFreesUp(t *testing.T) {
-	var logs bytes.Buffer
-	h := New(testParams, slog.New(slog.NewJSONHandler(&logs, nil)))
+	h := New(testParams, slog.New(slog.DiscardHandler))
 	h.slots <- struct{}{}
 	h.slots <- struct{}{}
 
@@ -81,8 +81,8 @@ func TestHashIsBusyWhenNoSlotFreesUp(t *testing.T) {
 	if waited := time.Since(start); waited < testParams.MaxWait {
 		t.Errorf("gave up after %v, want at least max_wait %v", waited, testParams.MaxWait)
 	}
-	if !strings.Contains(logs.String(), `"msg":"password hashing is saturated","queued":1`) {
-		t.Errorf("logs = %s, want the saturation with the queue length", logs.String())
+	if want := "password hashing is saturated, 1 waiting"; !strings.Contains(err.Error(), want) || strings.Contains(se.Error(), want) {
+		t.Errorf("Hash() = %q, answered as %q; want %q in the first alone", err, se, want)
 	}
 }
 

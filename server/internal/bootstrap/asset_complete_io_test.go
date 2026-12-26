@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -25,20 +27,25 @@ func (r assetObservedReader) Close() error               { return r.close() }
 
 // These faults occur at the actual object reader boundary, after a successful
 // Inspect. A lost read or failed Close must not be treated as complete content.
+// What failed is in the log's line of the request, and not in its answer.
 func TestAssetCompleteStorageFailures(t *testing.T) {
+	const readFailure, closeFailure = "local storage read object: input/output error", "local storage close object: input/output error"
 	for _, tc := range []struct {
 		name   string
 		target byte
 		mode   string
+		cause  string
 	}{
-		{"source read failure", 'u', "read"},
-		{"destination read failure", 'o', "read"},
-		{"source close failure", 'u', "close"},
-		{"external timeout", 'u', "timeout"},
+		{"source read failure", 'u', "read", readFailure},
+		{"destination read failure", 'o', "read", readFailure},
+		{"source close failure", 'u', "close", closeFailure},
+		{"external timeout", 'u', "timeout", context.DeadlineExceeded.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var opened, closed atomic.Int64
-			w, _ := newAssetCompleteWorldWith(t, func(c *config.Config) { c.Files.OperationTimeout = time.Second }, func(c *assetComponents) {
+			var logs lockedBuffer
+			warnings := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+			w, _ := newAssetCompleteWorldLogging(t, warnings, func(c *config.Config) { c.Files.OperationTimeout = time.Second }, func(c *assetComponents) {
 				base := c.store
 				c.sealing.Reader = assetOpenFunc(func(ctx context.Context, key domain.ObjectKey, etag string) (io.ReadCloser, error) {
 					if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > time.Second {
@@ -55,7 +62,7 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 					return assetObservedReader{ReadCloser: source, read: func(b []byte) (int, error) {
 						if key.Kind() == tc.target {
 							if tc.mode == "read" {
-								return 0, errors.New("private storage path and query must not escape")
+								return 0, errors.New(readFailure)
 							}
 							if tc.mode == "timeout" {
 								<-ctx.Done()
@@ -67,7 +74,7 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 						closed.Add(1)
 						err := source.Close()
 						if key.Kind() == tc.target && tc.mode == "close" {
-							return errors.New("private close failure")
+							return errors.New(closeFailure)
 						}
 						return err
 					}}, nil
@@ -79,6 +86,10 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 			body := assetAPICall(t, w, "bob", "POST", completeAssetPath(prepared.Asset.ID), `{}`, 503)
 			if problemCode(t, []byte(body)) != "asset.storage_unavailable" || opened.Load() == 0 || closed.Load() != opened.Load() {
 				t.Fatalf("failed stream leaked or became missing: %s opened=%d closed=%d", body, opened.Load(), closed.Load())
+			}
+			_, line, _ := strings.Cut(logs.String(), `level=WARN msg="API request not served"`)
+			if strings.Count(line, "\n") != 1 || !strings.Contains(line, " code=asset.storage_unavailable") || !strings.Contains(line, "("+tc.cause+")") || strings.Contains(body, tc.cause) {
+				t.Errorf("answered %s, logged\n%s\nwant one line of the 503 with %q, and nothing of it in the answer", body, logs.String(), tc.cause)
 			}
 			row, err := assetpg.New(w.pool).FindAsset(t.Context(), prepared.Asset.ID)
 			if err != nil || row.Uploaded || row.Metadata.Final != nil || len(row.Metadata.Candidates) != 1 {

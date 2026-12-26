@@ -89,11 +89,20 @@ type failingCleanup struct{ err error }
 
 func (f failingCleanup) Execute(context.Context) (int, error) { return 3, f.err }
 
-// A failed cleanup fails the job, so that River retries it.
+// A failed cleanup fails the job, and a run has a minute. The schedule is
+// the kind's, at start and every interval, each run tried once.
 func TestCleanupWorkerFailsWithTheCleanup(t *testing.T) {
 	boom := errors.New("connection reset")
+	w := riveradapter.NewCleanupWorker(failingCleanup{boom})
 
-	if err := riveradapter.NewCleanupWorker(failingCleanup{boom}).Work(context.Background(), &river.Job[riveradapter.CleanupArgs]{}); !errors.Is(err, boom) {
+	if err := w.Work(context.Background(), &river.Job[riveradapter.CleanupArgs]{}); !errors.Is(err, boom) {
 		t.Errorf("Work() = %v, want %v", err, boom)
+	}
+	if got := w.Timeout(&river.Job[riveradapter.CleanupArgs]{}); got != time.Minute {
+		t.Errorf("Timeout() = %s, want 1m", got)
+	}
+	spec := riveradapter.CleanupJob(failingCleanup{boom}, 2*time.Hour).Periodic
+	if spec == nil || spec.Args.Kind() != riveradapter.CleanupKind || spec.ID != riveradapter.CleanupKind || spec.Interval != 2*time.Hour || !spec.RunOnStart || spec.MaxAttempts != 1 {
+		t.Errorf("schedule = %+v, want %s at start and every 2h, tried once", spec, riveradapter.CleanupKind)
 	}
 }

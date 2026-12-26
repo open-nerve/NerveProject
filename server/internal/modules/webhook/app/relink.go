@@ -44,7 +44,7 @@ func NewRelink(d RelinkDeps) *Relink {
 // older than the lease and, with deliveries on, opens at most relinkBatch of the chains whose wake_at has come, then
 // enqueues a drain for each chain the two answered and for no other: a chain and its job commit together or not at
 // all. With deliveries off it opens none, and then, on the pool, drops the pending rows a batch at a time until one
-// comes short or dropBudget is used up; the next run drops on. Its error is a run's, which River retries.
+// comes short or dropBudget is used up; the next run drops on. Its error ends the run; the next one starts over.
 func (r *Relink) Execute(ctx context.Context) error {
 	now := r.d.RuntimeNow()
 	if err := r.d.Tx.WithinTx(ctx, func(ctx context.Context) error {

@@ -59,8 +59,7 @@ func (w *wiring) issueModule() *issue.Module {
 		ContentBindings:    issueContentBindings{bindings: asset.NewContentBindings(w.assetPorts, w.businessClock)},
 		DraftAssetTransfer: issueDraftAssetTransfer{assets: asset.NewDraftAssetTransfer(w.assetPorts, w.businessClock, w.events)},
 		DraftAssets:        issueDraftAssets{assets: w.assetPorts.DraftAssets},
-		LinkCrawler:        w.previews, Logger: w.logger,
-		Events: w.events, BatchEvents: w.events,
+		LinkCrawler:        w.previews, Events: w.events, BatchEvents: w.events,
 		Pool: w.pool, Tx: w.tx.requests, JobTx: w.tx.jobs, ArchivePolicies: w.projectPorts.ArchivePolicies, AutoArchiveInterval: w.cfg.Issue.AutoArchiveInterval, TrimVersionsInterval: w.cfg.Issue.TrimVersionsInterval,
 		DeleteBatch: w.cfg.Issue.DeleteBatch, DeleteBudget: w.cfg.Issue.DeleteBudget, RuntimeNow: time.Now,
 		ReadTx:    w.tx.snapshots,
@@ -76,7 +75,7 @@ func (w *wiring) issueModule() *issue.Module {
 // planningModule takes issue's transfer (w.issues).
 func (w *wiring) planningModule() *planning.Module {
 	return planning.New(planning.Deps{
-		Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now, Logger: w.logger,
+		Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
 		DeleteBatch: w.cfg.Planning.DeleteBatch, DeleteBudget: w.cfg.Planning.DeleteBudget, FreezeInterval: w.cfg.Planning.FreezeInterval,
 		WriteGate: w.projectWrites, Clock: w.businessClock, Authorizer: w.authorizer, Events: w.events,
 		Projects:      planningProjects{projects: w.projectPorts.PlanningProjects},
@@ -101,7 +100,7 @@ func (w *wiring) notificationModule() *notification.Module {
 
 func (w *wiring) navigationModule() *navigation.Module {
 	// A view's write enters no write gate (M7 P3b spec 2.4).
-	return navigation.New(navigation.Deps{Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now, Logger: w.logger,
+	return navigation.New(navigation.Deps{Pool: w.pool, Tx: w.tx.requests, ReadTx: w.tx.snapshots, JobTx: w.tx.jobs, RuntimeNow: time.Now,
 		DeleteBatch: w.cfg.Navigation.DeleteBatch, DeleteBudget: w.cfg.Navigation.DeleteBudget, Clock: w.businessClock, Authorizer: w.authorizer,
 		Projects: navigationProjects{projects: w.projectPorts.NavigationProjects}, Workspaces: navigationWorkspaces{directory: w.workspacePorts.WorkspaceDirectory},
 		ListSettings: w.issuePorts.ListSettings, WorkspaceListSettings: w.issuePorts.WorkspaceListSettings,

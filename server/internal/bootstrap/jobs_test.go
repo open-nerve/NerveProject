@@ -159,7 +159,9 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
-	a := buildAppLogging(t, cfg, migrations.FS(), slog.New(slog.NewTextHandler(&logs, nil)))
+	// River's word that it has stopped, which the log has at debug. v0.47.0's; on a River upgrade, check it here.
+	const riverStopped = `msg="River client stopped"`
+	a := buildAppLogging(t, cfg, migrations.FS(), slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -205,7 +207,7 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	// Neither the runner's Stop nor River itself has stopped them: River
 	// stops on its own once the context it was started with ends.
 	early := logs.String()
-	stoppedEarly := strings.Contains(early, `msg="jobs stopped"`) || strings.Contains(early, `msg="River client stopped"`)
+	stoppedEarly := strings.Contains(early, `msg="jobs stopped"`) || strings.Contains(early, riverStopped)
 	if err := holder.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +217,7 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	}
 
 	out := logs.String()
-	if stoppedEarly || status != http.StatusOK ||
+	if stoppedEarly || status != http.StatusOK || !strings.Contains(out, riverStopped) ||
 		strings.Index(out, `msg="http server stopped"`) > strings.Index(out, `msg="jobs stopped"`) {
 		t.Errorf("jobs stopped while the login was in flight: %v; the login %d; want the jobs stopped after HTTP, the login 200:\n%s",
 			stoppedEarly, status, out)

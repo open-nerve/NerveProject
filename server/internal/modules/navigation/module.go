@@ -24,7 +24,6 @@
 package navigation
 
 import (
-	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -128,7 +127,6 @@ type Deps struct {
 	RuntimeNow   func() time.Time
 	DeleteBatch  int
 	DeleteBudget time.Duration
-	Logger       *slog.Logger
 }
 
 // Module is the navigation module.
@@ -136,7 +134,6 @@ type Module struct {
 	uc           httpadapter.UseCases
 	deleteRows   *app.DeleteRows
 	deleteBudget time.Duration
-	logger       *slog.Logger
 }
 
 // New builds the module from d: the views' use cases, and the favorites',
@@ -171,7 +168,7 @@ func New(d Deps) *Module {
 		},
 		deleteRows: app.NewDeleteRows(app.DeleteRowsDeps{Views: store, Favorites: store, RecentVisits: store, Tx: d.JobTx,
 			RuntimeNow: d.RuntimeNow, Batch: d.DeleteBatch, Budget: d.DeleteBudget}),
-		deleteBudget: d.DeleteBudget, logger: d.Logger,
+		deleteBudget: d.DeleteBudget,
 	}
 }
 

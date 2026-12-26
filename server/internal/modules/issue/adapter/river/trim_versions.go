@@ -13,6 +13,11 @@ import (
 // the id of its schedule.
 const TrimVersionsKind = "issue.trim_description_versions"
 
+// trimVersionsTimeout bounds a run: a transaction for each project of the
+// instance, one after another. A project done stays done, so the next
+// attempt passes over it quickly.
+const trimVersionsTimeout = 15 * time.Minute
+
 // TrimVersionsUseCase is the use case the job runs: app.TrimVersions.
 type TrimVersionsUseCase interface {
 	Execute(ctx context.Context) (int, error)
@@ -41,12 +46,17 @@ func (w *TrimVersionsWorker) Work(ctx context.Context, _ *river.Job[TrimVersions
 	return err
 }
 
+// Timeout is trimVersionsTimeout.
+func (w *TrimVersionsWorker) Timeout(*river.Job[TrimVersionsArgs]) time.Duration {
+	return trimVersionsTimeout
+}
+
 // TrimVersionsJob schedules description retention when the server starts, then every
-// interval (issue.trim_versions_interval).
+// interval (issue.trim_versions_interval), a day by default: a run that fails does not
+// wait for the next one but is tried again, five times in all, over about six minutes.
 func TrimVersionsJob(uc TrimVersionsUseCase, interval time.Duration) jobs.Job {
 	return jobs.Job{
-		Worker: jobs.Register(NewTrimVersionsWorker(uc)),
-		Periodic: &jobs.PeriodicSpec{Args: TrimVersionsArgs{}, Interval: interval, ID: TrimVersionsKind, RunOnStart: true,
-			InsertOpts: &river.InsertOpts{Queue: "periodic"}},
+		Worker:   jobs.Register(NewTrimVersionsWorker(uc)),
+		Periodic: &jobs.PeriodicSpec{Args: TrimVersionsArgs{}, Interval: interval, ID: TrimVersionsKind, RunOnStart: true, MaxAttempts: 5},
 	}
 }

@@ -1,0 +1,35 @@
+# A schema that refers to itself: as the items of an array, which the table can
+# say, and as the X of anyOf [X, null], which it cannot.
+openapi: 3.1.0
+info:
+  title: bodyshapegen test of recursion
+  version: v0
+paths:
+  /api/v0/folders:
+    post:
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Folder'
+      responses:
+        '204':
+          description: none
+components:
+  schemas:
+    Folder:
+      type: object
+      additionalProperties: false
+      properties:
+        folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Folder'
+        name:
+          type: string
+        parent:
+          anyOf:
+            - $ref: '#/components/schemas/Folder'
+            - type: 'null'

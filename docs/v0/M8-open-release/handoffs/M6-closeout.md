@@ -108,7 +108,7 @@ M6/P8 的 T15 最终候选（2026-11-16，`0ef661393be56c1fc0d88f1c65ca6314f430e
 
 - `internal/bootstrap` 包把数百个组合测试串行跑在一个测试二进制里，受 `go test -timeout=20m` 的整包期限约束（`Makefile` 的 `GO_TEST_TIMEOUT`）。[M5-closeout](M5-closeout.md) 记它在 CI 上为 756–978 秒；到 M6/P2，最近 12 次 CI 为 919–1185 秒（M6/P1、P2 各加了测试；本地约 840–860 秒，CI 运行器慢约 15–40%）。修复分支 `codex/m6-p2-ci` 的分支 CI 42413098044 中它超过 1200 秒被终止（`panic: test timed out after 20m0s`），修复分支本身没有让它在本地变慢（修复前 840–855 秒，修复后 833–848 秒）。
 - 负责人 2026-11-08 批准把 CI 的 `server` 任务按矩阵分两路（`.github/workflows/ci.yml`，`make test-shard`，`tools/go-test-shard.sh`）：bootstrap 包的测试按名字排序后轮流分到两路，其他包和 `server/tools` 只在第 0 路；生成物检查与 lint 只在第 0 路。两路合起来与 `make test` 相同，脚本核对每路的 `-run` 模式恰好选中分到的测试。整包期限 20 分钟和 `server` 任务期限 25 分钟都没有改。按本地逐个测试的计时（644 个测试共 831 秒），两半分别约 450 与 382 秒。
-- 本地 `make test` 照旧整包串行运行。
+- 本地 `make test` 依次跑同样的三路，`make -j3 test` 同时跑（2026-12-25 起，原来整包串行）。
 - 分路后 CI 报告的检查名是 `server (0)`、`server (1)`，不再有 `server`；按 [M0-P6 交接](M0-P6-release-notes.md) 设分支保护的必须检查时以此为准（那里建议的汇总任务也要依赖两路）。
 - **lint 工具每次从 GitHub 下载**（M6/P3a 的观察）：`server (0)` 的 Lint 一步是 `make lint-go`，它先跑 `make tools`；CI 的运行器上没有 `./bin`，`tools` 目标每次都经 `raw.githubusercontent.com` 上的 `install.sh` 从 GitHub 下载锁定版本的 golangci-lint（`Makefile` 的 `GOLANGCI_LINT_VERSION`，现为 2.13.2；工作流只缓存 pnpm 的存储）。M6/P3a 检查点 `a37bc6370ae651118bd9cb6204279679fdd5031c` 的分支 CI 42478883539 attempt 1 中，`server (0)`（作业 128726250098）在这次下载时收到 GitHub 的 HTTP 504 而失败，lint 没有开始，与代码无关；`server (1)` 与 `web` 通过，`e2e` 随之跳过。根因是外部下载故障，只重跑失败的作业一次，attempt 2 的 `server (0)` 通过（Lint 一步 84 秒）。即 server 作业的每次运行都依赖一次在线的 GitHub 下载；按版本缓存锁定的二进制（例如以 `GOLANGCI_LINT_VERSION` 为键的 Actions 缓存）可去掉这一外部依赖。
 
@@ -416,7 +416,7 @@ M6 的页面在三种引擎上的对等、矩阵专用的核对与规模，持�
 - 冒烟 `t8-smoke-freeze-3`：Bitmap Index Scan on `cycles_freeze_due_idx`，代价 35745.38 对关掉索引扫描时的 48339.92（余量约 26%），估 17757 行、实际 2500，执行 0.748 毫秒、112 个堆页；一次运行冻结 2500 个迭代共 3.227 秒，逐项目的锁持有 p50 0.976、p95 1.109、最大 6.508 毫秒。
 - 夹具先用每项目 20 个迭代、16 个冻结（冻结占 80%）时，选中的计划代价 21287.64 对 22085.27，余量只有 3.6%（`t8-smoke-freeze-2`）：规划器把 `progress_snapshot IS NULL` 与 `end_date` 不晚于今天当作互相独立，估计偏高 6–7 倍。冻结的迭代少的年轻部署里规划器会选顺序扫描；那时表小、任务每小时一次，不是性能缺陷。要估计准确需加扩展统计，是产品的迁移，不在 P8（本阶段台账 Task 8 的发现与主控的裁定）。
 - 最终代码上的正式运行（T12 的 `t12-freeze-scale`）的计划与数字在 [P8 阶段记录](../../M6-cycles-modules/reviews/P8-final-acceptance-review.md)。
-- 一次运行的时长上限（P8 整分支审查 re-79 m5）：P8 起冻结任务逐项目继续（[P8 spec](../../M6-cycles-modules/specs/P8-final-acceptance.md) §2.6），一次运行要走完全部候选；`FreezeCyclesWorker` 没有自己的 `Timeout`，nerve 的 River 配置（`server/internal/platform/jobs/jobs.go:71`）也没设 `JobTimeout`，取 River 的默认 1 分钟（river v0.47.0 `JobTimeoutDefault`）。按规模测试每项目约 1.4 毫秒，一分钟约容 4 万个候选；多数候选都在等锁到各自的期限时，一次运行在一分钟处以 `ctx` 的错误结束（已提交的项目保留，`errors.Join` 带上已记下的失败），下一次接着做。M8 的规模评估一并决定是否给它设自己的 `Timeout`。
+- 一次运行的时长上限（P8 整分支审查 re-79 m5）：P8 起冻结任务逐项目继续（[P8 spec](../../M6-cycles-modules/specs/P8-final-acceptance.md) §2.6），一次运行要走完全部候选；`FreezeCyclesWorker` 没有自己的 `Timeout`，nerve 的 River 配置（`server/internal/platform/jobs/jobs.go:71`）也没设 `JobTimeout`，取 River 的默认 1 分钟（river v0.47.0 `JobTimeoutDefault`）。按规模测试每项目约 1.4 毫秒，一分钟约容 4 万个候选；多数候选都在等锁到各自的期限时，一次运行在一分钟处以 `ctx` 的错误结束（已提交的项目保留，`errors.Join` 带上已记下的失败），下一次接着做。M8 的规模评估一并决定是否给它设自己的 `Timeout`。**已了**（2026-12-25）：15 分钟；每种任务都必须写自己的期限，不写就拒绝启动。
 
 **何时验收：** M8 的规模与部署评估在目标规模与年轻部署两种形状下复核这条查询的计划（以 `TestTheFreezeAtTheScaleTarget` 的 EXPLAIN 证据），决定是否加扩展统计（迁移，附加前加后的计划对照）；或负责人决定维持现状，并在此写明理由。
 

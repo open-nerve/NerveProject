@@ -27,6 +27,8 @@ type purgeControlWorker struct {
 
 func (*purgeControlWorker) Work(context.Context, *river.Job[purgeControlArgs]) error { return nil }
 
+func (*purgeControlWorker) Timeout(*river.Job[purgeControlArgs]) time.Duration { return time.Minute }
+
 // The runner and periodic producer are real. Only the module boundary is held,
 // so removing production UniqueOpts exposes another active job immediately.
 func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
@@ -82,7 +84,7 @@ func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
 				}
 			})}}, newClock(testConfig(t, "", false)), time.Now, 60*24*time.Hour, 1, 30*time.Second)
 			control := jobs.Job{Worker: jobs.Register(&purgeControlWorker{}), Periodic: &jobs.PeriodicSpec{
-				Args: purgeControlArgs{}, ID: "test.purge_control", Interval: time.Second, RunOnStart: true, InsertOpts: &river.InsertOpts{Queue: "periodic"},
+				Args: purgeControlArgs{}, ID: "test.purge_control", Interval: time.Second, RunOnStart: true, MaxAttempts: 1,
 			}}
 			var logs lockedBuffer
 			runner, err := jobs.New(pool, jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 4}, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}, []jobs.Job{purgeJob(uc, time.Second), control}, nil)

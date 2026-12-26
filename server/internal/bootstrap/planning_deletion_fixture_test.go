@@ -154,8 +154,7 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	module := planning.New(planning.Deps{Pool: pool, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: 7 * time.Second, RuntimeNow: time.Now,
-		Logger: slog.New(slog.DiscardHandler)})
+	module := planning.New(planning.Deps{Pool: pool, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, FreezeInterval: 7 * time.Second, RuntimeNow: time.Now})
 	definitions := module.Jobs()
 	requests := slices.DeleteFunc(slices.Clone(definitions), func(j jobs.Job) bool { return j.Periodic != nil })
 	if len(definitions) != 3 || len(requests) != 2 || slices.ContainsFunc(definitions, func(j jobs.Job) bool { return j.Worker == nil }) {
@@ -163,7 +162,7 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 	}
 	i := slices.IndexFunc(definitions, func(j jobs.Job) bool { return j.Periodic != nil })
 	if p := definitions[i].Periodic; p.Args.Kind() != "planning.freeze_cycles" || p.ID != "planning.freeze_cycles" || p.Interval != 7*time.Second ||
-		!p.RunOnStart || p.InsertOpts == nil || p.InsertOpts.Queue != "periodic" {
+		!p.RunOnStart || p.MaxAttempts != 1 {
 		t.Fatalf("the freeze's schedule = %+v; want planning.freeze_cycles every planning.freeze_interval on the periodic queue, at start too", p)
 	}
 	cfg := jobs.Config{Queues: map[string]int{river.QueueDefault: 1, "periodic": 1}, Logger: slog.New(slog.DiscardHandler)}
@@ -182,6 +181,6 @@ func TestNewAppPlanningJobCatalog(t *testing.T) {
 // app's: the deletion events it publishes enqueue planning.delete_rows too.
 // Its periodic freeze is not among them.
 func planningDeletionJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
-	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, RuntimeNow: time.Now, Logger: slog.New(slog.DiscardHandler),
+	return slices.DeleteFunc(planning.New(planning.Deps{Pool: pool, JobTx: newTransactions(pool, cfg.Database).jobs, RuntimeNow: time.Now,
 		DeleteBatch: cfg.Planning.DeleteBatch, DeleteBudget: cfg.Planning.DeleteBudget}).Jobs(), func(j jobs.Job) bool { return j.Periodic != nil })
 }

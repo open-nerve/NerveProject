@@ -198,17 +198,18 @@ func runFilesCleanupDrill(t *testing.T, driver string) {
 	references("day 8", &g.logo, &g.cover)
 	unchanged("day 8")
 
-	// Past sixty days the sweep deletes the final objects; the cover's deletion
-	// fails once. The purge then removes every tombstone without objects and its
-	// hosts, and skips the cover, its project and the workspace.
+	// Past sixty days the sweep deletes the final objects but the cover, whose
+	// deletion fails: the job, its sweep complete, is given up for it. The purge
+	// then removes every tombstone without objects and its hosts, and skips the
+	// cover, its project and the workspace.
 	cover := want[g.cover]
 	day61 := d.restart(t, 53*24*time.Hour, cover.Metadata.Final.Key)
 	sweep, purge := day61.cleanup.sweep(t), day61.purge.purged(t)
-	if day61.cleanup.Attempt != 2 || len(day61.cleanup.Errors) != 1 || !strings.Contains(day61.cleanup.Errors[0], errImageDelete.Error()) || !sweep.Complete || sweep.Failed != 1 {
-		t.Fatalf("day 61: cleanup attempt=%d errors=%q output=%+v", day61.cleanup.Attempt, day61.cleanup.Errors, sweep)
+	if day61.cleanup.State != "discarded" || day61.cleanup.Attempt != 1 || len(day61.cleanup.Errors) != 1 || !strings.Contains(day61.cleanup.Errors[0], errImageDelete.Error()) || !sweep.Complete || sweep.Failed != 1 {
+		t.Fatalf("day 61: cleanup %s attempt=%d errors=%q output=%+v", day61.cleanup.State, day61.cleanup.Attempt, day61.cleanup.Errors, sweep)
 	}
-	if day61.purge.Attempt != 1 || len(day61.purge.Errors) != 0 || !purge.Complete || purge.Blocked == 0 {
-		t.Fatalf("day 61: purge attempt=%d errors=%q output=%+v", day61.purge.Attempt, day61.purge.Errors, purge)
+	if day61.purge.State != "completed" || day61.purge.Attempt != 1 || len(day61.purge.Errors) != 0 || !purge.Complete || purge.Blocked == 0 {
+		t.Fatalf("day 61: purge %s attempt=%d errors=%q output=%+v", day61.purge.State, day61.purge.Attempt, day61.purge.Errors, purge)
 	}
 	final := *cover.Metadata.Final
 	final.Phase = assetdomain.ObjectReclaiming

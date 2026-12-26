@@ -184,7 +184,8 @@ func newServer(t *testing.T, f fakes) http.Handler {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	router := httpserver.NewRouter(logger)
-	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
+	// Room for a test that sends more than a hundred requests at once.
+	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 1000})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
 		Logger:         logger,
 		Authenticator:  fakeAuth{},

@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -34,15 +35,26 @@ type Contract struct {
 	statuses map[string]int
 }
 
-// Load reads api/dist/openapi.yaml and fails t unless it is a valid OpenAPI
-// document.
-func Load(t testing.TB) *Contract {
-	t.Helper()
+// contract is the document of api/dist/openapi.yaml with the statuses of the
+// problem codes, read once in a test binary. Nothing changes it after, and
+// parallel tests share it.
+var contract = sync.OnceValues(func() (*Contract, error) {
 	c, err := load(contractPath())
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	if c.statuses, err = problemStatuses(filepath.Join(apiDir(), "problem-codes.json")); err != nil {
+		return nil, err
+	}
+	return c, nil
+})
+
+// Load returns the contract, api/dist/openapi.yaml, and fails t unless it is
+// a valid OpenAPI document.
+func Load(t testing.TB) *Contract {
+	t.Helper()
+	c, err := contract()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return c

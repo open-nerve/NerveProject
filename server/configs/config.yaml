@@ -30,7 +30,7 @@ database:
   # COMMIT、ROLLBACK 自己的期限：它们不随请求期限取消
   commit_timeout: 2s
   # 每个接口请求的事务等每一把锁的上限（lock_timeout）；到期 503 server_busy，带 Retry-After。加上 issue.write_gate.max_wait
-  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期由 River 重试；投递 Webhook、清理文件的任务和
+  # 必须短于 server.request_timeout。与接口争同一批行的后台任务用同一个上限，到期算这一次任务失败；投递 Webhook、清理文件的任务和
   # 命令行（nerve users、nerve workspaces）没有这个上限
   lock_timeout: 5s
 
@@ -119,9 +119,11 @@ audit:
 
 # 后台任务（River）
 jobs:
-  # Concurrent jobs per queue; periodic housekeeping has its own capacity.
+  # 每个队列同时运行的任务数。周期任务有自己的队列，4 个位置：逐个项目地走、一回最多 15 分钟的有三种（自动归档、描述版本的
+  # 保留、迭代的冻结），启动时一起跑，之后每 24 小时又同时到点；还要留一个给 Webhook 每 10 秒一次的补链，等着重试的投递才
+  # 不会晚到。它们同时至多占用 4 个数据库连接（database.max_conns 默认 10）
   default_workers: 10
-  periodic_workers: 2
+  periodic_workers: 4
   # Webhook 投递自己的队列（webhook）的 worker 数，慢的接收端只占这个队列；同一个工作区同时在途的投递至多比它少 1 个（至少 1 个）
   webhook_workers: 5
   # 停机时，HTTP 服务停下之后等正在运行的任务结束的时长；到期后取消它们

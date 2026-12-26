@@ -9,8 +9,8 @@
 -- on a function from PUBLIC grants it here.
 --
 -- server/internal/bootstrap/runtime_role_test.go runs nerve on a role with exactly these grants (ready, River's
--- jobs, River's reindex), and fails when a table, view, sequence or function of the schema public has other
--- privileges than these.
+-- jobs, River's reindex, the administrator's commands), and fails when a table, view, sequence or function of the
+-- schema public has other privileges than these.
 
 GRANT USAGE ON SCHEMA public TO nerve_runtime;
 
@@ -37,5 +37,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON river_job, river_leader, river_queue, ri
 GRANT USAGE ON SEQUENCE river_job_id_seq, river_notification_id_seq TO nerve_runtime;
 GRANT MAINTAIN ON river_job TO nerve_runtime;
 
--- goose's record of the migrations: /readyz reads it to tell whether every migration is applied.
+-- goose's record of the migrations: /readyz reads it to tell whether every migration is applied, and nerve serve,
+-- nerve users and nerve workspaces to refuse a database that a newer nerve has migrated.
 GRANT SELECT ON goose_db_version TO nerve_runtime;

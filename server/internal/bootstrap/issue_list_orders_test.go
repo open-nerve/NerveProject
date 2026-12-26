@@ -27,6 +27,10 @@ type listOrderSample struct {
 // Reversing the UUID tie break, truncating microseconds, choosing max names or
 // putting descending nulls first must break these fixed, externally stored IDs.
 func TestIssueListAllOrders(t *testing.T) {
+	if testing.Short() {
+		// Here, not in each order's database: the count at the end is of orders that ran.
+		t.Skip("integration test: needs Docker")
+	}
 	raw, err := os.ReadFile("../../../api/testdata/issue-order.json")
 	if err != nil {
 		t.Fatal(err)

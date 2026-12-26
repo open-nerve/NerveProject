@@ -5,8 +5,9 @@
 // (<!-- unrun: <name> -->: D6, and D4 in tools/deploy-docs-notes.mjs); server/configs/config.yaml and
 // deploy/compose.yaml with yaml (compose with merge keys, for `<<: *nerve`); deploy/Dockerfile by lines; the fixtures
 // that run README's blocks as code, their comments left out. What it cannot read is fatal (exit 2 in the tool): a file
-// missing or not a mapping, compose without the key's secret, the nerve service or db's image, a Dockerfile without
-// USER, a marker missing, twice or out of order, a code block not closed before its region ends.
+// missing or not a mapping, compose without the key's secret, the nerve service or db's image (which README's commands
+// ask it for), a Dockerfile without USER, a marker missing, twice or out of order, a code block not closed before its
+// region ends.
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument } from "yaml";
@@ -14,10 +15,10 @@ import { parseDocument } from "yaml";
 export const ROOT = path.resolve(import.meta.dirname, "..");
 export const README = "README.md";
 const CONFIG = "server/configs/config.yaml";
-const COMPOSE = "deploy/compose.yaml";
+export const COMPOSE = "deploy/compose.yaml";
 export const DOCKERFILE = "deploy/Dockerfile";
 const FILES = [README, CONFIG, COMPOSE, DOCKERFILE];
-const MARKERS = ["install", "config-reference", "compose-backup", "single-backup"];
+const MARKERS = ["install", "config-reference", "compose-backup", "single-backup", "compose-proxy"];
 export const SERVICE = "nerve";
 const KEY_SECRET = "nerve-signing-key";
 const UNRUN = /^<!-- unrun: ([a-z0-9-]+) -->$/;
@@ -133,8 +134,7 @@ export function read(files, runners) {
   const keyFile = compose?.secrets?.[KEY_SECRET]?.file;
   if (compose && typeof keyFile !== "string") fatal.push(`${COMPOSE}: no secrets.${KEY_SECRET}.file`);
   if (compose && !isMap(compose.services?.[SERVICE])) fatal.push(`${COMPOSE}: no service ${SERVICE}`);
-  const dbImage = compose?.services?.db?.image;
-  if (compose && typeof dbImage !== "string") fatal.push(`${COMPOSE}: no services.db.image`);
+  if (compose && typeof compose.services?.db?.image !== "string") fatal.push(`${COMPOSE}: no services.db.image`);
   const user = [...text(DOCKERFILE).matchAll(/^\s*USER\s+(\S+)/gm)].at(-1)?.[1];
   if (user === undefined) fatal.push(`${DOCKERFILE}: no USER line`);
   const blocks = Object.fromEntries(MARKERS.map((name) => [name, region(readme, name, fatal)]));
@@ -142,7 +142,7 @@ export function read(files, runners) {
   const comments = [COMPOSE, DOCKERFILE].map((file) => [file, text(file).split("\n")]);
   const outline = outlineOf(readme);
   const sources = Object.fromEntries(runners.map((file) => [file, codeOf(text(file))]));
-  return { fatal, world: { config, compose, comments, key, user, blocks, dbImage, outline, sources } };
+  return { fatal, world: { config, compose, comments, key, user, blocks, outline, sources } };
 }
 
 /**

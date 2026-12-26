@@ -35,6 +35,13 @@ type Config struct {
 }
 
 const (
+	// rescueAfter is how long after a job began River takes it for stuck, left
+	// running by a process that was killed, and gives it back to be tried again
+	// or, its attempts used up, gives it up. Until then a periodic job left so
+	// keeps its next runs out: River's own hour is too long for that. A job
+	// whose worker's timeout is longer is safe while it works: River rescues
+	// none before its worker's timeout is past.
+	rescueAfter = 5 * time.Minute
 	// cancelGrace is how long Stop waits, once ShutdownTimeout has passed and
 	// the jobs' contexts are cancelled, for the jobs to return.
 	cancelGrace = time.Second
@@ -76,13 +83,15 @@ func New(pool *pgxpool.Pool, cfg Config, definitions []Job, enqueuedKinds []stri
 		return nil, err
 	}
 	c, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:       cfg.Logger,
+		Logger:       slog.New(riverLog{cfg.Logger.Handler()}),
+		ErrorHandler: failureLog{cfg.Logger},
 		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: periodic,
 		// Stopping lets the running jobs finish for this long, then cancels
 		// their contexts.
-		SoftStopTimeout: cfg.ShutdownTimeout,
+		SoftStopTimeout:      cfg.ShutdownTimeout,
+		RescueStuckJobsAfter: rescueAfter,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create the jobs client: %w", err)

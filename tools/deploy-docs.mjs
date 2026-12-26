@@ -1,7 +1,6 @@
-// README's 部署 section against the files it describes (M8 P7b spec §2.4, R3). Its reading is tools/deploy-docs-read.mjs:
-// README.md, server/configs/config.yaml, deploy/compose.yaml (yaml, with merge keys for `<<: *nerve`) and
-// deploy/Dockerfile; the commands are the lines of fenced code blocks between a pair of README markers, those starting
-// with # left out. The rules are here, but D4 (the release notes, spec §2.12) is in tools/deploy-docs-notes.mjs:
+// README's 部署 section against the files it describes (M8 P7b spec §2.4, R3), which tools/deploy-docs-read.mjs reads;
+// the commands are the lines of fenced code blocks between a pair of README markers, those starting with # left out.
+// The rules are here, but D4 (a version's notes, spec §2.12, and image) is in deploy-docs-notes.mjs:
 // - D1: between the config-reference markers one table; its first column names each section of config.yaml once, its
 //   second exactly the section's leaves (nested as jwt.private_key_file; a group's name stands for <group>.per_minute
 //   and <group>.burst only where config.yaml's group is exactly those two keys).
@@ -9,15 +8,14 @@
 //   probe L/probes/d2-first.mjs); the line that writes .env holds every name compose requires (${X:?…}) and otherwise
 //   only names it defaults (${X:-…}); every docker compose up has -d --wait; nothing sets the key to a mode but 600.
 // - D3: each README“<name>” in compose's and the Dockerfile's comments is a bold item "- **<name>**" or a heading.
-// - D5 (spec §2.10, re-122 重要 1): in the compose-backup markers' code, docker run uses compose's services.db.image and
-//   --volumes-from, no -v, --volume or --mount; every up has -d --wait; before pg_restore, up -d --wait db alone; a
-//   line writes nerve's deliveries off into compose.override.yaml before the first up after it (review M4).
+// - D5 (spec §2.10, re-122 重要 1): in the compose-backup markers' code, docker run asks compose for db's image (written
+//   there alone) and uses --volumes-from, no -v, --volume or --mount; every up has -d --wait; before pg_restore, up -d
+//   --wait db alone; a line writes nerve's deliveries off into compose.override.yaml before the first up after it.
 // - D6 (re-122 m7): each code block of the four step sections (both installs, 升级, 备份与恢复) lies between a pair of
 //   markers RUNNERS names, or right after <!-- unrun: <name> --> (no test runs it; the release notes name it, D4);
 //   unrun names are distinct; each runner's code (comments left out) names its marker, as a string or <!-- <name>:.
 // Exit 2 on a file it cannot read, a marker missing, twice or out of order, a code block left open; exit 1 on a rule.
-// usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples of
-//        tools/deploy-docs-samples.mjs; make lint-web runs both)
+// usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples; make lint-web runs both)
 import { d4, notesOf, notesPaths } from "./deploy-docs-notes.mjs";
 import { DOCKERFILE, README, SERVICE, at, composeBackupOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
 import { SAMPLES, WORLD } from "./deploy-docs-samples.mjs";
@@ -27,6 +25,7 @@ const GROUP = ["per_minute", "burst"];
 const END = "(?=\\s|$)";
 const WRITES_ENV = /(?:^|\s)>>?\s*\.env(?=\s|$)/;
 const UP = new RegExp(`\\bdocker compose up -d --wait${END}`);
+const DB_IMAGE = '"$(docker compose config --images db)"';
 const TITLE = /^(?:- \*\*(.+?)\*\*|#{1,6}\s+(.+?)\s*$)/;
 const NOT_OFF = "no line before it writes NERVE_WEBHOOK__DELIVERY_ENABLED false into compose.override.yaml";
 const STEPS = ["安装（示例 compose）", "安装（单个程序）", "升级", "备份与恢复"];
@@ -35,6 +34,7 @@ const RUNNERS = [
   ["install", "e2e/fixtures/compose.ts", "runs its commands in order"],
   ["compose-backup", "e2e/fixtures/compose.ts", "runs its commands as written"],
   ["single-backup", "e2e/fixtures/drill.ts", "checks the order of its six database commands"],
+  ["compose-proxy", "e2e/stories/release/k14-compose-install-api.spec.ts", "runs its two commands as written"],
 ];
 const RUNNER_FILES = [...new Set(RUNNERS.map(([, file]) => file))];
 const PAIRS = RUNNERS.map(([name]) => name).join(", ");
@@ -178,15 +178,15 @@ function d3({ outline, comments }) {
   return { problems, count: `${count} README names in comments` };
 }
 
-// D5: the compose backup block's commands against compose.
-function d5({ blocks, dbImage }) {
+// D5: the compose backup block's commands.
+function d5({ blocks }) {
   const { begin, code } = blocks["compose-backup"];
   const { runs, restore, ups } = composeBackupOf(code);
   const problems = [];
   const report = (line, message) => problems.push(`${at(README, line)}: D5 ${message}`);
   if (runs.length === 0) report(begin, "the compose-backup block's code has no docker run");
   for (const { n, text, image, mounts, volumesFrom } of runs) {
-    if (image !== dbImage) report(n, `docker run's image ${image} is not compose's services.db.image ${dbImage}`);
+    if (image !== DB_IMAGE) report(n, `docker run's image is ${image}, not ${DB_IMAGE}`);
     for (const mount of mounts) report(n, `docker run ${mount}: the files go through --volumes-from, no volume named`);
     if (!volumesFrom) report(n, `docker run without --volumes-from: ${text}`);
   }

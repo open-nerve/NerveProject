@@ -116,7 +116,7 @@ worker 种类必须与实际登记绑定，不能信任外部填写、可能与 
 
 `jobs.New(pool,cfg,definitions,enqueuedKinds)` 先登记，再独立检查每个 PeriodicSpec.Args.Kind 和 EnqueuedKinds 都有 worker；缺任一种构造失败。重复 worker/周期 ID、nil及typed-nil worker、无效 args、worker 数或周期同样失败。Register生成的描述即使收到无效worker也必须由New在登记/启动前拒绝，不得把它当成合法空Worker跳过；无需检查River私有字段。T7同步迁移现 identity cleanup、bootstrap的New四参调用/worker配置以及相关测试构造点，保证当Task可编译并启动；T10接入自动归档，T11负责最终完整性验收，不留旧回调兼容分支。漏一个完整定义由 bootstrap 的外部预期种类 completed 测试捕获，不能从实际定义反向造期望。
 
-`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认2，均正整数；identity cleanup 与 auto_archive 在 periodic，default 留给事件任务。`issue.auto_archive_interval` 默认24h、测试2s、最小1s（实际随T10归档worker落地；T7只负责worker数和身份清理迁移）。启动配置、环境变量覆盖、校验、日志与模板同改。现两处 Stop/Start 测试改为状态确认与期限，期限必须区分立即停止和 firstRetry 等待，不能固定 sleep 同步。
+`jobs.default_workers` 默认10、`jobs.periodic_workers` 默认2（2026-12-25 起 4），均正整数；identity cleanup 与 auto_archive 在 periodic，default 留给事件任务。`issue.auto_archive_interval` 默认24h、测试2s、最小1s（实际随T10归档worker落地；T7只负责worker数和身份清理迁移）。启动配置、环境变量覆盖、校验、日志与模板同改。现两处 Stop/Start 测试改为状态确认与期限，期限必须区分立即停止和 firstRetry 等待，不能固定 sleep 同步。
 
 ### 2.9 T8：统一业务时钟
 

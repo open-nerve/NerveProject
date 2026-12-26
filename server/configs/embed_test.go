@@ -107,7 +107,7 @@ func TestBuiltInProfiles(t *testing.T) {
 				Outbound:  config.OutboundConfig{AllowCIDRs: tt.allowCIDRs},
 				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, RelinkInterval: tt.relink, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
 				Audit:     config.AuditConfig{Retention: 720 * time.Hour},
-				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 2, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
+				Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 10 * time.Second},
 				Workspace: config.WorkspaceConfig{CreationEnabled: true},
 				Instance:  config.InstanceConfig{SourceURL: "https://github.com/open-nerve/NerveProject/tree/{commit}"},
 				Cleanup: config.CleanupConfig{

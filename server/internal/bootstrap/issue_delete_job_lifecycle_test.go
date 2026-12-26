@@ -134,15 +134,15 @@ func TestDeleteRowsRiverRetriesAndExhausts(t *testing.T) {
 					if json.Unmarshal([]byte(line), &log) != nil {
 						continue
 					}
-					if log["msg"] == "issue row deletion exhausted" {
+					if log["msg"] == "job failed; given up" {
 						count++
-						if log["level"] != "ERROR" || log["job_id"] != float64(job.ID) || log["scope"] != job.Scope || log["id"] != job.Parent.String() || log["error"] != failures[0].Outside.Error() {
-							t.Fatal("wrong exhausted log", log)
+						if log["level"] != "ERROR" || log["kind"] != "issue.delete_rows" || log["job_id"] != float64(job.ID) || log["attempt"] != float64(25) || log["error"] != failures[0].Outside.Error() {
+							t.Fatal("wrong log of the job given up", log)
 						}
 					}
 				}
 				if count != 1 {
-					t.Fatal("exhausted logs", count, f.logs.String())
+					t.Fatal("logs of the job given up", count, f.logs.String())
 				}
 			} else {
 				if got.Attempt != 1 || (got.State != "available" && got.State != "retryable") {

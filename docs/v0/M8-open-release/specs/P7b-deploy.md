@@ -88,7 +88,7 @@ P7b 是 M8 的第十三个实现段（`D:460`）。它把部署写成照着做�
 
 ### 2.5 README 的升级与运维（T5；`D` §8.3 `:321`、`:323`，M4-02 的继续，M7-M8-01.1，§3.4）
 
-- **升级**：先备份（“备份与恢复”）→ 停（compose：`docker compose stop nerve`；单个程序：`systemctl stop nerve`）→ 换镜像（`.env` 的 `NERVE_IMAGE` 或 compose 里那一行）或程序 → `migrate up`（compose 的 `up -d --wait` 先跑 `migrate`；单个程序 `nerve migrate up`，分用两个角色时之后照“运维”的“迁移”执行 `deploy/runtime-grants.sql`）→ 起 → 让开着的网页刷新（旧页面的脚本块已不在新程序里，M5-06f 在 v0 之后）。**不支持降级**：goose 看不出库比程序新（`D:323`），回退靠恢复升级之前的备份（§3 R10）；`nerve migrate down` 在（`server/cmd/nerve/commands.go:97`），是开发用的、不是回退的路（re-121 m11）。读发布说明的“升级”一节。
+- **升级**：先备份（“备份与恢复”）→ 停（compose：`docker compose stop nerve`；单个程序：`systemctl stop nerve`）→ 换镜像（`.env` 的 `NERVE_IMAGE` 或 compose 里那一行）或程序 → `migrate up`（compose 的 `up -d --wait` 先跑 `migrate`；单个程序 `nerve migrate up`，分用两个角色时之后照“运维”的“迁移”执行 `deploy/runtime-grants.sql`）→ 起 → 让开着的网页刷新（旧页面的脚本块已不在新程序里，M5-06f 在 v0 之后）。**不支持降级**：回退靠恢复升级之前的备份（§3 R10）；库比程序新时，旧程序拒绝启动（`D:323`，2026-12-25 起）；`nerve migrate down` 在（`server/cmd/nerve/commands.go:97`），是开发用的、不是回退的路（re-121 m11）。读发布说明的“升级”一节。
 - **运维**新加的几条（照原有条目的写法；**不改已有的任何一行**，`t5-readme-moved` 守）：
   1. **只支持一个 nerve 进程连一个库**：Webhook 的在途上限与慢链的标记、按项目的写闸门、调用日志的缓冲都在进程里（`D:127`、README“工作项的写闸门”）；多个进程连同一个库时这些上限各算各的。
   2. **Webhook 的出站**（M4-02 的继续，`handoffs/M4-closeout.md:68`；`D:149`、§15 F）：投递只发 http(s) 的 POST、不跟随重定向、10 秒、地址规则与链接预览同一套（私有、保留、本机、元数据地址都拒，含 DNS 改指，固定拒绝表任何白名单都越不过）；`webhook.allow_cidrs`（默认空，只收 CIDR）放行局域网的接收端——放行一段等于让**每个工作区管理员**能向那一段里任何主机与端口 POST，并经投递记录读回状态、错误类与回答的前 4 KiB；网络出口的端口与目标由部署层约束；经出口代理的投递不支持（出站不读代理的环境变量，v0 之后）。
@@ -172,13 +172,13 @@ P7b 是 M8 的第十三个实现段（`D:460`）。它把部署写成照着做�
   # 备份（nerve 在跑或停着都可以：先库后文件），都写进 backup/
   mkdir -p backup
   docker compose exec -T db pg_dump -U nerve -Fc nerve > backup/nerve.dump
-  docker run --rm --volumes-from "$(docker compose ps -aq nerve)" <compose 里 db 的镜像> tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
+  docker run --rm --volumes-from "$(docker compose ps -aq nerve)" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -cpf - . > backup/nerve-files.tar
   sudo cp -p nerve-jwt.pem .env backup/
   # 恢复：新目录里放 compose.yaml 与 backup/ 里的四个文件
   docker compose up -d --wait db
   docker compose exec -T db pg_restore -U nerve -d nerve --exit-on-error < nerve.dump
   docker compose create nerve
-  docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" <compose 里 db 的镜像> tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
+  docker run --rm -i --volumes-from "$(docker compose ps -aq nerve)" "$(docker compose config --images db)" tar -C /var/lib/nerve/files -xpf - < nerve-files.tar
   # 在 compose.yaml 的 x-nerve 的 environment 加 NERVE_WEBHOOK__DELIVERY_ENABLED: "false"，再
   docker compose up -d --wait
   # 核对之后去掉那一行，再 docker compose up -d --wait
@@ -193,7 +193,7 @@ P7b 是 M8 的第十三个实现段（`D:460`）。它把部署写成照着做�
   6. 去掉那一行、`docker compose up -d --wait`（修复轮 B：README 的 `rm compose.override.yaml && docker compose up -d --wait`）；启动日志 `webhook.delivery_enabled: true`、`/readyz` 200；**再照 README 安装第 8 步 `docker compose stop`、`docker compose up -d --wait`**，登录、读回同一个工作项（第 8 步的两条依次有人跑，顺带证数据在卷里，re-122 m7 ①）。收尾 `down -v` 第二个项目，带它标签的与名字以它开头的容器、卷、网络都数 0。
 - 夹具的项目助手（第二个项目、改过的 compose、逐字执行 README 命令行的 `sh -c`）在本 Task 才导出（`EF/compose.ts` 或 §2.6 拆出的 `EF/compose-project.ts`，≤ 400 行）。
 - **`DD` 加两条**（本 Task；`tools/deploy-docs.mjs`、`tools/deploy-docs-samples.mjs`，样本先行）：
-  - **D5 compose 的备份与恢复块**（re-122 重要 1）：`compose-backup` 标记恰一对；块里的代码块中，`docker run` 用的镜像恰是 compose 的 `services.db.image`；文件的读写只经 `--volumes-from`，没有 `-v`、`--volume`、`--mount` 点名一个卷；每一处 `docker compose up` 带 `-d --wait`；`pg_restore` 之前有 `docker compose up -d --wait db`（只起 `db`）；（修复轮 B，整审 M4）`pg_restore` 之后第一处起 nerve 的 `docker compose up -d --wait` 之前，有一行把 `NERVE_WEBHOOK__DELIVERY_ENABLED` 的 `false` 写进 `compose.override.yaml`（读法在 `tools/deploy-docs-read.mjs` 的 `composeBackupOf`，规则文件守住 300 行）。
+  - **D5 compose 的备份与恢复块**（re-122 重要 1）：`compose-backup` 标记恰一对；块里的代码块中，`docker run` 的镜像写作 `"$(docker compose config --images db)"`（2026-12-25 起，原来是照抄 `services.db.image`，每次升级都要跟着改）；文件的读写只经 `--volumes-from`，没有 `-v`、`--volume`、`--mount` 点名一个卷；每一处 `docker compose up` 带 `-d --wait`；`pg_restore` 之前有 `docker compose up -d --wait db`（只起 `db`）；（修复轮 B，整审 M4）`pg_restore` 之后第一处起 nerve 的 `docker compose up -d --wait` 之前，有一行把 `NERVE_WEBHOOK__DELIVERY_ENABLED` 的 `false` 写进 `compose.override.yaml`（读法在 `tools/deploy-docs-read.mjs` 的 `composeBackupOf`，规则文件守住 300 行）。
   - **D6 谁跑哪一条**（re-122 m7，主控定）：README“部署”一节四个步骤小节（两个安装、升级、备份与恢复）里的每个代码块，要么在 `install`、`compose-backup`、`single-backup` 三对标记之一之内，要么紧前一行是 `<!-- unrun: <名> -->`（没有测试照着跑、写明名字）；`DD` 里一张表定每对标记由哪个夹具照着跑（`install`、`compose-backup` → `e2e/fixtures/compose.ts`（或拆出的 `compose-project.ts`），`single-backup` → `e2e/fixtures/drill.ts`），并核那个文件里确有这个标记名（夹具读它）；三对标记各恰一对。这张表与 `unrun` 的名字就是“谁跑哪一条”的对照，在仓库里、进 `make lint-web`；`unrun` 的名字由 D4 核在发布说明的“本版没有运行过的”里（T12）。
   样本各一过一不过；`make lint-web` 照旧跑两种模式。
 - **变异**：`t10-mut-readme`（README 的 compose 恢复块里删解回文件的那一行）→ 夹具的 README 一步；`t10-mut-skip-files`（夹具跳过解回文件的那一行）→ 第 5 步的附件字节；`t10-mut-restore-on`（夹具不加那一行）→ 第 4 步的启动日志；`t10-mut-db-first`（夹具恢复时直接 `up -d --wait` 全部，`migrate` 先在空库上跑）→ 第 4 步的 `pg_restore`（表已在）；`t10-mut-d5-volume`（README 解回那一行的 `--volumes-from …` 改 `-v nerve_files:/var/lib/nerve/files`）→ D5 点名；`t10-mut-d5-image`（README 那一行的镜像改 `postgres:18`）→ D5 点名；`t10-mut-d6-unrun`（README 删一行 `<!-- unrun: … -->`）→ D6 点名那个代码块；`t10-mut-d6-runner`（`EF/drill.ts` 里 `single-backup` 这个名字改掉）→ D6 点名。容器的变异每条一套 compose、之后数 0。修复轮 B：`fxb-mut-restore-off`（夹具不执行写 `compose.override.yaml` 的那一行，接替 `t10-mut-restore-on`）→ 第 4 步的启动日志；`fxb-mut-d5-off`（README 删那一行）→ D5 点名。

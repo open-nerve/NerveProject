@@ -11,22 +11,21 @@ import (
 
 func (u *Cleanup) cleanInventoryPage(ctx context.Context, result *SweepResult) error {
 	cursor := &result.Cursor
-	operation, cancel := context.WithTimeout(ctx, u.d.OperationTimeout)
-	page, err := u.d.Inventory.List(operation, cursor.Token, u.d.Batch)
-	cancel()
+	page, err := u.inventoryPage(ctx, cursor.Token)
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// A store answers no page with an entry it does not know in it, such as
+		// a NAS's own folder or one made in the S3 console: what is not nerve's
+		// is neither deleted nor passed for an orphan. The orphans wait until it
+		// is gone; the temporary files need not.
+		result.passOver(err)
+		cursor.Stage, cursor.Token, cursor.ObjectAfter = "tmp", "", ""
+		return nil
 	}
-	if len(page.Objects) > u.d.Batch || !validSweepToken(page.Next) || (page.Next != "" && (page.Next == cursor.Token || len(page.Objects) == 0)) {
-		return errors.New("invalid asset inventory page")
-	}
-	var last domain.ObjectKey
 	ids := make([]uuid.UUID, 0, len(page.Objects))
 	for _, object := range page.Objects {
-		if object.Key.Kind() == 0 || object.Key <= last || object.ModifiedAt.IsZero() {
-			return errors.New("invalid asset inventory object")
-		}
-		last = object.Key
 		if object.Key > cursor.ObjectAfter && object.ModifiedAt.Before(cursor.RuntimeCutoff) {
 			ids = append(ids, object.Key.AssetID())
 		}
@@ -47,15 +46,16 @@ func (u *Cleanup) cleanInventoryPage(ctx context.Context, result *SweepResult) e
 			operation, cancel := context.WithTimeout(ctx, u.d.OperationTimeout)
 			err := u.d.Objects.Delete(operation, object.Key)
 			cancel()
-			// Budget expiration replays this item. A storage failure records an
-			// attempted key so retries can reach its neighbours; next cycle retries it.
+			// Budget expiration replays this item. An object the storage fails to
+			// delete is left to the next cycle; the sweep goes on to its neighbours.
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			cursor.ObjectAfter = object.Key
 			result.Scanned++
 			if err != nil {
-				return err
+				result.passOver(err)
+				continue
 			}
 			result.Removed++
 		} else {
@@ -68,6 +68,29 @@ func (u *Cleanup) cleanInventoryPage(ctx context.Context, result *SweepResult) e
 		cursor.Stage = "tmp"
 	}
 	return nil
+}
+
+// inventoryPage reads the page of objects at token and holds the store to its
+// contract: at most a batch, in ascending order, each with its moment, and a
+// next page that is another one.
+func (u *Cleanup) inventoryPage(ctx context.Context, token string) (ObjectPage, error) {
+	operation, cancel := context.WithTimeout(ctx, u.d.OperationTimeout)
+	defer cancel()
+	page, err := u.d.Inventory.List(operation, token, u.d.Batch)
+	if err != nil {
+		return ObjectPage{}, err
+	}
+	if len(page.Objects) > u.d.Batch || !validSweepToken(page.Next) || (page.Next != "" && (page.Next == token || len(page.Objects) == 0)) {
+		return ObjectPage{}, errors.New("invalid asset inventory page")
+	}
+	var last domain.ObjectKey
+	for _, object := range page.Objects {
+		if object.Key.Kind() == 0 || object.Key <= last || object.ModifiedAt.IsZero() {
+			return ObjectPage{}, errors.New("invalid asset inventory object")
+		}
+		last = object.Key
+	}
+	return page, nil
 }
 
 func (u *Cleanup) inventoryReferences(ctx context.Context, ids []uuid.UUID) (map[domain.ObjectKey]bool, error) {
