@@ -46,6 +46,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
     placeholder = t("issue.comments.placeholder"),
     disabledExtensions = [],
     showPlaceholderOnEmpty = true,
+    handleEditorReady,
     ...rest
   } = props;
   // states
@@ -88,6 +89,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
               if (ready) {
                 setEditorRef(isMutableRefObject<EditorRefApi>(ref) ? ref.current : null);
               }
+              handleEditorReady?.(ready);
             }}
             mentionHandler={{
               searchCallback: fetchMentions,

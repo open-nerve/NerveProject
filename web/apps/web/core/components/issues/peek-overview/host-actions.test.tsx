@@ -82,7 +82,11 @@ const render = async (id: string, embed = true) => {
           is_archived={false}
           embedIssue={embed}
           embedRemoveCurrentNotification={notificationClose}
-          issueOperations={{ fetch: async () => {}, update: async () => {}, restore: () => pending.sent }}
+          issueOperations={{
+            fetch: async () => {},
+            update: async () => issueDetailOf(id),
+            restore: () => pending.sent,
+          }}
         />
       </IssueDetailHost>
     )

@@ -26,12 +26,7 @@ const ReadyEditor = forwardRef(function ReadyEditor(props: Props, ref) {
     return () => handleEditorReady?.(false);
   }, [handleEditorReady]);
   return (
-    <button
-      onClick={() => {
-        props.onChange?.({}, "<p>Typed</p>");
-        props.onEnterKeyPress?.();
-      }}
-    >
+    <button onClick={() => props.onChange?.({}, "<p>Typed</p>")}>
       {props.id}:{props.initialValue}
     </button>
   );
@@ -78,7 +73,6 @@ for (const kind of ["rich", "lite"] as const) {
     const { Editor } = loading;
     const ready = vi.fn();
     const changed = vi.fn();
-    const submitted = vi.fn();
     const ref = createRef<EditorRefApi>();
     const view = (initialValue: string) => (
       <Editor
@@ -90,7 +84,6 @@ for (const kind of ["rich", "lite"] as const) {
         ref={ref}
         handleEditorReady={ready}
         onChange={changed}
-        onEnterKeyPress={submitted}
       />
     );
     expect(loading.requests()).toBe(0);
@@ -110,7 +103,6 @@ for (const kind of ["rich", "lite"] as const) {
     expect(ready).toHaveBeenCalledExactlyOnceWith(true);
     await act(async () => host.querySelector("button")!.click());
     expect(changed).toHaveBeenCalledExactlyOnceWith({}, "<p>Typed</p>");
-    expect(submitted).toHaveBeenCalledTimes(1);
     await act(async () => root.render(null));
     expect(ref.current).toBeNull();
     expect(ready).toHaveBeenLastCalledWith(false);

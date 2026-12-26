@@ -26,6 +26,33 @@ export function destroyEditors() {
   for (const editor of openEditors.splice(0)) editor.destroy();
 }
 
+/** HTML without what the editor adds to the bare HTML it opens: classes, block ids, how a link opens. */
+export const bare = (html: string) => html.replace(/ (?:class|data-id|data-tight|spellcheck|target|rel)="[^"]*"/g, "");
+
+/**
+ * Typed text, delivered as ProseMirror's DOM observer delivers it: each character goes to the handleTextInput props (the
+ * input rules) and is inserted at the selection when none of them takes it.
+ */
+export const typeText = (editor: Editor, text: string) => {
+  for (const character of text) {
+    const { view } = editor;
+    const { from, to } = view.state.selection;
+    const insert = () => view.state.tr.insertText(character, from, to);
+    if (!view.someProp("handleTextInput", (handle) => handle(view, from, to, character, insert))) {
+      view.dispatch(insert());
+    }
+  }
+};
+
+/** A paste, or a copy's clipboard put back, whose data is one text of the given type. */
+export const pasteText = (editor: Editor, text: string, type = "text/plain") => {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { files: [], getData: (asked: string) => (asked === type ? text : "") },
+  });
+  editor.view.dom.dispatchEvent(event);
+};
+
 export const createEditor = async ({
   editable = true,
   content = "",
@@ -45,7 +72,6 @@ export const createEditor = async ({
     element,
     editable,
     enablePasteRules: [CORE_EXTENSIONS.CUSTOM_LINK, CORE_EXTENSIONS.EMOJI],
-    parseOptions: { preserveWhitespace: true },
     editorProps: CoreEditorProps({ editorClassName: "consumer-editor", attributes }),
     extensions: [
       ...CoreEditorExtensions({

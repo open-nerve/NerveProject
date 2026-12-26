@@ -220,8 +220,8 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   const detail = intakeDetail(page);
   const options = optionsOf(page);
 
-  // Spam accepted, nerve's triage held: the modal stays, Discard out of use; once nerve answers and the update is
-  // confirmed, Crash selected and focused.
+  // Spam accepted, its form unchanged, nerve's triage held: the modal stays, Discard out of use; once nerve answers,
+  // no update to wait for, Crash selected and focused.
   await detail.getByRole("button", { name: "Accept", exact: true }).focus();
   await page.keyboard.press("Enter");
   const moving = page.getByRole("dialog", { name: `Move ${identifierOf(spam)} to project work items`, exact: true });

@@ -14,6 +14,7 @@ import { accountOf, userOf } from "@/store/member/fake-users";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { issueCommentOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
+import { observer } from "mobx-react";
 import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activity/helper";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
@@ -43,24 +44,25 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => binding.tab!.app.user,
   useUserPermissions: () => binding.tab!.app.user.permission,
 }));
-// The actual menu, permission store, comment commands and HTTP client remain in this consumer test.
+// The actual menu, permission store, comment commands and HTTP client remain in this consumer test. A placeholder is
+// enough for the comment's body: nothing is written in it here.
 vi.mock("@/components/editor/lite-text", () => ({ LiteTextEditor: () => <div>Comment body</div> }));
 let root: Root, host: HTMLDivElement;
 const comment = issueCommentOf("comment");
-function Card({ disabled = false }: { disabled?: boolean }) {
+const Card = observer(function Card({ disabled = false }: { disabled?: boolean }) {
   const operations = useWorkItemCommentOperations("ws", "A", "x");
   return (
     <CommentCard
       workspaceSlug="ws"
       projectId="A"
-      comment={comment}
+      comment={binding.tab!.app.issue.issueDetail.comment.getCommentById("x", comment.id)}
       activityOperations={operations}
       ends={undefined}
       showCopyLinkOption
       disabled={disabled}
     />
   );
-}
+});
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
@@ -116,6 +118,10 @@ const render = (disabled = false) =>
     )
   );
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+const inDialog = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === name
+  )!;
 async function open() {
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
   await act(async () => {
@@ -139,16 +145,20 @@ it.each([
     expect(trigger.querySelector("button")).toBeNull();
     const remove = items().find((item) => item.textContent === "common.actions.delete")!;
     await act(async () => remove.click());
+    await act(async () => vi.advanceTimersByTimeAsync(50));
+    expect(binding.tab!.nerve.calls).toHaveLength(0);
+    const [cancel, confirm] = [inDialog("cancel"), inDialog("delete")];
+    await act(async () => confirm.click());
     await act(async () =>
       until(() => binding.tab!.nerve.to("/api/v0/issue-comments/comment").length === 1, "admin delete")
     );
     const call = binding.tab!.nerve.to("/api/v0/issue-comments/comment")[0]!;
     expect(call.method).toBe("DELETE");
-    expect(trigger.disabled).toBe(true);
-    await act(async () => trigger.click());
-    expect(items()).toHaveLength(0);
+    expect([cancel.disabled, confirm.disabled]).toEqual([true, true]);
+    await act(async () => confirm.click());
     expect(binding.tab!.nerve.calls).toHaveLength(1);
     await act(async () => call.answer(noContent()));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(binding.tab!.app.issue.issueDetail.comment.getCommentById("x", "comment")).toBeUndefined();
     expect(binding.tab!.nerve.calls).toHaveLength(1);
   }

@@ -85,7 +85,6 @@ export type EditorRefApi = {
   getCurrentCursorPosition: () => number | undefined;
   getMarkDown: () => string;
   getSelectedText: () => string | null;
-  insertText: (contentHTML: string, insertOnNextLine?: boolean) => void;
   isAnyDropbarOpen: () => boolean;
   isEditorReadyToDiscard: () => boolean;
   isMenuItemActive: <T extends TEditorCommands>(props: TCommandWithPropsWithItemKey<T>) => boolean;
@@ -119,15 +118,16 @@ export type IEditorProps = {
   mentionHandler: TMentionHandler;
   onEditorFocus?: () => void;
   onChange?: (json: object, html: string, options?: { isMigrationUpdate?: boolean }) => void;
-  onEnterKeyPress?: (e?: any) => void;
   onTransaction?: () => void;
   placeholder?: string | ((isFocused: boolean, value: string) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;
-  value?: string | null;
 };
 
-export type ILiteTextEditorProps = IEditorProps;
+export type ILiteTextEditorProps = IEditorProps & {
+  /** What Enter does in this editor, where Shift+Enter makes the new line. */
+  onEnterKeyPress?: (e?: any) => void;
+};
 
 export type IRichTextEditorProps = IEditorProps & {
   dragDropEnabled?: boolean;

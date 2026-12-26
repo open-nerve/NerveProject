@@ -8,11 +8,13 @@ import type { NodeWithPos } from "@tiptap/core";
 import { combineTransactionSteps, findChildrenInRange, getChangedRanges, getMarksBetween } from "@tiptap/core";
 import type { MarkType } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { find } from "linkifyjs";
+// extensions
+import { isInCode } from "@/extensions/code-inline/in-code";
+// local imports
+import { findLinks } from "./find-links";
 
 type AutolinkOptions = {
   type: MarkType;
-  validate?: (url: string) => boolean;
 };
 
 export function autolink(options: AutolinkOptions): Plugin {
@@ -69,8 +71,7 @@ export function autolink(options: AutolinkOptions): Plugin {
             return false;
           }
 
-          find(lastWordBeforeSpace)
-            .filter((link) => link.isLink)
+          findLinks(lastWordBeforeSpace)
             // Calculate link position.
             .map((link) => ({
               value: link.value,
@@ -78,21 +79,7 @@ export function autolink(options: AutolinkOptions): Plugin {
               from: lastWordAndBlockOffset + link.start + 1,
               to: lastWordAndBlockOffset + link.end + 1,
             }))
-            // ignore link inside code mark
-            .filter((link) => {
-              if (!newState.schema.marks.code) {
-                return true;
-              }
-
-              return !newState.doc.rangeHasMark(link.from, link.to, newState.schema.marks.code);
-            })
-            // validate link
-            .filter((link) => {
-              if (options.validate) {
-                return options.validate(link.value);
-              }
-              return true;
-            })
+            .filter((link) => !isInCode(newState.doc, link.from, link.to))
             // Add link mark.
             .forEach((link) => {
               if (getMarksBetween(link.from, link.to, newState.doc).some((item) => item.mark.type === options.type)) {

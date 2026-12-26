@@ -80,10 +80,9 @@ export function useUpdateCommand({
           ),
           modules: options?.modules,
         };
-        const migration =
-          options?.isDescriptionMigration &&
-          Object.entries(change).every(([field, value]) => value === undefined || field === "description_html");
-        await updateIssue(payload.project_id!, data.id, { ...change, ...(migration ? { skip_activity: true } : {}) });
+        // A form that changed nothing has nothing to send: an acceptance is then its triage alone.
+        if (Object.values(change).some((value) => value !== undefined))
+          await updateIssue(payload.project_id!, data.id, change);
       }
       if (!inSession()) throw new SessionChangedError();
       setToast({

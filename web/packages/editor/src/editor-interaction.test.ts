@@ -22,7 +22,7 @@ import type { EditorRefApi } from "@/types";
 // editable again" is two editors here as well.
 
 import { fakeEditorImages, SOURCE_IMAGE } from "./fake-editor-images";
-import { ADA, createEditor, destroyEditors, getEditorMetaData } from "./editor-test-fixture";
+import { ADA, createEditor, destroyEditors, getEditorMetaData, pasteText, typeText } from "./editor-test-fixture";
 
 afterEach(() => {
   destroyEditors();
@@ -31,19 +31,6 @@ afterEach(() => {
 });
 
 const refOf = (editor: Editor): EditorRefApi => getEditorRefHelpers({ editor, getEditorMetaData });
-
-// Typed text, delivered as ProseMirror's DOM observer delivers it: each character goes to the
-// handleTextInput props (the input rules) and is inserted at the selection when none of them takes it.
-const typeText = (editor: Editor, text: string) => {
-  for (const character of text) {
-    const { view } = editor;
-    const { from, to } = view.state.selection;
-    const insert = () => view.state.tr.insertText(character, from, to);
-    if (!view.someProp("handleTextInput", (handle) => handle(view, from, to, character, insert))) {
-      view.dispatch(insert());
-    }
-  }
-};
 
 // A key press on the editor's DOM, where ProseMirror listens for keydown. Returns whether the editor
 // handled it (a handled key press is default-prevented).
@@ -365,11 +352,7 @@ describe("a rich-text editor built like the kept ones", () => {
 
   it("still parses pasted Markdown after removing unused custom serializers", async () => {
     const editor = await createEditor();
-    const paste = new Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(paste, "clipboardData", {
-      value: { getData: (type: string) => (type === "text/plain" ? "**Bold** and _italic_\n\n- First\n- Second" : "") },
-    });
-    editor.view.dom.dispatchEvent(paste);
+    pasteText(editor, "**Bold** and _italic_\n\n- First\n- Second");
     const body = parse(editor.getHTML());
     expect(body.querySelector("strong")?.textContent).toBe("Bold");
     expect(body.querySelector("em")?.textContent).toBe("italic");

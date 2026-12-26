@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { observer } from "mobx-react";
 // nerve imports
@@ -17,10 +17,10 @@ import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifi
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUser } from "@/hooks/store/user";
-import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // services
 // local components
 import type { TIssueOperations } from "../issue-detail";
+import { descriptionSaves } from "../issue-detail/description-saves";
 import { IssueParentDetail } from "../issue-detail/parent";
 import { IssueReaction } from "../issue-detail/reactions";
 import { IssueTitleInput } from "../title-input";
@@ -34,7 +34,6 @@ type Props = {
   issueOperations: TIssueOperations;
   disabled: boolean;
   isArchived: boolean;
-  isSubmitting: TNameDescriptionLoader;
   setTitleStatus: (value: TNameDescriptionLoader) => void;
   setDescriptionStatus: (value: TNameDescriptionLoader) => void;
 };
@@ -48,7 +47,6 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
     issueOperations,
     disabled,
     isArchived,
-    isSubmitting,
     setTitleStatus,
     setDescriptionStatus,
   } = props;
@@ -59,20 +57,11 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
     issue: { getIssueDetailById },
   } = useIssueDetail();
 
-  // reload confirmation
-  const { setShowAlert } = useReloadConfirmations(isSubmitting === "submitting" || isSubmitting === "failed");
-
-  useEffect(() => {
-    setShowAlert(isSubmitting === "submitting" || isSubmitting === "failed");
-  }, [isSubmitting, setShowAlert]);
-
   // derived values
   const issue = issueId ? getIssueDetailById(issueId) : undefined;
   const { images } = useIssueImages(workspaceSlug, projectId, issueId);
 
   if (!issue || !issue.project_id) return <></>;
-
-  const issueDescription = issue.description_html === "" ? "<p></p>" : issue.description_html;
 
   return (
     <div className="space-y-2">
@@ -102,32 +91,14 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
       <DescriptionInput
         autosaveRef={descriptionInputRef}
         images={images}
-        prepareSubmit={
-          issueOperations.prepareUpdate
-            ? () => {
-                const update = issueOperations.prepareUpdate!();
-                return (value, isMigrationUpdate) =>
-                  update(workspaceSlug, projectId, issueId, {
-                    description_html: value.description_html,
-                    ...(isMigrationUpdate ? { skip_activity: true } : {}),
-                  });
-              }
-            : undefined
-        }
+        {...descriptionSaves(issueOperations, workspaceSlug, projectId, issueId)}
         issueSequenceId={issue.sequence_id}
         containerClassName="-ml-3 border-none"
         disabled={disabled || isArchived}
         editorRef={editorRef}
         entityId={issue.id}
-        initialValue={issueDescription}
+        initialValue={issue.description_html}
         key={issue.id}
-        onSubmit={async (value, isMigrationUpdate) => {
-          if (!issue.id || !issue.project_id) return;
-          await issueOperations.update(workspaceSlug, issue.project_id, issue.id, {
-            description_html: value.description_html,
-            ...(isMigrationUpdate ? { skip_activity: true } : {}),
-          });
-        }}
         setIsSubmitting={setDescriptionStatus}
         projectId={issue.project_id}
         workspaceSlug={workspaceSlug}

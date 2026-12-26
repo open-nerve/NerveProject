@@ -4,17 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import type { PasteRuleMatch } from "@tiptap/core";
-import { Mark, markPasteRule, mergeAttributes } from "@tiptap/core";
+import { Mark, mergeAttributes, PasteRule } from "@tiptap/core";
 import type { Plugin } from "@tiptap/pm/state";
-import { find } from "linkifyjs";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { isInCode } from "@/extensions/code-inline/in-code";
+import { stringAttribute } from "@/extensions/string-attribute";
 // helpers
-import { isValidHttpUrl } from "@/helpers/common";
+import { isStorableHref } from "@/helpers/link-url";
 // local imports
 import { autolink } from "./helpers/autolink";
 import { clickHandler } from "./helpers/clickHandler";
+import { findLinks } from "./helpers/find-links";
 import { pasteHandler } from "./helpers/pasteHandler";
 
 type LinkOptions = {
@@ -39,12 +41,6 @@ type LinkOptions = {
    * A list of HTML attributes to be rendered.
    */
   HTMLAttributes: Record<string, unknown>;
-  /**
-   * A validation function that modifies link verification for the auto linker.
-   * @param url - The url to be validated.
-   * @returns - True if the url is valid, false otherwise.
-   */
-  validate?: (url: string) => boolean;
 };
 
 declare module "@tiptap/core" {
@@ -74,27 +70,6 @@ type CustomLinkStorage = {
   isBubbleMenuOpen: boolean;
 };
 
-// Blocked link protocols — browsers execute these in the page's security context.
-const BLOCKED_LINK_PROTOCOLS = ["javascript:", "data:", "vbscript:"];
-
-/**
- * Returns true if the raw href value contains a dangerous protocol.
- *
- * Per the WHATWG URL spec, browsers strip ASCII Tab (U+0009), LF (U+000A), and
- * CR (U+000D) from URL strings during parsing, and strip leading C0 controls /
- * whitespace before the scheme. A naive `startsWith("javascript:")` check is
- * therefore bypassable with a whitespace prefix (e.g. `"\tjavascript:alert(1)"`).
- * We replicate that normalization before our protocol check (GHSA-v2vv-7wq3-8w2j).
- */
-function isDangerousHref(rawHref: string): boolean {
-  const normalized = rawHref
-    .replace(/[\t\n\r]/g, "") // strip Tab/LF/CR (stripped anywhere by WHATWG parser)
-    // oxlint-disable-next-line no-control-regex -- intentional: mirrors WHATWG C0-control stripping before the URL scheme
-    .replace(/^[\s\u0000-\u0008\u000E-\u001F]+/, "") // strip leading C0 controls + whitespace
-    .toLowerCase();
-  return BLOCKED_LINK_PROTOCOLS.some((protocol) => normalized.startsWith(protocol));
-}
-
 export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
   name: CORE_EXTENSIONS.CUSTOM_LINK,
 
@@ -118,15 +93,12 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
         class:
           "text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer",
       },
-      validate: (url: string) => isValidHttpUrl(url).isValid,
     };
   },
 
   addAttributes() {
     return {
-      href: {
-        default: null,
-      },
+      href: stringAttribute("href"),
       target: {
         default: this.options.HTMLAttributes.target,
       },
@@ -148,7 +120,7 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
             return null;
           }
           const href = node.getAttribute("href") || "";
-          if (isDangerousHref(href)) {
+          if (!isStorableHref(href)) {
             return false;
           }
           return {};
@@ -159,7 +131,7 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
 
   renderHTML({ HTMLAttributes }) {
     const href = (HTMLAttributes.href as string) || "";
-    if (isDangerousHref(href)) {
+    if (!isStorableHref(href)) {
       return ["a", mergeAttributes(this.options.HTMLAttributes, { ...HTMLAttributes, href: "" }), 0];
     }
     return ["a", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0];
@@ -181,32 +153,15 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
 
   addPasteRules() {
     return [
-      markPasteRule({
-        find: (text) => {
-          const foundLinks: PasteRuleMatch[] = [];
-
-          if (text) {
-            const links = find(text).filter((item) => item.isLink);
-
-            if (links.length) {
-              links.forEach((link) =>
-                foundLinks.push({
-                  text: link.value,
-                  data: {
-                    href: link.href,
-                  },
-                  index: link.start,
-                })
-              );
-            }
-          }
-
-          return foundLinks;
+      new PasteRule({
+        find: (text) =>
+          findLinks(text).map(({ value, start, href }) => ({ text: value, index: start, data: { href } })),
+        // An address left alone is no reason to answer null: that takes back every other link of the paste.
+        handler: ({ state, range: { from, to }, match }) => {
+          if (isInCode(state.doc, from, to)) return;
+          // What is typed after the paste is outside the link, also when the address goes on in the text behind it.
+          state.tr.addMark(from, to, this.type.create({ href: match.data?.href })).removeStoredMark(this.type);
         },
-        type: this.type,
-        getAttributes: (match) => ({
-          href: match.data?.href,
-        }),
       }),
     ];
   },
@@ -218,17 +173,12 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
       plugins.push(
         autolink({
           type: this.type,
-          validate: this.options.validate,
         })
       );
     }
 
     if (this.options.openOnClick) {
-      plugins.push(
-        clickHandler({
-          type: this.type,
-        })
-      );
+      plugins.push(clickHandler());
     }
 
     if (this.options.linkOnPaste) {

@@ -32,7 +32,8 @@ export const IssueAttachmentsContent = observer(function IssueAttachmentsContent
     setHeld({ view, resource });
     return () => resource.dispose();
   }, [root, view, inputs]);
-  const takeFocus = useCallback(() => inputs?.takeFocus(OWNER), [inputs]);
+  const takeFocus = useCallback(() => (inputs?.takeFocus(OWNER) ? inputs.receipts.at(-1)?.kind : undefined), [inputs]);
+  const dialogLeft = useCallback(() => inputs?.dialogLeft(), [inputs]);
   const beginCommand = useCallback(() => inputs?.beginCommand(), [inputs]);
   return view?.current && held?.view === view ? (
     <Attachments
@@ -40,6 +41,7 @@ export const IssueAttachmentsContent = observer(function IssueAttachmentsContent
       resource={held.resource}
       readOnly={disabled}
       onDialogOpened={modals.retainContentDialog}
+      onDialogLeft={dialogLeft}
       takeFocus={takeFocus}
       beginCommand={beginCommand}
     />

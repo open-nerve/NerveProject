@@ -932,7 +932,7 @@
     {
       "id": "publish-anchor",
       "phase": "M1/P3",
-      "why": "项目和视图的 anchor 是公开发布页的地址标识，只作用于应用和类型包（M1 设计 7.4）。只搜属性的读取和声明（.anchor、anchor:）：编辑器里的 anchor（选区、链接）和 use-reload-confirmation 里的 HTML <a> 元素是保留代码",
+      "why": "项目和视图的 anchor 是公开发布页的地址标识，只作用于应用和类型包（M1 设计 7.4）。只搜属性的读取和声明（.anchor、anchor:）：编辑器里的 anchor（选区、链接）是保留代码",
       "files": {
         "source": "^web/(?:apps/web|packages/types)/.*\\.[cm]?[jt]sx?$",
         "flags": ""
@@ -948,8 +948,8 @@
           "  anchor?: string | null;"
         ],
         "miss": [
-          "      const anchorElement = eventTarget.closest(\"a\") as HTMLAnchorElement;",
-          "      // check if the event target is an anchor or a child of an anchor tag"
+          "  const open = (event: MouseEvent<HTMLAnchorElement>) => {",
+          "// Keep its anchor and give the existing scrollable content the space in the chosen clipping boundary."
         ],
         "files": {
           "hit": ["web/apps/web/core/components/issues/header.tsx", "web/packages/types/src/project/projects.ts"],

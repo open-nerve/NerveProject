@@ -5,13 +5,12 @@
 
 // The intake's create modal in a test of its own (P5b spec 2.1): the dialog as the intake page's header opens it, by
 // its "Add work item" button, ModalCore real (Headless UI's dialog, in a portal: a test reads the document), the stores
-// real over a fake nerve, given through the store context, under fake timers. The description's editor stands in: its
-// ref is null (the editor's chunk not built yet), ready, or built but not ready to discard, as createModal.editor says
-// at the moment it is asked; as it is built it may write the empty paragraph a real editor writes. The properties stand
-// in as one button each, or are the real ones (createModal.realProperties). @nerve/i18n's text is its key; the toasts
-// are kept (fake-toast). Each test ends with no console error: the form logs none, its failures said by toasts.
+// real over a fake nerve, given through the store context, under fake timers. The description's editor is the stand-in
+// (components/editor/fake-editor), or none, its chunk not loaded yet (createModal.editorLoaded). The properties stand in
+// as one button each, or are the real ones (createModal.realProperties). @nerve/i18n's text is its key; the toasts are
+// kept (fake-toast). Each test ends with no console error: the form logs none, its failures said by toasts.
 
-import { act, useEffect, useRef, useState, type ComponentProps } from "react";
+import { act, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
@@ -22,34 +21,28 @@ import { StoreContext } from "@/lib/store-context";
 import { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import type { InboxIssueDescription } from "./issue-description";
 import type { InboxIssueProperties } from "./issue-properties";
 import { InboxIssueCreateModalRoot } from "./modal";
 
 /**
- * What the modal works with: the session's stores and nerve; the description editor's ref (null: its chunk not built
- * yet; ready; unready: built, not ready to discard), and whether it writes the empty paragraph as it is built; the real
- * properties or their stand-ins. And what it did: navigated, closed (handleModalClose), cleared the editor.
+ * What the modal works with: the session's stores and nerve; whether the chunk of the description's editor is loaded;
+ * the real properties or their stand-ins. And what it did: navigated, closed (handleModalClose).
  */
 type CreateModal = {
   app: RootStore;
   nerve: FakeNerve;
-  editor: "null" | "ready" | "unready";
-  emptyParagraph: boolean;
+  editorLoaded: boolean;
   realProperties: boolean;
   navigate: Mock<(to: string) => void>;
   close: Mock<() => void>;
-  clear: Mock<() => void>;
 };
 const state: CreateModal = vi.hoisted(
   () =>
     ({
-      editor: "ready",
-      emptyParagraph: false,
+      editorLoaded: true,
       realProperties: false,
       navigate: vi.fn(),
       close: vi.fn(),
-      clear: vi.fn(),
     }) as unknown as CreateModal
 );
 
@@ -67,7 +60,13 @@ vi.mock("react-router", async (importOriginal) => ({
   useNavigate: () => state.navigate,
   useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }),
 }));
-vi.mock("./issue-description", () => ({ InboxIssueDescription: Description }));
+vi.mock("@/components/editor/rich-text/editor", async () => {
+  const { RichTextEditor } = await import("@/components/editor/fake-editor");
+  return {
+    RichTextEditor: (props: ComponentProps<typeof RichTextEditor>) =>
+      state.editorLoaded ? <RichTextEditor {...props} /> : null,
+  };
+});
 vi.mock("./issue-properties", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./issue-properties")>();
   return {
@@ -75,29 +74,6 @@ vi.mock("./issue-properties", async (importOriginal) => {
       state.realProperties ? <actual.InboxIssueProperties {...props} /> : <Properties {...props} />,
   };
 });
-
-/** The description's editor: a field; its ref as createModal.editor says. */
-function Description(props: ComponentProps<typeof InboxIssueDescription>) {
-  const { data, editorRef, handleData } = props;
-  // whether its chunk is built, as the form opens; once built, it is so for good
-  const [built] = useState(() => state.editor !== "null");
-  const done = useRef(false);
-  useEffect(() => {
-    if (!built || done.current) return;
-    done.current = true;
-    Object.assign(editorRef, {
-      current: { isEditorReadyToDiscard: () => state.editor === "ready", clearEditor: state.clear },
-    });
-    if (state.emptyParagraph) handleData("description_html", "<p></p>");
-  }, [built, editorRef, handleData]);
-  return (
-    <textarea
-      aria-label="description"
-      value={data.description_html}
-      onChange={(event) => handleData("description_html", event.target.value)}
-    />
-  );
-}
 
 /** The properties: a button for each, which chooses a value. */
 function Properties({ handleData }: ComponentProps<typeof InboxIssueProperties>) {
@@ -159,10 +135,9 @@ export function useCreateModalFixture() {
     vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    Object.assign(state, { editor: "ready", emptyParagraph: false, realProperties: false });
+    Object.assign(state, { editorLoaded: true, realProperties: false });
     state.navigate.mockReset();
     state.close.mockReset();
-    state.clear.mockReset();
     toasts.length = 0;
     const nerve = new FakeNerve();
     const app = new RootStore(nerve.client());
@@ -205,6 +180,10 @@ export const button = (name: string, scope: ParentNode = document) =>
   [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
     (item) => item.textContent?.trim() === name || item.getAttribute("aria-label") === name
   );
+
+/** The description's field, and an image in it whose file is still on its way. */
+export const description = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="description"]')!;
+export const unfinishedImage = "<image-component></image-component>";
 
 /** The form's name field. */
 export const nameField = () => document.querySelector<HTMLInputElement>("input[name=name]")!;

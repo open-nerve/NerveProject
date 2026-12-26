@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import type { IssueDetail } from "@nerve/api-client";
 import type { IssueChange } from "@nerve/types";
 import { ConfirmedContentNotice, IssueDetailHost } from "../detail-host";
 import { useIssueOperations } from "./use-issue-operations";
@@ -28,7 +29,8 @@ import { DetailResourceError } from "../issue-detail-widgets/resource-error";
 
 export type TIssueOperations<TUpdate = IssueChange> = {
   fetch: (workspaceSlug: string, projectId: string, issueId: string, loader?: boolean) => Promise<void>;
-  update: (workspaceSlug: string, projectId: string, issueId: string, data: TUpdate) => Promise<void>;
+  /** Gives the work item as nerve stored it, whose text may be nerve's own writing of what was sent. */
+  update: (workspaceSlug: string, projectId: string, issueId: string, data: TUpdate) => Promise<IssueDetail>;
   /** Capture persistence authorization while the input's host is alive, for its final unmount flush. */
   prepareUpdate?: () => TIssueOperations<TUpdate>["update"];
   restore?: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;

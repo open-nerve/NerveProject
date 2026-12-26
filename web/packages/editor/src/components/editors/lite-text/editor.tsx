@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useLayoutEffect, useMemo, useRef } from "react";
 // components
 import { EditorWrapper } from "@/components/editors/editor-wrapper";
 // extensions
@@ -15,9 +15,14 @@ import type { EditorRefApi, ILiteTextEditorProps } from "@/types";
 function LiteTextEditor(props: ILiteTextEditorProps) {
   const { onEnterKeyPress, extensions: externalExtensions = [] } = props;
 
+  const latestOnEnterKeyPress = useRef(onEnterKeyPress);
+  useLayoutEffect(() => {
+    latestOnEnterKeyPress.current = onEnterKeyPress;
+  }, [onEnterKeyPress]);
+
   const extensions = useMemo(
-    () => [...externalExtensions, EnterKeyExtension(onEnterKeyPress)],
-    [externalExtensions, onEnterKeyPress]
+    () => [...externalExtensions, EnterKeyExtension(latestOnEnterKeyPress)],
+    [externalExtensions]
   );
 
   return <EditorWrapper {...props} extensions={extensions} />;

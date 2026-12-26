@@ -45,9 +45,10 @@ export const choices = [
     name: "detail",
     view: (project = "A") => {
       // the detail's labels change by its own write (useIssueDetail().updateIssue), changed's here as the others' are
-      vi.spyOn(tab.app.issue.issueDetail, "updateIssue").mockImplementation(async (_slug, _project, _issue, data) =>
-        changed(data.label_ids ?? [])
-      );
+      vi.spyOn(tab.app.issue.issueDetail, "updateIssue").mockImplementation(async (_slug, _project, issue, data) => {
+        await changed(data.label_ids ?? []);
+        return issueDetailOf(issue);
+      });
       return <IssueLabel workspaceSlug="ws" projectId={project} issueId="x" disabled={false} />;
     },
   },

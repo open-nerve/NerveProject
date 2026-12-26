@@ -13,6 +13,7 @@ import type { EditorRefApi } from "@nerve/editor";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { cn } from "@nerve/utils";
 // hooks
+import { useLeave } from "@/components/common/leave-guard";
 import { ConfirmedContentNotice } from "../detail-host";
 import { useDetailScope } from "../issue-detail-widgets/use-detail-scope";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
@@ -70,6 +71,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   // store hooks
   const detail = useIssueDetail();
   const capture = useDetailScope(workspaceSlug, projectId, issueId);
+  const leave = useLeave();
   const selection = detail.peekIssue;
   const {
     setPeekIssue,
@@ -90,12 +92,17 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   const loading = isLoading || (!issue && verification.isUncertain(issueId) && !ownerError);
   const retryRead = ownerError ? () => detail.rootIssueStore.issues.refreshAuthoritative(issueId) : retry;
   // remove peek id
-  const closePeek = (returnFocus: boolean) => {
-    if (!capture()() || detail.peekIssue !== selection) return;
-    setPeekIssue(undefined);
-    if (embedIssue && embedRemoveCurrentNotification) embedRemoveCurrentNotification();
-    if (returnFocus && !embedIssue) restoreIssuePeekFocus(selection);
-  };
+  const closePeek = (returnFocus: boolean, key?: KeyboardEvent) =>
+    leave(
+      { kind: "peek" },
+      () => {
+        if (!capture()() || detail.peekIssue !== selection) return;
+        setPeekIssue(undefined);
+        if (embedIssue && embedRemoveCurrentNotification) embedRemoveCurrentNotification();
+        if (returnFocus && !embedIssue) restoreIssuePeekFocus(selection);
+      },
+      key
+    );
 
   const removeRoutePeekId = () => closePeek(true);
 
@@ -119,7 +126,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
     ["main-sidebar"]
   );
 
-  const handleKeyDown = () => {
+  const handleKeyDown = (key: KeyboardEvent) => {
     const editorImageFullScreenModalElement = document.querySelector(".editor-image-full-screen-modal");
     const dropdownElement = document.activeElement?.tagName === "INPUT";
     const isAnyDropbarOpen = editorRef.current?.isAnyDropbarOpen();
@@ -130,11 +137,11 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
       !isAnyDropbarOpen &&
       !editorImageFullScreenModalElement
     ) {
-      removeRoutePeekId();
+      closePeek(true, key);
     }
   };
 
-  useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown());
+  useKeypress("Escape", (event) => !event.defaultPrevented && !embedIssue && handleKeyDown(event));
 
   const handleRestore = async () => {
     if (!issueOperations.restore) return;
@@ -213,7 +220,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                       issueOperations={issueOperations}
                       disabled={disabled}
                       isArchived={archived}
-                      isSubmitting={isSubmitting}
                       setTitleStatus={setTitleStatus}
                       setDescriptionStatus={setDescriptionStatus}
                     />
@@ -254,7 +260,6 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
                           issueOperations={issueOperations}
                           disabled={disabled}
                           isArchived={archived}
-                          isSubmitting={isSubmitting}
                           setTitleStatus={setTitleStatus}
                           setDescriptionStatus={setDescriptionStatus}
                         />

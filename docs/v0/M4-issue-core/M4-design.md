@@ -389,14 +389,15 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - **随它的数据一起进入接口**（第 12 节约束 5）：描述、清洗、提及、描述的版本在 P4 一起到来（评论也要清洗）。P1a 建的 `issues` 已有 `description_html`、`description_stripped` 两列（取默认值），但 P1–P3 的 `IssueCreate`、`IssueUpdate`、`IssueDetail` 没有描述，`IssueDetail` 那时与 `Issue` 同形；P4 给三个结构加上它（5.2）。
   - 用 bluemonday 清洗（负责人 2026-10-25 批准 P4/A1：实现集中在 `issue/adapter/content`，app 声明 `HTMLSanitizer` 小端口，domain 只保留纯值与规则，由 `issue/module.go` 组装；不放宽架构守卫）：放行表是 Plane 编辑器用到的标签和属性，照 Plane 的 nh3 放行表（`API/utils/content_validator.py:71-160`：nh3 的默认表，加 `mention-component`、`label`、`input`、`image-component`；按标签的属性表；网址只许 `http`、`https`、`mailto`、`tel`）。清洗不拒绝，只去掉（Plane 相同）。P4 的 S3 做往返测试（9.1）：编辑器每种节点产生的 HTML 经清洗不变；经接口写入的 HTML（列表、标题、嵌套的标记，没有块 id）经清洗、再经编辑器重新序列化，结果记进样例，下面的 `skip_activity` 用它们；另有只改了一个链接地址、只勾了一个勾选框的样例，它们必须算作修改。`image-component` 留在放行表里：M5 之前编辑器不产生它（3.1），M5 不必再改放行表。
   - **保留属性的输出边界（P4预检局部加固）**：自定义 `image-component[src]`、callout 的 `data-emoji-url` 也须通过同一 URL 值检查；CSS 按实际编辑器属性和值收紧。S3 还把清洗后的 callout 送入真实 Markdown 导出，导出器对 URL/emoji 属性及 icon 文本按输出上下文转义，保留合法内容且不产生额外 HTML 属性或标签。不能只凭安全的 HTML 属性编码推断后续序列化仍安全。
-  - `description_stripped`：清洗后的纯文本（bluemonday 的 `StrictPolicy` 加空白的规整），描述为空时为空。M4 只写不读；读者是 M7 通知的摘要和 M8 的 Webhook 载荷（13.2）。总体设计 6.9"供搜索使用"改写（3.23）：搜索只匹配编号和标题（3.18）。
+  - **自闭合标签**（2026-12-24 起）：清洗的输出里，HTML 空元素之外的自闭合标签一律写成成对的，`<mention-component …/>` 写成 `<mention-component …></mention-component>`。HTML 忽略非空元素上的斜杠，留着它，浏览器会把后文读成它的孩子，编辑器随即丢掉。代价是 `<td/>x`、`<div/>x` 的 `x` 落在元素之外。
+  - `description_stripped`：清洗后的纯文本，描述为空时为空。遍历解析后的树收文字：块级元素、`<br>`、`<hr>`、表格的各部分、列表项与图片（`img`、`image-component`，编辑器里是块）两侧各有一个分隔，行内元素没有，连续空白折叠成一个空格（`<p>a</p><p>b</p>` 与 `<p>a</p>\n<p>b</p>` 都是 `a b`，`<strong>a</strong>b` 是 `ab`）（2026-12-24 起；此前用 bluemonday 的 `StrictPolicy`，块与块会粘在一起）。M4 只写不读；读者是 M7 通知的摘要和 M8 的 Webhook 载荷（13.2）。总体设计 6.9"供搜索使用"改写（3.23）：搜索只匹配编号和标题（3.18）。
   - 长度：接口描述 `maxLength: 500000`（字符），请求体的上限 1 MiB 照旧（`server.max_body_bytes`，`server/configs/config.yaml`）；Plane 是 10 MB（`content_validator.py:16`）。登记差异。
   - 没有 `description_json`、`description_binary`：Plane 的 `description_json` 没有读者（R1 第 1 节），Nerve 的编辑器还在发它（`core/components/editor/rich-text/description-input/root.tsx:157`），P11 删去；`description_binary` 是协同编辑的遗留，差异清单已登记删除。
   - 创建时不带描述：`<p></p>`（Plane 的默认值）。
 - **只补块 id 的保存（`skip_activity`）**（P4，与描述一起）：
   - Nerve 的编辑器在可编辑的状态下打开一段没有块 id（`data-id`，`web/packages/editor/src/extensions/unique-id/extension.ts:63,78,85`）的描述时，会补上 id 并保存一次（`use-editor.ts:93` 的 `isMigrationUpdate`；只读的编辑器不补）。这不是用户的修改。在不分人和代理的 Nerve 里，这是常态而不是少数：经 PAT 建的工作项，描述都没有块 id，第一个打开它的成员就触发这次保存；编辑器重新序列化列表、标题、嵌套的标记时，HTML 与清洗之后存下的也不逐字相同。
   - `IssueUpdate` 有一个布尔字段 `skip_activity`。它只能与 `description_html` 一起出现、不能带别的字段，否则 422（`skip_activity`，`not_allowed`）；显式 `false` 也受这个组合约束，但保存行为与普通修改相同，净化后的 HTML 相同时不写。
-  - **服务端的判断**（控制者的裁定，独立评审 I6 的选项 b，对抗性评审 I4 补全）：`skip_activity=true` 的保存总是写下新的描述；它的**内容标识**与存着的相同时，这次保存算"内容不变"：不写动态、不写版本、不发布事件、**不改 `updated_at`、`updated_by_id`**。内容标识是清洗之后的 HTML 的一个规范的投影（由 `issue/adapter/content` 解析生成，`issue/domain` 的纯值承载并比较）：纯文本（`description_stripped`）、按出现顺序的提及的 id、按出现顺序的 `a[href]`、按出现顺序的每个 `input` 的 `checked` 状态（M5 打开图片之后再加按顺序的 `image-component[src]`，写进 M5 的交接，13.2）。任何一项不同，就是一次普通的描述修改（动态、版本、事件、`updated_at` 都照常），所以这个字段不能用来隐藏文字、提及、链接的去处或勾选框的状态的改动。
+  - **服务端的判断**（控制者的裁定，独立评审 I6 的选项 b，对抗性评审 I4 补全）：`skip_activity=true` 的保存总是写下新的描述；它的**内容标识**与存着的相同时，这次保存算"内容不变"：不写动态、不写版本、不发布事件、**不改 `updated_at`、`updated_by_id`**。内容标识是清洗之后的 HTML 的一个规范的投影（由 `issue/adapter/content` 解析生成，`issue/domain` 的纯值承载并比较），两侧都由 HTML 现算，不读存着的 `description_stripped`：纯文本、按出现顺序的提及的 id、按出现顺序的 `a[href]`、按出现顺序的每个 `input` 的 `checked` 状态、按出现顺序的图片（`image-component` 自 M5 起，带 `src` 的 `img` 自 2026-12-24 起；记它是哪一种和它的 `src`）。嵌套超过 512 层的正文解析器不读，它的标识另含整段 HTML，任何改动都算修改。任何一项不同，就是一次普通的描述修改（动态、版本、事件、`updated_at` 都照常），所以这个字段不能用来隐藏文字、提及、链接的去处、勾选框的状态或图片的改动。
     - 为什么要后两项：放行表留着 `a` 的 `href` 和 `input` 的 `checked`（Plane `API/utils/content_validator.py:113,153`）。只比较纯文本和提及时，把描述里的链接从 `https://docs.example` 换成 `https://evil.example`、勾上或去掉一个任务的勾，纯文本和提及都不变：任何成员或 PAT（含被盗的）带上 `skip_activity` 就能改，不留动态、不留可还原的版本、不发事件（第二稿的写法，对抗性评审 I4）。
   - **剩下的口子**：只改格式（加粗、列表的层次、标题的级别）而内容标识不变的保存，带上 `skip_activity` 就不留动态和版本。这是比较规范投影的代价，换来经接口建的工作项被打开时不产生一条算在打开者名下的修改；格式不改变描述说了什么、指向哪里、勾了什么。登记差异（4.17）、写进 8.2。
   - Plane 只看客户端的标志，并照样改 `updated_at`（`API/app/views/issue/base.py:632,684-712`）。不改 `updated_at` 是因为打开一个旧工作项不应让它在"最近更新"的排序里前移，也不应推迟它的自动归档。登记差异。
@@ -1301,7 +1302,7 @@ modules/issue/
     reaction.go             表情的格式（3.12）
     activity.go             动态的行：由一次修改的前后两个值算出 3.13 的行（纯函数）；描述的合并的判断
     versions.go             描述版本的合并的判断（600 秒、同一个人，3.14）
-    rich_text.go            清洗结果和内容标识的纯值；只补块 id 的保存是否"内容不变"（纯文本、按顺序的提及、链接地址、勾选框状态）；提及的集合规则（3.7、3.12），不解析 HTML、不依赖第三方
+    rich_text.go            清洗结果和内容标识的纯值；只补块 id 的保存是否"内容不变"（纯文本、按顺序的提及、链接地址、勾选框状态、图片）；提及的集合规则（3.7、3.12），不解析 HTML、不依赖第三方
     identifier.go           按编号取和搜索的标识折叠（3.7）
     draft.go                草稿：载荷的项目、发布的检查（3.15）
     listvocab.go  list_date.go 列表/设置共用词汇与日期原子规则（3.17）
@@ -1329,7 +1330,7 @@ modules/issue/
     crawl_on_link_change.go 链接的订阅者；delete_rows_on_deletion.go 删除的订阅者（3.19）
     purge.go                本模块的 Purger（3.21）
   adapter/
-    content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、StrictPolicy 纯文本、x/net/html 解析与内容投影；描述和评论共用（3.7、3.12）
+    content/                HTMLSanitizer 的实现；bluemonday 的唯一放行表、非空元素的自闭合改成对、x/net/html 解析与内容投影（文字在块之间有分隔）；描述和评论共用（3.7、3.12）
     postgres/               仓储；queries/*.sql（按表、按用例分文件，列表引擎三个文件）；gen/（sqlc）；delete_rows.go：删除的任务每张表的一批（`queries/delete_rows.sql`，键集），清理的批同一种写法
     http/                   handler，按资源分文件；原query深拷贝后交domain/list_query.go解析，三形状typed映射；gen/
     river/                  任务的参数和 worker：crawl_link、delete_rows（default 队列）、auto_archive、trim_versions（periodic 队列）；LinkCrawls、RowDeletions 的实现（经投递端口）

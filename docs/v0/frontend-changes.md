@@ -422,6 +422,44 @@ T5按整个M4改动路径与M4领域并集清零告警，实际包上限合计86
 
 S2最终四身份入口、受影响三引擎各125项及整分支deep-review已完成本地核验；表格菜单focus/退役与键盘标志按实际拥有者修复，原AST最终353候选逐行保留依据已登记。准确候选CI和最终文稿CI见[P16交付回执](M4-issue-core/reviews/P16-web-cleanup-review.md#22-t11-整分支审查与交付)，最终 `582694d9` 已合入 main `01e40e11`，准确 main CI `41290496985` 三作业全绿，归档核验与分支/worktree清理完成；最终控制者C12、全M4性能数字、八份输入总关闭及M5–M8最终交接仍归closeout。M4页面之外的领域自身接口不因此可用。
 
+### 3.6 发布前修复：描述与评论的内容（2026-12-24）
+
+编辑器（`@nerve/editor`）
+- 给编辑器的字符串就是存下的 HTML，由 `extensions/stored-html.ts` 一处读成文档：不再经 markdown-it 解释，`<pre>` 里的空白一字不动，其余地方含换行的空白按 HTML 折叠，编辑器自己存的连续空格保留；`caption`、`center`、`details`、`dt`、`nav`、`summary` 当块；段落里的图片由 schema 认；图片、链接、提及的字符串属性原样读。`tiptap-markdown` 只留给粘贴纯文本（`extensions/markdown-paste.ts`），且不解释其中的 HTML 标签，尖括号按文字留下。
+- 勾选列表按结构认（`extensions/task-list.ts`），不看类名：列表项以勾选框开头就是任务项，Markdown 库渲染出来的没有类名的写法也留住每一项的状态。混着普通项的列表按段拆成几个。
+- 行内代码只排斥自己：链接、加粗、斜体、删除线、下划线里的代码打开后标记都在。代码里的网址不自动成链接，键入时代码里的 `*`、`~` 不当作 Markdown；光标与输入法在代码两端的行为收在 `extensions/code-inline/code-caret.ts`。
+- 只在建成时读 `initialValue`；`value` 与它的同步 effect、没有调用方的 `insertText` 删除。之后换内容一律经 ref 的 `setEditorValue`，清空经 `clearEditor`：撤销历史从头开始，光标留在原处，焦点不变。在 React 的提交里要换内容，用应用一侧的 `components/editor/set-value-after-commit.ts`。
+- 代码之外的换行一律是 `<br>`（`extensions/line-breaks.ts`），代码块转成列表等别的块后各行还在。
+- 表格底色存调色板的键，由 `table.css` 映射到变量，表头行也能选色；十六进制等旧值照旧。
+- 链接能不能存按服务端的规则判（`helpers/link-url.ts`：http、https、mailto、tel），填写、自动成链、粘贴、解析、点击共用；`host:port` 补 `https://`，填写的地址存成规范化的样子，服务端会丢的当场提示无效。只读时点链接由浏览器打开，不再开两页；编辑时点链接里的代码、粗体也打开它。
+- 评论框的 Enter 与占位文字读宿主最近一次渲染的值；`onEnterKeyPress` 只属于 lite 编辑器，rich 编辑器从不调它。
+
+标题与描述的自动保存（`components/editor/use-confirmed-autosave.tsx`，取代 3.2 表里 M7/P6b 与 M8/P5 两行所说的次序前提，以及 hook 的 `transient` 选项；`change` 的第二个参数仍叫这个名字，标明值是编辑器自己补的）
+- 保存从 `TIssueOperations.update` 起都回答 nerve 存下的值，以它认自己的回声；有写在外时，新的底等答复才判。回声不改用户所打的字。
+- 没有未存的输入时，别人的新内容到了即换进来，编辑器一起换；有未存的输入时由用户选；图片正在上传时等它结束（`content_files.input.busy`）。编辑器自己补的块 id 不算用户的输入，换到另一处显示时照旧不算，也不另发一次。
+- 在外的写由先后画同一输入的正文共用（`AutosaveWrites`）；旧正文收尾时发出的那一笔，新正文挂载后补读。详情页、速览、收集箱怎样保存描述收在 `issue-detail/description-saves.ts`。标题清空或超过 255 字时不发，到时就地报失败。
+- 描述框的 `swrDescription` 与 `description-input/retention.ts` 删除。
+
+离开时不悄悄丢输入
+- 标题或描述有只有用户能存的输入（保存被拒、冲突、保留、图片未完成、已转只读）时，后退、前进、程序导航、速览的关闭与换项、收集箱换选中、通知页换一条，都先问“放弃未保存的修改？”；正常的离开照旧保存、不问。
+- 全页一个 `useBlocker`，在 `components/common/leave-guard.tsx`；`use-reload-confirmation.tsx` 与它在点 `<a>` 时的英文 `window.confirm` 删除，浏览器刷新照旧问。
+
+弹窗、评论、标签
+- 工作项的编辑弹窗与收集箱的接受弹窗只在用户改过描述时才发 `description_html`；什么都没改就保存不发请求，照旧关闭并提示成功，接受只发接受本身。草稿整份保存。要编辑的工作项既没给描述又不读详情时报读取失败，不当成空描述。发布草稿或换项目被拒后，写下的描述留着。
+- 新建弹窗关闭的那一刻向表单取当前值，决定问不问存草稿；`changesMade`、`onChange` 与各字段的 `handleFormChange` 删除。换项目之后已写的内容会问；打开时就有内容的表单只换了项目也问；换走又换回来，预填的迭代与模块不再回填。
+- 再次编辑评论时从评论现在的内容起头；编辑中而用户没改过时跟着评论变，没改过就保存不发请求。没在编辑的评论与描述版本的预览总是显示现在存着的内容（`useReadOnlyContent`）。
+- 删除评论先确认（`comments/delete-comment-modal.tsx`）；删除、新建评论之后的焦点并入 `IssueDetailInputState`，新评论发出后回到编辑器。
+- 删除带子标签的标签时写明连带删除几个；`Translated` 的数字占位原样交给译文，可用 ICU 的单复数。
+
+测试
+- 编辑器的替身只有 `components/editor/fake-editor.tsx` 一份，`fake-editor.test.tsx` 用同一张表对照真编辑器。
+
+已知限制
+- 打开后会变的几种内容：带链接的图片只剩图片，链接丢失；`<details>` 成为普通文字；`<ol>` 里的勾选项不留编号；段落里的勾选框、提及标签里写的文字不留；上下标、键盘键、高亮等编辑器没有对应样式的行内标签只剩文字（`2<sup>10</sup>` 成 `210`）；紧挨着的两个同址链接、两个同类列表合成一个；自己没有文字的列表项里，后面的块跑到列表外。
+- 粘贴的 Markdown 里的 `<br>` 按文字显示。
+- 写了一半没发出的评论，离开时不问。
+- 上千行的代码块转成列表或正文要零点几秒到数秒。
+
 ## 四、品牌
 
 | 项 | 状态 | 完成于 |

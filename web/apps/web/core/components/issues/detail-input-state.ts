@@ -3,9 +3,13 @@ import { makeObservable, observable, reaction, runInAction } from "mobx";
 import { ApiError } from "@/lib/api-error";
 import type { IssueRootStore } from "@/store/issue/root.store";
 import type { DetailRegistration } from "@/store/issue/issue-details/resource";
-import type { AutosaveSnapshot } from "@/components/editor/autosave-retention";
+import {
+  AutosaveWrites,
+  type AutosaveRetention,
+  type AutosaveSnapshot,
+  type AutosaveWait,
+} from "@/components/editor/autosave-retention";
 import type { ContentConfirmation } from "@/store/asset/attachment-resource";
-export type RetainedText = AutosaveSnapshot<string>;
 export type RetainedForm = {
   html: string;
   baseHTML: string;
@@ -16,7 +20,6 @@ export type RetainedForm = {
   unknown?: boolean;
   verified?: boolean;
   editing?: boolean;
-  focusAfterRead?: boolean;
 };
 type Receipt = ContentConfirmation;
 class LocalInput<T> {
@@ -48,22 +51,38 @@ class LocalInput<T> {
     });
   }
 }
+/** An autosaved text, which goes on hearing of its writes across the bodies that draw it. */
+class LocalText extends LocalInput<AutosaveSnapshot<string>> implements AutosaveRetention<string> {
+  readonly writes = new AutosaveWrites<string>();
+  /** As its body last said, or as nerve has answered its write since, with no body drawn. */
+  get waitsFor(): AutosaveWait | undefined {
+    const said = this.read()?.waitsFor;
+    const { unheard } = this.writes;
+    if (said !== "nerve" || !unheard) return said;
+    return "error" in unheard ? "user" : undefined;
+  }
+}
+type Texts = Readonly<Record<"title" | "description", LocalText>>;
 /** Per mounted detail/peek; only canonical owner conclusions and the issue root end its input lifetime. */
 export class IssueDetailInputState implements DetailRegistration {
   private active = false;
   private terminal = false;
   private seen = false;
   private readonly permission: number;
-  private readonly text = new Map<string, LocalInput<RetainedText>>();
+  /** Before `text`, whose slots are made for it: fields are initialized in the order written. */
+  epoch = 0;
+  private text = this.texts();
   private readonly forms = new Map<string, LocalInput<RetainedForm>>();
   private confirmed: readonly Receipt[] = [];
   /** The control has taken back the focus its remount lost: the next withdrawal of the body ends the notice. */
   private delivered = false;
-  /** The control whose confirmed command the canonical re-read unmounted; its next mount takes the focus back once. */
-  private refocus: { owner: string; kind: Receipt["kind"] } | undefined;
+  /**
+   * The control that is to have the focus once the body, which the canonical re-read of a confirmed command withdraws,
+   * is shown again; and what a dialog that went with the body left the focus on, which the user did not choose.
+   */
+  private refocus: { owner: string; left?: Element | null } | undefined;
   private unregister?: () => void;
   private stopOwner?: () => void;
-  epoch = 0;
   constructor(
     private readonly root: IssueRootStore,
     readonly workspaceID: string,
@@ -71,11 +90,12 @@ export class IssueDetailInputState implements DetailRegistration {
     readonly issueID: string
   ) {
     this.permission = root.permissionReads.capture();
-    makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed">(this, {
+    makeObservable<IssueDetailInputState, "active" | "terminal" | "confirmed" | "text">(this, {
       active: observable,
       terminal: observable,
       epoch: observable,
       confirmed: observable.ref,
+      text: observable.ref,
     });
   }
   private permissionCurrent(): boolean {
@@ -104,6 +124,21 @@ export class IssueDetailInputState implements DetailRegistration {
       !this.ownerInvalid() &&
       !this.root.verification.isUncertain(this.issueID)
     );
+  }
+  /**
+   * Whom the title and the description wait for, by which the host tells what leaving it would lose. A body's own save
+   * status does not: it starts at saved each time the body is drawn anew, with the input kept here still unsaved.
+   */
+  private get waits(): (AutosaveWait | undefined)[] {
+    return [this.text.title.waitsFor, this.text.description.waitsFor];
+  }
+  /** Whether nerve does not hold all of it yet. */
+  get unsaved(): boolean {
+    return this.waits.some((wait) => wait !== undefined);
+  }
+  /** Whether some of it is saved by the user alone, or given up. */
+  get held(): boolean {
+    return this.waits.includes("user");
   }
   get receipts(): readonly Receipt[] {
     return this.current ? this.confirmed : [];
@@ -135,16 +170,21 @@ export class IssueDetailInputState implements DetailRegistration {
       this.stopOwner = undefined;
     }
   }
+  private texts(): Texts {
+    const slot = () => new LocalText(this, this.epoch, (value) => ({ ...value }));
+    return { title: slot(), description: slot() };
+  }
   private clear(): void {
-    for (const slot of this.text.values()) slot.clear();
+    this.text.title.clear();
+    this.text.description.clear();
     for (const form of this.forms.values()) form.clear();
-    this.text.clear();
     this.forms.clear();
     this.refocus = undefined;
     this.delivered = false;
     runInAction(() => {
       this.confirmed = [];
       ++this.epoch;
+      this.text = this.texts();
     });
   }
   deactivate = (): void => {
@@ -172,13 +212,8 @@ export class IssueDetailInputState implements DetailRegistration {
   dispose(): void {
     this.retire();
   }
-  slot(key: string): LocalInput<RetainedText> {
-    let slot = this.text.get(key);
-    if (!slot) {
-      slot = new LocalInput(this, this.epoch, (value) => ({ ...value }));
-      this.text.set(key, slot);
-    }
-    return slot;
+  slot(key: keyof Texts): LocalText {
+    return this.text[key];
   }
   form(key: string): LocalInput<RetainedForm> {
     let form = this.forms.get(key);
@@ -191,7 +226,7 @@ export class IssueDetailInputState implements DetailRegistration {
   /** owner names the control that sent the command, so that it can take back the focus a remount loses. */
   confirm(receipt: Receipt, owner: string): void {
     if (!this.current) return;
-    this.refocus = { owner, kind: receipt.kind };
+    this.returnFocus(owner);
     this.delivered = false;
     runInAction(() => {
       this.confirmed = [
@@ -205,17 +240,35 @@ export class IssueDetailInputState implements DetailRegistration {
     this.refocus = undefined;
     this.endNotice();
   }
+  /** A command nerve confirmed withdraws the body: owner's control is to have the focus once it is shown again. */
+  returnFocus(owner: string): void {
+    if (this.current) this.refocus = { owner };
+  }
   /**
-   * The kind of owner's last confirmed command, once, for the control that lost its focus to the remount: a later
-   * mount of the same control gets nothing. The notice stays with the body shown now and ends when it is next withdrawn.
+   * The dialog that sent a command goes with the withdrawn body (an effect's cleanup). A microtask after its own, which
+   * React runs after this caller's, Headless UI gives the focus back to what had it before the dialog and is still
+   * there: something outside the body, such as the row behind a peek or a link of the sidebar. The user did not choose
+   * that, so it is noted once Headless UI has.
    */
-  takeFocus(owner: string): Receipt["kind"] | undefined {
-    const request = this.current && this.refocus?.owner === owner ? this.refocus : undefined;
-    if (request) {
-      this.refocus = undefined;
-      this.delivered = true;
-    }
-    return request?.kind;
+  dialogLeft(): void {
+    const { refocus } = this;
+    if (refocus) queueMicrotask(() => queueMicrotask(() => (refocus.left = document.activeElement)));
+  }
+  /**
+   * Whether owner's control, mounted with the body shown again, is to take the focus: once, and only while the focus is
+   * nowhere, or where the dialog left it. A control the user has chosen keeps it, and the notice then stays until the
+   * next command; else it stays with the body shown now and ends when that is withdrawn.
+   */
+  takeFocus(owner: string): boolean {
+    if (!this.current || this.refocus?.owner !== owner) return false;
+    const { left } = this.refocus;
+    this.refocus = undefined;
+    const holder = document.activeElement;
+    if (holder && holder !== document.body && holder !== left) return false;
+    // The control may need a render more: nothing has the focus until then, unless the user gives it to something.
+    if (left instanceof HTMLElement) left.blur();
+    this.delivered = true;
+    return true;
   }
   private endNotice(): void {
     this.delivered = false;

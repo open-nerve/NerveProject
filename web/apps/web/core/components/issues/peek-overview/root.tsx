@@ -15,7 +15,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { useIssueOperations } from "../issue-detail/use-issue-operations";
-import { IssueDetailHost } from "../detail-host";
+import type { Leaving } from "@/components/common/leave-guard";
+import { endsWithPage, IssueDetailHost } from "../detail-host";
 import type { IIssueDetail, TPeekIssue } from "@/store/issue/issue-details/root.store";
 import { usePeekIssueRead } from "./use-peek-issue-read";
 import { IssueView } from "./view";
@@ -27,6 +28,8 @@ type PeekOwner = {
   active: boolean;
 };
 let nextPeek = 0;
+/** The notifications page's preview peeks at one notification's work item after another. */
+const endsWith = (leaving: Leaving) => leaving.kind === "peek" || leaving.kind === "preview" || endsWithPage(leaving);
 const peekOwners = new WeakMap<IIssueDetail, PeekOwner>();
 
 export const IssuePeekOverview = observer(function IssuePeekOverview(
@@ -102,6 +105,7 @@ const PeekContent = observer(function PeekContent({
       workspaceSlug={peekIssue.workspaceSlug}
       projectId={peekIssue.projectId}
       issueId={peekIssue.issueId}
+      endsWith={endsWith}
     >
       <IssueView
         workspaceSlug={peekIssue.workspaceSlug}

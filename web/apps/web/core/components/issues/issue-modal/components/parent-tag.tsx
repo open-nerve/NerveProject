@@ -22,12 +22,11 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 type TIssueParentTagProps = {
   control: Control<IssueFormValues>;
   selectedParentIssue: Issue;
-  handleFormChange: () => void;
   setSelectedParentIssue: (issue: Issue | null) => void;
 };
 
 export const IssueParentTag = observer(function IssueParentTag(props: TIssueParentTagProps) {
-  const { control, selectedParentIssue, handleFormChange, setSelectedParentIssue } = props;
+  const { control, selectedParentIssue, setSelectedParentIssue } = props;
   // store hooks
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
@@ -60,7 +59,6 @@ export const IssueParentTag = observer(function IssueParentTag(props: TIssuePare
               className="grid place-items-center"
               onClick={() => {
                 onChange(null);
-                handleFormChange();
                 setSelectedParentIssue(null);
               }}
               aria-label={t("remove_parent_issue")}

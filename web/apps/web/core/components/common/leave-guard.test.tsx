@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+// The guard that asks before input is lost: one for every view of a page, though the router takes one blocker, and
+// none registered while there is nothing to ask about. The router (on jsdom's history, as the app's is on the
+// browser's) and the dialog are real. What the details and the peek do with it: ../issues/leaving.test.tsx.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { runInAction } from "mobx";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { answerLeave, heldInput, leaveQuestion, letGo, View } from "./fake-held-input";
+import { LeaveGuardProvider, useLeave, type Leaving } from "./leave-guard";
+
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
+
+let host: HTMLDivElement, root: Root;
+let router: ReturnType<typeof createBrowserRouter>;
+let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
+let leave: ReturnType<typeof useLeave>;
+let warned: ReturnType<typeof vi.spyOn>;
+const anotherPage = (leaving: Leaving) => leaving.kind === "page" && leaving.from.pathname !== leaving.to.pathname;
+const pageOrPeek = (leaving: Leaving) => leaving.kind === "peek" || anotherPage(leaving);
+function Page() {
+  leave = useLeave();
+  return (
+    <>
+      <input aria-label="field" />
+      <View input={page} endsWith={anotherPage} />
+      <View input={peek} endsWith={pageOrPeek} />
+    </>
+  );
+}
+beforeEach(async () => {
+  vi.useFakeTimers();
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
+  warned = vi.spyOn(console, "warn");
+  page = heldInput();
+  peek = heldInput();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  window.history.replaceState(null, "", "/ws/before");
+  router = createBrowserRouter([
+    {
+      path: "/ws/here",
+      element: (
+        <LeaveGuardProvider>
+          <Page />
+        </LeaveGuardProvider>
+      ),
+    },
+    { path: "*", element: null },
+  ]);
+  await act(async () => root.render(<RouterProvider router={router} />));
+  await act(async () => router.navigate("/ws/here"));
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  router.dispose();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
+const navigate = async (to: string) => {
+  await act(async () => void router.navigate(to));
+  await settled();
+};
+const back = async () => {
+  await act(async () => window.history.back());
+  await settled();
+};
+
+/** Whether the browser asks before a reload. */
+const reload = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+it("asks once for the page and the peek above it, by one blocker", async () => {
+  await navigate("/ws/next");
+  expect([leaveQuestion() === undefined, window.location.pathname]).toEqual([false, "/ws/here"]);
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  await answerLeave("discard");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/next"]);
+  expect(warned).not.toHaveBeenCalled();
+});
+it("asks about the input that a leaving loses, not about another view's", async () => {
+  const go = vi.fn<() => void>();
+  await letGo(peek);
+  await act(async () => leave({ kind: "peek" }, go));
+  expect([leaveQuestion(), go.mock.calls.length]).toEqual([undefined, 1]);
+  await back();
+  expect([leaveQuestion() === undefined, window.location.pathname]).toEqual([false, "/ws/here"]);
+});
+it("a navigation while the question of another leaving is open takes its place", async () => {
+  const go = vi.fn<() => void>();
+  await act(async () => leave({ kind: "peek" }, go));
+  await settled();
+  await back();
+  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  await answerLeave("discard");
+  expect([window.location.pathname, go.mock.calls.length]).toEqual(["/ws/before", 0]);
+});
+it("asks again after a refusal, and gives up the question with the input", async () => {
+  await back();
+  await answerLeave("common.cancel");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/here"]);
+  expect([...router.state.blockers.values()].map(({ state }) => state)).toEqual(["unblocked"]);
+  await back();
+  expect(leaveQuestion()).toBeDefined();
+  await letGo(page);
+  await letGo(peek);
+  await settled();
+  expect(leaveQuestion()).toBeUndefined();
+  await act(async () => runInAction(() => Object.assign(page, { held: true, unsaved: true })));
+  await settled();
+  expect(leaveQuestion(), "input held later is not asked about by itself").toBeUndefined();
+  await back();
+  expect([leaveQuestion() === undefined, window.location.pathname]).toEqual([false, "/ws/here"]);
+  await answerLeave("discard");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
+});
+it("registers no blocker while nothing is held: the router would warn of an entry it did not make", async () => {
+  await letGo(page);
+  await letGo(peek);
+  await act(async () => {
+    window.history.pushState(null, "", "/ws/here#anchor");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(warned).not.toHaveBeenCalled();
+});
+it("has the browser ask before a reload while input is unsaved, held or on its way", async () => {
+  await letGo(page);
+  expect(reload()).toBe(true);
+  await letGo(peek);
+  expect(reload()).toBe(false);
+  await act(async () => runInAction(() => Object.assign(peek, { unsaved: true })));
+  expect(reload()).toBe(true);
+  await navigate("/ws/next");
+  expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/next"]);
+});

@@ -24,11 +24,11 @@ import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages"
 import { expect, test } from "../../fixtures/test";
 
 // H10's page version, its acceptance (M7 design 2, 3.5; P5a spec 2.4, 2.8, 2.12, R4, R12, R14, R28, R29, R35; re-94
-// I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal. Its
-// submit triages the work item first, then sends what the form changed as M4's update; the selection moves to the next
-// row only once that update is confirmed and the modal closed, whatever the form changed, nothing too. Accepted, the
-// work item is in the project's list, which the app shows without a reload, the work items still in the intake not;
-// its submitter is sent its new state. Accepting a work item another admin accepted meanwhile is refused: no update
+// I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal.
+// Its submit triages the work item first, then sends what the form changed as M4's update, none when it changed
+// nothing; the selection moves to the next row only once that is confirmed and the modal closed. Accepted, the work
+// item is in the project's list, which the app shows without a reload, the work items still in the intake not; its
+// submitter is sent its new state. Accepting a work item another admin accepted meanwhile is refused: no update
 // follows, the modal closes, and the header, read again, says it is accepted. The other triages are
 // h10-intake-triage-page.spec.ts's; the API version is h10-intake-triage.spec.ts.
 
@@ -59,9 +59,8 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expectHeaderOf(page, crash);
 
   // Accepted through the modal, its state Web's default, its priority changed: the triage, then, held, the update
-  // carrying the priority alone with the description the form always sends; meanwhile the modal says the work item is
-  // accepted and stays, the selection kept. Once the update is confirmed: the next row focused, as the triage ends, and
-  // selected, the modal closed, the update said.
+  // carrying the priority alone; meanwhile the modal says the work item is accepted and stays, the selection kept. Once
+  // the update is confirmed: the next row focused, as the triage ends, and selected, the modal closed, the update said.
   const triaged = await bodiesSentTo(page, "POST", (path) => path.endsWith("/triage"));
   await intakeDetail(page).getByRole("button", { name: "Accept", exact: true }).click();
   const moving = page.getByRole("dialog", { name: `Move ${identifierOf(crash)} to project work items`, exact: true });
@@ -73,7 +72,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
     moving.getByRole("button", { name: "Add to project", exact: true }).click()
   );
   expect(triaged).toEqual([{ status: "accepted" }]);
-  expect(update.body).toEqual({ description_html: "<p></p>", priority: "high" });
+  expect(update.body).toEqual({ priority: "high" });
   const accepted = page.getByRole("dialog", {
     name: `${identifierOf(crash)} is accepted; your changes to it are not saved yet`,
     exact: true,
@@ -87,17 +86,19 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await expect(toast(page, "Work item updated successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([slow, dark].map(rowName));
 
-  // Slow search accepted unchanged: whatever M4's update then does, nothing fails, and the selection moves on.
+  // Slow search accepted unchanged: the triage alone, no update of the work item, and the selection moves on.
   await dismissToasts(page);
   await expectHeaderOf(page, slow);
   await intakeDetail(page).getByRole("button", { name: "Accept", exact: true }).click();
   const unchanged = page.getByRole("dialog", { name: `Move ${identifierOf(slow)} to project work items`, exact: true });
   await descriptionReady(unchanged);
+  const updates = await bodiesSentTo(page, "PATCH", `/api/v0/issues/${slow.id}`);
   await unchanged.getByRole("button", { name: "Add to project", exact: true }).click();
   await expect(intakeRow(page, dark)).toBeFocused();
   await expect(page).toHaveURL(selecting(dark));
   await expect(unchanged).toHaveCount(0);
   expect(triaged).toEqual([{ status: "accepted" }, { status: "accepted" }]);
+  expect(updates).toEqual([]);
 
   // Back on Web's work items, by the sidebar, the page never loaded again: the two accepted, Crash on save high, and
   // Fix the login, each once; Dark mode, pending, not (P5a spec 6).

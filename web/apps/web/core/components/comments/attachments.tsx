@@ -43,7 +43,11 @@ const CommentAttachmentContent = observer(function CommentAttachmentContent(prop
     setHeld({ view, resource });
     return () => resource.dispose();
   }, [root, view, inputs, owner]);
-  const takeFocus = useCallback(() => inputs?.takeFocus(owner), [inputs, owner]);
+  const takeFocus = useCallback(
+    () => (inputs?.takeFocus(owner) ? inputs.receipts.at(-1)?.kind : undefined),
+    [inputs, owner]
+  );
+  const dialogLeft = useCallback(() => inputs?.dialogLeft(), [inputs]);
   const beginCommand = useCallback(() => inputs?.beginCommand(), [inputs]);
   return view?.current && held?.view === view ? (
     <Attachments
@@ -51,6 +55,7 @@ const CommentAttachmentContent = observer(function CommentAttachmentContent(prop
       resource={held.resource}
       readOnly={props.disabled}
       onDialogOpened={modals?.retainContentDialog}
+      onDialogLeft={dialogLeft}
       takeFocus={takeFocus}
       beginCommand={beginCommand}
     />

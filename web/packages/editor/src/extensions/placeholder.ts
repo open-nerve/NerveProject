@@ -5,18 +5,20 @@
  */
 
 import { Placeholder } from "@tiptap/extension-placeholder";
+import type { RefObject } from "react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
 import type { IEditorProps } from "@/types";
 
 type TArgs = {
-  placeholder: IEditorProps["placeholder"];
+  /** Read each time the placeholder is drawn: the editor keeps this extension through every later render of its host. */
+  placeholder?: RefObject<IEditorProps["placeholder"]>;
   showPlaceholderOnEmpty: IEditorProps["showPlaceholderOnEmpty"];
 };
 
 export const CustomPlaceholderExtension = (args: TArgs) => {
-  const { placeholder, showPlaceholderOnEmpty = false } = args;
+  const { placeholder: latestPlaceholder, showPlaceholderOnEmpty = false } = args;
 
   return Placeholder.configure({
     placeholder: ({ editor, node }) => {
@@ -39,6 +41,7 @@ export const CustomPlaceholderExtension = (args: TArgs) => {
         }
       }
 
+      const placeholder = latestPlaceholder?.current;
       if (placeholder) {
         if (typeof placeholder === "string") return placeholder;
         else return placeholder(editor.isFocused, editor.getHTML());

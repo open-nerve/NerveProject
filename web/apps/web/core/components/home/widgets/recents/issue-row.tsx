@@ -17,9 +17,8 @@ import { calculateTimeAgo, generateWorkItemLink } from "@nerve/utils";
 // components
 import { ListItem } from "@/components/core/list";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
-import { openIssuePeek } from "@/components/issues/peek-overview/selection";
+import { useOpenIssuePeek } from "@/components/issues/peek-overview/selection";
 // hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 // lib
@@ -50,7 +49,7 @@ export const RecentIssueRow = observer(function RecentIssueRow({ workspaceSlug, 
   // router
   const navigate = useNavigate();
   // store hooks
-  const detail = useIssueDetail();
+  const openIssuePeek = useOpenIssuePeek();
   const { getProjectById } = useProject();
   const { t } = useTranslation();
   // derived values
@@ -66,7 +65,7 @@ export const RecentIssueRow = observer(function RecentIssueRow({ workspaceSlug, 
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     const held = getProjectById(project.id);
     if (held && joinedAndUnarchived(held))
-      openIssuePeek(detail, { workspaceSlug, projectId: project.id, issueId: issue.id }, event.currentTarget);
+      openIssuePeek({ workspaceSlug, projectId: project.id, issueId: issue.id }, event.currentTarget);
     else void navigate(link);
   };
 

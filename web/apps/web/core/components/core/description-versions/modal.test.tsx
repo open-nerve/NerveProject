@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import React, { act, useImperativeHandle } from "react";
+import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { EditorRefApi } from "@nerve/editor";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
@@ -14,22 +13,7 @@ vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/lib/auth/api-client", () => ({ tokenManager: { state: { loginId: "one" } } }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "ws" }) }) }));
-const binding = vi.hoisted(() => ({ ready: true }));
-vi.mock("@/components/editor/rich-text", () => ({
-  RichTextEditor: ({
-    initialValue,
-    ref,
-  }: {
-    initialValue: string;
-    ref: React.Ref<Pick<EditorRefApi, "getMarkDown" | "isEditorReadyToDiscard">>;
-  }) => {
-    useImperativeHandle(ref, () => ({
-      getMarkDown: () => "# Chosen\n\n**bold**\n",
-      isEditorReadyToDiscard: () => binding.ready,
-    }));
-    return <div data-html>{initialValue}</div>;
-  },
-}));
+vi.mock("@/components/editor/rich-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@makeplane/propel/components/avatar", () => ({ Avatar: () => null }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: React.PropsWithChildren) => children,
@@ -51,7 +35,6 @@ beforeEach(() => {
     }
   );
   vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  binding.ready = true;
   toasts.length = 0;
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
@@ -92,6 +75,8 @@ function render(html: string | undefined, restore: (html: string) => Promise<unk
     )
   );
 }
+/** The description shown. */
+const shown = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="description"]')?.value;
 const restoreButton = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (button) => button.textContent === "common.actions.restore"
@@ -110,7 +95,7 @@ it.each([403, 422])("keeps the dialog and HTML when restoration is refused (%s)"
   expect(restoreButton().disabled).toBe(true);
   await act(async () => reject(new ApiError(status, { code: "forbidden", title: "refused", status })));
   expect(close).not.toHaveBeenCalled();
-  expect(document.querySelector("[data-html]")?.textContent).toBe("<p>chosen</p>");
+  expect(shown()).toBe("<p>chosen</p>");
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
   expect(restoreButton().disabled).toBe(false);
 });
@@ -121,7 +106,7 @@ it("empty HTML is a loaded value and success closes only after confirmation", as
   });
   const restore = vi.fn(() => promise);
   await render("", restore);
-  expect(document.querySelector("[data-html]")).not.toBeNull();
+  expect(shown()).toBe("");
   await act(async () => restoreButton().click());
   expect(restore).toHaveBeenCalledWith("");
   expect(close).not.toHaveBeenCalled();
@@ -138,7 +123,7 @@ it("unread HTML cannot be restored as an invented empty description", async () =
 
 it("keeps a revalidation error visible beside cached HTML with a read-only retry", async () => {
   await render("cached HTML", async () => {}, new Error("read refused"));
-  expect(document.querySelector("[data-html]")?.textContent).toBe("cached HTML");
+  expect(shown()).toBe("cached HTML");
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("common.retry");
   expect(restoreButton().disabled).toBe(true);
 });
@@ -152,7 +137,7 @@ it("names the real modal with ModalTitle and has no positive tab order", async (
   expect([...dialog.querySelectorAll<HTMLElement>("[tabindex]")].filter((node) => node.tabIndex > 0)).toHaveLength(0);
 });
 it.each([true, false])("markdownCopyWaitsAndReportsRefusalOnce (accepted=%s)", async (accepted) => {
-  await render("chosen", async () => {});
+  await render("<h1>Chosen</h1><p><strong>bold</strong></p>", async () => {});
   const copy = document.querySelector<HTMLButtonElement>('[aria-label="common.actions.copy_markdown"]')!;
   await act(async () => {
     copy.click();
@@ -168,9 +153,8 @@ it.each([true, false])("markdownCopyWaitsAndReportsRefusalOnce (accepted=%s)", a
   expect(toasts[0]?.type).toBe(accepted ? "success" : "error");
   expect(copy.disabled).toBe(false);
 });
-it("does not invent Markdown before the editor is ready", async () => {
-  binding.ready = false;
-  await render("chosen", async () => {});
+it("does not invent Markdown of a description with an image that has no file", async () => {
+  await render("<p>chosen</p><image-component></image-component>", async () => {});
   const copy = document.querySelector<HTMLButtonElement>('[aria-label="common.actions.copy_markdown"]')!;
   await act(async () => copy.click());
   expect(write).not.toHaveBeenCalled();

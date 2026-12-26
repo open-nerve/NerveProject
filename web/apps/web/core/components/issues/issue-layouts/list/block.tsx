@@ -30,7 +30,7 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { openIssuePeek } from "../../peek-overview/selection";
+import { useOpenIssuePeek } from "../../peek-overview/selection";
 import { useIdentifierWidth } from "./identifier-width";
 import type { TRenderQuickActions } from "./list-view-types";
 
@@ -77,8 +77,8 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
   // hooks
   const { sidebarCollapsed: isSidebarCollapsed } = useAppTheme();
   const { getProjectIdentifierById } = useProject();
-  const detail = useIssueDetail();
-  const { getIsIssuePeeked, peekIssue, subIssues: subIssuesStore } = detail;
+  const { getIsIssuePeeked, peekIssue, subIssues: subIssuesStore } = useIssueDetail();
+  const openIssuePeek = useOpenIssuePeek();
 
   const handleIssuePeekOverview = (issue: Issue, trigger: HTMLElement) =>
     workspaceSlug &&
@@ -87,7 +87,6 @@ export const IssueBlock = observer(function IssueBlock(props: IssueBlockProps) {
     issue.id &&
     !getIsIssuePeeked(issue.id) &&
     openIssuePeek(
-      detail,
       {
         workspaceSlug,
         projectId: issue.project_id,

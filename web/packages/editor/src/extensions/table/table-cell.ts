@@ -11,6 +11,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
 import { findParentNodeOfType } from "@/helpers/common";
 // local imports
+import { cellBackgroundStyle } from "./cell-background";
 import { TableCellSelectionOutlinePlugin } from "./plugins/selection-outline/plugin";
 import { DEFAULT_COLUMN_WIDTH } from "./table";
 import { isCellSelection } from "./table/utilities/helpers";
@@ -113,7 +114,7 @@ export const TableCell = Node.create<TableCellOptions>({
     return [
       "td",
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        style: `background-color: ${node.attrs.background}; color: ${node.attrs.textColor};`,
+        style: `${cellBackgroundStyle(node.attrs.background)} color: ${node.attrs.textColor};`,
       }),
       0,
     ];

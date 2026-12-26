@@ -32,7 +32,6 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ issueDetailSidebarCollapsed: true }) }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
-vi.mock("@/hooks/use-reload-confirmation", () => ({ default: () => ({ setShowAlert: () => undefined }) }));
 // Keep the actual main/peek conditional bodies, title, widgets and asset controls; unrelated leaves are inert.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
@@ -176,6 +175,20 @@ for (const kind of ["detail", "peek"] as const) {
     await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
     await waitForPickerDOM(() => document.activeElement === tab.button("content_files.refresh"), "refresh");
   });
+  it(`${kind}: a confirmed deletion gives the widget the focus its dialog left on what had it before the body`, async () => {
+    const before = document.body.appendChild(document.createElement("button"));
+    onTestFinished(() => before.remove());
+    before.focus();
+    await render(kind);
+    await openFiles();
+    await tab.click("content_files.remove file-a.txt");
+    await waitForPickerDOM(() => !!document.querySelector('[role="dialog"]'), "dialog");
+    await tab.click("content_files.confirm_delete");
+    await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 1, "delete"));
+    await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
+    await waitForPickerDOM(() => !document.querySelector('[role="dialog"]'), "confirmed");
+    await waitForPickerDOM(() => document.activeElement === tab.button("content_files.refresh"), "refresh");
+  });
   it(`${kind}: a control chosen during the re-read keeps the focus when the widget remounts`, async () => {
     await render(kind);
     await openFiles();
@@ -258,8 +271,10 @@ for (const kind of ["detail", "peek"] as const) {
   it(`${kind}: a new command on the host ends the notice whose focus the user had moved elsewhere`, async () => {
     await render(kind);
     await openFiles();
-    const elsewhere = document.body.appendChild(document.createElement("button"));
-    onTestFinished(() => elsewhere.remove());
+    const [elsewhere, another] = ["elsewhere", "another"].map((name) =>
+      document.body.appendChild(Object.assign(document.createElement("button"), { name }))
+    ) as [HTMLButtonElement, HTMLButtonElement];
+    onTestFinished(() => [elsewhere, another].forEach((button) => button.remove()));
     let pending: Call | undefined;
     core = (call) => {
       pending = call;
@@ -280,10 +295,11 @@ for (const kind of ["detail", "peek"] as const) {
     pending = undefined;
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.answer(noContent()));
     await waitForPickerDOM(() => !!pending, "delete re-read");
-    elsewhere.focus();
+    // Not elsewhere again: the dialog has left the focus there, unchosen.
+    another.focus();
     await act(async () => pending!.answer(json(200, tab.issue)));
     await waitForPickerDOM(() => !!document.querySelector('input[type="file"]'), "remounted after delete");
-    expect(document.activeElement).toBe(elsewhere);
+    expect(document.activeElement).toBe(another);
     expect(document.body.textContent).toContain("content_files.confirmed_delete");
     await tab.select([new File(["next"], "next.txt", { type: "text/plain" })]);
     await tab.click("content_files.upload");

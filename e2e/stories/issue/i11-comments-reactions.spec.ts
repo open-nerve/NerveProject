@@ -9,6 +9,7 @@ import {
   createIssueComment,
   createIssueReaction,
 } from "../../fixtures/comments";
+import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -238,14 +239,26 @@ test("I11 (page): a named comment menu lets a project administrator delete anoth
   await expect(options).toBeFocused();
   await options.press("Enter");
   const path = `/api/v0/issue-comments/${comment.id}`;
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Delete comment", exact: true });
+  await expect(dialog).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(options).toBeFocused();
+  expect(watch.apiRequests.filter((request) => request === `DELETE ${path}`)).toEqual([]);
+  await options.press("Enter");
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
   const held = await sentHeld(page, "DELETE", path, () =>
-    page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter")
+    dialog.getByRole("button", { name: "Delete", exact: true }).dblclick()
   );
   await expect(row.getByText("Author content", { exact: true })).toBeVisible();
-  await expect(options).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  expect(await closedByEscape(page)).toBe(false);
   await c12Evidence(page, "B16", "comment-delete-pending");
   expect((await held.release()).status()).toBe(204);
+  await expect(dialog).toHaveCount(0);
   await expect(row).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Add comment", exact: true })).toBeFocused();
   expect(watch.apiRequests.filter((request) => request === `DELETE ${path}`)).toHaveLength(1);
   expect((await commentPage(api, author.token, issue.id)).data).toEqual([]);
   await expectListPageQuiet(page, watch);

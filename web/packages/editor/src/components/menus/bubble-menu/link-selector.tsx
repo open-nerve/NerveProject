@@ -13,8 +13,8 @@ import { cn, isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
-import { isValidHttpUrl } from "@/helpers/common";
 import { setLinkEditor, unsetLinkEditor } from "@/helpers/editor-commands";
+import { toLinkUrl } from "@/helpers/link-url";
 import { FloatingMenuRoot } from "../floating-menu/root";
 import { useFloatingMenu } from "../floating-menu/use-floating-menu";
 
@@ -41,11 +41,10 @@ export function BubbleMenuLinkSelector(props: Props) {
   const handleLinkSubmit = useCallback(() => {
     const input = inputRef.current;
     if (!input) return;
-    const url = input.value;
-    if (!url) return;
-    const { isValid, url: validatedUrl } = isValidHttpUrl(url);
-    if (isValid) {
-      setLinkEditor(editor, validatedUrl);
+    if (!input.value) return;
+    const url = toLinkUrl(input.value);
+    if (url) {
+      setLinkEditor(editor, url);
       context.onOpenChange(false);
       setError(false);
     } else {

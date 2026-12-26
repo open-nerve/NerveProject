@@ -8,6 +8,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // local imports
+import { cellBackgroundStyle } from "./cell-background";
 import { DEFAULT_COLUMN_WIDTH } from "./table";
 
 type TableHeaderOptions = {
@@ -60,7 +61,7 @@ export const TableHeader = Node.create<TableHeaderOptions>({
     return [
       "th",
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        style: `background-color: ${node.attrs.background};`,
+        style: cellBackgroundStyle(node.attrs.background),
       }),
       0,
     ];

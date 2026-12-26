@@ -70,7 +70,8 @@
       "remove_from_group": "Remove from group",
       "delete": {
         "title": "Delete label",
-        "body": "Are you sure you want to delete {name}? This will remove the label from every work item and from the views that filter by it."
+        "body": "Are you sure you want to delete {name}? This will remove the label from every work item and from the views that filter by it.",
+        "body_with_children": "Are you sure you want to delete {name}? {count, plural, one {# label} other {# labels}} under it will also be deleted. This will remove them all from every work item and from the views that filter by them."
       }
     },
     "automations": {

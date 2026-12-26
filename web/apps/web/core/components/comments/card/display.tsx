@@ -22,6 +22,7 @@ import { calculateTimeAgo, cn, renderFormattedDate, renderFormattedTime } from "
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
+import { useReadOnlyContent } from "@/hooks/editor/use-read-only-content";
 // local imports
 import { CommentAttachments } from "../attachments";
 import { CommentReactions } from "../comment-reaction";
@@ -35,7 +36,6 @@ export type TCommentCardDisplayProps = {
   comment: IssueComment;
   disabled: boolean;
   projectId?: string;
-  readOnlyEditorRef: React.RefObject<EditorRefApi | null>;
   workspaceId: string;
   workspaceSlug: string;
   isEditing?: boolean;
@@ -49,7 +49,6 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     comment,
     disabled,
     projectId,
-    readOnlyEditorRef,
     workspaceId,
     workspaceSlug,
     isEditing = false,
@@ -59,6 +58,8 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   const { t } = useTranslation();
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view, true);
+  const editorRef = useRef<EditorRefApi>(null);
+  useReadOnlyContent(editorRef, comment.comment_html);
   // states
   const [highlightClassName, setHighlightClassName] = useState("");
   // state
@@ -162,7 +163,6 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           activityOperations={activityOperations}
           comment={comment}
           isEditing={isEditing}
-          readOnlyEditorRef={readOnlyEditorRef.current}
           setIsEditing={setIsEditing}
           projectId={projectId}
           workspaceId={workspaceId}
@@ -173,7 +173,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
           <LiteTextEditor
             images={images}
             editable={false}
-            ref={readOnlyEditorRef}
+            ref={editorRef}
             id={comment.id}
             initialValue={comment.comment_html ?? ""}
             workspaceId={workspaceId}
