@@ -454,7 +454,7 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 - 图片读不出、传不上的原因以键交给编辑器（`EditorImageSnapshot` 的 `i18n_message`，传输用 `Error` 的 `message`），已经显示着的提示也跟着语言换。
 - 斜杠菜单按当前语言的名称与说明找，也总按英文的找；说明只用来找，不画出来。`h1` 到 `h6` 两种语言下都找得到对应的标题。
 - `@nerve/propel` 的表情与图标面板也自己翻译（`emoji_icon_picker.*`），`searchPlaceholder` 参数删除；换肤色的按钮改成自己画，frimousse 自带的那个用英文数据念肤色。每个表情的名字与搜索仍只有英文（M3 设计 7.7）。
-- 不让英文再写死：`tools/keywords.json` 的 `editor-untranslated-text` 挡编辑器源码里写死的一句，`tools/i18n-keys.mjs` 查编辑器与 propel 用到的键都有定义。
+- 不让英文再写死：`tools/keywords.json` 的 `editor-untranslated-text` 挡编辑器与表情图标面板里写死的英文（仍认不出的几种写在它的说明里），`tools/i18n-keys.mjs` 查编辑器与 propel 用到的键都有定义。
 
 标题与描述的自动保存（`components/editor/use-confirmed-autosave.tsx`，取代 3.2 表里 M7/P6b 与 M8/P5 两行所说的次序前提，以及 hook 的 `transient` 选项与 `change` 的第二个参数）
 - 保存从 `TIssueOperations.update` 起都回答 nerve 存下的值，以它认自己的回声；有写在外时，新的底等答复才判。回声不改用户所打的字。
