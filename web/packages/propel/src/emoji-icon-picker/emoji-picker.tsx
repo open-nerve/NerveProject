@@ -6,6 +6,7 @@
 
 import { useMemo, useCallback } from "react";
 import { Tabs } from "@base-ui-components/react";
+import { useTranslation } from "@nerve/i18n";
 import { isComposing } from "@nerve/utils";
 import { Popover } from "../popover";
 import { cn } from "../utils/classname";
@@ -30,11 +31,11 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
     onChange,
     placement = "bottom-start",
     searchDisabled = false,
-    searchPlaceholder = "Search",
     iconType = "lucide",
     side = "bottom",
     align = "start",
   } = props;
+  const { t } = useTranslation();
 
   // side and align calculations
   const { finalSide, finalAlign } = useMemo(() => {
@@ -68,37 +69,26 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
   );
 
   const tabs = useMemo(
-    () =>
-      [
-        {
-          key: "emoji",
-          label: "Emoji",
-          content: (
-            <EmojiRoot
-              onChange={handleEmojiChange}
-              searchPlaceholder={searchPlaceholder}
-              searchDisabled={searchDisabled}
-            />
-          ),
-        },
-        {
-          key: "icon",
-          label: "Icon",
-          content: (
-            <IconRoot
-              defaultColor={defaultIconColor}
-              onChange={handleIconChange}
-              searchDisabled={searchDisabled}
-              iconType={iconType}
-            />
-          ),
-        },
-      ].map((tab) => ({
-        key: tab.key,
-        label: tab.label,
-        content: tab.content,
-      })),
-    [defaultIconColor, searchDisabled, searchPlaceholder, iconType, handleEmojiChange, handleIconChange]
+    () => [
+      {
+        key: "emoji",
+        i18n_label: "emoji_icon_picker.emoji",
+        content: <EmojiRoot onChange={handleEmojiChange} searchDisabled={searchDisabled} />,
+      },
+      {
+        key: "icon",
+        i18n_label: "emoji_icon_picker.icon",
+        content: (
+          <IconRoot
+            defaultColor={defaultIconColor}
+            onChange={handleIconChange}
+            searchDisabled={searchDisabled}
+            iconType={iconType}
+          />
+        ),
+      },
+    ],
+    [defaultIconColor, searchDisabled, iconType, handleEmojiChange, handleIconChange]
   );
 
   return (
@@ -142,7 +132,7 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
                   })
                 }
               >
-                {tab.label}
+                {t(tab.i18n_label)}
               </Tabs.Tab>
             ))}
           </Tabs.List>

@@ -2,15 +2,14 @@
 import { Plugin } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
-import { useContext } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useTranslation } from "@nerve/i18n";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 import { ImageExtensionConfig } from "./extension-config";
 function LegacyImage() {
-  const labels = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   return (
     <NodeViewWrapper>
-      <span>{labels.image.unavailable}</span>
+      <span>{t("content_files.image.unavailable")}</span>
     </NodeViewWrapper>
   );
 }

@@ -8,7 +8,7 @@ export type ImageTransferPhase = "queued" | "preparing" | "uploading" | "confirm
 export type ImageOperation = { signal: AbortSignal; onPhase: (phase: ImageTransferPhase) => void };
 export type EditorImageSnapshot =
   | { phase: "loading" | "unavailable" }
-  | { phase: "error"; message: string }
+  | { phase: "error"; i18n_message: string }
   | { phase: "ready"; url: string; expiresAt: string };
 export type EditorImageRead = {
   getSnapshot: () => EditorImageSnapshot;
@@ -22,6 +22,7 @@ export type EditorImages = {
   signal: AbortSignal;
   read: (id: string) => EditorImageRead;
   download: (id: string, signal: AbortSignal) => Promise<void>;
+  /** The message of an Error that a transfer rejects with is, like i18n_message, the key of a text: the editor shows it. */
   write?: {
     upload: (nodeID: string, file: File, operation: ImageOperation) => Promise<string>;
     retryUpload: (nodeID: string, operation: ImageOperation) => Promise<string>;
@@ -40,41 +41,3 @@ export type TDisplayConfig = {
 };
 
 export type EditorColor = "gray" | "peach" | "pink" | "orange" | "green" | "light-blue" | "dark-blue" | "purple";
-
-/** Consumer-supplied labels, shared with React NodeViews through the editor's context. */
-export type EditorLabels = {
-  image: Record<
-    | "select"
-    | "cancel"
-    | "retry"
-    | "unavailable"
-    | "loading"
-    | "copyUnknown"
-    | "cancelled"
-    | "invalid"
-    | "size"
-    | "name"
-    | "tooMany"
-    | "queued"
-    | "preparing"
-    | "uploading"
-    | "confirming"
-    | "download"
-    | "downloading"
-    | "downloadFailed"
-    | "fullScreen"
-    | "close"
-    | "zoomIn"
-    | "zoomOut"
-    | "align"
-    | "left"
-    | "center"
-    | "right",
-    string
-  >;
-  continueWriting: string;
-  resizeImage: string;
-  tableRowOptions: string;
-  tableColumnOptions: string;
-  tableColors: Record<EditorColor | "none", string>;
-};

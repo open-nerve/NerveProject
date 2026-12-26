@@ -204,9 +204,9 @@
     {
       "id": "i18n-dead-namespaces",
       "phase": "M1/P1",
-      "why": "企业版的命名空间（自动化、模板、工作项类型、工作流、Wiki、产品导览、更新、编辑器），代码中没有任何引用",
+      "why": "企业版的命名空间（自动化、模板、工作项类型、工作流、Wiki、产品导览、更新），代码中没有任何引用。editor 原来也在其中，2026-12-27 起是编辑器自己的文字",
       "path": {
-        "source": "^web/packages/i18n/src/locales/[^/]+/(?:automation|editor|template|tour|update|wiki|work-item-type|workflow)\\.json$",
+        "source": "^web/packages/i18n/src/locales/[^/]+/(?:automation|template|tour|update|wiki|work-item-type|workflow)\\.json$",
         "flags": ""
       },
       "samples": {
@@ -214,13 +214,16 @@
           "web/packages/i18n/src/locales/en/tour.json",
           "web/packages/i18n/src/locales/zh-CN/work-item-type.json",
           "web/packages/i18n/src/locales/en/automation.json",
-          "web/packages/i18n/src/locales/en/editor.json",
           "web/packages/i18n/src/locales/en/template.json",
           "web/packages/i18n/src/locales/en/update.json",
           "web/packages/i18n/src/locales/en/wiki.json",
           "web/packages/i18n/src/locales/en/workflow.json"
         ],
-        "miss": ["web/packages/i18n/src/locales/en/work-item.json", "web/packages/i18n/src/locales/en/workspace.json"]
+        "miss": [
+          "web/packages/i18n/src/locales/en/editor.json",
+          "web/packages/i18n/src/locales/en/work-item.json",
+          "web/packages/i18n/src/locales/en/workspace.json"
+        ]
       }
     },
     {
@@ -3979,6 +3982,66 @@
             "web/packages/editor/src/editor-stored-html.test.tsx",
             "web/packages/editor/src/editor-test-fixture.ts",
             "tools/keywords.json"
+          ]
+        }
+      }
+    },
+    {
+      "id": "editor-untranslated-text",
+      "phase": "M8/P7",
+      "why": "编辑器里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange。这条挡又写死的一句：会显示或念出来的属性、写到元素上的同一类属性、名为 name、label、title、description、placeholder、heading、tooltip… 的数据、元素里的文字、return 与条件表达式给出的一句。只作参数传的一句认不出来（例如 HeadingItem(editor, 1, \"Heading 1\")）；控制台与 throw 的英文给开发的人看，不算。键有没有定义由 tools/i18n-keys.mjs 查",
+      "files": {
+        "source": "^web/packages/editor/src/(?!.*(?:\\.test\\.tsx?|/fake-[^/]*\\.ts)$)(?!(?:editor-test-fixture|fake-[^/]*)\\.ts$).*\\.tsx?$",
+        "flags": ""
+      },
+      "content": {
+        "source": "\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-label|title|alt|placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|>\\s*[A-Za-z][^<>{}=();]*</|>\\n\\s*[A-Za-z][^<>{}=();\\n]*\\n\\s*[<{]|<(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?>\\s*[A-Za-z][^<>{}=();]*\\{|(?:\\breturn|\\?\\??)\\s*[\"'`][A-Z][a-z]+(?:[\"'`]|[ .,])[^\\n]*",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "          aria-label=\"Copy code\"",
+          "        placeholder=\"Enter or paste URL\"",
+          "      <Tooltip tooltipContent=\"Copy code\">",
+          "                aria-label={`Text color: ${name}`}",
+          "        aria-label={busy ? \"Downloading image\" : t(\"editor.image.download\")}",
+          "  button.title = \"Insert rows\";",
+          "  dragHandleElement.setAttribute(\"aria-label\", \"Block actions\");",
+          "  name: \"Quote\",",
+          "    description: \"Change text color\",",
+          "          <span>Color</span>",
+          "          <p className=\"text-11 font-semibold\">Text colors</p>",
+          "        <button type=\"button\" onClick={removeLink}>\n          Remove Link\n        </button>",
+          "        <>\n          Link\n          <LinkOutline className=\"size-3 shrink-0\" />\n        </>",
+          "        <p>Page {page}</p>",
+          "      return `Heading ${node.attrs.level}`;",
+          "        error={urlRefused ? \"Please enter a valid URL\" : undefined}"
+        ],
+        "miss": [
+          "          aria-label={t(\"editor.copy_code\")}",
+          "                aria-label={t(\"editor.color_menu.text_color\", { color: t(color.i18n_label) })}",
+          "          alt=\"\"",
+          "  button.title = translate(key);",
+          "  i18n_name: \"editor.blocks.quote\",",
+          "  name: \"emoji\",",
+          "  name: CORE_EXTENSIONS.SIDE_MENU,",
+          "          <span>{t(\"common.color\")}</span>",
+          "      if (event.key === \"Escape\") close();",
+          "  const [currentView, setCurrentView] = useState<LinkViews>(props.view ?? \"LinkPreview\");",
+          "const HeadingItem = <T extends SupportedHeadingLevels>(",
+          "            throw new Error(\"The insertion position is invalid or outside the document.\");",
+          "        console.error(\"Error handling link hover:\", error);"
+        ],
+        "files": {
+          "hit": [
+            "web/packages/editor/src/extensions/placeholder.ts",
+            "web/packages/editor/src/components/menus/bubble-menu/root.tsx"
+          ],
+          "miss": [
+            "web/packages/editor/src/editor-language.test.tsx",
+            "web/packages/editor/src/editor-test-fixture.ts",
+            "web/packages/editor/src/fake-editor-images.ts",
+            "web/apps/web/core/components/editor/lite-text/toolbar.tsx"
           ]
         }
       }

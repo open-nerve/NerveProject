@@ -22,7 +22,6 @@ interface EmojiReactionPickerProps {
   onChange: (emoji: string) => void;
   placement?: TPlacement;
   searchDisabled?: boolean;
-  searchPlaceholder?: string;
   side?: TSide;
   align?: TAlign;
 }
@@ -38,7 +37,6 @@ export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
     onChange,
     placement = "bottom-start",
     searchDisabled = false,
-    searchPlaceholder = "Search",
     side = "bottom",
     align = "start",
   } = props;
@@ -73,11 +71,7 @@ export function EmojiReactionPicker(props: EmojiReactionPickerProps) {
         data-prevent-outside-click="true"
       >
         <div className="h-80 overflow-hidden overflow-y-auto">
-          <EmojiRoot
-            onChange={handleEmojiChange}
-            searchPlaceholder={searchPlaceholder}
-            searchDisabled={searchDisabled}
-          />
+          <EmojiRoot onChange={handleEmojiChange} searchDisabled={searchDisabled} />
         </div>
       </Popover.Panel>
     </Popover>

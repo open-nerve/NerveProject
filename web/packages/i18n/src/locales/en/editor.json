@@ -1,0 +1,145 @@
+{
+  "editor": {
+    "continue_writing": "Continue writing",
+    "block_actions": "Block actions",
+    "duplicate": "Duplicate",
+    "copy_code": "Copy code",
+    "callout_icon": "Callout icon",
+    "task_item": "Task item checkbox for {text}",
+    "empty_task_item": "Task item checkbox for empty task item",
+    "press_for_commands": "Press '/' for commands...",
+    "blocks": {
+      "text": "Text",
+      "h1": "Heading 1",
+      "h2": "Heading 2",
+      "h3": "Heading 3",
+      "h4": "Heading 4",
+      "h5": "Heading 5",
+      "h6": "Heading 6",
+      "bulleted_list": "Bulleted list",
+      "numbered_list": "Numbered list",
+      "to_do_list": "To-do list",
+      "quote": "Quote",
+      "code": "Code",
+      "table": "Table",
+      "image": "Image",
+      "callout": "Callout",
+      "divider": "Divider",
+      "emoji": "Emoji",
+      "multiple": "Multiple"
+    },
+    "marks": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strikethrough": "Strikethrough"
+    },
+    "align": {
+      "left": "Left align",
+      "center": "Center align",
+      "right": "Right align"
+    },
+    "colors": {
+      "gray": "Gray",
+      "peach": "Peach",
+      "pink": "Pink",
+      "orange": "Orange",
+      "green": "Green",
+      "light_blue": "Light blue",
+      "dark_blue": "Dark blue",
+      "purple": "Purple"
+    },
+    "color_menu": {
+      "text": "Text colors",
+      "background": "Background colors",
+      "text_color": "Text color: {color}",
+      "background_color": "Background color: {color}",
+      "clear_text": "Clear text color",
+      "clear_background": "Clear background color"
+    },
+    "slash": {
+      "colors": "Colors",
+      "default": "Default",
+      "default_background": "Default background",
+      "about": {
+        "text": "Just start typing with plain text.",
+        "h1": "Big section heading.",
+        "h2": "Medium section heading.",
+        "small_heading": "Small section heading.",
+        "numbered_list": "Create a numbered list.",
+        "bulleted_list": "Create a bulleted list.",
+        "to_do_list": "Create a to-do list.",
+        "table": "Create a table",
+        "quote": "Capture a quote.",
+        "code": "Capture a code snippet.",
+        "image": "Insert an image",
+        "callout": "Insert callout",
+        "divider": "Visually divide blocks.",
+        "emoji": "Insert an emoji",
+        "text_color": "Change text color",
+        "background_color": "Change background color"
+      }
+    },
+    "link": {
+      "address": "Link URL",
+      "enter": "Enter or paste a link",
+      "remove": "Remove link",
+      "invalid": "Please enter a valid URL",
+      "form": {
+        "url": "URL",
+        "enter_url": "Enter or paste URL",
+        "text": "Text",
+        "enter_text": "Enter Text to display",
+        "remove": "Remove Link"
+      }
+    },
+    "suggestions": {
+      "loading": "Loading...",
+      "failed": "Unable to load suggestions.",
+      "none": "No results",
+      "no_emojis": "No emojis found",
+      "users": "Users"
+    },
+    "table": {
+      "row_options": "Table row options",
+      "column_options": "Table column options",
+      "header_row": "Header row",
+      "header_column": "Header column",
+      "insert_above": "Insert above",
+      "insert_below": "Insert below",
+      "insert_left": "Insert left",
+      "insert_right": "Insert right",
+      "clear_contents": "Clear contents",
+      "no_background": "No background color",
+      "insert_rows": "Insert rows",
+      "insert_columns": "Insert columns"
+    },
+    "image": {
+      "select": "Choose images",
+      "loading": "Loading image",
+      "copy_unknown": "Copying may have created an unfinished file. Check the draft files before publishing; retrying may create another copy.",
+      "cancelled": "This image's transfer was cancelled. Choose the image again.",
+      "invalid": "Choose only JPEG, PNG, WebP or GIF images.",
+      "size": "The image is empty or exceeds the current file size limit.",
+      "name": "The image filename is invalid.",
+      "too_many": "Choose up to 10 images at once.",
+      "queued": "Waiting to upload",
+      "preparing": "Preparing image",
+      "uploading": "Uploading image",
+      "confirming": "Confirming image",
+      "download": "Download image",
+      "downloading": "Downloading image",
+      "download_failed": "The image could not be downloaded. Try again.",
+      "full_screen": "View image in full screen",
+      "close": "Close image viewer",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "align": "Align image",
+      "left": "Align left",
+      "center": "Align center",
+      "right": "Align right",
+      "resize": "Resize image",
+      "invalid_identity": "Invalid image identity"
+    }
+  }
+}

@@ -9,6 +9,7 @@ import type { SuggestionProps } from "@tiptap/suggestion";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 // nerve imports
 import { useOutsideClickDetector } from "@nerve/hooks";
+import { useTranslation } from "@nerve/i18n";
 // helpers
 import { DROPDOWN_NAVIGATION_KEYS, getNextValidIndex } from "@/helpers/tippy";
 // types
@@ -23,6 +24,7 @@ export type SlashCommandsMenuProps = SuggestionProps<TSlashCommandSection, ISlas
 
 export const SlashCommandsMenu = forwardRef(function SlashCommandsMenu(props: SlashCommandsMenuProps, ref) {
   const { items: sections, command, query, onClose } = props;
+  const { t } = useTranslation();
   // states
   const [selectedIndex, setSelectedIndex] = useState({
     section: 0,
@@ -105,7 +107,7 @@ export const SlashCommandsMenu = forwardRef(function SlashCommandsMenu(props: Sl
       >
         {sections.map((section, sectionIndex) => (
           <div key={section.key} className="space-y-2">
-            {section.title && <h6 className="text-11 font-semibold text-tertiary">{section.title}</h6>}
+            {section.i18n_title && <h6 className="text-11 font-semibold text-tertiary">{t(section.i18n_title)}</h6>}
             <div>
               {section.items?.map((item, itemIndex) => (
                 <CommandMenuItem

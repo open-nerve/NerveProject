@@ -115,32 +115,7 @@
       "allow_resend": "I checked; allow another submission"
     },
     "image": {
-      "select": "Choose images",
-      "cancel": "Cancel",
-      "retry": "Retry",
       "unavailable": "Image unavailable",
-      "loading": "Loading image",
-      "copyUnknown": "Copying may have created an unfinished file. Check the draft files before publishing; retrying may create another copy.",
-      "cancelled": "This image's transfer was cancelled. Choose the image again.",
-      "invalid": "Choose only JPEG, PNG, WebP or GIF images.",
-      "size": "The image is empty or exceeds the current file size limit.",
-      "name": "The image filename is invalid.",
-      "tooMany": "Choose up to 10 images at once.",
-      "queued": "Waiting to upload",
-      "preparing": "Preparing image",
-      "uploading": "Uploading image",
-      "confirming": "Confirming image",
-      "download": "Download image",
-      "downloading": "Downloading image",
-      "downloadFailed": "The image could not be downloaded. Try again.",
-      "fullScreen": "View image in full screen",
-      "close": "Close image viewer",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "align": "Align image",
-      "left": "Align left",
-      "center": "Align center",
-      "right": "Align right",
       "unfinished": "An image is unfinished. Finish it or remove its placeholder before saving. Any unfinished draft files must also be reviewed before publishing."
     }
   },
@@ -641,7 +616,8 @@
       "incomplete": "Choose both dates to apply the range",
       "out_of_bounds": "Choose dates within the allowed range",
       "choose": "Choose dates"
-    }
+    },
+    "suspended_user": "@suspended user"
   },
   "date_filter": {
     "before": "{title} before",
@@ -818,5 +794,30 @@
     "title": "Page not found",
     "description": "Sorry, the page you are looking for cannot be found. It may have been removed, had its name changed, or is temporarily unavailable.",
     "go_home": "Go to Home"
+  },
+  "emoji_icon_picker": {
+    "emoji": "Emoji",
+    "icon": "Icon",
+    "skin_tone": "Change skin tone",
+    "skin_tone_to": "Change skin tone ({tone})",
+    "skin_tones": {
+      "light": "Light skin tone",
+      "medium_light": "Medium-light skin tone",
+      "medium": "Medium skin tone",
+      "medium_dark": "Medium-dark skin tone",
+      "dark": "Dark skin tone"
+    },
+    "contrast": "Colors will be adjusted to ensure sufficient contrast.",
+    "groups": {
+      "smileys": "Smileys & emotion",
+      "people": "People & body",
+      "nature": "Animals & nature",
+      "food": "Food & drink",
+      "travel": "Travel & places",
+      "activities": "Activities",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
+    }
   }
 }

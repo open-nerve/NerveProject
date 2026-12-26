@@ -7,7 +7,8 @@
 import type { Editor } from "@tiptap/react";
 
 import { ChevronDownOutline, TickOutline } from "@makeplane/propel/icons";
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // components
 import type { EditorMenuItem } from "@/components/menus";
@@ -37,6 +38,7 @@ type Props = {
 
 export function BubbleMenuNodeSelector(props: Props) {
   const { editor } = props;
+  const { t } = useTranslation();
   // floating ui
   const { options, getReferenceProps, getFloatingProps } = useFloatingMenu({});
   const { context } = options;
@@ -55,9 +57,7 @@ export function BubbleMenuNodeSelector(props: Props) {
     CodeItem(editor),
   ] as EditorMenuItem<TEditorCommands>[];
 
-  const activeItem = items.findLast((item) => item.isActive()) ?? {
-    name: "Multiple",
-  };
+  const activeItem = items.findLast((item) => item.isActive());
 
   return (
     <FloatingMenuRoot
@@ -72,7 +72,7 @@ export function BubbleMenuNodeSelector(props: Props) {
       }}
       menuButton={
         <>
-          <span>{activeItem?.name}</span>
+          <span>{t(activeItem?.i18n_name ?? "editor.blocks.multiple")}</span>
           <ChevronDownOutline className="size-3 shrink-0" />
         </>
       }
@@ -83,7 +83,7 @@ export function BubbleMenuNodeSelector(props: Props) {
       <section className="mt-1 flex max-h-[90vh] w-48 flex-col overflow-y-scroll rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200">
         {items.map((item) => (
           <button
-            key={item.name}
+            key={item.key}
             type="button"
             onClick={(e) => {
               item.command();
@@ -93,15 +93,15 @@ export function BubbleMenuNodeSelector(props: Props) {
             className={cn(
               "flex items-center justify-between rounded-sm px-1 py-1.5 text-13 text-secondary hover:bg-layer-1",
               {
-                "bg-layer-1": activeItem.name === item.name,
+                "bg-layer-1": activeItem === item,
               }
             )}
           >
             <div className="flex items-center space-x-2">
               <item.icon className="size-3 flex-shrink-0" />
-              <span>{item.name}</span>
+              <span>{t(item.i18n_name)}</span>
             </div>
-            {activeItem.name === item.name && <TickOutline className="size-3 flex-shrink-0 text-tertiary" />}
+            {activeItem === item && <TickOutline className="size-3 flex-shrink-0 text-tertiary" />}
           </button>
         ))}
       </section>

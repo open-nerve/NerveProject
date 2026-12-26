@@ -14,7 +14,6 @@ import type { TCustomComponentsMetaData } from "@nerve/utils";
 import type { TTextAlign } from "@/extensions";
 // types
 import type { TDisplayConfig, TExtensions, EditorImages, TMentionHandler } from "@/types";
-import type { EditorLabels } from "./config";
 
 export type TEditorCommands =
   | "text"
@@ -97,7 +96,6 @@ export type EditorRefApi = {
 
 // editor props
 export type IEditorProps = {
-  labels?: EditorLabels;
   autofocus?: boolean;
   bubbleMenuEnabled?: boolean;
   containerClassName?: string;

@@ -96,7 +96,6 @@ const IssueReactionContent = observer(function IssueReactionContent(props: Issue
             isOpen={isPickerOpen}
             handleToggle={setIsPickerOpen}
             onChange={(value) => void react(value)}
-            searchPlaceholder={t("search")}
             buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
             label={
               <>

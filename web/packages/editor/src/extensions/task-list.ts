@@ -2,6 +2,8 @@
 import type { Attributes } from "@tiptap/core";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
+import type { NodeView } from "@tiptap/pm/view";
+import { onLanguageChange, translate } from "@nerve/i18n";
 
 // TipTap's task list, which also opens the one that Markdown renders to: a plain list, whose tasks are the items that
 // start with a checkbox. API clients store that HTML and web pages are copied as it, some with classes of their own and
@@ -80,5 +82,31 @@ export const CustomTaskItemExtension = TaskItem.extend({
   },
   parseHTML() {
     return [{ tag: "li", priority: 51, getAttrs: (item) => (isTask(item) ? null : false) }];
+  },
+  addNodeView() {
+    const draw = this.parent!()!;
+    return (props) => {
+      const view = draw(props) as Required<Pick<NodeView, "dom" | "contentDOM" | "update">>;
+      const checkbox = (view.dom as HTMLElement).querySelector("input")!;
+      let { node } = props;
+      // TipTap names the checkbox in English, and by what the item said when it was drawn.
+      const name = () => {
+        const text = node.textContent;
+        checkbox.ariaLabel = translate(text ? "editor.task_item" : "editor.empty_task_item", { text });
+      };
+      name();
+      return {
+        ...view,
+        update: (updated, ...decorations) => {
+          if (!view.update(updated, ...decorations)) return false;
+          node = updated;
+          name();
+          return true;
+        },
+        // ProseMirror would read the item again from the page for a name that is no part of the document.
+        ignoreMutation: ({ type, target }) => type === "attributes" && target === checkbox,
+        destroy: onLanguageChange(name),
+      };
+    };
   },
 });

@@ -9,6 +9,7 @@ import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 // nerve imports
 import { useOutsideClickDetector } from "@nerve/hooks";
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 
 export type EmojiItem = {
@@ -32,6 +33,7 @@ export const EmojisListDropdown = forwardRef(function EmojisListDropdown(
   ref: React.ForwardedRef<EmojiListRef>
 ) {
   const { items, command, query, onClose, forceOpen = false } = props;
+  const { t } = useTranslation();
   // states
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [isVisible, setIsVisible] = useState(false);
@@ -169,7 +171,7 @@ export const EmojisListDropdown = forwardRef(function EmojisListDropdown(
             );
           })
         ) : (
-          <div className="py-2 text-center text-13 text-placeholder">No emojis found</div>
+          <div className="py-2 text-center text-13 text-placeholder">{t("editor.suggestions.no_emojis")}</div>
         )}
       </div>
     </>

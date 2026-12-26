@@ -6,7 +6,8 @@
 
 import { Ban } from "lucide-react";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
 import { COLORS_LIST } from "@/constants/common";
@@ -20,6 +21,7 @@ type Props = {
 
 export function CalloutBlockColorSelector(props: Props) {
   const { disabled, isOpen, onSelect, toggleDropdown } = props;
+  const { t } = useTranslation();
 
   const handleColorSelect = (val: string | null) => {
     onSelect(val);
@@ -49,7 +51,7 @@ export function CalloutBlockColorSelector(props: Props) {
           )}
           disabled={disabled}
         >
-          <span className="text-12">Color</span>
+          <span className="text-12">{t("common.color")}</span>
           <ChevronDownOutline className="size-3 flex-shrink-0" />
         </button>
         {isOpen && (

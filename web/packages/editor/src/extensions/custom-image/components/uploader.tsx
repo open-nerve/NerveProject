@@ -3,16 +3,23 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useContext, useRef } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
+import { useRef } from "react";
+import { useTranslation } from "@nerve/i18n";
 import { ACCEPTED_IMAGE_MIME_TYPES } from "@/constants/config";
 import { imageInputError, validateImages } from "../input";
 import { insertFilesSafely } from "@/plugins/drop";
 import type { CustomImageNodeViewProps } from "./node-view";
+import type { ImageTransferPhase } from "@/types";
 import type { useImageTransfer } from "./use-image-transfer";
+const PHASES: Record<ImageTransferPhase, string> = {
+  queued: "editor.image.queued",
+  preparing: "editor.image.preparing",
+  uploading: "editor.image.uploading",
+  confirming: "editor.image.confirming",
+};
 type Props = CustomImageNodeViewProps & { transfer: ReturnType<typeof useImageTransfer>; available: boolean };
 export function CustomImageUploader({ editor, extension, getPos, transfer, available }: Props) {
-  const { image: labels } = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const canWrite = available && editor.isEditable && !!extension.options.images?.write;
   const select = (files: File[]) => {
@@ -31,21 +38,27 @@ export function CustomImageUploader({ editor, extension, getPos, transfer, avail
       contentEditable={false}
     >
       <p role={transfer.error ? "alert" : "status"} aria-live="polite">
-        {transfer.phase
-          ? labels[transfer.phase]
-          : (transfer.error ??
-            (canWrite ? (transfer.cancelled ? labels.cancelled : labels.select) : labels.unavailable))}
+        {t(
+          transfer.phase
+            ? PHASES[transfer.phase]
+            : (transfer.error ??
+                (canWrite
+                  ? transfer.cancelled
+                    ? "editor.image.cancelled"
+                    : "editor.image.select"
+                  : "content_files.image.unavailable"))
+        )}
       </p>
-      {transfer.failed && transfer.copied && <p>{labels.copyUnknown}</p>}
+      {transfer.failed && transfer.copied && <p>{t("editor.image.copy_unknown")}</p>}
       {canWrite && (
         <div className="flex gap-2">
           <button type="button" onClick={() => input.current?.click()}>
-            {labels.select}
+            {t("editor.image.select")}
           </button>
           <input
             ref={input}
             className="sr-only"
-            aria-label={labels.select}
+            aria-label={t("editor.image.select")}
             type="file"
             accept={ACCEPTED_IMAGE_MIME_TYPES.join(",")}
             multiple
@@ -56,12 +69,12 @@ export function CustomImageUploader({ editor, extension, getPos, transfer, avail
           />
           {transfer.phase && (
             <button type="button" onClick={transfer.cancel}>
-              {labels.cancel}
+              {t("common.cancel")}
             </button>
           )}
           {transfer.failed && (
             <button type="button" onClick={transfer.retry}>
-              {labels.retry}
+              {t("common.retry")}
             </button>
           )}
         </div>

@@ -8,7 +8,8 @@ import type { Editor } from "@tiptap/react";
 import { Ban } from "lucide-react";
 import { TextOutline } from "@makeplane/propel/icons";
 import { useMemo, type MouseEvent } from "react";
-// nerve utils
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
 import { COLORS_LIST } from "@/constants/common";
@@ -29,6 +30,7 @@ const preserveEditorFocus = (event: MouseEvent<HTMLButtonElement>) => event.prev
 
 export function BubbleMenuColorSelector(props: Props) {
   const { editor, editorState } = props;
+  const { t } = useTranslation();
   // floating ui
   const { options, getReferenceProps, getFloatingProps } = useFloatingMenu({});
 
@@ -44,7 +46,7 @@ export function BubbleMenuColorSelector(props: Props) {
       }}
       menuButton={
         <>
-          <span>Color</span>
+          <span>{t("common.color")}</span>
           <span
             className={cn("grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong", {
               "bg-surface-1": !activeBackgroundColor,
@@ -70,13 +72,13 @@ export function BubbleMenuColorSelector(props: Props) {
     >
       <section className="mt-1 space-y-2 rounded-md border-[0.5px] border-strong bg-surface-1 p-2 shadow-raised-200">
         <div className="space-y-1.5">
-          <p className="text-11 font-semibold text-tertiary">Text colors</p>
+          <p className="text-11 font-semibold text-tertiary">{t("editor.color_menu.text")}</p>
           <div className="flex items-center gap-2">
             {COLORS_LIST.map((color) => (
               <button
                 key={color.key}
                 type="button"
-                aria-label={`Text color: ${color.label}`}
+                aria-label={t("editor.color_menu.text_color", { color: t(color.i18n_label) })}
                 aria-pressed={activeTextColor?.textColor === color.textColor}
                 className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                 style={{
@@ -88,7 +90,7 @@ export function BubbleMenuColorSelector(props: Props) {
             ))}
             <button
               type="button"
-              aria-label="Clear text color"
+              aria-label={t("editor.color_menu.clear_text")}
               className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1"
               onMouseDown={preserveEditorFocus}
               onClick={() => TextColorItem(editor).command({ color: undefined })}
@@ -98,13 +100,13 @@ export function BubbleMenuColorSelector(props: Props) {
           </div>
         </div>
         <div className="space-y-1.5">
-          <p className="text-11 font-semibold text-tertiary">Background colors</p>
+          <p className="text-11 font-semibold text-tertiary">{t("editor.color_menu.background")}</p>
           <div className="flex items-center gap-2">
             {COLORS_LIST.map((color) => (
               <button
                 key={color.key}
                 type="button"
-                aria-label={`Background color: ${color.label}`}
+                aria-label={t("editor.color_menu.background_color", { color: t(color.i18n_label) })}
                 aria-pressed={activeBackgroundColor?.backgroundColor === color.backgroundColor}
                 className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                 style={{
@@ -116,7 +118,7 @@ export function BubbleMenuColorSelector(props: Props) {
             ))}
             <button
               type="button"
-              aria-label="Clear background color"
+              aria-label={t("editor.color_menu.clear_background")}
               className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1"
               onMouseDown={preserveEditorFocus}
               onClick={() => BackgroundColorItem(editor).command({ color: undefined })}

@@ -6,15 +6,15 @@
 
 import type { Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
-import { useContext, useRef } from "react";
-// nerve utils
+import { useRef } from "react";
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
 import { DEFAULT_DISPLAY_CONFIG } from "@/constants/config";
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // components
 import { LinkContainer } from "@/components/link-container";
-import { EditorLabelsContext } from "@/components/editor-labels";
 // types
 import type { TDisplayConfig } from "@/types";
 
@@ -29,7 +29,7 @@ type Props = {
 
 export function EditorContainer(props: Props) {
   const { children, displayConfig, editor, editorContainerClassName, id, isTouchDevice } = props;
-  const labels = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
   // refs
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +101,7 @@ export function EditorContainer(props: Props) {
       {editor.isEditable && (
         <button
           type="button"
-          aria-label={labels.continueWriting}
+          aria-label={t("editor.continue_writing")}
           className="absolute inset-0 rounded-sm focus-visible:outline-2 focus-visible:outline-accent-strong"
           onClick={continueWriting}
         />

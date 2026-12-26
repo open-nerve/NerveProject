@@ -4,6 +4,7 @@ import type { Asset } from "@nerve/api-client";
 import type { EditorImages, ImageOperation, ImageTransferPhase } from "@nerve/editor";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { downloadAsset } from "@/lib/asset-download";
+import { errorMessageKey } from "@/lib/error-messages";
 import type { RootStore } from "@/store/root.store";
 import type { ContentView } from "@/store/asset/content-view";
 import type { UploadSession } from "@/store/asset/upload-session";
@@ -27,8 +28,7 @@ export class EditorAssets {
   private readonly reads = new Set<ImageRead>();
   constructor(
     private readonly root: RootStore,
-    private readonly view: ContentView,
-    private readonly message: (error: unknown) => string
+    private readonly view: ContentView
   ) {
     const maxBytes = root.instance.config?.file_size_limit;
     this.images = {
@@ -36,7 +36,7 @@ export class EditorAssets {
       read: (id) => {
         this.assertCurrent();
         const lease = root.asset.content(view).acquire(id);
-        const read = new ImageRead(lease, view.host, message, () => this.reads.delete(read));
+        const read = new ImageRead(lease, view.host, () => this.reads.delete(read));
         this.reads.add(read);
         return read;
       },
@@ -78,7 +78,7 @@ export class EditorAssets {
       await downloadAsset(read, controller.signal);
       this.assertCurrent();
     } catch (error) {
-      throw error instanceof SessionChangedError ? error : new Error(this.message(error));
+      throw error instanceof SessionChangedError ? error : new Error(errorMessageKey(error));
     } finally {
       signal.removeEventListener("abort", abort);
       this.lifetime.signal.removeEventListener("abort", abort);
@@ -100,7 +100,7 @@ export class EditorAssets {
     this.assertCurrent();
     const node = this.nodes.get(id);
     if (node?.pending) return node.pending;
-    if (!node?.upload || node.upload.phase !== "failed") throw new Error(this.message(undefined));
+    if (!node?.upload || node.upload.phase !== "failed") throw new Error(errorMessageKey(undefined));
     const upload = node.upload;
     return this.perform(id, node, operation, () =>
       upload.recovery === "confirm"
@@ -174,7 +174,7 @@ export class EditorAssets {
           runInAction(() => this.coming.delete(id));
           if (!node.upload) this.nodes.delete(id);
         }
-        throw error instanceof SessionChangedError ? error : new Error(this.message(error));
+        throw error instanceof SessionChangedError ? error : new Error(errorMessageKey(error));
       })
       .finally(() => {
         stop?.();

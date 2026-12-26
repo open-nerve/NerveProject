@@ -10,9 +10,9 @@ import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
 import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
-// ui
+// nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { Tooltip } from "@nerve/propel/tooltip";
-// nerve utils
 import { cn } from "@nerve/utils";
 
 // we just have ts support for now
@@ -24,6 +24,7 @@ type Props = {
 };
 
 export function CodeBlockComponent({ node }: Props) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   // The copied mark's reset, ended with the code block so it never sets state on an unmounted view.
   const copiedReset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -44,10 +45,10 @@ export function CodeBlockComponent({ node }: Props) {
 
   return (
     <NodeViewWrapper className="code-block group/code relative">
-      <Tooltip tooltipContent="Copy code">
+      <Tooltip tooltipContent={t("editor.copy_code")}>
         <button
           type="button"
-          aria-label="Copy code"
+          aria-label={t("editor.copy_code")}
           contentEditable={false}
           className={cn(
             "group/button focus-visible:outline-accent-primary absolute top-2 right-2 z-10 flex size-8 items-center justify-center rounded-md border border-subtle bg-layer-1 opacity-0 backdrop-blur-sm transition duration-150 ease-in-out group-hover/code:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2",

@@ -73,7 +73,6 @@ export const CommentReactions = observer(function CommentReactions(props: TProps
           isOpen={isPickerOpen}
           handleToggle={setIsPickerOpen}
           onChange={(value) => void onReact(value)}
-          searchPlaceholder={t("search")}
           buttonClassName="inline-flex size-6 items-center justify-center rounded hover:bg-layer-1"
           label={
             <>

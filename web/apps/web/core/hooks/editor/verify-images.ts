@@ -57,7 +57,7 @@ export async function verifyEditorImages(images: EditorImages | undefined, html:
         if (images.signal.aborted) return cancelled();
         const snapshots = reads.map((read) => read.getSnapshot());
         const failed = snapshots.find((snapshot) => snapshot.phase === "error");
-        if (failed?.phase === "error") reject(new Error(failed.message));
+        if (failed?.phase === "error") reject(new Error(failed.i18n_message));
         else if (snapshots.some((snapshot) => snapshot.phase === "unavailable")) cancelled();
         else if (snapshots.every((snapshot) => snapshot.phase === "ready")) resolve();
       };

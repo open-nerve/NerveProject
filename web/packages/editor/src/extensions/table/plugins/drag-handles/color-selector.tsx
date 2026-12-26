@@ -4,13 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { useContext } from "react";
-import { EditorLabelsContext } from "@/components/editor-labels";
 import { Disclosure } from "@headlessui/react";
 import type { Editor } from "@tiptap/core";
 import { Ban } from "lucide-react";
 import { ChevronRightOutline, PaletteOutline } from "@makeplane/propel/icons";
 // nerve imports
+import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
 // constants
 import { COLORS_LIST } from "@/constants/common";
@@ -32,7 +31,7 @@ const handleBackgroundColorChange = (editor: Editor, background: string | null) 
 
 export function TableDragHandleDropdownColorSelector(props: Props) {
   const { editor, onSelect } = props;
-  const labels = useContext(EditorLabelsContext);
+  const { t } = useTranslation();
 
   return (
     <Disclosure defaultOpen>
@@ -45,7 +44,7 @@ export function TableDragHandleDropdownColorSelector(props: Props) {
           <>
             <span className="flex items-center gap-2">
               <PaletteOutline className="size-3 shrink-0" />
-              Color
+              {t("common.color")}
             </span>
             <ChevronRightOutline
               className={cn("size-3 shrink-0 transition-transform duration-200", {
@@ -57,12 +56,12 @@ export function TableDragHandleDropdownColorSelector(props: Props) {
       </Disclosure.Button>
       <Disclosure.Panel className="mb-1.5 space-y-2 p-1">
         <div className="space-y-1">
-          <p className="text-11 font-semibold text-tertiary">Background colors</p>
+          <p className="text-11 font-semibold text-tertiary">{t("editor.color_menu.background")}</p>
           <div className="flex flex-wrap items-center gap-2">
             {COLORS_LIST.map((color) => (
               <button
                 key={color.key}
-                aria-label={labels.tableColors[color.key]}
+                aria-label={t(color.i18n_label)}
                 type="button"
                 className="size-6 flex-shrink-0 rounded-sm border-[0.5px] border-strong-1 transition-opacity hover:opacity-60"
                 style={{
@@ -75,7 +74,7 @@ export function TableDragHandleDropdownColorSelector(props: Props) {
               />
             ))}
             <button
-              aria-label={labels.tableColors.none}
+              aria-label={t("editor.table.no_background")}
               type="button"
               className="grid size-6 flex-shrink-0 place-items-center rounded-sm border-[0.5px] border-strong-1 text-tertiary transition-colors hover:bg-layer-1-hover"
               onClick={() => {
