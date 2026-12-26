@@ -573,7 +573,7 @@ React Router 8.5.3、i18next 26.3.4、`@tiptap/core` 2.27.3、`prosemirror-view`
 快捷键（`core/components/power-k/`、`core/hooks/use-expandable-search.ts`）
 - 聚焦顶部搜索框改用 `/`，Cmd/Ctrl+F 还给浏览器。搜索框挂上时把“打开自己”交给命令面板的 store（`openTopNavSearch`），卸下时收回：没有它的页（个人设置）就没有这条命令，也不占这个键。搜索框不再自己另听一遍快捷键。
 - 命令配置的 `isShortcutOnly`：只由快捷键触发，命令面板与搜索框的列表不列，快捷键清单照列。
-- 单键的快捷键认的是打出来的字符：德语、法语键盘上打 `/` 要按住 Shift，照样算。带 Shift 的字母仍是另一个快捷键。
+- 单键的快捷键认的是打出来的字符：德语、法语键盘上打 `/` 要按住 Shift，照样算。带 Shift 的字母仍是另一个快捷键。按 Shift 打出的符号没有对应命令时，与别的键一样算作组合的第一个键：先按 `?`，一秒之内再按 `c`，不会打开新建。
 
 ## 四、品牌
 
