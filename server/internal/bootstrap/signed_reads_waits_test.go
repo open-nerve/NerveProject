@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
@@ -54,7 +56,9 @@ func TestTheSignedReadsWaitForNoWrite(t *testing.T) {
 // what bob asks meanwhile, a read of a work item and a write to another
 // project; then the pool has every connection back, the rows still held.
 func TestTheSignedReadsLeaveThePoolToTheOthers(t *testing.T) {
-	w := newPoolWorld(t)
+	// A run of the trim, one in two seconds in the other observed worlds, would
+	// wait for Web's row with a connection of the pool.
+	w := newPoolWorld(t, func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = time.Hour })
 	f := newSignedFiles(t, w, "alice")
 	ops := createdProject(t, w.contract, w.base, w.tokens["bob"], "acme", "Ops", "OPS")
 	waitForFanouts(t, w.pool)

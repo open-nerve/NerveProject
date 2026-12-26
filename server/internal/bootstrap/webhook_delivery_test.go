@@ -308,21 +308,23 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	}
 }
 
-// awaitLockWait returns once a backend of the database waits for a lock, failing the test when none does within 15 s.
+// awaitLockWait returns once a backend of the database waits for a table's lock, failing the test when none does within
+// 15 s. A wait of another kind is not it: a commit that notifies, as an insert of a job does, waits for the commits of
+// the other databases' that notify, one lock of the whole PostgreSQL's.
 func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var waiting int
 		if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
-			AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			AND wait_event_type = 'Lock' AND wait_event = 'relation'`).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting > 0 {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("no backend waited for a lock within 15s")
+			t.Fatal("no backend waited for a table's lock within 15s")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

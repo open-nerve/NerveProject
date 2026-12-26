@@ -36,6 +36,8 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	removed := makeImage("alice", "USER_AVATAR")
 	assetAPICall(t, w, "alice", "DELETE", "/api/v0/assets/"+removed.String(), "", 204)
 	pending := prepareAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "pending.png", "image/png", len(data)).Asset.ID
+	// The files' cleanup as the app starts would delete the one aged below.
+	waitForStartupRuns(t, w.pool)
 	if _, err := w.pool.Exec(t.Context(), "UPDATE file_assets SET created_at=$1 WHERE id=$2", time.Now().Add(-8*24*time.Hour), old); err != nil {
 		t.Fatal(err)
 	}

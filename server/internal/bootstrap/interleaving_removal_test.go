@@ -146,14 +146,15 @@ func (r adminRace) acmeAndAlice(t *testing.T) string {
 	return s
 }
 
-// waitsAtAWrite reports whether a backend that waits for a lock holds
-// RowExclusiveLock on acme's table: an UPDATE of it takes that lock before
-// it waits for a row; a locking read takes RowShareLock.
+// waitsAtAWrite reports whether a backend that waits for a lock, one it is
+// not granted yet (readRequestLock), holds RowExclusiveLock on acme's table:
+// an UPDATE of it takes that lock before it waits for a row; a locking read
+// takes RowShareLock.
 func (r adminRace) waitsAtAWrite(t *testing.T) bool {
 	t.Helper()
 	var written bool
 	if err := r.pool.QueryRow(pgtest.Soon(t), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid
-		WHERE a.datname = current_database() AND a.wait_event_type = 'Lock' AND l.locktype = 'relation'
+		WHERE a.datname = current_database() AND EXISTS (SELECT 1 FROM pg_locks w WHERE w.pid = a.pid AND NOT w.granted) AND l.locktype = 'relation'
 			AND l.relation = 'workspaces'::regclass AND l.mode = 'RowExclusiveLock' AND l.granted)`).Scan(&written); err != nil {
 		t.Fatal(err)
 	}
