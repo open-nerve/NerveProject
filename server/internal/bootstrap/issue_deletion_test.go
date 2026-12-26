@@ -128,6 +128,7 @@ func deletedWorkItem(t *testing.T, contract *apitest.Contract, base string, pool
 // writing before, so a deletion that kept a row's writer would show. The
 // deleted work item is not found any more.
 func TestDeletingAWorkItemLeavesNoUndeletedRowUnderIt(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	deleted, kept := w.newWorkItemBy(t, "bob", w.web, w.fullIssue()), w.newWorkItemBy(t, "bob", w.web, w.fullIssue())
 	seedCycles(t, w.pool, w.web, w.ids["bob"])
@@ -260,6 +261,7 @@ func (w issueWorld) deletesAtOneMoment(t *testing.T, by string, root uuid.UUID, 
 // b and c are deleted, by her, at root's deleted_at, with every row under
 // each, c's relation to o among them; p, s and d keep every row as it was.
 func TestDeletingAWorkItemDeletesItsSubtreeAtOneMoment(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	p := w.newWorkItem(t)
 	root := w.newWorkItemBy(t, "bob", w.web, w.fullIssue())
@@ -290,6 +292,7 @@ func TestDeletingAWorkItemDeletesItsSubtreeAtOneMoment(t *testing.T) {
 // deleted, by him, at mine's deleted_at, with every row under each; k
 // keeps every row as it was.
 func TestAnAdminGuestsDeletionTakesTheSubItemsHeDoesNotSee(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	mine := w.newWorkItemBy(t, "walt", w.web, w.fullIssue())

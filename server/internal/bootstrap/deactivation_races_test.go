@@ -87,6 +87,7 @@ const bobsStanding = "Docs active; Lab active; Ops active; Solo active; Web acti
 //     waits for his membership of Lab. The deactivation has acme, waits for
 //     beta, then finds those ended: the removal's endings stay alice's.
 func TestADeactivationFindsWhatChangedMeanwhile(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name            string
 		write           func(w deactivationWorld, t *testing.T) (path string, held uuid.UUID)
@@ -171,6 +172,7 @@ func TestADeactivationFindsWhatChangedMeanwhile(t *testing.T) {
 //     by that address and finds none once the change has committed:
 //     identity.account_not_found, and nothing of his changes.
 func TestADeactivationReadsTheAddressUnderItsLock(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		path            deactivationPath
 		answer, endings string

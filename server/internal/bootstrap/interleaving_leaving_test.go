@@ -148,6 +148,7 @@ const (
 // nothing to wait for, and one that asked before its lock would let the
 // second find him still active, so that both leave.
 func TestTwoProjectAdminsLeavingLeaveAnAdmin(t *testing.T) {
+	t.Parallel()
 	for _, l := range leavings {
 		for _, aliceFirst := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, alice first %v", l.name, aliceFirst), func(t *testing.T) {
@@ -203,6 +204,7 @@ func TestTwoProjectAdminsLeavingLeaveAnAdmin(t *testing.T) {
 //     finds no other active admin: 409 project.sole_admin (rule 1). Either
 //     way Ops keeps an admin.
 func TestALeavingAndAnEndingOfAWorkspaceMembershipSerialize(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		leaver                  string
 		leaveFirst, removeFirst serialized // by which side came first

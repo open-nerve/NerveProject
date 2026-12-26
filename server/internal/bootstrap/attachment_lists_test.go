@@ -54,6 +54,7 @@ func attachmentListRead(t *testing.T, w issueWorld, who, path string, status int
 }
 
 func TestAttachmentLists(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	comment := w.newComment(t, "bob", item)

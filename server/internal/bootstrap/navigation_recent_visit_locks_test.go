@@ -75,6 +75,7 @@ import (
 // first that fails ends the test, as a recording left waiting could hold
 // what the next one's probes look at.
 func TestRecordingARecentVisitTakesItsLocks(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	w := newIssueWorldOnRequests(t, dbURL, openPool(t, dbURL), func(*config.Config) {}, &requestQueries{})
 	item := w.newWorkItemIn(t, w.web, `{"name":"Visited"}`)

@@ -70,6 +70,7 @@ func (r growthRace) lastWrittenByAlice(t *testing.T) {
 // In either order no transaction holds Web while the second side waits,
 // and no membership of alice's ends.
 func TestADeactivationAndTheProjectSidesGrowthSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, add := range []bool{true, false} {
 		for _, ended := range []bool{false, true} {
@@ -162,6 +163,7 @@ func TestADeactivationAndTheProjectSidesGrowthSerialize(t *testing.T) {
 // project_lead_id, and no project is named Ops, where the creation first
 // leaves one. In either order no membership of alice's ends.
 func TestADeactivationAndACreationHeLeadsSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, creationFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("creation first %v", creationFirst), func(t *testing.T) {
@@ -263,6 +265,7 @@ const (
 // the lock her writes do: a deactivation that let acme go between the two would
 // leave the second nothing to wait for, and both would end.
 func TestTwoAdminsDeactivatedAtOnceLeaveAnAdmin(t *testing.T) {
+	t.Parallel()
 	for _, at := range []struct {
 		name    string
 		holding func(store *workspacepg.Store, g *gate) workspaceapp.AllMembershipsEnder

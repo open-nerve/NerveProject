@@ -16,6 +16,7 @@ import (
 // A rejected request must not hide a newly enqueued job or a replaced payload.
 // Worker progress and periodic scheduling must not look like request writes.
 func TestRegistrationRowsSeeRequestJobs(t *testing.T) {
+	t.Parallel()
 	t.Run("declared request kinds", func(t *testing.T) {
 		if kinds := slices.Concat(identity.EnqueuedKinds(), issue.EnqueuedKinds(), planning.EnqueuedKinds(), notification.EnqueuedKinds(), navigation.EnqueuedKinds()); !slices.Contains(kinds, "issue.crawl_link") || !slices.Contains(kinds, "issue.delete_rows") || !slices.Contains(kinds, "planning.delete_rows") ||
 			!slices.Contains(kinds, "planning.crawl_link") || !slices.Contains(kinds, "notification.delete_rows") || !slices.Contains(kinds, "notification.fanout") || !slices.Contains(kinds, "navigation.delete_rows") {

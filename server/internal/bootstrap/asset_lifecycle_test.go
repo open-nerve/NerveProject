@@ -20,6 +20,7 @@ import (
 )
 
 func TestAssetLifetimeFollowsApp(t *testing.T) {
+	t.Parallel()
 	assetLifetimeFollowsApp(t, func(*config.Config) {})
 }
 
@@ -95,7 +96,7 @@ func assetLifetimeFollowsApp(t *testing.T, configure func(*config.Config)) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(a.close)
+				closeAtEnd(t, a)
 				var stop func()
 				base, stop = runBuiltAppWithStop(t, a)
 				// The app answers /healthz while River still starts in the
@@ -121,6 +122,7 @@ func assetLifetimeFollowsApp(t *testing.T, configure func(*config.Config)) {
 }
 
 func TestAssetLifetimeIsolationAndRestart(t *testing.T) {
+	t.Parallel()
 	cfg := testConfig(t, unreachableDB, false)
 	cfg.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM)
 	first := buildApp(t, cfg, migrations.FS())

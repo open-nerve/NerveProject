@@ -11,12 +11,14 @@ import (
 )
 
 func TestRawStorageRoutesAreExact(t *testing.T) {
+	t.Parallel()
 	a := buildApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	// Compare the whole router: an alias outside /static is not an exemption.
 	assertStorageDriverRoutes(t, a, "local")
 }
 
 func TestRawStorageUnsignedAndUnknownPaths(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	noRedirect := *client
 	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

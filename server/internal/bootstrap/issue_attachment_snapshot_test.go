@@ -12,6 +12,7 @@ import (
 )
 
 func TestIssueAttachmentProjectionSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"detail", "identifier", "children"} {
 		t.Run(kind, func(t *testing.T) {
 			trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: "AttachmentCounts"}
@@ -90,6 +91,7 @@ func TestIssueAttachmentProjectionSnapshot(t *testing.T) {
 }
 
 func TestIssueAttachmentProjectionHiddenBeforeCounterFailure(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	if _, err := w.pool.Exec(t.Context(), "ALTER TABLE file_assets RENAME TO unavailable_issue_assets"); err != nil {

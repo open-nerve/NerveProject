@@ -29,6 +29,7 @@ func collaborationRequest(actor, method string, target func(*testing.T, issueWor
 }
 
 func TestCommentAndIssueDeletionSerialize(t *testing.T) {
+	t.Parallel()
 	var id uuid.UUID
 	var beforeActivities string
 	prepare := func(t *testing.T, w issueWorld) {
@@ -69,6 +70,7 @@ func TestCommentAndIssueDeletionSerialize(t *testing.T) {
 }
 
 func TestCommentAndReactionsSerialize(t *testing.T) {
+	t.Parallel()
 	for _, removeComment := range []bool{false, true} {
 		for _, removeReaction := range []bool{false, true} {
 			name := fmt.Sprintf("delete_comment=%t/remove_reaction=%t", removeComment, removeReaction)
@@ -167,6 +169,7 @@ func TestCommentAndReactionsSerialize(t *testing.T) {
 }
 
 func TestCommentWritesAndArchivalSerialize(t *testing.T) {
+	t.Parallel()
 	for _, project := range []bool{false, true} {
 		for _, operation := range []string{"create", "edit", "delete"} {
 			t.Run(fmt.Sprintf("project=%t/%s", project, operation), func(t *testing.T) {

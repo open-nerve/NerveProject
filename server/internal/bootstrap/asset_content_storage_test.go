@@ -17,6 +17,7 @@ import (
 // All six issue/comment/draft purposes cross real storage and owner APIs. SQL
 // only observes facts; no normal fixture row or binding is written directly.
 func TestContentStorageContract(t *testing.T) {
+	t.Parallel()
 	for _, driver := range []string{"local", "s3"} {
 		t.Run(driver, func(t *testing.T) {
 			w, _ := newImageStorageWorld(t, driver)

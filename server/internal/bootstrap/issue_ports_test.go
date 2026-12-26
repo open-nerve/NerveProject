@@ -26,6 +26,7 @@ func (f *fakeIssueProjects) ProjectIdentifiers(_ context.Context, workspaceID uu
 // over each project's id and identifier, in their order; an error as it
 // came, without identifiers.
 func TestIssueProjectsConvertsProjectIdentifiers(t *testing.T) {
+	t.Parallel()
 	acme, web, ops := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakeIssueProjects{identifiers: []project.IssueProjectIdentifier{{ID: web, Identifier: "WEB"}, {ID: ops, Identifier: "İŞ"}}}
 	p := issueProjects{projects: fake}
@@ -46,6 +47,7 @@ func TestIssueProjectsConvertsProjectIdentifiers(t *testing.T) {
 // issueWorkspaces hands issue workspace's answer to its read without a
 // lock: the workspace's id, found and the error as they came.
 func TestIssueWorkspacesConvertsWorkspacesAnswer(t *testing.T) {
+	t.Parallel()
 	acme := workspace.DirectoryEntry{ID: uuid.NewV7(), Timezone: "Asia/Shanghai"}
 	fake := &fakeWorkspaceDirectory{workspaces: map[string]workspace.DirectoryEntry{"acme": acme}}
 	d := issueWorkspaces{directory: fake}

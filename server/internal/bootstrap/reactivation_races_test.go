@@ -93,6 +93,7 @@ func idsOf(t *testing.T, pool *pgxpool.Pool) endedIDs {
 // changed is as it left it, bob's membership as the case says (as it was,
 // every column, when it stays ended), every other row as it was.
 func TestAReactivationFindsWhatChangedMeanwhile(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name, holds, waitsOn, change string
 		table                        string                       // the table of the row the other changes
@@ -166,6 +167,7 @@ func TestAReactivationFindsWhatChangedMeanwhile(t *testing.T) {
 // acme's row; such a lock shows up only as the wait for his membership
 // never being seen, PostgreSQL taking no tuple lock for the upgrade.
 func TestEachLockOfAReactivationIsItsStrength(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
 	ids := idsOf(t, pool)
@@ -212,6 +214,7 @@ func TestEachLockOfAReactivationIsItsStrength(t *testing.T) {
 // fails, and no row changes. Run again once the row is free, it reactivates
 // bob (README, M3 design 17.4).
 func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
+	alone(t, limitsAreShort)
 	url := pgtest.NewDatabase(t)
 	pool := endedMembers(t, url)
 	before := tableRows(t, pool, writtenInTheBackground)
@@ -254,6 +257,7 @@ func TestAnInterruptedReactivationChangesNothing(t *testing.T) {
 // rather than the transaction would wait for a second connection until the
 // command's context ends, after 5 seconds, and the command fail.
 func TestTheReactivationRunsOnItsTransactionsConnection(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	endedMembers(t, url)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -305,6 +309,7 @@ func endersOf(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) string {
 //
 // Each probe sees the one wait on its table that its order has.
 func TestReactivatingAndDeactivating(t *testing.T) {
+	t.Parallel()
 	t.Run("the reactivation first", func(t *testing.T) {
 		url := pgtest.NewDatabase(t)
 		pool := endedMembers(t, url)

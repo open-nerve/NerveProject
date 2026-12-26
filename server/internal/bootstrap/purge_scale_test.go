@@ -20,6 +20,7 @@ import (
 // deleting nothing or reusing a historical completed job cannot satisfy these
 // observations.
 func TestPurgeScale(t *testing.T) {
+	alone(t, timesItself)
 	if os.Getenv("NERVE_PURGE_SCALE") != "1" {
 		t.Skip("NERVE_PURGE_SCALE=1 required: default skip is not scale validation")
 	}
@@ -68,7 +69,7 @@ func TestPurgeScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	var role, jit, mode string
 	var ownsTable bool
 	if err := a.pool.QueryRow(pgtest.Soon(t), `SELECT current_user,current_user=pg_get_userbyid(relowner),current_setting('jit'),current_setting('plan_cache_mode') FROM pg_class WHERE oid='issues'::regclass`).Scan(&role, &ownsTable, &jit, &mode); err != nil || role != roles.serverName || ownsTable || jit != "off" || mode != "force_custom_plan" {

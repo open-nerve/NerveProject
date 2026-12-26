@@ -20,6 +20,7 @@ import (
 // are waited for before the deletion job is held
 // (followsDeletionsThroughTheJob).
 func TestFavoritesFollowTheirTargets(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, barriersOutlasted)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

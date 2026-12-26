@@ -30,6 +30,7 @@ import (
 //     makes dave, an admin, a member, carol an admin, herself an admin, and
 //     alice, acme's admin and Web's, a member.
 func TestTheRelativeRuleOnTheComposedApp(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	for _, step := range []struct {
 		name    string

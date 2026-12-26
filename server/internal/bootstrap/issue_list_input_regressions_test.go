@@ -13,6 +13,7 @@ import (
 // A canonical JSON name position containing NUL must be rejected before the
 // real PostgreSQL query can turn the client's cursor into an internal error.
 func TestIssueListNULCursor(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.newWorkItem(t)
 	path := "/api/v0/projects/" + w.web.String() + "/issues"
@@ -44,6 +45,7 @@ func TestIssueListNULCursor(t *testing.T) {
 // Literal fixture membership and timestamps drive first pages, real returned
 // continuation cursors, and a terminal empty page whose total must survive.
 func TestIssueListUUIDGroupKeySpellings(t *testing.T) {
+	t.Parallel()
 	f := seedListGroups(t)
 	project := "/api/v0/projects/" + f.w.web.String() + "/issues"
 	cases := []struct {

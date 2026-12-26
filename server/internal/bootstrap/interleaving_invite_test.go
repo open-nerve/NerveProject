@@ -170,6 +170,7 @@ func (r inviteRace) resetAlice(ctx context.Context, passwords identityapp.Passwo
 // invitation. The creation first holds the row; the reset waits, and the
 // invitation stays: it belongs to acme, not to her credential (3.8).
 func TestInvitingAndResettingThePassword(t *testing.T) {
+	t.Parallel()
 	for _, inviteFirst := range []bool{true, false} {
 		name := map[bool]string{true: "the creation first", false: "the reset first"}[inviteFirst]
 		t.Run(name, func(t *testing.T) {
@@ -225,6 +226,7 @@ func TestInvitingAndResettingThePassword(t *testing.T) {
 // has to insert: a deadlock (40P01). None, whichever goes first. The same
 // for one address in both, in both orders.
 func TestInvitingOverlappingBatches(t *testing.T) {
+	t.Parallel()
 	w, x, y := "wendy@example.com", "xavier@example.com", "yvonne@example.com"
 	for _, tt := range []struct {
 		name         string

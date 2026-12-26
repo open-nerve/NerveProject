@@ -88,6 +88,7 @@ func mixedEvents() []shared.Event {
 // called once, in its place, with its events in their order; a subscriber none
 // of whose types is published is not called.
 func TestDispatcherPublishAllOrder(t *testing.T) {
+	t.Parallel()
 	type key struct{}
 	c := &batchCalls{ctx: context.WithValue(t.Context(), key{}, "transaction")}
 	if err := mixedDispatcher(t, c).PublishAll(c.ctx, mixedEvents()); err != nil {
@@ -103,6 +104,7 @@ func TestDispatcherPublishAllOrder(t *testing.T) {
 // of Handle subscribers, at the event it fails on; at a HandleAll subscriber,
 // before the subscribers after it.
 func TestDispatcherPublishAllStopsAtFirstError(t *testing.T) {
+	t.Parallel()
 	cause := errors.New("database failure")
 	for _, tt := range []struct {
 		fail string
@@ -129,6 +131,7 @@ func TestDispatcherPublishAllStopsAtFirstError(t *testing.T) {
 // Every event's type is checked before any delivery: one undeclared type
 // refuses the whole publication and no subscriber is called.
 func TestDispatcherPublishAllChecksEveryTypeFirst(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"unknown", ""} {
 		c := &batchCalls{ctx: t.Context()}
 		events := append(mixedEvents(), batchEvent(kind, "bad"))
@@ -144,6 +147,7 @@ func TestDispatcherPublishAllChecksEveryTypeFirst(t *testing.T) {
 // With Handle subscribers only, PublishAll(events) is exactly Publish of each
 // event in turn: the same calls in the same order, and the same first error.
 func TestDispatcherPublishAllOfHandleSubscribersIsEachPublishInTurn(t *testing.T) {
+	t.Parallel()
 	failure := errors.New("subscriber failure")
 	register := func(c *batchCalls) *dispatcher {
 		d, err := newDispatcher([]string{"x", "y", "w"}, []shared.EventSubscriber{
@@ -176,6 +180,7 @@ func TestDispatcherPublishAllOfHandleSubscribersIsEachPublishInTurn(t *testing.T
 // Publish(e) is PublishAll([e]): it reaches a HandleAll subscriber with a
 // one-event slice, in its place, and skips one that does not take its type.
 func TestDispatcherPublishReachesAHandleAllSubscriber(t *testing.T) {
+	t.Parallel()
 	c := &batchCalls{ctx: t.Context()}
 	d := mixedDispatcher(t, c)
 	if err := d.Publish(c.ctx, batchEvent("y", "y1")); err != nil {
@@ -193,6 +198,7 @@ func TestDispatcherPublishReachesAHandleAllSubscriber(t *testing.T) {
 // Each handler owns its events, the slice a HandleAll subscriber gets as well:
 // what one handler changes, no later handler and not the caller sees.
 func TestDispatcherPublishAllCopiesEachEvent(t *testing.T) {
+	t.Parallel()
 	ids, actor, oldID, at := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}, uuid.NewV7(), uuid.NewV7(), time.Now().UTC()
 	// Each call owns independent pointers, so that aliasing cannot mask a mutation.
 	event := func(n int) shared.Event {

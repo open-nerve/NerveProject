@@ -7,6 +7,7 @@ import (
 )
 
 func TestAttachmentListsNoWritesOrStorageIO(t *testing.T) {
+	t.Parallel()
 	var storage *imageStorageCalls
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) {
 		storage = &imageStorageCalls{assetStore: c.store}

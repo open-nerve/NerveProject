@@ -54,6 +54,7 @@ func (c *steppedClock) advance(d time.Duration) { c.at = c.at.Add(d) }
 // a second, the run reading it as today: once before the modules, once
 // before each batch, never for a share.
 func TestExpireLogsGiveEachModuleItsShare(t *testing.T) {
+	t.Parallel()
 	run := func(runtimeNow func() time.Time, budget time.Duration, first, second *scriptedLogs) error {
 		return newExpireLogs([]expiringLogs{{"first", first, time.Hour}, {"second", second, time.Hour}}, stoppedClock{}, runtimeNow, 1000, budget).
 			Execute(t.Context())
@@ -113,6 +114,7 @@ func TestExpireLogsGiveEachModuleItsShare(t *testing.T) {
 // ending as it reads the clock; the second's batch cut by the budget's
 // context, 50 ms that this one waits, ends the run with that batch.
 func TestExpireLogsGoOnPastAModulesError(t *testing.T) {
+	t.Parallel()
 	first, second := errors.New("the first's batch failed"), errors.New("the second's batch failed")
 	failing := func(err error) *scriptedLogs {
 		return &scriptedLogs{answer: func(context.Context, int) (int, error) { return 0, err }}
@@ -160,6 +162,7 @@ func TestExpireLogsGoOnPastAModulesError(t *testing.T) {
 // half an hour back. A bound on the real clock would keep both, ten days
 // ahead of it; one at webhook.log_retention would keep both too.
 func TestExpireLogsKeepTheAuditRetentionOnTheBusinessClock(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	cfg := testConfig(t, url, false)

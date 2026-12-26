@@ -204,6 +204,7 @@ func noRowLastWrittenBy(t *testing.T, pool *pgxpool.Pool, keys []foreignKey, id,
 // is of his writing before, so a deletion that kept a row's writer would
 // show.
 func TestDeletingAProjectLeavesNoUndeletedRowUnderIt(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, ops := twoProjects(t)
 	gone := deletedWorkItem(t, contract, base, pool, alice, aliceID, web)
 	goneKeys := keysTo(t, pool, "issues")
@@ -285,6 +286,7 @@ func TestDeletingAProjectLeavesNoUndeletedRowUnderIt(t *testing.T) {
 // (TestDeletingAProjectLeavesNoUndeletedRowUnderIt). Ops' own relation, of
 // its Seeded to its Blocker, stays as it was.
 func TestDeletingAProjectDeletesItsWorkItemsRelationsEitherWay(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, aliceID, web, ops := twoProjects(t)
 	const items = "SELECT id FROM issues WHERE project_id = $1 ORDER BY sequence_id"
 	webItems, opsItems := queryIDs(t, pool, items, web), queryIDs(t, pool, items, ops)
@@ -342,6 +344,7 @@ func TestDeletingAProjectDeletesItsWorkItemsRelationsEitherWay(t *testing.T) {
 // seen while another table's commit is refused, wherever it comes in the
 // deletion.
 func TestAProjectDeletionRefusedAtItsCommitChangesNoRow(t *testing.T) {
+	t.Parallel()
 	contract, base, pool, alice, _, web, ops := twoProjects(t)
 	keys := keysTo(t, pool, "projects")
 	rowsOf := func() []string {

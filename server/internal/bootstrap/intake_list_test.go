@@ -172,6 +172,7 @@ func rowIntakeIs(t *testing.T, what string, row intakeRow, want *answeredIntake)
 // naming Target to alice and nothing to walt; Accepted and Adopted are
 // listed, archived or not; to walt, Adopted has no parent and no sub-item.
 func TestListingTheIntakeThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)

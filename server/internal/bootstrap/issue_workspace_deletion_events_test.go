@@ -20,6 +20,7 @@ import (
 // Old's real pending task keeps its identity and request audit. Only projects
 // locked by this workspace request appear in its event, in ascending order.
 func TestWorkspaceDeletionPublishesOnlyLockedProjects(t *testing.T) {
+	t.Parallel()
 	// Old's worker stays at its barrier while the workspace's deletion jobs
 	// complete, the notifications' snoozing until their work items are gone.
 	w := newIssueWorldWith(t, barriersOutlasted)
@@ -145,6 +146,7 @@ func TestWorkspaceDeletionPublishesOnlyLockedProjects(t *testing.T) {
 }
 
 func TestWorkspaceDeletionEmptyAndPublicationFailure(t *testing.T) {
+	t.Parallel()
 	for _, failure := range []string{"", "subscriber", "InsertTx"} {
 		t.Run(failure, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -195,6 +197,7 @@ func TestWorkspaceDeletionEmptyAndPublicationFailure(t *testing.T) {
 // A late subscriber fails after real task insertion and all M3 project writes.
 // Both workspaces' full catalog and stable request-task identities roll back.
 func TestWorkspaceDeletionSubscriberRollsBackFullCatalog(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	registerAccount(t, w.contract, w.base, "member@example.com")
 	deleted := seedWorkspace(t, w.contract, w.base, w.pool, w.tokens["alice"], "deleted")

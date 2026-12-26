@@ -81,6 +81,7 @@ func (w issueWorld) deletedWith(t *testing.T, table string, id uuid.UUID, since 
 // project.not_found, or issue.not_found for the change, and it wrote
 // nothing; the rows there were are deleted.
 func TestAWorkItemsWriteAndDeletingItsProjectOrWorkspaceSerialize(t *testing.T) {
+	t.Parallel()
 	for _, iw := range []struct {
 		itemWrite
 		written int // the rows of Web's work-item side once it has written
@@ -122,6 +123,7 @@ func TestAWorkItemsWriteAndDeletingItsProjectOrWorkspaceSerialize(t *testing.T) 
 // four, by alice, at its one moment, no earlier than the change's commit:
 // it read its clock under the lock it took once the change had committed.
 func TestDeletingAWorkItemAndChangingItSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, aWorkItem, "deleted", deletesIssue("alice", nil), "changed", changesIssue("bob", named("Mend")), func(t *testing.T,
 		w issueWorld, deletedFirst bool, deleted, changed exchange) {
 		w.answered(t, deleted, http.StatusNoContent)

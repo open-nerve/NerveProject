@@ -16,6 +16,7 @@ import (
 // Ignoring a parse error, dropping the loaded allowlist or version, and
 // widening /32 to /8 each change a real constructor/GET result below.
 func TestNewOutbound(t *testing.T) {
+	t.Parallel()
 	t.Run("invalid direct config", func(t *testing.T) {
 		for _, value := range []string{"broken", "127.0.0.1", "::1/129"} {
 			t.Run(value, func(t *testing.T) {

@@ -25,6 +25,7 @@ import (
 // module is given its transactions apart (app_modules.go), so each has a
 // write here.
 func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = time.Second })
 	w.changeProject(t, w.web, `{"cycle_view":true,"issue_views_view":true}`)
 	item := w.newWorkItem(t) // whose creation notifies bob
@@ -78,6 +79,7 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 // have database.lock_timeout; the webhooks' deliveries', the files' cleanup's
 // and an administrator's command's have none, and wait as long as they may.
 func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewEmptyDatabase(t))
 	tx := newTransactions(pool, testDatabaseConfig)
 	for _, tt := range []struct {
@@ -103,6 +105,7 @@ func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
 // statement, on a row of the caller's own (M2 design 6.4). No read answers
 // it: it takes no lock (transactions.snapshots).
 func TestTheWritesMayAnswerServerBusyAndNoReadDoes(t *testing.T) {
+	t.Parallel()
 	var silent, reads []string
 	for _, op := range apitest.Load(t).Operations() {
 		switch busy := slices.Contains(op.Problems, "server_busy"); {

@@ -62,6 +62,7 @@ func intakeBreaks(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) (int, []s
 // parent, sub-item or relation, 422. The accepted one goes into Sprint
 // and the module Login, becomes Ordinary's parent and is related to it.
 func TestTheIntakeRowAndTheTriageStateGoTogether(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

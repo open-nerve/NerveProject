@@ -91,6 +91,7 @@ func (e memberEnding) check(t *testing.T, w memberWorld) {
 //     member's, 15, the lesser of its 20 and his workspace role (3.5,
 //     3.6 convention 6), made when it was.
 func TestRemovingAProjectMember(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	daves := w.membership(t, w.web, "dave")
 	made := rowJSON(t, w.pool, "project_members", daves)["created_at"]

@@ -9,6 +9,7 @@ import (
 )
 
 func TestPurgeCursorOutputCodec(t *testing.T) {
+	t.Parallel()
 	valid := purgeResult{Cursor: purgeCursor{Version: 1, Module: "issue", Table: "issues", After: uuid.New(), Cutoff: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}, Scanned: 2, Deleted: 1, Blocked: 1}
 	raw, err := encodePurgeOutput(valid)
 	if err != nil {

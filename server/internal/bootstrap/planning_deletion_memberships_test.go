@@ -90,6 +90,7 @@ func (w issueWorld) wantDeletionEvent(t *testing.T, received []shared.Event, kin
 // cycle as any work item in none (T6's 500 before the subscriber): null
 // changes nothing, Next joins it.
 func TestDeletingACycleTakesItsWorkItemsOut(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint, next, empty := w.newCycle(t, "alice", `{"name":"Sprint"}`), w.newCycle(t, "alice", `{"name":"Next"}`), w.newCycle(t, "alice", `{"name":"Empty"}`)
@@ -153,6 +154,7 @@ func TestDeletingACycleTakesItsWorkItemsOut(t *testing.T) {
 // modules as any work item (T7's 500 before the subscriber): Billing alone
 // changes nothing, none takes it out of Billing.
 func TestDeletingAModuleTakesItsWorkItemsOut(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	auth, billing, empty := w.newModule(t, `{"name":"Auth"}`), w.newModule(t, `{"name":"Billing"}`), w.newModule(t, `{"name":"Empty"}`)

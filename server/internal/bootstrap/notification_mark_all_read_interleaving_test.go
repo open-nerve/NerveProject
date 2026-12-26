@@ -110,6 +110,7 @@ func (w issueWorld) bobsOf(t *testing.T, item uuid.UUID) []string {
 // batch marks the rows committed when it reads, of an event no later than
 // that moment (re-84 I2).
 func TestMarkAllReadPassesOverTheNotificationsAWorkItemsDeletionHolds(t *testing.T) {
+	t.Parallel()
 	w := newHeldFanoutWorld(t, func(*config.Config) {})
 	settle := func() {
 		t.Helper()
@@ -224,6 +225,7 @@ func TestMarkAllReadPassesOverTheNotificationsAWorkItemsDeletionHolds(t *testing
 // mark-all-read that reads the projects once Ops is deleted reads none of
 // its notifications (spec 2.5).
 func TestMarkAllReadAndAProjectsDeletionOfItsNotifications(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(*config.Config) {})
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")
 	w.makeMember(t, "bob", ops, shared.RoleMember)

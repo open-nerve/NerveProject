@@ -19,6 +19,7 @@ import (
 // Hold its first table before the full barrier, so a background waiter is
 // present before the HTTP request is sent, independent of startup timing.
 func TestIssueLockProbeWithConcurrentPurge(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Cleanup.PurgeInterval = time.Second })
 	for _, iw := range issueWrites {
 		if iw.op != "updateIssueComment" {
@@ -92,6 +93,7 @@ func waitForPurgeBehind(t *testing.T, pool *pgxpool.Pool, holder uint32, queryNa
 // A finished observed query/transaction cannot lend its identity to the next
 // user of the same connection, even when that user really waits for a lock.
 func TestRequestLockProbeClearsIdentityBeforeConnectionReuse(t *testing.T) {
+	t.Parallel()
 	source := poolOfOne(t, pgtest.NewDatabase(t))
 	observer, err := pgxpool.New(t.Context(), source.Config().ConnString())
 	if err != nil {
@@ -154,6 +156,7 @@ func TestRequestLockProbeClearsIdentityBeforeConnectionReuse(t *testing.T) {
 // historical transient PID. The request must first wait for its project, then
 // reach the downstream fixture before we inspect its held locks and writes.
 func TestRequestLockProbeWaitsForItsFixtureAfterUpstreamProject(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	var write issueWrite
 	for _, candidate := range issueWrites {

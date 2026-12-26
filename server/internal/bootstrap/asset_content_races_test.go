@@ -14,6 +14,7 @@ import (
 )
 
 func TestContentAssetRaces(t *testing.T) {
+	t.Parallel()
 	for _, cancelAtLast := range []bool{false, true} {
 		t.Run(fmt.Sprintf("reverse references cancel=%t", cancelAtLast), func(t *testing.T) {
 			w := newObservedIssueWorldWith(t, func(c *config.Config) {

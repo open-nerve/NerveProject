@@ -180,7 +180,7 @@ func notificationJobsForTest(pool *pgxpool.Pool, cfg config.Config) []jobs.Job {
 func waitForFanouts(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
-	var nudged time.Time
+	var nudge time.Time // the next
 	for {
 		var left string
 		if err := pool.QueryRow(pgtest.Soon(t), `SELECT coalesce(string_agg(format('%s %s attempt %s errors %s', id, state, attempt, coalesce(to_json(errors)::text, '[]')), E'\n' ORDER BY id), '')
@@ -193,9 +193,9 @@ func waitForFanouts(t *testing.T, pool *pgxpool.Pool) {
 		if time.Now().After(deadline) {
 			t.Fatalf("notification fan-outs not completed within 15s:\n%s", left)
 		}
-		if time.Since(nudged) >= river.FetchCooldownDefault {
+		if !time.Now().Before(nudge) {
 			nudgeFanouts(t, pool)
-			nudged = time.Now()
+			nudge = time.Now().Add(river.FetchCooldownDefault)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

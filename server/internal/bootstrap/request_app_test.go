@@ -80,7 +80,7 @@ func startObservedApp(t *testing.T, cfg config.Config, r *requestQueries) string
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	return runBuiltApp(t, a)
 }
 func newObservedIssueWorld(t *testing.T) issueWorld {
@@ -90,7 +90,7 @@ func newObservedIssueWorld(t *testing.T) issueWorld {
 func newObservedIssueWorldWith(t *testing.T, configure func(*config.Config)) issueWorld {
 	t.Helper()
 	url := pgtest.NewDatabase(t)
-	return newIssueWorldOnRequests(t, url, openPool(t, url), func(cfg *config.Config) { configure(cfg); cfg.Issue.TrimVersionsInterval = 2 * time.Second }, &requestQueries{})
+	return newIssueWorldOnRequests(t, url, openPool(t, url), func(cfg *config.Config) { cfg.Issue.TrimVersionsInterval = 2 * time.Second; configure(cfg) }, &requestQueries{})
 }
 
 // Select only among the 200 HTTP requests in this burst, before inspecting
@@ -122,6 +122,7 @@ func requestBurstBlocked(t *testing.T, pool *pgxpool.Pool, probes []*requestProb
 // The live HTTP request uses the app's JWT authentication, shared pool, gate
 // and workers. Its identity must not be supplied by another row waiter.
 func TestFullAppRequestProbe(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	item := w.newWorkItem(t)
 	held := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
@@ -159,6 +160,7 @@ func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestPro
 }
 
 func TestRequestPoolPreservesProductionConfiguration(t *testing.T) {
+	t.Parallel()
 	cfg := config.DatabaseConfig{URL: pgtest.NewDatabase(t), MaxConns: 10}
 	r := &requestQueries{}
 	pool, err := r.pool(t.Context(), cfg)

@@ -14,6 +14,7 @@ import (
 )
 
 func TestCommentAssetsRollback(t *testing.T) {
+	t.Parallel()
 	for _, edit := range []bool{false, true} {
 		for _, stage := range []string{"comment", "second asset", "commit", "subscriber"} {
 			t.Run(fmt.Sprintf("edit=%t/%s", edit, stage), func(t *testing.T) {
@@ -111,6 +112,7 @@ func TestCommentAssetsRollback(t *testing.T) {
 }
 
 func TestCommentAssetsUnchangedLegacyReference(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	c := w.newComment(t, "bob", item)

@@ -12,6 +12,7 @@ import (
 )
 
 func TestAssetCompleteRaces(t *testing.T) {
+	t.Parallel()
 	for _, failLoser := range []bool{false, true} {
 		t.Run(fmt.Sprintf("loser external failure=%t", failLoser), func(t *testing.T) {
 			attempts := make(chan *assetSealAttempt, 2)
@@ -70,6 +71,7 @@ func TestAssetCompleteRaces(t *testing.T) {
 }
 
 func TestAssetCompleteRechecksHost(t *testing.T) {
+	t.Parallel()
 	attempts := make(chan *assetSealAttempt, 1)
 	w, store := newAssetCompleteWorld(t, func(c *assetComponents) { c.sealing.Sealer = controlledAssetSeal(c.store, attempts) })
 	item := w.newWorkItemBy(t, "bob", w.web, `{"name":"Still visible after demotion"}`)

@@ -52,6 +52,7 @@ func typesOf(rows []listedDelivery) []string {
 //     for wanda to change that webhook's URL before it answers 200. The webhook is wanda's, the row alice's, for
 //     whom it was rendered: alice lists it, wanda none.
 func TestWebhookLogsAreTheRenderingOwnersAndATakeoverStartsAnew(t *testing.T) {
+	t.Parallel()
 	w := oneWorkerWorld(t)
 	plans := createdProjectFrom(t, w.contract, w.base, w.tokens["alice"], "acme", `{"name":"Plans","identifier":"PLN","network":0}`)
 	hers, wandas := newReceiver(t, answers(http.StatusOK, "")), newReceiver(t, answers(http.StatusOK, ""))

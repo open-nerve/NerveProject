@@ -138,6 +138,7 @@ func retentionCheck(t *testing.T, w issueWorld, item uuid.UUID, want []uuid.UUID
 }
 
 func TestTrimVersionsSerializesWithDescriptionWrites(t *testing.T) {
+	t.Parallel()
 	for _, first := range []string{"request", "trim"} {
 		t.Run(first+"_first", func(t *testing.T) {
 			w := newRetentionWorld(t)
@@ -193,6 +194,7 @@ func TestTrimVersionsSerializesWithDescriptionWrites(t *testing.T) {
 }
 
 func TestTrimVersionsSerializesWithProjectDeletion(t *testing.T) {
+	t.Parallel()
 	for _, first := range []string{"request", "trim"} {
 		t.Run(first+"_first", func(t *testing.T) {
 			w := newRetentionWorld(t)

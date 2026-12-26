@@ -13,6 +13,7 @@ import (
 )
 
 func TestImageReferenceRetention(t *testing.T) {
+	t.Parallel()
 	t.Run("four_ages_and_all_reverse_references", func(t *testing.T) {
 		w := newImageRetentionWorld(t)
 		blocked := w.group(t, "blockedimages", true)

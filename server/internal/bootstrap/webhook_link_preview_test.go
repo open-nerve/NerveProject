@@ -47,6 +47,7 @@ func crawlBlocked(metadata shared.LinkMetadata, link answeredLink) bool {
 //     crawled as blocked, not as failed, which it would be were the
 //     address admitted and its dial to fail.
 func TestTheLinkPreviewNeverGetsTheWebhookAllowList(t *testing.T) {
+	t.Parallel()
 	if cfg := testConfig(t, unreachableDB, false); !slices.Equal(cfg.Webhook.AllowCIDRs, []string{"127.0.0.1/32"}) || len(cfg.Outbound.AllowCIDRs) != 0 {
 		t.Fatalf("testConfig allows webhooks %v and the link preview %v; this test reads 127.0.0.1/32 and none", cfg.Webhook.AllowCIDRs,
 			cfg.Outbound.AllowCIDRs)

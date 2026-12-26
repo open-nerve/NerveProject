@@ -17,6 +17,7 @@ import (
 // Images enter through authenticated preparation, real PUT and completion.
 // This tests the owner API, not just the asset binding port in isolation.
 func TestProfileImages(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	avatar := uploadedAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "avatar.png", "image/png", data).Asset.ID

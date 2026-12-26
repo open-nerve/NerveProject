@@ -10,6 +10,7 @@ import (
 // Every response of the wired app carries the security headers of the fixed
 // chain (M2 design 8.3): pages, probes, API answers and API problems.
 func TestSecurityHeadersOnEveryResponse(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	want := map[string]string{"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY"}
 	for _, path := range []string{"/", "/settings/profile/general", "/healthz", "/api/v0/instance", "/api/v0/nope", "/api/v0/me"} {
@@ -30,6 +31,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 // The CSP is the web UI's, on its pages only (M2 design 8.3): the probes and
 // the API's answers have none.
 func TestOnlyPagesHaveAContentSecurityPolicy(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	for _, tt := range []struct {
 		path string
@@ -61,6 +63,7 @@ func TestOnlyPagesHaveAContentSecurityPolicy(t *testing.T) {
 // UI's files keep their own caching: index.html is revalidated, a hashed
 // asset kept for good.
 func TestOnlyAPIResponsesAreNotStored(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	for _, tt := range []struct{ path, want string }{
 		{"/api/v0/instance", "no-store"},
@@ -85,6 +88,7 @@ func TestOnlyAPIResponsesAreNotStored(t *testing.T) {
 
 // The answer that holds a new personal access token is not stored either.
 func TestACreatedTokenIsNotStored(t *testing.T) {
+	t.Parallel()
 	contract, base, token := accountApp(t, "cache@example.com")
 	req := newRequest(t, http.MethodPost, base+"/api/v0/me/api-tokens", token, []byte(`{"label":"cache"}`))
 

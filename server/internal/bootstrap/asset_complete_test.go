@@ -65,6 +65,7 @@ func assetTestPNG(t *testing.T) []byte {
 // A response-only implementation cannot satisfy the signed GET, database
 // proof, repeated-call audit and old PUT assertions against real local bytes.
 func TestAssetCompleteRealBytes(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	for _, tc := range []struct {
@@ -119,6 +120,7 @@ func TestAssetCompleteRealBytes(t *testing.T) {
 }
 
 func TestAssetCompleteRefusalsPreserveRecovery(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	for _, tc := range []struct {
 		name   string

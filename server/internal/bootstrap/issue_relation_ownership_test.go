@@ -21,6 +21,7 @@ import (
 // The tombstoned project can retain live issues and relations while its deletion
 // is pending. Neither role nor storage direction may reveal that window.
 func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
+	t.Parallel()
 	for _, reverse := range []bool{false, true} {
 		t.Run(map[bool]string{false: "stored from live", true: "stored from deleted"}[reverse], func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -84,6 +85,7 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 // The live deleteIssue composition must use the new ownership port too. The
 // pending project's relation keeps its old audit until that project handles it.
 func TestLiveIssueDeletionLeavesRelationToEarlierProject(t *testing.T) {
+	t.Parallel()
 	for _, reverse := range []bool{false, true} {
 		t.Run(fmt.Sprint(reverse), func(t *testing.T) {
 			var business clock.Offset

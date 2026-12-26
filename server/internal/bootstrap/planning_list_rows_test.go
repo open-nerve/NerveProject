@@ -87,6 +87,7 @@ func frozenAs(counts planningdomain.Counts, at time.Time) *planningdomain.Frozen
 // is answered them. Each row's numbers are those of the cycle's progress
 // for the same caller.
 func TestListCyclesWithCountsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.adminGuest(t)
@@ -191,6 +192,7 @@ func TestListCyclesWithCountsThroughTheApp(t *testing.T) {
 // guest, counts only his own. Each row's counts are those of the module's
 // progress for the same caller.
 func TestListModulesWithCountsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	w.adminGuest(t)
@@ -262,6 +264,7 @@ func (d probedStats) CycleAssignees(ctx context.Context, projectID uuid.UUID, id
 // A5), in its one read-only snapshot with the project's facts and its
 // states' groups.
 func TestPlanningListsReadEachPageOnceInOneSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"cycle_view":true,"module_view":true}`, http.StatusOK)
 	for _, name := range []string{"One", "Two", "Three"} {

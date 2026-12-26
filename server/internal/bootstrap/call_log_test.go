@@ -141,6 +141,7 @@ func tracedRequest(t *testing.T, id, agent, method, url, token, body string) *ht
 // one, between readings of it before and after. Registering and signing in,
 // public, are not logged.
 func TestAPICallsOfSessionsAndTokensAreLogged(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
 	cfg.Clock.Offset = 48 * time.Hour
@@ -240,6 +241,7 @@ func tokenIDOf(id *uuid.UUID) string {
 // The first session sends a read, handed to the log and not kept, and the
 // marker. Nothing was dropped, to the writer's stop either.
 func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
+	t.Parallel()
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
@@ -312,6 +314,7 @@ func TestTheCallLogSkipsWhatItCannotSee(t *testing.T) {
 // layer from the statement to the answer has to hand it on: one that kept
 // only the error's text (%v) would make this a 500.
 func TestACallWhoseClientLeftWhileItWaitedIsLoggedAs499(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	waitForStartupRuns(t, w.pool) // of the jobs, which wait for a project's row too
 	for _, tt := range []struct {

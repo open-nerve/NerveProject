@@ -37,6 +37,7 @@ import (
 // project left; and acme's member a member of other's project. Each pass
 // answers some accounts allowed, some own-only and some refused.
 func TestDecideManyIsAuthorizeOnTheMatrixSeed(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	s := d.seeded.in(t)
 	pool := openPool(t, pgtest.NewDatabaseFrom(t, d.url))
@@ -126,6 +127,7 @@ func (f *fakeProjectAccessMany) ProjectFactsMany(_ context.Context, projectID uu
 // accessProjectsMany hands access project's answer to the same question:
 // the facts converted, the roles, found and the error as they came.
 func TestAccessProjectsManyConvertsProjectsAnswer(t *testing.T) {
+	t.Parallel()
 	web, gone, acme, alice, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	roles := map[uuid.UUID]shared.Role{alice: shared.RoleGuest}
 	fake := &fakeProjectAccessMany{facts: map[uuid.UUID]project.AccessFactsMany{web: {WorkspaceID: acme, Public: true, GuestViewAll: true,

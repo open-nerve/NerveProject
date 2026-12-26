@@ -81,6 +81,7 @@ func (w issueWorld) firstUnderTheOther(t *testing.T, under, over uuid.UUID) {
 // among them, seven, by alice, at its one moment, no earlier than the
 // addition's commit.
 func TestDeletingAWorkItemAndPuttingAnotherUnderItSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, webWorkItems("Up", "Part"), "deleted", deletesNamed("alice", "Up"), "added", addsUnder("bob", "Part", "Up"),
 		func(t *testing.T, w issueWorld, deletedFirst bool, deleted, added exchange) {
 			w.answered(t, deleted, http.StatusNoContent)
@@ -112,6 +113,7 @@ func TestDeletingAWorkItemAndPuttingAnotherUnderItSerialize(t *testing.T) {
 // is under the other, which is under none, and only the first writes a row
 // of a parent.
 func TestTwoMovesThatWouldMakeALoopSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, webWorkItems("A", "B"), "A under B", movesUnder("alice", "A", "B"), "B under A", movesUnder("bob", "B", "A"),
 		func(t *testing.T, w issueWorld, aFirst bool, ea, eb exchange) {
 			first, second, under, over := ea, eb, w.workItemNamed(t, "A"), w.workItemNamed(t, "B")
@@ -136,6 +138,7 @@ func TestTwoMovesThatWouldMakeALoopSerialize(t *testing.T) {
 // sub_issue_ids[0]. The first's work item is under the other, which is
 // under none, and only the first writes a row of a parent.
 func TestAddingSubItemsAndAMoveThatWouldMakeALoopSerialize(t *testing.T) {
+	t.Parallel()
 	inBothOrders(t, webWorkItems("A", "B"), "A added under B", addsUnder("alice", "A", "B"), "B moved under A", movesUnder("bob", "B", "A"),
 		func(t *testing.T, w issueWorld, addedFirst bool, added, moved exchange) {
 			under, over := w.workItemNamed(t, "A"), w.workItemNamed(t, "B")

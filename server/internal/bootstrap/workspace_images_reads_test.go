@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorkspaceImagesReadsAndRollback(t *testing.T) {
+	t.Parallel()
 	var signing *profileSigningFault
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) { signing = &profileSigningFault{assetStore: c.store}; c.store = signing })
 	data := assetTestPNG(t)

@@ -75,6 +75,7 @@ func counts(items []countedIssue) []string {
 // Shelved, which alice archives with Kept under it, takes none (409), but
 // lists Kept to bob, unarchived, under it, as getIssue answers it.
 func TestWorkItemsArePutUnderAWorkItem(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	root := w.newWorkItemIn(t, w.web, `{"name":"Root"}`)
 	top := w.newWorkItemIn(t, w.web, underParent("Top", root))
@@ -174,6 +175,7 @@ func TestWorkItemsArePutUnderAWorkItem(t *testing.T) {
 // neither to list nor to put a work item under: the very 404 of a work
 // item not there.
 func TestTheGuestRuleHoldsForSubItems(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	up := w.newWorkItemIn(t, w.web, `{"name":"Up"}`)

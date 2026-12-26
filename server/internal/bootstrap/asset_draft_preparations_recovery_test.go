@@ -16,6 +16,7 @@ import (
 )
 
 func TestDraftAssetPreparationsRecoverLostAnswer(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{"name":"Recovered"}}`)
 	other := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
@@ -90,6 +91,7 @@ func TestDraftAssetPreparationsRecoverLostAnswer(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsRecoverFailedCopy(t *testing.T) {
+	t.Parallel()
 	var armed atomic.Bool
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) {
 		base := c.sealing.Sealer
@@ -131,6 +133,7 @@ func TestDraftAssetPreparationsRecoverFailedCopy(t *testing.T) {
 }
 
 func TestDraftAssetPreparationsCompletedAndHistoricalImages(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	history, current, unused := draftAsset(t, w, d.ID, true), draftAsset(t, w, d.ID, true), draftAsset(t, w, d.ID, true)

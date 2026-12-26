@@ -43,6 +43,7 @@ type recheckCase struct {
 // made Ops' guest, is sent hers, the work item being one she created (the issue module's HiddenFrom over the creator
 // the work item's columns name); keith is sent his.
 func TestTheFanoutDecidesItsReceiversWhenItRuns(t *testing.T) {
+	t.Parallel()
 	w := newHeldFanoutWorld(t, func(*config.Config) {})
 	w.tokens["keith"] = registerAccount(t, w.contract, w.base, "keith@example.com").AccessToken
 	w.ids["keith"] = accountID(t, w.contract, w.base, w.tokens["keith"])

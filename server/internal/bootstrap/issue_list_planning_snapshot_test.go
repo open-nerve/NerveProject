@@ -31,6 +31,7 @@ var planningNameOrders = []planningNameOrder{
 // list answers c first. One transaction reads, the names after the other
 // directories and before the rows, and locks nothing.
 func TestListPlanningNamesSnapshot(t *testing.T) {
+	t.Parallel()
 	for _, kind := range planningNameOrders {
 		for _, shape := range []string{"FlatIssues", "GroupIssues", "SubgroupIssues"} {
 			t.Run(kind.order+"/"+shape, func(t *testing.T) {
@@ -85,6 +86,7 @@ func TestListPlanningNamesSnapshot(t *testing.T) {
 // statements of one list read, in each of the project's three forms and the
 // member's list, as the database is sent them.
 func TestListOtherOrdersReadNoPlanningNames(t *testing.T) {
+	t.Parallel()
 	trace := &attachmentSnapshotTrace{gate: newGate(), pauseSQL: "NoSuchStatement"}
 	w := attachmentSnapshotWorld(t, trace)
 	w.newWorkItem(t)

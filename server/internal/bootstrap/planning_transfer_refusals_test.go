@@ -23,6 +23,7 @@ import (
 // turned off, and then Web archived, bob is refused so; walt and olga as
 // before. Nothing is frozen or moved.
 func TestTransferCycleIssuesRefusalsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)

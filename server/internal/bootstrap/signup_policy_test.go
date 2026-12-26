@@ -28,6 +28,7 @@ func (f *fakeSignupInvitations) Allows(_ context.Context, email string, id uuid.
 // invitation, and one with an invitation as workspace answers, its failure
 // the failure.
 func TestSignupPolicy(t *testing.T) {
+	t.Parallel()
 	inv := &identity.SignupInvitation{ID: uuid.NewV7(), Token: "nrv_inv_AAAAAAAAAAAAAAAAAAAAAA"}
 	asked := []string{"carol@corp.com " + inv.ID.String() + " " + inv.Token}
 	failure := errors.New("connection reset")

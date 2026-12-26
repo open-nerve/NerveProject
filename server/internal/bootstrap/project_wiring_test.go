@@ -17,6 +17,7 @@ import (
 // insert of a state fails, a create answers 500 and leaves no project,
 // membership or display setting behind.
 func TestCreateProjectRunsOnTheWiredClockAndTransaction(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())

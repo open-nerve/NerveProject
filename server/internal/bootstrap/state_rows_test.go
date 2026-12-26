@@ -26,6 +26,7 @@ import (
 // state, the state it names, and, for the default, Web's default before
 // it, Backlog; a refused write leaves none out.
 func TestEachStateWriteChangesItsRowsAlone(t *testing.T) {
+	t.Parallel()
 	w := newMemberWorld(t)
 	qa, done, backlog := stateID(t, w.pool, w.web, "QA"), stateID(t, w.pool, w.web, "Done"), stateID(t, w.pool, w.web, "Backlog")
 	for _, s := range []struct {

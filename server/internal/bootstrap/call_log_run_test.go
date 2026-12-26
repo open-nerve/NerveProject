@@ -24,6 +24,7 @@ import (
 // as it stopped, while the pool was still open. newApp's tick is
 // audit.FlushInterval, a second.
 func TestRunWritesTheCallLogAfterHTTP(t *testing.T) {
+	t.Parallel()
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
@@ -122,6 +123,7 @@ func TestRunWritesTheCallLogAfterHTTP(t *testing.T) {
 // in the WARN before api call log stopped, and the jobs stopped after. With
 // no bound, the INSERT's own 2 s and its retry's hold the stop about 4 s.
 func TestRunStopsTheCallLogWithinItsBound(t *testing.T) {
+	alone(t, timesItself)
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)

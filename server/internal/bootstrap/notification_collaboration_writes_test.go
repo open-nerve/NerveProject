@@ -66,6 +66,7 @@ func (w issueWorld) draftPublished(t *testing.T) (storedIssue, []preparedAssetAn
 // with two files sends bob its creation and his assignment, as its creation does, and each file attached as its own
 // attachment, as its events say (R5); not the image its description shows, nor the file deleted from the draft.
 func TestCollaborationWritesNotifyThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt := w.ids["alice"], w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

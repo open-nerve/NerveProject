@@ -39,6 +39,7 @@ import (
 // first that fails ends the test, as a write left waiting could hold what
 // the next one's probes look at.
 func TestEachWriteOfAWebhookSharesItsWorkspaceFirst(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	writes := []struct {
 		op, method string
@@ -129,6 +130,7 @@ func TestEachWriteOfAWebhookSharesItsWorkspaceFirst(t *testing.T) {
 // the other transaction rolls back, the first answers 201, and the second,
 // counting five under the lock, 409 webhook.limit_reached: acme has five.
 func TestTwoCreationsInAWorkspaceTakeItsRowInTurn(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	alice := w.ids["alice"]
 	for range 4 {

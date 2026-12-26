@@ -13,6 +13,7 @@ import (
 // Missing P serialization would permit publication after project deletion;
 // missing post-lock existence checking would expose project404 or create rows.
 func TestDraftPublishAndProjectDeletionSerialize(t *testing.T) {
+	t.Parallel()
 	for _, publishFirst := range []bool{true, false} {
 		t.Run(map[bool]string{true: "publish first", false: "delete first"}[publishFirst], func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -103,6 +104,7 @@ func assertDraftLive(t *testing.T, w issueWorld, id, project uuid.UUID) {
 // grant after a committed move. Taking D before P would block the sorted-lock
 // probes, while reversing P order immediately names the wrong holder PID.
 func TestDraftProjectMoveAndPublishSerialize(t *testing.T) {
+	t.Parallel()
 	for _, originHigh := range []bool{false, true} {
 		t.Run(map[bool]string{false: "P1 low", true: "P1 high"}[originHigh], func(t *testing.T) {
 			w := newIssueWorld(t)

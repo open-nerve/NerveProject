@@ -14,6 +14,7 @@ import (
 // Omitting a whole module's Job must fail even though the remaining workers
 // and schedules agree. The expected kinds are independent of Module.Jobs.
 func TestAllPeriodicJobsRun(t *testing.T) {
+	t.Parallel()
 	h := time.Hour
 	for _, tt := range []struct {
 		name                                                         string

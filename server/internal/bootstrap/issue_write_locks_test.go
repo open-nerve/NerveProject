@@ -225,6 +225,7 @@ const issueTables = "workspaces, workspace_members, projects, project_members, s
 // publication (checkPublishLocks), and the caller's subscription, which
 // locks the work item's row and not its project (checkShareLocks).
 func TestEachIssueWriteLocksItsProjectFirst(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	checkIssueWriteDirectories(t, contract)
 	w := newIssueWorld(t)

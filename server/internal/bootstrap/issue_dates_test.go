@@ -25,6 +25,7 @@ import (
 // October, is refused (422 at target_date) and takes no number; one with
 // both on one day is made, with the next number.
 func TestDatesAreKeptInOrder(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemIn(t, w.web, `{"name":"Fix","start_date":"2026-10-12","target_date":"2026-10-19"}`)
 	path := "/api/v0/issues/" + item.String()

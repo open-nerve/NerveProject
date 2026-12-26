@@ -9,6 +9,7 @@ import (
 )
 
 func TestIssueDescriptionAnswers(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	html := "<p>Saved description</p>"

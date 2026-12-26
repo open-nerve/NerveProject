@@ -34,6 +34,7 @@ import (
 // olga, no member of acme, finds no workspace, and nor does a slug of
 // none, body for body.
 func TestAWorkItemIsFoundByItsIdentifier(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	is := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Is", "iş")
 	dotted := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Dotted", "İŞ")

@@ -41,6 +41,7 @@ func (a admitting) Admit(_ context.Context, rawURL string) error {
 // their resolution are the outbound package's tests' (spec R16): here the
 // client answers what each case says.
 func TestWebhookAddressesNameTheModulesRefusals(t *testing.T) {
+	t.Parallel()
 	failure := errors.New("read the interfaces")
 	for _, tt := range []struct {
 		name      string
@@ -66,6 +67,7 @@ func TestWebhookAddressesNameTheModulesRefusals(t *testing.T) {
 // webhook.allow_cidrs is exactly, and refuses a private one, as the
 // module's error: only IP literals, which no resolver answers (spec R16).
 func TestWebhookAddressesOfTheWebhookInstance(t *testing.T) {
+	t.Parallel()
 	client, err := newWebhookOutbound(testConfig(t, unreachableDB, false), "test")
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +87,7 @@ func TestWebhookAddressesOfTheWebhookInstance(t *testing.T) {
 // is the sealer's (M8 P2b spec §2.5, R7). Its Open, a delivery's (M8 P2c
 // spec §2.10), opens it so too.
 func TestWebhookSealerSealsWithTheWebhooksID(t *testing.T) {
+	t.Parallel()
 	keys, err := identity.LoadKeys([]byte(testKeyPEM), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +151,7 @@ func (p posting) Post(_ context.Context, rawURL string, header http.Header, body
 // (classify). The webhook instance testConfig wires answers a receiver on its 127.0.0.1 literal and blocks a private
 // address and a link-local one at dial time: IP literals only, which no resolver answers (spec R18).
 func TestWebhookPortsPostAsTheOutboundClientAnswers(t *testing.T) {
+	t.Parallel()
 	header := map[string]string{"Content-Type": "application/json", "User-Agent": "Nerve-Webhook/test", "X-Nerve-Event": "issue.updated",
 		"X-Nerve-Delivery": uuid.NewV7().String(), "X-Nerve-Signature": "t=1,v1=00"}
 	for _, tt := range []struct {
@@ -225,6 +229,7 @@ func (r renderCalls) RenderProject(_ context.Context, reader, id uuid.UUID) (sha
 // converts nothing (M8 P2c spec §2.9, §2.10, R6, re-106 m9): a work item and a comment to issue's, a cycle and a module
 // to planning's, a project to project's; a kind of none is an error, rendered by none.
 func TestWebhookPortsRenderByTheResourcesKind(t *testing.T) {
+	t.Parallel()
 	reader, id := uuid.NewV7(), uuid.NewV7()
 	for kind, method := range map[webhookdomain.Kind]string{webhookdomain.KindIssue: "RenderIssue", webhookdomain.KindIssueComment: "RenderComment",
 		webhookdomain.KindCycle: "RenderCycle", webhookdomain.KindModule: "RenderModule", webhookdomain.KindProject: "RenderProject"} {
@@ -254,6 +259,7 @@ func TestWebhookPortsRenderByTheResourcesKind(t *testing.T) {
 // where lockOn reads, from beside it, the strongest lock on acme's row;
 // each finds acme.
 func TestTheWebhookPortsShareTheWorkspaceRow(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	acme := uuid.NewV7()
 	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Acme', 'acme')", acme); err != nil {

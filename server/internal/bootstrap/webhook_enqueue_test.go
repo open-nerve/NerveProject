@@ -125,6 +125,7 @@ func appPublisher(t *testing.T, w issueWorld, after ...shared.EventSubscriber) s
 //   - the same auto-archive, unrefused, is delivered without an actor, its chain's job at the same default priority as
 //     an account's write's: no priority of its own.
 func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	r, release := heldReceiver(t)
@@ -249,6 +250,7 @@ func TestWebhookEnqueueOneRowPerDeliveryInTheWritesTransaction(t *testing.T) {
 // With webhook.delivery_enabled off, as the app wires it (M8 design 3.3), the same PATCH inserts no row and starts no
 // chain though the webhook takes it: a restored database's instance sends nothing until the switch is turned on.
 func TestWebhookEnqueueNothingWithTheSwitchOff(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Webhook.DeliveryEnabled = false })
 	item := w.newWorkItem(t)
 	hook := w.newHook(t, "alice", "acme", `{"url":"http://127.0.0.1:9/enqueue","issue":true}`)

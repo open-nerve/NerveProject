@@ -17,6 +17,7 @@ func attachmentActivityCount(t *testing.T, w issueWorld, item uuid.UUID) int {
 }
 
 func TestAttachmentEvents(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemBy(t, "bob", w.web, `{"name":"Attachment activities"}`)
 	p := prepareAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "never-in-activity.txt", "text/plain", 3)

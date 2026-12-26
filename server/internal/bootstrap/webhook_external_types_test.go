@@ -135,6 +135,7 @@ func byType(r *receiver) map[string][]received {
 // not), the same event's id to both, a delivery id of each. issue.archived, nerve's own auto-archive, has actor_id
 // null; the same run refused after the app's subscribers rolled back what it enqueued: none of it is delivered.
 func TestWebhookDeliveryOfEachExternalTypeOnce(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

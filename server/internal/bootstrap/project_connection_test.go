@@ -186,6 +186,7 @@ func poolOfOne(t *testing.T, url string) *pgxpool.Pool {
 // the work items; carol, an admin, leaves Web; alice deletes both
 // projects.
 func TestTheWritesOnAProjectRunOnTheirTransactionsConnection(t *testing.T) {
+	t.Parallel()
 	r := newGrowthRace(t, true)
 	carol := uuid.NewV7()
 	ctx, now := context.Background(), time.Now()

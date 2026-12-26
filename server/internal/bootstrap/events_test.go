@@ -19,6 +19,7 @@ import (
 )
 
 func TestDispatcherRegistrationOrder(t *testing.T) {
+	t.Parallel()
 	type transactionKey struct{}
 	ctx := context.WithValue(t.Context(), transactionKey{}, "transaction")
 	event := shared.Event{ID: uuid.NewV7(), Type: "issue.updated"}
@@ -60,6 +61,7 @@ func TestDispatcherRegistrationOrder(t *testing.T) {
 }
 
 func TestDispatcherStopsAtFirstError(t *testing.T) {
+	t.Parallel()
 	cause := errors.New("database failure")
 	failure := fmt.Errorf("subscriber: %w", cause)
 	var got []string
@@ -81,6 +83,7 @@ func TestDispatcherStopsAtFirstError(t *testing.T) {
 }
 
 func TestDispatcherRejectsInvalidRegistration(t *testing.T) {
+	t.Parallel()
 	handle := func(context.Context, shared.Event) error { return nil }
 	valid := shared.EventSubscriber{Name: "valid", Types: []string{"known"}, Handle: handle}
 	for _, tt := range []struct {
@@ -107,6 +110,7 @@ func TestDispatcherRejectsInvalidRegistration(t *testing.T) {
 }
 
 func TestDispatcherEventDirectory(t *testing.T) {
+	t.Parallel()
 	d, err := newDispatcher([]string{"known"}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +133,7 @@ func TestDispatcherEventDirectory(t *testing.T) {
 }
 
 func TestDispatcherCopiesRegistration(t *testing.T) {
+	t.Parallel()
 	var calls []string
 	types := []string{"known", "unused"}
 	subscriptions := []string{"known"}
@@ -152,6 +157,7 @@ func TestDispatcherCopiesRegistration(t *testing.T) {
 }
 
 func TestDispatcherCopiesEachEvent(t *testing.T) {
+	t.Parallel()
 	actor, oldID, newID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	old, next := "old", "new"
 	event := shared.Event{ID: uuid.NewV7(), Type: "known", OccurredAt: time.Now().UTC(), WorkspaceID: uuid.NewV7(), ProjectID: uuid.NewV7(), ActorID: &actor, Entity: shared.EntityRef{Kind: "issue", ID: uuid.NewV7()}, Changes: []shared.Change{{Field: "state", Old: &old, New: &next, OldID: &oldID, NewID: &newID}}}
@@ -199,6 +205,7 @@ func TestDispatcherCopiesEachEvent(t *testing.T) {
 }
 
 func TestIssueEventDirectory(t *testing.T) {
+	t.Parallel()
 	want := []string{"issue.created", "issue.updated", "issue.deleted", "issue.archived", "issue.unarchived", "issue.comment_created", "issue.comment_updated", "issue.comment_deleted", "issue.relation_added", "issue.relation_removed", "issue.reaction_added", "issue.reaction_removed", "issue.link_created", "issue.link_updated", "issue.link_deleted"}
 	types := issue.EventTypes()
 	if !reflect.DeepEqual(types, want) {
@@ -251,6 +258,7 @@ func TestIssueEventDirectory(t *testing.T) {
 // before it, an archive with a change. The subscribers have no database, so one that wrote would panic: a refusal here
 // is a validation's, before any write.
 func TestPlanningEventDirectory(t *testing.T) {
+	t.Parallel()
 	want := []string{"planning.cycle_deleted", "planning.module_deleted", "planning.cycle_archived", "planning.module_archived",
 		"planning.cycle_created", "planning.cycle_updated", "planning.cycle_unarchived", "planning.module_created", "planning.module_updated",
 		"planning.module_unarchived"}

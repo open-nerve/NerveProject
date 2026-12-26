@@ -14,6 +14,7 @@ func attachmentScope(kind string, id uuid.UUID) string {
 }
 
 func TestAttachmentPublication(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemBy(t, "bob", w.web, `{"name":"Attachment publication"}`)
 	var comment answeredComment
@@ -62,6 +63,7 @@ func TestAttachmentPublication(t *testing.T) {
 }
 
 func TestAttachmentPublicationDuplicate(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	prepared := prepareAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "source.txt", "text/plain", 3)

@@ -35,6 +35,7 @@ import (
 //     has alice; the check asks of each of his workspaces, and the
 //     workspace's refusal comes before the project's.
 func TestARefusedDeactivationChangesNothing(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		for _, tt := range []struct {
 			name, who, want string
@@ -73,6 +74,7 @@ func TestARefusedDeactivationChangesNothing(t *testing.T) {
 // contract, and no row of any table changes: no step wrote in a
 // transaction of its own.
 func TestADeactivationRefusedAtItsCommitChangesNothing(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		t.Run(p.name, func(t *testing.T) {
 			w := newDeactivationWorld(t)
@@ -112,6 +114,7 @@ func TestADeactivationRefusedAtItsCommitChangesNothing(t *testing.T) {
 // only active admin, she is its only active member too, dave's membership
 // having ended (3.7 rule 2), and its membership ends with her others.
 func TestADeactivationEndsEveryMembership(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		t.Run(p.name, func(t *testing.T) {
 			w := newDeactivationWorld(t)
@@ -222,6 +225,7 @@ func TestADeactivationEndsEveryMembership(t *testing.T) {
 // two makes gamma's active members two members and no admin, and dave's
 // deactivation goes through, rule 2 counting admins alone.
 func TestADeactivationDeletesTheInvitationsOfAWorkspaceItEmpties(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		t.Run(p.name, func(t *testing.T) {
 			w := newDeactivationWorld(t)

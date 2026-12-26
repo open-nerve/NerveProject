@@ -31,6 +31,7 @@ func subscribedIn(t *testing.T, raw string) bool {
 // each; once he unsubscribes, false by its read. alice, who created it, is
 // answered true by her read throughout.
 func TestEachDetailAnswerSaysWhetherTheCallerSubscribes(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	raw := w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues",
 		`{"name":"Fix","state_id":"`+w.done.String()+`"}`, http.StatusCreated)

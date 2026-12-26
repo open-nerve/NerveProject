@@ -125,6 +125,7 @@ func assertJobRuns(t testing.TB, pool *pgxpool.Pool, job deletionJob, attempts [
 }
 
 func TestJobStateObserverRunsWithRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	observeJobStates(t, roles.owner)
 	w := newIssueWorldOn(t, roles.serverURL, roles.owner, func(*config.Config) {})

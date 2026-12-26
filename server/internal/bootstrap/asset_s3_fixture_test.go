@@ -53,7 +53,7 @@ func buildAssetS3App(t *testing.T, cfg config.Config, requests *requestQueries, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	if _, err := os.Stat(cfg.Files.Local.Root); !os.IsNotExist(err) {
 		t.Fatalf("S3 created local storage: %v", err)
 	}

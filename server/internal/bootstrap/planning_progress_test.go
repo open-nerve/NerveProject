@@ -133,6 +133,7 @@ func byLabel(rows map[uuid.UUID]planningdomain.Tally, none *planningdomain.Tally
 // the project archived and cycles off; a deleted cycle is not found, a
 // non-member who sees Web is refused, one who does not see it is not found.
 func TestReadCycleProgressThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.adminGuest(t)
@@ -232,6 +233,7 @@ func TestReadCycleProgressThroughTheApp(t *testing.T) {
 // a non-member who sees Web is refused, one who does not see it is not
 // found.
 func TestReadModuleProgressThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w, now := newNoonWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"module_view":true,"timezone":"Asia/Shanghai"}`, http.StatusOK)
 	w.adminGuest(t)

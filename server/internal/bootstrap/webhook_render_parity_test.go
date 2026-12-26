@@ -234,6 +234,7 @@ func parityFixture(t *testing.T, pool *pgxpool.Pool, s seeded) {
 // three projects are deleted, and each renders gone for each reader exactly when he read it before: by his workspace
 // role, his membership at its deletion or its being public (R7); the member ended before the deletion reads none.
 func TestWebhookRenderIsTheReadAPIsReaderByReader(t *testing.T) {
+	t.Parallel()
 	d := prepareMatrix(t)
 	s := d.seeded.in(t)
 	url := pgtest.NewDatabaseFrom(t, d.url)

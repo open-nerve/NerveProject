@@ -13,6 +13,7 @@ import (
 // nerve healthcheck asks /readyz on this host once and is ready only on a
 // 200 from the server itself (M8 P7a spec §2.5, R8).
 func TestHealthcheck(t *testing.T) {
+	alone(t, timesItself)
 	ok := func(http.ResponseWriter, *http.Request) {}
 	serve := func(t *testing.T, readyz http.HandlerFunc) string {
 		mux := http.NewServeMux()

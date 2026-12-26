@@ -10,6 +10,7 @@ import (
 )
 
 func TestAssetDeletePrepared(t *testing.T) {
+	t.Parallel()
 	w, store := newAssetCompleteWorld(t, func(*assetComponents) {})
 	item := w.newWorkItem(t)
 	for _, uploaded := range []bool{false, true} {
@@ -74,6 +75,7 @@ func TestAssetDeletePrepared(t *testing.T) {
 }
 
 func TestAssetDeletePreparedBeforeLateComplete(t *testing.T) {
+	t.Parallel()
 	attempts := make(chan *assetSealAttempt, 1)
 	w, store := newAssetCompleteWorld(t, func(c *assetComponents) { c.sealing.Sealer = controlledAssetSeal(c.store, attempts) })
 	item := w.newWorkItem(t)

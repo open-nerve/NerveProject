@@ -20,6 +20,7 @@ import (
 )
 
 func TestActivityPagesFilterBeforeLimit(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	id := w.newWorkItemBy(t, "walt", w.web, `{"name":"Target"}`)
@@ -96,6 +97,7 @@ func TestActivityPagesFilterBeforeLimit(t *testing.T) {
 }
 
 func TestActivityIncrementalLastPageRequestCursor(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Incremental"}`)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+id.String(), `{"name":"Renamed"}`, 200)
@@ -170,6 +172,7 @@ func (s activitySnapshotRows) Activities(ctx context.Context, id, actor uuid.UUI
 	return s.Store.Activities(ctx, id, actor, p, c, n)
 }
 func TestActivityPagesReadSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Snapshot"}`)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

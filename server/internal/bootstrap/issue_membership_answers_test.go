@@ -51,6 +51,7 @@ func (w issueWorld) seedMembership(t *testing.T, table, column string, issue, ta
 // is a guest who sees only his own work items, he reads the same values of
 // his own, and e is not found.
 func TestIssueMembershipsAcrossRepresentations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	project := "/api/v0/projects/" + w.web.String() + "/issues"

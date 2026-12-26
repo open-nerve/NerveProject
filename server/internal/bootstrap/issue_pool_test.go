@@ -104,6 +104,7 @@ func (w issueWorld) replyTo(method, path, body string, observed ...*requestProbe
 // gate's). Every change answered 200 until acme was deleted, and each
 // chain's next 404 issue.not_found.
 func TestChainedWorkItemWritesHoldOffNoWorkspaceWrite(t *testing.T) {
+	alone(t, timesItself)
 	w := newPoolWorld(t)
 	projects := []uuid.UUID{w.web}
 	for _, name := range []string{"Ops", "Api", "Docs"} {
@@ -192,6 +193,7 @@ func TestChainedWorkItemWritesHoldOffNoWorkspaceWrite(t *testing.T) {
 // behind them in the pool until it is free; a read takes no place in the
 // gate. Once the row is free, the 66 changes that waited go through.
 func TestAHotProjectHoldsUpNoReadOfAnother(t *testing.T) {
+	alone(t, timesItself)
 	w := newPoolWorld(t, func(cfg *config.Config) { cfg.Issue.WriteGate.MaxWait = time.Minute })
 	hot := w.newWorkItem(t)
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Ops", "OPS")

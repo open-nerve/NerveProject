@@ -29,6 +29,7 @@ import (
 // were. The answer shows the work item as stored: made by alice at its
 // creation, changed last by bob then.
 func TestUpdatingAWorkItemStampsItsRows(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt := w.ids["alice"], w.ids["bob"], w.ids["walt"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
@@ -104,6 +105,7 @@ func displayNames(t *testing.T, w issueWorld, ids ...uuid.UUID) []string {
 // each of its stamps is its own, and it was made, completed, changed last
 // and archived at four moments, in that order.
 func TestAWorkItemReadsAsStored(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	first, second := w.newWorkItem(t), w.newWorkItem(t)
 	path := "/api/v0/issues/" + second.String()

@@ -33,6 +33,7 @@ type assetProjectSpy struct{ *assetHostSpy }
 type assetIssueSpy struct{ *assetHostSpy }
 
 func TestAssetProjectLocksPreserveFailure(t *testing.T) {
+	t.Parallel()
 	lost := errors.New("project lock unavailable")
 	f := &fakeIssueProjects{web: uuid.New(), err: lost}
 	ids, err := (assetProjectLocks{f}).LockMany(t.Context(), []uuid.UUID{f.web})
@@ -67,6 +68,7 @@ func (s assetIssueSpy) Check(ctx context.Context, a shared.Actor, q issue.AssetR
 }
 
 func TestAssetHostRouting(t *testing.T) {
+	t.Parallel()
 	actor := shared.Actor{UserID: uuid.New(), SessionID: uuid.New()}
 	id, wid, pid, iid, cid, did := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	for _, kind := range []assetdomain.ScopeKind{assetdomain.ScopeWorkspace, assetdomain.ScopeProject, assetdomain.ScopeNewProject, assetdomain.ScopeIssue, assetdomain.ScopeComment, assetdomain.ScopeNewComment, assetdomain.ScopeDraft} {
@@ -141,6 +143,7 @@ func TestAssetHostRouting(t *testing.T) {
 }
 
 func TestAssetAndIssueShareWriteGate(t *testing.T) {
+	t.Parallel()
 	gate := newWriteGate(config.WriteGateConfig{PerProject: 1, MaxQueue: 0, MaxWait: time.Second})
 	files := forAssetWrites(gate)
 	id := uuid.New()

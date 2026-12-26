@@ -55,6 +55,7 @@ var patchBenchmarkSubscribers = []struct {
 // fan-out, which holds the probe's row FOR SHARE. It uses only what P1b's
 // base has, so that it runs there as it is.
 func TestThePatchBenchmark(t *testing.T) {
+	alone(t, timesItself)
 	dir := measuredScale(t)
 	t.Log("patch benchmark evidence:", dir)
 	db := pgtest.NewDatabase(t)

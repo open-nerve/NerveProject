@@ -52,6 +52,7 @@ type fixtureAcquisition struct {
 // historical checkpoint's unknown peer. The acquired fixture then drives the
 // original HTTP membership-removal recheck and exact unchanged-row assertions.
 func TestRowFixtureAcquisitionWaitsBeforeMemberRecheck(t *testing.T) {
+	t.Parallel()
 	w := newPrivateWorld(t)
 	var write rowWrite
 	for _, candidate := range rowWrites {
@@ -146,6 +147,7 @@ func TestRowFixtureAcquisitionWaitsBeforeMemberRecheck(t *testing.T) {
 }
 
 func TestRowFixtureAcquisitionDeadlineAndCancel(t *testing.T) {
+	alone(t, limitsAreShort)
 	url := pgtest.NewDatabase(t)
 	observer := openPool(t, url)
 	if _, err := observer.Exec(pgtest.Soon(t), "CREATE TABLE fixture_rows(id int PRIMARY KEY); INSERT INTO fixture_rows VALUES(1)"); err != nil {
@@ -227,6 +229,7 @@ func TestRowFixtureAcquisitionDeadlineAndCancel(t *testing.T) {
 }
 
 func TestRowFixtureAcquisitionSingleRowAndLifetime(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	observer := openPool(t, url)
 	pool := poolOfOne(t, url)

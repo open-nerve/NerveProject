@@ -58,6 +58,7 @@ func (f *fakePlanningProjects) IssueStates(_ context.Context, id uuid.UUID) ([]p
 // accounts asked for in the project asked for (M6 P2 spec R5), as they came;
 // found and the error as they came.
 func TestPlanningProjectsConvertsProjectsAnswers(t *testing.T) {
+	t.Parallel()
 	web, acme, ann, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakePlanningProjects{facts: project.PlanningFacts{WorkspaceID: acme, Archived: true, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true},
 		found: true, roles: map[uuid.UUID]shared.Role{ann: shared.RoleAdmin, bob: shared.RoleGuest}}
@@ -98,6 +99,7 @@ func TestPlanningProjectsConvertsProjectsAnswers(t *testing.T) {
 // (M6 P4 spec R2): every state, the triage state too, whatever its name and whether it is the default; none as none;
 // the error as it came.
 func TestPlanningProjectsConvertsStateGroups(t *testing.T) {
+	t.Parallel()
 	web, backlog, done, triage := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakePlanningProjects{states: []project.IssueState{{ID: backlog, Name: "Backlog", Group: "backlog", Default: true},
 		{ID: done, Name: "Done", Group: "completed"}, {ID: triage, Name: "Triage", Group: "triage"}}}
@@ -154,6 +156,7 @@ func (f *fakeIssueTargets) OpenTargets(_ context.Context, project uuid.UUID, now
 // order; whether a cycle has ended and the open ids as they came; the
 // error as it came.
 func TestIssuePlanningConvertsPlanningsAnswers(t *testing.T) {
+	t.Parallel()
 	web, c1, c2, m1, m2 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	now := time.Date(2026, 11, 7, 17, 0, 0, 1, time.UTC)
 	fake := &fakeIssueTargets{
@@ -221,6 +224,7 @@ func (f *fakeIssueDirectory) ModuleNames(_ context.Context, projects []uuid.UUID
 // modules of the projects asked about (M6 P3b spec R2): every name's every
 // field, in their order; none as none; the error as it came.
 func TestIssuePlanningConvertsPlanningsNames(t *testing.T) {
+	t.Parallel()
 	web, ops, c1, c2, m1 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	fake := &fakeIssueDirectory{cycles: []planning.IssueDirectoryName{{ID: c2, Name: "Sprint 2"}, {ID: c1, Name: "Sprint 1"}},
 		modules: []planning.IssueDirectoryName{{ID: m1, Name: "Core"}}}
@@ -298,6 +302,7 @@ func (f *fakePlanningStats) CycleAssignees(_ context.Context, project uuid.UUID,
 // or module, or the page of them, and the viewer asked about, an OwnOnly one or none: every work item's every field,
 // every count's and every assignee's, in their order; none as none; the error as it came, and nothing with it.
 func TestPlanningIssuesConvertsIssuesStats(t *testing.T) {
+	t.Parallel()
 	web, c1, c2, m1, i1, i2 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	todo, done, ann, bob, bug := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 11, 9, 16, 30, 0, 123456000, time.UTC)

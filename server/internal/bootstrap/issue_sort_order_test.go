@@ -44,6 +44,7 @@ func sortAnswer(t *testing.T, body string) storedIssue {
 }
 
 func TestIssueSortOrderPatch(t *testing.T) {
+	t.Parallel()
 	t.Run("finite values and unchanged rows", func(t *testing.T) {
 		w := newIssueWorld(t)
 		id := w.newWorkItem(t)

@@ -47,6 +47,7 @@ import (
 // viewsWaitForADeletion, viewsWaitForTheToggle, viewsWaitForAMember and
 // twoWritesOfAView. No work item is made, so no fan-out is pending.
 func TestViewWritesInterleave(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.changeProject(t, w.web, `{"issue_views_view":true}`)
 	vault := createdProjectFrom(t, w.contract, w.base, w.tokens["alice"], "acme", `{"name":"Vault","identifier":"VLT","network":0}`)

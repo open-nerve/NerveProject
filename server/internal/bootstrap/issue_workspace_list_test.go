@@ -33,6 +33,7 @@ import (
 // says where a page starts: the filters and the projects seen are those of
 // the request, in one read-only snapshot.
 func TestWorkspaceIssueList(t *testing.T) {
+	t.Parallel()
 	w := newWorkspaceListWorld(t)
 	everything := []uuid.UUID{w.a7, w.a3, w.w3, w.a2, w.w2, w.a1}
 	t.Run("default views", func(t *testing.T) {

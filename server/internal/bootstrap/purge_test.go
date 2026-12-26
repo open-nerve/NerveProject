@@ -31,6 +31,7 @@ func (f purgeFunc) Page(ctx context.Context, cutoff time.Time, batch int, cursor
 type purgeContextKey struct{}
 
 func TestPurgeDeletedUsesOneCutoffAndModuleOrder(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprint(fail), func(t *testing.T) {
 			clock := &purgeClockProbe{now: time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)}
@@ -64,6 +65,7 @@ func TestPurgeDeletedUsesOneCutoffAndModuleOrder(t *testing.T) {
 }
 
 func TestPurgeCursorBudgetResumeAndError(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	realNow := now
 	clock := &purgeClockProbe{now: now}

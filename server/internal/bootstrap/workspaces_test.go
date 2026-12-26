@@ -43,6 +43,7 @@ func workspaceRows(t *testing.T, pool *pgxpool.Pool) string {
 // the address, normalized, as its only member and admin; one line; the log
 // says once that the command line asked. Nothing is enqueued.
 func TestWorkspacesCreate(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	createdAccount(t, url, pool, "alice@corp.com")
@@ -68,6 +69,7 @@ func TestWorkspacesCreate(t *testing.T) {
 // A refused command prints no line, says why in one line, and leaves the
 // database as it was (M3 design 3.11).
 func TestWorkspacesCreateErrors(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	pool := openPool(t, url)
 	createdAccount(t, url, pool, "alice@corp.com")

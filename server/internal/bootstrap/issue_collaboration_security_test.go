@@ -35,6 +35,7 @@ func collaborationState(t *testing.T, w issueWorld) map[string]string {
 }
 
 func TestCollaborationSecurity(t *testing.T) {
+	t.Parallel()
 	t.Run("hidden equals absent for every operation", func(t *testing.T) {
 		w := newIssueWorld(t)
 		id := w.newWorkItem(t)

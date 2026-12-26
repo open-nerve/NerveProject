@@ -33,6 +33,7 @@ import (
 // as JSON, holds any of the values, whole or past its nrv_…_ prefix, nor a
 // JWT's signature, nor an address's query.
 func TestNoSecretReachesTheCallLog(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	base, pool := startApp(t, testConfig(t, dbURL, false), migrations.FS()), openPool(t, dbURL)
 	contract := apitest.Load(t)
@@ -205,6 +206,7 @@ func notASecret(name string) bool {
 // meets notASecret; a new name fails here, naming the operation, until
 // someone has looked whether it is a secret, which belongs in the body.
 func TestNoWritePathParameterIsASecret(t *testing.T) {
+	t.Parallel()
 	checked := 0
 	for _, op := range apitest.Load(t).Operations() {
 		if !slices.Contains(callLogWrites, op.Method) {

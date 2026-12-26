@@ -47,6 +47,7 @@ func patchDescription(t *testing.T, w issueWorld, actor string, id uuid.UUID, ht
 }
 
 func TestDescriptionWriteIsAtomic(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.adminGuest(t)
 	html := mentionHTML(w.ids["walt"], w.ids["bob"], w.ids["bob"], w.ids["olga"]) + `<mention-component entity_name="user_mention" entity_identifier="bad"></mention-component><script>bad()</script>`
@@ -128,6 +129,7 @@ func TestDescriptionWriteIsAtomic(t *testing.T) {
 }
 
 func TestIssueDescriptionVersionsSlideFromLastSave(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItemIn(t, w.web, `{"name":"Sliding"}`)
 	v := savedVersion(t, w, id)

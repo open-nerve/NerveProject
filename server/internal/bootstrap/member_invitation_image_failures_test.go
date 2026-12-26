@@ -10,6 +10,7 @@ import (
 // Image signing is part of the owner transaction: a failed response may not
 // retain a membership cascade, accepted invitation or a partial capability.
 func TestMemberAvatarAndInvitationImageRollback(t *testing.T) {
+	t.Parallel()
 	var signing *profileSigningFault
 	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) { signing = &profileSigningFault{assetStore: c.store}; c.store = signing })
 	data := assetTestPNG(t)

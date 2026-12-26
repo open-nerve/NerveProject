@@ -24,6 +24,7 @@ func interleaveSearch(t *testing.T, w issueWorld, p *listSnapshotProbe, raw map[
 	return page.Data
 }
 func TestSearchReadSnapshot(t *testing.T) {
+	t.Parallel()
 	t.Run("scope source rows and seen", func(t *testing.T) {
 		w := newIssueWorld(t)
 		w.makeMember(t, "walt", w.web, shared.RoleMember)

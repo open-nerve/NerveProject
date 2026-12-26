@@ -95,11 +95,15 @@ func settingsPages(t *testing.T, w issueWorld) []settingsPage {
 	}
 }
 
-func TestPlanningPreferencesAPI(t *testing.T) { exercisePlanningPreferences(t, newIssueWorld(t)) }
+func TestPlanningPreferencesAPI(t *testing.T) {
+	t.Parallel()
+	exercisePlanningPreferences(t, newIssueWorld(t))
+}
 
 // As the runtime role, which the server's grants allow no more than they
 // say (deploy/runtime-grants.sql).
 func TestPlanningPreferencesAsRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	exercisePlanningPreferences(t, newIssueWorldOn(t, roles.serverURL, roles.server, func(*config.Config) {}))
 }

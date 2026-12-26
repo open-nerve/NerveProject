@@ -65,6 +65,7 @@ func (p *triageProbe) subscriber() shared.EventSubscriber {
 // Triage to Backlog, Web's default, by their names and ids. Before them, a probe's failure fails alice's decline of Kept:
 // 500, Kept still pending, no activity of intake.
 func TestEachTriagePublishesItsIntakeChange(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.intakeOn(t)
 	items := map[string]uuid.UUID{}

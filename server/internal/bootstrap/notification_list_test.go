@@ -166,6 +166,7 @@ func issueRefOf(s notificationdomain.IssueSnapshot) map[string]any {
 // refused, archived=true&snoozed=true among them; and pages of three walk
 // the list as one page, ties of one moment by id across the pages' edges.
 func TestNotificationsListedThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

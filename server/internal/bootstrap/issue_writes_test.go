@@ -36,6 +36,7 @@ import (
 // bob by his display name as identity has it (bootstrap/ports.go's
 // issueProfiles).
 func TestCreatingAWorkItemStampsItsRows(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	before := time.Now().Truncate(time.Microsecond)
 	item := w.newWorkItem(t)
@@ -146,6 +147,7 @@ func newIssueModuleWithConfig(t *testing.T, pool *pgxpool.Pool, tx shared.TxMana
 // Low under it. With Web archived, her creation and her change are
 // refused under the lock (409).
 func TestTheWritesOnAWorkItemRunOnTheirTransactionsConnection(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	route := newIssueRoute(t, one, postgres.NewTxManager(one, 2*time.Second))

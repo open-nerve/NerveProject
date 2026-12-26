@@ -113,6 +113,7 @@ func (r lockedRow) String() string { return strings.Fields(r.from)[0] + " " + r.
 // test, as a write left waiting could hold what the next one's probes look
 // at.
 func TestFavoriteWritesTakeTheirTargetsLocks(t *testing.T) {
+	t.Parallel()
 	dbURL := pgtest.NewDatabase(t)
 	w := newIssueWorldOnRequests(t, dbURL, openPool(t, dbURL), func(*config.Config) {}, &requestQueries{})
 	w.turnCyclesOn(t, w.web)

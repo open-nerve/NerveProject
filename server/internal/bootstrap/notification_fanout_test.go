@@ -102,6 +102,7 @@ func positionOf(t *testing.T, e shared.Event, field string, id uuid.UUID) int16 
 // its event's moment, by its actor, of the change at its position, with the work item's snapshot completed with its
 // state's and its project's names, and no audit account. Each fan-out run again sends none twice.
 func TestFanoutSendsAWorkItemsNotificationsOnce(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt, wanda := w.ids["alice"], w.ids["bob"], w.ids["walt"], w.ids["wanda"]
 	w.makeMember(t, "walt", w.web, shared.RoleMember)

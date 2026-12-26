@@ -95,6 +95,7 @@ func (r growthRace) deletedWithAcme(t *testing.T, statement string, args ...any)
 // deletion that went past acme's row would wait for Web's, or for his
 // membership of acme, with a time read before his write committed.
 func TestAWorkspacesDeletionWaitsForTheWritesOnItsProjects(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, w := range []struct {
 		name, method, path, body string
@@ -207,6 +208,7 @@ func answeredOrWaiting(t *testing.T, pool *pgxpool.Pool, n int, done <-chan erro
 // the adding: a cycle, 40P01. The test lets the adding's one deadlock check
 // pass before the joining ends, so that the deletion is the one to find it.
 func TestAddingSeveralMembersAndDeletingTheWorkspaceSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	r, ops := bobAdministersWeb(t)
 	ctx, now := context.Background(), time.Now()
@@ -285,6 +287,7 @@ func TestAddingSeveralMembersAndDeletingTheWorkspaceSerialize(t *testing.T) {
 // it locked the projects would delete Web at a time before the holder's
 // commit, which the holder's rows would come after.
 func TestAWorkspacesDeletionWaitsForAWriteHoldingOneOfItsProjects(t *testing.T) {
+	t.Parallel()
 	r := newGrowthRace(t, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -45,6 +45,7 @@ func (f *fakeIssueProjects) IssueListLabels(ctx context.Context, pids []uuid.UUI
 }
 
 func TestVisibleIssueProjectsConversion(t *testing.T) {
+	t.Parallel()
 	wid, actor, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	f := &fakeIssueProjects{listProjectAnswers: listProjectAnswers{visible: []project.VisibleIssueProject{{ID: second, Role: shared.RoleGuest, OwnOnly: true}, {ID: first, Role: shared.RoleMember}}}}
 	var p issue.ProjectPorts = issueProjects{projects: f}
@@ -66,6 +67,7 @@ func TestVisibleIssueProjectsConversion(t *testing.T) {
 }
 
 func TestListDirectoriesConversion(t *testing.T) {
+	t.Parallel()
 	first, second := uuid.NewV7(), uuid.NewV7()
 	pids := []uuid.UUID{second, first}
 	f := &fakeIssueProjects{listProjectAnswers: listProjectAnswers{
@@ -116,6 +118,7 @@ func TestListDirectoriesConversion(t *testing.T) {
 }
 
 func TestListDirectoriesComposition(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.makeMember(t, "walt", w.web, shared.RoleMember)
 	w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Assigned","assignee_ids":%s}`, idArray(w.ids["bob"], w.ids["walt"])))

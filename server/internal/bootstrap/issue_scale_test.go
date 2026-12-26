@@ -17,6 +17,7 @@ import (
 // SP2 measures the intact app and production Runner on six interleaved
 // 660,000-row projects. Default skips are not scale validation.
 func TestTheDeletionsAtTheScaleTarget(t *testing.T) {
+	alone(t, timesItself)
 	if os.Getenv("NERVE_MEASURE_SCALE") == "" {
 		t.Skip("NERVE_MEASURE_SCALE is not set: explicit scale measurement required")
 	}

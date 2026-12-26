@@ -20,6 +20,7 @@ import (
 // fixtures. Upload, confirmation, deletion and both periodic workers are real;
 // this test does not claim to prove wall-clock capability expiry.
 func TestAssetConfiguredRetentionWired(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		retention, age int
 		removed        bool

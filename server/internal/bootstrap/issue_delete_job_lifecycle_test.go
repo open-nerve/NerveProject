@@ -16,6 +16,7 @@ import (
 )
 
 func TestDeleteRowsRiverSnoozeDoesNotSpendAttempts(t *testing.T) {
+	t.Parallel()
 	for _, offset := range []time.Duration{-61 * 24 * time.Hour, 61 * 24 * time.Hour} {
 		t.Run(offset.String(), func(t *testing.T) {
 			base := time.Now()
@@ -72,6 +73,7 @@ func TestDeleteRowsRiverSnoozeDoesNotSpendAttempts(t *testing.T) {
 }
 
 func TestDeleteRowsRiverRetriesAndExhausts(t *testing.T) {
+	t.Parallel()
 	for _, last := range []bool{false, true} {
 		name := "partial_commit_retry"
 		if last {

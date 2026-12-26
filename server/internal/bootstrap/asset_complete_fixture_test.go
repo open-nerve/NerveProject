@@ -48,7 +48,7 @@ func newAssetCompleteWorldLogging(t *testing.T, logger *slog.Logger, configure f
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	w := prepareIssueWorld(t, issueWorld{requests: requests, base: runBuiltApp(t, a), pool: openPool(t, dbURL), contract: apitest.Load(t), tokens: map[string]string{}, ids: map[string]uuid.UUID{}})
 	return w, store
 }

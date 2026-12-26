@@ -21,6 +21,7 @@ func (f *fakeIssueProjects) AssetProject(_ context.Context, id uuid.UUID) (proje
 }
 
 func TestAssetParentLocksAndFacts(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	var ws struct {
 		ID uuid.UUID `json:"id"`

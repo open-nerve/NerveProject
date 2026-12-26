@@ -21,6 +21,7 @@ import (
 )
 
 func TestIssueDeleteSubscriberRegistration(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	client, err := jobs.NewInserter(pool)
 	if err != nil {
@@ -157,6 +158,7 @@ func TestIssueDeleteSubscriberRegistration(t *testing.T) {
 // The fully composed worker must drain batches even while another transaction
 // owns the deleted project's N lock; audit time remains the original event's.
 func TestNewAppDeleteRowsJobRuns(t *testing.T) {
+	t.Parallel()
 	var retention time.Duration
 	w := newIssueWorldWith(t, func(cfg *config.Config) {
 		cfg.Issue.DeleteBatch = 1

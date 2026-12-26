@@ -9,6 +9,7 @@ import (
 // SQL of a write that answers images must wait on users; observing any later
 // table fails.
 func TestImageAuthAccountFirst(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	p := "/api/v0/projects/" + w.web.String()
 	bindRaceImage(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "/api/v0/me", "avatar")

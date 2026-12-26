@@ -29,6 +29,7 @@ func (r assetObservedReader) Close() error               { return r.close() }
 // Inspect. A lost read or failed Close must not be treated as complete content.
 // What failed is in the log's line of the request, and not in its answer.
 func TestAssetCompleteStorageFailures(t *testing.T) {
+	alone(t, timesItself)
 	const readFailure, closeFailure = "local storage read object: input/output error", "local storage close object: input/output error"
 	for _, tc := range []struct {
 		name   string
@@ -100,6 +101,7 @@ func TestAssetCompleteStorageFailures(t *testing.T) {
 }
 
 func TestAssetCompleteOneDeadlineAndCancellation(t *testing.T) {
+	t.Parallel()
 	t.Run("all byte operations use one deadline", func(t *testing.T) {
 		var first time.Time
 		var calls atomic.Int64

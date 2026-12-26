@@ -10,6 +10,7 @@ import (
 )
 
 func TestBoundAssetAccess(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItemBy(t, "bob", w.web, `{"name":"Shared attachment"}`)
 	prepared := prepareAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "bob-private.txt", "text/plain", 3)
@@ -45,6 +46,7 @@ func TestBoundAssetAccess(t *testing.T) {
 }
 
 func TestBoundAssetAccessKeepsPreparationsPrivate(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	for _, tc := range []struct{ purpose, scope string }{

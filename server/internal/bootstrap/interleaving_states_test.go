@@ -219,6 +219,7 @@ func (w memberWorld) webWrittenSince(t *testing.T, table string, opened time.Tim
 // it succeeded, each read with its group, sequence and default; Ops's, in
 // acme too, and Lab's, in beta, as they were.
 func TestStateWritesOnOneProjectSerialize(t *testing.T) {
+	t.Parallel()
 	last := projectdomain.ErrStateLastInGroup
 	for _, tt := range []struct {
 		a, b               stateWrite

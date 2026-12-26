@@ -96,6 +96,7 @@ func (d probedStats) ModuleItems(ctx context.Context, projectID, moduleID uuid.U
 // the work items in one transaction, repeatable read and read only, the
 // read transactions' (ReadTx), not the writes' (Tx).
 func TestPlanningProgressReadsInOneSnapshot(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"cycle_view":true,"module_view":true}`, http.StatusOK)
 	cycle := w.newCycle(t, "alice", `{"name":"Sprint"}`)

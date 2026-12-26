@@ -163,6 +163,7 @@ func (w issueWorld) joinWrite(t *testing.T, name, method, path, body string, wan
 // of a cycle that has since ended, or ended and been archived, a work item
 // moves and is taken (R3): only the cycle joined is checked.
 func TestWorkItemsJoinMoveAndLeaveCycles(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()
@@ -248,6 +249,7 @@ func TestWorkItemsJoinMoveAndLeaveCycles(t *testing.T) {
 // moved or left (M6 P3a spec 2.4), through the dispatcher in the write's
 // transaction.
 func TestIssueEventsCarryTheCycle(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	now := time.Now()
@@ -284,6 +286,7 @@ func TestIssueEventsCarryTheCycle(t *testing.T) {
 // item, while planning's writes are forbidden to him; alice's work item is
 // hidden from him: issue.not_found, as for any field, not forbidden.
 func TestOwnOnlyCallersChangeTheCycleOfTheirOwnWorkItems(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	sprint := w.newCycle(t, "alice", `{"name":"Sprint"}`)

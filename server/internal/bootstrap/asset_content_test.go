@@ -39,6 +39,7 @@ func (f *contentAdapterProbe) MoveDraftAssets(ctx context.Context, q asset.Draft
 }
 
 func TestContentAssetAdapters(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	at := time.Date(2026, 11, 3, 0, 0, 1, 0, time.UTC)
 	lost := errors.New("asset owner failed")

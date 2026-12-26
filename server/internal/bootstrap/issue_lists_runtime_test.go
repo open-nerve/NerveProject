@@ -14,6 +14,7 @@ import (
 )
 
 func TestIssueListsAsRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	w := issueWorld{contract: apitest.Load(t), base: startApp(t, testConfig(t, roles.serverURL, false), migrations.FS()), pool: roles.server, tokens: map[string]string{}, ids: map[string]uuid.UUID{}}
 	w.tokens["alice"] = registerAccount(t, w.contract, w.base, "list-runtime@example.com").AccessToken

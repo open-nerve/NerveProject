@@ -45,6 +45,7 @@ func draftAssetSnapshot(t *testing.T, w issueWorld) map[string]string {
 // JSON or enforcing publication's business values. Project moves include even
 // unreferenced and pending files, in both UUID directions and through null.
 func TestDraftAssetsSaveAndMove(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", `{"payload":{}}`)
 	image := draftAsset(t, w, d.ID, true)
@@ -90,6 +91,7 @@ func TestDraftAssetsSaveAndMove(t *testing.T) {
 }
 
 func TestDraftAssetsRejectForeignAndUnfinishedReferences(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"other draft", "pending", "wrong purpose", "missing"} {
 		t.Run(mode, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -128,6 +130,7 @@ func TestDraftAssetsRejectForeignAndUnfinishedReferences(t *testing.T) {
 }
 
 func TestDraftAssetPublish(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Published"}}`, w.web))
 	history := draftAsset(t, w, d.ID, true)
@@ -198,6 +201,7 @@ func TestDraftAssetPublish(t *testing.T) {
 }
 
 func TestDraftAssetPublishPendingBlocksWholeGraph(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Pending"}}`, w.web))
 	draftAsset(t, w, d.ID, false)
@@ -215,6 +219,7 @@ func TestDraftAssetPublishPendingBlocksWholeGraph(t *testing.T) {
 // an unchanged save and a publication must validate it; JSONB no-op audit is
 // independent of the newly introduced reference binding.
 func TestDraftAssetsLegacyReferences(t *testing.T) {
+	t.Parallel()
 	for _, publish := range []bool{false, true} {
 		for _, foreign := range []bool{false, true} {
 			t.Run(fmt.Sprintf("publish=%t/foreign=%t", publish, foreign), func(t *testing.T) {

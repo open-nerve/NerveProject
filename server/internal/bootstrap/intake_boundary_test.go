@@ -20,6 +20,7 @@ import (
 // issue.not_found, as from one not there. With Web archived, its change is
 // still refused 409 issue.in_triage before project.archived.
 func TestAWorkItemInTheIntakeThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	ordinary := w.newWorkItemIn(t, w.web, `{"name":"Ordinary"}`)
 	w.intakeOn(t)

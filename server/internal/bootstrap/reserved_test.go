@@ -53,6 +53,7 @@ func serverPaths(t *testing.T, a *app, dirs fs.FS) []string {
 // or a name the server does not answer, fails here. A workspace named api
 // would have its pages under /api/, which the API answers.
 func TestTheReservedServerSlugsAreTheServersTopLevelPaths(t *testing.T) {
+	t.Parallel()
 	a := buildApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	// The probes below tell the page from a 404, so the router must serve
 	// the page: a web UI that answers every path with 404 would count every

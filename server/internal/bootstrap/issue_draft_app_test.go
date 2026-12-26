@@ -24,6 +24,7 @@ import (
 // project, or hide his drafts once it becomes private. Real access facts and
 // the runtime role also prove that no-op saves preserve persisted audit stamps.
 func TestDraftAppPersonalProjectsWithRealAuthorization(t *testing.T) {
+	alone(t, changesRoles)
 	r := newSplitRoles(t)
 	w := newIssueWorldOn(t, r.serverURL, r.owner, func(*config.Config) {})
 	store := issuepg.New(r.server)

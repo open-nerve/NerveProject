@@ -24,6 +24,7 @@ import (
 // name answers the code of each, and one led by carol, beta's admin but
 // no member of acme, 422; each writes nothing.
 func TestCreatingAProject(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	dbURL := pgtest.NewDatabase(t)
 	base := startApp(t, testConfig(t, dbURL, false), migrations.FS())

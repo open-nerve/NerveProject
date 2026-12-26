@@ -13,6 +13,7 @@ import (
 // Only tombstone aging uses the observer connection. The running application
 // must wire the declared FK identities into the actual periodic parent purge.
 func TestAssetProtectedParentDoesNotBlockWiredPurge(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Cleanup.PurgeInterval = time.Second; c.Cleanup.PurgeBatch = 1 })
 	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1}, &lockedBuffer{})
 	a := seedIssueAsset(t, w.pool, w.newWorkItem(t), w.ids["bob"])

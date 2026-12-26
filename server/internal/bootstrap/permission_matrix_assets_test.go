@@ -79,6 +79,7 @@ func assetMatrixRows() []matrixRow {
 // get it, though the project is public and he sees it, not even an admin of
 // the workspace; whoever is not in the workspace finds nothing.
 func TestAWorkItemsFileIsRefusedOutsideItsPublicProject(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	file := uploadedAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", assetScopeBody("issue", w.newWorkItem(t)), "notes.png", "image/png", assetTestPNG(t))
 	path := "/api/v0/assets/" + file.Asset.ID.String()
@@ -145,6 +146,7 @@ func seedMatrixAssets(t *testing.T, pool *pgxpool.Pool, s seeded, at time.Time) 
 
 // The asset a path names is a checked private target, never an exempt one.
 func TestAssetMatrixCoverageGuards(t *testing.T) {
+	t.Parallel()
 	s := newSeeded().in(t)
 	var row matrixRow
 	for _, candidate := range assetMatrixRows() {

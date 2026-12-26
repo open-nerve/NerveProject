@@ -59,6 +59,7 @@ func activityLine(a answeredActivity) string {
 // bob, who submitted it, and wanda, its assignee, the change of its state.
 // Accepting it again is 409.
 func TestTriagingThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, wanda := w.ids["alice"], w.ids["bob"], w.ids["wanda"]
 	w.makeMember(t, "wanda", w.web, shared.RoleAdmin)

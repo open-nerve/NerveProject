@@ -55,6 +55,7 @@ func checkAssetOwner(t *testing.T, w issueWorld, a assetHostAccess, actor shared
 }
 
 func TestAssetHostAccessRealMatrix(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	id := w.newWorkItem(t)
 	comment := w.newComment(t, "bob", id)

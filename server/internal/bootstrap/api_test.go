@@ -17,6 +17,7 @@ import (
 // flag takes both values, and the two differ in each case, so a setting
 // read from another one, or fixed, is caught.
 func TestServesTheInstanceAPI(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, tt := range []struct {
 		name                      string
@@ -68,6 +69,7 @@ func TestServesTheInstanceAPI(t *testing.T) {
 
 // The time zones need no token and no database either.
 func TestServesTheTimezones(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	req := newRequest(t, http.MethodGet, base+"/api/v0/timezones", "", nil)
@@ -88,6 +90,7 @@ func TestServesTheTimezones(t *testing.T) {
 // Mounting a module keeps the platform's /api/ fallback: an unknown path and
 // a known path with the wrong method both answer 404 problem+json.
 func TestUnknownAPIRequestsStillAnswerProblem404(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, unreachableDB, false), fstest.MapFS{})
 	for _, tt := range []struct{ method, path string }{

@@ -144,8 +144,19 @@ func buildAppLogging(t *testing.T, cfg config.Config, migrations fs.FS, logger *
 	if err != nil {
 		t.Fatalf("newApp() error = %v", err)
 	}
-	t.Cleanup(a.close)
+	closeAtEnd(t, a)
 	return a
+}
+
+// closeAtEnd closes a when the test ends, and lets go of it: go test keeps a
+// parallel test, its cleanups with it, until its parent has ended, and an app
+// is 2 MiB, of which TestPermissionMatrix alone has thousands.
+func closeAtEnd(t *testing.T, a *app) {
+	t.Helper()
+	t.Cleanup(func() {
+		a.close()
+		a = nil
+	})
 }
 
 // startApp runs the app, serving testWebUI, until the test ends and returns
@@ -228,6 +239,7 @@ func getReadyz(t *testing.T, base string) (int, httpserver.Problem) {
 }
 
 func TestReadyWhenAutoMigrateAppliedEverything(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, pgtest.NewEmptyDatabase(t), true), sampleMigrations)
 
 	if status, p := getReadyz(t, base); status != http.StatusOK {
@@ -236,6 +248,7 @@ func TestReadyWhenAutoMigrateAppliedEverything(t *testing.T) {
 }
 
 func TestNotReadyWithPendingMigrations(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, pgtest.NewEmptyDatabase(t), false), sampleMigrations)
 
 	status, p := getReadyz(t, base)
@@ -245,6 +258,7 @@ func TestNotReadyWithPendingMigrations(t *testing.T) {
 }
 
 func TestNotReadyWhenDatabaseIsUnavailable(t *testing.T) {
+	t.Parallel()
 	base := startApp(t, testConfig(t, unreachableDB, false), sampleMigrations)
 
 	status, p := getReadyz(t, base)
@@ -269,6 +283,7 @@ func newerDatabase(t *testing.T) string {
 // or not it migrates at its start: it ends at once, before it listens, and
 // says which version each has.
 func TestRunRefusesANewerDatabase(t *testing.T) {
+	t.Parallel()
 	db := newerDatabase(t)
 	for _, autoMigrate := range []bool{false, true} {
 		cfg := testConfig(t, db, autoMigrate)
@@ -287,6 +302,7 @@ func TestRunRefusesANewerDatabase(t *testing.T) {
 
 // A nerve whose database a newer one migrates while it runs is ready no more.
 func TestNotReadyOnceTheDatabaseIsNewer(t *testing.T) {
+	t.Parallel()
 	db := pgtest.NewEmptyDatabase(t)
 	base := startApp(t, testConfig(t, db, true), sampleMigrations)
 	if status, p := getReadyz(t, base); status != http.StatusOK {
@@ -304,6 +320,7 @@ func TestNotReadyOnceTheDatabaseIsNewer(t *testing.T) {
 // versionCheckTimeout, not for as long as a connection may take: nerve then
 // serves and says that it is not ready, as with one that refuses them.
 func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	alone(t, timesItself)
 	silent, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -323,6 +340,7 @@ func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
 // same, as without a database, but says that it has not made sure of it: one
 // that a newer nerve has migrated may be behind that.
 func TestAnUncheckedDatabaseVersionIsLogged(t *testing.T) {
+	t.Parallel()
 	migrated, emptied := pgtest.NewEmptyDatabase(t), pgtest.NewEmptyDatabase(t)
 	runCommand(t, migrated, migrateUp)
 	runCommand(t, emptied, migrateUp)
@@ -342,6 +360,7 @@ func TestAnUncheckedDatabaseVersionIsLogged(t *testing.T) {
 }
 
 func TestRunFailsWhenAutoMigrateFails(t *testing.T) {
+	t.Parallel()
 	a, err := newApp(context.Background(), testConfig(t, unreachableDB, true), slog.New(slog.DiscardHandler), sampleMigrations, testWebUI)
 	if err != nil {
 		t.Fatalf("newApp() error = %v", err)
@@ -359,6 +378,7 @@ func TestRunFailsWhenAutoMigrateFails(t *testing.T) {
 // database.url is masked as a whole in the configuration log, so newApp logs
 // where the pool connects, as pgx parsed it, and never the password.
 func TestNewAppLogsTheDatabaseTarget(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	cfg := testConfig(t, "postgres://nobody:secret@127.0.0.1:1/nowhere?password=secret;more", false)
 	a, err := newApp(context.Background(), cfg, slog.New(slog.NewTextHandler(&logs, nil)), sampleMigrations, testWebUI)
@@ -378,6 +398,7 @@ func TestNewAppLogsTheDatabaseTarget(t *testing.T) {
 
 // Leaving either request worker out must fail independently of the declared kinds.
 func TestNewAppCrawlJobCatalog(t *testing.T) {
+	t.Parallel()
 	if got := issue.EnqueuedKinds(); !slices.Equal(got, []string{"issue.crawl_link", "issue.delete_rows"}) {
 		t.Fatalf("enqueued kinds=%v; want issue.crawl_link and issue.delete_rows", got)
 	}
@@ -409,6 +430,7 @@ func TestNewAppCrawlJobCatalog(t *testing.T) {
 // Constructor failure must take the same bounded resource cleanup path as
 // failures of the other server components, before any network work starts.
 func TestNewAppOutboundFailureClosesPool(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	cfg := testConfig(t, unreachableDB, false)
 	cfg.Outbound.AllowCIDRs = []string{"broken"}

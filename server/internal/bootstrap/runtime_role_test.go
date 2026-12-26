@@ -105,6 +105,7 @@ func grantsFile() string {
 // cycle's progress write as it serves), and River's daily reindex goes
 // through, as River runs it, index by index.
 func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	ctx := context.Background()
 	user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -154,6 +155,7 @@ func TestTheRuntimeRoleServesWithTheGrantsFile(t *testing.T) {
 // So do the administrator's commands, which read the same configuration as
 // nerve serve: they look at the database's version, and then write.
 func TestTheRuntimeRoleRunsTheAdministratorsCommands(t *testing.T) {
+	alone(t, changesRoles)
 	cfg := testConfig(t, newSplitRoles(t).serverURL, false)
 	if err := Users(t.Context(), cfg, io.Discard, io.Discard, CreateUser("ann@example.com", "Tr0ub4dor&3")); err != nil {
 		t.Fatalf("nerve users create = %v", err)
@@ -172,6 +174,7 @@ func TestTheRuntimeRoleRunsTheAdministratorsCommands(t *testing.T) {
 // River's river_job_state_in_bitmask among them, which it may through
 // PUBLIC's default EXECUTE. Types are left to PUBLIC's default USAGE.
 func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	rows, err := roles.owner.Query(context.Background(), `
 		SELECT c.relname, c.relkind::text,
@@ -293,6 +296,7 @@ func assertRuntimeAutoArchive(t *testing.T, roles splitRoles, base string, logs 
 // A zero-project workspace still enqueues its draft task. The deployed role
 // runs both the request and the real worker with exact request audit data.
 func TestRuntimeRoleDeletesDraftsInWorkspaceWithoutProjects(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	contract := apitest.Load(t)
 	base := startApp(t, testConfig(t, roles.serverURL, false), migrations.FS())

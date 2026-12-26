@@ -23,6 +23,7 @@ func (f assetInspectFunc) Inspect(ctx context.Context, key domain.ObjectKey) (do
 }
 
 func TestAssetStorageDoesNotHoldResources(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"Inspect", "Open", "Seal"} {
 		for _, canceled := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s canceled=%t", phase, canceled), func(t *testing.T) {

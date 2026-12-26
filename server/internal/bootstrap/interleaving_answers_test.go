@@ -183,6 +183,7 @@ func (d gatedDeleter) LockWorkspaceInvitations(ctx context.Context, workspaceID 
 // holds it; the acceptance waits on it, then finds no workspace: 404, and
 // bob is no member.
 func TestAcceptingAndDeletingTheWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, acceptFirst := range []bool{true, false} {
 		name := map[bool]string{true: "the acceptance first", false: "the deletion first"}[acceptFirst]
 		t.Run(name, func(t *testing.T) {
@@ -249,6 +250,7 @@ func setBobsEmail(ctx context.Context, pool *pgxpool.Pool, sessions identityapp.
 // acceptance makes bob a member by his address as it was, then the change
 // goes on.
 func TestAcceptingAndChangingTheAddress(t *testing.T) {
+	t.Parallel()
 	for _, acceptFirst := range []bool{true, false} {
 		name := map[bool]string{true: "the acceptance first", false: "the change first"}[acceptFirst]
 		t.Run(name, func(t *testing.T) {
@@ -325,6 +327,7 @@ func (d gatedDecliner) DeclineInvitation(ctx context.Context, id, by uuid.UUID, 
 // too: there the deactivation's write shows in the moment, the
 // invitation's updated_at its deleted_at, his membership's end.
 func TestDecliningAndDeactivating(t *testing.T) {
+	t.Parallel()
 	for _, declineFirst := range []bool{true, false} {
 		name := map[bool]string{true: "the decline first", false: "the deactivation first"}[declineFirst]
 		t.Run(name, func(t *testing.T) {

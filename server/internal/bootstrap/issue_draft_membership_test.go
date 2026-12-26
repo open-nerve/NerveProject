@@ -94,6 +94,7 @@ func (w issueWorld) refusedPublication(t *testing.T, publish func(path string, s
 // than a hundred; each is saved and answered as given, and no work item,
 // membership or activity is written.
 func TestDraftsSaveAnyCycleAndModules(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)
@@ -139,6 +140,7 @@ func TestDraftsSaveAnyCycleAndModules(t *testing.T) {
 // moment, the moment the draft is consumed; issue.created ends with the
 // cycle's and the modules' changes.
 func TestDraftPublishJoinsTheCycleAndTheModules(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)
@@ -190,6 +192,7 @@ func TestDraftPublishJoinsTheCycleAndTheModules(t *testing.T) {
 // Sprint and in Auth are refused; turned on again, both are published.
 // Each refusal writes nothing and keeps the draft as saved, and listed.
 func TestDraftPublishIsRefusedAsACreationIs(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

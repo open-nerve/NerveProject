@@ -74,6 +74,7 @@ func sortedAccounts(ids ...uuid.UUID) []uuid.UUID {
 // them, those kept not; a change of nothing writes nothing; a name another module has, in any case, archived too, is
 // refused, a deleted one's is free, and so is its own in another case.
 func TestUpdateModuleThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	alice, bob, wanda := w.ids["alice"], w.ids["bob"], w.ids["wanda"]
@@ -187,6 +188,7 @@ func TestUpdateModuleThroughTheApp(t *testing.T) {
 // turned off, then an archived module (409), for a change of nothing too and before a lead the lock would refuse; a
 // deleted module is not found. Nothing refused is written.
 func TestUpdateModuleRefusals(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.turnModulesOn(t, w.web)
 	auth := w.createModule(t, "alice", `{"name":"Auth","status":"completed"}`, http.StatusCreated).ID

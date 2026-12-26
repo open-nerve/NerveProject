@@ -25,6 +25,7 @@ func profileImageSnapshot(t *testing.T, w issueWorld) string {
 }
 
 func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	data := assetTestPNG(t)
 	makeImage := func(actor, purpose string) uuid.UUID {
@@ -36,6 +37,8 @@ func TestProfileImagesRejectInvalidPreparations(t *testing.T) {
 	removed := makeImage("alice", "USER_AVATAR")
 	assetAPICall(t, w, "alice", "DELETE", "/api/v0/assets/"+removed.String(), "", 204)
 	pending := prepareAssetHTTP(t, w, "alice", "USER_AVATAR", `{"kind":"user"}`, "pending.png", "image/png", len(data)).Asset.ID
+	// The files' cleanup as the app starts would delete the one aged below.
+	waitForStartupRuns(t, w.pool)
 	if _, err := w.pool.Exec(t.Context(), "UPDATE file_assets SET created_at=$1 WHERE id=$2", time.Now().Add(-8*24*time.Hour), old); err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +82,7 @@ func (s *profileSigningFault) SignRead(ctx context.Context, grant domain.ReadGra
 }
 
 func TestProfileImagesRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"owner", "second asset", "signer", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			var signing *profileSigningFault

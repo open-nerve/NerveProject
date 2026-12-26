@@ -94,6 +94,7 @@ func (w issueWorld) readings(t *testing.T, item uuid.UUID) map[uuid.UUID]string 
 //     alone;
 //   - Bug deleted from g, bob removed from Web, a reaction to c, a link of Launch: none.
 func TestWebhookCascadesAreTheirWorkItemsUpdates(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Jobs.WebhookWorkers = 1 })
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

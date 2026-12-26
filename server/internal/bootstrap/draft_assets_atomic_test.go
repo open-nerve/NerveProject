@@ -71,6 +71,7 @@ func draftAssetEventRoute(t *testing.T, w issueWorld, clock *eventCountingClock,
 }
 
 func TestDraftAssetPublishRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"sequence", "issue", "version", "second asset", "draft", "event", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -145,6 +146,7 @@ func TestDraftAssetPublishRollback(t *testing.T) {
 }
 
 func TestDraftAssetsMoveRollback(t *testing.T) {
+	t.Parallel()
 	for _, stage := range []string{"second asset", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			w := newIssueWorld(t)

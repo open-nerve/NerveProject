@@ -271,6 +271,7 @@ func createsTheWorkspaceView(t *testing.T, c caller, s seeded, answer string) {
 // column at a view of another workspace; and so does a guest's own column
 // at another's view.
 func TestMatrixViolationsCatchesAViewOfAnotherKind(t *testing.T) {
+	t.Parallel()
 	s := newSeeded().in(t)
 	getView := apitest.Operation{ID: "getView", Tags: []string{"navigation"}, Method: http.MethodGet, Path: "/api/v0/views/{view_id}"}
 	ops := []apitest.Operation{getView}

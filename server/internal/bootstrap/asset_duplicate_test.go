@@ -32,6 +32,7 @@ func assetScopeBody(kind string, id uuid.UUID) string {
 }
 
 func TestAssetDuplicateAuthorizationAndBytes(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	w.send(t, "alice", "POST", "/api/v0/workspaces", `{"name":"Elsewhere","slug":"elsewhere"}`, 201)
 	projects := []uuid.UUID{w.web, createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Second", "SECOND"), createdProject(t, w.contract, w.base, w.tokens["alice"], "elsewhere", "Elsewhere", "ELSE")}
@@ -112,6 +113,7 @@ func TestAssetDuplicateAuthorizationAndBytes(t *testing.T) {
 }
 
 func TestAssetDuplicateRevalidatesImagePurpose(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	item := w.newWorkItem(t)
 	for _, tc := range []struct {

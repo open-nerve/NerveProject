@@ -83,6 +83,7 @@ func answerInvitation(t *testing.T, contract *apitest.Contract, base, bearer, an
 // each invitation, and no row of any table holds either token in any form
 // a column could keep it (expectNoTokenStored).
 func TestTheInvitationTokenIsNeverStored(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	base, pool := startApp(t, testConfig(t, url, false), migrations.FS()), openPool(t, url)
 	contract := apitest.Load(t)
@@ -132,6 +133,7 @@ func TestTheInvitationTokenIsNeverStored(t *testing.T) {
 // own role: updated_at and updated_by_id too), the answer says so, and the
 // invitation is used up: accepted and deleted.
 func TestAnActiveMemberAcceptingAnInvitationKeepsHisMembership(t *testing.T) {
+	t.Parallel()
 	url := pgtest.NewDatabase(t)
 	cfg := testConfig(t, url, false)
 	cfg.Auth.JWT.PrivateKeyFile = writeFile(t, testKeyPEM)
@@ -269,6 +271,7 @@ func registrationRows(t *testing.T, pool *pgxpool.Pool) string {
 // account, and that is not what it says), a declined one, another address.
 // Registering does not accept the invitation.
 func TestRegisteringWithAnInvitationWhileSignupIsOff(t *testing.T) {
+	t.Parallel()
 	url, keyFile := pgtest.NewDatabase(t), writeFile(t, testKeyPEM)
 	pool := openPool(t, url)
 	configured := func(signup bool) config.Config {
@@ -350,6 +353,7 @@ func TestRegisteringWithAnInvitationWhileSignupIsOff(t *testing.T) {
 // here, for no request here panics: httpserver's
 // TestPanicBecomes500Problem holds it to the path without the query.
 func TestTheInvitationLinksTokenIsNotLogged(t *testing.T) {
+	t.Parallel()
 	var logs lockedBuffer
 	url := pgtest.NewDatabase(t)
 	base := startAppLogging(t, testConfig(t, url, false), migrations.FS(),

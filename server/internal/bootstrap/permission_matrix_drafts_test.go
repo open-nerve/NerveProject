@@ -69,6 +69,7 @@ func workspaceCells(cells ...cell) map[caller]cell {
 // row, a removed account, and the project deletion window must be concealed
 // by the complete same problem as a random missing draft, never just a 404.
 func TestPermissionMatrixDrafts(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	own := map[string]draftHTTP{}
 	for _, who := range []string{"alice", "bob", "walt", "wanda"} {

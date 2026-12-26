@@ -25,6 +25,7 @@ import (
 // place. Behind the trusted proxy each case comes from a client of its own,
 // so the buckets by client IP share no units across cases.
 func TestEachConfiguredBucketLimitsItsOperations(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	cfg := testConfig(t, pgtest.NewDatabase(t), false)
 	cfg.Clock.Offset = 48 * time.Hour                                                // business time must not bypass any real-time bucket
@@ -126,6 +127,7 @@ func (h *slotHolder) Handle(ctx context.Context, r slog.Record) error {
 // the test's log handler keeps it there. The hasher's own tests cover the
 // waiting itself; this one covers the wiring.
 func TestPasswordHashingIsLimitedAsConfigured(t *testing.T) {
+	alone(t, timesItself)
 	tests := []struct {
 		name       string
 		concurrent int

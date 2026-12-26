@@ -98,6 +98,7 @@ func hostLinks(w issueWorld, draft uuid.UUID) []assetLink {
 // others; the chain is held again, and the seal let go. After the last row,
 // the write answers as the contract says.
 func TestEachAssetWriteTakesTheAccessLockOrder(t *testing.T) {
+	t.Parallel()
 	checkAssetWriteDirectory(t, apitest.Load(t))
 	var armed atomic.Bool
 	seals := make(chan *assetSealAttempt, 1)
@@ -220,6 +221,7 @@ func (aw assetWrite) checkAccessLocks(t *testing.T, w issueWorld, draft uuid.UUI
 // for his row, which the reset holds. Once the reset has committed, the
 // session revoked with it, the write is refused 401 and prepares nothing.
 func TestAPreparationWaitingForAPasswordResetIsRefused(t *testing.T) {
+	t.Parallel()
 	w := newObservedIssueWorld(t)
 	before := fileAssetRows(t, w)
 	g, tx := newGate(), requestTx(w.pool)

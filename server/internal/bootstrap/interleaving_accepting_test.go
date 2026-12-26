@@ -141,6 +141,7 @@ func changeRole(ctx context.Context, pool *pgxpool.Pool, by, id uuid.UUID, role 
 // In each, alice keeps her memberships of acme and of Web, active, as their
 // admin. The probe sees the one wait on users that either order has.
 func TestAcceptingAndDeactivating(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		former, acceptFirst bool
 		accept              error
@@ -194,6 +195,7 @@ func TestAcceptingAndDeactivating(t *testing.T) {
 // on users, then answer 401 without reaching any workspace/member write. Alice
 // remains admin and no new project membership can escape deactivation.
 func TestAnAdmittedAdminsWriteAndHisDeactivation(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name  string
 		write func(s1Race, *testing.T, context.Context, *gate) <-chan error

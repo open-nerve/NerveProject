@@ -32,6 +32,7 @@ func (*purgeControlWorker) Timeout(*river.Job[purgeControlArgs]) time.Duration {
 // The runner and periodic producer are real. Only the module boundary is held,
 // so removing production UniqueOpts exposes another active job immediately.
 func TestPurgePeriodicRunsDoNotOverlap(t *testing.T) {
+	t.Parallel()
 	for _, retry := range []bool{false, true} {
 		name := "running"
 		if retry {

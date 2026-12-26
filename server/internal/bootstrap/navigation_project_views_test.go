@@ -44,6 +44,7 @@ func newProjectViewsWorld(t *testing.T) issueWorld {
 // (newProjectViewsWorld): bob's first view, made in the first, is the one
 // the others name as another's.
 func TestProjectViewsThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newProjectViewsWorld(t)
 	web := projectViewsPath(w.web)
 	var bobs viewHTTP

@@ -145,6 +145,7 @@ func waitPlanningDeletion(t *testing.T, pool *pgxpool.Pool, project uuid.UUID) {
 // schedule, which is no request kind (M6 P4 spec 2.5); leaving a request
 // worker out fails the registration.
 func TestNewAppPlanningJobCatalog(t *testing.T) {
+	t.Parallel()
 	kinds := []string{"planning.crawl_link", "planning.delete_rows"}
 	if got := planning.EnqueuedKinds(); !slices.Equal(got, kinds) {
 		t.Fatalf("enqueued kinds=%v; want %v", got, kinds)

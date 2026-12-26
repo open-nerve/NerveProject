@@ -26,6 +26,7 @@ func insertContentPurgeJob(t *testing.T, client *river.Client[pgx.Tx]) int64 {
 // This uses the existing real child process/River page observer, with content
 // files created through APIs instead of profile reverse-reference fixtures.
 func TestContentAssetRetentionProcess(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []struct {
 		name                      string
 		expireFirst, pendingPurge bool

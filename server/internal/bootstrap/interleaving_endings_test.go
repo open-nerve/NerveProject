@@ -91,6 +91,7 @@ func (r adminRace) active(t *testing.T) (alice, bob bool) {
 // leaving that let acme go between the two would let the second find him
 // still active, and both would leave.
 func TestTwoAdminsLeavingLeaveAnAdmin(t *testing.T) {
+	t.Parallel()
 	for _, at := range []struct {
 		name    string
 		holding func(store *workspacepg.Store, g *gate) workspaceapp.WorkspaceLeaver
@@ -180,6 +181,7 @@ func (r growthRace) lastWritten(t *testing.T, project string) (acme, of string) 
 // one. The order of the removal's own locks is
 // TestEachLockOfAnEndingIsItsStrength's.
 func TestARemovalAndTheProjectSidesGrowthSerialize(t *testing.T) {
+	t.Parallel()
 	contract := apitest.Load(t)
 	for _, add := range []bool{true, false} {
 		for _, ended := range []bool{false, true} {

@@ -95,6 +95,7 @@ func expiryJobs(t *testing.T, pool *pgxpool.Pool) []expiryJob {
 // two runs that failed, and River puts the job back to available, its
 // attempt less one and no error kept, to run again at the next start.
 func TestExpireLogsJobIsDiscardedAndTheNextOneRuns(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	var logs lockedBuffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))

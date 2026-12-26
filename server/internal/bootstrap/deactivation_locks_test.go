@@ -50,6 +50,7 @@ import (
 // before the clock, nor of beta, his last workspace's (3.3). deactivateMe, one
 // request, outlasts the probes of all seven waits (patientRequests).
 func TestEachLockOfADeactivationIsItsStrength(t *testing.T) {
+	t.Parallel()
 	for _, p := range deactivationPaths {
 		t.Run(p.name, func(t *testing.T) {
 			w := newDeactivationWorldWith(t, patientRequests)
@@ -275,6 +276,7 @@ func (w deactivationWorld) carolsWithBob(t *testing.T, slug string, removed bool
 // rolls it all back: it fails, and no row of any table changes. Run again
 // once the row is free, it deactivates bob.
 func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
+	alone(t, limitsAreShort)
 	w := newDeactivationWorld(t)
 	w.clears(t, w.ops, w.lab)
 	before := tableRows(t, w.pool, writtenInTheBackground)
@@ -315,6 +317,7 @@ func TestAnInterruptedDeactivationChangesNothing(t *testing.T) {
 // never ends it waits for good, and the test fails at its 10-second wait
 // for the command's end, that goroutine left until the test binary ends.
 func TestTheDeactivationRunsOnItsTransactionsConnection(t *testing.T) {
+	t.Parallel()
 	w := newDeactivationWorld(t)
 	w.clears(t, w.ops, w.lab)
 	cfg := testConfig(t, w.url, false)

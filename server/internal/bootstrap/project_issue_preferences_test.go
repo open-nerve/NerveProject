@@ -45,8 +45,12 @@ func preferenceRow(t *testing.T, w issueWorld, user uuid.UUID) string {
 	return row
 }
 
-func TestIssuePreferencesAPI(t *testing.T) { exerciseIssuePreferences(t, newIssueWorld(t)) }
+func TestIssuePreferencesAPI(t *testing.T) {
+	t.Parallel()
+	exerciseIssuePreferences(t, newIssueWorld(t))
+}
 func TestIssuePreferencesAsRuntimeRole(t *testing.T) {
+	alone(t, changesRoles)
 	roles := newSplitRoles(t)
 	exerciseIssuePreferences(t, newIssueWorldOn(t, roles.serverURL, roles.server, func(*config.Config) {}))
 }

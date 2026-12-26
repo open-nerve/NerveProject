@@ -124,6 +124,7 @@ func (w issueWorld) webCount(t *testing.T) int {
 // with Web archived too, 409 project.archived comes first. A refused
 // submission writes no work item.
 func TestSubmittingToTheIntakeThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice, bob, walt, wanda := w.ids["alice"], w.ids["bob"], w.ids["walt"], w.ids["wanda"]
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)
@@ -214,6 +215,7 @@ func TestSubmittingToTheIntakeThroughTheApp(t *testing.T) {
 // Target, naming none; once alice deletes Target, she reads it naming none
 // too.
 func TestTheDetailsIntakeThroughTheApp(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	alice := w.ids["alice"]
 	w.makeMember(t, "walt", w.web, shared.RoleGuest)

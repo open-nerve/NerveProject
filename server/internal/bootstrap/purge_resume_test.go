@@ -21,6 +21,7 @@ import (
 // Real River first snoozes, then is stopped during its next attempt. A new
 // runner and a different business clock must resume that exact job and cutoff.
 func TestPurgeCursorRiverSnoozeAndRestart(t *testing.T) {
+	t.Parallel()
 	pool := openPool(t, pgtest.NewDatabase(t))
 	if _, err := pool.Exec(pgtest.Soon(t), "CREATE TABLE purge_resume_calls(n bigint GENERATED ALWAYS AS IDENTITY, after_id uuid, cutoff timestamptz)"); err != nil {
 		t.Fatal(err)

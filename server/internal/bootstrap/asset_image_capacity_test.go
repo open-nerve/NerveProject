@@ -94,6 +94,7 @@ func (tr *imageCapacityTrace) counts() (int, [][]uuid.UUID, string) {
 }
 
 func TestImageReadCapacity(t *testing.T) {
+	t.Parallel()
 	requests := &requestQueries{}
 	trace := &imageCapacityTrace{requestQueryTracer: requestQueryTracer{requests: requests}}
 	pool := func(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {

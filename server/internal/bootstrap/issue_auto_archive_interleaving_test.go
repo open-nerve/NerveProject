@@ -15,6 +15,7 @@ import (
 // barrier: it wrongly returns 200 instead of issue.archived and no archive is
 // made. The reverse direction must preserve the committed nonterminal state.
 func TestAutoArchiveAndStateChangeSerialize(t *testing.T) {
+	t.Parallel()
 	for _, jobFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("job_first=%t", jobFirst), func(t *testing.T) {
 			w := newIssueWorld(t)
@@ -87,6 +88,7 @@ func TestAutoArchiveAndStateChangeSerialize(t *testing.T) {
 // from a stale clock: the 29-day issue becomes 31 days old, and every system
 // stamp must use the new instant, without concurrent writes to Fixed.
 func TestAutoArchiveReadsClockAfterLock(t *testing.T) {
+	t.Parallel()
 	w := newIssueWorld(t)
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	id := archiveRaceSeed(t, w, at, 29*24*time.Hour)
