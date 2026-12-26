@@ -450,6 +450,11 @@ S2最终四身份入口、受影响三引擎各125项及整分支deep-review已�
 - 表格（`extensions/table/plugins/table-editing.ts`）：缺格的在动行列、粘贴、编辑之前先补全，缺的格补在行尾，两步算一次改动；要补的超过 300 处或 1 万格的不补，表留着原样，仍能在里面打字，动行列在里面不起作用。新加动行列的入口要经 `inWholeTable`：没有格子的地方在 prosemirror-tables 里记作第一行。补出来的格子落在表头行、表头列里的是表头；撤销时不补，只读的正文里框选时不补。行、列的把手各由一个渲染器一次画完，合并的单元格只有一个把手；拖动时线画在哪里就落在哪里，由 `drag-handles/actions.ts` 的 `getMove` 一处决定：被合并单元格连着的几行、几列一起走，不能放进合并单元格中间，那里吸到最近放得下的地方；合并单元格的列宽每一列都留住。描述里表格多时，打开与打字只走一遍文档。`columnResizing` 自带的表格画面关掉（`View: null`）：离开页面时它会顶上来，把“加一行”“加一列”的按钮读成输入，在 Android 上页面停住不动。
 - 链接能不能存按服务端的规则判（`helpers/link-url.ts`：http、https、mailto、tel），填写、自动成链、粘贴、解析、点击共用；`host:port` 补 `https://`，填写的地址存成规范化的样子，服务端会丢的当场提示无效。链接只有地址取自内容，`class`、`rel`、`target` 一律是编辑器自己的；从 Word、Excel、网页粘贴来的链接不带下划线标记。只读时点链接由浏览器打开，不再开两页；编辑时点链接里的代码、粗体也打开它。
 - 评论框的 Enter 与占位文字读宿主最近一次渲染的值；`onEnterKeyPress` 只属于 lite 编辑器，rich 编辑器从不调它。
+- 编辑器自己翻译自己的文字（2026-12-27 起）：`@nerve/editor` 直接依赖 `@nerve/i18n`，文字在 `editor` 命名空间；应用不再传文字，`EditorLabels` 与 `use-editor-labels.ts` 删除。菜单等数据里放键（`i18n_name`、`i18n_title`、`i18n_label`），画的时候才翻。不归 React 画的四处（`extensions/placeholder.ts`、`plugins/drag-handle.ts`、表格的插入按钮、`extensions/task-list.ts` 的勾选框）用 `@nerve/i18n` 的 `translate` 取文字、`onLanguageChange` 听切换，各自随视图撤下时退订；切换语言不重建编辑器，光标、撤销历史、没存的字都在。
+- 图片读不出、传不上的原因以键交给编辑器（`EditorImageSnapshot` 的 `i18n_message`，传输用 `Error` 的 `message`），已经显示着的提示也跟着语言换。
+- 斜杠菜单按当前语言的名称与说明找，也总按英文的找；说明只用来找，不画出来。`h1` 到 `h6` 两种语言下都找得到对应的标题。
+- `@nerve/propel` 的表情与图标面板也自己翻译（`emoji_icon_picker.*`），`searchPlaceholder` 参数删除；换肤色的按钮改成自己画，frimousse 自带的那个用英文数据念肤色。每个表情的名字与搜索仍只有英文（M3 设计 7.7）。
+- 不让英文再写死：`tools/keywords.json` 的 `editor-untranslated-text` 挡编辑器源码里写死的一句，`tools/i18n-keys.mjs` 查编辑器与 propel 用到的键都有定义。
 
 标题与描述的自动保存（`components/editor/use-confirmed-autosave.tsx`，取代 3.2 表里 M7/P6b 与 M8/P5 两行所说的次序前提，以及 hook 的 `transient` 选项与 `change` 的第二个参数）
 - 保存从 `TIssueOperations.update` 起都回答 nerve 存下的值，以它认自己的回声；有写在外时，新的底等答复才判。回声不改用户所打的字。

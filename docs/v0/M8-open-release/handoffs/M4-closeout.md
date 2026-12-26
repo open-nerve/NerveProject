@@ -136,7 +136,7 @@ M4 的迁移 00029 已在 PostgreSQL 18.6 验证：非 superuser、具有数据�
 
 - 标注块默认表情已在 M4 改原生，不再第三方图片、blob worker；M8 的原 M1/M2 CSP 事项只剩全应用核验，不重新引入 CDN。
 - `CustomSearchSelect` 三个文字及 `AlertModalCore` 按钮文字，等 M4–M7 所有调用方传入后改为必传；全应用核 ModalTitle、焦点/层级/IME/嵌套 Escape。
-- 编辑器当前英文操作名称已可访问，但不是全应用中文化；发布期补一致翻译并验证。copy-hook 的 M4 例外已清空；局域网非安全上下文不能复制时应诚实反馈，Firefox 的已知浏览器限制不能靠假成功掩盖。
+- 编辑器当前英文操作名称已可访问，但不是全应用中文化；发布期补一致翻译并验证。（2026-12-27：编辑器的文字已全部中文化，切换语言时打开着的编辑器跟着换。）copy-hook 的 M4 例外已清空；局域网非安全上下文不能复制时应诚实反馈，Firefox 的已知浏览器限制不能靠假成功掩盖。
 - M4 原 AST 动态死成员清账与历史 52 项、各包 lint 上限见 [closeout-dead-members](../../M4-issue-core/reviews/closeout-dead-members.md) / [同步核对](../../M4-issue-core/reviews/closeout-sync.md)；未来新读者/删除应重新数，不能永久借历史保留理由。
 
 **何时验收：** M8 发布前，连同许可证、CSP、全应用文案、可达性和动态死成员统一收口。
