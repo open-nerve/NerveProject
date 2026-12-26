@@ -11,7 +11,6 @@ import { expect } from "../../fixtures/test";
 test("F2 (page): an attachment over this server's size limit, chosen on the work item's page, is refused as it is chosen: the page says so, its upload action stays disabled and nothing is prepared or stored; a file within the limit chosen next uploads as usual [local]", async ({
   imageWorld: world,
 }, info) => {
-  info.setTimeout(60_000);
   const { api, page, db } = world;
   const files = await contentFilesPage(world, info);
   const { issue } = files;

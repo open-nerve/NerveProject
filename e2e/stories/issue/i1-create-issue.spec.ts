@@ -27,7 +27,6 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   page,
   browserName,
 }, info) => {
-  test.setTimeout(60_000);
   // The calendars' year lists run 30 years around the browser's: the form's days are in the browser's year.
   const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   const colleague = await newAccount(api, info, "colleague");

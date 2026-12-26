@@ -59,8 +59,6 @@ test("G7 (page): Sprint, ended, has Plan, walt's, in the backlog, Fix to do, Bui
   db,
   signedInPage,
 }, testInfo) => {
-  // two other browsers, then mem's page
-  test.setTimeout(60_000);
   const { day, admin, mem, walt, slug, web, states } = await progressWorld(api, testInfo);
   const gus = await newAccount(api, testInfo, "gus");
   await inviteAndAccept(api, admin.token, slug, gus, 5);

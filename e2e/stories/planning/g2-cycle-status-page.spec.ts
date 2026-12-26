@@ -52,8 +52,6 @@ test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's
   clockWorld: world,
   browser,
 }, testInfo) => {
-  // two nerve processes, one after the other (as H2–H4 (page))
-  test.setTimeout(60_000);
   const now = new Date();
   const { at, day } = shanghaiNoonTwoDaysOn(now);
   // In whole seconds, rounded up: nerve's clock starts at Web's noon or just after it.

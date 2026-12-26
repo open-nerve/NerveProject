@@ -42,7 +42,6 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   page,
   browserName,
 }, info) => {
-  test.setTimeout(60_000);
   const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   const colleague = await newAccount(api, info, "colleague");
   await inviteAndAccept(api, seed.member.token, seed.slug, colleague, 15);

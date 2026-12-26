@@ -14,6 +14,9 @@ export default defineConfig({
   testIgnore: [defaultDeployment, composeStories],
   // Starts PostgreSQL and migrates the template database once per run.
   globalSetup: "./global-setup.ts",
+  // Twice the 25 s that the longest of the stories without a limit of their own takes on CI, and more: a machine half as
+  // fast passes them. One that is longer sets its own.
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   // The html report keeps the traces and screenshots of failed tests; CI uploads it.
   reporter: [["list"], ["html", { open: "never" }]],

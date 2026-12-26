@@ -50,8 +50,6 @@ test("G12, G17 (page): Core, from two days ago to two days ahead, has six work i
   db,
   signedInPage,
 }, testInfo) => {
-  // mem's page, then walt's browser
-  test.setTimeout(60_000);
   const { day, admin, mem, walt, slug, web, states, bug, ui } = await progressWorld(api, testInfo);
   // gil, Web's member, is assigned Build the page and Drop IE, then leaves Web. The admin, mem and gil have names, which
   // the pages show of Web's members.

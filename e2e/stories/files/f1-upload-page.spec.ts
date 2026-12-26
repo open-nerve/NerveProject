@@ -11,7 +11,6 @@ import { expect } from "../../fixtures/test";
 test("F1 (page): an attachment chosen on the work item's page is prepared, sent and confirmed; nerve stores it uploaded and bound with the chosen name and size, and its download answers as an attachment of exactly the chosen bytes [local]", async ({
   imageWorld: world,
 }, info) => {
-  info.setTimeout(60_000);
   const { page, db } = world;
   const files = await contentFilesPage(world, info);
   const { issue } = files;

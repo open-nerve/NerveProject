@@ -15,7 +15,6 @@ test("F13 (page): a member made a guest, on the page that has not read his role 
   imageWorld: world,
   browserName,
 }, info) => {
-  info.setTimeout(60_000);
   const { api, page, db } = world;
   const files = await contentFilesPage(world, info, "member");
   const { owner, other, project } = files;

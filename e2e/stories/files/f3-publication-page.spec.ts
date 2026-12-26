@@ -12,7 +12,6 @@ import { expect } from "../../fixtures/test";
 test("F3 (page): the page's own PUT, sent again after its confirmation with other bytes of the same length, is refused; the stored row and the bytes the page downloads stay the first [local]", async ({
   imageWorld: world,
 }, info) => {
-  info.setTimeout(60_000);
   const { page, db, nerve } = world;
   const files = await contentFilesPage(world, info);
   const { issue } = files;

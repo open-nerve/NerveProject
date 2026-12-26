@@ -61,8 +61,6 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   db,
   signedInPage,
 }, testInfo) => {
-  // mem's page, then another browser, signed in anew
-  test.setTimeout(60_000);
   const { admin, mem, slug, web, token } = await modulePagesWorld(api, testInfo);
   const doing = await createModule(api, token, web.id, { name: "Doing", status: "in-progress" });
   const done = await createModule(api, token, web.id, { name: "Done", status: "completed" });
@@ -208,8 +206,6 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   db,
   signedInPage,
 }, testInfo) => {
-  // mem's page, then four other browsers, each signed in anew
-  test.setTimeout(60_000);
   const { admin, mem, nia, gus, wanda, slug, web, token } = await modulePagesWorld(api, testInfo);
   const path = modulesPath(slug, web.id);
   const beta = await createModule(api, token, web.id, { name: "Beta" });

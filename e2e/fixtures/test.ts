@@ -61,8 +61,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       await use(nerve);
       await nerve.stop();
     },
-    // Playwright's default worker-fixture budget (30 s, shared by setup and
-    // teardown) is shorter than the fixture's own timeouts; give it room to
+    // A worker fixture's default budget (the stories' own, shared by setup and
+    // teardown) is no longer than the fixture's own timeouts; give it room to
     // let those fire and report first.
     { scope: "worker", timeout: nerveFixtureTimeoutMs },
   ],

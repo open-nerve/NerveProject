@@ -50,8 +50,6 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   db,
   signedInPage,
 }, testInfo) => {
-  // mem's page, then two other browsers, each signed in anew
-  test.setTimeout(60_000);
   const { admin, mem, gus, wanda, slug, web, token } = await cyclePagesWorld(api, testInfo);
   // Q1 and Q2 ended in 2025; Now runs from 2026 to a month ahead by nerve's clock (nowEnd); Later has no days.
   const nowEnd = nerveDay(web.created_at, 30);

@@ -114,7 +114,6 @@ test("I12 (page): three real pages merge into one timeline, a confirmed descript
   api,
   page,
 }, info) => {
-  test.setTimeout(60_000);
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Timeline" });
   const comments: Comment[] = [];
